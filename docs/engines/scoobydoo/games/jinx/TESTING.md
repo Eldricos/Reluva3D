@@ -72,6 +72,9 @@ before the scene is ready does nothing, so give each step room.
      150 s. Scooby follows the pointer (`-move 155 100 400 -move 159
      550 400`), and the jar at the top right (`-click 157 605 30`)
      leaves it.
+10. Back in the camp, the Sphinx (`-click 78 600 215` after loading):
+    Shaggy won't go, and the toolbar comes up for a Scooby Snack. With
+    `-wav` the lines can be heard. Giving the Snack doesn't work yet.
 
 ## Last checked
 

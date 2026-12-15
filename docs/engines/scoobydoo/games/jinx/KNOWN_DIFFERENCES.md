@@ -21,7 +21,12 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-None yet.
+- **No pointer over the toolbar.** The game uses a Windows cursor
+  there, which isn't drawn yet
+  ([systems/running.md](systems/running.md#where-the-camp-leads-and-the-scooby-snack)).
+- **The Scooby Snack can't be given yet,** so the gang won't go past
+  the camp and the market. Whether that's the input given or something
+  in Reluva isn't known yet (same page).
 
 ## Additions outside the game
 

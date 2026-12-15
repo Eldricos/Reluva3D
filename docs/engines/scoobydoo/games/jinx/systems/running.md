@@ -169,8 +169,9 @@ on a thread of its own, as its message loop never hands back control.
   player reports the last one's text.
 
 `reluva-tool scoobydoo play <game folder>` plays it the same way with no
-window: `-move`, `-click`, `-type` and `-key` give input at the seconds given,
-`-shot` saves the picture, and it says how loud the sound got; `-log`
+window: `-move`, `-click`, `-drag`, `-type` and `-key` give input at the seconds given,
+`-shot` saves the picture, and it says how loud the sound got; `-wav`
+writes the sound to a file; `-log`
 writes the files the program opens and the stand-ins it calls. A name
 typed shows on the Sign In screen, and a letter clicked adds itself.
 Quit brings the *Quit?* screen, with Scooby; Yes there ends the game. A
@@ -229,6 +230,45 @@ in the code yet.
     up by one in a run. The jar with a "?" at the top right left the
     game, back to the market. Left alone for a minute, the game was
     still going; how it ends hasn't been seen.
+
+### Where the camp leads, and the Scooby Snack
+
+The script file, `Mummy.mms`, names each place and the scenes that go
+between them, as text *(confirmed)*. Its contents aren't decoded yet,
+so the names are all that's known of it. The camp is `GameCenter`, with
+ways to `Town` (the market), `Sphinx` and `PyramidCenter`. The market
+is `TownCenter`, with ways to `FoodFight` (the fruit stall), `Pizzeria`,
+`RugBooth` (the tent, without its vendor, Joseph, so far) and back to
+the camp. Further on are the Sphinx's front and rear, a boat dock, the
+pyramid's entrance, inside and chambers, and a dig site. The statue is
+the jade ushabti (`GCLogicGrabJadeUshabti`).
+
+The gang's lines below were heard by recording the sound with `-wav`
+and running a speech-to-text program on it *(confirmed)*:
+
+- **Clicking the Sphinx** (or the hut, or the pyramid) in the camp:
+  Shaggy won't go ("I'm not going over there!"), Velma asks "Would you
+  do it for a Scooby Snack?", one of them answers "I think we have one
+  left", and the toolbar comes up. Every 30 seconds after, "I think we
+  have one left" again, so the game waits for the Snack to be given.
+- **Giving it hasn't worked yet.** Clicking, double-clicking or
+  dragging the Scooby Snacks box onto Shaggy, Scooby, the others or the
+  Sphinx; clicking the box then them; clicking the Sphinx again;
+  having been to the market first: all leave the gang where they are.
+  Pressing on the box does start something: the program takes the
+  mouse capture and sets the Windows cursor (`SetCapture`, `SetCursor`).
+  The game has one window for the scene and the toolbar both
+  (`MMStageControlClass`), which takes the capture while a button is
+  down and lets it go when none is (0x4214b9, 0x4214ac), and every half
+  second asks which window the pointer is over (0x421440). So
+  where the Snack was let go isn't decided by Windows' windows, but by
+  the game's own handling of the mouse messages (0x420ae0 and the
+  scene's methods it calls), which hasn't been read yet.
+- **The pointer over the toolbar** isn't drawn. The program sets a
+  Windows cursor there (`SetCursor` on `WM_SETCURSOR`, 0x421539),
+  where the scene draws its own, and the player doesn't draw Windows'
+  cursors *(inferred)*. While the Snack box is pressed nothing shows
+  under the pointer, which may be the Snack drawn as such a cursor.
 - **Main Menu** in the toolbar brings a scroll with *New Mystery* and
   *Sound*, and jars for Quit and Play. Quit there brings the *Quit?*
   screen.
@@ -257,4 +297,6 @@ in the code yet.
   places it leads to.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.
+- How the Scooby Snack is given, and whether something Reluva does
+  stops it: the game's mouse handling from 0x420ae0 on would say.
 - What the save file's fields hold.
