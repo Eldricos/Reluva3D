@@ -8,13 +8,15 @@ reluva_add_engine(surfacethunder
     SOURCES
         surfacethunder.cpp
         detection.cpp
-        formats/mgf.cpp)
+        formats/mgf.cpp
+        host/game_process.cpp)
 
 # Its reluva-tool commands (reluva-tool help surfacethunder lists them).
 reluva_add_engine_tools(surfacethunder
     SOURCES
         tools/files.cpp
-        tools/mgf.cpp)
+        tools/mgf.cpp
+        tools/run.cpp)
 
 # Its tests (tests/engines/surfacethunder/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in

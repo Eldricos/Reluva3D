@@ -381,3 +381,6 @@ executable's entry point on the main thread until it ends the process.
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`nfs`**: Need for Speed III's whole program, on drives, with host
   threads ([the game's threads](../../engines/nfs/games/nfs3/systems/threads.md)).
+- **`surfacethunder`**: Battleship: Surface Thunder's whole program and
+  Bink's DLL, on drives, with host threads
+  ([running.md](../../engines/surfacethunder/systems/running.md)).

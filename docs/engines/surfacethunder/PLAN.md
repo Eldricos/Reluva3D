@@ -19,15 +19,22 @@ Each phase ends with something that runs, is tested and is committed.
    game, so it runs with no CD ([systems/game-files.md](systems/game-files.md)).
    The shared cabinet reader learnt InstallShield 5's layout for it
    ([installshield.md](../../common/installshield.md#version-5)).
-3. **Readers and the data viewer** (next): the `MGFs` archives every
-   data file is kept in, `reluva-tool` commands to list and take them
-   apart, pages in `formats/` for each kind of file as it's worked out,
-   and viewer pages for its pictures, sounds, music, text and movies.
-4. **A hosted spike** (the gate): `Battleship2.exe` and the game's own
-   `binkw32.dll` run in the x86 interpreter, in the game's own software
-   render mode, which needs DirectDraw but not Direct3D. The gate: the
-   intro and the main menu, drawn and answering the mouse, at the game's
-   own speed.
+3. **Readers and the data viewer** (started): the `MGFs` archives every
+   data file is kept in and `reluva-tool` commands to list and take them
+   apart are done ([formats/mgf.md](formats/mgf.md)). Pages in
+   `formats/` for each kind of file, and viewer pages for its pictures,
+   sounds, music, text and movies, wait until after the spike: the
+   hosted game reads its own files, so they're for checking and
+   modding, not for running it.
+4. **A hosted spike** (the gate passed, December 2026): `Battleship2.exe`
+   and the game's own `binkw32.dll` run in the x86 interpreter, in the
+   game's own software render mode, which needs DirectDraw but not
+   Direct3D. The gate: the intro and the main menu, drawn and answering
+   the mouse, at the game's own speed. Both are, and the program goes on
+   to Classic Battleship's board, though its 3D frames are far slower
+   than the game's speed ([systems/running.md](systems/running.md)).
+   Left of the phase: the engine's `run()` playing it through Reluva's
+   window, sound and input, and the board's speed.
 5. **Classic Battleship**: setup, deploying ships, firing, the computer
    opponent, saving (F6) and loading; the engine test's record follows
    it.

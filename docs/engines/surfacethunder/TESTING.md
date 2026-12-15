@@ -28,6 +28,8 @@ Not yet.
 ### What the automated checks don't cover
 
 <!-- What only a person playing can check. -->
+The hosted program has no automated test yet: it needs the game's files,
+so it will be the game-files test's.
 
 ## A playthrough by hand
 
@@ -38,3 +40,4 @@ Not yet.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English 1.0 | Linux | `reluva-tool import` from a copy of the CD: the 15 installed files byte for byte as setup installed them, and the `RESOURCE` archives |
+| December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run` on the import: the intro movies, Escape skipping them, the main menu, and Classic's menus to the ship-placement board, by clicks at set frames; the frames looked at ([running.md](systems/running.md)) |

@@ -315,3 +315,6 @@ use.
 - **`sith`**: Jedi Knight's DirectDraw, Direct3D 1's devices (when its
   Setup chooses 3D acceleration) and DirectInput, and the scenes kept for
   the GPU ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- **`surfacethunder`**: Battleship: Surface Thunder's DirectDraw 4, made
+  through COM, for its software renderer
+  ([running.md](../../engines/surfacethunder/systems/running.md)).

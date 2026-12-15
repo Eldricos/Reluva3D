@@ -43,6 +43,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool surfacethunder files <game folder>` | Every file in a game's folder, with its size |
 | `reluva-tool surfacethunder mgf-list <file.mgf> [name filter]` | An MGF archive's files ([mgf.md](formats/mgf.md)) |
 | `reluva-tool surfacethunder mgf-extract <file.mgf> <output dir> [name filter]` | An MGF archive's files, written to a folder |
+| `reluva-tool surfacethunder run <game folder> [options]` | The game's program run in the x86 interpreter, to see how far it gets, with frames saved and input given at set frames ([running.md](systems/running.md#the-run-command)) |
 | `reluva-tool import <CD or install> <dest>` | The game imported as *Import Game...* does ([game-files.md](systems/game-files.md)) |
 
 ## Working files not included

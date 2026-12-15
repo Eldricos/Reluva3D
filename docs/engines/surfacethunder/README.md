@@ -10,7 +10,7 @@ with Windows and DirectX stood in for ([PLAN.md](PLAN.md)). Engine id `surfaceth
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Battleship: Surface Thunder | `surfacethunder` | Hasbro Interactive, 2000 | Windows | English 1.0 (`Battleship2.exe`, `Data.mgf`); any other by its files' names, as an unknown release | Recognised and imported; nothing runs yet |
+| Battleship: Surface Thunder | `surfacethunder` | Hasbro Interactive, 2000 | Windows | English 1.0 (`Battleship2.exe`, `Data.mgf`); any other by its files' names, as an unknown release | Recognised and imported; its program runs in a tool to Classic's board |
 
 ## Where it stands
 
@@ -18,9 +18,12 @@ It recognises the English 1.0 release, and other releases by their
 files' names, and imports the game from its CD, an install, or both, into
 one folder ([systems/game-files.md](systems/game-files.md)). It reads
 the archives every data file is in ([formats/mgf.md](formats/mgf.md)).
-Started, it
-shows an empty screen: the game's own program isn't run yet. The plan is
-in [PLAN.md](PLAN.md).
+The game's
+own program runs in the x86 interpreter, from a tool for now, through
+the intro and the menus to Classic Battleship's board
+([systems/running.md](systems/running.md)); started from the launcher,
+the engine still shows an empty screen. The plan is in
+[PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -37,7 +40,7 @@ CD's `RESOURCE` folder the game won't be able to run from it.
 |---|---|
 | This page | The games, where the engine stands, how to use it |
 | `formats/` | A page per file format: [mgf.md](formats/mgf.md), the archives every data file is in |
-| `systems/` | A page per part of how the game behaves: [game-files.md](systems/game-files.md), the game's files and importing them |
+| `systems/` | A page per part of how the game behaves: [game-files.md](systems/game-files.md), the game's files and importing them; [running.md](systems/running.md), running the game's own program |
 | `research/` | Working notes: address maps, raw findings, notes on recordings |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -51,6 +54,7 @@ CD's `RESOURCE` folder the game won't be able to run from it.
 |---|---|
 | `surfacethunder.cpp` | The `MetaEngine` (name, detection, importing, making an `Engine`) and the `Engine` |
 | `formats/mgf.cpp` | Reading the MGF archives |
+| `host/game_process.cpp` | The game's program in the x86 interpreter: its drives, registry and stand-ins |
 | `detection.cpp` | Recognising the release, and finding and importing the game's parts: an install, the CD's cabinet and its `RESOURCE` folder |
 | `tools/` | `reluva-tool surfacethunder` commands (`reluva-tool help surfacethunder` lists them) |
 

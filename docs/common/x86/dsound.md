@@ -81,3 +81,5 @@ output is silent.
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`nfs`**: Need for Speed III uses the 3D model in its own DirectSound
   stand-in ([PLAN.md](../../engines/nfs/games/nfs3/PLAN.md)).
+- **`surfacethunder`**: Battleship: Surface Thunder's sound and its
+  movies' ([running.md](../../engines/surfacethunder/systems/running.md)).
