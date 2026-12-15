@@ -36,6 +36,32 @@ struct Step {
     int y = 0;
 };
 
+// A 16-bit stereo WAVE file's header, for `frames` frames at `rate`.
+void writeWavHeader(std::FILE *f, int rate, int64_t frames) {
+    auto put32 = [f](uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            std::fputc(int((v >> (8 * i)) & 0xff), f);
+    };
+    auto put16 = [f](uint16_t v) {
+        std::fputc(v & 0xff, f);
+        std::fputc(v >> 8, f);
+    };
+    const auto bytes = uint32_t(frames * 4);
+    std::fseek(f, 0, SEEK_SET);
+    std::fputs("RIFF", f);
+    put32(36 + bytes);
+    std::fputs("WAVEfmt ", f);
+    put32(16);
+    put16(1); // PCM
+    put16(2);
+    put32(uint32_t(rate));
+    put32(uint32_t(rate) * 4);
+    put16(4);
+    put16(16);
+    std::fputs("data", f);
+    put32(bytes);
+}
+
 void writeShot(const std::vector<uint32_t> &pixels, const std::string &file) {
     image::Image picture;
     picture.w = Player::kWidth;
@@ -60,14 +86,16 @@ void press(Player &player, uint32_t key, bool down) {
 
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr,
-                     "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-for seconds] "
-                     "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-type seconds text] "
-                     "[-key seconds return|escape|backspace]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-wav file] [-for seconds] "
+            "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] "
+            "[-key seconds return|escape|backspace]\n");
         return 2;
     }
     std::string saveDir;
     std::string logFile;
+    std::string wavFile;
     double seconds = 120;
     std::vector<Step> steps;
     for (int a = 3; a < argc; ++a) {
@@ -76,6 +104,8 @@ int cmdPlay(int argc, char **argv) {
             saveDir = argv[++a];
         } else if (arg == "-log" && a + 1 < argc) {
             logFile = argv[++a];
+        } else if (arg == "-wav" && a + 1 < argc) {
+            wavFile = argv[++a];
         } else if (arg == "-for" && a + 1 < argc) {
             seconds = std::atof(argv[++a]);
         } else if (arg == "-shot" && a + 2 < argc) {
@@ -89,6 +119,27 @@ int cmdPlay(int argc, char **argv) {
             steps.push_back({at, Step::Kind::kClick, {}, x, y});
             steps.push_back({at + 0.3, Step::Kind::kRelease, {}, x, y});
             a += 3;
+        } else if (arg == "-drag" && a + 5 < argc) {
+            // Pressed, carried across over a second and a half, and held on
+            // the target a second, stirring, before it's let go: slowly, as a
+            // hand would, for a game drawing about 12 frames a second here.
+            const double at = std::atof(argv[a + 1]);
+            const int x1 = std::atoi(argv[a + 2]);
+            const int y1 = std::atoi(argv[a + 3]);
+            const int x2 = std::atoi(argv[a + 4]);
+            const int y2 = std::atoi(argv[a + 5]);
+            steps.push_back({at, Step::Kind::kClick, {}, x1, y1});
+            constexpr int kSteps = 15;
+            for (int i = 1; i <= kSteps; ++i)
+                steps.push_back({at + 0.3 + 0.1 * i,
+                                 Step::Kind::kMove,
+                                 {},
+                                 x1 + (x2 - x1) * i / kSteps,
+                                 y1 + (y2 - y1) * i / kSteps});
+            for (int i = 1; i <= 5; ++i)
+                steps.push_back({at + 1.8 + 0.2 * i, Step::Kind::kMove, {}, x2 + i % 2 * 2, y2});
+            steps.push_back({at + 3.0, Step::Kind::kRelease, {}, x2, y2});
+            a += 5;
         } else if (arg == "-move" && a + 3 < argc) {
             steps.push_back(
                 {std::atof(argv[a + 1]), Step::Kind::kMove, {}, std::atoi(argv[a + 2]), std::atoi(argv[a + 3])});
@@ -114,6 +165,18 @@ int cmdPlay(int argc, char **argv) {
     int loudest = 0; // in all
     int lately = 0;  // since the last step
     Player player(argv[2], saveDir, &mixer);
+    // -wav: the sound as mixed, its header written again with the length
+    // at the end.
+    std::FILE *wav = wavFile.empty() ? nullptr : std::fopen(wavFile.c_str(), "wb");
+    if (wav)
+        writeWavHeader(wav, kRate, 0);
+    auto endWav = [&] {
+        if (wav) {
+            writeWavHeader(wav, kRate, mixedFrames);
+            std::fclose(wav);
+            wav = nullptr;
+        }
+    };
     // -log: the files the program opens and the stand-ins it calls, a run
     // of the same one written once, with the seconds it began at.
     std::FILE *log = logFile.empty() ? nullptr : std::fopen(logFile.c_str(), "w");
@@ -143,6 +206,14 @@ int cmdPlay(int argc, char **argv) {
             mixed.resize(size_t(due) * 2);
             mixer.mix(mixed.data(), int(due));
             mixedFrames += due;
+            if (wav) {
+                std::fseek(wav, 0, SEEK_END);
+                // Little-endian, as WAVE files are, byte by byte.
+                for (int16_t v : mixed) {
+                    std::fputc(uint16_t(v) & 0xff, wav);
+                    std::fputc(uint16_t(v) >> 8, wav);
+                }
+            }
             for (int16_t v : mixed)
                 lately = std::max(lately, std::abs(int(v)));
             loudest = std::max(loudest, lately);
@@ -193,11 +264,13 @@ int cmdPlay(int argc, char **argv) {
         bool ended = false;
         std::string error;
         if (player.finished(ended, error)) {
+            endWav();
             std::printf("the game %s after %.1f s, %zu pictures, loudest sample %d%s%s\n", ended ? "exited" : "stopped",
                         now, frames, loudest, error.empty() ? "" : ": ", error.c_str());
             return error.empty() ? 0 : 1;
         }
         if (now >= seconds) {
+            endWav();
             std::printf("stopped after %.1f s, %zu pictures, loudest sample %d\n", now, frames, loudest);
             return 0;
         }
@@ -209,8 +282,8 @@ const reluva::tool::Commands kCommands(
     "scoobydoo",
     {
         {"play",
-         "<game folder> [-save folder] [-log file] [-for seconds] [-shot seconds file.tga] [-move seconds x y] "
-         "[-click seconds x y] [-type seconds text] [-key seconds return|escape|backspace]",
+         "<game folder> [-save folder] [-log file] [-wav file] [-for seconds] [-shot seconds file.tga] [-move seconds x y] "
+         "[-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] [-key seconds return|escape|backspace]",
          "play the game as the engine does, with no window: input at the times given, the picture saved "
          "when asked",
          cmdPlay},
