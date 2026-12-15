@@ -2,7 +2,12 @@
 # Written by `reluva-tests sparkal.engine --update`; review its diff before committing.
 detect.cd: 0
 import.plans: 1
-import.files: 8
-import.bytes: 82
+import.files: 9
+import.bytes: 33841
 import.game: Streets of SimCity (unknown release)
 detect.games: 1
+viewer.damaged: bcb5ecd5604c2b1c
+viewer.city: 1a8559068aa5415b
+viewer.buildings: 1a813e5b918366b4
+viewer.zones: 7f77c56e9513731b
+viewer.result: ok

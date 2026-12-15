@@ -9,16 +9,24 @@
 //
 //   reluva-tests sparkal.engine [--update]
 //
-// So far it imports a CD of its own and recognises what's imported: add
-// steps as the engine learns to read and run its games (see
-// tests/engines/idtech3/engine.cpp), then --update and review the record.
+// So far it imports a CD of its own, recognises what's imported, and
+// takes the data viewer through its cities: add steps as the engine
+// learns to read and run its games (see tests/engines/idtech3/engine.cpp),
+// then --update and review the record.
 
+#include "common/headless_system.h"
+#include "common/stream.h"
 #include "engines/registry.h"
+#include "engines/viewer_registry.h"
 
+#include "tests/engines/sparkal/support.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
 #include <fstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace reluva;
 
@@ -29,11 +37,79 @@ void touch(const std::filesystem::path &file) {
     std::ofstream(file) << file.filename().string();
 }
 
+// Each event given once the frame before it has been shown, its label
+// (if any) recording that frame's hash.
+class ScriptedSystem : public HeadlessSystem {
+public:
+    ScriptedSystem(test::Record &rec, std::vector<std::pair<std::string, Event>> script)
+        : _rec(rec), _script(std::move(script)) {}
+
+    void updateScreen(const Surface &s) override {
+        HeadlessSystem::updateScreen(s);
+        _screen = s;
+    }
+
+    bool pollEvent(Event &ev) override {
+        if (frames() == _lastFrame || _next >= _script.size())
+            return false;
+        _lastFrame = frames();
+        const auto &[label, scripted] = _script[_next++];
+        if (!label.empty())
+            _rec.add(label, test::Hash().bytes(_screen.pixels).hex());
+        ev = scripted;
+        return true;
+    }
+
+private:
+    test::Record &_rec;
+    std::vector<std::pair<std::string, Event>> _script;
+    size_t _next = 0;
+    int _lastFrame = 0; // the first event waits for the first frame
+    Surface _screen;
+};
+
+Event keyDown(uint32_t k) {
+    Event ev;
+    ev.type = EventType::kKeyDown;
+    ev.key = k;
+    return ev;
+}
+
+Event mouseAt(int x, int y) {
+    Event ev;
+    ev.type = EventType::kMouseMove;
+    ev.mouseX = x;
+    ev.mouseY = y;
+    return ev;
+}
+
+// The viewer on the imported game: its first city, which doesn't read;
+// the next, with its hill (row 3, column 5) under the mouse, in each
+// layer; Esc leaves.
+void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
+    const MetaViewer *viewer = findViewer("sparkal");
+    if (!viewer)
+        return test::fail("sparkal has no viewer");
+    ScriptedSystem sys(rec, {{"", mouseAt(376 + 5 * 5 + 2, 40 + 3 * 5 + 2)},
+                             {"viewer.damaged", keyDown(key::kDown)},
+                             {"viewer.city", keyDown('l')},
+                             {"viewer.buildings", keyDown('l')},
+                             {"viewer.zones", keyDown(key::kEscape)}});
+    GameTarget target;
+    target.engineId = "sparkal";
+    target.gameId = "streets";
+    target.path = dir;
+    const Error e = viewer->create(sys, target)->run();
+    rec.add("viewer.result", e ? "error: " + e.message : std::string("ok"));
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path cd = tmp / "cd";
     for (const char *name : {"SETUP.EXE", "exe/Streets.exe", "exe/SMACKW32.DLL", "GEO/SIM3D1.MAX", "GEO/SIM3D2.MAX",
-                             "GEO/SIM3D3.MAX", "SMK/intro.smk", "Cities/Tutorial.sc2", "SOUND/RADIO/jazz.wav"})
+                             "GEO/SIM3D3.MAX", "SMK/intro.smk", "Cities/Broken.sc2", "SOUND/RADIO/jazz.wav"})
         touch(cd / name);
+    if (!writeFile(cd / "Cities" / "Tutorial.sc2", sparkal::testdata::file(sparkal::testdata::city("Tutorial"))))
+        return test::fail("can't write the city");
     test::Record rec;
     const MetaEngine *engine = findEngine("sparkal");
     if (!engine)
@@ -50,6 +126,7 @@ void engineTest(const std::filesystem::path &tmp) {
     if (Error e = runImport(plans[0], dir, [](uint64_t, uint64_t) { return true; }))
         return test::fail("import: " + e.message);
     rec.add("detect.games", static_cast<int64_t>(engine->detect(dir).size()));
+    viewerTest(rec, dir);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/sparkal/data/engine-record.txt", "sparkal.engine",
               "tests/engines/sparkal/engine.cpp");
 }

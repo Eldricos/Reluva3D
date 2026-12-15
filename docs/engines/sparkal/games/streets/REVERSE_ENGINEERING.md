@@ -23,9 +23,10 @@ extended. The facts themselves are on their pages, each with its source.
 - **The readme** on the CD (`readme.txt`, "Last Minute Info: October
   21, 1997"): its command line options, and that the 3D engine is "a
   derivative of the SimCopter engine".
-- **Published write-ups** of the SimCity 2000 city format, once the
-  `.sc2` reader is written: as guides only, each fact checked against
-  the CD's cities.
+- **A published write-up** of SimCity 2000's city files, David Moews's
+  of 1995 ([formats/sc2.md](formats/sc2.md#sources-and-checks)): as a
+  guide only, no code from it or anyone's, and each fact checked
+  against the CD's cities where they can show it.
 
 ## Methods
 
@@ -35,6 +36,9 @@ extended. The facts themselves are on their pages, each with its source.
   opens and the names of its classes, which say how it's built; each
   string's address worked out from its place in the file and the
   program's section headers.
+- **The game's files read with scripts** of one's own (Python, not part
+  of Reluva) to try a layout on all of them at once, before the reader
+  is written: the cities' chunks and their sizes, unpacked, on all 54.
 - **Listings of the CD and an install,** every file's MD5 compared, to
   find which files the installer copies and where
   ([systems/game-files.md](systems/game-files.md#the-install-and-the-cd)).
@@ -44,8 +48,10 @@ extended. The facts themselves are on their pages, each with its source.
 `reluva-tool help sparkal` lists the engine's commands
 (`src/engines/sparkal/tools/`).
 
-<!-- A table: command, what it does. Research scripts that aren't part of
-Reluva go in tools/sparkal-re/, with a README. -->
+| Command | What it does |
+|---|---|
+| `reluva-tool sparkal files <game folder>` | Every file in a game's folder, with its size |
+| `reluva-tool sparkal city <file.sc2>` | A city's chunks, heights, water and labels; given a folder, every city in it, and whether each reads |
 
 ## Working files not included
 

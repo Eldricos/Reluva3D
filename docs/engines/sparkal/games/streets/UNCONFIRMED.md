@@ -21,6 +21,9 @@ None yet.
   gives it one folder holding both, which it's to be told is its
   install and its CD. Settled by logging its calls when it runs
   ([systems/game-files.md](systems/game-files.md#where-the-game-looks)).
+- **The cities' maps of traffic, crime and the rest** are a byte for
+  each 2 by 2 or 4 by 4 tiles, by their sizes: Reluva reads none of them
+  yet ([formats/sc2.md](formats/sc2.md#the-chunks)).
 - **The CD is a reissue with the first release's program:** its readme
   is the "Classic" one; the program's version is 1.0
   ([systems/game-files.md](systems/game-files.md#telling-releases-apart)).

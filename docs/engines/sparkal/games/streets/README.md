@@ -18,8 +18,9 @@ SimCity 2000: races, missions, five careers, and network play.
 It recognises the English 1.0 release, and other releases by their
 files' names, and imports the game from its CD, or the CD and an
 install, into one folder
-([systems/game-files.md](systems/game-files.md)). Nothing runs yet: the
-game shows an empty screen. The plan is in [PLAN.md](PLAN.md).
+([systems/game-files.md](systems/game-files.md)). It reads the cities,
+SimCity 2000's own files ([formats/sc2.md](formats/sc2.md)), which the
+data viewer draws. Nothing runs yet: the game shows an empty screen. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -30,13 +31,21 @@ CD, and the install's own files (the player's careers, their cities)
 are kept. *Add Game...* recognises only a folder with the CD's data
 beside the program, as an import leaves it. Not playable yet.
 
+**The data viewer:** `reluva-viewer` with the game; Tab goes from page
+to page.
+
+- **The cities,** each drawn from above, a square a tile: the ground by
+  its height and water; L shows what's built, then the zones. Up/Down
+  pick a city (PageUp/PageDown by 10, Home/End); the tile under the
+  mouse is said below the map.
+
 ## This folder
 
 | Page | What's in it |
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| `formats/` | The game's own files, a page each |
+| [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities) |
 | [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
