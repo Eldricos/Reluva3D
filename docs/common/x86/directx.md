@@ -116,6 +116,10 @@ headers' (`directx/interfaces.cpp`).
     buffer of changes (`DIPROP_BUFFERSIZE`, `GetDeviceData`).
   - A key is its scan code, an extended key's with 0x80 (the up arrow,
     0x48 extended, is `DIK_UP`, 0xc8), as DirectInput numbers them.
+  - `SetEventNotification`'s event is set when an acquired device's state
+    changes: a key, a button or a move. Without host threads it's a
+    tracked event (`Win32Process::trackEvent`), so a wait finds it set
+    only then.
   - `DirectInput::mouseHeld` tells the engine when the program has the
     mouse acquired exclusively: it reads the mouse's movement then, and
     Windows' pointer is hidden, so the engine holds the mouse in its

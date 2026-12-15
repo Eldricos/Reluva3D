@@ -11,7 +11,7 @@ the same libraries *(guessed)*, so each game's pages are in `games/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Wheel of Fortune 2003](games/wof2003/README.md) | `wof2003` | Infogrames, 2002 | Windows | English CD, imported | Recognised and imported; its files shown in the data viewer; its program runs to the main menu, not yet played |
+| [Wheel of Fortune 2003](games/wof2003/README.md) | `wof2003` | Infogrames, 2002 | Windows | English CD, imported | Recognised and imported; its files shown in the data viewer; its program runs into a game, not yet played |
 
 A page goes in a game's folder when it was worked out from that game, and
 moves up to this folder once another game is found to share it. So far
@@ -22,8 +22,10 @@ everything was read from Wheel of Fortune 2003.
 Wheel of Fortune 2003's English CD is recognised and imported, and its
 files are read: the data viewer shows its pictures, sprites, sounds,
 movies and puzzles. Its own program runs in the x86 emulator, with no
-window, through its intro movies to the main menu
-([hosting.md](games/wof2003/systems/hosting.md)); it isn't played yet,
+window, through its intro movies to the main menu, and given clicks
+and keys through a game's set-up to the first puzzle, with its sound
+and fonts ([hosting.md](games/wof2003/systems/hosting.md)); it isn't
+played yet,
 so the engine shows the data viewer. The plan is the
 game's [PLAN.md](games/wof2003/PLAN.md).
 

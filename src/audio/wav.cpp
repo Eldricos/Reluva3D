@@ -3,6 +3,8 @@
 
 #include "audio/wav.h"
 
+#include "audio/gsm610.h"
+
 #include <algorithm>
 #include <cstring>
 #include <string>
@@ -131,6 +133,17 @@ Error decodeWav(const std::vector<uint8_t> &d, Sound &out) {
         out.sourceBits = 8;
         for (size_t i = 0; i < dataSize; ++i)
             out.samples.push_back(int16_t((int(d[data + i]) - 128) << 8));
+    } else if (out.format == 0x31 && out.channels == 1 && blockAlign == Gsm610Decoder::kMsBlockBytes) {
+        // GSM 6.10's samples come whole blocks at a time; the fact chunk
+        // says how many of the last are the sound's.
+        Gsm610Decoder gsm;
+        for (size_t at = 0; at + blockAlign <= dataSize; at += blockAlign) {
+            const size_t first = out.samples.size();
+            out.samples.resize(first + Gsm610Decoder::kMsBlockSamples);
+            gsm.decodeMsBlock(d.data() + data + at, out.samples.data() + first);
+        }
+        if (factFrames && factFrames < out.samples.size())
+            out.samples.resize(factFrames);
     } else if (out.format == 0x11 && bits == 4) {
         if (Error err = decodeIma(d, data, dataSize, out.channels, blockAlign, factFrames, out.samples))
             return err;

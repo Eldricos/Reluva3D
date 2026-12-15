@@ -4,14 +4,17 @@
 
 ## Overview
 
-The plan's spike ([PLAN.md](../PLAN.md), Phase 4): the game's own
-program, as it shipped, run in Reluva's x86 emulator
+The plan's spike ([PLAN.md](../PLAN.md), Phases 4 and 5): the game's
+own program, as it shipped, run in Reluva's x86 emulator
 ([docs/common/x86/](../../../../../common/x86/README.md)) on an import of
 the CD. It gets through its start-up and the CD's check, shows the
 copyright screen, plays its two intro movies (Infogrames', then Artech
-Studios') and draws the main menu, at the game's own speed. Nothing is
-played yet: there's no window, no input and no sound out
-([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+Studios') and draws the main menu, at the game's own speed, with its
+music. Given clicks and keys by the run tool, it goes on through a
+Normal Game's set-up (how many players, the game's length, a player's
+name, the place) to the show's opening, Vanna White, and the first
+puzzle's board, with her voice. There's no window yet, so no one plays
+it ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 
 ## How it works
 
@@ -44,11 +47,17 @@ GSM 6.10 voice.
    program (`0x44fad0`), and with none, its own folder.
 2. It makes its window, DirectInput's keyboard and mouse, and a thread
    that waits on DirectInput's event.
-3. It adds four fonts from the Windows folder with `AddFontResourceA`
-   (`arial.ttf`, `impact.TTF`, `lcdd.TTF`, `bnkgothm.TTF`) and looks for
-   their faces with `EnumFontFamiliesA`, keeping the font it asked for
-   when a face isn't listed (`0x444600`). Its installer puts none of them
-   there ([game-files.md](game-files.md)).
+3. It adds its fonts with `AddFontResourceA`: each from the Windows
+   folder's `fonts\`, else from its own folder (`0x444484` to `0x44450b`),
+   and without either goes on with no face for it. It looks for the
+   faces with `EnumFontFamiliesA`, whose callback only copies a listed
+   `LOGFONT` of the face it wants (`0x444600`); its own already names
+   the face, at 400 weight, `OUT_TT_PRECIS` and `NONANTIALIASED_QUALITY`
+   (`0x4446a0`). To the puzzle board it adds `arial.ttf` (three times)
+   and `vgasys.fon`; it names `impact.TTF`, `lcdd.TTF` and `bnkgothm.TTF`
+   too, not yet asked for in a run. Its installer puts none of them in
+   Windows' folder ([game-files.md](game-files.md)): Arial came with
+   Windows.
 4. It looks, from C: to Z:, for a CD-ROM drive (`GetDriveTypeA` 5)
    whose volume label is `WHEEL3` (`0x40d050`), and takes its `DATA\`
    and `VIDEO\` folders from there. Without one it asks for the CD ("You
@@ -62,6 +71,26 @@ GSM 6.10 voice.
    Normal Game, Solo Game, Tournament, Career Statistics, Contestant
    Exam, with Options, Help and Exit.
 
+### The mouse and the keyboard
+
+The input thread waits on the event DirectInput's mouse sets when it
+changes (`SetEventNotification`), then reads the mouse's state
+(`GetDeviceState`, `0x44f7a0`): relative axes (`DIPROP_AXISMODE` 1,
+`0x44f612`). It keeps its own pointer from the movements, held between
+0 and the screen's size (`0x44f892` to `0x44f8ec`), on an 800 by 600
+screen, and makes Windows' button messages from the buttons' state
+before and after (`0x201`, `0x202` for the left). So the pointer is
+where the movements have taken it, not where Windows' is, and a press
+let go before the thread reads the state isn't seen.
+
+### Its sounds
+
+Its music and effects are WAVs in `menus.dat` and `wheel.dat`, played
+through DirectSound. Vanna's lines, `Vanna.dat`'s GSM 6.10 WAVs, go
+through the audio compression manager (`acmStreamOpen`, `0x44761d`) to
+16-bit PCM: by the first puzzle's board a run opens three streams and
+converts 1,651 blocks of 320 samples.
+
 ## In Reluva
 
 - **The process:** `src/engines/artech/host/game_process.cpp`
@@ -71,22 +100,37 @@ GSM 6.10 voice.
   the import. Its threads are host threads; DirectX, DirectInput and
   DirectSound are the shared stand-ins.
 - **`reluva-tool artech run <game folder> <save folder> [-seconds N]
-  [-frames <folder>] [-calls N]`** runs it with no window: for N seconds
-  (30 if not given), saving a frame a second as PNGs, then says how many
-  instructions ran, how many frames were shown, the last N calls to
-  stand-ins (repeats of one of the last four counted, not listed), and
-  why it stopped: the first function nothing stands in for, by name.
+  [-frames <folder>] [-calls N] [-sound <file.wav>] [-click <seconds> <x>
+  <y>]... [-key <seconds> <key>]...`** runs it with no window: for N
+  seconds (30 if not given), saving a frame a second as PNGs named by the
+  second, then says how many instructions ran, how many frames were
+  shown, the last N calls to stand-ins (repeats of one of the last four
+  counted, not listed), and why it stopped: the first function nothing
+  stands in for, by name. `-sound` writes what DirectSound played, at
+  22,050 Hz in stereo. `-click` clicks the left button at a point of the
+  800 by 600 screen so many seconds in: the mouse moves far up and left
+  first, so the game's pointer is in the corner, then to the point,
+  with the button held 0.15 seconds. `-key` presses a key (`escape`,
+  `enter`, `space`, `left`, `right`, `up`, `down`, a letter or a digit)
+  for as long.
 - **What the shared stand-ins gained for it:** INI files
   (`win32_profile.cpp`), GDI's regions (`win32_region.cpp`), `mmio`
   (`win32_mmio.cpp`), Video for Windows' codecs on Reluva's Indeo 5
-  decoder (`win32_vfw.cpp`), fonts by `LOGFONT`, rectangles,
-  `PulseEvent` as Windows has it between three threads or more, DirectX
-  6's interfaces, and a clipper's clip list
+  decoder (`win32_vfw.cpp`), the audio compression manager's GSM 6.10
+  streams on Reluva's decoder (`win32_acm.cpp`,
+  [gsm610.md](../../../../../common/audio/gsm610.md)), TrueType fonts
+  a program adds (`win32_fonts.cpp`), rectangles, `PulseEvent` as
+  Windows has it between three threads or more, DirectInput's event
+  notification, DirectX 6's interfaces, and a clipper's clip list
   ([windows.md](../../../../../common/x86/windows.md),
   [directx.md](../../../../../common/x86/directx.md)).
-- **Not yet:** `acmStreamOpen` answers as Windows does with no codec for
-  the format, so Vanna's voice isn't heard; the fonts' files aren't read
-  and text is in Reluva's built-in font. Both are for Phase 5.
+- **Its fonts:** Arial is this computer's, as Windows' was the game's:
+  Windows' own, the same file from macOS or Linux's core fonts, else
+  Liberation Sans, made to its measurements. The players' names and the
+  scores are drawn in it. Impact, LCDD and Bank Gothic are found the
+  same way, or in the game's folder's `fonts\`, if someone has them;
+  without them their text is in Reluva's built-in font. `vgasys.fon`,
+  a bitmap font, isn't read.
 
 ## Sources and checks
 
@@ -96,12 +140,18 @@ GSM 6.10 voice.
   documentation of the Windows and DirectX functions.
 - **How it was checked:** the frames a 60-second run saved, looked at:
   the copyright screen at 1 second, the intros' frames, and the main
-  menu from 14 seconds, as the movies' 13 seconds put it. The shared
-  stand-ins have tests: `common.unit.windows_media` and
-  `common.unit.indeo`.
+  menu from 14 seconds, as the movies' 13 seconds put it. A 130-second
+  run given clicks and keys, its frames looked at: the players' count,
+  the game's length, "tom" typed into Player 1's name in Arial, Hawaii,
+  the opening movie, Vanna, and the board with "SHOW BIZ". Its sound
+  written with `-sound`: the music, and sound all through the opening.
+  Her voice in it, by ear, isn't checked yet. When the menu shows varies
+  with the computer's load: from 14 to 30 seconds in. The shared
+  stand-ins have tests: `common.unit.windows_media`,
+  `common.unit.gsm610`, `common.unit.windows` and `common.unit.indeo`.
 
 ## Open questions
 
 - What Indeo's message 0x5001 asks of the codec: its block's fields.
-- Whether the game's text is drawn with GDI or its own fonts: what its
-  `CreateFontIndirectA` fonts are for.
+- Which text is in Impact, LCDD and Bank Gothic, and when the game adds
+  them: no run has yet.

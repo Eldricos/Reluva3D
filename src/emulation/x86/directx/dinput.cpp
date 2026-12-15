@@ -120,6 +120,7 @@ public:
     bool mouse = false;
     bool acquired = false;
     bool exclusive = false; // DISCL_EXCLUSIVE
+    uint32_t notify = 0;    // SetEventNotification's event; 0 for none
     bool counted = false;   // in State::miceHeld
     // The data format: each object's place in the program's data.
     struct Object {
@@ -158,6 +159,8 @@ public:
     void hear(const Win32Process::RawInput &r) {
         using Kind = Win32Process::RawInput::Kind;
         if (mouse) {
+            if (r.kind != Kind::kMotion && r.kind != Kind::kWheel && r.kind != Kind::kButton)
+                return;
             if (r.kind == Kind::kMotion) {
                 change(Object::Kind::kAxis, 0, r.a);
                 change(Object::Kind::kAxis, 1, r.b);
@@ -173,7 +176,13 @@ public:
             const int code = (r.a & 0x7f) | (r.a & 0x100 ? 0x80 : 0);
             keys[code] = r.b != 0;
             record(Object::Kind::kKey, code, r.b ? 0x80 : 0);
+        } else {
+            return;
         }
+        // SetEventNotification's event: set when an acquired device's
+        // state changes.
+        if (acquired && notify)
+            s->process.setEvent(notify);
     }
     // Counts the mouse as held by the program while it's acquired exclusively.
     void held() {
@@ -301,7 +310,13 @@ public:
             held();
             return kOk;
         }
-        if (m == "SetEventNotification" || m == "Initialize")
+        if (m == "SetEventNotification") {
+            notify = c.arg(1);
+            if (notify)
+                s->process.trackEvent(notify);
+            return kOk;
+        }
+        if (m == "Initialize")
             return kOk;
         if (m == "Acquire") {
             acquired = true;

@@ -31,7 +31,7 @@ Not yet.
 The game itself: its program runs only by hand, with
 `reluva-tool artech run` (below), and isn't played yet. The shared
 stand-ins it needed have their own tests (`common.unit.windows_media`,
-`common.unit.indeo`). The readers on the game's own files, which the
+`common.unit.gsm610`, `common.unit.windows`, `common.unit.indeo`). The readers on the game's own files, which the
 tests can't hold: checked by hand with `reluva-tool artech` (below).
 
 ## A playthrough by hand
@@ -61,7 +61,20 @@ reluva-tool artech run <game> <save folder> -seconds 60 -frames <frames folder> 
 It should run the 60 seconds without stopping, and the frames show the
 copyright screen, then the Infogrames and Artech Studios movies, then
 the main menu from about 14 seconds: Normal Game, Solo Game,
-Tournament, Career Statistics, Contestant Exam.
+Tournament, Career Statistics, Contestant Exam. How soon depends on the
+computer's load (up to 30 seconds), so the times below may need moving.
+
+Into a game, with its sound:
+
+```bash
+reluva-tool artech run <game> <save folder> -seconds 130 -frames <frames folder> -sound <file.wav> -click 32 400 230 -click 42 232 337 -click 52 400 430 -key 62 t -key 63 o -key 64 m -key 66 enter -click 74 400 430
+```
+
+Normal Game, one player, the standard 15-minute game, "tom" as Player
+1's name (drawn in Arial, or Liberation Sans), Hawaii; then the frames
+should show the opening movie, Vanna, and the first puzzle's board with
+its category and the player's name. The sound file should have the
+menu's music and sound through the opening; her voice, listened for.
 
 ### The game
 
@@ -87,3 +100,4 @@ Each against a recording of the original, once the game runs:
 | December 2026 | English CD | Linux | `reluva-tests artech` passes; `reluva-tool import` of a copy of the CD: 233 files, recognised as the English release, the program byte for byte the installed one; the install recognised as it too |
 | December 2026 | English CD, imported | Linux | The readers, as above: 14,964 archive entries, 7,084 sprites, 2,999 puzzles; the 225 movies' 20,023 frames decoded the same as FFmpeg's, byte for byte; the viewer's pages looked at |
 | December 2026 | English CD, imported | Linux | `reluva-tool artech run` for 60 seconds: the copyright screen, the two intro movies and the main menu in its frames, the menu at 14 seconds; `reluva-tests` passes |
+| December 2026 | English CD, imported | Linux | `reluva-tool artech run` into a game, as above: its set-up, the name in Liberation Sans, the opening, Vanna and the board in its frames; music and sound in its sound file, not listened to; every GSM sound of `Vanna.dat` decoded as libgsm does; `reluva-tests` passes |

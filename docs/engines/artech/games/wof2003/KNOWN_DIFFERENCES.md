@@ -18,11 +18,13 @@ None yet.
 
 ## Not yet as the original
 
-- **No voice for Vanna:** her GSM 6.10 sounds need the audio codecs,
-  which the emulator answers it hasn't yet, so the game goes on without
-  them ([hosting.md](systems/hosting.md#in-reluva)).
-- **Text in Reluva's font:** the fonts the game asks for aren't read;
-  what it draws through GDI is in Reluva's built-in font.
+- **No window and no player:** the game runs only in
+  `reluva-tool artech run`, given its clicks and keys ahead of time
+  ([hosting.md](systems/hosting.md#in-reluva)); Phase 6 plays it.
+- **Text in fonts this computer has:** Arial is the computer's own, or
+  Liberation Sans of the same measurements; Impact, LCDD and Bank Gothic
+  only if someone has them, else in Reluva's built-in font, as is
+  `vgasys.fon`'s text ([hosting.md](systems/hosting.md#in-reluva)).
 
 ## Additions outside the game
 

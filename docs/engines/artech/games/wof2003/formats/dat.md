@@ -92,7 +92,8 @@ engine's, for its other games.
 `artech::DatArchive` reads an archive's table and unpacks its entries
 from the file when asked for; `parseDatHeader` and `unpackDatEntry` do
 the same on bytes. The data viewer lists the pictures and sounds of
-every archive in `Data`. `reluva-tool artech dat-list` prints an
+every archive in `Data`, and plays the sounds, Vanna's GSM 6.10 among
+them ([gsm610.md](../../../../../common/audio/gsm610.md)). `reluva-tool artech dat-list` prints an
 archive's table; `reluva-tool artech dat-extract` writes its entries to
 files, the sprites as PNGs.
 

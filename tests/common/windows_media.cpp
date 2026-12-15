@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Windows stand-ins Wheel of Fortune 2003 first needed: INI files, GDI's
-// regions, WINMM's mmio files, PulseEvent between threads, and DirectX 6's
-// IDirect3D3 and IDirect3DDevice3, with a DirectDraw clipper's clip list.
+// Windows stand-ins Wheel of Fortune 2003 needed: INI files, GDI's regions
+// and TrueType fonts, WINMM's mmio files, MSACM32's GSM 6.10 streams,
+// PulseEvent between threads, and DirectX 6's IDirect3D3 and
+// IDirect3DDevice3, with a DirectDraw clipper's clip list.
 //
 //   reluva-tests common.unit.windows_media
 
@@ -292,6 +293,162 @@ void testDirect3D6() {
     CHECK(call(clipper, 3, {0, list, size}) == 0x8876019a); // DDERR_REGIONTOOSMALL
 }
 
+// GSM 6.10 to PCM through MSACM32, on two blocks of made-up bytes: what
+// the decoder makes of them (tests/common/gsm610.cpp has its values).
+void testAudioCodec() {
+    Host h("reluva_win32_acm");
+    const char *a = "MSACM32.dll";
+    const auto format = [&](uint16_t tag, uint16_t blockAlign, uint16_t bits) {
+        const uint32_t at = h.process.memory().alloc(20);
+        std::memset(h.cpu.memory().data() + at, 0, 20);
+        h.cpu.write16(at, tag);
+        h.cpu.write16(at + 2, 1);
+        h.cpu.write32(at + 4, 8000);
+        h.cpu.write16(at + 12, blockAlign);
+        h.cpu.write16(at + 14, bits);
+        return at;
+    };
+    const uint32_t gsm = format(0x31, 65, 0);
+    const uint32_t pcm = format(1, 2, 16);
+    const uint32_t handle = h.process.memory().alloc(4);
+    CHECK(h.call(a, "acmStreamOpen", {0, 0, gsm, pcm, 0, 0, 0, 1}) == 0);                    // ACM_STREAMOPENF_QUERY
+    CHECK(h.call(a, "acmStreamOpen", {handle, 0, gsm, format(1, 2, 8), 0, 0, 0, 0}) == 512); // ACMERR_NOTPOSSIBLE
+    CHECK(h.call(a, "acmStreamOpen", {handle, 0, gsm, pcm, 0, 0, 0, 0}) == 0);
+    const uint32_t stream = h.cpu.read32(handle);
+    const uint32_t size = h.process.memory().alloc(4);
+    CHECK(h.call(a, "acmStreamSize", {stream, 130, size, 0}) == 0 && h.cpu.read32(size) == 1280);
+    CHECK(h.call(a, "acmStreamSize", {stream, 1280, size, 1}) == 0 && h.cpu.read32(size) == 130);
+    // Two blocks and a part, into room for two.
+    const uint32_t from = h.process.memory().alloc(140);
+    uint32_t x = 12345;
+    for (uint32_t i = 0; i < 140; ++i) {
+        x = x * 1103515245u + 12345u;
+        h.cpu.write8(from + i, uint8_t(x >> 16));
+    }
+    const uint32_t to = h.process.memory().alloc(1280);
+    const uint32_t header = h.process.memory().alloc(84);
+    std::memset(h.cpu.memory().data() + header, 0, 84);
+    h.cpu.write32(header, 84);
+    h.cpu.write32(header + 12, from);
+    h.cpu.write32(header + 16, 140);
+    h.cpu.write32(header + 28, to);
+    h.cpu.write32(header + 32, 1280);
+    CHECK(h.call(a, "acmStreamConvert", {stream, header, 0}) == 514); // ACMERR_UNPREPARED
+    CHECK(h.call(a, "acmStreamPrepareHeader", {stream, header, 0}) == 0);
+    CHECK(h.call(a, "acmStreamConvert", {stream, header, 0x10}) == 0); // ACM_STREAMCONVERTF_START
+    CHECK(h.cpu.read32(header + 20) == 130 && h.cpu.read32(header + 36) == 1280);
+    CHECK((h.cpu.read32(header + 4) & 0x30000) == 0x30000); // done, prepared
+    CHECK(int16_t(h.cpu.read16(to + 2 * 160)) == 20000 && int16_t(h.cpu.read16(to + 2 * 321)) == -26336);
+    CHECK(h.call(a, "acmStreamUnprepareHeader", {stream, header, 0}) == 0);
+    CHECK(h.call(a, "acmStreamClose", {stream, 0}) == 0 && h.call(a, "acmStreamClose", {stream, 0}) == 5);
+}
+
+void put16(std::vector<uint8_t> &v, uint32_t x) {
+    v.push_back(uint8_t(x >> 8));
+    v.push_back(uint8_t(x));
+}
+
+// A TrueType font of one empty glyph, half an em wide, that every
+// character maps to: 1024 units to the em, ascent 800, descent 224, and
+// the family name `family`.
+std::vector<uint8_t> blankFont(const std::string &family) {
+    std::vector<std::pair<std::string, std::vector<uint8_t>>> tables;
+    std::vector<uint8_t> cmap;
+    for (uint32_t v : {0u, 1u, 3u, 1u, 0u, 12u}) // version, a table: Windows, Unicode BMP, at 12
+        put16(cmap, v);
+    // Format 4, one segment: 0xffff to glyph 0.
+    for (uint32_t v : {4u, 24u, 0u, 2u, 2u, 0u, 0u, 0xffffu, 0u, 0xffffu, 1u, 0u})
+        put16(cmap, v);
+    tables.push_back({"cmap", cmap});
+    std::vector<uint8_t> glyf(2, 0);
+    tables.push_back({"glyf", glyf});
+    std::vector<uint8_t> head(54, 0);
+    head[18] = 1024 >> 8;
+    tables.push_back({"head", head});
+    std::vector<uint8_t> hhea(36, 0);
+    hhea[4] = 800 >> 8;
+    hhea[5] = 800 & 255;
+    hhea[6] = uint8_t(-224 >> 8);
+    hhea[7] = uint8_t(-224 & 255);
+    hhea[35] = 1;
+    tables.push_back({"hhea", hhea});
+    std::vector<uint8_t> hmtx;
+    put16(hmtx, 512);
+    put16(hmtx, 0);
+    tables.push_back({"hmtx", hmtx});
+    std::vector<uint8_t> loca;
+    put16(loca, 0);
+    put16(loca, 0);
+    tables.push_back({"loca", loca});
+    std::vector<uint8_t> maxp;
+    for (uint32_t v : {0u, 0x5000u, 1u})
+        put16(maxp, v);
+    tables.push_back({"maxp", maxp});
+    std::vector<uint8_t> name;
+    for (uint32_t v : {0u, 1u, 18u, 3u, 1u, 0x409u, 1u, uint32_t(2 * family.size()), 0u})
+        put16(name, v);
+    for (char ch : family)
+        put16(name, uint8_t(ch));
+    tables.push_back({"name", name});
+    std::vector<uint8_t> font;
+    for (uint32_t v : {1u, 0u, uint32_t(tables.size()), 0u, 0u, 0u})
+        put16(font, v);
+    size_t offset = 12 + 16 * tables.size();
+    std::vector<uint8_t> body;
+    for (const auto &[tag, data] : tables) {
+        font.insert(font.end(), tag.begin(), tag.end());
+        for (uint32_t v : {0u, 0u, uint32_t(offset + body.size()) >> 16, uint32_t(offset + body.size()) & 0xffff, 0u,
+                           uint32_t(data.size())})
+            put16(font, v);
+        body.insert(body.end(), data.begin(), data.end());
+        while (body.size() % 4)
+            body.push_back(0);
+    }
+    font.insert(font.end(), body.begin(), body.end());
+    return font;
+}
+
+void testFonts() {
+    Host h("reluva_win32_fonts");
+    const auto write = [](const stdfs::path &p, const std::vector<uint8_t> &bytes) {
+        stdfs::create_directories(p.parent_path());
+        std::ofstream(p, std::ios::binary)
+            .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    };
+    write(h.root / "game" / "fonts" / "own.ttf", blankFont("Own Face"));
+    write(h.root / "game" / "fonts" / "bad.ttf", {1, 2, 3});
+    write(h.root / "computer" / "deeper" / "Theirs.TTF", blankFont("Their Face"));
+    h.process.fontFolders = {h.root / "computer"};
+    const char *g = "GDI32.dll";
+    CHECK(h.call(g, "AddFontResourceA", {h.text("C:\\fonts\\own.ttf")}) == 1);
+    CHECK(h.call(g, "AddFontResourceA", {h.text("C:\\fonts\\bad.ttf")}) == 0);
+    CHECK(h.call(g, "AddFontResourceA", {h.text("C:\\fonts\\none.ttf")}) == 0);
+    // Windows' own fonts are this computer's, found by name in any case.
+    CHECK(h.call(g, "AddFontResourceA", {h.text("C:\\WINDOWS\\Fonts\\theirs.ttf")}) == 1);
+    CHECK(h.call(g, "AddFontResourceA", {h.text("C:\\Other\\theirs.ttf")}) == 0);
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    const uint32_t logFont = h.process.memory().alloc(60);
+    const auto font = [&](int32_t height, const char *face) {
+        std::memset(h.cpu.memory().data() + logFont, 0, 60);
+        h.cpu.write32(logFont, uint32_t(height));
+        h.cpu.writeString(logFont + 28, face, 32);
+        return h.call(g, "CreateFontIndirectA", {logFont});
+    };
+    const uint32_t text = h.text("abc");
+    const uint32_t size = h.process.memory().alloc(8);
+    // A character height of 16 pixels is an em of 16: half an em is 8.
+    h.call(g, "SelectObject", {dc, font(-16, "own face")});
+    CHECK(h.call(g, "GetTextExtentPoint32A", {dc, text, 3, size}) == 1);
+    CHECK(h.cpu.read32(size) == 24 && h.cpu.read32(size + 4) == 16);
+    // A cell height of 32: the ascent and descent make an em.
+    h.call(g, "SelectObject", {dc, font(32, "Their Face")});
+    CHECK(h.call(g, "GetTextExtentPoint32A", {dc, text, 3, size}) == 1);
+    CHECK(h.cpu.read32(size) == 48 && h.cpu.read32(size + 4) == 32);
+    // A face not added is in the built-in font: not the TrueType widths.
+    h.call(g, "SelectObject", {dc, font(32, "Elsewhere")});
+    CHECK(h.call(g, "GetTextExtentPoint32A", {dc, text, 3, size}) == 1 && h.cpu.read32(size) != 48);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.windows_media",
@@ -299,6 +456,8 @@ static const reluva::test::Suite kSuite("common.unit.windows_media",
                                             {"INI files", [](const stdfs::path &) { testProfiles(); }},
                                             {"regions", [](const stdfs::path &) { testRegions(); }},
                                             {"mmio", [](const stdfs::path &) { testMmio(); }},
+                                            {"audio codecs", [](const stdfs::path &) { testAudioCodec(); }},
+                                            {"TrueType fonts", [](const stdfs::path &) { testFonts(); }},
                                             {"PulseEvent", [](const stdfs::path &) { testPulseEvent(); }},
                                             {"Direct3D 6", [](const stdfs::path &) { testDirect3D6(); }},
                                         });

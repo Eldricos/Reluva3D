@@ -12,20 +12,22 @@ x86 emulator.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English CD (Windows), imported, or an install from it; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; its files read and shown in the data viewer; its program runs to the main menu with `reluva-tool artech run`, not yet played |
+| English CD (Windows), imported, or an install from it; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; its files read and shown in the data viewer; its program runs through a game's set-up to the first puzzle with `reluva-tool artech run`, not yet played |
 | Other releases | `Wheel3.exe`, `Data/wheel.dat` and `Data/menus.dat` by their names: "unknown release" | Not checked |
 
 ## Where it stands
 
-Phases 1 to 4 of [PLAN.md](PLAN.md): the English CD is recognised and
+Phases 1 to 5 of [PLAN.md](PLAN.md): the English CD is recognised and
 imported, its setup's InstallShield 6 cabinet read, into one folder the
 game can run from without the CD
 ([systems/game-files.md](systems/game-files.md)); its data archives,
 sprites and puzzles are read, and the data viewer shows them with its
 sounds and movies ([formats/](#this-folder)). Its own program runs in
 Reluva's x86 emulator, with no window, through its intro movies to the
-main menu ([systems/hosting.md](systems/hosting.md)); it isn't played
-yet, so the engine shows the data viewer.
+main menu, and given clicks and keys through a game's set-up to the
+first puzzle's board, with its music, Vanna's voice and its text in
+TrueType fonts ([systems/hosting.md](systems/hosting.md)); it isn't
+played yet, so the engine shows the data viewer.
 
 ## Using it
 

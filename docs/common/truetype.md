@@ -30,6 +30,10 @@ and the instruction set. Then:
   smoothed text is heavier than the share of each pixel the outline
   covers *(seen, not traced)*: below.
 
+A font also gives its family name (`Font::family`: its name table's
+name 1, Windows' Unicode entry first, then a Macintosh Roman one), by
+which a Windows program names it.
+
 The interpreter has the whole instruction set but for the variation
 instructions (GETVARIATION, GETDATA), which no font of the time has. It
 answers GETINFO as Windows' rasterizer of the time: version 35, drawing
@@ -92,3 +96,7 @@ IEEE 754 fixes to the bit (fused multiply-adds are off,
 
 - **`awe`**: both games' text: the dialogue, the interface, the menus
   ([../engines/awe/games/attwn/systems/interface.md](../engines/awe/games/attwn/systems/interface.md)).
+- **The Windows stand-ins**: text in a font a program adds with
+  `AddFontResourceA` ([x86/windows.md](x86/windows.md)), drawn without
+  smoothing; Wheel of Fortune 2003's Arial
+  ([hosting.md](../engines/artech/games/wof2003/systems/hosting.md)).

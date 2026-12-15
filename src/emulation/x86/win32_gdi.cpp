@@ -3,17 +3,20 @@
 
 // GDI32's device contexts, fonts and text, bitmaps, DIB sections, blits and
 // palettes, as Microsoft's API documentation describes them. Text is drawn
-// in Reluva's built-in bitmap font, scaled to the font's height: the shapes
-// aren't the font's. Bitmaps are of 8, 16, 24 or 32 bits; a window's device
+// in a TrueType font the program added (win32_fonts.cpp), and in any other
+// face in Reluva's built-in bitmap font, scaled to the font's height. Bitmaps are of 8, 16, 24 or 32 bits; a window's device
 // context draws nowhere, and reads as black.
 
 #include "emulation/x86/win32.h"
 
+#include "common/text.h"
 #include "graphics/font.h"
+#include "graphics/truetype.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -354,6 +357,7 @@ void Win32Process::addGdiStandIns() {
         const int32_t h = int32_t(c.arg(0));
         GdiFont f;
         f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
+        f.logHeight = h;
         f.weight = int(c.arg(4));
         f.face = c.arg(13) ? c.string(c.arg(13)) : std::string();
         const uint32_t handle = _nextGdiObject++;
@@ -370,17 +374,17 @@ void Win32Process::addGdiStandIns() {
         const auto h = int32_t(c.read32(font));
         GdiFont f;
         f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
+        f.logHeight = h;
         f.weight = int(c.read32(font + 16));
         f.face = c.string(font + 28);
         const uint32_t handle = _nextGdiObject++;
         _fonts[handle] = f;
         return handle;
     });
-    // AddFontResourceA(path): the number of fonts added. Text is drawn in
-    // the built-in font whatever the face, so the file isn't read, nor
-    // needed: a game whose fonts its installer put in the Windows folder
-    // goes on without them.
-    stdcall(g, "AddFontResourceA", 1, [](Cpu &) { return 1u; });
+    // AddFontResourceA(path): the number of fonts added, 0 if the file
+    // can't be read as TrueType; text in a face added is drawn in it, in
+    // any other in the built-in font.
+    stdcall(g, "AddFontResourceA", 1, [this](Cpu &c) { return uint32_t(addFontFile(c.string(c.arg(0)))); });
     stdcall(g, "RemoveFontResourceA", 1, [](Cpu &) { return 1u; });
     // EnumFontFamiliesA(dc, family, callback, value) lists no families: a
     // program then keeps the LOGFONT it would have taken from one.
@@ -446,11 +450,23 @@ void Win32Process::addGdiStandIns() {
         auto it = _fonts.find(dc.font);
         return scaleFor(it == _fonts.end() ? 16 : it->second.height);
     };
+    auto trueType = [this](const DeviceContext &dc) {
+        auto it = _fonts.find(dc.font);
+        return it == _fonts.end() ? std::pair<ttf::Font *, float>{nullptr, 0.0f} : trueTypeFont(it->second);
+    };
     // GetTextExtentPoint32A and GetTextExtentPointA(dc, text, count, SIZE*)
-    auto extent = [this, fontScale](Cpu &c) {
-        const int scale = fontScale(deviceContext(c.arg(0)));
-        if (!c.valid(c.arg(3), 8))
+    auto extent = [this, fontScale, trueType](Cpu &c) {
+        const DeviceContext &dc = deviceContext(c.arg(0));
+        if (!c.valid(c.arg(3), 8) || !c.valid(c.arg(1), std::min(c.arg(2), 4096u)))
             return 0u;
+        if (auto [font, pixels] = trueType(dc); font) {
+            const std::string text(reinterpret_cast<const char *>(c.memory().data() + c.arg(1)),
+                                   std::min(c.arg(2), 4096u));
+            c.write32(c.arg(3), uint32_t(font->width(text::windows1252ToUtf8(text), pixels)));
+            c.write32(c.arg(3) + 4, uint32_t(std::lround(pixels)));
+            return 1u;
+        }
+        const int scale = fontScale(dc);
         c.write32(c.arg(3), c.arg(2) * uint32_t(font::kAdvance * scale));
         c.write32(c.arg(3) + 4, uint32_t(font::kLineHeight * scale));
         return 1u;
@@ -459,20 +475,32 @@ void Win32Process::addGdiStandIns() {
     stdcall(g, "GetTextExtentPointA", 4, extent);
     // Text at (x, y) on a device context, within `clip` (left, top, right,
     // bottom): with the opaque background mode, on the background colour.
-    auto drawText = [this, fontScale](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
-                                      std::array<int, 4> clip) {
+    auto drawText = [this, fontScale, trueType](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text,
+                                                uint32_t count, std::array<int, 4> clip) {
         count = std::min(count, 4096u);
         if (!dc.target || !c.valid(text, count))
             return;
         const GdiBitmap &b = *dc.target;
         clip = {std::max(clip[0], 0), std::max(clip[1], 0), std::min(clip[2], b.width), std::min(clip[3], b.height)};
-        const int scale = fontScale(dc);
         std::string chars(count, '\0');
         std::memcpy(chars.data(), c.memory().data() + text, count);
         Surface glyphs;
-        glyphs.create(std::max(1, int(count) * font::kAdvance * scale), font::kLineHeight * scale,
-                      PixelFormat::kRGBA32);
-        font::drawText(glyphs, 0, 0, chars, {255, 255, 255}, scale);
+        if (auto [font, pixels] = trueType(dc); font) {
+            // Its edges' coverage taken at half: Windows of the time drew
+            // text without smoothing.
+            const std::string utf8 = text::windows1252ToUtf8(chars);
+            glyphs.create(std::max(1, font->width(utf8, pixels)), std::max(1, int(std::lround(pixels))),
+                          PixelFormat::kRGBA32);
+            font->draw(glyphs, 0, 0, utf8, pixels, {255, 255, 255});
+            for (int y = 0; y < glyphs.h; ++y)
+                for (int x = 0; x < glyphs.w; ++x)
+                    glyphs.row(y)[x * 4 + 3] = glyphs.row(y)[x * 4 + 3] >= 128 ? 255 : 0;
+        } else {
+            const int scale = fontScale(dc);
+            glyphs.create(std::max(1, int(count) * font::kAdvance * scale), font::kLineHeight * scale,
+                          PixelFormat::kRGBA32);
+            font::drawText(glyphs, 0, 0, chars, {255, 255, 255}, scale);
+        }
         const uint32_t ink = b.pixelOf(dc.textColor);
         const uint32_t paper = b.pixelOf(dc.backColor);
         const int bytes = b.bits / 8;

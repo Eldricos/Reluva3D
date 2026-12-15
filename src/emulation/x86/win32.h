@@ -22,6 +22,10 @@
 #include <thread>
 #include <vector>
 
+namespace reluva::ttf {
+class Font;
+}
+
 namespace reluva::x86 {
 
 /**
@@ -298,6 +302,15 @@ public:
      * or _chdir changes it).
      */
     std::string fullPath(const std::string &path) const;
+    /**
+     * Folders of this computer where a font the program adds from Windows'
+     * Fonts folder (AddFontResourceA) is looked for, by its file's name, in
+     * them and the folders under them: Windows', macOS's and Linux's own,
+     * to begin with.
+     */
+    std::vector<std::filesystem::path> fontFolders = systemFontFolders();
+    /** The folders where this computer keeps its fonts, those that exist. */
+    static std::vector<std::filesystem::path> systemFontFolders();
     /** The current folder, ending in a backslash; set, it is made full first. */
     ///@{
     std::string currentFolder() const { return _currentFolder; }
@@ -751,6 +764,7 @@ private:
     void addRegionStandIns();
     void addMmioStandIns();
     void addVideoCodecStandIns();
+    void addAudioCodecStandIns();
     void addSystemStandIns();
     void addResourceStandIns();
     uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
@@ -800,10 +814,20 @@ private:
         bool dibSection = false;
     };
     struct GdiFont {
-        int height = 16; // its cell's, in pixels
+        int height = 16;   // its cell's, in pixels
+        int logHeight = 0; // LOGFONT's: negative the characters', positive the cell's, 0 a default
         int weight = 400;
         std::string face;
     };
+    // AddFontResourceA's fonts, by face in lower case.
+    std::map<std::string, std::shared_ptr<ttf::Font>> _fontFaces;
+    // The fonts' files read, by their path on this computer.
+    std::map<std::filesystem::path, std::shared_ptr<ttf::Font>> _fontFiles;
+    // Reads a TrueType file the program adds; false if none can be read.
+    bool addFontFile(const std::string &windowsPath);
+    // The added TrueType font a GDI font's face names, and its size for
+    // ttf::Font; null to draw in the built-in font.
+    std::pair<ttf::Font *, float> trueTypeFont(const GdiFont &font) const;
     std::map<uint32_t, DeviceContext> _deviceContexts;
     std::map<uint32_t, GdiFont> _fonts;
     std::map<uint32_t, GdiBitmapObject> _bitmaps;

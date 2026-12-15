@@ -32,9 +32,9 @@ Each phase ends with something that runs, is tested and is committed.
    viewer showing the pictures, sprites, sounds, movies and puzzles; the
    225 movies checked through the shared AVI and Indeo 5 decoders
    ([indeo5.md](../../../../common/video/indeo5.md)). The sequences only
-   framed ([formats/sequences.md](formats/sequences.md)), and Vanna's
-   GSM 6.10 voice not decoded: both are for Phases 4 and 5, where the
-   program reads them itself.
+   framed ([formats/sequences.md](formats/sequences.md)): the program
+   reads them itself. Vanna's GSM 6.10 voice, which this phase left
+   undecoded, plays in the viewer too since Phase 5's decoder.
 4. **A hosted spike** (done): `Wheel3.exe` run in the x86 interpreter,
    and `reluva-tool artech run` saying how far it gets, the frames it
    draws and the first function it calls that isn't stood in for
@@ -45,14 +45,22 @@ Each phase ends with something that runs, is tested and is committed.
    on Reluva's Indeo 5 decoder, DirectX 6's Direct3D, a DirectDraw
    clipper's clip list, and the CD's check passed; and `PulseEvent` made
    to hold with three threads.
-5. **Windows and DirectX stood in for** (next): what the rest of the
+5. **Windows and DirectX stood in for** (done): what the rest of the
    game calls, found as `run` goes further into it; the audio codecs
-   (`acmStream*`, now answering that there's none) on a GSM 6.10 decoder
-   written from the published ETSI standard, for Vanna's voice; the
-   fonts its installer would have put in Windows' folder. Each in the
-   shared code (`src/emulation/x86/`, `src/audio/`), with its page in
-   [docs/common/](../../../../README.md#shared-common).
-6. **Playing it:** the engine plays the game, its program on a thread of
+   (`acmStream*`) on a GSM 6.10 decoder written from the published ETSI
+   standard, for Vanna's voice; the fonts its installer would have put
+   in Windows' folder. Each in the shared code (`src/emulation/x86/`,
+   `src/audio/`), with its page in
+   [docs/common/](../../../../README.md#shared-common). Given clicks and
+   keys by `run`, the game goes through a Normal Game's set-up to the
+   first puzzle's board. It took: the GSM decoder, the same to the bit
+   as libgsm on all 6,125 of `Vanna.dat`'s sounds
+   ([gsm610.md](../../../../common/audio/gsm610.md)); MSACM32's streams
+   on it; TrueType fonts a program adds, found on this computer for
+   Windows' folder; DirectInput's event notification, which the game's
+   input thread waits on; and `run`'s `-click`, `-key` and `-sound`
+   ([systems/hosting.md](systems/hosting.md)).
+6. **Playing it** (next): the engine plays the game, its program on a thread of
    its own, its frames shown, input passed on, its sound on the mixer;
    its settings and high scores kept in a save folder.
 7. **A full playthrough**, checked against recordings of the original
@@ -67,6 +75,8 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | Run the game's own `Wheel3.exe` in the x86 interpreter, with Windows and DirectX stood in for, as LEGO Island and Ultimate Yahtzee are; a gate after the spike (Phase 4) | It's a 565 KB program drawing through DirectDraw (and Direct3D 3, reached from it), calling nothing that the shared stand-ins can't be made to do. Hosting it plays as the original by construction; rewriting its rules and its sequences from our own reverse engineering would take far longer and could only come close |
 | December 2026 | Direct3D 3 (DirectX 6) stood in for as Direct3D 7's device, as DirectX 5's is, with its own methods beside | The program draws through `IDirect3DDevice3`, which the survey didn't see: it asks `IDirectDraw4` for `IDirect3D3` ([systems/hosting.md](systems/hosting.md)). DirectX 6's device takes the same arguments as DirectX 7's for most of its methods, so one device serves both |
 | December 2026 | Until Phase 5's GSM decoder, `acmStreamOpen` answers that no codec converts the format | The game goes on without the voice, as it would on Windows without the codec, and the spike reaches the menu |
+| December 2026 | Fonts in Windows' folder are this computer's: Windows', macOS's or Linux's own, else Liberation's for Arial, Times New Roman and Courier New; no font is shipped | Arial and Impact came with Windows, LCDD and Bank Gothic with other programs: none is ours to give, and the game names them by file in Windows' folder. Liberation's are made to Arial's measurements, so text sets the same |
+| December 2026 | `run` clicks by moving the mouse to the screen's corner first, then to the point | The game's pointer is its own, from the mouse's movements ([systems/hosting.md](systems/hosting.md#the-mouse-and-the-keyboard)), so a move only reaches a known point from the corner, where it's held |
 | December 2026 | The CD's `Ir50_32.dll` (Indeo 5), `Iac25_32.ax` (Indeo audio), DirectX installer and `INF1.exe` (Infogrames' product registration) aren't run | Reluva has its own Indeo 5 decoder, stands in for DirectX itself, and the registration isn't part of the game |
 | December 2026 | An import takes the CD's movies too, into the game's folder | The game's setup leaves them on the CD, so an install can't play them without it; 604 MB is small for a disk today, and the game then runs with no CD. `INF1.exe` is left out |
 | December 2026 | Open-source tools for InstallShield's cabinets or Indeo may be read as descriptions of the formats, never copied, and every fact is checked against these files | CONTRIBUTING.md: every line is Reluva's own |

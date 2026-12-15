@@ -86,6 +86,27 @@ float Font::sizeForPoints(float points) const {
     return em * stbtt_ScaleForMappingEmToPixels(&_info->font, 1.0f) * float(_ascent - _descent);
 }
 
+std::string Font::family() const {
+    if (!_info)
+        return {};
+    int length = 0;
+    // Windows' name, UTF-16 big-endian (platform 3, Unicode BMP, US
+    // English); a Macintosh one, Roman, else.
+    if (const char *name = stbtt_GetFontNameString(&_info->font, &length, STBTT_PLATFORM_ID_MICROSOFT,
+                                                   STBTT_MS_EID_UNICODE_BMP, STBTT_MS_LANG_ENGLISH, 1)) {
+        std::string out;
+        for (int i = 0; i + 1 < length; i += 2) {
+            const uint32_t unit = uint32_t(uint8_t(name[i])) << 8 | uint8_t(name[i + 1]);
+            out += unit < 0x80 ? char(unit) : char(text::toWindows1252(unit));
+        }
+        return out;
+    }
+    if (const char *name = stbtt_GetFontNameString(&_info->font, &length, STBTT_PLATFORM_ID_MAC, STBTT_MAC_EID_ROMAN,
+                                                   STBTT_MAC_LANG_ENGLISH, 1))
+        return std::string(name, size_t(length));
+    return {};
+}
+
 int Font::ascent(float pixels) const {
     return int(std::lround(float(_ascent) * scale(pixels)));
 }

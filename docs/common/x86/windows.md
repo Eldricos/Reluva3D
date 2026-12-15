@@ -153,12 +153,13 @@ C++ library have pages of their own ([directx.md](directx.md),
   `StretchDIBits`) the engine is given the client area's pixels
   (`Win32Process::windowDrawn`): a game windowed shows its frames so. The
   desktop's (`GetDC(0)`) draws nowhere and reads as black. Fonts
-  (`CreateFontA`) keep their height; `TextOutA` draws in Reluva's built-in
-  bitmap font scaled to it, in the text colour, over the background colour
-  unless the mode is transparent, as does `ExtTextOutA`, with its opaque
-  and clipping rectangle; `GetTextExtentPoint32A` and
-  `GetTextExtentPointA` measure in the same font. The letters' shapes aren't the font's: no font of
-  Windows is at hand. Besides:
+  (`CreateFontA`) keep their height and face; `TextOutA` draws in the
+  TrueType font of that face the program added (below), else in Reluva's
+  built-in bitmap font scaled to the height, in the text colour, over the
+  background colour unless the mode is transparent, as does
+  `ExtTextOutA`, with its opaque and clipping rectangle;
+  `GetTextExtentPoint32A` and `GetTextExtentPointA` measure in the same
+  font. Besides:
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
   - bitmaps are of 8, 16, 24 or 32 bits: `CreateDIBSection` (BI_RGB, or
@@ -202,10 +203,23 @@ C++ library have pages of their own ([directx.md](directx.md),
   `ExtCreateRegion` (its transform not applied). A region is kept as
   Windows gives it back: rectangles that don't overlap, in bands from the
   top. `SelectClipRgn` is taken, but drawing isn't clipped by it.
-- **Fonts by `LOGFONT`** (`win32_gdi.cpp`): `CreateFontIndirectA` as
-  `CreateFontA`. `AddFontResourceA` and `RemoveFontResourceA` succeed
-  without reading the file, as text is drawn in the built-in font
-  whatever the face; `EnumFontFamiliesA` lists none.
+- **TrueType fonts a program adds** (`win32_fonts.cpp`):
+  `CreateFontIndirectA` as `CreateFontA`. `AddFontResourceA` reads the
+  file through the drives and adds its face (its name table's family
+  name), on Reluva's TrueType renderer
+  ([truetype.md](../truetype.md)); it gives 0 for a file that isn't
+  there or isn't TrueType, as Windows does. A file in Windows' own Fonts
+  folder (`C:\WINDOWS\FONTS\`) is this computer's: it's looked for by
+  name, in any case, in `Win32Process::fontFolders` (Windows', macOS's
+  and Linux's font folders and those under them, to begin with), and for
+  Arial, Times New Roman and Courier New, without them, Liberation's
+  fonts of the same measurements. A face's size is Windows': a
+  character height (negative) is the em's, at 96 pixels an inch, a cell
+  height the ascent and descent's. Text is drawn without smoothing, each
+  pixel the outline covers half of set, as Windows of the time drew it.
+  `RemoveFontResourceA` succeeds and keeps the face; `EnumFontFamiliesA`
+  lists none, so a program keeps the `LOGFONT` it would have taken from
+  one; a face no file added is in the built-in font.
 - **`win32_mmio.cpp`: WINMM's multimedia files**, for reading:
   `mmioOpenA`, `mmioRead`, `mmioSeek`, `mmioClose`, and RIFF chunks found
   and left with `mmioDescend` and `mmioAscend`. A form type of 0 matches
@@ -220,9 +234,18 @@ C++ library have pages of their own ([directx.md](directx.md),
   begins and ends, into 16-bit RGB (5-5-5, or the masks given) or 24- or
   32-bit. `ICDECOMPRESS_HURRYUP` decodes without drawing. A codec's own
   messages (0x5000 on) are taken and change nothing.
-- **The audio compression manager** (`win32_system.cpp`) has no codecs:
-  `acmStreamOpen` fails as Windows does when no codec converts the
-  format, so a program goes without the sound it would have converted.
+- **`win32_acm.cpp`: the audio compression manager's streams**, with one
+  codec: Microsoft's GSM 6.10 (WAV format 0x31, mono, 65-byte blocks)
+  into 16-bit PCM at its rate, on Reluva's decoder
+  ([gsm610.md](../audio/gsm610.md)), besides PCM into the same PCM.
+  `acmStreamOpen` (and its query), `acmStreamSize` both ways,
+  `acmStreamPrepareHeader` and `acmStreamUnprepareHeader`, and
+  `acmStreamConvert`, which converts as many whole blocks as the source
+  has and the destination has room for, and starts afresh with
+  `ACM_STREAMCONVERTF_START`. Any other conversion fails with
+  `ACMERR_NOTPOSSIBLE`, as Windows' does without a codec for it, so a
+  program goes without that sound. Streams opened to be asynchronous are
+  converted when asked all the same; their callbacks aren't called.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
   values and hear of the program's writes. `RegDeleteKeyA` deletes a key

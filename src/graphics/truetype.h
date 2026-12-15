@@ -39,6 +39,11 @@ public:
     /** Whether a font was loaded. */
     bool loaded() const { return !_data.empty(); }
 
+    /**
+     * The font's family name (its name table's name 1), in Windows-1252;
+     * empty if it has none.
+     */
+    std::string family() const;
     /** From one line to the next, the font's line gap included: whole pixels, rounded up. */
     int lineHeight(float pixels) const;
     /**

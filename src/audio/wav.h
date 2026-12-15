@@ -14,8 +14,9 @@ namespace reluva::audio {
 /**
  * A RIFF WAVE file: 8- and 16-bit PCM and IMA ADPCM (format 0x11, as in
  * Star Trek: New Worlds; see docs/engines/newworlds/wav.md), mono or
- * stereo. A "smpl" chunk's first loop becomes the Sound's loop; one that
- * doesn't fit the sound is dropped.
+ * stereo; and Microsoft's GSM 6.10 (format 0x31, mono, audio/gsm610.h).
+ * A "smpl" chunk's first loop becomes the Sound's loop; one that doesn't
+ * fit the sound is dropped.
  */
 Error decodeWav(const std::vector<uint8_t> &data, Sound &out);
 

@@ -6,26 +6,79 @@
 // that nothing stands in for
 // (docs/engines/artech/games/wof2003/systems/hosting.md).
 
+#include "audio/mixer.h"
+#include "audio/wav.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/artech/host/game_process.h"
 #include "image/image.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <string>
+#include <vector>
 
 namespace {
 
 using namespace reluva::tool;
 
 constexpr const char *kUsage =
-    "usage: reluva-tool artech run <game folder> <save folder> [-seconds N] [-frames <folder>] [-calls N]\n";
+    "usage: reluva-tool artech run <game folder> <save folder> [-seconds N] [-frames <folder>] [-calls N]\n"
+    "       [-sound <file.wav>] [-click <seconds> <x> <y>]... [-key <seconds> <key>]...\n";
+
+// Input given to the program at a time into the run.
+struct Input {
+    enum class Kind { kKeyDown, kKeyUp, kPointerHome, kButtonDown, kButtonUp };
+    double at = 0;
+    Kind kind = Kind::kKeyDown;
+    int x = 0;
+    int y = 0;
+    uint32_t virtualKey = 0;
+    uint32_t scanCode = 0;
+};
+// Between the steps of a click or a key: the game reads the mouse's and
+// the keyboard's state as it goes, summing the moves in between, and
+// would miss a press let go before it looks.
+constexpr double kStep = 0.15;
+
+// A key by its name: a letter, a digit, or escape, enter, space, up,
+// down, left, right; its virtual-key code and scan code (set 1, a US
+// keyboard's; 0x100 for an extended key, as Win32Process::key takes it).
+bool namedKey(std::string name, Input &in) {
+    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
+    struct Named {
+        const char *name;
+        uint32_t vk;
+        uint32_t scan;
+    };
+    static constexpr Named kNamed[] = {{"escape", 0x1b, 0x01}, {"enter", 0x0d, 0x1c}, {"space", 0x20, 0x39},
+                                       {"up", 0x26, 0x148},    {"down", 0x28, 0x150}, {"left", 0x25, 0x14b},
+                                       {"right", 0x27, 0x14d}};
+    for (const Named &k : kNamed)
+        if (name == k.name) {
+            in.virtualKey = k.vk;
+            in.scanCode = k.scan;
+            return true;
+        }
+    if (name.size() != 1)
+        return false;
+    static const char *const kRows[] = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    static constexpr uint32_t kRowScan[] = {0x02, 0x10, 0x1e, 0x2c};
+    for (size_t row = 0; row < 4; ++row)
+        if (const char *at = std::strchr(kRows[row], name[0]); at && name[0]) {
+            in.virtualKey = uint32_t(std::toupper(name[0]));
+            in.scanCode = kRowScan[row] + uint32_t(at - kRows[row]);
+            return true;
+        }
+    return false;
+}
 
 int cmdRun(int argc, char **argv) {
     if (argc < 4) {
@@ -35,6 +88,8 @@ int cmdRun(int argc, char **argv) {
     double seconds = 30;
     std::filesystem::path frames;
     long calls = 0;
+    std::filesystem::path soundFile;
+    std::vector<Input> inputs;
     for (int i = 4; i < argc; ++i) {
         if (std::strcmp(argv[i], "-seconds") == 0 && i + 1 < argc) {
             seconds = std::atof(argv[++i]);
@@ -42,6 +97,21 @@ int cmdRun(int argc, char **argv) {
             frames = argv[++i];
         } else if (std::strcmp(argv[i], "-calls") == 0 && i + 1 < argc) {
             calls = std::atol(argv[++i]);
+        } else if (std::strcmp(argv[i], "-sound") == 0 && i + 1 < argc) {
+            soundFile = argv[++i];
+        } else if (std::strcmp(argv[i], "-click") == 0 && i + 3 < argc) {
+            const double at = std::atof(argv[i + 1]);
+            inputs.push_back({at - kStep, Input::Kind::kPointerHome});
+            inputs.push_back({at, Input::Kind::kButtonDown, std::atoi(argv[i + 2]), std::atoi(argv[i + 3])});
+            inputs.push_back({at + kStep, Input::Kind::kButtonUp});
+            i += 3;
+        } else if (Input press; std::strcmp(argv[i], "-key") == 0 && i + 2 < argc && namedKey(argv[i + 2], press)) {
+            press.at = std::atof(argv[i + 1]);
+            inputs.push_back(press);
+            press.at += kStep;
+            press.kind = Input::Kind::kKeyUp;
+            inputs.push_back(press);
+            i += 2;
         } else {
             std::fputs(kUsage, stderr);
             return 2;
@@ -75,8 +145,10 @@ int cmdRun(int argc, char **argv) {
             rgba[2] = uint8_t(argb);
             rgba[3] = 255;
         }
+        // Named by the second it was shown at, to time input by.
         char name[32];
-        std::snprintf(name, sizeof(name), "%04llu.png", static_cast<unsigned long long>(saved++));
+        std::snprintf(name, sizeof(name), "%04d.png", int(elapsed()));
+        ++saved;
         reluva::writeFile(frames / name, reluva::image::encodePng(picture));
     };
     // The last calls to the stand-ins, with their first arguments and where
@@ -107,14 +179,52 @@ int cmdRun(int argc, char **argv) {
             if (recent.size() > size_t(calls))
                 recent.pop_front();
         };
-    process.onSlice = [&](reluva::x86::Cpu &) {
-        if (elapsed() >= seconds)
+    // The card's mix, taken as time passes, at its own rate.
+    constexpr int kSoundRate = 22050;
+    std::vector<int16_t> sound;
+    const std::shared_ptr<reluva::audio::OutputStream> card = soundFile.empty() ? nullptr : game.directSound().output();
+    std::stable_sort(inputs.begin(), inputs.end(), [](const Input &a, const Input &b) { return a.at < b.at; });
+    size_t nextInput = 0;
+    const auto tick = [&] {
+        const double now = elapsed();
+        for (; nextInput < inputs.size() && inputs[nextInput].at <= now; ++nextInput) {
+            const Input &in = inputs[nextInput];
+            switch (in.kind) {
+            case Input::Kind::kKeyDown:
+            case Input::Kind::kKeyUp:
+                process.key(in.virtualKey, in.scanCode, in.kind == Input::Kind::kKeyDown);
+                break;
+            case Input::Kind::kPointerHome:
+                // The game keeps its own pointer from the mouse's movements
+                // (0x44f892), held at 0, so a long move up and left puts it
+                // in the corner, wherever SetCursorPos left the screen's.
+                process.mouseMoveTo(process.cursorX - 10000, process.cursorY - 10000);
+                process.cursorX = 0;
+                process.cursorY = 0;
+                break;
+            case Input::Kind::kButtonDown:
+                process.mouseMoveTo(in.x, in.y);
+                process.mouseButton(0, true);
+                break;
+            case Input::Kind::kButtonUp:
+                process.mouseButton(0, false);
+                break;
+            }
+        }
+        if (card) {
+            // A tenth of a second at a time: the card resamples each read.
+            const auto due = size_t(now * kSoundRate) * 2;
+            if (due >= sound.size() + kSoundRate / 10 * 2) {
+                const size_t first = sound.size();
+                sound.resize(due);
+                card->read(sound.data() + first, int((due - first) / 2), kSoundRate);
+            }
+        }
+        if (now >= seconds)
             process.requestExit();
     };
-    process.idleTick = [&] {
-        if (elapsed() >= seconds)
-            process.requestExit();
-    };
+    process.onSlice = [&](reluva::x86::Cpu &) { tick(); };
+    process.idleTick = tick;
     if (reluva::Error err = game.load()) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
@@ -125,6 +235,17 @@ int cmdRun(int argc, char **argv) {
     std::printf("ran %.1f s, %llu instructions (%.1f million a second), %llu frames shown\n", took,
                 static_cast<unsigned long long>(game.cpu().executed()), double(game.cpu().executed()) / took / 1e6,
                 static_cast<unsigned long long>(shown));
+    if (card) {
+        reluva::audio::Sound mix;
+        mix.rate = kSoundRate;
+        mix.channels = 2;
+        mix.samples = std::move(sound);
+        int peak = 0;
+        for (const int16_t v : mix.samples)
+            peak = std::max(peak, std::abs(int(v)));
+        reluva::writeFile(soundFile, reluva::audio::encodePcmWav(mix));
+        std::printf("sound: %zu frames, peak %d\n", mix.frames(), peak);
+    }
     if (!recent.empty()) {
         std::printf("the last %zu calls to stand-ins (returning to, name, arguments):\n", recent.size());
         for (const Call &call : recent) {
@@ -142,7 +263,9 @@ int cmdRun(int argc, char **argv) {
 }
 
 const Commands kCommands("artech", {
-                                       {"run", "<game folder> <save folder> [-seconds N] [-frames <folder>] [-calls N]",
+                                       {"run",
+                                        "<game folder> <save folder> [-seconds N] [-frames <folder>] [-calls N] "
+                                        "[-sound <file.wav>] [-click <s> <x> <y>]... [-key <s> <key>]...",
                                         "run Wheel3.exe in the x86 interpreter and say how far it gets", cmdRun},
                                    });
 

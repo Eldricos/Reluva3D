@@ -11,9 +11,13 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-- **The fonts it adds aren't needed to reach the menu:** the program
-  adds four from Windows' folder, which its setup doesn't install, and
-  runs on without them; what it draws with them isn't known yet
+- **Vanna's voice is heard where it should be:** the audio compression
+  manager converts her lines' GSM 6.10, 1,651 blocks by the first
+  puzzle's board, on a decoder that matches libgsm on every one of
+  them; that the game then plays them, and when, isn't checked by ear
+  ([hosting.md](systems/hosting.md#its-sounds)).
+- **What Impact, LCDD and Bank Gothic are for:** a run to the first
+  puzzle adds only Arial and `vgasys.fon`
   ([hosting.md](systems/hosting.md#its-start-up-as-run)).
 - **Indeo's message 0x5001 can be ignored:** the movies come out right
   without its options being applied; what its fields ask for isn't
@@ -36,6 +40,10 @@ None yet.
 
 ## Settled
 
+- **The fonts it adds aren't needed to run:** each it can't find it
+  goes on without (`0x444484` to `0x44450b`), and it names the face in
+  its own `LOGFONT` all the same (`0x4446a0`, from the code)
+  ([hosting.md](systems/hosting.md#its-start-up-as-run)).
 - **The game reads its movies from the CD:** it looks from C: to Z: for
   a CD-ROM labelled `WHEEL3`, and takes `DATA\` and `VIDEO\` from it
   (`0x40d050`, seen running); the import is given that label

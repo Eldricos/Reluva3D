@@ -155,14 +155,6 @@ void Win32Process::addSystemStandIns() {
     // AVIFile function past these is stood in for.
     stdcall("AVIFIL32.dll", "AVIFileInit", 0, [](Cpu &) { return 0u; });
     stdcall("AVIFIL32.dll", "AVIFileExit", 0, [](Cpu &) { return 0u; });
-    // The audio compression manager with no codecs installed: a stream
-    // can't be opened (ACMERR_NOTPOSSIBLE), so a program goes without
-    // the sound it would have converted.
-    stdcall("MSACM32.dll", "acmStreamOpen", 8, [](Cpu &thread) {
-        if (thread.arg(0) && thread.valid(thread.arg(0), 4))
-            thread.write32(thread.arg(0), 0);
-        return 512u;
-    });
     const char *k = "KERNEL32.dll";
     constexpr uint32_t kEnglishUs = 0x0409;
     stdcall(k, "IsValidLocale", 2, [](Cpu &thread) { return thread.arg(0) == kEnglishUs ? 1u : 0u; });

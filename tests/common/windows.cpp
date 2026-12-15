@@ -1932,6 +1932,18 @@ static void testInput() {
     process.key(0x26, 0x148, true);
     CHECK(call(keyboard, 9, {256, state}) == 0 && cpu.read8(state + 0xc8) == 0x80 && cpu.read8(state + 0x48) == 0);
     process.key(0x26, 0x148, false);
+    // SetEventNotification's event: set by a change while acquired.
+    CHECK(!cpu.call(fn("KERNEL32.dll", "CreateEventA"), {0, 0, 0, 0}, r) && r != 0);
+    const uint32_t changed = r;
+    const uint32_t wait = fn("KERNEL32.dll", "WaitForSingleObject");
+    CHECK(call(keyboard, 12, {changed}) == 0);
+    CHECK(!cpu.call(wait, {changed, 0}, r) && r == 0x102); // WAIT_TIMEOUT
+    process.key(0x41, 0x1e, true);
+    CHECK(!cpu.call(wait, {changed, 0}, r) && r == 0);
+    CHECK(!cpu.call(wait, {changed, 0}, r) && r == 0x102); // auto-reset
+    CHECK(call(keyboard, 8, {}) == 0);
+    process.key(0x41, 0x1e, false);
+    CHECK(!cpu.call(wait, {changed, 0}, r) && r == 0x102);
 }
 
 // DirectSound 3D's model (directx/sound3d.h): distance, pan, cone and Doppler.

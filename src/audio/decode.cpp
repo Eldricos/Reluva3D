@@ -27,6 +27,8 @@ const char *formatName(int format) {
         return "PCM";
     case 0x11:
         return "IMA ADPCM";
+    case 0x31:
+        return "GSM 6.10";
     case kFormatMp3:
         return "MP3";
     case kFormatVorbis:
