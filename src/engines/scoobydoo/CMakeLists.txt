@@ -6,7 +6,8 @@
 reluva_add_engine(scoobydoo
     ACCESSOR scoobydooMetaEngine
     SOURCES
-        scoobydoo.cpp)
+        scoobydoo.cpp
+        detection.cpp)
 
 # Its reluva-tool commands (reluva-tool help scoobydoo lists them).
 reluva_add_engine_tools(scoobydoo
@@ -20,9 +21,10 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/scoobydoo)
 reluva_add_engine_tests(scoobydoo
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.import engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

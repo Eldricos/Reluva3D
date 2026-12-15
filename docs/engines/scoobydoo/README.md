@@ -8,7 +8,7 @@ Jinx at the Sphinx. Its id is `scoobydoo`, in `src/engines/scoobydoo/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Scooby-Doo! Jinx at the Sphinx](games/jinx/README.md) | `jinx` | The Learning Company, 2001 | Windows | Not yet | Not yet recognised |
+| [Scooby-Doo! Jinx at the Sphinx](games/jinx/README.md) | `jinx` | The Learning Company, 2001 | Windows | English (by `Scooby.exe` and `Mummy.mms`); others by file names, as "unknown release" | Recognised and imported; not yet playable |
 | Scooby-Doo! Phantom of the Knight | | The Learning Company | Windows | | Not yet recognised; whether it shares the engine isn't known |
 | Scooby-Doo! Showdown in Ghost Town | | The Learning Company | Windows | | Not yet recognised; whether it shares the engine isn't known |
 
@@ -20,8 +20,8 @@ an engine of its own.
 
 ## Where it stands
 
-It's at the template stage: it recognises no game yet and shows an empty
-screen. The plan is in
+Jinx at the Sphinx is recognised and imported, but not yet playable:
+see [games/jinx/](games/jinx/README.md#where-it-stands). The plan is in
 [games/jinx/PLAN.md](games/jinx/PLAN.md).
 
 ## Using it
@@ -44,7 +44,8 @@ everything comes from Jinx at the Sphinx.
 
 | Path | What |
 |---|---|
-| `scoobydoo.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `scoobydoo.cpp` | The `MetaEngine` (name, recognising and importing, making an `Engine`) and the `Engine` |
+| `detection.cpp` | The detection table, and importing from a CD, its image or an install |
 | `tools/` | `reluva-tool scoobydoo` commands (`reluva-tool help scoobydoo` lists them) |
 
 ## Tests

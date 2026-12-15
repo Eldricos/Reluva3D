@@ -15,12 +15,12 @@ Each phase ends with something that runs, is tested and is committed.
    ([DOCUMENTATION_STANDARD.md](../../../../DOCUMENTATION_STANDARD.md#engines-for-a-family-of-games-and-for-one)),
    these pages, the plan, and a first look at the CD's files
    ([research/files.md](research/files.md)).
-2. **Detection and import** (next): `kVariants` keyed on `Scooby.exe` and
+2. **Detection and import** (done): `kVariants` keyed on `Scooby.exe` and
    `Mummy.mms`. *Add Game...* on an install or on the CD. *Import
    Game...* from the CD, or an image of it, into one folder: the `Jinx`
    folder, plus the CD root's resource files and logos, so the game runs
-   with no CD. Page: `systems/game-files.md`.
-3. **Readers and the data viewer:** one reader for the MMFW resource
+   with no CD ([systems/game-files.md](systems/game-files.md)).
+3. **Readers and the data viewer** (next): one reader for the MMFW resource
    file, shared by its four kinds (the header, the offsets, the names,
    the checksum), then what each kind holds. For pictures, the palette
    and the compressed pixels. For sounds, raw and compressed samples. For
@@ -54,4 +54,5 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | One engine, `scoobydoo`, in the family layout, with this game as `jinx` | The three Scooby-Doo mysteries were sold as one series (*Scooby-Doo! Mystery Adventures*). `Scooby.exe`'s build path (`C:\Projects\SCOOBY\mummy\Mmfw\`) suggests a Scooby project with a framework shared between games. Pages stay in this folder until another game is found to share them. A game that turns out not to be MMFW goes to an engine of its own |
 | December 2026 | Run the game's own code in the x86 interpreter, as LEGO Island and Ultimate Yahtzee do, after a gate (phase 4) | The game is 2D, drawn with GDI and `DrawDib`, and needs few stand-ins: those it lacks are shared code, written from Microsoft's published documentation. Rewriting the framework natively would take far longer, and hosting plays as the original does by construction. The readers of phase 3 are needed either way and keep a native engine possible |
 | December 2026 | The formats worked out from the game's files and `Scooby.exe` alone | No public write-up of MMFW's files was found. Anything published later is read only as a reference, each fact checked against the files ([CONTRIBUTING.md](../../../../../CONTRIBUTING.md)) |
+| December 2026 | An import keeps the game's files at the top of its folder, and the CD root's in `cd/` | The game reads both its install and its CD, which the hosted program needs as two places, the CD a drive of its own. One folder with both would hide which file the game took from where |
 | December 2026 | The CD's DirectX, QuickTime and Acrobat setups, `Smackw32.dll`, `BINKW32.DLL`, `Play.exe` and the installer aren't imported or run | `Scooby.exe` doesn't use them ([research/files.md](research/files.md)). Reluva stands in for DirectX itself, and the launcher replaces the autorun menu |

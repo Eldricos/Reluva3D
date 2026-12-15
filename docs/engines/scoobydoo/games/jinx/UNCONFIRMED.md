@@ -19,7 +19,11 @@ None yet.
 
 ## Guessed
 
-None yet.
+- **The CD's volume name is `JINX`.** The program's string 475 is
+  `JINX`, beside its other names. The import keeps the CD's files in
+  `cd/`, to be played as a drive of that name. To settle it, read the
+  CD's image, or watch the program look for its CD
+  ([systems/game-files.md](systems/game-files.md#the-names-the-program-reads)).
 
 ## Settled
 

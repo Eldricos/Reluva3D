@@ -10,21 +10,30 @@ the [Scooby-Doo engine](../../README.md). Its code is in
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, GSP CD (`Scooby.exe` linked 19 September 2001) | Not yet | Not yet recognised |
+| English, Windows, GSP CD (`Scooby.exe` linked 19 September 2001) | `Scooby.exe` (MD5 `2df7a8e242d525e589abbd2372a80824`, 847,872 bytes) with `Mummy.mms` (`17d996eb0ed078a90ce9ab76357e81b9`, 887,171 bytes) | Recognised and imported; not yet playable |
+| Any other | `Scooby.exe` and `Mummy.mms` by name | Shown as "unknown release"; not checked |
 
 The CD keeps the program and a smaller copy of the art, sound and films
 in its `Jinx` folder. The installer copies that folder to the disk. The
 full-size resources stay in the CD's root
-([research/files.md](research/files.md)).
+([systems/game-files.md](systems/game-files.md)). The hashes are those of
+the first 5,000 bytes, as `reluva --hash` prints them.
 
 ## Where it stands
 
-Started from the template: not yet recognised. The plan is in
+The English release is recognised in a folder it runs from, and
+imported from its CD, a copy or an image of it, or an install with the
+CD added ([systems/game-files.md](systems/game-files.md)). It isn't
+playable yet: the engine shows an empty screen. The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not yet playable.
+Not yet playable. To import it, choose **Import Game...** and select the
+CD, a copy of its files, the folder with its image, or the folder the
+game was installed to. An install needs its CD added too, with **Add CD
+or installed game...**: the game reads most of its pictures, sounds and
+films from the CD.
 
 ## This folder
 
@@ -33,7 +42,7 @@ Not yet playable.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | `formats/` | The game's own files, a page each |
-| `systems/` | How the game behaves, a page per part |
+| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

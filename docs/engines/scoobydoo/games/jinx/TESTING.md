@@ -10,7 +10,8 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `scoobydoo.unit.detection` | Recognising the game's releases |
+| `scoobydoo.unit.detection` | Recognising the game in a folder it runs from, by its files' names; not the program alone, nor the CD's root |
+| `scoobydoo.unit.import` | Importing from a copy of the CD, an install with the CD added, and the CD's image: which files go where, and what the notes say |
 
 ### The basic engine test
 
