@@ -43,7 +43,8 @@ plays it as the engine does, with input at set times
 
 Each step with the `play` command's input for it, the seconds counted
 from the start, as far as runs have gone. A run can be slower or faster
-than these times by a second or two, so give each step room.
+than these times, by several seconds on arriving somewhere: a click
+before the scene is ready does nothing, so give each step room.
 
 1. The logos, the title, and the Sign In screen (about 60 s).
 2. A name typed and Play: `-type 65 FRED -click 70 575 265`. The
@@ -59,7 +60,18 @@ than these times by a second or two, so give each step room.
    camp comes up with no film and no statue on the ground. The van
    (`-click 82 55 445`) shows the toolbar with the statue in it.
 8. From there, the tents: `-click 76 90 230`. A short scene plays, then
-   the market with the *Papyrus Place* shop.
+   the market with the *Papyrus Pizza* shop.
+9. In the market, each from step 8 by itself:
+   - the stairs (`-click 114 610 370`) lead back to the camp;
+   - the pizza shop (`-click 114 230 350`): a scene with Velma, then
+     the inside by about 160 s; its door (`-click 160 605 240`) leads
+     back to the market;
+   - the tent (`-click 114 520 250`): Fred and Daphne inside; the
+     bottom edge (`-click 140 320 465`) leads back out;
+   - the fruit stall (`-click 114 80 340`): the catching game by about
+     150 s. Scooby follows the pointer (`-move 155 100 400 -move 159
+     550 400`), and the jar at the top right (`-click 157 605 30`)
+     leaves it.
 
 ## Last checked
 

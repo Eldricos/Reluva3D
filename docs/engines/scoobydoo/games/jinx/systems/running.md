@@ -213,7 +213,22 @@ in the code yet.
   the fallen stone in the camp is picked up with one click, and the
   Scooby Snacks count goes to 1.
 - **The tents** lead to the market: a short scene with the gang, then
-  the street with the *Papyrus Place* shop.
+  the street with the *Papyrus Pizza* shop.
+- **The market** has a hand over the fruit stall, the pizza shop's door
+  and sign, the purple tent and its goods, the stairs on the right, and
+  the gang. The stairs lead back to the camp.
+  - **Papyrus Pizza:** a scene with Velma, then the inside, with its
+    counter and jukebox. The door on the right leads back to the
+    market. Scooby and Shaggy have the hand.
+  - **The tent:** a vendor's tent with Fred and Daphne, and a *Rug
+    Room* sign that isn't a hotspot. The bottom edge leads back out.
+  - **The fruit stall** starts a game of catching. Scooby, dressed as
+    a vendor, carries a basket on his head and follows the pointer
+    from side to side. Crows on the awning and the tents throw fruit.
+    The Scooby Snacks count shows on a sign on the left, and it went
+    up by one in a run. The jar with a "?" at the top right left the
+    game, back to the market. Left alone for a minute, the game was
+    still going; how it ends hasn't been seen.
 - **Main Menu** in the toolbar brings a scroll with *New Mystery* and
   *Sound*, and jars for Quit and Play. Quit there brings the *Quit?*
   screen.
@@ -238,5 +253,8 @@ in the code yet.
 
 ## Open questions
 
-- How far a game goes: it has been played only as far as the market.
+- How far a game goes: it has been played as far as the market and the
+  places it leads to.
+- The fruit stall game's rules: what scores, what is lost, and how it
+  ends.
 - What the save file's fields hold.
