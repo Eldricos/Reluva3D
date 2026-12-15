@@ -23,6 +23,7 @@
 #include "engines/phoenixvr/formats/text.h"
 #include "engines/phoenixvr/formats/vr.h"
 #include "engines/phoenixvr/game/look.h"
+#include "engines/phoenixvr/game/pointers.h"
 #include "engines/phoenixvr/render/panorama.h"
 #include "engines/viewer.h"
 #include "graphics/draw.h"
@@ -160,6 +161,9 @@ public:
         _mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         _audioOut = !audio::startMixerOutput(_sys, _mixer);
         _sys.setWindowTitle(("Reluva - " + _target.description + " - data viewer").c_str());
+        // Without them, looking round draws no pointer.
+        if (loadCursors(_target.path, _pointers))
+            _pointers = {};
         loadSelection();
         while (true) {
             Event event;
@@ -511,12 +515,16 @@ private:
                       double(_look.view().yaw * kDegrees), double(_look.view().pitch * kDegrees),
                       double(_look.view().fov * kDegrees), kModes[size_t(_look.mode())]);
         std::string details = text;
-        for (size_t n = 0; n < _spots.size(); ++n)
-            if (_spots[n].contains(_look.pointerYaw(), _look.pointerPitch())) {
-                details += ", over hot spot " + std::to_string(n);
-                break;
-            }
+        if (const int spot = spotUnderPointer(); spot >= 0)
+            details += ", over hot spot " + std::to_string(spot);
         return details;
+    }
+
+    int spotUnderPointer() const {
+        for (size_t n = 0; n < _spots.size(); ++n)
+            if (_spots[n].contains(_look.pointerYaw(), _look.pointerPitch()))
+                return int(n);
+        return -1;
     }
 
     // Steps the look as the time since the last step says; `now` steps it
@@ -551,15 +559,11 @@ private:
         if (_lookView.w != kLookWidth || _lookView.h != kLookHeight)
             _lookView.create(kLookWidth, kLookHeight, PixelFormat::kRGBA32);
         drawPanorama(_vrPicture, _look.view(), _lookView);
-        // The pointer, but following, when the view's middle is.
-        if (_look.mode() != PointerMode::kFollow) {
-            const int px = int((_look.pointerX() + 1) * kLookWidth / 2);
-            const int py = int((_look.pointerY() + 1) * kLookHeight / 2);
-            for (int d = -6; d <= 6; ++d)
-                for (const auto &[x, y] : {std::pair{px + d, py}, std::pair{px, py + d}})
-                    if (x >= 0 && x < kLookWidth && y >= 0 && y < kLookHeight)
-                        std::fill_n(_lookView.row(y) + x * 4, 3, uint8_t(255));
-        }
+        // The game's pointers as the levels choose them at first: the
+        // pipe over nothing, the hand over a hot spot.
+        const Pointer *pointer = _pointers.shown(spotUnderPointer() >= 0);
+        if (const auto place = pointerPlace(_look, kLookWidth, kLookHeight); pointer && place)
+            drawPointer(_lookView, *pointer, place->first, place->second);
         for (int y = 0; y < kLookHeight; ++y)
             std::copy_n(_lookView.row(y), size_t(kLookWidth) * 4, _screen.row(kLookArea.top + y) + kLookArea.left * 4);
     }
@@ -746,6 +750,7 @@ private:
     bool _audioOut = false;
     bool _dirty = true;
     Look _look;
+    Pointers _pointers;
     std::vector<HotSpot> _spots; // the panorama's, from its .tst
     std::optional<uint64_t> _lookTime;
     Surface _lookView;

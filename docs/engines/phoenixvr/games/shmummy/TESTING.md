@@ -13,6 +13,7 @@ files):
 | `phoenixvr.unit.detection` | Recognising the game's releases, and a Phoenix VR folder not in the table |
 | `phoenixvr.unit.look` | Looking round: the mode a still and a panorama take, each mode's pointer and turning, the clip, the keys and the zoom |
 | `phoenixvr.unit.panorama` | Drawing a panorama: each face where the angles say, and the direction under a point and back |
+| `phoenixvr.unit.pointers` | The game's pointers: which is shown and its fallbacks, `Load_Cursors`' five and their hot points, where and how one is drawn |
 | `phoenixvr.unit.script` | Reading scripts (each mark, both comments, the errors) and hot spots |
 | `phoenixvr.unit.text` | The text lists' lines, and `display_message`'s numbers and counts |
 | `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand |
@@ -56,5 +57,5 @@ Not yet: the game doesn't run.
 |---|---|---|---|
 | December 2026 | English, Windows CD | Linux | The 36 movies: every frame and sample the same as `game.exe`'s decoders' (`compare.sh`); `4xm-check` decodes them all |
 | December 2026 | English, Windows CD | Linux | Level 1's hall drawn every 45°, up and down, with its hot spots (`vr-view --spots`): no seams, upright, the spots on what they're for |
-| December 2026 | English, Windows CD | Linux | The viewer looking round level 1's hall in modes 2 and 3: the view turns at the edge and follows the mouse, the pointer over the sphinx names its hot spot |
+| December 2026 | English, Windows CD | Linux | The viewer looking round level 1's hall in modes 2 and 3: the view turns at the edge and follows the mouse, the pointer over the sphinx names its hot spot; the game's pipe over nothing and hand over the hot spots |
 | December 2026 | English, Windows CD | Linux | `files-check`: 429 pictures, 365 sounds and 10 text lists read, none failed; every `display_message` number in the scripts in its level's list |

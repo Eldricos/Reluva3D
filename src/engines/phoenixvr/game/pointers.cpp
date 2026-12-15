@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/phoenixvr/game/pointers.h"
+
+#include "common/fs.h"
+#include "common/stream.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace reluva::phoenixvr {
+
+namespace {
+
+constexpr int kScreenWidth = 640;
+constexpr int kScreenHeight = 480;
+
+struct CursorFile {
+    const char *name;
+    int hotX;
+    int hotY;
+};
+
+// Load_Cursors' table, pointer by pointer (0x4124b5 to 0x4125cc).
+constexpr std::array<CursorFile, 5> kCursorFiles{{
+    {"cursor_none.tga", 12, 19},
+    {"cursor_action.tga", 4, 6},
+    {"cursor_take.tga", 10, 16},
+    {"cursor_look.tga", 10, 11},
+    {"cursor_tool.tga", 1, 7},
+}};
+
+} // namespace
+
+void Pointers::load(int n, image::Image picture) {
+    if (n < 0 || n >= kCount)
+        return;
+    Pointer &p = _pointers[size_t(n)].emplace();
+    p.hotX = picture.w / 2;
+    p.hotY = picture.h / 2;
+    p.picture = std::move(picture);
+}
+
+void Pointers::setHotPoint(int n, int x, int y) {
+    if (n < 0 || n >= kCount || !_pointers[size_t(n)])
+        return;
+    _pointers[size_t(n)]->hotX = x;
+    _pointers[size_t(n)]->hotY = y;
+}
+
+void Pointers::choose(int kind, int n) {
+    (kind == kOnTest ? _test : _idle) = n;
+}
+
+const Pointer *Pointers::pointer(int n) const {
+    if (n < 0 || n >= kCount || !_pointers[size_t(n)])
+        return nullptr;
+    return &*_pointers[size_t(n)];
+}
+
+const Pointer *Pointers::shown(bool overHotSpot) const {
+    if (overHotSpot && pointer(_test))
+        return pointer(_test);
+    return pointer(_idle);
+}
+
+Error loadCursors(const std::filesystem::path &game, Pointers &pointers) {
+    for (size_t n = 0; n < kCursorFiles.size(); ++n) {
+        const auto path = fs::findFile(game, std::string("data/Sprites/") + kCursorFiles[n].name);
+        std::vector<uint8_t> data;
+        image::Image picture;
+        if (!path || !readFile(*path, data))
+            return Error::fail(std::string("Couldn't read data/Sprites/") + kCursorFiles[n].name);
+        if (Error err = image::decode(data, picture))
+            return err;
+        pointers.load(int(n), std::move(picture));
+        pointers.setHotPoint(int(n), kCursorFiles[n].hotX, kCursorFiles[n].hotY);
+    }
+    return Error::success();
+}
+
+std::optional<std::pair<float, float>> pointerPlace(const Look &look, int width, int height) {
+    switch (look.mode()) {
+    case PointerMode::kSystem:
+        return std::nullopt;
+    case PointerMode::kFollow:
+        // (320, 240) in the game, a 640 x 480 window's middle.
+        return std::pair{float(width) / 2, float(height) / 2};
+    default:
+        return std::pair{(look.pointerX() + 1) * float(width) / 2, (look.pointerY() + 1) * float(height) / 2};
+    }
+}
+
+void drawPointer(Surface &out, const Pointer &pointer, float x, float y) {
+    const image::Image &from = pointer.picture;
+    if (from.w == 0 || from.h == 0)
+        return;
+    const int width = int(std::lround(float(out.w) / kScreenWidth * float(from.w)));
+    const int height = int(std::lround(float(out.h) / kScreenHeight * float(from.h)));
+    if (width <= 0 || height <= 0)
+        return;
+    image::Image sized{width, height, std::vector<uint8_t>(size_t(width) * height * 4)};
+    for (int row = 0; row < height; ++row)
+        for (int col = 0; col < width; ++col)
+            std::copy_n(from.pixel(col * from.w / width, row * from.h / height), 4, sized.pixel(col, row));
+    const float hotX = float(pointer.hotX) * float(width) / float(from.w);
+    const float hotY = float(pointer.hotY) * float(height) / float(from.h);
+    image::blit(out, sized, int(std::lround(x - hotX)), int(std::lround(y - hotY)));
+}
+
+} // namespace reluva::phoenixvr

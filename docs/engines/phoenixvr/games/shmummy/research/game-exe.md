@@ -95,6 +95,22 @@ decoders).
 | 0x43ecb0 | A step of the look: 0x43e340, then the keys, then the time the view last moved (+0x88) |
 | 0x43e9c0 | The keys, a flag each at +0x94cc + 4 × the virtual key: the arrows turn by 1° (0x47647c) in state 2 (+0xc); the pad's + and − zoom; M cycles the default mode ("Cursor mode changed [%d]") |
 
+## The pointers
+
+| Address | What |
+|---|---|
+| 0x412480 | `Load_Cursors`: `data\Sprites\cursor_none`, `_action`, `_take`, `_look` and `_tool.tga` as pointers 0 to 4, hot points (12, 19), (4, 6), (10, 16), (10, 11), (1, 7) |
+| 0x413160 | `SH_Cursor_Set(kind, n)`: `_ON_IDDLE` 0 or `_ON_TEST` 1 (0x480bf8), to 0x43edf0; also kept at 0x47ce04 and 0x47ce00 |
+| 0x43ed10 | Loads a pointer's picture (vtable +0x70) into one of 64 (+0xa49c), by the renderer's 0x44b760 |
+| 0x43ee20 | A pointer's hot point (vtable +0x7c) |
+| 0x43edf0 | The pointer over nothing (+0xa5a0) or over a hot spot (+0xa5a4) |
+| 0x43d4c0 | Each frame: the pointer shown (+0xa59c), the test's over a hot spot (+0xa5a8) if loaded, else the idle one; placed by the mode |
+| 0x44b760 | The renderer loads a picture: its size, its hot point the middle; 32-bit colours to 16 bits, alpha kept in 8 |
+| 0x44bb00, 0x44bb20 | A picture placed by angles: which, and where (yaw, pitch) |
+| 0x44bcc0, 0x44bce0 | A picture placed in the window: which, and where |
+| 0x44bf90 | Draws the pictures: those placed in the window, then the pointer placed by angles, last |
+| 0x44c040, 0x44c150 | Draws one, sized by the window over 640 x 480 (0x4767fc, 0x4767f8), its hot point at the place |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

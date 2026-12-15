@@ -133,7 +133,8 @@ up the mouse's moves between steps rather than keeping the last, which
 is what the game's comes to. The data viewer's Pictures tab looks round
 a panorama with it, 30 steps a second, in mode 2 at first: a click
 holds the mouse, M changes the mode, + and − zoom, and the details name
-the hot spot under the pointer.
+the hot spot under the pointer, the game's own pointer drawn there
+([pointers.md](pointers.md)).
 
 ## Sources and checks
 
