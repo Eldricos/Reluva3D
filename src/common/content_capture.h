@@ -61,7 +61,7 @@ struct ContentCaptureRules {
     /** The official files it knows (MetaEngine::officialFiles). */
     std::vector<FileSignature> official;
     /** The player's own files (MetaEngine::secretFiles), by name, '/' between folders. */
-    std::vector<std::string> secret;
+    std::vector<std::string> secret = {};
 };
 
 /**

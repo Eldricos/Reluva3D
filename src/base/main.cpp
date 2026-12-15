@@ -28,7 +28,8 @@ static Error applicationStorageRoots(ContentStorageRoots &out) {
     char *pref = SDL_GetPrefPath("reluva", "reluva");
     if (!pref)
         return Error::fail("Cannot obtain Reluva preference directory");
-    const auto path = std::filesystem::u8path(pref);
+    // SDL gives the path in UTF-8.
+    const std::filesystem::path path(reinterpret_cast<const char8_t *>(pref));
     SDL_free(pref);
     return contentStorageRootsFromPreference(path, out);
 }
