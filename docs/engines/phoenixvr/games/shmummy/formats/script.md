@@ -33,7 +33,7 @@ and a value.
 | Mark | Value | What it starts |
 |---|---|---|
 | `[var]` | `name` or `name = value` | A variable, with its value at the start (a whole number, or one with a fraction, `0.5`) or none |
-| `[warp]` | `picture.vr, hotspots.tst` | A place: its picture (`.vr`) and its hot spots ([tst.md](tst.md)); the menus' warps name a `.tst` that isn't there |
+| `[warp]` | `picture.vr, hotspots.tst` | A place: its picture ([vr.md](vr.md)) and its hot spots ([tst.md](tst.md)); the menus' warps name a `.tst` that isn't there |
 | `[test]` | a number | The script of hot spot *n* (from 0, in the `.tst`'s order), what a click on it does; test -1 is run on entering the warp |
 | `[stest]` | a number | A script no click starts, run by number from other scripts *(inferred)* |
 | `[clic]` | (`:` and nothing, or nothing) | The test's lines a click runs; before any of `[clic]`, `[in]`, `[out]`, a test's lines are its click's |

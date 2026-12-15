@@ -27,7 +27,15 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **The files:** compared with each other (chunk names, sizes, values that
   repeat), and read to their end by Reluva's readers.
-- **The executable:** its import table and strings read with a PE dump.
+- **The executable:** its import table and strings read with a PE dump
+  (`reluva-tool pe-info`); its code disassembled with GNU `objdump -d`
+  and read by hand, starting from where it compares a chunk's tag with
+  `STWP` and `STPC`. Constants were recognised by their values (JPEG's
+  tables, the AAN IDCT's multipliers, JFIF's colour coefficients) and
+  the data the code builds at run time worked out from the code. What was
+  read, by address, is in [research/game-exe.md](research/game-exe.md).
+- **Checking a decoder:** a prototype written from the notes, then
+  Reluva's own, run on every file and its output looked at.
 
 ## The tools
 
@@ -40,7 +48,11 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool phoenixvr script <script.lst>` | Prints a script as it's read |
 | `reluva-tool phoenixvr script-check <folder>` | Reads every script in a folder, looks for each warp's files, counts the commands |
 | `reluva-tool phoenixvr hotspots <file.tst>` | Prints a warp's hot spots in degrees |
+| `reluva-tool phoenixvr vr-info <file.vr>` | Says what a picture holds |
+| `reluva-tool phoenixvr vr-decode <file.vr> <dir> [animation]` | Writes a picture and an animation's frames as PNG files |
+| `reluva-tool phoenixvr vr-check <folder>` | Decodes every picture and frame in a folder |
 
 ## Working files not included
 
-None yet.
+- **`game.exe`'s disassembly:** `objdump -d -M intel game.exe` from your
+  own copy; addresses as loaded (base `0x400000`).

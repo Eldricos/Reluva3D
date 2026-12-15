@@ -5,7 +5,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- **Pictures in 24-bit colour.** `game.exe` takes its pictures to the
+  display's 16-bit colour, with error diffusion; Reluva keeps the 24 bits
+  the codec gives, which look the same but for the dither's grain and
+  banding ([vr.md](formats/vr.md#colour)).
 
 ## Bugs fixed
 

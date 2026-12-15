@@ -18,7 +18,7 @@ Each phase ends with something that runs, is tested and is committed.
    copying the CD's game folder, which holds the game as loose files (its
    installer, `SHSetup.exe`, only copies them). Other Phoenix VR folders
    found by their files, as "(unknown release)".
-3. **The plain readers and a data viewer** (next): the Targa pictures (16- and
+3. **The plain readers and a data viewer** (in progress: the scripts and hot spots read, [script.md](formats/script.md), [tst.md](formats/tst.md)): the Targa pictures (16- and
    32-bit), the WAV sounds, the hot spot files (`.tst`), the text files
    (`data/EN/*.txt`) and a parser for the scripts (`.lst`) that reads
    every one in the game without an error; `reluva-tool phoenixvr`
@@ -26,7 +26,7 @@ Each phase ends with something that runs, is tested and is committed.
 4. **4X Movie** (`.4xm`): a shared decoder in `src/video/`, with a page
    in `docs/common/video/`, for its key, delta and codebook frames and
    its compressed sound, checked on all 36 of the game's movies.
-5. **The VR pictures** (`.vr`): stills (`STPC`) and panoramas (`STWP`),
+5. **The VR pictures** (`.vr`) (done ahead of 4, [vr.md](formats/vr.md)): stills (`STPC`) and panoramas (`STWP`),
    coded by 4X's own DCT codec, worked out from the files and from
    `game.exe`'s decoder. The gate: every `.vr` decodes, and a panorama
    looks right in the viewer.

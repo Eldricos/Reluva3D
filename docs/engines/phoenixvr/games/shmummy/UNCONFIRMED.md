@@ -8,7 +8,10 @@ None yet.
 
 ## Seen running, not traced in the code
 
-None yet.
+- **A panorama's faces: four sides, the ceiling, the floor.** Seen in the
+  decoded pictures; which side faces which way, and how the ceiling and
+  floor are turned, is settled when the panorama is drawn
+  ([vr.md](formats/vr.md#a-panoramas-faces)).
 
 ## Inferred
 
