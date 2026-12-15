@@ -93,6 +93,11 @@ struct PageContext {
     // vid_restart run: the engine starts the game's files again if fs_game
     // changed (the menus' Mods screens), as Elite Force's engines do.
     bool requestRestart = false;
+    std::map<std::string, std::string> actionSettings;
+    std::filesystem::path configSnapshotPath;
+    std::string configSnapshotBytes;
+    bool configSnapshotExists = false;
+    bool configSnapshotValid = false;
 };
 
 /**
@@ -104,7 +109,12 @@ void loadConfig(PageContext &ctx);
  * Writes the player's config file back with the bindings and the settings
  * to keep (Archive cvars), if any changed.
  */
-void saveConfig(PageContext &ctx);
+bool saveConfig(PageContext &ctx);
+/** Check whether the native file still matches the loaded or last saved snapshot. */
+bool nativeConfigUnchanged(const PageContext &ctx);
+/** Save a native configuration only if its file is exactly as it was last seen. */
+bool saveConfigFile(const std::filesystem::path &path, const std::string &text, bool &expectedExists,
+                    std::string &expectedBytes);
 /**
  * The brightness setting (r_gamma, the menus' brightness slider; 1 unless
  * set), which 3D pages show their frames with.

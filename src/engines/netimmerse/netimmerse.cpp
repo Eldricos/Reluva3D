@@ -13,9 +13,17 @@
 
 #include "engines/engine.h"
 #include "engines/netimmerse/alphateam/player.h"
+#include "engines/netimmerse/formats/pac_archive.h"
+#include "engines/netimmerse/pointer_input.h"
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/settings.h"
+#include "common/verify.h"
+#include "common/input_actions.h"
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <set>
 #include "video/movie.h"
 
 #include <cstdio>
@@ -58,6 +66,13 @@ public:
     NetImmerseEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
 
     Error run() override {
+        // The retail executable runs independently of the frontend event pump.
+        // Do not suspend only the frontend while its virtual machine continues.
+        struct PausePolicy {
+            System &sys;
+            ~PausePolicy() { sys.setFocusPauseAllowed(true); }
+        } pausePolicy{_sys};
+        _sys.setFocusPauseAllowed(false);
         if (!fs::findFile(_target.path, "LEGOATeam.exe"))
             return Error::fail("LEGO Alpha Team's program, LEGOATeam.exe, isn't in " + _target.path.string());
         // One mixer for the movie and the game; without an audio device
@@ -90,7 +105,23 @@ private:
     // the window (the game reads its movement and draws its own pointer).
     Error play() {
         netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        netimmerse::PointerInput<netimmerse::alphateam::Player> input(_target.settings);
         player.start();
+        struct PauseHandshakeScope {
+            System &sys;
+            netimmerse::alphateam::Player &player;
+            ~PauseHandshakeScope() {
+                sys.setFocusPauseAllowed(false);
+                sys.setPauseHandshake({});
+                player.pause(false);
+            }
+        } pauseScope{_sys, player};
+        _sys.setPauseHandshake([&](bool suspend) {
+            if (suspend)
+                input.release(player);
+            return player.pause(suspend);
+        });
+        _sys.setFocusPauseAllowed(true);
         int width = 640;
         int height = 480;
         auto screen = [&] {
@@ -121,13 +152,15 @@ private:
             }
             Event ev;
             while (_sys.pollEvent(ev)) {
-                if ((ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) &&
-                    !confirmQuit(ev.type == EventType::kReturnToLauncher))
+                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
+                    input.release(player);
+                    if (confirmQuit(ev.type == EventType::kReturnToLauncher))
+                        return Error::success();
                     continue;
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
-                    return Error::success();
-                player.input(ev);
+                }
+                input.event(player, ev);
             }
+            input.update(_sys, player, _sys.getMillis());
             int w = 0;
             int h = 0;
             if (player.frame(pixels, w, h)) {
@@ -177,10 +210,55 @@ class NetImmerseMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "netimmerse"; }
     const char *name() const override { return "NetImmerse"; }
+    bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), kVariants, dir);
         return found.empty() ? detectFromTable(id(), kFallback, dir) : found;
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        return {gameId == "legoalphateam" ? "LEGO Alpha Team" : "", "", "", ""};
+    }
+
+    // The release's files; the DLLs the program loads; and the archives its
+    // DLLs read, every file in each read back. The voices' archive is the
+    // language's (Locale_en.pac), so any is taken.
+    // docs/engines/netimmerse/games/legoalphateam/formats/install.md
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(kVariants, kFallback, gameId, dir);
+        for (const char *dll : {"BaseClassComp", "BehaviorComp", "LegoLogicComp", "LoadComp", "DDPackedDirFileLib",
+                                "NiMain", "NiAnimation", "NiCollision", "NiDirect3d", "NiA3dSound"})
+            checks.push_back({std::string(dll) + ".dll", {}});
+        const auto pac = archiveTest<netimmerse::PacArchive>();
+        for (const char *name : {"Ambient", "Audio", "Bhvr", "Etc", "Fin", "LMap", "Map"})
+            checks.push_back({std::string(name) + ".pac", pac});
+        bool locale = false;
+        for (auto &check : filesIn(dir, "", {".pac"}, pac))
+            if (fs::toLower(check.name).rfind("locale_", 0) == 0) {
+                checks.push_back(std::move(check));
+                locale = true;
+            }
+        if (!locale)
+            checks.push_back({"Locale_en.pac", pac});
+        return verifyFiles(dir, checks);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "legoalphateam";
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kLauncherOnly; // Options sets mouse speed, not keys
+        caps.manualPause = caps.actionBindings;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.fpsRestriction = "LEGO Alpha Team uses its native 60 Hz virtual display pacing.";
+        caps.resumeRestriction = "Reluva runs the game's own program; load saved games from its own menu.";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? netimmerse::pointerActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

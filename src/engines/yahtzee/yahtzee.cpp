@@ -8,6 +8,7 @@
 #include "engines/engine.h"
 #include "engines/yahtzee/cd_audio.h"
 #include "engines/yahtzee/host.h"
+#include "common/verify.h"
 
 #include <algorithm>
 #include <array>
@@ -451,12 +452,51 @@ public:
         return planInstall(source);
     }
 
+    // The edition's files that detection knows, by size and hash; the
+    // closest edition where a copy holds several.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const auto game = gameFolder(dir);
+        return verifyFiles(game, releaseChecks(kVariants, gameId, game));
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != id())
+            return {};
+        return {"Ultimate Yahtzee", "", "", ""};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != id())
+            return caps;
+        caps.resumeRestriction = "The game keeps its own saved matches and loads them from its own menus.";
+        caps.pauseRestriction = "Pausing the game's own program, run in Reluva's x86 interpreter, hasn't been tested.";
+        caps.fpsRestriction = "The game's own program sets its pace; a shared frame cap hasn't been tested with it.";
+        return caps;
+    }
+
+    // Where an import puts them (YAHTZEE/), and where a game folder added
+    // as it is has them.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != id())
+            return {};
+        std::vector<GameDocument> out;
+        for (const char *folder : {"", "YAHTZEE/"})
+            for (const auto &edition : kEditions) {
+                const std::string language = std::string(edition.label);
+                out.push_back({folder + std::string(edition.readme), "Readme (" + language + ")", ""});
+                out.push_back({folder + std::string(edition.help), "Rules (" + language + ")",
+                               "the game's Help menu, or F1, at a table"});
+            }
+        return out;
+    }
+
     std::vector<GameOption> engineOptions() const override {
         return {{kDisplayBits,
-                 "Display colors",
+                 "Display Colors",
                  "Color depth reported to the original game at startup.",
                  false,
-                 {{"8", "256 colors"}, {"16", "High Color (16-bit)"}}}};
+                 {{"8", "256 Colors"}, {"16", "High Color (16-bit)"}}}};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

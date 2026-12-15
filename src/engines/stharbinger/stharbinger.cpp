@@ -15,6 +15,7 @@
 #include "engines/engine.h"
 #include "engines/stharbinger/detection.h"
 #include "engines/stharbinger/harbinger.h"
+#include "engines/stharbinger/game/game.h"
 #include "engines/stharbinger/platform.h"
 
 #include <algorithm>
@@ -127,7 +128,7 @@ void addNotes(ImportPlan &plan, const std::vector<GamePart> &parts) {
     const bool disc2 = std::any_of(parts.begin(), parts.end(), [](const GamePart &p) { return p.disc == 1; });
     if (!disc1 || !disc2)
         plan.notes.push_back(std::string("Add disc ") + (disc1 ? "2" : "1") +
-                             " too (Add other disc...): the game needs both for all of its scenes.");
+                             " too (Add Other Disc...): the game needs both for all of its scenes.");
     if (!playable(parts))
         plan.notes.push_back("This isn't enough to play yet: the game needs disc 1 (its scene scripts) and the "
                              "data on the discs.");
@@ -144,9 +145,14 @@ public:
         if (options.paths.empty())
             return Error::fail("Harbinger isn't found in " + _target.path.string() + " any more");
         options.original = flag(_target, kOriginal);
-        options.debug = kDeveloperKeys && flag(_target, kDebug);
+        options.debug = developerMode() && flag(_target, kDebug);
         if (!text::equalsIgnoreCase(setting(_target, kStartMode), "video"))
             options.startScene = setting(_target, kStartScene);
+        if (!_target.resumeSave.empty()) {
+            if (!options.startScene.empty() || text::equalsIgnoreCase(setting(_target, kStartMode), "video"))
+                return Error::fail("Continue Game is unavailable with a developer start mode");
+            options.resumeSave = _target.resumeSave;
+        }
         log::setDebugLevel(options.debug ? std::atoi(setting(_target, kDebugLevel).c_str()) : 0);
 
         // The sound: the game's three kinds at the player's volumes.
@@ -162,6 +168,7 @@ public:
         } audioOff{_sys};
 
         Platform platform(_sys, audioOut ? &mixer : nullptr, _target.savePath);
+        platform.configureInput(_target.settings);
         try {
             Harbinger game(&platform, options);
             game.run();
@@ -209,7 +216,7 @@ public:
             addPart(plan, part);
         addNotes(plan, parts);
         plan.addPatchLabel.clear(); // the game had no patches
-        plan.addFolderLabel = "Add other disc...";
+        plan.addFolderLabel = "Add Other Disc...";
         plan.addFolderTooltip = "Copy the game's other CD too (or a copy of it)";
         return {plan};
     }
@@ -252,35 +259,61 @@ public:
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
             {kOriginal,
-             "Play exactly as the original",
+             "Play Exactly as the Original",
              "Leaves out what Reluva adds: Esc for the game menu (and back), Y/N/Enter/Esc for its\n"
              "questions, M to close the deck map too, the menu on the very first start, and the\n"
              "menu's own colours behind a saved game's picture.",
              false,
              {}},
-            volumeOption(kMusicVolume, "Music volume", "The action sequences' music and the videos' soundtracks"),
-            volumeOption(kSpeechVolume, "Speech volume", "The conversations and the action sequences' voices"),
-            volumeOption(kEffectsVolume, "Effects volume", "Every other sound"),
+            volumeOption(kMusicVolume, "Music Volume", "The action sequences' music and the videos' soundtracks"),
+            volumeOption(kSpeechVolume, "Speech Volume", "The conversations and the action sequences' voices"),
+            volumeOption(kEffectsVolume, "Effects Volume", "Every other sound"),
         };
         // Developer settings (docs/engines/stharbinger/README.md): not part
-        // of the game, for studying it; not in release builds.
-        if (!kDeveloperKeys)
+        // of the game, for studying it; in developer mode only.
+        if (!developerMode())
             return options;
         options.insert(options.end(),
                        {
                            {kDebug,
-                            "Developer: debug keys",
+                            "Developer: Debug Keys",
                             "F2 shows the hotspots, F10 prints the variables that are set, and the title bar\n"
                             "names the scene, the hotspot under the mouse and anything skipped.",
                             false,
                             {}},
                            {kDebugLevel,
-                            "Developer: console output",
+                            "Developer: Console Output",
                             "How much the engine prints, with the debug keys on.",
                             true,
                             {{"0", "None"}, {"1", "Some"}, {"2", "More"}, {"3", "All"}}},
                        });
         return options;
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == kGameId;
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kLauncherOnly; // M, the deck map, is its one key
+        caps.resume = gameId == kGameId;
+        caps.manualPause = caps.resume;
+        caps.minimumSafeFps = 50;
+        caps.maximumSafeFps = caps.resume ? 60 : 0;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        if (target.gameId != kGameId || !setting(target, kStartScene).empty() ||
+            text::equalsIgnoreCase(setting(target, kStartMode), "video"))
+            return {};
+        return Game::localSaves(target.savePath);
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? input::AdventurePointer::actions(false)
+                                                           : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

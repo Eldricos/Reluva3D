@@ -127,7 +127,7 @@ public:
         _screen.create(kWidth, kHeight, PixelFormat::kRGBA32);
         _mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         _audioOut = !audio::startMixerOutput(_sys, _mixer);
-        _sys.setWindowTitle("Ultimate Yahtzee - Asset viewer");
+        _sys.setWindowTitle("Ultimate Yahtzee - Asset Viewer");
         loadSelection();
         while (true) {
             Event event;

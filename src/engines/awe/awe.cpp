@@ -41,9 +41,13 @@ public:
         const std::string title = game->title;
         return awe::runPages(
             _sys, _target,
-            [&title](awe::ViewerContext &ctx) {
+            [&title, this](awe::ViewerContext &ctx) {
                 std::vector<std::unique_ptr<awe::Page>> pages;
-                pages.push_back(std::make_unique<awe::ScenePage>(ctx, title));
+                auto page = std::make_unique<awe::ScenePage>(ctx, title);
+                page->setResumeSave(_target.resumeSave);
+                if (_target.gameId == "motoe")
+                    page->configureInput(_target.settings);
+                pages.push_back(std::move(page));
                 return pages;
             },
             "scenes (Locations/**/*.ac2)");
@@ -58,13 +62,48 @@ class AweMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "awe"; }
     const char *name() const override { return "AWE (Agatha Christie)"; }
+    bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return awe::detectGames(dir); }
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        // The detection table's wording; GameInfo::title is the game window's own.
+        const awe::GameInfo *game = awe::findGame(gameId);
+        return {game && !game->variants.empty() ? game->variants.front().description : "", "", "", ""};
+    }
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return awe::planImport(source);
     }
     bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
         return awe::addToImport(plan, file, message);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "motoe";
+        // Both games' registry settings hold no keys; their shortcuts are fixed.
+        if (gameId == "motoe" || gameId == "attwn")
+            caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resume = gameId == "motoe";
+        caps.manualPause = caps.resume;
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = caps.resume ? 60 : 0;
+        if (gameId == "attwn") {
+            caps.resumeRestriction = "Not yet checked for And Then There Were None.";
+            caps.pauseRestriction = caps.resumeRestriction;
+            caps.fpsRestriction = caps.resumeRestriction;
+        }
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return awe::ScenePage::localSaves(target);
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? awe::ScenePage::inputActions()
+                                                           : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

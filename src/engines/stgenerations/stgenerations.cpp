@@ -11,17 +11,23 @@
 #include "common/developer.h"
 #include "common/fs.h"
 #include "common/log.h"
+#include "common/native_binding_sync.h"
 #include "common/settings.h"
 #include "common/text.h"
+#include "common/verify.h"
+#include "common/zip.h"
 #include "engines/engine.h"
 #include "engines/stgenerations/debug.h"
 #include "engines/stgenerations/detection.h"
+#include "engines/stgenerations/formats/resources.h"
+#include "engines/stgenerations/game/controls.h"
 #include "engines/stgenerations/game/generations.h"
 #include "engines/stgenerations/platform.h"
 #include "engines/stgenerations/stgenerations.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <set>
 
 namespace reluva::stgenerations {
 
@@ -101,6 +107,7 @@ Options optionsFor(const GameTarget &target) {
     o.cd2 = cd2;
     o.story = setting(target, kStory);
     o.combat = std::atoi(setting(target, kCombat).c_str());
+    o.resumeSave = target.resumeSave;
     o.fixedSaveDate = setting(target, kFixedSaveDate);
     // Percent to the game's 0..256 volumes.
     o.musicVolume = percent(target, kMusicVolume, 75) * 256 / 100;
@@ -138,14 +145,40 @@ public:
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         std::vector<DetectedGame> found = detectInstall(id(), kVariants, dir);
         // Without its CDs the game has no story to play: say so.
-        if (!found.empty()) {
-            const std::vector<GamePart> parts = findGameParts(dir);
-            const bool cds =
-                std::any_of(parts.begin(), parts.end(), [](const GamePart &p) { return p.kind != GamePart::kInstall; });
-            if (!cds)
-                found.front().description += " (without its CDs: import it with them to play)";
-        }
+        if (!found.empty() && !missingParts(kGameId, dir, {}).empty())
+            found.front().description += " (without its CDs: import it with them to play)";
         return found;
+    }
+
+    // As the game looks for its files when it starts: the install's, then
+    // its CDs' where the entry's cd1/cd2 say, else in the folder's disc1/
+    // and disc2/, as an import keeps them.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> &settings) const override {
+        if (gameId != kGameId)
+            return {};
+        const auto cd = [&](const char *key) {
+            const auto it = settings.find(key);
+            return it == settings.end() ? std::filesystem::path() : std::filesystem::path(it->second);
+        };
+        ResourceManager resources;
+        resources.addSearchPaths(dir, cd(kCd1), cd(kCd2));
+        if (resources.missingDataFiles().empty())
+            return {};
+        return "Star Trek: Generations reads its story, space combat, music and movies from its two CDs as it runs, "
+               "and their files aren't in this folder.";
+    }
+
+    // The release's files, and each data file the installer copies to
+    // DATA (resources.cpp), all zips. Those left on the CDs aren't asked for.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        // An unlisted release is known by its program alone (detectInstall).
+        static const std::vector<GameVariant> kByName = {{kGameId, "", "", "", {{"DATA/COMMON.DAT", "", -1}}}};
+        auto checks = releaseChecks(kVariants, kByName, gameId, dir);
+        for (const DataFileLocation *f = dataFiles(); f->name; f++)
+            if (f->installed)
+                checks.push_back({std::string("DATA/") + f->name, archiveTest<ZipArchive>()});
+        return verifyFiles(dir, checks);
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
@@ -158,7 +191,7 @@ public:
             addPartToImport(plan, part);
         noteImport(plan);
         plan.addPatchLabel.clear(); // the game had no patches
-        plan.addFolderLabel = "Add CD or installed game...";
+        plan.addFolderLabel = "Add CD or Installed Game...";
         plan.addFolderTooltip =
             "Copy one of the game's CDs too (or a copy of it), or the game as its setup installed it";
         return {plan};
@@ -183,9 +216,9 @@ public:
 
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
-            volumeOption(kMusicVolume, "Music volume", "The music, and the movies' soundtracks"),
-            volumeOption(kEffectsVolume, "Effects volume", "Every other sound"),
-            volumeOption(kSpeechVolume, "Speech volume",
+            volumeOption(kMusicVolume, "Music Volume", "The music, and the movies' soundtracks"),
+            volumeOption(kEffectsVolume, "Effects Volume", "Every other sound"),
+            volumeOption(kSpeechVolume, "Speech Volume",
                          "The crew's voices (the game's menu sets it with the effects)"),
             {kDifficulty,
              "Difficulty",
@@ -195,26 +228,56 @@ public:
             {kSubtitles, "Subtitles", "The crew's words written under the picture", true, {}},
         };
         // Developer settings (docs/engines/stgenerations/README.md): not
-        // part of the game, for studying it; not in release builds.
-        if (!kDeveloperKeys)
+        // part of the game, for studying it; in developer mode only.
+        if (!developerMode())
             return options;
         options.insert(options.end(), {
                                           {kDebugLevel,
-                                           "Developer: console output",
+                                           "Developer: Console Output",
                                            "Messages on the console as the game runs",
                                            true,
                                            {{"0", "None"}, {"1", "Some"}, {"2", "More"}, {"3", "Everything"}}},
                                           {kDebugChannels,
-                                           "Developer: about",
+                                           "Developer: About",
                                            "Which topics the console output covers (with it on)",
                                            true,
-                                           {{"", "Warnings only"},
+                                           {{"", "Warnings Only"},
                                             {"resources,scripts,sound", "Everything"},
-                                            {"resources", "Files and archives"},
-                                            {"scripts", "The missions' scripts"},
+                                            {"resources", "Files and Archives"},
+                                            {"scripts", "The Missions' Scripts"},
                                             {"sound", "Sound"}}},
                                       });
         return options;
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == kGameId;
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kSynced;
+        caps.resume = caps.actionBindings;
+        caps.manualPause = caps.actionBindings;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.fpsRestriction =
+            "Generations retains its native frame cadence while combat animation and simulation timing are reviewed.";
+        return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        if (target.gameId != kGameId || !setting(target, kStory).empty() ||
+            std::atoi(setting(target, kCombat).c_str()) > 0)
+            return {};
+        return Generations::localSaves(target.savePath);
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        if (!gameplayCapabilities(gameId).actionBindings)
+            return {};
+        auto actions = input::AdventurePointer::actions(true);
+        const auto controls = controlActions();
+        actions.insert(actions.end(), controls.begin(), controls.end());
+        return actions;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
@@ -225,7 +288,7 @@ public:
 } // namespace
 
 Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
-    if (kDeveloperKeys) {
+    if (developerMode()) {
         log::setDebugLevel(std::atoi(setting(target, kDebugLevel).c_str()));
         for (const std::string &channel : text::split(setting(target, kDebugChannels), ','))
             if (!text::trim(channel).empty())
@@ -238,13 +301,51 @@ Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
     const Error audioErr = audio::startMixerOutput(system, mixer);
     if (audioErr)
         log::warning("No sound: %s", audioErr.message.c_str());
+    // Two-way synchronization with the Controls screen's maps, opted into
+    // per target: as play starts, then once it's over.
+    auto settings = target.settings;
+    bool blocked = false;
+    auto synchronize = [&](bool entering) {
+        if (blocked || !target.bindingConfig || target.gameId != kGameId || target.savePath.empty() ||
+            target.bindingConfig->get(target.target, "native_binding_sync") != "1")
+            return;
+        const auto actions = controlActions();
+        Config &config = *target.bindingConfig;
+        input::ConfigBindingAdapter launcher(config, target.target, actions);
+        KeyMapBindingAdapter native(target.savePath);
+        native.preferOrder(launcher.readBindings());
+        if (!input::synchronizeNativeBindings(config, target.target, actions, native, entering, blocked) || !entering)
+            return;
+        // Bindings both sides now hold are the game's to play.
+        settings = config.settingsFor(target.target);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+    };
+    synchronize(true);
+    Options options = optionsFor(target);
+    std::vector<std::pair<std::string, std::vector<std::string>>> controls;
+    for (const auto &action : controlTable()) {
+        const auto key = std::string("binding.") + action.context + "." + action.id;
+        std::vector<std::string> unmapped; // what a key map can't hold
+        if (const auto found = settings.find(key); found != settings.end()) {
+            options.bindings[key] = found->second;
+            for (const auto &token : input::bindings(found->second))
+                if (tokenVirtualKey(token) < 0)
+                    unmapped.push_back(token);
+        }
+        controls.emplace_back(std::string(action.context) + "." + action.id, std::move(unmapped));
+    }
     Platform platform(system, &mixer, target.savePath);
+    platform.configureInput(settings);
+    platform.configureControls(controls);
     platform.setSoundOutput(!audioErr);
     platform.setWindowCaption("Reluva - " + target.description);
     // The game goes before the mixer it plays through.
-    Error result = make(&platform, optionsFor(target))->run();
+    Error result = make(&platform, std::move(options))->run();
     system.stopAudio();
     system.setMouseCursor(nullptr);
+    if (!result)
+        synchronize(false);
     return result;
 }
 

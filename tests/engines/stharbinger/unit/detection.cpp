@@ -85,7 +85,7 @@ void testImport(const std::filesystem::path &tmp) {
     if (plans.empty())
         return;
     ImportPlan &plan = plans[0];
-    CHECK(plan.addPatchLabel.empty() && plan.addFolderLabel == "Add other disc...");
+    CHECK(plan.addPatchLabel.empty() && plan.addFolderLabel == "Add Other Disc...");
     CHECK(
         std::all_of(plan.files.begin(), plan.files.end(), [](const auto &f) { return f.to.rfind("disc1/", 0) == 0; }));
     CHECK(std::any_of(plan.notes.begin(), plan.notes.end(),

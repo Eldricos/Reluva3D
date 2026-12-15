@@ -62,10 +62,10 @@ for this one ([README.md](README.md#settings)):
 
 | STDS9H | Reluva |
 |---|---|
-| `stds9h --path DISC1 --path DISC2` | **Add Game...** (both CDs side by side, or a CD and **Add other disc...** when importing); `reluva <entry>` |
-| `--original`, `-o` | *Play exactly as the original* (`original=1`) |
-| `--debug` | *Developer: debug keys* (`debug=1`): F2, F10, the detailed title bar |
-| `--debug N` | *Developer: console output* (`debug_level=N`) |
+| `stds9h --path DISC1 --path DISC2` | **Add Game...** (both CDs side by side, or a CD and **Add Other Disc...** when importing); `reluva <entry>` |
+| `--original`, `-o` | *Play Exactly as the Original* (`original=1`) |
+| `--debug` | *Developer: Debug Keys* (`debug=1`): F2, F10, the detailed title bar |
+| `--debug N` | *Developer: Console Output* (`debug_level=N`) |
 | `--scene NAME` | `start_scene=NAME` in the game's section of `reluva.ini` |
 | `--mode viewer`, `--mode video --scene DIR/NAME.SMK` | `reluva-viewer <entry>` (the scene viewer), with `start_mode=video` and `start_scene=DIR/NAME.SMK` in the game's section of `reluva.ini` for one video |
 | `--info` | `reluva-tool stharbinger info <game folder>`; `files` for the parts and files found |
@@ -78,9 +78,9 @@ with one exception:
 
 | `stds9h.ini` | Reluva |
 |---|---|
-| `[audio] master_volume` | *Master volume* (`master_volume`), one of the settings every engine has |
+| `[audio] master_volume` | *Master Volume* (`master_volume`), one of the settings every engine has |
 | `[audio] music_volume`, `speech_volume`, `effects_volume` | The engine's volumes, the same keys and the same 0–200% |
-| `[display] fullscreen`, `integer_scaling`, `smooth`, `vsync` | *Start in*, *Scaling*, *Pixels*, *Vertical sync*: the same keys and values |
+| `[display] fullscreen`, `integer_scaling`, `smooth`, `vsync` | *Start In*, *Scaling*, *Pixels*, *Vertical Sync*: the same keys and values |
 | `[display] window_scale=0` (2× where it fits, else 1×) | `window_scale=auto`; unset, Reluva leaves the window as it is |
 | `[display] window_scale=1`..`8` | The same (the launcher offers 1× to 4×) |
 
@@ -92,7 +92,7 @@ STDS9H, without STDS9H's warning.
 - **Detection.** STDS9H took any folder holding part of the game and said
   what was missing. Reluva offers a folder only when it holds both disc 1's
   scripts and the data, so disc 2 alone isn't offered; importing disc 1 asks
-  for the other with **Add other disc...**. The game can't run without
+  for the other with **Add Other Disc...**. The game can't run without
   disc 1's scripts in either.
 - **The developer settings.** STDS9H refused `--scene`, `--mode` and
   `--info` unless `--debug` was given. In Reluva they are settings marked

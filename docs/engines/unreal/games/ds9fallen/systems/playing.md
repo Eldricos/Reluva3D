@@ -17,12 +17,13 @@ frame: when the scripts can't keep up, the game slows down rather than
 falling further behind. The Maps page plays one with Enter:
 
 - **Controls** are the player's input axes and buttons, set each tick
-  as the engine sets them from the keys (below). W/S move, A/D step
-  aside, Left/Right turn, Up/Down look, and dragging the mouse turns
+  as the engine sets them from the keys (below). W/S and Up/Down move,
+  A/D and comma/period step aside, Left/Right turn, PageDown looks
+  down, and dragging the mouse turns
   and looks (`aMouseX`/`aMouseY`, used up by one tick). Space jumps
   (`bExtra1` and `aUp` held, and the `Jump` exec function called once).
   C crouches, as the game binds it to `Duck` (`bDuck` held and `aUp`
-  down). Ctrl or F fires (`bFire` and `Fire`). The number keys call the exec
+  down). Ctrl fires (`bFire` and `Fire`). The number keys call the exec
   functions the game binds them to (`[Engine.Input]` in User.ini, else
   DefUser.ini: 2 is `Rifle`, 0 `HolsterWeapon`).
 - **The camera** is where the game puts it: the page calls the player's
@@ -58,11 +59,92 @@ game.
 ### The player's input
 
 `ScriptLevel::controls` (forward, strafe, turn, look up, each −1 to 1)
-is what the keys would say. Each tick it sets the input axes the way the
-engine does from DefUser.ini's bindings, 20 times their speeds as UE1's
+is what the keys would say. During play a key does what the game's own
+[Engine.Input] binds it to, read at the press: the key is named as the
+game's Console names it (its `KeyEvent`'s EInputKey enum, `IK_` taken
+off), a movement, jump, duck or fire binding (read through the aliases)
+holds that action until the key comes up, with Jump and Fire's exec
+functions called on the press, and any other binding runs as the engine
+would run it (`Button`s held, exec functions called; `Axis` commands
+other than the movement ones do nothing). A key whose action the
+launcher has moved does nothing; an unbound key is left to the developer
+viewer's keys. Escape always opens the game's menu. The launcher's
+default bindings (`LevelView::inputActions`) stand in only for a key
+the game doesn't name. The free camera flies with its own keys. Whether those defaults are DefUser.ini's own is checked by the
+`bindings` gamedata step ([TESTING.md](../TESTING.md)). The English
+Windows release's DefUser.ini binds keys to aliases, not to commands:
+W `MoveForward`, S `MoveBackward`, A `StrafeLeft`, D `StrafeRight`,
+Left `TurnLeft`, Right `TurnRight`, Up `MoveForward`, Down
+`MoveBackward`, Space `Jump`, C `Duck`, Ctrl `Fire`, comma and period
+strafe, PageDown `LookDown`; E is `LookAround`, Q `Strafe`, V `Walking`,
+F unbound and `LookUp` has no key. The launcher's defaults are these
+(seen December 2026), except that NumPadPeriod (`Duck`), the mouse and
+the joystick buttons keep their native bindings.
+
+The aliases' commands, as DefUser.ini spells them (spaces doubled in
+places, speeds as `+300.0`):
+
+| Alias | Command |
+|---|---|
+| MoveForward / MoveBackward | `Axis aBaseY Speed=±300.0` |
+| StrafeLeft / StrafeRight | `Axis aStrafe Speed=∓300.0` |
+| TurnLeft / TurnRight | `Axis aBaseX Speed=∓150.0` |
+| LookUp / LookDown | `Axis aLookUp Speed=±100.0` |
+| Jump | `Button bExtra1 \| Jump \| Axis aUp Speed=+300.0` |
+| Duck | `Button bDuck \| Axis aUp Speed=-300.0` |
+| Fire | `Button bFire \| Fire` |
+| AltFire | `Button bAltFire \| AltFire` |
+| LookAround / Strafe / Walking / Sneaking | `Button bLookKey` / `bStrafe` / `bRun` / `bSneak` |
+
+Each alias besides the movement ones is a launcher action of its own
+(`look_around`, `strafe`, `walking`, `sneaking`, `alt_fire`, `center_view`,
+`next_weapon`, the inventory and phaser-frequency keys, `show_objectives`,
+and the unbound `activate_hint`, `activate_translator`, `free_look`,
+`look`, `look_toggle` and `view_team`), with the keys above as defaults.
+So is each exec command bound straight to a key (seen December 2026):
+the digits 0-9 holster and pick the weapons (`HolsterWeapon`,
+`PhaserOrBatleth`, `Rifle`, `Mines`, `GrenadeLauncher`,
+`CardassianDisruptor`, `M4Rifle`, `Shockblade`, `PlasmaThrower`,
+`EMPulseRifle`), H `UseHealthItem`, F1 `Communicator`, F2 and T
+`Tricorder`, F3 `FlashLight`, F4 `Breather`, F5 `QuickLoad`, F6
+`QuickSave`, F8 `SkipLevel`, F9 `SShot`, F10 `ToggleHidden`, F11
+`Brightness`, Backspace `RestartLevel` and Tab `Type`; `PrevWeapon`,
+`SelectNextWeapon` and `SelectPrevWeapon` are actions with no key.
+Escape (`ShowMenu`), Pause and Delete (`DeleteFile | LookUp`, a compound
+no action matches) stay native.
+Pressing one runs the game's alias or command as a key bound to it would (`Button`s
+held while down, exec functions on the press). In play these keys take
+precedence over the Maps page's viewer keys, except that with developer
+keys V still lets the camera loose and Enter still ends play.
+
+With native synchronization turned on for the target in the launcher
+(`FallenBindingAdapter`, `game/native_bindings.cpp`), the launcher's
+bindings and the game's own [Engine.Input] are kept in step as play
+starts and after it ends, through the shared coordinator. A key's
+binding is an action's when it is that action's expression (the
+movement aliases, the command actions' commands; case and outer spaces
+aside) or, for movement, jump, duck and fire, when it does what the
+action does. Keys are named by the game's Console from their EInputKey
+codes: letters, digits, F1-F12, the arrows, Space, Enter, Tab,
+Backspace, Insert, Delete, Home, End, Page Up and Down, comma, period,
+minus, equals, slash and the brackets. The game's one Shift, Ctrl and
+Alt are both of the launcher's, so a launcher list must hold both or
+neither to be written. The mouse, joystick and keypad bindings are kept
+as the game has them, and a key bound to anything no action is (Escape,
+Pause, Delete) can't be given one. Writes go to the player's own
+User.ini in Reluva's settings folder, a key the game's files give its
+binding getting an entry of its own there, as one checked transaction
+(`Vm::beginInputTransaction`). The actions both sides then agree on are
+left to the game's bindings in play.
+
+Jump and Fire name themselves: inside their own alias they are the exec
+functions. Alias slots 31-39 hold `(Command="",Alias=None)`. The look
+action drives `aLookUp` at the look aliases' speed, 100.
+
+Each tick `ScriptLevel` sets the input axes the way the engine does from DefUser.ini's bindings, 20 times their speeds as UE1's
 input scales a held key: `aBaseY` ±6000 for `MoveForward` (Speed 300),
 `aStrafe` ±6000, `aBaseX` ±3000 for `TurnLeft`/`TurnRight` (150),
-`aLookUp`, and the rest 0. Walking caps its acceleration, so only
+`aLookUp` ±2000 (100), and the rest 0. Walking caps its acceleration, so only
 turning and the scripts' own factors (climbing) feel the scale; at 1x
 the keys turned 20 times too slowly and ladders climbed at 6 a second. Then come `PlayerInput` and `PlayerTick`. The
 Fallen's scripts work out the rest:

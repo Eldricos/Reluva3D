@@ -80,4 +80,11 @@ std::vector<DetectedGame> detect(const char *engineId, const std::filesystem::pa
     return {};
 }
 
+std::vector<FileCheck> releaseFiles(const std::string &gameId, const std::filesystem::path &dir) {
+    auto checks = releaseChecks(detectionTable(), fallbackTable(), gameId, dir);
+    if (checks.empty())
+        checks = {{"System/Core.u", {}}, {"System/Engine.u", {}}};
+    return checks;
+}
+
 } // namespace reluva::unreal

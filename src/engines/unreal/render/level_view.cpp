@@ -59,6 +59,18 @@ enum Held {
     kHeldCount
 };
 
+// Where a default gameplay action's fallback keys hold. Jump and duck
+// share the free camera's up and down.
+int heldSlot(const std::string &action) {
+    static const std::map<std::string, int> kSlots{
+        {"forward", kForward}, {"back", kBack},          {"left", kLeft},
+        {"right", kRight},     {"turn_left", kTurnLeft}, {"turn_right", kTurnRight},
+        {"look_up", kLookUp},  {"look_down", kLookDown}, {"jump", kUp},
+        {"duck", kDown},       {"fire", kFire}};
+    const auto found = kSlots.find(action);
+    return found == kSlots.end() ? -1 : found->second;
+}
+
 // Unreal's axes are left-handed (X forward, Y right, Z up); the renderer's
 // are right-handed, so Y is negated on the way in.
 gfx::Vec3 toWorld(const Vec3f &v) {
@@ -1117,6 +1129,26 @@ int inputKey(uint32_t k) {
         return 0x2d;
     case key::kDelete:
         return 0x2e;
+    case ';':
+        return 0xba;
+    case '=':
+        return 0xbb;
+    case ',':
+        return 0xbc;
+    case '-':
+        return 0xbd;
+    case '.':
+        return 0xbe;
+    case '/':
+        return 0xbf;
+    case '[':
+        return 0xdb;
+    case '\\':
+        return 0xdc;
+    case ']':
+        return 0xdd;
+    case '\'':
+        return 0xde;
     default:
         return 0;
     }
@@ -1125,109 +1157,412 @@ int inputKey(uint32_t k) {
 } // namespace
 
 bool LevelView::viewerKeys() const {
-    return !_game || kDeveloperKeys;
+    return !_game || developerMode();
+}
+
+namespace {
+// A default key's pressCommand owner, apart from pressKey's key names.
+std::string commandOwner(uint32_t key) {
+    return "key:" + std::to_string(key);
+}
+
+std::vector<input::Action> movementActions() {
+    // The Fallen's own keyboard defaults (DefUser.ini, English Windows
+    // release; playing.md). Its single Ctrl is both Ctrls here. NumPadPeriod
+    // (Duck), the mouse and joystick buttons have no key token and stay native.
+    return {{"forward", "Move Forward", "gameplay", {"key:W", "key:UpArrow"}, true},
+            {"back", "Move Backward", "gameplay", {"key:S", "key:DownArrow"}, true},
+            {"left", "Strafe Left", "gameplay", {"key:A", "key:Comma"}, true},
+            {"right", "Strafe Right", "gameplay", {"key:D", "key:Period"}, true},
+            {"turn_left", "Turn Left", "gameplay", {"key:LeftArrow"}, true},
+            {"turn_right", "Turn Right", "gameplay", {"key:RightArrow"}, true},
+            {"look_up", "Look Up", "gameplay", {}, true},
+            {"look_down", "Look Down", "gameplay", {"key:PageDown"}, true},
+            {"jump", "Jump", "gameplay", {"key:Space"}, false},
+            {"duck", "Crouch", "gameplay", {"key:C"}, false},
+            {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl"}, false}};
+}
+
+// The Fallen's other aliases and exec commands, each a launcher action that
+// runs it. Keys as DefUser.ini binds them (English Windows release,
+// playing.md); the keypad, mouse and joystick ones have no key token and
+// stay native, as do Escape (ShowMenu), Pause and Delete's compound.
+struct CommandAction {
+    const char *id;
+    const char *label;
+    const char *command;
+    std::vector<std::string> keys;
+};
+const std::vector<CommandAction> &commandActions() {
+    static const std::vector<CommandAction> kActions{
+        {"alt_fire", "Alternate Fire", "AltFire", {"key:LeftAlt", "key:RightAlt"}},
+        {"look_around", "Look Around", "LookAround", {"key:E"}},
+        {"strafe", "Strafe (Hold)", "Strafe", {"key:Q"}},
+        {"walking", "Walk (Hold)", "Walking", {"key:V"}},
+        {"sneaking", "Sneak (Hold)", "Sneaking", {"key:LeftShift", "key:RightShift"}},
+        {"center_view", "Centre View", "CenterView", {"key:End"}},
+        {"next_weapon", "Next Weapon", "NextWeapon", {"key:Slash"}},
+        {"inventory_activate", "Use Item", "InventoryActivate", {"key:Enter"}},
+        {"inventory_next", "Next Item", "InventoryNext", {"key:RightBracket"}},
+        {"inventory_previous", "Previous Item", "InventoryPrevious", {"key:LeftBracket"}},
+        {"show_objectives", "Objectives", "ShowObjectives", {"key:O"}},
+        {"increase_phaser_frequency", "Phaser Frequency Up", "IncreasePhaserFrequency", {"key:Equal"}},
+        {"decrease_phaser_frequency", "Phaser Frequency Down", "DecreasePhaserFrequency", {"key:Minus"}},
+        {"activate_hint", "Hint", "ActivateHint", {}},
+        {"activate_translator", "Translator", "ActivateTranslator", {}},
+        {"free_look", "Free Look (Hold)", "FreeLook", {}},
+        {"look", "Look (Hold)", "Look", {}},
+        {"look_toggle", "Look (Toggle)", "LookToggle", {}},
+        {"view_team", "View Team", "ViewTeam", {}},
+        {"holster_weapon", "Holster Weapon", "HolsterWeapon", {"key:0"}},
+        {"weapon_phaser", "Phaser or Bat'leth", "PhaserOrBatleth", {"key:1"}},
+        {"weapon_rifle", "Phaser Rifle", "Rifle", {"key:2"}},
+        {"weapon_mines", "Mines", "Mines", {"key:3"}},
+        {"weapon_grenade_launcher", "Grenade Launcher", "GrenadeLauncher", {"key:4"}},
+        {"weapon_cardassian_disruptor", "Cardassian Disruptor", "CardassianDisruptor", {"key:5"}},
+        {"weapon_m4_rifle", "M4 Rifle", "M4Rifle", {"key:6"}},
+        {"weapon_shockblade", "Shockblade", "Shockblade", {"key:7"}},
+        {"weapon_plasma_thrower", "Plasma Thrower", "PlasmaThrower", {"key:8"}},
+        {"weapon_em_pulse_rifle", "EM Pulse Rifle", "EMPulseRifle", {"key:9"}},
+        {"previous_weapon", "Previous Weapon", "PrevWeapon", {}},
+        {"select_next_weapon", "Select Next Weapon", "SelectNextWeapon", {}},
+        {"select_previous_weapon", "Select Previous Weapon", "SelectPrevWeapon", {}},
+        {"use_health_item", "Use Health Item", "UseHealthItem", {"key:H"}},
+        {"communicator", "Communicator", "Communicator", {"key:F1"}},
+        {"tricorder", "Tricorder", "Tricorder", {"key:F2", "key:T"}},
+        {"flashlight", "Flashlight", "FlashLight", {"key:F3"}},
+        {"breather", "Breather", "Breather", {"key:F4"}},
+        {"quick_load", "Quick Load", "QuickLoad", {"key:F5"}},
+        {"quick_save", "Quick Save", "QuickSave", {"key:F6"}},
+        {"skip_level", "Skip Level", "SkipLevel", {"key:F8"}},
+        {"screenshot", "Screenshot (Game's)", "SShot", {"key:F9"}},
+        {"toggle_hidden", "Toggle Hidden", "ToggleHidden", {"key:F10"}},
+        {"brightness", "Brightness", "Brightness", {"key:F11"}},
+        {"restart_level", "Restart Level", "RestartLevel", {"key:Backspace"}},
+        {"type", "Type a Message", "Type", {"key:Tab"}}};
+    return kActions;
+}
+} // namespace
+
+std::vector<input::Action> LevelView::inputActions() {
+    auto actions = movementActions();
+    for (const auto &command : commandActions())
+        actions.push_back({command.id, command.label, "gameplay", command.keys, false});
+    return actions;
+}
+
+// Launcher overrides of command actions run their command on each change of
+// the resolved state, under an owner apart from the physical keys.
+void LevelView::captureCommands() {
+    for (const auto &command : commandActions()) {
+        if (!_gameInput.overrides(command.id))
+            continue;
+        const bool down = _gameInput.amount(command.id, false) != 0;
+        const auto owner = std::string("action:") + command.id;
+        if (down && _commandsHeld.insert(command.id).second)
+            _play->pressCommand(owner, command.command, true);
+        else if (!down && _commandsHeld.erase(command.id))
+            _play->pressCommand(owner, {}, false);
+    }
+}
+
+bool LevelView::playGameBinding(uint32_t key, const std::string &binding) {
+    if (binding.empty())
+        return false;
+    const auto overrides = [&](const std::string &action) { return _gameInput.overrides(action); };
+    if (const auto action = _play->bindingAction(binding); heldSlot(action) >= 0) {
+        _nativeMovement.routePress(
+            key, false, [&](uint32_t) { return std::optional(action); }, overrides,
+            [&](const std::string &held) { _play->press(held == "jump" ? "Jump" : "Fire"); });
+        return true;
+    }
+    // Anything else runs as the game would run it: aliases, exec commands
+    // and compounds no action matches (Delete's "DeleteFile | LookUp").
+    if (const auto action = bindingCommandAction(binding); action.empty() || !overrides(action))
+        _play->pressCommand(commandOwner(key), binding, true);
+    return true;
+}
+
+std::map<std::string, std::string> LevelView::nativeExpressions() {
+    // DefUser.ini's aliases for them (playing.md).
+    static const std::map<std::string, std::string> kMovement{
+        {"forward", "MoveForward"}, {"back", "MoveBackward"},  {"left", "StrafeLeft"},
+        {"right", "StrafeRight"},   {"turn_left", "TurnLeft"}, {"turn_right", "TurnRight"},
+        {"look_up", "LookUp"},      {"look_down", "LookDown"}, {"jump", "Jump"},
+        {"duck", "Duck"},           {"fire", "Fire"}};
+    std::map<std::string, std::string> expressions;
+    for (const auto &action : inputActions()) {
+        const auto movement = kMovement.find(action.id);
+        expressions.emplace(input::bindingKey(action),
+                            movement != kMovement.end() ? movement->second : actionCommand(action.id));
+    }
+    return expressions;
+}
+
+std::string LevelView::bindingCommandAction(std::string binding) {
+    binding.erase(0, binding.find_first_not_of(' '));
+    binding.erase(binding.find_last_not_of(' ') + 1);
+    for (const auto &command : commandActions())
+        if (fs::toLower(binding) == fs::toLower(command.command))
+            return command.id;
+    return {};
+}
+
+std::string LevelView::actionCommand(const std::string &action) {
+    for (const auto &command : commandActions())
+        if (action == command.id)
+            return command.command;
+    return {};
+}
+
+std::string LevelView::defaultGameplayAction(uint32_t key) {
+    static const auto kActions = inputActions();
+    for (const auto &action : kActions)
+        if (input::reservesNativeKey(action.defaultBindings, key))
+            return action.id;
+    return {};
+}
+
+void LevelView::configureInput(const std::map<std::string, std::string> &settings) {
+    releaseGameplayInput();
+    _gameInput.configure(inputActions(), settings);
+    _inputConfigured = true;
+}
+
+bool LevelView::fallbackGameplayAllowed() const {
+    return _inputFocused && _play && !_freeCam && !_play->paused() && !_play->windowsOpen() && !_play->menuShowing() &&
+           !_view.letterbox;
+}
+
+bool LevelView::gameplayInputActive() const {
+    return _inputConfigured && fallbackGameplayAllowed();
+}
+
+void LevelView::clearHeldKeys() {
+    _nativeMovement.clear();
+    for (auto &keys : _heldKeys)
+        keys.clear();
+    for (bool &held : _held)
+        held = false;
+}
+
+void LevelView::holdKey(int action, uint32_t key, bool down) {
+    _held[action] = _heldKeys[action].update(key, down);
+}
+
+void LevelView::releaseGameplayInput(bool preserveHeld) {
+    _commandsHeld.clear(); // their snapshots go with releaseNativeKeys below
+    if (preserveHeld)
+        _gameInput.suspend();
+    else
+        _gameInput.clear();
+    _inputActive = false;
+    if (!preserveHeld)
+        _consoleKeys.clear([&](int code, bool down) {
+            if (_play)
+                _play->consoleKey(code, down);
+        });
+    clearHeldKeys();
+    _mouseDx = _mouseDy = 0;
+    _dragging = false;
+    if (_play) {
+        _play->releaseNativeKeys();
+        _play->controls() = {};
+    }
+}
+
+void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
+    if (!gameplayInputActive()) {
+        if (_inputActive)
+            releaseGameplayInput(true);
+        return;
+    }
+    _inputActive = true;
+    input::BindingAliases aliases;
+    if (_ctx.sys.normalizedJoystickEvents())
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(aliases, player);
+    _gameInput.aliases(std::move(aliases));
+    for (int player = 0; player < 2; ++player) {
+        GamepadState pad;
+        _gameInput.controller(player, _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
+    }
+    _gameInput.rearm();
+    auto amount = [&](const char *id, bool native) {
+        return _gameInput.amount(id, native || _nativeMovement.held(id));
+    };
+    c.forward = amount("forward", _held[kForward]) - amount("back", _held[kBack]);
+    c.strafe = amount("right", _held[kRight]) - amount("left", _held[kLeft]);
+    c.turn = amount("turn_right", _held[kTurnRight]) - amount("turn_left", _held[kTurnLeft]);
+    c.lookUp = amount("look_up", _held[kLookUp]) - amount("look_down", _held[kLookDown]);
+    _gameInput.capture([&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); });
+    captureCommands();
+    c.jump = _gameInput.digital("jump", _held[kUp] || _nativeMovement.digital("jump"));
+    c.duck = _gameInput.digital("duck", _held[kDown] || _nativeMovement.digital("duck"));
+    c.fire = _gameInput.digital("fire", _held[kFire] || _nativeMovement.digital("fire"));
+    _gameInput.beginFrame();
 }
 
 void LevelView::handleEvent(const Event &ev) {
+    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+        _inputFocused = ev.type == EventType::kFocusGained;
+        releaseGameplayInput();
+        return;
+    }
+    if (!_inputFocused)
+        return;
     if (!_renderer || _names.empty())
         return;
+    if (ev.type == EventType::kKeyUp)
+        _nativeMovement.release(ev.key);
+    // Release every fallback owner before context or reservation checks.
+    // The key's current action need not be the action it originally held.
+    if (ev.type == EventType::kKeyUp)
+        for (int action = 0; action < int(sizeof(_held) / sizeof(_held[0])); ++action)
+            holdKey(action, ev.key, false);
+    // Release native press snapshots before routing to the current context.
+    // A menu command may have closed the menu on its own press.
+    if (_play && ev.type == EventType::kMouseUp) {
+        if (ev.button == MouseButton::kLeft)
+            _play->pressKey("LeftMouse", false);
+        else if (ev.button == MouseButton::kRight)
+            _play->pressKey("RightMouse", false);
+    }
+    if (_play && ev.type == EventType::kKeyUp) {
+        _play->pressCommand(commandOwner(ev.key), {}, false);
+        if (ev.key == key::kEscape)
+            _play->pressKey("Escape", false);
+    }
+    // Observe physical input even outside gameplay, but never dispatch
+    // mapped actions in menus, during cutscenes or in the free camera.
+    if (_inputConfigured && !gameplayInputActive() && _inputActive)
+        releaseGameplayInput(true);
     // Playing with the game's view, each key goes to the game's console
     // first, as the engine hands them on: while its menus show, it takes
     // the arrows and Enter, and the page leaves them be.
-    if (_play && !_freeCam && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) && !ev.repeat &&
-        !(ev.type == EventType::kKeyDown && ev.key == 'v'))
+    if (_play && !ev.repeat && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp))
         if (const int k = inputKey(ev.key)) {
-            // The menu's keys (Enter, the arrows) are the game's whatever
-            // KeyEvent answers: the HUD's says false having acted on Enter.
-            const bool menuKey = _play->menuShowing() && (k == 13 || (k >= 37 && k <= 40));
-            if ((_play->consoleKey(k, ev.type == EventType::kKeyDown) || menuKey) && ev.type == EventType::kKeyDown) {
-                for (bool &h : _held)
-                    h = false;
-                return;
+            auto dispatch = [&](int code, bool down) { return _play->consoleKey(code, down); };
+            if (ev.type == EventType::kKeyUp)
+                _consoleKeys.release(ev.key, k, dispatch);
+            else if (!_freeCam && ev.key != 'v') {
+                // The HUD can return false after acting on a menu arrow or Enter.
+                const bool menuKey = _play->menuShowing() && (k == 13 || (k >= 37 && k <= 40));
+                if (_consoleKeys.press(ev.key, k,
+                                       [&](int code, bool down) { return dispatch(code, down) || menuKey; }) ||
+                    menuKey) {
+                    if (_inputConfigured)
+                        _gameInput.event(ev, true);
+                    if (_inputConfigured && !gameplayInputActive())
+                        releaseGameplayInput(true);
+                    else
+                        clearHeldKeys();
+                    return;
+                }
             }
         }
+    if (_inputConfigured)
+        _gameInput.event(ev);
+    if (gameplayInputActive()) {
+        _inputActive = true;
+        auto press = [&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); };
+        _gameInput.capture(press);
+        captureCommands();
+        if (ev.type == EventType::kMouseWheel)
+            _gameInput.consumeWheel(press);
+        // Native gameplay keys have no modifier distinction. Reserve the
+        // physical key for explicit mappings, but keep menu and viewer keys.
+        if ((ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) && ev.key != key::kEscape &&
+            _gameInput.reservesKey(ev.key))
+            return;
+    }
     auto hold = [&](uint32_t k, bool down) {
-        if (_play && !_freeCam) // playing, the arrows turn and look, and Ctrl or F fires
-            switch (k) {
-            case key::kLeft:
-                _held[kTurnLeft] = down;
+        // Playing, a key holds the action it is a default of, as the
+        // launcher lists them; the free camera and viewer fly with their own.
+        if (_play && !_freeCam) {
+            if (const int slot = heldSlot(defaultGameplayAction(k)); slot >= 0) {
+                holdKey(slot, k, down);
                 return true;
-            case key::kRight:
-                _held[kTurnRight] = down;
-                return true;
-            case key::kUp:
-                _held[kLookUp] = down;
-                return true;
-            case key::kDown:
-                _held[kLookDown] = down;
-                return true;
-            case key::kLCtrl:
-            case key::kRCtrl:
-            case 'f':
-                _held[kFire] = down;
-                return true;
-            default:
-                break;
             }
+            if (k != key::kLShift && k != key::kRShift)
+                return false;
+        }
         switch (k) {
         case 'w':
-            _held[kForward] = down;
+            holdKey(kForward, k, down);
             return true;
         case 's':
-            _held[kBack] = down;
+            holdKey(kBack, k, down);
             return true;
         case 'a':
-            _held[kLeft] = down;
+            holdKey(kLeft, k, down);
             return true;
         case 'd':
-            _held[kRight] = down;
+            holdKey(kRight, k, down);
             return true;
         case key::kSpace:
         case 'e':
-            _held[kUp] = down;
+            holdKey(kUp, k, down);
             return true;
         case 'c':
         case 'q':
-            _held[kDown] = down;
+            holdKey(kDown, k, down);
             return true;
         case key::kLShift:
         case key::kRShift:
-            _held[kFast] = down;
+            holdKey(kFast, k, down);
             return true;
         default:
             return false;
         }
     };
-    if (ev.type == EventType::kKeyUp) {
-        if (_play && !_freeCam && ev.key >= key::kF1 && ev.key < key::kF1 + 12)
-            _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1), false);
-        hold(ev.key, false);
-    } else if (ev.type == EventType::kKeyDown) {
-        if (_play && !ev.repeat && ev.key == 'v' && viewerKeys()) { // the camera let loose, or back to the game's
+    if (ev.type == EventType::kKeyDown) {
+        // A repeat cannot establish a new fallback owner after suspension.
+        if (ev.repeat)
+            return;
+        if (_play && ev.key == 'v' && viewerKeys()) { // the camera let loose, or back to the game's
             _freeCam = !_freeCam;
-            for (bool &h : _held)
-                h = false;
+            releaseGameplayInput(true);
             return;
         }
-        if (_play && !_freeCam && !ev.repeat) { // the keys bound to exec functions
-            if (ev.key == key::kSpace)
-                _play->press("Jump");
-            else if (ev.key == key::kLCtrl || ev.key == key::kRCtrl || ev.key == 'f')
-                _play->press("Fire");
-            else if (ev.key >= '0' && ev.key <= '9') // the weapons, as the game binds them
-                _play->pressKey(std::string(1, char(ev.key)));
-            else if (ev.key >= key::kF1 && ev.key < key::kF1 + 12) // the communicator, the tricorder...
-                _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1));
-            else if (ev.key == key::kEscape) { // the game's menu (ShowMenu)
+        // Playing, a key does what the game binds it to, unless the launcher
+        // has moved that action; its defaults stand in for a key the game
+        // can't name. Unbound ones are left to the viewer's keys.
+        bool gameNamed = false;
+        if (_play && !_freeCam && ev.key != key::kEscape && !(ev.key == key::kReturn && viewerKeys()) &&
+            fallbackGameplayAllowed())
+            if (const auto binding = _play->keyBinding(inputKey(ev.key))) {
+                if (playGameBinding(ev.key, *binding) || !viewerKeys())
+                    return;
+                gameNamed = true;
+            }
+        const auto action = gameNamed ? std::string() : defaultGameplayAction(ev.key);
+        const auto command = actionCommand(action);
+        if (_play && !_freeCam) { // the keys bound to exec functions
+            if (action == "jump" || action == "fire") {
+                if (fallbackGameplayAllowed() && !_gameInput.overrides(action) &&
+                    !_heldKeys[heldSlot(action)].contains(ev.key))
+                    _play->press(action == "jump" ? "Jump" : "Fire");
+            } else if (!command.empty() && !(ev.key == key::kReturn && viewerKeys())) {
+                // A command action's default key runs the game's command (the
+                // weapons on the digits, the tools on F1-F4...), over the
+                // viewer's keys; Enter still ends play with developer keys.
+                if (fallbackGameplayAllowed() && !_gameInput.overrides(action))
+                    _play->pressCommand(commandOwner(ev.key), command, true);
+                return;
+            } else if (ev.key == key::kEscape) { // the game's menu (ShowMenu)
                 _play->pressKey("Escape");
+                if (_inputConfigured)
+                    releaseGameplayInput(true);
                 return;
             }
         }
-        if (hold(ev.key, true) || ev.repeat || !viewerKeys())
+        if (_play && !_freeCam && !fallbackGameplayAllowed())
+            return;
+        if ((!gameNamed && hold(ev.key, true)) || !viewerKeys())
             return;
         if (ev.key == key::kReturn || ev.key == key::kKpEnter) {
-            for (bool &h : _held)
-                h = false;
+            clearHeldKeys();
             if (_play)
                 stopPlay();
             else
@@ -1305,18 +1640,25 @@ void LevelView::handleEvent(const Event &ev) {
         // Fire selects, RightMouse AltFire steps the choice), not a drag.
         const bool left = ev.button == MouseButton::kLeft;
         const bool down = ev.type == EventType::kMouseDown;
-        if (!_play->consoleKey(left ? 1 : 2, down))
-            _play->pressKey(left ? "LeftMouse" : "RightMouse", down);
+        if (!_play->consoleKey(left ? 1 : 2, down) && down)
+            _play->pressKey(left ? "LeftMouse" : "RightMouse");
     } else if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
-        _dragging = true;
+        _dragging = !gameplayInputActive() || !_gameInput.reservesMouse("mouse:left");
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseUp && ev.button == MouseButton::kLeft) {
         _dragging = false;
     } else if (ev.type == EventType::kMouseMove && _dragging && _play && !_freeCam) {
         // Playing, the mouse's movement goes to the player's input.
-        _mouseDx += float(ev.mouseX - _lastX);
-        _mouseDy -= float(ev.mouseY - _lastY);
+        const float dx = float(ev.mouseX - _lastX);
+        const float dy = float(ev.mouseY - _lastY);
+        if (gameplayInputActive()) {
+            _mouseDx += _gameInput.nativeMotion('x', dx);
+            _mouseDy -= _gameInput.nativeMotion('y', dy);
+        } else {
+            _mouseDx += dx;
+            _mouseDy -= dy;
+        }
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseMove && _dragging) {
@@ -1454,8 +1796,10 @@ void LevelView::update(uint64_t nowMs) {
     if (_play && !_freeCam)
         drawGameHud();
     drawOverlay(nowMs);
-    if (_play)
+    if (_play) {
         drawPlayHud();
+        drawBindingNotice();
+    }
     const auto endFrom = std::chrono::steady_clock::now();
     _renderer->endFrame(&_overlay);
     _frameTimes.endFrame =
@@ -2836,6 +3180,18 @@ Error LevelView::saveGame(const std::string &name) {
     return _play->level().saveGame(name);
 }
 
+Error LevelView::resumeLocalSave(const std::string &id) {
+    if (!_renderer)
+        return Error::fail("3D rendering is unavailable");
+    const auto saves = ScriptLevel::localResumeSaves(_ctx.saveFolder);
+    if (std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.file.filename().string() == id; }))
+        return Error::fail("Requested Fallen save is unavailable or incompatible");
+    travel("?LOAD=" + id);
+    if (!playing())
+        return Error::fail(!_playError.empty() ? _playError : !_error.empty() ? _error : "Saved game could not start");
+    return Error::success();
+}
+
 void LevelView::travel(const std::string &url, bool items) {
     const std::string lower = fs::toLower(url);
     if (items && _play)
@@ -2969,11 +3325,50 @@ void LevelView::startPlay(const std::string &portal, const std::filesystem::path
     _playError.clear();
     _portal = portal;
     _playClock = 0;
+    _heldKeys[kFast].clear();
     _held[kFast] = false;
     _play = std::move(play);
+    // The game's controls page can't bind keys to, or away from, an action
+    // the launcher has moved: play wouldn't follow them.
+    _play->vm().lockInputBindings([this](const std::string &key, const std::string &binding) {
+        return !lockedAction(binding).empty() || !lockedAction(_play->inputSetting(key)).empty();
+    });
+}
+
+std::string LevelView::lockedAction(const std::string &binding) {
+    if (!_play || binding.empty())
+        return {};
+    auto action = _play->bindingAction(binding);
+    if (action.empty())
+        action = bindingCommandAction(binding);
+    return !action.empty() && _gameInput.overrides(action) ? action : std::string();
+}
+
+void LevelView::drawBindingNotice() {
+    if (!_play->windowsOpen())
+        return;
+    std::string line;
+    for (const auto &action : inputActions())
+        if (_gameInput.overrides(action.id))
+            line += (line.empty() ? "Set in Reluva, not here: " : ", ") + action.label;
+    if (line.empty())
+        return;
+    const size_t columns = size_t(kFrameW - 8) / size_t(font::kAdvance);
+    if (line.size() > columns)
+        line = line.substr(0, columns - 3) + "...";
+    const int y = kFrameH - 2 * font::kLineHeight - 10;
+    const int width = std::min(kFrameW, int(font::length(line)) * font::kAdvance + 8);
+    _overlayBottom = std::min(_overlayBottom, std::max(0, y - 2));
+    for (int yy = y - 2; yy < y + font::kLineHeight + 2; ++yy) {
+        uint8_t *p = _overlay.row(yy);
+        for (int x = 0; x < width; ++x)
+            p[x * 4 + 3] = std::max<uint8_t>(p[x * 4 + 3], 150);
+    }
+    font::drawText(_overlay, 4, y, line, Color{255, 240, 160});
 }
 
 void LevelView::stopPlay() {
+    releaseGameplayInput();
     _shadows.clear(); // keyed by the play's actors
     _freeCam = false;
     if (_renderer)
@@ -2990,6 +3385,10 @@ void LevelView::stopPlay() {
 
 void LevelView::updatePlay(float dt) {
     ScriptLevel::Controls &c = _play->controls();
+    if (_inputConfigured && !gameplayInputActive() && _inputActive)
+        releaseGameplayInput(true);
+    if (!_freeCam && !fallbackGameplayAllowed())
+        clearHeldKeys();
     if (_freeCam) { // the keys fly the camera: the player stands
         c = {};
         _play->advance(dt);
@@ -2997,17 +3396,37 @@ void LevelView::updatePlay(float dt) {
         _view = _play->view();
         return;
     }
-    c.forward = float(_held[kForward] - _held[kBack]);
-    c.strafe = float(_held[kRight] - _held[kLeft]);
-    c.turn = float(_held[kTurnRight] - _held[kTurnLeft]);
-    c.lookUp = float(_held[kLookUp] - _held[kLookDown]);
+    const auto on = [&](int slot, const char *action) { return _held[slot] || _nativeMovement.held(action); };
+    c.forward = float(on(kForward, "forward") - on(kBack, "back"));
+    c.strafe = float(on(kRight, "right") - on(kLeft, "left"));
+    c.turn = float(on(kTurnRight, "turn_right") - on(kTurnLeft, "turn_left"));
+    c.lookUp = float(on(kLookUp, "look_up") - on(kLookDown, "look_down"));
     c.mouseX += _mouseDx;
     c.mouseY += _mouseDy;
-    c.jump = _held[kUp];
-    c.duck = _held[kDown]; // C, as the game binds it (Duck)
-    c.fire = _held[kFire];
+    c.jump = _held[kUp] || _nativeMovement.digital("jump");
+    c.duck = _held[kDown] || _nativeMovement.digital("duck");
+    c.fire = _held[kFire] || _nativeMovement.digital("fire");
+    if (gameplayInputActive()) {
+        applyGameplayInput(c);
+    } else {
+        _nativeMovement.consumePulses();
+        if (!fallbackGameplayAllowed())
+            c = {};
+    }
+
     _mouseDx = _mouseDy = 0;
-    _play->advance(dt);
+    _play->advance(dt, 4, [&] {
+        // A pending tap belongs to one simulation tick, not one render frame.
+        // Preserve physically held buttons and shared overrides.
+        if (!_nativeMovement.consumePulses())
+            return;
+        if (!_gameInput.overrides("jump"))
+            c.jump = _held[kUp] || _nativeMovement.held("jump");
+        if (!_gameInput.overrides("duck"))
+            c.duck = _held[kDown] || _nativeMovement.held("duck");
+        if (!_gameInput.overrides("fire"))
+            c.fire = _held[kFire] || _nativeMovement.held("fire");
+    });
     _playClock += dt;
     // The camera where the game puts it.
     _view = _play->view();

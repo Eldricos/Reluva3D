@@ -5,6 +5,9 @@
 
 #include "tests/support/test.h"
 
+#include <filesystem>
+#include <fstream>
+
 using namespace reluva;
 
 namespace {
@@ -19,6 +22,38 @@ void testEmptyFolder(const std::filesystem::path &tmp) {
     CHECK(engine && engine->detect(tmp).empty());
 }
 
+// Detection knows each edition only by its files' hashes, which made-up
+// files can't have, so a whole install can't be made here: the game-files
+// test has the real one. A made-up one fails, naming the program that isn't
+// the edition's and the file that's gone.
+void testVerify(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("yahtzee");
+    if (!engine)
+        return test::fail("yahtzee isn't registered");
+    CHECK(engine->verifyGameFiles("yahtzee", tmp / "empty"));
+    for (const char *name : {"YAHTZEE.EXE", "DLLS/WIN95/MSVCRT40.DLL", "DLLS/WIN95/MFC40.DLL", "DLLS/RWWIN/RWX20.DLL",
+                             "DLLS/RWWIN/RWDX8D20.DLL", "SMACKW32.DLL", "ENGLISH/Econes1.rle"}) {
+        std::filesystem::create_directories((tmp / "game" / name).parent_path());
+        std::ofstream(tmp / "game" / name, std::ios::binary) << "made up";
+    }
+    const Error err = engine->verifyGameFiles("yahtzee", tmp / "game");
+    CHECK(err);
+    CHECK(err.message.find("MSS32.DLL is missing") != std::string::npos);
+    CHECK(err.message.find("YAHTZEE.EXE: ") != std::string::npos);
+    CHECK(err.message.find("SMACKW32.DLL") == std::string::npos);
+}
+
+void testLauncherDetails() {
+    const MetaEngine *engine = findEngine("yahtzee");
+    if (!engine)
+        return test::fail("yahtzee isn't registered");
+    CHECK(engine->titleInfo("yahtzee", {}).name == "Ultimate Yahtzee");
+    const auto documents = engine->documents("yahtzee");
+    CHECK(documents.size() == 12);
+    for (const auto &document : documents)
+        CHECK(document.file.find("README") != std::string::npos ? document.reader.empty() : !document.reader.empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -26,4 +61,6 @@ static const reluva::test::Suite
            {
                {"registered", [](const std::filesystem::path &) { testRegistered(); }},
                {"empty folder", [](const std::filesystem::path &tmp) { testEmptyFolder(tmp); }},
+               {"verify game files", testVerify},
+               {"launcher details", [](const std::filesystem::path &) { testLauncherDetails(); }},
            });

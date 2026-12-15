@@ -105,7 +105,7 @@ review the records' diff.
   - the sound, by ear: the music, the voices, the bricks' 3D chirps
     (falling off with distance) and the race's sounds;
   - a joystick moving the player, when the settings use one;
-  - the *3D device* setting's list of devices, now that the hardware
+  - the *3D Device* setting's list of devices, now that the hardware
     device describes a software side too.
 
 ## A playthrough by hand
@@ -175,7 +175,7 @@ engine, by a tester), or *to try*.
 | December 2026 | English 1.0 | Linux | `reluva-tool legoisland run`, by eye and by its calls: each of the five characters dragged to each place on the map, each reaching its place on the island but the Information Center, where the map stays; the race track's garage opening the race car's build room; from the Act 2 and 3 saves, Escape bringing up the Information Center's green and red bricks, the green one quitting the game with its save written; each setting with `-set`: the island's quality and texture, the software device and the game's cursor changing the frames, 3D sound off making no 3D sound buffers, music off four fewer buffers, the joystick polled, the 3D drawn on the GPU (software Vulkan) |
 | December 2026 | English 1.0 | A tester's machine | Played in the engine, each found right: the intro; the Information Center, its portraits, radio, elevator and the observation deck's controls; registering, a second player and the history book; the island on foot; every vehicle and the pizza deliveries; all four builds, painted and ridden |
 | November 2026 | English 1.0 | A tester's machine | Played in the engine through Acts 2 and 3: the escape, the bricks, the helicopter built, the chase and its end. The bricks' chirps sounded nearly as loud far off as close by, so two were hard to tell apart: the 3D sound's rolloff, fixed since |
-| November 2026 | English 1.0 | A tester's machine, with a GPU | Played in the engine with *3D drawn by* the GPU: nothing drawn wrong seen. Its speed against the processor's not yet compared |
+| November 2026 | English 1.0 | A tester's machine, with a GPU | Played in the engine with *3D Drawn By* the GPU: nothing drawn wrong seen. Its speed against the processor's not yet compared |
 | November 2026 | English 1.0 | Linux | Importing the CD; the data viewer on every SI file: the jukebox's stills, the intro's Smacker movie, the history book's letters, by eye |
 | November 2026 | English 1.0 | Linux (virtual display) | Played in the engine: the intro (its logos and movie), skipped with a click; the Information Center, animating |
 | November 2026 | English 1.0 | Linux | `reluva-tool legoisland run` with `-click` and `-shots`, by eye: the Infomaniac drawn and walking; a portrait's film; a name registered; the door's question, its bricks, the green one picked and the credits; the elevator and the island through its window; the score cube |

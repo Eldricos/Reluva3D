@@ -48,8 +48,8 @@ numbered WAV or MP3 tracks beside the game executable or in `MUSIC`.
 [Audio](systems/audio.md)
 
 Open **This game's settings** for Ultimate Yahtzee in the launcher.
-Set **Display colors** to **High Color (16-bit)** for the next launch.
-The default is **256 colors**. In player setup, click the arrow beside a
+Set **Display Colors** to **High Color (16-bit)** for the next launch.
+The default is **256 Colors**. In player setup, click the arrow beside a
 name to choose a human or computer player, or click the name to type one.
 
 From a table, choose **Help → Yahtzee Rules** or press **F1** to open the
@@ -66,6 +66,12 @@ viewer previews BMP and RLE images, WAV and MP3 audio, Smacker movies,
 and illustrations in the retail Help files. Select a category and asset
 with the mouse or use Tab and Up and Down. Use Left and Right for RLE
 frames and Space for media playback. [RLE artwork](formats/rle.md)
+
+**In the launcher:** its details, icon, window title, readme and rules
+for each edition, and Verify Game Files, which checks the edition's
+files by size and hash. Continue Game, manual pause and the shared frame
+cap aren't offered yet, each with its reason in the details panel
+([gameplay-integration.md](../../gameplay-integration.md#lego-island-and-ultimate-yahtzee-in-the-launcher)).
 
 ## This folder
 

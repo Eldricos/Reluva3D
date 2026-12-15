@@ -64,7 +64,8 @@ public:
 
         clue::FrontEnd game(_sys, _screen, _data, audioOut ? &mixer : nullptr,
                             _target.savePath.empty() ? std::filesystem::path() : _target.savePath / "preferences.ini");
-        if (Error err = game.open())
+        game.configureInput(_target.settings);
+        if (Error err = game.open(_target.resumeSave))
             return err;
 
         while (true) {
@@ -120,6 +121,37 @@ public:
         if (fs::findFile(dir, std::string("Data/UK/") + kUkOnlyFile))
             add(true, true);
         return found;
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "clue" && gameId != "clue-uk")
+            return {};
+        const std::vector<DetectedGame> exe = detectFromTable(id(), kExecutables, dir);
+        return {clue::gameTitle(gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS), "",
+                exe.empty() ? "" : exe[0].description, ""};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "clue" || gameId == "clue-uk";
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kLauncherOnly; // its arrows and Shift are fixed
+        caps.resume = caps.actionBindings;
+        caps.manualPause = caps.actionBindings;
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = caps.actionBindings ? 60 : 0;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return gameplayCapabilities(target.gameId).resume ? clue::localSaves(target.savePath)
+                                                          : std::vector<SavedGameInfo>{};
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? clue::Play::inputActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

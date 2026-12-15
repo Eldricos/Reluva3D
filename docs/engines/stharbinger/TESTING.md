@@ -106,7 +106,7 @@ Everything under *Still to check* below.
 #### Conveniences
 
 * Everything listed in [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) with and
-  without *Play exactly as the original*.
+  without *Play Exactly as the Original*.
 * Reluva's display settings: full screen, Alt+Enter, each window size,
   whole-multiple scaling and smoothing, and the mouse over the borders in
   full screen.

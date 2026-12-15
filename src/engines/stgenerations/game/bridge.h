@@ -94,6 +94,8 @@ public:
     void mouseMove(int x, int y);
     void mouseDown(int x, int y);
     void mouseUp(int x, int y);
+    /** Cancel a pressed control without triggering its action. */
+    void cancelInput() { _pressed = -1; }
     void keyDown(const KeyState &key);
     ///@}
     /** The oldest event not yet taken, or one of type kNone. */

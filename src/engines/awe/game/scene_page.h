@@ -20,6 +20,7 @@
 #include "engines/awe/game/walk_grid.h"
 #include "engines/awe/ui/game_text.h"
 #include "engines/awe/ui/page.h"
+#include "engines/engine.h"
 #include "engines/awe/formats/gr2.h"
 #include "engines/awe/formats/model.h"
 #include "engines/awe/render/model_draw.h"
@@ -83,8 +84,18 @@ public:
     const char *name() const override { return "Game"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
+    /** Select a local save before activating the game page. */
+    void setResumeSave(std::string id) { _resumeSave = std::move(id); }
+    /** Startup or asynchronous restore failure, if any. */
+    Error sessionError() const override { return _resumeError; }
+    /** Enumerate parsed local saves for Murder on the Orient Express. */
+    static std::vector<SavedGameInfo> localSaves(const GameTarget &target);
     void deactivate() override;
     void handleEvent(const Event &ev) override;
+    /** Adventure shortcuts exposed to the launcher; mouse picking remains native. */
+    static std::vector<input::Action> inputActions();
+    /** Configure local shortcut overrides for the playable frontend only. */
+    void configureInput(const std::map<std::string, std::string> &settings);
     void update(uint64_t nowMs) override;
     bool uses3D() const override { return _renderer != nullptr && _drawing; }
     bool wantsEscape() const override { return _movie != nullptr || _playing; }
@@ -491,6 +502,17 @@ private:
     // A game key: the in-game, save or load menu (the view kept for the
     // thumbnail), F2 quick save, F3 quick load. False if it isn't one.
     bool gameKey(uint32_t key);
+    bool adventureInputActive() const;
+    bool dispatchAdventureAction(const std::string &id);
+    bool handleAdventureInput(const Event &ev);
+    void updateAdventureInput();
+    input::Resolver _adventureEvents;
+    input::Resolver _adventurePads;
+    input::Resolver _adventureHeldEvents;
+    input::ActionEdges _adventureEventEdges;
+    bool _adventureConfigured = false;
+    bool _adventureFocused = true;
+    input::ActionEdges _adventurePadEdges;
     bool quickSave();
     void saveLast();
     // The screen's message (0x4168c0): "Save Game" on the placard for 1.5
@@ -895,6 +917,9 @@ private:
     std::unique_ptr<Story> _story;
     bool _playing = false;
     std::string _gameTitle;
+    std::string _resumeSave;
+    Error _resumeError = Error::success();
+    bool _resumeInProgress = false;
     bool _titleRead = false;
     std::map<std::string, audio::SoundHandle> _music;
     std::map<std::string, std::array<float, 3>> _positions; // the player's x, z and heading, by scene file left

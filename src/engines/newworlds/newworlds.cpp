@@ -10,7 +10,9 @@
 // The game can't be played yet: what the engine reads is shown by its data
 // viewer (pages/), in reluva-viewer.
 
+#include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/newworlds/cat_archive.h"
 
 #include <memory>
 
@@ -52,6 +54,28 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return detectFromTable(id(), kVariants, dir);
+    }
+
+    // docs/engines/newworlds/install.md
+    std::vector<GameDocument> documents(const std::string & /*gameId*/) const override {
+        return {{"Readme.txt", "Readme", ""}};
+    }
+
+    // The release's files, and each .cat archive the viewer opens
+    // (docs/engines/newworlds/install.md), as far as its directory.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(kVariants, gameId, dir);
+        for (auto &check : filesIn(dir, "", {".cat"}, opensTest<newworlds::CatArchive>()))
+            checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
+        GameplayCapabilities caps;
+        caps.resumeRestriction = "Star Trek: New Worlds can't be played yet; reluva-viewer shows its data.";
+        caps.pauseRestriction = caps.resumeRestriction;
+        caps.fpsRestriction = caps.resumeRestriction;
+        return caps;
     }
 
     std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {

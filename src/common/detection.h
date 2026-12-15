@@ -110,12 +110,14 @@ struct ImportPlan {
     // one: kept while the plan waits for its other volumes, too.
     std::shared_ptr<const InstallShieldCabinet> cabinet;
     std::vector<std::string> notes;
+    /** Why the game couldn't be played if it were imported now (its CDs not added yet, say); empty when it could. */
+    std::string incomplete;
     // What else the person importing may add (MetaEngine::addToImport): a
     // patch's installer, and a folder (an expansion's CD, say), with how the
     // launcher offers them; an empty label offers none.
-    std::string addPatchLabel = "Add patch...";
+    std::string addPatchLabel = "Add Patch...";
     std::string addPatchTooltip = "Apply the game's patch (its installer, e.g. eliteforcepatch1_2.exe) as it's copied";
-    std::string addFolderLabel = "Add expansion...";
+    std::string addFolderLabel = "Add Expansion...";
     std::string addFolderTooltip = "Copy an expansion too, from its CD (or a folder it was installed to)";
     /** The bytes the files come to, for the import's progress. */
     uint64_t totalBytes() const {
@@ -130,8 +132,11 @@ struct ImportPlan {
  * Copies a plan's files into `dest` (made if needed), each first to a
  * ".part" file renamed when whole, so an import stopped halfway leaves no
  * file cut short. `progress` is told the bytes copied so far and the total,
- * often; returning false stops the import (what was copied stays). Fails
- * on the first file that can't be read or written.
+ * often; returning false stops the import. A file it writes over (a
+ * patch's) is set aside until the whole plan has worked: a failure or a
+ * stop puts every one back and removes the files it added, so a game is
+ * never left half patched. Fails on the first file that can't be read or
+ * written, and on a plan naming a file outside `dest`.
  */
 Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress);

@@ -7,7 +7,14 @@
 // saving, the Hall of Fame, multiplayer setup) and the start of a new game: the game setup screen, then the empire selection screen
 // (docs/engines/botf/systems/screens.md).
 
+#include "common/save_replace.h"
+#include "common/log.h"
+#include "common/verify.h"
 #include "common/zip.h"
+#include "common/input_actions.h"
+#include "engines/botf/interface_input.h"
+#include <cmath>
+#include <deque>
 #include "engines/botf/formats/lexicon.h"
 #include "engines/botf/game_files.h"
 #include "engines/botf/menu_audio.h"
@@ -146,8 +153,11 @@ void writeStbofIni(const GameFiles &files, const std::map<std::string, std::stri
         text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
     const std::string updated = updateStbofIni(text, values);
-    if (updated != text)
-        std::ofstream(*files.iniPath(), std::ios::binary).write(updated.data(), std::streamsize(updated.size()));
+    if (updated != text) {
+        const auto bytes = std::span(reinterpret_cast<const uint8_t *>(updated.data()), updated.size());
+        if (!replaceSaveFile(*files.iniPath(), bytes))
+            log::warning("Could not update STBOF.INI");
+    }
 }
 
 // The settings the game setup screen and the options screen share: the
@@ -240,11 +250,85 @@ public:
         enum class Showing { kMenu, kOptions, kLoad, kFame, kMultiplayer, kSetup, kEmpires };
         Showing showing = Showing::kMenu;
         Showing shown = showing; // before the event
+        struct PausePolicy {
+            System &sys;
+            ~PausePolicy() {
+                sys.setFocusPauseAllowed(true);
+                sys.setFrameLimitAllowed(true);
+            }
+        } pausePolicy{_sys};
+        _sys.setFocusPauseAllowed(true);
+        _sys.setFrameLimitAllowed(true);
         bool redraw = true;
         bool cursorShown = true;
+        InterfaceInput input(_target.settings);
+        Surface presentation;
+        bool focused = true;
+        bool nativeDown = false;
+        bool virtualCursor = false;
+        auto cancelPointer = [&] {
+            menu.cancelPointerInput();
+            options.cancelPointerInput();
+            loading.cancelPointerInput();
+            fame.cancelPointerInput();
+            multiplayer.cancelPointerInput();
+            setup.cancelPointerInput();
+            empires.cancelPointerInput();
+            nativeDown = false;
+            redraw = true;
+        };
         while (true) {
             Event ev;
-            while (_sys.pollEvent(ev)) {
+            std::deque<Event> mapped;
+            bool sampled = false;
+            while (true) {
+                if (mapped.empty() && _sys.pollEvent(ev)) {
+                    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+                        focused = ev.type == EventType::kFocusGained;
+                        cancelPointer();
+                        input.reset();
+                        mapped.clear();
+                        continue;
+                    }
+                    if (ev.type != EventType::kQuit && ev.type != EventType::kReturnToLauncher) {
+                        if (!focused)
+                            continue;
+                        // Preserve typing on multiplayer and save/load screens.
+                        const bool textEntry = showing == Showing::kMultiplayer || showing == Showing::kLoad;
+                        if (input.reserves(ev, textEntry)) {
+                            input.event(ev, textEntry);
+                            input.eventOutputs(ev, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
+                                               nativeDown);
+                            continue;
+                        }
+                        if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
+                            if (input.heldSelect()) {
+                                cancelPointer();
+                                input.reset(true);
+                            }
+                            nativeDown = true;
+                        }
+                        if (ev.type == EventType::kMouseUp && ev.button == MouseButton::kLeft) {
+                            if (!nativeDown)
+                                continue;
+                            nativeDown = false;
+                        }
+                        input.event(ev, textEntry);
+                        input.eventOutputs(ev, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
+                                           nativeDown);
+                    }
+                } else {
+                    if (mapped.empty() && !sampled) {
+                        sampled = true;
+                        if (focused)
+                            input.sample(_sys, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
+                                         nativeDown);
+                    }
+                    if (mapped.empty())
+                        break;
+                    ev = mapped.front();
+                    mapped.pop_front();
+                }
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
                     return Error::success();
                 if (showing == Showing::kMenu) {
@@ -350,6 +434,14 @@ public:
                     menu.forgetPointer();
                     audio.play(MenuAudio::Move::kToMenu);
                 }
+                if (showing != shown) {
+                    const bool local = showing != Showing::kMultiplayer;
+                    _sys.setFocusPauseAllowed(local);
+                    _sys.setFrameLimitAllowed(local);
+                    cancelPointer();
+                    input.reset(true);
+                    mapped.clear();
+                }
                 shown = showing;
                 redraw = redraw || ev.type != EventType::kKeyUp;
             }
@@ -395,7 +487,17 @@ public:
                     empires.draw(screen);
                 redraw = false;
             }
-            _sys.updateScreen(screen);
+            if (virtualCursor != input.virtualPointer()) {
+                virtualCursor = input.virtualPointer();
+                _sys.setMouseCursorVisible(!virtualCursor);
+            }
+            if (virtualCursor) {
+                presentation = screen;
+                input.drawPointer(presentation);
+                _sys.updateScreen(presentation);
+            } else {
+                _sys.updateScreen(screen);
+            }
             _sys.delayMillis(10);
         }
     }
@@ -422,6 +524,43 @@ public:
         if (found.empty())
             found = detectFromTable(id(), kFallback, dir);
         return found;
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        return {gameId == "botf" ? name() : "", "", "", ""};
+    }
+
+    // What the installer copies besides the game
+    // (docs/engines/botf/systems/game-files.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "botf")
+            return {};
+        return {{"tutor1.pdf", "Tutorial (PDF)", ""}, {"readme.doc", "Readme", ""}};
+    }
+
+    // The release's files, and stbof.res, the zip the game's screens come from.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(kVariants, kFallback, gameId, dir);
+        checks.push_back({"stbof.res", archiveTest<ZipArchive>()});
+        return verifyFiles(dir, checks);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "botf";
+        // Its Options screen and Stbof.ini hold no keys; strategy play's hotkeys aren't reviewed.
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.manualPause = caps.actionBindings;             // currently implemented local menus only
+        caps.maximumSafeFps = caps.actionBindings ? 60 : 0; // local menus, not strategy gameplay
+        caps.resumeRestriction = "Only the menus and the start of a new game are implemented so far.";
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? interfaceActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

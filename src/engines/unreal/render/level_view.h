@@ -6,10 +6,158 @@
 // A level drawn and played (see the keys in level_view.cpp).
 
 #include "engines/unreal/render/view.h"
+#include "common/input_actions.h"
+#include "engines/unreal/render/gameplay_input.h"
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
 
 #include <unordered_set>
 
 namespace reluva::unreal {
+
+/** Physical alternatives holding one fallback action. */
+class HeldKeyOwners {
+public:
+    /** Update one physical key and return whether any owner remains. */
+    bool update(uint32_t key, bool down) {
+        if (down)
+            _keys.insert(key);
+        else
+            _keys.erase(key);
+        return !_keys.empty();
+    }
+
+    /** Whether this physical key already owns the action. */
+    bool contains(uint32_t key) const { return _keys.count(key) != 0; }
+
+    /** Release all physical owners at an input context boundary. */
+    void clear() { _keys.clear(); }
+
+private:
+    std::set<uint32_t> _keys;
+};
+
+/** Several physical keys may share a single native console key code. */
+class ConsoleKeyOwners {
+public:
+    /** Dispatch only the first press and retain its consumption decision. */
+    template<class Dispatch>
+    bool press(uint32_t physical, int code, Dispatch dispatch) {
+        auto &owner = _owners[code];
+        if (owner.keys.insert(physical).second && owner.keys.size() == 1)
+            owner.consumed = dispatch(code, true);
+        return owner.consumed;
+    }
+
+    /** Dispatch release only when the last physical owner lets go. */
+    template<class Dispatch>
+    void release(uint32_t physical, int code, Dispatch dispatch) {
+        const auto found = _owners.find(code);
+        if (found == _owners.end() || !found->second.keys.erase(physical) || !found->second.keys.empty())
+            return;
+        _owners.erase(found);
+        dispatch(code, false);
+    }
+
+    /** Release every logical console key on loss of physical input. */
+    template<class Dispatch>
+    void clear(Dispatch dispatch) {
+        auto owners = std::move(_owners);
+        _owners.clear();
+        for (const auto &entry : owners)
+            dispatch(entry.first, false);
+    }
+
+private:
+    struct Owner {
+        std::set<uint32_t> keys;
+        bool consumed = false;
+    };
+    std::map<int, Owner> _owners;
+};
+
+/** The movement, jump, duck and fire actions keys hold by the game's own bindings, from key-down to key-up. */
+class NativeMovementOwners {
+public:
+    /** Return the original action on repeated presses until release. */
+    std::string press(uint32_t key, const std::string &action) { return _pressed.emplace(key, action).first->second; }
+
+    /** Whether a physical key already has a captured press. */
+    bool contains(uint32_t key) const { return _pressed.count(key) != 0; }
+
+    /**
+     * Route one gameplay key-down. A captured key stays captured through its
+     * repeats; a fresh press is captured whenever the classifier answers, an
+     * explicitly empty binding included, so it cannot reach the fallback keys.
+     * An explicit shared mapping of the action keeps its pulse and command.
+     * @return Whether the key is captured.
+     */
+    template<class Classify, class Overrides, class Execute>
+    bool routePress(uint32_t key, bool repeat, Classify classify, Overrides overrides, Execute execute) {
+        if (contains(key))
+            return true;
+        if (repeat)
+            return false;
+        const std::optional<std::string> native = classify(key);
+        if (!native)
+            return false;
+        const auto action = press(key, *native);
+        if (!overrides(action)) {
+            pulse(action);
+            if (action == "jump" || action == "fire")
+                execute(action);
+        }
+        return true;
+    }
+
+    /** Release the captured action, if any. */
+    std::string release(uint32_t key) {
+        const auto found = _pressed.find(key);
+        if (found == _pressed.end())
+            return {};
+        const auto action = found->second;
+        _pressed.erase(found);
+        return action;
+    }
+
+    /** Whether any physical key still owns this action. */
+    bool held(const std::string &action) const {
+        if (action.empty())
+            return false;
+        for (const auto &entry : _pressed)
+            if (entry.second == action)
+                return true;
+        return false;
+    }
+
+    /** Retain a digital press until a simulation tick consumes it. */
+    void pulse(const std::string &action) {
+        if (action == "jump" || action == "duck" || action == "fire")
+            _pulses.insert(action);
+    }
+
+    /** Include pending taps as well as physical owners. */
+    bool digital(const std::string &action) const { return held(action) || _pulses.count(action) != 0; }
+
+    /** Consume pending taps after an executed tick, retaining physical owners. */
+    bool consumePulses() {
+        const bool pending = !_pulses.empty();
+        _pulses.clear();
+        return pending;
+    }
+
+    /** Drop all captures at a gameplay context boundary. */
+    void clear() {
+        _pressed.clear();
+        _pulses.clear();
+    }
+
+private:
+    std::map<uint32_t, std::string> _pressed;
+    std::set<std::string> _pulses;
+};
 
 /**
  * The renderer as the Maps page draws with it, noting which textures its
@@ -86,6 +234,23 @@ public:
     /** Over the maps in the package set. */
     explicit LevelView(ViewContext &ctx);
     ~LevelView() override;
+    /** Shared gameplay actions; absent overrides retain the existing input path. */
+    static std::vector<input::Action> inputActions();
+    /** The action whose default bindings include this physical key, or empty: the
+     * keys gameplay falls back to while an action has no launcher override. */
+    static std::string defaultGameplayAction(uint32_t key);
+    /** The game's alias or exec command a command action runs; empty for movement. */
+    static std::string actionCommand(const std::string &action);
+    /**
+     * What a key is bound to in [Engine.Input] for each action, by binding
+     * key: the game's own aliases for movement ("MoveForward"), the command
+     * actions' commands.
+     */
+    static std::map<std::string, std::string> nativeExpressions();
+    /** The command action a key's binding names ("Rifle"), case and outer spaces aside; else empty. */
+    static std::string bindingCommandAction(std::string binding);
+    /** Set per-target overrides before starting the game. */
+    void configureInput(const std::map<std::string, std::string> &settings);
     const char *name() const override { return "Maps"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
@@ -116,6 +281,8 @@ public:
      * `items`: as ClientTravel's bItems (else as the level last asked).
      */
     void travel(const std::string &url, bool items = false);
+    /** Resume a validated local save through the native travel path, reporting failure. */
+    Error resumeLocalSave(const std::string &id);
     /** Playing with the game's own view, Escape is the game's (its menu). */
     bool ownsKey(uint32_t k) const override { return _play && !_freeCam && k == key::kEscape; }
     /**
@@ -398,6 +565,11 @@ private:
     void updatePlay(float dt);
     void drawLiveActors(const gfx::Vec3 &forward, const gfx::Vec3 &right);
     void drawPlayHud();
+    // While the game's options are open: the actions the launcher has moved,
+    // which its controls page can't change.
+    void drawBindingNotice();
+    // The launcher-moved action a binding is, else empty.
+    std::string lockedAction(const std::string &binding);
     void drawSubtitles(int bottom);
     void drawGameHud();
     void drawLiveActor(VmObject *actor, std::vector<SpriteDraw> &sprites, const ScriptLevel::HudActor *hud = nullptr);
@@ -414,6 +586,20 @@ private:
     // they play borrowed from the shared sets if it's not its own: an
     // index into _meshes / _gpuMeshes, -1 if it doesn't read.
     int liveMesh(const ObjectRef &mesh, const std::string &anim);
+    GameplayInput _gameInput;
+    bool _inputConfigured = false;
+    NativeMovementOwners _nativeMovement;
+    ConsoleKeyOwners _consoleKeys;
+    std::set<std::string> _commandsHeld; // overridden command actions now down
+    void captureCommands();
+    // Plays a key's binding in the game; false for an unbound key.
+    bool playGameBinding(uint32_t key, const std::string &binding);
+    bool _inputFocused = true;
+    bool _inputActive = false;
+    bool fallbackGameplayAllowed() const;
+    bool gameplayInputActive() const;
+    void releaseGameplayInput(bool preserveHeld = false);
+    void applyGameplayInput(ScriptLevel::Controls &controls);
     std::unique_ptr<LevelPlay> _play;
     // A travel's level, started as it loads (its start's changes drawn
     // from it, rather than from a second start), for startPlay to take.
@@ -516,7 +702,10 @@ private:
     float _startYaw = 0;
     float _yaw = 0;
     float _pitch = 0;
-    bool _held[12] = {}; // by level_view.cpp's Held
+    bool _held[12] = {};         // by level_view.cpp's Held
+    HeldKeyOwners _heldKeys[12]; // physical owners of each fallback action
+    void clearHeldKeys();
+    void holdKey(int action, uint32_t key, bool down);
     bool _dragging = false;
     bool _showInfo = true;
     int _lastX = 0;
