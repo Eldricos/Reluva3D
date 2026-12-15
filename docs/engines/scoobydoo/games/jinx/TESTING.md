@@ -73,11 +73,17 @@ before the scene is ready does nothing, so give each step room.
      550 400`), and the jar at the top right (`-click 157 605 30`)
      leaves it.
 10. Back in the camp, the Sphinx (`-click 78 600 215` after loading):
-    Shaggy won't go, and the toolbar comes up for a Scooby Snack. With
-    `-wav` the lines can be heard. Giving the Snack doesn't work yet.
+    Shaggy won't go, and the toolbar comes up for a Scooby Snack. The
+    Snacks box, then Shaggy, then the Sphinx again (`-click 95 180 440
+    -click 99 485 300 -click 103 600 215`): the gang goes to the Sphinx,
+    by about 115 s.
+11. At the Sphinx, each by itself: the left edge (`-click 125 25 300`)
+    to its rear and the woman there; the right (`-click 125 620 250`) to
+    the boat dock; the face (`-click 125 340 100`) for a line. Quit
+    there and load again, and the game comes back at the Sphinx.
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| December 2026 | English | Linux, `reluva-tool scoobydoo play` | The checklist above, by screenshots; the sound by its levels only |
+| December 2026 | English | Linux, `reluva-tool scoobydoo play` | The checklist above, by screenshots; the sound by a speech-to-text program |

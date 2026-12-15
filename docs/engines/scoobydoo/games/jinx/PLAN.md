@@ -49,8 +49,8 @@ Each phase ends with something that runs, is tested and is committed.
    pointer into its pictures, as seen in a run; whether it hides
    Windows' one hasn't been looked at. The speech plays clearly enough
    for a speech-to-text program to write it down. Left: palettes, the
-   Windows cursor over the toolbar, the Scooby Snack's drag, and a
-   person listening to the sound.
+   Windows cursor over the toolbar, and a person listening to the
+   sound.
 6. **The CD check, settings and saves** (in progress): the CD check met
    by the imported files, `Scooby.ini`, the save folder, and the game's
    choices as the engine's settings. Done: the CD found by its label,
@@ -58,7 +58,7 @@ Each phase ends with something that runs, is tested and is committed.
    saved at its quit and loaded back
    ([systems/running.md](systems/running.md#the-first-scene-and-a-game-saved-and-loaded)).
    Left: `Scooby.ini`, the Sound choices, and the saves' fields.
-7. **A full playthrough** (begun: as far as the market and its shops),
+7. **A full playthrough** (begun: as far as the Sphinx),
    by a checklist in [TESTING.md](TESTING.md),
    checked against recordings of the original. A game-files test runs
    scripted routes.
