@@ -94,6 +94,11 @@ private:
         screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
         uint64_t next = _sys.getMillis();
         bool clicked = false;
+        bool left = false;
+        bool right = false;
+        // A button pressed since the last step counts as held in it, though let go since.
+        bool pressedLeft = false;
+        bool pressedRight = false;
         float moveX = 0;
         float moveY = 0;
         while (!_quit && !_game.ended() && !_game.quitAsked()) {
@@ -110,13 +115,25 @@ private:
                     _game.moveMouse(int(dx), int(dy));
                     moveX -= dx;
                     moveY -= dy;
-                } else if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
+                } else if (ev.type == EventType::kMouseDown &&
+                           (ev.button == MouseButton::kLeft || ev.button == MouseButton::kRight)) {
+                    // Either button clicks, as the game's window takes both (0x437dc0).
                     clicked = true;
+                    (ev.button == MouseButton::kLeft ? left : right) = true;
+                    (ev.button == MouseButton::kLeft ? pressedLeft : pressedRight) = true;
+                } else if (ev.type == EventType::kMouseUp) {
+                    if (ev.button == MouseButton::kLeft)
+                        left = false;
+                    else if (ev.button == MouseButton::kRight)
+                        right = false;
                 }
             }
             const uint64_t now = _sys.getMillis();
             if (now >= next) {
+                _game.setButtons(left || pressedLeft, right || pressedRight);
                 _game.step(clicked);
+                pressedLeft = false;
+                pressedRight = false;
                 clicked = false;
                 logReports();
                 next = std::max(next + kStepMs, now);

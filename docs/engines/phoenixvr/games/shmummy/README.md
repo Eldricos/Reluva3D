@@ -37,8 +37,8 @@ used ([menus.md](systems/menus.md)), and its games saved and loaded
 ([puzzles.md](systems/puzzles.md)), and its gauge and timers run
 ([timers.md](systems/timers.md)), and its special items put to each
 other in the inventory, level 3's torches among them
-([items.md](systems/items.md)); level 5's picture grid isn't there
-yet.
+([items.md](systems/items.md)), and level 5's picture grid played
+([puzzles.md](systems/puzzles.md#the-griddlers)).
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it

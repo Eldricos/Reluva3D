@@ -81,26 +81,81 @@ in the item's callbacks (0x41f6a0, 0x41fb20). Lit, it starts the gauge
 
 ### The griddlers
 
-Level 5's `warpF_puzzle` is a picture puzzle on a grid of 29 x 31 cells,
-10 pixels each from (190, 93), its pattern in the program (0x47df14).
-`Griddlers_Click(5)` marks the cell under the pointer empty and
-`Griddlers_Click(6)` fills it (0x41dbc0); held down, the button goes on
-along the row or the column (0x41df90), and the right button takes the
-last change back. It's solved when every cell of the pattern is full
-and every other marked empty, which runs `Event(33)`. `Griddlers_Draw`
-draws the cells, `piece0.tga` and `piece1.tga`, into a picture of its
-own, `pieces.tga`, shown in screen slot 0 at (190, 93) as the sprite
-`SPRITE_PIECES`; `Griddlers_Cheat` sets each cell right about two times
-in five. Nothing of it is saved: the script's `GRIDDLERS` keeps that
-it's solved. This is from a first reading of 0x41d560 to 0x41df90;
-Reluva doesn't have it yet.
+Level 5's `warpF_puzzle` is a picture puzzle, a griddlers: a grid of
+29 x 31 cells, 10 pixels each from (190, 93) on the screen (0x41dc4c),
+to fill by the clues printed round it in the warp's picture. The
+picture to make is in the program, a table of 31 pointers to rows of 29
+characters, `#` for a cell filled (0x47df14).
+
+- **Each cell** is empty (0), marked empty (1) or filled (2), and keeps
+  its value before its last change (0x48c538).
+- **`Griddlers_Open`** clears the cells, those values and the drag, and
+  reads `piece0.tga` (chalk, a mark) and `piece1.tga` (pencil, a fill),
+  9 x 9 each, from the level's folder (0x41d560). The script runs it
+  each time the warp is entered.
+- **`Griddlers_Click(mode)`** (0x41dbc0): mode 5 marks, 6 fills, any
+  other empties; the right button held without the left makes it the
+  undo, mode 10 (0x41dee0). The cell is the pointer's place less the
+  grid's corner, divided by 10 towards 0, so the 9 pixels before the
+  grid count as its first row and column. With no button held the drag
+  ends and nothing changes.
+- **The drag**: each frame after the hot spots, while a drag goes on,
+  the same click is made again (0x41df90). Moved along the same column,
+  every cell from the last one towards the pointer's is set too; along
+  the same row the same; on a slant only the one under the pointer.
+- **A cell set** (0x41db20) takes the new value, keeping the old one, if
+  it isn't that already; the undo puts the old one back. Nothing is
+  toggled: filling a filled cell does nothing.
+- **Solved** when every `#` cell is filled and every other marked empty
+  (0x41dd4e), checked after any change; then `Event(33)`, from inside
+  the click *(inferred)*: test 33 closes the grid, sets `GRIDDLERS` to
+  1.5 and goes back to `warpF1.vr`.
+- **`Griddlers_Draw`** makes a 290 x 310 picture of the cells (0x41d8f0):
+  an empty cell clear, a marked one the first piece's pixels, a filled
+  one the second's. It steps through a piece ten pixels to a cell but
+  its own nine to a row, so a cell's tenth column is the piece's next
+  row's first pixel, and its last row runs past the piece into what
+  follows it. The picture is written to the temporary folder as
+  `pieces.tga` and shown as the sprite `SPRITE_PIECES`, its hot point
+  its top left, in screen slot 0 at (190, 93) (0x41daa0).
+- **`Griddlers_Cheat`** sets right each cell for which `rand() % 100`
+  is over 60, about two in five, without drawing or checking
+  (0x41de70); the script draws after it. `game.exe` imports `rand` from
+  MSVCRT but no `srand`, so the numbers start from the library's seed,
+  1.
+- **`Griddlers_Close`** lets the picture's file go; the sprite stays
+  until the panel is taken away (0x41d870).
+
+Nothing of it is saved: the script's `GRIDDLERS` keeps how far it went
+(1 the pieces given, 1.5 solved). The two bowls set `DRAW_MODE` to 6
+and 5 once `GRIDDLERS` is 1, and the grid's hot spot passes it to
+`Griddlers_Click`; pointers 5 and 6 are the chalk and the pencil.
 
 ## In Reluva
 
 `src/engines/phoenixvr/game/puzzles.cpp`: `Puzzles` keeps the list,
 makes them and does the steps; `src/engines/phoenixvr/game/game.cpp`
 has the four commands, lets them go at a level's end and on a new game,
-and saves and loads them. The griddlers aren't there yet ([KNOWN_DIFFERENCES](../KNOWN_DIFFERENCES.md)).
+and saves and loads them.
+
+`src/engines/phoenixvr/game/griddlers.cpp`: `Griddlers` keeps the cells,
+does the click, the drag, the check and the cheat, and draws the grid's
+picture; `game.cpp` has the five commands and makes the drag's click in
+each step, after the timers. Where it isn't as the game:
+
+- **The picture to make is read from the player's `game.exe`**, at
+  0x47df14, the first time the grid is opened; without it the grid
+  can't be solved, and that's reported. Reluva holds no copy of it.
+- **Past the piece, a cell's last row is clear** where the game shows
+  whatever follows the piece in its memory; that is taken to be little
+  seen, between the grid's lines *(guessed)*.
+- **The picture isn't written to a file**: it's made in memory.
+- **`rand()` is Reluva's own**, made as MSVCRT's, from 1; the game's
+  other calls of it aren't counted, so the cheat's cells may not be the
+  same as the game's.
+- **The right button clicks as the left does**, in the whole game, as
+  the game's window takes both (0x437dc0); a button pressed and let go
+  within one step counts as held for it.
 
 ## Sources and checks
 
@@ -108,15 +163,21 @@ and saves and loads them. The griddlers aren't there yet ([KNOWN_DIFFERENCES](..
   at the addresses given ([research/game-exe.md](../research/game-exe.md#puzzles-the-gauge-and-the-timers));
   the scripts' 15 puzzles.
 - **How it was checked:** the unit tests (`phoenixvr.unit.puzzles`,
-  `phoenixvr.unit.game`): in order, a step out of order or with the
+  `phoenixvr.unit.game`, `phoenixvr.unit.griddlers`): in order, a step out of order or with the
   wrong value doing nothing, a step set before a later one is done;
   in any order; the status counting on; a puzzle made afresh; one
-  saved, loaded, and let go at a level's end. Not yet in a level of
-  the game.
+  saved, loaded, and let go at a level's end. The griddlers: a cell
+  filled, marked, emptied and undone; the drag along a row, a column
+  and on a slant; the cells before and past the grid; solved, and the
+  cheat; the picture drawn, a cell's tenth column from the piece's next
+  row; the pattern read from a `game.exe` made by the test, and refused
+  when it isn't one; and a grid played through a script, the right
+  button undoing and a drag over every row solving it. Not yet in a
+  level of the game; the pattern was read from the game's own
+  `game.exe` by hand, 31 rows of 29.
 
 ## Open questions
 
 - Whether a puzzle made afresh keeps its old values when done: Reluva
   sets them back to 1, as a new one has.
-- The griddlers' pictures for each mark, and how the click finds its
-  cell.
+- What the game shows in a cell's last row, past the piece.

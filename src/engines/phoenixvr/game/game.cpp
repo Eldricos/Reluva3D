@@ -361,6 +361,7 @@ void Game::defineCommands() {
     defineMenuCommands();
     defineSaveCommands();
     definePuzzleCommands();
+    defineGriddlersCommands();
     in.defineUnknown([this](Interpreter &i, const Statement &st) {
         if (_unknown.insert(fs::toLower(st.name)).second)
             i.report(st.line, "'" + st.name + "' isn't known yet, and is passed over");
@@ -829,6 +830,78 @@ void Game::definePuzzleCommands() {
     });
 }
 
+void Game::defineGriddlersCommands() {
+    Interpreter &in = _interpreter;
+    // Griddlers_Open: the grid cleared, and its pieces read from the level's folder (0x41d560). The
+    // picture to make is game.exe's own, read from it once.
+    in.define("griddlers_open", [this](Interpreter &i, const Statement &st) {
+        if (!_griddlers.hasPattern()) {
+            std::vector<uint8_t> exe;
+            const std::optional<std::filesystem::path> file = fs::findFile(_game, "game.exe");
+            if (!file || !readFile(*file, exe))
+                i.report(st.line, "no game.exe in " + _game.string() + " for the griddlers' picture");
+            else if (Error err = _griddlers.readPattern(exe))
+                i.report(st.line, err.message);
+        }
+        _griddlers.open();
+        for (size_t n = 0; n < _pieces.size(); n++) {
+            const std::string name = "piece" + std::to_string(n) + ".tga";
+            std::vector<uint8_t> data;
+            const std::optional<std::filesystem::path> file = fs::findFile(_level, name);
+            if (!file || !readFile(*file, data) || image::decode(data, _pieces[n]))
+                i.report(st.line, "Couldn't read " + name);
+        }
+        return Flow::kGoOn;
+    });
+    // Its picture's file let go; the sprite stays (0x41d870).
+    in.define("griddlers_close", [](Interpreter &, const Statement &) { return Flow::kGoOn; });
+    // Griddlers_Click(mode): the right button alone undoes (0x41dee0, 0x41dbc0).
+    in.define("griddlers_click", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty())
+            return Flow::kGoOn;
+        const int mode = int(valueOf(i, st.args[0]));
+        clickGriddlers(_right && !_left ? Griddlers::kUndo : mode, true);
+        return Flow::kGoOn;
+    });
+    in.define("griddlers_draw", [this](Interpreter &, const Statement &) {
+        drawGriddlers();
+        return Flow::kGoOn;
+    });
+    in.define("griddlers_cheat", [this](Interpreter &, const Statement &) {
+        _griddlers.cheat([this] { return random(); });
+        return Flow::kGoOn;
+    });
+}
+
+void Game::clickGriddlers(int mode, bool start) {
+    const auto place = pointerPlace(_look, kWidth, kHeight);
+    if (!place)
+        return;
+    if (!_griddlers.click(mode, int(place->first), int(place->second), _left || _right, start))
+        return;
+    drawGriddlers();
+    // Solved: test 33, from inside the click (0x41dd9e).
+    if (_griddlers.solved() && _warp)
+        _interpreter.event(*_warp, 33, 2);
+}
+
+void Game::drawGriddlers() {
+    // Made afresh and shown by its top left in screen slot 0 (0x41daa0).
+    if (Error err = _sprites.add("SPRITE_PIECES", _griddlers.draw(_pieces[0], _pieces[1]), 0, std::pair(0, 0)))
+        _reports.push_back(err.message);
+    Shown place;
+    place.x = Griddlers::kLeft;
+    place.y = Griddlers::kTop;
+    _sprites.show(false, 0, "SPRITE_PIECES", place);
+}
+
+int Game::random() {
+    // As MSVCRT's rand(), which game.exe imports and never seeds (it has no srand); its other calls of
+    // rand() aren't counted here.
+    _seed = _seed * 214013u + 2531011u;
+    return int((_seed >> 16) & 0x7fff);
+}
+
 void Game::loadGauge() {
     // Its pictures are the game's (0x41c870).
     for (int n = 0; n < Gauge::kFrames; n++) {
@@ -886,6 +959,9 @@ void Game::stepTimers(float seconds) {
         if (_warp)
             _interpreter.event(*_warp, n, 2);
     });
+    // The griddlers' drag last (0x41df90).
+    if (_griddlers.dragging())
+        clickGriddlers(_griddlers.dragMode(), false);
 }
 
 void Game::saveContext() {

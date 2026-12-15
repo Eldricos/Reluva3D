@@ -15,6 +15,9 @@ What Reluva does that hasn't been checked against the running original.
 - **The special items' callbacks.** Read from game.exe's code; none seen
   in a level in Reluva yet ([items.md](systems/items.md)). Settled by
   making level 3's torches and opening level 2's parcel.
+- **Level 5's picture grid.** Read from game.exe's code; not played in
+  Reluva yet ([puzzles.md](systems/puzzles.md#the-griddlers)). Settled by
+  solving it in level 5, and with the cheat's hot spot at its top right.
 
 ## Seen running, not traced in the code
 

@@ -291,7 +291,16 @@ decoders).
 | 0x41f6a0, 0x41fb20 | Level 3's sticks taking `WINE_RAG`, `WINE_BOTTLWISK` and `W_MATCHES` (0x47b720); lit (0x41f895), the gauge on `BOMB_TORCH` for +0x528 seconds, event −2, `warp_c_dead.vr`, callback 0x40cbe0; `TORCH_LIGHTED` 1 |
 | 0x40cbe0 | The torches' callback: −1 with none lit; the warning 120 seconds before the end (0x476090); with `ST_HOT_LAMP` put out, 1; past the end, 2 |
 | 0x420160 | `ST_HOT_LAMP` made: the torches put out, the gauge hidden |
-| 0x41d560 to 0x41df90 | The griddlers: 29 x 31 cells (pattern 0x47df14), `pieces.tga`, `piece0.tga` and `piece1.tga`; a click 5 empty, 6 full; solved, `Event(33)`; the cheat right when `rand() % 100` > 60 |
+| 0x41d560 | `Griddlers_Open`: the cells (0x48c538), their values before and the drag cleared; `piece0.tga` and `piece1.tga` read from the level's folder |
+| 0x41d870 | `Griddlers_Close`: the picture's file `pieces.tga` let go |
+| 0x41d8f0, 0x41daa0 | `Griddlers_Draw`: 290 x 310, each cell 0 clear, 1 `piece0`, 2 `piece1`, read at 36 × (y % 10) + 4 × (x % 10); `SPRITE_PIECES` in screen slot 0 at (190, 93) |
+| 0x41db20 | A cell set, its bounds checked: mode 10 puts back its value before; another value keeps the old one |
+| 0x41dbc0 | `Griddlers_Click`: 5 → 1, 6 → 2, else 0; the cell (x − 190) / 10, (y − 93) / 10; along a row or column from the last cell; with a change, the check, the drawing and `Event(33)` |
+| 0x41dd4e | Solved: every `#` cell 2, every other neither 0 nor 2 |
+| 0x41de70 | `Griddlers_Cheat`: each cell set right when `rand() % 100` > 60 |
+| 0x41dee0 | The click's command: the right button alone, mode 10 |
+| 0x41df90 | The drag, each frame: the click again, not a press |
+| 0x47df14 | The picture to make: 31 pointers to rows of 29 characters, `#` filled |
 
 ## The special items
 

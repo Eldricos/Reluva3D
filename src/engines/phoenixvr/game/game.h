@@ -13,6 +13,7 @@
 #include "engines/phoenixvr/formats/script.h"
 #include "engines/phoenixvr/formats/vr.h"
 #include "engines/phoenixvr/formats/text.h"
+#include "engines/phoenixvr/game/griddlers.h"
 #include "engines/phoenixvr/game/interpreter.h"
 #include "engines/phoenixvr/game/inventory.h"
 #include "engines/phoenixvr/game/look.h"
@@ -134,6 +135,16 @@ public:
      */
     void step(bool clicked, float seconds = kStepSeconds);
 
+    /**
+     * The mouse's buttons held now, which the griddlers look at as the
+     * game asks Windows for them (`GetAsyncKeyState`, 0x41dc19); either
+     * button's press is a click.
+     */
+    void setButtons(bool left, bool right) {
+        _left = left;
+        _right = right;
+    }
+
     /** The mouse's move since the last step, in pixels, right and down positive. */
     void moveMouse(int dx, int dy) { _look.moveMouse(dx, dy); }
 
@@ -171,6 +182,7 @@ public:
     const Gauge &gauge() const { return _gauge; }
     const Timers &timers() const { return _timers; }
     const SavedTorches &torches() const { return _torches; }
+    const Griddlers &griddlers() const { return _griddlers; }
 
     /** The options' "Show Notes" (0x47cdf0): with it off, the messages aren't shown or heard, but are noted. */
     bool messagesOn() const { return _messagesOn; }
@@ -215,6 +227,10 @@ private:
     int stickCallback(int stick, const std::string &clicked);
     int torchesCallback(float elapsed);
     void showRow(int row);
+    void defineGriddlersCommands();
+    void clickGriddlers(int mode, bool start);
+    void drawGriddlers();
+    int random();
     void loadGauge();
     void showGauge(const std::string &progress, float seconds, const std::string &warp);
     void stepTimers(float seconds);
@@ -271,6 +287,11 @@ private:
     // burn, each stick's steps made and the name it has now (0x408d82).
     SavedTorches _torches{{}, 1200, {}, {}, {}};
     Timers _timers;
+    Griddlers _griddlers;
+    std::array<image::Image, 2> _pieces; // the cells marked empty and filled, piece0.tga and piece1.tga
+    bool _left = false;
+    bool _right = false;
+    uint32_t _seed = 1;         // rand()'s, unseeded
     image::Image _notebookPage; // the page shown, written
     size_t _notebookEnd = 0;    // where it ends
     bool _messagesOn = true;
