@@ -2062,6 +2062,16 @@ void MissionView::fight(double seconds) {
             _settledAt = double(_last) / 1000;
     }
     detectCloaked();
+    // Every weapon reloads each frame, with a target or none (0x502840), at
+    // its FireModifier times the pace while Death Chant lasts (TimedHyper,
+    // 0x503153): Federation 2's starbase, idle, met the last Son'a ready.
+    for (size_t i = 0; i < count; ++i) {
+        if (_dead[i])
+            continue;
+        const Effects &e = _effects[i];
+        for (Combat::Weapon &w : _weapons[i])
+            w.ready = std::max(0.0, w.ready - seconds * (active(e.fireFaster) ? double(e.fireBy) : 1.0));
+    }
     // Each weapon fires at its unit's target when it's ready and the target
     // is in its range: the starbase's eight all at once, every 4.5 seconds.
     for (size_t i = 0; i < count; ++i) {
@@ -2086,26 +2096,35 @@ void MissionView::fight(double seconds) {
                 aim = size_t(near);
         const gfx::Vec3 from = units[i].middle();
         const gfx::Vec3 to = units[aim].middle();
-        const float distance = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
         // One that can't go after it lets it go once it's past all its
         // weapons' reach, to take the nearest in it again *(inferred)*:
         // Assimilation's Borg starbase kept a cruiser 4300 away while the
-        // Romulans' warships sat beside it.
+        // Romulans' warships sat beside it. Reach between their edges, as it
+        // was taken (0x42e591): from the middles, Federation 2's starbase
+        // let the last Son'a go each time it took it.
         float reach = 0;
         for (const Combat::Weapon &w : _weapons[i])
             reach = std::max(reach, w.range);
-        if (!(i < _moves.size() && _moves[i]) && aim == size_t(t) && distance > reach) {
+        if (!(i < _moves.size() && _moves[i]) && aim == size_t(t) && apart(i, aim) > reach) {
             _targets[i] = -1;
             continue;
         }
         for (Combat::Weapon &w : _weapons[i]) {
-            // Reloading at its FireModifier times the pace while Death
-            // Chant lasts (TimedHyper, 0x503153).
             const Effects &e = _effects[i];
-            w.ready = std::max(0.0, w.ready - seconds * (active(e.fireFaster) ? double(e.fireBy) : 1.0));
             // Its weapons out, it doesn't fire.
-            if (w.ready > 0 || distance > w.range || !_vitals[i].systems[Combat::kWeapons].working() || _cloaked[i] ||
-                active(e.weaponsOff) || active(e.frozen) || disabled(i))
+            if (w.ready > 0 || !_vitals[i].systems[Combat::kWeapons].working() || _cloaked[i] || active(e.weaponsOff) ||
+                active(e.frozen) || disabled(i))
+                continue;
+            // Each from its hardpoint, in range from there to the target's
+            // middle *(inferred)*: the original's starbase's eight hits on
+            // Federation 2's last Son'a landed one by one over a second as
+            // it came on, the first as if fired 400 from the nearest, and
+            // its turret didn't fire at it 310 away.
+            gfx::Vec3 muzzle = from;
+            if (!w.hardpoint.empty())
+                if (const std::optional<gfx::Vec3> hp = _scene.nodeAt(i, w.hardpoint))
+                    muzzle = *hp;
+            if (std::hypot(to[0] - muzzle[0], to[1] - muzzle[1], to[2] - muzzle[2]) > w.range)
                 continue;
             // A roll from a little generator of our own, the same each game.
             _roll = _roll * 1664525u + 1013904223u;
@@ -2115,11 +2134,11 @@ void MissionView::fight(double seconds) {
             _roll = _roll * 1664525u + 1013904223u;
             const bool miss = float(_roll >> 8) / float(1u << 24) >= Combat::hitChanceOf(w, paceOf(i), paceOf(aim));
             _shots.push_back({aim,
-                              from,
+                              muzzle,
                               w.speed,
                               Combat::damageOf(w, roll),
                               w.sprite,
-                              from,
+                              muzzle,
                               units[i].slot,
                               {w.shieldCrew, w.hullCrew, w.threshold},
                               miss,
@@ -2131,7 +2150,9 @@ void MissionView::fight(double seconds) {
             w.ready = w.delay;
         }
     }
-    // The shots fly to their targets' middles, and hit there; an artillery
+    // The shots fly to their targets' middles, and hit where they reach
+    // their boxes *(inferred)*: the original's starbase's on the Son'a landed
+    // as if at about half its length short of its middle. An artillery
     // shell flies to its point, whatever became of its target, and leaves
     // its blast there (0x4d29d0).
     std::vector<std::pair<size_t, int>> killed; // and by whom
@@ -2153,7 +2174,13 @@ void MissionView::fight(double seconds) {
             _shots.erase(_shots.begin() + std::ptrdiff_t(s));
             continue;
         }
-        if (left <= step || shot.speed <= 0) {
+        const MapScene::Unit &aimed = units[shot.target];
+        const gfx::Vec3 next = left > step ? gfx::Vec3{shot.at[0] + dx / left * step, shot.at[1] + dy / left * step,
+                                                       shot.at[2] + dz / left * step}
+                                           : to;
+        const bool reached = next[0] >= aimed.lo[0] && next[0] <= aimed.hi[0] && next[1] >= aimed.lo[1] &&
+                             next[1] <= aimed.hi[1] && next[2] >= aimed.lo[2] && next[2] <= aimed.hi[2];
+        if (left <= step || shot.speed <= 0 || reached) {
             Combat::Vitals &v = _vitals[shot.target];
             const bool shielded = v.shields > 0;
             if (shot.miss || active(_effects[shot.target].invulnerable)) {
@@ -4252,6 +4279,13 @@ void MissionView::pursue() {
         if (i < _cloaked.size() && _cloaked[i] && ordered)
             decloakToAttack(i, units[size_t(t)].middle(), reach);
         auto point = chasePointOf(units[i].middle(), units[size_t(t)].middle(), reach, ship.at[1]);
+        // An attack left without its target, its point reached or none,
+        // has its own place for its point (0x42e29a): what its alert takes
+        // it fights from there. Federation 2's last Son'a, its scout dead,
+        // didn't go after the cruiser into the turret's reach.
+        if (order != _scriptOrders.end() && order->second.kind == ScriptOrder::Kind::kAttack &&
+            order->second.target <= 0 && (!order->second.point || order->second.atPoint))
+            point.reset();
         // A target it took up itself on the way somewhere it was sent, gone
         // out of reach, is let go, not chased *(guessed)*.
         if (point && !_chasing[i] && (ship.goal || _boundFor.count(i) || inWormholeQueue(i)) &&

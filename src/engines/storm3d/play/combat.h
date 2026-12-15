@@ -113,11 +113,12 @@ public:
         // (toHitStopModifier...), by Pace.
         std::array<float, 3> shooterModifier{};
         std::array<float, 3> targetModifier{};
-        float shieldCrew = 0; // its ordnance's shieldCrewModifier: crew lost a point of damage on the shields
-        float hullCrew = 0;   // and hullCrewModifier, a point on the hull
-        float threshold = 0;  // and damageThreshold, which a hit on the shields must pass to cost crew
-        float glow = 0.8f;    // and shieldDuration: seconds its hit on the shields glows (0x4e3dca)
-        double ready = 0;     // seconds until it can fire again
+        float shieldCrew = 0;  // its ordnance's shieldCrewModifier: crew lost a point of damage on the shields
+        float hullCrew = 0;    // and hullCrewModifier, a point on the hull
+        float threshold = 0;   // and damageThreshold, which a hit on the shields must pass to cost crew
+        float glow = 0.8f;     // and shieldDuration: seconds its hit on the shields glows (0x4e3dca)
+        double ready = 0;      // seconds until it can fire again
+        std::string hardpoint; // its weaponHardpoints' first node, where it fires from and its range is taken
         // An artillery shell's (its ordnance's classLabel "artillery"): the
         // objectName it leaves where it lands, which does all its damage
         // (xartil), and that one's blastRadius, 100 unless given (0x4d26c0).

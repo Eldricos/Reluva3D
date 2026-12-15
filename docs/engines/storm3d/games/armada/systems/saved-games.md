@@ -219,10 +219,26 @@ fields, and there was no saved game of the program's to check one on.
   no target dropped the ship's order. Now the attack runs on, on its
   alert's pick ([mission scripts](mission-scripts.md)), `InStopMode`
   isn't true while a script's order runs, and `Attack` leaves the
-  order as it was. From the program's 608.7-second save, Reluva's
-  battleship turns for ROAM4 at about 611, as the program's does; it
-  was destroyed by a critical at about 615, its engines already out
-  (below).
+  order as it was. The pace of the damage after *(inferred: from the
+  hits logged in both games)*: the program's starbase hit first at
+  596.09, its eight shots landing one by one to 597.07,
+  and the ship stopped 310 from the turret (reach 300), which didn't
+  hit it before 615. Reluva's starbase let the ship go each time it
+  took it (its let-go measured from the middles, its pick between
+  edges), its weapons reloaded only with a target, and its ship, loaded
+  at 0 speed, came 45 behind; it stopped 274 from the turret, took a
+  turret hit a second, and later went after the cruiser into the
+  turret's reach. Each weapon now reloads all the time, fires from its
+  hardpoint ([combat](combat.md)), a ship loads at its saved speed, and
+  an attack without its target fights from where it is: from the
+  589.8-second save Reluva's starbase hits from 596.5 to 597.5, the
+  ship stops at 3614 (the program's 3618), its shields go at 606.5
+  (the program's about 606), and at 608.8 it has 354 crew and only
+  its weapons out (the program's 349 at 608.7). After that the rolls
+  part: the program's volleys at 610 left it its engines, and Reluva's
+  took engines, life support and sensors, so it couldn't leave for
+  ROAM4 and a critical destroyed it at about 614.4, with all its
+  systems out and so its 29.5 percent of hits gone to critical.
   Since ships sent at a point stop their radius further out
   ([mission scripts](mission-scripts.md)), a Son'a battleship and a
   destroyer are still alive at 602.4, where the run ends, and the
@@ -664,11 +680,10 @@ fields, and there was no saved game of the program's to check one on.
 
 ## Open questions
 
-- Why the program's last Son'a battleship in Federation 2 loses its
-  systems and crew more slowly than Reluva's under the base's fire:
-  at 608.7 seconds the program's had 349 of 400 crew and only its
-  weapons out; Reluva's, from the same 589.8-second save, had 258,
-  and by 611 its engines, life support and sensors were out too.
+- How the program decides a weapon is in range, and where its shot
+  lands: Reluva's hardpoint to middle, landing at the box, fits the
+  starbase's, cruiser's and turret's hits on Federation 2's last Son'a
+  to a few tenths of a second, but isn't read from the code.
 
 - Its saves' shots, explosions and effects, read into play and written:
   their records are the program's projectiles', which Reluva's shots

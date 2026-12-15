@@ -76,6 +76,8 @@ std::vector<Combat::Weapon> Combat::weaponsOf(const Odf &unit, const Odf::Loader
         w.hullCrew = float(ordnance.number("hullCrewModifier"));
         w.threshold = float(ordnance.number("damageThreshold"));
         w.glow = float(ordnance.number("shieldDuration", 0.8));
+        if (const std::vector<std::string> nodes = unit.strings("weaponHardpoints" + std::to_string(i)); !nodes.empty())
+            w.hardpoint = nodes[0];
         if (text::toLower(ordnance.string("classLabel")) == "artillery") {
             w.blast = ordnance.string("objectName");
             if (w.blast.empty())

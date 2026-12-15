@@ -25,9 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 16;
-// The oldest still read: 16, the first with the players' wormhole leave.
-constexpr uint32_t kOldest = 16;
+constexpr uint32_t kVersion = 17;
+// The oldest still read: 17, the first with the weapons' hardpoints.
+constexpr uint32_t kOldest = 17;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -166,7 +166,7 @@ struct Saver {
     static void io(Archive &a, Combat::Weapon &w) {
         io(a, w.range), io(a, w.delay), io(a, w.damage), io(a, w.variance), io(a, w.speed), io(a, w.sprite);
         io(a, w.hitChance), io(a, w.shooterModifier), io(a, w.targetModifier), io(a, w.shieldCrew);
-        io(a, w.hullCrew), io(a, w.threshold), io(a, w.glow), io(a, w.ready);
+        io(a, w.hullCrew), io(a, w.threshold), io(a, w.glow), io(a, w.ready), io(a, w.hardpoint);
     }
     static void io(Archive &a, Combat::Special &s) {
         io(a, s.weapon), io(a, s.kind), io(a, s.ordnance), io(a, s.button), io(a, s.research), io(a, s.model);
@@ -443,7 +443,9 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             _ships[unit].heading = heading;
             _ships[unit].goal.reset();
             _ships[unit].route.clear();
-            _ships[unit].speed = 0;
+            // Under way at its saved pace, along its heading: Federation
+            // 2's last Son'a, from 0, fell 45 behind the original's.
+            _ships[unit].speed = o.velocity[0] * std::sin(heading) + o.velocity[2] * std::cos(heading);
         }
         _scene.moveUnit(unit, at, heading);
         Combat::Vitals &v = _vitals[unit];

@@ -225,6 +225,33 @@ there, the ship's crew falling (492 to 479 over 30 seconds). Their
 places were measured on the frames against the shipyard's site, to
 about ten units.
 
+### Reloading and range
+
+- **Reloading** *(from the code)*: every frame, the program walks all
+  its weapons (0x502840) and runs each one's update, whose first step
+  counts its reload (+0x2c) down by the frame's time, times Death
+  Chant's pace while that lasts, and no lower than 0 (0x5030f0). The
+  only one passed over is one whose unit is held by an effect
+  (0x46db40). A shot adds its `shotDelay` (the weapon's definition
+  +0xf4) back on (0x502387). So a weapon reloads with a target or
+  none: an idle unit fires as soon as one comes into reach.
+- **The fire routine** for a cannon (0x502c10) fires when it's asked
+  to (+0x30), is ready, its unit isn't destroyed and has the energy.
+  It has no range test of its own: that's made where it's asked.
+- **Range and landing** *(inferred: Federation 2's last Son'a, logged in
+  both games)*: the program's starbase's eight hits on the ship landed
+  one by one from 596.09 to 597.07 as it came on at 80 a second, not
+  together. That fits each weapon in range from its own hardpoint
+  (`weaponHardpoints`, up to 35 from the station's middle) to the
+  target's middle, 400, the shot flying from the hardpoint at 300 and
+  landing where it reaches the target's box: the first at about
+  596.12. The cruiser's first hit fits 300 from its middle, and the
+  turret (reach 300) didn't fire at the ship stopped 310 away.
+- **Letting go** *(inferred)*: the alert takes a target by the distance
+  between the two units' edges, within reach less 25 (0x42e591), so a
+  unit that can't move lets one go by the same measure, once it's past
+  its weapons' reach.
+
 ### Research and special weapons
 
 From the definitions:
