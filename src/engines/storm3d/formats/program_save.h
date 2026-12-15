@@ -86,6 +86,7 @@ struct ProgramSave {
         float heading = 0;
         uint32_t route = 0;
         std::array<float, 3> destination{}; // CurrentCommandInfo's: its route's last point
+        int32_t argument = 0;               // CurrentCommandInfo's ArgType: 1 a point, 2 an object, 0 none
     };
     /** A player's record (0x446850), slot 0 then 1 to 8. */
     struct Player {

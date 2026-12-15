@@ -232,6 +232,15 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         auto unit = ordered(0);
         if (!unit)
             return 0u;
+        // A target gone or destroyed leaves the ship's order as it was
+        // (0x4351c7, 0x4355e7): Federation 2's last Son'a, its sensors out, found
+        // no enemy and so kept on to its roaming point.
+        std::optional<size_t> target;
+        if (args.kinds != "iv" && args.kinds != "i") {
+            target = unitOfHandle(args.integer(1));
+            if (!target || _dead[*target])
+                return 0u;
+        }
         scriptOrder(*unit);
         ScriptOrder o;
         o.kind = name == "Attack" ? ScriptOrder::Kind::kAttack : ScriptOrder::Kind::kHunt;
@@ -246,10 +255,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             o.point = args.point(1);
             headFor(*unit, *o.point);
             _ships[*unit].waiting = Movement::kSetOff;
-        } else if (args.kinds != "i") {
-            auto target = unitOfHandle(args.integer(1));
-            if (!target)
-                return 0u;
+        } else if (target) {
             o.target = handleOfUnit(*target);
             o.hostile = hostile(units[*unit].slot, units[*target].slot);
             _targets[*unit] = int(*target);

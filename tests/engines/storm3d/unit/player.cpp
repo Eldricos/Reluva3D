@@ -222,6 +222,19 @@ void testSavedGame() {
     CHECK(reread.players.size() == 9 && reread.players[1].dilithium == 2000 && reread.paths.size() == 1 &&
           reread.paths[0].name == "START" && reread.scriptValues.size() == 1 && reread.objectives == "F1OB1.txt");
     CHECK(reread.write(moons) == rewritten);
+    // An attack on a point keeps its point and no target: Federation 2's
+    // last Son'a, sent at the base, is {1, 5, 0, the base's place}.
+    reluva::storm3d::ProgramSave::Process attack;
+    attack.command = 5;
+    attack.argument = 1;
+    attack.destination = {1199.5f, 41.25f, 3291.75f};
+    reread.processes = 1;
+    reread.processList = {attack};
+    reluva::storm3d::ProgramSave pointed;
+    CHECK(!pointed.parse(reread.write(moons), moons));
+    CHECK(pointed.processList.size() == 1 && pointed.processList[0].command == 5 &&
+          pointed.processList[0].argument == 1 && pointed.processList[0].target == 0 &&
+          pointed.processList[0].destination == attack.destination);
     // A field short: the program's reader would fail it.
     std::vector<uint8_t> shorter(save.begin(), save.end() - 28);
     CHECK(program.parse(shorter, moons));

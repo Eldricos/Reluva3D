@@ -453,6 +453,7 @@ ProgramSave::Process readProcess(Fields &f) {
     const std::vector<uint8_t> info = f.block(28, "CurrentCommandInfo");
     if (info.size() == 28)
         std::memcpy(p.destination.data(), info.data() + 12, 12);
+    p.argument = word(info, 0);
     p.target = f.integer("CommandedTarget");
     f.integer("WhoToFireAt"), f.integer("CurrentWeaponNum"), f.flag("MovingToObject");
     p.gotoObject = f.integer("GotoObject");
@@ -745,7 +746,8 @@ void valuesOf(const ProgramSave::Process &p, Values &v) {
     v.add("PrimaryCommand", bytesOf(&p.command, 4));
     v.add("ReturnToCommand", bytesOf(&p.returnTo, 4));
     const int32_t what = p.command == 0 ? 2 : p.command;
-    std::array<int32_t, 7> info{p.target != 0 ? 2 : what == 3 ? 1 : 0, what, p.target != 0 ? p.target : p.gotoObject};
+    const int32_t argument = p.argument != 0 ? p.argument : p.target != 0 ? 2 : what == 3 ? 1 : 0;
+    std::array<int32_t, 7> info{argument, what, p.target != 0 ? p.target : p.gotoObject};
     std::memcpy(&info[3], p.destination.data(), 12);
     v.add("CurrentCommandInfo", bytesOf(info.data(), 28));
     v.integer("CommandedTarget", p.target);

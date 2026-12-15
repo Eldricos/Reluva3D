@@ -179,7 +179,7 @@ void MissionView::runScriptOrders() {
         case ScriptOrder::Kind::kHunt: {
             // Its target kept while it's a living unit as hostile as it was
             // (0x42e160), chased; a point gone to, within its reach less
-            // 50 of it. Then the attack stops, fighting where it is; the
+            // 50 of it. Then the attack fights where it is; the
             // computer's hunts on, for the first unit it's at war with in
             // its sensors' square (0x4278c0, 0x427f10).
             // One it looked for itself is no commanded target (the
@@ -215,8 +215,12 @@ void MissionView::runScriptOrders() {
             }
             if (o.target > 0 || (o.point && !o.atPoint))
                 break;
+            // Its target gone, or its point reached, it fights what its
+            // alert takes, from where it is, and stops once that's nothing
+            // (0x427a2c, 0x42e29a): Federation 2's last Son'a fought on at
+            // the base until its sensors failed, then went roaming.
             if (o.kind == ScriptOrder::Kind::kAttack) {
-                done = true;
+                done = nearestInReach(unit, [this](int slot, size_t j) { return seenBy(j, slot); }) < 0;
                 break;
             }
             const float scan = unit < _scans.size() ? _scans[unit] : 500;
@@ -580,9 +584,12 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         return it != _hitAt.end() && now - it->second < double(args.real(1)) ? 1u : 0u;
     }
     if (name == "InStopMode") {
-        // Stopped: going nowhere and fighting nothing *(inferred)*.
+        // Its order is 2, stop (0x434fb0): not while a script's order runs,
+        // an attack's on what its alert takes; and going nowhere and
+        // fighting nothing *(inferred: an idle ship takes up a target of
+        // itself, as the program's queues itself one, 0x428cdc)*.
         auto unit = unitOfHandle(args.integer(0));
-        return unit && !_ships[*unit].goal && _targets[*unit] < 0 ? 1u : 0u;
+        return unit && !_scriptOrders.count(*unit) && !_ships[*unit].goal && _targets[*unit] < 0 ? 1u : 0u;
     }
     if (name == "OutOfSpecialAttackMode") {
         // The program's: its order isn't 6, a special attack (0x434f60).

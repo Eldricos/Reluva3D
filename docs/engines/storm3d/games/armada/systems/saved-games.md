@@ -203,7 +203,26 @@ fields, and there was no saved game of the program's to check one on.
   still alive at 644.4 seconds and its win's scene had begun by about
   700; Reluva's last died between 602.3 and 617 seconds (617.6 before
   the standalone asteroid fields were made impassable), where it had
-  been about 545 before, the gap left in the last battleship (below).
+  been about 545 before. The last battleship
+  *(confirmed)*: from the program's 589.8-second save, its script's
+  attack (`sona6_attack`) took the nearest enemy at 596.1, a scout
+  dead by 601.1; the program's ship fought on at the base from where
+  it was, on what its alert took, until its sensors failed and it saw
+  no one (at 613.9), when its attack stopped. The script then sent it
+  roaming (`sona6_stop`, `Goto` ROAM4), and its attack rule fired
+  again on the next hit (the cue values in the saves went back), but
+  `GetNearestEnemy` found no enemy it could see, so `Attack` was given
+  0 and refused it. The ship flew off, at 87 of 400 crew, and came
+  back with the last attack at 631.5. Reluva ended the attack when the
+  scout died, its stop test read stopped in the gap, and the script
+  sent the ship at a cruiser, kept to its death; and its `Attack` with
+  no target dropped the ship's order. Now the attack runs on, on its
+  alert's pick ([mission scripts](mission-scripts.md)), `InStopMode`
+  isn't true while a script's order runs, and `Attack` leaves the
+  order as it was. From the program's 608.7-second save, Reluva's
+  battleship turns for ROAM4 at about 611, as the program's does; it
+  was destroyed by a critical at about 615, its engines already out
+  (below).
   Since ships sent at a point stop their radius further out
   ([mission scripts](mission-scripts.md)), a Son'a battleship and a
   destroyer are still alive at 602.4, where the run ends, and the
@@ -645,11 +664,11 @@ fields, and there was no saved game of the program's to check one on.
 
 ## Open questions
 
-- Why the program's last Son'a battleship in Federation 2 stops about
-  600 from the base, short of its point, and is worn down slowly (98
-  shields, 146 of 400 crew, its shield generator and sensors at 4 of
-  10 at 644 seconds), where Reluva's closes to within its reach of the
-  base and dies in seconds.
+- Why the program's last Son'a battleship in Federation 2 loses its
+  systems and crew more slowly than Reluva's under the base's fire:
+  at 608.7 seconds the program's had 349 of 400 crew and only its
+  weapons out; Reluva's, from the same 589.8-second save, had 258,
+  and by 611 its engines, life support and sensors were out too.
 
 - Its saves' shots, explosions and effects, read into play and written:
   their records are the program's projectiles', which Reluva's shots

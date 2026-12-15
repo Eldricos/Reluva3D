@@ -223,8 +223,14 @@ for what they take from Armada.exe.
     program's memory, stopped 274 from the mining station's point
     *(confirmed)*. They go by the path planner's
     way, as Federation 2's Son'a come round the Metreon gas to the base
-    in the program's saves *(confirmed)*; then `Attack` stops,
-    fighting where it is, and `AI_Attack` hunts on, for the first unit
+    in the program's saves *(confirmed)*. Its target gone, or its point
+    reached, `Attack` fights what its alert takes, from where it is,
+    and stops only once that's nothing (0x427a2c, 0x42e29a) *(from the
+    code)*: Federation 2's last Son'a battleship, its target dead at
+    601 seconds, fought on at the base until its sensors failed and it
+    saw no one, at 613.9, and stopped then *(confirmed)*. Both refuse a
+    target that's gone or destroyed, leaving the ship's order as it
+    was (0x4351c7, 0x4355e7) *(from the code)*. `AI_Attack` hunts on, for the first unit
     it's at war with in the square of its `rangeScan` about it, till
     there's none (0x4278c0, 0x427f10) *(from the code)*. That one isn't
     a commanded target: the program's saves have the hunters'
@@ -346,14 +352,16 @@ for what they take from Armada.exe.
     none); `DestroyShieldGenerator`, `DestroyEngines` and
     `DestroySensors`; `SetImpulseSpeed`, and `ResetWarpSpeed` undoing
     `SetWarpSpeed`; `UnderAttack(unit, seconds)`, hit by another
-    player's within them; `GetDilithiumOnFreighter`;
+    player's within them (the time less its last hit's, 0x46a670)
+    *(from the code)*; `GetDilithiumOnFreighter`;
     `IsThereARomulanSpyOnShip`; `GetAttackLocation`, the attacker's rim
     towards the target, returned in the place the script passes first;
-    `InStopMode` going nowhere and fighting nothing, and
-    `OutOfSpecialAttackMode` false while the ship closes on a special
-    weapon's target, else true for one with an order or a beam held,
-    both *(inferred)*: the program reads the unit's current order, the
-    latter true while it isn't 6, a special attack (0x434f60)
+    `InStopMode`, its order 2, a stop (0x434fb0) *(from the code)*:
+    here no script's order running, going nowhere and fighting nothing
+    *(inferred)*; and `OutOfSpecialAttackMode` false while the ship
+    closes on a special weapon's target, else true for one with an
+    order or a beam held *(inferred)*: the program reads the unit's
+    current order, true while it isn't 6, a special attack (0x434f60)
     *(from the code)*. A station fires its special on the order or not
     at all here, so it's always out of it: Finale 6 waits so on its
     built transwarp gate, which has opened its conduit;

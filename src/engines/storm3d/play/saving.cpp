@@ -556,11 +556,31 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             auto target = byHandle.find(uint32_t(p.target));
             if (target != byHandle.end() && i < _targets.size())
                 _targets[i] = int(target->second);
-            // The computer's attack hunts on once its target's gone, and
-            // bids for its side's special weapon: Reluva's AI_Attack.
-            if (p.command == kComputersAttack) {
+            constexpr int32_t kAtPoint = 1;
+            if (p.argument == kAtPoint && target == byHandle.end()) {
+                // On its way to a point: Federation 2's last Son'a,
+                // sent at the base.
+                ScriptOrder o;
+                o.kind = p.command == kComputersAttack ? ScriptOrder::Kind::kHunt : ScriptOrder::Kind::kAttack;
+                o.point = gfx::Vec3{p.destination[0], p.destination[1], p.destination[2]};
+                headFor(i, *o.point);
+                _ships[i].waiting = Movement::kSetOff;
+                _scriptOrders[i] = o;
+            } else if (p.command == kComputersAttack) {
+                // The computer's attack hunts on once its target's gone, and
+                // bids for its side's special weapon: Reluva's AI_Attack.
                 ScriptOrder o;
                 o.kind = ScriptOrder::Kind::kHunt;
+                if (target != byHandle.end()) {
+                    o.target = p.target;
+                    o.hostile = hostile(_scene.units()[i].slot, _scene.units()[target->second].slot);
+                }
+                _scriptOrders[i] = o;
+            } else if (_scripted.count(i)) {
+                // A script's attack runs on past its target, on what the
+                // alert takes: Federation 2's last Son'a at 608.7 had none.
+                ScriptOrder o;
+                o.kind = ScriptOrder::Kind::kAttack;
                 if (target != byHandle.end()) {
                     o.target = p.target;
                     o.hostile = hostile(_scene.units()[i].slot, _scene.units()[target->second].slot);
@@ -897,6 +917,18 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
             // hunting on once its target's gone.
             if (hunting && (p.command == kGo || p.command == kIdle))
                 p.command = kComputersAttack;
+            // An attack on a point is that, its point the order's, with no
+            // target: the program's last Son'a in Federation 2, sent at the
+            // base, is {1, 5, 0, the base's place}.
+            const bool toPoint = order != _scriptOrders.end() && order->second.point &&
+                                 (order->second.kind == ScriptOrder::Kind::kAttack || hunting);
+            if (toPoint && p.target == 0 && p.command != kAttack) {
+                constexpr int32_t kAtPoint = 1;
+                p.command = hunting ? kComputersAttack : kAttack;
+                p.argument = kAtPoint;
+                const gfx::Vec3 &point = *order->second.point;
+                p.destination = {point[0], point[1], point[2]};
+            }
             // A ship without a crew has no order in the program's saves,
             // its freighters' mining too (Dark Omens' crewless fleet).
             if (disabled(i) && !station)
