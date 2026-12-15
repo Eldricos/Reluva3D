@@ -30,6 +30,11 @@ constexpr std::array<Inventory::Rect, Inventory::kColumns * Inventory::kRows> kS
     {434, 269, 490, 322},
 }};
 
+// The three items a level keeps from the one before (0x41f3ee).
+bool kept(const Item &i) {
+    return i.name == "I_BANDAGE" || i.name == "I_RIBBON" || i.name == "I_CORR_CLOTH";
+}
+
 // The items used more than once before they're used up (0x41efe7, 0x41f0dc).
 int usesOf(std::string_view name) {
     if (name == "WINE_BOTTLWISK" || name == "WINE_BATON")
@@ -152,12 +157,57 @@ const Item *Inventory::held() const {
 }
 
 void Inventory::keepAcrossLevels() {
-    const auto kept = [](const Item &i) {
-        return i.name == "I_BANDAGE" || i.name == "I_RIBBON" || i.name == "I_CORR_CLOTH";
-    };
     if (const Item *h = held(); h && !kept(*h))
         _held.clear();
     _shown.erase(std::remove_if(_shown.begin(), _shown.end(), [&](const Item &i) { return !kept(i); }), _shown.end());
+    _scroll = 0;
+}
+
+void Inventory::save(std::vector<SavedItem> &shown, std::vector<SavedItem> &hidden) const {
+    const auto saved = [](const Item &i) {
+        SavedItem s;
+        s.keep = kept(i);
+        s.state = uint32_t(i.state);
+        s.number = uint32_t(i.number);
+        // As an item's making puts its cell (0x41efd5); one in none is at column -1.
+        s.column = i.cell < 0 ? -1 : i.cell % kColumns;
+        s.row = i.cell < 0 ? 0 : i.cell / kColumns;
+        s.usesLeft = uint32_t(i.usesLeft);
+        s.name = i.name;
+        // Each callback none: three words 0 and a -1 (0x41f00c).
+        for (size_t at : {size_t(12), size_t(28)})
+            for (size_t b = 0; b < 4; b++)
+                s.callbacks[at + b] = 0xff;
+        return s;
+    };
+    shown.clear();
+    hidden.clear();
+    for (const Item &i : _shown)
+        shown.push_back(saved(i));
+    for (const Item &i : _hidden)
+        hidden.push_back(saved(i));
+}
+
+void Inventory::load(const std::vector<SavedItem> &shown, const std::vector<SavedItem> &hidden) {
+    const auto item = [](const SavedItem &s) {
+        Item i;
+        i.name = s.name;
+        i.number = int(s.number);
+        i.state = int(s.state);
+        i.usesLeft = int(s.usesLeft);
+        i.cell = s.column < 0 ? -1 : int(s.row) * kColumns + int(s.column);
+        return i;
+    };
+    _shown.clear();
+    _hidden.clear();
+    _held.clear();
+    for (const SavedItem &s : shown) {
+        _shown.push_back(item(s));
+        if (_shown.back().state & Item::kInHand)
+            _held = s.name;
+    }
+    for (const SavedItem &s : hidden)
+        _hidden.push_back(item(s));
     _scroll = 0;
 }
 

@@ -248,6 +248,29 @@ decoders).
 | 0x40c270, 0x42b680 | The boxes that ask, `window1`, their text from `winmsgs.txt`; OK to leave 0x40ac90 (`WM_CLOSE`) |
 | 0x43f790, 0x40b240 | The window's keys kept (+0x94cc); each frame the panel's and the box's mouse |
 
+## Saving and loading
+
+| Address | What |
+|---|---|
+| 0x408380 | The saves' folder (0x48bbd8): `C:\TMOTM\data\` on Windows NT (`GetVersionExA`, 0x48c160), else the program's folder's `data\`; made with each folder above it |
+| 0x406280 | A level's `[VAR]`s read once, from 0x409100, into the level's record (+0x30c): 0x84 bytes each, the name at +0x40, the value at +0x80, −1 when none is given |
+| 0x412400, 0x40ef50 | `Save_Context`, passed over while 0x48c03e is set: the level (+0x310), each declared variable by vtable +0xf4 (−1 when not known), the options (+0x1f0 to +0x208), the menu's warp (+0x3f8 to +0x20c), the view (vtable +0x54: the renderer's +0x48, +0x4c, +0x50) |
+| 0x412440, 0x40f0c0 | `Load_Context`, only if +0x310 = +0x51c and 0x48c03e is set: the variables at 0 or more, the options, `MUSIC` the volume × 100, the filter (vtable +0x3c), the pointers (0x40e030), events 3 and 4 to the warp and view, the messages' times (0x42e270), events 10 and 11 for the sounds and music, the gauge; 0x48c03e cleared, 0x47b6ff set, `MUSIC_TYPE` and `LOADMODE` 1 |
+| 0x40b6ad | A level's end, if 0x47b6ff: the letters' values (0x47b9d0, stride 0x84) −1, then each from the level's record by name; the items not kept (0x41eb40), the notebook (0x42cb60), the gauge and the puzzles (0x401ad7, 0x401b40) reset; 0x47b6ff set; the sounds over and over and the music stopped |
+| 0x40e030 | The pointers from 0x47ce04 (`_ON_IDDLE`, kind 0) and 0x47ce00 (`_ON_TEST`, kind 1), and the sprite carried, 0x47ce08 to 0x47ce14 |
+| 0x427d00, 0x40b910 | The frame's notebook button: the warp kept (+0x3f8), the screen made 135 x 120 (+0x164) |
+| 0x431120 | The loading and saving menus' base: `Load_Menu.vr`; the font `Courier9_17`, 9 x 17; `close` (320, 300), 20 x 20; six slots of 67 x 60 each way (0x4312e8); `BoxEmpty%d`, `SlotEmpty`, `LoadMenuClear` (0x4315fc, 0x43166c) |
+| 0x431bf0 | The slots read: `Slot%d.sav` with a good header, its slot, its picture `<file>.tga` |
+| 0x432300, 0x432e60 | The saving menu (panel 6): `b_back2` (561, 415), 32 x 26; a click on a slot saves, or asks first (box 2) if it has a game |
+| 0x432a80 | A save: the time (`GetLocalTime`), `User%d`, `Slot%d`, the caption "%s %d %d/%d/%d %02d:%02d" ("Level", +0x51c + 1, month, day, year, hour, minute), the picture blended (0x436ae0), written on in white (0x405690) and written (0x436800), then the file (0x4326f0) |
+| 0x436ae0 | The blend: the menu's picture's four bytes averaged; ≤ 70 the screen's pixel, ≥ 255 − 145 the menu's, else the menu's part (a − 70) / 40 (0x480980, 0x480984) |
+| 0x436800 | A TGA written: kind 2, 32 bits, descriptor 0x28 (rows from the top) |
+| 0x432ea0, 0x433630 | The loading menu (panel 5): `b_back2`; a click on a slot with a game asks (box 1) and loads (0x433290) |
+| 0x4326f0, 0x40f5e0 | The file written: the header (`SH02`, 0x47f6c4; 1.5), the slot, then the game ([save.md](../formats/save.md)) |
+| 0x433290, 0x4103d0 | The file read: the header checked (0x4332e2), the slot passed over, the game; at the end (0x41141d) the two panels taken away, 0x48c03e set, 0x47b6ff cleared, and by the level saved `Load_Context` at once, or `LoadBack.vr` with +0x51c the level or the one before |
+| 0x4232a0, 0x4223a0 | An item written and the items read: kinds 1, 2 (0x423720) and 3 (0x424c10) |
+| 0x41efbe | An item made: +0x8 0, +0x1c 2, +0x20 1, +0x24 0, its column and row from its cell, its callbacks 0, 0, 0, −1 |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

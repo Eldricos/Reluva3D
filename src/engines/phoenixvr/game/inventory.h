@@ -6,6 +6,8 @@
 // The inventory: the things Holmes has, in a grid five across, one of them
 // perhaps in his hand. See docs/engines/phoenixvr/games/shmummy/systems/inventory.md.
 
+#include "engines/phoenixvr/formats/save.h"
+
 #include <optional>
 #include <string>
 #include <string_view>
@@ -107,6 +109,18 @@ public:
      * three kept to the next level (0x41f3ee); those not shown stay.
      */
     void keepAcrossLevels();
+
+    /**
+     * The items as a saved game holds them (0x422260): those shown, then the
+     * others; the one in the hand put back first, by drop().
+     */
+    void save(std::vector<SavedItem> &shown, std::vector<SavedItem> &hidden) const;
+
+    /**
+     * The items of a saved game in place of these (0x4223a0), the first row
+     * shown; a parcel's or another kind's items are read as plain ones.
+     */
+    void load(const std::vector<SavedItem> &shown, const std::vector<SavedItem> &hidden);
 
     /** The item in a cell shown (0 to 14), or nullptr. */
     const Item *inSlot(int slot) const;

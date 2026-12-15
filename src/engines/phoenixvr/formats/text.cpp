@@ -54,8 +54,10 @@ std::vector<Message> parseMessages(const std::vector<uint8_t> &data) {
         Message m;
         if (!parts.empty())
             m.text = parts[0];
-        if (parts.size() > 1)
+        if (parts.size() > 1) {
             m.timesLeft = std::atoi(parts[1].c_str());
+            m.counted = true;
+        }
         messages.push_back(std::move(m));
     }
     return messages;

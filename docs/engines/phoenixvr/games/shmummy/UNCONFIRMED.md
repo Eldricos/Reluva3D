@@ -4,7 +4,9 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-None yet.
+- **A saved game's layout.** Read from game.exe's writer and reader,
+  checked against each other; no save made by the original has been read
+  ([save.md](formats/save.md)). Settled by loading one in Reluva.
 
 ## Seen running, not traced in the code
 
@@ -15,6 +17,10 @@ None yet.
 
 ## Inferred
 
+- **A message's count is the column a saved game keeps.** The save
+  writes each message's second column and `Load_Context` writes it back
+  (0x410007, 0x42e270); that it's the count `display_message` counts down
+  is read from both, not seen in a save ([text.md](formats/text.md#behaviour)).
 - **An install needs nothing from the CD.** An install holds all five
   levels, so the import copies the game's folder and nothing else; what
   `install=2` in `sh.ini` means isn't known. Settled by playing the
@@ -26,7 +32,9 @@ None yet.
 
 ## Guessed
 
-None yet.
+- **A saved game's picture is the screen a pixel taken for each, the
+  pointer on it.** How 0x40b910 makes it smaller wasn't read. Settled by
+  a save from the original ([saves.md](systems/saves.md#in-reluva)).
 
 ## Settled
 

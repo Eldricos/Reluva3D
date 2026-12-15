@@ -37,7 +37,9 @@ Each phase ends with something that runs, is tested and is committed.
 7. **The script interpreter** (in progress: values, conditions, the counting commands, when a test runs, level 1 walked warp to warp, and the sprites, their `[stest]`s, `Event` and the picture's animations ([sprites.md](systems/sprites.md)), the messages and their voices ([messages.md](systems/messages.md)), the sounds and music ([sound.md](systems/sound.md)), the inventory and its panels ([inventory.md](systems/inventory.md)), the movies ([movies.md](systems/movies.md)), the notebook and the menus ([notebook.md](systems/notebook.md), [menus.md](systems/menus.md)), [interpreter.md](systems/interpreter.md)): variables, conditions, the blocks run on
    entering, leaving and clicking, and the commands the game uses;
    inventory, sprites, sounds, music, movies, messages; the menus.
-8. **Saves and the whole game**: saving and loading, the five levels
+8. **Saves and the whole game**: saving and loading (in progress: the
+   file read and written whole, the context, the menus, a load into its
+   level; [saves.md](systems/saves.md), [save.md](formats/save.md)), the five levels
    played through and checked against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand); the
    game-files test.

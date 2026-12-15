@@ -64,8 +64,8 @@ their own, with a callback for putting another to them in the inventory
 (0x423260): `I_BAG`, `WINE_STICK`, `WINE_STICK2`, `ST_LAMP`, `I_AXE`,
 `I_LAMP`, `I_LAMP1`; `I_PACKAGE` holds `I_RIBBON` and the four mosaics
 (0x424c10). Only `I_BANDAGE`, `I_RIBBON` and `I_CORR_CLOTH` are kept
-from one level to the next (+0x8, 0x41eb40 at the level's load,
-0x40b778).
+from one level to the next (+0x8, 0x41eb40 at the level's end,
+0x40b778; [saves.md](saves.md#a-levels-end)).
 
 ### The panels
 
@@ -79,7 +79,7 @@ The panels are a list of eleven (engine +0x1d0); the one shown is
 | 2 | the frame, `inter.tga` (640 x 480, by its middle at 320, 240), with the inventory's and the notebook's buttons (0x4278f0, 0x427e60) |
 | 3 | `General_Menu.vr` (0x4283c0) |
 | 4 | `Options_Menu.vr` (0x429550) |
-| 5, 6 | `Load_Menu.vr`: loading and saving (0x432ea0, 0x432300) |
+| 5, 6 | `Load_Menu.vr`: loading and saving (0x432ea0, 0x432300; [saves.md](saves.md)) |
 | 7 | the inventory (0x41e2d0) |
 | 8 | `letter_inventory.vr` (0x42a5f0) |
 | 9 | `Notes_Menu.vr` (0x42bd90) |
@@ -130,18 +130,17 @@ or with one in the hand, else 0. A click, the button let go (0x40b240):
 `src/engines/phoenixvr/game/inventory.cpp`: `Inventory` holds the two
 lists and the hand, and gives each command and each click as the value
 to give the item's variable. `src/engines/phoenixvr/game/panels.cpp`:
-`Panels` holds panels 1, 2 and 7 with their buttons, the one shown and
+`Panels` holds the panels with their buttons, the one shown and
 those before, and draws them, the inventory's items too.
 `src/engines/phoenixvr/game/game.cpp` gives the commands; it takes a
 click for a panel's button or the inventory's cells before the hot
-spots. A new game's inventory starts empty; a level keeps only the bandage,
-the ribbon and the cloth from the one before (0x41eb40). Not
-here yet:
+spots. A new game's inventory starts empty; a level's end keeps only the
+bandage, the ribbon and the cloth (0x41eb40). A saved game keeps the
+items ([save.md](../formats/save.md)). Not here yet:
 
 - the special items' callbacks, so putting one thing to another does
   nothing;
-- loading and saving (panels 5 and 6), and the plain panel 10: they
-  can be shown, empty;
+- the plain panel 10: it can be shown, empty;
 - the screen sprites taken away when a panel is shown;
 - clicks are taken when the button is pressed, not let go.
 

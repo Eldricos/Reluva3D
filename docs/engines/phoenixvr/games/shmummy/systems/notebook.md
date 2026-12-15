@@ -23,8 +23,9 @@ so a message is noted with the messages off too. 0x42c850 keeps:
 
 in entries of 20 bytes at +0x4bc, one for each number: one already in
 is passed over. There is no limit. The text isn't kept: a page takes
-it from the level's list when it's drawn. A new game empties the
-notebook (0x42cb60, at 0x40b786). A saved game keeps its entries, the
+it from the level's list when it's drawn. Each level's end empties
+the notebook (0x42cb60, at 0x40b786), as its notes are that level's
+messages, and so does a new game. A saved game keeps its entries, the
 time before the number (0x42d200, 0x42d310).
 
 ### The page
@@ -71,7 +72,8 @@ page and says where the next starts; `notebookLine` is an entry's line.
 `src/engines/phoenixvr/game/panels.cpp` draws the paper and the page
 over the warp, and `src/engines/phoenixvr/game/game.cpp` notes the
 messages and turns the pages. The time is the computer's, as the
-original's is; the entries aren't saved yet.
+original's is. A saved game keeps the entries
+([save.md](../formats/save.md)).
 
 ## Sources and checks
 

@@ -36,7 +36,10 @@ public:
     /** Adds message `message` (from 0) as had at `time`; false if it's in already. */
     bool add(int message, const std::tm &time);
 
-    /** Empties it, as a new game does (0x42cb60); the page shown and where pages start are kept. */
+    /**
+     * Empties it, as a new game and each level's end do (0x42cb60, 0x40b786);
+     * the page shown and where pages start are kept.
+     */
     void clear() { _entries.clear(); }
 
     const std::vector<Entry> &entries() const { return _entries; }

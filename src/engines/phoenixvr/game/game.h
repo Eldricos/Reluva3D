@@ -9,6 +9,7 @@
 
 #include "common/types.h"
 #include "engines/phoenixvr/formats/hotspots.h"
+#include "engines/phoenixvr/formats/save.h"
 #include "engines/phoenixvr/formats/script.h"
 #include "engines/phoenixvr/formats/vr.h"
 #include "engines/phoenixvr/formats/text.h"
@@ -23,8 +24,10 @@
 #include "engines/phoenixvr/game/sprites.h"
 #include "image/image.h"
 
+#include <array>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -43,6 +46,11 @@ public:
     static constexpr int kHeight = 480;
     /** How long a step is, in seconds: the engine steps 30 times a second. */
     static constexpr float kStepSeconds = 1.0f / 30.0f;
+    /** Level1 to Level5 (0x409100). */
+    static constexpr int kLevels = 5;
+    /** A saved game's picture: the screen's, made smaller (0x40b910). */
+    static constexpr int kShotWidth = 135;
+    static constexpr int kShotHeight = 120;
 
     /**
      * Reads a script and enters its first warp: `level`'s (`level1`: its
@@ -54,6 +62,43 @@ public:
 
     /** A new game, as the main menu starts one (0x47b6ff): the inventory and the notebook emptied. */
     void newGame();
+
+    /**
+     * The level played, from 0 (`level1`), or -1 for a script of the game's
+     * folder (engine +0x51c). A game loaded from another level sets it to the
+     * one before that level's, which the game goes on to (0x41141d).
+     */
+    int level() const { return _levelNumber; }
+
+    /**
+     * What a level's script ending does (0x40b6ad): unless a game was just
+     * loaded, the letters' values kept for `Load_Letters` from the level's
+     * `Save_Context`, and the items not kept and the notebook emptied.
+     */
+    void endLevel();
+
+    /** Whether a game loaded waits for its level's `Load_Context` (0x48c03e). */
+    bool loadPending() const { return _loadPending; }
+
+    /** The folder the saved games are kept in, `Slot<n>.sav` and its picture `Slot<n>.tga`. */
+    void setSaveFolder(const std::filesystem::path &folder);
+
+    /**
+     * Saves the game in slot `n` (0 to 5), as the saving menu does
+     * (0x432a80): its picture, the screen's when the general menu was
+     * opened, with the level and the time on it, and its file (0x4326f0).
+     */
+    Error save(int n);
+
+    /**
+     * Loads the game in slot `n` (0x433290, 0x4103d0): the items and the
+     * notebook at once; the rest by its level's `Load_Context`, at once if
+     * it's this one, else once the game has gone to it.
+     */
+    Error load(int n);
+
+    /** Slot `n`'s game, as the menus list it, or nothing for an empty one (0x431bf0). */
+    const std::optional<SaveSlot> &slot(int n) const { return _slots[size_t(n)]; }
 
     /** Whether the player or a script has asked to quit (`Exit_Game`, 0x48c03c), or for the main menu (`Main_Menu`, 0x48c03d). */
     ///@{
@@ -157,6 +202,12 @@ private:
     void defineSoundCommands();
     void defineItemCommands();
     void defineMenuCommands();
+    void defineSaveCommands();
+    void saveContext();
+    void loadContext();
+    SaveGame saved();
+    void scanSlots();
+    void takeShot();
     void pressButton(const Button &button);
     void refreshPanels();
     void playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file);
@@ -168,6 +219,11 @@ private:
     void stepAnimations(float seconds);
     void goPending();
     bool still() const { return _picture.w == kWidth; }
+    static constexpr std::array<float, 36> noLetters() {
+        std::array<float, 36> values{};
+        values.fill(-1);
+        return values;
+    }
 
     std::filesystem::path _game;
     std::filesystem::path _level;
@@ -183,7 +239,7 @@ private:
     Sprites _sprites;
     std::vector<HotSpot> _spots;
     std::string _pending; // where Sh_Goto_Warp goes once its lines are done
-    bool _goBack = false;
+    int _goBacks = 0;     // Go_Back's and the panels' events 5 waiting
     bool _over = false;
     audio::Mixer *_mixer = nullptr;
     MoviePlayer _moviePlayer;
@@ -199,6 +255,30 @@ private:
     bool _messagesOn = true;
     bool _quit = false;
     bool _toMenu = false;
+    int _levelNumber = -1;
+    // Each level's variables as its last Save_Context left them, or as declared; -1 for none
+    // (the level's record +0x30c, made by 0x406280).
+    std::array<std::vector<SavedVariable>, kLevels> _levelVariables;
+    SaveGame _context;              // the level, warp, view and options of the last Save_Context, or a load's
+    bool _contextMessagesOn = true; // Save_Context's (+0x1f0), which a save doesn't keep
+    bool _loadPending = false;
+    bool _resetAtEnd = true; // 0x47b6ff
+    std::array<float, 36> _letterValues =
+        noLetters();                      // what Load_Letters sets each letter's variable to, -1 for nothing
+    std::string _contextWarp;             // where a load goes, after any way back
+    std::optional<ViewAngles> _viewAfter; // where Load_Context's warp looks, once it's gone to
+    std::filesystem::path _saveFolder;
+    std::array<std::optional<SaveSlot>, kSaveSlots> _slots;
+    std::array<image::Image, kSaveSlots> _slotPictures;
+    std::string _menuWarp; // the warp the general menu was opened from (+0x3f8)
+    image::Image _shot;    // the screen then
+    int _shIdle = 1;       // what SH_Cursor_Set chose last (0x47ce04, 0x47ce00), which a save keeps
+    int _shTest = 0;
+    std::string _carried; // SH_Sprite_Cursor's sprite, its place and frame (0x47ce08)
+    int _carriedX = 0;
+    int _carriedY = 0;
+    int _carriedFrame = 0;
+    int _musicLoops = 0;
     static constexpr int kMostCalls = 64;
     int _calls = 0; // how deep Call is
     Messages _messages;

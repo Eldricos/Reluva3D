@@ -11,7 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `phoenixvr.unit.detection` | Recognising the game's releases, and a Phoenix VR folder not in the table |
-| `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once; sprites loaded and shown, `Event`, a sprite's `[stest]` clicked, `Sprite_ScreenV`; `Display_Message` with its voice and time, the sounds played over and over not started again, the music; the items' commands and their values, `Lock`, `Display` going to the inventory and back; the movies found in the level's and the game's folders, the script waiting for them, one not there; the menus by their buttons, the messages noted, a panel's warp, `Call`'s depth, `Main_Menu`, a new game, the game's own script |
+| `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once; sprites loaded and shown, `Event`, a sprite's `[stest]` clicked, `Sprite_ScreenV`; `Display_Message` with its voice and time, the sounds played over and over not started again, the music; the items' commands and their values, `Lock`, `Display` going to the inventory and back; the movies found in the level's and the game's folders, the script waiting for them, one not there; the menus by their buttons, the messages noted, a panel's warp, `Call`'s depth, `Main_Menu`, a new game, the game's own script; a game saved from the general menu and its file, loaded in the same level, from another and from the main menu, the letters and three items a level's end keeps |
 | `phoenixvr.unit.interpreter` | Running scripts: values and constants, assignments, conditions with each comparison, the counting commands, the ends, which of a test's parts runs when, `Event`'s kinds, the sprites' clicks |
 | `phoenixvr.unit.inventory` | The inventory: each command's value, the uses, the cells taken and freed, the scroll, the cells' boxes, a click taking, putting back and moving an item, a lock |
 | `phoenixvr.unit.notebook` | The notebook: messages noted once, the lines' dates, a page's lines newest first, the pages kept going back and forth |
@@ -22,6 +22,7 @@ files):
 | `phoenixvr.unit.pointers` | The game's pointers: which is shown and its fallbacks, `Load_Cursors`' five and their hot points, where and how one is drawn |
 | `phoenixvr.unit.sounds` | The sounds: the 127 channels taken and given way, stopped by name in any case, the music in place of the other, played without a mixer |
 | `phoenixvr.unit.sprites` | The sprites: loading, frames and hot points, the slots and emptying them, the frames' run and loop, drawing, what the pointer is over |
+| `phoenixvr.unit.save` | Saved games: a file laid out by hand read, every part, and written again the same; a bad header, version or a file cut short refused |
 | `phoenixvr.unit.script` | Reading scripts (each mark, a test's unmarked lines apart, each comparison, both comments, the errors) and hot spots |
 | `phoenixvr.unit.text` | The text lists' lines, and `display_message`'s numbers and counts |
 | `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand |
@@ -72,3 +73,4 @@ Not yet: the game doesn't run.
 | December 2026 | English, Windows CD | Linux | Level 1's inventory: the frame and its buttons over the hall, a click on the bag opening `inventory.vr` with its cells and arrows, a click on the round button closing it |
 | December 2026 | English, Windows CD | Linux | Level 1's intro: played at the hall's first visit, to its end into the hall; skipped with the space bar, the hall's message after it |
 | December 2026 | English, Windows CD | Linux | The logos, the main menu's six buttons, a new game to the hall; the frame's notebook button opening the general menu, the notebook's entry in black on its paper, the options' box ticked and unticked, Elisabeth's letter with its arrows |
+| December 2026 | English, Windows CD | Linux | A game saved in level 1's hall: the save menu's six frames, the slot's picture the hall in its hole with the level and the time; in a new run, the main menu's load menu listing it, the game loaded into the hall as it was, without the intro, the notebook's note kept |

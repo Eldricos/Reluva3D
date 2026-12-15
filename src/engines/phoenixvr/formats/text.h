@@ -30,6 +30,8 @@ struct Message {
     std::string text;
     /** How many more times it may be shown: 0 for always, -1 for no more. */
     int timesLeft = 0;
+    /** Whether its line gives the times, which a saved game then keeps (0x410007). */
+    bool counted = false;
 };
 
 /**

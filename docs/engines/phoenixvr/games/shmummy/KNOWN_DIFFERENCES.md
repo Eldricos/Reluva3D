@@ -16,9 +16,14 @@ None yet.
 
 ## Not yet as the original
 
-- **Many commands do nothing:** the saves (`Save_Context`,
-  `Load_Context`, the load and save panels) and the puzzles are passed over
-  ([interpreter.md](systems/interpreter.md#in-reluva)).
+- **Many commands do nothing:** the puzzles, the gauge and the torches
+  are passed over ([interpreter.md](systems/interpreter.md#in-reluva)).
+- **Saving and loading are partly there** ([saves.md](systems/saves.md#in-reluva)):
+  neither menu asks first, before writing over a game or loading one; a
+  save writes the volumes and the filter, the gauge, the torches and the
+  puzzles as a game starts, and a parcel's items as plain ones; a sound's
+  path is written from the game's folder; the games are kept in Reluva's
+  folder for the game, not `C:\TMOTM\data\`.
 - **The inventory is partly there**
   ([inventory.md](systems/inventory.md#in-reluva)): putting one item to
   another does nothing, as the special items' callbacks aren't there;

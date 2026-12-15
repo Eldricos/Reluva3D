@@ -8,6 +8,8 @@
 #include "engines/phoenixvr/formats/text.h"
 #include "engines/phoenixvr/game/pointers.h"
 
+#include <array>
+#include <cstdlib>
 #include <utility>
 
 namespace reluva::phoenixvr {
@@ -19,6 +21,10 @@ constexpr int kLabelLeft = 180;
 constexpr int kLabelTop = 400;
 constexpr int kLabelWidth = 400;
 constexpr int kLabelHeight = 60;
+
+// A slot's box either way from its middle (0x4312e8).
+constexpr int kSlotHalfWidth = 67;
+constexpr int kSlotHalfHeight = 60;
 
 Error readPicture(const std::filesystem::path &dir, const std::string &file, image::Image &out) {
     const auto path = fs::findFile(dir, file);
@@ -58,6 +64,9 @@ Panels::Panels() {
     // 0x429550: of its controls, the check box for the messages and the way back; its
     // box taken to be 9 each way, the picture's half.
     _buttons[kOptions] = {button("check", 359, 250, 9, 9), button("b_back2", 319, 373, 32, 26)};
+    // 0x431120: the loading and saving menus' way back, and a "close" with no picture.
+    _buttons[kLoad] = {button("close", 320, 300, 20, 20), button("b_back2", 561, 415, 32, 26)};
+    _buttons[kSave] = _buttons[kLoad];
     _buttons[kInventory] = {button("arrow2", 90, 80, 12, 20), button("arrow", 90, 340, 12, 20)};
     // 0x42bd90.
     _buttons[kNotebook] = {button("arrow2", 165, 30, 12, 20), button("arrow", 165, 452, 12, 20),
@@ -72,13 +81,19 @@ Error Panels::load(const std::filesystem::path &game, const std::filesystem::pat
     };
     for (std::vector<Button> &panel : _buttons)
         for (Button &b : panel)
-            keep(readPicture(game, "data/" + b.name + ".tga", b.picture));
+            if (b.name != "close")
+                keep(readPicture(game, "data/" + b.name + ".tga", b.picture));
     keep(readPicture(game, "data/check_down.tga", _buttons[kOptions][0].down));
     keep(readPicture(game, "data/Notes_Paper.tga", _paper));
     // The level's own, taken to come first: each level and the game's folder have one.
     if (readPicture(level, "inter.tga", _frame))
         keep(readPicture(game, "inter.tga", _frame));
     keep(loadFont(game, _font));
+    _slotFont = Font{};
+    _slotFont.cellWidth = 9;
+    _slotFont.cellHeight = 17;
+    keep(readPicture(game, "data/Courier9_17.tga", _slotFont.picture));
+    keep(readPicture(game, "data/LoadMenuClear.tga", _menuClear));
     std::vector<uint8_t> data;
     if (const auto items = fs::findFile(game, "data/EN/items.txt"); items && readFile(*items, data))
         _items = parseTextList(data);
@@ -152,6 +167,21 @@ void Panels::setShown(int panel, std::string_view name, bool shown) {
             b.shown = shown;
 }
 
+std::pair<int, int> Panels::slotMiddle(int slot) {
+    static constexpr std::array<std::pair<int, int>, kSaveSlots> kMiddles{
+        {{222, 85}, {418, 85}, {224, 237}, {420, 238}, {220, 395}, {417, 398}}};
+    return kMiddles[size_t(slot)];
+}
+
+int Panels::slotAt(int x, int y) {
+    for (int n = 0; n < kSaveSlots; n++) {
+        const auto [mx, my] = slotMiddle(n);
+        if (std::abs(x - mx) <= kSlotHalfWidth && std::abs(y - my) <= kSlotHalfHeight)
+            return n;
+    }
+    return -1;
+}
+
 const Button *Panels::buttonAt(int x, int y) const {
     if (_current < 0)
         return nullptr;
@@ -189,6 +219,16 @@ void Panels::draw(Surface &out, const PanelView &view) const {
     }
     if (_current == kInventory)
         drawInventory(out, view);
+    if (_current == kLoad || _current == kSave) {
+        // A saved game's picture, by its top left (0x431fb0); an empty slot's is missing from the release.
+        const float sx = float(out.w) / 640.0f;
+        const float sy = float(out.h) / 480.0f;
+        for (int n = 0; n < kSaveSlots; n++)
+            if (const image::Image &p = view.slotPictures[size_t(n)]; !p.rgba.empty()) {
+                const auto [mx, my] = slotMiddle(n);
+                drawPicture(out, p, 0, 0, float(mx - kSlotHalfWidth) * sx, float(my - kSlotHalfHeight) * sy);
+            }
+    }
 }
 
 void Panels::drawInventory(Surface &out, const PanelView &view) const {

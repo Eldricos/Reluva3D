@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reluva::phoenixvr {
@@ -37,19 +38,22 @@ struct Button {
     }
 };
 
+/** The loading and saving menus' six slots (0x4312e8): 134 x 120 each, by their middles. */
+constexpr int kSaveSlots = 6;
+
 /** What the panels draw that isn't theirs. */
 struct PanelView {
     const Inventory &inventory;
     const Sprites &sprites;
-    const image::Image &notebookPage; // the notebook's page, written
-    bool messagesOn = true;           // the options' check box
+    const image::Image &notebookPage;                         // the notebook's page, written
+    bool messagesOn = true;                                   // the options' check box
+    const std::array<image::Image, kSaveSlots> &slotPictures; // the saved games' (empty for none)
 };
 
 /**
  * The panels (engine +0x1d0) and the one shown (0x47ce18), the ones
- * before it kept to go back to (+0x3a8). Of the eleven, all but the
- * loading and saving menus (5 and 6) and the plain one (10) have what they
- * show here.
+ * before it kept to go back to (+0x3a8). Of the eleven, all but the plain
+ * one (10) have what they show here.
  */
 class Panels {
 public:
@@ -94,6 +98,12 @@ public:
     /** Shows or hides a panel's button by its name, as the panel's refresh does. */
     void setShown(int panel, std::string_view name, bool shown);
 
+    /** A slot's middle on the screen (0x4312e8). */
+    static std::pair<int, int> slotMiddle(int slot);
+
+    /** The loading and saving menus' slot under a point of the screen, edges in (0x432090), or -1. */
+    static int slotAt(int x, int y);
+
     /** The current panel's button under a point of the screen, or nullptr. */
     const Button *buttonAt(int x, int y) const;
 
@@ -102,6 +112,12 @@ public:
 
     /** The font the notebook and the item's name are written in. */
     const Font &font() const { return _font; }
+
+    /** The loading and saving menus' font, `Courier9_17` (0x431216), and their picture, `LoadMenuClear` (0x43166c). */
+    ///@{
+    const Font &slotFont() const { return _slotFont; }
+    const image::Image &menuClear() const { return _menuClear; }
+    ///@}
 
     /** Draws the panel shown. */
     void draw(Surface &out, const PanelView &view) const;
@@ -113,7 +129,9 @@ private:
     std::array<std::vector<Button>, kCount> _buttons;
     image::Image _frame;
     image::Image _paper;
+    image::Image _menuClear;
     Font _font;
+    Font _slotFont;
     std::vector<std::string> _items;
     int _current = -1;
     std::vector<int> _before;

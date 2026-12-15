@@ -7,6 +7,9 @@
 #include "engines/phoenixvr/game/game.h"
 
 #include "audio/wav.h"
+#include "common/stream.h"
+#include "engines/phoenixvr/formats/save.h"
+#include "image/image.h"
 
 #include "tests/support/test.h"
 
@@ -347,6 +350,138 @@ void testMenus(const std::filesystem::path &tmp) {
     CHECK(!g.start(game, "", "Script.lst") && g.panels().current() == -1 && !g.menuAsked());
 }
 
+const char *const kSaves = "[var]:LOADMODE=0\r\n"
+                           "[var]:MUSIC_TYPE=0\r\n"
+                           "[var]:MUSIC=0\r\n"
+                           "[var]:A = 0\r\n"
+                           "[var]:TEXT_NEWS1\r\n"
+                           "[warp]:black.vr\r\n"
+                           "[test]:-1\r\n"
+                           "\tCursor_Mode(_CURSOR_STATIC)\r\n"
+                           "\tload_letters()\r\n"
+                           "\tload_context()\r\n"
+                           "\t[IFAND]:LOADMODE=0\r\n"
+                           "\t\tsh_goto_warp(room.vr)\r\n"
+                           "\t[ENDIF]\r\n"
+                           "[warp]:room.vr\r\n"
+                           "[test]:-1\r\n"
+                           "\tAdd_Item(I_KEY, 1)\r\n"
+                           "\tAdd_Item(I_BANDAGE, 2)\r\n"
+                           "\tDisplay_Message(1, 0)\r\n"
+                           "\tsh_play_music(tune.wav)\r\n"
+                           "[test]:0\r\n"
+                           "\tA = 5\r\n"
+                           "[test]:1\r\n"
+                           "\tTEXT_NEWS1 = 1\r\n"
+                           "\tsh_goto_warp(LoadBack.vr)\r\n"
+                           "[warp]:hall.vr\r\n"
+                           "[test]:-1\r\n"
+                           "[warp]:General_Menu.vr\r\n"
+                           "[test]:-1\r\n"
+                           "[warp]:Load_Menu.vr\r\n"
+                           "[test]:-1\r\n"
+                           "[warp]:LoadBack.vr\r\n"
+                           "[test]:-1\r\n"
+                           "\tdisplay(0)\r\n"
+                           "\tsave_context()\r\n"
+                           "\tend()\r\n";
+
+const char *const kMenuScript = "[warp]:Main_Menu.vr\r\n"
+                                "[test]:-1\r\n"
+                                "\tCursor_Mode(_CURSOR_STATIC)\r\n"
+                                "[warp]:Load_Menu.vr\r\n"
+                                "[test]:-1\r\n"
+                                "[warp]:LoadBack.vr\r\n"
+                                "[test]:-1\r\n"
+                                "\tEnd_Script()\r\n";
+
+void testSaves(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kSaves, std::strlen(kSaves));
+    write(game / "level2" / "script.lst", kSaves, std::strlen(kSaves));
+    write(game / "Script.lst", kMenuScript, std::strlen(kMenuScript));
+    const char msgs[] = "one&2\r\ntwo";
+    write(game / "level1" / "data" / "EN" / "msgs.txt", msgs, std::strlen(msgs));
+    Game g;
+    g.setSaveFolder(tmp / "saves");
+    CHECK(!g.start(game, "level1") && g.level() == 0 && g.warp()->picture == "room.vr");
+    g.interpreter().event(*g.warp(), 0, 2);
+    CHECK(g.goTo("hall.vr"));
+    g.step(false);
+    // Saved from the general menu, in the second slot.
+    pointTo(g, 320, 240, 155, 429);
+    g.step(true);
+    pointTo(g, 155, 429, 419, 223);
+    g.step(true);
+    CHECK(g.panels().current() == Panels::kSave && g.warp()->picture == "Load_Menu.vr");
+    pointTo(g, 419, 223, 418, 85);
+    g.step(true);
+    CHECK(g.slot(1) && g.slot(1)->file == "Slot1" && !g.slot(0));
+    std::vector<uint8_t> data;
+    SaveGame saved;
+    CHECK(readFile(tmp / "saves" / "Slot1.sav", data) && !readSave(data, saved));
+    CHECK(saved.level == 0 && saved.warp == "hall.vr" && saved.variables.size() == 5 &&
+          saved.variables[3].name == "A" && saved.variables[3].value == 5.0f && saved.variables[4].value == 0.0f);
+    CHECK(saved.shown.size() == 2 && saved.notebook.size() == 1 && (saved.timesLeft == std::vector<int32_t>{1, -1}));
+    CHECK(saved.music.size() == 1 && saved.music[0].path == "level1\\tune.wav" && saved.onIdle == 1);
+    std::vector<uint8_t> picture;
+    image::Image shot;
+    CHECK(readFile(tmp / "saves" / "Slot1.tga", picture) && !image::decode(picture, shot) &&
+          shot.w == Game::kShotWidth && shot.h == Game::kShotHeight);
+    // Out of the menus, A changed, and the game loaded back in the same level: at once.
+    pointTo(g, 418, 85, 561, 415);
+    g.step(true);
+    pointTo(g, 561, 415, 388, 326);
+    g.step(true);
+    CHECK(g.panels().current() == Panels::kFrame && g.warp()->picture == "hall.vr");
+    g.interpreter().setVariable("A", 9);
+    CHECK(g.goTo("room.vr"));
+    pointTo(g, 388, 326, 155, 429);
+    g.step(true);
+    pointTo(g, 155, 429, 227, 223);
+    g.step(true);
+    CHECK(g.panels().current() == Panels::kLoad);
+    pointTo(g, 227, 223, 418, 85);
+    g.step(true);
+    CHECK(g.interpreter().variable("A") == 5.0f && g.interpreter().variable("LOADMODE") == 1.0f &&
+          g.interpreter().variable("MUSIC") == 100.0f && !g.loadPending());
+    CHECK(g.panels().current() == Panels::kFrame && g.warp()->picture == "hall.vr");
+
+    // A level's end keeps its letters for Load_Letters, and only the three items.
+    CHECK(g.goTo("room.vr"));
+    g.interpreter().event(*g.warp(), 1, 2);
+    g.step(false);
+    CHECK(g.ended());
+    g.endLevel();
+    CHECK(g.inventory().shown().size() == 1 && g.notebook().entries().empty());
+    CHECK(!g.start(game, "level2") && g.level() == 1 && g.interpreter().variable("TEXT_NEWS1") == 1.0f);
+
+    // Loaded from another level: its LoadBack.vr ends this one, which keeps the items loaded.
+    g.step(false);
+    pointTo(g, 320, 240, 155, 429);
+    g.step(true);
+    pointTo(g, 155, 429, 227, 223);
+    g.step(true);
+    pointTo(g, 227, 223, 418, 85);
+    g.step(true);
+    CHECK(g.ended() && g.loadPending() && g.level() == -1);
+    g.endLevel();
+    CHECK(g.inventory().shown().size() == 2);
+    CHECK(!g.start(game, "level1") && g.warp()->picture == "hall.vr" && g.interpreter().variable("A") == 5.0f);
+
+    // And from the main menu: its LoadBack.vr ends the menu's script, for the level loaded.
+    CHECK(!g.start(game, "", "Script.lst") && g.level() == -1);
+    g.display(Panels::kMainMenu, true);
+    g.step(false);
+    pointTo(g, 320, 240, 227, 223);
+    g.step(true);
+    CHECK(g.panels().current() == Panels::kLoad);
+    pointTo(g, 227, 223, 418, 85);
+    g.step(true);
+    CHECK(g.ended() && g.loadPending() && g.level() == 0);
+    CHECK(!g.start(game, "level1") && !g.loadPending() && g.warp()->picture == "hall.vr");
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -358,4 +493,5 @@ static const reluva::test::Suite
                {"items", [](const std::filesystem::path &tmp) { testItems(tmp); }},
                {"movies", [](const std::filesystem::path &tmp) { testMovies(tmp); }},
                {"menus", [](const std::filesystem::path &tmp) { testMenus(tmp); }},
+               {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
            });

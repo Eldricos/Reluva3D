@@ -39,7 +39,10 @@ shown. 36 of levels 3 and 4's messages end in `&1`, thoughts said once
   When the number after it is above 0, each showing counts it down, the
   last leaving −1, not 0; at −1 the message does nothing, as one past
   the end. 0, or no `&`, is always. The count is kept in the list, as
-  text, in memory.
+  text, in memory (0x42e270), and a saved game keeps each line's that
+  has one, −1 for the others (0x410007, [save.md](save.md))
+  *(inferred: that this column is the count was read from the save's code
+  and `display_message`'s, not seen in a save)*.
 - **Line ends:** a CR ends a line, and the byte after it is skipped
   whatever it is; an LF alone ends one too.
 

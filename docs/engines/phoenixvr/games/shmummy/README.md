@@ -8,7 +8,7 @@ is "Phoenix VR 1.8p" by 4X Technologies.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows CD | `game.exe` and `Script.lst` ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; the menus and level 1's warps walked, no saves yet |
+| English, Windows CD | `game.exe` and `Script.lst` ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; the menus, saving and loading, and level 1's warps walked |
 
 ## Where it stands
 
@@ -32,8 +32,8 @@ clicked and its pictures' animations played
 taken in the hand and used ([inventory.md](systems/inventory.md)), and
 its movies played ([movies.md](systems/movies.md)), the messages kept
 in the notebook ([notebook.md](systems/notebook.md)) and the menus
-used ([menus.md](systems/menus.md)), but the puzzles and the saves
-don't work yet.
+used ([menus.md](systems/menus.md)), and its games saved and loaded
+([saves.md](systems/saves.md)), but the puzzles don't work yet.
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it

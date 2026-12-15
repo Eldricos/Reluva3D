@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "engines/phoenixvr/formats/save.h"
 #include "engines/phoenixvr/formats/vr.h"
 #include "engines/phoenixvr/render/panorama.h"
 
@@ -15,6 +16,7 @@
 #include <cstdlib>
 #include <cstddef>
 #include <ctime>
+#include <filesystem>
 #include <optional>
 #include <utility>
 
@@ -36,6 +38,89 @@ float argOr(Interpreter &in, const Statement &st, size_t i, float otherwise) {
     return in.evaluate(st.args[i]).value_or(otherwise);
 }
 
+// The letters, each by its file in data/EN/Sprites/Letters and its sprite's name, which is
+// also its variable's (the table at 0x47b950); four show a file under another's name.
+constexpr std::array<std::pair<const char *, const char *>, 36> kLetters{{
+    {"TEXT_ELIZABETH1", "TEXT_ELIZABETH1"},
+    {"TEXT_ELIZABETH2", "TEXT_ELIZABETH2"},
+    {"TEXT_NEWS1", "TEXT_NEWS1"},
+    {"TEXT_ELIZABETH_PHOTO", "TEXT_ELIZABETH_PHOTO"},
+    {"TEXT_NEWS2", "TEXT_NEWS2"},
+    {"TEXT_ELIZABETH3", "TEXT_ELIZABETH3"},
+    {"TEXT_PROFESSOR", "TEXT_PROFESSOR"},
+    {"TEXT_MONTKALF1", "TEXT_MONTKALF1"},
+    {"TEXT_CLUE_BEDROOM", "TEXT_CLUE_BEDROOM"},
+    {"TEXT_PARKEY", "TEXT_PARKEY"},
+    {"TEXT_EDOUARD", "TEXT_EDOUARD"},
+    {"TEXT_ARCHEOLOGICAL1", "TEXT_ARCHEOLOGICAL1"},
+    {"TEXT_ARCHEOLOGICAL2", "TEXT_ARCHEOLOGICAL2"},
+    {"TEXT_REGISTRY_FAKE", "TEXT_REGISTRY_FAKE"},
+    {"TEXT_REGISTRY", "TEXT_REGISTRY"},
+    {"TEXT_BOOK_1", "TEXT_BOOK_1"},
+    {"TEXT_BOOK_2", "TEXT_BOOK_2"},
+    {"TEXT_MONTKALF", "TEXT_MONTKALF"},
+    {"TEXT_MONTKALF_NOTE1", "TEXT_MONTKALF_NOTE1"},
+    {"TEXT_MONTKALF_NOTE2", "TEXT_MONTKALF_NOTE2"},
+    {"TEXT_MONTKALF_NOTE3", "TEXT_MONTKALF_NOTE3"},
+    {"TEXT_MONTKALF_NOTE4", "TEXT_MONTKALF_NOTE4"},
+    {"TEXT_MONTKALF_NOTE5", "TEXT_BOOK_3"},
+    {"TEXT_MONTKALF_NOTE6", "TEXT_SMROOM_LETTER"},
+    {"TEXT_MONTKALF_NOTE7", "TEXT_BURNING_NOTE"},
+    {"TEXT_MONTKALF_ENIGMA", "TEXT_MONTKALF_ENIGMA"},
+    {"TEXT_ELIZABETH_NOTE1", "TEXT_TREASURE_BAG"},
+    {"TEXT_HALL_ENIGMA", "TEXT_HALL_ENIGMA"},
+    {"TEXT_CORR_EXPLANAT1", "TEXT_CORR_EXPLANAT1"},
+    {"TEXT_CORR_EXPLANAT2", "TEXT_CORR_EXPLANAT2"},
+    {"TEXT_CORR_EXPLANAT3", "TEXT_CORR_EXPLANAT3"},
+    {"TEXT_ANUBIS_EXPL", "TEXT_ANUBIS_EXPL"},
+    {"TEXT_RECEIPT", "TEXT_RECEIPT"},
+    {"TEXT_NOBEL_BOOK", "TEXT_NOBEL_BOOK"},
+    {"TEXT_ANONYM", "TEXT_ANONYM"},
+    {"TEXT_JP", "TEXT_JP"},
+}};
+
+// The level a script is in: `level<n>`'s, from 0; -1 for the game's folder.
+int levelNumber(const std::string &level) {
+    if (level.size() < 6 || fs::toLower(level.substr(0, 5)) != "level")
+        return -1;
+    const int n = std::atoi(level.c_str() + 5);
+    return n >= 1 && n <= Game::kLevels ? n - 1 : -1;
+}
+
+// A file's name, after the folders a saved game's sound has before it.
+std::string fileOf(const std::string &path) {
+    const size_t cut = path.find_last_of("\\/");
+    return cut == std::string::npos ? path : path.substr(cut + 1);
+}
+
+SavedNote noteOf(const Notebook::Entry &entry) {
+    SavedNote note;
+    const std::tm &t = entry.time;
+    note.time = {uint16_t(t.tm_year + 1900), uint16_t(t.tm_mon + 1), uint16_t(t.tm_wday), uint16_t(t.tm_mday),
+                 uint16_t(t.tm_hour),        uint16_t(t.tm_min),     uint16_t(t.tm_sec),  0};
+    note.message = uint32_t(entry.message);
+    return note;
+}
+
+std::tm timeOf(const SavedNote &note) {
+    std::tm t{};
+    t.tm_year = note.time[0] - 1900;
+    t.tm_mon = note.time[1] - 1;
+    t.tm_wday = note.time[2];
+    t.tm_mday = note.time[3];
+    t.tm_hour = note.time[4];
+    t.tm_min = note.time[5];
+    t.tm_sec = note.time[6];
+    return t;
+}
+
+std::tm localNow() {
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+    localtime_r(&now, &local);
+    return local;
+}
+
 constexpr float kRadiansPerDegree = 3.14159265f / 180.0f;
 
 // A word read as a whole number as `atoi` reads it, not as a value: the
@@ -55,6 +140,7 @@ std::optional<int> wholeArg(Interpreter &in, const Statement &st, size_t i) {
 
 Error Game::start(const std::filesystem::path &game, const std::string &level, const std::string &script) {
     _game = game;
+    _levelNumber = levelNumber(level);
     const std::string name = level.empty() ? script : level + "/" + script;
     const std::optional<std::filesystem::path> file = fs::findFile(game, name);
     if (!file)
@@ -69,6 +155,12 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
         return Error::fail(file->string() + " has no warp");
     _interpreter = Interpreter{};
     _interpreter.load(_script);
+    // The game reads each level's variables once, a value not given -1 (0x406280); a level's
+    // Save_Context changes them after.
+    if (_levelNumber >= 0 && _levelVariables[size_t(_levelNumber)].empty())
+        for (const phoenixvr::Variable &v : _script.variables)
+            _levelVariables[size_t(_levelNumber)].push_back(
+                {v.name, v.value.empty() ? -1.0f : float(std::atof(v.value.c_str()))});
     defineCoreCommands(_interpreter);
     defineCommands();
     _look = Look{};
@@ -78,9 +170,12 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
     _sounds.setFolder(_level);
     _looping.clear();
     _music.clear();
+    _musicLoops = 0;
     _voice.clear();
+    _carried.clear();
+    _contextWarp.clear();
+    _viewAfter.reset();
     _messagesRead = _messages.load(game);
-    _inventory.keepAcrossLevels();
     _quit = false;
     _toMenu = false;
     _panels = Panels{};
@@ -104,6 +199,19 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
 void Game::newGame() {
     _inventory = Inventory{};
     _notebook.clear();
+}
+
+void Game::endLevel() {
+    if (_resetAtEnd && _levelNumber >= 0) {
+        _letterValues = noLetters();
+        for (const SavedVariable &v : _levelVariables[size_t(_levelNumber)])
+            for (size_t n = 0; n < kLetters.size(); n++)
+                if (fs::toLower(v.name) == fs::toLower(kLetters[n].second))
+                    _letterValues[n] = v.value;
+        _inventory.keepAcrossLevels();
+        _notebook.clear();
+    }
+    _resetAtEnd = true;
 }
 
 void Game::defineCommands() {
@@ -155,7 +263,7 @@ void Game::defineCommands() {
         return Flow::kGoOn;
     });
     in.define("go_back", [this](Interpreter &, const Statement &) {
-        _goBack = true;
+        _goBacks++;
         return Flow::kStop;
     });
     in.define("set_view_clip", [this](Interpreter &i, const Statement &st) {
@@ -191,8 +299,11 @@ void Game::defineCommands() {
     in.define("sh_cursor_set", [this](Interpreter &i, const Statement &st) {
         if (!checkArgs(i, st, 2))
             return Flow::kGoOn;
-        if (const std::optional<int> n = wholeArg(i, st, 1))
-            _pointers.choose(st.args[0] == "_ON_TEST" ? Pointers::kOnTest : Pointers::kOnIdle, *n);
+        if (const std::optional<int> n = wholeArg(i, st, 1)) {
+            const bool test = st.args[0] == "_ON_TEST";
+            _pointers.choose(test ? Pointers::kOnTest : Pointers::kOnIdle, *n);
+            (test ? _shTest : _shIdle) = *n;
+        }
         return Flow::kGoOn;
     });
     in.define("cursor_set", [this](Interpreter &i, const Statement &st) {
@@ -236,6 +347,7 @@ void Game::defineCommands() {
     defineSoundCommands();
     defineItemCommands();
     defineMenuCommands();
+    defineSaveCommands();
     in.defineUnknown([this](Interpreter &i, const Statement &st) {
         if (_unknown.insert(fs::toLower(st.name)).second)
             i.report(st.line, "'" + st.name + "' isn't known yet, and is passed over");
@@ -320,6 +432,7 @@ void Game::defineSpriteCommands() {
     in.define("sh_sprite_cursor", [this](Interpreter &i, const Statement &st) {
         if (st.args.empty()) {
             _pointers.drop();
+            _carried.clear();
             return Flow::kGoOn;
         }
         const Sprite *sprite = _sprites.find(st.args[0]);
@@ -328,8 +441,11 @@ void Game::defineSpriteCommands() {
             i.report(st.line, "no sprite '" + st.args[0] + "'");
             return Flow::kGoOn;
         }
-        _pointers.carry(sprite->frames[size_t(frame)], int(std::lround(argOr(i, st, 1, 0))),
-                        int(std::lround(argOr(i, st, 2, 0))));
+        _carried = st.args[0];
+        _carriedX = int(std::lround(argOr(i, st, 1, 0)));
+        _carriedY = int(std::lround(argOr(i, st, 2, 0)));
+        _carriedFrame = frame;
+        _pointers.carry(sprite->frames[size_t(frame)], _carriedX, _carriedY);
         return Flow::kGoOn;
     });
 
@@ -372,12 +488,8 @@ void Game::defineMessageCommands() {
         if (shown.kind != MessageShown::Kind::kShow)
             return Flow::kGoOn;
         // Noted with the time it's first shown if it has text, even with the messages off (0x412907).
-        if (!shown.text->empty()) {
-            const std::time_t now = std::time(nullptr);
-            std::tm local{};
-            localtime_r(&now, &local);
-            _notebook.add(n - 1, local);
-        }
+        if (!shown.text->empty())
+            _notebook.add(n - 1, localNow());
         if (!_messagesOn)
             return Flow::kGoOn;
         if (_messagesRead) {
@@ -429,7 +541,8 @@ void Game::defineSoundCommands() {
         if (st.args.empty() || _music == fs::toLower(st.args[0]))
             return Flow::kGoOn;
         _music = fs::toLower(st.args[0]);
-        if (Error err = _sounds.playMusic(st.args[0], atoiArg(st, 2, 0)))
+        _musicLoops = atoiArg(st, 2, 0);
+        if (Error err = _sounds.playMusic(st.args[0], _musicLoops))
             i.report(st.line, err.message);
         return Flow::kGoOn;
     });
@@ -557,8 +670,7 @@ void Game::defineItemCommands() {
             return Flow::kGoOn;
         const int given = atoiArg(st, 1, 0);
         const int panel = given != 0 ? given : _panels.current();
-        if ((panel == Panels::kLoad || panel == Panels::kSave || panel >= Panels::kCount - 1) &&
-            _unknown.insert("display " + std::to_string(panel)).second)
+        if (panel >= Panels::kCount - 1 && _unknown.insert("display " + std::to_string(panel)).second)
             i.report(st.line, "panel " + std::to_string(panel) + " isn't known yet");
         const bool on = atoiArg(st, 0, 0) != 0;
         const bool done = display(panel, on);
@@ -583,53 +695,15 @@ bool Game::display(int panel, bool on) {
         return false;
     // And back, by its event 5.
     if (!Panels::warpOf(was).empty())
-        _goBack = true;
+        _goBacks++;
     return true;
 }
 
 void Game::defineMenuCommands() {
     Interpreter &in = _interpreter;
-    // The letters' pictures, each by its file in data/EN/Sprites/Letters and its sprite's name
-    // (0x412650, the table at 0x47b950); four show a file under another's name.
+    // The letters' pictures, each by its file and its sprite's name, and each sprite's variable set
+    // to what the last level's end kept for it, if anything (0x412650).
     in.define("load_letters", [this](Interpreter &i, const Statement &st) {
-        static constexpr std::array<std::pair<const char *, const char *>, 36> kLetters{{
-            {"TEXT_ELIZABETH1", "TEXT_ELIZABETH1"},
-            {"TEXT_ELIZABETH2", "TEXT_ELIZABETH2"},
-            {"TEXT_NEWS1", "TEXT_NEWS1"},
-            {"TEXT_ELIZABETH_PHOTO", "TEXT_ELIZABETH_PHOTO"},
-            {"TEXT_NEWS2", "TEXT_NEWS2"},
-            {"TEXT_ELIZABETH3", "TEXT_ELIZABETH3"},
-            {"TEXT_PROFESSOR", "TEXT_PROFESSOR"},
-            {"TEXT_MONTKALF1", "TEXT_MONTKALF1"},
-            {"TEXT_CLUE_BEDROOM", "TEXT_CLUE_BEDROOM"},
-            {"TEXT_PARKEY", "TEXT_PARKEY"},
-            {"TEXT_EDOUARD", "TEXT_EDOUARD"},
-            {"TEXT_ARCHEOLOGICAL1", "TEXT_ARCHEOLOGICAL1"},
-            {"TEXT_ARCHEOLOGICAL2", "TEXT_ARCHEOLOGICAL2"},
-            {"TEXT_REGISTRY_FAKE", "TEXT_REGISTRY_FAKE"},
-            {"TEXT_REGISTRY", "TEXT_REGISTRY"},
-            {"TEXT_BOOK_1", "TEXT_BOOK_1"},
-            {"TEXT_BOOK_2", "TEXT_BOOK_2"},
-            {"TEXT_MONTKALF", "TEXT_MONTKALF"},
-            {"TEXT_MONTKALF_NOTE1", "TEXT_MONTKALF_NOTE1"},
-            {"TEXT_MONTKALF_NOTE2", "TEXT_MONTKALF_NOTE2"},
-            {"TEXT_MONTKALF_NOTE3", "TEXT_MONTKALF_NOTE3"},
-            {"TEXT_MONTKALF_NOTE4", "TEXT_MONTKALF_NOTE4"},
-            {"TEXT_MONTKALF_NOTE5", "TEXT_BOOK_3"},
-            {"TEXT_MONTKALF_NOTE6", "TEXT_SMROOM_LETTER"},
-            {"TEXT_MONTKALF_NOTE7", "TEXT_BURNING_NOTE"},
-            {"TEXT_MONTKALF_ENIGMA", "TEXT_MONTKALF_ENIGMA"},
-            {"TEXT_ELIZABETH_NOTE1", "TEXT_TREASURE_BAG"},
-            {"TEXT_HALL_ENIGMA", "TEXT_HALL_ENIGMA"},
-            {"TEXT_CORR_EXPLANAT1", "TEXT_CORR_EXPLANAT1"},
-            {"TEXT_CORR_EXPLANAT2", "TEXT_CORR_EXPLANAT2"},
-            {"TEXT_CORR_EXPLANAT3", "TEXT_CORR_EXPLANAT3"},
-            {"TEXT_ANUBIS_EXPL", "TEXT_ANUBIS_EXPL"},
-            {"TEXT_RECEIPT", "TEXT_RECEIPT"},
-            {"TEXT_NOBEL_BOOK", "TEXT_NOBEL_BOOK"},
-            {"TEXT_ANONYM", "TEXT_ANONYM"},
-            {"TEXT_JP", "TEXT_JP"},
-        }};
         bool reported = false;
         for (const auto &[file, name] : kLetters)
             if (Error err = _sprites.load(_game, name, std::string("data/EN/Sprites/Letters/") + file + ".tga",
@@ -638,6 +712,9 @@ void Game::defineMenuCommands() {
                 i.report(st.line, err.message);
                 reported = true;
             }
+        for (size_t n = 0; n < kLetters.size(); n++)
+            if (_letterValues[n] >= 0)
+                i.setVariable(kLetters[n].second, _letterValues[n]);
         return Flow::kGoOn;
     });
     // Main_Menu: the script ended, and the game back at its menu (0x412390).
@@ -651,6 +728,254 @@ void Game::defineMenuCommands() {
         i.endScript();
         return Flow::kStop;
     });
+}
+
+void Game::defineSaveCommands() {
+    Interpreter &in = _interpreter;
+    // Not while a game loaded waits, so a level left for it doesn't write over it (0x412400).
+    in.define("save_context", [this](Interpreter &, const Statement &) {
+        if (!_loadPending)
+            saveContext();
+        return Flow::kGoOn;
+    });
+    // Only in the level a game was loaded for, which it then is in (0x412440, 0x40f0c0).
+    in.define("load_context", [this](Interpreter &, const Statement &) {
+        if (_loadPending && int(_context.level) == _levelNumber)
+            loadContext();
+        return Flow::kGoOn;
+    });
+}
+
+void Game::saveContext() {
+    // A level's (0x40ef50): its variables, the options, the warp the general menu was opened from, the view.
+    if (_levelNumber < 0)
+        return;
+    _context.level = uint32_t(_levelNumber);
+    for (SavedVariable &v : _levelVariables[size_t(_levelNumber)])
+        v.value = _interpreter.variable(v.name).value_or(-1.0f);
+    _contextMessagesOn = _messagesOn;
+    // The volumes and the filter as the game starts with them (0x47cdf4 to 0x47cdfc): Reluva has no
+    // sliders for them.
+    _context.musicVolume = 1;
+    _context.soundVolume = 1;
+    _context.filter = 1;
+    if (!_menuWarp.empty())
+        _context.warp = _menuWarp;
+    _context.yaw = _look.view().yaw;
+    _context.pitch = _look.view().pitch;
+    _context.zoom = _look.view().fov;
+}
+
+void Game::loadContext() {
+    // In 0x40f0c0's order; a value below 0 is one not known when saved.
+    for (const SavedVariable &v : _levelVariables[_context.level])
+        if (v.value >= 0)
+            _interpreter.setVariable(v.name, v.value);
+    _messagesOn = _contextMessagesOn;
+    _interpreter.setVariable("MUSIC", _context.musicVolume * 100);
+    _shIdle = int(_context.onIdle);
+    _shTest = int(_context.onTest);
+    _pointers.choose(Pointers::kOnIdle, _shIdle);
+    _pointers.choose(Pointers::kOnTest, _shTest);
+    _carried = _context.carried;
+    const Sprite *sprite = _carried.empty() ? nullptr : _sprites.find(_carried);
+    if (sprite && _context.carriedFrame < sprite->frames.size()) {
+        _carriedX = int(_context.carriedX);
+        _carriedY = int(_context.carriedY);
+        _carriedFrame = int(_context.carriedFrame);
+        _pointers.carry(sprite->frames[_context.carriedFrame], _carriedX, _carriedY);
+    } else {
+        _carried.clear();
+        _pointers.drop();
+    }
+    if (!_context.warp.empty()) {
+        _contextWarp = _context.warp;
+        _viewAfter = ViewAngles{_context.yaw, _context.pitch, 0, _context.zoom};
+    }
+    // The messages' times only if the level's list is the one saved with.
+    if (_context.timesLeft.size() == _messageList.size())
+        for (size_t n = 0; n < _messageList.size(); n++)
+            if (_messageList[n].counted)
+                _messageList[n].timesLeft = _context.timesLeft[n];
+    for (const std::string &name : _looping)
+        _sounds.stop(name);
+    _looping.clear();
+    for (const SavedSound &sound : _context.sounds) {
+        const std::string file = fileOf(sound.path);
+        _looping.insert(fs::toLower(file));
+        if (Error err = _sounds.play(file, 0))
+            _reports.push_back(err.message);
+    }
+    _sounds.stopMusic();
+    _music.clear();
+    for (const SavedSound &music : _context.music) {
+        const std::string file = fileOf(music.path);
+        _music = fs::toLower(file);
+        _musicLoops = int(music.loops);
+        if (Error err = _sounds.playMusic(file, _musicLoops))
+            _reports.push_back(err.message);
+    }
+    _loadPending = false;
+    _resetAtEnd = true;
+    _interpreter.setVariable("MUSIC_TYPE", 1);
+    _interpreter.setVariable("LOADMODE", 1);
+}
+
+void Game::setSaveFolder(const std::filesystem::path &folder) {
+    _saveFolder = folder;
+    scanSlots();
+}
+
+void Game::scanSlots() {
+    for (int n = 0; n < kSaveSlots; n++) {
+        _slots[size_t(n)].reset();
+        _slotPictures[size_t(n)] = {};
+        if (_saveFolder.empty())
+            continue;
+        const std::string name = "Slot" + std::to_string(n);
+        std::vector<uint8_t> data;
+        SaveSlot slot;
+        if (!readFile(_saveFolder / (name + ".sav"), data) || !readSaveSlot(data, slot))
+            continue;
+        _slots[size_t(n)] = slot;
+        // Its picture by the name in it (0x431bf0).
+        if (readFile(_saveFolder / (slot.file + ".tga"), data))
+            (void)image::decode(data, _slotPictures[size_t(n)]);
+    }
+}
+
+void Game::takeShot() {
+    // The screen made 135 x 120, a pixel taken for each (0x40b910).
+    Surface screen;
+    screen.create(kWidth, kHeight, PixelFormat::kRGBA32);
+    draw(screen);
+    _shot = image::Image{kShotWidth, kShotHeight, std::vector<uint8_t>(size_t(kShotWidth) * kShotHeight * 4)};
+    for (int y = 0; y < kShotHeight; y++)
+        for (int x = 0; x < kShotWidth; x++)
+            std::copy_n(screen.pixels.data() + (size_t(y * kHeight / kShotHeight) * size_t(screen.pitch)) +
+                            size_t(x * kWidth / kShotWidth) * 4,
+                        4, _shot.pixel(x, y));
+}
+
+SaveGame Game::saved() {
+    // 0x40f5e0: the context taken afresh, whatever's waiting.
+    apply(_inventory.drop());
+    saveContext();
+    SaveGame save = _context;
+    save.variables = _levelVariables[_context.level];
+    save.onTest = uint32_t(_shTest);
+    save.onIdle = uint32_t(_shIdle);
+    save.carried = _carried;
+    save.carriedX = uint32_t(_carriedX);
+    save.carriedY = uint32_t(_carriedY);
+    save.carriedFrame = uint32_t(_carriedFrame);
+    // The game keys its sounds by their path from its folder (0x413270).
+    const std::string folder = _level.filename().string() + "\\";
+    save.sounds.clear();
+    for (const std::string &name : _looping)
+        save.sounds.push_back({folder + name, 1, 0});
+    save.music.clear();
+    if (!_music.empty())
+        save.music.push_back({folder + _music, 1, uint32_t(_musicLoops)});
+    // Reluva has no gauge, torches or puzzles yet: theirs as a game starts (0x408d82).
+    save.gauge = {};
+    save.torches = {};
+    save.torches.limit = 1200;
+    save.puzzles.clear();
+    save.timesLeft.clear();
+    for (const Message &m : _messageList)
+        save.timesLeft.push_back(m.counted ? m.timesLeft : -1);
+    _inventory.save(save.shown, save.hidden);
+    save.notebook.clear();
+    for (const Notebook::Entry &e : _notebook.entries())
+        save.notebook.push_back(noteOf(e));
+    return save;
+}
+
+Error Game::save(int n) {
+    if (_saveFolder.empty())
+        return Error::fail("there's no folder to save in");
+    if (_levelNumber < 0)
+        return Error::fail("a game is saved only in a level");
+    SaveGame save = saved();
+    // Its user is its place among the games saved, which nothing shows (0x432a80).
+    int used = 0;
+    for (int m = 0; m < n; m++)
+        used += _slots[size_t(m)] ? 1 : 0;
+    const std::tm now = localNow();
+    save.slot.user = "User" + std::to_string(used);
+    save.slot.file = "Slot" + std::to_string(n);
+    save.slot.month = uint32_t(now.tm_mon + 1);
+    save.slot.day = uint32_t(now.tm_mday);
+    save.slot.year = uint32_t(now.tm_year + 1900);
+    save.slot.hour = uint32_t(now.tm_hour);
+    save.slot.minute = uint32_t(now.tm_min);
+    // The picture: the screen where the menu's is dark (0x436ae0), the level and the time on it in white.
+    image::Image picture = _shot;
+    if (picture.rgba.empty())
+        picture = image::Image{kShotWidth, kShotHeight, std::vector<uint8_t>(size_t(kShotWidth) * kShotHeight * 4)};
+    const image::Image &menu = _panels.menuClear();
+    const auto [mx, my] = Panels::slotMiddle(n);
+    for (int y = 0; y < picture.h; y++)
+        for (int x = 0; x < picture.w; x++) {
+            const int bx = mx - 67 + x;
+            const int by = my - 60 + y;
+            if (bx < 0 || by < 0 || bx >= menu.w || by >= menu.h)
+                continue;
+            const uint8_t *b = menu.pixel(bx, by);
+            const float a = float((b[0] + b[1] + b[2] + b[3]) / 4);
+            const float t = a <= 70 ? 0.0f : a >= 110 ? 1.0f : (a - 70) / 40;
+            uint8_t *p = picture.pixel(x, y);
+            for (int c = 0; c < 4; c++)
+                p[c] = uint8_t(float(p[c]) * (1 - t) + float(b[c]) * t);
+        }
+    char caption[64];
+    std::snprintf(caption, sizeof caption, "Level %d %d/%d/%d %02d:%02d", _levelNumber + 1, save.slot.month,
+                  save.slot.day, save.slot.year, save.slot.hour, save.slot.minute);
+    drawText(picture, _panels.slotFont(), caption, 0xffffff, 20, 35);
+    std::error_code ec;
+    std::filesystem::create_directories(_saveFolder, ec);
+    if (!writeFile(_saveFolder / (save.slot.file + ".tga"), image::encodeTga(picture, true)) ||
+        !writeFile(_saveFolder / (save.slot.file + ".sav"), writeSave(save)))
+        return Error::fail("can't write " + (_saveFolder / save.slot.file).string());
+    scanSlots();
+    return Error::success();
+}
+
+Error Game::load(int n) {
+    if (n < 0 || n >= kSaveSlots || !_slots[size_t(n)])
+        return Error::fail("slot " + std::to_string(n) + " is empty");
+    const std::filesystem::path file = _saveFolder / ("Slot" + std::to_string(n) + ".sav");
+    std::vector<uint8_t> data;
+    if (!readFile(file, data))
+        return Error::fail("can't read " + file.string());
+    SaveGame save;
+    if (Error err = readSave(data, save))
+        return Error::fail(file.string() + ": " + err.message);
+    if (save.level >= uint32_t(kLevels))
+        return Error::fail(file.string() + ": no level " + std::to_string(save.level + 1));
+    // The items and the notebook at once; the rest for Load_Context (0x4103d0).
+    _inventory.load(save.shown, save.hidden);
+    carryHeld();
+    _notebook.clear();
+    for (const SavedNote &note : save.notebook)
+        _notebook.add(int(note.message), timeOf(note));
+    _levelVariables[save.level] = save.variables;
+    _context = std::move(save);
+    // The loading menu and the one under it closed (0x41141d).
+    display(_panels.current(), false);
+    display(_panels.current(), false);
+    _loadPending = true;
+    _resetAtEnd = false;
+    const int to = int(_context.level);
+    if (to == _levelNumber) {
+        loadContext();
+    } else {
+        // LoadBack.vr ends the menu's script or the level, and the game goes on to the level loaded.
+        _contextWarp = "LoadBack.vr";
+        _levelNumber = _levelNumber < 0 ? to : to - 1;
+    }
+    return Error::success();
 }
 
 void Game::playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file) {
@@ -669,7 +994,10 @@ void Game::pressButton(const Button &button) {
     if (name == "inventory") {
         display(Panels::kInventory, true);
     } else if (name == "notebook") {
-        // The frame's notebook opens the general menu (0x427d00).
+        // The frame's notebook opens the general menu, the warp and the screen kept for a save (0x427d00).
+        if (_warp)
+            _menuWarp = _warp->picture;
+        takeShot();
         display(Panels::kGeneralMenu, true);
     } else if (name == "arrow2" || name == "arrow") {
         const bool up = name == "arrow2";
@@ -685,6 +1013,10 @@ void Game::pressButton(const Button &button) {
         display(Panels::kOptions, true);
     } else if (name == "b_back" || name == "b_back2" || name == "b_back3") {
         display(panel, false);
+    } else if (name == "b_load" || (name == "b_save" && panel == Panels::kGeneralMenu)) {
+        // Each shows the slots as they are on the disc (0x4320e0).
+        scanSlots();
+        display(name == "b_load" ? Panels::kLoad : Panels::kSave, true);
     } else if (name == "check") {
         _messagesOn = !_messagesOn;
     } else if (name == "b_newgame") {
@@ -745,7 +1077,8 @@ bool Game::clickPanel(bool clicked) {
         const Item *there = _inventory.inSlot(Inventory::slotAt(x, y));
         _pointers.choose(Pointers::kOnIdle, _inventory.held() || (there && there->state == Item::kHad) ? 1 : 0);
     } else if (panel == Panels::kMainMenu || panel == Panels::kGeneralMenu || panel == Panels::kOptions ||
-               panel == Panels::kNotebook || panel == Panels::kLetters) {
+               panel == Panels::kNotebook || panel == Panels::kLetters || panel == Panels::kLoad ||
+               panel == Panels::kSave) {
         // The menus' idle pointer is the pipe, the hand over a button (0x403a00, 0x429430).
         _pointers.choose(Pointers::kOnIdle, _panels.buttonAt(x, y) ? 1 : 0);
     }
@@ -753,6 +1086,15 @@ bool Game::clickPanel(bool clicked) {
         return false;
     if (const Button *b = _panels.buttonAt(x, y)) {
         pressButton(*b);
+        return true;
+    }
+    if (panel == Panels::kLoad || panel == Panels::kSave) {
+        // The saving menu saves in any slot, the loading one loads a used one (0x432e60, 0x433630).
+        const int n = Panels::slotAt(x, y);
+        if (n < 0 || (panel == Panels::kLoad && !_slots[size_t(n)]))
+            return false;
+        if (Error err = panel == Panels::kSave ? save(n) : load(n))
+            _reports.push_back(err.message);
         return true;
     }
     if (_panels.current() != Panels::kInventory || Inventory::slotAt(x, y) < 0)
@@ -806,8 +1148,8 @@ bool Game::goTo(const std::string &picture) {
 
 void Game::goPending() {
     for (int n = 0; n < kMostGotos; n++) {
-        if (_goBack) {
-            _goBack = false;
+        if (_goBacks > 0) {
+            _goBacks--;
             if (_history.empty())
                 return;
             const Warp *back = _history.front();
@@ -818,12 +1160,21 @@ void Game::goPending() {
             _history = rest; // going back isn't a step to go back from
             continue;
         }
+        // A load's warp comes after the panels' ways back, as its events do (0x40d344, 0x41141d);
+        // Load_Context's looks where the game did (0x40d421).
+        if (!_contextWarp.empty()) {
+            const std::string to = std::exchange(_contextWarp, {});
+            if (!_warp || fs::toLower(to) != fs::toLower(_warp->picture))
+                goTo(to);
+            if (_viewAfter)
+                _look.setView(*std::exchange(_viewAfter, std::nullopt));
+            continue;
+        }
         if (_pending.empty())
             return;
         const std::string to = std::exchange(_pending, {});
-        if (_warp && fs::toLower(to) == fs::toLower(_warp->picture))
-            continue;
-        goTo(to);
+        if (!_warp || fs::toLower(to) != fs::toLower(_warp->picture))
+            goTo(to);
     }
     _reports.push_back("warps going on to others without end; the last is kept");
     _pending.clear();
@@ -902,7 +1253,7 @@ void Game::draw(Surface &out) const {
     }
     // The message is a screen sprite of the game's own, under the scripts' (0x44bf90).
     _sprites.drawWarp(out, _look.view());
-    _panels.draw(out, PanelView{_inventory, _sprites, _notebookPage, _messagesOn});
+    _panels.draw(out, PanelView{_inventory, _sprites, _notebookPage, _messagesOn, _slotPictures});
     _messages.draw(out);
     _sprites.drawScreen(out);
     const auto place = pointerPlace(_look, out.w, out.h);

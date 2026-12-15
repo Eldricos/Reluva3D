@@ -26,8 +26,9 @@ shown on a warp of its own; the buttons are drawn over it.
 3. **The levels**, from level 1 (or the one a loaded game is in, or the
    command line's): each level's `script.lst` with panel 2 shown
    (0x40b5ea), the next when its script ends (`End`, `End_Script`), back
-   to the menu after the fifth or on `Main_Menu`. A new game empties the
-   inventory and the notebook first (0x47b6ff).
+   to the menu after the fifth or on `Main_Menu`. Each level's end keeps
+   the letters had and empties the inventory but for three items, and the
+   notebook ([saves.md](saves.md#a-levels-end)).
 
 `Main_Menu()` (0x412390) ends the script and goes back to the menu, as
 `LoadBack.vr`'s screen for a game lost does; `Exit_Game()` (0x4123d0) leaves.
@@ -67,14 +68,14 @@ of its own.
 
 The panel at 0x4283c0 is opened by the frame's notebook button (0x427d00), which also keeps the
 warp's name (engine +0x3f8) and takes a picture of the screen, 135 x
-120 (0x40b910), taken to be for the saved game *(inferred)*.
+120 (0x40b910), for a saved game ([saves.md](saves.md#saving)).
 
 | Button | Middle | Each way | What it does |
 |---|---|---|---|
 | `b_letters` | (255, 120) | 47 x 40 | the letters (0x429300) |
 | `b_notes` | (387, 118) | 47 x 40 | the notebook (0x429320) |
-| `b_load` | (227, 223) | 48 x 39 | loading (panel 5, 0x429360) |
-| `b_save` | (419, 223) | 48 x 39 | saving (panel 6, 0x429340) |
+| `b_load` | (227, 223) | 48 x 39 | loading (panel 5, 0x429360; [saves.md](saves.md#loading)) |
+| `b_save` | (419, 223) | 48 x 39 | saving (panel 6, 0x429340; [saves.md](saves.md#saving)) |
 | `b_quit` | (317, 396) | 26 x 23 | asks whether to leave |
 | `b_options` | (257, 327) | 47 x 40 | the options (0x429380) |
 | `b_back` | (388, 326) | 48 x 39 | closes it (0x4292d0) |
@@ -125,8 +126,6 @@ their warps, and draws them; `src/engines/phoenixvr/game/game.cpp` gives
 `Load_Letters`, `Call`, `Main_Menu` and `Exit_Game` and does what each
 button does. Not here yet:
 
-- loading and saving, and so `Save_Context` and `Load_Context`: their
-  buttons are reported;
 - the box asking whether to leave: the quit buttons leave at once;
 - the filter's slider, as Reluva draws without the filter;
 - the buttons' `_over` and `_down` pictures, and their tips;

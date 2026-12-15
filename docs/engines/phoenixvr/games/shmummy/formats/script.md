@@ -89,7 +89,7 @@ there is so far.
 | `gauge_show`, `gauge_hide` | 10, 15 | |
 | `timer_start`, `timer_stop` | 9, 6 | |
 | `griddlers_open`, `griddlers_draw`, `griddlers_click`, `griddlers_cheat`, `griddlers_close` | 1-2 each | a puzzle of its own, in one level |
-| `cursor_set`, `cursor_load`, `cursor_mode`, `load_cursors`, `load_letters`, `save_context`, `load_context`, `main_menu`, `listen_anim`, `stop_listen_anim`, `exit_mouse_clip`, `mouse_clip`, `console_message`, `play_sound`, `set_jump_key`, `lock`, `unlock`, `end`, `end_script`, `exit_game` | 1-9 each | `lock` and `unlock` none ([inventory.md](../systems/inventory.md#the-commands)); `load_letters`, `main_menu` and `exit_game` none ([menus.md](../systems/menus.md)) |
+| `cursor_set`, `cursor_load`, `cursor_mode`, `load_cursors`, `load_letters`, `save_context`, `load_context`, `main_menu`, `listen_anim`, `stop_listen_anim`, `exit_mouse_clip`, `mouse_clip`, `console_message`, `play_sound`, `set_jump_key`, `lock`, `unlock`, `end`, `end_script`, `exit_game` | 1-9 each | `lock` and `unlock` none ([inventory.md](../systems/inventory.md#the-commands)); `load_letters`, `main_menu` and `exit_game` none ([menus.md](../systems/menus.md)); `save_context` and `load_context` none ([saves.md](../systems/saves.md)) |
 
 ## In Reluva
 

@@ -22,9 +22,6 @@ namespace {
 // a step's; 30 steps a second is what it was made to look right at *(guessed)*.
 constexpr uint64_t kStepMs = 33;
 
-// Level1 to Level5 (0x409100).
-constexpr int kLevels = 5;
-
 /**
  * The game running: its logos, its main menu and its five levels, until
  * the player quits.
@@ -43,6 +40,7 @@ public:
         _game.setMixer(heard ? &mixer : nullptr);
         _game.setMoviePlayer(
             [this, &mixer, heard](const std::filesystem::path &file) { playMovie(file, heard ? &mixer : nullptr); });
+        _game.setSaveFolder(_target.savePath);
         _sys.setRelativeMouse(true);
         const Error err = playGame();
         _sys.setRelativeMouse(false);
@@ -56,8 +54,9 @@ public:
 private:
     /**
      * The game as game.exe runs it (0x427440, 0x40b470): the logos, then over
-     * and over the main menu's script and, once it ends, the five levels, each
-     * when the one before ends, until a script or the player quits.
+     * and over the main menu's script and, once it ends, the levels from the
+     * first or the one a game was loaded in, each when the one before ends
+     * (0x40b580), until a script or the player quits.
      */
     Error playGame() {
         if (Error err = _game.start(_target.path, "", "Logos.lst"))
@@ -71,11 +70,18 @@ private:
             play();
             if (_quit || _game.quitAsked())
                 break;
-            _game.newGame();
-            for (int level = 1; level <= kLevels && !_quit && !_game.quitAsked() && !_game.menuAsked(); level++) {
-                if (Error err = _game.start(_target.path, "level" + std::to_string(level)))
+            int level = 0;
+            if (_game.loadPending())
+                level = _game.level();
+            else
+                _game.newGame();
+            while (level < Game::kLevels && !_quit && !_game.quitAsked() && !_game.menuAsked()) {
+                if (Error err = _game.start(_target.path, "level" + std::to_string(level + 1)))
                     return err;
                 play();
+                _game.endLevel();
+                // A game loaded from another level has set the one before its own.
+                level = _game.level() + 1;
             }
         }
         return Error::success();

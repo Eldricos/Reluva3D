@@ -1,0 +1,181 @@
+# The Mystery of the Mummy: saving, loading, and what goes from level to level
+
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/game/panels.cpp`, `src/engines/phoenixvr/formats/save.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; a game saved in level 1 and loaded in Reluva, from the general menu and from a new run's main menu · **Confidence:** confirmed unless marked
+
+## Overview
+
+The game keeps a *context*: a level's variables, where the player was,
+the view and the options. The levels' scripts write it with
+`Save_Context` when a level ends and read it back with `Load_Context`
+when one starts. A saved game is that context, written out with
+everything else the game holds: the items, the notebook, the sounds and
+music, the pointers, the puzzles ([save.md](../formats/save.md)). A load
+puts the file back into the context, goes to its level if it's another
+one, and lets that level's `Load_Context` put the player back where they
+were.
+
+## How it works
+
+### The context
+
+`Save_Context()` (0x412400, 0x40ef50) is passed over while a load is
+waiting (0x48c03e). Otherwise it keeps:
+
+- the level, from 0 (engine +0x310 from +0x51c);
+- each variable the level's script declares, by name, at its value now,
+  −1 for one the interpreter doesn't know. These go into the level's own
+  list, made from its declarations when the game starts, a value not
+  given −1 (0x406280);
+- the options: the messages, the music's and the sounds' volume, the
+  filter (0x47cdf0 to 0x47cdfc);
+- the warp the general menu was last opened from (+0x3f8 to +0x20c), if
+  it has been;
+- the view: yaw, pitch and zoom (the renderer's +0x48, +0x4c and +0x50;
+  vtable +0x54).
+
+`Load_Context()` (0x412440, 0x40f0c0) does something only in the level a
+game was loaded for, while the load waits. In this order it:
+
+1. sets each of that level's variables kept at 0 or more;
+2. sets the options back, and `MUSIC` to the music's volume × 100;
+3. sets the filter, and the pointers and the sprite carried (0x40e030);
+4. goes to the warp kept, and looks the way kept (events 3 and 4);
+5. gives the level's messages their times left, if the level has as many
+   messages as were saved;
+6. plays the sounds and music that were playing (events 10 and 11);
+7. sets level 4's gauge back;
+8. ends the wait, and sets `MUSIC_TYPE` and `LOADMODE` to 1.
+
+Every level's first warp runs `load_context()` and then, only if
+`LOADMODE` is still 0, goes to the level's first room: a load stays at its
+own warp. In level 1 that's `warp_black.vr` going to `warpaa.vr`.
+
+### A level's end
+
+Each level ends at its `LoadBack.vr`, which runs `display(0)`,
+`save_context()` and `end()`. Once the level's script has ended (0x40b6ad),
+and unless a game has just been loaded (0x47b6ff):
+
+- **the letters' values** (the table at 0x47b950, value +0x80) are set to
+  −1, and then each to the value the level's context kept for the variable
+  of its name. `Load_Letters` sets each letter's variable that is at 0 or
+  more (0x412650). This is how the letters had in one level are still had
+  in the next;
+- the items shown are taken out, all but the three kept (0x41eb40);
+- the notebook is emptied (0x42cb60): its notes are the level's messages;
+- the gauge and the puzzles are reset (0x401ad7, 0x401b40).
+
+Then the sounds played over and over and the music are stopped, and the
+next level starts.
+
+### Saving
+
+Saving is only possible from the general menu, which only the frame's
+notebook button opens in a level. That button keeps the warp the player is
+in and a picture of the screen, made 135 x 120 (0x427d00, 0x40b910).
+The main menu's save button does nothing.
+
+The saving menu (panel 6, 0x432300) and the loading menu (panel 5,
+0x432ea0) share a base (0x431120) and `Load_Menu.vr`:
+
+| Part | Middle | Each way | What it does |
+|---|---|---|---|
+| six slots | (222, 85), (418, 85), (224, 237), (420, 238), (220, 395), (417, 398) | 67 x 60 | a slot's game, by its picture |
+| `b_back2` | (561, 415) | 32 x 26 | the menu taken away (0x4292d0) |
+| `close` | (320, 300) | 20 x 20 | the same; it has no picture |
+
+Each time a menu is shown, its slots are read from the folder: a slot
+with a good `Slot<n>.sav` header has a game, and is drawn with its
+`Slot<n>.tga` (0x431bf0, 0x431fb0). The empty slot's picture
+`SlotEmpty.tga` and the frame drawn round each slot not pointed at,
+`BoxEmpty0.tga` to `BoxEmpty5.tga`, are not in the English release. The
+game's attempts to load them fail, and nothing is drawn there.
+
+A click on a slot in the saving menu saves there at once if the slot is
+empty. If it has a game, the menu first asks "Do you want to save the
+game?" (the `winmsgs.txt` box, 0x40c750). The save (0x432a80):
+
+1. names the game `User<k>`, *k* its place among the games listed, and
+   `Slot<n>`, with the local time;
+2. makes the picture (0x436ae0). For each pixel of the screen's, the
+   menu's own picture under it (`LoadMenuClear.tga`, the slot's top left at
+   its middle less 67 and 60) is averaged over its four bytes. At 70 or
+   less the screen's pixel is kept; at 110 or more the menu's; in between,
+   the menu's part is (average − 70) / 40. So the screen shows only
+   through the slot's dark hole;
+3. writes on it, in white in `Courier9_17` (9 x 17), "Level *n*
+   *month*/*day*/*year* *hh*:*mm*", the level from 1, from (20, 35)
+   (0x405690). The text is wrapped as the messages' is, so it takes three
+   lines;
+4. writes `Slot<n>.tga` and then `Slot<n>.sav` (0x4326f0), first putting
+   the item in the hand back (0x422260) and taking the context afresh
+   (0x40ef50, whatever is waiting).
+
+The menu stays open.
+
+### Loading
+
+A click on a slot with a game in the loading menu asks "Load game?".
+Then (0x433290, 0x4103d0):
+
+1. the file is read: the items, the notebook and the puzzles at once,
+   the rest into the context;
+2. the loading menu and the one under it are taken away, the load set
+   waiting, and the next level's end told not to reset anything;
+3. by the level saved *S* and the one being played *L* (0x41141d):
+   - **S = L:** `Load_Context` at once;
+   - **from the main menu** (*L* < 0): on to `LoadBack.vr`, whose
+     `End_Script` ends the menu's script, and the game starts level *S*
+     (engine +0x51c);
+   - **from another level:** on to that level's `LoadBack.vr`, *L* set to
+     *S* − 1. Its `save_context()` is passed over and its `end()` ends the
+     level; the level's end keeps the loaded items, and the game goes on to
+     *S*. Its first warp's `load_context()` does the rest.
+
+## In Reluva
+
+`src/engines/phoenixvr/game/game.cpp` gives `Save_Context` and
+`Load_Context`, keeps the context and each level's variables, and does a
+level's end (`Game::endLevel`), saving (`Game::save`) and loading
+(`Game::load`) as above. `src/engines/phoenixvr/game/panels.cpp` has the
+two menus' buttons and slots. The files go in the folder Reluva keeps for
+the game (its `savePath`). Files from the original game can be copied
+there, and Reluva's can be copied to it. Not as the original:
+
+- neither menu asks first, before writing over a game or loading one;
+- the volumes and the filter are written as the game starts with them
+  (1, 1 and 1), as Reluva has no sliders for them;
+- the gauge, the torches and the puzzles aren't in Reluva yet: a save
+  writes them as a game starts, and a load passes them over;
+- a parcel and the second kind's items are read as plain items, and
+  written as such;
+- a sound's path is written from the game's folder, `level1\<file>`.
+  Read, only its file name is used;
+- the screen's picture is a pixel taken for each, the pointer on it, as
+  how 0x40b910 makes it smaller wasn't read *(guessed)*.
+
+## Sources and checks
+
+- **Where the facts come from:** `game.exe`'s code, read with objdump,
+  at the addresses given ([research/game-exe.md](../research/game-exe.md#saving-and-loading));
+  the levels' scripts.
+- **How it was checked:** in Reluva: a new game to level 1's hall, the
+  general menu's save menu, a game saved in the first slot, its picture
+  the hall in the slot's hole with "Level 1", the date and the time on it.
+  Then a new run: the main menu's load menu listing it, the game loaded
+  straight into the hall looking the way it was, without the intro, and
+  the notebook's note with its first time. The unit tests
+  (`phoenixvr.unit.game`, `phoenixvr.unit.save`): a save from the general
+  menu and the file it writes; a load in the same level, from another
+  level and from the main menu; the letters and the three items kept at a
+  level's end.
+
+## Open questions
+
+- Whether the view kept is the game's or the menu's: `Save_Context` reads
+  the renderer's view while a menu's warp is current (0x40f041). Reluva
+  takes the view as it is then, as the code does.
+- How the screen's picture is made smaller (0x40b910), and whether it has
+  the pointer on it.
+- What an empty slot and the frame round a slot looked like, their
+  pictures missing from the release.
