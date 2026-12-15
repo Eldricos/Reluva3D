@@ -1,0 +1,142 @@
+# Scooby-Doo! Jinx at the Sphinx: running the game's own program
+
+> **Status:** partial · **Code:** `src/engines/scoobydoo/host/game_process.cpp`, `src/engines/scoobydoo/tools/run.cpp` · **Checked against:** runs of `Scooby.exe` in the x86 interpreter, and its code · **Confidence:** from the code unless marked
+
+## Overview
+
+Phase 4 of the [plan](../PLAN.md): `Scooby.exe` runs in Reluva's x86
+interpreter, with Windows stood in for (see the
+[Windows stand-ins](../../../../../common/x86/windows.md)), the way LEGO
+Island and Ultimate Yahtzee run. This page says what the program does as
+it starts, and how far it gets.
+
+## How it works
+
+### Threads and windows
+
+The main thread makes the frame window, *Scooby Doo* (class
+`AFDefaultWindowClass`, a 640 by 480 pop-up). It then starts a second
+thread and waits on it. The second thread makes the stage, a child
+window of class `MMStageControlClass` that covers the frame. It runs the
+game's message loop at 0x420e60, which never waits:
+
+- it calls `PeekMessageA` and handles the message it finds;
+- when there is none, it calls the idle handler at 0x4110e0, which moves
+  the game on.
+
+Each window keeps its object in a property (`SetPropA`), named by an
+atom from `GlobalAddAtomA`. The procedure reads it back with `GetPropA`
+on each message.
+
+Windows gives each thread a message queue of its own. The frame's
+messages go to the main thread, and the stage's to the second, which
+shares the main thread's input (`GetWindowThreadProcessId`,
+`AttachThreadInput`). A host that gave both threads one queue would let
+the main thread take the stage's `WM_PAINT`. That is what went wrong in
+the first runs.
+
+### Finding the CD and the files
+
+- **The CD.** The program lists the drives (`GetLogicalDriveStringsA`,
+  `GetDriveTypeA`, `GetVolumeInformationA`). It compares each drive's
+  label with string 475, `JINX`, by `lstrcmpiA` at 0x42abcc, so a CD
+  must have that label, as a run's calls show *(confirmed)*.
+- **The search.** Each resource file is looked for in a list of folders,
+  the install's first, then the CD's (0x421e80). A file is found if
+  `GetFileAttributesA` says it is there and isn't a folder (0x429a60).
+- **The order.** The program opens `Mummy.MMS`, `Mummy.MMP`, `Hd.mmp`,
+  `Mummy.MMA`, `Hd.mma` and `Mummy.MMF` in turn. Then it looks for each
+  of the films' files, `Mummy_01.MMF` and on (0x421b98).
+- **A missing file is fatal.** For one that isn't there, the program
+  reports error 0x1a, "Cannot find film resource file '%s'", and stops.
+  The error routine at 0x404860 records the error and always returns 0,
+  so there is no retry: in a run, the program shows a message box and
+  exits with code 1 *(confirmed)*.
+
+### The resource files' time stamps
+
+A resource file is accepted only if it was made for this program. The
+check is at 0x4241c0, called from 0x417e61:
+
+- It makes a key from the file's kind and the number at the header's
+  0x18, as `MM_TIMESTAMP_<kind>_<number in 4 hex digits>`.
+- It looks the key up in a table at 0x4a5848.
+- If the key is there, one of the header's two values at 0x1a and 0x1e
+  must equal the table's. Otherwise the error is "Bad time stamp for
+  ... resource file" (base + 5).
+
+The table, which every file of the CD and the install matches:
+
+| Key | Value | File |
+|---|---|---|
+| `MM_TIMESTAMP_MMP_0000` | 0x2e24a214 | `Mummy.MMP` |
+| `MM_TIMESTAMP_MMP_2710` | 0x2e0f2ac1 | `HD.MMP` |
+| `MM_TIMESTAMP_MMA_0000` | 0x2e1ce8ac | `Mummy.MMA` |
+| `MM_TIMESTAMP_MMA_2710` | 0x2e0e96a8 | `HD.MMA` (its second value) |
+| `MM_TIMESTAMP_MMF_0000` | 0x2e170bfb | `Mummy_HD.MMF` |
+| `MM_TIMESTAMP_MMF_03E8` | 0x2e16da43 | `Mummy_01.MMF`, numbered from 1000 |
+| `MM_TIMESTAMP_MMF_07D0` | 0x2e24b282 | `Mummy_02.MMF` |
+| `MM_TIMESTAMP_MMF_0BB8` | 0x2e1705e1 | `Mummy.MMF` |
+| `MM_TIMESTAMP_MMS_0000` | 0xae24fdb6 | `Mummy.mms` (its second value) |
+
+So the game has a fourth film file, `Mummy_01.MMF`, with the films
+numbered 1000 and up. The copy of the CD these pages were written from
+lacks it (see [game-files.md](game-files.md)).
+
+### Starting up
+
+The application object keeps a start-up state at +0x38. It is set to 1
+when the object is made (0x41f5f4). The handler at 0x4203c0 moves it to
+2, and the idle handler does nothing until it moves on. It moves to 3
+only in the stage's `WM_PAINT` handler, after `EndPaint` (0x420a2a). So
+the game waits for its first paint, which Windows sends when a window is
+first shown.
+
+After that, the program:
+
+- asks for 640 by 480 at 32 bits a pixel, full screen
+  (`ChangeDisplaySettingsA` with `CDS_FULLSCREEN`, from 0x428930), as
+  a run shows *(confirmed)*;
+- draws into an off-screen DIB section, then onto the stage;
+- registers `MCIWnd`'s window class, for the publishers' and developer's
+  logos, which are AVI films. `TLClogo.AVI` and `IBSlogo.avi` are
+  Microsoft Video 1 (`CRAM`) and `WBlogo.AVI` is Cinepak, all 640 by 480,
+  by their headers *(confirmed)*.
+
+## In Reluva
+
+`scoobydoo::GameProcess` sets the process up:
+
+- the game's folder as drive C:, with the program in its root, and what
+  it writes kept in a save folder of its own;
+- the import's `cd/` as drive D:, a CD-ROM labelled `JINX`;
+- threads on host threads of their own (`useHostThreads`), each with its
+  own message queue;
+- a window painted when it is first shown (`paintOnShow`);
+- DirectSound.
+
+`reluva-tool scoobydoo run <game folder>` runs it. It lists what nothing
+stands in for yet and reports the program's message boxes. `-files` lists
+the files opened, `-log` the stand-ins called, and `-shots <folder>`
+saves the frames drawn on the window. When the run fails, it says where,
+which stand-ins were called last, and what each thread is doing.
+
+With a test copy of the CD that has an empty `Mummy_01.MMF` (one made with
+no films and the program's own time stamp), the run gets through start-up
+and draws its first frame, cleared to black. It then stops at
+`MCIWndRegisterClass`, the one function of the program's imports that
+nothing stands in for yet. With the CD as it is, it stops sooner, at the
+missing film file.
+
+## Sources and checks
+
+- **Where the facts come from:** `Scooby.exe`'s code at the addresses
+  given, read with `reluva-tool pe-disasm`, and runs of it with
+  `reluva-tool scoobydoo run`, watching calls and stores.
+- **How it was checked:** each step in a run. The time stamp table was
+  checked against the headers of all eight resource files.
+
+## Open questions
+
+- What `Mummy_01.MMF` holds, and where it was: on this CD before it was
+  copied, or on a second disc.

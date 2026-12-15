@@ -41,10 +41,17 @@ string 16248 on:
 | 19248 | `Mummy.MMQ` |
 | 22248 to 22251 | `Mummy.MMF`, `Mummy_01.MMF`, `Mummy_02.MMF`, `Mummy_HD.MMF` |
 
-`Mummy.MMQ` and `Mummy_01.MMF` aren't on the CD. String 475 is `JINX`,
-which looks like the CD's volume name, for finding the CD *(guessed)*.
-String 501 refuses a display of 256 colours or fewer: the game wants
-16-bit colour or more.
+`Mummy.MMQ` and `Mummy_01.MMF` aren't on the copy of the CD these pages
+were written from. The program can't start without `Mummy_01.MMF`: it
+looks for it on each drive, stops if it isn't there, and checks a time
+stamp of its own for it, as for the other files. So the copy is missing
+a file the game has ([running.md](running.md#the-resource-files-time-stamps)).
+The program doesn't look for `Mummy.MMQ` as it starts, in a run
+*(confirmed)*. String 475, `JINX`, is the CD's volume name: the program finds its
+CD by comparing each drive's label with it
+([running.md](running.md#finding-the-cd-and-the-files)). String 501
+refuses a display of 256 colours or fewer: the game wants 16-bit colour
+or more.
 
 ### Telling a release apart
 
@@ -85,7 +92,7 @@ it's named after the game's working title, Mummy.
 
 ## Open questions
 
-- Is `JINX` the CD's volume name, and does the program check it? Run the
-  program, or read the CD's image.
+- Where `Mummy_01.MMF` is in a complete release: on this CD, or on a
+  disc of its own.
 - Which other releases exist (The Learning Company's US CD), and are
   their files the same?

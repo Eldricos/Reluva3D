@@ -29,6 +29,10 @@ Not yet.
 ### What the automated checks don't cover
 
 <!-- What only a person playing can check. -->
+Running the game's own program. With an import of a complete CD,
+`reluva-tool scoobydoo run <game folder> -shots <folder>` says how far it
+gets and saves the frames it draws
+([systems/running.md](systems/running.md)).
 
 ## A playthrough by hand
 

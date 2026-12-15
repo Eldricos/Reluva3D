@@ -32,10 +32,12 @@ Each phase ends with something that runs, is tested and is committed.
    scoobydoo` commands list, extract and dump them. A `reluva-viewer`
    page shows pictures, plays sounds and films, and browses the scripts'
    objects.
-4. **A hosted spike, with a gate:** `Scooby.exe` runs in the x86
-   interpreter, and a run command of the engine's tools says how far
-   it gets. The Windows stand-ins it lacks are added to the shared code.
-   Gate: the title screen drawn at the game's own speed.
+4. **A hosted spike, with a gate** (in progress: through start-up to its
+   first frame, [systems/running.md](systems/running.md)): `Scooby.exe`
+   runs in the x86 interpreter, and `reluva-tool scoobydoo run` says how
+   far it gets. The Windows stand-ins it lacks are added to the shared
+   code. Gate: the title screen drawn at the game's own speed. It needs
+   a complete copy of the CD, with `Mummy_01.MMF`.
 5. **Pictures, sound, movies and input:** GDI and `DrawDib` frames shown
    by the `System`, with palettes. The game's cursor through
    `System::setMouseCursor`. DirectSound on the mixer. `MCIWnd`'s AVI
@@ -56,4 +58,5 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | Run the game's own code in the x86 interpreter, as LEGO Island and Ultimate Yahtzee do, after a gate (phase 4) | The game is 2D, drawn with GDI and `DrawDib`, and needs few stand-ins: those it lacks are shared code, written from Microsoft's published documentation. Rewriting the framework natively would take far longer, and hosting plays as the original does by construction. The readers of phase 3 are needed either way and keep a native engine possible |
 | December 2026 | The formats worked out from the game's files and `Scooby.exe` alone | No public write-up of MMFW's files was found. Anything published later is read only as a reference, each fact checked against the files ([CONTRIBUTING.md](../../../../../CONTRIBUTING.md)) |
 | December 2026 | An import keeps the game's files at the top of its folder, and the CD root's in `cd/` | The game reads both its install and its CD, which the hosted program needs as two places, the CD a drive of its own. One folder with both would hide which file the game took from where |
+| December 2026 | The game's folder is drive C:, with the program at its root, and the CD drive D: | The program asks for no folder of its own: it finds its files by searching the drives, and its CD by its label. Drives (`addDrive`) give it folders, labels and writes kept apart, as Jedi Knight's and Ultimate Yahtzee's hosts have |
 | December 2026 | The CD's DirectX, QuickTime and Acrobat setups, `Smackw32.dll`, `BINKW32.DLL`, `Play.exe` and the installer aren't imported or run | `Scooby.exe` doesn't use them ([research/files.md](research/files.md)). Reluva stands in for DirectX itself, and the launcher replaces the autorun menu |
