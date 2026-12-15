@@ -2115,16 +2115,25 @@ void MissionView::fight(double seconds) {
             if (w.ready > 0 || !_vitals[i].systems[Combat::kWeapons].working() || _cloaked[i] || active(e.weaponsOff) ||
                 active(e.frozen) || disabled(i))
                 continue;
-            // Each from its hardpoint, in range from there to the target's
-            // middle *(inferred)*: the original's starbase's eight hits on
-            // Federation 2's last Son'a landed one by one over a second as
-            // it came on, the first as if fired 400 from the nearest, and
-            // its turret didn't fire at it 310 away.
+            // Each from its hardpoint nearest the target, in range from
+            // there to the target's middle *(inferred)*: the original's
+            // starbase's eight hits on Federation 2's last Son'a landed one
+            // by one over a second as it came on, and its turret didn't fire
+            // at it 310 away; Assimilation's Locutus, 300 from a Romulan
+            // cruiser's middle, fought back.
             gfx::Vec3 muzzle = from;
-            if (!w.hardpoint.empty())
-                if (const std::optional<gfx::Vec3> hp = _scene.nodeAt(i, w.hardpoint))
-                    muzzle = *hp;
-            if (std::hypot(to[0] - muzzle[0], to[1] - muzzle[1], to[2] - muzzle[2]) > w.range)
+            float off = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+            bool first = true;
+            for (const std::string &node : w.hardpoints)
+                if (const std::optional<gfx::Vec3> hp = _scene.nodeAt(i, node)) {
+                    const float d = std::hypot(to[0] - (*hp)[0], to[1] - (*hp)[1], to[2] - (*hp)[2]);
+                    if (first || d < off) {
+                        muzzle = *hp;
+                        off = d;
+                        first = false;
+                    }
+                }
+            if (off > w.range)
                 continue;
             // A roll from a little generator of our own, the same each game.
             _roll = _roll * 1664525u + 1013904223u;

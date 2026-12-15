@@ -246,7 +246,12 @@ about ten units.
   target's middle, 400, the shot flying from the hardpoint at 300 and
   landing where it reaches the target's box: the first at about
   596.12. The cruiser's first hit fits 300 from its middle, and the
-  turret (reach 300) didn't fire at the ship stopped 310 away.
+  turret (reach 300) didn't fire at the ship stopped 310 away. Of a
+  weapon's hardpoints, it's the one nearest the target that fires
+  *(inferred)*: from the first one listed, Assimilation's Locutus, 300
+  from a Romulan cruiser's middle and stopped as in its reach, never
+  fired from its far side, and the wave the program's Borg beat at 940
+  killed it.
 - **Letting go** *(inferred)*: the alert takes a target by the distance
   between the two units' edges, within reach less 25 (0x42e591), so a
   unit that can't move lets one go by the same measure, once it's past
