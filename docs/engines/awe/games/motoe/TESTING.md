@@ -215,6 +215,7 @@ wrong, and if possible compare with the same moment of a recording.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 15 December 2026 | English 1.0 (a full install) | Linux | The game-files test after the work on Evil Under the Sun, every step passed and its records made again: the files read (the record differs from the one before by the install alone, the tools of that time giving the new one here too); the scripts, whose list of verbs the runner knows and nothing here uses gained Evil Under the Sun's; a new route searched, 1,078 actions in about 15 minutes, and played the four ways; the route searched before played the four ways too |
 | 16 November 2026 | English 1.0 (two CDs) | Linux | The import from the CDs (`import` step): all 7,875 files the same as the installed game's and as `unshield x` gives, in about 10 s; the game's steps again (release, files, scripts, route) passed |
 | 6 November 2026 | English 1.0 | Linux | The game-files test, every step passed and its records made ([above](#the-game-files-test-with-your-own-copy-of-the-game)): the files read, the scripts' 9,797 commands, the route searched twice (the same route both times) and played the four ways |
 | 6 November 2026 | English 1.0 | Linux | The movies by Reluva's one Bink decoder against the game's `binkw32.dll`, all 87 files (`awe bink-check`, [systems/movies.md](systems/movies.md)); the path-finder against the game's code, every scene with a walk grid (`awe path-check -all`) |
