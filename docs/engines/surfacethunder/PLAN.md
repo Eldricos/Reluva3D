@@ -1,0 +1,53 @@
+# Battleship: Surface Thunder: plan
+
+## Goal
+
+The English retail release (1.0, August 2000) played from its own files,
+as the original plays: the intro, the menus and options, Classic
+Battleship against the computer and over the network, and Arcade
+Battleship's officers and missions, with the CD's music and movies.
+
+## Phases
+
+Each phase ends with something that runs, is tested and is committed.
+
+1. **The engine's start** (done): the template, these pages, the plan.
+2. **Detection and import** (next): `kVariants` for the 1.0 release,
+   keyed on `Battleship2.exe` and `Data.mgf`, a fallback for other
+   releases by their files' names, and *Import Game...* from the CD or an
+   install into one folder, with the CD's `RESOURCE` archives beside the
+   game, so it runs with no CD. The CD's setup is an InstallShield 5
+   cabinet, which the shared reader
+   ([installshield.md](../../common/installshield.md)) is to learn.
+3. **Readers and the data viewer**: the `MGFs` archives every data file
+   is kept in, `reluva-tool` commands to list and take them apart, pages
+   in `formats/` for each kind of file as it's worked out, and viewer
+   pages for its pictures, sounds, music, text and movies.
+4. **A hosted spike** (the gate): `Battleship2.exe` and the game's own
+   `binkw32.dll` run in the x86 interpreter, in the game's own software
+   render mode, which needs DirectDraw but not Direct3D. The gate: the
+   intro and the main menu, drawn and answering the mouse, at the game's
+   own speed.
+5. **Classic Battleship**: setup, deploying ships, firing, the computer
+   opponent, saving (F6) and loading; the engine test's record follows
+   it.
+6. **DirectX 6's Direct3D** (shared code): `IDirect3D3`,
+   `IDirect3DDevice3`, `IDirect3DViewport3` and `IDirect3DTexture2`,
+   written from Microsoft's DirectX 6 documentation, on the Direct3D 7
+   device Reluva has ([directx.md](../../common/x86/directx.md)); then
+   the game in its default hardware mode.
+7. **Arcade Battleship**: officers, mission select, the missions, the
+   music, the keyboard and gamepad controls.
+8. **Network play**: Classic over TCP/IP, its lobby and chat, through
+   the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md)).
+9. **The game-files test** and a playthrough checklist in
+   [TESTING.md](TESTING.md).
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| December 2026 | An engine for this one game, `surfacethunder` | Meyer/Glass's engine isn't known to have run another game; if one is found, the engine moves to the family layout ([DOCUMENTATION_STANDARD.md](../../DOCUMENTATION_STANDARD.md#engines-for-a-family-of-games-and-for-one)). `battleship` is avoided: Hasbro's 1996 *Battleship* is a different game |
+| December 2026 | Run the game's own code in the x86 interpreter, with Windows and DirectX stood in for, as LEGO Island and NFS III are; a gate after the spike (phase 4) | `Battleship2.exe` is one small program (456 KB of code, a static C runtime, no MFC or other middleware but Bink) whose real-time 3D arcade mode, physics and compiled AI scripts would take years to rewrite from our own reverse engineering; hosting it plays as the original by construction. Most of what it calls is stood in for already |
+| December 2026 | The spike runs the game's own software renderer first | It needs only DirectDraw 4, which Reluva has; DirectX 6's Direct3D, which it hasn't, can come once the rest runs |
+| December 2026 | The CD's DirectX redistributable, `AUTOLOAD.EXE`, `EREG.EXE` and the setup program aren't run | Reluva stands in for DirectX itself, and imports the game's files without running setup |
