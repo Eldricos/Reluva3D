@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Indeo 5 video (video/indeo5.h), and an Indeo AVI read through
-// avi::Decoder as the movie player does.
+// Indeo 5 video (video/indeo5.h), an Indeo AVI read through avi::Decoder
+// as the movie player does, and a hosted program's codec (MSVFW32).
 //
 //   reluva-tests common.unit.indeo
 
 #include "common/stream.h"
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/win32.h"
 #include "video/avi.h"
 #include "video/indeo5.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -219,7 +222,71 @@ static void testVideo() {
     CHECK(!damaged.load(std::make_unique<MemoryReadStream>(a)));
 }
 
+// The same frame through MSVFW32's stand-ins, as a hosted program asks a
+// codec for it: located, then decompressed whole into 16-bit 565, and a
+// part of it doubled into 24-bit RGB.
+static void testVideoCodec() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.standIn("MSVFW32.dll", name), args, r));
+        return r;
+    };
+    const auto header = [&](int width, int height, int bits, uint32_t compression, uint32_t size) {
+        const uint32_t at = process.memory().alloc(52);
+        std::memset(cpu.memory().data() + at, 0, 52);
+        cpu.write32(at, 40);
+        cpu.write32(at + 4, uint32_t(width));
+        cpu.write32(at + 8, uint32_t(height));
+        cpu.write16(at + 12, 1);
+        cpu.write16(at + 14, uint16_t(bits));
+        cpu.write32(at + 16, compression);
+        cpu.write32(at + 20, size);
+        cpu.write32(at + 40, 0xf800), cpu.write32(at + 44, 0x07e0), cpu.write32(at + 48, 0x001f);
+        return at;
+    };
+    const std::vector<uint8_t> key = indeo5GreyFrame(0);
+    const uint32_t data = process.memory().alloc(uint32_t(key.size()));
+    std::memcpy(cpu.memory().data() + data, key.data(), key.size());
+    const uint32_t vidc = avi::fourcc("vidc");
+    const uint32_t in = header(16, 16, 24, avi::fourcc("IV50"), uint32_t(key.size()));
+    const uint32_t rgb565 = header(16, 16, 16, 3, 512);
+    CHECK(call("ICLocate", {vidc, 0, header(16, 16, 24, avi::fourcc("cvid"), 0), 0, 2}) == 0); // no Cinepak
+    CHECK(call("ICLocate", {vidc, 0, in, header(16, 16, 8, 0, 256), 2}) == 0);                 // nor 8 bits
+    const uint32_t codec = call("ICLocate", {vidc, 0, in, rgb565, 2});
+    CHECK(codec != 0);
+    CHECK(call("ICSendMessage", {codec, 0x400c, in, rgb565}) == 0); // ICM_DECOMPRESS_BEGIN
+    const uint32_t pixels = process.memory().alloc(512);
+    const uint32_t frame = process.memory().alloc(24);
+    cpu.write32(frame, 0), cpu.write32(frame + 4, in), cpu.write32(frame + 8, data);
+    cpu.write32(frame + 12, rgb565), cpu.write32(frame + 16, pixels), cpu.write32(frame + 20, 0);
+    CHECK(call("ICSendMessage", {codec, 0x400d, frame, 24}) == 0); // ICM_DECOMPRESS
+    CHECK(cpu.read16(pixels) == ((130 >> 3) << 11 | (130 >> 2) << 5 | 130 >> 3));
+    CHECK(cpu.read16(pixels + 510) == cpu.read16(pixels));
+    // ICDECOMPRESSEX: the top left 8 by 8 into a 16 by 16 area of a 32 by
+    // 32 picture at (8, 8), bottom up.
+    const uint32_t rgb24 = header(32, 32, 24, 0, 32 * 32 * 3);
+    const uint32_t big = process.memory().alloc(32 * 32 * 3);
+    std::memset(cpu.memory().data() + big, 0xee, 32 * 32 * 3);
+    const uint32_t ex = process.memory().alloc(52);
+    const std::array<uint32_t, 13> fields{0, in, data, rgb24, big, 8, 8, 16, 16, 0, 0, 8, 8};
+    for (uint32_t i = 0; i < fields.size(); ++i)
+        cpu.write32(ex + i * 4, fields[i]);
+    CHECK(call("ICSendMessage", {codec, 0x403c, ex, 52}) == 0); // ICM_DECOMPRESSEX_QUERY
+    CHECK(call("ICSendMessage", {codec, 0x403e, ex, 52}) == 0); // ICM_DECOMPRESSEX
+    const auto at = [&](int x, int y) { return cpu.read8(big + uint32_t((31 - y) * 32 * 3 + x * 3)); };
+    CHECK(at(8, 8) == 130 && at(23, 23) == 130 && at(7, 8) == 0xee && at(24, 8) == 0xee && at(8, 24) == 0xee);
+    CHECK(call("ICSendMessage", {codec, 0x5001, 0, 0}) == 0);           // Indeo's own options: taken
+    CHECK(call("ICSendMessage", {codec, 0x4005, 0, 0}) == 0xffffffffu); // ICM_GETINFO: not here
+    cpu.write8(data, uint8_t(key[0] ^ 1));
+    CHECK(call("ICSendMessage", {codec, 0x400d, frame, 24}) != 0); // damaged
+    CHECK(call("ICClose", {codec}) == 0);
+    CHECK(call("ICSendMessage", {codec, 0x400d, frame, 24}) != 0);
+}
+
 static const test::Suite kSuite("common.unit.indeo",
                                 {
                                     {"indeo 5 and avi", [](const std::filesystem::path &) { testVideo(); }},
+                                    {"video codec stand-ins", [](const std::filesystem::path &) { testVideoCodec(); }},
                                 });

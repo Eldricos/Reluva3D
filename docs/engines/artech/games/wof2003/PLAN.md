@@ -35,19 +35,22 @@ Each phase ends with something that runs, is tested and is committed.
    framed ([formats/sequences.md](formats/sequences.md)), and Vanna's
    GSM 6.10 voice not decoded: both are for Phases 4 and 5, where the
    program reads them itself.
-4. **A hosted spike** (next): `Wheel3.exe` run in the x86 interpreter, a
-   `run` command of `reluva-tool artech` saying how far it gets and what it calls
-   that isn't stood in for. The gate: its intro movies and first menu
-   drawn, at a usable speed.
-5. **Windows and DirectX stood in for:** the about 40 functions it
-   imports that the shared stand-ins don't have yet
-   ([first-survey.md](research/first-survey.md#the-program)): video
-   codecs (`ICLocate`, `ICSendMessage`) on Reluva's Indeo 5 decoder,
-   audio codecs (`acmStream*`) on a GSM 6.10 decoder written from the
-   published ETSI standard, `mmio` files, regions and fonts in GDI, INI
-   files; DirectDraw at 800 × 600 in 16-bit colour, DirectSound,
-   DirectInput; the CD's check passed. Each in the shared code
-   (`src/emulation/x86/`, `src/audio/`), with its page in
+4. **A hosted spike** (done): `Wheel3.exe` run in the x86 interpreter,
+   and `reluva-tool artech run` saying how far it gets, the frames it
+   draws and the first function it calls that isn't stood in for
+   ([systems/hosting.md](systems/hosting.md)). The gate is passed: the
+   copyright screen, both intro movies and the main menu drawn, at the
+   game's own speed. Getting there took most of Phase 5's stand-ins:
+   INI files, GDI's regions and fonts, `mmio`, Video for Windows' codecs
+   on Reluva's Indeo 5 decoder, DirectX 6's Direct3D, a DirectDraw
+   clipper's clip list, and the CD's check passed; and `PulseEvent` made
+   to hold with three threads.
+5. **Windows and DirectX stood in for** (next): what the rest of the
+   game calls, found as `run` goes further into it; the audio codecs
+   (`acmStream*`, now answering that there's none) on a GSM 6.10 decoder
+   written from the published ETSI standard, for Vanna's voice; the
+   fonts its installer would have put in Windows' folder. Each in the
+   shared code (`src/emulation/x86/`, `src/audio/`), with its page in
    [docs/common/](../../../../README.md#shared-common).
 6. **Playing it:** the engine plays the game, its program on a thread of
    its own, its frames shown, input passed on, its sound on the mixer;
@@ -61,7 +64,9 @@ Each phase ends with something that runs, is tested and is committed.
 | Date | Decision | Why |
 |---|---|---|
 | December 2026 | An engine for a family of games, `artech`, with the game `wof2003` in `games/` | The data files and the program's own names (`LE_DATA_*`, `LI_FONTS_*`, `C:\Work\Wheel3\code\Pc3d\`) show a library of Artech's own, not one made for this game, which their other games of the time may share *(guessed)* |
-| December 2026 | Run the game's own `Wheel3.exe` in the x86 interpreter, with Windows and DirectX stood in for, as LEGO Island and Ultimate Yahtzee are; a gate after the spike (Phase 4) | It's a 565 KB program drawing in 2D through DirectDraw, calling nothing that the shared stand-ins can't be made to do. Hosting it plays as the original by construction; rewriting its rules and its sequences from our own reverse engineering would take far longer and could only come close |
+| December 2026 | Run the game's own `Wheel3.exe` in the x86 interpreter, with Windows and DirectX stood in for, as LEGO Island and Ultimate Yahtzee are; a gate after the spike (Phase 4) | It's a 565 KB program drawing through DirectDraw (and Direct3D 3, reached from it), calling nothing that the shared stand-ins can't be made to do. Hosting it plays as the original by construction; rewriting its rules and its sequences from our own reverse engineering would take far longer and could only come close |
+| December 2026 | Direct3D 3 (DirectX 6) stood in for as Direct3D 7's device, as DirectX 5's is, with its own methods beside | The program draws through `IDirect3DDevice3`, which the survey didn't see: it asks `IDirectDraw4` for `IDirect3D3` ([systems/hosting.md](systems/hosting.md)). DirectX 6's device takes the same arguments as DirectX 7's for most of its methods, so one device serves both |
+| December 2026 | Until Phase 5's GSM decoder, `acmStreamOpen` answers that no codec converts the format | The game goes on without the voice, as it would on Windows without the codec, and the spike reaches the menu |
 | December 2026 | The CD's `Ir50_32.dll` (Indeo 5), `Iac25_32.ax` (Indeo audio), DirectX installer and `INF1.exe` (Infogrames' product registration) aren't run | Reluva has its own Indeo 5 decoder, stands in for DirectX itself, and the registration isn't part of the game |
 | December 2026 | An import takes the CD's movies too, into the game's folder | The game's setup leaves them on the CD, so an install can't play them without it; 604 MB is small for a disk today, and the game then runs with no CD. `INF1.exe` is left out |
 | December 2026 | Open-source tools for InstallShield's cabinets or Indeo may be read as descriptions of the formats, never copied, and every fact is checked against these files | CONTRIBUTING.md: every line is Reluva's own |

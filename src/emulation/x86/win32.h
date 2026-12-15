@@ -747,6 +747,10 @@ private:
     uint64_t _startMs = 0;
     void addStandIns();
     void addFileStandIns();
+    void addProfileStandIns();
+    void addRegionStandIns();
+    void addMmioStandIns();
+    void addVideoCodecStandIns();
     void addSystemStandIns();
     void addResourceStandIns();
     uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
@@ -805,6 +809,9 @@ private:
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
     // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
+    // CreateRectRgn's and the rest: rectangles (left, top, right, bottom)
+    // that don't overlap, in bands from the top, each band's from the left.
+    std::map<uint32_t, std::vector<std::array<int32_t, 4>>> _regions;
     // A bitmap of 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
     GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,
                                std::vector<uint32_t> colors, uint32_t memory = 0);

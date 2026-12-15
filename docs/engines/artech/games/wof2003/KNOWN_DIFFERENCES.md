@@ -18,7 +18,11 @@ None yet.
 
 ## Not yet as the original
 
-None yet.
+- **No voice for Vanna:** her GSM 6.10 sounds need the audio codecs,
+  which the emulator answers it hasn't yet, so the game goes on without
+  them ([hosting.md](systems/hosting.md#in-reluva)).
+- **Text in Reluva's font:** the fonts the game asks for aren't read;
+  what it draws through GDI is in Reluva's built-in font.
 
 ## Additions outside the game
 

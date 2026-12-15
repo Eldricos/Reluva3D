@@ -357,6 +357,13 @@ public:
     ///@}
     /** IDirect3DDevice2's own methods (d3d5.cpp); nothing for those it shares with IDirect3DDevice7. */
     std::optional<uint32_t> invoke2(std::string_view method, Cpu &c) const;
+    /** IDirect3DDevice3's own methods (d3d5.cpp), likewise. */
+    std::optional<uint32_t> invoke3(std::string_view method, Cpu &c);
+    /** The IDirect3DViewport3 SetCurrentViewport chose; null for none. */
+    std::shared_ptr<ComObject> currentViewport;
+    // IDirect3DDevice3's light states, by D3DLIGHTSTATETYPE (1 to 8), as
+    // set: those DirectX 7 has as render states are kept there too.
+    std::array<uint32_t, 9> lightStates{};
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
 

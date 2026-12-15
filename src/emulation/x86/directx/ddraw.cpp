@@ -6,7 +6,7 @@
 // Display Driver") with 3D, the modes DirectX::modes lists, and
 // DirectX::videoMemory of video memory.
 
-#include "emulation/x86/directx/internal.h"
+#include "emulation/x86/directx/device.h"
 
 #include <algorithm>
 #include <cstring>
@@ -53,8 +53,8 @@ int log2Size(int n) {
 
 const ComInterface *DirectDraw::query(const std::string &iid) {
     Interfaces &i = s->interfaces;
-    for (ComInterface *f :
-         {&i.directDraw7, &i.directDraw4, &i.directDraw2, &i.directDraw, &i.direct3d7, &i.direct3d2, &i.direct3d})
+    for (ComInterface *f : {&i.directDraw7, &i.directDraw4, &i.directDraw2, &i.directDraw, &i.direct3d7, &i.direct3d3,
+                            &i.direct3d2, &i.direct3d})
         if (iid == f->iid)
             return f;
     return nullptr;
@@ -204,7 +204,28 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface) {
 std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index, Cpu &c) {
     if (&iface == &s->interfaces.direct3d7)
         return invoke3d(iface, index, c);
-    if (&iface == &s->interfaces.direct3d || &iface == &s->interfaces.direct3d2)
+    // IDirect3D3's devices, vertex buffers and Z buffer formats are
+    // IDirect3D7's, which take the same first arguments; what's made is
+    // handed out as DirectX 6's interface.
+    if (&iface == &s->interfaces.direct3d3) {
+        const std::string_view m = iface.methods[size_t(index)].name;
+        if (m == "CreateDevice" || m == "CreateVertexBuffer" || m == "EnumZBufferFormats" ||
+            m == "EvictManagedTextures") {
+            const auto &seven = s->interfaces.direct3d7.methods;
+            const auto same = std::find_if(seven.begin(), seven.end(), [m](const auto &f) { return f.name == m; });
+            const std::optional<uint32_t> result = invoke3d(s->interfaces.direct3d7, int(same - seven.begin()), c);
+            const uint32_t out = m == "CreateDevice" ? c.arg(3) : c.arg(2);
+            if (result == kDDOk && m == "CreateDevice") {
+                if (auto device = s->com.shared<Device>(c.read32(out)))
+                    c.write32(out, s->com.pointer(device, s->interfaces.device3));
+            } else if (result == kDDOk && m == "CreateVertexBuffer") {
+                if (auto buffer = s->com.shared<VertexBuffer>(c.read32(out)))
+                    c.write32(out, s->com.pointer(buffer, s->interfaces.vertexBuffer));
+            }
+            return result;
+        }
+    }
+    if (&iface == &s->interfaces.direct3d || &iface == &s->interfaces.direct3d2 || &iface == &s->interfaces.direct3d3)
         return invoke3d5(iface, index, c);
     s->finishDraws(); // seldom called, and some change the surfaces (the mode, restoring them)
     const std::string_view m = iface.methods[size_t(index)].name;
@@ -359,11 +380,12 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
     };
     dx::Interfaces &i = s->interfaces;
     for (ComInterface *f :
-         {&i.directDraw, &i.directDraw2, &i.directDraw4,  &i.directDraw7,   &i.surface,  &i.surface2,
-          &i.surface3,   &i.surface4,    &i.surface7,     &i.palette,       &i.clipper,  &i.gammaControl,
-          &i.direct3d,   &i.direct3d2,   &i.device1,      &i.executeBuffer, &i.viewport, &i.viewport2,
-          &i.material,   &i.material2,   &i.light,        &i.texture,       &i.texture2, &i.direct3d7,
-          &i.device2,    &i.device7,     &i.vertexBuffer7})
+         {&i.directDraw, &i.directDraw2, &i.directDraw4, &i.directDraw7,   &i.surface,       &i.surface2,
+          &i.surface3,   &i.surface4,    &i.surface7,    &i.palette,       &i.clipper,       &i.gammaControl,
+          &i.direct3d,   &i.direct3d2,   &i.direct3d3,   &i.device1,       &i.executeBuffer, &i.viewport,
+          &i.viewport2,  &i.material,    &i.material2,   &i.light,         &i.texture,       &i.texture2,
+          &i.direct3d7,  &i.device2,     &i.device7,     &i.vertexBuffer7, &i.device3,       &i.viewport3,
+          &i.material3,  &i.vertexBuffer})
         s->com.define(*f);
     const char *dll = "DDRAW.dll";
     Cpu &c = process.cpu();
@@ -405,6 +427,16 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
         if (ComHost::guid(c, c.arg(2)) != dx::kIidDirectDraw7)
             return dx::kDDErrInvalidParams;
         c.write32(c.arg(1), s->com.pointer(create(c.arg(0)), s->interfaces.directDraw7));
+        return dx::kDDOk;
+    });
+    // DirectDrawCreateClipper(flags, out, outer): a clipper of no DirectDraw
+    // object, as IDirectDraw::CreateClipper's.
+    process.provideStdcall(dll, "DirectDrawCreateClipper", 3, [s](Cpu &c) {
+        if (!c.valid(c.arg(1), 4))
+            return dx::kDDErrInvalidParams;
+        auto clipper = std::make_shared<dx::Clipper>();
+        clipper->s = s;
+        c.write32(c.arg(1), s->com.pointer(clipper, s->interfaces.clipper));
         return dx::kDDOk;
     });
     // The one adapter, as the primary display (no GUID).

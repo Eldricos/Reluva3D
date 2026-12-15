@@ -73,7 +73,10 @@ What it imports (200 functions), from its import table:
 | DDRAW | `DirectDrawCreate`, `DirectDrawCreateClipper`, `DirectDrawEnumerateExA` |
 | DINPUT | `DirectInputCreateA` |
 
-No Direct3D, no ADVAPI32 (so no registry). Of the 200, these aren't
+No Direct3D is imported, though the program reaches DirectX 6's
+`IDirect3D3` through DirectDraw, as running it showed
+([hosting.md](../systems/hosting.md#what-it-uses-of-windows)); no
+ADVAPI32 (so no registry). Of the 200, these aren't
 stood in for in `src/emulation/x86/` yet (December 2026):
 
 - KERNEL32: `GetUserDefaultLangID`, `LocalHandle`,

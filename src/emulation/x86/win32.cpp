@@ -690,6 +690,8 @@ void Win32Process::addStandIns() {
     };
     stdcall(k, "LocalAlloc", 2, allocMemory);
     stdcall(k, "LocalFree", 1, freeMemory);
+    // A block is its own handle, as GlobalHandle has it.
+    stdcall(k, "LocalHandle", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
     stdcall(k, "LocalReAlloc", 3, resizeMemory);
     stdcall(k, "GlobalAlloc", 2, allocMemory);
     stdcall(k, "GlobalFree", 1, freeMemory);
@@ -981,12 +983,16 @@ void Win32Process::addStandIns() {
         return 1u;
     });
     addFileStandIns();
+    addProfileStandIns();
     addSystemStandIns();
     addResourceStandIns();
     addDialogStandIns();
     addUserStandIns();
     addRegistryStandIns();
     addGdiStandIns();
+    addRegionStandIns();
+    addMmioStandIns();
+    addVideoCodecStandIns();
     addMidiStandIns();
 
     // Text: code page 1252, mapped to Unicode's first 256 characters (the

@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <chrono>
 #include <cstring>
 #include <ctime>
 
@@ -150,9 +151,22 @@ constexpr uint64_t kUnixEpochTicks = 116444736000000000ull;
 } // namespace
 
 void Win32Process::addSystemStandIns() {
+    // The AVI file library's start and end: nothing to set up, as no
+    // AVIFile function past these is stood in for.
+    stdcall("AVIFIL32.dll", "AVIFileInit", 0, [](Cpu &) { return 0u; });
+    stdcall("AVIFIL32.dll", "AVIFileExit", 0, [](Cpu &) { return 0u; });
+    // The audio compression manager with no codecs installed: a stream
+    // can't be opened (ACMERR_NOTPOSSIBLE), so a program goes without
+    // the sound it would have converted.
+    stdcall("MSACM32.dll", "acmStreamOpen", 8, [](Cpu &thread) {
+        if (thread.arg(0) && thread.valid(thread.arg(0), 4))
+            thread.write32(thread.arg(0), 0);
+        return 512u;
+    });
     const char *k = "KERNEL32.dll";
     constexpr uint32_t kEnglishUs = 0x0409;
     stdcall(k, "IsValidLocale", 2, [](Cpu &thread) { return thread.arg(0) == kEnglishUs ? 1u : 0u; });
+    stdcall(k, "GetUserDefaultLangID", 0, [](Cpu &) { return kEnglishUs; });
     const auto localeInfo = [this](Cpu &thread, bool wide) {
         const uint32_t type = thread.arg(1) & 0xffff;
         std::string_view value;
@@ -442,6 +456,16 @@ void Win32Process::addSystemStandIns() {
 #endif
         if (c.valid(c.arg(0), 16))
             writeSystemTime(c, c.arg(0), tm, 0);
+        return 0u;
+    });
+    stdcall(k, "GetSystemTimeAsFileTime", 1, [](Cpu &c) {
+        if (!c.valid(c.arg(0), 8))
+            return 0u;
+        const auto since = std::chrono::system_clock::now().time_since_epoch();
+        const uint64_t ticks =
+            kUnixEpochTicks + uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(since).count()) * 10;
+        c.write32(c.arg(0), uint32_t(ticks));
+        c.write32(c.arg(0) + 4, uint32_t(ticks >> 32));
         return 0u;
     });
     // GetTimeZoneInformation(TIME_ZONE_INFORMATION*): the bias (UTC less

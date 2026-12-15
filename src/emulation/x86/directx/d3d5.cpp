@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// IDirect3D and IDirect3D2, the Direct3D of DirectX 3 and 5, on the same
+// IDirect3D and IDirect3D2, the Direct3D of DirectX 3 and 5 (and IDirect3D3's
+// device list, DirectX 6's, which is theirs with a larger description), on the same
 // DirectDraw object as IDirect3D7, Direct3D 1's device, execute buffers,
 // viewports, materials, lights and textures, and IDirect3DDevice2's own
 // methods, as the DirectX 5 documentation describes them. Structure layouts, opcodes and states are
@@ -22,9 +23,9 @@ namespace {
 
 // DirectX 5's D3DDEVICEDESC; DirectX 3's is the first 172 bytes of it.
 constexpr uint32_t kDeviceDescSize = 204;
-// D3DFINDDEVICERESULT: its size, the device's GUID, its hardware and
-// software descriptions.
-constexpr uint32_t kFindResultSize = 4 + 16 + 2 * kDeviceDescSize;
+// DirectX 6's, IDirect3D3's: DirectX 5's and the texture, guard band,
+// stencil and blending limits after it, left 0 (none given).
+constexpr uint32_t kDeviceDesc6Size = 252;
 
 struct DeviceKind5 {
     const char *description;
@@ -40,9 +41,9 @@ const DeviceKind5 kLegacyDevices[] = {
 
 // A D3DDEVICEDESC filled in, or (a software device's hardware description)
 // only its size: a colour model of 0 is how programs tell the two apart.
-void writeLegacyDesc(Cpu &c, uint32_t p, bool filled, bool hardware) {
-    std::memset(c.memory().data() + p, 0, kDeviceDescSize);
-    c.write32(p, kDeviceDescSize);
+void writeLegacyDesc(Cpu &c, uint32_t p, bool filled, bool hardware, uint32_t size = kDeviceDescSize) {
+    std::memset(c.memory().data() + p, 0, size);
+    c.write32(p, size);
     if (!filled)
         return;
     c.write32(p + 4, 0x7ff); // every field below is valid
@@ -135,7 +136,7 @@ public:
     Material material;
     uint32_t handle = 0;
     const ComInterface *query(const std::string &iid) override {
-        for (const ComInterface *f : {&s->interfaces.material, &s->interfaces.material2})
+        for (const ComInterface *f : {&s->interfaces.material, &s->interfaces.material2, &s->interfaces.material3})
             if (iid == f->iid)
                 return f;
         return nullptr;
@@ -208,8 +209,8 @@ public:
     }
 };
 
-// An IDirect3DViewport or IDirect3DViewport2: the area drawn to, the
-// background a Clear fills it with.
+// An IDirect3DViewport, IDirect3DViewport2 or IDirect3DViewport3: the area
+// drawn to, the background a Clear fills it with.
 class LegacyViewport : public ComObject {
 public:
     DirectX::State *s = nullptr;
@@ -217,8 +218,11 @@ public:
     bool set = false;
     uint32_t background = 0; // a material handle
     LegacyDevice *device = nullptr;
+    // The IDirect3DDevice3 it was added to, which doesn't outlive it: a
+    // device holds the viewport it draws through (Device::currentViewport).
+    Device *device3 = nullptr;
     const ComInterface *query(const std::string &iid) override {
-        for (const ComInterface *f : {&s->interfaces.viewport2, &s->interfaces.viewport})
+        for (const ComInterface *f : {&s->interfaces.viewport3, &s->interfaces.viewport2, &s->interfaces.viewport})
             if (iid == f->iid)
                 return f;
         return nullptr;
@@ -336,6 +340,8 @@ std::optional<uint32_t> LegacyViewport::invoke(const ComInterface &iface, int in
             viewport.maxZ = 1;
         }
         set = true;
+        if (device3 && device3->currentViewport.get() == this)
+            device3->viewport = viewport;
         return kDDOk;
     }
     if (m == "GetViewport" || m == "GetViewport2") {
@@ -364,19 +370,30 @@ std::optional<uint32_t> LegacyViewport::invoke(const ComInterface &iface, int in
     // Clear(count, D3DRECTs, flags): D3DCLEAR_TARGET 1 to the background
     // material's diffuse colour, D3DCLEAR_ZBUFFER 2 to the far plane.
     if (m == "Clear") {
-        if (!device || !device->device)
+        if ((!device || !device->device) && !device3)
             return kDDErrInvalidParams;
         uint32_t color = 0;
         if (auto it = s->materialHandles.find(background); it != s->materialHandles.end())
             if (auto material = std::dynamic_pointer_cast<LegacyMaterial>(it->second.lock()))
                 color = argbOf(material->material.diffuse);
-        Device &d = *device->device;
+        Device &d = device3 ? *device3 : *device->device;
         if (set)
             d.viewport = viewport;
         d.clear(c.arg(1), c.arg(2), c.arg(3) & 3, color, 1.0f);
         return kDDOk;
     }
-    if (m == "Initialize" || m == "SetBackgroundDepth" || m == "AddLight" || m == "DeleteLight")
+    // Clear2(count, D3DRECTs, flags, colour, z, stencil): IDirect3DViewport3's,
+    // its colour given.
+    if (m == "Clear2") {
+        if (!device3)
+            return kDDErrInvalidParams;
+        if (set)
+            device3->viewport = viewport;
+        device3->clear(c.arg(1), c.arg(2), c.arg(3) & 3, c.arg(4), asFloat1(c.arg(5)));
+        return kDDOk;
+    }
+    if (m == "Initialize" || m == "SetBackgroundDepth" || m == "SetBackgroundDepth2" || m == "AddLight" ||
+        m == "DeleteLight")
         return kDDOk;
     return std::nullopt;
 }
@@ -796,21 +813,23 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
     const std::string_view m = iface.methods[size_t(index)].name;
     if (m == "Initialize")
         return kDDOk;
+    const bool third = &iface == &s->interfaces.direct3d3;
+    const uint32_t descSize = third ? kDeviceDesc6Size : kDeviceDescSize;
     // EnumDevices(callback(guid*, description, name, hardware desc*, software desc*, context), context)
     if (m == "EnumDevices") {
         const uint32_t callback = c.arg(1);
         const uint32_t context = c.arg(2);
-        const uint32_t guid = s->process.memory().alloc(16 + 2 * kDeviceDescSize + 256);
+        const uint32_t guid = s->process.memory().alloc(16 + 2 * descSize + 256);
         const uint32_t hal = guid + 16;
-        const uint32_t hel = hal + kDeviceDescSize;
+        const uint32_t hel = hal + descSize;
         const uint32_t description = hel + kDeviceDescSize;
         const uint32_t name = description + 128;
         for (const DeviceKind5 &k : kLegacyDevices) {
             if (k.hardware && emulationOnly)
                 continue;
             ComHost::writeGuid(c, guid, k.iid);
-            writeLegacyDesc(c, hal, k.hardware, true);
-            writeLegacyDesc(c, hel, true, false);
+            writeLegacyDesc(c, hal, k.hardware, true, descSize);
+            writeLegacyDesc(c, hel, true, false, descSize);
             c.writeString(description, k.description, 128);
             c.writeString(name, k.name, 128);
             uint32_t keepGoing = 0;
@@ -828,7 +847,7 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
     if (m == "FindDevice") {
         const uint32_t search = c.arg(1);
         const uint32_t result = c.arg(2);
-        if (!c.valid(search, 32) || !c.valid(result, kFindResultSize))
+        if (!c.valid(search, 32) || !c.valid(result, 4 + 16 + 2 * descSize))
             return kDDErrInvalidParams;
         const uint32_t flags = c.read32(search + 4);
         const bool hardware = c.read32(search + 8) != 0;
@@ -837,17 +856,17 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
             if ((k.hardware && emulationOnly) || ((flags & 0x2) && guid != k.iid) ||
                 ((flags & 0x4) && hardware != k.hardware))
                 continue;
-            c.write32(result, kFindResultSize);
+            c.write32(result, 4 + 16 + 2 * descSize);
             ComHost::writeGuid(c, result + 4, k.iid);
-            writeLegacyDesc(c, result + 20, k.hardware, true);
-            writeLegacyDesc(c, result + 20 + kDeviceDescSize, true, false);
+            writeLegacyDesc(c, result + 20, k.hardware, true, descSize);
+            writeLegacyDesc(c, result + 20 + descSize, true, false, descSize);
             return kDDOk;
         }
         return kDDErrNotFound;
     }
     // IDirect3D2::CreateDevice(class, render target, out): the device
     // IDirect3D7 makes, as IDirect3DDevice2.
-    if (m == "CreateDevice") {
+    if (m == "CreateDevice" && !third) {
         const std::string kind = ComHost::guid(c, c.arg(1));
         std::shared_ptr<Surface> target = s->com.shared<Surface>(c.arg(2));
         const uint32_t out = c.arg(3);
@@ -869,12 +888,12 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
             auto v = std::make_shared<LegacyViewport>();
             v->s = s;
             made = v;
-            f = second ? &s->interfaces.viewport2 : &s->interfaces.viewport;
+            f = third ? &s->interfaces.viewport3 : second ? &s->interfaces.viewport2 : &s->interfaces.viewport;
         } else if (m == "CreateMaterial") {
             auto mat = std::make_shared<LegacyMaterial>();
             mat->s = s;
             made = mat;
-            f = second ? &s->interfaces.material2 : &s->interfaces.material;
+            f = third ? &s->interfaces.material3 : second ? &s->interfaces.material2 : &s->interfaces.material;
         } else {
             auto l = std::make_shared<LegacyLight>();
             l->s = s;
@@ -921,6 +940,91 @@ std::optional<uint32_t> Device::invoke2(std::string_view m, Cpu &c) const {
         if (!c.valid(c.arg(1), 4) || !s->directDraw)
             return kDDErrInvalidParams;
         c.write32(c.arg(1), s->com.pointer(s->directDraw, s->interfaces.direct3d2));
+        return kDDOk;
+    }
+    return std::nullopt;
+}
+
+std::optional<uint32_t> Device::invoke3(std::string_view m, Cpu &c) {
+    // GetCaps(hardware desc*, software desc*): DirectX 6's descriptions.
+    if (m == "GetCaps") {
+        if (c.valid(c.arg(1), kDeviceDesc6Size))
+            writeLegacyDesc(c, c.arg(1), true, true, kDeviceDesc6Size);
+        if (c.valid(c.arg(2), kDeviceDesc6Size))
+            writeLegacyDesc(c, c.arg(2), true, false, kDeviceDesc6Size);
+        return kDDOk;
+    }
+    // AddViewport, DeleteViewport, SetCurrentViewport(IDirect3DViewport3*):
+    // the area drawn to is the current one's.
+    if (m == "AddViewport" || m == "DeleteViewport" || m == "SetCurrentViewport") {
+        auto v = std::dynamic_pointer_cast<LegacyViewport>(s->com.shared<ComObject>(c.arg(1)));
+        if (!v)
+            return kDDErrInvalidParams;
+        if (m == "DeleteViewport") {
+            v->device3 = nullptr;
+            if (currentViewport == v)
+                currentViewport = nullptr;
+            return kDDOk;
+        }
+        v->device3 = this;
+        if (m == "SetCurrentViewport") {
+            currentViewport = v;
+            if (v->set)
+                viewport = v->viewport;
+        }
+        return kDDOk;
+    }
+    if (m == "GetCurrentViewport") {
+        if (!currentViewport || !c.valid(c.arg(1), 4))
+            return kDDErrInvalidParams;
+        ++currentViewport->refs;
+        c.write32(c.arg(1), s->com.pointer(currentViewport, s->interfaces.viewport3));
+        return kDDOk;
+    }
+    if (m == "GetDirect3D") {
+        if (!c.valid(c.arg(1), 4) || !s->directDraw)
+            return kDDErrInvalidParams;
+        ++s->directDraw->refs;
+        c.write32(c.arg(1), s->com.pointer(s->directDraw, s->interfaces.direct3d3));
+        return kDDOk;
+    }
+    if (m == "GetRenderTarget") {
+        ++target->refs;
+        c.write32(c.arg(1), s->com.pointer(target, s->interfaces.surface4));
+        return kDDOk;
+    }
+    // SetLightState(type, value): MATERIAL 1 is a material's handle;
+    // AMBIENT, the fog's and COLORVERTEX are DirectX 7's render states.
+    // COLORMODEL 3 (mono or RGB) changes nothing here.
+    if (m == "SetLightState" || m == "GetLightState") {
+        const uint32_t type = c.arg(1);
+        if (type == 0 || type >= lightStates.size())
+            return kDDErrInvalidParams;
+        if (m == "GetLightState") {
+            if (!c.valid(c.arg(2), 4))
+                return kDDErrInvalidParams;
+            c.write32(c.arg(2), lightStates[type]);
+            return kDDOk;
+        }
+        const uint32_t value = c.arg(2);
+        lightStates[type] = value;
+        static constexpr std::array<uint32_t, 9> kRenderState{0, 0, 139, 0, 140, 36, 37, 38, 141};
+        if (type == 1) {
+            if (auto it = s->materialHandles.find(value); it != s->materialHandles.end())
+                if (auto made = std::dynamic_pointer_cast<LegacyMaterial>(it->second.lock()))
+                    material = made->material;
+        } else if (kRenderState[type]) {
+            setRenderState(kRenderState[type], value);
+        }
+        return kDDOk;
+    }
+    // DrawIndexedPrimitiveVB(type, buffer, indices, index count, flags):
+    // the whole buffer's vertices, where DirectX 7's names a range.
+    if (m == "DrawIndexedPrimitiveVB") {
+        VertexBuffer *vb = s->com.as<VertexBuffer>(c.arg(2));
+        if (!vb)
+            return kDDErrInvalidParams;
+        draw(c.arg(1), vb->fvf, vb->memory, uint32_t(VertexLayout(vb->fvf).size), vb->count, c.arg(3), c.arg(4));
         return kDDOk;
     }
     return std::nullopt;

@@ -28,9 +28,11 @@ Not yet.
 
 ### What the automated checks don't cover
 
-The game itself: nothing of it runs yet. The readers on the game's own
-files, which the tests can't hold: checked by hand with
-`reluva-tool artech` (below).
+The game itself: its program runs only by hand, with
+`reluva-tool artech run` (below), and isn't played yet. The shared
+stand-ins it needed have their own tests (`common.unit.windows_media`,
+`common.unit.indeo`). The readers on the game's own files, which the
+tests can't hold: checked by hand with `reluva-tool artech` (below).
 
 ## A playthrough by hand
 
@@ -49,6 +51,17 @@ Every entry of the three archives should come out without an error,
 2,499 and 500 puzzles be listed, and all 225 movies decode with no
 problems. In the viewer, the sprites should sit right over the
 backgrounds they belong to.
+
+### Its program, run
+
+```bash
+reluva-tool artech run <game> <save folder> -seconds 60 -frames <frames folder> -calls 20
+```
+
+It should run the 60 seconds without stopping, and the frames show the
+copyright screen, then the Infogrames and Artech Studios movies, then
+the main menu from about 14 seconds: Normal Game, Solo Game,
+Tournament, Career Statistics, Contestant Exam.
 
 ### The game
 
@@ -73,3 +86,4 @@ Each against a recording of the original, once the game runs:
 |---|---|---|---|
 | December 2026 | English CD | Linux | `reluva-tests artech` passes; `reluva-tool import` of a copy of the CD: 233 files, recognised as the English release, the program byte for byte the installed one; the install recognised as it too |
 | December 2026 | English CD, imported | Linux | The readers, as above: 14,964 archive entries, 7,084 sprites, 2,999 puzzles; the 225 movies' 20,023 frames decoded the same as FFmpeg's, byte for byte; the viewer's pages looked at |
+| December 2026 | English CD, imported | Linux | `reluva-tool artech run` for 60 seconds: the copyright screen, the two intro movies and the main menu in its frames, the menu at 14 seconds; `reluva-tests` passes |

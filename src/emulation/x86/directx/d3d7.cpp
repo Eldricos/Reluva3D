@@ -253,7 +253,10 @@ VertexBuffer::~VertexBuffer() {
 }
 
 const ComInterface *VertexBuffer::query(const std::string &iid) {
-    return iid == s->interfaces.vertexBuffer7.iid ? &s->interfaces.vertexBuffer7 : nullptr;
+    for (const ComInterface *f : {&s->interfaces.vertexBuffer7, &s->interfaces.vertexBuffer})
+        if (iid == f->iid)
+            return f;
+    return nullptr;
 }
 
 std::optional<uint32_t> VertexBuffer::invoke(const ComInterface &iface, int index, Cpu &c) {
@@ -327,8 +330,9 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
 }
 
 const ComInterface *Device::query(const std::string &iid) {
-    if (iid == s->interfaces.device2.iid)
-        return &s->interfaces.device2;
+    for (const ComInterface *f : {&s->interfaces.device2, &s->interfaces.device3})
+        if (iid == f->iid)
+            return f;
     return iid == s->interfaces.device7.iid ? &s->interfaces.device7 : nullptr;
 }
 
@@ -343,6 +347,10 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
     // of the same name, which take the same arguments.
     if (&iface == &s->interfaces.device2)
         if (std::optional<uint32_t> r = invoke2(m, c))
+            return r;
+    // DirectX 6's likewise.
+    if (&iface == &s->interfaces.device3)
+        if (std::optional<uint32_t> r = invoke3(m, c))
             return r;
     if (m == "GetCaps") {
         writeDeviceDesc(c, c.arg(1), kIidHalDevice);

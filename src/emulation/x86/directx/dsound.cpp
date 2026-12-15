@@ -840,6 +840,8 @@ DirectSound::DirectSound(Win32Process &process) : _s(std::make_shared<State>(pro
         c.write32(c.arg(1), s->com->pointer(device, s->directSound));
         return kOk;
     });
+    // Its ordinal in DSOUND.DLL, for programs that import it by number.
+    process.provideData(dll, "#1", process.provided(dll, "DirectSoundCreate"));
     // DirectSoundEnumerateA(callback(guid, description, module, context), context)
     const uint32_t names = process.memory().alloc(64);
     process.cpu().writeString(names, "Primary Sound Driver", 32);

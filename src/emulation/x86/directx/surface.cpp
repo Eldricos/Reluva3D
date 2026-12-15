@@ -899,6 +899,78 @@ std::optional<uint32_t> Clipper::invoke(const ComInterface &iface, int index, Cp
         c.write32(c.arg(1), 0);
         return kDDOk;
     }
+    // SetClipList(RGNDATA *, flags): its rectangles, from its header's
+    // size on; none, the window's again.
+    if (m == "SetClipList") {
+        const uint32_t data = c.arg(1);
+        if (!data) {
+            list.reset();
+            return kDDOk;
+        }
+        if (!c.valid(data, kRgnDataHeaderSize))
+            return kDDErrInvalidParams;
+        const uint32_t count = c.read32(data + 8);
+        const uint32_t first = data + c.read32(data);
+        if (!c.valid(first, count * 16))
+            return kDDErrInvalidParams;
+        list.emplace();
+        for (uint32_t i = 0; i < count; ++i)
+            list->push_back({int32_t(c.read32(first + i * 16)), int32_t(c.read32(first + i * 16 + 4)),
+                             int32_t(c.read32(first + i * 16 + 8)), int32_t(c.read32(first + i * 16 + 12))});
+        return kDDOk;
+    }
+    // GetClipList(RECT *within, RGNDATA *, DWORD *size): with no window and
+    // no list of its own, the whole screen. No buffer: the size it needs.
+    if (m == "GetClipList") {
+        std::vector<std::array<int32_t, 4>> boxes;
+        if (list) {
+            boxes = *list;
+        } else if (const auto area = s->process.clientArea(window); window && area) {
+            boxes.push_back({(*area)[0], (*area)[1], (*area)[0] + (*area)[2], (*area)[1] + (*area)[3]});
+        } else {
+            boxes.push_back({0, 0, s->process.screenWidth, s->process.screenHeight});
+        }
+        if (c.arg(1) && c.valid(c.arg(1), 16)) {
+            const std::array<int32_t, 4> within{int32_t(c.read32(c.arg(1))), int32_t(c.read32(c.arg(1) + 4)),
+                                                int32_t(c.read32(c.arg(1) + 8)), int32_t(c.read32(c.arg(1) + 12))};
+            std::vector<std::array<int32_t, 4>> cut;
+            for (const auto &b : boxes) {
+                const std::array<int32_t, 4> both{std::max(b[0], within[0]), std::max(b[1], within[1]),
+                                                  std::min(b[2], within[2]), std::min(b[3], within[3])};
+                if (both[0] < both[2] && both[1] < both[3])
+                    cut.push_back(both);
+            }
+            boxes = std::move(cut);
+        }
+        const uint32_t size = c.arg(3);
+        if (!size || !c.valid(size, 4))
+            return kDDErrInvalidParams;
+        const auto needed = uint32_t(kRgnDataHeaderSize + boxes.size() * 16);
+        const uint32_t out = c.arg(2);
+        if (!out) {
+            c.write32(size, needed);
+            return kDDOk;
+        }
+        if (c.read32(size) < needed || !c.valid(out, needed))
+            return kDDErrRegionTooSmall;
+        std::array<int32_t, 4> bounds{0, 0, 0, 0};
+        if (!boxes.empty()) {
+            bounds = boxes.front();
+            for (const auto &b : boxes)
+                bounds = {std::min(bounds[0], b[0]), std::min(bounds[1], b[1]), std::max(bounds[2], b[2]),
+                          std::max(bounds[3], b[3])};
+        }
+        c.write32(out, kRgnDataHeaderSize);
+        c.write32(out + 4, 1); // RDH_RECTANGLES
+        c.write32(out + 8, uint32_t(boxes.size()));
+        c.write32(out + 12, uint32_t(boxes.size() * 16));
+        for (uint32_t i = 0; i < 4; ++i)
+            c.write32(out + 16 + i * 4, uint32_t(bounds[i]));
+        for (size_t k = 0; k < boxes.size(); ++k)
+            for (uint32_t i = 0; i < 4; ++i)
+                c.write32(out + kRgnDataHeaderSize + uint32_t(k) * 16 + i * 4, uint32_t(boxes[k][i]));
+        return kDDOk;
+    }
     if (m == "Initialize")
         return kDDOk;
     return std::nullopt;

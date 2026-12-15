@@ -5,24 +5,27 @@ game show for Windows, developed by Artech Studios and published by
 Infogrames in 2002: three players spin the wheel and solve puzzles, with
 Vanna White turning the letters. Its code is in `src/engines/artech/`:
 `detection.cpp`, recognising and importing it; `formats/`, reading its
-files; `pages/`, its data viewer.
+files; `pages/`, its data viewer; `host/`, running its program in the
+x86 emulator.
 
 ## Releases
 
 | Release | Recognised by | State |
 |---|---|---|
-| English CD (Windows), imported, or an install from it; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; its files read and shown in the data viewer; doesn't run yet |
+| English CD (Windows), imported, or an install from it; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; its files read and shown in the data viewer; its program runs to the main menu with `reluva-tool artech run`, not yet played |
 | Other releases | `Wheel3.exe`, `Data/wheel.dat` and `Data/menus.dat` by their names: "unknown release" | Not checked |
 
 ## Where it stands
 
-Phases 1 to 3 of [PLAN.md](PLAN.md): the English CD is recognised and
+Phases 1 to 4 of [PLAN.md](PLAN.md): the English CD is recognised and
 imported, its setup's InstallShield 6 cabinet read, into one folder the
 game can run from without the CD
 ([systems/game-files.md](systems/game-files.md)); its data archives,
 sprites and puzzles are read, and the data viewer shows them with its
-sounds and movies ([formats/](#this-folder)). The game doesn't run yet:
-the engine shows an empty screen.
+sounds and movies ([formats/](#this-folder)). Its own program runs in
+Reluva's x86 emulator, with no window, through its intro movies to the
+main menu ([systems/hosting.md](systems/hosting.md)); it isn't played
+yet, so the engine shows the data viewer.
 
 ## Using it
 
@@ -39,7 +42,7 @@ movies on the CD, so import the CD to have them.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md), its files, recognising and importing them |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md), its files, recognising and importing them; [hosting.md](systems/hosting.md), its program run in the emulator |
 | [formats/](formats/) | Its files' layouts: [dat.md](formats/dat.md), the data archives; [uap.md](formats/uap.md), the sprites; [puzzles.md](formats/puzzles.md), the puzzles; [sequences.md](formats/sequences.md), a first look at the sequences |
 | [research/](research/README.md) | Working notes: the first survey of the retail files |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

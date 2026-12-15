@@ -11,7 +11,13 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-None yet.
+- **The fonts it adds aren't needed to reach the menu:** the program
+  adds four from Windows' folder, which its setup doesn't install, and
+  runs on without them; what it draws with them isn't known yet
+  ([hosting.md](systems/hosting.md#its-start-up-as-run)).
+- **Indeo's message 0x5001 can be ignored:** the movies come out right
+  without its options being applied; what its fields ask for isn't
+  known ([hosting.md](systems/hosting.md#what-it-uses-of-windows)).
 
 ## Inferred
 
@@ -23,12 +29,6 @@ None yet.
   the program ([uap.md](formats/uap.md)).
 - **A puzzle's rows hold whole words:** where two rows run edge to edge
   they are read as two words ([puzzles.md](formats/puzzles.md#records)).
-- **The game reads its movies from the CD:** an import puts `Video/` in
-  the game's folder, beside `Wheel3.exe` and `Data/`. It rests on the
-  install having no movies, and on the paths and the "insert the CD"
-  message in the program; where it looks for them, and in what
-  order, is for the hosted game to show (Phase 4)
-  ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
 
 ## Guessed
 
@@ -36,4 +36,7 @@ None yet.
 
 ## Settled
 
-None yet.
+- **The game reads its movies from the CD:** it looks from C: to Z: for
+  a CD-ROM labelled `WHEEL3`, and takes `DATA\` and `VIDEO\` from it
+  (`0x40d050`, seen running); the import is given that label
+  ([hosting.md](systems/hosting.md#its-start-up-as-run)).

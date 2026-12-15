@@ -190,6 +190,39 @@ C++ library have pages of their own ([directx.md](directx.md),
   own process, and `CreateProcessA` runs nothing (not found);
   `MoveFileA` moves a file where writes go, or copies one from where
   they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`).
+- **`win32_profile.cpp`: INI files.** `GetPrivateProfileStringA`,
+  `GetPrivateProfileIntA` and `WritePrivateProfileStringA`, found through
+  the drives (a name without a folder in the Windows folder), sections
+  and keys matched ignoring case; no section lists the sections, no key
+  a section's keys. A write keeps the file's other lines as they were.
+- **`win32_region.cpp`: GDI's regions**, of rectangles only:
+  `CreateRectRgn`, `CreateRectRgnIndirect`, `SetRectRgn`, `CombineRgn`
+  (and, or, xor, difference, copy), `OffsetRgn`, `GetRgnBox`,
+  `PtInRegion`, `RectInRegion`, `EqualRgn`, `GetRegionData` and
+  `ExtCreateRegion` (its transform not applied). A region is kept as
+  Windows gives it back: rectangles that don't overlap, in bands from the
+  top. `SelectClipRgn` is taken, but drawing isn't clipped by it.
+- **Fonts by `LOGFONT`** (`win32_gdi.cpp`): `CreateFontIndirectA` as
+  `CreateFontA`. `AddFontResourceA` and `RemoveFontResourceA` succeed
+  without reading the file, as text is drawn in the built-in font
+  whatever the face; `EnumFontFamiliesA` lists none.
+- **`win32_mmio.cpp`: WINMM's multimedia files**, for reading:
+  `mmioOpenA`, `mmioRead`, `mmioSeek`, `mmioClose`, and RIFF chunks found
+  and left with `mmioDescend` and `mmioAscend`. A form type of 0 matches
+  any RIFF or LIST, which Wheel of Fortune 2003 needs. A program's own
+  I/O procedure, a memory file and writing aren't stood in for: opening
+  one fails.
+- **`win32_vfw.cpp`: Video for Windows' codecs.** `ICLocate`,
+  `ICSendMessage` and `ICClose`, with Indeo Video 5 (`IV50`) as the only
+  codec, on Reluva's decoder ([indeo5.md](../video/indeo5.md)):
+  `ICM_DECOMPRESS` and `ICM_DECOMPRESSEX` (an area of the frame into an
+  area of the picture, scaled by the nearest pixel), with their queries,
+  begins and ends, into 16-bit RGB (5-5-5, or the masks given) or 24- or
+  32-bit. `ICDECOMPRESS_HURRYUP` decodes without drawing. A codec's own
+  messages (0x5000 on) are taken and change nothing.
+- **The audio compression manager** (`win32_system.cpp`) has no codecs:
+  `acmStreamOpen` fails as Windows does when no codec converts the
+  format, so a program goes without the sound it would have converted.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
   values and hear of the program's writes. `RegDeleteKeyA` deletes a key
@@ -280,7 +313,10 @@ program runs, so a name the program hasn't made isn't there), semaphores,
 critical sections, the waits, thread-local storage (the TLS array at the
 block's 0xE10, as Windows 95's), `Sleep`, `ExitProcess`, and the
 multimedia timer (`timeSetEvent`), whose callbacks run on one timer
-thread of time-critical priority, as WINMM's do. `run` runs an
+thread of time-critical priority, as WINMM's do. `PulseEvent` frees the
+threads waiting when it's pulsed (one, for an auto-reset event) whenever
+they next run, and leaves the event reset, however many other threads
+take turns before they do. `run` runs an
 executable's entry point on the main thread until it ends the process.
 
 ### Executables
@@ -353,6 +389,12 @@ executable's entry point on the main thread until it ends the process.
   corner off the screen, still that corner's colour.
 - **Confidence:** published unless marked.
 
+- `tests/common/windows_media.cpp` (`common.unit.windows_media`) checks
+  INI files read and written, regions combined and their data read back
+  and made again, an AVI's chunks found with `mmio`, and a pulse freeing
+  a waiting thread while a third keeps taking turns.
+  `common.unit.indeo` decompresses an Indeo 5 frame through the codec
+  stand-ins, whole and an area of it scaled.
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
   paths, a new file's folder, and a serial port read plainly and
   overlapped.
@@ -372,3 +414,6 @@ executable's entry point on the main thread until it ends the process.
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`nfs`**: Need for Speed III's whole program, on drives, with host
   threads ([the game's threads](../../engines/nfs/games/nfs3/systems/threads.md)).
+- **`artech`**: Wheel of Fortune 2003's whole program, on drives, with
+  host threads, in a trial of how far it gets
+  ([hosting.md](../../engines/artech/games/wof2003/systems/hosting.md)).

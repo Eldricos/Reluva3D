@@ -32,8 +32,8 @@ The other groups are setup's own (its script, its engine, its pictures).
 `INF1.exe` is Infogrames' product registration. The install studied has
 the program, the puzzles, the read-me, `INF1.exe` and the `Data` folder,
 its archives byte for byte the CD's, and no movies: the game reads them
-from the CD *(inferred: its paths, `%sDATA\` and `%sVIDEO\`, and a
-"Please insert CD-ROM." message, are in the program)*.
+from the CD, a CD-ROM drive labelled `WHEEL3`, its `DATA\` and `VIDEO\`
+folders (`0x40d050`; [hosting.md](hosting.md#its-start-up-as-run)).
 
 | File | What |
 |---|---|

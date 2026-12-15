@@ -64,3 +64,6 @@ are in `tests/common/` (`common.unit.x86`, `common.unit.jit`,
 - **`nfs`**: Need for Speed III's whole program, with its threads, drives,
   DirectX of its own and its Voodoo renderers on the Glide stand-in
   ([its README](../../engines/nfs/games/nfs3/README.md)).
+- **`artech`**: Wheel of Fortune 2003's whole program, in a trial of how
+  far it gets: its intro movies and main menu
+  ([hosting.md](../../engines/artech/games/wof2003/systems/hosting.md)).

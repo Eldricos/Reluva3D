@@ -360,6 +360,31 @@ void Win32Process::addGdiStandIns() {
         _fonts[handle] = f;
         return handle;
     });
+    // CreateFontIndirectA(const LOGFONTA *): CreateFontA's arguments, as
+    // 32-bit height, width, escapement, orientation and weight, then bytes,
+    // then the face at 28.
+    stdcall(g, "CreateFontIndirectA", 1, [this](Cpu &c) {
+        const uint32_t font = c.arg(0);
+        if (!font || !c.valid(font, 60))
+            return 0u;
+        const auto h = int32_t(c.read32(font));
+        GdiFont f;
+        f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
+        f.weight = int(c.read32(font + 16));
+        f.face = c.string(font + 28);
+        const uint32_t handle = _nextGdiObject++;
+        _fonts[handle] = f;
+        return handle;
+    });
+    // AddFontResourceA(path): the number of fonts added. Text is drawn in
+    // the built-in font whatever the face, so the file isn't read, nor
+    // needed: a game whose fonts its installer put in the Windows folder
+    // goes on without them.
+    stdcall(g, "AddFontResourceA", 1, [](Cpu &) { return 1u; });
+    stdcall(g, "RemoveFontResourceA", 1, [](Cpu &) { return 1u; });
+    // EnumFontFamiliesA(dc, family, callback, value) lists no families: a
+    // program then keeps the LOGFONT it would have taken from one.
+    stdcall(g, "EnumFontFamiliesA", 4, [](Cpu &) { return 1u; });
     // SelectObject(dc, object): fonts are kept; the font selected before is
     // returned. A bitmap goes into a memory device context only, which then
     // draws into it; the one before is returned (0 for any other context).
@@ -391,6 +416,7 @@ void Win32Process::addGdiStandIns() {
         const uint32_t object = c.arg(0);
         _fonts.erase(object);
         _palettes.erase(object);
+        _regions.erase(object);
         if (auto it = _bitmaps.find(object); it != _bitmaps.end()) {
             if (it->second.block)
                 _arena->free(it->second.block);

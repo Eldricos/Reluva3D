@@ -41,9 +41,11 @@ extended. The facts themselves are on their pages, each with its source.
   they belong to, in both byte orders, and keeping the one that fits.
 - **What the program calls** is read from its import table, and
   compared with what `src/emulation/x86/` stands in for.
-- **How it behaves** will be found by running it in the x86 interpreter
-  and logging its calls, then checked against recordings of the
-  original.
+- **How it behaves** is found by running it in the x86 interpreter
+  (`reluva-tool artech run`): the first function nothing stands in for
+  stops it, by name, with the calls before it and where each returns
+  to; the code at those addresses is then read to see what it wants.
+  What's found is checked against recordings of the original.
 
 ## The tools
 
@@ -57,6 +59,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool artech dat-extract <archive.dat> <output folder> [entry]` | Writes an archive's entries to files: BMPs and WAVs as they are, sprites as PNGs, the rest as `.bin` |
 | `reluva-tool artech puzzles <puzzle file>` | Lists a puzzle file's puzzles: category, solution and the Bonus Question's answers |
 | `reluva-tool artech movies <Video folder> [output folder]` | Decodes every frame of every movie; with an output folder, writes their pictures as YUV 4:1:0, to compare with FFmpeg's (`ffmpeg -i <movie> -f rawvideo -pix_fmt yuv410p <file>`) |
+| `reluva-tool artech run <game folder> <save folder> [-seconds N] [-frames <folder>] [-calls N]` | Runs `Wheel3.exe` in the x86 interpreter with no window: saves a frame a second, then says what it ran, the last calls to stand-ins, and why it stopped |
 | `reluva --hash <files...>` | Prints signatures for the detection table |
 | `reluva-tool pe-disasm <file.exe> <address> [count]` | Disassembles the program from an address: the whole of it from 0x401000 for searching |
 | `objdump -p <file>` | Lists a PE file's headers and the functions it imports |

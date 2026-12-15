@@ -1428,6 +1428,35 @@ void Win32Process::addUserStandIns() {
             c.write32(destination + i * 4, bounds[i]);
         return 1u;
     });
+    // PtInRect(const RECT*, POINT), the point by value: in if left <= x <
+    // right and top <= y < bottom.
+    stdcall(u, "PtInRect", 3, [](Cpu &c) {
+        const uint32_t r = c.arg(0);
+        if (!r || !c.valid(r, 16))
+            return 0u;
+        const auto x = int32_t(c.arg(1));
+        const auto y = int32_t(c.arg(2));
+        return x >= int32_t(c.read32(r)) && x < int32_t(c.read32(r + 8)) && y >= int32_t(c.read32(r + 4)) &&
+                       y < int32_t(c.read32(r + 12))
+                   ? 1u
+                   : 0u;
+    });
+    // IntersectRect(RECT *out, const RECT*, const RECT*): empty (all 0) and
+    // FALSE when they don't overlap.
+    stdcall(u, "IntersectRect", 3, [](Cpu &c) {
+        const uint32_t out = c.arg(0);
+        const uint32_t a = c.arg(1);
+        const uint32_t b = c.arg(2);
+        if (!out || !a || !b || !c.valid(out, 16) || !c.valid(a, 16) || !c.valid(b, 16))
+            return 0u;
+        const auto edge = [&c](uint32_t r, uint32_t i) { return int32_t(c.read32(r + i * 4)); };
+        const std::array<int32_t, 4> cut{std::max(edge(a, 0), edge(b, 0)), std::max(edge(a, 1), edge(b, 1)),
+                                         std::min(edge(a, 2), edge(b, 2)), std::min(edge(a, 3), edge(b, 3))};
+        const bool overlap = cut[0] < cut[2] && cut[1] < cut[3];
+        for (uint32_t i = 0; i < 4; ++i)
+            c.write32(out + i * 4, overlap ? uint32_t(cut[i]) : 0u);
+        return overlap ? 1u : 0u;
+    });
     stdcall(u, "OffsetRect", 3, [](Cpu &c) {
         const uint32_t address = c.arg(0);
         if (!address || !c.valid(address, 16))

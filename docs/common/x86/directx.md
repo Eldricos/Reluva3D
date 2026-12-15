@@ -5,7 +5,7 @@
 `src/emulation/x86/com.{h,cpp}` makes COM objects programs can call. Each
 interface is a vtable of native functions in the program's memory,
 dispatching to a C++ object. `directx/` has the objects, written from the
-DirectX 7 documentation, and DirectX 5's for its Direct3D (`d3d5.cpp`). Interfaces, method orders and IIDs are the SDK
+DirectX 7 documentation, and DirectX 5's and 6's for their Direct3D (`d3d5.cpp`). Interfaces, method orders and IIDs are the SDK
 headers' (`directx/interfaces.cpp`).
 
 ## What Reluva supports
@@ -17,7 +17,10 @@ headers' (`directx/interfaces.cpp`).
     them;
   - blits (stretching, colour keys, colour and depth fills) and flipping
     chains;
-  - palettes and clippers;
+  - palettes and clippers: a clipper's clip list (`GetClipList`) is its
+    window's client area on the screen, the whole screen without one, or
+    the rectangles `SetClipList` gave it; `DirectDrawCreateClipper`
+    makes one of no DirectDraw object;
   - a surface's device context (`GetDC`, `ReleaseDC`), for GDI's text
     and bitmaps ([windows.md](windows.md)): colours become the surface's
     pixels, a palettized surface's as its palette's nearest entry;
@@ -72,8 +75,6 @@ headers' (`directx/interfaces.cpp`).
     `IDirect3DTexture2` are its own: `GetHandle`, and `Load` copying
     another's pixels and palette.
 - **Direct3D 7:** RGB emulation and HAL devices, vertex buffers and state
-  blocks.
-- **Direct3D 7:** RGB emulation and HAL devices, vertex buffers and state
   blocks. The drawing is a software rasterizer (`directx/raster.cpp`),
   which Retained Mode's stand-in draws through too, its vertices the
   host's ([d3drm.md](d3drm.md#drawing)):
@@ -95,6 +96,18 @@ headers' (`directx/interfaces.cpp`).
   `IDirect3DDevice2`: its methods of the same name and arguments as
   Direct3D 7's are those; `GetCaps`, `EnumTextureFormats` (each format in
   a `DDSURFACEDESC`) and `GetDirect3D` are DirectX 5's own.
+- **Direct3D 3** (DirectX 6), as Wheel of Fortune 2003 uses it:
+  `IDirect3D3` from `IDirectDraw4`, listing the devices with DirectX 6's
+  `D3DDEVICEDESC` (252 bytes); `IDirect3DViewport3` (`Clear2` too) and
+  `IDirect3DMaterial3`, as their DirectX 5 forms; `CreateDevice`,
+  `CreateVertexBuffer` and `EnumZBufferFormats` as Direct3D 7's. The
+  device is the Direct3D 7 one, as `IDirect3DDevice3`, its methods of
+  the same name and arguments Direct3D 7's; its own are `GetCaps`, the
+  viewports (`AddViewport`, `SetCurrentViewport` and the rest),
+  `GetDirect3D`, `GetRenderTarget`, `DrawIndexedPrimitiveVB` over a whole
+  buffer, and the light states: the material by its handle, and
+  `AMBIENT`, the fog's and `COLORVERTEX` as Direct3D 7's render states of
+  those names.
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
   - The system mouse (3 axes, 4 buttons) and keyboard (256 keys by scan
     code), read through the program's data format
@@ -295,6 +308,11 @@ use.
 
 - `testInput` checks DirectInput's mouse (its state, its movement since
   the last read, its buffer) and keyboard.
+- `testDirect3D6` in `tests/common/windows_media.cpp`
+  (`common.unit.windows_media`) checks `IDirect3D3`'s device list, a
+  device made of it, its descriptions and light states, and a clipper's
+  clip list: the screen's, its size, one set and cut to a rectangle, and
+  a buffer too small for it.
 - **Confidence:** published unless marked.
 
 ## Used by
@@ -310,3 +328,7 @@ use.
 - **`sith`**: Jedi Knight's DirectDraw, Direct3D 1's devices (when its
   Setup chooses 3D acceleration) and DirectInput, and the scenes kept for
   the GPU ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- **`artech`**: Wheel of Fortune 2003 draws through DirectDraw 4 and
+  Direct3D 3, its regions clipped by a DirectDraw clipper, and reads
+  DirectInput
+  ([hosting.md](../../engines/artech/games/wof2003/systems/hosting.md)).

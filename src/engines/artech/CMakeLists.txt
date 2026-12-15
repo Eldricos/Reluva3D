@@ -10,12 +10,14 @@ reluva_add_engine(artech
         detection.cpp
         formats/dat.cpp
         formats/puzzles.cpp
-        formats/uap.cpp)
+        formats/uap.cpp
+        host/game_process.cpp)
 
 # Its reluva-tool commands (reluva-tool help artech lists them).
 reluva_add_engine_tools(artech
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/run.cpp)
 
 # Its data viewer (the archives' pictures and sounds, the movies, the
 # puzzles), in reluva-viewer.

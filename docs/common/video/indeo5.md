@@ -164,4 +164,6 @@ also decode byte for byte as FFmpeg's do (YUV 4:1:0 compared, with
 - **`netimmerse`**: LEGO Alpha Team's intro movie
   ([intro-movie.md](../../engines/netimmerse/games/legoalphateam/formats/intro-movie.md)).
 - **`artech`**: Wheel of Fortune 2003's movies, in its data viewer
-  ([README.md](../../engines/artech/games/wof2003/README.md)).
+  ([README.md](../../engines/artech/games/wof2003/README.md)), and as
+  the codec its own program asks Video for Windows for
+  ([hosting.md](../../engines/artech/games/wof2003/systems/hosting.md)).

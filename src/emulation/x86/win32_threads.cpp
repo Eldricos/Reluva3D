@@ -31,6 +31,10 @@ struct EventObject : KernelObject {
     bool manualReset = false;
     bool signaled = false;
     std::function<bool()> signalWhen; // signalled once this holds (signalEventWhen)
+    // PulseEvent's: a thread waiting when one came is freed by it, however
+    // late it runs; an auto-reset event's frees one of them only.
+    uint64_t pulses = 0;
+    uint64_t pulseTaken = 0;
 };
 
 struct MutexObject : KernelObject {
@@ -528,15 +532,14 @@ void Win32Process::addThreadStandIns() {
             e->signaled = false;
         return e ? 1u : 0u;
     });
-    // PulseEvent: frees those waiting now, then it's reset; with the turns
-    // taken here, the waiting threads see it when they next run.
+    // PulseEvent: frees those waiting now, and leaves it reset.
     stdcall(k, "PulseEvent", 1, [this](Cpu &c) {
         auto e = object<EventObject>(c.arg(0));
         if (!e)
             return 0u;
-        e->signaled = true;
-        yield();
+        ++e->pulses;
         e->signaled = false;
+        preempt();
         return 1u;
     });
     // Named mutexes, by lower-case name: CreateMutexA of a name made
@@ -634,34 +637,59 @@ void Win32Process::addThreadStandIns() {
             --s->count;
         }
     };
-    stdcall(k, "WaitForSingleObject", 2, [this, isSignaled, take, endIfEnding](Cpu &c) {
+    // An event's pulses so far, and whether one came after `since` that
+    // this thread may still take.
+    auto pulsesOf = [this](uint32_t h) -> uint64_t {
+        auto e = object<EventObject>(h);
+        return e ? e->pulses : 0;
+    };
+    auto pulsed = [this](uint32_t h, uint64_t since) {
+        auto e = object<EventObject>(h);
+        return e && e->pulses != since && (e->manualReset || e->pulseTaken < e->pulses);
+    };
+    // Takes the object, or the pulse that freed the thread.
+    auto takeOrPulse = [this, isSignaled, take, pulsed](uint32_t h, uint64_t since) {
+        if (isSignaled(h)) {
+            take(h);
+        } else if (pulsed(h, since)) {
+            auto e = object<EventObject>(h);
+            e->pulseTaken = e->pulses;
+        }
+    };
+    stdcall(k, "WaitForSingleObject", 2, [this, isSignaled, pulsesOf, pulsed, takeOrPulse, endIfEnding](Cpu &c) {
         const uint32_t h = c.arg(0);
         if (!object<KernelObject>(h) && h != kCurrentThread) {
             _lastError = 6;
             return kWaitFailed;
         }
-        const bool ok = wait([&] { return isSignaled(h); }, c.arg(1));
+        const uint64_t since = pulsesOf(h);
+        const bool ok = wait([&] { return isSignaled(h) || pulsed(h, since); }, c.arg(1));
         endIfEnding(c);
         if (!ok)
             return kWaitTimeout;
-        take(h);
+        takeOrPulse(h, since);
         return 0u;
     });
-    auto waitMany = [this, isSignaled, take, endIfEnding](Cpu &c, uint32_t count, uint32_t handles, bool all,
-                                                          uint32_t timeout) {
+    auto waitMany = [this, isSignaled, pulsesOf, pulsed, takeOrPulse,
+                     endIfEnding](Cpu &c, uint32_t count, uint32_t handles, bool all, uint32_t timeout) {
         std::vector<uint32_t> hs;
-        for (uint32_t i = 0; i < count && i < 64; ++i)
+        std::vector<uint64_t> since;
+        for (uint32_t i = 0; i < count && i < 64; ++i) {
             hs.push_back(c.read32(handles + 4 * i));
+            since.push_back(pulsesOf(hs.back()));
+        }
+        const auto ready1 = [&](size_t i) { return isSignaled(hs[i]) || pulsed(hs[i], since[i]); };
         int which = -1;
         auto ready = [&] {
-            if (all)
-                return std::all_of(hs.begin(), hs.end(), isSignaled);
-            for (size_t i = 0; i < hs.size(); ++i)
-                if (isSignaled(hs[i])) {
+            for (size_t i = 0; i < hs.size(); ++i) {
+                if (!all && ready1(i)) {
                     which = int(i);
                     return true;
                 }
-            return false;
+                if (all && !ready1(i))
+                    return false;
+            }
+            return all;
         };
         const bool ok = wait(ready, timeout);
         endIfEnding(c);
@@ -669,11 +697,11 @@ void Win32Process::addThreadStandIns() {
             return kWaitTimeout;
         ready();
         if (all) {
-            for (uint32_t h : hs)
-                take(h);
+            for (size_t i = 0; i < hs.size(); ++i)
+                takeOrPulse(hs[i], since[i]);
             return 0u;
         }
-        take(hs[size_t(which)]);
+        takeOrPulse(hs[size_t(which)], since[size_t(which)]);
         return uint32_t(which);
     };
     stdcall(k, "WaitForMultipleObjects", 4,

@@ -26,10 +26,14 @@ add_library(reluva_emulation STATIC
     x86/win32_dialog.cpp
     x86/win32_files.cpp
     x86/win32_gdi.cpp
+    x86/win32_mmio.cpp
+    x86/win32_profile.cpp
+    x86/win32_region.cpp
     x86/win32_registry.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp
     x86/win32_user.cpp
+    x86/win32_vfw.cpp
     x86/win32_midi.cpp
     x86/wave_out.cpp
     x86/directx/d3d5.cpp
@@ -47,4 +51,4 @@ add_library(reluva_emulation STATIC
     x86/glide/glide3_x86.cpp
     x86/glide/glide_x86.cpp)
 # graphics: the Glide stand-in's pipeline (src/graphics/glide/), which x86/glide/ serves to programs.
-target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics PRIVATE reluva_warnings)
+target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics PRIVATE reluva_video reluva_warnings)

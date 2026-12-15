@@ -11,7 +11,8 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
 
 - **The card:** one, mixing in software: 8 and 16 bits, mono and
   stereo, 100 to 100,000 Hz (`GetCaps`), no hardware buffers.
-  `DirectSoundCreate` makes it; `DirectSoundEnumerateA` lists it.
+  `DirectSoundCreate` makes it, by name or as DSOUND's ordinal 1;
+  `DirectSoundEnumerateA` lists it.
 - **Buffers** (`IDirectSoundBuffer`): PCM, in the program's memory, which
   it writes between `Lock` and `Unlock` (in two pieces when it wraps round
   the end, from the write cursor or the whole buffer). `Play` once or
@@ -79,3 +80,5 @@ output is silent.
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`nfs`**: Need for Speed III uses the 3D model in its own DirectSound
   stand-in ([PLAN.md](../../engines/nfs/games/nfs3/PLAN.md)).
+- **`artech`**: Wheel of Fortune 2003 makes its DirectSound by ordinal
+  ([hosting.md](../../engines/artech/games/wof2003/systems/hosting.md)).

@@ -22,6 +22,8 @@ namespace reluva::x86::dx {
 /** The DDERR_ and D3DERR_ results the stand-ins return. */
 ///@{
 constexpr uint32_t kDDOk = 0;
+// RGNDATAHEADER's size: a clip list's rectangles follow it.
+constexpr uint32_t kRgnDataHeaderSize = 32;
 constexpr uint32_t kDDErrGeneric = 0x80004005u;
 constexpr uint32_t kDDErrInvalidParams = 0x80070057u;
 constexpr uint32_t kDDErrOutOfMemory = 0x8007000eu;
@@ -30,6 +32,7 @@ constexpr uint32_t kDDErrNotFound = 0x887600ffu;
 constexpr uint32_t kDDErrInvalidObject = 0x88760082u;
 constexpr uint32_t kDDErrSurfaceBusy = 0x887601aeu;
 constexpr uint32_t kDDErrNoClipList = 0x887600cdu;
+constexpr uint32_t kDDErrRegionTooSmall = 0x8876019au;
 constexpr uint32_t kDDErrNotLocked = 0x887602b8u;
 constexpr uint32_t kDDErrNoPalette = 0x887600ffu;
 constexpr uint32_t kDDErrInvalidMode = 0x88760078u;
@@ -294,10 +297,12 @@ public:
     const ComInterface *query(const std::string &iid) override;
 };
 
-/** An IDirectDrawClipper: only the window it clips to. */
+/** An IDirectDrawClipper: the window it clips to, or a clip list of its own. */
 class Clipper : public ComObject {
 public:
     uint32_t window = 0;
+    // SetClipList's rectangles (left, top, right, bottom), on the screen.
+    std::optional<std::vector<std::array<int32_t, 4>>> list;
     DirectX::State *s = nullptr;
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
@@ -306,8 +311,8 @@ public:
 class Device;
 
 /**
- * The DirectDraw object: IDirectDraw to IDirectDraw7, and IDirect3D2 and
- * IDirect3D7 (which programs get from it with QueryInterface).
+ * The DirectDraw object: IDirectDraw to IDirectDraw7, and IDirect3D to
+ * IDirect3D3 and IDirect3D7 (which programs get from it with QueryInterface).
  */
 class DirectDraw : public ComObject {
 public:
@@ -317,7 +322,7 @@ public:
     const ComInterface *query(const std::string &iid) override;
     /** IDirect3D7's methods (d3d7.cpp), as ComObject::invoke runs them. */
     std::optional<uint32_t> invoke3d(const ComInterface &iface, int index, Cpu &c);
-    /** IDirect3D's and IDirect3D2's methods (d3d5.cpp), as ComObject::invoke runs them. */
+    /** IDirect3D's, IDirect3D2's and IDirect3D3's methods (d3d5.cpp), as ComObject::invoke runs them. */
     std::optional<uint32_t> invoke3d5(const ComInterface &iface, int index, Cpu &c) const;
 
 private:
@@ -342,19 +347,24 @@ struct Interfaces {
     ComInterface gammaControl;
     ComInterface direct3d;
     ComInterface direct3d2;
+    ComInterface direct3d3;
     ComInterface device1;
     ComInterface executeBuffer;
     ComInterface viewport;
     ComInterface viewport2;
+    ComInterface viewport3;
     ComInterface material;
     ComInterface material2;
+    ComInterface material3;
     ComInterface light;
     ComInterface texture;
     ComInterface texture2;
     ComInterface direct3d7;
     ComInterface device2;
+    ComInterface device3;
     ComInterface device7;
     ComInterface vertexBuffer7;
+    ComInterface vertexBuffer;
     Interfaces();
 };
 
@@ -374,6 +384,11 @@ extern const char *const kIidClipper;
 extern const char *const kIidGammaControl;
 extern const char *const kIidDirect3D;
 extern const char *const kIidDirect3D2;
+extern const char *const kIidDirect3D3;
+extern const char *const kIidDevice3;
+extern const char *const kIidViewport3;
+extern const char *const kIidMaterial3;
+extern const char *const kIidVertexBuffer;
 extern const char *const kIidDevice1;
 extern const char *const kIidExecuteBuffer;
 extern const char *const kIidViewport;
