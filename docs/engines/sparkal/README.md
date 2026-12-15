@@ -1,0 +1,65 @@
+# The Sparkal engine
+
+Maxis's 3D engine of 1996-97, meant for a family of games: Streets of
+SimCity first, then SimCopter, whose engine it was made from. The plan
+is to run each game's own program in Reluva's x86 interpreter, with
+Windows and DirectX stood in for
+([games/streets/PLAN.md](games/streets/PLAN.md)). Engine id `sparkal`,
+in `src/engines/sparkal/`.
+
+## Games
+
+| Game | Game id | Publisher, year | Platform | Releases recognised | State |
+|---|---|---|---|---|---|
+| [Streets of SimCity](games/streets/README.md) | `streets` | Maxis, 1997 | Windows | | Not yet recognised |
+| SimCopter | | Maxis, 1996 | Windows | | Not yet recognised: after Streets of SimCity runs |
+
+Streets of SimCity's readme calls its 3D engine "a derivative of the
+SimCopter engine", and its program keeps class names from SimCopter
+(`CopterSparkalPalette`, `CCopterVehicleAdaptor`). Both drive through
+cities made in SimCity 2000. "Sparkal" is the name the program gives
+its application and window classes (`CSparkalApp`, `CSparkalWindow`).
+
+## Where it stands
+
+Started from the template: it recognises nothing yet, and shows an empty
+screen. See [games/streets/](games/streets/README.md#where-it-stands).
+
+## Using it
+
+Each game's page says how to add it and play it:
+[Streets of SimCity](games/streets/README.md#using-it).
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The engine and its family of games |
+| [games/](games/) | A folder per game: [Streets of SimCity](games/streets/README.md) |
+
+A page goes in a game's folder when it was worked out from that game, and
+moves up to this folder once another game is found to share it. So far
+everything was read from Streets of SimCity.
+
+## Code
+
+| Path | What |
+|---|---|
+| `sparkal.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `tools/` | `reluva-tool sparkal` commands (`reluva-tool help sparkal` lists them) |
+
+## Tests
+
+- `reluva-tests sparkal` runs its unit tests and its engine test
+  (`tests/engines/sparkal/`).
+- A game-files test, when it has one: see
+  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- What they cover, and what to check by hand:
+  [games/streets/TESTING.md](games/streets/TESTING.md).
+
+## Terms
+
+- **Sparkal:** the engine's own name for its application and windows,
+  in the class names `Streets.exe` keeps.
+- **SCURK:** the SimCity Urban Renewal Kit, Maxis's city editor; the
+  Streets of SimCity CD has a copy (`WINSCURK.EXE`).

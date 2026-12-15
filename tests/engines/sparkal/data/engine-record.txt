@@ -1,0 +1,3 @@
+# The record of sparkal.engine (tests/engines/sparkal/engine.cpp).
+# Written by `reluva-tests sparkal.engine --update`; review its diff before committing.
+detect.games: 0

@@ -1,0 +1,93 @@
+# Streets of SimCity: plan
+
+## Goal
+
+The English retail release played from its own files, as the original
+plays: its menus, the garage and car lot, the five careers, races and
+missions in every city on the CD and in cities imported from SimCity
+2000, the radio, saving, both its renderers (software and 3dfx), and
+network play between copies of Reluva.
+
+### What the files are
+
+- **One program,** `Streets.exe`: 32-bit, built with Microsoft Visual
+  C++, the same file on the CD (`exe\`) and in the install. It keeps
+  the names of 237 classes (`CSparkalApp`, `CStreetsCamera`,
+  `CAIDriver`, `GameModePlayData`...).
+- **What it calls:** KERNEL32, USER32, GDI32, WINMM (joystick, `mmio`,
+  timers), ADVAPI32 (the registry), VERSION, comdlg32, MSACM32,
+  `smackw32.DLL` (Smacker movies), `glide2x.dll` (3dfx, 36 of Glide 2's
+  calls), OPENGL32 and GLU32 (about 40 of OpenGL 1.1's calls and
+  `wgl`), DDRAW (`DirectDrawCreate`), DSOUND, DPLAYX and WSOCK32.
+- **The CD** holds most of the game's data as loose files:
+  `Cities\*.sc2` (SimCity 2000 cities), `GEO\SIM3D1.MAX` to
+  `SIM3D3.MAX` (the 3D models), `BMP\` (the dashboard, the steering
+  wheel), `SMK\` (Smacker movies), `SOUND\` (effects, engines, the radio
+  stations and their commercials), `FONTS\` (bitmap fonts, `.DEF` with
+  `.BMP`), `Games\` (cars, skins, careers), `scenarios\`, `Weapons\`
+  and `HELP\STREETS.HLP`. Beside the game it has SCURK
+  (`WINSCURK.EXE`, `TILES.DB`), the course editor (`RaceEdit.exe`),
+  DirectX 5, and other programs the game doesn't need.
+- **The install** holds the programs, the cities, the scenarios, the
+  engine sounds and the weapons; the rest is read from the CD.
+
+### Approach
+
+`Streets.exe` is to be run in the x86 interpreter, as LEGO Island,
+Jedi Knight and Need for Speed are, its data read by Reluva's own
+readers for the data viewer and the tests. Most of what it calls is
+stood in for already:
+
+| It calls | In Reluva |
+|---|---|
+| Windows: files, registry, threads, timers, joystick | `src/emulation/x86/win32.cpp` and the files beside it |
+| DirectDraw, 640x480 in 256 colours | `src/emulation/x86/directx/ddraw.cpp` |
+| DirectSound | `src/emulation/x86/directx/dsound.cpp` |
+| DirectPlay | `src/emulation/x86/dplay.cpp` |
+| Glide 2 | `src/emulation/x86/glide/glide2_x86.cpp` |
+| Smacker | the game's own `SMACKW32.DLL`, run as `sith` runs Jedi Knight's |
+| WinSock | `src/engines/nfs/host/winsock.cpp`, to be moved to shared code if the game needs it |
+| OpenGL 1.1 and GLU | not yet: see [Decisions](#decisions) |
+
+## Phases
+
+Each phase ends with something that runs, is tested and is committed.
+
+1. **The engine's start** (done): the template, laid out for a family of
+   games, these pages, the plan.
+2. **Detection and import** (next): `kVariants` for the English release,
+   by `Streets.exe` and a file of the CD's; *Import Game...* from the
+   CD, or the CD and an install, into one folder, so the game runs
+   without the CD; a `systems/game-files.md` page saying which files it
+   reads and from where, found by logging its calls.
+3. **Readers and the data viewer**, a format page each: the `.sc2`
+   cities, checked on every city on the CD; the `.MAX` models, worked out
+   from the files and the program; the bitmap fonts; `TILES.DB`; the
+   text files in `Games\` and `scenarios\`; the `.DAP` and `.DAW`
+   files; and the viewer's pages for them.
+4. **A hosted spike:** `Streets.exe` and `SMACKW32.DLL` run in the x86
+   interpreter, a `reluva-tool sparkal` command saying how far they
+   get. The gate: the intro movie and the main menu at a usable speed,
+   drawn by the game's software renderer.
+5. **Menus, sound and input:** the game on a thread of its own, its
+   frames shown, the keyboard, mouse and joystick passed on, its sound
+   and radio through DirectSound; the garage, the car lot, the careers
+   and importing a city.
+6. **Driving, in software:** a city driven, missions, the drivers the
+   computer plays, saves and settings, at the speed the game was made
+   for.
+7. **3dfx:** the game's Glide 2 renderer through the shared stand-in.
+   The readme says the game goes back to its software renderer for its
+   menus, so the change between the two is part of it.
+8. **Network play:** DirectPlay between copies of Reluva.
+9. **A full playthrough,** against recordings of the original, by the
+   checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand), and a
+   game-files test.
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-15 | The engine is `sparkal`, for a family of games, with Streets of SimCity as `streets` | The readme says its 3D engine came from SimCopter's, and the program keeps SimCopter's class names, so SimCopter can follow on the same engine. "Sparkal" is the engine's own name in those classes. A `streets` engine for one game was the other choice |
+| 2026-12-15 | The game's own program run in the x86 interpreter, not its logic rewritten | Almost everything it calls is stood in for already, so it can run long before a rewrite could; what's worth rewriting can be chosen once it runs |
+| 2026-12-15 | The software renderer first, then Glide 2; OpenGL left for now | The two are what players saw, and the program chooses Glide when it finds a 3dfx card. What the game draws with OpenGL isn't known yet, and Reluva has no stand-in for it |
