@@ -2429,6 +2429,27 @@ So P7.2's parts, a game each:
 | P7.2b | Need for Speed III: its release's files for captured mods, and a fingerprint exchanged beside the game's own protocol | to do |
 | P7.2c | Elite Force: its layout, scripts, and code patches to single player's DLLs | to do |
 
+P7.2a, Midtown Madness 2, in the Angel Game Engine's `filesystem.*`, `age.cpp`
+and its content check (`src/engines/age/tools/play.cpp`):
+
+- **Layout** (`mm2ContentLayout`): a layout may now name files the game
+  reads at its top, by pattern (`ContentLayout::files`), as
+  `checkContentLayout` finds a game folder: the folder of the package
+  they're in is left out, with what's beside it. A file of that kind in
+  a game folder stays the folder's. Midtown Madness 2's are `*.ar`, and
+  its folders the top folders of its four archives' members (`anim`,
+  `aud`, `bound`, `city`, `geometry`, `jpg`, `race`, `scene`, `texture`,
+  `tune`, listed with `age ar-list`), whose loose files it reads above
+  the archives. No kind of thing goes one folder each: a car's files are
+  spread over `tune`, `geometry`, `texture` and `bound`. Tests:
+  `common.unit.content_layout` (top files, from a folder, in a game
+  folder, in two folders, the refusal's words) and `age.unit.content`
+  (a car's archive, a car's loose files under a folder of its own,
+  anything else refused). With the real game (`age content-check`): the
+  test mod is a player's package, its files in a folder of their own
+  with a readme, laid out by the layout as the launcher does; the game
+  plays the mod's files, and the readme under the mod's `Readme`.
+
 ### Later phases
 
 - **Phase 5, beyond its rounds:** each further engine is audited

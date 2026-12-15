@@ -394,6 +394,29 @@ void testAddOns(const std::filesystem::path &tmp) {
     expectNone(checkSameFiles(vanilla, same), "same as without RMS");
 }
 
+// A package checked against Midtown Madness 2's layout (P6.9d): its
+// archives at the game's top, loose files under the archives' folders.
+void testLayout(const std::filesystem::path &tmp) {
+    const MetaEngine *age = findEngine("age");
+    CHECK(age != nullptr);
+    if (!age)
+        return;
+    ContentFixture fixture(tmp);
+    GameTarget target = makeTarget(fixture);
+    const auto layout = age->contentLayout(target);
+    CHECK(layout.has_value());
+    if (!layout)
+        return;
+    auto check = checkContentLayout(*layout, {"vpmine.ar", "readme.txt"});
+    CHECK(check.verdict == ContentLayoutVerdict::kAsIs);
+    check = checkContentLayout(*layout, {"Mine/tune/vpmine.info", "Mine/geometry/vpmine_body.pkg",
+                                         "Mine/texture/vpmine.tex", "Mine/bound/vpmine_bound.bnd"});
+    CHECK(check.verdict == ContentLayoutVerdict::kAsIs && check.groups.size() == 1 && check.groups[0].root == "Mine");
+    CHECK(checkContentLayout(*layout, {"Mine/vehicles/x.dat"}).verdict == ContentLayoutVerdict::kManual);
+    target.gameId = "other";
+    CHECK(!age->contentLayout(target));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("age.unit.content", {
@@ -405,4 +428,5 @@ static const reluva::test::Suite kSuite("age.unit.content", {
                                                                 {"content start", testContentStart},
                                                                 {"add-ons", testAddOns},
                                                                 {"game writes", testGameWrites},
+                                                                {"layout", testLayout},
                                                             });

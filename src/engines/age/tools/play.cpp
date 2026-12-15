@@ -233,10 +233,19 @@ int cmdContentCheck(int argc, char **argv) {
     ContentCheck check;
     const GameTarget base{
         "Midtown Madness 2 (content check)", "age", found[0].gameId, found[0].description, gameDir, {}, {}, {}};
-    // The test mod is imported from a package, as a player's would be (P6.4).
+    // The test mod is imported from a package, as a player's would be
+    // (P6.4): in a folder of its own with a readme, laid out by the game's
+    // layout (P6.9d), which leaves the folder out and keeps the readme in
+    // the mod's Readme folder, where the game reads it too.
+    const ContentLayout layout = age::mm2ContentLayout();
+    const std::string wrap = "Reluva Test Mod/";
     if (Error err = check.open(scratch, base);
         err ||
-        (err = check.addPackage("test", {{replaced, modded}, {"reluva-check.txt", "added by the test mod"}}, true)) ||
+        (err = check.addPackage("test",
+                                {{wrap + replaced, modded},
+                                 {wrap + "reluva-check.ini", "added by the test mod"},
+                                 {wrap + "readme.txt", "the test mod's readme"}},
+                                true, &layout)) ||
         (err = check.addMod("rival", {{replaced, marker}, {second, marker}, {"reluva-rival.txt", "the rival's own"}},
                             true)) ||
         (err = check.choose(replaced, "test")) || (err = check.choose(second, "")) ||
@@ -275,10 +284,11 @@ int cmdContentCheck(int argc, char **argv) {
             }
             continue;
         }
-        problems += compareDigests(vanilla, played, "played with the test mod, against none",
-                                   {replaced, "reluva-check.txt", "reluva-rival.txt"});
+        problems +=
+            compareDigests(vanilla, played, "played with the test mod, against none",
+                           {replaced, "reluva-check.ini", "readme/reluva test mod/readme.txt", "reluva-rival.txt"});
         if (played.count(replaced) == 0 || played.at(replaced) != digestBytes(modded) ||
-            played.count("reluva-check.txt") == 0) {
+            played.count("reluva-check.ini") == 0 || played.count("readme/reluva test mod/readme.txt") == 0) {
             std::printf("  the test mod's files aren't played: %s\n", replaced.c_str());
             ++problems;
         }

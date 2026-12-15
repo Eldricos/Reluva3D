@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "common/content_layout.h"
 #include "common/content_manager.h"
 #include "common/types.h"
 #include "engines/engine.h"
@@ -38,9 +39,12 @@ public:
     Error addMod(const std::string &name, const std::map<std::string, std::string> &files, bool used);
     /**
      * The same mod as a player's package: `files` in a .zip of the
-     * scratch folder, imported as the Mods window's Add Mod Package does.
+     * scratch folder, imported as the Mods window's Add Mod Package does,
+     * laid out by `layout` (MetaEngine::contentLayout) where the game has
+     * one, which must place it as it is.
      */
-    Error addPackage(const std::string &name, const std::map<std::string, std::string> &files, bool used);
+    Error addPackage(const std::string &name, const std::map<std::string, std::string> &files, bool used,
+                     const ContentLayout *layout = nullptr);
     /**
      * Have the modded profile take `resource` (the game's name for it) from
      * the mod added as `name`, whatever the order; empty for the game's own

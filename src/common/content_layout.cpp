@@ -86,11 +86,18 @@ std::string slotName(const ContentLayoutSlots &slots, std::string_view name) {
     return slots.added && !reserved && plainSlotName(name) ? std::string(name) : std::string();
 }
 
-// Its game folders, and anything not a readme beside them: one group for
-// each folder of the package they're under.
+// Its game folders and top files, and anything not a readme beside them:
+// one group for each folder of the package they're under.
 void rootGroups(const ContentLayout &layout, const std::vector<std::string> &names, ContentLayoutCheck &out,
                 std::vector<std::string> &strays) {
     std::vector<std::string> loose;
+    const auto addTo = [&](const std::string &root, const std::string &name) {
+        auto group = std::find_if(out.groups.begin(), out.groups.end(),
+                                  [&](const ContentLayoutGroup &g) { return equalsIgnoreCase(g.root, root); });
+        if (group == out.groups.end())
+            group = out.groups.insert(out.groups.end(), {root, -1, "", {}});
+        group->files.push_back(name);
+    };
     for (const auto &name : names) {
         bool found = false;
         size_t start = 0;
@@ -98,15 +105,15 @@ void rootGroups(const ContentLayout &layout, const std::vector<std::string> &nam
             const std::string_view part = std::string_view(name).substr(start, slash - start);
             found = std::any_of(layout.folders.begin(), layout.folders.end(),
                                 [&](const std::string &f) { return equalsIgnoreCase(f, part); });
-            if (found) {
-                const std::string root = start ? name.substr(0, start - 1) : std::string();
-                auto group = std::find_if(out.groups.begin(), out.groups.end(),
-                                          [&](const ContentLayoutGroup &g) { return equalsIgnoreCase(g.root, root); });
-                if (group == out.groups.end())
-                    group = out.groups.insert(out.groups.end(), {root, -1, "", {}});
-                group->files.push_back(name);
-            }
+            if (found)
+                addTo(start ? name.substr(0, start - 1) : std::string(), name);
             start = slash + 1;
+        }
+        // A game folder's file of that kind is the folder's, not the top's.
+        if (!found && std::any_of(layout.files.begin(), layout.files.end(),
+                                  [&](const std::string &pattern) { return matchGlob(lastPart(name), pattern); })) {
+            addTo(folderOf(name), name);
+            found = true;
         }
         if (!found)
             loose.push_back(name);
@@ -219,7 +226,11 @@ ContentLayoutCheck checkContentLayout(const ContentLayout &layout, const std::ve
         std::string folders;
         for (size_t i = 0; i < layout.folders.size(); ++i)
             folders += (i ? ", " : "") + layout.folders[i];
+        std::string files;
+        for (size_t i = 0; i < layout.files.size(); ++i)
+            files += (i ? ", " : "") + layout.files[i];
         out.reasons.push_back("None of its files is in " + layout.game + "'s folders (" + folders + ")" +
+                              (files.empty() ? std::string() : " or one of its own at its top (" + files + ")") +
                               (layout.slots.empty() ? std::string() : ", and none of them is " + kinds(layout)) + ".");
         return out;
     }

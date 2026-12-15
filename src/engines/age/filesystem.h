@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/content_layout.h"
 #include "common/content_search.h"
 #include "common/content_session.h"
 #include "common/types.h"
@@ -61,5 +62,12 @@ Error mountGame(SearchSet &set, const std::filesystem::path &install, std::vecto
  */
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
                        std::vector<std::string> &warnings);
+
+/**
+ * Where Midtown Madness 2's mods put their files (P6.9d): archives at the
+ * game's top, which it reads as it reads its own, and loose files under
+ * the folders its archives hold, which it reads above them.
+ */
+ContentLayout mm2ContentLayout();
 
 } // namespace reluva::age

@@ -4,6 +4,7 @@
 #include "devtools/content_check.h"
 
 #include "common/config.h"
+#include "common/content_package.h"
 #include "common/sha256.h"
 #include "common/zip.h"
 #include "engines/content_start.h"
@@ -60,13 +61,25 @@ Error ContentCheck::addMod(const std::string &name, const std::map<std::string, 
     return used ? _manager.setEnabled(_modded, id, true) : Error::success();
 }
 
-Error ContentCheck::addPackage(const std::string &name, const std::map<std::string, std::string> &files, bool used) {
+Error ContentCheck::addPackage(const std::string &name, const std::map<std::string, std::string> &files, bool used,
+                               const ContentLayout *layout) {
     const auto package = _scratch / "packages" / (name + ".zip");
     if (Error err = writeText(package, storedZip(files)))
         return err;
+    std::map<std::string, std::string> placed;
+    if (layout) {
+        ContentPackageInfo info;
+        if (Error err = inspectContentPackage(package, {}, info))
+            return err;
+        const ContentLayoutCheck check = checkContentLayout(*layout, info.names);
+        if (check.verdict != ContentLayoutVerdict::kAsIs)
+            return Error::fail(name + "'s package isn't laid out as " + layout->game + "'s files are");
+        if (Error err = placeContentPackage(*layout, check, {}, placed))
+            return err;
+    }
     std::string id;
     std::vector<std::string> warnings;
-    if (Error err = _manager.importPackage(package, id, warnings))
+    if (Error err = _manager.importPackage(package, id, warnings, {}, layout ? &placed : nullptr))
         return err;
     _ids[name] = id;
     return used ? _manager.setEnabled(_modded, id, true) : Error::success();

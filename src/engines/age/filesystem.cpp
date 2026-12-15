@@ -95,6 +95,15 @@ bool ownArchive(std::string_view name) {
     return std::find(kOwn.begin(), kOwn.end(), lower) != kOwn.end();
 }
 
+ContentLayout mm2ContentLayout() {
+    ContentLayout layout;
+    layout.game = "Midtown Madness 2";
+    // The top folders of the retail archives' members (formats/ar.md).
+    layout.folders = {"anim", "aud", "bound", "city", "geometry", "jpg", "race", "scene", "texture", "tune"};
+    layout.files = {"*.ar"};
+    return layout;
+}
+
 std::vector<std::filesystem::path> addOnArchivesIn(const std::filesystem::path &install) {
     auto archives = archivesIn(install);
     std::erase_if(archives, [](const auto &path) { return ownArchive(path.filename().string()); });

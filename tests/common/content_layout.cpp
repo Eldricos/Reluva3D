@@ -206,6 +206,40 @@ void testManual(const std::filesystem::path &) {
                                 "(Data).");
 }
 
+// A game whose own files are archives at its top, as Midtown Madness 2's.
+void testTopFiles(const std::filesystem::path &) {
+    ContentLayout top;
+    top.game = "City";
+    top.folders = {"tune", "geometry"};
+    top.files = {"*.ar"};
+    const auto placed = [&](const ContentLayoutCheck &check) {
+        Placed out;
+        CHECK(succeeded(placeContentPackage(top, check, {}, out)));
+        return out;
+    };
+    auto check = checkContentLayout(top, {"vpcar.AR", "tune/vpcar.info", "readme.txt"});
+    CHECK(check.verdict == ContentLayoutVerdict::kAsIs);
+    CHECK((check.groups == std::vector<ContentLayoutGroup>{{"", -1, "", {"vpcar.AR", "tune/vpcar.info"}}}));
+    CHECK((placed(check) == Placed{{"vpcar.AR", "vpcar.AR"},
+                                   {"tune/vpcar.info", "tune/vpcar.info"},
+                                   {"readme.txt", "Readme/readme.txt"}}));
+
+    // From a folder of its own, which goes, with what's beside it.
+    check = checkContentLayout(top, {"MyCar/vpcar.ar", "MyCar/notes.ini"});
+    CHECK(check.verdict == ContentLayoutVerdict::kAsIs);
+    CHECK((placed(check) == Placed{{"MyCar/vpcar.ar", "vpcar.ar"}, {"MyCar/notes.ini", "notes.ini"}}));
+    // One in a game folder stays there.
+    check = checkContentLayout(top, {"Pack/tune/x.ar"});
+    CHECK((placed(check) == Placed{{"Pack/tune/x.ar", "tune/x.ar"}}));
+    // Archives in two folders are two ways to lay it out.
+    check = checkContentLayout(top, {"A/x.ar", "B/y.ar"});
+    CHECK(check.verdict == ContentLayoutVerdict::kChoose && check.alternatives && check.groups.size() == 2);
+
+    check = checkContentLayout(top, {"foo/bar.dat", "car.ar2"});
+    CHECK((check.reasons == Names{"None of its files is in City's folders (tune, geometry) or one of its own at its "
+                                  "top (*.ar)."}));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_layout", {
@@ -213,4 +247,5 @@ static const reluva::test::Suite kSuite("common.unit.content_layout", {
                                                                           {"alternatives", testAlternatives},
                                                                           {"slots", testSlots},
                                                                           {"manual", testManual},
+                                                                          {"top files", testTopFiles},
                                                                       });

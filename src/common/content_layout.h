@@ -33,6 +33,11 @@ struct ContentLayout {
     std::string game; ///< as shown
     /** The folders at the game's top that its files are in, as the game names them. */
     std::vector<std::string> folders;
+    /**
+     * Files the game reads at its top, by pattern (matchGlob, ignoring
+     * case): Midtown Madness 2's archives, "*.ar".
+     */
+    std::vector<std::string> files;
     std::vector<ContentLayoutSlots> slots;
 };
 
