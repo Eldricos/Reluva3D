@@ -169,5 +169,10 @@ const std::vector<PatchFile> &patchFiles(const GameInfo &game);
  * whose single-player DLLs are beside the game folder or in expansion/.
  */
 std::vector<FileSignature> officialFiles(const GameInfo &game);
+/**
+ * The player's own files in the game's folder: Elite Force's CD keys, the
+ * game's and the Expansion Pack's, in its game folder.
+ */
+std::vector<std::string> secretFiles(const GameInfo &game);
 
 } // namespace reluva::idtech3

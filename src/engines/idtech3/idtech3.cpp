@@ -318,6 +318,10 @@ public:
         const GameInfo *game = findGame(gameId);
         return game ? idtech3::officialFiles(*game) : std::vector<FileSignature>{};
     }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override {
+        const GameInfo *game = findGame(gameId);
+        return game ? idtech3::secretFiles(*game) : std::vector<std::string>{};
+    }
     // And what servers sent into the profile's save folder.
     Error reviewContentCode(const GameTarget &target, const ContentSession &session,
                             ContentCodeReview &out) const override {

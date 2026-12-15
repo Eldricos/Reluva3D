@@ -178,6 +178,12 @@ public:
      */
     virtual std::vector<FileSignature> officialFiles(const std::string & /*gameId*/) const { return {}; }
     /**
+     * The player's own files in `gameId`'s folder, by name ('/' between
+     * folders, any case): a CD key, never kept in a mod made from an
+     * install (ContentManager::surveyInstall). None by default.
+     */
+    virtual std::vector<std::string> secretFiles(const std::string & /*gameId*/) const { return {}; }
+    /**
      * The game code `target` would run that it didn't ship with, under
      * `session` (its content, with its save paths set): its mods'
      * (reviewContentCode) and what it downloaded into its save folder

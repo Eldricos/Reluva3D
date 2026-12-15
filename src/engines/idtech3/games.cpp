@@ -106,6 +106,12 @@ const std::vector<PatchFile> &patchFiles(const GameInfo &game) {
     return game.gameId == std::string("stvef") ? kEliteForce : kNone;
 }
 
+std::vector<std::string> secretFiles(const GameInfo &game) {
+    if (game.gameId != "stvef")
+        return {};
+    return {game.baseDir + "/efq3.key", game.baseDir + "/expefq3.key"};
+}
+
 std::vector<FileSignature> officialFiles(const GameInfo &game) {
     std::vector<FileSignature> out;
     for (const GameVariant &variant : detectionTable())

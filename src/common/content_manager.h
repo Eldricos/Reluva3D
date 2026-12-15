@@ -225,9 +225,10 @@ public:
      * its originals: the game's own folder, then each official layer
      * stored for it (surveyContentCapture). Refused for the game's own
      * folder, a folder in it or holding it, and Reluva's own stores.
-     * @param official The official files its engine knows (MetaEngine::officialFiles).
+     * @param rules What its engine says of the game's files: the official
+     *     ones, and the player's own.
      */
-    Error surveyInstall(const std::filesystem::path &install, const std::vector<FileSignature> &official,
+    Error surveyInstall(const std::filesystem::path &install, const ContentCaptureRules &rules,
                         ContentCaptureSurvey &out) const;
     /**
      * Keep `survey`'s changes as a mod named `name`, copied into

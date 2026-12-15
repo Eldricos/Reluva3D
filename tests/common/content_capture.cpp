@@ -85,7 +85,7 @@ struct Setup {
 void testSurvey(const std::filesystem::path &tmp) {
     const Setup s(tmp);
     ContentCaptureSurvey survey;
-    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, s.official, survey)));
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {s.official}, survey)));
     CHECK(survey.install == s.install);
     CHECK(survey.same == 3); // a.txt, readme.txt as 1.2 has it, patch.txt
     CHECK((keptNames(survey) == std::vector<std::string>{"DATA/B.BIN*", "loader.dll", "maps/new.map", "new.txt"}));
@@ -97,28 +97,51 @@ void testSurvey(const std::filesystem::path &tmp) {
             CHECK(file.size == 3 && file.sha256 == "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437");
     // An official file with other bytes is the install's own.
     put(s.install / "official.pak", "an official pak, changed");
-    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, s.official, survey)));
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {s.official}, survey)));
     CHECK(survey.missing.empty() && survey.kept.size() == 5 && keptNames(survey).front() == "DATA/B.BIN*");
     // Both the size and the first bytes have to match.
     put(s.install / "official.pak", "AN OFFICIAL PAK");
     put(tmp / "known" / "big.pak", std::string(kDetectionHashBytes, 'x') + "1");
     put(s.install / "big.pak", std::string(kDetectionHashBytes, 'x') + "12");
     const std::vector<FileSignature> big{s.official[0], signatureOf(tmp / "known" / "big.pak", "big.pak")};
-    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, big, survey)));
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {big}, survey)));
     CHECK(survey.missing.empty() && survey.kept.size() == 6);
     std::filesystem::remove(s.install / "big.pak");
     // Any original of its name: here the release's rather than the layer's.
     put(s.install / "readme.txt", "1.0");
-    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, s.official, survey)));
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {s.official}, survey)));
     CHECK(survey.same == 3 && survey.kept.size() == 5);
     // A program is a file that starts with MZ.
     put(s.install / "readme.txt", "Mostly");
-    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, s.official, survey)));
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {s.official}, survey)));
     CHECK(survey.programs.size() == 1 && !survey.kept.empty() && keptNames(survey).back() == "readme.txt*");
     put(s.install / "readme.txt", "1.2");
     // Without the layer, its files are the install's.
     CHECK(succeeded(surveyContentCapture(s.install, {s.release}, {}, survey)));
     CHECK(survey.same == 1 && survey.kept.size() == 7);
+    // The player's own files the engine names are never kept, whatever
+    // their bytes, nor counted the same.
+    put(s.install / "Keys" / "CD.KEY", "the player's key");
+    put(s.release / "keys" / "cd.key", "the player's key");
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release}, {{}, {"KEYS/cd.key"}}, survey)));
+    CHECK((survey.secret == std::vector<std::string>{"Keys/CD.KEY"}) && survey.same == 1 && survey.kept.size() == 7);
+    std::filesystem::remove_all(s.install / "Keys");
+    std::filesystem::remove_all(s.release / "keys");
+    // A file with another name on the disk is compared all the same: it's
+    // copied, not linked, if kept.
+    std::error_code ec;
+    put(tmp / "elsewhere.txt", "new");
+    std::filesystem::remove(s.install / "new.txt");
+    std::filesystem::create_hard_link(tmp / "elsewhere.txt", s.install / "new.txt", ec);
+    if (!ec) {
+        CHECK(succeeded(surveyContentCapture(s.install, {s.release}, {}, survey)));
+        CHECK(survey.kept.size() == 7);
+        std::filesystem::path folder;
+        CHECK(succeeded(takeContentCapture(tmp / "linked", survey, "Linked", folder)));
+        CHECK(readFile(folder / "new.txt") == "new" && std::filesystem::hard_link_count(folder / "new.txt") == 1);
+    }
+    std::filesystem::remove(s.install / "new.txt");
+    put(s.install / "new.txt", "new");
     // Nothing changed.
     CHECK(succeeded(surveyContentCapture(s.release, {s.release}, {}, survey)));
     CHECK(survey.kept.empty() && survey.same == 5 && survey.absent.empty());
@@ -188,7 +211,7 @@ void testTake(const std::filesystem::path &tmp) {
     const Setup s(tmp);
     const auto store = tmp / "store";
     ContentCaptureSurvey survey;
-    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, s.official, survey)));
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {s.official}, survey)));
     std::filesystem::path folder;
     CHECK(succeeded(takeContentCapture(store, survey, "Patched Game!", folder)));
     CHECK(folder == store / "patched-game-");
@@ -204,12 +227,12 @@ void testTake(const std::filesystem::path &tmp) {
     // More changes, or other ones: a folder of their own beside it.
     put(s.install / "extra.txt", "extra");
     ContentCaptureSurvey other;
-    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, s.official, other)));
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {s.official}, other)));
     CHECK(succeeded(takeContentCapture(store, other, "Patched Game!", again)));
     CHECK(again == store / "patched-game--2");
     std::filesystem::remove(s.install / "extra.txt");
     put(s.install / "new.txt", "newer");
-    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, s.official, other)));
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {s.official}, other)));
     CHECK(succeeded(takeContentCapture(store, other, "Patched Game!", again)));
     CHECK(again == store / "patched-game--3");
     put(s.install / "new.txt", "new");

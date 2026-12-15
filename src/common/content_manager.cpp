@@ -969,7 +969,7 @@ std::filesystem::path ContentManager::captureStore() const {
     return _captureRoot / ("target-" + _targetId);
 }
 
-Error ContentManager::surveyInstall(const std::filesystem::path &install, const std::vector<FileSignature> &official,
+Error ContentManager::surveyInstall(const std::filesystem::path &install, const ContentCaptureRules &rules,
                                     ContentCaptureSurvey &out) const {
     if (_packageRoot.empty())
         return Error::fail("No game is open for mods");
@@ -995,7 +995,7 @@ Error ContentManager::surveyInstall(const std::filesystem::path &install, const 
         for (const auto &id : layers)
             originals.push_back(officialLayerFiles(store, id));
     }
-    return surveyContentCapture(install, originals, official, out);
+    return surveyContentCapture(install, originals, rules, out);
 }
 
 Error ContentManager::captureInstall(const ContentCaptureSurvey &survey, std::string_view name, std::string &localId) {

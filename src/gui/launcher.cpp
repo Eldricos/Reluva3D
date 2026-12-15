@@ -2339,8 +2339,12 @@ void Launcher::surveyCapture(const std::string &folder) {
     const MetaEngine *meta = findEngine(_config.get(_selected, "engine"));
     const GameTarget target = targetFromConfig(_selected);
     ContentCaptureSurvey survey;
-    if (Error err = _mods.surveyInstall(
-            folder, meta ? meta->officialFiles(target.gameId) : std::vector<FileSignature>{}, survey)) {
+    ContentCaptureRules rules;
+    if (meta) {
+        rules.official = meta->officialFiles(target.gameId);
+        rules.secret = meta->secretFiles(target.gameId);
+    }
+    if (Error err = _mods.surveyInstall(folder, rules, survey)) {
         _status = std::filesystem::path(folder).filename().string() + ": " + err.message;
         return;
     }
@@ -2393,6 +2397,10 @@ void Launcher::drawCapture() {
         ImGui::TextWrapped("The game's own programs, changed: never kept, as such a change can take out the game's "
                            "disc check:");
         names(survey.programs);
+    }
+    if (!survey.secret.empty()) {
+        ImGui::TextWrapped("Your own files, such as a CD key: never kept in a mod:");
+        names(survey.secret);
     }
     if (!survey.absent.empty()) {
         ImGui::TextWrapped("The game's own files that the copy doesn't have; a mod can't take them away:");

@@ -706,6 +706,9 @@ void testOfficialFiles(const std::filesystem::path &) {
     CHECK(has("efgamex86.dll", 966732) && has("efgamex86.dll", 974924) && has("efuix86.dll", 376904));
     CHECK(has("baseEF/pak3.pk3", 88885710) && has("expansion/efgamex86.dll", 999500) && has("efuix86.dll", 458824));
     CHECK(idtech3->officialFiles("nothing").empty());
+    // And the player's CD keys, never kept from a copy.
+    CHECK((idtech3->secretFiles("stvef") == std::vector<std::string>{"baseEF/efq3.key", "baseEF/expefq3.key"}));
+    CHECK(idtech3->secretFiles("nothing").empty());
 }
 
 } // namespace

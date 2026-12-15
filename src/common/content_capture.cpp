@@ -9,6 +9,7 @@
 #include "common/content_path_checks.h"
 #include "common/content_read.h"
 #include "common/fs.h"
+#include "common/sha256.h"
 
 #include <algorithm>
 #include <array>
@@ -92,6 +93,24 @@ Error walk(const std::filesystem::path &root, const ContentPackageLimits *limits
     return Error::success();
 }
 
+// A file's SHA-256 whatever other names it has on the disk (a hard link,
+// which the content readers refuse): only compared here, never read as a
+// mod's, as takeContentCapture copies what it keeps into a file of its own.
+Error hashFile(const std::filesystem::path &path, uint64_t &size, std::string &sha256) {
+    std::ifstream in(contentLongPath(path), std::ios::binary);
+    std::vector<char> chunk(1 << 20);
+    Sha256 hash;
+    size = 0;
+    while (in.read(chunk.data(), static_cast<std::streamsize>(chunk.size())) || in.gcount() > 0) {
+        hash.update(chunk.data(), static_cast<size_t>(in.gcount()));
+        size += static_cast<uint64_t>(in.gcount());
+    }
+    if (in.bad() || !in.eof())
+        return Error::fail("Can't read " + text(path));
+    sha256 = hash.hexDigest();
+    return Error::success();
+}
+
 bool isProgram(const std::filesystem::path &path) {
     std::ifstream in(contentLongPath(path), std::ios::binary);
     std::array<char, 2> head{};
@@ -142,7 +161,7 @@ bool holds(const std::filesystem::path &dir, const std::vector<ContentCaptureSur
 } // namespace
 
 Error surveyContentCapture(const std::filesystem::path &install, const std::vector<std::filesystem::path> &originals,
-                           const std::vector<FileSignature> &official, ContentCaptureSurvey &out,
+                           const ContentCaptureRules &rules, ContentCaptureSurvey &out,
                            const ContentPackageLimits &limits) {
     std::vector<Found> files;
     if (Error e = walk(install, &limits, files))
@@ -161,8 +180,11 @@ Error surveyContentCapture(const std::filesystem::path &install, const std::vect
     }
     // A signature with no md5 or size (-1) never matches: a file always has both.
     std::map<std::string, std::vector<const FileSignature *>> known;
-    for (const FileSignature &signature : official)
+    for (const FileSignature &signature : rules.official)
         known[normalizeArchiveName(signature.name)].push_back(&signature);
+    std::set<std::string> secret;
+    for (const std::string &name : rules.secret)
+        secret.insert(normalizeArchiveName(name));
 
     ContentCaptureSurvey survey;
     survey.install = install;
@@ -171,8 +193,12 @@ Error surveyContentCapture(const std::filesystem::path &install, const std::vect
     for (const Found &file : files) {
         const std::string key = normalizeArchiveName(file.name);
         present.insert(key);
+        if (secret.contains(key)) {
+            survey.secret.push_back(file.name);
+            continue;
+        }
         ContentCaptureSurvey::File kept{file.name, 0, {}, false};
-        if (Error e = hashContentFile(file.path, kept.size, kept.sha256))
+        if (Error e = hashFile(file.path, kept.size, kept.sha256))
             return e;
         bool same = false;
         if (const auto it = byName.find(key); it != byName.end()) {
@@ -183,7 +209,7 @@ Error surveyContentCapture(const std::filesystem::path &install, const std::vect
                 if (!original.sha256) {
                     uint64_t size = 0;
                     std::string sha256;
-                    if (Error e = hashContentFile(original.path, size, sha256))
+                    if (Error e = hashFile(original.path, size, sha256))
                         return e;
                     original.sha256 = std::move(sha256);
                 }

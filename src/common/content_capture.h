@@ -44,11 +44,24 @@ struct ContentCaptureSurvey {
      * take out the game's disc check, which Reluva never does.
      */
     std::vector<std::string> programs;
+    /**
+     * The player's own files the engine names (a CD key): never kept,
+     * whatever their bytes, so a mod made from an install can't carry them.
+     */
+    std::vector<std::string> secret;
     /** Files of the game's own folder that the install doesn't have; a mod can't take them away. */
     std::vector<std::string> absent;
     /** How many of the install's files are the same as an original. */
     size_t same = 0;
     bool operator==(const ContentCaptureSurvey &) const = default;
+};
+
+/** What a game's engine says of its files, for a survey. */
+struct ContentCaptureRules {
+    /** The official files it knows (MetaEngine::officialFiles). */
+    std::vector<FileSignature> official;
+    /** The player's own files (MetaEngine::secretFiles), by name, '/' between folders. */
+    std::vector<std::string> secret;
 };
 
 /**
@@ -57,10 +70,9 @@ struct ContentCaptureSurvey {
  * any case, and by SHA-256. Refused if the install holds a link, a name a
  * mod can't hold or two names that differ only in case, or more than
  * `limits` allow.
- * @param official The official files the engine knows (MetaEngine::officialFiles).
  */
 Error surveyContentCapture(const std::filesystem::path &install, const std::vector<std::filesystem::path> &originals,
-                           const std::vector<FileSignature> &official, ContentCaptureSurvey &out,
+                           const ContentCaptureRules &rules, ContentCaptureSurvey &out,
                            const ContentPackageLimits &limits = {});
 
 /**
