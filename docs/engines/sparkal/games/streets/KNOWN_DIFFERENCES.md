@@ -29,6 +29,7 @@ None yet.
 - **The data viewer** (`reluva-viewer`), showing the game's files: so
   far its cities ([formats/sc2.md](formats/sc2.md#in-reluva)) and its
   models ([formats/max.md](formats/max.md#in-reluva)) and pictures
-  ([formats/textures.md](formats/textures.md#in-reluva)).
+  ([formats/textures.md](formats/textures.md#in-reluva)) and fonts
+  ([formats/fonts.md](formats/fonts.md#in-reluva)).
 - **Importing** from the CD into one folder, so the game is to run
   without it ([systems/game-files.md](systems/game-files.md#importing-it)).

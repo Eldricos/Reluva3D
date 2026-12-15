@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The Sparkal engine's data viewer, in reluva-viewer: so far the cities,
-// the models and the pictures (see viewers.h for each page's keys). Tab
-// goes to the next page; Esc leaves.
+// the models, the pictures and the fonts (see viewers.h for each page's
+// keys). Tab goes to the next page; Esc leaves.
 
 #include "common/fs.h"
 #include "engines/sparkal/pages/viewers.h"
@@ -42,6 +42,7 @@ namespace {
 
 using sparkal::BitmapPage;
 using sparkal::CityPage;
+using sparkal::FontPage;
 using sparkal::ModelPage;
 using sparkal::ViewerPage;
 
@@ -78,6 +79,16 @@ std::vector<std::filesystem::path> findBitmaps(const std::filesystem::path &dir)
     return out;
 }
 
+// The bitmap fonts, in fonts/.
+std::vector<std::filesystem::path> findFonts(const std::filesystem::path &dir) {
+    std::vector<std::filesystem::path> out;
+    if (const auto fonts = fs::findDirectory(dir, "fonts"))
+        for (const std::string &rel : fs::listFiles(*fonts))
+            if (fs::toLower(std::filesystem::path(rel).extension().string()) == ".def")
+                out.push_back(*fonts / rel);
+    return out;
+}
+
 class SparkalViewer : public Engine {
 public:
     SparkalViewer(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
@@ -100,12 +111,13 @@ public:
             textures = &_textures;
         pages.push_back(std::make_unique<ModelPage>(_screen, models, textures));
         pages.push_back(std::make_unique<BitmapPage>(_screen, findBitmaps(_target.path), palette));
+        pages.push_back(std::make_unique<FontPage>(_screen, findFonts(_target.path)));
         size_t current = 0;
         while (current < pages.size() && pages[current]->count() == 0)
             current++;
         if (current == pages.size())
             return Error::fail("Nothing to show in " + _target.path.string() +
-                               ": import the game from its CD for its cities, models and pictures");
+                               ": import the game from its CD for its cities, models, pictures and fonts");
         if (Error err = _sys.initGraphics(sparkal::kViewerW, sparkal::kViewerH, PixelFormat::kRGBA32))
             return err;
         _screen.create(sparkal::kViewerW, sparkal::kViewerH, PixelFormat::kRGBA32);

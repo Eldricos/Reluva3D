@@ -21,8 +21,9 @@ install, into one folder
 ([systems/game-files.md](systems/game-files.md)). It reads the cities,
 SimCity 2000's own files ([formats/sc2.md](formats/sc2.md)), and the
 3D models ([formats/max.md](formats/max.md)) with their textures, and
-the pictures ([formats/textures.md](formats/textures.md)), which the
-data viewer draws. Nothing runs yet: the game shows an empty screen. The plan is in [PLAN.md](PLAN.md).
+the pictures ([formats/textures.md](formats/textures.md)) and its
+bitmap fonts ([formats/fonts.md](formats/fonts.md)), which the data
+viewer draws. Nothing runs yet: the game shows an empty screen. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -47,6 +48,9 @@ to page.
 - **The pictures,** every `.bmp` in `bmp\`: Windows bitmaps with their
   own palettes, and the texture files a picture at a time (Left/Right).
   Up/Down pick a file.
+- **The fonts,** every `.DEF` in `fonts\`: its bitmap with each
+  character's rectangle (R hides them), and lines set in it. Up/Down
+  pick a font.
 
 ## This folder
 
@@ -54,7 +58,7 @@ to page.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files) |
+| [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts) |
 | [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

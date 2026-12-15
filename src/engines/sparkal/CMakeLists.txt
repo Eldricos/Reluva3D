@@ -7,6 +7,7 @@ reluva_add_engine(sparkal
     ACCESSOR sparkalMetaEngine
     SOURCES
         detection.cpp
+        formats/font.cpp
         formats/max.cpp
         formats/sc2.cpp
         formats/textures.cpp
@@ -19,6 +20,7 @@ reluva_add_engine_viewers(sparkal
     SOURCES
         pages/bitmap_viewer.cpp
         pages/city_viewer.cpp
+        pages/font_viewer.cpp
         pages/model_viewer.cpp
         pages/viewer.cpp)
 
@@ -27,6 +29,7 @@ reluva_add_engine_tools(sparkal
     SOURCES
         tools/cities.cpp
         tools/files.cpp
+        tools/fonts.cpp
         tools/models.cpp
         tools/textures.cpp)
 
@@ -37,13 +40,14 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/sparkal)
 reluva_add_engine_tests(sparkal
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/font.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/max.cpp
         ${tests}/unit/sc2.cpp
         ${tests}/unit/textures.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.max unit.sc2 unit.textures engine)
+        unit.detection unit.font unit.import unit.max unit.sc2 unit.textures engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

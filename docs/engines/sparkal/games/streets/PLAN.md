@@ -66,7 +66,8 @@ Each phase ends with something that runs, is tested and is committed.
    [formats/max.md](formats/max.md), every model of the three files
    read and drawn); the bitmaps and textures (done:
    [formats/textures.md](formats/textures.md), the models drawn with
-   them); the bitmap fonts; `TILES.DB`; the
+   them); the bitmap fonts (done: [formats/fonts.md](formats/fonts.md),
+   all eight read and set in the viewer); `TILES.DB`; the
    text files in `Games\` and `scenarios\`; the `.DAP` and `.DAW`
    files; and the viewer's pages for them.
 4. **A hosted spike:** `Streets.exe` and `SMACKW32.DLL` run in the x86

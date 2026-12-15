@@ -5,6 +5,7 @@
 
 #include "common/system.h"
 #include "common/types.h"
+#include "engines/sparkal/formats/font.h"
 #include "engines/sparkal/formats/max.h"
 #include "engines/sparkal/formats/sc2.h"
 #include "engines/sparkal/formats/textures.h"
@@ -140,6 +141,35 @@ private:
     TextureFile _textures; // when the file is one
     image::Bitmap _bitmap; // when it isn't
     size_t _picture = 0;   // of _textures
+    std::string _error;
+};
+
+/**
+ * The game's bitmap fonts: each one's bitmap, its characters' rectangles
+ * drawn over it, and lines of text set in it, the bitmap's colour at its
+ * top left left out.
+ *   Up/Down: previous/next font   R: rectangles or not
+ */
+class FontPage : public ViewerPage {
+public:
+    /** `files` are the `.DEF` files to show. */
+    FontPage(Surface &screen, std::vector<std::filesystem::path> files);
+    size_t count() const override { return _files.size(); }
+    void activate() override;
+    void handleEvent(const Event &ev) override;
+
+private:
+    void open(size_t index);
+    void redraw();
+    // Draws `text` at x, y; returns how wide it was.
+    int drawText(int x, int y, std::string_view text);
+
+    Surface &_screen;
+    std::vector<std::filesystem::path> _files;
+    size_t _current = 0;
+    bool _opened = false;
+    bool _rects = true;
+    BitmapFont _font;
     std::string _error;
 };
 

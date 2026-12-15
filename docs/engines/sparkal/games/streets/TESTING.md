@@ -14,6 +14,7 @@ files):
 | `sparkal.unit.sc2` | The cities, from one built in the test: its name, labels, heights, water and buildings; runs of each kind unpacked; damaged files refused (a wrong header or length, a chunk cut short or of the wrong size, a run of 0, a needed chunk missing), and a chunk it doesn't know kept |
 | `sparkal.unit.max` | The models, from a file built in the test: its palette, each model's names, number, points and faces, a face's fields; damaged files refused (a wrong header or length, a face on point 0 or past the model's points, a face of the wrong length, a model past the end) |
 | `sparkal.unit.textures` | The texture files, from ones built in the test: each picture's size and pixels, rows in order and stored bottom first; damaged files refused (a wrong length, counts that differ, a size that isn't the list's, a row past its pixels, a picture cut short, bytes after the last) |
+| `sparkal.unit.font` | The bitmap fonts, from one built in the test: its keys, in any case and with a section twice, each character's rectangle and a line's width, its bitmap found beside it; damaged ones refused (no `[Detail 1]`, a number short, an empty rectangle, a key not a number, characters past 255, a character past the bitmap's edge) |
 | `sparkal.unit.import` | Importing: from the CD, from an install with the CD added after (the install's files kept), from both side by side, what each note says is missing, and a folder with neither |
 
 ### The basic engine test
@@ -24,7 +25,7 @@ data viewer on it (a city that doesn't read, one that does with the
 mouse on a tile, each layer; then a model file of its own, a pyramid
 filled, in wires and turned, and a square with its texture and without;
 then the pictures, one that doesn't read, a texture file's first two
-and a Windows bitmap), its screens' hashes against its record
+and a Windows bitmap; then a font, with its rectangles and without), its screens' hashes against its record
 (`data/engine-record.txt`).
 
 ### The game-files test
@@ -49,3 +50,4 @@ Not yet.
 | 2026-12-15 | English 1.0 | Linux | Every city read by `reluva-tool sparkal city`; the viewer's cities page drawn on them, headless, and looked at |
 | 2026-12-15 | English 1.0 | Linux | All 531 models read by `reluva-tool sparkal models`; the viewer's models page drawn on some of each kind (buildings, cars, a plane), headless, and looked at |
 | 2026-12-15 | English 1.0 | Linux | The five texture files read by `reluva-tool sparkal textures` and their pictures looked at; the models drawn with their textures, and the pictures page on the Windows bitmaps, headless, and looked at |
+| 2026-12-15 | English 1.0 | Linux | The eight fonts read by `reluva-tool sparkal font`, their rectangles drawn over their bitmaps and lines set in each by the viewer, headless, and looked at |

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// What the Sparkal engine's tests share: SimCity 2000 cities, and Maxis
-// model and texture files, built in the tests, laid out as the game's
-// files are.
+// What the Sparkal engine's tests share: SimCity 2000 cities, Maxis
+// model and texture files, and bitmap fonts, built in the tests, laid
+// out as the game's files are.
 
 #pragma once
 
@@ -324,6 +324,18 @@ inline std::vector<uint8_t> windowsBitmap(int w, int h) {
         for (int x = 0; x < w; x++)
             out[54 + 1024 + size_t(h - 1 - y) * size_t(stride) + size_t(x)] = uint8_t(x * 8 + y * 32);
     return out;
+}
+
+/**
+ * A font's `.DEF`: A, B and C, each 4 wide and 7 tall side by side in
+ * `bitmap` (windowsBitmap(12, 7) is one), written as the game's are, with
+ * Windows's line ends.
+ */
+inline std::string fontDef(const std::string &bitmap) {
+    return "[Header]\r\nName              = TestSans\r\nPitch             = 1\r\nDetailCount       = 1\r\n\r\n"
+           "[Detail 1]\r\nHeight=8\r\nLanguage=1\r\nCharacterSet=1\r\nStartCharacter=65\r\n"
+           "CharacterCount=3\r\nFontImageFileName=" +
+           bitmap + "\r\nRectChars=0,0,4,7,   4,0,8,7,  8,0,12,7,\r\n\r\n";
 }
 
 } // namespace reluva::sparkal::testdata

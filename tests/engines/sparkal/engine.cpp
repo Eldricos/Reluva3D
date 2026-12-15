@@ -10,7 +10,7 @@
 //   reluva-tests sparkal.engine [--update]
 //
 // So far it imports a CD of its own, recognises what's imported, and
-// takes the data viewer through its cities, models and pictures: add steps as the engine
+// takes the data viewer through its cities, models, pictures and fonts: add steps as the engine
 // learns to read and run its games (see tests/engines/idtech3/engine.cpp),
 // then --update and review the record.
 
@@ -87,7 +87,8 @@ Event mouseAt(int x, int y) {
 // the next, with its hill (row 3, column 5) under the mouse, in each
 // layer; then the models: the pyramid, in wires, turned, and the
 // textured square, then without its texture; then the pictures: one that doesn't read, a texture file's
-// first two, and a Windows bitmap; Esc leaves.
+// first two, and a Windows bitmap; then a font, with its characters'
+// rectangles and without; Esc leaves.
 void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
     const MetaViewer *viewer = findViewer("sparkal");
     if (!viewer)
@@ -106,7 +107,9 @@ void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
                              {"viewer.damaged-picture", keyDown(key::kDown)},
                              {"viewer.textures", keyDown(key::kRight)},
                              {"viewer.next-texture", keyDown(key::kDown)},
-                             {"viewer.bitmap", keyDown(key::kEscape)}});
+                             {"viewer.bitmap", keyDown(key::kTab)},
+                             {"viewer.font", keyDown('r')},
+                             {"viewer.font-plain", keyDown(key::kEscape)}});
     GameTarget target;
     target.engineId = "sparkal";
     target.gameId = "streets";
@@ -129,6 +132,11 @@ void engineTest(const std::filesystem::path &tmp) {
                                                  {picture(16, 4), picture(4, 16), picture(8, 8), picture(8, 8, 32)})) ||
         !writeFile(cd / "BMP" / "WHEEL.BMP", sparkal::testdata::windowsBitmap(12, 7)))
         return test::fail("can't write the pictures");
+    const std::string def = sparkal::testdata::fontDef("sans.bmp");
+    std::filesystem::create_directories(cd / "FONTS");
+    if (!writeFile(cd / "FONTS" / "SANS.DEF", std::vector<uint8_t>(def.begin(), def.end())) ||
+        !writeFile(cd / "FONTS" / "SANS.BMP", sparkal::testdata::windowsBitmap(12, 7)))
+        return test::fail("can't write the font");
     test::Record rec;
     const MetaEngine *engine = findEngine("sparkal");
     if (!engine)

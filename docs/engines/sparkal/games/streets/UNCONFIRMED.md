@@ -35,6 +35,10 @@ None yet.
 - **How a face picks its texture:** a picture by number, or an atlas's
   cell, by the faces' bytes; drawn so the models look right
   ([formats/max.md](formats/max.md#textures)).
+- **What a font leaves out, and how it spaces its characters:** the
+  colour at its bitmap's top left, and each character after the last
+  with nothing between, as the viewer draws them
+  ([formats/fonts.md](formats/fonts.md#whats-drawn)).
 - **The models' z axis** may run the other way to the viewer's, which
   would show them mirrored ([formats/max.md](formats/max.md#in-reluva)).
 - **The CD is a reissue with the first release's program:** its readme
