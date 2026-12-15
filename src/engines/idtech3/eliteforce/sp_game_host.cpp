@@ -4,6 +4,8 @@
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/eliteforce/sp_game_host.h"
 
+#include "engines/idtech3/eliteforce/code_patch.h"
+
 #include "engines/idtech3/eliteforce/game_info.h"
 
 #include "common/md4.h"
@@ -169,6 +171,8 @@ Error SpGameHost::load(const std::vector<uint8_t> &dll) {
         _expansion = dll.size() == 999500 && md5.hexDigest() == "f8f997ef96a09755f0d1c920c15ca773";
     }
     if (Error e = _process->load("efgamex86.dll", dll, _module))
+        return e;
+    if (Error e = patchModule(*_cpu, *_module, "efgamex86.dll", dll, patches, print))
         return e;
     if (Error e = _process->attach(*_module))
         return e;

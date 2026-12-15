@@ -5,6 +5,13 @@
 // session (mountContentGame, fs_game names, the Mods screens' list).
 
 #include "engines/content_start.h"
+#include "common/content_patch.h"
+#include "common/sha256.h"
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/win32.h"
+#include "engines/idtech3/eliteforce/code_patch.h"
+#include "engines/idtech3/eliteforce/sp_game_host.h"
+#include "engines/idtech3/eliteforce/sp_ui_host.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/games.h"
 #include "engines/idtech3/pure.h"
@@ -15,6 +22,7 @@
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 
@@ -581,6 +589,12 @@ void testOfficialObligations(const std::filesystem::path &tmp) {
     if (dir)
         CHECK(fileText(*dir / "efgamex86.dll") == fileText(singlePlayerDir(flat, *game, true) / "efgamex86.dll") &&
               fileText(*dir / "efuix86.dll") == "expansion menus");
+    // As a session runs them (P7.2c): the layers', whatever the setting;
+    // without layers naming them, the install's for the setting.
+    std::filesystem::path played;
+    CHECK(succeeded(playedSinglePlayerDir(layers, import, *game, false, played)) && dir && played == *dir);
+    CHECK(succeeded(playedSinglePlayerDir({}, flat, *game, false, played)) &&
+          played == singlePlayerDir(flat, *game, false) && played != singlePlayerDir(flat, *game, true));
 
     // 1.0: what is left in the folder, as the CD installs it.
     writePak(tmp / "cd" / "baseEF" / "pak0.pk3", "scripts/a.txt", "1.0");
@@ -711,6 +725,167 @@ void testOfficialFiles(const std::filesystem::path &) {
     CHECK(idtech3->secretFiles("nothing").empty());
 }
 
+// A DLL the x86 process can load, asking for 0x1000000 and movable: one
+// section at 0x1001000 holding mov eax, `value`; ret.
+std::string tinyDll(uint8_t value) {
+    constexpr uint32_t kRaw = 0x400;
+    std::string dll(kRaw + 0x200, '\0');
+    auto put32 = [&](size_t at, uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            dll[at + size_t(i)] = char(uint8_t(v >> (8 * i)));
+    };
+    dll[0] = 'M';
+    dll[1] = 'Z';
+    put32(0x3c, 0x40);
+    std::memcpy(&dll[0x40], "PE\0\0", 4);
+    dll[0x44] = char(0x4c); // i386
+    dll[0x45] = 0x01;
+    dll[0x46] = 1;          // one section
+    dll[0x54] = char(0xe0); // the optional header's size
+    dll[0x57] = 0x20;       // a DLL
+    const size_t opt = 0x58;
+    dll[opt] = 0x0b; // PE32
+    dll[opt + 1] = 0x01;
+    put32(opt + 28, 0x1000000); // the image base
+    put32(opt + 32, 0x1000);
+    put32(opt + 36, 0x200);
+    put32(opt + 56, 0x2000); // the image's size
+    put32(opt + 60, kRaw);   // the headers' size
+    const size_t section = opt + 0xe0;
+    std::memcpy(&dll[section], ".text", 5);
+    put32(section + 8, 0x200);
+    put32(section + 12, 0x1000);
+    put32(section + 16, 0x200);
+    put32(section + 20, kRaw);
+    put32(section + 36, 0x60000020); // code, run and read
+    const char code[] = {char(0xb8), char(value), 0, 0, 0, char(0xc3)};
+    std::memcpy(&dll[kRaw], code, sizeof code);
+    return dll;
+}
+
+std::string sha256(const std::string &bytes) {
+    Sha256 hash;
+    hash.update(bytes.data(), bytes.size());
+    return hash.hexDigest();
+}
+
+// A mod's patches to single player's DLLs (P7.2c): asked about with its
+// code, against the DLLs the Expansion Pack setting runs, and applied as
+// the DLL loads, wherever it was loaded.
+void testSinglePlayerPatches(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    const std::string game = tinyDll(1);
+    const std::string expansion = tinyDll(3);
+    writeFile(fixture.game / "efgamex86.dll", game);
+    writeFile(fixture.game / "efuix86.dll", tinyDll(4));
+    writeFile(fixture.game / "expansion" / "efgamex86.dll", expansion);
+    writeFile(fixture.game / "expansion" / "efuix86.dll", tinyDll(4));
+    const std::string patch = "reluva-patch 1\nprogram " + sha256(game) + "\n1001001 01 02\n";
+    writeFile(fixture.mods / "patching" / "reluva.mod.ini", "[mod]\nschema=1\nname=Patching\nversion=1\n");
+    writeFile(fixture.mods / "patching" / "efgamex86.dll.rpatch", patch);
+    // Not a DLL single player runs, and one of a mod not played; a mod's
+    // own copy of the DLL is not the one that runs.
+    writeFile(fixture.mods / "patching" / "stvoy.exe.rpatch", patch);
+    writeFile(fixture.mods / "alpha" / "efgamex86.dll", tinyDll(5));
+    writeFile(fixture.mods / "unused" / "efgamex86.dll.rpatch", patch);
+    std::string patching;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "patching", patching)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, patching, true)));
+    const MetaEngine *meta = findEngine("idtech3");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    GameTarget target;
+    target.engineId = "idtech3";
+    target.gameId = "stvef";
+    target.path = fixture.game;
+    target.settings["expansion"] = "0";
+    const auto capabilities = meta->contentGame(target).capabilities;
+    CHECK(std::find(capabilities.begin(), capabilities.end(), kContentPatchCapability) != capabilities.end());
+    const auto session = fixture.start({true, true}, capabilities);
+    CHECK(session != nullptr);
+    if (!session)
+        return;
+    ContentCodeReview review;
+    CHECK(succeeded(meta->reviewContentCode(target, *session, review)));
+    CHECK(review.items().size() == 1 && review.refused().empty());
+    if (review.items().size() == 1) {
+        const auto &item = review.items()[0];
+        CHECK(item.mod == "Patching" && item.name == "efgamex86.dll.rpatch" && item.target == "efgamex86.dll" &&
+              item.targetDigest == sha256(game) && item.digest == sha256(patch));
+    }
+    // With the Expansion Pack, its own DLL runs, which the patch wasn't made for.
+    target.settings["expansion"] = "1";
+    ContentCodeReview other;
+    CHECK(succeeded(meta->reviewContentCode(target, *session, other)));
+    CHECK(other.items().empty() && other.refused().size() == 1);
+    if (other.refused().size() == 1)
+        CHECK(other.refused()[0] == "Patching, efgamex86.dll.rpatch: made for another version of efgamex86.dll");
+    ContentSession approved;
+    CHECK(succeeded(approveContentCode(review, *session, approved)));
+    const auto patches = approved.approvedPatches();
+    CHECK(patches.size() == 1);
+    if (patches.size() != 1)
+        return;
+
+    std::string said;
+    std::string failure;
+    // The DLL's function's result, loaded where it asks or, with `moved`,
+    // elsewhere.
+    const auto run = [&](const std::vector<ContentApprovedPatch> &with, const std::string &file, bool moved,
+                         uint32_t &result, const std::string &program = "efgamex86.dll") {
+        x86::Cpu cpu(64u << 20);
+        x86::Win32Process process(cpu);
+        const x86::Win32Process::Module *module = nullptr;
+        const std::vector<uint8_t> bytes(file.begin(), file.end());
+        const std::string first = tinyDll(9);
+        if (moved && process.load("first.dll", std::vector<uint8_t>(first.begin(), first.end()), module))
+            return false;
+        if (process.load(program, bytes, module) || !module || (module->base != 0x1000000) != moved)
+            return false;
+        said.clear();
+        Error e =
+            eliteforce::patchModule(cpu, *module, program, bytes, with, [&](const std::string &line) { said += line; });
+        failure = e.message;
+        return !e && !cpu.call(module->base + 0x1000, {}, result);
+    };
+    uint32_t result = 0;
+    CHECK(run({}, game, false, result) && result == 1 && said.empty());
+    CHECK(run(patches, game, false, result) && result == 2 && said == "patched by Patching: efgamex86.dll.rpatch\n");
+    CHECK(run(patches, game, true, result) && result == 2);
+    // The menus' DLL: left alone.
+    CHECK(run(patches, game, false, result, "efuix86.dll") && result == 1 && said.empty());
+    // Another DLL than the one agreed to: the load fails.
+    CHECK(!run(patches, expansion, false, result));
+    auto outside = patches;
+    outside[0].patch.edits[0].address = 0xffffff;
+    CHECK(!run(outside, game, true, result) &&
+          failure == "Patching, efgamex86.dll.rpatch: The patch changes 0x00ffffff, outside the program's memory");
+    // Each of single player's hosts patches its DLL as it loads it, before
+    // looking into it: one not made for it fails there.
+    SearchSet files;
+    CvarStore cvars;
+    const std::vector<uint8_t> otherDll(expansion.begin(), expansion.end());
+    const std::string refusal = "Patching, efgamex86.dll.rpatch: The patch was made for another version of the program";
+    eliteforce::SpGameHost gameHost(files, cvars);
+    gameHost.patches = patches;
+    const Error gameLoad = gameHost.load(otherDll);
+    CHECK(gameLoad && gameLoad.message == refusal);
+    eliteforce::SpUiHost menus(files, cvars);
+    menus.patches = patches;
+    menus.patches[0].program = "efuix86.dll";
+    const Error menusLoad = menus.load(otherDll);
+    CHECK(menusLoad && menusLoad.message == refusal);
+    // The image's last byte, and past it.
+    outside[0].patch.edits[0].address = 0x1001fff;
+    outside[0].patch.edits[0].before = {0};
+    outside[0].patch.edits[0].after = {0};
+    CHECK(run(outside, game, true, result) && result == 1);
+    outside[0].patch.edits[0].before = {0, 0};
+    outside[0].patch.edits[0].after = {0, 0};
+    CHECK(!run(outside, game, true, result));
+}
+
 // Where a package's paks and loose files go: the game folder (P7.2c).
 void testLayout(const std::filesystem::path &) {
     const MetaEngine *idtech3 = findEngine("idtech3");
@@ -730,8 +905,8 @@ void testLayout(const std::filesystem::path &) {
     CHECK(check.verdict == ContentLayoutVerdict::kAsIs && check.groups.size() == 1 &&
           check.groups[0].root == "Mod/baseEF");
     // Loose files in the paks' folders, which the game reads above the paks.
-    for (const std::string &file : {"maps/dm.bsp", "levelshots/dm.jpg", "real_scripts/x.txt"}) {
-        check = checkContentLayout(*layout, {"Mod/" + file});
+    for (const char *file : {"maps/dm.bsp", "levelshots/dm.jpg", "real_scripts/x.txt"}) {
+        check = checkContentLayout(*layout, {std::string("Mod/") + file});
         CHECK(check.verdict == ContentLayoutVerdict::kAsIs && check.groups.size() == 1 &&
               check.groups[0].root == "Mod");
     }
@@ -747,18 +922,20 @@ void testLayout(const std::filesystem::path &) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("idtech3.unit.content", {
-                                                                    {"session mount", testSessionMount},
-                                                                    {"home folders", testHomeFolders},
-                                                                    {"fs_game names", testFsGameNames},
-                                                                    {"adapter obligations", testObligations},
-                                                                    {"reviewed code", testReviewedCode},
-                                                                    {"save paths", testSavePaths},
-                                                                    {"session choices", testSessionChoices},
-                                                                    {"content start", testContentStart},
-                                                                    {"official mount", testOfficialMount},
-                                                                    {"official session", testOfficialSession},
-                                                                    {"official obligations", testOfficialObligations},
-                                                                    {"official files", testOfficialFiles},
-                                                                    {"layout", testLayout},
-                                                                });
+static const reluva::test::Suite kSuite("idtech3.unit.content",
+                                        {
+                                            {"session mount", testSessionMount},
+                                            {"home folders", testHomeFolders},
+                                            {"fs_game names", testFsGameNames},
+                                            {"adapter obligations", testObligations},
+                                            {"reviewed code", testReviewedCode},
+                                            {"save paths", testSavePaths},
+                                            {"session choices", testSessionChoices},
+                                            {"content start", testContentStart},
+                                            {"official mount", testOfficialMount},
+                                            {"official session", testOfficialSession},
+                                            {"official obligations", testOfficialObligations},
+                                            {"official files", testOfficialFiles},
+                                            {"layout", testLayout},
+                                            {"single player's patches", testSinglePlayerPatches},
+                                        });

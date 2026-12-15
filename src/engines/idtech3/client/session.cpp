@@ -52,14 +52,11 @@ Error Session::run() {
     if (Error err = mountFiles(mod, skip, warnings))
         return err;
     // Single player's code: the official layers' own, when they name it.
-    std::filesystem::path singlePlayer = singlePlayerDir(_target.path, _game, expansion);
-    std::optional<std::filesystem::path> official;
+    std::filesystem::path singlePlayer;
     if (Error err =
-            officialSinglePlayerDir(_target.content ? _target.content->plan().officialContent() : _target.official,
-                                    _target.path, _game, official))
+            playedSinglePlayerDir(_target.content ? _target.content->plan().officialContent() : _target.official,
+                                  _target.path, _game, expansion, singlePlayer))
         return err;
-    if (official)
-        singlePlayer = *official;
 
     if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
         return err;
@@ -114,6 +111,8 @@ Error Session::run() {
         return Error::success();
     };
     ctx.gamePath = sharedSavePath(_target);
+    if (_target.content)
+        ctx.codePatches = _target.content->approvedPatches();
     ctx.contentFingerprint = [this] { return contentFingerprint(); };
     if (_content.active()) {
         ctx.modList = listContentMods(_content);

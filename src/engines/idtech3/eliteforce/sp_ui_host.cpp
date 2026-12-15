@@ -4,6 +4,8 @@
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/eliteforce/sp_ui_host.h"
 
+#include "engines/idtech3/eliteforce/code_patch.h"
+
 #include "engines/idtech3/eliteforce/game_info.h"
 
 #include "emulation/x86/format.h"
@@ -183,6 +185,8 @@ Error SpUiHost::load(const std::vector<uint8_t> &dll) {
     if (clock)
         _process->milliseconds = clock;
     if (Error e = _process->load("efuix86.dll", dll, _module))
+        return e;
+    if (Error e = patchModule(*_cpu, *_module, "efuix86.dll", dll, patches, print))
         return e;
     if (Error e = _process->attach(*_module))
         return e;

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/content_session.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
@@ -151,6 +152,9 @@ public:
     // the real one; set before load() for runs that repeat exactly (the
     // engine tests).
     std::function<uint32_t()> clock;
+    // The mods' patches the player agreed to, applied at load() to this
+    // DLL's (the others are another's).
+    std::vector<ContentApprovedPatch> patches;
     // A sound to play now, not placed in the world (S_StartLocalSound).
     std::function<void(const std::string &sound, int channel)> startLocalSound;
     // Configstrings of the game running (GetConfigString): false if none.

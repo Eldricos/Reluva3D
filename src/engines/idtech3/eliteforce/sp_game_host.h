@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/content_session.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
@@ -379,6 +380,9 @@ public:
     // the real one; set before load() for runs that repeat exactly (the
     // engine tests).
     std::function<uint32_t()> clock;
+    // The mods' patches the player agreed to, applied at load() to this
+    // DLL's (the others are another's).
+    std::vector<ContentApprovedPatch> patches;
     // The install whose mods "$modlist" lists (the Expansion Pack's
     // FS_GetFileList), and its base game's folder. None listed without it.
     std::filesystem::path modInstall;

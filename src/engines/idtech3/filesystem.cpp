@@ -3,9 +3,11 @@
 
 #include "engines/idtech3/filesystem.h"
 
+#include "common/content_patch.h"
+#include "common/content_search.h"
 #include "common/fs.h"
-#include "engines/idtech3/games.h"
 #include "common/mod_directory_archive.h"
+#include "engines/idtech3/games.h"
 #include "common/zip.h"
 
 #include <algorithm>
@@ -27,6 +29,33 @@ std::string readDescription(const std::filesystem::path &file, const std::string
     std::string description(text, size_t(in.gcount()));
     return description.substr(0, description.find('\0'));
 }
+
+// A folder's files that `keep` takes: single player's DLLs, or a mod's
+// patches to them, without the rest of a game folder.
+class SomeFiles : public Archive {
+public:
+    SomeFiles(std::unique_ptr<Archive> inner, std::function<bool(std::string_view)> keep)
+        : _inner(std::move(inner)), _keep(std::move(keep)) {}
+    std::vector<std::string> list() const override {
+        std::vector<std::string> out;
+        for (std::string &name : _inner->list())
+            if (_keep(name))
+                out.push_back(std::move(name));
+        return out;
+    }
+    // The stack reads only names it was listed.
+    bool has(std::string_view name) const override { return _inner->has(name); }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override { return _inner->read(name, out); }
+    Error openReader(std::string_view name, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const override {
+        return _inner->openReader(name, budget, out);
+    }
+    std::string describe() const override { return _inner->describe(); }
+
+private:
+    std::unique_ptr<Archive> _inner;
+    std::function<bool(std::string_view)> _keep;
+};
 
 } // namespace
 
@@ -114,6 +143,44 @@ Error officialSinglePlayerDir(const std::vector<OfficialContent> &official, cons
     else
         out = dll.path.parent_path();
     return Error::success();
+}
+
+Error playedSinglePlayerDir(const std::vector<OfficialContent> &official, const std::filesystem::path &install,
+                            const GameInfo &game, bool expansion, std::filesystem::path &out) {
+    std::optional<std::filesystem::path> layers;
+    if (Error err = officialSinglePlayerDir(official, install, game, layers))
+        return err;
+    out = layers ? *layers : singlePlayerDir(install, game, expansion);
+    return Error::success();
+}
+
+Error reviewSinglePlayerPatches(const ContentSession &session, const std::filesystem::path &singlePlayer,
+                                const GameInfo &game, ContentCodeReview &review) {
+    std::vector<std::string> dlls;
+    for (const std::string &dll : {game.spGameDll, game.spUiDll})
+        if (!dll.empty())
+            dlls.push_back(fs::toLower(dll));
+    const auto isDll = [dlls](std::string_view name) {
+        return std::find(dlls.begin(), dlls.end(), fs::toLower(name)) != dlls.end();
+    };
+    ContentStack stack;
+    auto folder = std::make_unique<DirectoryArchive>();
+    // A game without single player, or an install without its DLLs, has
+    // nothing to patch; a mod's patch is then refused as made for nothing.
+    if (!singlePlayer.empty() && std::filesystem::is_directory(singlePlayer))
+        if (Error e = folder->open(singlePlayer))
+            return e;
+    if (Error e = stack.add({"base", ContentKind::kBase, std::make_unique<SomeFiles>(std::move(folder), isDll), {}}))
+        return e;
+    const auto isPatch = [isDll](std::string_view name) { return isDll(contentPatchTarget(name)); };
+    for (const ModInfo &mod : session.plan().mountedMods()) {
+        auto files = std::make_unique<ModDirectoryArchive>();
+        if (Error e = files->open(mod.folder);
+            e ||
+            (e = stack.add({"mod:" + mod.id, mod.kind, std::make_unique<SomeFiles>(std::move(files), isPatch), {}})))
+            return Error::fail(mod.id + ": " + e.message);
+    }
+    return reviewContentPatches(session, std::move(stack), isDll, review);
 }
 
 Error mountGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,

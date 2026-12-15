@@ -213,6 +213,7 @@ void SpPlayPage::startMenus() {
     _menuError.clear();
     _ui = std::make_unique<eliteforce::SpUiHost>(_ctx.files, _cvars);
     _ui->print = [](const std::string &text) { std::fputs(text.c_str(), stdout); };
+    _ui->patches = _ctx.codePatches;
     _ui->shaderExists = [this](const std::string &name) { return shaderFound(_ctx.shaders, _ctx.files, name); };
     _ui->bindings = &_ctx.bindings;
     _ui->startLocalSound = [this](const std::string &sound, int channel) {
@@ -468,6 +469,7 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     // then the client half.
     _game = std::make_unique<eliteforce::SpGameHost>(_ctx.files, _cvars);
     _game->print = [](const std::string &text) { std::fputs(text.c_str(), stdout); };
+    _game->patches = _ctx.codePatches;
     _game->modInstall = _ctx.installPath;
     _game->modBaseDir = _ctx.game.baseDir;
     _game->modList = _ctx.modList;

@@ -12,19 +12,24 @@
 #include "common/content_fingerprint.h"
 #include "common/content_native.h"
 #include "common/content_provenance.h"
+#include "common/fs.h"
+#include "common/pe.h"
 #include "common/sha256.h"
 #include "devtools/content_check.h"
 #include "devtools/tool.h"
 #include "engines/idtech3/cvars.h"
 #include "engines/idtech3/eliteforce/game_host.h"
+#include "engines/idtech3/eliteforce/sp_game_host.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/formats/bsp.h"
 #include "engines/idtech3/games.h"
 #include "engines/registry.h"
 
+#include <algorithm>
 #include <cstdio>
-#include <filesystem>
+#include <fstream>
 #include <iterator>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <set>
@@ -45,6 +50,12 @@ using reluva::tool::storedZip;
 
 constexpr const char *kBaseDir = "baseEF";
 constexpr const char *kMap = "hm_voy1";
+constexpr const char *kSpMap = "borg1";
+// A line single player's game code prints as its level starts, and the
+// word of it the test mod's patch changes.
+constexpr std::string_view kSpLine = "ICARUS Instance successfully created";
+constexpr std::string_view kSpWord = "successfully";
+constexpr std::string_view kSpPatched = "SUCCESSFULLY";
 constexpr int kFrames = 40;
 const std::string kMarker = "RELUVA-UNUSED-MOD-MARKER";
 
@@ -102,6 +113,59 @@ std::string runHolomatch(const SearchSet &set) {
     return std::to_string(total) + " instructions";
 }
 
+// Single player's game code starting its first level, with `patches`:
+// the line it prints there (kSpLine, as patched), or why it didn't start.
+std::string runSinglePlayer(const SearchSet &set, const Bytes &dll, const std::vector<ContentApprovedPatch> &patches) {
+    namespace ef = idtech3::eliteforce;
+    Bytes data;
+    auto bsp = std::make_shared<idtech3::Bsp>();
+    if (Error err = set.read(std::string("maps/") + kSpMap + ".bsp", data);
+        err || (err = idtech3::parseBsp(data, *bsp)))
+        return "no " + std::string(kSpMap) + ": " + err.message;
+    idtech3::CvarStore cvars;
+    ef::SpGameHost game(set, cvars);
+    std::string printed;
+    game.print = [&](const std::string &text) { printed += text; };
+    game.clock = [] { return 0u; };
+    game.patches = patches;
+    if (Error err = game.load(dll); err || (err = game.startLevel(kSpMap, bsp, ef::SpGameHost::mapChecksum(data))))
+        return err.message;
+    std::string lower = printed;
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    const size_t at = lower.find(fs::toLower(kSpLine));
+    return at == std::string::npos ? "no line \"" + std::string(kSpLine) + "\"" : printed.substr(at, kSpLine.size());
+}
+
+// A patch to `dll` that makes kSpLine's word kSpPatched, where the file
+// has it; empty if it hasn't.
+std::string singlePlayerPatch(const Bytes &dll) {
+    PeImage pe;
+    const auto at = std::search(dll.begin(), dll.end(), kSpLine.begin(), kSpLine.end());
+    if (parsePe(dll, pe) || at == dll.end())
+        return {};
+    const auto offset = uint32_t(at - dll.begin() + std::ptrdiff_t(kSpLine.find(kSpWord)));
+    for (const PeImage::Section &section : pe.sections)
+        if (offset >= section.rawOffset && offset - section.rawOffset < section.rawSize) {
+            const uint64_t address = pe.imageBase + section.virtualAddress + (offset - section.rawOffset);
+            const auto hex = [](std::string_view text) {
+                std::string out;
+                char byte[3];
+                for (const char c : text) {
+                    std::snprintf(byte, sizeof byte, "%02x", unsigned(uint8_t(c)));
+                    out += byte;
+                }
+                return out;
+            };
+            Sha256 hash;
+            hash.update(dll.data(), dll.size());
+            char line[16];
+            std::snprintf(line, sizeof line, "%08llx", static_cast<unsigned long long>(address));
+            return "reluva-patch 1\nprogram " + hash.hexDigest() + "\n" + line + " " + hex(kSpWord) + " " +
+                   hex(kSpPatched) + "\n";
+        }
+    return {};
+}
+
 // The game as `target` plays it: with a session as the engine mounts one
 // (its client's Session), else as the game is.
 Error mountTarget(const GameTarget &target, SearchSet &set, std::vector<std::string> &warnings) {
@@ -136,6 +200,7 @@ struct TestMods {
     std::string shader; // the script the test mod changes, and a rival too
     std::string second; // another the rival changes, played as the release has it
     std::map<std::string, std::string> testPak;
+    std::string spPatch; // to single player's game code (singlePlayerPatch)
 };
 
 Error setUp(ContentCheck &check, const std::filesystem::path &scratch, const GameTarget &base, const TestMods &mods) {
@@ -158,6 +223,9 @@ Error setUp(ContentCheck &check, const std::filesystem::path &scratch, const Gam
         err = check.addPackage("test",
                                {{game + "zz-reluva-test.pk3", storedZip(mods.testPak)},
                                 {game + "reluva-loose.cfg", "a loose file of the test mod"},
+                                {game + "efgamex86.dll.rpatch", mods.spPatch},
+                                // Code runs only from a mod with a version.
+                                {game + "reluva.mod.ini", "[mod]\nschema=1\nname=Reluva Test Mod\nversion=1\n"},
                                 {wrap + "readme.txt", "the test mod's readme"}},
                                true, &*layout);
     if (!err)
@@ -221,7 +289,29 @@ int cmdContentCheck(int argc, char **argv) {
     std::printf("the test mod changes %s; a rival above it, %s too and %s\n", mods.shader.c_str(), mods.shader.c_str(),
                 mods.second.c_str());
 
+    // Single player's game code as the profile runs it: with no official
+    // layers, the install's for the Expansion Pack setting's default.
+    const idtech3::GameInfo *info = idtech3::findGame(base.gameId);
+    std::filesystem::path spDir;
+    if (!info)
+        return fail(Error::fail("No game " + base.gameId));
+    if (Error err = idtech3::playedSinglePlayerDir(base.official, install, *info, true, spDir))
+        return fail(err);
+    const auto spFile = spDir.empty() ? std::nullopt : fs::findFile(spDir, info->spGameDll);
+    Bytes spDll;
+    if (spFile) {
+        std::ifstream in(*spFile, std::ios::binary);
+        spDll.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    mods.spPatch = singlePlayerPatch(spDll);
+    if (mods.spPatch.empty())
+        return fail(Error::fail("No \"" + std::string(kSpLine) + "\" in single player's game code"));
+    const std::string vanillaSp = runSinglePlayer(set, spDll, {});
+    std::printf("single player on %s: \"%s\"\n", kSpMap, vanillaSp.c_str());
+
     ContentCheck check;
+    // The test mod's patch runs, as the player agreed to it.
+    check.runCode = true;
     if (Error err = setUp(check, scratch / "content", base, mods))
         return fail(err);
     const FileDigests modsBefore = digestFiles(scratch / "content" / "mods");
@@ -233,6 +323,15 @@ int cmdContentCheck(int argc, char **argv) {
             return fail(err);
         const FileDigests played = playedFiles(set);
         const std::string run = runHolomatch(set);
+        const std::string sp = runSinglePlayer(set, spDll, target.content->approvedPatches());
+        std::printf("single player %s: \"%s\"\n", withMod ? "with the test mod's patch" : "with an empty profile",
+                    sp.c_str());
+        std::string patched(kSpLine);
+        patched.replace(kSpLine.find(kSpWord), kSpWord.size(), kSpPatched);
+        if (sp != (withMod ? patched : vanillaSp)) {
+            std::printf("  not what single player should print\n");
+            ++problems;
+        }
         ContentFingerprint print;
         if (Error err = fingerprintContentSession(*target.content, print))
             return fail(err);
@@ -253,8 +352,9 @@ int cmdContentCheck(int argc, char **argv) {
         }
         problems += compareDigests(vanilla, played, "played with the test mod, against none",
                                    // A game folder's paks are among its loose files, as in the original.
-                                   {mods.shader, "reluva-check.txt", "reluva-loose.cfg", "reluva-rival.txt",
-                                    "readme/reluva test mod/readme.txt", "zz-reluva-test.pk3", "zzz-reluva-rival.pk3"});
+                                   {mods.shader, "efgamex86.dll.rpatch", "reluva-check.txt", "reluva-loose.cfg",
+                                    "reluva-rival.txt", "readme/reluva test mod/readme.txt", "zz-reluva-test.pk3",
+                                    "zzz-reluva-rival.pk3"});
         if (played.count(mods.shader) == 0 || played.at(mods.shader) != digestBytes(changed) ||
             played.count("reluva-check.txt") == 0 || played.count("reluva-loose.cfg") == 0 ||
             played.count("readme/reluva test mod/readme.txt") == 0) {
@@ -277,6 +377,7 @@ int cmdContentCheck(int argc, char **argv) {
     // other IDs: the same fingerprint, as nothing local goes in.
     {
         ContentCheck again;
+        again.runCode = true;
         GameTarget target;
         if (Error err = setUp(again, scratch / "again", base, mods); err || (err = again.launch(*meta, true, target)))
             return fail(err);

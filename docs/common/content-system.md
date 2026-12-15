@@ -2556,13 +2556,41 @@ P7.2c, Elite Force, in `src/engines/idtech3/`:
   do, its `baseEF/` in a folder of the mod's name, lays out from that
   `baseEF/`, with what's beside it kept as a readme, as is a loose text
   file beside the paks; one with two folders of paks has the player
-  choose. A mod that replaces the game's own code (an fs_game mod, played
-  as a game folder of its own) is not told from its files: its
+  choose. A mod that replaces the game's own code (an fs_game mod,
+  played as a game folder of its own) is not told from its files: its
   `reluva.mod.ini` says `type=native`. Tests: `idtech3.unit.content` (a
   pak, under a folder's `baseEF/`, loose game folders, two folders,
-  anything else refused). With the real game (`idtech3 content-check`, 1.0, 1.2 and the
-  Expansion Pack): the test mod is a package of that kind, its pak, a
-  loose `.cfg` and the readme all played.
+  anything else refused). With the real game (`idtech3 content-check`,
+  1.0, 1.2 and the Expansion Pack): the test mod is a package of that
+  kind, its pak, a loose `.cfg` and the readme all played. A package's
+  own manifest in the folder it lays out from is the mod's, not replaced
+  by one made for it (`common.unit.content_package`).
+- **Code patches** (`reviewSinglePlayerPatches`, `playedSinglePlayerDir`
+  in `filesystem.cpp`; `eliteforce/code_patch.*`): a mod patches single
+  player's DLLs as NFS III's mods patch its program (P6.7):
+  `efgamex86.dll.rpatch` or `efuix86.dll.rpatch` at the top of its
+  folder, reviewed with its QVMs, against the DLL single player would
+  run: the official layers' when they name one, else the install's for
+  the *Use the Expansion Pack* setting. A mod's own copy of a DLL is
+  never the one patched. The player agrees as to the rest of its code;
+  each host then writes the edits into memory as the DLL loads, before
+  its start-up runs, and fails the start with a patch not made for the
+  DLL there. Its addresses are the DLL's as a disassembler shows it, at
+  the base it asks for: Reluva loads `efgamex86.dll` elsewhere (at
+  0x420000), so the edits move with it. Tests: `idtech3.unit.content`
+  (the review, a patch for 1.x's DLL refused with the Expansion Pack's,
+  another DLL's patch and a mod's own DLL left out, the edits on a DLL
+  loaded where it asks and elsewhere, the image's bounds, and both hosts
+  failing a patch not made for their DLL; the DLLs' folder with and
+  without layers). With the real game, for each release: the test mod's
+  patch, made from the DLL there, changes a line single player prints as
+  `borg1` starts (*ICARUS Instance successfully created*), which runs
+  changed with the profile and as shipped without it. A DLL with more
+  than one hard link is refused, as the content reader refuses any file
+  that is, so the check's copies of the releases had theirs copied out.
+  Each check was shown to fail with the code it guards broken. The
+  Single player page hands the hosts the session's patches; that step is
+  not tested apart from the hosts.
 
 ### Later phases
 

@@ -86,6 +86,21 @@ Error openOfficialLayer(const ContentSearchLayer &layer, std::string_view baseDi
 Error officialSinglePlayerDir(const std::vector<OfficialContent> &official, const std::filesystem::path &install,
                               const GameInfo &game, std::optional<std::filesystem::path> &out);
 /**
+ * The folder single player's DLLs run from in a session: the official
+ * layers' (officialSinglePlayerDir), else the install's for the
+ * Expansion Pack setting (singlePlayerDir).
+ */
+Error playedSinglePlayerDir(const std::vector<OfficialContent> &official, const std::filesystem::path &install,
+                            const GameInfo &game, bool expansion, std::filesystem::path &out);
+/**
+ * Add to `review` the mods' patches to single player's DLLs (G4): each
+ * `<dll>.rpatch` at the top of a mod's folder, against the DLL of that
+ * name in `singlePlayer` (playedSinglePlayerDir), as reviewContentPatches
+ * reviews them. Fails only as that does.
+ */
+Error reviewSinglePlayerPatches(const ContentSession &session, const std::filesystem::path &singlePlayer,
+                                const GameInfo &game, ContentCodeReview &review);
+/**
  * A name fs_game may take: a single folder's name, not the base game's (any
  * case) and not starting with '.'; empty if it's none (the game itself).
  */

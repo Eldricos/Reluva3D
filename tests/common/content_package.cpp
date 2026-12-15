@@ -258,6 +258,21 @@ void testPlacement(const std::filesystem::path &tmp) {
     const Error e = importContentPackage(store, pack, shallow, none, &deep);
     CHECK(e && e.message == "Cars.zip: Cars/viper/car.viv is in too many folders");
     CHECK((folders(store) == std::vector<std::string>{"cars"}));
+
+    // A manifest of its own in the folder it's laid out from is the mod's, not one made for it.
+    const std::string manifest = "[mod]\nschema=1\nname=Shiny\nversion=2\n";
+    const auto shiny = package(tmp / "in" / "Shiny.zip",
+                               {file("Shiny/game/shiny.pak", "pak"), file("Shiny/game/reluva.mod.ini", manifest),
+                                file("Shiny/readme.txt", "read me")});
+    ContentLayout paks;
+    paks.game = "Paks";
+    paks.files = {"*.pak"};
+    ContentPackageInfo shinyInfo;
+    CHECK(succeeded(inspectContentPackage(shiny, {}, shinyInfo)));
+    std::map<std::string, std::string> laid;
+    CHECK(succeeded(placeContentPackage(paks, checkContentLayout(paks, shinyInfo.names), {}, laid)));
+    CHECK(succeeded(importContentPackage(tmp / "store2", shiny, {}, folder, &laid)));
+    CHECK(text(folder / "shiny.pak") == "pak" && text(folder / "reluva.mod.ini") == manifest);
 }
 
 void testManager(const std::filesystem::path &tmp) {

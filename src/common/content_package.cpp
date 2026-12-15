@@ -207,6 +207,8 @@ Error plan(const PackageSource &zip, const std::filesystem::path &package, const
         if (Error e = checkNames(where, placed, limits))
             return e;
         found = std::move(placed);
+        // Its own, at the top of the folder it was laid out from.
+        next.manifest = std::any_of(found.begin(), found.end(), [](auto &f) { return isContentManifestName(f.name); });
     }
     info = std::move(next);
     files = std::move(found);

@@ -34,6 +34,7 @@
 #include "engines/idtech3/render/world_renderer.h"
 
 #include "common/archive.h"
+#include "common/content_session.h"
 #include "audio/mixer.h"
 #include "common/events.h"
 #include "image/image.h"
@@ -109,6 +110,8 @@ struct PageContext {
     // compare with a server's or a joining player's; empty if it can't be
     // had. Worked out when first asked, as it reads every mod's files.
     std::function<std::string()> contentFingerprint = nullptr;
+    // The mods' patches to single player's DLLs the player agreed to.
+    std::vector<ContentApprovedPatch> codePatches = {};
 };
 
 /**
