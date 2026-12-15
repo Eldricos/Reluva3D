@@ -1344,7 +1344,7 @@ the owner's decisions come last:
 | P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | done |
 | P6.8 | Restricted scripting (G5): a mod's Lua script, run at the level the player allows, within the engine's limits; Need for Speed III first | done |
 | P6.9 | Mod sources (G8), offline: where a mod came from and how sure that is, author signatures, packages and installers the player already has, and installs patched outside Reluva; in parts below | done |
-| P6.10 | Acceptance: each feature held to the adapter obligations, with the real games where owned | planned |
+| P6.10 | Acceptance: each feature held to the adapter obligations, with the real games where owned | done; awaiting the owner's acceptance |
 
 P6.9's scope, as the owner decided it: Reluva stays offline, so it
 downloads nothing; the player brings the files. Everything shown about
@@ -2210,6 +2210,10 @@ P6.9g, `content_capture.*`, `content_manager.*`, `content_provenance.*`,
   has no digests of any release of its own (*Where trust comes from*,
   above), so those are the only originals it can call verified. Each of
   the copy's files, by name in any case:
+  - one the engine names as the player's own (`MetaEngine::
+    secretFiles`; Elite Force's CD keys, `baseEF/efq3.key` and
+    `baseEF/expefq3.key`): named and never kept, whatever its bytes, so
+    a mod made from a player's copy can't carry their key;
   - the same bytes (SHA-256) as an original of its name: left to the
     original;
   - otherwise, the size and first 5,000 bytes of an official file its
@@ -2230,7 +2234,10 @@ P6.9g, `content_capture.*`, `content_manager.*`, `content_provenance.*`,
   it, and Reluva's own stores are refused; so is a copy holding a link,
   a name a mod can't hold (a Reluva manifest among them), two names that
   differ only in case, or more than the package limits (files, bytes,
-  folders). The originals' links are only left out.
+  folders). The originals' links are only left out. A file with other
+  names on the disk (a hard link) is compared as any other: what is
+  kept is copied into a file of its own, so the mod's files have one
+  name each, as the content readers require.
 - `takeContentCapture` copies what is kept into a new folder of the
   target's capture store, `<data>/rms/captures/target-<target ID>`
   (`ContentManager::captureStore`), with a manifest naming it; each
@@ -2250,25 +2257,125 @@ P6.9g, `content_capture.*`, `content_manager.*`, `content_provenance.*`,
 - The launcher's Mods window offers *Keep a Patched Copy's Changes...*
   for a game Reluva imported (whose folder holds the originals): it
   shows what is the same, what would be kept, the originals still
-  missing, the programs left out and the files the copy lacks, then
+  missing, the programs and the player's own files left out and the
+  files the copy lacks, then
   keeps the changes under the name the player gives.
 - Tests: `common.unit.content_capture` (a copy patched every way there
   is, against a release and a layer: the same, changed in another
   case, new, an official file with its bytes and with others, a program
   changed and one added, a name-only signature, a file the copy lacks;
   each refusal, links where the disk has them, two names by case where
-  it tells them apart, a pipe; a size or first bytes alone not enough; a copy made, found again, made beside it for
+  it tells them apart, a pipe; a size or first bytes alone not enough;
+  the player's own files, in any case; a hard-linked file kept as a
+  copy; a copy made, found again, made beside it for
   other changes, refused for a copy changed since with nothing left;
   the manager: a stored layer as originals, each folder refused, the
   mod registered and enabled nowhere, its provenance, the same changes
   again; the `capture` line both ways and each it refuses) and
-  `idtech3.unit.content` (Elite Force's official files). The launcher's
+  `idtech3.unit.content` (Elite Force's official and secret files). The launcher's
   window has no automated test.
-  Each check was shown to fail with the code it guards broken, but two
+  Each check was shown to fail with the code it guards broken, but three
   that change nothing a test can see: an original whose size differs is
-  never hashed, and a junction left out of the originals isn't walked
-  into, which only Windows' would be.
-  Not seen: an install a real patcher changed.
+  never hashed; a junction left out of the originals isn't walked into,
+  which only Windows' would be; and a file that can't be read is
+  refused, which the tests, run as root, can't make.
+  Seen with real ones in P6.10, below: Elite Force's 1.2 patch, and
+  its Expansion Pack, installed over the game.
+
+P6.10, acceptance: each Phase 6 feature held to the obligations in
+[Adapter obligations](#adapter-obligations), in each engine that took
+it up, beside the rounds' own checks, which are on synthetic data; and
+with the real games: Elite Force's 1.0, 1.2 and 1.2 + Expansion Pack
+installs, Midtown Madness 2's English install, and Need for Speed III
+Classics with its CD.
+
+| Feature | Taken up by | How the obligations hold | Checks |
+|---|---|---|---|
+| Per-resource choices (P6.1) | Elite Force, Midtown Madness 2 (archive members); Need for Speed III (folders) | None made, nothing changes. A choice names only an enabled mod or the release, and hides the name in every mod layer above; a hidden name is neither found nor listed, so enumeration stays coherent | `content_search`, `content_profile`, `content_transfer`, `content_manager`, `age.unit.content`, `nfs.unit.content` |
+| Safe mode (P6.2) | Every engine, through the launcher's start | It plays what no profile plays, in the game's own save folder; no mod and no mod's code, and the profile left as it was | `age.unit.content` |
+| Fingerprints (P6.3) | Elite Force's network play | Read-only. An empty profile's is the game's own; nothing local goes in; approved code counts by its bytes | `content_fingerprint`, `idtech3.unit.network` |
+| Packages (P6.4, P6.9d to f) | Every engine; layouts in Need for Speed III | Unpacked into Reluva's store, never over a file, within limits; the package itself unchanged; then a mod like any other. Installers are read, never run | `content_package`, `content_layout`, `content_archive`, `nsis`, `inno` |
+| Shared identical files (P6.5) | Reluva's own stores | A clone is checked against both files' digests before it replaces one, so no store's bytes change; the player's folders and installs aren't touched | `content_dedup` |
+| Rebuilt archives (P6.6) | Need for Speed III | A derived file of the session's layers, keyed by every input, in the profile's cache; a chosen-against member left out | `content_generated`, `nfs.unit.formats`, `nfs.unit.content` |
+| Code patches (P6.7) | Need for Speed III | Executable bytes: applied only once agreed to, to the program digest named, in memory; nothing written | `content_patch`, `nfs.unit.content` |
+| Scripts (P6.8) | Need for Speed III | Executable bytes: run only once agreed to, at the level allowed, within the engine's limits; their files in the derived cache, above their mod | `content_script`, `nfs.unit.content` |
+| Sources (P6.9a to c) | Every engine | Read-only facts about a mod: shown, never trusted as official | `content_provenance`, `content_signature`, `content_transfer` |
+| Captured mods (P6.9g) | Elite Force names its official and secret files | The copy and the originals only read; what is kept is copied; official files, the game's own changed programs and the player's own files never kept | `content_capture`, `idtech3.unit.content` |
+
+With the real games, each game's content check (`reluva-tool age
+content-check`, `nfs content-check`, and `idtech3 content-check`, new
+here), started through `ContentStart` as the launcher starts them, adds
+to P5.6's:
+
+- **Choices.** A rival mod, enabled after the test mod and so above it,
+  changes a file the test mod changes and another; the profile takes
+  the first from the test mod and the second from the release. Neither
+  of the rival's is played, and the file only it has is: Midtown
+  Madness 2's `tune/menu.csv` and `tune/widget.csv`, Need for Speed
+  III's `readme.txt` and `fedata/text/text.swe` through its own Windows
+  functions, Elite Force's `scripts/borg.shader` and
+  `scripts/common.shader`.
+- **Safe mode.** The modded profile selected, safe mode plays what no
+  profile plays (13,318 files; 863; Elite Force's 17,127, 17,656 and
+  19,187 for its three installs), in the game's own save folder, and
+  the content system's files are the same after.
+- **Packages.** Midtown Madness 2's and Elite Force's test mods are
+  imported from a .zip, as a player's would be (Elite Force's holding a
+  .pk3 and a loose file); they play as the folders did, and the
+  unpacked mod is unchanged after.
+- **Elite Force under a profile,** checked with the real game for the
+  first time: on each install the files played with an empty profile
+  are the game's own; with the test mod, its script and its two files,
+  the rival's one and the two mods' paks (listed among a game folder's
+  files, as the original lists them) and nothing else differ, and an
+  unused mod reaches nothing. Holomatch's game code on `hm_voy1` (a
+  player in, 40 frames) runs as many instructions with an empty profile
+  and in safe mode as with none, which the check requires, and as many
+  with the test mod: 1,507,903 on 1.2 and on 1.2 + Expansion Pack. One
+  video in each install's `pak0.pk3`, `video/st_21.bik`, fails its CRC:
+  it is as unreadable with a profile as without.
+- **Fingerprints.** An empty profile's is the game's own on each
+  install, the test mod's differs, and the same mods in another
+  content system, in other folders under other IDs, give the same one.
+- **Captured mods** (`idtech3 capture-check`). The 1.2 copy against
+  1.0: 9 files the same; kept, the patch's readme and `anet.inf`; named
+  as official and missing, `pak1.pk3`, `pak2.pk3` and single player's
+  two DLLs; left out, the changed `stvoy.exe` and `stvoyHM.exe`. The
+  Expansion Pack's install against 1.2: 12 the same, 47 kept (the
+  Expansion's extras and the players' `hmconfig.cfg` and `games.log`
+  among them), `pak3.pk3` and the Expansion's DLLs named as missing,
+  `stvoy.exe` left out, and both CD keys left out. The release and the
+  copy are unchanged after.
+- The checks are each game's game-files test's `content` step, Elite
+  Force's new (`age.gamedata.content`, `nfs.gamedata.content`,
+  `idtech3.gamedata.content`). Each was shown to fail with the code it
+  guards broken, in a copy of `reluva-tool` built out of the tree:
+  choices left unapplied (all three games), safe mode starting the
+  profile, a mod's folder in its fingerprint, and packages unpacked
+  short (Midtown Madness 2 and Elite Force).
+
+Found and fixed by this round:
+
+- A capture kept the player's CD keys. Elite Force's install made with
+  the Expansion Pack has `efq3.key` and `expefq3.key` in `baseEF`, which
+  the survey kept as files no original has. Engines now name the
+  player's own files (`MetaEngine::secretFiles`), which are never kept.
+- A capture refused a copy holding a file with other names on the disk
+  (a hard link), which the content readers refuse, though the file was
+  only to be compared. It is now compared as any other, and copied if
+  kept.
+
+Not done, carried forward from the rounds:
+
+- The launcher's own windows for these features (choices, safe mode's
+  question, the code question's levels, scripts' settings, the layout
+  and capture dialogs) were built, not drawn in a test or tried.
+- Elite Force's network warning between two machines; shared identical
+  files on a disk that clones, with the real games' stores (checked on
+  XFS with synthetic files in P6.5); a real mod's installer or signed
+  package (none to hand); NFS II SE under a profile.
+- Code patches, scripts and rebuilt archives are in Need for Speed III
+  only, and Elite Force alone sends a fingerprint.
 
 ### Later phases
 

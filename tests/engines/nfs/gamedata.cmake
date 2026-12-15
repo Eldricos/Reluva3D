@@ -31,9 +31,11 @@
 #              empty profile and a test mod, a car's archive rebuilt from
 #              the mod's copy of a member the same as the install's, the
 #              mod's patch to the program agreed to and applied as it
-#              loads, its script run, the game run with the mod reading
-#              the mod's files, the rebuilt archive and the script's, its writes in the profile's folder, the
-#              install, CD and mods unchanged (nfs content-check)
+#              loads, its script run, a rival's files chosen against,
+#              the game run with the mod reading the mod's files, the
+#              rebuilt archive and the script's, its writes in the
+#              profile's folder, safe mode seeing what no profile does,
+#              the install, CD and mods unchanged (nfs content-check)
 # A command that fails fails the step. The records, in
 # tests/engines/nfs/data/gamedata/<release>/<step>.txt, hold only counts and
 # checksums. The step passes when its record is the same as the committed

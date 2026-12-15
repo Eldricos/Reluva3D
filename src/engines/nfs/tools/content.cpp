@@ -251,8 +251,21 @@ int cmdContentCheck(int argc, char **argv) {
     check.runCode = true;
     const GameTarget base{
         "Need for Speed III (content check)", "nfs", "nfs3", "Need for Speed III", folders.install, {}, {}, {}};
-    if (Error err = check.open(scratch, base); err || (err = check.addMod("test", testFiles, true)) ||
-                                               (err = check.addMod("unused", {{"readme.txt", marker}}, false)))
+    // A rival mod, enabled after it so above it, changes the readme and the
+    // last front-end text file; the profile takes the readme from the test
+    // mod and that text file from the game's own release (P6.1), so the
+    // game sees neither of the rival's, though it sees a file of its own.
+    const std::string rivalled = copied.empty() ? std::string() : *copied.rbegin();
+    std::map<std::string, std::string> rivalFiles{{"readme.txt", marker}, {"reluva-rival.txt", "the rival's own\r\n"}};
+    if (!rivalled.empty())
+        rivalFiles[rivalled] = marker;
+    std::printf("a rival mod above it changes readme.txt and %s\n",
+                rivalled.empty() ? "nothing else" : rivalled.c_str());
+    if (Error err = check.open(scratch, base);
+        err || (err = check.addMod("test", testFiles, true)) || (err = check.addMod("rival", rivalFiles, true)) ||
+        (err = check.choose("readme.txt", "test")) ||
+        (err = rivalled.empty() ? Error::success() : check.choose(rivalled, "")) ||
+        (err = check.addMod("unused", {{"readme.txt", marker}}, false)))
         return fail(err);
     const FileDigests modsBefore = tool::digestFiles(scratch / "mods");
     for (const bool withMod : {false, true}) {
@@ -284,12 +297,16 @@ int cmdContentCheck(int argc, char **argv) {
             problems += tool::compareDigests(vanilla, seen, "the game's files with an empty profile, against none");
             continue;
         }
-        problems += tool::compareDigests(
-            vanilla, seen, "the game's files with the test mod, against none",
-            {"readme.txt", "reluva-check.txt", "nfs3.exe.rpatch", "reluva.mod.lua", "reluva-script.txt", kAddedCar});
+        problems += tool::compareDigests(vanilla, seen, "the game's files with the test mod, against none",
+                                         {"readme.txt", "reluva-check.txt", "nfs3.exe.rpatch", "reluva.mod.lua",
+                                          "reluva-script.txt", kAddedCar, "reluva-rival.txt"});
         if (seen.count("readme.txt") == 0 || seen.at("readme.txt") != tool::digestBytes(testFiles["readme.txt"]) ||
             seen.count("reluva-check.txt") == 0) {
             std::printf("  the test mod's files aren't the game's\n");
+            ++problems;
+        }
+        if (seen.count("reluva-rival.txt") == 0) {
+            std::printf("  the rival mod's own file isn't the game's\n");
             ++problems;
         }
         const std::string scriptFile = "written by the test mod's script from " +
@@ -372,6 +389,25 @@ int cmdContentCheck(int argc, char **argv) {
                 ++problems;
             }
         }
+    }
+    // Safe mode, the modded profile selected: what the game's Windows finds
+    // without a profile, the game's own save folder, no mod's code, and the
+    // profile left as it was (P6.2).
+    {
+        if (Error err = check.select(true))
+            return fail(err);
+        const FileDigests dataBefore = tool::digestFiles(check.dataFolder());
+        GameTarget target;
+        if (Error err = check.launchSafe(*meta, target))
+            return fail(err);
+        problems += tool::compareDigests(vanilla, viewFiles(folders, target.savePath / "game", problems),
+                                         "the game's files in safe mode, against none");
+        if (target.savePath != sharedSavePath(target)) {
+            std::printf("  safe mode isn't the game without a profile\n");
+            ++problems;
+        }
+        problems += tool::compareDigests(dataBefore, tool::digestFiles(check.dataFolder()),
+                                         "the content system after safe mode");
     }
     problems += tool::compareDigests(modsBefore, tool::digestFiles(scratch / "mods"), "the mods after");
     problems += tool::compareDigests(installBefore, tool::digestFiles(folders.install), "the install after");

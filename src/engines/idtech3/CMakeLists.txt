@@ -85,6 +85,7 @@ reluva_add_engine_tools(idtech3
     SOURCES
         tools/game_folder.cpp
         tools/files.cpp
+        tools/content.cpp
         tools/maps.cpp
         tools/assets.cpp
         tools/qvm.cpp
@@ -121,4 +122,4 @@ reluva_add_gamedata_test(idtech3
     GAME stvef
     ENV RELUVA_STVEF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release maps shaders models images holomatch menus single_player expansion cinematics layers)
+    STEPS release maps shaders models images holomatch menus single_player expansion cinematics layers content)

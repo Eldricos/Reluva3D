@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
@@ -206,28 +207,45 @@ int cmdContentCheck(int argc, char **argv) {
     // it was with a line more, and adds a file; the unused mod's marker
     // must reach nothing.
     std::string replaced;
+    std::string second; // another table, which a rival mod changes too
     for (const auto &[name, digest] : vanilla)
-        if (replaced.empty() && name.rfind("tune/", 0) == 0 && name.ends_with(".csv"))
-            replaced = name;
-    if (replaced.empty())
+        if (name.rfind("tune/", 0) == 0 && name.ends_with(".csv")) {
+            if (replaced.empty())
+                replaced = name;
+            else if (second.empty())
+                second = name;
+        }
+    if (replaced.empty() || second.empty()) {
         replaced = vanilla.begin()->first;
+        second = std::next(vanilla.begin())->first;
+    }
     std::vector<uint8_t> original;
     set.read(replaced, original);
     const std::string modded = std::string(original.begin(), original.end()) + "\r\n";
     const std::string marker = "RELUVA-UNUSED-MOD-MARKER";
     std::printf("the test mod replaces %s\n", replaced.c_str());
+    // A rival mod, enabled after it so above it, changes that table and
+    // another; the profile takes the first from the test mod and the
+    // second from the game's own release (P6.1), so neither of the
+    // rival's is played, though it adds a file of its own.
+    std::printf("a rival mod above it replaces %s too, and %s\n", replaced.c_str(), second.c_str());
 
     ContentCheck check;
     const GameTarget base{
         "Midtown Madness 2 (content check)", "age", found[0].gameId, found[0].description, gameDir, {}, {}, {}};
+    // The test mod is imported from a package, as a player's would be (P6.4).
     if (Error err = check.open(scratch, base);
         err ||
-        (err = check.addMod("test", {{replaced, modded}, {"reluva-check.txt", "added by the test mod"}}, true)) ||
+        (err = check.addPackage("test", {{replaced, modded}, {"reluva-check.txt", "added by the test mod"}}, true)) ||
+        (err = check.addMod("rival", {{replaced, marker}, {second, marker}, {"reluva-rival.txt", "the rival's own"}},
+                            true)) ||
+        (err = check.choose(replaced, "test")) || (err = check.choose(second, "")) ||
         (err = check.addMod("unused", {{replaced, marker}, {"tune/unused.csv", marker}}, false))) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
     const FileDigests modsBefore = digestFiles(scratch / "mods");
+    const FileDigests packagesBefore = digestFiles(check.modFolder("test"));
     for (const bool withMod : {false, true}) {
         GameTarget target;
         if (Error err = check.launch(meta, withMod, target)) {
@@ -257,11 +275,15 @@ int cmdContentCheck(int argc, char **argv) {
             }
             continue;
         }
-        problems +=
-            compareDigests(vanilla, played, "played with the test mod, against none", {replaced, "reluva-check.txt"});
+        problems += compareDigests(vanilla, played, "played with the test mod, against none",
+                                   {replaced, "reluva-check.txt", "reluva-rival.txt"});
         if (played.count(replaced) == 0 || played.at(replaced) != digestBytes(modded) ||
             played.count("reluva-check.txt") == 0) {
             std::printf("  the test mod's files aren't played: %s\n", replaced.c_str());
+            ++problems;
+        }
+        if (played.count("reluva-rival.txt") == 0) {
+            std::printf("  the rival mod's own file isn't played\n");
             ++problems;
         }
         // The game itself under the profile: the opening skipped, the race
@@ -279,7 +301,33 @@ int cmdContentCheck(int argc, char **argv) {
             }
         }
     }
+    // Safe mode, the modded profile selected: what no profile plays, the
+    // game's own save folder, and the profile left as it was (P6.2).
+    {
+        if (Error err = check.select(true)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        const FileDigests dataBefore = digestFiles(check.dataFolder());
+        GameTarget target;
+        if (Error err = check.launchSafe(meta, target)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        set.clear();
+        if (Error err = age::mountGame(set, gameDir, warnings)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        problems += compareDigests(vanilla, playedFiles(set, problems), "played in safe mode, against none");
+        if (target.savePath != sharedSavePath(target) || !target.official.empty()) {
+            std::printf("  safe mode isn't the game without a profile: %s\n", target.savePath.string().c_str());
+            ++problems;
+        }
+        problems += compareDigests(dataBefore, digestFiles(check.dataFolder()), "the content system after safe mode");
+    }
     problems += compareDigests(modsBefore, digestFiles(scratch / "mods"), "the mods after");
+    problems += compareDigests(packagesBefore, digestFiles(check.modFolder("test")), "the package's mod after");
     problems += compareDigests(installBefore, digestFiles(gameDir), "the install after");
     std::printf("content check: %d problem(s)\n", problems);
     return problems ? 1 : 0;

@@ -26,6 +26,11 @@
 #   cinematics     the videos decoded (bink-decode)
 #   layers         the official layers the folder holds, as the launcher
 #                  would keep them apart (official-layers): read only
+#   content        the game under mod profiles of a content system of its
+#                  own, as the launcher starts them: what an empty profile,
+#                  a test mod and safe mode play against none, Holomatch
+#                  run with each, their fingerprints, and the install and
+#                  mods unchanged after (content-check)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/idtech3/data/gamedata/<release>/<step>.txt. The step passes when
@@ -149,6 +154,8 @@ elseif(STEP STREQUAL "expansion")
     endforeach()
 elseif(STEP STREQUAL "layers")
     record_run(official-layers "played:" idtech3 official-layers "${game_dir}")
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" idtech3 content-check "${game_dir}" "${OUTPUT}/content-scratch")
 elseif(STEP STREQUAL "cinematics")
     file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
     foreach(video intro eflogo)

@@ -37,15 +37,38 @@ public:
      */
     Error addMod(const std::string &name, const std::map<std::string, std::string> &files, bool used);
     /**
+     * The same mod as a player's package: `files` in a .zip of the
+     * scratch folder, imported as the Mods window's Add Mod Package does.
+     */
+    Error addPackage(const std::string &name, const std::map<std::string, std::string> &files, bool used);
+    /**
+     * Have the modded profile take `resource` (the game's name for it) from
+     * the mod added as `name`, whatever the order; empty for the game's own
+     * release.
+     */
+    Error choose(const std::string &resource, const std::string &name);
+    /**
      * The game as the launcher starts it with the empty or the modded
      * profile, its save folders in the scratch folder; warnings accepted,
      * the mods' code and patches run as `runCode` says.
      */
     Error launch(const MetaEngine &meta, bool modded, GameTarget &out);
+    /** Select the empty or the modded profile, as launch() does. */
+    Error select(bool modded);
+    /**
+     * The game as the launcher starts it in safe mode, with the profile
+     * selected as it is: no session, the official layers it plays
+     * without one.
+     */
+    Error launchSafe(const MetaEngine &meta, GameTarget &out);
     /** Whether the player agrees to the mods' code and patches when asked. */
     bool runCode = false;
-    /** Where a mod added by `name` is. */
-    std::filesystem::path modFolder(const std::string &name) const { return _scratch / "mods" / name; }
+    /** Where a mod added by `name` is: its folder, or where its package was unpacked. */
+    std::filesystem::path modFolder(const std::string &name) const;
+    /** Its content system, for what the launcher does beside starting a profile. */
+    ContentManager &manager() { return _manager; }
+    /** The content system's own files: its settings, profiles and stores. */
+    std::filesystem::path dataFolder() const { return _scratch / "data"; }
 
 private:
     std::filesystem::path _scratch;
@@ -53,11 +76,14 @@ private:
     ContentManager _manager;
     std::string _empty;
     std::string _modded;
+    std::map<std::string, std::string> _ids; // mods added, by name
 };
 
 /** Each regular file under `root`, by its path there ('/'), with its bytes' SHA-256. */
 using FileDigests = std::map<std::string, std::string>;
 FileDigests digestFiles(const std::filesystem::path &root);
+/** A .zip of `files` (names with '/', and their bytes), each stored as it is. */
+std::string storedZip(const std::map<std::string, std::string> &files);
 /** The SHA-256 of some bytes, in hex. */
 std::string digestBytes(const std::string &bytes);
 /**

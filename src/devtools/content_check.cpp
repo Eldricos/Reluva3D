@@ -5,6 +5,7 @@
 
 #include "common/config.h"
 #include "common/sha256.h"
+#include "common/zip.h"
 #include "engines/content_start.h"
 
 #include <cstdio>
@@ -53,13 +54,43 @@ Error ContentCheck::addMod(const std::string &name, const std::map<std::string, 
         if (Error err = writeText(modFolder(name) / file, bytes))
             return err;
     std::string id;
-    if (Error err = _manager.addModFolder(modFolder(name), id))
+    if (Error err = _manager.addModFolder(_scratch / "mods" / name, id))
         return err;
+    _ids[name] = id;
     return used ? _manager.setEnabled(_modded, id, true) : Error::success();
 }
 
+Error ContentCheck::addPackage(const std::string &name, const std::map<std::string, std::string> &files, bool used) {
+    const auto package = _scratch / "packages" / (name + ".zip");
+    if (Error err = writeText(package, storedZip(files)))
+        return err;
+    std::string id;
+    std::vector<std::string> warnings;
+    if (Error err = _manager.importPackage(package, id, warnings))
+        return err;
+    _ids[name] = id;
+    return used ? _manager.setEnabled(_modded, id, true) : Error::success();
+}
+
+Error ContentCheck::choose(const std::string &resource, const std::string &name) {
+    const auto it = _ids.find(name);
+    if (!name.empty() && it == _ids.end())
+        return Error::fail("No mod added as " + name);
+    return _manager.chooseResource(_modded, resource, name.empty() ? std::string() : it->second);
+}
+
+std::filesystem::path ContentCheck::modFolder(const std::string &name) const {
+    const auto it = _ids.find(name);
+    const RegisteredModObservation *mod = it == _ids.end() ? nullptr : _manager.findMod(it->second);
+    return mod ? mod->record.folder : _scratch / "mods" / name;
+}
+
+Error ContentCheck::select(bool modded) {
+    return _manager.select(modded ? _modded : _empty);
+}
+
 Error ContentCheck::launch(const MetaEngine &meta, bool modded, GameTarget &out) {
-    if (Error err = _manager.select(modded ? _modded : _empty))
+    if (Error err = select(modded))
         return err;
     ContentStart start;
     ContentStart::Step step = start.begin(_manager, meta, _game, _scratch / "saves");
@@ -74,6 +105,69 @@ Error ContentCheck::launch(const MetaEngine &meta, bool modded, GameTarget &out)
         return Error::fail("The profile started without a session");
     out = std::move(*target);
     return Error::success();
+}
+
+Error ContentCheck::launchSafe(const MetaEngine &meta, GameTarget &out) {
+    ContentStart start;
+    if (start.beginSafe(_manager, meta, _game, _scratch / "saves") != ContentStart::Step::kLaunch)
+        return Error::fail("Safe mode didn't start: " + start.error());
+    auto target = start.take();
+    if (!target || target->content)
+        return Error::fail("Safe mode started with a session");
+    out = std::move(*target);
+    return Error::success();
+}
+
+std::string storedZip(const std::map<std::string, std::string> &files) {
+    std::string out;
+    std::string directory;
+    const auto put16 = [](std::string &to, uint32_t value) {
+        to += char(value & 0xff);
+        to += char((value >> 8) & 0xff);
+    };
+    const auto put32 = [&](std::string &to, uint32_t value) {
+        put16(to, value & 0xffff);
+        put16(to, value >> 16);
+    };
+    for (const auto &[name, bytes] : files) {
+        const uint32_t crc = crc32(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size());
+        const auto offset = uint32_t(out.size());
+        // The local header, then the central directory's: version 2.0,
+        // no flags, stored, no time.
+        put32(out, 0x04034b50);
+        for (const uint32_t field : {20u, 0u, 0u, 0u, 0u})
+            put16(out, field);
+        put32(out, crc);
+        put32(out, uint32_t(bytes.size()));
+        put32(out, uint32_t(bytes.size()));
+        put16(out, uint32_t(name.size()));
+        put16(out, 0);
+        out += name;
+        out += bytes;
+        put32(directory, 0x02014b50);
+        for (const uint32_t field : {20u, 20u, 0u, 0u, 0u, 0u})
+            put16(directory, field);
+        put32(directory, crc);
+        put32(directory, uint32_t(bytes.size()));
+        put32(directory, uint32_t(bytes.size()));
+        put16(directory, uint32_t(name.size()));
+        for (const uint32_t field : {0u, 0u, 0u, 0u})
+            put16(directory, field);
+        put32(directory, 0);
+        put32(directory, offset);
+        directory += name;
+    }
+    const auto start = uint32_t(out.size());
+    out += directory;
+    put32(out, 0x06054b50);
+    put16(out, 0);
+    put16(out, 0);
+    put16(out, uint32_t(files.size()));
+    put16(out, uint32_t(files.size()));
+    put32(out, uint32_t(directory.size()));
+    put32(out, start);
+    put16(out, 0);
+    return out;
 }
 
 std::string digestBytes(const std::string &bytes) {

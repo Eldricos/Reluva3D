@@ -25,9 +25,11 @@
 #            Esc; a checksum of every screen shown, and its titles
 #            (viewer-run)
 #   content  the game under mod profiles of a content system of its own,
-#            started as the launcher starts them: what an empty profile and
-#            a test mod play against no profile, the game run with each, and
-#            the install and mods unchanged after (content-check)
+#            started as the launcher starts them: what an empty profile, a
+#            test mod (imported from a package, with a rival's files chosen
+#            against) and safe mode play against no profile, the game run
+#            with the first two, and the install and mods unchanged after
+#            (content-check)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/age/data/gamedata/<release>/<step>.txt. The step passes when
