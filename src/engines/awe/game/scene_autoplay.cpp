@@ -43,6 +43,8 @@ std::string ScenePage::autoplay() {
     }
     if (_movie) {
         const std::string name = _movieName;
+        if (const bink::Movie *m = _movie->movie(); m && _movie->fps() > 0)
+            _skippedMovieSeconds += (double(m->frameCount()) - double(_movie->next())) / _movie->fps();
         endMovie();
         return "movie " + name + " skipped";
     }

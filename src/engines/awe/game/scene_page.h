@@ -117,6 +117,8 @@ public:
      * @return What it did, "" if nothing.
      */
     std::string autoplay();
+    /** The seconds of movies autoplay() skipped, what was left of each. */
+    double skippedMovieSeconds() const { return _skippedMovieSeconds; }
     // Whether autoplay cuts each line short (a tool in a hurry), or lets it
     // play out, its voice too.
     bool cutLines = true;
@@ -1145,6 +1147,7 @@ private:
     // left for the movie: black until the next scene).
     std::unique_ptr<MoviePlayer> _movie;
     std::string _movieName;
+    double _skippedMovieSeconds = 0; // by autoplay(), for the tools' clock
     std::vector<Subtitle> _movieSubtitles;
     ScriptRunner *_movieRunner = nullptr;
     bool _sceneShown = true;

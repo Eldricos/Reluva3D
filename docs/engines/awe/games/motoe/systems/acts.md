@@ -271,6 +271,9 @@ just before action n, `-shot <n>c<k> <out.tga>` just before that choice
 is taken, `-shot <n>l<k> <out.tga>` a second into the k-th line said in
 action n (with `-sound`, so lines last) (drawn: with `-3d`, the 3D under
 the 2D); `-shots <dir>` saves one before every action.
+`-times` puts the game's clock on every action's line. The movies
+the tools skip count at their length, so a route's acts and scenes can be
+timed against a recording of the original.
 
 `-reloadeach` saves the game after every action and loads it again, as
 the save and load screens do, plays on from the loaded game, and lists

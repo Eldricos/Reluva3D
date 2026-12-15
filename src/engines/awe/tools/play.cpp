@@ -647,6 +647,10 @@ private:
     // page's own event handling.
 public:
     bool hand = false;
+    // -times: the game's clock on every action's line, with the movies
+    // skipped counted at their length, to set a route's acts and scenes
+    // against recordings of the original.
+    bool times = false;
     size_t handInputs = 0;
     std::vector<std::string> handMissed; // done the tools' way: no way to by the mouse
 
@@ -972,7 +976,11 @@ bool replay(Player &player, std::vector<Action> &path, bool print, size_t &done,
         player.linesSaid = 0;
         const bool ok = player.act(a);
         const ScenePage::GameStatus st = player.page().status();
-        if (print)
+        if (print && player.times)
+            std::printf("%4zu %8.1f %-60s -> act %s, %s\n", done + 1,
+                        double(player.gameMs()) / 1000.0 + player.page().skippedMovieSeconds(),
+                        toLine(a).substr(0, 60).c_str(), st.act.c_str(), st.scene.c_str());
+        else if (print)
             std::printf("%4zu %-60s -> act %s, %s\n", done + 1, toLine(a).substr(0, 60).c_str(), st.act.c_str(),
                         st.scene.c_str());
         if (done + 1 >= logFrom)
@@ -1008,7 +1016,7 @@ int aweCommandSolve(int argc, char **argv) {
     // reluva-tool awe game-run <game> -solve <out> [-from <file>] [-budget n] [-level n] [-noclimb]
     //     [-goal text] [-t s] [-v]
     // reluva-tool awe game-run <game> -play <file> [-list] [-reload] [-log n] [-mouse]
-    //     [-3d [-draw] | -characters] [-sound] [-wav file] [-shot n|<n>c<k> out.tga]... [-shots dir] [-v]
+    //     [-3d [-draw] | -characters] [-sound] [-wav file] [-times] [-shot n|<n>c<k> out.tga]... [-shots dir] [-v]
 
     // As the game opens them (attwn's renamed and scrambled ones).
     std::unique_ptr<reluva::Archive> archive;
@@ -1036,6 +1044,7 @@ int aweCommandSolve(int argc, char **argv) {
     bool reload = false;
     bool mouse = false;
     bool hand = false;
+    bool times = false;
     bool threeD = false;
     bool characters = false;
     bool draw = false;
@@ -1070,6 +1079,8 @@ int aweCommandSolve(int argc, char **argv) {
             logFrom = size_t(std::atoi(argv[++i]));
         else if (a == "-list")
             list = true;
+        else if (a == "-times")
+            times = true;
         else if (a == "-reload")
             reload = true;
         else if (a == "-reloadeach")
@@ -1126,6 +1137,7 @@ int aweCommandSolve(int argc, char **argv) {
     if ((player.drawing = draw))
         player.page().setDrawing(true);
     player.hand = hand;
+    player.times = times;
     player.choiceShots = choiceShots;
     player.lineShots = lineShots;
 
