@@ -606,7 +606,13 @@ fields, and there was no saved game of the program's to check one on.
   was beside it, and the Cubes carry holding beams, which board. In
   Reluva the Borg destroy two yards: `Shipyard2`, at full crew and
   shields at 738.9, by 789.2, and `Shipyard1` (the `fyard2`), its crew
-  down to 310 at 859.7, by 914 *(confirmed)*. Without
+  down to 310 at 859.7, by 914 *(confirmed)*. With the program's
+  life-support drain ([combat](combat.md)) the saves are the same to
+  859.7; by 914 a Borg cruiser (`80400130`) is left crewless at (4271,
+  4298) and stays there, and by 990.2 the Borg have taken a battleship
+  (`8001809a`, its crew at 358) and destroyed a cruiser (`80020091`)
+  the player otherwise loses to them at 990.2 and takes back by 1120.6
+  *(confirmed)*. Without
   orders the mission doesn't end in either game *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
