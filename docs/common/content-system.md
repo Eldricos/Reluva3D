@@ -2,8 +2,8 @@
 
 Status: Phase 1 (rounds R1 to R8), Phase 2 (the launcher's Mods
 window), Phase 3 (the generic launch path and the first engine
-adapter), Phase 4 (official releases) and Phase 5 (engine adapters)
-accepted; Phase 6, advanced content, in progress. Elite Force (id Tech
+adapter), Phase 4 (official releases), Phase 5 (engine adapters) and
+Phase 6 (advanced content) accepted. Elite Force (id Tech
 3), Midtown Madness 2 (the Angel Game Engine) and Need for Speed III
 load mods through it, pass the adapter obligation checks on synthetic
 data, and have run mod profiles with the real games. A mod's
@@ -94,8 +94,8 @@ Midtown Madness 2's and Need for Speed III's do.
   enabled mods supply. See [Phase 2 status](#phase-2-status) and
   [Phase 4 status](#phase-4-status).
 
-Not done: the rest of Phase 6, optional distribution and its
-acceptance ([Phase 6 status](#phase-6-status)).
+Not done: what Phase 6's acceptance carried forward
+([Phase 6 status](#phase-6-status)).
 
 ## How it works
 
@@ -1079,7 +1079,7 @@ the emulated Windows:
 | P5.3 | Need for Speed III: audit of every way the guest program names a file (Windows, the C runtime, DLLs, mappings) | done |
 | P5.4 | Need for Speed III: reads, enumeration, attributes and opens through the session, keeping CD and language behaviour | done |
 | P5.5 | Need for Speed III: writes, renames and deletions contained, DLL lookup, mappings | done |
-| P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | done; awaiting the owner's acceptance |
+| P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | done; accepted |
 
 P5.1, `src/engines/age/filesystem.*`, `age.cpp` and `game/options.*`:
 
@@ -1344,7 +1344,7 @@ the owner's decisions come last:
 | P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | done |
 | P6.8 | Restricted scripting (G5): a mod's Lua script, run at the level the player allows, within the engine's limits; Need for Speed III first | done |
 | P6.9 | Mod sources (G8), offline: where a mod came from and how sure that is, author signatures, packages and installers the player already has, and installs patched outside Reluva; in parts below | done |
-| P6.10 | Acceptance: each feature held to the adapter obligations, with the real games where owned | done; awaiting the owner's acceptance |
+| P6.10 | Acceptance: each feature held to the adapter obligations, with the real games where owned | done; accepted |
 
 P6.9's scope, as the owner decided it: Reluva stays offline, so it
 downloads nothing; the player brings the files. Everything shown about
@@ -2376,6 +2376,9 @@ Not done, carried forward from the rounds:
   package (none to hand); NFS II SE under a profile.
 - Code patches, scripts and rebuilt archives are in Need for Speed III
   only, and Elite Force alone sends a fingerprint.
+
+Phase 6 was accepted as it stands on 2026-12-15, with the items above
+carried forward.
 
 ### Later phases
 
