@@ -101,6 +101,9 @@ public:
         return Error::success();
     }
     std::optional<ContentScriptLimits> contentScriptLimits() const override { return nfs::scriptLimits(); }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return nfs::officialFiles(gameId);
+    }
     std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
         if (target.gameId != "nfs3")
             return std::nullopt;

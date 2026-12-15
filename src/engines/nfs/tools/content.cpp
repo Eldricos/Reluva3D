@@ -417,6 +417,24 @@ int cmdContentCheck(int argc, char **argv) {
     return problems ? 1 : 0;
 }
 
+int cmdCaptureCheck(int argc, char **argv) {
+    if (argc != 4 && argc != 5) {
+        std::fprintf(stderr, "usage: reluva-tool nfs capture-check <release folder> <changed copy> [scratch folder]\n");
+        return 2;
+    }
+    const std::filesystem::path release = argv[2];
+    const std::filesystem::path scratch =
+        argc == 5 ? std::filesystem::path(argv[4]) : std::filesystem::temp_directory_path() / "reluva-nfs-capture";
+    const MetaEngine *meta = findEngine("nfs");
+    if (!meta || !std::filesystem::exists(release / "nfs3.exe")) {
+        std::fprintf(stderr, "No Need for Speed III in %s\n", argv[2]);
+        return 1;
+    }
+    const GameTarget base{
+        "Need for Speed III (capture check)", "nfs", "nfs3", "Need for Speed III", release, {}, {}, {}};
+    return tool::captureCheck(*meta, base, argv[3], scratch);
+}
+
 const tool::Commands kCommands("nfs", {
                                           {"content-check", "<game folder> [scratch folder] [instructions]",
                                            "Need for Speed III under mod profiles of a scratch content system, "
@@ -427,6 +445,12 @@ const tool::Commands kCommands("nfs", {
                                            "program run with the mod (3,000,000,000 instructions unless told), and "
                                            "the install, CD and mods unchanged after",
                                            cmdContentCheck},
+                                          {"capture-check", "<release folder> <changed copy> [scratch folder]",
+                                           "a copy of Need for Speed III changed outside Reluva against a release: "
+                                           "what is the same, what is kept as a mod, the official files still "
+                                           "missing and the programs left out; the mod kept, and both folders "
+                                           "unchanged after",
+                                           cmdCaptureCheck},
                                       });
 
 } // namespace

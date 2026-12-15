@@ -10,6 +10,7 @@ reluva_add_engine(nfs
     SOURCES
         nfs.cpp
         games.cpp
+        release_files.cpp
         folders.cpp
         game_files.cpp
         formats/viv.cpp

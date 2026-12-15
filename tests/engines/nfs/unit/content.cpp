@@ -7,6 +7,7 @@
 
 #include "engines/content_start.h"
 #include "engines/nfs/folders.h"
+#include "engines/nfs/games.h"
 #include "engines/nfs/formats/viv.h"
 #include "engines/nfs/host/game_host.h"
 #include "engines/registry.h"
@@ -14,7 +15,9 @@
 #include "tests/support/content_acceptance.h"
 #include "tests/support/content_fixture.h"
 
+#include "common/fs.h"
 #include "common/sha256.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -828,6 +831,33 @@ void testScripts(const stdfs::path &tmp) {
           failure == "Scripted's script: reluva.mod.lua:8: asked to fail");
 }
 
+void testOfficialFiles(const stdfs::path &) {
+    const MetaEngine *nfs = findEngine("nfs");
+    CHECK(nfs != nullptr);
+    if (!nfs)
+        return;
+    const auto files = nfs->officialFiles("nfs3");
+    CHECK(files.size() == 971);
+    std::set<std::string> names;
+    for (const FileSignature &file : files) {
+        CHECK(file.md5.size() == 32 && file.size > 0);
+        names.insert(fs::toLower(file.name));
+    }
+    CHECK(names.size() == files.size());
+    // Detection's signatures among them, whatever their case.
+    for (const GameVariant &variant : nfs::detectionTable())
+        if (variant.gameId == std::string("nfs3"))
+            for (const FileSignature &known : variant.files)
+                CHECK(std::any_of(files.begin(), files.end(), [&](const FileSignature &f) {
+                    return fs::toLower(f.name) == fs::toLower(known.name) && f.md5 == known.md5 && f.size == known.size;
+                }));
+    // The CD's own extras aren't the game's: no installer, no DirectX.
+    CHECK(!names.contains("setup/english/setup.exe") && !names.contains("automenu.exe"));
+    CHECK(std::none_of(names.begin(), names.end(), [](const std::string &n) { return n.starts_with("redist/"); }));
+    CHECK(nfs->officialFiles("nfs2se").empty());
+    CHECK(nfs->secretFiles("nfs3").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nfs.unit.content", {
@@ -842,4 +872,5 @@ static const reluva::test::Suite kSuite("nfs.unit.content", {
                                                                 {"changes", testChanges},
                                                                 {"adapter obligations", testObligations},
                                                                 {"content start", testContentStart},
+                                                                {"official files", testOfficialFiles},
                                                             });

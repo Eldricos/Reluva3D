@@ -43,6 +43,13 @@ const std::vector<GameVariant> &detectionTable();
  */
 const std::vector<GameVariant> &fallbackTable();
 
+/**
+ * The files of the game's release (release_files.cpp): every one a
+ * captured install may hold as the game's own. None for a game Reluva has
+ * no release's list of.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
+
 /** Why `folders` can't be `game`'s (its tracks aren't there), or success. */
 Error checkFolders(const GameInfo &game, const GameFolders &folders);
 

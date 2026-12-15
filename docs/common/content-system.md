@@ -2502,6 +2502,28 @@ and its content check (`src/engines/age/tools/play.cpp`):
   and the refusal). Each check was shown to fail with the code it
   guards broken. Not done: it hasn't been tried between two machines.
 
+P7.2b, Need for Speed III, in `src/engines/nfs/`:
+
+- **Captured mods** (`nfs::officialFiles`, `release_files.cpp`): the
+  release's files, by their size and first bytes as detection takes
+  them (`reluva --hash`), from the English and Spanish CD: `nfs3.exe`,
+  its five libraries and every file of `gamedata/` and `fedata/`, 971
+  in all. An install copies only some of them, so a player who
+  imported a small install and captures a fuller one has the CD's
+  others named as originals still missing, not kept as a mod. The
+  CD's installer, DirectX and autorun files are not the game's. It has
+  no patches Reluva knows, and nothing of the player's like a CD key;
+  NFS II SE has no list yet. `nfs capture-check` runs the capture
+  check. Tests: `nfs.unit.content` (the 971, detection's among them,
+  none of the CD's extras, none of the player's). With the real game:
+  a hard-linked copy of the install with the CD's four movies, which
+  the install hasn't, and its readme changed, keeps the readme and
+  names the movies as originals still missing; the install captured
+  against the CD keeps the 17 files the installer and play added (the
+  3D set-up, its uninstaller, the player's settings and two car specs
+  the game rewrites, a replay), with the 846 others the same; neither
+  folder changes.
+
 ### Later phases
 
 - **Phase 5, beyond its rounds:** each further engine is audited
