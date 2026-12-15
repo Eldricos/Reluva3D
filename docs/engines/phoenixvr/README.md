@@ -10,7 +10,7 @@ Engine id `phoenixvr`, in `src/engines/phoenixvr/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Sherlock Holmes: The Mystery of the Mummy](games/shmummy/README.md) | `shmummy` | Frogwares, DreamCatcher, 2002 | Windows | Not yet | Started |
+| [Sherlock Holmes: The Mystery of the Mummy](games/shmummy/README.md) | `shmummy` | Frogwares, DreamCatcher, 2002 | Windows | English | Recognised and imported |
 
 The same middleware is said to run other games of its time (Amerzone, The
 Messenger, Necronomicon, the Dracula games, The Omega Stone); each would
@@ -18,8 +18,8 @@ get a folder in `games/` once a copy has been checked *(published)*.
 
 ## Where it stands
 
-Started from the template: it recognises nothing yet, and shows an empty
-screen. The plan is in
+The Mystery of the Mummy's English release is recognised and imported;
+the engine shows an empty screen. The plan is in
 [games/shmummy/PLAN.md](games/shmummy/PLAN.md).
 
 ## Using it
@@ -41,7 +41,8 @@ moves up to this folder once another game is found to share it.
 
 | Path | What |
 |---|---|
-| `phoenixvr.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `phoenixvr.cpp` | The `MetaEngine` and the `Engine` |
+| `detection.cpp`, `detection.h` | The detection table, and importing a game from its CD |
 | `tools/` | `reluva-tool phoenixvr` commands (`reluva-tool help phoenixvr` lists them) |
 
 ## Tests

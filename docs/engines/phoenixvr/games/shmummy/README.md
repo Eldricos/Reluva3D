@@ -8,15 +8,20 @@ is "Phoenix VR 1.8p" by 4X Technologies.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows CD | Not yet | Started |
+| English, Windows CD | `game.exe` and `Script.lst` ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; not playable yet |
 
 ## Where it stands
 
-Nothing of the game runs yet. The plan is in [PLAN.md](PLAN.md).
+The English release is recognised in an installed folder, and imported
+from its CD, a copy of it or its image
+([game-files.md](systems/game-files.md)). Nothing of the game runs yet.
+The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not playable yet.
+Not playable yet. To add the game: *Add Game...* on its installed folder,
+or *Import Game...* on its CD (or a copy of it, or its image), which
+copies the game's folder to where it will run from.
 
 ## This folder
 
@@ -25,7 +30,7 @@ Not playable yet.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | `formats/` | The game's own files, a page each |
-| `systems/` | How the game behaves, a page per part |
+| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

@@ -13,12 +13,12 @@ music, saving and loading, and the credits.
 Each phase ends with something that runs, is tested and is committed.
 
 1. **The engine's start** (done): the template, these pages, the plan.
-2. **Detection and import** (next): `kVariants` for the English release,
+2. **Detection and import** (done, [systems/game-files.md](systems/game-files.md)): `kVariants` for the English release,
    keyed on `game.exe` and the top folder's `Script.lst`; *Import Game...*
    copying the CD's game folder, which holds the game as loose files (its
    installer, `SHSetup.exe`, only copies them). Other Phoenix VR folders
    found by their files, as "(unknown release)".
-3. **The plain readers and a data viewer**: the Targa pictures (16- and
+3. **The plain readers and a data viewer** (next): the Targa pictures (16- and
    32-bit), the WAV sounds, the hot spot files (`.tst`), the text files
    (`data/EN/*.txt`) and a parser for the scripts (`.lst`) that reads
    every one in the game without an error; `reluva-tool phoenixvr`

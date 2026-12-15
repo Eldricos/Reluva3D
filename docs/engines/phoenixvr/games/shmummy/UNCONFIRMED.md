@@ -12,7 +12,11 @@ None yet.
 
 ## Inferred
 
-None yet.
+- **An install needs nothing from the CD.** An install holds all five
+  levels, so the import copies the game's folder and nothing else; what
+  `install=2` in `sh.ini` means isn't known. Settled by playing the
+  imported game through without the CD
+  ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
 
 ## Guessed
 

@@ -6,6 +6,7 @@
 reluva_add_engine(phoenixvr
     ACCESSOR phoenixvrMetaEngine
     SOURCES
+        detection.cpp
         phoenixvr.cpp)
 
 # Its reluva-tool commands (reluva-tool help phoenixvr lists them).
@@ -20,9 +21,10 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/phoenixvr)
 reluva_add_engine_tests(phoenixvr
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.import engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):
