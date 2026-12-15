@@ -1,24 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The Sparkal engine: its MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// The Sparkal engine: its MetaEngine (its name, recognising and importing
+// its games, making an Engine to run one) and its Engine, which so far
+// shows an empty screen.
 
 #include "engines/engine.h"
+#include "engines/sparkal/detection.h"
 
 namespace reluva::sparkal {
 
 namespace {
-
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
 
 /**
  * The game running: for now an empty screen until the player quits.
@@ -53,16 +45,46 @@ private:
 };
 
 /**
- * The engine as the launcher sees it: its name, the releases it
- * recognises, and making a SparkalEngine to run one.
+ * The engine as the launcher sees it: its name, recognising and
+ * importing its games, and making a SparkalEngine to run one.
  */
 class SparkalMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "sparkal"; }
     const char *name() const override { return "Sparkal (Maxis)"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        const std::vector<GamePart> parts = findGameParts(source);
+        if (parts.empty())
+            return {};
+        ImportPlan plan;
+        plan.game = DetectedGame{id(), kStreetsId, "Streets of SimCity", "en", "windows"};
+        for (const GamePart &part : parts)
+            addPartToImport(plan, part);
+        noteImport(plan);
+        plan.addPatchLabel.clear(); // no patch for it is known yet
+        plan.addFolderLabel = "Add CD or installed game...";
+        plan.addFolderTooltip = "Copy the game's CD too (or a copy of it), or the game as its installer left it";
+        return {plan};
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        const std::vector<GamePart> parts = findGameParts(file);
+        if (parts.empty()) {
+            message = "not Streets of SimCity's CD, nor the game as its installer left it";
+            return false;
+        }
+        const size_t before = plan.files.size();
+        for (const GamePart &part : parts)
+            addPartToImport(plan, part);
+        if (plan.files.size() == before) {
+            message = "its files are being copied already";
+            return false;
+        }
+        noteImport(plan);
+        return true;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

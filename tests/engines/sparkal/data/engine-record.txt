@@ -1,3 +1,8 @@
 # The record of sparkal.engine (tests/engines/sparkal/engine.cpp).
 # Written by `reluva-tests sparkal.engine --update`; review its diff before committing.
-detect.games: 0
+detect.cd: 0
+import.plans: 1
+import.files: 8
+import.bytes: 82
+import.game: Streets of SimCity (unknown release)
+detect.games: 1

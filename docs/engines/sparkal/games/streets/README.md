@@ -10,16 +10,25 @@ SimCity 2000: races, missions, five careers, and network play.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows (`Streets.exe` of 22 October 1997) | Not yet | Not yet recognised |
+| English 1.0, Windows | `Streets.exe` and `geo/SIM3D1.MAX` | Recognised and imported; nothing runs yet |
+| Any other | The same files' names, as an unknown release | Recognised and imported, not supported |
 
 ## Where it stands
 
-Started from the template: nothing is recognised or runs yet. The plan
-is in [PLAN.md](PLAN.md).
+It recognises the English 1.0 release, and other releases by their
+files' names, and imports the game from its CD, or the CD and an
+install, into one folder
+([systems/game-files.md](systems/game-files.md)). Nothing runs yet: the
+game shows an empty screen. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not playable yet.
+*Import Game...* in the launcher, with the CD (or a copy of it),
+copies everything the game needs, 450 MB, into a folder of its own;
+started from an install folder, *Add CD or installed game...* adds the
+CD, and the install's own files (the player's careers, their cities)
+are kept. *Add Game...* recognises only a folder with the CD's data
+beside the program, as an import leaves it. Not playable yet.
 
 ## This folder
 
@@ -28,7 +37,7 @@ Not playable yet.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | `formats/` | The game's own files, a page each |
-| `systems/` | How the game behaves, a page per part |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

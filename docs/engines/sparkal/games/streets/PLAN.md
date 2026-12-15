@@ -55,12 +55,12 @@ Each phase ends with something that runs, is tested and is committed.
 
 1. **The engine's start** (done): the template, laid out for a family of
    games, these pages, the plan.
-2. **Detection and import** (next): `kVariants` for the English release,
-   by `Streets.exe` and a file of the CD's; *Import Game...* from the
-   CD, or the CD and an install, into one folder, so the game runs
-   without the CD; a `systems/game-files.md` page saying which files it
-   reads and from where, found by logging its calls.
-3. **Readers and the data viewer**, a format page each: the `.sc2`
+2. **Detection and import** (done): `kVariants` for the English 1.0
+   release, by `Streets.exe` and `geo/SIM3D1.MAX`; *Import Game...*
+   from the CD, or the CD and an install, into one folder
+   ([systems/game-files.md](systems/game-files.md)). Which file the
+   game looks for on the CD is left for when it runs.
+3. **Readers and the data viewer** (next), a format page each: the `.sc2`
    cities, checked on every city on the CD; the `.MAX` models, worked out
    from the files and the program; the bitmap fonts; `TILES.DB`; the
    text files in `Games\` and `scenarios\`; the `.DAP` and `.DAW`

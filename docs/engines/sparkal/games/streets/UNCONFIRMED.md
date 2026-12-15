@@ -15,7 +15,15 @@ None yet.
 
 ## Inferred
 
-None yet.
+- **The game finds its CD by its drives:** it imports
+  `GetLogicalDriveStringsA` and `GetDriveTypeA`, and asks for the CD
+  when it can't find it; which file it looks for isn't known. An import
+  gives it one folder holding both, which it's to be told is its
+  install and its CD. Settled by logging its calls when it runs
+  ([systems/game-files.md](systems/game-files.md#where-the-game-looks)).
+- **The CD is a reissue with the first release's program:** its readme
+  is the "Classic" one; the program's version is 1.0
+  ([systems/game-files.md](systems/game-files.md#telling-releases-apart)).
 
 ## Guessed
 

@@ -11,7 +11,7 @@ in `src/engines/sparkal/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Streets of SimCity](games/streets/README.md) | `streets` | Maxis, 1997 | Windows | | Not yet recognised |
+| [Streets of SimCity](games/streets/README.md) | `streets` | Maxis, 1997 | Windows | English 1.0 (`Streets.exe`, `geo/SIM3D1.MAX`); any other by those files' names, as an unknown release | Recognised and imported; nothing runs yet |
 | SimCopter | | Maxis, 1996 | Windows | | Not yet recognised: after Streets of SimCity runs |
 
 Streets of SimCity's readme calls its 3D engine "a derivative of the
@@ -22,8 +22,9 @@ its application and window classes (`CSparkalApp`, `CSparkalWindow`).
 
 ## Where it stands
 
-Started from the template: it recognises nothing yet, and shows an empty
-screen. See [games/streets/](games/streets/README.md#where-it-stands).
+Streets of SimCity is recognised and imported from its CD; nothing runs
+yet, and the game shows an empty screen. See
+[games/streets/](games/streets/README.md#where-it-stands).
 
 ## Using it
 
@@ -45,7 +46,8 @@ everything was read from Streets of SimCity.
 
 | Path | What |
 |---|---|
-| `sparkal.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `sparkal.cpp` | The `MetaEngine` (name, recognising and importing, making an `Engine`) and the `Engine` |
+| `detection.cpp` | The releases it recognises, and finding and copying the game's parts for an import |
 | `tools/` | `reluva-tool sparkal` commands (`reluva-tool help sparkal` lists them) |
 
 ## Tests

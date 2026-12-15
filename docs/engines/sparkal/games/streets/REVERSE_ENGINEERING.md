@@ -32,7 +32,12 @@ extended. The facts themselves are on their pages, each with its source.
 - **The import table** (`objdump -p`) says which parts of Windows and
   DirectX the program calls, and so which stand-ins it needs.
 - **Strings and class names** (`strings`): the file names the program
-  opens and the names of its classes, which say how it's built.
+  opens and the names of its classes, which say how it's built; each
+  string's address worked out from its place in the file and the
+  program's section headers.
+- **Listings of the CD and an install,** every file's MD5 compared, to
+  find which files the installer copies and where
+  ([systems/game-files.md](systems/game-files.md#the-install-and-the-cd)).
 
 ## The tools
 

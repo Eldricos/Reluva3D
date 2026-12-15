@@ -26,4 +26,5 @@ None yet.
 ## Additions outside the game
 
 <!-- What Reluva adds around the game: viewers, tools, settings. -->
-None yet.
+- **Importing** from the CD into one folder, so the game is to run
+  without it ([systems/game-files.md](systems/game-files.md#importing-it)).
