@@ -115,6 +115,7 @@ void testNames(const std::filesystem::path &) {
         {"key:LeftArrow", false, "Left Arrow"},
         {"key:Ctrl+Shift+PageUp", false, "Ctrl+Shift+Page Up"},
         {"key:Keypad8", false, "Keypad 8"},
+        {"key:KeypadDecimal", false, "Keypad Decimal"},
         {"key:F12", false, "F12"},
         {"pad:GamepadFaceDown", false, "South Button (A / Cross)"},
         {"pad2:GamepadDpadUp", false, "Player 2 D-Pad Up"},

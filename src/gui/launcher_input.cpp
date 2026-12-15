@@ -1071,7 +1071,7 @@ void Launcher::drawBindingCapture(const std::vector<InputAction> &actions, const
             continue;
         }
         if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
-            (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || (k >= ImGuiKey_Keypad0 && k <= ImGuiKey_Keypad9) ||
+            (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || (k >= ImGuiKey_Keypad0 && k <= ImGuiKey_KeypadEnter) ||
             k == ImGuiKey_Space || k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
             k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow || k == ImGuiKey_RightArrow ||
             k == ImGuiKey_Comma || k == ImGuiKey_Period || k == ImGuiKey_Minus || k == ImGuiKey_Equal ||

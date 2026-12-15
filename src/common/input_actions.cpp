@@ -47,6 +47,12 @@ uint32_t keyCode(const std::string &s) {
                                                    {"RightCtrl", key::kRCtrl},
                                                    {"LeftAlt", key::kLAlt},
                                                    {"RightAlt", key::kRAlt},
+                                                   {"KeypadDecimal", key::kKpPeriod},
+                                                   {"KeypadEnter", key::kKpEnter},
+                                                   {"KeypadAdd", key::kKpPlus},
+                                                   {"KeypadSubtract", key::kKpMinus},
+                                                   {"KeypadMultiply", key::kKpMultiply},
+                                                   {"KeypadDivide", key::kKpDivide},
                                                    // As the launcher's key capture names them.
                                                    {"Comma", ','},
                                                    {"Period", '.'},
