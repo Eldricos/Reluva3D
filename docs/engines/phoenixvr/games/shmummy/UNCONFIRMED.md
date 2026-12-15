@@ -17,6 +17,9 @@ None yet.
   `install=2` in `sh.ini` means isn't known. Settled by playing the
   imported game through without the CD
   ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
+- **Hot spots are yaw and pitch ranges, in radians.** From their values
+  and the scripts' tests; settled once the panorama is drawn with them
+  ([tst.md](formats/tst.md)).
 
 ## Guessed
 

@@ -37,6 +37,9 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool phoenixvr files <folder>` | Lists a game folder's files |
+| `reluva-tool phoenixvr script <script.lst>` | Prints a script as it's read |
+| `reluva-tool phoenixvr script-check <folder>` | Reads every script in a folder, looks for each warp's files, counts the commands |
+| `reluva-tool phoenixvr hotspots <file.tst>` | Prints a warp's hot spots in degrees |
 
 ## Working files not included
 
