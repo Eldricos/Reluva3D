@@ -214,6 +214,15 @@ decoders).
 | 0x427ce0, 0x427d00 | The inventory's button (`Display(1, 7)`) and the notebook's |
 | 0x422180 | The item in the hand's sprite on the pointer, 50 and 50 from it |
 
+## The movies
+
+| Address | What |
+|---|---|
+| 0x4138c0 | `SH_Play_Movie(file[, track])`: the level's `%s\%s\%s` (0x47dc8c), or with no level `%s\%s` (0x47ddcc); `track` by `atoi`, 0 when not given; the renderer's +0xd8 with them and 0 |
+| 0x4473f0 | `Play_Movie(file)`: +0xd8 with the file as named, 0, 0 |
+| 0x43c650 | +0xd8: 4X's player made (0x460f00), the movie opened; the screen's mode with +0x2c set (0x43ca20); the picture's place, its middle (0x43c755); the sound's track if there are that many, at most 16 (0x43c791); each frame (0x43c818) drawn and waited for (+0x4c, 0x43c99f); ended by the last frame or the keys Esc and space (+0x9538, +0x954c; 0x43c97c), the window's messages handled (0x43fad0); the player let go (0x460f60) |
+| 0x43ca20 | The smallest of 320 x 240, 512 x 384, 640 x 480, 800 x 600, 1024 x 768, 1280 x 1024 and 1600 x 1200 a size fits in |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

@@ -23,6 +23,7 @@
 #include "image/image.h"
 
 #include <filesystem>
+#include <functional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -57,6 +58,13 @@ public:
         _sounds = Sounds(mixer);
         _sounds.setFolder(_level);
     }
+
+    /**
+     * What plays a movie, the file found: the scripts wait for it, as the
+     * game's do (0x43c650). Without one, a movie found is passed over.
+     */
+    using MoviePlayer = std::function<void(const std::filesystem::path &)>;
+    void setMoviePlayer(MoviePlayer player) { _moviePlayer = std::move(player); }
 
     /**
      * One step of the game, a frame's (0x43a9b5): the look, then the hot
@@ -132,6 +140,7 @@ private:
     void defineMessageCommands();
     void defineSoundCommands();
     void defineItemCommands();
+    void playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file);
     void apply(const std::optional<Inventory::Change> &change);
     void carryHeld();
     bool clickPanel(bool clicked);
@@ -158,6 +167,7 @@ private:
     bool _goBack = false;
     bool _over = false;
     audio::Mixer *_mixer = nullptr;
+    MoviePlayer _moviePlayer;
     Sounds _sounds;
     std::set<std::string> _looping; // the sounds Sh_Play_Sound plays over and over (0x48b750), in lower case
     std::string _music;             // what Sh_Play_Music played last (0x48b990), in lower case

@@ -18,7 +18,7 @@ None yet.
 
 - **It starts at level 1**, not at the logos and the main menu
   (`Script.lst`), and ends with it.
-- **Many commands do nothing:** the movies, the notebook, the menus,
+- **Many commands do nothing:** the notebook, the menus,
   the puzzles and the saves are passed over
   ([interpreter.md](systems/interpreter.md#in-reluva)).
 - **The inventory is partly there**
@@ -27,6 +27,9 @@ None yet.
   the menus, the letters and the notebook's panels show nothing; no
   item is kept from one level to the next; the screen sprites aren't
   cleared when a panel is shown.
+- **A movie's sound track isn't chosen**: `SH_Play_Movie`'s second
+  number is passed over, the first track played; no script gives one
+  and no movie has two ([movies.md](systems/movies.md#in-reluva)).
 - **Clicks are taken when the button is pressed**, where the original
   takes them when it's let go.
 - **The game steps 30 times a second**, where the original steps as fast

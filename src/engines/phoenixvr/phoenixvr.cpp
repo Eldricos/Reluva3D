@@ -10,6 +10,7 @@
 #include "engines/engine.h"
 #include "engines/phoenixvr/detection.h"
 #include "engines/phoenixvr/game/game.h"
+#include "engines/phoenixvr/game/movie.h"
 
 #include <cmath>
 
@@ -37,6 +38,8 @@ public:
         // Without sound the game plays on silent.
         const bool heard = !audio::startMixerOutput(_sys, mixer);
         _game.setMixer(heard ? &mixer : nullptr);
+        _game.setMoviePlayer(
+            [this, &mixer, heard](const std::filesystem::path &file) { playMovie(file, heard ? &mixer : nullptr); });
         const Error started = _game.start(_target.path, "level1");
         if (started) {
             if (heard)
@@ -51,7 +54,7 @@ public:
         bool clicked = false;
         float moveX = 0;
         float moveY = 0;
-        for (bool running = true; running && !_game.ended();) {
+        for (bool running = true; running && !_quit && !_game.ended();) {
             Event ev;
             while (_sys.pollEvent(ev)) {
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
@@ -81,6 +84,7 @@ public:
             _sys.delayMillis(1);
         }
         _sys.setRelativeMouse(false);
+        _game.setMoviePlayer({});
         _game.setMixer(nullptr);
         if (heard)
             _sys.stopAudio();
@@ -88,6 +92,37 @@ public:
     }
 
 private:
+    /** Plays a movie to its end, or until Esc or the space bar (0x43c97c: keys 27 and 32). */
+    void playMovie(const std::filesystem::path &file, audio::Mixer *mixer) {
+        if (_quit)
+            return;
+        Movie movie;
+        if (Error err = movie.open(file)) {
+            log::warning("phoenixvr: %s", err.message.c_str());
+            return;
+        }
+        Surface screen;
+        screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
+        movie.start(mixer);
+        const uint64_t start = _sys.getMillis();
+        for (bool playing = true; playing;) {
+            Event ev;
+            while (_sys.pollEvent(ev)) {
+                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
+                    _quit = true;
+                else if (ev.type == EventType::kKeyDown && (ev.key == key::kEscape || ev.key == key::kSpace))
+                    playing = false;
+            }
+            if (_quit)
+                break;
+            playing = movie.step(double(_sys.getMillis() - start) / 1000) && playing;
+            movie.draw(screen);
+            _sys.updateScreen(screen);
+            _sys.delayMillis(5);
+        }
+        movie.stop();
+    }
+
     void logReports() {
         for (const std::string &r : _game.takeReports())
             log::debug(1, "phoenixvr: %s", r.c_str());
@@ -96,6 +131,7 @@ private:
     System &_sys;
     GameTarget _target;
     Game _game;
+    bool _quit = false;
 };
 
 /**

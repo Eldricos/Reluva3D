@@ -390,6 +390,18 @@ void Game::defineSoundCommands() {
             i.report(st.line, err.message);
         return Flow::kGoOn;
     });
+    // Sh_Play_Movie(file[, track]): the level's file; `track` its sound's, 0 if not given (0x4138c0).
+    in.define("sh_play_movie", [this](Interpreter &i, const Statement &st) {
+        if (!st.args.empty())
+            playMovie(i, st.line, _level, st.args[0]);
+        return Flow::kGoOn;
+    });
+    // Play_Movie(file): the file as named, from the game's folder (0x4473f0).
+    in.define("play_movie", [this](Interpreter &i, const Statement &st) {
+        if (!st.args.empty())
+            playMovie(i, st.line, _game, st.args[0]);
+        return Flow::kGoOn;
+    });
     // Its argument isn't looked at (0x413870).
     in.define("sh_stop_music", [this](Interpreter &, const Statement &) {
         _sounds.stopMusic();
@@ -529,6 +541,16 @@ bool Game::display(int panel, bool on) {
     if (was == Panels::kInventory)
         _goBack = true;
     return true;
+}
+
+void Game::playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file) {
+    const std::optional<std::filesystem::path> found = fs::findFile(folder, file);
+    if (!found) {
+        in.report(line, "no movie " + file);
+        return;
+    }
+    if (_moviePlayer)
+        _moviePlayer(*found);
 }
 
 void Game::apply(const std::optional<Inventory::Change> &change) {

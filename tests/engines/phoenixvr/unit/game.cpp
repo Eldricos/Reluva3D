@@ -29,8 +29,8 @@ const char *const kScript = "[var]:N = 0\r\n"
                             "[test]:-1\r\n"
                             "\tadd(N, N, 10)\r\n"
                             "\tsh_goto_warp(b.vr)\r\n" // where it is: nothing
-                            "\tplay_movie(x.4xm)\r\n"
-                            "\tplay_movie(y.4xm)\r\n"
+                            "\tgauge_show(x)\r\n"
+                            "\tgauge_show(y)\r\n"
                             "[test]:0\r\n"
                             "\tsh_goto_warp(c.vr)\r\n"
                             "[warp]:c.vr\r\n"
@@ -61,7 +61,7 @@ void testWalk(const std::filesystem::path &tmp) {
     CHECK(!reports.empty() && reports[0] == "no picture start.vr");
     int unknown = 0;
     for (const std::string &r : reports)
-        unknown += r.find("'play_movie' isn't known yet") != std::string::npos;
+        unknown += r.find("'gauge_show' isn't known yet") != std::string::npos;
     CHECK(unknown == 1);
 
     g.step(false);
@@ -229,6 +229,36 @@ void testItems(const std::filesystem::path &tmp) {
     CHECK(g.warp()->picture == "room.vr" && g.panels().current() == Panels::kFrame);
 }
 
+const char *const kMovies = "[var]:N = 0\r\n"
+                            "[warp]:m.vr\r\n"
+                            "[test]:-1\r\n"
+                            "\tsh_play_movie(Clip.4XM)\r\n"
+                            "\tN = 1\r\n"
+                            "\tplay_movie(logos.4xm)\r\n"
+                            "\tsh_play_movie(gone.4xm)\r\n";
+
+void testMovies(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kMovies, std::strlen(kMovies));
+    write(game / "level1" / "clip.4xm", "x", 1);
+    write(game / "logos.4xm", "x", 1);
+    Game g;
+    std::vector<std::filesystem::path> played;
+    // The lines after a movie run once it's over.
+    bool before = false;
+    g.setMoviePlayer([&](const std::filesystem::path &file) {
+        played.push_back(file);
+        before = before || g.interpreter().variable("N") == 0.0f;
+    });
+    CHECK(!g.start(game, "level1"));
+    CHECK(played.size() == 2 && before && g.interpreter().variable("N") == 1.0f);
+    CHECK(played.size() == 2 && played[0] == game / "level1" / "clip.4xm" && played[1] == game / "logos.4xm");
+    bool reported = false;
+    for (const std::string &r : g.takeReports())
+        reported = reported || r.find("no movie gone.4xm") != std::string::npos;
+    CHECK(reported);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -238,4 +268,5 @@ static const reluva::test::Suite
                {"sprites", [](const std::filesystem::path &tmp) { testSprites(tmp); }},
                {"messages and sounds", [](const std::filesystem::path &tmp) { testMessagesAndSounds(tmp); }},
                {"items", [](const std::filesystem::path &tmp) { testItems(tmp); }},
+               {"movies", [](const std::filesystem::path &tmp) { testMovies(tmp); }},
            });

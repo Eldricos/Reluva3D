@@ -29,9 +29,9 @@ clicked and its pictures' animations played
 ([sprites.md](systems/sprites.md)), its messages shown and spoken
 ([messages.md](systems/messages.md)), its sounds and music played
 ([sound.md](systems/sound.md)), and its items kept in the inventory,
-taken in the hand and used ([inventory.md](systems/inventory.md)), but
-the movies, the notebook, the menus, the puzzles and the saves don't
-work yet.
+taken in the hand and used ([inventory.md](systems/inventory.md)), and
+its movies played ([movies.md](systems/movies.md)), but the notebook,
+the menus, the puzzles and the saves don't work yet.
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it

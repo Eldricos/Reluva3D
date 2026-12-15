@@ -21,7 +21,8 @@ sound track, both numbered 0.
   the rest in `level1/` to `level5/`, the level that plays them.
 - **What plays them:** the scripts' `sh_play_movie(<file>)` command, the
   file named relative to the script's folder, in any case
-  (`stairs.4Xm` names `stairs.4xm`) ([script.md](script.md)).
+  (`stairs.4Xm` names `stairs.4xm`) ([script.md](script.md),
+  [movies.md](../systems/movies.md)).
 - **The sound:** 4X's ADPCM in every movie that has sound. Three are
   stereo (`level1/door1` and `level1/safe` at 44,100 Hz, `level2/bathroom`
   at 22,050); the rest are mono at 22,050 Hz, or 11,025 for

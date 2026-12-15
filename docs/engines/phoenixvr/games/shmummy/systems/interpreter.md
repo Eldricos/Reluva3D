@@ -156,8 +156,9 @@ it knows the warps' (`Sh_Goto_Warp`, `Goto_Warp`, `Go_Back`), the look's
 `Sh_Cursor_Set`), the sprites' and animations' and `Event`
 ([sprites.md](sprites.md#in-reluva)), `Display_Message`
 ([messages.md](messages.md)), the `SH_` sounds' and music's
-([sound.md](sound.md)), and the items' and `Display`
-([inventory.md](inventory.md)); any other is reported once and passed over. The
+([sound.md](sound.md)), the items' and `Display`
+([inventory.md](inventory.md)), and the movies'
+([movies.md](movies.md)); any other is reported once and passed over. The
 engine plays level 1 with it, 30 steps a second, until Esc or its
 script's `End`.
 

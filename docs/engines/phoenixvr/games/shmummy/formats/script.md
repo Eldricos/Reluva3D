@@ -82,7 +82,7 @@ there is so far.
 | `add`, `sub`, `mul` | 116, 76, 3 | a variable, then the two operands |
 | `call` | 70 | a number |
 | `sh_sprite_cursor` | 62 | a sprite and its frame for the pointer to carry, or nothing |
-| `sh_play_movie` | 37 | a `.4xm` ([4xm.md](4xm.md)) |
+| `sh_play_movie` | 37 | a `.4xm` ([4xm.md](4xm.md), [movies.md](../systems/movies.md)) |
 | `sh_play_music`, `sh_stop_music`, `sh_stop_sound` | 27, 32, 32 | a `.wav`, a volume not used, `0` to play it over and over |
 | `set_puzzle`, `item_puzzle`, `create_puzzle` | 28, 26, 15 | |
 | `break` | 23 | |
