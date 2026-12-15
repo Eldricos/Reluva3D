@@ -349,7 +349,10 @@ first eight choice points.
 format and loading it again (`saveToMemory`, `loadFromMemory`), as the
 save and load screens do; the scene left last goes with it, as a saved
 game doesn't keep it and `lastscene` is tested (the closets show the shoes
-of the compartment come from). States are told apart by the act, the
+of the compartment come from). The scene's characters go before the
+save is read, as they do for the load screen's scene, so none of their
+routines runs on into the loaded game (And Then There Were None's beach
+gull would set `nogull01`). States are told apart by the act, the
 scene, the scene left last, the tags, the items' states and the
 conversations' progress. From the root, states are taken best first:
 those with something new to their scene (a story tag, an item, the scene

@@ -240,6 +240,10 @@ bool ScenePage::loadFromMemory(const std::vector<uint8_t> &data) {
     }
     _runner->clear();
     _autoChoices.clear();
+    // Nor are the scene's characters left: the load screen's scene went
+    // in their place, and their routines would otherwise run on into the
+    // loaded game (the beach gull's "tag nogull01").
+    _characters.clear();
     if (!preloadData(data, "the save in memory"))
         return false;
     _runner->run("load, fade in");
