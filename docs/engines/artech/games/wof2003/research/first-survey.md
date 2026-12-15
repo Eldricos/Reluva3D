@@ -146,7 +146,9 @@ Their sizes go from 144 × 200 to 800 × 600 (three); the most common are
 movies (`Video\gameopen.avi`, `Video\ConExp\vanna01.avi`...); 63 of them
 aren't loose on the CD (the `ConExp` folder, `intro01` to `intro10`,
 some `VMS*`), and the cabinets list 225 AVIs, so those are installed
-from there? 18 of the CD's aren't named in the program (`surprise.avi`,
+from there? (Settled in Phase 2: setup copies every movie loose from the
+CD, none is in a cabinet, and 46 of the 63 aren't in its header at all:
+[game-files.md](../systems/game-files.md#open-questions).) 18 of the CD's aren't named in the program (`surprise.avi`,
 some `VFB*` and `VMS*`): named another way, or not used.
 
 ## The set-up

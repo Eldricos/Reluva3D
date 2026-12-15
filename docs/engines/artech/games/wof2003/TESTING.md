@@ -10,7 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `artech.unit.detection` | Recognising the game's releases |
+| `artech.unit.detection` | Recognising Wheel of Fortune 2003 by its files' names as an unknown release; importing it from a CD laid out as the English one (an InstallShield 6 header, the program in a cabinet, the rest loose, one movie missing), and recognising the import; refusing a CD without its data and another game's cabinet |
 
 ### The basic engine test
 
@@ -47,4 +47,4 @@ Each against a recording of the original, once the game runs:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| December 2026 | English CD | Linux | `reluva-tests artech` passes; the game isn't recognised yet |
+| December 2026 | English CD | Linux | `reluva-tests artech` passes; `reluva-tool import` of a copy of the CD: 211 files, recognised as the English release, the program byte for byte the installed one |

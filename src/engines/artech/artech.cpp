@@ -1,24 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Artech: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// Artech: the engine's MetaEngine (its name, recognising and importing its
+// games, making an Engine to run one) and its Engine, which so far shows an
+// empty screen (docs/engines/artech/games/wof2003/PLAN.md).
 
+#include "engines/artech/detection.h"
 #include "engines/engine.h"
 
 namespace reluva::artech {
 
 namespace {
-
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
 
 /**
  * The game running: for now an empty screen until the player quits.
@@ -61,8 +53,10 @@ public:
     const char *id() const override { return "artech"; }
     const char *name() const override { return "Artech"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGames(id(), dir); }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return artech::planImport(id(), source);
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

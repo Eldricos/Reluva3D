@@ -11,7 +11,7 @@ the same libraries *(guessed)*, so each game's pages are in `games/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Wheel of Fortune 2003](games/wof2003/README.md) | `wof2003` | Infogrames, 2002 | Windows | None yet | Not yet recognised |
+| [Wheel of Fortune 2003](games/wof2003/README.md) | `wof2003` | Infogrames, 2002 | Windows | English CD, imported | Recognised and imported; doesn't run yet |
 
 A page goes in a game's folder when it was worked out from that game, and
 moves up to this folder once another game is found to share it. So far
@@ -19,8 +19,9 @@ everything was read from Wheel of Fortune 2003.
 
 ## Where it stands
 
-Started from the template: it recognises nothing yet, and shows an empty
-screen. The plan is the game's [PLAN.md](games/wof2003/PLAN.md).
+Wheel of Fortune 2003's English CD is recognised and imported; the game
+doesn't run yet, and the engine shows an empty screen. The plan is the
+game's [PLAN.md](games/wof2003/PLAN.md).
 
 ## Using it
 
@@ -38,7 +39,8 @@ Each game's page says how to add it and play it:
 
 | Path | What |
 |---|---|
-| `artech.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `artech.cpp` | The `MetaEngine` (name, recognising and importing games, making an `Engine`) and the `Engine` |
+| `detection.cpp` | The detection table, and importing Wheel of Fortune 2003 from its CD ([game-files.md](games/wof2003/systems/game-files.md)) |
 | `tools/` | `reluva-tool artech` commands (`reluva-tool help artech` lists them) |
 
 What every game shares (the data archives, the sprites) will go in this

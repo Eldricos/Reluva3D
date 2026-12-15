@@ -17,13 +17,14 @@ Each phase ends with something that runs, is tested and is committed.
 1. **The engine's start** (done): the template, the engine's and the
    game's pages, this plan, and a survey of the retail files
    ([research/first-survey.md](research/first-survey.md)).
-2. **Detection and import** (next): `kVariants` for the English release,
-   keyed on `Wheel3.exe` and `Data/wheel.dat`; and *Import Game...* from
-   the CD: InstallShield 6's cabinets added to the shared reader
-   ([installshield.md](../../../../common/installshield.md), which reads
-   only version 7's), the game's files taken out as setup installs them,
-   and the CD's `Data` and `Video` folders copied beside them.
-3. **Readers and the data viewer:** the `.dat` archives (a header, a
+2. **Detection and import** (done): the English release recognised by
+   `Wheel3.exe` and `Data/wheel.dat`, others by their names; and
+   *Import Game...* from the CD: InstallShield 6's headers read by the
+   shared reader, and the files it leaves loose on the CD
+   ([installshield.md](../../../../common/installshield.md)), the
+   program taken out of the cabinet and the rest copied beside it
+   ([systems/game-files.md](systems/game-files.md)).
+3. **Readers and the data viewer** (next): the `.dat` archives (a header, a
    table of entries, each a zlib stream with a type), with
    `reluva-tool artech` commands to list and take out their entries;
    their pictures, sprites, sounds and sequences; the puzzle files; a
@@ -59,4 +60,5 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | An engine for a family of games, `artech`, with the game `wof2003` in `games/` | The data files and the program's own names (`LE_DATA_*`, `LI_FONTS_*`, `C:\Work\Wheel3\code\Pc3d\`) show a library of Artech's own, not one made for this game, which their other games of the time may share *(guessed)* |
 | December 2026 | Run the game's own `Wheel3.exe` in the x86 interpreter, with Windows and DirectX stood in for, as LEGO Island and Ultimate Yahtzee are; a gate after the spike (Phase 4) | It's a 565 KB program drawing in 2D through DirectDraw, calling nothing that the shared stand-ins can't be made to do. Hosting it plays as the original by construction; rewriting its rules and its sequences from our own reverse engineering would take far longer and could only come close |
 | December 2026 | The CD's `Ir50_32.dll` (Indeo 5), `Iac25_32.ax` (Indeo audio), DirectX installer and `INF1.exe` (Infogrames' product registration) aren't run | Reluva has its own Indeo 5 decoder, stands in for DirectX itself, and the registration isn't part of the game |
+| December 2026 | An import takes the CD's data archives and movies too, into the game's folder; an install alone isn't recognised | The game's setup leaves them on the CD, so an install can't run without it; 564 MB is small for a disk today, and the game then runs with no CD. `INF1.exe` is left out |
 | December 2026 | Open-source tools for InstallShield's cabinets or Indeo may be read as descriptions of the formats, never copied, and every fact is checked against these files | CONTRIBUTING.md: every line is Reluva's own |

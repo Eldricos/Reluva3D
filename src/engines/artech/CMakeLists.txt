@@ -6,7 +6,8 @@
 reluva_add_engine(artech
     ACCESSOR artechMetaEngine
     SOURCES
-        artech.cpp)
+        artech.cpp
+        detection.cpp)
 
 # Its reluva-tool commands (reluva-tool help artech lists them).
 reluva_add_engine_tools(artech
