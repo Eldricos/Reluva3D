@@ -1366,6 +1366,8 @@ int aweCommandSolve(int argc, char **argv) {
     // the root waits while the level looks on for one that does: Evil
     // Under the Sun's act 4 has the chemist's bench, ten tubes of story
     // the act doesn't ask for, nearer than Will's ride to the island.
+    // Only where an act ends by counting its clauses: Orient Express's are
+    // mostly "0", ended by scripts, and every root would wait.
     struct Candidate {
         bool set = false;
         std::vector<uint8_t> save;
@@ -1662,7 +1664,8 @@ int aweCommandSolve(int argc, char **argv) {
                     !(storyTag(x) && switches.count(tagName(x))))
                     newToAct.push_back(storyOf(x));
             bool further = climb && !newToAct.empty() && !deadEndHas(storyOutline(f));
-            if (further && player.goalsMet() <= rootGoals) {
+            const GameInfo *counting = player.page().gameState().game;
+            if (further && counting && counting->flow.countedCompletion && player.goalsMet() <= rootGoals) {
                 // Put off, and still new: not had till it's climbed to. Of
                 // those put off, the nearest the root (the engine's parts, a
                 // use each, before a tube across the village).

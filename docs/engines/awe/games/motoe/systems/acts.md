@@ -375,7 +375,9 @@ Under the Sun's engine caps, open and shut by a click). A new root that meets no
 than the root before waits, still new, while the level looks on, half
 of its budget, for one that does, and else takes the nearest the root of
 those it put off (Evil Under the Sun's act 4 asks nothing of
-the chemist's bench, nearer than Will's ride to the island). A tag's value counts as new only up to the highest number the game
+the chemist's bench, nearer than Will's ride to the island). That is
+only in a game whose acts end by counting their clauses: Orient
+Express's are mostly `0`, ended by scripts, and every root would wait. A tag's value counts as new only up to the highest number the game
 compares it with. A new act starts afresh. Two things keep it quick: an action that changed nothing before
 is skipped where every clause of the conditions it had tested
 (`GameState::onTest`) comes out the same, and the inventory's actions and
