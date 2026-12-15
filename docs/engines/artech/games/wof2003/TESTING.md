@@ -28,8 +28,9 @@ Not yet.
 
 ### What the automated checks don't cover
 
-The game itself: its program runs only by hand, with
-`reluva-tool artech run` (below), and isn't played yet. The shared
+The game itself: its program runs only by hand, in Reluva or with
+`reluva-tool artech run` (below). The engine test starts the game on an
+install whose program can't run, and records that it says why. The shared
 stand-ins it needed have their own tests (`common.unit.windows_media`,
 `common.unit.gsm610`, `common.unit.windows`, `common.unit.indeo`). The readers on the game's own files, which the
 tests can't hold: checked by hand with `reluva-tool artech` (below).
@@ -78,7 +79,7 @@ menu's music and sound through the opening; her voice, listened for.
 
 ### The game
 
-Each against a recording of the original, once the game runs:
+In Reluva, each against a recording of the original:
 
 - [ ] The intro movies (Infogrames, Artech, the opening), each skipped
   with a click.
@@ -101,3 +102,4 @@ Each against a recording of the original, once the game runs:
 | December 2026 | English CD, imported | Linux | The readers, as above: 14,964 archive entries, 7,084 sprites, 2,999 puzzles; the 225 movies' 20,023 frames decoded the same as FFmpeg's, byte for byte; the viewer's pages looked at |
 | December 2026 | English CD, imported | Linux | `reluva-tool artech run` for 60 seconds: the copyright screen, the two intro movies and the main menu in its frames, the menu at 14 seconds; `reluva-tests` passes |
 | December 2026 | English CD, imported | Linux | `reluva-tool artech run` into a game, as above: its set-up, the name in Liberation Sans, the opening, Vanna and the board in its frames; music and sound in its sound file, not listened to; every GSM sound of `Vanna.dat` decoded as libgsm does; `reluva-tests` passes |
+| December 2026 | English CD, imported | Linux | The engine, its input given at times: the set-up, the first puzzle, a spin to $600 and T called; not by hand |

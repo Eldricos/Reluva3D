@@ -4,7 +4,8 @@
 
 ## Overview
 
-The plan's spike ([PLAN.md](../PLAN.md), Phases 4 and 5): the game's
+The plan's spike, and then the game played ([PLAN.md](../PLAN.md),
+Phases 4 to 6): the game's
 own program, as it shipped, run in Reluva's x86 emulator
 ([docs/common/x86/](../../../../../common/x86/README.md)) on an import of
 the CD. It gets through its start-up and the CD's check, shows the
@@ -13,8 +14,9 @@ Studios') and draws the main menu, at the game's own speed, with its
 music. Given clicks and keys by the run tool, it goes on through a
 Normal Game's set-up (how many players, the game's length, a player's
 name, the place) to the show's opening, Vanna White, and the first
-puzzle's board, with her voice. There's no window yet, so no one plays
-it ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+puzzle's board, with her voice. The engine plays it in Reluva's window,
+the same program with the window's mouse and keys
+([In Reluva](#in-reluva)).
 
 ## How it works
 
@@ -93,6 +95,13 @@ converts 1,651 blocks of 320 samples.
 
 ## In Reluva
 
+- **The engine:** `src/engines/artech/artech.cpp` shows the frames of
+  `artech::Player` (`host/player.cpp`), which runs the program on a
+  thread of its own. The window holds the mouse, its pointer hidden, and
+  its movement goes to the game as the mouse's, whole pixels at a time;
+  the game draws its own pointer from it. Buttons and keys go as they
+  are. DirectSound's output plays on the mixer. Frames aren't paced:
+  the game keeps its own time. Leaving while it runs asks first.
 - **The process:** `src/engines/artech/host/game_process.cpp`
   (`GameProcess`): 256 MB of memory, the program loaded at its own
   address, the game's folder as drive C: (writes kept in a save folder)
@@ -138,7 +147,11 @@ converts 1,651 blocks of 320 samples.
   import of the English CD, the calls each made, and `Wheel3.exe`'s code
   at the addresses given, read with `reluva-tool pe-disasm`; Microsoft's
   documentation of the Windows and DirectX functions.
-- **How it was checked:** the frames a 60-second run saved, looked at:
+- **How it was checked:** the engine run on the import, its mouse and
+  keys given at times and its screens kept every 5 seconds (a harness
+  of the moment, not kept): the menus, the set-up, the opening, then
+  the first puzzle, a spin to $600, T called and shown twice, the score
+  $600. Before it, the frames a 60-second run saved, looked at:
   the copyright screen at 1 second, the intros' frames, and the main
   menu from 14 seconds, as the movies' 13 seconds put it. A 130-second
   run given clicks and keys, its frames looked at: the players' count,

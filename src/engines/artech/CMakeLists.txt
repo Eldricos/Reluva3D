@@ -11,7 +11,8 @@ reluva_add_engine(artech
         formats/dat.cpp
         formats/puzzles.cpp
         formats/uap.cpp
-        host/game_process.cpp)
+        host/game_process.cpp
+        host/player.cpp)
 
 # Its reluva-tool commands (reluva-tool help artech lists them).
 reluva_add_engine_tools(artech

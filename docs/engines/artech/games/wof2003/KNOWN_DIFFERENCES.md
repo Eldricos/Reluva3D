@@ -18,9 +18,6 @@ None yet.
 
 ## Not yet as the original
 
-- **No window and no player:** the game runs only in
-  `reluva-tool artech run`, given its clicks and keys ahead of time
-  ([hosting.md](systems/hosting.md#in-reluva)); Phase 6 plays it.
 - **Text in fonts this computer has:** Arial is the computer's own, or
   Liberation Sans of the same measurements; Impact, LCDD and Bank Gothic
   only if someone has them, else in Reluva's built-in font, as is

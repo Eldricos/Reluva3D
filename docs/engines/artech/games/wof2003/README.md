@@ -12,12 +12,12 @@ x86 emulator.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English CD (Windows), imported, or an install from it; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; its files read and shown in the data viewer; its program runs through a game's set-up to the first puzzle with `reluva-tool artech run`, not yet played |
+| English CD (Windows), imported, or an install from it; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; its files read and shown in the data viewer; played by running its own program; checked to the first puzzle's first spin and letter |
 | Other releases | `Wheel3.exe`, `Data/wheel.dat` and `Data/menus.dat` by their names: "unknown release" | Not checked |
 
 ## Where it stands
 
-Phases 1 to 5 of [PLAN.md](PLAN.md): the English CD is recognised and
+Phases 1 to 6 of [PLAN.md](PLAN.md): the English CD is recognised and
 imported, its setup's InstallShield 6 cabinet read, into one folder the
 game can run from without the CD
 ([systems/game-files.md](systems/game-files.md)); its data archives,
@@ -26,17 +26,24 @@ sounds and movies ([formats/](#this-folder)). Its own program runs in
 Reluva's x86 emulator, with no window, through its intro movies to the
 main menu, and given clicks and keys through a game's set-up to the
 first puzzle's board, with its music, Vanna's voice and its text in
-TrueType fonts ([systems/hosting.md](systems/hosting.md)); it isn't
-played yet, so the engine shows the data viewer.
+TrueType fonts ([systems/hosting.md](systems/hosting.md)). The engine
+plays it so: its frames in Reluva's window, the mouse and keys passed
+on, its sound on the mixer. It's been taken to the first puzzle, a spin
+and a letter called; a whole game hasn't been played through yet
+([TESTING.md](TESTING.md)).
 
 ## Using it
 
-Not playable yet: `reluva-viewer` shows its files. Choose **Import Game...** and the CD, or a copy of it
+Choose **Import Game...** in the launcher and the CD, or a copy of it
 (the folder with `data1.hdr`): Reluva takes the program out of the CD's
 setup and copies the puzzles, the `Data` folder and the movies beside
 it, 604 MB, and adds the game to the launcher. **Add Game...** also
 takes the folder the game was installed to, but its setup leaves the
-movies on the CD, so import the CD to have them.
+movies on the CD, so import the CD to have them. Then start it: the
+window holds the mouse, as the game reads its movement and draws its
+own pointer; Ctrl+F5 goes back to the launcher. What the game writes
+(its settings and players) goes to the game's save folder.
+`reluva-viewer` shows its files.
 
 ## This folder
 

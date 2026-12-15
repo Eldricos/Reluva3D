@@ -60,10 +60,16 @@ Each phase ends with something that runs, is tested and is committed.
    Windows' folder; DirectInput's event notification, which the game's
    input thread waits on; and `run`'s `-click`, `-key` and `-sound`
    ([systems/hosting.md](systems/hosting.md)).
-6. **Playing it** (next): the engine plays the game, its program on a thread of
+6. **Playing it** (done): the engine plays the game, its program on a thread of
    its own, its frames shown, input passed on, its sound on the mixer;
-   its settings and high scores kept in a save folder.
-7. **A full playthrough**, checked against recordings of the original
+   its settings and high scores kept in a save folder. `artech::Player`
+   (`src/engines/artech/host/player.cpp`) runs it; the window holds the
+   mouse and passes on its movement, from which the game keeps its own
+   pointer. Checked by running the engine on the import with input
+   given at times: through the set-up to the first puzzle, a spin
+   ($600) and a letter called (T, twice). Not checked yet: a whole
+   game, and the records the game keeps at its end.
+7. **A full playthrough** (next), checked against recordings of the original
    by the checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand),
    with a game-files test going through its menus and a match.
 

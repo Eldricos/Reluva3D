@@ -3,7 +3,8 @@
 
 // Artech as a whole, without any game's files: the basic engine test, run
 // by ctest and CI. It makes a small install of its own, laid out as Wheel of
-// Fortune 2003's, takes the data viewer through its pages, and writes what
+// Fortune 2003's, takes the data viewer through its pages, starts the game
+// on it (its program a stand-in that can't run), and writes what
 // happens into a record (counts, checksums: tests/support/record.h),
 // compared with tests/engines/artech/data/engine-record.txt.
 //
@@ -139,14 +140,21 @@ void engineTest(const std::filesystem::path &tmp) {
     rec.add("run.title", sys.title());
     rec.add("run.screens", std::to_string(sys.shown) + " " + sys.screens.hex());
     rec.add("run.sound", std::to_string(sys.soundFrames) + " frames, peak " + std::to_string(sys.soundPeak));
+
+    // The game played: its program here is two bytes, so it stops at once,
+    // and says why.
+    PlayingSystem playing;
+    const Error played = engine->create(playing, target)->run();
+    rec.add("play.result", played ? "error: " + played.message : std::string("ok"));
+    rec.add("play.size", std::to_string(playing.width()) + "x" + std::to_string(playing.height()));
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/artech/data/engine-record.txt", "artech.engine",
               "tests/engines/artech/engine.cpp");
 }
 
 } // namespace
 
-static const reluva::test::Suite
-    kSuite("artech.engine",
-           {
-               {"the data viewer on an install of its own", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
-           });
+static const reluva::test::Suite kSuite("artech.engine",
+                                        {
+                                            {"the data viewer and the game on an install of its own",
+                                             [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                        });
