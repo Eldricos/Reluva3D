@@ -255,7 +255,8 @@ says.
   sailing past a port within about 6 of its middle; closer, at the
   pier, the ship docks against it and sticks. The HUD's ring counts the
   rafts aboard and its flag those delivered; each delivered scores
-  5000 *(inferred)*. Rafts aboard are lost with the ship.
+  5000 *(inferred)*. A ship sunk keeps the rafts aboard while it has
+  ships left (below, the second mission).
 - Two rafts are in the open; two more come from the transport moored
   at (9.4, -10.9) once it is sunk (5000 health), and five from the
   prison at (85.5, -22.25) (30000 health), guarded by a gun on its
@@ -304,13 +305,24 @@ behaved ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
 - The 20 rafts are picked up by passing within about 1.5 of them:
   ones passed at 1.7 or more were left. Three ports deliver them, at
   (-21.6, -52.9), (-65.2, -27.1) and (-110.5, 26.4), passed at about 6.
-  The gate at (-22, -38) opened with six delivered, and was shut again
-  when the ship came back to it from the channel beyond: from there
-  the first port can't be reached. The exit's gate, at (-106, 18),
-  opened once all 20 were delivered (its flags gaining 0x8000000);
-  whether 18 open it wasn't seen. With all 20 delivered the ship's
-  most health went from 30000 to 40000, the hint's reward
-  *(inferred)*.
+  At most 15 are aboard at once: a raft is taken only while fewer are
+  (0x402889). The count aboard is at 0xbb4200; a delivery takes one
+  off it and adds one to those delivered, at 0xbb4204 and 0xc6f0fc
+  (0x4036ce), and the score is at 0xbb420c.
+- The gates are worked by the mission's scripts
+  ([gle.md](../formats/gle.md)), named in its map
+  (`msn01-00.gmb`). The gate at (-22, -38), the only one in the map,
+  has `OpenRightnow`, which opens it once more than 5 rafts are
+  delivered (`MAX RESCUE 5`), and `Gateclose67`, which shuts it again
+  once the ship has passed: back from the channel beyond, the ship
+  found it shut, so the first port can't be reached from there. A gate
+  opens by the script command `GATE OPEN` (0x407580), which sets its
+  flag 0x8000000. The exit's gate, at (-106, 18), and its posts aren't
+  in the map; the same command opened it on the frame after the 18th
+  raft was delivered, as the objective says.
+- A `CrateHealth` at (-104, 22.38), sailed over, gave the ship 10000
+  health, to 40000, over its most (30000); a `CrateXtraLife` lies
+  beside it. The crates are in the second table (below).
 - The second table, of guns and other fixed things (above), starts at
   0xc3f4e8 here: each entry has its name at +0x6c and its wreck's at
   +0x8c. Its first is a `ComboTurret` on the channel's eastern island,
@@ -343,9 +355,13 @@ behaved ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
   ship (kind 2, 12000) waits by the last rafts.
 - A ship sunk comes back where it sank, mended, 50 to 175 frames
   later; it can't be hurt for about 300 frames more (its flags gaining
-  0x20 at times), and stays stopped until Up is pressed again. The HUD's ships, 3 at the
-  start, lose one each time. Here the rafts aboard stayed aboard: two
-  before sinking, two after, delivered later. The ship sank twice on
+  0x20 at times), and stays stopped until Up is pressed again. The
+  ships left are at 0xbb41fc (3 at the start, from 0xbb5000; the
+  HUD's ships), the player's ship at 0xbb41e8. When it sinks (0x4350a0,
+  reached at 0x4339d8) with a ship left, one is taken off and the ship
+  comes back (0x4343a0), and the rafts aboard stay: two before
+  sinking, two after, delivered later. Only with none left are they
+  cleared (0x435103), as the game ends. The ship sank twice on
   this route: by the flame turret, which it then sank from where it
   came back, firing to port for those 300 frames; and by the guns and
   boats of the north channel.
@@ -467,7 +483,6 @@ sound hasn't been listened to.
 
 - What `DisplaySettings.ini`'s renderer types and IDs are, read in the
   code; and what the four test scenes at start decide.
-- Whether a ship sunk keeps its rafts aboard: in the second mission it
-  did, where the first mission's runs found them lost.
-- Whether Arcade's second mission's exit opens at 18 rafts delivered,
-  as its objective says, or only at 20.
+- What opens the second mission's exit at 18: no script in its map
+  names that gate, so the program's own objective check, or a script
+  started some other way.

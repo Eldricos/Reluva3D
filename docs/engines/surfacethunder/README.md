@@ -40,7 +40,7 @@ CD's `RESOURCE` folder the game won't be able to run from it.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| `formats/` | A page per file format: [mgf.md](formats/mgf.md), the archives every data file is in; [geo.md](formats/geo.md), the missions' grids |
+| `formats/` | A page per file format: [mgf.md](formats/mgf.md), the archives every data file is in; [geo.md](formats/geo.md), the missions' grids; [gle.md](formats/gle.md), the missions' scripts |
 | `systems/` | A page per part of how the game behaves: [game-files.md](systems/game-files.md), the game's files and importing them; [running.md](systems/running.md), running the game's own program |
 | `research/` | Working notes: address maps, raw findings, notes on recordings |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

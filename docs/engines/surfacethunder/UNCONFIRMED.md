@@ -60,9 +60,13 @@ None yet.
   turret, the guns, the barrels and their fires, the mines and the
   boats, by their names in memory where they have them, where they are
   and what happened near them; the fires as the mission file's
-  "floaty napalm", by their life and spread; 40000 health as the reward
-  for rescuing every raft, by when it came. The code that runs each
+  "floaty napalm", by their life and spread. The code that runs each
   kind would settle them.
+- The mission scripts' node layout ([gle.md](formats/gle.md)): which
+  of each node's numbers is its argument and which its next nodes, by
+  the second mission's gate scripts against what the gates did and
+  the two commands' handlers read, so for the other commands by
+  likeness. The program's script reader would settle it.
 - The mission grids' layout ([geo.md](formats/geo.md)): the tiles'
   kinds as the program's terrain table's models, by the counts and the
   names; their places on the ground, by the objects' places falling on
@@ -73,6 +77,9 @@ None yet.
 - In the mission grids, the header's six floats as depths, the
   tiles' -3.0 as a height and bits 12 to 14 of a tile as its turn:
   by their values alone ([geo.md](formats/geo.md)).
+- The 80 bytes after some scripts' nodes as more places to start:
+  their first words are node numbers, as many as the count at 0x10
+  ([gle.md](formats/gle.md)).
 
 ## Settled
 
@@ -85,3 +92,11 @@ it belongs to says so, an item can go. -->
   rafts, as once guessed: after the first mission won with six rafts
   the first still held 7, and after the second the second held 7 too
   ([running.md](systems/running.md#how-far-it-gets)).
+- December 2026: a ship sunk in Arcade keeps its rafts aboard while it
+  has ships left, where the first mission's page had them lost: the
+  sinking code (0x4350a0) clears them only with the last ship, and the
+  second mission's runs kept them
+  ([running.md](systems/running.md#arcades-second-mission)).
+- December 2026: the 40000 health after the second mission's last
+  rafts was a health crate sailed over, not a reward for rescuing them
+  all ([running.md](systems/running.md#arcades-second-mission)).
