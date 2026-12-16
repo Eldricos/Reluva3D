@@ -147,6 +147,9 @@ private:
     bool _viewWidened = false;
     bool _wideDirect3D = false;
     bool _sightKept = false;
+    // The agreed patches to the program or DLL `name` (lower case), loaded from `file`.
+    Error applyPatches(const x86::Win32Process::Module &module, const std::string &name,
+                       const std::vector<uint8_t> &file);
     void hookCdCheck();
     void hookFocalLength();
     void keepSightShape();

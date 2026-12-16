@@ -2399,7 +2399,7 @@ where it is owned.
 | P7.2 | The features P7.1 finds missing, game by game, held to the obligations with the real games; in parts below | done |
 | P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | done |
 | P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | done |
-| P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter | to do |
+| P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter; in parts below | in progress |
 | P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter | to do |
 | P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter | to do |
 | P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game | to do |
@@ -2761,6 +2761,73 @@ What was NFS's or Elite Force's own, and is now shared:
   broken. With the real games, the content checks of NFS III, NFS II SE
   and Elite Force (the `content` steps) found 0 problems, their records
   unchanged.
+
+P7.5, Jedi Knight and Mysteries of the Sith, audited as P7.1 audited
+the others. Both play their own program on the x86 host
+(`sith::GameProcess`), the install as C:, a CD as D:, what the game
+writes copied into the save folder (P7.4); until P7.5 the engine gave no
+content support, so none of the features applied. The game finds each
+file loose before its archives have it: at the install's top, in its
+`Resource` folder, then the CD's; and it opens every archive in
+`Resource` and the current episode's in `Episode`
+([gob.md](../engines/sith/games/jk/formats/gob.md)).
+
+| Feature | Jedi Knight, Mysteries of the Sith |
+|---|---|
+| Choices, safe mode, packages, provenance, signatures, shared profiles | needs: content support, which these come with |
+| Mods over the game's files | needs: the layers over C:, a choice of the release's file met by a member of its archives |
+| Rebuilt archives | no: the game finds a loose file before an archive's member, so a mod replaces one by the loose file |
+| Package layout | needs: `Episode` and `Resource` |
+| Code patches | needs: the program, and Smacker's DLL beside it, as each loads |
+| Scripts | needs: limits of their own and the start running them |
+| Fingerprints | needs: multiplayer is the original program's DirectPlay, so, as Need for Speed III's, an exchange beside it |
+| Captured mods | needs: the releases' files (`officialFiles`), made from the games |
+
+So P7.5's parts:
+
+| Part | What | State |
+|---|---|---|
+| P7.5a | Mods over C:, choices met by the archives, patches, scripts, the layout | done |
+| P7.5b | The releases' files for captured mods, and a content check held with the real games | to do: needs the games |
+| P7.5c | A fingerprint exchanged beside the game's own network play | to do |
+
+P7.5a, in `src/engines/sith/`:
+
+- **Mods over C:** (`sith::contentLayers`, `content.cpp`): the session's
+  layers over the install (`contentFolderLayers`, P7.4), given to C:
+  (`GameFolders::layers`), so the game finds a mod's loose file where
+  it looks for one, its archives in `Resource` and `Episode` listed
+  with the install's. A choice of the release's file is met by the
+  install's loose file or a member of its archives, by its name with
+  `resource/` before it or not (`archivesHave`). The profile's first
+  start copies the game's settings, the registry the host keeps in
+  `registry.txt`, from the save folder played without a profile
+  (`startContent`).
+- **Code patches** (`reviewPatches`, `isProgram`): `JK.EXE` or `JKM.EXE`
+  and `SMACKW32.DLL`, at the install's top, reviewed as NFS's are, each
+  applied as the host loads it (`x86::applyContentPatches`), before
+  Reluva's own changes to the program, which look for the release's
+  bytes and leave alone what a mod changed.
+- **Scripts** (`scriptLimits`): run at the start, their files placed
+  above their mods (`runContentFolderScripts`); never a program, a DLL,
+  a patch or a script.
+- **Layout** (`contentLayout`): a package's `Episode` and `Resource`.
+  A lone archive at a package's top, or loose folders of the archives'
+  members (`mat`, `3do`), is left to the player to place: from its
+  names alone it could be an episode or a resource either way.
+- Tests: `sith.unit.content` (*archives*: members found with or without
+  `resource/`, `.goo` too, other files not; *reads*: a mod's material
+  at the top and in `Resource`, its episode listed with the install's,
+  choices met by the archive and one unmet; *writes*: copied into the
+  save folder, as the mod's file is spelled, nothing else changed;
+  *adapter obligations*: an empty profile as none, every file listed
+  once and read, disabled mods unseen; *patches*: reviewed through the
+  launcher's start, applied to the program as it loads, one made for
+  another program failing the load; *scripts*: what they may write, and
+  a script's file read through C:; *content start*; *layout*). Each
+  check was shown to fail with the code it guards broken. A patch to
+  `SMACKW32.DLL` is reviewed and applied as the program's are, but not
+  run apart in a test.
 
 ### Later phases
 

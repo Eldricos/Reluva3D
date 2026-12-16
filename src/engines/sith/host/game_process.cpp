@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "emulation/x86/content_patch.h"
 
 #include <algorithm>
 #include <chrono>
@@ -60,7 +61,7 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
     x86::Win32Process &p = *_process;
     p.setProgram(_game.program, "C:\\");
     p.setCommandLine(_game.program + std::string(commandLine.empty() ? "" : " ") + commandLine);
-    p.addDrive({'C', folders.install, saveFolder, 3, "JEDI", 0x12345678, {}});
+    p.addDrive({'C', folders.install, saveFolder, 3, "JEDI", 0x12345678, folders.layers});
     insertCd(1);
     // The settings the game keeps in the registry (its display, its last
     // player...), as it left them; then where it's installed, as its
@@ -118,6 +119,8 @@ Error GameProcess::load() {
             return Error::fail("can't read " + path->string());
         if (Error e = _process->load("SMACKW32.DLL", file, smack))
             return Error::fail("SMACKW32.DLL: " + e.message);
+        if (Error e = applyPatches(*smack, "smackw32.dll", file))
+            return e;
     }
     const auto exePath = fs::findFile(_folders.install, _game.program);
     if (!exePath)
@@ -127,6 +130,10 @@ Error GameProcess::load() {
         return Error::fail("can't read " + exePath->string());
     if (Error e = _process->load(_game.program, file, _exe))
         return Error::fail(std::string(_game.program) + ": " + e.message);
+    // Before Reluva's own changes, which look for the release's bytes and
+    // leave alone what a mod has changed.
+    if (Error e = applyPatches(*_exe, fs::toLower(_game.program), file))
+        return e;
     hookCdCheck();
     if (_widescreen) {
         hookFocalLength();
@@ -136,6 +143,14 @@ Error GameProcess::load() {
         if (Error e = _process->attach(*smack))
             return e;
     return Error::success();
+}
+
+Error GameProcess::applyPatches(const x86::Win32Process::Module &module, const std::string &name,
+                                const std::vector<uint8_t> &file) {
+    return x86::applyContentPatches(*_cpu, module, name, file, _folders.patches, [this](const std::string &line) {
+        if (_process->output)
+            _process->output(line);
+    });
 }
 
 // The registry file: a value a line, its name, type and bytes in hex,

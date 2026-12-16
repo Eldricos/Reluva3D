@@ -62,6 +62,11 @@ installer and the readme.
   ([systems/hosting.md](systems/hosting.md)); and multiplayer over the
   network, between copies of Reluva
   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)).
+- **Mods** play through a mod profile, their files read over the
+  install as the game finds loose files before its archives'; a mod
+  may patch `JK.EXE` and have a script, once agreed to
+  ([content system, P7.5](../../../../common/content-system.md)). Not
+  yet held to the content system's obligations with the real game.
   Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

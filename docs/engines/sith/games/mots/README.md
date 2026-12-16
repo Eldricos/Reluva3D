@@ -106,6 +106,10 @@ The game keeps `InstallData` in its registry (the save folder's
   on the Cut scenes page with their sound and subtitles: SMUSH, decoded
   by Reluva ([smush.md](../../../../common/video/smush.md)), each frame
   the same as the game shows it *(confirmed)*.
+- **Mods** play through a mod profile as Jedi Knight's do, `JKM.EXE`
+  the program a mod may patch
+  ([content system, P7.5](../../../../common/content-system.md)). Not
+  yet held to the content system's obligations with the real game.
 
 ### Its files
 

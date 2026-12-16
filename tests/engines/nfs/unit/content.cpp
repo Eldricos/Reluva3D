@@ -14,6 +14,7 @@
 
 #include "tests/support/content_acceptance.h"
 #include "tests/support/content_fixture.h"
+#include "tests/support/program_writer.h"
 
 #include "common/fs.h"
 #include "common/sha256.h"
@@ -565,44 +566,6 @@ void testGeneratedStart(const stdfs::path &tmp) {
     Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
     CHECK((members(guest.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
            Members{{"carp.txt", "base carp"}, {"car.fce", "base fce"}}));
-}
-
-// A program the host can load: one section at 0x401000, holding
-// mov eax, 1; ret.
-std::string tinyProgram() {
-    constexpr uint32_t kRaw = 0x400;
-    std::string exe(kRaw + 0x200, '\0');
-    auto put32 = [&](size_t at, uint32_t v) {
-        for (int i = 0; i < 4; ++i)
-            exe[at + size_t(i)] = char(uint8_t(v >> (8 * i)));
-    };
-    exe[0] = 'M';
-    exe[1] = 'Z';
-    put32(0x3c, 0x40);
-    std::memcpy(&exe[0x40], "PE\0\0", 4);
-    exe[0x44] = char(0x4c); // i386
-    exe[0x45] = 0x01;
-    exe[0x46] = 1;          // one section
-    exe[0x54] = char(0xe0); // the optional header's size
-    const size_t opt = 0x58;
-    exe[opt] = 0x0b; // PE32
-    exe[opt + 1] = 0x01;
-    put32(opt + 16, 0x1000);   // the entry point
-    put32(opt + 28, 0x400000); // the image base
-    put32(opt + 32, 0x1000);
-    put32(opt + 36, 0x200);
-    put32(opt + 56, 0x2000); // the image's size
-    put32(opt + 60, kRaw);   // the headers' size
-    const size_t section = opt + 0xe0;
-    std::memcpy(&exe[section], ".text", 5);
-    put32(section + 8, 0x200);
-    put32(section + 12, 0x1000);
-    put32(section + 16, 0x200);
-    put32(section + 20, kRaw);
-    put32(section + 36, 0x60000020); // code, run and read
-    const char code[] = {char(0xb8), 1, 0, 0, 0, char(0xc3)};
-    std::memcpy(&exe[kRaw], code, sizeof code);
-    return exe;
 }
 
 std::string sha256(const std::string &bytes) {

@@ -6,8 +6,12 @@
 // program (JK.EXE, JKM.EXE) in the x86 emulator (host/player.h).
 
 #include "audio/mixer.h"
+#include "common/content_patch.h"
+#include "common/content_script.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "engines/engine.h"
+#include "engines/sith/content.h"
 #include "engines/sith/folders.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/player.h"
@@ -49,11 +53,20 @@ public:
                     sys.stopAudio();
             }
         } audioStop{_sys, audioOut};
+        // A mod profile's folders, over the install as drive C.
+        GameFolders folders = findFolders(_target.path, _target.settings);
+        std::vector<std::string> unmet;
+        if (Error e = startContent(_target, folders.layers, &unmet))
+            return e;
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+        if (_target.content)
+            folders.patches = _target.content->approvedPatches();
         // What follows the program's name, as a shortcut on Windows would
         // give it: `commandline` (reluva.ini; -windowGUI...), and the level
         // select's -devMode.
-        Player player(findFolders(_target.path, _target.settings), _target.savePath, audioOut ? &mixer : nullptr,
-                      network(), gameCommandLine(_target.settings));
+        Player player(std::move(folders), _target.savePath, audioOut ? &mixer : nullptr, network(),
+                      gameCommandLine(_target.settings));
         // The controllers, if they're offered: the game's two joysticks.
         const auto joystickSetting = _target.settings.find("joystick");
         const bool joystick = joystickSetting == _target.settings.end() || joystickSetting->second != "off";
@@ -268,11 +281,45 @@ private:
  * run one.
  */
 class SithMetaEngine : public MetaEngine {
+    // The game whose program is in the install, or the target's own.
+    static const GameInfo &installedGame(const GameTarget &target) {
+        if (const GameInfo *game = gameInstalled(target.path))
+            return *game;
+        const GameInfo *named = findGame(target.gameId);
+        return named ? *named : games().front();
+    }
+
 public:
     const char *id() const override { return "sith"; }
     const char *name() const override { return "Sith"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGames(dir); }
+
+    // Mods are folders read over the install, which the game finds loose
+    // files in before its archives; it has no mods of its own to switch
+    // between.
+    ContentSupport contentSupport() const override { return {true, false}; }
+    // A mod may patch the program (P6.7) and have a script (P6.8), once
+    // the player has agreed.
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentPatchCapability);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget &target, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewPatches(session, installedGame(target), target.path, review);
+            e || (e = reviewContentScripts(session, scriptLimits().scriptBytes, review)))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        return sith::contentLayout(installedGame(target));
+    }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return sith::planImport(source);

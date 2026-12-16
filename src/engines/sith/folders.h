@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/content_folder_layer.h"
+#include "common/content_session.h"
 #include "engines/sith/games.h"
 
 #include <array>
@@ -35,6 +37,10 @@ struct GameFolders {
     std::array<std::filesystem::path, kCdCount> cds;
     // How each CD was found, for messages.
     std::array<std::string, kCdCount> cdSources;
+    /** A mod profile's folders, read over the install as drive C (sith::startContent). */
+    std::vector<ContentFolderLayer> layers = {};
+    /** The patches the player agreed to, applied to the programs as they load (P6.7). */
+    std::vector<ContentApprovedPatch> patches = {};
 };
 
 /**
