@@ -106,7 +106,11 @@ finds the games hosted by other copies of Reluva on the local network
 and on the same machine; for a host further away, set `joinaddress` in
 the game's section of `reluva.ini` to its address (`host` or
 `host:port`). A host's router has to pass UDP port 47624 on to it for
-players from outside.
+players from outside. A player whose files differ from yours (other
+mods, another order of them, another release) is told of over the
+game's picture; with *Network play: only players with the same files*
+on, the host turns them away and the game says it couldn't join
+([content system, P7.5c](../../../../common/content-system.md)).
 
 A game controller is the game's joystick, and a second (a pad, or else
 a racing wheel) its second. As

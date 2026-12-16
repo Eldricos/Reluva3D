@@ -118,7 +118,14 @@ TCP/IP port; the others use any port.
   of the joiner's) goes to the host, again every half second until it's
   answered, for up to five seconds. The host refuses it (with the
   HRESULT `Open` returns) or welcomes it with a link number (and its own:
-  1, unless it became the host by migration). Then it sends where each
+  1, unless it became the host by migration). Each of the three ends
+  with what the sender plays, a fingerprint (`Network::fingerprint`,
+  empty for none), which the protocol's first form leaves out: a host
+  with `Network::sameFilesOnly` refuses a joiner whose fingerprint
+  differs from its own (`DPERR_ACCESSDENIED`), and a joiner with it
+  leaves such a host the same way; either way, and when a joiner with
+  other files is let in, each side is told once
+  (`Network::otherFiles`). Then it sends where each
   other who joined is, the session's players, groups and memberships,
   and a last message saying that's all; `Open` returns once it has come.
 - **Links:** each joiner has one, to the host. Guaranteed messages, and
@@ -208,6 +215,11 @@ or by a test's one thread.
   - `directplay lobby`: not lobbied, as Jedi Knight asks; no
     applications; an address made, read, made again from its elements
     and taken by `InitializeConnection`.
+  - `directplay content`: the fingerprints the same, other (both
+    sides told), one side's empty; a host with only the same files
+    turning a joiner away, a joiner with it leaving, a lost refusal told
+    of once, a refusal for the password not said to be about files, and
+    a join of the protocol's first form, without one, let in.
 - Jedi Knight hosted and joined between two copies on one machine; with
   the lobby it asks whether a lobby started it, is told not, and goes on
   to its menus ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).

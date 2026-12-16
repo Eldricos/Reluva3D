@@ -2399,7 +2399,7 @@ where it is owned.
 | P7.2 | The features P7.1 finds missing, game by game, held to the obligations with the real games; in parts below | done |
 | P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | done |
 | P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | done |
-| P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter; in parts below | in progress |
+| P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter; in parts below | done |
 | P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter | to do |
 | P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter | to do |
 | P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game | to do |
@@ -2780,7 +2780,7 @@ file loose before its archives have it: at the install's top, in its
 | Package layout | needs: `Episode` and `Resource` |
 | Code patches | needs: the program, and Smacker's DLL beside it, as each loads |
 | Scripts | needs: limits of their own and the start running them |
-| Fingerprints | needs: multiplayer is the original program's DirectPlay, so, as Need for Speed III's, an exchange beside it |
+| Fingerprints | needs: the game's DirectPlay is Reluva's (`x86::DirectPlay`), whose sessions are played over a protocol of Reluva's own, so, as Midtown Madness 2's, the fingerprint goes in its join |
 | Captured mods | needs: the releases' files (`officialFiles`), made from the games |
 
 So P7.5's parts:
@@ -2789,7 +2789,7 @@ So P7.5's parts:
 |---|---|---|
 | P7.5a | Mods over C:, choices met by the archives, patches, scripts, the layout | done |
 | P7.5b | The releases' files for captured mods, and a content check held with the real games | done |
-| P7.5c | A fingerprint exchanged beside the game's own network play | to do |
+| P7.5c | A fingerprint in DirectPlay's join | done |
 
 P7.5a, in `src/engines/sith/`:
 
@@ -2868,6 +2868,40 @@ its two CDs, Mysteries of the Sith's install and CD):
   writable folder that starts with `.reluva-` from the program, as it
   kept its record of deleted names
   ([windows.md](x86/windows.md)).
+
+P7.5c, the fingerprint. The audit had the game's multiplayer as the
+original program's DirectPlay, to be met by an exchange beside it as
+Need for Speed III's is. It isn't: the game calls DirectPlay, and the
+DirectPlay it gets is Reluva's (`x86::DirectPlay`), which plays sessions
+over a protocol of Reluva's own on UDP, between copies of Reluva
+([dplay.md](x86/dplay.md)). An original copy can't join them anyway, so
+the fingerprint goes in the protocol, as Midtown Madness 2's goes in its
+Join (P7.2a):
+
+- **In the join** (`DirectPlay::Network`: `fingerprint`,
+  `sameFilesOnly`, `otherFiles`): last in the join, the welcome and a
+  refusal, where a copy of the protocol's first form passes over it, and
+  a join of that form has none. It's worked out once, as the first
+  session is made or joined (`sith.cpp`): from the profile, or without
+  one the game's own files. A player whose files differ is let in, and
+  both are told: in the log and over the game's picture for ten
+  seconds. With the launcher's *Network play: only players with the
+  same files* (`same_files`), the host turns them away and `Open` there
+  returns `DPERR_ACCESSDENIED`, which the game shows as a failed join,
+  and a joiner with it on leaves a host with other files the same way.
+  A side that sends none is never compared; a join turned away for
+  another reason, its password, isn't said to be about files.
+- Tests: `common.unit.windows` (*directplay content*: the same files,
+  other files told of on both sides, a host or a joiner with none,
+  each side turning the other away, a lost refusal told of once, a
+  password's refusal, a join of the first form let in) and
+  `sith.unit.content` (*same files option*); the wrapping of the notice
+  (`font::wrapWords`, shared with Need for Speed III's) in
+  `common.unit.text`. Each check was shown to fail with the code it
+  guards broken. Not done: the engine's passing of the profile's
+  fingerprint and the setting to DirectPlay is not tested apart from a
+  run, and two copies of the real game haven't been run against each
+  other with other files (P7.9).
 
 ### Later phases
 

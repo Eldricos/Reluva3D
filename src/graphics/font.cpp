@@ -341,6 +341,27 @@ size_t length(std::string_view utf8) {
     return n;
 }
 
+std::vector<std::string> wrapWords(std::string_view utf8, size_t room) {
+    std::vector<std::string> lines;
+    std::string now;
+    size_t at = 0;
+    while (at < utf8.size()) {
+        size_t end = utf8.find(' ', at);
+        if (end == std::string_view::npos)
+            end = utf8.size();
+        const std::string_view word = utf8.substr(at, end - at);
+        if (!now.empty() && length(now) + 1 + length(word) > room) {
+            lines.push_back(now);
+            now.clear();
+        }
+        now += (now.empty() ? "" : " ") + std::string(word);
+        at = end + 1;
+    }
+    if (!now.empty())
+        lines.push_back(now);
+    return lines;
+}
+
 int measureProportionalText(std::string_view utf8) {
     int width = 0;
     for (size_t i = 0; i < utf8.size();) {

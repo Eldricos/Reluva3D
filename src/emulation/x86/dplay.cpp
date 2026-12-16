@@ -16,6 +16,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <set>
 #include <string>
@@ -262,9 +263,9 @@ void writeText(Cpu &c, uint32_t a, const std::string &s, bool wide) {
 enum Kind : uint8_t {
     kEnumRequest = 1, // application guid
     kSessionFound,    // session, then its players
-    kJoin,            // instance guid, password, nonce
-    kRefused,         // nonce, HRESULT
-    kWelcome,         // nonce, link, session, the host's link
+    kJoin,            // instance guid, password, nonce, fingerprint
+    kRefused,         // nonce, HRESULT, fingerprint
+    kWelcome,         // nonce, link, session, the host's link, fingerprint
     kReliable,        // sequence, event
     kAck,             // every sequence up to this one
     kData,            // from, to, bytes
@@ -471,6 +472,8 @@ struct DirectPlay::State {
     std::recursive_mutex lock;
     std::vector<std::weak_ptr<ComObject>> objects;
     DirectPlay::Traffic traffic;
+    // This copy's fingerprint, once worked out (Network::fingerprint).
+    std::optional<std::string> fingerprint;
     State(Win32Process &p, DirectPlay &o) : com(p), owner(o) {}
 };
 
@@ -516,6 +519,8 @@ private:
     uint32_t _joinNonce = 0;
     net::Address _joinHost;
     uint32_t _refusal = 0;
+    // The host: the joins (by nonce) told of as having other files.
+    std::set<uint32_t> _toldOtherFiles;
     // Enumerating.
     std::map<Guid, Found> _found;
     uint64_t _enumSentMs = 0;
@@ -606,6 +611,13 @@ private:
         if (s->owner.log)
             s->owner.log(line);
     }
+    const std::string &fingerprint() const;
+    // Whether `theirs` (empty: a copy that compares nothing) differs from
+    // this copy's fingerprint.
+    bool otherFiles(const std::string &theirs) const {
+        return !theirs.empty() && !fingerprint().empty() && theirs != fingerprint();
+    }
+    void tellOtherFiles(const std::string &line) const;
     bool open() const { return _role == Role::kHost || _role == Role::kJoined; }
     bool local(const Member &m) const { return m.link == _myLink; }
     uint32_t closed() const { return _lost ? kSessionLost : kNoConnection; }
@@ -631,6 +643,26 @@ void writeConnection(Cpu &c, uint32_t a, uint32_t total) {
 std::string ipText(uint32_t ip) {
     return std::to_string(ip >> 24) + "." + std::to_string(ip >> 16 & 0xff) + "." + std::to_string(ip >> 8 & 0xff) +
            "." + std::to_string(ip & 0xff);
+}
+
+constexpr const char *kOtherFiles = " plays other files than yours: other mods, their order or the game's release";
+
+// The text a datagram may end with, which a copy of the protocol's first
+// form leaves out: empty then.
+std::string trailingText(Reader &r) {
+    return r.at < r.b.size() ? r.text() : std::string();
+}
+
+const std::string &Play::fingerprint() const {
+    if (!s->fingerprint)
+        s->fingerprint = s->owner.network.fingerprint ? s->owner.network.fingerprint() : std::string();
+    return *s->fingerprint;
+}
+
+void Play::tellOtherFiles(const std::string &line) const {
+    log(line);
+    if (s->owner.network.otherFiles)
+        s->owner.network.otherFiles(line);
 }
 
 uint32_t Play::enumConnections(Cpu &c, bool wide) {
@@ -782,6 +814,7 @@ uint32_t Play::open(Cpu &c, bool wide) {
     if (flags & kOpenCreate) {
         if (!openSocket(kDirectPlayPort))
             return kCannotCreateServer;
+        fingerprint(); // now, not as a join waits for it
         _session = readSessionDesc(c, desc, wide);
         _session.instance = randomGuid();
         _session.currentPlayers = 0;
@@ -812,17 +845,13 @@ uint32_t Play::open(Cpu &c, bool wide) {
     w.guid(found->first);
     w.text(password);
     w.u32(_joinNonce);
+    w.text(fingerprint());
     const uint64_t start = nowMs();
     uint64_t sent = 0;
     while (true) {
         const uint64_t now = nowMs();
-        if (_role == Role::kJoined && _synced) {
-            // It was let in with it: a host by migration asks it of those still to join.
-            _session.password = password;
-            _enumerating = false;
-            log("joined \"" + _session.name + "\" at " + _joinHost.toString());
-            return kSOk;
-        }
+        // Before the welcome's session counts: a joiner leaving a host with
+        // other files has its refusal set as it's welcomed.
         if (_refusal || now - start > kJoinTimeoutMs) {
             const uint32_t r = _refusal ? _refusal : kTimeout;
             if (_role == Role::kJoined) {
@@ -831,6 +860,13 @@ uint32_t Play::open(Cpu &c, bool wide) {
             }
             reset();
             return r;
+        }
+        if (_role == Role::kJoined && _synced) {
+            // It was let in with it: a host by migration asks it of those still to join.
+            _session.password = password;
+            _enumerating = false;
+            log("joined \"" + _session.name + "\" at " + _joinHost.toString());
+            return kSOk;
         }
         if (_role == Role::kJoining && now - sent >= kJoinResendMs) {
             sendTo(_joinHost, w);
@@ -2028,8 +2064,13 @@ void Play::handle(const net::Address &from, const std::vector<uint8_t> &packet) 
     case kRefused: {
         const uint32_t nonce = r.u32();
         const uint32_t result = r.u32();
-        if (r.ok && _role == Role::kJoining && nonce == _joinNonce && from == _joinHost)
-            _refusal = result ? result : kEFail;
+        const std::string theirs = trailingText(r);
+        if (!r.ok || _role != Role::kJoining || nonce != _joinNonce || from != _joinHost)
+            return;
+        _refusal = result ? result : kEFail;
+        if (result == kAccessDenied && otherFiles(theirs))
+            tellOtherFiles("The host at " + ipText(from.ip) + kOtherFiles +
+                           ". It plays only with players who have its files, so it turned you away");
         return;
     }
     case kWelcome: {
@@ -2039,8 +2080,16 @@ void Play::handle(const net::Address &from, const std::vector<uint8_t> &packet) 
         session.read(r);
         // The host's link, which a peer of the first version leaves out: 1.
         const uint32_t hostLink = r.at < packet.size() ? r.u32() : 1;
+        const std::string theirs = trailingText(r);
         if (!r.ok || _role != Role::kJoining || nonce != _joinNonce || from != _joinHost)
             return;
+        if (otherFiles(theirs)) {
+            const bool leave = s->owner.network.sameFilesOnly;
+            tellOtherFiles("The host at " + ipText(from.ip) + kOtherFiles +
+                           (leave ? ". You play only with players who have your files, so you left" : ""));
+            if (leave)
+                _refusal = kAccessDenied;
+        }
         _role = Role::kJoined;
         _myLink = myLink;
         _hostLink = hostLink;
@@ -2129,6 +2178,7 @@ void Play::handleJoin(const net::Address &from, Reader &r) {
     const Guid instance = r.guid();
     const std::string password = r.text();
     const uint32_t nonce = r.u32();
+    const std::string theirs = trailingText(r);
     if (!r.ok || _role != Role::kHost || instance != _session.instance)
         return;
     // The same join again: the welcome was lost.
@@ -2139,19 +2189,28 @@ void Play::handleJoin(const net::Address &from, Reader &r) {
             w.u32(known);
             _session.write(w);
             w.u32(_myLink);
+            w.text(fingerprint());
             sendTo(from, w);
         }
         return;
     }
     uint32_t refusal = 0;
+    const bool other = otherFiles(theirs);
     if (_session.flags & (kSessionNewPlayersDisabled | kSessionJoinDisabled))
         refusal = kNoNewPlayers;
     else if (!_session.password.empty() && password != _session.password)
         refusal = kInvalidPassword;
+    else if (other && s->owner.network.sameFilesOnly)
+        refusal = kAccessDenied;
+    // Once a join: it's sent again every half second until answered.
+    if (other && (!refusal || refusal == kAccessDenied) && _toldOtherFiles.insert(nonce).second)
+        tellOtherFiles("The player at " + ipText(from.ip) + kOtherFiles +
+                       (refusal ? ". You play only with players who have your files, so they were turned away" : ""));
     if (refusal) {
         Writer w(kRefused);
         w.u32(nonce);
         w.u32(refusal);
+        w.text(fingerprint());
         sendTo(from, w);
         return;
     }
@@ -2166,6 +2225,7 @@ void Play::handleJoin(const net::Address &from, Reader &r) {
     w.u32(id);
     _session.write(w);
     w.u32(_myLink);
+    w.text(fingerprint());
     sendTo(from, w);
     // Where each other who joined is, for a new host should this one go.
     auto peer = [](uint32_t link, const net::Address &a) {

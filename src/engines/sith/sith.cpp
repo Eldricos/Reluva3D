@@ -6,6 +6,7 @@
 // program (JK.EXE, JKM.EXE) in the x86 emulator (host/player.h).
 
 #include "audio/mixer.h"
+#include "common/content_fingerprint.h"
 #include "common/content_patch.h"
 #include "common/content_script.h"
 #include "common/log.h"
@@ -17,6 +18,7 @@
 #include "engines/sith/host/player.h"
 #include "engines/sith/import.h"
 #include "engines/sith/render/scene_gpu.h"
+#include "graphics/font.h"
 #include "graphics/gfx3d.h"
 
 #include <algorithm>
@@ -24,6 +26,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -209,6 +212,7 @@ public:
                         row[3] = gpu && scene ? uint8_t(v >> 24) : 255;
                     }
                 }
+                drawNotice();
                 if (gpu)
                     _scenes.draw(scene.get(), _screen);
                 else
@@ -251,6 +255,17 @@ private:
         for (uint32_t ip : _sys.broadcastAddresses())
             n.search.push_back({ip, x86::kDirectPlayPort});
         n.search.push_back({0x7f000001, x86::kDirectPlayPort});
+        // What this copy plays, in its joins (P6.3): a player with other
+        // files is told of, over the picture; with same_files, turned away.
+        n.fingerprint = [this] { return fingerprint(); };
+        const auto same = _target.settings.find("same_files");
+        n.sameFilesOnly = same != _target.settings.end() && same->second == "on";
+        n.otherFiles = [this](const std::string &line) {
+            log::warning("Network play: %s", line.c_str());
+            const std::lock_guard lock(_noticeMutex);
+            _notice = line;
+            _noticeUntil = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        };
         if (const auto join = _target.settings.find("joinaddress"); join != _target.settings.end()) {
             const auto [host, port] = net::splitHostPort(join->second, x86::kDirectPlayPort);
             uint32_t ip = 0;
@@ -258,6 +273,41 @@ private:
                 n.search.push_back({ip, port});
         }
         return n;
+    }
+
+    // What the game plays (P6.3): the profile's layers, mods, choices and
+    // approved code, or without one its official layers; empty, and said,
+    // if it can't be worked out. On the game's thread, as it hosts or joins.
+    std::string fingerprint() const {
+        ContentFingerprint print;
+        const Error err = _target.content
+                              ? fingerprintContentSession(*_target.content, print)
+                              : fingerprintGameContent(_target.engineId, _target.gameId, _target.official, {}, print);
+        if (err) {
+            log::warning("The game's files can't be compared in network play: %s", err.message.c_str());
+            return {};
+        }
+        return print.digest;
+    }
+
+    // The notice of another player's files, on a band at the top of the
+    // screen for its while.
+    void drawNotice() {
+        std::string line;
+        {
+            const std::lock_guard lock(_noticeMutex);
+            if (std::chrono::steady_clock::now() >= _noticeUntil)
+                return;
+            line = _notice;
+        }
+        constexpr int kMargin = 8;
+        const auto lines = font::wrapWords(line, size_t((std::max)(1, (_screen.w - 2 * kMargin) / font::kAdvance)));
+        const int band = (std::min)(_screen.h, int(lines.size()) * font::kLineHeight + 8);
+        for (int y = 0; y < band; ++y)
+            for (uint8_t *row = _screen.row(y), *end = row + size_t(_screen.w) * 4; row < end; row += 4)
+                row[0] = 16, row[1] = 20, row[2] = 32, row[3] = 255;
+        for (size_t i = 0; i < lines.size(); ++i)
+            font::drawText(_screen, kMargin, 4 + int(i) * font::kLineHeight, lines[i], Color{255, 120, 100});
     }
 
     // Whether to leave after the window was closed (or, `toLauncher`,
@@ -271,6 +321,9 @@ private:
 
     System &_sys;
     GameTarget _target;
+    std::mutex _noticeMutex;
+    std::string _notice;
+    std::chrono::steady_clock::time_point _noticeUntil{};
     Surface _screen;
     SceneGpu _scenes;
 };
@@ -375,6 +428,12 @@ public:
                              "Direct3D; in software, by the game's own renderer, or through Direct3D if its Setup's "
                              "3D acceleration is on.";
         widescreen.choices = {{"off", "Off (4:3)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}};
+        GameOption sameFiles;
+        sameFiles.key = "same_files";
+        sameFiles.label = "Network play: only players with the same files";
+        sameFiles.tooltip = "Players with other mods, another order of them or another release of the game are "
+                            "told of; with this on, they're turned away. Only copies of Reluva can tell.";
+        sameFiles.choices = {{"off", "Off"}, {"on", "On"}};
         GameOption levels;
         levels.key = "levelselect";
         levels.label = "Level select";
@@ -382,7 +441,7 @@ public:
                          "to start any level of any episode; Setup's Advanced display settings; in Mysteries of "
                          "the Sith, the Cutscenes button.";
         levels.choices = {{"off", "Off"}, {"on", "On"}};
-        return {joystick, drawing, size, smoothing, rate, widescreen, levels};
+        return {joystick, drawing, size, smoothing, rate, widescreen, levels, sameFiles};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

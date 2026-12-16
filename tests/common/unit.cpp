@@ -276,6 +276,11 @@ static void testWindows1252() {
 static void testFont() {
     using namespace reluva;
     CHECK(font::length("Caf\xc3\xa9 \xe2\x80\x99") == 6); // é and ’ are one character each
+    // Broken at spaces, by characters, not bytes; a long word stays whole.
+    CHECK((font::wrapWords("ab cd ef", 5) == std::vector<std::string>{"ab cd", "ef"}));
+    CHECK((font::wrapWords("caf\xc3\xa9 ab", 7) == std::vector<std::string>{"caf\xc3\xa9 ab"}));
+    CHECK((font::wrapWords("abcdefgh ab", 4) == std::vector<std::string>{"abcdefgh", "ab"}));
+    CHECK(font::wrapWords("", 4).empty());
     Surface s;
     s.create(20, 12, PixelFormat::kRGBA32);
     const int end = font::drawText(s, 1, 1, "I|", {255, 0, 0});

@@ -6,7 +6,9 @@
 #include "common/types.h"
 
 #include <cstdint>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace reluva {
 struct Rect;
@@ -65,5 +67,11 @@ int measureProportionalText(std::string_view utf8);
 
 /** The number of characters drawText draws for the text. */
 size_t length(std::string_view utf8);
+
+/**
+ * `utf8` broken at its spaces into lines of at most `room` characters; a
+ * word longer than that is a line of its own, uncut.
+ */
+std::vector<std::string> wrapWords(std::string_view utf8, size_t room);
 
 } // namespace reluva::font

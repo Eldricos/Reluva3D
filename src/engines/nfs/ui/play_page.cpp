@@ -484,24 +484,8 @@ void PlayPage::drawStatus(Surface &screen) {
 
 void PlayPage::drawNotice(Surface &screen, const std::string &line) const {
     // Wrapped by words to the screen, on a band of its own at the top.
-    const size_t room = size_t((std::max)(1, (screen.w - 2 * kMargin) / font::kAdvance));
-    std::vector<std::string> lines;
-    std::string now;
-    size_t at = 0;
-    while (at < line.size()) {
-        size_t end = line.find(' ', at);
-        if (end == std::string::npos)
-            end = line.size();
-        const std::string word = line.substr(at, end - at);
-        if (!now.empty() && now.size() + 1 + word.size() > room) {
-            lines.push_back(now);
-            now.clear();
-        }
-        now += (now.empty() ? "" : " ") + word;
-        at = end + 1;
-    }
-    if (!now.empty())
-        lines.push_back(now);
+    const std::vector<std::string> lines =
+        font::wrapWords(line, size_t((std::max)(1, (screen.w - 2 * kMargin) / font::kAdvance)));
     fill(screen, 0, 0, screen.w, int(lines.size()) * font::kLineHeight + 8, kBackground);
     for (size_t i = 0; i < lines.size(); ++i)
         text(screen, kMargin, 4 + int(i) * font::kLineHeight, lines[i], kWarnColor);

@@ -452,6 +452,19 @@ void testOfficialFiles(const stdfs::path &) {
     CHECK(meta->officialFiles("other").empty());
 }
 
+// The launcher's choice of playing only with players who have the same
+// files, off unless chosen.
+void testSameFilesOption(const stdfs::path &) {
+    const MetaEngine *meta = findEngine("sith");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    const auto options = meta->engineOptions();
+    CHECK(std::any_of(options.begin(), options.end(), [](const GameOption &o) {
+        return o.key == "same_files" && !o.choices.empty() && o.choices.front().first == "off";
+    }));
+}
+
 static const reluva::test::Suite kSuite("sith.unit.content", {
                                                                  {"archives", testArchives},
                                                                  {"reads", testReads},
@@ -462,4 +475,5 @@ static const reluva::test::Suite kSuite("sith.unit.content", {
                                                                  {"content start", testContentStart},
                                                                  {"layout", testLayout},
                                                                  {"official files", testOfficialFiles},
+                                                                 {"same files option", testSameFilesOption},
                                                              });

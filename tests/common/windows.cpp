@@ -44,6 +44,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -2511,8 +2512,8 @@ struct PlaySide {
         return cpu.read32(id);
     }
     // Finds the first session `pump` lets answer, and joins it (Open, or
-    // SecureOpen without security).
-    void join(const std::function<void()> &pump, bool secure = false) {
+    // SecureOpen without security), which returns `expect`.
+    void join(const std::function<void()> &pump, bool secure = false, uint32_t expect = 0) {
         const uint32_t foundAt = mem(0x50);
         bool found = false;
         const uint32_t sessions = cpu.addNative("test!EnumSessions", [&](x86::Cpu &c) {
@@ -2528,7 +2529,7 @@ struct PlaySide {
         CHECK(call(13, {wanted, 0, sessions, 0, 0x52}) == 0); // EnumSessions, asynchronously
         pump();
         CHECK(call(13, {wanted, 0, sessions, 0, 0x52}) == 0 && found);
-        CHECK((secure ? call(39, {foundAt, 1, 0, 0}) : call(24, {foundAt, 1})) == 0);
+        CHECK((secure ? call(39, {foundAt, 1, 0, 0}) : call(24, {foundAt, 1})) == expect);
     }
     // Receive: the message's bytes, its sender and receiver; false if there's none.
     bool receive(std::vector<uint8_t> &data, uint32_t &from, uint32_t &to) {
@@ -3085,6 +3086,133 @@ static void testDirectPlayMigration() {
 
 // The lobby, for a program no lobby started: not lobbied, no applications,
 // and addresses made, read and taken by InitializeConnection.
+// What each copy plays (a fingerprint) goes in the join, the welcome and
+// a refusal: the same files, other files told of on both sides, a copy
+// that compares nothing, a join of the protocol's first form; and with
+// only the same files, a host turning a joiner away, or a joiner leaving.
+static void testDirectPlayContent() {
+    constexpr uint32_t kAccessDenied = 0x8877000Au;
+    struct Case {
+        std::string host;
+        std::string joiner;
+        bool hostSameOnly = false;
+        bool joinerSameOnly = false;
+        uint32_t opened = 0;
+        std::vector<std::string> hostTold;
+        std::vector<std::string> joinerTold;
+        std::string password;    // the host's
+        bool loseAnswer = false; // the host's first answer to the join lost, so the join comes again
+    };
+    const std::string other = " plays other files than yours: other mods, their order or the game's release";
+    const std::vector<Case> cases = {
+        {"same", "same", true, true, 0, {}, {}},
+        {"ours", "theirs", false, false, 0, {"The player at 127.0.0.1" + other}, {"The host at 127.0.0.1" + other}},
+        {"ours", "", true, false, 0, {}, {}},
+        {"", "theirs", false, true, 0, {}, {}},
+        {"ours",
+         "theirs",
+         true,
+         false,
+         kAccessDenied,
+         {"The player at 127.0.0.1" + other +
+          ". You play only with players who have your files, so they were turned away"},
+         {"The host at 127.0.0.1" + other + ". It plays only with players who have its files, so it turned you away"}},
+        {"ours",
+         "theirs",
+         false,
+         true,
+         kAccessDenied,
+         {"The player at 127.0.0.1" + other},
+         {"The host at 127.0.0.1" + other + ". You play only with players who have your files, so you left"}},
+        // Turned away twice, told once.
+        {"ours",
+         "theirs",
+         true,
+         false,
+         kAccessDenied,
+         {"The player at 127.0.0.1" + other +
+          ". You play only with players who have your files, so they were turned away"},
+         {"The host at 127.0.0.1" + other + ". It plays only with players who have its files, so it turned you away"},
+         "",
+         true},
+        // Turned away for its password, not its files: neither told.
+        {"ours", "theirs", false, false, 0x88770154u, {}, {}, "secret"},
+    };
+    // Whether the next datagram from a host is to be lost.
+    static bool loseNext = false;
+    for (const Case &c : cases) {
+        auto network = net::LoopbackNetwork::create();
+        PlaySide host(network);
+        PlaySide joiner(network);
+        std::vector<std::string> hostTold;
+        std::vector<std::string> joinerTold;
+        int hostWorked = 0;
+        host.directPlay.network.fingerprint = [&] { return ++hostWorked, c.host; };
+        host.directPlay.network.sameFilesOnly = c.hostSameOnly;
+        host.directPlay.network.otherFiles = [&](const std::string &line) { hostTold.push_back(line); };
+        joiner.directPlay.network.fingerprint = [&] { return c.joiner; };
+        joiner.directPlay.network.sameFilesOnly = c.joinerSameOnly;
+        joiner.directPlay.network.otherFiles = [&](const std::string &line) { joinerTold.push_back(line); };
+        auto pump = [&] {
+            host.directPlay.update();
+            joiner.directPlay.update();
+        };
+        bool joining = false;
+        joiner.directPlay.waiting = [&] {
+            if (!joining && c.loseAnswer)
+                loseNext = true;
+            joining = true;
+            pump();
+        };
+        network->setDropFilter([](const net::Address &from, const net::Address &, size_t) {
+            return from.port == x86::kDirectPlayPort && std::exchange(loseNext, false);
+        });
+        CHECK(host.connect() == 1 && joiner.connect() == 1);
+        const uint32_t desc = host.sessionDesc("Bespin");
+        if (!c.password.empty())
+            host.cpu.write32(desc + 0x34, host.text(c.password));
+        CHECK(host.call(24, {desc, 2}) == 0);
+        CHECK(hostWorked == 1); // as it's made, not as a join waits
+        host.createPlayer("Kyle");
+        joiner.join(pump, false, c.opened);
+        for (int i = 0; i < 3; ++i)
+            pump();
+        CHECK(hostTold == c.hostTold && joinerTold == c.joinerTold && hostWorked == 1);
+        // In the session, or not: the host's description counts the joiner's player.
+        if (!c.opened)
+            joiner.createPlayer("Jerec");
+        pump();
+        const uint32_t descAt = host.mem(0x100);
+        const uint32_t descSize = host.mem(4);
+        host.cpu.write32(descSize, 0x100);
+        CHECK(host.call(22, {descAt, descSize}) == 0 && host.cpu.read32(descAt + 0x2c) == (c.opened ? 1u : 2u));
+    }
+
+    // A join of the protocol's first form, without a fingerprint, is let in.
+    auto network = net::LoopbackNetwork::create();
+    PlaySide host(network);
+    host.directPlay.network.fingerprint = [] { return std::string("ours"); };
+    host.directPlay.network.sameFilesOnly = true;
+    CHECK(host.connect() == 1);
+    CHECK(host.call(24, {host.sessionDesc("Bespin"), 2}) == 0);
+    const uint32_t descAt = host.mem(0x100);
+    const uint32_t descSize = host.mem(4);
+    host.cpu.write32(descSize, 0x100);
+    CHECK(host.call(22, {descAt, descSize}) == 0);
+    std::vector<uint8_t> join = {'R', 'v', 'D', 'P', 1, 3};
+    for (uint32_t i = 0; i < 16; ++i)
+        join.push_back(host.cpu.read8(descAt + 8 + i));
+    for (const uint32_t v : {0u, 0x1234u}) // no password, the nonce
+        for (int i = 0; i < 4; ++i)
+            join.push_back(uint8_t(v >> (8 * i)));
+    auto old = network->open(0);
+    CHECK(old && old->send({0x7f000001, x86::kDirectPlayPort}, join));
+    host.directPlay.update();
+    net::Address from;
+    std::vector<uint8_t> answer;
+    CHECK(old && old->receive(from, answer) && answer.size() > 6 && answer[5] == 5); // a welcome
+}
+
 static void testDirectPlayLobby() {
     auto network = net::LoopbackNetwork::create();
     PlaySide side(network);
@@ -3739,6 +3867,7 @@ static const test::Suite
                {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
                {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
                {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
+               {"directplay content", [](const std::filesystem::path &) { testDirectPlayContent(); }},
                {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},
                {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},

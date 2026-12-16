@@ -45,6 +45,21 @@ public:
          * local networks' broadcast addresses (their port kDirectPlayPort).
          */
         std::vector<net::Address> search;
+        /**
+         * What this copy plays (common/content_fingerprint.h), sent last in
+         * a join, a welcome and a refusal for the other end to compare;
+         * worked out once, when a session is first made or joined. Unset or
+         * empty: this copy compares nothing, nor is compared.
+         */
+        std::function<std::string()> fingerprint;
+        /**
+         * With a fingerprint: a host turns away a joiner whose files differ
+         * (Open there returns DPERR_ACCESSDENIED), and a joiner leaves such a
+         * host the same way.
+         */
+        bool sameFilesOnly = false;
+        /** Told, once a join, of another copy whose files differ: a line for the player. */
+        std::function<void(const std::string &line)> otherFiles;
     };
     // Set before the program lists its connections; without `open` there's
     // no connection to offer.
