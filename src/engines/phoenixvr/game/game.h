@@ -145,6 +145,19 @@ public:
         _right = right;
     }
 
+    /** Windows' key codes the game keeps a flag for (+0x94cc), 0 to 0xa3. */
+    static constexpr int kKeys = 0xa4;
+
+    /**
+     * A key pressed or let go, by its Windows key code (`VK_`), as the game's
+     * window keeps them (+0x94cc); a press may go to its `Set_Jump_Key` warp
+     * at the next step.
+     */
+    void setKey(int key, bool down) {
+        if (key >= 0 && key < kKeys)
+            _keys[size_t(key)] = down;
+    }
+
     /** The mouse's move since the last step, in pixels, right and down positive. */
     void moveMouse(int dx, int dy) { _look.moveMouse(dx, dy); }
 
@@ -255,6 +268,7 @@ private:
     bool nextFrame(Animation &animation);
     void stepAnimations(float seconds);
     void goPending();
+    void jumpKeys();
     bool still() const { return _picture.w == kWidth; }
     static constexpr std::array<float, 36> noLetters() {
         std::array<float, 36> values{};
@@ -276,7 +290,9 @@ private:
     Sprites _sprites;
     std::vector<HotSpot> _spots;
     std::string _pending; // where Sh_Goto_Warp goes once its lines are done
-    int _goBacks = 0;     // Go_Back's and the panels' events 5 waiting
+    std::array<bool, kKeys> _keys{};
+    std::array<std::string, kKeys> _jumpKeys; // Set_Jump_Key's warps (+0xa1ec), "" for none
+    int _goBacks = 0;                         // Go_Back's and the panels' events 5 waiting
     bool _over = false;
     audio::Mixer *_mixer = nullptr;
     MoviePlayer _moviePlayer;

@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: running the scripts
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/interpreter.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code; level 1 walked in Reluva, warp to warp · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/interpreter.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code; level 1 walked in Reluva, warp to warp; level 2's slider skipped by its jump key · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -94,6 +94,15 @@ to 1 if it's 0, else 0.
 - **`Goto_Warp(picture)`** (0x446d90, 0x438af0) goes to the warp at
   once (below) and ends the lines; **`Go_Back`** (0x446de0, 0x438e00)
   goes back to the warp before.
+- **`Set_Jump_Key(key[, warp])`** (0x446e20, 0x43f490) doesn't end the
+  lines: it ties a key, by its Windows key code (`_KEY_A`), to a warp,
+  or unties it with no warp; key 0 unties them all (0x43f350, 164 keys).
+  Another count is reported ("no parameter expected (1 or 2)"). Each
+  frame after the keys are read (0x43f380, from 0x43ec79), a key pressed
+  that has a warp is let go and goes there: `_BACK` by `Go_Back`, any
+  other by `Goto_Warp`, unless it's the warp the player is in (by case).
+  Level 2's slider ties `A` to `warp2enigma1.vr`, its way past it, and
+  level 4 `S` to `warpCAG.vr`.
 - **`Sh_Goto_Warp(picture)`** (0x412c40), the levels' way, doesn't: it
   leaves the picture's name (0x48bf38) and an event (3, 0x40ce00) for the
   game's loop, so the lines after it run first; to the warp the player
@@ -150,7 +159,7 @@ nothing is cut into words as the game runs.
 `src/engines/phoenixvr/game/game.cpp`: `Game` is a level played: its
 script read, its first warp entered, each step the look, the hot spots
 and the warp to go to, and the view and pointer drawn. Of the commands
-it knows the warps' (`Sh_Goto_Warp`, `Goto_Warp`, `Go_Back`), the look's
+it knows the warps' (`Sh_Goto_Warp`, `Goto_Warp`, `Go_Back`, `Set_Jump_Key`), the look's
 (`Set_View_Clip`, `Cursor_Mode`, `Cursor_Set_Speed`) and the pointers'
 (`Load_Cursors`, `Cursor_Load`, `Cursor_Close`, `Cursor_Set`,
 `Sh_Cursor_Set`), the sprites' and animations' and `Event`
@@ -180,7 +189,8 @@ main menu and the five levels in turn ([menus.md](menus.md#how-the-game-runs)),
   `phoenixvr.unit.game`): values and constants, assignments, nested
   conditions with each comparison, the counting commands, the ends, the
   parts each way round, the hover's order, and a level walked: a
-  deferred goto, one to where it is, a click's goto and `Go_Back`.
+  deferred goto, one to where it is, a click's goto and `Go_Back`; the jump keys set, cleared and
+  pressed. In level 2's slider, `A` went to `warp2enigma1.vr`.
 
 ## Open questions
 

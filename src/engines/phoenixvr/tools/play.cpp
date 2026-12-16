@@ -9,6 +9,7 @@
 #include "engines/phoenixvr/game/game.h"
 #include "image/image.h"
 
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -136,6 +137,25 @@ bool hold(Game &g, Seen &seen, const std::string &name) {
     return true;
 }
 
+// Points at the middle of what a warp sprite slot shows, as it's on the screen now.
+bool pointAtSprite(Game &g, int slot) {
+    const Shown *shown = g.sprites().slot(true, slot);
+    const image::Image *picture = shown ? g.sprites().picture(*shown) : nullptr;
+    if (!picture)
+        return false;
+    // Turned to it first, so that it's in sight.
+    g.pointAt(shown->x, shown->y);
+    g.step(false);
+    float x = 0;
+    float y = 0;
+    if (!screenPoint(g.look().view(), Game::kWidth, Game::kHeight, shown->x, shown->y, x, y))
+        return false;
+    const Sprite *sprite = g.sprites().at(shown->sprite);
+    pointAtScreen(g, std::floor(x) - float(sprite->hotX) + float(picture->w) / 2,
+                  std::floor(y) - float(sprite->hotY) + float(picture->h) / 2);
+    return true;
+}
+
 bool writeShot(const Game &g, const std::string &file) {
     Surface screen;
     screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
@@ -208,6 +228,27 @@ bool move(Game &g, Seen &seen, const std::string &line) {
             std::printf("  %s = %g\n", name.c_str(), double(*v));
         else
             std::printf("  ! no variable %s\n", name.c_str());
+    } else if (verb == "sprite") {
+        int slot = 0;
+        std::string also;
+        if (!(in >> slot))
+            return false;
+        in >> also;
+        if (!pointAtSprite(g, slot))
+            std::printf("  ! nothing in warp sprite slot %d\n", slot);
+        else if (also == "click")
+            click(g, seen);
+        else
+            report(g, seen);
+    } else if (verb == "key") {
+        // A letter or digit, or a Windows key code.
+        std::string name;
+        in >> name;
+        const int code = name.size() == 1 ? std::toupper(static_cast<unsigned char>(name[0])) : std::atoi(name.c_str());
+        g.setKey(code, true);
+        g.step(false);
+        g.setKey(code, false);
+        run(g, seen, 0.5f);
     } else if (verb == "hold") {
         std::string name;
         in >> name;
@@ -235,26 +276,9 @@ bool move(Game &g, Seen &seen, const std::string &line) {
     return true;
 }
 
-int cmdPlay(int argc, char **argv) {
-    if (argc < 4) {
-        std::fprintf(stderr, "play <game folder> <level> [moves file]\n");
-        return 2;
-    }
-    Game g;
-    const std::filesystem::path saves = std::filesystem::temp_directory_path() / "reluva-play-saves";
-    std::filesystem::create_directories(saves);
-    g.setSaveFolder(saves);
-    g.newGame();
-    if (Error err = g.start(argv[2], argv[3])) {
-        std::fprintf(stderr, "%s\n", err.message.c_str());
-        return 1;
-    }
-    Seen seen;
+// Plays one level's moves; true if the level ended.
+bool playLevel(Game &g, Seen &seen, std::istream &moves) {
     run(g, seen, 1);
-    std::ifstream file;
-    if (argc > 4)
-        file.open(argv[4]);
-    std::istream &moves = argc > 4 ? static_cast<std::istream &>(file) : std::cin;
     std::string line;
     while (!g.ended() && std::getline(moves, line)) {
         if (!line.empty() && line.back() == '\r')
@@ -262,25 +286,62 @@ int cmdPlay(int argc, char **argv) {
         if (!move(g, seen, line))
             std::printf("  ! not a move: %s\n", line.c_str());
     }
-    if (!g.ended()) {
-        std::printf("the level goes on\n");
-        return 0;
+    return g.ended();
+}
+
+int cmdPlay(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "play <game folder> <level> [moves file...]\n");
+        return 2;
     }
-    // What the next level starts with.
-    g.endLevel();
-    std::printf("the level ended; kept for the next:");
-    for (const std::string &name : itemNames(g))
-        std::printf(" %s", name.c_str());
-    std::printf("\n");
+    Game g;
+    const std::filesystem::path saves = std::filesystem::temp_directory_path() / "reluva-play-saves";
+    std::filesystem::create_directories(saves);
+    g.setSaveFolder(saves);
+    g.newGame();
+    std::string level = argv[3];
+    // Each file of moves after the first is the next level's, which starts as the game starts it once
+    // the one before has ended (0x40b580).
+    for (int n = 4; n == 4 || n < argc; n++) {
+        if (Error err = g.start(argv[2], level)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        std::printf("%s\n", level.c_str());
+        Seen seen;
+        bool ended = false;
+        if (n < argc) {
+            std::ifstream file(argv[n]);
+            if (!file) {
+                std::fprintf(stderr, "%s: can't be read\n", argv[n]);
+                return 1;
+            }
+            ended = playLevel(g, seen, file);
+        } else {
+            ended = playLevel(g, seen, std::cin);
+        }
+        if (!ended) {
+            std::printf("the level goes on\n");
+            return 0;
+        }
+        g.endLevel();
+        std::printf("the level ended; kept for the next:");
+        for (const std::string &name : itemNames(g))
+            std::printf(" %s", name.c_str());
+        std::printf("\n");
+        if (g.level() + 1 >= Game::kLevels)
+            break;
+        level = "level" + std::to_string(g.level() + 2);
+    }
     return 0;
 }
 
 const reluva::tool::Commands kCommands(
     "phoenixvr",
     {
-        {"play", "<game folder> <level> [moves file]",
-         "play a level without a window, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
-         "screen <x> <y> [click], wait <s>, hold <item>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
+        {"play", "<game folder> <level> [moves file...]",
+         "play a level without a window, and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
+         "screen <x> <y> [click], wait <s>, hold <item>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
          "<n>), saying what each changed",
          cmdPlay},
     });

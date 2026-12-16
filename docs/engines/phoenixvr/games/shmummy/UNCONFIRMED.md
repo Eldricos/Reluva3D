@@ -12,12 +12,16 @@ What Reluva does that hasn't been checked against the running original.
   seen in Reluva, from a save edited by hand ([puzzles.md](systems/puzzles.md),
   [timers.md](systems/timers.md)). Settled by playing level 2's divan
   and level 4's bomb.
-- **The special items' callbacks.** Read from game.exe's code; none seen
-  in a level in Reluva yet ([items.md](systems/items.md)). Settled by
-  making level 3's torches and opening level 2's parcel.
+- **The special items' callbacks.** Read from game.exe's code; in Reluva
+  only level 2's parcel opened yet ([items.md](systems/items.md)). Settled
+  by making level 3's torches, and opening the parcel in the original.
 - **Level 5's picture grid.** Read from game.exe's code; not played in
   Reluva yet ([puzzles.md](systems/puzzles.md#the-griddlers)). Settled by
   solving it in level 5, and with the cheat's hot spot at its top right.
+
+- **The jump keys.** Read from game.exe's code; only seen in Reluva
+  ([interpreter.md](systems/interpreter.md#the-commands-that-end-the-lines)).
+  Settled by pressing `A` in level 2's slider in the original.
 
 ## Seen running, not traced in the code
 

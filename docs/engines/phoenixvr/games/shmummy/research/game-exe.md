@@ -159,6 +159,9 @@ decoders).
 | 0x47ea10 | The game's commands (+0xf05c), the `SH_` sound, music and movie ones filled in at start-up by 0x427180 |
 | 0x446d50 | `End`, `End_Script`, `Quit_Script`: with no arguments, 0x43ab20 (the script ended, +8 cleared), and the lines end |
 | 0x446d90, 0x446de0 | `Goto_Warp`, `Go_Back`: 0x438af0, 0x438e00, and the lines end |
+| 0x446e20 | `Set_Jump_Key`: one or two arguments, else "no parameter expected (1 or 2)"; 0x43f490 |
+| 0x43f490 | A jump key: 0 clears them all (0x43f350, 0xa4 of them); else the key's warp (+0xa1ec + 4 × key) set, or cleared with none |
+| 0x43f380 | Each frame (from 0x43ec79): each key down (+0x94cc + 4 × key) with a warp let go; `_BACK` to 0x438e00, any other not the warp the player is in (strcmp) to 0x438af0 |
 | 0x448920 | `Break`: the lines end |
 | 0x448950 to 0x449110 | `Add`, `Sub`, `Mul`, `Div`, `And`, `Or` (whole numbers, by 0x45fa10), `Not` |
 | 0x412c40 | `SH_Goto_Warp`: the name to 0x48bf38 and event 3 (0x40ce00), unless the SH list has it (0x40c430, nothing if it's the warp the player is in); the lines go on |

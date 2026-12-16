@@ -126,6 +126,9 @@ public:
     /** The picture a slot shows now, or nullptr. */
     const image::Image *picture(const Shown &shown) const;
 
+    /** The sprite numbered `n`, as a slot's `sprite` gives it, or nullptr. */
+    const Sprite *at(int n) const { return n >= 0 && size_t(n) < _sprites.size() ? &_sprites[size_t(n)] : nullptr; }
+
 private:
     int index(std::string_view name) const;
 

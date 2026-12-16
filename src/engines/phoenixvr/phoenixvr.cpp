@@ -22,6 +22,61 @@ namespace {
 // a step's; 30 steps a second is what it was made to look right at *(guessed)*.
 constexpr uint64_t kStepMs = 33;
 
+// A key's Windows key code (VK_), as the game keeps its keys by, or -1 for one it has no use for.
+int windowsKey(uint32_t k) {
+    if (k >= 'a' && k <= 'z')
+        return int(k - 'a' + 'A');
+    if ((k >= '0' && k <= '9') || k == key::kBackspace || k == key::kTab || k == key::kReturn || k == key::kEscape ||
+        k == key::kSpace)
+        return int(k);
+    if (k >= key::kF1 && k < key::kF1 + 12)
+        return int(0x70 + k - key::kF1);
+    if (k >= key::kKp0 && k <= key::kKp0 + 9)
+        return int(0x60 + k - key::kKp0);
+    switch (k) {
+    case key::kPageUp:
+        return 0x21;
+    case key::kPageDown:
+        return 0x22;
+    case key::kEnd:
+        return 0x23;
+    case key::kHome:
+        return 0x24;
+    case key::kLeft:
+        return 0x25;
+    case key::kUp:
+        return 0x26;
+    case key::kRight:
+        return 0x27;
+    case key::kDown:
+        return 0x28;
+    case key::kInsert:
+        return 0x2d;
+    case key::kDelete:
+        return 0x2e;
+    case key::kKpMultiply:
+        return 0x6a;
+    case key::kKpPlus:
+        return 0x6b;
+    case key::kKpMinus:
+        return 0x6d;
+    case key::kKpPeriod:
+        return 0x6e;
+    case key::kKpDivide:
+        return 0x6f;
+    case key::kLShift:
+        return 0xa0;
+    case key::kRShift:
+        return 0xa1;
+    case key::kLCtrl:
+        return 0xa2;
+    case key::kRCtrl:
+        return 0xa3;
+    default:
+        return -1;
+    }
+}
+
 /**
  * The game running: its logos, its main menu and its five levels, until
  * the player quits.
@@ -107,6 +162,8 @@ private:
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
                     (ev.type == EventType::kKeyDown && ev.key == key::kEscape)) {
                     _quit = true;
+                } else if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) {
+                    _game.setKey(windowsKey(ev.key), ev.type == EventType::kKeyDown);
                 } else if (ev.type == EventType::kMouseMove) {
                     moveX += ev.moveX;
                     moveY += ev.moveY;

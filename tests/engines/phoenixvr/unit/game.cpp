@@ -678,6 +678,52 @@ void testCallbacks(const std::filesystem::path &tmp) {
     }
 }
 
+const char *const kJumpKeys = "[warp]:a.vr\r\n"
+                              "[test]:-1\r\n"
+                              "\tSet_Jump_Key(_KEY_A, b.vr)\r\n"
+                              "\tSet_Jump_Key(_KEY_B, a.vr)\r\n"
+                              "\tSet_Jump_Key(_KEY_C, b.vr)\r\n"
+                              "\tSet_Jump_Key(_KEY_C)\r\n"
+                              "\tSet_Jump_Key(_KEY_Q, nowhere.vr, 3)\r\n"
+                              "[warp]:b.vr\r\n"
+                              "[test]:-1\r\n"
+                              "\tSet_Jump_Key(_KEY_BACK, _BACK)\r\n"
+                              "[warp]:c.vr\r\n"
+                              "[test]:-1\r\n"
+                              "\tSet_Jump_Key(0)\r\n";
+
+void testJumpKeys(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kJumpKeys, std::strlen(kJumpKeys));
+    Game g;
+    CHECK(!g.start(game, "level1"));
+    bool reported = false;
+    for (const std::string &r : g.takeReports())
+        reported = reported || r.find("no parameter expected (1 or 2)") != std::string::npos;
+    CHECK(reported);
+    auto press = [&](int key) {
+        g.setKey(key, true);
+        g.step(false);
+    };
+    // A key without a warp, and a key cleared, do nothing; one to the warp it's in neither.
+    press('C');
+    press('B');
+    CHECK(g.warp()->picture == "a.vr");
+    // A, to b; held, once.
+    press('A');
+    CHECK(g.warp()->picture == "b.vr");
+    g.goTo("c.vr");
+    g.goTo("b.vr");
+    // Backspace, back: to c.
+    press(8);
+    CHECK(g.warp()->picture == "c.vr");
+    // All cleared by c.
+    press('A');
+    CHECK(g.warp()->picture == "c.vr");
+    g.setKey(-1, true);
+    g.setKey(Game::kKeys, true);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -692,4 +738,5 @@ static const reluva::test::Suite
                {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
                {"puzzles and gauge", [](const std::filesystem::path &tmp) { testPuzzlesAndGauge(tmp); }},
                {"item callbacks", [](const std::filesystem::path &tmp) { testCallbacks(tmp); }},
+               {"jump keys", [](const std::filesystem::path &tmp) { testJumpKeys(tmp); }},
            });

@@ -239,6 +239,21 @@ void Game::defineCommands() {
             _pending = st.args[0];
         return Flow::kGoOn;
     });
+    // Set_Jump_Key(key[, warp]): the key's warp, or none; key 0 clears them all (0x446e20, 0x43f490).
+    in.define("set_jump_key", [this](Interpreter &i, const Statement &st) {
+        if (st.args.size() != 1 && st.args.size() != 2) {
+            i.report(st.line, st.name + " - no parameter expected (1 or 2)");
+            return Flow::kGoOn;
+        }
+        const std::optional<int> key = wholeArg(i, st, 0);
+        if (!key)
+            return Flow::kGoOn;
+        if (*key == 0)
+            _jumpKeys.fill({});
+        else if (*key > 0 && *key < kKeys)
+            _jumpKeys[size_t(*key)] = st.args.size() == 2 ? st.args[1] : "";
+        return Flow::kGoOn;
+    });
     in.define("goto_warp", [this](Interpreter &i, const Statement &st) {
         if (!checkArgs(i, st, 1))
             return Flow::kGoOn;
@@ -1434,6 +1449,7 @@ void Game::step(bool clicked, float seconds) {
     if (!_warp)
         return;
     _look.step(still(), kWidth, kHeight);
+    jumpKeys();
     std::vector<bool> inside(_spots.size());
     for (size_t n = 0; n < _spots.size(); n++)
         inside[n] = _spots[n].contains(_look.pointerYaw(), _look.pointerPitch());
@@ -1455,6 +1471,22 @@ void Game::step(bool clicked, float seconds) {
     _messages.step(seconds);
     _sprites.step(seconds);
     stepAnimations(seconds);
+}
+
+void Game::jumpKeys() {
+    // Each frame after the look's keys, a key held with a warp goes there once, as Go_Back for
+    // "_BACK" and as Goto_Warp for any other but the warp the player is in, by its name as written
+    // (0x43f380, 0x438e00, 0x438af0).
+    for (size_t k = 0; k < _keys.size(); k++) {
+        if (!_keys[k] || _jumpKeys[k].empty())
+            continue;
+        _keys[k] = false;
+        const std::string to = _jumpKeys[k];
+        if (to == "_BACK")
+            _goBacks++;
+        else if (_warp && to != _warp->picture)
+            goTo(to);
+    }
 }
 
 bool Game::playing(std::string_view name) const {
