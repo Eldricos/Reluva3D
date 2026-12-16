@@ -418,6 +418,12 @@ int cmdRun(int argc, char **argv) {
                 std::printf("[pad] %.2f,%.2f buttons %x, frame %llu\n", pad.axes[0], pad.axes[1], pad.buttons,
                             static_cast<unsigned long long>(frames));
             }
+        // A later leg takes over from one not yet sailed to its end; one
+        // with no places lets the turning key go.
+        while (legAt + 1 < legs.size() && frames >= legs[legAt + 1].frame) {
+            ++legAt;
+            sailNext = 0;
+        }
         if (legAt < legs.size() && frames >= legs[legAt].frame)
             sail();
         for (KeyPress &k : keys)

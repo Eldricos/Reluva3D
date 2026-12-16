@@ -275,8 +275,11 @@ failure the last stand-ins called and where the program was.
 - `-sail <frame>@<x>,<z>/<x>,<z>...`: from that frame, the player's
   ship steered with Left and Right through those places in turn, read
   from its object (above); each reached within 2.5 is printed. The
-  speed is left to `-key`'s Up and Down. More than one, from later
-  frames, follow each other.
+  speed is left to `-key`'s Up and Down. A later one takes over at its
+  frame, and one with no places lets the turning key go: until then a
+  ship that stops short of its last place, as in the mission's exit,
+  keeps a key held, and the game, which waits after a mission until
+  every key is let go, never goes on.
 - `-limit-from <frame>@<instructions>`: the run stopped so many
   instructions after a frame, saying where the program was: for one
   that has stopped showing frames.
@@ -350,5 +353,3 @@ sound hasn't been listened to.
   after frame 1100 in the first mission, the same in pairs: two runs
   with and two without memory dumps matched to frame 1500 when tried
   again, with the draw threads and with one.
-- What the game does once the ship has sailed into the first mission's
-  exit: it shows no more frames from frame 4684 (below).
