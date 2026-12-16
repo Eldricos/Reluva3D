@@ -1,6 +1,6 @@
 # Scooby-Doo! Jinx at the Sphinx: MMFW resource files (`.MMP`, `.MMA`, `.MMF`, `.MMS`)
 
-> **Status:** partial · **Code:** `src/engines/scoobydoo/formats/mmfw.cpp` · **Checked on:** the GSP CD's eight resource files, each read to its end and its checksum matched (December 2026) · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/scoobydoo/formats/mmfw.cpp`, `src/engines/scoobydoo/formats/scripts.cpp` · **Checked on:** the GSP CD's eight resource files, each read to its end and its checksum matched (December 2026) · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -144,7 +144,10 @@ reading them:
 
 - **A reference to another entry** is a 32-bit number, minus the
   entry's number: `0xfffffbb0` is entry 1104. −1 also stands for none,
-  where a record has no entry to name *(inferred)*.
+  where a record has no entry to name *(inferred)*. A few are 16 bits,
+  minus the number in 16 bits: the boat puzzle's piles of fish and
+  barrels name the gang's animations so, `0xfffb` for `Scooby_A`
+  *(inferred)*.
 - **A picture or a sound** is a 16-bit number and a 16-bit file: 0 or
   10000. 10000 is the number at `0x18` in `HD.MMP` and `HD.MMA`, so 0
   is probably `Mummy.MMP` or `Mummy.MMA` *(guessed)*.
@@ -176,8 +179,12 @@ it only when asked to (a flag at `0x42f` in the file's object).
 - `reluva-tool scoobydoo mmfw-list <file>` lists the header and the
   entries, `reluva-tool scoobydoo mmfw-extract <file> <folder>` writes
   the entries out as files, and `reluva-tool scoobydoo mmfw-check
-  <file>...` checks the checksums. The scripts' table and records aren't
-  read yet.
+  <file>...` checks the checksums.
+- `src/engines/scoobydoo/formats/scripts.cpp` (`ScriptFile`) reads the
+  scripts' table: the classes, and each entry's name, class and number
+  of records. `reluva-tool scoobydoo mms-classes <file>` lists the
+  classes, and `reluva-tool scoobydoo mms-dump <file> [entry...]` the
+  entries and their records.
 
 ## Sources and checks
 

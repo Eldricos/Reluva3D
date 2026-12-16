@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The script file's own table: its classes, and its entries' names,
+// classes and record counts (docs/engines/scoobydoo/games/jinx/formats/mmfw.md).
+
+#include "engines/scoobydoo/formats/scripts.h"
+
+#include "common/text.h"
+
+#include <cstring>
+
+namespace reluva::scoobydoo {
+
+namespace {
+
+constexpr uint16_t kTableVersion = 12; // checked at 0x41a180
+
+// Reads the table's little-endian numbers, failing past its end.
+class TableReader {
+public:
+    explicit TableReader(const std::vector<uint8_t> &data) : _data(data) {}
+
+    bool ok() const { return _ok; }
+
+    uint16_t u16() {
+        if (!need(2))
+            return 0;
+        const uint8_t *p = _data.data() + _pos;
+        _pos += 2;
+        return uint16_t(p[1] << 8 | p[0]);
+    }
+    uint32_t u32() {
+        const uint32_t low = u16();
+        return uint32_t(u16()) << 16 | low;
+    }
+
+    // A count, a pool size, the names' offsets into the pool, then the pool.
+    std::vector<std::string> names() {
+        const uint16_t count = u16();
+        const uint32_t poolSize = u32();
+        std::vector<uint32_t> offsets(count);
+        for (uint32_t &o : offsets)
+            o = u32();
+        if (!need(poolSize))
+            return {};
+        const char *pool = reinterpret_cast<const char *>(_data.data() + _pos);
+        _pos += poolSize;
+        std::vector<std::string> out;
+        for (uint32_t o : offsets) {
+            if (o >= poolSize) {
+                _ok = false;
+                return {};
+            }
+            out.emplace_back(pool + o, strnlen(pool + o, poolSize - o));
+        }
+        return out;
+    }
+
+private:
+    bool need(uint64_t n) {
+        if (_pos + n > _data.size())
+            _ok = false;
+        return _ok;
+    }
+
+    const std::vector<uint8_t> &_data;
+    size_t _pos = 0;
+    bool _ok = true;
+};
+
+} // namespace
+
+Error ScriptFile::open(const std::filesystem::path &path) {
+    _classes.clear();
+    _entries.clear();
+    if (Error err = _file.open(path))
+        return err;
+    const std::string file = path.filename().string();
+    if (_file.kind() != ResourceKind::kScripts)
+        return Error::fail(file + " isn't a scripts file");
+    std::vector<uint8_t> table;
+    if (Error err = _file.readTables(table))
+        return err;
+
+    TableReader r(table);
+    if (const uint16_t version = r.u16(); version != kTableVersion)
+        return Error::fail(file + ": its table is version " + std::to_string(version) + ", not 12");
+    // Two 16-bit fields, 1, the last entry's number and 0, not used here.
+    r.u16();
+    r.u16();
+    r.u32();
+    r.u32();
+    r.u16();
+    _classes.resize(r.u16());
+    for (ScriptClass &c : _classes)
+        c.recordSize = r.u16();
+    const std::vector<std::string> classNames = r.names();
+    const size_t count = _file.entries().size();
+    _entries.resize(count);
+    for (ScriptEntry &e : _entries)
+        e.records = r.u32();
+    for (ScriptEntry &e : _entries)
+        e.classIndex = r.u16();
+    const std::vector<std::string> entryNames = r.names();
+    if (!r.ok())
+        return Error::fail(file + ": its table runs past its end");
+    if (classNames.size() != _classes.size() || entryNames.size() != count)
+        return Error::fail(file + ": its table names a different number of classes or entries");
+
+    for (size_t i = 0; i < _classes.size(); i++)
+        _classes[i].name = classNames[i];
+    for (size_t i = 0; i < count; i++) {
+        ScriptEntry &e = _entries[i];
+        e.name = entryNames[i];
+        e.offset = _file.entries()[i].offset;
+        e.size = _file.entries()[i].size;
+        if (e.classIndex >= _classes.size())
+            return Error::fail(file + ": entry " + std::to_string(i) + " has no class " + std::to_string(e.classIndex));
+        if (uint64_t(e.records) * classOf(i).recordSize > e.size)
+            return Error::fail(file + ": entry " + std::to_string(i) + "'s records run past its end");
+    }
+    return Error::success();
+}
+
+int ScriptFile::find(const std::string &name) const {
+    for (size_t i = 0; i < _entries.size(); i++)
+        if (text::equalsIgnoreCase(_entries[i].name, name))
+            return int(i);
+    return -1;
+}
+
+bool ScriptFile::wholeRecords(size_t index) const {
+    return uint64_t(_entries[index].records) * classOf(index).recordSize == _entries[index].size;
+}
+
+int ScriptFile::reference(uint32_t value) const {
+    const uint32_t index = 0u - value;
+    if (value == 0xffffffffu || index == 0 || index >= _entries.size())
+        return -1;
+    return int(index);
+}
+
+} // namespace reluva::scoobydoo

@@ -9,6 +9,7 @@ reluva_add_engine(scoobydoo
         scoobydoo.cpp
         detection.cpp
         formats/mmfw.cpp
+        formats/scripts.cpp
         host/game_process.cpp
         host/player.cpp)
 
@@ -29,9 +30,10 @@ reluva_add_engine_tests(scoobydoo
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/mmfw.cpp
+        ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.mmfw engine)
+        unit.detection unit.import unit.mmfw unit.scripts engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

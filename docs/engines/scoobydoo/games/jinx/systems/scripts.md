@@ -1,6 +1,6 @@
 # Scooby-Doo! Jinx at the Sphinx: the scripts
 
-> **Status:** partial · **Code:** none yet · **Checked against:** the GSP CD's `Mummy.mms`, read with a script of our own, and the original running in `reluva-tool scoobydoo play` · **Confidence:** inferred from the data and from playing, unless marked
+> **Status:** partial · **Code:** `src/engines/scoobydoo/formats/scripts.cpp` · **Checked against:** the GSP CD's `Mummy.mms`, read with a script of our own, and the original running in `reluva-tool scoobydoo play` · **Confidence:** inferred from the data and from playing, unless marked
 
 ## Overview
 
@@ -138,14 +138,26 @@ tested:
 
 ## In Reluva
 
-Not read by Reluva's code yet: the format page's table and these
-records were read with a script outside the repository, to play the
-game.
+`src/engines/scoobydoo/formats/scripts.cpp` (`ScriptFile`) reads the
+classes and entries, and gives an entry's records as bytes and the entry
+a reference names. `reluva-tool scoobydoo mms-dump <file> [entry...]`
+prints entries as this page reads them, such as
+`theDigSiteOnClickOnCharcoal`:
+
+```text
+#1242 theDigSiteOnClickOnCharcoal [LogicStatement] x3
+    0 0 0 0 0
+    3 7 0 0 0
+    14 29 0 0 0
+```
+
+What the fields mean isn't read by the code yet: no scene, logic
+statement or sequence is run from them.
 
 ## Sources and checks
 
 - **Where the facts come from:** `Mummy.mms` from the GSP CD, its
-  entries' names, classes and records.
+  entries' names, classes and records, read with `mms-dump`.
 - **How it was checked:** each meaning above was used to play: the exits'
   rectangles were clicked, the pictures' points found the charcoal and
   the napkin, the boat puzzle's weights solved it, and the rug tent's

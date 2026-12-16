@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's Scooby-Doo commands for MMFW resource files
-// (docs/engines/scoobydoo/games/jinx/formats/mmfw.md).
+// reluva-tool's Scooby-Doo commands for MMFW resource files and the
+// scripts in one (docs/engines/scoobydoo/games/jinx/formats/mmfw.md).
 
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/scoobydoo/formats/mmfw.h"
+#include "engines/scoobydoo/formats/scripts.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -120,12 +121,107 @@ int cmdCheck(int argc, char **argv) {
     return bad ? 1 : 0;
 }
 
-const Commands kCommands("scoobydoo",
-                         {
-                             {"mmfw-list", "<file>", "an MMFW resource file's header and entries", cmdList},
-                             {"mmfw-extract", "<file> <output folder> [entry...]",
-                              "an MMFW resource file's entries as files, all or those named (or numbered)", cmdExtract},
-                             {"mmfw-check", "<file>...", "whether MMFW resource files' checksums are right", cmdCheck},
-                         });
+bool openScripts(const char *path, ScriptFile &file) {
+    if (Error e = file.open(path)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return false;
+    }
+    return true;
+}
+
+// The classes: each one's record size, and how many entries are of it.
+int cmdScriptClasses(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool scoobydoo mms-classes <file>\n");
+        return 2;
+    }
+    ScriptFile file;
+    if (!openScripts(argv[2], file))
+        return 1;
+    std::vector<size_t> used(file.classes().size());
+    for (const ScriptEntry &e : file.entries())
+        used[e.classIndex]++;
+    for (size_t i = 0; i < file.classes().size(); i++)
+        std::printf("%3zu  %-36s %4u bytes  %4zu entries\n", i, file.classes()[i].name.c_str(),
+                    file.classes()[i].recordSize, used[i]);
+    return 0;
+}
+
+// An entry's records as 16-bit numbers, with references written as the
+// entries they name: a 32-bit one where it fits, else a 16-bit one. The
+// fields' sizes aren't known, so a number in 0xf000 to 0xfffe could be
+// taken for a reference; none in Mummy.mms seems to be.
+void printRecords(const ScriptFile &file, size_t index, const std::vector<uint8_t> &data) {
+    const size_t words = file.classOf(index).recordSize / 2;
+    for (uint32_t r = 0; r < file.entries()[index].records; r++) {
+        const uint8_t *p = data.data() + size_t(r) * words * 2;
+        auto word = [p](size_t w) { return uint16_t(p[2 * w] | p[2 * w + 1] << 8); };
+        std::string line = "   ";
+        for (size_t w = 0; w < words; w++) {
+            const int ref = w + 1 < words ? file.reference(uint32_t(word(w + 1)) << 16 | word(w)) : -1;
+            const int ref16 = file.reference16(word(w));
+            if (ref >= 0) {
+                line += " @" + file.entries()[size_t(ref)].name;
+                w++;
+            } else if (ref16 >= 0) {
+                line += " @" + file.entries()[size_t(ref16)].name;
+            } else {
+                line += " " + std::to_string(word(w));
+            }
+        }
+        std::printf("%s\n", line.c_str());
+    }
+}
+
+// Entries, all or those named (or numbered): name, class and records.
+int cmdScriptDump(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool scoobydoo mms-dump <file> [entry...]\n");
+        return 2;
+    }
+    ScriptFile file;
+    if (!openScripts(argv[2], file))
+        return 1;
+    std::vector<size_t> which;
+    for (int a = 3; a < argc; a++) {
+        const int byName = file.find(argv[a]);
+        const size_t i = byName >= 0 ? size_t(byName) : size_t(std::strtoul(argv[a], nullptr, 10));
+        if (i >= file.entries().size()) {
+            std::fprintf(stderr, "no entry %s\n", argv[a]);
+            return 1;
+        }
+        which.push_back(i);
+    }
+    if (which.empty())
+        for (size_t i = 0; i < file.entries().size(); i++)
+            which.push_back(i);
+    for (size_t i : which) {
+        const ScriptEntry &e = file.entries()[i];
+        std::printf("#%zu %s [%s] x%u\n", i, e.name.c_str(), file.classOf(i).name.c_str(), e.records);
+        if (!file.wholeRecords(i)) {
+            std::printf("    (%u bytes, more than its records: not read)\n", e.size);
+            continue;
+        }
+        std::vector<uint8_t> data;
+        if (Error err = file.read(i, data)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        printRecords(file, i, data);
+    }
+    return 0;
+}
+
+const Commands
+    kCommands("scoobydoo",
+              {
+                  {"mmfw-list", "<file>", "an MMFW resource file's header and entries", cmdList},
+                  {"mmfw-extract", "<file> <output folder> [entry...]",
+                   "an MMFW resource file's entries as files, all or those named (or numbered)", cmdExtract},
+                  {"mmfw-check", "<file>...", "whether MMFW resource files' checksums are right", cmdCheck},
+                  {"mms-classes", "<file>", "the script file's classes and their record sizes", cmdScriptClasses},
+                  {"mms-dump", "<file> [entry...]",
+                   "the script file's entries and their records, all or those named (or numbered)", cmdScriptDump},
+              });
 
 } // namespace
