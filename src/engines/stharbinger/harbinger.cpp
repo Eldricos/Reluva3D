@@ -28,6 +28,13 @@ Harbinger::Harbinger(Platform *system, Options options) : _system(system), _opti
 void Harbinger::initResources() {
     for (const std::string &path : _options.paths)
         _resources.addGamePath(path);
+    if (_options.content) {
+        std::vector<std::string> unmet;
+        if (Error e = _resources.mountContent(*_options.content, &unmet))
+            fatal("Cannot start Harbinger with the mod profile: %s", e.message.c_str());
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+    }
     std::string err;
     if (!_resources.loadScenes(_scenes, err))
         fatal("Cannot start Harbinger: %s", err.c_str());

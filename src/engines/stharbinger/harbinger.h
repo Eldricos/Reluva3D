@@ -18,6 +18,9 @@ const int kScreenWidth = 640;
 const int kScreenHeight = 480;
 ///@}
 
+/** The game's settings (difficulty, autosave, the last save shown), in its save folder. */
+inline constexpr const char *kSettingsFile = "dlas.ds9";
+
 /**
  * A fault in the game's data that the game can't go on from: thrown by
  * fatal(), and returned by the Engine's run() as its Error.
@@ -51,6 +54,8 @@ struct Options {
     // F10 variables, the scene in the title bar).
     bool debug = false;
     bool original = false; // none of the added conveniences: exactly as the original plays
+    // The mod profile played, frozen for the run; null for the game as it is.
+    std::shared_ptr<const ContentSession> content;
 };
 
 /**

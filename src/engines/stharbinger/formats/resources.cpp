@@ -4,6 +4,7 @@
 #include "engines/stharbinger/formats/resources.h"
 
 #include "common/bytes.h"
+#include "common/content_search.h"
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/text.h"
@@ -67,6 +68,12 @@ void Resources::addGamePath(const std::string &nativePath) {
             }
         }
     }
+}
+
+Error Resources::mountContent(const ContentSession &session, std::vector<std::string> *unmet) {
+    // Above the game's folders (0 and down), ten priorities a layer. The
+    // game has no mods of its own: every layer is a folder of files.
+    return mountContentSession(session, _search, 100, 10, openLooseContentLayer, unmet);
 }
 
 std::unique_ptr<SeekableReadStream> Resources::openFile(const std::string &name) const {

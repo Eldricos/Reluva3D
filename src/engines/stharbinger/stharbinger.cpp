@@ -13,6 +13,7 @@
 #include "common/settings.h"
 #include "common/text.h"
 #include "engines/engine.h"
+#include "engines/stharbinger/content.h"
 #include "engines/stharbinger/detection.h"
 #include "engines/stharbinger/harbinger.h"
 #include "engines/stharbinger/platform.h"
@@ -148,6 +149,9 @@ public:
         if (!text::equalsIgnoreCase(setting(_target, kStartMode), "video"))
             options.startScene = setting(_target, kStartScene);
         log::setDebugLevel(options.debug ? std::atoi(setting(_target, kDebugLevel).c_str()) : 0);
+        options.content = _target.content;
+        if (_target.content)
+            startSettingsFrom(_target.savePath, _target.gameSavePath);
 
         // The sound: the game's three kinds at the player's volumes.
         audio::Mixer mixer(_sys.audioRate());
@@ -247,6 +251,13 @@ public:
         }
         addNotes(plan, parts);
         return true;
+    }
+
+    // Mods are folders of files read over the game's: it has no mods of its
+    // own to switch between.
+    ContentSupport contentSupport() const override { return {true, false}; }
+    std::optional<ContentLayout> contentLayout(const GameTarget & /*target*/) const override {
+        return contentLayoutFor();
     }
 
     std::vector<GameOption> engineOptions() const override {

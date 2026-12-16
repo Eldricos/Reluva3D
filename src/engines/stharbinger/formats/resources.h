@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/content_session.h"
 #include "engines/stharbinger/formats/archive.h"
 #include "engines/stharbinger/formats/dialogue.h"
 #include "engines/stharbinger/formats/graphics.h"
@@ -38,6 +39,15 @@ class Resources {
 public:
     /** Adds a game directory; earlier directories take precedence. */
     void addGamePath(const std::string &nativePath);
+
+    /**
+     * Mounts a mod profile's layers above the game's folders (after
+     * addGamePath, before anything is read): each a folder of loose files
+     * by the same names, a script archive's CC.ALL among them. The
+     * profile's per-resource choices are met by the release's files too.
+     * @param unmet Where the choices left as they were are told, if given.
+     */
+    Error mountContent(const ContentSession &session, std::vector<std::string> *unmet = nullptr);
 
     /** Every file of the game directories, by the names above. */
     const SearchSet &getSearchSet() const { return _search; }

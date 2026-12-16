@@ -149,6 +149,15 @@ its script.
 | Space | stop animation and sound |
 | Esc, Q | back to `reluva-viewer`'s list |
 
+### Mods
+
+Mods play through a mod profile, their files read over the game's
+([content system, P7.6](../../common/content-system.md)), named as in
+the CDs' `DS9` folder (`SOUND/NAME.RAW`, `ART/B/R/BRDG0000.CMP`). A
+mod's script archive (`CC.ALL` with its `CC.LST`) replaces the game's
+whole. A profile keeps its own saves and settings, its first start
+taking the game's `dlas.ds9`.
+
 ### Saved games
 
 In the game's own folder of Reluva's
@@ -181,6 +190,7 @@ own settings.
 |---|---|
 | `stharbinger.cpp` | The `MetaEngine` (detection, importing both CDs, the settings) and the `Engine` |
 | `detection.*` | The game's parts in a folder: CDs, an install |
+| `content.*` | Mod profiles: where a mod's files go, the settings a profile starts with |
 | `harbinger.*` | The game's data and options, and running the game |
 | `platform.*` | The game's side of Reluva's `System`: its 8-bit screen, the player's input as the game takes it, the time, the mixer, its save folder |
 | `formats/` | The game's files: archives and the search path over the discs, scripts, name lists, backgrounds, animations, sound, dialogues, fonts |

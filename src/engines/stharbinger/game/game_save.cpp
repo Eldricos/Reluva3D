@@ -27,7 +27,6 @@ const int kSlots = 300; // animation, hotspot, timer and dialogue slots
 const int kNumGlobals = 3000;
 const uint16_t kNone16 = 0xFFFF;
 const uint32_t kNone32 = 0xFFFF;
-const char *const kSettingsFile = "dlas.ds9";
 
 // Reads the little-endian fields of a save, failing softly at the end.
 struct SaveReader {

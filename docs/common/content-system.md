@@ -2936,7 +2936,7 @@ So P7.6's parts:
 | Part | What | State |
 |---|---|---|
 | P7.6a | Generations: mods over its files and its archives' members, choices met by the release, the layout, the settings a profile starts with | done |
-| P7.6b | Harbinger: mods over its files, choices, the layout | to do |
+| P7.6b | Harbinger: mods over its files, choices, the layout, the settings a profile starts with | done |
 | P7.6c | Scripts for both | to do |
 | P7.6d | The releases' files for captured mods, and a content check held with the real games | to do |
 
@@ -2967,6 +2967,31 @@ P7.6a, in `src/engines/stgenerations/`:
   mods; an empty profile the same as none; the layout; the settings).
   Each check was shown to fail with the code it guards broken. Not
   done: a run of the real game with a profile (P7.6d).
+
+P7.6b, in `src/engines/stharbinger/`:
+
+- **Mods over its files** (`Resources::mountContent`,
+  `formats/resources.cpp`): the session's layers above the game's
+  folders, each a folder of loose files named as in the CDs' `DS9`
+  (`SOUND/BEEP.RAW`), mounted before anything is read. The script
+  archives are opened from the same set (`CC.ALL` and `CC.LST`), so a
+  mod's replaces the one inside `SSE.ALL` whole. A choice of the
+  release's file is met by it; one the release hasn't got is told in
+  the log.
+- **The layout** (`contentLayoutFor`, `content.cpp`): DS9's folders
+  (`ANIMS`, `ART`, `DIALOGUE`, `SOUND` and the rest), and at the top
+  the script archives (`*.ALL`, `*.LST`, `*.CAT`) and the linker's
+  tables (`DS9.LCC`, `DS9.LVM`, `DS9.LDM`).
+- **Settings**: a profile's first start takes the game's `dlas.ds9`
+  (`startSettingsFrom`), then keeps its own; no native mods, as
+  Generations.
+- Tests: `stharbinger.unit.content` (reads with and without a
+  profile, the later mod winning, a mod's `CC.ALL`; choices met and
+  told; native mods; an empty profile the same as none; the layout;
+  the settings). Each check was shown to fail with the code it guards
+  broken. Not done: the engine's passing of the profile to its
+  resources is not tested apart from a run, nor the real game with a
+  profile (P7.6d).
 
 ### Later phases
 
