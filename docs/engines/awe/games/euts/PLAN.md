@@ -270,3 +270,4 @@ did.
 | 12 December 2026 | Orient Express's behaviour stays as it is, And Then There Were None's too | Every phase runs `awe.engine` and both games' game-files steps |
 | 12 December 2026 | `euts.exe` is read afresh, with Orient Express's pages as the guide | It's a later build: no address carries over, but most of its functions should be Orient Express's, so they're found and compared rather than worked out anew |
 | 12 December 2026 | The installed game is what Reluva reads | As for the other two: setup installs it, or the import takes it out of the CDs |
+| 16 December 2026 | Act 6's Finger of Suspicion reads `act6.txt`'s conditions as written, not with the stray characters the game keeps on them | The game's board then never changes in act 6 and never deals Linda; listed as a bug fixed ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
