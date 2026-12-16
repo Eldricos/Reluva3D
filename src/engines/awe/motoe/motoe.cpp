@@ -42,6 +42,7 @@ const GameInfo &game() {
         .flow = {},        // and its acts and scenes
         .options = {},     // and its options screen
         .yesNo = {},       // and its yes/no popup
+        .developer = {},   // and its developers' mode
         .inventory = {},   // and its items
         .safe = {},        // its safe
         .exe = "motoe.exe",

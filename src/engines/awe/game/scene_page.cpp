@@ -771,7 +771,9 @@ void ScenePage::newGame() {
     _state.action = std::move(action);
     _state.canTalk = std::move(canTalk);
     _state.onTest = std::move(onTest);
-    _state.values["master"] = 1; // the debug switch, off ([0x48b084] = 1)
+    // The developers' switch: off ([0x48b084] = 1) until their code is
+    // typed, and then on for good, new games too.
+    _state.values["master"] = _developer.on ? 0 : 1;
     if (_ctx.game && _ctx.game->saves.last)
         _state.values["lastgame"] =
             std::filesystem::exists(savesFolder() / (std::string(_ctx.game->saves.last) + saveExtension()));
@@ -1737,6 +1739,8 @@ void ScenePage::draw() {
         drawPuzzleBox();
     if (_messageTime > 0 && !_yesNo && !_load.screen && !_movie)
         drawMessage();
+    if (_developer.on && _ctx.fonts && !_load.screen && !_movie)
+        drawDeveloper();
     if (_yesNo && _ctx.fonts)
         drawYesNo();
     if (_actLoad.phase) {
@@ -1845,9 +1849,23 @@ void ScenePage::update(uint64_t nowMs) {
     if ((_caretTime -= dt) <= 0) {
         _caretTime = 0.33f;
         _caretOn = !_caretOn;
-        if (_slots && _slots->save)
+        if ((_slots && _slots->save) || (_yesNo && _yesNo->kind == 3))
             redraw = true;
     }
+    // The frame rate, counted over each second (0x414e63).
+    if (nowMs - _developer.since >= 1000) {
+        if (_developer.since) {
+            char rate[32];
+            std::snprintf(rate, sizeof rate, "%.02f fps",
+                          double(_developer.frames) * 1000 / double(nowMs - _developer.since));
+            _developer.rate = rate;
+        }
+        _developer.since = nowMs;
+        _developer.frames = 0;
+    }
+    const Developer &d = _developer;
+    if (d.fps || d.numbers || d.texts || d.conditions || d.animations)
+        redraw = true;
     if (puzzleActive())
         puzzleUpdate(dt);
     if (_charactersDue && nowMs >= _charactersAt + 400) {
@@ -4013,10 +4031,8 @@ void ScenePage::handleEvent(const Event &event) {
                 playSound(yesNoLayout().click);
                 return answer(at == 0);
             }
-        } else if (ev.type == EventType::kKeyDown && (ev.key == key::kReturn || ev.key == key::kEscape)) {
-            if (ev.key == key::kReturn && yesNoLayout().enterClicks)
-                playSound(yesNoLayout().click);
-            answer(ev.key == key::kReturn);
+        } else if (ev.type == EventType::kKeyDown && !ev.repeat) {
+            yesNoKey(ev.key);
         }
         return;
     }

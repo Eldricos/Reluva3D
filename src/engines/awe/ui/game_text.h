@@ -58,6 +58,8 @@ public:
     Color colour(std::string_view use, Color fallback = {255, 255, 255}) const;
     /** A colour by its place in the list (the game's colour numbers). */
     Color colourAt(size_t index, Color fallback = {255, 255, 255}) const;
+    /** That colour's alpha (its A column; 255 if there's none). */
+    uint8_t alphaAt(size_t index) const { return index < _alphas.size() ? _alphas[index] : 255; }
     /** Every style, in the file's order. */
     const std::vector<TextStyle> &styles() const { return _styles; }
 
@@ -73,6 +75,7 @@ private:
     std::map<std::string, std::unique_ptr<ttf::Font>> _fonts; // by file name
     std::vector<TextStyle> _styles;
     std::vector<std::pair<std::string, Color>> _colours;
+    std::vector<uint8_t> _alphas; // the colours'
     Color _shadow{0, 0, 0};
 };
 

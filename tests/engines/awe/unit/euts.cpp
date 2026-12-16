@@ -285,6 +285,10 @@ void testActs() {
     for (int i = 0; i < 3; i++)
         main.update(0.01f);
     CHECK(story.conditionsLeft() == 2 && !state.tags.count("acthintcount"));
+    // The developers' list of them: each clause and whether it holds.
+    const auto clauses = story.conditions();
+    CHECK(clauses.size() == 3 && clauses[0].second && clauses[1].first == "tag b" && !clauses[1].second &&
+          !clauses[2].second);
     host.started.clear();
     main.run("tag b, tag c");
     for (int i = 0; i < 4; i++)

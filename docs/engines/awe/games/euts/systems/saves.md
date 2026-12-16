@@ -88,8 +88,8 @@ the settings to the registry ([menus.md](menus.md)).
 
 **Keys in the game** (`0x419669`), only outside the menus: P opens the
 in-game menu, S the save screen and L the load screen, but not with Ctrl
-held (`0x4196ae`), where Ctrl and S, T, A or C flip four switches of the
-game's own, not followed here (`0x41948a`). I opens the inventory, F2 saves to `quick.ac3` and
+held (`0x4196ae`), where Ctrl and S, T, A or C flip the developers'
+lists ([developers.md](developers.md)). I opens the inventory, F2 saves to `quick.ac3` and
 F3 loads it (`0x4197f0`), Ctrl or not. Escape opens the in-game menu
 before the Ctrl test (`0x4195a7`). Orient Express has no Ctrl test before
 its P, S and L (`motoe.exe` `0x4167e1`).

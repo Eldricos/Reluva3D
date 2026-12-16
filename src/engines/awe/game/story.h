@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The game's acts (motoe.exe's game object, 0x422580..0x423070): the
@@ -139,6 +140,11 @@ public:
      * don't hold yet (euts.exe 0x4251f0); -1 if it has none.
      */
     int conditionsLeft() const;
+    /**
+     * The act's Completion Conditions as conditionsLeft() takes them: each
+     * clause, its leading spaces off, and whether it holds now.
+     */
+    std::vector<std::pair<std::string, bool>> conditions() const;
 
 private:
     void runnerEmpty();

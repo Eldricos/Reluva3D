@@ -113,6 +113,13 @@ them (the handlers are read; each one's addresses are on its page):
   `web`; logged and over at once
   ([systems/script.md](systems/script.md#verbs-nothing-uses)).
 
+### The developers' mode
+
+Its lists are in the order of the values' names, where the game's are in
+the order they were first set; and what the code's answer calls besides
+the switch (`0x436280`) isn't followed
+([systems/developers.md](systems/developers.md)).
+
 ### Only one release checked
 
 Everything was worked out and checked on the English 1.0 install, the
@@ -139,7 +146,8 @@ None of these changes what the game does.
   Murder on the Orient Express"), then the frames shown in the last
   second.
 - **Screenshots.** F12 saves the screen as a TGA, under `screenshots/` in
-  the game's save folder.
+  the game's save folder; Shift+F12 in a game, where F12 opens the
+  developers' code box ([systems/developers.md](systems/developers.md)).
 - **Frame time.** `RELUVA_PERF=1` writes where a frame's time goes, every
   three seconds ([README.md](README.md#frame-time)).
 - **Tools.** `reluva-tool`'s `awe` commands read, check and dump the

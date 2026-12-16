@@ -66,6 +66,7 @@ disc...* for each of the other two.
 | [systems/footprints.md](systems/footprints.md) | Footprints: Orient Express's, left unused; the tracks at Smuggler's End |
 | [systems/saves.md](systems/saves.md) | Saved games, the save and load screens |
 | [systems/menus.md](systems/menus.md) | The main and in-game menus, the options screen, the settings |
+| [systems/developers.md](systems/developers.md) | The developers' mode: the code's box, the frame rate, the lists |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

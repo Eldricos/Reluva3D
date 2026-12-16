@@ -234,31 +234,35 @@ void Story::runnerEmpty() {
 }
 
 int Story::conditionsLeft() const {
-    if (!_row)
+    const auto all = conditions();
+    if (all.empty())
         return -1;
+    int left = 0;
+    for (const auto &c : all)
+        left += !c.second;
+    return left;
+}
+
+std::vector<std::pair<std::string, bool>> Story::conditions() const {
+    std::vector<std::pair<std::string, bool>> out;
+    if (!_row)
+        return out;
     // The three cells that aren't "0" joined by ", ", then each clause
     // between commas, its leading spaces off, tested alone (0x4251f0).
     std::string all;
     for (const std::string *c : {&_row->completion, &_row->completion2, &_row->completion3})
         if (given(*c))
             all += (all.empty() ? "" : ", ") + *c;
-    if (all.empty())
-        return -1;
-    int count = 0;
-    int held = 0;
     size_t from = 0;
-    while (from <= all.size()) {
+    while (!all.empty() && from <= all.size()) {
         const size_t comma = std::min(all.find(',', from), all.size());
         std::string clause = all.substr(from, comma - from);
-        clause.erase(0, clause.find_first_not_of(' ') == std::string::npos ? clause.size()
-                                                                           : clause.find_first_not_of(' '));
-        if (!clause.empty()) {
-            count++;
-            held += testCondition(clause, _state);
-        }
+        clause.erase(0, std::min(clause.find_first_not_of(' '), clause.size()));
+        if (!clause.empty())
+            out.emplace_back(clause, testCondition(clause, _state));
         from = comma + 1;
     }
-    return count - held;
+    return out;
 }
 
 // The fewest left so far: each time it falls, "acthintcount" (how many

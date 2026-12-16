@@ -86,6 +86,8 @@ public:
     virtual bool uses3D() const { return false; }
     /** Whether Escape is the page's now (a movie skipped), not the way out. */
     virtual bool wantsEscape() const { return false; }
+    /** Whether F12 is the page's now (a game's own key), screenshots then on Shift+F12. */
+    virtual bool wantsF12() const { return false; }
     /** Whether the page asks to go back to the launcher (the game's quit). */
     virtual bool quitRequested() const { return false; }
     /** Saves the next frame shown, as a TGA file (the window title says where). */
@@ -160,7 +162,7 @@ using MakePages = std::function<std::vector<std::unique_ptr<Page>>(ViewerContext
  * (at the launcher's volume), until the player leaves (Escape no page takes,
  * or back to the launcher) or a page quits. The first page with something
  * to show starts; Tab moves on when there are several. F12 saves a
- * screenshot in the save folder.
+ * screenshot in the save folder (Shift+F12 where the page takes F12).
  * @param nothing What none of the pages found ("scenes"), for the error.
  */
 Error runPages(System &sys, const GameTarget &target, const MakePages &make, const std::string &nothing);

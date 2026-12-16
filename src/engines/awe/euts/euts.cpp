@@ -117,6 +117,8 @@ const GameInfo &game() {
                     .tick = "check.jpg",
                     .freezeB68 = true},
         .yesNo = {},
+        // Its developers' mode, the lists one at a time (0x417be0).
+        .developer = {.code = "semagewa", .build = "9.24.07 - Beta 5 Build", .fpsCentred = false, .oneList = true},
         // No passports or fingerprint cards; its four windows.
         // The item in hand's picture 31 in (0x4184c7).
         .inventory = {.cards = false, .cursorAt = {31, 31}, .itemColumns = {5, 3, 6}, .windows = true},

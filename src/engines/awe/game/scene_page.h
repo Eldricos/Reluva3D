@@ -96,6 +96,7 @@ public:
     void update(uint64_t nowMs) override;
     bool uses3D() const override { return _renderer != nullptr && _drawing; }
     bool wantsEscape() const override { return _movie != nullptr || _playing; }
+    bool wantsF12() const override { return _playing && _ctx.game && _ctx.game->developer.code; }
     bool quitRequested() const override { return _quit; }
 
     // For tools (reluva-tool awe game-run; scene_autoplay.cpp).
@@ -727,11 +728,13 @@ private:
     void slotKey(uint32_t key);
     void drawSlots();
     // The yes/no popup (0x432930): its question, its kind (what a yes
-    // does: 0 quit the program, 1 quit the game, 2 overwrite a save), Yes's
-    // and No's places as last drawn, and which the mouse is over.
+    // does: 0 quit the program, 1 quit the game, 2 overwrite a save, 3
+    // the developers' code typed, with OK and Cancel), Yes's and No's
+    // places as last drawn, and which the mouse is over.
     struct YesNo {
         std::string text;
         int kind = 0;
+        std::string typed; // the code, as typed (upper case)
         int x[2] = {};
         int w[2] = {};
         int h[2] = {};
@@ -740,7 +743,26 @@ private:
     };
     std::unique_ptr<YesNo> _yesNo;
     void answer(bool yes);
+    void yesNoKey(uint32_t key);
     void drawYesNo();
+    // The developers' mode (GameInfo::developer): on once its code is
+    // typed, for as long as the program runs ([0x48b084]); F's frame rate
+    // and Ctrl's lists (the game object's +0x19c, +0x150 on; euts.exe's
+    // +0x1ac, +0x15c on).
+    struct Developer {
+        bool on = false;
+        bool fps = false;
+        bool numbers = false;
+        bool texts = false;
+        bool conditions = false;
+        bool animations = false;
+        std::string rate = "0.00 fps"; // frames a second, measured each second
+        int frames = 0;
+        uint64_t since = 0;
+    };
+    Developer _developer;
+    bool developerKey(uint32_t key, bool ctrl);
+    void drawDeveloper();
     YesNoLayout yesNoLayout() const;
     int yesNoAt(int x, int y) const; // 0 Yes, 1 No, -1 neither (0x4330c0)
     std::string interfaceText(const std::string &tag);

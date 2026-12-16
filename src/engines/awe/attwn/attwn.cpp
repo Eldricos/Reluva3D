@@ -213,8 +213,10 @@ const GameInfo &game() {
                   .noStart = 430,
                   .over = "mouseover1",
                   .click = "click4",
-                  .enterClicks = true,
+                  .initials = false,
                   .toMenu = "fade out, reset, scene mainmenu01"},
+        // No developers' mode: ac.exe has no code to type.
+        .developer = {.code = nullptr},
         // Its items: no passports or cards; pictures in Inventory\<item>;
         // the characters' table, the line for nothing, the take's sound
         // (0x418bf6, 0x4194f0, 0x419380, 0x40d56e); its states 1 just

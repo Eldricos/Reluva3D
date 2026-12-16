@@ -205,8 +205,8 @@ under a software GPU, so the present isn't a real card's), the 2D takes
   `ac.ico` (its "Txt Files") beside them, 7,875 files, 1.3 GB.
   `reluva-tool import <first CD> <folder> -patch <second CD>` does the same.
 - **The game.** `reluva` starts it at its logos and main menu, as the
-  original does. Escape is the game's (its menu, or a movie skipped); F12
-  saves a screenshot. The window's title is the game's name, then the
+  original does. Escape is the game's (its menu, or a movie skipped), and
+  so is F12 (the developers' code box); Shift+F12 saves a screenshot. The window's title is the game's name, then the
   frames shown in the last second.
 - **The data viewer** is `reluva-viewer` (the game's entry from its list,
   `reluva-viewer <entry>`, or `reluva-viewer <game folder>`): the Scenes page, where the scenes'
@@ -233,7 +233,7 @@ into `reluva-viewer` and `reluva-tool` only, not `reluva`.
 |---|---|
 | This page | Where it stands, how to use it |
 | [formats/](formats/) | The game's files: [scenes (`.ac2`)](formats/ac2.md), [text files and script commands](formats/text.md); Granny 2 is the engine's ([gr2.md](../../formats/gr2.md)) |
-| [systems/](systems/) | How the game behaves: [acts and scenes](systems/acts.md), [the script runner](systems/script.md), [dialogue](systems/dialogue.md), [characters](systems/characters.md), [lighting](systems/lighting.md), [shadows](systems/shadows.md), [the interface](systems/interface.md), [puzzles](systems/puzzles.md), [options](systems/options.md), [saved games](systems/saves.md), [movies and video loops](systems/movies.md) |
+| [systems/](systems/) | How the game behaves: [acts and scenes](systems/acts.md), [the script runner](systems/script.md), [dialogue](systems/dialogue.md), [characters](systems/characters.md), [lighting](systems/lighting.md), [shadows](systems/shadows.md), [the interface](systems/interface.md), [puzzles](systems/puzzles.md), [options](systems/options.md), [saved games](systems/saves.md), [movies and video loops](systems/movies.md), [the developers' mode](systems/developers.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What's read from the code or inferred but not seen running |
 | [TESTING.md](TESTING.md) | The automated checks, and a playthrough by hand |

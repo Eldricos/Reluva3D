@@ -373,15 +373,46 @@ struct YesNoLayout {
     /** 0xAARRGGBB: the words and the one the mouse is over; zeros: fonts.txt's. */
     uint32_t plain = 0;
     uint32_t lit = 0;
-    int questionFoot = 364;          ///< the question's foot, centred across
-    int row = 394;                   ///< Yes's and No's top, and their boxes' for clicks
-    int yesEnd = 482;                ///< with m the wider word, Yes centred in m pixels ending here...
-    int noStart = 542;               ///< ... and No in m pixels from here
+    int questionFoot = 364; ///< the question's foot, centred across
+    int row = 394;          ///< Yes's and No's top, and their boxes' for clicks
+    int yesEnd = 482;       ///< with m the wider word, Yes centred in m pixels ending here...
+    int noStart = 542;      ///< ... and No in m pixels from here
+    /**
+     * The developers' code box (euts.exe 0x434780): OK and Cancel's row,
+     * OK centred in m ending here and Cancel in m from here; their clicks
+     * are still taken at Yes's and No's places, on this row (0x434ae0).
+     */
+    int codeRow = 404;
+    int okEnd = 492;
+    int cancelStart = 532;
     const char *over = "mouseover2"; ///< the sound as the mouse comes onto a word
     const char *click = "select2";   ///< and as one is clicked
-    bool enterClicks = false;        ///< whether Enter (a yes) plays the click too
+    /** Yes's and No's first letters answer too, as Enter and Escape (motoe.exe 0x4327c3, 0x4327e9). */
+    bool initials = true;
     /** The script a yes to leaving the game runs. */
     const char *toMenu = "fade out, reset, scene menu.main_01, fade in";
+};
+
+/**
+ * The developers' mode a game keeps in its release: off ([0x48b084] = 1)
+ * until its code is typed in the box F12 opens in the game (motoe.exe
+ * 0x4166ef, 0x432d0b; euts.exe 0x4195c2, 0x434725), then on until the
+ * program ends. With it on, F shows the frame rate, Ctrl and a letter
+ * lists the story's values, a digit or a letter on the main menu picks
+ * the act Play starts, and `master` no longer holds. Orient Express's
+ * are the defaults (motoe.exe 0x414e40, 0x41651f, 0x416607).
+ */
+struct DeveloperMode {
+    const char *code = "semagewa";        ///< typed in any case; null: no box and no mode
+    const char *build = "11.05.06 Build"; ///< shown across the top while the frame rate isn't
+    /** The frame rate centred across the top; false: at (5, 5), and only while no list is shown. */
+    bool fpsCentred = true;
+    /**
+     * Ctrl and S, T, A or C: one list at a time, each key clearing the
+     * others, C the act's conditions (euts.exe 0x41948a); false: S, T and
+     * A each on or off alone.
+     */
+    bool oneList = false;
 };
 
 /**
@@ -548,6 +579,7 @@ struct GameInfo {
     GameFlow flow;                 ///< how it starts, its acts and scenes
     OptionsLayout options;         ///< its options screen
     YesNoLayout yesNo;             ///< its yes/no popup
+    DeveloperMode developer;       ///< its developers' mode
     InventoryRules inventory;      ///< its items
     SafeRules safe;                ///< its safe's puzzle screen
     /**

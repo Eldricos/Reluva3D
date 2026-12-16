@@ -46,6 +46,7 @@ reluva_add_engine(awe
         game/scene_outdoors.cpp
         game/scene_page.cpp
         game/scene_saves.cpp
+        game/scene_developer.cpp
         game/script.cpp
         game/story.cpp
         game/walk_grid.cpp

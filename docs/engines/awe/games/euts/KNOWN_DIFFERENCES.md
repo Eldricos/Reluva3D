@@ -32,8 +32,14 @@ None yet.
 
 ## Not yet as the original
 
-None known.
+- **The developers' lists** are in the order of the values' names, where
+  the game's are in the order they were first set; and what the code's
+  answer calls besides the switch (`0x437370`) isn't followed
+  ([systems/developers.md](systems/developers.md)).
 
 ## Additions outside the game
 
-None yet.
+- **Screenshots.** Shift+F12 in a game saves the screen as a TGA, under
+  `screenshots/` in the game's save folder (F12 elsewhere): F12 is the
+  game's, for the developers' code box
+  ([systems/developers.md](systems/developers.md)).

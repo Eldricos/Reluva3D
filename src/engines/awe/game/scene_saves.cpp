@@ -367,6 +367,8 @@ bool ScenePage::gameKey(uint32_t key, bool ctrl) {
         draw();
         return true;
     }
+    if (developerKey(key, ctrl))
+        return true;
     bool escaped = false;
     if (key == key::kEscape) {
         if (atMainMenu()) {
@@ -665,7 +667,9 @@ YesNoLayout ScenePage::yesNoLayout() const {
 void ScenePage::drawYesNo() {
     // interface\mainmenuwin.tga centred on the screen; the question
     // centred across above Yes and No, which are in the highlighted colour
-    // when the mouse is over them; where, the game's (YesNoLayout).
+    // when the mouse is over them; where, the game's (YesNoLayout). The
+    // code's box has OK and Cancel lower, and between them and the
+    // question what's typed, centred, the caret blinking after it.
     const image::Image &box = picture("interface/mainmenuwin.tga");
     if (box.w)
         image::blitOver(_ctx.screen, box, (frameW() - box.w) / 2, (frameH() - box.h) / 2);
@@ -679,36 +683,94 @@ void ScenePage::drawYesNo() {
     const int lineH = style->font->lineHeight(style->pixels);
     const int qw = style->width(_yesNo->text);
     _ctx.fonts->draw(_ctx.screen, *style, (frameW() - qw) / 2, l.questionFoot - lineH, _yesNo->text, plain);
-    const std::string words[2] = {interfaceText("yes"), interfaceText("no")};
+    const bool code = _yesNo->kind == 3;
+    if (code) {
+        const int y = (frameH() - lineH) / 2;
+        const int tw = style->width(_yesNo->typed);
+        if (!_yesNo->typed.empty())
+            _ctx.fonts->draw(_ctx.screen, *style, (frameW() - tw) / 2, y, _yesNo->typed, plain);
+        const image::Image &caret = picture("elements/interface/menus/cutouts/caret.tga");
+        if (_caretOn && caret.w)
+            image::blitOver(_ctx.screen, caret,
+                            _yesNo->typed.empty() ? frameW() / 2 - caret.w / 2 : (frameW() - tw) / 2 + tw, y);
+    }
+    const std::string words[2] = {interfaceText(code ? "ok" : "yes"), interfaceText(code ? "cancel" : "no")};
     for (int i = 0; i < 2; i++)
         _yesNo->w[i] = style->width(words[i]), _yesNo->h[i] = lineH;
     const int m = std::max(_yesNo->w[0], _yesNo->w[1]);
     _yesNo->x[0] = (m - _yesNo->w[0]) / 2 - m + l.yesEnd;
     _yesNo->x[1] = (m - _yesNo->w[1]) / 2 + l.noStart;
     _yesNo->drawn = true;
+    const int x[2] = {code ? (m - _yesNo->w[0]) / 2 - m + l.okEnd : _yesNo->x[0],
+                      code ? (m - _yesNo->w[1]) / 2 + l.cancelStart : _yesNo->x[1]};
     for (int i = 0; i < 2; i++)
-        _ctx.fonts->draw(_ctx.screen, *style, _yesNo->x[i], l.row, words[i], _yesNo->highlighted == i ? lit : plain);
+        _ctx.fonts->draw(_ctx.screen, *style, x[i], code ? l.codeRow : l.row, words[i],
+                         _yesNo->highlighted == i ? lit : plain);
 }
 
 int ScenePage::yesNoAt(int x, int y) const {
     // Each word's own box, edges included, from the row's top.
     if (!_yesNo || !_yesNo->drawn)
         return -1;
-    const int row = yesNoLayout().row;
+    const int row = _yesNo->kind == 3 ? yesNoLayout().codeRow : yesNoLayout().row;
     for (int i = 0; i < 2; i++)
         if (x >= _yesNo->x[i] && x <= _yesNo->x[i] + _yesNo->w[i] && y >= row && y <= row + _yesNo->h[i])
             return i;
     return -1;
 }
 
+void ScenePage::yesNoKey(uint32_t key) {
+    // Escape, or No's first letter, puts the box away; Enter, or Yes's,
+    // answers it with the click. The code's box takes letters, digits and
+    // spaces, up to 31 and 225 pixels, and Backspace and Delete take the
+    // last off (motoe.exe 0x432790, euts.exe 0x4341b0).
+    const YesNoLayout l = yesNoLayout();
+    const bool code = _yesNo->kind == 3;
+    const auto initial = [&](const char *tag) {
+        const std::string w = interfaceText(tag);
+        return l.initials && !code && !w.empty() && key < 128 &&
+               std::tolower(int(key)) == std::tolower(static_cast<unsigned char>(w[0]));
+    };
+    if (key == key::kEscape || initial("no"))
+        return answer(false);
+    if (key == key::kReturn || initial("yes")) {
+        playSound(l.click);
+        return answer(true);
+    }
+    if (!code)
+        return;
+    std::string &typed = _yesNo->typed;
+    if (key == key::kBackspace || key == key::kDelete) {
+        if (!typed.empty())
+            typed.pop_back();
+    } else if (typed.size() < 31 && key < 128 && (std::isalnum(int(key)) || key == key::kSpace)) {
+        // Typed as the key's code: capitals.
+        typed += char(std::toupper(int(key)));
+        const TextStyle *style = _ctx.fonts ? _ctx.fonts->style(l.font) : nullptr;
+        if (style && style->width(typed) > 225)
+            typed.pop_back();
+    }
+    draw();
+}
+
 void ScenePage::answer(bool yes) {
     // 0 quits the program, 1 the game (the game's script), 2 overwrites the
-    // save (motoe.exe 0x432cb1, ac.exe 0x42a910).
+    // save, 3 checks the code (motoe.exe 0x432cb1, ac.exe 0x42a910).
     const int kind = _yesNo->kind;
+    const std::string typed = _yesNo->typed;
     _yesNo.reset();
     draw();
     if (!yes)
         return;
+    if (kind == 3) {
+        // The developers' code, in any case (euts.exe 0x434725).
+        const char *code = _ctx.game ? _ctx.game->developer.code : nullptr;
+        if (code && fs::toLower(typed) == code) {
+            _developer.on = true;
+            _state.values["master"] = 0;
+        }
+        return;
+    }
     _runner->clear();
     if (kind == 0)
         _runner->run("fade out, quit");

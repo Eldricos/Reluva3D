@@ -160,8 +160,9 @@ it), not the dialogue box:
   With m the wider of the two, Yes is centred in m pixels ending at
   x = 482, No in m pixels starting at x = 542.
 - Each is clicked within its own box, edges included. The mouse coming
-  onto one plays `mouseover2.wav`; a click plays `select2.wav`. Enter and
-  Escape answer yes and no.
+  onto one plays `mouseover2.wav`; a click plays `select2.wav`. Enter, or
+  the first letter of `yes` (Y), plays `select2.wav` too and answers yes;
+  Escape, or the first letter of `no` (N), answers no (`0x432790`).
 
 The value says what yes does (`0x432cb1`): 0 quits, 1 goes back to the
 main menu, 2 overwrites the save.

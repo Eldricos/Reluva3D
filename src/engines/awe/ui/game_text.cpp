@@ -139,8 +139,8 @@ Error GameFonts::load(const Archive &files, const std::vector<GameFont> &fixed) 
         if (end && *end == 0 && !row[0].empty()) {
             const Color c{uint8_t(std::atoi(row[1].c_str())), uint8_t(std::atoi(row[2].c_str())),
                           uint8_t(std::atoi(row[3].c_str()))};
-            (void)first; // alpha
             _colours.emplace_back(fs::toLower(row[4]), c);
+            _alphas.push_back(uint8_t(std::clamp<long>(first, 0, 255)));
             if (fs::toLower(row[4]) == "text shadow")
                 _shadow = c;
             continue;
