@@ -11,6 +11,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdio>
+#include <ctime>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -213,6 +214,18 @@ public:
     std::function<void(const std::string &text)> output;
     // Milliseconds for timeGetTime and GetTickCount (default: since start).
     std::function<uint32_t()> milliseconds;
+    /**
+     * The date and time the program is told, in seconds since 1970 (UTC).
+     * Unset, the host's clock and time zone; set, this, in UTC, so that a
+     * run on a fixed clock goes the same on any day and anywhere.
+     */
+    std::function<int64_t()> wallClock;
+    /** The date and time the program is told now (wallClock), in seconds since 1970 (UTC). */
+    int64_t timeNow() const;
+    /** The program's local time less UTC, in seconds. */
+    int64_t zoneOffset() const;
+    /** A time in seconds since 1970 as the program's local date and time. */
+    std::tm localTime(int64_t seconds) const;
     /**
      * The milliseconds the main thread has asked to Sleep, in all. It
      * doesn't wait (the other threads run meanwhile, and it goes on), so a

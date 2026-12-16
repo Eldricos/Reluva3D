@@ -71,9 +71,12 @@ C++ library have pages of their own ([directx.md](directx.md),
   II-class processor, 256 MB), the performance counter (microseconds),
   `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
   English (United States) pictures, and `GetProfileStringA`: WIN.INI
-  holds nothing, so each key reads as its default. The time and the time zone are the
-  host's (`GetLocalTime`, `GetSystemTime`, `GetTimeZoneInformation`,
-  `FileTimeToLocalFileTime`, `FileTimeToSystemTime`). No console can be
+  holds nothing, so each key reads as its default. The date, the time and the time zone
+  are the host's (`GetLocalTime`, `GetSystemTime`,
+  `GetTimeZoneInformation`, `FileTimeToLocalFileTime`,
+  `FileTimeToSystemTime`, and the C runtime's `time` and `localtime`),
+  or with `wallClock` set its date and time, in UTC, so that a run on a
+  fixed clock repeats whatever the day. No console can be
   made; what's written to one goes to `output`. The environment stays
   empty: `SetEnvironmentVariableA` is accepted, not kept. There's one thread, so critical
   sections do nothing, `Sleep` returns at once and a wait on an event finds

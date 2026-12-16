@@ -206,6 +206,33 @@ static void testThreads() {
     CHECK(!cpu.call(main, {}, r) && cpu.read32(counter) == 3 && !process.inThread());
 }
 
+// The date and time a program is told, when the host gives it
+// (Win32Process::wallClock): the same through KERNEL32 and the C runtime,
+// and in UTC.
+static void testWallClock() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::addMsvcrt(process);
+    process.wallClock = [] { return int64_t(959860800 + 3723); }; // 13:02:03 on 1 June 2000, UTC
+    auto call = [&](const char *dll, const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.provided(dll, name), args, r));
+        return r;
+    };
+    const uint32_t mem = process.memory().alloc(256);
+    for (const char *name : {"GetLocalTime", "GetSystemTime"}) {
+        call("KERNEL32.dll", name, {mem});
+        // Year, month, day of the week (a Thursday), day, hour, minute, second.
+        const uint16_t expected[] = {2000, 6, 4, 1, 13, 2, 3};
+        for (uint32_t i = 0; i < 7; ++i)
+            CHECK(cpu.read16(mem + i * 2) == expected[i]);
+    }
+    CHECK(call("KERNEL32.dll", "GetTimeZoneInformation", {mem}) == 0 && cpu.read32(mem) == 0);
+    CHECK(call("MSVCRT.dll", "time", {mem}) == 959864523u && cpu.read32(mem) == 959864523u);
+    const uint32_t tm = call("MSVCRT.dll", "localtime", {mem});
+    CHECK(tm && cpu.read32(tm) == 3 && cpu.read32(tm + 8) == 13 && cpu.read32(tm + 20) == 100);
+}
+
 // MSVCRT's stand-ins and KERNEL32's files, called as the program would.
 static void testMsvcrtAndFiles(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp / "Game");
@@ -4129,6 +4156,7 @@ static const test::Suite
                {"directsound notifications", [](const std::filesystem::path &) { testDirectSoundNotify(); }},
                {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
+               {"wall clock", [](const std::filesystem::path &) { testWallClock(); }},
                {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
                {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
                {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
