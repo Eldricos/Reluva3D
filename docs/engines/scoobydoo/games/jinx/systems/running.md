@@ -399,8 +399,16 @@ from there *(confirmed)*:
   toolbar, gets the second clue, a UFO model, and makes him the second
   suspect. Then a sarcophagus moves aside on a staircase, and Helmut is
   gone.
-- **Saves** made in the market, the corridor and the King's Chamber
-  each come back where they were made. Byte 123 was 21, 16 and 20 in
+- **The staircase** (clicked where the sarcophagus stood) is a secret
+  passage: "We should check out this gloomy secret passage." A chase
+  follows ("Zoinks! Look out!"), and Daphne is found again. On the way Scooby
+  picks up a medallion, "half of a scarab", which goes into the toolbar
+  (`scarabLeftHalf`, by the script's names). The scene then waits with
+  a hand pointing left everywhere; a click goes on, a run down a slide
+  with "No brakes!", and the whole gang together again in the corridor:
+  "we didn't so much find her as... we bumped into each other!"
+- **Saves** made in the market, the corridor (before and after the
+  chase) and the King's Chamber each come back where they were made. Byte 123 was 21, 16 and 20 in
   them, which fits it holding the place *(guessed)*. With the statue
   given, the save is 311 bytes again.
 - **Clicks** in these scenes are sometimes ignored, while the gang is
@@ -419,7 +427,8 @@ from there *(confirmed)*:
 ## Open questions
 
 - How far a game goes: it has been played as far as the second clue,
-  in the pyramid's King's Chamber, and the staircase found there.
+  in the pyramid, and the chase down its secret passage, which gives
+  half a scarab.
 - What mends the dock's pulley, so the boat goes to the dig site and
   its stone.
 - Why some clicks are ignored while the gang is idle.

@@ -95,6 +95,9 @@ before the scene is ready does nothing, so give each step room.
     the toolbar. Back out (110,290), the torch (312,160): Daphne is
     gone. The right door (550,220): Helmut asks for the statue; given
     from the toolbar, he gives the UFO model, and a staircase opens.
+15. The staircase (300,290): the chase, half a scarab in the toolbar,
+    and a click on the scene that waits after (300,200) brings the gang
+    back together in the corridor.
 
 ## Last checked
 
