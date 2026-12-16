@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Scooby-Doo's unit tests: the script file's table of classes and
-// entries, and its references, on files built here.
+// entries, its references and its animations, on files built here.
 //
 //   reluva-tests scoobydoo.unit.scripts
 
@@ -157,11 +157,93 @@ void testBroken(const stdfs::path &tmp) {
     CHECK(file.open(tmp / "records.mms"));
 }
 
+// An animation's records, five numbers each, then its name.
+Entry animation(const std::string &name, const std::vector<std::vector<uint16_t>> &records) {
+    Writer w;
+    for (const std::vector<uint16_t> &r : records)
+        for (size_t f = 0; f < 5; f++)
+            w.u16(f < r.size() ? r[f] : 0);
+    w.out.insert(w.out.end(), name.begin(), name.end());
+    w.out.push_back(0);
+    return {name, 0, uint32_t(records.size()), w.out};
+}
+
+// Two layers: a picture from the hard disk's file at a point, a sound,
+// then the second layer emptied on the last frame.
+const std::vector<std::vector<uint16_t>> kTent = {
+    {0},
+    {1, 2},
+    {2, 2},
+    {3},
+    {5, 1, 100},
+    {6, 0, 1, 393, 164},
+    {7, 67, 10000},
+    {8, 1, 1},
+    {9, 1165, 0},
+    {5, 32767, 65535},
+    {6, 0, 1, 400, 170},
+    {6, 1, 65535},
+    {11, 6},
+};
+
+void testAnimation(const stdfs::path &tmp) {
+    const std::vector<Entry> entries = {animation("DSclickTent", kTent),
+                                        {"theMoviesScene", 1, 1, {1, 0, 0, 0, 'A', 0, 'B', 'C', 0}}};
+    CHECK(writeFile(tmp / "Mummy.mms", makeScripts({{"Animation", 10}, {"SceneSplashScreen", 4}}, entries)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    CHECK(!file.wholeRecords(0) && !file.wholeRecords(1));
+    std::vector<uint8_t> extra;
+    CHECK(!file.readExtra(1, extra) && extra == std::vector<uint8_t>({'A', 0, 'B', 'C', 0}));
+
+    ScriptAnimation anim;
+    CHECK(!file.readAnimation(0, anim));
+    CHECK(anim.name == "DSclickTent" && anim.layers == 2 && anim.field2 == 2);
+    CHECK(anim.frames.size() == 2);
+    const AnimationFrame &first = anim.frames[0];
+    CHECK(first.mark == 1 && first.duration == 100 && first.layers.size() == 1);
+    CHECK(first.layers[0].shown && first.layers[0].x == 393 && first.layers[0].y == 164);
+    CHECK(first.layers[0].newPicture && first.layers[0].picture.index == 67 && first.layers[0].picture.file == 10000);
+    CHECK(first.events.size() == 2 && first.events[1].kind == 9 && first.events[1].value == 1165);
+    const AnimationFrame &last = anim.frames[1];
+    CHECK(last.mark == kAnimationEnd && last.duration == kAnimationHold && last.layers.size() == 2);
+    CHECK(!last.layers[0].newPicture && !last.layers[1].shown);
+    CHECK(last.events.size() == 1 && last.events[0].kind == 11 && last.events[0].value == 6);
+    CHECK(file.readAnimation(1, anim)); // not an animation
+}
+
+void testBrokenAnimation(const stdfs::path &tmp) {
+    auto fails = [&tmp](const std::vector<std::vector<uint16_t>> &records) {
+        CHECK(writeFile(tmp / "anim.mms", makeScripts({{"Animation", 10}}, {animation("a", records)})));
+        ScriptFile file;
+        ScriptAnimation anim;
+        return !file.open(tmp / "anim.mms") && file.readAnimation(0, anim);
+    };
+    std::vector<std::vector<uint16_t>> r = kTent;
+    r[6] = {7, 1, 0, 0, 0};
+    r.insert(r.begin() + 7, {7, 2, 0}); // a second picture for one layer
+    CHECK(fails(r));
+    r = kTent;
+    r[5] = {6, 2, 3}; // a layer past the count
+    CHECK(fails(r));
+    r = kTent;
+    r[9] = {5, 0, 100}; // no end
+    CHECK(fails(r));
+    r = kTent;
+    r.insert(r.begin() + 4, {6, 0, 1}); // before the first frame
+    CHECK(fails(r));
+    r = kTent;
+    r[7] = {4}; // a kind not known
+    CHECK(fails(r));
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("scoobydoo.unit.scripts",
-                                        {
-                                            {"table", [](const stdfs::path &tmp) { testTable(tmp); }},
-                                            {"references", [](const stdfs::path &tmp) { testReferences(tmp); }},
-                                            {"broken", [](const stdfs::path &tmp) { testBroken(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("scoobydoo.unit.scripts", {
+                                         {"table", [](const stdfs::path &tmp) { testTable(tmp); }},
+                                         {"references", [](const stdfs::path &tmp) { testReferences(tmp); }},
+                                         {"broken", [](const stdfs::path &tmp) { testBroken(tmp); }},
+                                         {"animation", [](const stdfs::path &tmp) { testAnimation(tmp); }},
+                                         {"broken animation", [](const stdfs::path &tmp) { testBrokenAnimation(tmp); }},
+                                     });

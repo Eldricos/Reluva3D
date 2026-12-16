@@ -8,6 +8,7 @@
 
 #include "common/text.h"
 
+#include <cstddef>
 #include <cstring>
 
 namespace reluva::scoobydoo {
@@ -15,6 +16,21 @@ namespace reluva::scoobydoo {
 namespace {
 
 constexpr uint16_t kTableVersion = 12; // checked at 0x41a180
+
+// An animation's records: four of its own first, then each frame and
+// what changes in it.
+enum AnimationRecord : uint16_t {
+    kLayerCount = 1,
+    kHeaderField2 = 2,
+    kHeaderLast = 3,
+    kFrame = 5,
+    kLayer = 6,
+    kPicture = 7,
+    kEventFirst = 8,
+    kEventLast = 11,
+};
+constexpr size_t kAnimationRecordSize = 10;
+constexpr uint16_t kLayerEmpty = 0xffff;
 
 // Reads the table's little-endian numbers, failing past its end.
 class TableReader {
@@ -132,6 +148,78 @@ int ScriptFile::find(const std::string &name) const {
 
 bool ScriptFile::wholeRecords(size_t index) const {
     return uint64_t(_entries[index].records) * classOf(index).recordSize == _entries[index].size;
+}
+
+Error ScriptFile::readExtra(size_t index, std::vector<uint8_t> &out) const {
+    if (index >= _entries.size())
+        return Error::fail("no entry " + std::to_string(index));
+    if (Error err = read(index, out))
+        return err;
+    out.erase(out.begin(), out.begin() + std::ptrdiff_t(size_t(_entries[index].records) * classOf(index).recordSize));
+    return Error::success();
+}
+
+Error ScriptFile::readAnimation(size_t index, ScriptAnimation &out) const {
+    out = {};
+    if (index >= _entries.size())
+        return Error::fail("no entry " + std::to_string(index));
+    const std::string where = "entry " + std::to_string(index);
+    if (classOf(index).name != "Animation" || classOf(index).recordSize != kAnimationRecordSize)
+        return Error::fail(where + " isn't an animation");
+    std::vector<uint8_t> data;
+    if (Error err = read(index, data))
+        return err;
+    const size_t records = _entries[index].records;
+    const char *extra = reinterpret_cast<const char *>(data.data() + records * kAnimationRecordSize);
+    out.name.assign(extra, strnlen(extra, data.size() - records * kAnimationRecordSize));
+
+    auto field = [&data](size_t record, size_t f) {
+        const uint8_t *p = data.data() + record * kAnimationRecordSize + f * 2;
+        return uint16_t(p[0] | p[1] << 8);
+    };
+    for (size_t r = 0; r < records; r++) {
+        const uint16_t kind = field(r, 0);
+        const std::string at = where + ", record " + std::to_string(r);
+        if (r <= kHeaderLast) {
+            if (kind != r)
+                return Error::fail(at + ": not the animation's own record " + std::to_string(r));
+            if (kind == kLayerCount)
+                out.layers = field(r, 1);
+            else if (kind == kHeaderField2)
+                out.field2 = field(r, 1);
+            continue;
+        }
+        if (kind == kFrame) {
+            out.frames.push_back({field(r, 1), field(r, 2), {}, {}});
+            continue;
+        }
+        if (out.frames.empty())
+            return Error::fail(at + ": before the first frame");
+        AnimationFrame &frame = out.frames.back();
+        if (kind == kLayer) {
+            AnimationLayerChange change;
+            change.layer = field(r, 1);
+            if (change.layer >= out.layers)
+                return Error::fail(at + ": no layer " + std::to_string(change.layer));
+            // The field is the layer's number plus one while it's shown.
+            change.shown = field(r, 2) != kLayerEmpty;
+            change.x = int16_t(field(r, 3));
+            change.y = int16_t(field(r, 4));
+            frame.layers.push_back(change);
+        } else if (kind == kPicture) {
+            if (frame.layers.empty() || !frame.layers.back().shown || frame.layers.back().newPicture)
+                return Error::fail(at + ": a picture for no layer");
+            frame.layers.back().newPicture = true;
+            frame.layers.back().picture = {field(r, 1), field(r, 2)};
+        } else if (kind >= kEventFirst && kind <= kEventLast) {
+            frame.events.push_back({kind, field(r, 1), field(r, 2)});
+        } else {
+            return Error::fail(at + ": a record of kind " + std::to_string(kind) + ", not known");
+        }
+    }
+    if (out.frames.empty() || out.frames.back().mark != kAnimationEnd)
+        return Error::fail(where + ": its last frame isn't marked as the end");
+    return Error::success();
 }
 
 int ScriptFile::reference(uint32_t value) const {

@@ -31,7 +31,7 @@ Its records are pairs: a kind, and a number or an entry.
 | Kind | What it is |
 |---|---|
 | 0 | The scene's number, its own and not the place's |
-| 1 | Its background, an animation entry |
+| 1 | Its music: a sound in `Mummy.MMA`, as 1142 is `DigSite.aif` and 1144 `GameCenter.aif` |
 | 2 | Its exits (`ExitMolecule`) |
 | 3 | The gang and others in it (`AvatarInstance`), each at a point |
 | 4, 5 | The sequences played on coming in and going out, by where from or to |
@@ -115,6 +115,38 @@ hidden, item 2 given, and flag 3 cleared; finding the stone turns the
 five flagstones' pictures over, takes the map (item 10) away and gives the stone
 (item 11).
 
+### Animations
+
+An `Animation` entry is a run of 10-byte records, each a kind and four
+numbers, then the animation's name. The game's people, the places'
+backgrounds and the things that react to a click are each one: a
+`Clickable` names its animation, as the dig site's tent names
+`DSclickTent`. All 134 read as this table says, with no record left
+over:
+
+| Kind | Numbers | What it is |
+|---|---|---|
+| 0, 3 | 0 | The first and fourth records, always 0 |
+| 1 | The number of layers | The second record: the layers it draws in, numbered from 0. No layer past it is used |
+| 2 | 0 to 4 | The third record, its meaning not known |
+| 5 | A mark, and a time | A frame begins. The mark is 0, or a number for a part that starts here; the last frame's is 32767. The time is how long it shows, in milliseconds: 83 most often, a twelfth of a second. 65535 is a frame that waits |
+| 6 | A layer, its number plus one or 65535, and a point | What the layer shows from this frame on: at the point, or nothing (65535) |
+| 7 | A picture, and its file | The picture the layer before it shows now; without it, a layer keeps its picture and moves |
+| 8 | Two numbers | Before a sound, mostly `1 1` |
+| 9 | A sound, and its file | A sound played at the frame |
+| 10, 11 | A number | Not known: 10 is 0 to 5, 11 is 1 to 8 in most, and 178, 179, 180 and 228 in the prize machine's lights and coin and the toolbar's main menu |
+
+Pictures and sounds are named as in the rest of the script, by their
+number and the file's: `DSclickTent`'s first picture is 67 in
+`Mummy.MMP`, `DSclickTent_HS`, and its first sound 1165 in `Mummy.MMA`,
+`DSclickFireworks01.aif`. The parts by mark fit what a click does: the
+tent holds still on its first part, and its three other parts are the
+fireworks the gang set off by clicking it, one each time *(inferred)*.
+
+Among the prize machine's animations are prizes named
+`RGprizeScarab` and `RGprizeSSnacks`, so the coins probably buy the
+scarab's other half there *(guessed)*.
+
 ### Items, flags and variables
 
 The items (`InventoryData`) are numbered from 0: half a scarab, the
@@ -151,13 +183,20 @@ prints entries as this page reads them, such as
     14 29 0 0 0
 ```
 
-What the fields mean isn't read by the code yet: no scene, logic
-statement or sequence is run from them.
+`ScriptFile::readAnimation` reads an animation as frames, each with its
+layers' changes, pictures, sounds and other events, and
+`reluva-tool scoobydoo mms-animation <file> <entry>...` prints them.
+What the other classes' fields mean isn't read by the code yet: no
+scene, logic statement or sequence is run from them, and no animation
+is drawn.
 
 ## Sources and checks
 
 - **Where the facts come from:** `Mummy.mms` from the GSP CD, its
   entries' names, classes and records, read with `mms-dump`.
+- **The animations' pictures and sounds:** their numbers looked up in
+  the resource files with `mmfw-list`, and every animation read by
+  `mms-animation` without an error.
 - **How it was checked:** each meaning above was used to play: the exits'
   rectangles were clicked, the pictures' points found the charcoal and
   the napkin, the boat puzzle's weights solved it, and the rug tent's
@@ -165,6 +204,8 @@ statement or sequence is run from them.
 
 ## Open questions
 
-- The animations' records, and the rest of most classes' fields.
+- The animations' third record, and their kinds 8, 10 and 11; whether
+  a point is a picture's corner or its own origin.
+- The rest of most classes' fields.
 - The steps and kinds not listed, such as step 15 and 16 and kind 13.
 - Whether the culprit changes between games, and how it is chosen.

@@ -134,9 +134,13 @@ far as it's been read, is in [the scripts](../systems/scripts.md).
 #### The scripts' entries
 
 An entry is its number of records, each of its class's size, one after
-the other, which adds up for 1,531 entries *(inferred)*. The 134
-`Animation` entries, and one `SceneSplashScreen`, are longer than that
-and haven't been read.
+the other, which adds up for 1,531 entries *(inferred)*. The other 135
+hold more after their records: the 134 `Animation` entries their own
+name, each ending in a zero byte, and the one `SceneSplashScreen`,
+`theMoviesScene`, the names of the three films it plays
+(`TLCLOGO.AVI`, `WBLOGO.AVI`, `IBSLOGO.AVI`), which its records name
+by where each starts: 0, 12 and 23. What an animation's records hold is
+in [the scripts](../systems/scripts.md#animations).
 
 In a record, numbers are 16 or 32 bits, little-endian, and the
 records' classes give no names to their fields. What was found by
@@ -182,9 +186,10 @@ it only when asked to (a flag at `0x42f` in the file's object).
   <file>...` checks the checksums.
 - `src/engines/scoobydoo/formats/scripts.cpp` (`ScriptFile`) reads the
   scripts' table: the classes, and each entry's name, class and number
-  of records. `reluva-tool scoobydoo mms-classes <file>` lists the
-  classes, and `reluva-tool scoobydoo mms-dump <file> [entry...]` the
-  entries and their records.
+  of records, and reads an animation into frames. `reluva-tool scoobydoo
+  mms-classes <file>` lists the classes, `reluva-tool scoobydoo mms-dump
+  <file> [entry...]` the entries and their records, and `reluva-tool
+  scoobydoo mms-animation <file> <entry>...` animations as frames.
 
 ## Sources and checks
 
@@ -204,5 +209,4 @@ it only when asked to (a flag at `0x42f` in the file's object).
 - The pictures' first two bytes, and their 4-byte field; the
   compression; how the palettes are used.
 - The rest of the films' table, and the sounds' table (version 8).
-- The scripts' animations, and what the fields at `0x1a2a` to `0x1a32`
-  hold.
+- What the scripts' table's fields at `0x1a2a` to `0x1a32` hold.

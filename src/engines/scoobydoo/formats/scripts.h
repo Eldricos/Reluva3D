@@ -29,6 +29,59 @@ struct ScriptEntry {
 };
 
 /**
+ * A picture or a sound in the resource files: its number, and its file by
+ * the number at 0x18 in that file's header (10000 the hard disk's
+ * `HD.MMP` and `HD.MMA`, 0 the CD's `Mummy.MMP` and `Mummy.MMA`).
+ */
+struct ResourceRef {
+    uint16_t index = 0;
+    uint16_t file = 0;
+};
+
+/** What one of an animation's layers shows from a frame on. */
+struct AnimationLayerChange {
+    uint16_t layer = 0;
+    bool shown = false; // false: the layer is emptied
+    int16_t x = 0;      // its point on the 640 by 480 screen
+    int16_t y = 0;
+    bool newPicture = false; // else it keeps the picture it had
+    ResourceRef picture;
+};
+
+/**
+ * Something an animation does at a frame besides drawing: kind 9 is a
+ * sound, `value` its number and `extra` its file; 8 comes before sounds
+ * with two numbers of its own; 10 and 11 hold a number whose meaning
+ * isn't known yet.
+ */
+struct AnimationEvent {
+    uint16_t kind = 0;
+    uint16_t value = 0;
+    uint16_t extra = 0;
+};
+
+/** One of an animation's frames. */
+struct AnimationFrame {
+    /** 0, or a numbered point a part of the animation starts at; kAnimationEnd on the last frame. */
+    uint16_t mark = 0;
+    /** How long it shows, in milliseconds, or kAnimationHold to wait until it's moved on. */
+    uint16_t duration = 0;
+    std::vector<AnimationLayerChange> layers;
+    std::vector<AnimationEvent> events;
+};
+
+constexpr uint16_t kAnimationEnd = 32767;
+constexpr uint16_t kAnimationHold = 0xffff;
+
+/** An `Animation` entry, its records read as frames. */
+struct ScriptAnimation {
+    std::string name;    // as the entry's bytes after its records hold it
+    uint16_t layers = 0; // layer numbers run from 0 to this, less 1
+    uint16_t field2 = 0; // 0 to 4, its meaning not known
+    std::vector<AnimationFrame> frames;
+};
+
+/**
  * `Mummy.mms`, the game's scripts: an MMFW resource file whose own table
  * names its classes and entries, and gives each entry's class and number
  * of records (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The
@@ -54,6 +107,13 @@ public:
 
     /** Entry `index`'s bytes. */
     Error read(size_t index, std::vector<uint8_t> &out) const { return _file.read(index, out); }
+    /**
+     * Entry `index`'s bytes after its records: an animation's name, or
+     * the splash screen's films' names, each ending in a zero byte.
+     */
+    Error readExtra(size_t index, std::vector<uint8_t> &out) const;
+    /** Entry `index`, which must be an `Animation`, as frames. */
+    Error readAnimation(size_t index, ScriptAnimation &out) const;
 
     /**
      * The entry a record's 32-bit field names, or -1: references are

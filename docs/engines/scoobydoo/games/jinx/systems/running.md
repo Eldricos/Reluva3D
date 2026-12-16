@@ -506,7 +506,8 @@ what they mean was inferred from them; what happened was played
   the Sphinx's dark interior (where the flashlight is used), the hidden
   chamber, the whole scarab and the finale.
 - The couple at the pizzeria, and its prize machine, which the coins
-  may be for.
+  may be for: its animations include a scarab
+  ([the scripts](scripts.md#animations)).
 - Why some clicks are ignored while the gang is idle.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.
