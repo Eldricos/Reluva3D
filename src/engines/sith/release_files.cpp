@@ -8,8 +8,8 @@
 // (resource/, episode/, controls/, the program at the top). Made with
 // `reluva --hash`'s signatures from an install and the CDs, December
 // 2026. The CDs' markers (resource/jk_.cd) are left out: an install
-// never has one there. Jedi Knight's program is detection's, as that
-// install and CD 1 lacked it.
+// never has one there. Jedi Knight's program is detection's signature,
+// which its copy's matched.
 
 #include "engines/sith/games.h"
 
