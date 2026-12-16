@@ -174,7 +174,7 @@ C++ library have pages of their own ([directx.md](directx.md),
   (`Win32Process::windowDrawn`): a game windowed shows its frames so. The
   desktop's (`GetDC(0)`) draws nowhere and reads as black. Fonts
   (`CreateFontA`) keep their height; `TextOutA` draws in Reluva's built-in
-  bitmap font scaled to it, in the text colour, over the background colour
+  bitmap font scaled to it, the program's text taken as Windows-1252, in the text colour, over the background colour
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque
   and clipping rectangle; `GetTextExtentPoint32A` and
   `GetTextExtentPointA` measure in the same font, `GetTextMetricsA` gives

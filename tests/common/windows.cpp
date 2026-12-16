@@ -1456,6 +1456,31 @@ static void testDirectX8BitText() {
         }
     CHECK(green > 10 && other == 0);
     CHECK(call(offscreen, 32, {0}) == 0); // Unlock
+    // Text in the ANSI code page, Windows-1252: its right quote (0x92), on
+    // black over what was there, drawn as the font draws it, an apostrophe.
+    CHECK(call(offscreen, 17, {out}) == 0);
+    const uint32_t quoteDc = cpu.read32(out);
+    cpu.writeString(text, "\x92'", 4);
+    gdi("SetBkMode", {quoteDc, 2}); // OPAQUE
+    gdi("SetBkColor", {quoteDc, 0x02000000});
+    gdi("SetTextColor", {quoteDc, 0x0200ff00});
+    CHECK(gdi("TextOutA", {quoteDc, 1, 1, text, 2}) == 1);
+    CHECK(call(offscreen, 26, {quoteDc}) == 0);
+    CHECK(call(offscreen, 25, {0, lockDesc, 1, 0}) == 0);
+    {
+        const uint32_t at = cpu.read32(lockDesc + 36);
+        const uint32_t rowBytes = cpu.read32(lockDesc + 16);
+        int set = 0;
+        int differ = 0;
+        for (uint32_t y = 1; y < 12; ++y)
+            for (uint32_t x = 0; x < 6; ++x) {
+                const uint8_t quote = cpu.read8(at + y * rowBytes + 1 + x);
+                set += quote == 7;
+                differ += quote != cpu.read8(at + y * rowBytes + 7 + x);
+            }
+        CHECK(set > 0 && differ == 0);
+    }
+    CHECK(call(offscreen, 32, {0}) == 0);
 }
 
 static void testDirectX() {

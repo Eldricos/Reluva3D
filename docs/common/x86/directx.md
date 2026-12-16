@@ -286,7 +286,7 @@ use.
   buffer's device context; and Direct3D 1's device list, its
   descriptions' sizes and colour models. `testDirectX8BitText` writes
   GDI text on an 8-bit off-screen surface without a palette, in the
-  primary's. `testDirect3D1` makes a version 1
+  primary's, and Windows-1252's right quote drawn as an apostrophe. `testDirect3D1` makes a version 1
   device of a back buffer, clears its viewport to a material's colour,
   draws a square of two triangles from an execute buffer of
   pre-transformed vertices, and loads a texture by its handle.

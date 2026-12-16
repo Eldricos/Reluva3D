@@ -9,6 +9,7 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/text.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -609,8 +610,10 @@ void Win32Process::addGdiStandIns() {
         const GdiBitmap &b = *dc.target;
         clip = {std::max(clip[0], 0), std::max(clip[1], 0), std::min(clip[2], b.width), std::min(clip[3], b.height)};
         const int scale = fontScale(dc);
-        std::string chars(count, '\0');
-        std::memcpy(chars.data(), c.memory().data() + text, count);
+        // The program's text is in its ANSI code page, the font's UTF-8:
+        // still a cell for each character.
+        const std::string chars = reluva::text::windows1252ToUtf8(
+            std::string_view(reinterpret_cast<const char *>(c.memory().data() + text), count));
         Surface glyphs;
         glyphs.create(std::max(1, int(count) * font::kAdvance * scale), font::kLineHeight * scale,
                       PixelFormat::kRGBA32);
