@@ -20,6 +20,7 @@ using namespace reluva;
 namespace {
 
 void testStandIns(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "game");
     sparkal::GameProcess game(tmp / "game", tmp / "save");
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
@@ -40,6 +41,14 @@ void testStandIns(const std::filesystem::path &tmp) {
     CHECK(std::any_of(modes.begin(), modes.end(),
                       [](const x86::DirectX::Mode &m) { return m.width == 640 && m.height == 480 && m.bits == 8; }));
     CHECK(std::filesystem::is_directory(tmp / "save"));
+    // The careers' folder, as the installer leaves it: New Game writes the
+    // career in it at once.
+    CHECK(std::filesystem::is_directory(tmp / "save" / "games" / "careers"));
+    const uint32_t name = process.memory().alloc(32);
+    cpu.writeString(name, "C:\\games\\careers\\joe.str", 32);
+    const uint32_t file = call("KERNEL32.dll", "CreateFileA", {name, 0x40000000, 0, 0, 2, 0x80, 0});
+    CHECK(file != 0xffffffffu && call("KERNEL32.dll", "CloseHandle", {file}) == 1);
+    CHECK(std::filesystem::is_regular_file(tmp / "save" / "games" / "careers" / "joe.str"));
 }
 
 void testNoProgram(const std::filesystem::path &tmp) {

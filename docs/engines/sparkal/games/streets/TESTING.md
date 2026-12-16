@@ -69,7 +69,8 @@ Not yet.
    Sound and Controls pages, Continue; Leave City, Yes.
 6. Car Factory: its parts, Save, Exit.
 7. Exit in the main menu, and `streets.cfg` read at the next start.
-8. A career's episode finished, then Load Game: the career in the list.
+8. New Game, then in the next run Load Game: the career in the list,
+   and chosen, its screen. An episode finished, then the same.
 9. Close the window while playing: asked first, and `streets.cfg` in
    the save folder after.
 
@@ -89,3 +90,4 @@ Not yet.
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -input`: the intro ended with Esc; New Game, a name, a career, its movie, the garage and a drive; Player's Choice with `Arena.sc2`, its garage and car lot; the Car Factory; the sound recorded through the menus and a drive. Frames written out and looked at; the engine's chooser drawn over a frame |
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -wav`: a drive in Player's Choice with `Arena.sc2`, the radio's KMIX playing Techno's `t5.WAV`, the recording matched against the file, in step with it |
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -input`: drives in Player's Choice with `Arena.sc2` and in the Apocalypse career; F1, F3, F4, C and T; the settings panel's pages, Leave City and Yes; Load Game's dialog; Exit in the main menu writing `streets.cfg`, read at the next start. Frames written out and looked at |
+| 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -input`: F10 and the map's - and = in a drive; a career written by New Game in `games\careers\`, then chosen in Load Game's dialog in another run and its screen shown |

@@ -85,7 +85,8 @@ struct Action {
 bool parseInput(const std::string &text, std::vector<Action> &out) {
     static const std::map<std::string, uint32_t> kKeys = {
         {"esc", key::kEscape}, {"enter", key::kReturn}, {"space", key::kSpace}, {"tab", key::kTab},
-        {"up", key::kUp},      {"down", key::kDown},    {"left", key::kLeft},   {"right", key::kRight}};
+        {"up", key::kUp},      {"down", key::kDown},    {"left", key::kLeft},   {"right", key::kRight},
+        {"minus", '-'},        {"equals", '='},         {"shift", key::kLShift}};
     size_t from = 0;
     while (from < text.size()) {
         size_t end = text.find(',', from);
@@ -151,9 +152,11 @@ int cmdHost(int argc, char **argv) {
         const std::string arg = argv[a];
         if (arg == "-input" && a + 1 < argc) {
             if (!parseInput(argv[++a], actions)) {
-                std::fprintf(stderr, "-input: \"<seconds>:<what>,...\", what being a letter, a digit, esc, enter, "
-                                     "space, tab, an arrow or f1 to f12 (then :<seconds held>), move:<x>:<y> or "
-                                     "click:<x>:<y>\n");
+                std::fprintf(
+                    stderr,
+                    "-input: \"<seconds>:<what>,...\", what being a letter, a digit, esc, enter, "
+                    "space, tab, minus, equals, shift, an arrow or f1 to f12 (then :<seconds held>), move:<x>:<y> or "
+                    "click:<x>:<y>\n");
                 return 2;
             }
         } else if (arg == "-wav" && a + 1 < argc) {
@@ -253,14 +256,15 @@ int cmdHost(int argc, char **argv) {
                     process.mouseButton(0, true);
                 a.done = a.kind == Action::Kind::kMove;
                 if (a.done)
-                    std::printf("[input] %.1f s: moved to %d, %d\n", now, a.x, a.y);
+                    std::printf("[input] %.1f s, frame %zu: moved to %d, %d\n", now, size_t(frames), a.x, a.y);
             } else if (a.started && !a.done && now >= a.at + a.held) {
                 a.done = true;
                 if (a.kind == Action::Kind::kKey)
                     process.key(a.virtualKey, a.scanCode, false);
                 else
                     process.mouseButton(0, false);
-                std::printf("[input] %.1f s: %s\n", now, a.kind == Action::Kind::kKey ? "key" : "click");
+                std::printf("[input] %.1f s, frame %zu: %s\n", now, size_t(frames),
+                            a.kind == Action::Kind::kKey ? "key" : "click");
             }
         }
     };

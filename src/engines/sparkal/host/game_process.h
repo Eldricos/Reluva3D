@@ -27,7 +27,7 @@ namespace reluva::sparkal {
  */
 class GameProcess {
 public:
-    /** The game folder the program is in, an import's; what it writes goes to `saveFolder`, made if it isn't there. */
+    /** The game folder the program is in, an import's; what it writes goes to `saveFolder`, made if it isn't there, with the careers' folder the installer makes. */
     GameProcess(const std::filesystem::path &gameDir, const std::filesystem::path &saveFolder,
                 const std::string &commandLine = {});
     ~GameProcess();

@@ -94,9 +94,10 @@ Each phase ends with something that runs, is tested and is committed.
 6. **Driving, in software** (started): a city driven, missions, the
    drivers the computer plays, saves and settings, at the speed the
    game was made for. Driving, the views, targeting the other drivers,
-   the settings panel, leaving a city and the settings kept all work,
-   at about 30 to 58 frames a second; a career saved at an episode's
-   end is still to be seen ([systems/driving.md](systems/driving.md)).
+   the settings panel, leaving a city, the settings kept and a career
+   saved and loaded all work, at about 30 to 58 frames a second; a
+   career saved again at an episode's end is still to be seen
+   ([systems/driving.md](systems/driving.md)).
 7. **3dfx:** the game's Glide 2 renderer through the shared stand-in.
    The readme says the game goes back to its software renderer for its
    menus, so the change between the two is part of it.
@@ -115,4 +116,5 @@ Each phase ends with something that runs, is tested and is committed.
 | 2026-12-16 | What the program asks of Windows goes in the shared emulator; only what no other program would ask (`acmMetrics`, no 3dfx board) in the engine's host | Temporary files, `.INI` files, `mmio`, `DrawTextA`, file versions and the rest are Windows' own, which the next game will want too; the version stand-in NFS had moved there with them |
 | 2026-12-16 | Windows' Open and Save dialogs answered by the host: the emulator lists what the dialog would, the engine shows its own box for it | The game's file dialog is Windows' own, which isn't in the emulator; the list and the answer are Windows' behaviour, for any program, and how to show it is the engine's |
 | 2026-12-16 | The engine's box for a file dialog in the green of the game's menus, over its frame, rather than Windows' grey | The game shows Windows' dialog over its fullscreen menus; one in the game's colours fits there better than a copy of Windows' |
+| 2026-12-16 | The careers' folder made in the save folder by the engine as the game starts, not by the import | The installer makes `games\careers\` empty and the game writes a career there at New Game; an import holds files, not empty folders, and making the folder at the start also mends games imported before |
 | 2026-12-16 | On an 8-bit screen in DirectDraw's fullscreen, a window's GDI drawing lands on the primary surface, in the palette last realized | So it is on the hardware: the game draws its television with DirectDraw and the movie into it with Smacker and GDI, and shows its movies' colours only by realizing GDI palettes |

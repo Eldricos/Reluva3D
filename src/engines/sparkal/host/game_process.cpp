@@ -40,8 +40,11 @@ void addStandIns(x86::Win32Process &process) {
 GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesystem::path &saveFolder,
                          const std::string &commandLine)
     : _dir(gameDir), _cpu(std::make_unique<x86::Cpu>(256u << 20)) {
+    // The careers' folder, which the installer makes empty (setup\SETUP.INS)
+    // and an import has no file in: a career is written there as New Game
+    // starts it (0x5727c0), and can't be in a folder that isn't there.
     std::error_code ec;
-    std::filesystem::create_directories(saveFolder, ec);
+    std::filesystem::create_directories(saveFolder / "games" / "careers", ec);
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
     x86::Win32Process &p = *_process;
     p.setProgram(kProgram, "C:\\");

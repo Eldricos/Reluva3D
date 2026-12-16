@@ -9,7 +9,8 @@ the game's software renderer, its missions, the drivers the computer
 plays, its settings and saves. As with the menus
 ([playing.md](playing.md)), the game's own code does all of it; what
 Reluva needed were more of Windows' drawing calls, for the settings
-panel, and the help key's call. Driving, pickups, the views, the
+panel, the help key's call, and the careers' folder the installer
+makes, without which no career was saved. Driving, pickups, the views, the
 targeted drivers, the settings panel and leaving a city all work, at
 about 58 frames a second in Player's Choice's `Arena.sc2` and about 30
 in a career's city.
@@ -35,9 +36,9 @@ From the game's help *(published)*, those marked tried in Reluva's runs:
 | F3 | The scenario's progress (tried) |
 | F4 | The dashboard off and on: the Front view (tried) |
 | C | The Chase views, one after another (tried) |
-| T, Shift-T | Target another driver, or the nearest: "Target Selected: Hunter" on the screen (tried) |
-| F10 | Destroy the car, to come back mended somewhere in the city |
-| - and = | Zoom the city map out and in |
+| T, Shift-T | Target another driver, or the nearest: "Target Selected: Hunter" on the screen (T tried) |
+| F10 | Destroy the car, to come back mended somewhere in the city (tried) |
+| - and = | Zoom the city map out and in (tried) |
 
 ### The drivers the computer plays
 
@@ -67,18 +68,32 @@ settings are saved then too ([playing.md](playing.md#in-reluva)).
 
 ### Careers saved and loaded
 
-The game's help says a career is saved by itself when an episode is
-finished *(published)*. Three of the program's functions build names
-in `games\careers\` (0x5723d0, 0x5727c0 and 0x572b30, which also puts
-`.str` after one) *(from the code)*; which of them saves isn't traced.
-The installer's script makes the folder (`setup\SETUP.INS`). Load Game in the main
-menu opens Windows' Open dialog, "Open A Streets of SimCity Career
-Game", on `games\careers\*.str`, which Reluva shows in its own box
-([playing.md](playing.md#in-reluva)). The emulator makes a file's
-folders when it's first written in the save folder, so a career's file
-has somewhere to go.
+A career is a file of its own, `games\careers\<the player's
+name>.str`. New Game looks for it when the name is given (0x572b30,
+which puts `.str` after the name and opens it with `rb`, 0x572daf) and
+writes it at once (0x5727c0, called at 0x572e89): opened with `wb`
+under the full name the game's paths give it (0x533220), then, if that
+fails, with `games\careers\` put before that full name again, which
+can't be opened either *(from the code)*. In a run, Joe's career was
+1,252 bytes. The game's help says a career is also saved by itself when
+an episode is finished *(published)*; that wasn't reached in a run.
+
+The installer's script makes `games\careers\`, empty
+(`setup\SETUP.INS`), and the program never makes it: Windows won't
+make a file in a folder that isn't there, so without it no career is
+written. Load Game in the main menu opens Windows' Open dialog, "Open A
+Streets of SimCity Career Game", on `games\careers\*.str`, which
+Reluva shows in its own box ([playing.md](playing.md#in-reluva)).
+Joe's career chosen there, the game reads it and goes to the career's
+screen, the six careers beside the five episodes, the first lit, as
+New Game does.
 
 ## In Reluva
+
+- **`sparkal::GameProcess`** (`src/engines/sparkal/host/game_process.h`,
+  `.cpp`) makes `games\careers\` in the save folder before the program
+  starts, as the installer would: an import holds only files, and the
+  CD has none in that folder.
 
 The shared emulator ([windows.md](../../../../../common/x86/windows.md))
 gained, for the drive and its panel:
@@ -104,14 +119,18 @@ gained, for the drive and its panel:
 - **How it was checked:** each key in the table marked tried was
   pressed in a drive and its effect seen; the settings panel's pages
   and Leave City's Yes; the main menu's Exit, `streets.cfg` written and
-  read at the next start; Load Game's dialog. `common.unit.windows`
-  checks what the emulator gained.
+  read at the next start; a career written by New Game, chosen in Load
+  Game's dialog in the next run and read back. The program's file
+  calls were followed with `-files`, and where each was made from by
+  the return addresses on its stack. `sparkal.unit.host` checks the
+  careers' folder and a career written in it, `common.unit.windows`
+  what the emulator gained.
 
 ## Open questions
 
-- Whether a career's `.str` is written when an episode ends, and read
-  back by Load Game: an episode wasn't finished in a run, as that
-  takes playing it.
+- What a career's `.str` holds, and that it's written again when an
+  episode ends: an episode wasn't finished in a run, as that takes
+  playing it.
 - Whether the frame rates match the original's on the hardware it was
   made for; the game's clocks are the emulator's, in real time.
-- The help's F10, - and =, not tried.
+- Shift-T, not seen to target anyone in a run.

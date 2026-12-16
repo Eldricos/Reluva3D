@@ -127,7 +127,8 @@ plays and its settings are in [radio.md](radio.md).
 - **`reluva-tool sparkal host`** takes the game through its menus:
   `-input "<seconds>:<what>,..."`, a key (held for `:<seconds>`), or the
   mouse moved to or clicked at a place on the frame (`move:<x>:<y>`,
-  `click:<x>:<y>`), the seconds counted from the frame `-after` names;
+  `click:<x>:<y>`), the seconds counted from the frame `-after` names,
+  each said with the frame it came at;
   `-choose name` answers the next file dialog; `-wav file` records what
   DirectSound plays.
 
