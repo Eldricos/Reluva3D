@@ -5,6 +5,9 @@
 // emulator: how far it gets, and what it asks for that nothing stands in
 // for (docs/engines/sparkal/games/streets/systems/hosting.md).
 
+#include "audio/mixer.h"
+#include "audio/wav.h"
+#include "common/events.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/sparkal/host/game_process.h"
@@ -12,6 +15,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -20,6 +24,7 @@
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -29,6 +34,7 @@ namespace {
 using namespace reluva;
 using namespace reluva::tool;
 using reluva::sparkal::GameProcess;
+namespace key = reluva::key;
 
 // An address as module+offset, or a stand-in's name.
 std::string where(GameProcess &game, uint32_t a) {
@@ -60,13 +66,72 @@ bool writeFrame(const x86::DirectX::Frame &f, const std::filesystem::path &file)
     return writeFile(file, image::encodePng(picture));
 }
 
+// Something done at a moment of the run (-input): a key pressed, or the
+// mouse moved to or clicked at a place on the frame shown.
+struct Action {
+    double at = 0; // seconds from the start
+    enum class Kind { kKey, kMove, kClick } kind = Kind::kKey;
+    uint32_t virtualKey = 0;
+    uint32_t scanCode = 0;
+    int x = 0;
+    int y = 0;
+    double held = 0.1; // seconds a key or button is held
+    bool started = false;
+    bool done = false;
+};
+
+// "<seconds>:<key>[:<held>]", "<seconds>:move:<x>:<y>" and
+// "<seconds>:click:<x>:<y>", comma-separated; false if one can't be read.
+bool parseInput(const std::string &text, std::vector<Action> &out) {
+    static const std::map<std::string, uint32_t> kKeys = {
+        {"esc", key::kEscape}, {"enter", key::kReturn}, {"space", key::kSpace}, {"tab", key::kTab},
+        {"up", key::kUp},      {"down", key::kDown},    {"left", key::kLeft},   {"right", key::kRight}};
+    size_t from = 0;
+    while (from < text.size()) {
+        size_t end = text.find(',', from);
+        if (end == std::string::npos)
+            end = text.size();
+        const std::string item = text.substr(from, end - from);
+        from = end + 1;
+        Action a;
+        char what[16] = {};
+        if (std::sscanf(item.c_str(), "%lf:%15[a-z0-9]", &a.at, what) != 2)
+            return false;
+        const std::string name = what;
+        if (name == "move" || name == "click") {
+            a.kind = name == "move" ? Action::Kind::kMove : Action::Kind::kClick;
+            double at = 0;
+            if (std::sscanf(item.c_str(), "%lf:%*[a-z]:%d:%d", &at, &a.x, &a.y) != 3)
+                return false;
+        } else {
+            double at = 0;
+            double held = 0;
+            if (std::sscanf(item.c_str(), "%lf:%*[a-z0-9]:%lf", &at, &held) == 2 && held > 0)
+                a.held = held;
+            uint32_t code = 0;
+            if (const auto k = kKeys.find(name); k != kKeys.end())
+                code = k->second;
+            else if (name.size() == 1)
+                code = uint32_t(std::tolower(uint8_t(name[0])));
+            else if (name[0] == 'f' && std::atoi(name.c_str() + 1) >= 1 && std::atoi(name.c_str() + 1) <= 12)
+                code = key::kF1 + uint32_t(std::atoi(name.c_str() + 1) - 1);
+            if (!code || !x86::windowsKey(code, a.virtualKey, a.scanCode))
+                return false;
+        }
+        out.push_back(a);
+    }
+    return true;
+}
+
 // Loads the program and runs it for up to the seconds given, saying what it
 // opened, what nothing stands in for, the frames it showed, and where it
 // stopped.
 int cmdHost(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool sparkal host <game folder> [-seconds N] [-args \"...\"] [-files] "
-                             "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool sparkal host <game folder> [-seconds N] [-args \"...\"] [-files] "
+            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file]\n");
         return 2;
     }
     const std::filesystem::path dir = argv[2];
@@ -78,9 +143,26 @@ int cmdHost(int argc, char **argv) {
     std::filesystem::path shots;
     uint64_t every = 30;
     std::filesystem::path save = std::filesystem::temp_directory_path() / "reluva-sparkal-host";
+    std::vector<Action> actions;
+    uint64_t inputFrom = 0;
+    std::vector<std::string> choices; // answers to the file dialogs, in turn
+    std::filesystem::path wav;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
-        if (arg == "-seconds" && a + 1 < argc)
+        if (arg == "-input" && a + 1 < argc) {
+            if (!parseInput(argv[++a], actions)) {
+                std::fprintf(stderr, "-input: \"<seconds>:<what>,...\", what being a letter, a digit, esc, enter, "
+                                     "space, tab, an arrow or f1 to f12 (then :<seconds held>), move:<x>:<y> or "
+                                     "click:<x>:<y>\n");
+                return 2;
+            }
+        } else if (arg == "-wav" && a + 1 < argc) {
+            wav = argv[++a];
+        } else if (arg == "-choose" && a + 1 < argc) {
+            choices.push_back(argv[++a]);
+        } else if (arg == "-after" && a + 1 < argc) {
+            inputFrom = std::strtoull(argv[++a], nullptr, 0);
+        } else if (arg == "-seconds" && a + 1 < argc)
             seconds = std::atof(argv[++a]);
         else if (arg == "-args" && a + 1 < argc)
             args = argv[++a];
@@ -110,6 +192,20 @@ int cmdHost(int argc, char **argv) {
         process.fileOpened = [](const std::string &path, bool found) {
             std::printf("[file] %s%s\n", path.c_str(), found ? "" : "  (not found)");
         };
+    // A file dialog said, and answered with the next -choose (a name in
+    // its folder, or "cancel"); cancelled once there are none left.
+    size_t chosen = 0;
+    process.fileDialog = [&](const x86::Win32Process::FileDialog &d) -> std::optional<std::string> {
+        std::printf("[file dialog] %s \"%s\" in %s:", d.save ? "save" : "open", d.title.c_str(), d.folder.c_str());
+        for (const std::string &f : d.files)
+            std::printf(" %s", f.c_str());
+        std::printf("\n");
+        if (chosen >= choices.size() || choices[chosen] == "cancel") {
+            ++chosen;
+            return std::nullopt;
+        }
+        return choices[chosen++];
+    };
     std::atomic<uint64_t> frames{0};
     if (!shots.empty())
         std::filesystem::create_directories(shots);
@@ -134,6 +230,44 @@ int cmdHost(int argc, char **argv) {
         if (calls)
             std::printf("[call] %s\n", name.c_str());
     };
+    // The input at its times, from the start or from the frame -after
+    // names.
+    std::mutex actionsMutex; // the game's threads each look for messages
+    std::optional<std::chrono::steady_clock::time_point> begun;
+    auto act = [&] {
+        std::lock_guard<std::mutex> lock(actionsMutex);
+        if (!begun && frames >= inputFrom)
+            begun = std::chrono::steady_clock::now();
+        if (!begun)
+            return;
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - *begun).count();
+        const x86::DirectX::Frame &shown = game.directX().frame();
+        for (Action &a : actions) {
+            if (!a.started && now >= a.at) {
+                a.started = true;
+                if (a.kind == Action::Kind::kKey)
+                    process.key(a.virtualKey, a.scanCode, true);
+                else
+                    process.mouseMoveTo(shown.x + a.x, shown.y + a.y);
+                if (a.kind == Action::Kind::kClick)
+                    process.mouseButton(0, true);
+                a.done = a.kind == Action::Kind::kMove;
+                if (a.done)
+                    std::printf("[input] %.1f s: moved to %d, %d\n", now, a.x, a.y);
+            } else if (a.started && !a.done && now >= a.at + a.held) {
+                a.done = true;
+                if (a.kind == Action::Kind::kKey)
+                    process.key(a.virtualKey, a.scanCode, false);
+                else
+                    process.mouseButton(0, false);
+                std::printf("[input] %.1f s: %s\n", now, a.kind == Action::Kind::kKey ? "key" : "click");
+            }
+        }
+    };
+    if (!actions.empty()) {
+        process.onSlice = [&](x86::Cpu &) { act(); };
+        process.idle = act;
+    }
     std::vector<uint32_t> recent(std::max<size_t>(traceCount, 1));
     size_t recentAt = 0;
     if (traceCount)
@@ -171,7 +305,30 @@ int cmdHost(int argc, char **argv) {
             cpu.requestStop();
         }
     });
+    // With -wav, what DirectSound plays, mixed as the engine mixes it,
+    // taken as this machine's clock moves.
+    constexpr int kWavRate = 22050;
+    audio::Mixer mixer(kWavRate);
+    audio::Sound recorded;
+    recorded.rate = kWavRate;
+    recorded.channels = 2;
+    std::thread recorder;
     const auto start = std::chrono::steady_clock::now();
+    if (!wav.empty()) {
+        mixer.playOutput(game.directSound().output(), audio::SoundType::kEffects);
+        recorder = std::thread([&] {
+            std::unique_lock<std::mutex> lock(doneMutex);
+            while (!doneSignal.wait_for(lock, std::chrono::milliseconds(10), [&] { return done; })) {
+                const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+                const size_t due = size_t(now * kWavRate) * 2;
+                if (due > recorded.samples.size()) {
+                    const size_t at = recorded.samples.size();
+                    recorded.samples.resize(due);
+                    mixer.mix(recorded.samples.data() + at, int((due - at) / 2));
+                }
+            }
+        });
+    }
     uint32_t exitCode = 0;
     const Error e = game.run(exitCode);
     {
@@ -180,6 +337,15 @@ int cmdHost(int argc, char **argv) {
     }
     doneSignal.notify_all();
     timer.join();
+    if (recorder.joinable()) {
+        recorder.join();
+        int peak = 0;
+        for (int16_t v : recorded.samples)
+            peak = std::max(peak, std::abs(int(v)));
+        std::printf("sound: %.1f s recorded, peak %d\n", double(recorded.samples.size()) / 2 / kWavRate, peak);
+        if (!writeFile(wav, audio::encodePcmWav(recorded)))
+            std::fprintf(stderr, "can't write %s\n", wav.string().c_str());
+    }
     const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     if (e && !timedOut) {
         std::printf("the program failed after %llu instructions: %s\nlast stand-ins called:",
@@ -206,11 +372,13 @@ int cmdHost(int argc, char **argv) {
     return e && !timedOut ? 1 : 0;
 }
 
-const Commands kCommands("sparkal", {
-                                        {"host",
-                                         "<game folder> [-seconds N] [-args \"...\"] [-files] [-calls] [-trace count] "
-                                         "[-shots folder] [-every frames] [-save folder]",
-                                         "runs Streets.exe in the x86 emulator, and says how far it gets", cmdHost},
-                                    });
+const Commands kCommands("sparkal",
+                         {
+                             {"host",
+                              "<game folder> [-seconds N] [-args \"...\"] [-files] [-calls] [-trace count] "
+                              "[-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] "
+                              "[-choose name]... [-wav file]",
+                              "runs Streets.exe in the x86 emulator, and says how far it gets", cmdHost},
+                         });
 
 } // namespace

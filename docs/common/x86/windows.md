@@ -437,5 +437,6 @@ executable's entry point on the main thread until it ends the process.
 - **`nfs`**: Need for Speed III's whole program, on drives, with host
   threads ([the game's threads](../../engines/nfs/games/nfs3/systems/threads.md)).
 - **`sparkal`**: Streets of SimCity's whole program and Smacker's DLL, on
-  drives, with host threads, as far as its main menu
-  ([hosting.md](../../engines/sparkal/games/streets/systems/hosting.md)).
+  drives, with host threads, played from its menus to driving
+  ([hosting.md](../../engines/sparkal/games/streets/systems/hosting.md),
+  [playing.md](../../engines/sparkal/games/streets/systems/playing.md)).

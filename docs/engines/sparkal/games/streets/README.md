@@ -26,10 +26,12 @@ bitmap fonts ([formats/fonts.md](formats/fonts.md)), SCURK's tiles
 ([formats/tiles.md](formats/tiles.md)), and the careers' scenarios and
 the cars ([formats/miff.md](formats/miff.md)), which the data viewer
 draws. Its own program, `Streets.exe`, runs in the emulator through
-its intro movie to the main menu, drawn by its software renderer, with
-`reluva-tool sparkal host` ([systems/hosting.md](systems/hosting.md));
-it can't be played yet, and from the launcher the game shows an empty
-screen. The plan is in [PLAN.md](PLAN.md).
+its intro movie to the main menu, drawn by its software renderer
+([systems/hosting.md](systems/hosting.md)), and is played from the
+launcher: its menus, the careers, the garage, the car lot, Player's
+Choice with a city chosen, and driving, with its sound
+([systems/playing.md](systems/playing.md)). The radio hasn't been heard
+yet. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -38,7 +40,15 @@ copies everything the game needs, 450 MB, into a folder of its own;
 started from an install folder, *Add CD or installed game...* adds the
 CD, and the install's own files (the player's careers, their cities)
 are kept. *Add Game...* recognises only a folder with the CD's data
-beside the program, as an import leaves it. Not playable yet.
+beside the program, as an import leaves it.
+
+**Playing:** Esc skips the intro movie. The game takes the keyboard,
+the mouse and up to two game controllers (the launcher's *Game
+controller* setting leaves them out). Where the game opens Windows'
+file dialog, for Player's Choice's city, Reluva shows a list of the
+files instead: the arrows or the mouse choose, Enter opens, Esc
+cancels. What the game writes (`streets.cfg`, careers, cars) goes to
+the save folder.
 
 **The data viewer:** `reluva-viewer` with the game; Tab goes from page
 to page.
@@ -72,7 +82,7 @@ to page.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts), [tiles.md](formats/tiles.md) (SCURK's tiles), [miff.md](formats/miff.md) (the scenarios and cars); and, not the game's, [menu-files.md](formats/menu-files.md) (the CD menus' pictures and sounds) |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator), [playing.md](systems/playing.md) (played in Reluva's window: menus, input, dialogs, sound) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

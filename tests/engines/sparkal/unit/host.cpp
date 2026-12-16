@@ -2,15 +2,17 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The Sparkal engine's unit tests: the hosted program's set-up
-// (GameProcess), without the game's files: what it stands in for that no
-// other game asks, the display modes it offers, and what's said when the
-// program isn't there.
+// (GameProcess) and its thread (Player), without the game's files: what it
+// stands in for that no other game asks, the display modes it offers, and
+// what's said when the program isn't there.
 
 #include "engines/sparkal/host/game_process.h"
+#include "engines/sparkal/host/player.h"
 
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <vector>
 
 using namespace reluva;
@@ -49,9 +51,35 @@ void testNoProgram(const std::filesystem::path &tmp) {
     CHECK(game.run(exitCode));
 }
 
+// Played without the program: the thread ends, saying why, and the
+// player can still be asked everything.
+void testPlayerWithoutProgram(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "game");
+    sparkal::Player player(tmp / "game", tmp / "save");
+    Event ev;
+    ev.type = EventType::kKeyDown;
+    ev.key = key::kEscape;
+    player.input(ev);
+    player.gamepad(0, nullptr);
+    player.start();
+    bool ended = true;
+    std::string error;
+    for (int i = 0; i < 500 && !player.finished(ended, error); ++i)
+        player.waitForFrame(std::chrono::milliseconds(10));
+    CHECK(player.finished(ended, error) && !ended && error.find("SMACKW32.DLL") != std::string::npos);
+    std::vector<uint32_t> pixels;
+    int w = 0;
+    int h = 0;
+    CHECK(!player.frame(pixels, w, h) && player.framesShown() == 0);
+    CHECK(!player.fileDialog());
+    player.answerFileDialog(std::nullopt); // none waiting: nothing happens
+    CHECK(player.pointerShown());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("sparkal.unit.host", {
                                                                  {"stand-ins", testStandIns},
                                                                  {"no program", testNoProgram},
+                                                                 {"player without program", testPlayerWithoutProgram},
                                                              });

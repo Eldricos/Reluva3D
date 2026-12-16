@@ -15,7 +15,8 @@ files):
 | `sparkal.unit.max` | The models, from a file built in the test: its palette, each model's names, number, points and faces, a face's fields; damaged files refused (a wrong header or length, a face on point 0 or past the model's points, a face of the wrong length, a model past the end) |
 | `sparkal.unit.miff` | The scenarios and cars, from ones built in the test: a MIFF file's tags, numbers and texts (in Windows-1252); a scenario's title, city, start, checkpoints and events, an event's area with its corners ordered; a car's plate, worth, fuel and weapons; damaged ones refused (not MIFF, a wrong length, a chunk too short or past the end, an event of an unknown kind or too short for its kind, its texts' length wrong, its sound cut off, a checkpoint of the wrong size), and each kind refused as the other |
 | `sparkal.unit.textures` | The texture files, from ones built in the test: each picture's size and pixels, rows in order and stored bottom first; damaged files refused (a wrong length, counts that differ, a size that isn't the list's, a row past its pixels, a picture cut short, bytes after the last) |
-| `sparkal.unit.host` | The hosted program's set-up, without the game's files: `acmMetrics` and Glide's board count as it answers them, the 8-bit display modes, and the error when the program isn't there |
+| `sparkal.unit.host` | The hosted program's set-up, without the game's files: `acmMetrics` and Glide's board count as it answers them, the 8-bit display modes, and the error when the program isn't there; the player's thread ending with it, saying why |
+| `sparkal.unit.chooser` | Reluva's box for the game's file dialogs: choosing with the arrows, a letter, the mouse and its wheel; Esc and Cancel; nothing to open; a name typed to save under, without what Windows won't have in one; drawn over a frame |
 | `sparkal.unit.font` | The bitmap fonts, from one built in the test: its keys, in any case and with a section twice, each character's rectangle and a line's width, its bitmap found beside it; damaged ones refused (no `[Detail 1]`, a number short, an empty rectangle, a key not a number, characters past 255, a character past the bitmap's edge) |
 | `sparkal.unit.tiles` | SCURK's tile set, from one built in the test: each tile's number, size and pixels, with either end mark and an empty row; damaged ones refused (bytes after the last tile, tables past the end, a row wider than its tile, a row or run of an unknown kind, a tile without its end mark or past the file's end); the palette from a program built in the test, by its bitmap's number |
 | `sparkal.unit.import` | Importing: from the CD, from an install with the CD added after (the install's files kept), from both side by side, what each note says is missing, and a folder with neither |
@@ -30,8 +31,9 @@ filled, in wires and turned, and a square with its texture and without;
 then the pictures, one that doesn't read, a texture file's first two
 and a Windows bitmap; then a font, with its rectangles and without;
 then SCURK's tiles, two of its own, each picked in turn; then a
-scenario on its city, and a car), its screens' hashes against its record
-(`data/engine-record.txt`).
+scenario on its city, and a car), then the game played, its program a
+stand-in that can't load, which the engine says; its screens' hashes
+and results against its record (`data/engine-record.txt`).
 
 ### The game-files test
 
@@ -43,13 +45,28 @@ Not yet.
 
 <!-- What only a person playing can check. -->
 - The game's own program run: nothing runs it without the game's files,
-  so its start-up, the intro and the main menu are checked by hand with
-  `reluva-tool sparkal host -shots`
-  ([systems/hosting.md](systems/hosting.md#sources-and-checks)).
+  so its start-up, the intro, the menus and driving are checked by hand
+  with `reluva-tool sparkal host -shots`, and `-input` to take it
+  through them
+  ([systems/hosting.md](systems/hosting.md#sources-and-checks),
+  [systems/playing.md](systems/playing.md#sources-and-checks)).
+- The engine in a window, with a person's keyboard, mouse and
+  controller, and the sound heard.
 
 ## A playthrough by hand
 
 <!-- A checklist of what to try, in the order a player meets it. -->
+1. Start it: the intro movie in the television, with its music; Esc
+   ends it.
+2. The main menu: the mouse pointer moves, the items take a click and
+   Enter.
+3. New Game: type a name, OK; a career from the list; its movie; the
+   garage; Exit; drive with the arrows.
+4. Player's Choice: a city from the list Reluva shows, a difficulty,
+   the garage, its Car Lot, Done.
+5. Car Factory: its parts, Save, Exit.
+6. Close the window while playing: asked first, and `streets.cfg` in
+   the save folder after.
 
 ## Last checked
 
@@ -64,3 +81,4 @@ Not yet.
 | 2026-12-16 | English 1.0 | Linux | The CD menus' 4 `.DAP` and 29 `.DAW` files read by the shared bitmap and WAV readers |
 | 2026-12-16 | English 1.0 | Linux | The 36 scenarios and 15 cars read by `reluva-tool sparkal miff`; the viewer's scenarios and cars page on them, headless, and looked at, the races' checkpoints on their courses |
 | 2026-12-16 | English 1.0 | Linux | `Streets.exe` run by `reluva-tool sparkal host` for 130 seconds: the intro movie in its television, in colour, the title, a driver's screen and the main menu, its frames written out and looked at |
+| 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -input`: the intro ended with Esc; New Game, a name, a career, its movie, the garage and a drive; Player's Choice with `Arena.sc2`, its garage and car lot; the Car Factory; the sound recorded through the menus and a drive. Frames written out and looked at; the engine's chooser drawn over a frame |

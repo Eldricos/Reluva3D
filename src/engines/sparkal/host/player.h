@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/events.h"
+#include "emulation/x86/joystick.h"
+#include "emulation/x86/win32.h"
+
+#include <array>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <filesystem>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace reluva::audio {
+class Mixer;
+}
+
+namespace reluva::sparkal {
+
+class GameProcess;
+
+/**
+ * Streets of SimCity played: Streets.exe (GameProcess) run on a thread of
+ * its own, since it never hands back control. The engine's thread passes
+ * it the player's input and takes its frames; every call here is for the
+ * engine's thread unless it says otherwise.
+ */
+class Player {
+public:
+    /**
+     * The game in `gameDir`, an import's; what it writes goes to
+     * `saveFolder`. Its DirectSound plays through `mixer` if there's one,
+     * which must outlive the player.
+     */
+    Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer = nullptr);
+    /**
+     * Closes the game's window, as Windows would when the player closes it,
+     * and waits for its thread; stops it if it hasn't ended in a few seconds.
+     */
+    ~Player();
+
+    /** Starts the game's thread, which loads and runs the program; call once. */
+    void start();
+    /**
+     * Queues an input event: keys, and the mouse's place on the frame and
+     * its buttons. The game takes them at its next frame, or when it looks
+     * for a message and finds none.
+     */
+    void input(const Event &event);
+    /**
+     * Game controller `index` now, offered to the game as that joystick
+     * (x86::Joysticks::fromGamepad); nullptr when none is connected. The
+     * game sees it at its next frame.
+     */
+    void gamepad(int index, const GamepadState *pad);
+    /**
+     * The newest frame shown, as 0xAARRGGBB.
+     * @return False, leaving the arguments alone, if none was shown since the last asked for.
+     */
+    bool frame(std::vector<uint32_t> &pixels, int &width, int &height);
+    /**
+     * Waits until the game shows a frame not yet taken, asks for a file
+     * dialog or ends, for at most `most`.
+     * @return Whether one of them happened.
+     */
+    bool waitForFrame(std::chrono::milliseconds most);
+    /** How many frames the game has shown so far. */
+    uint64_t framesShown();
+    /** Whether the game shows the mouse pointer (ShowCursor's count). */
+    bool pointerShown();
+    /**
+     * Whether the program has stopped.
+     * @param ended Set to whether it stopped by itself, exiting.
+     * @param error Set to why it stopped otherwise; empty if the player stopped it.
+     */
+    bool finished(bool &ended, std::string &error);
+    /** What the program has written for a debugger since last asked, up to 1 MB. */
+    std::string takeOutput();
+    /**
+     * An Open or Save dialog the game waits on, given once; the game
+     * stands still until it's answered (answerFileDialog), as behind
+     * Windows' own.
+     */
+    std::optional<x86::Win32Process::FileDialog> fileDialog();
+    /** The name chosen in the dialog fileDialog() gave, or nothing for Cancel. */
+    void answerFileDialog(std::optional<std::string> name);
+
+private:
+    void work();
+    void drain();                      // on the game's thread: the queued input passed on
+    void offerPads(GameProcess &game); // on the game's thread
+
+    std::filesystem::path _gameDir;
+    std::filesystem::path _saveFolder;
+    audio::Mixer *_mixer;
+    std::thread _thread;
+    std::mutex _mutex;            // what follows, but for what says it's the game thread's
+    GameProcess *_game = nullptr; // while it runs
+    std::deque<Event> _events;
+    std::vector<uint32_t> _frame;
+    int _width = 0;
+    int _height = 0;
+    uint64_t _frameNumber = 0;
+    uint64_t _frameTaken = 0;
+    std::condition_variable _frameReady; // a frame shown, or the game ended
+    // Where the frame is on the program's screen: the pointer is put there.
+    int _frameX = 0;
+    int _frameY = 0;
+    bool _pointerShown = true;
+    std::chrono::steady_clock::time_point _nextFlip{}; // the game thread's
+    bool _closing = false;                             // the game's window is to be closed
+    bool _closeSent = false;                           // and the game thread has asked it to
+    bool _stopping = false;
+    bool _finished = false;
+    bool _ended = false;
+    std::string _error;
+    std::string _output;
+    std::optional<x86::Win32Process::FileDialog> _dialog; // waiting to be given to the engine
+    bool _dialogOpen = false;                             // the game waits for its answer
+    std::optional<std::string> _dialogAnswer;
+    std::condition_variable _dialogAnswered;
+    struct Pad {
+        bool connected = false;
+        GamepadState state;
+        bool given = false; // given and givenName: what the game was last offered, the game thread's
+        std::string givenName;
+    };
+    std::array<Pad, x86::Joysticks::kConnectable> _pads;
+};
+
+} // namespace reluva::sparkal

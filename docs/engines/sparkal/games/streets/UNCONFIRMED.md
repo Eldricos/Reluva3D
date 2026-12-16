@@ -7,7 +7,11 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-None yet.
+- **The open dialog's filter is cut short:** the program copies only
+  the filter's first string, so it rests on Windows listing what the
+  name `cities\*.sc2` matches, as Reluva's emulator does. Settled by
+  the dialog on Windows
+  ([systems/playing.md](systems/playing.md#the-open-dialog)).
 
 ## Seen running, not traced in the code
 
@@ -26,6 +30,15 @@ None yet.
   system palette's greys. Reluva answers as an 8-bit screen does, and
   realizes palettes entry for entry; checked by the movie's look, not
   against Windows ([systems/hosting.md](systems/hosting.md#the-intro-movie)).
+
+- **The colours of the game's boxes' text:** drawn on surfaces
+  without a palette, in the display's, so the menu is green and OK
+  and Cancel orange by the colours asked; not seen on Windows
+  ([systems/playing.md](systems/playing.md#the-games-boxes)).
+- **Esc ends the intro movie; a click doesn't**, and the garage's Car
+  Lot plate does nothing in a career, as in Reluva's runs; settled by
+  playing the original
+  ([systems/playing.md](systems/playing.md#the-way-through-the-menus)).
 
 ## Inferred
 

@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/sparkal/host/player.h"
+
+#include "audio/mixer.h"
+#include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/win32.h"
+#include "engines/sparkal/host/game_process.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace reluva::sparkal {
+
+Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer)
+    : _gameDir(std::move(gameDir)), _saveFolder(std::move(saveFolder)), _mixer(mixer) {
+}
+
+Player::~Player() {
+    // Asked to close first, so the game ends as on Windows; stopped only if
+    // it hasn't in a few seconds.
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _closing = true;
+        _dialogAnswered.notify_all();
+    }
+    const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (std::chrono::steady_clock::now() < giveUp) {
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            if (_finished || !_game)
+                break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _stopping = true;
+        _dialogAnswered.notify_all(); // a dialog waiting is cancelled
+        if (_game) {
+            _game->cpu().requestStop();
+            _game->process().requestExit(); // for a thread waiting for a message
+        }
+    }
+    if (_thread.joinable())
+        _thread.join();
+}
+
+void Player::start() {
+    _thread = std::thread([this] { work(); });
+}
+
+void Player::input(const Event &event) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _events.push_back(event);
+}
+
+void Player::gamepad(int index, const GamepadState *pad) {
+    if (index < 0 || index >= int(_pads.size()))
+        return;
+    std::lock_guard<std::mutex> lock(_mutex);
+    _pads[size_t(index)].connected = pad != nullptr;
+    if (pad)
+        _pads[size_t(index)].state = *pad;
+}
+
+bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (_frameNumber == _frameTaken)
+        return false;
+    _frameTaken = _frameNumber;
+    pixels = _frame;
+    width = _width;
+    height = _height;
+    return true;
+}
+
+bool Player::waitForFrame(std::chrono::milliseconds most) {
+    std::unique_lock<std::mutex> lock(_mutex);
+    return _frameReady.wait_for(lock, most,
+                                [this] { return _frameNumber != _frameTaken || _finished || _dialog.has_value(); });
+}
+
+uint64_t Player::framesShown() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _frameNumber;
+}
+
+bool Player::pointerShown() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _pointerShown;
+}
+
+bool Player::finished(bool &ended, std::string &error) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    ended = _ended;
+    error = _error;
+    return _finished;
+}
+
+std::string Player::takeOutput() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    std::string out;
+    out.swap(_output);
+    return out;
+}
+
+std::optional<x86::Win32Process::FileDialog> Player::fileDialog() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return std::exchange(_dialog, std::nullopt);
+}
+
+void Player::answerFileDialog(std::optional<std::string> name) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _dialogAnswer = std::move(name);
+    _dialogOpen = false;
+    _dialogAnswered.notify_all();
+}
+
+void Player::work() {
+    GameProcess game(_gameDir, _saveFolder);
+    offerPads(game); // it looks for joysticks as it starts
+    x86::Win32Process &process = game.process();
+    process.output = [this](const std::string &text) {
+        std::lock_guard<std::mutex> lock(_mutex);
+        if (_output.size() < (1u << 20))
+            _output += text + (text.empty() || text.back() != '\n' ? "\n" : "");
+    };
+    game.directX().presented = [this](const x86::DirectX::Frame &f) {
+        // No more than a 60 Hz display would show, as the flips that waited
+        // for its vertical blank; a late frame doesn't hurry the next.
+        {
+            using namespace std::chrono;
+            constexpr auto kFrame = duration_cast<steady_clock::duration>(duration<double>(1.0 / 60));
+            const auto now = steady_clock::now();
+            if (_nextFlip > now)
+                std::this_thread::sleep_until(_nextFlip);
+            _nextFlip = std::max(_nextFlip, now) + kFrame;
+        }
+        {
+            std::lock_guard<std::mutex> lock(_mutex);
+            _frame = f.pixels;
+            _width = f.width;
+            _height = f.height;
+            _frameX = f.x;
+            _frameY = f.y;
+            ++_frameNumber;
+        }
+        _frameReady.notify_all();
+        drain();
+    };
+    // Windows' file dialog, modal: the game waits for the engine's answer,
+    // Cancel if the player leaves meanwhile.
+    process.fileDialog = [this](const x86::Win32Process::FileDialog &d) {
+        std::unique_lock<std::mutex> lock(_mutex);
+        _dialog = d;
+        _dialogOpen = true;
+        _dialogAnswer.reset();
+        _frameReady.notify_all();
+        _dialogAnswered.wait(lock, [this] { return !_dialogOpen || _closing || _stopping; });
+        _dialogOpen = false;
+        _dialog.reset();
+        return std::exchange(_dialogAnswer, std::nullopt);
+    };
+    // The menus wait for messages: the input is taken then too.
+    process.idle = [this] { drain(); };
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _game = &game;
+        if (_stopping) {
+            game.cpu().requestStop();
+            process.requestExit();
+        }
+    }
+    const audio::SoundHandle sound =
+        _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
+    Error e = game.load();
+    uint32_t exitCode = 0;
+    if (!e)
+        e = game.run(exitCode);
+    if (_mixer)
+        _mixer->stop(sound);
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _game = nullptr;
+        _finished = true;
+        _ended = !e || process.exited.has_value();
+        if (e && !_ended && !_stopping)
+            _error = e.message;
+    }
+    _frameReady.notify_all();
+}
+
+void Player::offerPads(GameProcess &game) {
+    std::array<std::pair<bool, GamepadState>, x86::Joysticks::kConnectable> now;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        for (size_t i = 0; i < _pads.size(); ++i)
+            now[i] = {_pads[i].connected, _pads[i].state};
+    }
+    x86::Joysticks &joysticks = game.joysticks();
+    for (size_t i = 0; i < now.size(); ++i) {
+        const auto &[connected, pad] = now[i];
+        Pad &p = _pads[i];
+        if (connected != p.given || (connected && pad.name != p.givenName)) {
+            const x86::Joysticks::Device device = x86::Joysticks::fromGamepad(pad);
+            joysticks.connect(int(i), connected ? &device : nullptr);
+            p.given = connected;
+            p.givenName = pad.name;
+        }
+        if (connected)
+            joysticks.set(int(i), x86::Joysticks::stateOf(pad));
+    }
+}
+
+void Player::drain() {
+    std::deque<Event> events;
+    bool close = false;
+    int frameX = 0;
+    int frameY = 0;
+    GameProcess *game = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        game = _game;
+        if (!game)
+            return;
+        events.swap(_events);
+        _pointerShown = game->process().cursorShown();
+        close = _closing && !_closeSent;
+        _closeSent = _closeSent || close;
+        frameX = _frameX;
+        frameY = _frameY;
+    }
+    x86::Win32Process &p = game->process();
+    if (close)
+        p.postMessage(p.mainWindow(), 0x10, 0, 0); // WM_CLOSE
+    offerPads(*game);
+    for (const Event &ev : events) {
+        switch (ev.type) {
+        case EventType::kMouseMove:
+            p.mouseMoveTo(frameX + ev.mouseX, frameY + ev.mouseY);
+            break;
+        case EventType::kMouseDown:
+        case EventType::kMouseUp: {
+            const int button = ev.button == MouseButton::kLeft     ? 0
+                               : ev.button == MouseButton::kRight  ? 1
+                               : ev.button == MouseButton::kMiddle ? 2
+                                                                   : -1;
+            p.mouseMoveTo(frameX + ev.mouseX, frameY + ev.mouseY);
+            if (button >= 0)
+                p.mouseButton(button, ev.type == EventType::kMouseDown);
+            break;
+        }
+        case EventType::kKeyDown:
+        case EventType::kKeyUp: {
+            uint32_t vk = 0;
+            uint32_t scan = 0;
+            if (x86::windowsKey(ev.key, vk, scan))
+                p.key(vk, scan, ev.type == EventType::kKeyDown);
+            break;
+        }
+        default:
+            break;
+        }
+    }
+}
+
+} // namespace reluva::sparkal

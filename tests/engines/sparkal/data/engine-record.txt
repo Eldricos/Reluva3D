@@ -26,3 +26,5 @@ viewer.next-tile: e9ec1fbf65e1d48f
 viewer.scenario: 23df63dbef1ef8f3
 viewer.car: 55fdefeefbea76ed
 viewer.result: ok
+play.result: error: Streets of SimCity stopped: SMACKW32.DLL: Not an executable (no MZ header)
+play.shown: 1

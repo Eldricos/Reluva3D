@@ -7,6 +7,7 @@ reluva_add_engine(sparkal
     ACCESSOR sparkalMetaEngine
     SOURCES
         detection.cpp
+        file_chooser.cpp
         formats/font.cpp
         formats/max.cpp
         formats/miff.cpp
@@ -15,6 +16,7 @@ reluva_add_engine(sparkal
         formats/textures.cpp
         formats/tiles.cpp
         host/game_process.cpp
+        host/player.cpp
         sparkal.cpp)
 
 # Its data viewer, in reluva-viewer only (docs/DEVELOPMENT.md, The data
@@ -49,6 +51,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/sparkal)
 reluva_add_engine_tests(sparkal
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/file_chooser.cpp
         ${tests}/unit/font.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
@@ -59,7 +62,7 @@ reluva_add_engine_tests(sparkal
         ${tests}/unit/tiles.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.font unit.host unit.import unit.max unit.miff unit.sc2 unit.textures unit.tiles engine)
+        unit.chooser unit.detection unit.font unit.host unit.import unit.max unit.miff unit.sc2 unit.textures unit.tiles engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

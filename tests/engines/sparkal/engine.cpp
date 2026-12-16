@@ -9,10 +9,11 @@
 //
 //   reluva-tests sparkal.engine [--update]
 //
-// So far it imports a CD of its own, recognises what's imported, and
-// takes the data viewer through its cities, models, pictures and fonts: add steps as the engine
-// learns to read and run its games (see tests/engines/idtech3/engine.cpp),
-// then --update and review the record.
+// It imports a CD of its own, recognises what's imported, takes the data
+// viewer through its cities, models, pictures and fonts, and starts the
+// game, whose program (a stand-in) can't load: add steps as the engine
+// learns more (see tests/engines/idtech3/engine.cpp), then --update and
+// review the record.
 
 #include "common/headless_system.h"
 #include "common/stream.h"
@@ -123,6 +124,21 @@ void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
     rec.add("viewer.result", e ? "error: " + e.message : std::string("ok"));
 }
 
+// Played: the program on a thread of its own, here a stand-in that isn't
+// one, which the engine says rather than hanging.
+void playTest(test::Record &rec, const std::filesystem::path &dir, const std::filesystem::path &save) {
+    HeadlessSystem sys;
+    GameTarget target;
+    target.engineId = "sparkal";
+    target.gameId = "streets";
+    target.path = dir;
+    target.savePath = save;
+    target.description = "Streets of SimCity";
+    const Error e = findEngine("sparkal")->create(sys, target)->run();
+    rec.add("play.result", e ? "error: " + e.message : std::string("ok"));
+    rec.add("play.shown", static_cast<int64_t>(sys.frames() > 0));
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path cd = tmp / "cd";
     for (const char *name : {"SETUP.EXE", "exe/Streets.exe", "exe/SMACKW32.DLL", "GEO/SIM3D2.MAX", "GEO/SIM3D3.MAX",
@@ -170,6 +186,7 @@ void engineTest(const std::filesystem::path &tmp) {
         return test::fail("import: " + e.message);
     rec.add("detect.games", static_cast<int64_t>(engine->detect(dir).size()));
     viewerTest(rec, dir);
+    playTest(rec, dir, tmp / "save");
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/sparkal/data/engine-record.txt", "sparkal.engine",
               "tests/engines/sparkal/engine.cpp");
 }

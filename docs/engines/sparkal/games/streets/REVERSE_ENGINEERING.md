@@ -66,7 +66,7 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `reluva-tool sparkal files <game folder>` | Every file in a game's folder, with its size |
 | `reluva-tool sparkal city <file.sc2>` | A city's chunks, heights, water and labels; given a folder, every city in it, and whether each reads |
-| `reluva-tool sparkal host <game folder> [-seconds N] [-files] [-calls] [-trace count] [-shots folder] [-every frames] [-args "..."] [-save folder]` | Runs `Streets.exe` in the emulator: the modules, what nothing stands in for, where it stopped and why; the files it opens, the stand-ins it calls, its frames as PNGs |
+| `reluva-tool sparkal host <game folder> [-seconds N] [-files] [-calls] [-trace count] [-shots folder] [-every frames] [-args "..."] [-save folder] [-input "s:what,..."] [-after frames] [-choose name]... [-wav file]` | Runs `Streets.exe` in the emulator: the modules, what nothing stands in for, where it stopped and why; the files it opens, the stand-ins it calls, its frames as PNGs; keys and clicks at their times, the file dialogs' answers, and its sound recorded ([systems/playing.md](systems/playing.md#in-reluva)) |
 | `reluva-tool sparkal font <file.DEF>` | A bitmap font's keys and its characters' rectangles |
 | `reluva-tool sparkal miff <file.scn or file.car>` | A MIFF file's chunks, and a scenario's or a car's fields as read |
 | `reluva-tool sparkal models <file.MAX>` | A model file's models (number, names, points, faces), and its faces by type |

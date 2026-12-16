@@ -10,8 +10,8 @@ program, `Streets.exe`, run as it shipped in Reluva's x86 emulator
 `SMACKW32.DLL`. It gets through its start-up, plays the intro movie in
 its television, shows its title and a driver's screen and comes to the
 main menu, drawn by its own code: DirectDraw in 640 by 480 at 8 bits, the
-movie through Smacker and GDI. Nothing is played yet: the menu doesn't
-get the mouse or keyboard, and the run is only shown in pictures.
+movie through Smacker and GDI. Playing it, from its menus to driving,
+is [playing.md](playing.md).
 
 ## How it works
 
@@ -21,18 +21,19 @@ get the mouse or keyboard, and the run is only shown in pictures.
 Visual C++ 5, 62,068 relocations) imports DirectDraw, DirectSound,
 DirectPlay (by ordinal), `smackw32.DLL` (17 functions by ordinal),
 Glide 2 (`glide2x.dll`, 37 functions), OpenGL and GLU, WINMM (timers,
-joysticks, `waveOut` and `mmio`), MSACM32 (`acmMetrics` only), VERSION,
+joysticks and `mmio`), MSACM32 (`acmMetrics` only), VERSION,
 comdlg32, WSOCK32 and the usual KERNEL32, USER32, GDI32 and ADVAPI32
 *(confirmed)*. `SMACKW32.DLL` (66,560 bytes, 23 September 1996) asks for
-0x400000 as the program does, and is relocated.
+0x400000 as the program does, and is relocated; it imports WINMM's
+`waveOut`, for when it isn't given DirectSound.
 
-Of the 145 functions nothing stood in for at first, 27 are now the
-shared emulator's or the host's, nearly all because the run called them
-([In Reluva](#in-reluva)). The other 118 aren't called on the way to the
-menu:
+Of the 145 functions nothing stood in for at first, 29 are now the
+shared emulator's or the host's, nearly all because a run called them
+([In Reluva](#in-reluva)). The other 116 weren't called in the menus
+or in a drive:
 OpenGL's 35, Glide's but one, WSOCK32's 17 and DirectPlay's two (the
-network game), the open and save boxes, scroll bars, `WinHelpA`,
-`waveOut`, `FillRect` and the like.
+network game), scroll bars, `WinHelpA`, Smacker's `waveOut`, `FillRect`
+and the like.
 
 ### Its start-up, as run
 
@@ -147,8 +148,8 @@ seconds), by its header *(confirmed)*.
   the menu's text is in Reluva's own bitmap font, not Hatten; colours are
   realized entry for entry, Windows' twenty kept colours not put back.
 
-Input, the game shown in Reluva's window, sound heard and driving are
-the next phases.
+Playing it in Reluva's window, with input and sound, is
+[playing.md](playing.md).
 
 ## Sources and checks
 
@@ -167,7 +168,8 @@ the next phases.
 ## Open questions
 
 - What the temporary file made at start-up holds, and when it's
-  removed.
+  removed (the C runtime's, [playing.md](playing.md#temporary-files),
+  go when closed).
 - Which of the program's values `GetPrivateProfileIntA` and
   `GetPrivateProfileStringA` read at start-up, and from which file.
 - How the program chooses between its software renderer, Glide and

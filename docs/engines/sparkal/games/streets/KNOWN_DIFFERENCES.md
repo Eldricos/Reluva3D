@@ -11,7 +11,11 @@ the original's way. -->
 
 <!-- Deliberate: conveniences, and what the original can't do on today's
 systems (a CD check, a mode the hardware no longer has). -->
-None yet.
+- **Reluva's own file dialog:** where the game opens Windows' Open
+  dialog (Player's Choice's city), Reluva shows a list of the same
+  files over the game, in the green of its menus; it has no folders to
+  go through, nor types of file to choose
+  ([systems/playing.md](systems/playing.md#in-reluva)).
 
 ## Bugs fixed
 
@@ -21,13 +25,17 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-- **The game runs only in a tool:** `reluva-tool sparkal host` runs its
-  program to the main menu, but it gets no input and isn't shown in
-  Reluva's window, and nothing past the menu has been tried
-  ([systems/hosting.md](systems/hosting.md)).
+- **No radio heard:** how the game's radio is turned on wasn't found,
+  so its stations haven't been heard
+  ([systems/playing.md](systems/playing.md#sound)).
+- **The system's mouse pointer:** the game's pointer is Windows' own;
+  Reluva shows its own system's instead, while the game shows one
+  ([systems/playing.md](systems/playing.md#in-reluva)).
 - **Its text is in Reluva's own font:** the game adds `Hatten.ttf` and
   writes its menus in it; Reluva draws GDI's text in its built-in bitmap
-  font, scaled, as it has no TrueType renderer for GDI
+  font, scaled, as it has no TrueType renderer for GDI. Being wider,
+  it runs into what's beside it in places (Player's Choice's "City
+  File:")
   ([common/x86/windows.md](../../../../common/x86/windows.md#what-reluva-supports)).
 - **No 3dfx board, nor OpenGL:** the game is told there's no board, so
   it draws with its software renderer; its Glide and OpenGL renderers
@@ -48,5 +56,8 @@ None yet.
   ([formats/fonts.md](formats/fonts.md#in-reluva)), SCURK's tiles
   ([formats/tiles.md](formats/tiles.md#in-reluva)), and the scenarios
   and cars ([formats/miff.md](formats/miff.md#in-reluva)).
+- **The host tool's input** (`reluva-tool sparkal host -input`), to
+  take the game through its menus by script
+  ([systems/playing.md](systems/playing.md#in-reluva)).
 - **Importing** from the CD into one folder, so the game is to run
   without it ([systems/game-files.md](systems/game-files.md#importing-it)).

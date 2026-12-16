@@ -1,0 +1,154 @@
+# Streets of SimCity: playing it in Reluva's window
+
+> **Status:** partial · **Code:** `src/engines/sparkal/host/player.h`, `src/engines/sparkal/file_chooser.h`, `src/engines/sparkal/sparkal.cpp` · **Checked against:** the English CD's `Streets.exe` run in Reluva's x86 emulator, its menus taken through by scripted input, and its code where marked · **Confidence:** seen, not traced unless marked
+
+## Overview
+
+Phase 5 of the plan ([PLAN.md](../PLAN.md#phases)): the game's own
+program, run as [hosting.md](hosting.md) describes, played from the
+launcher. It runs on a thread of its own; its frames are shown in
+Reluva's window; the keyboard, mouse and game controllers are passed to
+it, and its DirectSound is heard through Reluva's mixer. Its menus, the
+careers, the garage, the car lot and Player's Choice, which drives a
+city of SimCity 2000's, all work, and it drives into its software 3D.
+The radio hasn't been heard yet.
+
+## How it works
+
+### The way through the menus
+
+As seen in runs, with the clicks and keys given:
+
+1. The intro movie plays in the television; **Esc** ends it and goes to
+   the main menu. A click doesn't.
+2. The main menu: New Game, Load Game, Player's Choice, Network and Car
+   Factory, in green, the one chosen paler; Exit beside, under the
+   television's buttons. **Enter** takes the one chosen, a click any.
+3. **New Game** asks for the player's name in a box of its own
+   ("Enter Player Name"), typed, with OK and Cancel. Then a list of the
+   careers (Apocalypse, Continuous Fire, Death at the Mall, Drug House
+   Raid, Forever War, In the Name of Glory) beside five slots, numbered.
+4. A career starts with a movie, a car's headlights in the night, then
+   the **garage**: the car, its tires, engine, frame and armour, what
+   mending them costs, a schematic of it, Full Service and Exit; the
+   licence plate and money ($5,000) at the top. Its Car Lot plate does
+   nothing here.
+5. **Exit** leaves the garage for the city: the career's first task on
+   the screen ("Earn $3500 in deliveries."), its name over the street,
+   a clock, the dashboard and the map. The arrows drive.
+6. **Player's Choice** opens Windows' Open dialog in `cities\` for a
+   `.sc2` city ([below](#the-open-dialog)), then asks how hard: Sunday
+   Driver, Bad Hair Day, Commuter's Revenge or Crush Hour. Its garage
+   has $100,000, and its **Car Lot** plate opens the car lot: the cars
+   built in the Car Factory, three to a page, each with its price and
+   parts, with Buy, Sell, Delete and Done. The help says as much: cars
+   are bought only in a Death Match's or a Player's Choice garage.
+7. **Car Factory** opens the factory: the car's value, the parts by
+   kind, a schematic, Save, New, Load and Delete, and Exit.
+
+### Input
+
+The program's window procedure (0x5541b0) takes the object the window
+belongs to from the window's own extra bytes (`GetWindowLongA` with
+index 0; its class asks for 4, at 0x4a6204) *(from the code)*, and
+calls it with each message; with none it passes the message to
+`DefWindowProcA`. Its keys and mouse buttons are window messages; a
+press of a button captures the mouse (`SetCapture`) and its release
+asks who has it (`GetCapture`).
+
+### The game's boxes
+
+The name box, the careers' and Player's Choice's boxes are drawn on
+off-screen surfaces with no palette of their own, their text written
+with GDI (`DrawTextA` on the surface's device context) in colours given
+as `PALETTERGB`. On Windows a surface's device context has the
+display's palette, so the text comes out in the colours asked: green
+for the menu, orange for OK and Cancel.
+
+### The open dialog
+
+The program calls `GetOpenFileNameA` (0x5137a0) with flags
+`OFN_LONGNAMES` only, no hook or template, the name `C:\cities\*.sc2`
+and as filter a copy of only its first string, "SimCity Files
+(*.sc2)": the copy (0x4a8dba) stops at the first nul, so the pattern
+after it is whatever was on the stack *(from the code)*. Windows lists
+what a name with wildcards matches, so the dialog shows the cities.
+The answer is written back as the full path. The program also imports
+`GetSaveFileNameA`; where it's used isn't known.
+
+### Temporary files
+
+The program's C runtime makes temporary files in its folder, named
+`t80.`, `t80.1`, `t80.2` and so on in base 32, a dozen or more for a
+career started; its `_open` asks for them to be deleted when closed
+(`_O_TEMPORARY`, as `FILE_FLAG_DELETE_ON_CLOSE`, 0x5b3ff2)
+*(from the code)*.
+
+### Sound
+
+DirectSound plays the menus' music from the first seconds and through
+the drive, in runs recorded at 22,050 Hz. The radio's music is WAV
+files under `sound\RADIO\STATIONS\` (Bluegrass, Jazz, Mix, Rock,
+Techno) and `COMMERCL\`; none was opened in the runs tried, with keys
+and clicks on the dashboard. The program's strings name a station
+menu and radio buttons, and the help speaks of keys to toggle the
+radio, the commercials and the DJs' chatter, with no key given.
+
+## In Reluva
+
+- **`sparkal::Player`** (`src/engines/sparkal/host/player.h`, `.cpp`):
+  the program on a thread of its own, its frames kept for the engine's
+  thread, no more than 60 a second, as a display's vertical blank
+  allowed. The input waiting is passed on at each frame and whenever
+  the program looks for a message and finds none: the mouse at its
+  place in the frame, its buttons, keys as Windows' virtual keys and
+  scan codes, and up to two controllers as joysticks. Closing it posts
+  `WM_CLOSE` to the game's window, so it saves its settings as it ends,
+  and stops it after 3 seconds if it hasn't. A file dialog waits for the
+  engine's answer; the player leaving cancels it.
+- **`SparkalEngine`** (`src/engines/sparkal/sparkal.cpp`): the window 640
+  by 480, the frames shown as they come, the system's pointer shown
+  while the game shows its own (Windows', drawn over the frame), the
+  mixer playing what DirectSound plays, and the launcher's Game
+  controller setting (`joystick`). Closing the window asks first, as
+  what isn't saved would be lost.
+- **`sparkal::FileChooser`** (`src/engines/sparkal/file_chooser.h`,
+  `.cpp`): Reluva's own box for the game's Open and Save dialogs, over
+  its last frame in the green of its menus: the files the dialog lists,
+  ten rows at a time, chosen with the arrows, Page Up and Down, Home,
+  End, a letter, or the mouse and its wheel; Enter or a second click
+  opens, Esc cancels. Saving, a name can be typed.
+- **The shared emulator** ([windows.md](../../../../../common/x86/windows.md),
+  [directx.md](../../../../../common/x86/directx.md)) gained a window's
+  extra bytes, `FILE_FLAG_DELETE_ON_CLOSE`, comdlg32's Open and Save
+  dialogs put to the host (`Win32Process::fileDialog`), and an 8-bit
+  surface's device context in the primary's palette.
+- **`reluva-tool sparkal host`** takes the game through its menus:
+  `-input "<seconds>:<what>,..."`, a key (held for `:<seconds>`), or the
+  mouse moved to or clicked at a place on the frame (`move:<x>:<y>`,
+  `click:<x>:<y>`), the seconds counted from the frame `-after` names;
+  `-choose name` answers the next file dialog; `-wav file` records what
+  DirectSound plays.
+
+## Sources and checks
+
+- **Where the facts come from:** runs of `reluva-tool sparkal host` on
+  the English CD imported, with scripted input, their frames written
+  out and looked at, and `-files` and `-calls` for what the program
+  opened and called; the program's code at the addresses given; the
+  game's help file for the car lot.
+- **How it was checked:** each screen above reached and looked at; a
+  drive of 20 seconds with the arrows; the sound recorded through the
+  menus and a drive, never silent after the first seconds.
+  `sparkal.unit.host` checks the player without a program,
+  `sparkal.unit.chooser` the chooser, `sparkal.engine` the engine
+  started on a stand-in program, and `common.unit.windows` and
+  `common.unit.drives` what the emulator gained.
+
+## Open questions
+
+- How the radio is turned on, and whether it plays through DirectSound.
+- Where the program uses `GetSaveFileNameA`.
+- What the temporary files hold.
+- Whether the garage's Car Lot plate, where it does nothing, shows it's
+  closed on Windows.

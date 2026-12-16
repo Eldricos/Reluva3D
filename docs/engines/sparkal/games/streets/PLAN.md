@@ -83,10 +83,13 @@ Each phase ends with something that runs, is tested and is committed.
    speed, drawn by the game's software renderer. `reluva-tool sparkal
    host` runs them to the main menu, the movie at about 13 of its 15
    frames a second ([systems/hosting.md](systems/hosting.md)).
-5. **Menus, sound and input:** the game on a thread of its own, its
-   frames shown, the keyboard, mouse and joystick passed on, its sound
-   and radio through DirectSound; the garage, the car lot, the careers
-   and importing a city.
+5. **Menus, sound and input** (done, but the radio): the game on a
+   thread of its own, its frames shown, the keyboard, mouse and joystick
+   passed on, its sound through DirectSound; the garage, the car lot,
+   the careers and Player's Choice, which drives a city of SimCity
+   2000's, chosen in Reluva's own box for Windows' Open dialog
+   ([systems/playing.md](systems/playing.md)). How the radio is turned
+   on wasn't found.
 6. **Driving, in software:** a city driven, missions, the drivers the
    computer plays, saves and settings, at the speed the game was made
    for.
@@ -106,4 +109,6 @@ Each phase ends with something that runs, is tested and is committed.
 | 2026-12-15 | The game's own program run in the x86 interpreter, not its logic rewritten | Almost everything it calls is stood in for already, so it can run long before a rewrite could; what's worth rewriting can be chosen once it runs |
 | 2026-12-15 | The software renderer first, then Glide 2; OpenGL left for now | The two are what players saw, and the program chooses Glide when it finds a 3dfx card. What the game draws with OpenGL isn't known yet, and Reluva has no stand-in for it |
 | 2026-12-16 | What the program asks of Windows goes in the shared emulator; only what no other program would ask (`acmMetrics`, no 3dfx board) in the engine's host | Temporary files, `.INI` files, `mmio`, `DrawTextA`, file versions and the rest are Windows' own, which the next game will want too; the version stand-in NFS had moved there with them |
+| 2026-12-16 | Windows' Open and Save dialogs answered by the host: the emulator lists what the dialog would, the engine shows its own box for it | The game's file dialog is Windows' own, which isn't in the emulator; the list and the answer are Windows' behaviour, for any program, and how to show it is the engine's |
+| 2026-12-16 | The engine's box for a file dialog in the green of the game's menus, over its frame, rather than Windows' grey | The game shows Windows' dialog over its fullscreen menus; one in the game's colours fits there better than a copy of Windows' |
 | 2026-12-16 | On an 8-bit screen in DirectDraw's fullscreen, a window's GDI drawing lands on the primary surface, in the palette last realized | So it is on the hardware: the game draws its television with DirectDraw and the movie into it with Smacker and GDI, and shows its movies' colours only by realizing GDI palettes |
