@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's nfs content-check: Need for Speed III under mod profiles of
-// a content system of its own, as the launcher starts them, checked with
+// reluva-tool's nfs content-check: Need for Speed III or II SE under mod
+// profiles of a content system of its own, as the launcher starts them, checked with
 // the real game against the content system's adapter obligations
 // (docs/common/content-system.md): its files as the game's own Windows
 // functions find them, and a run of its program.
@@ -20,9 +20,13 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -37,7 +41,7 @@ constexpr uint32_t kChunk = 1u << 20;
 constexpr const char *kAddedCar = "gamedata/carmodel/rluv/car.viv";
 
 // The game's Windows, without running the game: what its own functions
-// find on C:.
+// find on C: and D:.
 class View {
 public:
     View(const nfs::GameFolders &folders, const std::filesystem::path &saves) {
@@ -51,8 +55,8 @@ public:
         _text = _host->process().memory().alloc(1024);
     }
 
-    // Every file listed under `folder`, by its path below C: ('/', as
-    // listed), with its bytes' SHA-256. A name listed twice, or listed and
+    // Every file listed under `folder`, by its path below it ('/', as
+    // listed) after `below`, with its bytes' SHA-256. A name listed twice, or listed and
     // not read, is counted in `problems`.
     void files(const std::string &folder, const std::string &below, FileDigests &out, int &problems) {
         std::vector<std::pair<std::string, bool>> entries;
@@ -80,6 +84,11 @@ public:
                 ++problems;
             }
         }
+    }
+
+    // The host file the game reads for a Windows path.
+    std::filesystem::path hostPath(const std::string &windowsPath) const {
+        return _host->process().hostPath(windowsPath, false);
     }
 
 private:
@@ -148,11 +157,48 @@ Error addedCar(const nfs::VivArchive &car, std::string &out) {
     return Error::success();
 }
 
+// What the CD's files are called in viewFiles: "cd/" and their path.
+constexpr const char *kCd = "cd";
+
 FileDigests viewFiles(const nfs::GameFolders &folders, const std::filesystem::path &saves, int &problems) {
     View view(folders, saves);
     FileDigests out;
     view.files("C:", "", out, problems);
+    if (!folders.cd.empty())
+        view.files("D:", kCd, out, problems);
     return out;
+}
+
+// Whether `file` is within `folder`.
+bool within(const std::filesystem::path &file, const std::filesystem::path &folder) {
+    const auto relative = file.lexically_relative(folder);
+    return !relative.empty() && *relative.begin() != "..";
+}
+
+// A patch to the low byte of `file`'s time stamp, in its PE header, which
+// is loaded with the image but never run or read by the game; or empty.
+// `address` gets where it is once loaded at the image's base, `after` its
+// patched byte.
+std::string stampPatch(const std::filesystem::path &file, uint32_t &address, uint8_t &after) {
+    std::ifstream in(file, std::ios::binary);
+    const std::string bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    const auto u32 = [&](size_t at) {
+        uint32_t v = 0;
+        for (int i = 3; i >= 0; --i)
+            v = (v << 8) | uint8_t(bytes[at + size_t(i)]);
+        return v;
+    };
+    if (bytes.size() < 0x40)
+        return {};
+    const uint32_t header = u32(0x3c);
+    if (uint64_t(header) + 0x40 > bytes.size() || bytes.compare(header, 4, std::string("PE\0\0", 4)) != 0)
+        return {};
+    const uint8_t before = uint8_t(bytes[header + 8]);
+    after = uint8_t(before ^ 0xff);
+    address = u32(header + 0x34) + header + 8;
+    char edit[64];
+    std::snprintf(edit, sizeof edit, "%x %02x %02x\n", address, before, after);
+    return "reluva-patch 1\nprogram " + tool::digestBytes(bytes) + "\n" + edit;
 }
 
 int cmdContentCheck(int argc, char **argv) {
@@ -162,13 +208,19 @@ int cmdContentCheck(int argc, char **argv) {
     }
     const std::filesystem::path scratch =
         argc >= 4 ? std::filesystem::path(argv[3]) : std::filesystem::temp_directory_path() / "reluva-nfs-content";
-    const uint64_t instructions = argc == 5 ? std::strtoull(argv[4], nullptr, 0) : 3000000000ull;
-    nfs::GameFolders folders = nfs::findFolders(argv[2], {}, "nfs3.exe");
+    const uint64_t told = argc == 5 ? std::strtoull(argv[4], nullptr, 0) : 0;
+    // NFS II SE's software program in a folder without NFS III's.
+    const bool second = !reluva::fs::findFile(argv[2], "nfs3.exe") && reluva::fs::findFile(argv[2], "nfs2sen.exe");
+    const std::string program = second ? "nfs2sen.exe" : "nfs3.exe";
+    nfs::GameFolders folders = nfs::findFolders(argv[2], {}, program.c_str());
     const MetaEngine *meta = findEngine("nfs");
-    if (!meta || !std::filesystem::exists(folders.install / "nfs3.exe")) {
-        std::fprintf(stderr, "No Need for Speed III in %s\n", argv[2]);
+    if (!meta || !reluva::fs::findFile(folders.install, program)) {
+        std::fprintf(stderr, "No Need for Speed III or II SE in %s\n", argv[2]);
         return 1;
     }
+    std::printf("the game: %s\n", second ? "Need for Speed II SE" : "Need for Speed III");
+    // NFS II SE's run goes on into a race, where it reads the CD's track.
+    const uint64_t instructions = told ? told : second ? 9000000000ull : 3000000000ull;
     // Not the CD's path: its folder may have any name, and records compare this.
     std::printf("the CD's files: %s\n", folders.cd.empty() ? "none beside the install" : "beside the install");
     const FileDigests installBefore = tool::digestFiles(folders.install);
@@ -184,8 +236,9 @@ int cmdContentCheck(int argc, char **argv) {
     std::map<std::string, std::string> testFiles{{"readme.txt", "changed by the test mod\r\n"},
                                                  {"reluva-check.txt", "added by the test mod\r\n"}};
     std::set<std::string> copied;
+    const std::string texts = second ? "fedata/pc/text/" : "fedata/text/";
     for (const auto &[name, digest] : vanilla)
-        if (name.rfind("fedata/text/", 0) == 0)
+        if (name.rfind(texts, 0) == 0)
             if (auto path = reluva::fs::findFile(folders.install, name)) {
                 std::ifstream in(*path, std::ios::binary);
                 testFiles[name] = {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
@@ -195,7 +248,33 @@ int cmdContentCheck(int argc, char **argv) {
     // first member: the game reads the archive rebuilt, the same as the
     // install's.
     std::string rebuilt;
-    if (const auto cars = nfs::carFolders(folders.install); !cars.empty()) {
+    // NFS II SE's: its speech's archive and a track, which only its CD has
+    // (P7.3a), copied byte for byte, so the game reads them through the
+    // mod from D:.
+    const std::string track = "gamedata/tracks/se/tr00.trk";
+    const auto cdFile = [&](const std::string &name, std::string &out) {
+        const auto path = folders.cd.empty() ? std::nullopt : reluva::fs::findFile(folders.cd, name);
+        if (!path)
+            return false;
+        std::ifstream in(*path, std::ios::binary);
+        out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        return true;
+    };
+    if (second) {
+        const std::string archive = "fedata/pc/audio/english/english.viv";
+        std::string bytes;
+        nfs::VivArchive viv;
+        std::vector<uint8_t> member;
+        if (!cdFile(archive, bytes) || !cdFile(track, testFiles[track]))
+            return fail(Error::fail("The CD's files beside the install haven't " + archive + " and " + track));
+        if (Error err = viv.open(std::vector<uint8_t>(bytes.begin(), bytes.end()), archive);
+            err || viv.entries().empty() || (err = viv.read(viv.entries()[0].name, member)))
+            return fail(err ? err : Error::fail(archive + " is empty"));
+        testFiles[archive + "/" + viv.entries()[0].name] = std::string(member.begin(), member.end());
+        rebuilt = archive;
+        std::printf("a member of the CD's %s and its %s in the test mod: %s\n", archive.c_str(), track.c_str(),
+                    viv.entries()[0].name.c_str());
+    } else if (const auto cars = nfs::carFolders(folders.install); !cars.empty()) {
         nfs::VivArchive viv;
         std::vector<uint8_t> member;
         const std::string archive = "gamedata/carmodel/" + lowerAscii(cars[0]) + "/car.viv";
@@ -216,7 +295,27 @@ int cmdContentCheck(int argc, char **argv) {
     // has it as Classics' does.
     constexpr uint32_t kPatched = 0x43f43f;
     std::string patch;
-    {
+    // NFS II SE's: its two programs' time stamps, the 3dfx one on the CD alone.
+    struct Stamp {
+        std::string program;
+        std::filesystem::path file;
+        uint32_t address = 0;
+        uint8_t after = 0;
+    };
+    std::vector<Stamp> stamps;
+    if (second) {
+        for (const auto &[name, root] : {std::pair{std::string("nfs2sen.exe"), folders.install},
+                                         std::pair{std::string("nfs2sea.exe"), folders.cd}}) {
+            const auto file = root.empty() ? std::nullopt : reluva::fs::findFile(root, name);
+            Stamp stamp{name, file ? *file : std::filesystem::path(), 0, 0};
+            const std::string made = file ? stampPatch(*file, stamp.address, stamp.after) : std::string();
+            std::printf("a patch to %s in the test mod: %s\n", name.c_str(), made.empty() ? "no, none found" : "yes");
+            if (made.empty())
+                continue;
+            testFiles[name + ".rpatch"] = made;
+            stamps.push_back(stamp);
+        }
+    } else {
         nfs::GameHost probe(folders, {});
         probe.log = [](const std::string &) {};
         if (!probe.load() && probe.cpu().read8(kPatched) == 0x15) {
@@ -227,6 +326,7 @@ int cmdContentCheck(int argc, char **argv) {
         }
         std::printf("a patch to nfs3.exe in the test mod: %s\n", patch.empty() ? "no, not the expected code" : "yes");
     }
+    const size_t patches = second ? stamps.size() : patch.empty() ? 0 : 1;
     // And a script (P6.8), with its settings level: it adds a file made
     // from the mod's readme, and writes the first front-end text file
     // again, the same, so the game reads that from the script's files.
@@ -249,8 +349,9 @@ int cmdContentCheck(int argc, char **argv) {
     const std::string marker = "RELUVA-UNUSED-MOD-MARKER";
     ContentCheck check;
     check.runCode = true;
+    const std::string title = second ? "Need for Speed II SE" : "Need for Speed III";
     const GameTarget base{
-        "Need for Speed III (content check)", "nfs", "nfs3", "Need for Speed III", folders.install, {}, {}, {}};
+        title + " (content check)", "nfs", second ? "nfs2se" : "nfs3", title, folders.install, {}, {}, {}};
     // A rival mod, enabled after it so above it, changes the readme and the
     // last front-end text file; the profile takes the readme from the test
     // mod and that text file from the game's own release (P6.1), so the
@@ -261,10 +362,18 @@ int cmdContentCheck(int argc, char **argv) {
         rivalFiles[rivalled] = marker;
     std::printf("a rival mod above it changes readme.txt and %s\n",
                 rivalled.empty() ? "nothing else" : rivalled.c_str());
+    // And in NFS II SE, a track only the CD has, which the profile takes
+    // from the release too: the CD's.
+    const std::string rivalTrack = second ? "gamedata/tracks/se/tr02.trk" : "";
+    if (second) {
+        rivalFiles[rivalTrack] = marker;
+        std::printf("and the CD's %s, taken from the release\n", rivalTrack.c_str());
+    }
     if (Error err = check.open(scratch, base);
         err || (err = check.addMod("test", testFiles, true)) || (err = check.addMod("rival", rivalFiles, true)) ||
         (err = check.choose("readme.txt", "test")) ||
         (err = rivalled.empty() ? Error::success() : check.choose(rivalled, "")) ||
+        (err = rivalTrack.empty() ? Error::success() : check.choose(rivalTrack, "")) ||
         (err = check.addMod("unused", {{"readme.txt", marker}}, false)))
         return fail(err);
     const FileDigests modsBefore = tool::digestFiles(scratch / "mods");
@@ -276,7 +385,7 @@ int cmdContentCheck(int argc, char **argv) {
         nfs::GameFolders profile = folders;
         profile.layers = layers;
         profile.patches = target.content->approvedPatches();
-        if (profile.patches.size() != (withMod && !patch.empty() ? 1u : 0u)) {
+        if (profile.patches.size() != (withMod ? patches : 0u)) {
             std::printf("  %zu patch(es) agreed to\n", profile.patches.size());
             ++problems;
         }
@@ -297,9 +406,16 @@ int cmdContentCheck(int argc, char **argv) {
             problems += tool::compareDigests(vanilla, seen, "the game's files with an empty profile, against none");
             continue;
         }
+        // The mods' files are on both drives; NFS II SE's of the CD on C: too.
+        std::vector<std::string> changed{
+            "readme.txt",     "reluva-check.txt",  "nfs3.exe.rpatch", "nfs2sen.exe.rpatch", "nfs2sea.exe.rpatch",
+            "reluva.mod.lua", "reluva-script.txt", kAddedCar,         "reluva-rival.txt"};
+        if (second)
+            changed.insert(changed.end(), {track, rebuilt});
+        for (size_t i = 0, n = changed.size(); i < n; ++i)
+            changed.push_back(std::string(kCd) + "/" + changed[i]);
         problems += tool::compareDigests(vanilla, seen, "the game's files with the test mod, against none",
-                                         {"readme.txt", "reluva-check.txt", "nfs3.exe.rpatch", "reluva.mod.lua",
-                                          "reluva-script.txt", kAddedCar, "reluva-rival.txt"});
+                                         {changed.begin(), changed.end()});
         if (seen.count("readme.txt") == 0 || seen.at("readme.txt") != tool::digestBytes(testFiles["readme.txt"]) ||
             seen.count("reluva-check.txt") == 0) {
             std::printf("  the test mod's files aren't the game's\n");
@@ -308,6 +424,21 @@ int cmdContentCheck(int argc, char **argv) {
         if (seen.count("reluva-rival.txt") == 0) {
             std::printf("  the rival mod's own file isn't the game's\n");
             ++problems;
+        }
+        // The CD's track as the game finds it on D:, from the test mod, and
+        // its archive rebuilt, byte for byte the CD's.
+        if (second) {
+            View view(profile, target.savePath / "game");
+            const auto file = view.hostPath("D:\\" + track);
+            std::printf("D:'s %s: %s\n", track.c_str(),
+                        within(file, check.modFolder("test")) ? "the test mod's" : "not the test mod's");
+            problems += within(file, check.modFolder("test")) ? 0 : 1;
+            const std::string cdName = std::string(kCd) + "/" + rebuilt;
+            if (seen.count(cdName) == 0 || vanilla.count(cdName) == 0 || seen.at(cdName) != vanilla.at(cdName) ||
+                !within(view.hostPath("D:\\" + rebuilt), target.savePath / "cache")) {
+                std::printf("  D:'s %s isn't the CD's, rebuilt\n", rebuilt.c_str());
+                ++problems;
+            }
         }
         const std::string scriptFile = "written by the test mod's script from " +
                                        std::to_string(testFiles["readme.txt"].size()) + " bytes of readme.txt\r\n";
@@ -327,7 +458,15 @@ int cmdContentCheck(int argc, char **argv) {
         options.instructionLimit = instructions;
         // On the game's test's clock, so a run is the same each time.
         options.instructionsPerMs = 50000;
-        options.commandLine = "nfs3.exe -nomovie";
+        options.program = program;
+        options.commandLine = second ? program : program + " -nomovie";
+        if (second) {
+            options.driveLabel = "NFS2SE";
+            options.diskBytesPerMs = 2000;
+            // As its game test's run: on that clock, Enter skips the movie,
+            // four Downs and Enter start a race at Proving Grounds.
+            options.instructionsPerMs = 300000;
+        }
         nfs::GameHost host(profile, options);
         // What the game tells the player, its stops among it.
         std::vector<std::string> boxes;
@@ -343,20 +482,43 @@ int cmdContentCheck(int argc, char **argv) {
                 return;
             ++opened;
             const auto file = host.process().hostPath(path, false);
-            const auto within = file.lexically_relative(check.modFolder("test"));
-            if (!within.empty() && *within.begin() != "..")
-                fromMod.insert(lowerAscii(within.generic_string()));
+            if (within(file, check.modFolder("test")))
+                fromMod.insert(lowerAscii(file.lexically_relative(check.modFolder("test")).generic_string()));
             // <cache>/<key>/<name>
             const auto cached = file.lexically_relative(target.savePath / "cache");
             if (!cached.empty() && *cached.begin() != ".." && std::distance(cached.begin(), cached.end()) > 1)
                 fromCache.insert(
                     lowerAscii(std::filesystem::path(cached).lexically_relative(*cached.begin()).generic_string()));
         };
+        if (second)
+            for (const auto &[ms, key] : std::vector<std::pair<uint64_t, std::string>>{{6000, "enter"},
+                                                                                       {14000, "down"},
+                                                                                       {14500, "down"},
+                                                                                       {15000, "down"},
+                                                                                       {15500, "down"},
+                                                                                       {17000, "enter"}})
+                if (!host.queueKey(key, true, ms) || !host.queueKey(key, false, ms + 100))
+                    return fail(Error::fail("Unknown key " + key));
         uint32_t exitCode = 0;
         Error err = host.load();
         if (!err && !patch.empty()) {
             const bool patched = host.cpu().read8(kPatched) == 0x35;
             std::printf("the program as loaded: %s\n", patched ? "patched by the test mod" : "not patched");
+            problems += patched ? 0 : 1;
+        }
+        // Each of NFS II SE's programs, loaded as it is played.
+        for (const Stamp &stamp : stamps) {
+            nfs::GameHost::Options loading = options;
+            loading.program = stamp.program;
+            loading.programFile = stamp.file;
+            nfs::GameHost loaded(profile, loading);
+            loaded.log = [](const std::string &) {};
+            const Error e = loaded.load();
+            const bool patched = !e && loaded.cpu().read8(stamp.address) == stamp.after;
+            std::printf("%s as loaded: %s\n", stamp.program.c_str(),
+                        e         ? e.message.c_str()
+                        : patched ? "patched by the test mod"
+                                  : "not patched");
             problems += patched ? 0 : 1;
         }
         if (!err)
@@ -378,13 +540,16 @@ int cmdContentCheck(int argc, char **argv) {
             std::printf("  none of the mod's files was read\n");
             ++problems;
         }
-        if (!rebuilt.empty() && fromMod.count(kAddedCar) == 0) {
+        if (!second && !rebuilt.empty() && fromMod.count(kAddedCar) == 0) {
             std::printf("  the car the mod adds wasn't read\n");
             ++problems;
         }
+        if (second && fromMod.count(track) == 0) {
+            std::printf("  the CD's track wasn't read from the mod\n");
+            ++problems;
+        }
         for (const auto &[name, digest] : tool::digestFiles(scratch / "saves")) {
-            const auto within = (scratch / "saves" / name).lexically_relative(target.savePath);
-            if (within.empty() || *within.begin() == "..") {
+            if (!within(scratch / "saves" / name, target.savePath)) {
                 std::printf("  written outside the profile's folder: %s\n", name.c_str());
                 ++problems;
             }
@@ -426,31 +591,35 @@ int cmdCaptureCheck(int argc, char **argv) {
     const std::filesystem::path scratch =
         argc == 5 ? std::filesystem::path(argv[4]) : std::filesystem::temp_directory_path() / "reluva-nfs-capture";
     const MetaEngine *meta = findEngine("nfs");
-    if (!meta || !std::filesystem::exists(release / "nfs3.exe")) {
-        std::fprintf(stderr, "No Need for Speed III in %s\n", argv[2]);
+    const bool second = !reluva::fs::findFile(release, "nfs3.exe") && reluva::fs::findFile(release, "nfs2sen.exe");
+    if (!meta || !reluva::fs::findFile(release, second ? "nfs2sen.exe" : "nfs3.exe")) {
+        std::fprintf(stderr, "No Need for Speed III or II SE in %s\n", argv[2]);
         return 1;
     }
-    const GameTarget base{
-        "Need for Speed III (capture check)", "nfs", "nfs3", "Need for Speed III", release, {}, {}, {}};
+    const std::string title = second ? "Need for Speed II SE" : "Need for Speed III";
+    const GameTarget base{title + " (capture check)", "nfs", second ? "nfs2se" : "nfs3", title, release, {}, {}, {}};
     return tool::captureCheck(*meta, base, argv[3], scratch);
 }
 
-const tool::Commands kCommands("nfs", {
-                                          {"content-check", "<game folder> [scratch folder] [instructions]",
-                                           "Need for Speed III under mod profiles of a scratch content system, "
-                                           "started as the launcher starts them: the files its own Windows "
-                                           "functions find with an empty profile and a test mod (with a car's "
-                                           "archive rebuilt, a car added, a patch to the program and a script) "
-                                           "against none, its "
-                                           "program run with the mod (3,000,000,000 instructions unless told), and "
-                                           "the install, CD and mods unchanged after",
-                                           cmdContentCheck},
-                                          {"capture-check", "<release folder> <changed copy> [scratch folder]",
-                                           "a copy of Need for Speed III changed outside Reluva against a release: "
-                                           "what is the same, what is kept as a mod, the official files still "
-                                           "missing and the programs left out; the mod kept, and both folders "
-                                           "unchanged after",
-                                           cmdCaptureCheck},
-                                      });
+const tool::Commands
+    kCommands("nfs", {
+                         {"content-check", "<game folder> [scratch folder] [instructions]",
+                          "Need for Speed III or II SE under mod profiles of a scratch content "
+                          "system, started as the launcher starts them: the files its own Windows "
+                          "functions find on C: and D: with an empty profile and a test mod (with "
+                          "an archive rebuilt, NFS III's car added or NFS II SE's CD's track, a "
+                          "patch to each program and a script) against none, its "
+                          "program run with the mod (3,000,000,000 instructions unless told, NFS II SE's into a race "
+                          "with 9,000,000,000), and "
+                          "the install, CD and mods unchanged after",
+                          cmdContentCheck},
+                         {"capture-check", "<release folder> <changed copy> [scratch folder]",
+                          "a copy of Need for Speed III or II SE changed outside Reluva against a "
+                          "release: "
+                          "what is the same, what is kept as a mod, the official files still "
+                          "missing and the programs left out; the mod kept, and both folders "
+                          "unchanged after",
+                          cmdCaptureCheck},
+                     });
 
 } // namespace
