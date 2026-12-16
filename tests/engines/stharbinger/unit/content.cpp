@@ -16,6 +16,7 @@
 #include "tests/support/content_fixture.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 
@@ -249,8 +250,11 @@ void testScripts(const stdfs::path &tmp) {
             {scriptLimits(), "stharbinger", launched->savePath, launched->savePath / ".reluva-cache"}, scripts,
             printed);
         failure = e.message;
-        if (e)
+        // So a failure that wasn't expected says why.
+        if (e) {
+            std::printf("  the start failed: %s\n", failure.c_str());
             return false;
+        }
         CHECK((printed == std::vector<std::string>{"Scripted: built"}));
         out = std::make_unique<Game>(fixture, launched->content.get(), scripts);
         return succeeded(out->mounted);
