@@ -45,7 +45,13 @@ own (0x43d020): a new one stops the one before.
 
 `Play_Sound`, `Stop_Sound`, `Play_Music` and `Stop_Music`, the engine's
 own (0x4491f0 to 0x449610), take their volume in hundredths and the file
-as given; the scripts use `Play_Sound` twice, in level 5.
+as given. The scripts use **`Play_Sound(file[, volume[, loops]])`**
+twice, in level 5, for `noise1.wav` and `ogon1.wav`: the volume 100 and
+`loops` 1 when not given, and nothing kept of it, so it starts however
+often it's asked. Its file is opened as named, so from the program's
+working folder, which a level's start makes the level's own folder
+(0x40b639, `%s\%s\`): the same file `SH_Play_Sound` would play. Its volume
+isn't the options' sound volume, as `SH_Play_Sound`'s is.
 
 One sound the scripts name isn't among the game's files: level 3's
 `metal-lever3.wav`, for the bar's tiles in their places (`enigma3w.vr`).
@@ -57,7 +63,8 @@ The English CD has no file of that name in any folder.
 the music over Reluva's mixer, the files found in any case and decoded
 once; the speech goes as the mixer's speech, the music as its music and
 the rest as its effects. `src/engines/phoenixvr/game/game.cpp` gives the
-`SH_` commands and the two lists. A count of times above 1 plays once
+`SH_` commands and the two lists, and `Play_Sound`, whose volume is the
+mixer's effects' volume times its own, the options' still counted. A count of times above 1 plays once
 *(inferred)*: the scripts give only 1 and 0. The engine opens the
 system's sound at start, and plays on silent without it.
 
@@ -70,7 +77,8 @@ system's sound at start, and plays on silent without it.
   `phoenixvr.unit.game`): the channels taken and given way, a sound
   stopped by name in any case, all stopped, the music in place of the
   other; the lists: a sound played over and over not started again, the
-  music not started again until stopped. Not yet listened to against the
+  music not started again until stopped; `Play_Sound` started each time.
+  In level 5, both of its sounds found. Not yet listened to against the
   original.
 
 ## Open questions

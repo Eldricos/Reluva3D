@@ -146,6 +146,8 @@ const char *const kMessages = "[warp]:m.vr\r\n"
                               "[test]:8\r\n"
                               "\tsh_stop_music(x)\r\n"
                               "\tsh_play_music(m.wav)\r\n"
+                              "\tPlay_Sound(drip.wav, 50, 0)\r\n" // the engine's own: none kept, so twice
+                              "\tPlay_Sound(DRIP.wav, 50, 0)\r\n"
                               "\tDisplay_Message(1, 0)\r\n"
                               "\tDisplay_Message(0)\r\n";
 
@@ -181,7 +183,7 @@ void testMessagesAndSounds(const std::filesystem::path &tmp) {
     g.interpreter().event(*g.warp(), 7, 2);
     CHECK(g.sounds().playing("drip.wav") == 2 && !g.messages().shown());
     g.interpreter().event(*g.warp(), 8, 2);
-    CHECK(g.sounds().musicPlaying() && !g.messages().shown());
+    CHECK(g.sounds().musicPlaying() && !g.messages().shown() && g.sounds().playing("drip.wav") == 4);
 }
 
 const char *const kItems = "[var]:HELD = 0\r\n"

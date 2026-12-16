@@ -24,8 +24,8 @@ or not:
 | `WINE_STICK`, `WINE_STICK2` | 3 | 0x41f6a0, 0x41fb20 | the rag, the whisky, the matches |
 | `ST_LAMP` | 3 | 0x420160 | the oil, `ST_BOTTLE` |
 | `I_PACKAGE` | 2 | 0x4250b0, an item of its own kind | nothing in the hand |
-| `I_AXE` | none | 0x4205f0 | `I_ROPE` |
-| `I_LAMP`, `I_LAMP1` | 1, none | 0x420700 | the other |
+| `I_AXE` | 5 | 0x4205f0 | `I_ROPE` |
+| `I_LAMP`, `I_LAMP1` | 1 and 5, 5 | 0x420700 | the other |
 
 A click on a cell with an item had (state 1, [inventory.md](inventory.md))
 runs its callback first if it has one and its +0x20 isn't 0 (0x423260):
@@ -122,9 +122,10 @@ are, but with no voice, no note in the notebook and no time of their own
 ### The axe and the lamps
 
 `I_ROPE` put to `I_AXE` (its name in any case) makes `I_AXE1`; `I_LAMP`
-and `I_LAMP1` put to each other make `I_LAMP2`. No script has the axe,
-the rope or the second lamp: level 1's `I_LAMP` is the oil flask, and
-only shows the wrench.
+and `I_LAMP1` put to each other make `I_LAMP2`. Level 5 needs both: the
+axe and the rope for its machine, the lamp made whole and then lit at
+the book (`I_LAMP3`). Level 1's `I_LAMP` is the oil flask, and only
+shows the wrench.
 
 ## In Reluva
 

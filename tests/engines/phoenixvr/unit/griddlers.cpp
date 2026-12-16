@@ -256,8 +256,8 @@ void aim(Game &g, int x, int y) {
 void testPlayed(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     write(game / "level5" / "script.lst", kScript, std::strlen(kScript));
-    // One hot spot over everything.
-    const float spot[] = {0.0f, 7.0f, -4.0f, 4.0f};
+    // One hot spot over the whole screen: the half of the view it looks into, as a wider one would turn round.
+    const float spot[] = {3.2f, 6.28f, 0.05f, 3.1f};
     write(game / "level5" / "grid.tst", spot, sizeof(spot));
     const std::vector<uint8_t> marked = targa(10);
     const std::vector<uint8_t> filled = targa(20);

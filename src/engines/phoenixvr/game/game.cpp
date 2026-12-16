@@ -558,6 +558,19 @@ void Game::defineSoundCommands() {
             i.report(st.line, err.message);
         return Flow::kGoOn;
     });
+    // Play_Sound(file[, volume[, loops]]), the engine's own: the file as named, in the level's folder, the
+    // game's working one (0x40b639); the volume in hundredths, 100 and `loops` 1 when not given, not the
+    // options'; none kept as played over and over (0x4491f0).
+    in.define("play_sound", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty())
+            return Flow::kGoOn;
+        const float volume = st.args.size() > 1 ? valueOf(i, st.args[1]) / 100 : 1.0f;
+        const int loops = st.args.size() > 2 ? int(valueOf(i, st.args[2])) : 1;
+        const int level = std::clamp(int(volume * float(audio::kMaxVolume)), 0, audio::kMaxBoostVolume);
+        if (Error err = _sounds.play(st.args[0], loops, audio::SoundType::kEffects, level))
+            i.report(st.line, err.message);
+        return Flow::kGoOn;
+    });
     in.define("sh_stop_sound", [this](Interpreter &, const Statement &st) {
         if (st.args.empty())
             return Flow::kGoOn;

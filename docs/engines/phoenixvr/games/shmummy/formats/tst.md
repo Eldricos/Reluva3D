@@ -15,10 +15,18 @@ The file is a list of 16-byte records and nothing else:
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 4 | The yaw where it starts: a `float`, radians, 0 to 2π |
-| 4 | 4 | The yaw where it ends; less than the start when it goes past 2π back to 0 |
+| 0 | 4 | One yaw it reaches: a `float`, radians, 0 to 2π |
+| 4 | 4 | The other, in either order |
 | 8 | 4 | One pitch it reaches: radians from straight down (0) to straight up (π), π/2 at the horizon |
 | 12 | 4 | The other; most records give the lower one first |
+
+A direction is in a hot spot when its yaw is between the two yaws and its
+pitch between the two pitches, each pair taken the shorter way round:
+the lesser to the greater, or, more than π apart, the greater to the
+lesser past 2π (0x44a690). Which comes first doesn't matter. Level 5's
+`warpAi.vr` has one from 351° to 334°, 17° wide, and its next a little
+one inside the turn the other way would cover; most that go past 0 give
+the greater first, as 352° to 31°.
 
 ## In Reluva
 
@@ -38,7 +46,8 @@ them in degrees.
   (`warpaf.vr`) drawn with its hot spots over it (`reluva-tool phoenixvr
   vr-view ... --spots`): they lie on the sphinx's plinth, the cabinet,
   the doorway and the way on down the hall. The unit tests
-  (`phoenixvr.unit.script`).
+  (`phoenixvr.unit.script`); level 5's `warpAi.vr` played, its small
+  hot spot clicked.
 
 ## Open questions
 

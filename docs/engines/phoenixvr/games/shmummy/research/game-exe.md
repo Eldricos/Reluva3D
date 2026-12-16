@@ -91,6 +91,8 @@ decoders).
 | 0x43cef0, 0x43cfe0 | Stops the sound of that name started longest ago; stops all 127 |
 | 0x43d020, 0x43d100 | Plays the music on its own channel, the one before stopped; stops it |
 | 0x4491f0 to 0x449650 | The engine's `Play_Sound`, `Play_3DSound`, `Stop_Sound`, `Play_Music`, `Stop_Music`, `Set_Music_Volume`: volumes in hundredths (0x476658), angles in degrees |
+| 0x4491f0 | `Play_Sound(file, volume, loops)`: volume ×0.01, 1 and `loops` 1 when not given; the name straight to 0x43cd60, no list kept |
+| 0x40b639 | A level's start: the working folder made `%s\%s\` (0x47dc00), the game's and the level's; 0x440430 opens a sound by name there (`mmioOpenA`), else as a `WAVE` or `WAV` resource |
 
 ## The panorama view
 
@@ -184,6 +186,7 @@ decoders).
 | 0x44bbf0 | Whether a point is within a record's picture, at its point less its hot point, not sized |
 | 0x43d650 | The sprites' hover, after the hot spots' (0x43a9f1): warp slot *n* is test *n* + 0x2000; out, in, click as the hot spots', a click not stopping the others; any under the pointer sets +0xa5a8 |
 | 0x43bcbc | The script's reader keeping `[STEST]:n` as test *n* + 0x2000 |
+| 0x44a690 | Whether a direction is in a hot spot: each pair of bounds, the lesser to the greater, or, more than π apart, the greater to the lesser + 2π; in it as it is or + 2π |
 | 0x449b92 | A hot spot with a test under the pointer takes the click (+0x94a0 cleared) |
 | 0x438a30, 0x43d490 | Going to a warp: the clip let go, every warp sprite and what was under the pointer forgotten |
 | 0x448830, 0x438fd0 | `Event(n[, kind])`: kind 0 the first test *n* with an `[IN]`, 1 with an `[OUT]`, 2 (not given) the first's `[CLIC]` or unmarked lines; answers 0 |

@@ -212,9 +212,12 @@ no copy of them.
   cheat; the picture drawn, a cell's tenth column from the piece's next
   row; the pattern read from a `game.exe` made by the test, and refused
   when it isn't one; and a grid played through a script, the right
-  button undoing and a drag over every row solving it. Not yet in a
-  level of the game; the pattern was read from the game's own
-  `game.exe` by hand, 31 rows of 29. The letters' board
+  button undoing and a drag over every row solving it. In level 5,
+  played through without a window: every row marked empty with the
+  chalk, each run filled with the pencil, solved, and the lever taken.
+  The grid's hot spot doesn't reach the top of its middle columns, as a
+  hot spot's edges curve on the screen, so the first row's run there was
+  filled from the second row up. The letters' board
   (`phoenixvr.unit.letterboard`): the boxes and the sentence read from a
   `game.exe` made by the test, a letter put, taken out and the sentence
   made, the board emptied; and in level 4, played through, the sentence

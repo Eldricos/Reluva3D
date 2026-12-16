@@ -19,11 +19,34 @@ float floatAt(const std::vector<uint8_t> &data, size_t at) {
     return f;
 }
 
+constexpr float kPi = 3.14159265f;
+
+// The lesser and the greater, or, more than π apart, the greater to the lesser past 2π (0x44a690).
+void span(float a, float b, float &from, float &to) {
+    from = std::min(a, b);
+    to = std::max(a, b);
+    if (to - from > kPi) {
+        const float lesser = from;
+        from = to;
+        to = lesser + 2 * kPi;
+    }
+}
+
+bool within(float v, float a, float b) {
+    float from = 0;
+    float to = 0;
+    span(a, b, from, to);
+    return (v >= from && v <= to) || (v + 2 * kPi >= from && v + 2 * kPi <= to);
+}
+
 } // namespace
 
 bool HotSpot::contains(float yaw, float pitch) const {
-    const bool inYaw = yaw0 <= yaw1 ? yaw >= yaw0 && yaw <= yaw1 : yaw >= yaw0 || yaw <= yaw1;
-    return inYaw && pitch >= std::min(pitch0, pitch1) && pitch <= std::max(pitch0, pitch1);
+    return within(yaw, yaw0, yaw1) && within(pitch, pitch0, pitch1);
+}
+
+void HotSpot::yawSpan(float &from, float &to) const {
+    span(yaw0, yaw1, from, to);
 }
 
 Error parseHotSpots(const std::vector<uint8_t> &data, std::vector<HotSpot> &out) {

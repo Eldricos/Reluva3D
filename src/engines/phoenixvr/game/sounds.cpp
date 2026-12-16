@@ -23,7 +23,7 @@ std::string key(const std::string &file) {
 
 } // namespace
 
-Error Sounds::play(const std::string &file, int loops, audio::SoundType type) {
+Error Sounds::play(const std::string &file, int loops, audio::SoundType type, int volume) {
     // A free channel, else the one playing longest (0x43cd7b to 0x43ce07).
     Channel *channel = nullptr;
     for (Channel &c : _channels)
@@ -34,7 +34,7 @@ Error Sounds::play(const std::string &file, int loops, audio::SoundType type) {
     if (!channel)
         channel = &*std::min_element(_channels.begin(), _channels.end(),
                                      [](const Channel &a, const Channel &b) { return a.started < b.started; });
-    return start(*channel, file, loops, type);
+    return start(*channel, file, loops, type, volume);
 }
 
 void Sounds::stop(const std::string &file) {
@@ -53,7 +53,7 @@ void Sounds::stopAll() {
 }
 
 Error Sounds::playMusic(const std::string &file, int loops) {
-    return start(_music, file, loops, audio::SoundType::kMusic);
+    return start(_music, file, loops, audio::SoundType::kMusic, audio::kMaxVolume);
 }
 
 void Sounds::stopMusic() {
@@ -66,7 +66,7 @@ int Sounds::playing(const std::string &file) const {
                              [&](const Channel &c) { return c.name == k && isPlaying(c); }));
 }
 
-Error Sounds::start(Channel &channel, const std::string &file, int loops, audio::SoundType type) {
+Error Sounds::start(Channel &channel, const std::string &file, int loops, audio::SoundType type, int volume) {
     halt(channel);
     const std::string k = key(file);
     std::shared_ptr<const audio::Sound> &sound = _decoded[k];
@@ -88,7 +88,7 @@ Error Sounds::start(Channel &channel, const std::string &file, int loops, audio:
     channel.started = ++_started;
     channel.used = true;
     if (_mixer)
-        channel.handle = _mixer->play(sound, type, audio::kMaxVolume, 0, loops == 0);
+        channel.handle = _mixer->play(sound, type, volume, 0, loops == 0);
     return Error::success();
 }
 

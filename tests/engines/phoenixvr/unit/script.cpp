@@ -8,6 +8,7 @@
 
 #include "tests/support/test.h"
 
+#include <cmath>
 #include <cstring>
 
 using namespace reluva;
@@ -117,6 +118,13 @@ void testHotSpots() {
     CHECK(spots[0].contains(6.1f, 1.5f) && spots[0].contains(0.2f, 1.5f) && !spots[0].contains(3.0f, 1.5f));
     CHECK(!spots[0].contains(0.2f, 2.0f));
     CHECK(spots[1].contains(1.5f, 1.5f) && !spots[1].contains(2.5f, 1.5f));
+    // Bounds less than π apart, the greater first, are the short way between them, as level 5's warpAi has.
+    const HotSpot back = {6.13f, 5.83f, 1.0f, 2.0f};
+    CHECK(back.contains(6.0f, 1.5f) && !back.contains(0.5f, 1.5f) && !back.contains(3.0f, 1.5f));
+    float from = 0;
+    float to = 0;
+    spots[0].yawSpan(from, to);
+    CHECK(from == 5.9f && std::abs(to - (0.4f + 2 * 3.14159265f)) < 1e-5f);
     CHECK(parseHotSpots(std::vector<uint8_t>(20), spots));
 }
 

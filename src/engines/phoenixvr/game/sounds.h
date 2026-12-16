@@ -34,8 +34,12 @@ public:
     /** The folder the files are named in: the level's. */
     void setFolder(const std::filesystem::path &folder) { _folder = folder; }
 
-    /** Plays a WAV file, `loops` 0 over and over, else once (the game's count beyond 1 isn't known to be used). */
-    Error play(const std::string &file, int loops, audio::SoundType type = audio::SoundType::kEffects);
+    /**
+     * Plays a WAV file, `loops` 0 over and over, else once (the game's count beyond 1 isn't known to be used).
+     * @param volume From 0, audio::kMaxVolume as recorded.
+     */
+    Error play(const std::string &file, int loops, audio::SoundType type = audio::SoundType::kEffects,
+               int volume = audio::kMaxVolume);
 
     /** Stops the sound of that file playing longest, if one is (0x43cef0). */
     void stop(const std::string &file);
@@ -66,7 +70,7 @@ private:
         bool used = false;
     };
 
-    Error start(Channel &channel, const std::string &file, int loops, audio::SoundType type);
+    Error start(Channel &channel, const std::string &file, int loops, audio::SoundType type, int volume);
     void halt(Channel &channel);
     bool isPlaying(const Channel &channel) const;
 

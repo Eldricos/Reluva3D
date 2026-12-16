@@ -9,6 +9,7 @@
 #include "engines/phoenixvr/game/game.h"
 #include "image/image.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -92,10 +93,10 @@ void listSpots(const Game &g) {
 }
 
 bool spotMiddle(const HotSpot &s, float &yaw, float &pitch) {
-    float span = s.yaw1 - s.yaw0;
-    if (span < 0)
-        span += 2 * 3.14159265f;
-    yaw = std::fmod(s.yaw0 + span / 2, 2 * 3.14159265f);
+    float from = 0;
+    float to = 0;
+    s.yawSpan(from, to);
+    yaw = std::fmod((from + to) / 2, 2 * 3.14159265f);
     pitch = (s.pitch0 + s.pitch1) / 2;
     return true;
 }
@@ -107,6 +108,19 @@ void pointAtScreen(Game &g, float x, float y) {
     viewDirection(g.look().view(), Game::kWidth, Game::kHeight, x, y, yaw, pitch);
     g.pointAt(yaw, pitch);
     g.step(false);
+}
+
+// Pressed at the first point, moved to the second a few pixels a step, let go: a drag over the griddlers.
+void drag(Game &g, Seen &seen, float x0, float y0, float x1, float y1) {
+    pointAtScreen(g, x0, y0);
+    g.setButtons(true, false);
+    g.step(true);
+    const int steps = std::max(1, int(std::max(std::abs(x1 - x0), std::abs(y1 - y0)) / 4));
+    for (int n = 1; n <= steps; n++)
+        pointAtScreen(g, x0 + (x1 - x0) * float(n) / float(steps), y0 + (y1 - y0) * float(n) / float(steps));
+    g.setButtons(false, false);
+    g.step(false);
+    report(g, seen);
 }
 
 // Clicks an item's cell in the inventory open, its rows moved by the arrows until it's shown.
@@ -238,6 +252,14 @@ bool move(Game &g, Seen &seen, const std::string &line) {
             click(g, seen);
         else
             report(g, seen);
+    } else if (verb == "drag") {
+        float x0 = 0;
+        float y0 = 0;
+        float x1 = 0;
+        float y1 = 0;
+        if (!(in >> x0 >> y0 >> x1 >> y1))
+            return false;
+        drag(g, seen, x0, y0, x1, y1);
     } else if (verb == "wait") {
         float seconds = 0;
         if (!(in >> seconds))
@@ -362,6 +384,10 @@ int cmdPlay(int argc, char **argv) {
             std::printf("the level goes on\n");
             return 0;
         }
+        if (g.quitAsked()) {
+            std::printf("the game ended\n");
+            return 0;
+        }
         g.endLevel();
         std::printf("the level ended; kept for the next:");
         for (const std::string &name : itemNames(g))
@@ -379,7 +405,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play", "<game folder> <level> [moves file...]",
          "play a level without a window, and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
-         "screen <x> <y> [click], wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
+         "screen <x> <y> [click], drag <x0> <y0> <x1> <y1>, wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
          "<n>), saying what each changed",
          cmdPlay},
     });
