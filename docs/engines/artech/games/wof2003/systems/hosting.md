@@ -114,11 +114,12 @@ converts 1,651 blocks of 320 samples.
   the import. Its threads are host threads; DirectX, DirectInput and
   DirectSound are the shared stand-ins.
 - **`reluva-tool artech run <game folder> <save folder> [-seconds N]
-  [-frames <folder>] [-every <seconds>] [-calls N] [-sound <file.wav>] [-click <seconds> <x>
+  [-frames <folder>] [-every <seconds>] [-from <seconds>] [-calls N] [-sound <file.wav>] [-click <seconds> <x>
   <y>]... [-key <seconds> <key>]... [-type <seconds> <text>]...
   [-fixed-clock <instructions a millisecond>]`** runs it with no window: for N
   seconds (30 if not given), saving a frame a second (or one each
-  `-every` seconds) as PNGs named by the second, then says how many instructions ran, how many frames were
+  `-every` seconds, none before `-from`) as PNGs named by the second (to the
+  tenth when kept more often than each second), then says how many instructions ran, how many frames were
   shown, the last N calls to stand-ins (repeats of one of the last four
   counted, not listed), and why it stopped: the first function nothing
   stands in for, by name. `-sound` writes what DirectSound played, at

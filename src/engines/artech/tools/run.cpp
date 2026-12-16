@@ -33,7 +33,7 @@ using namespace reluva::tool;
 
 constexpr const char *kUsage =
     "usage: reluva-tool artech run <game folder> <save folder> [-seconds N] [-frames <folder>]\n"
-    "       [-every <seconds>] [-calls N]\n"
+    "       [-every <seconds>] [-from <seconds>] [-calls N]\n"
     "       [-sound <file.wav>] [-click <seconds> <x> <y>]... [-key <seconds> <key>]...\n"
     "       [-type <seconds> <text>]... [-fixed-clock <instructions a millisecond>]\n";
 
@@ -92,6 +92,7 @@ int cmdRun(int argc, char **argv) {
     double seconds = 30;
     std::filesystem::path frames;
     double every = 1; // seconds between the frames kept
+    double from = 0;  // no frames kept before
     long calls = 0;
     std::filesystem::path soundFile;
     std::vector<Input> inputs;
@@ -106,6 +107,8 @@ int cmdRun(int argc, char **argv) {
             frames = argv[++i];
         } else if (std::strcmp(argv[i], "-every") == 0 && i + 1 < argc) {
             every = std::max(0.05, std::atof(argv[++i]));
+        } else if (std::strcmp(argv[i], "-from") == 0 && i + 1 < argc) {
+            from = std::atof(argv[++i]);
         } else if (std::strcmp(argv[i], "-calls") == 0 && i + 1 < argc) {
             calls = std::atol(argv[++i]);
         } else if (std::strcmp(argv[i], "-fixed-clock") == 0 && i + 1 < argc) {
@@ -175,7 +178,7 @@ int cmdRun(int argc, char **argv) {
     // got to.
     game.directX().presented = [&](const reluva::x86::DirectX::Frame &frame) {
         ++shown;
-        if (frames.empty() || elapsed() < nextSave)
+        if (frames.empty() || elapsed() < std::max(nextSave, from))
             return;
         nextSave = elapsed() + every;
         reluva::image::Image picture{frame.width, frame.height,
@@ -188,9 +191,13 @@ int cmdRun(int argc, char **argv) {
             rgba[2] = uint8_t(argb);
             rgba[3] = 255;
         }
-        // Named by the second it was shown at, to time input by.
+        // Named by the second it was shown at, to time input by; to the
+        // tenth when kept more often.
         char name[32];
-        std::snprintf(name, sizeof(name), "%04d.png", int(elapsed()));
+        if (every < 1)
+            std::snprintf(name, sizeof(name), "%06.1f.png", elapsed());
+        else
+            std::snprintf(name, sizeof(name), "%04d.png", int(elapsed()));
         ++saved;
         reluva::writeFile(frames / name, reluva::image::encodePng(picture));
     };
@@ -321,8 +328,8 @@ const Commands
     kCommands("artech",
               {
                   {"run",
-                   "<game folder> <save folder> [-seconds N] [-frames <folder>] [-every <seconds>] [-calls N] "
-                   "[-sound <file.wav>] [-click <s> <x> <y>]... [-key <s> <key>]... "
+                   "<game folder> <save folder> [-seconds N] [-frames <folder>] [-every <seconds>] [-from <seconds>] "
+                   "[-calls N] [-sound <file.wav>] [-click <s> <x> <y>]... [-key <s> <key>]... "
                    "[-type <s> <text>]... [-fixed-clock <instructions a millisecond>]",
                    "run Wheel3.exe in the x86 interpreter and say how far it gets", cmdRun},
               });

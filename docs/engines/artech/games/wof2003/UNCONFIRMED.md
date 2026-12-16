@@ -33,6 +33,9 @@ What Reluva does that hasn't been checked against the running original.
   the program ([uap.md](formats/uap.md)).
 - **A puzzle's rows hold whole words:** where two rows run edge to edge
   they are read as two words ([puzzles.md](formats/puzzles.md#records)).
+- **A right Bonus Question answer pays $3,000:** Tom's total went up by
+  that more than the round's $500; the amount isn't shown, and only one
+  answer has been given ([play.md](systems/play.md#the-bonus-question)).
 
 ## Guessed
 
@@ -40,6 +43,11 @@ None yet.
 
 ## Settled
 
+- **How the puzzles are drawn:** `rand()` modulo the file's count as each
+  round starts, passing over those used and 13 never used (`0x41cd30`,
+  from the code); each of a match's six draws worked out from the seed
+  and the calls to `rand()` counted in a run, and the board shown the
+  same ([play.md](systems/play.md#how-the-puzzles-are-drawn)).
 - **The fonts it adds aren't needed to run:** each it can't find it
   goes on without (`0x444484` to `0x44450b`), and it names the face in
   its own `LOGFONT` all the same (`0x4446a0`, from the code)

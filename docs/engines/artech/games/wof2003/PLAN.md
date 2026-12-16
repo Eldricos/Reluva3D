@@ -75,16 +75,21 @@ Each phase ends with something that runs, is tested and is committed.
    going through its menus and a match. So far: the game-files test
    (`artech.gamedata.*`), its runs on a fixed clock that repeats exactly
    (`run -fixed-clock`, the date stood in for too), and a 5-round Normal
-   Game played through by `run`'s clicks and typing, each puzzle solved
-   on Tom's turn, the computer players taking theirs, and the Bonus
-   Round won, the game's records kept in `wheel.ini`
+   Game played through by `run`'s clicks and typing: Tom spinning,
+   calling a consonant, buying a vowel, losing a turn and solving each
+   puzzle, the computer players taking their turns, a Bonus Question
+   answered, and the Bonus Round won, the game's records kept in
+   `wheel.ini`
    ([TESTING.md](TESTING.md#the-game-files-test),
    [systems/play.md](systems/play.md)). Compared with four recordings of
    the original: what the match shows matches, now that Indeo 5's
    transparency masks are decoded for Vanna's movies
    ([indeo5.md](../../../../common/video/indeo5.md#transparency)). Not
-   yet: the checklist's other items (TESTING.md); spinning, calling and
-   buying vowels in the match's script; Solo play and a tournament.
+   yet: the checklist's other items (TESTING.md); the wedges Tom hasn't
+   landed on (Bankrupt, Free Spin, $10,000, the Jackpot's); Solo play
+   and a tournament. The puzzle draw is worked out from the code, so a
+   script can be aimed at the puzzles it needs
+   ([systems/play.md](systems/play.md#how-the-puzzles-are-drawn)).
 
 ## Decisions
 
