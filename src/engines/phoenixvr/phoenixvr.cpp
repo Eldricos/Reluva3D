@@ -24,6 +24,8 @@ namespace {
 // a step's; 30 steps a second is what it was made to look right at *(guessed)*.
 constexpr uint64_t kStepMs = 33;
 
+constexpr float kDegree = 0.017453292f;
+
 // A developer setting, not the game's: the scripts' reports on the console at 1 and over.
 constexpr const char *kDebugLevel = "debug_level";
 
@@ -173,6 +175,9 @@ private:
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
                     (ev.type == EventType::kKeyDown && ev.key == key::kEscape)) {
                     _quit = true;
+                } else if (kDeveloperKeys && ev.type == EventType::kKeyDown && ev.key == key::kF1 + 11 &&
+                           (ev.mods & keymod::kShift)) {
+                    logState();
                 } else if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) {
                     _game.setKey(windowsKey(ev.key), ev.type == EventType::kKeyDown);
                 } else if (ev.type == EventType::kMouseMove) {
@@ -224,6 +229,7 @@ private:
             log::warning("phoenixvr: %s", err.message.c_str());
             return;
         }
+        log::debug(1, "phoenixvr: movie %s", file.filename().string().c_str());
         Surface screen;
         screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
         movie.start(mixer);
@@ -244,6 +250,18 @@ private:
             _sys.delayMillis(5);
         }
         movie.stop();
+        log::debug(1, "phoenixvr: movie over");
+    }
+
+    // Shift+F12, a developer key: where the player is, for a test to point the mouse by.
+    void logState() {
+        const Look &look = _game.look();
+        log::debug(1, "phoenixvr: state %s panel %d mode %d view %.2f %.2f pointer %.1f %.1f %.2f %.2f spot %d",
+                   _game.warp() ? _game.warp()->picture.c_str() : "-", _game.panels().current(), int(look.mode()),
+                   double(look.view().yaw / kDegree), double(look.view().pitch / kDegree),
+                   double((look.pointerX() + 1) * Game::kWidth / 2), double((look.pointerY() + 1) * Game::kHeight / 2),
+                   double(look.pointerYaw() / kDegree), double(look.pointerPitch() / kDegree),
+                   _game.spotUnderPointer());
     }
 
     void logReports() {

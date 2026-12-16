@@ -79,10 +79,13 @@ void run(Game &g, Seen &seen, float seconds) {
 
 void click(Game &g, Seen &seen) {
     if (seen.tracing)
-        std::printf("  click at %.0f %.0f, the view at yaw %.1f, pitch %.1f\n",
+        std::printf("  click at %.0f %.0f, the view at yaw %.1f, pitch %.1f, the pointer at %.2f %.2f, mode %d, "
+                    "spot %d, in %s\n",
                     double((g.look().pointerX() + 1) * Game::kWidth / 2),
                     double((g.look().pointerY() + 1) * Game::kHeight / 2), double(g.look().view().yaw / kDegree),
-                    double(g.look().view().pitch / kDegree));
+                    double(g.look().view().pitch / kDegree), double(g.look().pointerYaw() / kDegree),
+                    double(g.look().pointerPitch() / kDegree), int(g.look().mode()), g.spotUnderPointer(),
+                    g.warp() ? g.warp()->picture.c_str() : "-");
     g.setButtons(true, false);
     g.step(true);
     g.setButtons(false, false);
@@ -119,6 +122,8 @@ void pointAtScreen(Game &g, float x, float y) {
 
 // Pressed at the first point, moved to the second a few pixels a step, let go: a drag over the griddlers.
 void drag(Game &g, Seen &seen, float x0, float y0, float x1, float y1) {
+    if (seen.tracing)
+        std::printf("  drag from %.0f %.0f to %.0f %.0f\n", double(x0), double(y0), double(x1), double(y1));
     pointAtScreen(g, x0, y0);
     g.setButtons(true, false);
     g.step(true);

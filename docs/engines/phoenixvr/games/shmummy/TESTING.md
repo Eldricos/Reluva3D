@@ -58,9 +58,8 @@ Not yet.
 ### What the automated checks don't cover
 
 What a player sees and hears in a level beyond the pictures checked by
-hand below; the movies and sounds as they play in a level; every level
-played through in the window from its start (its puzzles were played
-there from saves, below).
+hand below; the movies and sounds as they play in a level; the game
+played in the window (done by hand, below).
 
 ## A playthrough by hand
 
@@ -89,7 +88,22 @@ game ends (`Exit_Game`), it says so.
 
 In the window, the developer setting **Developer: console output**
 (`debug_level`, built in with developer keys) set to 1 has the scripts'
-reports on the console as the game runs.
+reports on the console as the game runs, and each movie's start and
+end. With it, the developer key **Shift+F12** puts where the player is
+on the console: the warp, the panel, the pointer's mode, the view's yaw
+and pitch, the pointer's place on the screen and its yaw and pitch, and
+the hot spot under it.
+
+To play the game in the window from the moves, run them with `trace`
+first: each click then says where it was (the screen point, the
+pointer's yaw and pitch, the pointer's mode, the hot spot and the warp),
+and each drag its two points. A program sending the mouse and keys can
+then play the same clicks in the window, asking with Shift+F12 where
+the player is: in a panorama it turns the view by pushing at the edges
+until the click's direction is on the screen (the screen point found as
+the game finds it), and moves the pointer there until the same hot spot
+is under it; elsewhere it moves to the screen point. It waits for the
+click's warp before each, and skips the movies with the space bar.
 
 [`tests/engines/phoenixvr/playthroughs/level1.txt`](../../../../../tests/engines/phoenixvr/playthroughs/level1.txt)
 plays level 1 from the hall to the study's fire: the safe's dates, the
@@ -165,6 +179,7 @@ sounds, against recordings of the original.
 | December 2026 | English, Windows CD | Linux | Level 1's intro: played at the hall's first visit, to its end into the hall; skipped with the space bar, the hall's message after it |
 | December 2026 | English, Windows CD | Linux | The logos, the main menu's six buttons, a new game to the hall; the frame's notebook button opening the general menu, the notebook's entry in black on its paper, the options' box ticked and unticked, Elisabeth's letter with its arrows |
 | December 2026 | English, Windows CD | Linux | A game saved in level 1's hall: the save menu's six frames, the slot's picture the hall in its hole with the level and the time; in a new run, the main menu's load menu listing it, the game loaded into the hall as it was, without the intro, the notebook's note kept |
+| December 2026 | English, Windows CD | Linux | The whole game in the window under Xvfb, from New Game on the main menu to `Exit_Game` after the credits, in one run: the 1,230 clicks and drags of `playthroughs/level1.txt` to `level5.txt` sent as a player's mouse, from the tool's trace, as above; the movies on the way skipped, the end's and the credits played. Every click found its warp and, but on the frame's bag (a hot spot behind it in one view and not the other), the same hot spot; level 4's fire and salon and level 5's bomb beaten against their gauges in real time; the scripts reporting what they report without a window |
 | December 2026 | English, Windows CD | Linux | In the window, from saves: level 4's clock, its gear, three hooks and three weights each taken from the inventory and put in, its face opened, and "Help! I am locked in!" on leaving with the key; level 5's griddlers by the mouse, every row marked with the chalk by a drag, then the 46 runs filled with the pencil, solved and back to F1 with "It is obvious!" |
 | December 2026 | English, Windows CD | Linux | In the window under Xvfb, with the mouse and keys sent as a player's, from saves the `play` tool made: level 2's slider put right by 50 clicks and the cabinet opened on its key; level 3's torch made and lit in the inventory, the gauge's capsule shown, the view turned by the edges to the wall that opened into the laboratory; level 4's letters' board spelt in full, the gauge draining; the gauge run out in real time to `LoadBack`, its "Sherlock has failed" sign alone on the screen, a click on it back to the main menu; level 5 from G2 with the bomb lit, turned and through the door in its 15 seconds, the end's movies and the credits played, and the window closed by `Exit_Game` |
 | December 2026 | English, Windows CD | Linux | The whole game played through without a window (`play` with `playthroughs/level1.txt` to `level5.txt`): level 5's griddlers solved, its machine fed, the game ended by `Exit_Game` after the end's movies |
