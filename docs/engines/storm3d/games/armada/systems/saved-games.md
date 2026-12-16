@@ -705,7 +705,18 @@ fields, and there was no saved game of the program's to check one on.
   ([combat](combat.md)) the saves part from 658.7, a destroyer and a
   turret lost a little sooner, and end with the same player ships but
   a sensor kept; the Borg keep one `bcruise1`, three `bcruise2` and two
-  `bspecial` more *(confirmed)*. Without
+  `bspecial` more *(confirmed)*. Played on from the program's own save
+  at 750.5 in both games, saved each 10 to 30 seconds, the two agree to
+  860: both have 10 turrets, 15 Borg cruisers and 16 Diamonds, and the
+  same player warships (one `fbattle`, two `fcruise1`, two `fdestroy`).
+  Only the special ship (lost by 780 in the program, 830 in Reluva) and
+  the last sensor (Reluva's lost by 860) differ. In neither does the
+  Borg take `fyard2`: the Cube, two cruisers and a destroyer beside it
+  stand idle, its crew 247 to 870.8 in the program. The program's own
+  unbroken run had taken it by 805 and kept 11 cruisers at 859.7, so
+  the program itself goes otherwise from its save, and the late Borg
+  ships in the runs from the start are not a rule Reluva lacks
+  *(confirmed)*. Without
   orders the mission doesn't end in either game *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
