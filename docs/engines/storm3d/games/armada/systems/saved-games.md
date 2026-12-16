@@ -76,7 +76,10 @@ fields, and there was no saved game of the program's to check one on.
   it (its `SpecialForces`, which the computer player won't send); those
   made since, made
   again, and so is a wormhole a script made (Assimilation's two, which
-  aren't craft); the map's craft not in the save, gone. A research pod,
+  aren't craft); the map's craft not in the save, gone, the crewless
+  turrets and sensors among them (of the `sensor` class): without them,
+  A Line in the Sand's 14 turrets at 750.5 came back 39 *(confirmed)*.
+  A research pod,
   a craft in the save made again so, gives its side its research.
   Without that, the
   Romulan special ship loaded from the program's Assimilation save at
@@ -126,7 +129,10 @@ fields, and there was no saved game of the program's to check one on.
   652.61.
 
 - **The program's later saves loaded:** its stations' queues are taken
-  up paid for, the time built so far from the save's `buildDoneTime`;
+  up paid for, the time built so far from the save's `buildDoneTime`,
+  which is the seconds still to go, not a time on the clock: A Line in
+  the Sand's `byard219` had 129.85 to go on its Scimitar at 695.9,
+  75.23 at 750.5 and 20.62 at 805.1 *(confirmed)*;
   freighters keep their station, cargo and round, ships at a station
   for repair or docked stay there, and a construction ship building a
   station goes on with it at its site.

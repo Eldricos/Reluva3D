@@ -475,9 +475,12 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
                 b.offset = {o.beltOffset[0], o.beltOffset[1], o.beltOffset[2]};
                 b.time = o.beltTime;
             }
-    // The map's craft not in the save are gone.
+    // The map's craft not in the save are gone, a turret among them: of
+    // the sensor's class and crewless. Without, A Line in the Sand's 14
+    // turrets at 750.5 came back 39.
     for (size_t i = 0; i < _scene.units().size() && i < _dead.size(); ++i)
-        if (!kept.count(i) && _scene.units()[i].object && i < _vitals.size() && _vitals[i].maxCrew > 0) {
+        if (!kept.count(i) && _scene.units()[i].object && i < _vitals.size() &&
+            (_vitals[i].maxCrew > 0 || (i < _classes.size() && _classes[i] == "sensor"))) {
             _dead[i] = true;
             _scene.hideUnit(i);
             forget(i);
@@ -515,9 +518,11 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         else
             _teamsOff.insert(c->slot);
     }
-    // What each station was building: the one under way paid for and as
-    // far on as its buildDoneTime says, the rest waiting *(inferred: the
-    // list is the ones after it; no save with a queue has been read)*.
+    // What each station was building: the one under way paid for, its
+    // buildDoneTime the seconds still to go, the rest waiting *(inferred:
+    // the list is the ones after it; no save with a queue has been read)*.
+    // A Line in the Sand's yard's Scimitar had 129.85 at 695.9, 75.23 at
+    // 750.5 and 20.62 at 805.1.
     std::map<uint32_t, const ProgramSave::Object *> objectAt;
     for (const ProgramSave::Object &o : save.objects)
         objectAt[o.address] = &o;
@@ -530,7 +535,7 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         if (!o.building.empty()) {
             Order now = orderOf(o.building, odfLoader());
             now.paid = true;
-            now.elapsed = std::clamp(now.time - (double(o.buildDone) - double(save.clock)), 0.0, now.time);
+            now.elapsed = std::clamp(now.time - double(o.buildDone), 0.0, now.time);
             queue.push_back(now);
         }
         for (const std::string &item : o.queued)
@@ -831,11 +836,11 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
             o.velocity = {s * _ships[i].speed, 0, c * _ships[i].speed};
         if (Odf def; o.craft && !def.load(u.odf + ".odf", odfLoader()))
             o.race = text::toLower(def.string("race"));
-        // A station's queue: the one under way done when its time's built.
+        // A station's queue: the one under way with the seconds it has to go.
         if (auto queue = _queues.find(i); queue != _queues.end() && !queue->second.empty()) {
             const Order &now = queue->second.front();
             o.building = now.item;
-            o.buildDone = save.clock + float(now.time - now.elapsed);
+            o.buildDone = float(now.time - now.elapsed);
             for (size_t k = 1; k < queue->second.size(); ++k)
                 o.queued.push_back(queue->second[k].item);
         }
