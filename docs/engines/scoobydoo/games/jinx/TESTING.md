@@ -102,6 +102,18 @@ before the scene is ready does nothing, so give each step room.
     from the toolbar: it's read aloud. Then the corridor's left edge
     (10,350) and the souvenir stall (280,220): Joseph, and the lamp on
     his counter (168,250) gives the flashlight.
+17. In the rug tent, its back (190,220) leads to the rug game; won, it
+    gives the star chart. Then the dock (from the Sphinx's front,
+    600,300), the boat (480,300) and the pulley puzzle, solved: the
+    rescue, the luggage tag, and the trip to the dig site.
+18. At the dig site, the charcoal (605,350); back by boat (610,455);
+    the napkin at Papyrus Pizza (540,392); in the servants' chamber
+    (90,200), the charcoal from the toolbar used on the wall's map
+    (38,260) gives the traced map.
+19. At the dig site again, the map from the toolbar shows a cross; its
+    flagstone clicked (165,240 in the run played) gives the stone. At
+    the Sphinx's rear, the stone used on the wall (450,200) and the
+    symbols pressed in the stone's order open the door.
 
 ## Last checked
 

@@ -20,6 +20,10 @@ None yet.
   games for the same name. Settled by finding the call that picks them
   in `Scooby.exe`, or by two games' suspects and clues compared
   ([systems/running.md](systems/running.md#the-first-scene-and-a-game-saved-and-loaded)).
+- **What the scripts' records mean** is read from their names and
+  numbers, and has held at each step played, but no field is traced in
+  `Scooby.exe`'s code yet. Settled by finding the code that reads them
+  ([systems/scripts.md](systems/scripts.md)).
 
 ## Guessed
 

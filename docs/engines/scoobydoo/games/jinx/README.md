@@ -41,11 +41,16 @@ given to Shaggy takes the gang on to the Sphinx, its rear and the boat
 dock, and at the rear Starry Skies' mini computer game gives the first
 clue. Snacks won at the fruit stall open the pyramid, where Helmut Pith
 gives the second, a chase down a secret passage finds Daphne again,
-and Joseph lends a flashlight. The plan is in [PLAN.md](PLAN.md).
+and Joseph lends a flashlight. Joseph's rug game gives the third, a
+pulley puzzle on the boat the fourth, and a map traced in the pyramid
+finds the Poinsettia Stone at the dig site, which opens a door in the
+Sphinx. The game's scripts have been read far enough to find what each
+place needs ([systems/scripts.md](systems/scripts.md)). The plan is in
+[PLAN.md](PLAN.md).
 
 ## Using it
 
-Not yet played past Joseph and his flashlight. To import it, choose
+Not yet played past the door in the Sphinx. To import it, choose
 **Import Game...** and select the CD, a copy of its files, the folder
 with its image, or the folder the game was installed to. An install
 needs its CD added too, with **Add CD or installed game...**: the game
@@ -58,7 +63,7 @@ reads most of its pictures, sounds and films from the CD.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md) |
-| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md) |
+| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

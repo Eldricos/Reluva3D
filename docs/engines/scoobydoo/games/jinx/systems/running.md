@@ -432,6 +432,64 @@ from there *(confirmed)*:
   idle and talking. The same click a few seconds later works. Whether
   the original does the same isn't known.
 
+### The third and fourth clues, and the Sphinx's door
+
+From here the [script](scripts.md) was read for what each place needs
+before it was clicked. The names and rectangles below are its own, and
+what they mean was inferred from them; what happened was played
+*(confirmed)*:
+
+- **Joseph's rug game** is behind the tent's back, a rectangle from
+  160 to 225 across and 115 to 325 down (`theRugBoothWithJosephScene`'s
+  way to place 23). It is a memory game of twelve rugs, in three rows of
+  four, that turn over in pairs. Won, it gives the third clue, a star
+  chart signed "S.S.", and Joseph becomes the fourth suspect.
+- **The dock** changes after the pyramid (`theBoatDockNoPullyScene`):
+  Ishmael Masthead has been pushed into the boat's hold ("some bandagey
+  bandit pushed me down that hole"), and the boat, a rectangle from 329
+  to 640 across and 253 to 432 down, leads to the pulley puzzle.
+- **The pulley puzzle** (`theBoatPuzzleGameScene`) hangs three barrels
+  on pulleys against counterweights. Fish are taken from four baskets,
+  of a quarter, a half, one and two pounds, a fish at a time, and put in
+  the barrels; a click on a barrel takes its last fish back out, and a
+  click on its basket puts it back. A barrel sinks when its fish weigh
+  as much as its counterweight; with each one that does, Ishmael rises
+  in the hold, and when all three do, he climbs out. At the easiest level the script picks
+  one of three sets; the one played had counterweights of 2, 6 and 3
+  pounds, left to right, and three 1-pound and four 2-pound fish
+  (`bpBucketsSpooky02`, `bpFishCountSpooky02`), so every fish is used:
+  2; 2, 2, 1 and 1; 2 and 1.
+- **Ishmael,** rescued, gives the fourth clue, a luggage tag marked
+  "B.T.", found on the quayside, and becomes the fifth suspect. He then
+  takes the gang to the dig site for "two pounds fifty".
+- **The dig site** has a lump of charcoal at its bottom right (picture
+  object 7, at 581, 335), which goes into the toolbar. "I think we
+  might need a map." Coming back, Ishmael gives the change, Egyptian
+  coins (the `coin`).
+- **The napkin** is on the table at the front right of Papyrus Pizza
+  (picture object 6, at 520, 380): "I'll take it along… it's bound to
+  come in handy." It is the script's `papyrus`.
+- **In the servants' chamber,** the charcoal used on the map on the
+  wall traces it on the napkin: "It's working! And look! There's some
+  writing coming through! The poinsettia stone!" The traced `map` goes
+  into the toolbar.
+- **At the dig site again,** the map, opened from the toolbar, marks
+  one of five flagstones with a cross: the one left of the obelisk, at
+  the back. Clicked there: "Okay Scooby, dig up by the rock wall", and
+  Scooby digs up the Poinsettia Stone. Which flagstone is marked is one
+  of five (`theMapScene` has five large maps; the dig site's picture
+  objects 23 to 27 are the stones) *(inferred)*.
+- **At the Sphinx's rear,** the stone used on the wall shows a close-up:
+  three groups of symbols on the wall above, and the stone below with
+  the same three in another order. Pressed in the stone's order, left to
+  right (the wall's right group, then its left, then its middle), a door
+  opens in the Sphinx's side: "It's some sort of door! And it's
+  opening!" By the script, going in needs Scooby Snacks, two at the
+  easiest level (`theSphinxRearNeed2ScoobySnacks`, variable 20).
+- **The saves** made at the dig site, in the corridor with the map, and
+  at the rear with the door open each came back where they were made.
+  Byte 123 was 31 at the dig site.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Scooby.exe`'s code at the addresses
@@ -443,13 +501,12 @@ from there *(confirmed)*:
 
 ## Open questions
 
-- How far a game goes: it has been played as far as the second clue,
-  in the pyramid, the chase down its secret passage, which gives half a
-  scarab, and Joseph's flashlight.
-- What the rug tent and the couple at the pizzeria need, and where the
-  coin for its prize machine comes from.
-- What mends the dock's pulley, so the boat goes to the dig site and
-  its stone.
+- How far a game goes: it has been played as far as the fourth clue
+  and the open door in the Sphinx's side; inside, by the script, come
+  the Sphinx's dark interior (where the flashlight is used), the hidden
+  chamber, the whole scarab and the finale.
+- The couple at the pizzeria, and its prize machine, which the coins
+  may be for.
 - Why some clicks are ignored while the gang is idle.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.

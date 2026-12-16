@@ -95,18 +95,65 @@ Their sizes on the CD don't yet fit a single reading.
 
 ### The scripts' table
 
-Read at `0x41a180`, after the offsets: no names or times.
+Read at `0x41a180`, after the offsets: no names or times. The fields
+past the classes' sizes were read off `Mummy.mms` itself, not the
+program's reader, so they are *inferred* from how they fit. Each part
+follows the last with no gap; in `Mummy.mms` they start at `0x1a28`,
+6930, 9056, 15720 and 19052, and the first entry at 71663.
 
 | Size | Field |
 |---|---|
 | 2 | 12, or the program refuses the file |
 | 2, 2 | `0xffff`, `0xffff` in `Mummy.mms` |
-| 4, 4 | 1, 1665 |
+| 4, 4 | 1, 1665: *n* − 1, the last entry's number *(guessed)* |
 | 2 | 0 |
-| 2 | A count, 104 |
-| 2 × that | Values from 4 to 204: perhaps the size of each of the 104 classes' records *(guessed)* |
+| 2 | The number of classes, 104 |
+| 2 × that | Each class's record size in bytes, from 4 to 204, as every entry but 135 is a whole number of them *(inferred)* |
+| | The classes' names: [a name table](#the-scripts-name-tables) |
+| 4 × *n* | Each entry's number of records |
+| 2 × *n* | Each entry's class, a number into the two lists above |
+| | The entries' names: a name table |
 
-Then the names of the scenes and sequences, each ending in a zero byte.
+The names of the classes are those of the game's objects:
+`LogicStatement`, `Sequence`, `ExitMolecule`, `CommonInteractionScene`,
+`BoatPuzzleCounterweight` and 94 more are used. The entries are named
+too: entry 0 is `theMummyApplication`, the rest are scenes, their
+parts, the game's items and the pictures and sounds they use, such as
+`theBoatPuzzleGameScene` and `bpFishCountSpooky02`. What they hold, as
+far as it's been read, is in [the scripts](../systems/scripts.md).
+
+#### The scripts' name tables
+
+| Size | Field |
+|---|---|
+| 2 | The number of names |
+| 4 | The size of the names' pool, in bytes |
+| 4 × that number | Each name's offset in the pool |
+| The pool's size | The names, each ending in a zero byte |
+
+#### The scripts' entries
+
+An entry is its number of records, each of its class's size, one after
+the other, which adds up for 1,531 entries *(inferred)*. The 134
+`Animation` entries, and one `SceneSplashScreen`, are longer than that
+and haven't been read.
+
+In a record, numbers are 16 or 32 bits, little-endian, and the
+records' classes give no names to their fields. What was found by
+reading them:
+
+- **A reference to another entry** is a 32-bit number, minus the
+  entry's number: `0xfffffbb0` is entry 1104. −1 also stands for none,
+  where a record has no entry to name *(inferred)*.
+- **A picture or a sound** is a 16-bit number and a 16-bit file: 0 or
+  10000. 10000 is the number at `0x18` in `HD.MMP` and `HD.MMA`, so 0
+  is probably `Mummy.MMP` or `Mummy.MMA` *(guessed)*.
+- **Weights** are 32-bit floats: the boat puzzle's fish weigh
+  `0x3e800000`, `0x3f000000`, `0x3f800000` and `0x40000000`, a quarter,
+  half, one and two pounds, as their names say.
+- **Points and rectangles** put the horizontal first, unlike the other
+  files: an exit's rectangle is left, top, right, bottom, in the
+  screen's 640 by 480.
 
 ### The checksum
 
@@ -129,13 +176,17 @@ it only when asked to (a flag at `0x42f` in the file's object).
 - `reluva-tool scoobydoo mmfw-list <file>` lists the header and the
   entries, `reluva-tool scoobydoo mmfw-extract <file> <folder>` writes
   the entries out as files, and `reluva-tool scoobydoo mmfw-check
-  <file>...` checks the checksums.
+  <file>...` checks the checksums. The scripts' table and records aren't
+  read yet.
 
 ## Sources and checks
 
 - **Where the facts come from:** `Scooby.exe`'s readers, at the
   addresses given, read with `reluva-tool pe-disasm`; the eight files
   compared with each other.
+- **The scripts' tables and records** past the classes' sizes: read off
+  `Mummy.mms` with a script of our own, and the meanings checked by
+  playing ([the scripts](../systems/scripts.md)).
 - **How it was checked:** every file on the GSP CD opened, and each
   one's checksum matched; `scoobydoo.unit.mmfw` on files built in the
   test.
@@ -146,4 +197,5 @@ it only when asked to (a flag at `0x42f` in the file's object).
 - The pictures' first two bytes, and their 4-byte field; the
   compression; how the palettes are used.
 - The rest of the films' table, and the sounds' table (version 8).
-- The scripts' records.
+- The scripts' animations, and what the fields at `0x1a2a` to `0x1a32`
+  hold.
