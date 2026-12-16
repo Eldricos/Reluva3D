@@ -543,7 +543,7 @@ int cmdRun(int argc, char **argv) {
     else
         std::printf("the program exited with %u, %llu frames", exitCode, static_cast<unsigned long long>(frames));
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    std::printf(" after %llu instructions, %.1f s\n", static_cast<unsigned long long>(cpu.executed()), seconds);
+    std::printf(" after %llu instructions in %.1f s\n", static_cast<unsigned long long>(cpu.executed()), seconds);
     return 0;
 }
 

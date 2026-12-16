@@ -205,6 +205,25 @@ Imported but never called so far: GDI32's `SetPixel`, `GetPixel` and
 `SetDIBitsToDevice`, and USER32's `GetClassLongA`. A call to one ends
 the run, naming it.
 
+### Classic's fleets in memory
+
+Each player's fleet is kept with the player's name: "HUMAN" or
+"COMPUTER" at 0xc708c0 for player 1 and at 0xc71684 for player 2, so
+0xdc4 bytes apart. The ten 24-byte records ending 0xf4 bytes before the
+name are two for each ship, in the order carrier, battleship, then the
+two of three and the one of two (5, 4, 3, 3 and 2 cells, the lengths
+listed at 0x475850): the first holds 1 at +4, and the ship's first cell
+at +16 (its column, from the left as drawn) and +20 (its row, counted
+from the grid's bottom row as drawn); the second its heading at +16, 0
+up the grid as drawn, 1 to the right, 2 down and 3 to the left, and the
+ship's number, 0 to 4, at +20. That was worked out from memory dumps at
+the battle's start, the human's fleet against how it is drawn, and
+checked by firing at the computer's fleet and at a second human's as
+the records gave them: every shot hit, and both games were won in 17
+shots. What the first record's 1 is isn't known. The target grid is
+read the same way. A shot fired is marked in 20-byte entries from
+0xc714ce, one each (the flag at +8), whether it hits or misses.
+
 ### Arcade's first mission
 
 "Anchors Away" (`msn00-00`) was played to its exit on the run command,

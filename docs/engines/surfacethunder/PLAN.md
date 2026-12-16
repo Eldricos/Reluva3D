@@ -40,8 +40,9 @@ Each phase ends with something that runs, is tested and is committed.
    Hotseat, the results and the pause menu, once the mouse's buttons
    came through DirectInput. 1.0
    has no saving in Classic, whatever `classic.kef` says
-   ([systems/running.md](systems/running.md#how-far-it-gets)). Still to
-   do: the engine test's record, with phase 9's game-files test.
+   ([systems/running.md](systems/running.md#how-far-it-gets)); a game
+   won against the computer and one in Hotseat are steps of the
+   game-files test ([TESTING.md](TESTING.md#the-game-files-test)).
 6. **DirectX 6's Direct3D** (shared code; done, December 2026):
    `IDirect3D3`, `IDirect3DDevice3`, `IDirect3DViewport3`,
    `IDirect3DMaterial3`, `IDirect3DVertexBuffer` and `IDirect3DTexture2`,
@@ -63,7 +64,11 @@ Each phase ends with something that runs, is tested and is committed.
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
    the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md)).
 9. **The game-files test** and a playthrough checklist in
-   [TESTING.md](TESTING.md).
+   [TESTING.md](TESTING.md) (started, December 2026): the release, the
+   archives, the menus in both renderers, a game won against the
+   computer, one in Hotseat, and Arcade's first mission to its end,
+   each run repeating to the frame. Still to do: steps for what's added
+   later (the other missions, network play).
 
 ## Decisions
 

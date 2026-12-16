@@ -23,13 +23,55 @@ does, against its record (`data/engine-record.txt`).
 
 <!-- Once it has one: with your own copy of the game, what it runs and
 what its records hold. See docs/DEVELOPMENT.md, "Engine tests". -->
-Not yet.
+With your own copy, imported (`tests/engines/surfacethunder/gamedata.cmake`,
+ctest `surfacethunder.gamedata.<step>`, label `gamedata`): the game's
+folder from `RELUVA_SURFACETHUNDER`, or the launcher's entry for it.
+
+```sh
+RELUVA_SURFACETHUNDER=/path/to/Surface-Thunder ctest --test-dir build -L gamedata
+```
+
+Each run of the game starts from a new save folder in the build, holding
+only the `DisplaySettings.ini` the game writes for itself on its first
+run, so every run starts alike, and runs on a fixed clock (`run
+-fixed-clock 400000`).
+
+| Step | What it runs |
+|---|---|
+| `release` | What the game is (`detect`) |
+| `archives` | Every MGF archive's list of files (`mgf-list`) |
+| `menus` | The intro skipped, the main menu, Classic against the computer: the ship-placement board, the fleet placed at random and the battle begun, in Direct3D 6, to frame 1200 |
+| `software` | The same with the game's own software renderer (`Type = 1`, device 0) |
+| `classic` | A game against the computer won: player 1 firing at each of the computer's 17 cells in turn, "Player 1 wins!" and the results, to frame 4600 |
+| `hotseat` | Hotseat: both players' fleets placed, player 1 firing at player 2's cells and player 2 at the lower grid's first rows, to "Player 1 wins!", frame 5400 |
+| `arcade` | Arcade: an officer, "eld", made; the first mission, "Anchors Away", sailed and fought by set input to its exit; its results ("SUCCESSFUL MISSION", 7 of 12 life rafts); CONTINUE into the second mission; the officer's file as saved, to frame 5000 |
+
+Each run's record holds a checksum of its output, a frame every 100 to
+500 and every file in its save folder. The records, in
+`tests/engines/surfacethunder/data/gamedata/english-1.0/`, hold only
+checksums, counts and summary lines. The fleets the game places at
+random come from its clock, so the cells `classic` and `hotseat` fire at
+are where this route's clock places them, read from the game's memory
+([running.md](systems/running.md#classics-fleets-in-memory)); a change
+that moves the clock before the fleets are placed moves them, and those
+steps then miss. The same goes for the first mission, whose enemies'
+moves come from the clock too: there the ship's route no longer meets
+them. The clock follows the instructions run, and the threads take turns
+by them, so a run repeats exactly on one machine (every step run twice
+the same, under other runs' load too); on another system the maths
+library's last bit can make a run differ with nothing broken, so keep a
+baseline of your own (`RELUVA_GAMEDATA_RECORDS`,
+[DEVELOPMENT.md](../../DEVELOPMENT.md)). If a change is meant, run again
+with `RELUVA_GAMEDATA_UPDATE=1` and review the records' diff.
 
 ### What the automated checks don't cover
 
 <!-- What only a person playing can check. -->
-The hosted program has no automated test yet: it needs the game's files,
-so it will be the game-files test's.
+- The sound and music, by ear: the runs check only the pictures and the
+  save files.
+- The engine in Reluva's window: the runs are the run command's, without
+  a window, its input set by frame.
+- Arcade past the first mission, and losing one.
 
 ## A playthrough by hand
 

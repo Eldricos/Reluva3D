@@ -31,10 +31,10 @@ reluva_add_engine_tests(surfacethunder
     TOPICS
         unit.detection unit.mgf engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(surfacethunder
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (tests/engines/surfacethunder/
+# gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).
+reluva_add_gamedata_test(surfacethunder
+    GAME surfacethunder
+    ENV RELUVA_SURFACETHUNDER
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release archives menus software classic hotseat arcade)

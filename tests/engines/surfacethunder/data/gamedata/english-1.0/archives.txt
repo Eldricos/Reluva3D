@@ -1,0 +1,11 @@
+data.mgf: eaa9fbdd1ce8f72b | 60 files
+english.mgf: 5b852f5e3aa0ac81 | 32 files
+fonts.mgf: e79414538bbdd376 | 32 files
+maps.mgf: 00813ab85aa6078c | 70 files
+objects.mgf: 11b37dffdaf85d35 | 422 files
+pics.mgf: 4b86ac48ed1c926f | 8 files
+resource.movies.mgf: 6c1cab200314038f | 6 files
+resource.music.mgf: 0b7ce4668a4e2c26 | 12 files
+sounds.mgf: f9f93c7974325202 | 84 files
+sprites.mgf: 3e8012769cda07a3 | 75 files
+ai.mgf: c1936ff7eafee982 | 381 files
