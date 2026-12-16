@@ -68,7 +68,7 @@ void report(Game &g, Seen &seen) {
     for (const std::string &name : seen.items)
         if (std::find(items.begin(), items.end(), name) == items.end())
             std::printf("  - %s\n", name.c_str());
-    seen = {warp, g.panels().current(), g.messages().text(), hand, items};
+    seen = {warp, g.panels().current(), g.messages().text(), hand, items, seen.tracing};
 }
 
 void run(Game &g, Seen &seen, float seconds) {

@@ -217,11 +217,13 @@ no copy of them.
   chalk, each run filled with the pencil, solved, and the lever taken.
   The grid's hot spot doesn't reach the top of its middle columns, as a
   hot spot's edges curve on the screen, so the first row's run there was
-  filled from the second row up. The letters' board
+  filled from the second row up. In the window, the same drags made
+  with the mouse solved it too. The letters' board
   (`phoenixvr.unit.letterboard`): the boxes and the sentence read from a
   `game.exe` made by the test, a letter put, taken out and the sentence
   made, the board emptied; and in level 4, played through, the sentence
-  spelt to `LETTER_VICTORY`.
+  spelt to `LETTER_VICTORY`, and in the window spelt in full by the
+  mouse.
 
 ## Open questions
 
