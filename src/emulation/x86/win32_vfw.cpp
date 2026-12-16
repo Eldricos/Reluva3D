@@ -4,7 +4,8 @@
 // MSVFW32's video codecs (the ICM), as Microsoft documents ICLocate and
 // ICSendMessage: Indeo Video 5 only, on Reluva's own decoder
 // (docs/common/video/indeo5.md), decompressing to 16-, 24- or 32-bit RGB.
-// A codec's own messages (Indeo's options, 0x5001 and on) are taken and
+// Of a codec's own messages (0x5001 and on), only Indeo's request to paint
+// transparent pixels one colour does anything; the rest are taken and
 // change nothing.
 
 #include "emulation/x86/win32.h"
@@ -44,6 +45,15 @@ constexpr uint32_t kDecompressExBegin = kIcmUser + 61;
 constexpr uint32_t kDecompressEx = kIcmUser + 62;
 constexpr uint32_t kDecompressExEnd = kIcmUser + 63;
 constexpr uint32_t kCodecOwn = 0x5000; // ICM_RESERVED_HIGH: past it, a codec's own
+// Indeo's options: a structure of its size, "IV50", a version, which
+// options (2: decoding's), a field not traced, then flags (at 20). Of
+// decoding's, 0x200 with the top bit set paints transparent pixels the
+// colour at 0x54, as 0xRRGGBB (tried on Intel's codec with the structure
+// the game sends, 0x451a70).
+constexpr uint32_t kIndeoOptions = 0x5001;
+constexpr uint32_t kDecodeOptions = 2;
+constexpr uint32_t kOptionsSet = 0x80000000u;
+constexpr uint32_t kFillTransparent = 0x200;
 
 // A BITMAPINFOHEADER's fields that say what's drawn: as the program gave it.
 struct Format {
@@ -95,6 +105,8 @@ uint32_t place(uint32_t value, uint32_t mask) {
 struct Codec {
     video::Indeo5Decoder decoder;
     std::vector<uint8_t> rgba; // the decoder's picture, width x height x 4
+    bool fill = false;         // transparent pixels painted `fillColour`
+    uint32_t fillColour = 0;   // 0xRRGGBB
 };
 
 // Decodes a frame of `size` bytes and, unless hurried, draws the part of
@@ -112,6 +124,15 @@ uint32_t decompress(Cpu &c, Codec &codec, uint32_t flags, uint32_t data, uint32_
         return kIcErrOk;
     codec.rgba.resize(size_t(w) * size_t(h) * 4);
     codec.decoder.rgba(codec.rgba.data(), w * 4);
+    if (codec.fill && codec.decoder.hasTransparency())
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                if (!codec.decoder.opaque(x, y)) {
+                    uint8_t *p = codec.rgba.data() + (size_t(y) * size_t(w) + size_t(x)) * 4;
+                    p[0] = uint8_t(codec.fillColour >> 16);
+                    p[1] = uint8_t(codec.fillColour >> 8);
+                    p[2] = uint8_t(codec.fillColour);
+                }
     auto [dx, dy, dw, dh, sx, sy, sw, sh] = area;
     if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0)
         return kIcErrOk;
@@ -177,6 +198,12 @@ void Win32Process::addVideoCodecStandIns() {
         Codec &codec = it->second;
         const uint32_t message = c.arg(1);
         const uint32_t first = c.arg(2);
+        if (message == kIndeoOptions && c.valid(first, 0x58) && c.read32(first) >= 0x58 &&
+            indeo5(Format{.compression = c.read32(first + 4)}) && c.read32(first + 12) == kDecodeOptions &&
+            (c.read32(first + 20) & kOptionsSet)) {
+            codec.fill = c.read32(first + 20) & kFillTransparent;
+            codec.fillColour = c.read32(first + 0x54) & 0xffffff;
+        }
         if (message >= kCodecOwn)
             return kIcErrOk;
         switch (message) {

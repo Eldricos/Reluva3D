@@ -605,6 +605,102 @@ Error Indeo5Decoder::decode(const uint8_t *data, size_t size) {
     if (b.overrun)
         return Error::fail("Indeo 5: a frame cut short");
     _decoded = true;
+    // A damaged mask leaves the picture good: it's drawn whole.
+    if ((_gopFlags & 8) && decodeTransparency(b))
+        _maskValid = false;
+    return Error::success();
+}
+
+// After the last band (Intel's codec reads it at 0x100515d0): its size,
+// the rectangles that bound the drawn parts, then each tile's mask. A
+// tile is all one value, or runs of drawn and not.
+Error Indeo5Decoder::decodeTransparency(Bits &b) {
+    const int width = _planes[0].width;
+    const int height = _planes[0].height;
+    const int pitch = (width + 31) & ~31;
+    if (_maskPitch != pitch || _mask.size() != size_t(pitch) * size_t(height)) {
+        _maskPitch = pitch;
+        _mask.assign(size_t(pitch) * size_t(height), 1);
+        _maskValid = false;
+    }
+    b.get(24); // the band's size in bytes, from here
+    const uint32_t rects = b.get(3);
+    b.pos += size_t(rects) * 64;
+    const bool rowDelta = b.bit();
+    if (b.bit()) {
+        // Its own code for the runs; without one, the last frame's stands.
+        const int rows = int(b.get(4));
+        if (rows) {
+            _maskRows = rows;
+            for (int i = 0; i < rows; ++i)
+                _maskCodebook[size_t(i)] = uint8_t(b.get(4));
+        }
+    }
+    b.align();
+    const int tw = _tileSize ? _tileSize : width;
+    const int th = _tileSize ? _tileSize : height;
+    for (int y = 0; y < height; y += th)
+        for (int x = 0; x < width; x += tw) {
+            const int w = std::min(width - x, tw);
+            const int h = std::min(height - y, th);
+            const size_t start = b.pos;
+            if (b.bit()) {
+                const uint8_t v = uint8_t(b.bit());
+                for (int row = y; row < y + h; ++row)
+                    std::fill_n(&_mask[size_t(row) * size_t(pitch) + size_t(x)], (w + 31) & ~31, v);
+                continue;
+            }
+            size_t bytes = 0;
+            if (b.bit()) {
+                bytes = b.get(8);
+                if (bytes == 255)
+                    bytes = b.get(24);
+            }
+            b.align();
+            if (!_maskRows)
+                return Error::fail("Indeo 5: a transparency mask with no code");
+            if (Error err = decodeRuns(b, x, y, w, h, rowDelta))
+                return err;
+            b.align();
+            if (bytes && b.pos != start + bytes * 8)
+                return Error::fail("Indeo 5: a transparency tile of the wrong size");
+        }
+    if (b.overrun)
+        return Error::fail("Indeo 5: a transparency mask cut short");
+    _maskValid = true;
+    return Error::success();
+}
+
+// The runs cover the tile's rows padded to 32 pixels, left to right and
+// on across rows, starting with the value of the first bit (0x10051140).
+// A run's code of 0 is 255 pixels with the value kept; any other is that
+// many, then the value flips. With rowDelta, a row after the tile's first
+// gives the changes from the row above.
+Error Indeo5Decoder::decodeRuns(Bits &b, int x, int y, int width, int height, bool rowDelta) {
+    const int span = (width + 31) & ~31;
+    if (x + span > _maskPitch)
+        return Error::fail("Indeo 5: a transparency tile past the picture");
+    uint8_t value = uint8_t(b.bit());
+    int col = 0;
+    int row = 0;
+    while (row < height) {
+        const int sym = b.symbol(_maskCodebook.data(), _maskRows);
+        if (sym < 0 || b.overrun)
+            return Error::fail("Indeo 5: a bad transparency run");
+        int run = sym ? sym : 255;
+        for (; run; --run) {
+            if (row >= height)
+                return Error::fail("Indeo 5: transparency runs past the tile");
+            uint8_t *at = &_mask[size_t(y + row) * size_t(_maskPitch) + size_t(x + col)];
+            *at = (rowDelta && row) ? uint8_t(value ^ at[-_maskPitch]) : value;
+            if (++col == span) {
+                col = 0;
+                ++row;
+            }
+        }
+        if (sym)
+            value ^= 1;
+    }
     return Error::success();
 }
 

@@ -43,6 +43,16 @@ public:
      * holds height() rows of `pitch` bytes, each at least width() x 4.
      */
     void rgba(uint8_t *out, int pitch) const;
+    /**
+     * Whether the stream marks some pixels transparent (its GOP header's
+     * flag 8), and has sent a mask for the picture.
+     */
+    bool hasTransparency() const { return (_gopFlags & 8) && _maskValid; }
+    /**
+     * Whether a pixel is drawn: false where the stream marks it transparent,
+     * or for every pixel if it marks none.
+     */
+    bool opaque(int x, int y) const { return !hasTransparency() || _mask[size_t(y) * size_t(_maskPitch) + size_t(x)]; }
 
 private:
     struct Macroblock {
@@ -107,6 +117,8 @@ private:
     Error decodeMacroblocks(Bits &b, Band &band, Tile &tile);
     Error decodeBlocks(Bits &b, Band &band, Tile &tile);
     Error emptyTile(Band &band, Tile &tile);
+    Error decodeTransparency(Bits &b);
+    Error decodeRuns(Bits &b, int x, int y, int width, int height, bool rowDelta);
     void layOut(int width, int height, int lumaBands, int chromaBands, int tileSize);
     void switchBuffers();
     void output(int plane, std::vector<uint8_t> &out) const;
@@ -131,6 +143,13 @@ private:
     int _mbCodebook = 7;   // as Band::codebook, for macroblock signals
     std::array<uint8_t, 16> _mbOwnCodebook{};
     int _mbOwnRows = 0;
+    // The transparency mask: 1 where drawn, one byte a pixel, rows padded
+    // to whole 32 pixels as the stream codes them.
+    std::vector<uint8_t> _mask;
+    int _maskPitch = 0;
+    bool _maskValid = false;
+    std::array<uint8_t, 16> _maskCodebook{};
+    int _maskRows = 0;
 };
 
 } // namespace reluva::video

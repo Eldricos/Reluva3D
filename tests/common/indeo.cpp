@@ -42,22 +42,55 @@ struct LeBits {
     }
 };
 
+// A transparency mask for a 16x16 picture (rows padded to 32): a key
+// frame's draws the bottom left 8x8 only, by runs of changes from the row
+// above, an 8-bit code each; another's draws it all, a tile of one value.
+static void indeo5Mask(LeBits &b, bool key) {
+    const size_t start = b.pos;
+    b.put(0, 24); // its size, set below
+    b.put(1, 3);  // a rectangle bounding what's drawn
+    for (uint32_t v : {0u, 8u, 8u, 8u})
+        b.put(v, 16);
+    b.put(1, 1); // rows give changes
+    b.put(1, 1); // its own code: one row of 8 bits
+    b.put(1, 4);
+    b.put(8, 4);
+    b.align();
+    if (key) {
+        b.put(0, 1); // not all one value
+        b.put(0, 1); // no size
+        b.align();
+        b.put(0, 1); // first undrawn
+        // 256 undrawn (255 kept, then 1), 8 drawn, 248 undrawn
+        for (uint32_t run : {0u, 1u, 8u, 248u})
+            for (int i = 7; i >= 0; --i)
+                b.put(run >> i, 1);
+    } else {
+        b.put(1, 1); // all one value: drawn
+        b.put(1, 1);
+    }
+    b.align();
+    const uint32_t size = uint32_t((b.pos - start) / 8);
+    for (int i = 0; i < 3; ++i)
+        b.bytes[start / 8 + size_t(i)] = uint8_t(size >> (8 * i));
+}
+
 // A 16x16 key frame by docs/common/video/indeo5.md, every block uncoded,
 // so a flat grey picture: one luma band of 16x16 macroblocks of 8x8
-// blocks, chroma bands of 4x4.
-static std::vector<uint8_t> indeo5GreyFrame(int type) {
+// blocks, chroma bands of 4x4. With `transparent`, a mask follows.
+static std::vector<uint8_t> indeo5GreyFrame(int type, bool transparent = false) {
     LeBits b;
     b.put(0x1f, 5);
     b.put(uint32_t(type), 3);
     b.put(0, 8); // frame number
     if (type == 0) {
-        b.put(0, 8);   // GOP flags
-        b.put(0, 2);   // one luma band
-        b.put(0, 1);   // one chroma band
-        b.put(15, 4);  // size given:
-        b.put(16, 13); // height
-        b.put(16, 13); // width
-        b.put(0, 1);   // luma: full-pel, macroblocks twice the blocks, 8x8
+        b.put(transparent ? 8 : 0, 8); // GOP flags: 8, some pixels transparent
+        b.put(0, 2);                   // one luma band
+        b.put(0, 1);                   // one chroma band
+        b.put(15, 4);                  // size given:
+        b.put(16, 13);                 // height
+        b.put(16, 13);                 // width
+        b.put(0, 1);                   // luma: full-pel, macroblocks twice the blocks, 8x8
         b.put(0, 1);
         b.put(0, 1);
         b.put(0, 1);
@@ -67,6 +100,8 @@ static std::vector<uint8_t> indeo5GreyFrame(int type) {
         b.put(1, 1);
         b.put(0, 1);
         b.put(0, 2);
+        if (transparent)
+            b.put(0, 4); // no transparent colour
         b.align();
         b.put(0, 23);
         b.put(0, 1); // no extension
@@ -94,6 +129,8 @@ static std::vector<uint8_t> indeo5GreyFrame(int type) {
         b.put(0, band ? 1 : 4); // no blocks coded
         b.align();
     }
+    if (transparent)
+        indeo5Mask(b, type == 0);
     b.pad();
     return b.bytes;
 }
@@ -120,6 +157,20 @@ static void testVideo() {
     frame = indeo5GreyFrame(1); // an inter frame of intra macroblocks
     CHECK(!dec.decode(frame.data(), frame.size()));
     CHECK(!dec.decode(nullptr, 0)); // a dropped frame
+    CHECK(!dec.hasTransparency() && dec.opaque(0, 0));
+
+    // A mask: the key frame's, then an inter frame's.
+    Indeo5Decoder masked;
+    frame = indeo5GreyFrame(0, true);
+    CHECK(!masked.decode(frame.data(), frame.size()) && masked.hasTransparency());
+    CHECK(!masked.opaque(0, 0) && !masked.opaque(7, 7) && !masked.opaque(8, 8) && !masked.opaque(15, 15));
+    CHECK(masked.opaque(0, 8) && masked.opaque(7, 15));
+    frame = indeo5GreyFrame(1, true);
+    CHECK(!masked.decode(frame.data(), frame.size()) && masked.opaque(15, 15) && masked.opaque(0, 0));
+    // A run past the tile spoils the mask, not the picture: drawn whole.
+    frame = indeo5GreyFrame(0, true);
+    frame[frame.size() - 2] ^= 0x80;
+    CHECK(!masked.decode(frame.data(), frame.size()) && !masked.hasTransparency() && masked.opaque(0, 0));
     // Damage: no start code; an inter frame before any key frame.
     frame[0] ^= 1;
     CHECK(dec.decode(frame.data(), frame.size()));
@@ -279,6 +330,29 @@ static void testVideoCodec() {
     CHECK(at(8, 8) == 130 && at(23, 23) == 130 && at(7, 8) == 0xee && at(24, 8) == 0xee && at(8, 24) == 0xee);
     CHECK(call("ICSendMessage", {codec, 0x5001, 0, 0}) == 0);           // Indeo's own options: taken
     CHECK(call("ICSendMessage", {codec, 0x4005, 0, 0}) == 0xffffffffu); // ICM_GETINFO: not here
+
+    // Indeo's request to paint transparent pixels green, as Wheel of
+    // Fortune 2003 sends it, then a frame with a mask into 24-bit RGB.
+    const std::vector<uint8_t> masked = indeo5GreyFrame(0, true);
+    const uint32_t maskedData = process.memory().alloc(uint32_t(masked.size()));
+    std::memcpy(cpu.memory().data() + maskedData, masked.data(), masked.size());
+    const uint32_t options = process.memory().alloc(0x70);
+    std::memset(cpu.memory().data() + options, 0, 0x70);
+    for (auto [offset, value] : std::array<std::pair<uint32_t, uint32_t>, 7>{
+             {{0, 0x70}, {4, avi::fourcc("IV50")}, {8, 0x10002}, {12, 2}, {16, 2}, {20, 0x80000201}, {0x54, 0xff00}}})
+        cpu.write32(options + offset, value);
+    CHECK(call("ICSendMessage", {codec, 0x5001, options, 0x70}) == 0);
+    const uint32_t small24 = header(16, 16, 24, 0, 16 * 16 * 3);
+    cpu.write32(in + 20, uint32_t(masked.size()));
+    cpu.write32(frame + 8, maskedData), cpu.write32(frame + 12, small24), cpu.write32(frame + 16, big);
+    CHECK(call("ICSendMessage", {codec, 0x400d, frame, 24}) == 0);
+    const auto rgb = [&](int x, int y) { // as 0xRRGGBB
+        const uint32_t p = big + uint32_t((15 - y) * 16 * 3 + x * 3);
+        return uint32_t(cpu.read8(p + 2)) << 16 | uint32_t(cpu.read8(p + 1)) << 8 | cpu.read8(p);
+    };
+    CHECK(rgb(0, 0) == 0x00ff00 && rgb(15, 15) == 0x00ff00 && rgb(0, 8) == 0x828282 && rgb(7, 15) == 0x828282);
+    cpu.write32(in + 20, uint32_t(key.size()));
+    cpu.write32(frame + 8, data), cpu.write32(frame + 12, rgb565), cpu.write32(frame + 16, pixels);
     cpu.write8(data, uint8_t(key[0] ^ 1));
     CHECK(call("ICSendMessage", {codec, 0x400d, frame, 24}) != 0); // damaged
     CHECK(call("ICClose", {codec}) == 0);

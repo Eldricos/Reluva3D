@@ -54,8 +54,8 @@ Without the game's files, the game itself: the engine test starts it on
 an install whose program can't run, and records that it says why. With
 them, the match goes one way through the game: spinning, calling
 letters and buying vowels are the computer players' only; Solo play,
-tournaments and the other menus aren't run; and nothing is checked
-against the original. The shared
+tournaments and the other menus aren't run; and its frames are compared
+with the original only by hand (below). The shared
 stand-ins it needed have their own tests (`common.unit.windows_media`,
 `common.unit.gsm610`, `common.unit.windows`, `common.unit.indeo`). The readers on the game's own files, which the
 tests can't hold: checked by hand with `reluva-tool artech` (below).
@@ -104,20 +104,35 @@ menu's music and sound through the opening; her voice, listened for.
 
 ### The game
 
-In Reluva, each against a recording of the original:
+In Reluva, each against a recording of the original. Four recordings
+of the original game on Windows were compared, frame by frame, with the
+frames of Reluva's runs: a Standard game in the Disco theme, won with the
+Bonus Round; one in Hawaii, the theme of the game-files test; one in the
+winter theme and one in the Asian theme. What each item has been
+compared on so far:
 
 - [ ] The intro movies (Infogrames, Artech, the opening), each skipped
-  with a click.
-- [ ] The main menu and its screens; the high scores.
-- [ ] Setting up players: people and computer players.
+  with a click. The movies and the opening match; skipping isn't in the
+  recordings.
+- [ ] The main menu and its screens; the high scores. The main menu
+  matches; its other screens and the high scores aren't compared yet.
+- [ ] Setting up players: people and computer players. Not compared yet;
+  after it, Vanna White's introduction over the set, a silhouette first,
+  matches.
 - [ ] A normal game: spinning, calling consonants, buying vowels,
   solving; Bankrupt, Lose a Turn, Free Spin, the Prize and $10,000
-  wedges, the Jackpot.
-- [ ] A Bonus Question after a puzzle of its categories.
-- [ ] The Bonus Round, won and lost, and the prize's movie.
-- [ ] Solo play, and a tournament.
-- [ ] Vanna's voice, the sound effects and the music.
-- [ ] The high scores kept after quitting and starting again.
+  wedges, the Jackpot. The board, the wheel, the score screen, solving,
+  and Vanna in the flower ring at each round's start match. The wedges'
+  outcomes are in the recordings, but Reluva's runs haven't landed on
+  them yet.
+- [ ] A Bonus Question after a puzzle of its categories. In the Hawaii
+  recording; not yet reached in Reluva.
+- [ ] The Bonus Round, won and lost, and the prize's movie. Won, with
+  its prize's movie, matches; lost isn't run yet.
+- [ ] Solo play, and a tournament. Not in the recordings.
+- [ ] Vanna's voice, the sound effects and the music. Not compared yet.
+- [ ] The high scores kept after quitting and starting again. Kept in
+  `wheel.ini`; not yet read back by a second run.
 
 ## Last checked
 
@@ -129,3 +144,4 @@ In Reluva, each against a recording of the original:
 | December 2026 | English CD, imported | Linux | `reluva-tool artech run` into a game, as above: its set-up, the name in Liberation Sans, the opening, Vanna and the board in its frames; music and sound in its sound file, not listened to; every GSM sound of `Vanna.dat` decoded as libgsm does; `reluva-tests` passes |
 | December 2026 | English CD, imported | Linux | The engine, its input given at times: the set-up, the first puzzle, a spin to $600 and T called; not by hand |
 | December 2026 | English CD, imported | Linux | The game-files test made and passed twice (`release`, `archives`, `puzzles`, `movies`, `start`, `match`): a 5-round Normal Game played through on the fixed clock, Tom winning $2,500 and the Bonus Round's $80,000, `wheel.ini` written with Tom's winnings; its frames looked at. Not against recordings of the original: none yet |
+| December 2026 | English CD, imported | Linux | Against four recordings of the original: the intro movies, the main menu, Vanna's introduction, the board, the wheel, the score screen, solving, the Bonus Round won and its prize's movie match. Vanna's movies were drawn on a grey box: their transparency masks are now decoded, every mask of 167 movies the same as Intel's codec gives, and she's drawn over the set as in the recordings. The game-files records made again; `reluva-tests` passes |

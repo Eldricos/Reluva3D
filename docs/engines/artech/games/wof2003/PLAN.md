@@ -79,10 +79,12 @@ Each phase ends with something that runs, is tested and is committed.
    on Tom's turn, the computer players taking theirs, and the Bonus
    Round won, the game's records kept in `wheel.ini`
    ([TESTING.md](TESTING.md#the-game-files-test),
-   [systems/play.md](systems/play.md)). Not yet: checking it
-   against recordings of the original, which are needed for the
-   checklist; spinning, calling and buying vowels in the match's script;
-   Solo play and a tournament.
+   [systems/play.md](systems/play.md)). Compared with four recordings of
+   the original: what the match shows matches, now that Indeo 5's
+   transparency masks are decoded for Vanna's movies
+   ([indeo5.md](../../../../common/video/indeo5.md#transparency)). Not
+   yet: the checklist's other items (TESTING.md); spinning, calling and
+   buying vowels in the match's script; Solo play and a tournament.
 
 ## Decisions
 

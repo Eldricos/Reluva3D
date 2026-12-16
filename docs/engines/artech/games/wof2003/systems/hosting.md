@@ -37,9 +37,14 @@ functions, then the frames through the Video for Windows codec manager,
 `ICSendMessage` with `ICM_DECOMPRESSEX_QUERY`, `_BEGIN`, `ICM_DECOMPRESSEX`
 and `_END` (`0x451ae2`, `0x451878`, `0x452d2d`, `0x453267`), into 16-bit
 RGB at the display's bits (`0x4516a1`). Before that it sends Indeo's own
-message 0x5001 with a 0x70-byte block marked `IV50` (`0x451a96`),
-Indeo's decoding options: what each field means isn't known, and the
-movies come out right without it. Its sounds go through the audio
+message 0x5001 twice: a 0x2c-byte block, then a 0x70-byte one of
+decoding options (`0x451a96`). For a movie with a transparency mask, the
+second asks for transparent pixels in pure green, 0x00ff00 (flag 0x200,
+set at `0x451a70`). Vanna White's movies have masks, and the game draws
+them over the set without the green: inferred to be a colour key, seen
+to match the recordings. The block's fields were tried on Intel's own
+codec ([indeo5.md](../../../../../common/video/indeo5.md#transparency)),
+and Reluva's stand-in paints the mask so. Its sounds go through the audio
 compression manager (`acmStreamOpen`, `0x44761d`), for `Vanna.dat`'s
 GSM 6.10 voice.
 
@@ -177,6 +182,7 @@ converts 1,651 blocks of 320 samples.
 
 ## Open questions
 
-- What Indeo's message 0x5001 asks of the codec: its block's fields.
+- What Indeo's first message 0x5001, the 0x2c-byte block, asks of the
+  codec. Intel's codec paints the mask without it.
 - Which text is in Impact, LCDD and Bank Gothic, and when the game adds
   them: no run has yet.

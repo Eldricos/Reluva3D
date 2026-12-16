@@ -12,6 +12,8 @@ plays an AVI with it ([avi.md](avi.md)).
   8 × 8 blocks and 4 × 4 chroma blocks: what the one file it has met uses.
 - The four-band (scalable) wavelet mode and tiling are written but
   haven't met a file.
+- Transparency masks: decoded, and painted one colour where a hosted
+  program asks Video for Windows to.
 
 ## The format
 
@@ -127,6 +129,50 @@ back together with the 5/3 wavelet filters. Chroma is a quarter the size
 each way (YUV 4:1:0). The movie player converts to RGB by BT.601 (video
 range).
 
+### Transparency
+
+When the GOP header's flag 8 is set, each frame carries a mask after its
+last band, saying which pixels are drawn. It isn't in FFmpeg's decoder,
+which skips it. Each bit is read as above, from the band's first byte:
+
+- the band's size in bytes, counted from its start (24 bits);
+- a count of rectangles (3 bits), then each one's x, y, width and height
+  (16 bits each): together they bound the drawn pixels. Drawing doesn't
+  need them;
+- whether rows give changes from the row above (1 bit);
+- whether a Huffman code for the runs follows (1 bit), then the code as a
+  band's own: a row count (4 bits), then 4 bits a row. Without one, the
+  last code sent stands;
+- alignment.
+
+Then a mask for each tile, row by row, each tile the full size of a luma
+tile. A tile's mask is one of:
+
+- **One value**: a 1 bit, then the value (1 bit). Nothing is aligned
+  after it, so the next tile's mask starts at the next bit;
+- **Runs**: a 0 bit; whether a size follows (1 bit), and if so the
+  size in bytes from the tile's first byte (8 bits, or 255 and then
+  24 bits); alignment; the runs; alignment.
+
+The runs cover the tile's width rounded up to a multiple of 32, row after
+row, so a run can carry on into the next row. The first bit is the value
+of the first run, 1 for drawn. Then each run is a symbol of the code. A
+symbol of 0 is 255 pixels of the same value, and the value stays the same
+for the next run. Any other symbol is that many pixels, and the value
+flips for the next run. The runs must end exactly at the tile's end. When
+rows give changes, a row after the tile's first gives each pixel's change
+from the pixel above it. The mask is kept from frame to frame.
+
+Without a request from the program, Intel's codec paints transparent
+pixels 0x808080, the colour in Wheel of Fortune 2003's GOP headers.
+Through Video for Windows, Indeo's own message 0x5001 sets options. It
+takes a structure: its size, "IV50", a version (0x10002), which options
+(2: decoding's), something not traced, then flags. Decoding's flags with
+0x200 and the top bit set paint transparent pixels the colour at offset
+0x54, as 0xRRGGBB. Reluva's decoder gives the mask
+(`Indeo5Decoder::opaque`); Reluva's Video for Windows stand-in paints it
+([hosting.md](../../engines/artech/games/wof2003/systems/hosting.md)).
+
 ## Sources and checks
 
 Intel never published the format. Its one full public description is
@@ -157,7 +203,29 @@ Fortune 2003's 225 movies, 20,023 frames from 144 × 200 to 800 × 600,
 also decode byte for byte as FFmpeg's do (YUV 4:1:0 compared, with
 `reluva-tool artech movies`).
 
-- **Confidence:** published unless marked.
+**Transparency** was worked out from Intel's own decoder, `Ir50_32.dll`
+(Indeo 5.10), installed with Wheel of Fortune 2003. It was run in
+Reluva's x86 emulator, as a Video for Windows driver, as a black box, and
+read in its disassembly:
+
+- the header is read at 0x100515d0, and the runs at 0x10051140;
+- the colour conversion takes the mask at 0x10067aa6 and paints
+  transparent pixels at 0x1006603b;
+- the options' fields and colour were tried on the codec (with 0x200 or
+  the top bit alone, nothing is painted; 0xff0000 paints red).
+
+**Checked:** every frame of 167 of the game's movies, 11,561 frames:
+those named VMS, VFB, Euro, FastCar, LasVegs, ScorePt and PA_part1,
+mostly Vanna White's. The masks Reluva decodes are, pixel for pixel, the
+pixels Intel's codec painted green at the game's request. Nine of the 167
+have no transparency flag, and neither decoder masks anything in them. A test builds a
+small frame with a mask by this description.
+
+- **Confidence:** published unless marked. Transparency is from the code
+  and confirmed on the game's movies. Not seen: the per-tile flags Intel's
+  codec checks before a tile's mask, which skip a tile and keep its old
+  mask; a mask over several tiles; the meaning of the rectangle count's
+  limit.
 
 ## Used by
 
