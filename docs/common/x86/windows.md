@@ -116,6 +116,11 @@ C++ library have pages of their own ([directx.md](directx.md),
     and the window's being at the front (`SetForegroundWindow`) need
     nothing;
   - `DefWindowProcA` destroys a window it's asked to close;
+  - a window's scroll bars (`SetScrollRange`, `SetScrollPos` kept within
+    the range, `ShowScrollBar`) are kept but not drawn: the programs
+    that use them draw their own;
+  - `WinHelpA` shows nothing, there being no help viewer, and says it
+    opened so the program goes on;
   - frames and captions are Windows 98's sizes;
   - the mouse pointer, and the desktop's size and colour depth, which the
     engine sets;
@@ -168,9 +173,13 @@ C++ library have pages of their own ([directx.md](directx.md),
   bitmap font scaled to it, in the text colour, over the background colour
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque
   and clipping rectangle; `GetTextExtentPoint32A` and
-  `GetTextExtentPointA` measure in the same font, and `DrawTextA` sets
-  lines in a rectangle (broken at line breaks, not to fit; DT_CENTER,
-  DT_RIGHT, DT_VCENTER, DT_BOTTOM, DT_NOCLIP, DT_CALCRECT). The letters'
+  `GetTextExtentPointA` measure in the same font, `GetTextMetricsA` gives
+  its sizes (its lower two rows taken as the descent), and `DrawTextA`
+  sets lines in a rectangle (broken at line breaks, and with
+  DT_WORDBREAK at the last space that fits, a word too wide kept whole;
+  DT_CENTER, DT_RIGHT, DT_VCENTER, DT_BOTTOM, DT_NOCLIP, DT_CALCRECT).
+  `EnumFontFamiliesA` tells of no font, so a program takes the face it
+  asks for to be missing. The letters'
   shapes aren't the font's: no font of Windows is at hand, and a font
   file a program brings (`AddFontResourceA`) is counted if it's there,
   not read. Besides:
@@ -189,7 +198,15 @@ C++ library have pages of their own ([directx.md](directx.md),
     colour tables, scale by the nearest pixel whatever
     `SetStretchBltMode` keeps, and mirror where the signs of the widths or
     heights differ. Raster operations are the ternary table, but those
-    that use a brush's pattern fail, there being no brushes;
+    that use a brush's pattern fail, as brushes have no patterns;
+  - lines and rectangles: `MoveToEx` and `LineTo` draw in the pen
+    selected (`CreatePen`'s colour and width, the stock white, black and
+    null pens, PS_NULL drawing nothing), the end point left out as
+    Windows leaves it; `FillRect` fills with a solid brush
+    (`CreateSolidBrush`), a stock one or a system colour's number plus
+    one, its right and bottom edges left out. `GetSysColor` gives
+    Windows' classic colour scheme. `UnrealizeObject` does nothing, as
+    every `RealizePalette` maps the whole palette anyway;
   - `GetDIBits` gives a bitmap's format, or its scan lines in 16, 24 or
     32 bits (8 only from an 8-bit bitmap: colours aren't reduced to a
     table);
@@ -420,6 +437,11 @@ executable's entry point on the main thread until it ends the process.
   at 8 bits, and `NUMCOLORS`; `testOddsAndEnds` the heap's checks,
   `LocalFlags`, the locale, `DrawTextA` measuring and drawing, and
   `FatalAppExitA`.
+- `testPanelDrawing` checks lines from each kind of pen, their end
+  points and a wide one; `FillRect` with each kind of brush;
+  `GetTextMetricsA` against `GetTextExtentPoint32A`; `DrawTextA`'s word
+  breaks, a word too wide and the flags without them; scroll bars'
+  ranges and places; and `WinHelpA`.
 
 ## Used by
 

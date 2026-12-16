@@ -83,10 +83,9 @@ constexpr int kMenu = 19;
 constexpr int kFixedFrame = 3;
 constexpr int kSizeFrame = 4;
 constexpr int kBorder = 1;
-// Handles that are only ever passed back: icons and cursors, GDI's stock
-// objects, device contexts.
+// Handles that are only ever passed back: icons and cursors, device
+// contexts.
 constexpr uint32_t kResourceHandles = 0x20000;
-constexpr uint32_t kStockObjects = 0x28000;
 constexpr uint32_t kDesktopWindow = 0x10004;
 constexpr uint32_t kButtonTypeMask = 0x0f;
 constexpr uint32_t kAutoCheckBox = 3;
@@ -276,6 +275,16 @@ Insets frameOf(uint32_t style, bool menu, uint32_t exStyle = 0) {
 }
 
 } // namespace
+
+uint32_t Win32Process::systemColor(uint32_t index) {
+    // The classic Windows colour scheme.
+    static constexpr uint32_t kColors[] = {
+        0xc0c0c0, 0x808000, 0x800000, 0x808080, 0xc0c0c0, 0xffffff, 0x000000, 0x000000, 0x000000,
+        0xffffff, 0xc0c0c0, 0xc0c0c0, 0x808080, 0x800000, 0xffffff, 0xc0c0c0, 0x808080, 0x808080,
+        0x000000, 0xc0c0c0, 0xffffff, 0x000000, 0xdfdfdf, 0x000000, 0xe1ffff,
+    };
+    return index < std::size(kColors) ? kColors[index] : 0u;
+}
 
 const Win32Process::Window *Win32Process::window(uint32_t handle) const {
     auto it = _windows.find(handle);
@@ -2232,33 +2241,68 @@ void Win32Process::addUserStandIns() {
         }
         return n;
     });
-    struct SolidBrush : KernelObject {
-        explicit SolidBrush(uint32_t rgb) : color(rgb) {}
-        uint32_t color;
-    };
     stdcall(g, "CreateSolidBrush", 1,
-            [this](Cpu &c) { return addHandle(std::make_shared<SolidBrush>(c.arg(0) & 0x00ffffffu)); });
-    struct Pen : KernelObject {
-        Pen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
-        uint32_t style;
-        uint32_t width;
-        uint32_t color;
-    };
+            [this](Cpu &c) { return addHandle(std::make_shared<GdiBrush>(c.arg(0) & 0x00ffffffu)); });
     stdcall(g, "CreatePen", 3,
-            [this](Cpu &c) { return addHandle(std::make_shared<Pen>(c.arg(0), c.arg(1), c.arg(2) & 0x00ffffffu)); });
+            [this](Cpu &c) { return addHandle(std::make_shared<GdiPen>(c.arg(0), c.arg(1), c.arg(2) & 0x00ffffffu)); });
     stdcall(g, "DeleteObject", 1, [this](Cpu &c) {
         const uint32_t handle = c.arg(0);
-        return (object<SolidBrush>(handle) || object<Pen>(handle)) && closeHandle(handle);
+        return (object<GdiBrush>(handle) || object<GdiPen>(handle)) && closeHandle(handle);
     });
-    stdcall(u, "GetSysColor", 1, [](Cpu &c) {
-        // The classic Windows colour scheme, in COLORREF byte order.
-        static constexpr uint32_t kColors[] = {
-            0xc0c0c0, 0x808000, 0x800000, 0x808080, 0xc0c0c0, 0xffffff, 0x000000, 0x000000, 0x000000,
-            0xffffff, 0xc0c0c0, 0xc0c0c0, 0x808080, 0x800000, 0xffffff, 0xc0c0c0, 0x808080, 0x808080,
-            0x000000, 0xc0c0c0, 0xffffff, 0x000000, 0xdfdfdf, 0x000000, 0xe1ffff,
-        };
-        return c.arg(0) < std::size(kColors) ? kColors[c.arg(0)] : 0u;
+    stdcall(u, "GetSysColor", 1, [](Cpu &c) { return systemColor(c.arg(0)); });
+
+    // Scroll bars: a window's own (SB_HORZ 0, SB_VERT 1, SB_BOTH 3 for
+    // ShowScrollBar) or a scroll bar control (SB_CTL 2). Only kept; nothing
+    // draws them, as the programs that use them draw their own.
+    auto scrollBar = [this](uint32_t handle, uint32_t bar) -> Window::ScrollBar * {
+        auto it = _windows.find(handle);
+        return it == _windows.end() || bar > 2 ? nullptr : &it->second.scrollBars[bar];
+    };
+    // SetScrollRange(window, bar, min, max, redraw)
+    stdcall(u, "SetScrollRange", 5, [scrollBar](Cpu &c) {
+        Window::ScrollBar *b = scrollBar(c.arg(0), c.arg(1));
+        if (!b)
+            return 0u;
+        b->min = int32_t(c.arg(2));
+        b->max = int32_t(c.arg(3));
+        b->pos = std::clamp(b->pos, b->min, std::max(b->min, b->max));
+        return 1u;
     });
+    // GetScrollRange(window, bar, int* min, int* max)
+    stdcall(u, "GetScrollRange", 4, [scrollBar](Cpu &c) {
+        const Window::ScrollBar *b = scrollBar(c.arg(0), c.arg(1));
+        if (!b || !c.valid(c.arg(2), 4) || !c.valid(c.arg(3), 4))
+            return 0u;
+        c.write32(c.arg(2), uint32_t(b->min));
+        c.write32(c.arg(3), uint32_t(b->max));
+        return 1u;
+    });
+    // SetScrollPos(window, bar, pos, redraw): the place before, the new one
+    // kept within the range.
+    stdcall(u, "SetScrollPos", 4, [scrollBar](Cpu &c) {
+        Window::ScrollBar *b = scrollBar(c.arg(0), c.arg(1));
+        if (!b)
+            return 0u;
+        return uint32_t(std::exchange(b->pos, std::clamp(int32_t(c.arg(2)), b->min, std::max(b->min, b->max))));
+    });
+    stdcall(u, "GetScrollPos", 2, [scrollBar](Cpu &c) {
+        const Window::ScrollBar *b = scrollBar(c.arg(0), c.arg(1));
+        return b ? uint32_t(b->pos) : 0u;
+    });
+    // ShowScrollBar(window, bar, show)
+    stdcall(u, "ShowScrollBar", 3, [scrollBar](Cpu &c) {
+        const uint32_t bar = c.arg(1);
+        bool any = false;
+        for (uint32_t one : bar == 3 ? std::vector<uint32_t>{0, 1} : std::vector<uint32_t>{bar})
+            if (Window::ScrollBar *b = scrollBar(c.arg(0), one)) {
+                b->shown = c.arg(2) != 0;
+                any = true;
+            }
+        return any ? 1u : 0u;
+    });
+    // WinHelpA(window, file, command, data): there's no help viewer, so
+    // nothing is shown; it answers as if Windows' had opened.
+    stdcall(u, "WinHelpA", 4, [](Cpu &) { return 1u; });
     stdcall(g, "GetStockObject", 1, [](Cpu &c) { return kStockObjects + c.arg(0); });
 }
 

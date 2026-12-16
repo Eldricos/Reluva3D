@@ -3568,6 +3568,148 @@ static void testGdi() {
     CHECK(call("DeleteDC", {dc8}) == 1 && call("DeleteDC", {dc8}) == 0);
 }
 
+// What a settings panel draws with: pens and lines, rectangles filled with
+// each kind of brush, the font's metrics, text wrapped to a box, and scroll
+// bars that are only kept.
+static void testPanelDrawing() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    uint32_t r = 0;
+    auto call = [&](const char *dll, const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided(dll, name), args, r));
+        return r;
+    };
+    auto gdi = [&](const char *name, const std::vector<uint32_t> &args) { return call("GDI32.dll", name, args); };
+    auto user = [&](const char *name, const std::vector<uint32_t> &args) { return call("USER32.dll", name, args); };
+    auto text = [&](const std::string &s) {
+        const uint32_t a = process.memory().alloc(uint32_t(s.size() + 1));
+        cpu.writeString(a, s, uint32_t(s.size() + 1));
+        return a;
+    };
+    // An 8 by 8 top-down DIB section of 32 bits.
+    const uint32_t info = process.memory().alloc(40);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 8);
+    cpu.write32(info + 8, uint32_t(-8));
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 32);
+    const uint32_t bitsOut = process.memory().alloc(4);
+    const uint32_t dc = gdi("CreateCompatibleDC", {0});
+    const uint32_t dib = gdi("CreateDIBSection", {dc, info, 0, bitsOut, 0, 0});
+    const uint32_t pixels = cpu.read32(bitsOut);
+    CHECK(dib != 0 && gdi("SelectObject", {dc, dib}) != 0);
+    auto at = [&](int x, int y) { return cpu.read32(pixels + uint32_t(y * 8 + x) * 4) & 0xffffff; };
+    auto lit = [&]() {
+        int n = 0;
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x)
+                n += at(x, y) != 0;
+        return n;
+    };
+
+    // A red pen: a line from (1, 1) to (5, 1) leaves (5, 1) out, and the
+    // pen is left at its end.
+    const uint32_t red = gdi("CreatePen", {0, 1, 0x000000ff});
+    const uint32_t black = gdi("GetStockObject", {7});
+    CHECK(gdi("SelectObject", {dc, red}) == black && gdi("SelectObject", {dc, red}) == red);
+    const uint32_t before = process.memory().alloc(8);
+    CHECK(gdi("MoveToEx", {dc, 1, 1, 0}) == 1 && gdi("LineTo", {dc, 5, 1}) == 1);
+    CHECK(at(1, 1) == 0xff0000 && at(4, 1) == 0xff0000 && at(5, 1) == 0 && lit() == 4);
+    CHECK(gdi("MoveToEx", {dc, 0, 0, before}) == 1 && cpu.read32(before) == 5 && cpu.read32(before + 4) == 1);
+    // A diagonal, and a pen three pixels wide.
+    CHECK(gdi("LineTo", {dc, 3, 3}) == 1 && at(0, 0) == 0xff0000 && at(2, 2) == 0xff0000 && at(3, 3) == 0);
+    const uint32_t wide = gdi("CreatePen", {0, 3, 0x0000ff00});
+    gdi("SelectObject", {dc, wide});
+    gdi("MoveToEx", {dc, 4, 6, 0});
+    gdi("LineTo", {dc, 5, 6});
+    CHECK(at(3, 5) == 0x00ff00 && at(5, 7) == 0x00ff00 && at(6, 6) == 0);
+    // The null pen and a PS_NULL one draw nothing.
+    const int drawn = lit();
+    gdi("SelectObject", {dc, gdi("GetStockObject", {8})});
+    gdi("LineTo", {dc, 7, 0});
+    gdi("SelectObject", {dc, gdi("CreatePen", {5, 1, 0x00ffffff})});
+    gdi("LineTo", {dc, 0, 7});
+    CHECK(lit() == drawn);
+    CHECK(gdi("SelectObject", {dc, black}) != black && gdi("DeleteObject", {wide}) == 1);
+
+    // FillRect: its right and bottom edges left out; with a brush of our
+    // own, a stock one, and a system colour's number plus one.
+    const uint32_t rect = process.memory().alloc(16);
+    auto setRect = [&](int left, int top, int right, int bottom) {
+        cpu.write32(rect, uint32_t(left));
+        cpu.write32(rect + 4, uint32_t(top));
+        cpu.write32(rect + 8, uint32_t(right));
+        cpu.write32(rect + 12, uint32_t(bottom));
+    };
+    setRect(-2, -2, 20, 20);
+    CHECK(user("FillRect", {dc, rect, gdi("GetStockObject", {4})}) == 1 && lit() == 0); // BLACK_BRUSH
+    setRect(1, 2, 3, 5);
+    CHECK(user("FillRect", {dc, rect, gdi("CreateSolidBrush", {0x00ff0000})}) == 1);
+    CHECK(at(1, 2) == 0x0000ff && at(2, 4) == 0x0000ff && at(3, 2) == 0 && at(1, 5) == 0 && lit() == 6);
+    setRect(0, 0, 1, 1);
+    CHECK(user("FillRect", {dc, rect, gdi("GetStockObject", {1})}) == 1 && at(0, 0) == 0xc0c0c0); // LTGRAY_BRUSH
+    CHECK(user("FillRect", {dc, rect, gdi("GetStockObject", {5})}) == 1 && at(0, 0) == 0xc0c0c0); // NULL_BRUSH
+    CHECK(user("FillRect", {dc, rect, 5 + 1}) == 1 && at(0, 0) == 0xffffff);                      // COLOR_WINDOW
+    CHECK(user("GetSysColor", {15}) == 0xc0c0c0 && user("GetSysColor", {1}) == 0x808000);
+    CHECK(user("FillRect", {dc, rect, 0x12345}) == 0);
+
+    // GetTextMetricsA: the built-in font's, as GetTextExtentPoint32A
+    // measures it.
+    const uint32_t metrics = process.memory().alloc(56);
+    const uint32_t size = process.memory().alloc(8);
+    CHECK(gdi("GetTextMetricsA", {dc, metrics}) == 1 && gdi("GetTextExtentPoint32A", {dc, text("ab"), 2, size}) == 1);
+    const uint32_t lineHeight = cpu.read32(metrics);
+    const uint32_t advance = cpu.read32(metrics + 20);
+    CHECK(lineHeight == cpu.read32(size + 4) && 2 * advance == cpu.read32(size));
+    CHECK(cpu.read32(metrics + 4) + cpu.read32(metrics + 8) == lineHeight && cpu.read32(metrics + 28) == 400);
+    // EnumFontFamiliesA tells of no font.
+    const uint32_t told = cpu.addNative("test!FontProc", [](x86::Cpu &c) {
+        CHECK(false);
+        c.reg[x86::Cpu::EAX] = 0;
+        return 16u;
+    });
+    CHECK(gdi("EnumFontFamiliesA", {dc, text("Arial"), told, 0}) == 1);
+
+    // DT_WORDBREAK: at the last space that fits ten letters; a word too
+    // wide is kept whole.
+    setRect(0, 0, int(10 * advance), 100);
+    CHECK(user("DrawTextA", {dc, text("Are you sure you want to leave"), uint32_t(-1), rect, 0x410}) == 4 * lineHeight);
+    CHECK(cpu.read32(rect + 8) == 8 * advance && cpu.read32(rect + 12) == 4 * lineHeight); // "sure you"
+    setRect(0, 0, int(10 * advance), 100);
+    CHECK(user("DrawTextA", {dc, text("Supercalifragilistic is"), uint32_t(-1), rect, 0x410}) == 2 * lineHeight);
+    CHECK(cpu.read32(rect + 8) == 20 * advance);
+    // Not with DT_SINGLELINE, and not without the flag.
+    setRect(0, 0, int(10 * advance), 100);
+    CHECK(user("DrawTextA", {dc, text("Are you sure you want to leave"), uint32_t(-1), rect, 0x420}) == lineHeight);
+    setRect(0, 0, int(10 * advance), 100);
+    CHECK(user("DrawTextA", {dc, text("Are you sure you want to leave"), uint32_t(-1), rect, 0x400}) == lineHeight);
+
+    // Scroll bars: a range, a place kept within it, and shown or not.
+    const uint32_t wc = process.memory().alloc(40);
+    const uint32_t name = text("Panel");
+    cpu.write32(wc + 4, cpu.addNative("test!PanelProc", [](x86::Cpu &c) {
+        c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 ? 1 : 0; // WM_NCCREATE goes ahead
+        return 16u;
+    }));
+    cpu.write32(wc + 36, name);
+    user("RegisterClassA", {wc});
+    const uint32_t hwnd = user("CreateWindowExA", {0, name, name, 0x80000000, 0, 0, 4, 4, 0, 0, 0, 0});
+    CHECK(hwnd != 0);
+    const uint32_t low = process.memory().alloc(4);
+    const uint32_t high = process.memory().alloc(4);
+    CHECK(user("GetScrollRange", {hwnd, 1, low, high}) == 1 && cpu.read32(low) == 0 && cpu.read32(high) == 100);
+    CHECK(user("SetScrollRange", {hwnd, 1, 10, 20, 1}) == 1 && user("GetScrollPos", {hwnd, 1}) == 10);
+    CHECK(user("SetScrollPos", {hwnd, 1, 15, 1}) == 10 && user("SetScrollPos", {hwnd, 1, 99, 1}) == 15);
+    CHECK(user("GetScrollPos", {hwnd, 1}) == 20 && user("GetScrollPos", {hwnd, 0}) == 0);
+    CHECK(user("ShowScrollBar", {hwnd, 3, 1}) == 1 && user("ShowScrollBar", {hwnd + 1, 3, 1}) == 0);
+    CHECK(user("SetScrollRange", {hwnd, 5, 0, 1, 0}) == 0);
+
+    // F1's help: there's none to show, and the program goes on.
+    CHECK(user("WinHelpA", {hwnd, text("STREETS.HLP"), 3, 0}) == 1);
+    CHECK(gdi("UnrealizeObject", {0}) == 1);
+    CHECK(gdi("DeleteObject", {red}) == 1 && gdi("DeleteDC", {dc}) == 1);
+}
+
 // KERNEL32's, USER32's and ADVAPI32's odds and ends: string comparison,
 // LocalAlloc, wsprintfA, a dialog that isn't there, programs that can't be had,
 // RegDeleteKeyA and DebugBreak.
@@ -3849,6 +3991,7 @@ static const test::Suite
                {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                {"window drawing", [](const std::filesystem::path &) { testWindowDrawing(); }},
+               {"panel drawing", [](const std::filesystem::path &) { testPanelDrawing(); }},
                {"odds and ends", [](const std::filesystem::path &) { testOddsAndEnds(); }},
                {"cd audio", [](const std::filesystem::path &tmp) { testCdAudio(tmp / "cdaudio"); }},
                {"directsound", [](const std::filesystem::path &) { testDirectSound(); }},

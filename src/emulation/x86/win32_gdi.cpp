@@ -29,6 +29,12 @@ namespace reluva::x86 {
 namespace {
 
 constexpr uint32_t kTransparent = 1; // SetBkMode's
+// GetStockObject's pens, and CreatePen's style that draws nothing.
+constexpr uint32_t kWhitePen = 6;
+constexpr uint32_t kBlackPen = 7;
+constexpr uint32_t kNullPen = 8;
+constexpr uint32_t kPenStyleNull = 5;
+constexpr uint32_t kNullBrush = 5; // GetStockObject's, after white, three greys and black
 constexpr uint32_t kBiRgb = 0;
 constexpr uint32_t kBiBitFields = 3;
 constexpr uint32_t kDibPalColors = 1; // a colour table of indices into the palette selected
@@ -380,13 +386,22 @@ void Win32Process::addGdiStandIns() {
         _fonts[handle] = f;
         return handle;
     });
-    // SelectObject(dc, object): fonts are kept; the font selected before is
-    // returned. A bitmap goes into a memory device context only, which then
-    // draws into it; the one before is returned (0 for any other context).
-    // Other objects are taken and the same handed back.
-    stdcall(g, "SelectObject", 2, [this](Cpu &c) {
+    // SelectObject(dc, object): fonts and pens are kept; the one selected
+    // before is returned. A bitmap goes into a memory device context only,
+    // which then draws into it; the one before is returned (0 for any other
+    // context). Other objects are taken and the same handed back.
+    auto isPen = [this](uint32_t object) {
+        return object == kStockObjects + kWhitePen || object == kStockObjects + kBlackPen ||
+               object == kStockObjects + kNullPen || bool(this->object<GdiPen>(object));
+    };
+    stdcall(g, "SelectObject", 2, [this, isPen](Cpu &c) {
         DeviceContext &dc = deviceContext(c.arg(0));
         const uint32_t object = c.arg(1);
+        if (isPen(object)) {
+            const uint32_t was = dc.pen ? dc.pen : kStockObjects + kBlackPen;
+            dc.pen = object;
+            return was;
+        }
         if (_fonts.count(object)) {
             const uint32_t was = dc.font;
             dc.font = object;
@@ -435,6 +450,100 @@ void Win32Process::addGdiStandIns() {
         return std::exchange(dc.backMode, c.arg(1));
     });
     stdcall(g, "GdiFlush", 0, [](Cpu &) { return 1u; });
+    // FillRect(dc, RECT*, brush): the rectangle, its right and bottom
+    // edges left out. The brush is one of CreateSolidBrush's, a stock one,
+    // or a system colour's number plus one (COLOR_WINDOW + 1).
+    stdcall("USER32.dll", "FillRect", 3, [this](Cpu &c) {
+        const uint32_t rect = c.arg(1);
+        const uint32_t brush = c.arg(2);
+        if (!c.valid(rect, 16))
+            return 0u;
+        uint32_t color = 0;
+        if (auto b = object<GdiBrush>(brush))
+            color = b->color;
+        else if (brush >= kStockObjects && brush <= kStockObjects + kNullBrush) {
+            static constexpr uint32_t kStockBrushes[] = {0xffffff, 0xc0c0c0, 0x808080, 0x404040, 0x000000};
+            if (brush == kStockObjects + kNullBrush)
+                return 1u;
+            color = kStockBrushes[brush - kStockObjects];
+        } else if (brush >= 1 && brush <= 31)
+            color = systemColor(brush - 1);
+        else
+            return 0u;
+        DeviceContext &dc = deviceContext(c.arg(0));
+        if (dc.target) {
+            const GdiBitmap &b = *dc.target;
+            const uint32_t ink = b.pixelOf(color);
+            const int left = std::max(int32_t(c.read32(rect)), 0);
+            const int top = std::max(int32_t(c.read32(rect + 4)), 0);
+            const int right = std::min(int32_t(c.read32(rect + 8)), b.width);
+            const int bottom = std::min(int32_t(c.read32(rect + 12)), b.height);
+            for (int y = top; y < bottom; ++y)
+                for (int x = left; x < right; ++x)
+                    writePixel(c, b, x, y, ink);
+        }
+        drawnOn(c.arg(0));
+        return 1u;
+    });
+    // MoveToEx(dc, x, y, POINT* before)
+    stdcall(g, "MoveToEx", 4, [this](Cpu &c) {
+        DeviceContext &dc = deviceContext(c.arg(0));
+        if (c.arg(3) && c.valid(c.arg(3), 8)) {
+            c.write32(c.arg(3), uint32_t(dc.penX));
+            c.write32(c.arg(3) + 4, uint32_t(dc.penY));
+        }
+        dc.penX = int32_t(c.arg(1));
+        dc.penY = int32_t(c.arg(2));
+        return 1u;
+    });
+    // LineTo(dc, x, y): a line in the pen's colour from where the pen is to
+    // (x, y), that point left out, as Windows draws it; then the pen is
+    // there. A wider pen's line is that many pixels across, square.
+    stdcall(g, "LineTo", 3, [this](Cpu &c) {
+        DeviceContext &dc = deviceContext(c.arg(0));
+        const int x1 = int32_t(c.arg(1));
+        const int y1 = int32_t(c.arg(2));
+        uint32_t color = 0;
+        int width = 1;
+        bool draws = dc.pen != kStockObjects + kNullPen;
+        if (dc.pen == kStockObjects + kWhitePen)
+            color = 0xffffff;
+        else if (auto pen = object<GdiPen>(dc.pen)) {
+            color = pen->color;
+            width = std::clamp(int(pen->width), 1, 64);
+            draws = pen->style != kPenStyleNull;
+        }
+        if (draws && dc.target) {
+            const GdiBitmap &b = *dc.target;
+            const uint32_t ink = b.pixelOf(color);
+            int x = dc.penX;
+            int y = dc.penY;
+            const int dx = std::abs(x1 - x);
+            const int dy = -std::abs(y1 - y);
+            const int sx = x < x1 ? 1 : -1;
+            const int sy = y < y1 ? 1 : -1;
+            int error = dx + dy;
+            for (int steps = 0; (x != x1 || y != y1) && steps < 1 << 16; ++steps) {
+                for (int py = y - (width - 1) / 2; py < y - (width - 1) / 2 + width; ++py)
+                    for (int px = x - (width - 1) / 2; px < x - (width - 1) / 2 + width; ++px)
+                        if (px >= 0 && py >= 0 && px < b.width && py < b.height)
+                            writePixel(c, b, px, py, ink);
+                const int twice = 2 * error;
+                if (twice >= dy) {
+                    error += dy;
+                    x += sx;
+                }
+                if (twice <= dx) {
+                    error += dx;
+                    y += sy;
+                }
+            }
+        }
+        dc.penX = x1;
+        dc.penY = y1;
+        drawnOn(c.arg(0));
+        return 1u;
+    });
     // A font file the program brings: counted as one font if it's there.
     // Text is drawn in the one font of our own whatever the face asked.
     stdcall(g, "AddFontResourceA", 1, [this](Cpu &c) {
@@ -459,6 +568,37 @@ void Win32Process::addGdiStandIns() {
     };
     stdcall(g, "GetTextExtentPoint32A", 4, extent);
     stdcall(g, "GetTextExtentPointA", 4, extent);
+    // GetTextMetricsA(dc, TEXTMETRICA*): the built-in font's, as scaled for
+    // the font selected; a line's lower two rows are taken as its descent.
+    stdcall(g, "GetTextMetricsA", 2, [this, fontScale](Cpu &c) {
+        const uint32_t out = c.arg(1);
+        if (!c.valid(out, 56))
+            return 0u;
+        const DeviceContext &dc = deviceContext(c.arg(0));
+        const int scale = fontScale(dc);
+        auto font = _fonts.find(dc.font);
+        std::memset(c.memory().data() + out, 0, 56);
+        const int height = font::kLineHeight * scale;
+        const int descent = 2 * scale;
+        c.write32(out, uint32_t(height));
+        c.write32(out + 4, uint32_t(height - descent));
+        c.write32(out + 8, uint32_t(descent));
+        c.write32(out + 20, uint32_t(font::kAdvance * scale)); // average and widest: fixed
+        c.write32(out + 24, uint32_t(font::kAdvance * scale));
+        c.write32(out + 28, uint32_t(font == _fonts.end() ? 400 : font->second.weight));
+        c.write32(out + 36, 96); // the digitized aspect
+        c.write32(out + 40, 96);
+        c.write8(out + 44, ' ');
+        c.write8(out + 45, 0xff);
+        c.write8(out + 46, '?');
+        c.write8(out + 47, ' ');
+        return 1u;
+    });
+    // EnumFontFamiliesA(dc, family, proc, param): no font is told of, as
+    // text is drawn in the built-in one whatever the face; a program then
+    // takes its font to be missing. The result is what the last call to
+    // `proc` gave, 1 with none.
+    stdcall(g, "EnumFontFamiliesA", 4, [](Cpu &) { return 1u; });
     // Text at (x, y) on a device context, within `clip` (left, top, right,
     // bottom): with the opaque background mode, on the background colour.
     auto drawText = [this, fontScale](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
@@ -527,10 +667,11 @@ void Win32Process::addGdiStandIns() {
     });
 
     // DrawTextA(dc, text, count, RECT*, format): lines broken at line
-    // breaks (as one with DT_SINGLELINE), set in the rectangle by DT_CENTER,
-    // DT_RIGHT, DT_VCENTER and DT_BOTTOM, clipped to it unless DT_NOCLIP;
-    // DT_CALCRECT only measures. Words aren't broken to fit. The height
-    // drawn is returned.
+    // breaks (as one with DT_SINGLELINE), and with DT_WORDBREAK at the last
+    // space that fits the rectangle's width (a word wider than it kept
+    // whole); set in the rectangle by DT_CENTER, DT_RIGHT, DT_VCENTER and
+    // DT_BOTTOM, clipped to it unless DT_NOCLIP; DT_CALCRECT only measures.
+    // The height drawn is returned.
     stdcall("USER32.dll", "DrawTextA", 5, [this, drawText, fontScale, kAnywhere](Cpu &c) {
         const uint32_t rect = c.arg(3);
         const uint32_t flags = c.arg(4);
@@ -554,10 +695,38 @@ void Win32Process::addGdiStandIns() {
         }
         const int scale = fontScale(dc);
         const int lineHeight = font::kLineHeight * scale;
-        const int height = int(lines.size()) * lineHeight;
         std::array<int, 4> area{};
         for (uint32_t i = 0; i < 4; ++i)
             area[i] = int32_t(c.read32(rect + 4 * i));
+        if ((flags & 0x10) && !single) {
+            const uint32_t fits = uint32_t(std::max(1, (area[2] - area[0]) / (font::kAdvance * scale)));
+            std::vector<std::pair<uint32_t, uint32_t>> wrapped;
+            for (auto [at, length] : lines) {
+                while (length > fits) {
+                    uint32_t cut = fits;
+                    while (cut > 0 && text[at + cut] != ' ')
+                        --cut;
+                    if (cut == 0) { // one word too wide: to the space after it
+                        cut = fits;
+                        while (cut < length && text[at + cut] != ' ')
+                            ++cut;
+                        if (cut == length)
+                            break;
+                    }
+                    uint32_t kept = cut;
+                    while (kept > 0 && text[at + kept - 1] == ' ')
+                        --kept;
+                    wrapped.emplace_back(at, kept);
+                    while (cut < length && text[at + cut] == ' ')
+                        ++cut;
+                    at += cut;
+                    length -= cut;
+                }
+                wrapped.emplace_back(at, length);
+            }
+            lines = std::move(wrapped);
+        }
+        const int height = int(lines.size()) * lineHeight;
         if (flags & 0x400) { // DT_CALCRECT
             uint32_t widest = 0;
             for (const auto &line : lines)
@@ -879,6 +1048,9 @@ void Win32Process::addGdiStandIns() {
         _screenPalette = std::move(argb);
         return uint32_t(palette->size());
     });
+    // UnrealizeObject(palette): realized again from its first entry at the
+    // next RealizePalette, which Reluva does anyway.
+    stdcall(g, "UnrealizeObject", 1, [](Cpu &) { return 1u; });
     // GetNearestPaletteIndex(palette, colour)
     stdcall(g, "GetNearestPaletteIndex", 2, [this](Cpu &c) {
         auto it = _palettes.find(c.arg(0));

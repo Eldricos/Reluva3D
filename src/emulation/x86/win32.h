@@ -565,6 +565,14 @@ public:
         // List and combo box state for dialogs answered by the host.
         std::vector<std::string> items; // a list box's or combo box's
         int selection = -1;             // which item is chosen, -1 none
+        /** A scroll bar's range and place, as SetScrollRange and SetScrollPos keep them. */
+        struct ScrollBar {
+            int min = 0;
+            int max = 100;
+            int pos = 0;
+            bool shown = false;
+        };
+        std::array<ScrollBar, 3> scrollBars; // SB_HORZ, SB_VERT, and SB_CTL's (a scroll bar control's own)
     };
     /** The window with that handle, or null. */
     const Window *window(uint32_t handle) const;
@@ -825,6 +833,23 @@ private:
         uint32_t palette = 0;     // SelectPalette's; 0: the default
         uint32_t stretchMode = 1; // BLACKONWHITE
         bool onScreen = false;    // a window's, drawing on screenSurface's
+        uint32_t pen = 0;         // the pen selected; 0: the stock black one
+        int penX = 0;             // where LineTo draws from (MoveToEx)
+        int penY = 0;
+    };
+    // CreateSolidBrush's.
+    struct GdiBrush : KernelObject {
+        explicit GdiBrush(uint32_t rgb) : color(rgb) {}
+        uint32_t color; // a COLORREF
+    };
+    // GetSysColor's colours, by COLOR_ index (COLORREFs); black past the last.
+    static uint32_t systemColor(uint32_t index);
+    // CreatePen's.
+    struct GdiPen : KernelObject {
+        GdiPen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
+        uint32_t style;
+        uint32_t width;
+        uint32_t color; // a COLORREF
     };
     // CreateCompatibleBitmap's and CreateDIBSection's.
     struct GdiBitmapObject {
@@ -856,6 +881,8 @@ private:
     // GetDC's and BeginPaint's device contexts: this and the window's low
     // 16 bits.
     static constexpr uint32_t kWindowDeviceContexts = 0x30000;
+    // GetStockObject's handles: this and the object's number.
+    static constexpr uint32_t kStockObjects = 0x28000;
     // The windows' surfaces, 32 bits a pixel, each its client area's size.
     std::map<uint32_t, GdiBitmapObject> _windowSurfaces;
     // After a blit into `dc`: windowDrawn told, if it's a window's.
