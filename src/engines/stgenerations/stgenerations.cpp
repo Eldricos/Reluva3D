@@ -92,6 +92,7 @@ Options optionsFor(const GameTarget &target) {
     Options o;
     o.gameDir = target.path;
     o.description = target.description;
+    o.content = target.content;
     bool unknown = false;
     detectInstall("stgenerations", kVariants, target.path, &unknown);
     o.unknownVariant = unknown;
@@ -181,6 +182,13 @@ public:
         return true;
     }
 
+    // Mods are folders of files read over the game's: it has no mods of its
+    // own to switch between.
+    ContentSupport contentSupport() const override { return {true, false}; }
+    std::optional<ContentLayout> contentLayout(const GameTarget & /*target*/) const override {
+        return contentLayoutFor();
+    }
+
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
             volumeOption(kMusicVolume, "Music volume", "The music, and the movies' soundtracks"),
@@ -224,6 +232,28 @@ public:
 
 } // namespace
 
+ContentLayout contentLayoutFor() {
+    ContentLayout layout;
+    layout.game = "Star Trek: Generations";
+    // A member of an archive in a folder of the archive's name; the movies
+    // in MOVIE, as on the CDs.
+    for (const DataFileLocation *f = dataFiles(); f->name; f++)
+        if (std::string_view(f->name).find('/') == std::string_view::npos)
+            layout.folders.emplace_back(f->name);
+    layout.folders.emplace_back("MOVIE");
+    return layout;
+}
+
+void takeGameSettings(const GameTarget &target) {
+    if (!target.content || target.gameSavePath.empty())
+        return;
+    // copy_file won't overwrite the profile's own, nor the file itself.
+    std::error_code ec;
+    std::filesystem::create_directories(target.savePath, ec);
+    std::filesystem::copy_file(target.gameSavePath / Generations::kSettingsFile,
+                               target.savePath / Generations::kSettingsFile, ec);
+}
+
 Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
     if (kDeveloperKeys) {
         log::setDebugLevel(std::atoi(setting(target, kDebugLevel).c_str()));
@@ -238,6 +268,7 @@ Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
     const Error audioErr = audio::startMixerOutput(system, mixer);
     if (audioErr)
         log::warning("No sound: %s", audioErr.message.c_str());
+    takeGameSettings(target);
     Platform platform(system, &mixer, target.savePath);
     platform.setSoundOutput(!audioErr);
     platform.setWindowCaption("Reluva - " + target.description);

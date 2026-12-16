@@ -57,7 +57,9 @@ struct Options {
     // the discs' folders, when not in the game's
     std::filesystem::path cd1;
     std::filesystem::path cd2;
-    std::string description;     // the release, as detection names it
+    std::string description; // the release, as detection names it
+    // The mod profile played, frozen for the run; null for the game as it is.
+    std::shared_ptr<const ContentSession> content;
     bool unknownVariant = false; // found by its executable alone, not by kVariants: warned about
     // Developer: start the story at one of its sections, or straight into
     // space combat n.

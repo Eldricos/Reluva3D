@@ -9,6 +9,7 @@
 #include <set>
 
 #include "common/archive.h"
+#include "common/content_search.h"
 #include "common/log.h"
 #include "engines/stgenerations/audio.h"
 #include "engines/stgenerations/debug.h"
@@ -59,15 +60,28 @@ std::filesystem::path findDataDir(const std::filesystem::path &root, const char 
     return root;
 }
 
-// An archive opened once, searched by name too.
+// An archive opened once, searched by name too: its members by their own
+// names, or (with a `folder`) as files of a folder named as the archive,
+// "STELLAR.DAT/SCRIPTS/..." (ResourceManager::memberName).
 class SharedArchive : public Archive {
 public:
-    explicit SharedArchive(std::shared_ptr<ZipArchive> zip) : _zip(std::move(zip)) {}
-    std::vector<std::string> list() const override { return _zip->list(); }
-    bool has(std::string_view name) const override { return _zip->has(name); }
+    explicit SharedArchive(std::shared_ptr<ZipArchive> zip, std::string folder = {})
+        : _zip(std::move(zip)), _folder(std::move(folder)) {}
+    std::vector<std::string> list() const override {
+        std::vector<std::string> names = _zip->list();
+        if (!_folder.empty())
+            for (std::string &name : names)
+                name = _folder + "/" + name;
+        return names;
+    }
+    bool has(std::string_view name) const override {
+        const auto member = inside(name);
+        return member && _zip->has(*member);
+    }
     // Stored files whatever their CRC says, as ResourceManager::open reads them.
     Error read(std::string_view name, std::vector<uint8_t> &out) const override {
-        const ZipArchive::Entry *e = _zip->entry(name);
+        const auto member = inside(name);
+        const ZipArchive::Entry *e = member ? _zip->entry(*member) : nullptr;
         if (!e)
             return Error::fail(_zip->describe() + ": no " + std::string(name));
         bool crcOk = true;
@@ -81,7 +95,22 @@ public:
 
 private:
     std::shared_ptr<ZipArchive> _zip;
+    std::string _folder;
+    // The member `name` names, if it's in the folder.
+    std::optional<std::string_view> inside(std::string_view name) const {
+        if (_folder.empty())
+            return name;
+        if (name.size() <= _folder.size() + 1 || (name[_folder.size()] != '/' && name[_folder.size()] != '\\') ||
+            normalizeArchiveName(name.substr(0, _folder.size())) != normalizeArchiveName(_folder))
+            return std::nullopt;
+        return name.substr(_folder.size() + 1);
+    }
 };
+
+// Each layer of a mod profile takes this many priorities, its own files
+// at the first; above the install's and the discs' (0 to 10).
+constexpr int kLayerSpan = 10;
+constexpr int kFirstLayer = 100;
 
 } // namespace
 
@@ -183,12 +212,15 @@ void ResourceManager::openArchives() {
         _archives[text::toUpper(name)] = zip;
     }
 
-    // The shared resources are found by name, after the loose files.
+    // The shared resources are found by name, after the loose files; every
+    // archive's members by the archive's name and theirs, below them.
     int priority = -1;
     for (const char *name : {"COMMON.DAT", "OPTIONS.DAT"}) {
         if (std::shared_ptr<ZipArchive> zip = getArchive(name))
             _files.add(std::make_unique<SharedArchive>(zip), priority--);
     }
+    for (const auto &[name, zip] : _archives)
+        _files.add(std::make_unique<SharedArchive>(zip, name), -10);
     debugC(1, "resources", "Opened %d data archives", (int)_archives.size());
 }
 
@@ -251,31 +283,27 @@ void ResourceManager::logInventory() const {
     }
 }
 
+Error ResourceManager::mountContent(const ContentSession &session, std::vector<std::string> *unmet) {
+    // The game has no mods of its own (contentSupport): every layer is a
+    // folder of files read as its own are.
+    return mountContentSession(session, _files, kFirstLayer, kLayerSpan, openLooseContentLayer, unmet);
+}
+
+std::string ResourceManager::memberName(const ResourceRef &ref) {
+    return ref.archive.empty() ? ref.name : ref.archive + "/" + ref.name;
+}
+
 bool ResourceManager::hasResource(const ResourceRef &ref) const {
-    if (ref.archive.empty())
-        return _files.has(ref.name);
-    std::shared_ptr<ZipArchive> zip = getArchive(ref.archive);
-    return zip && zip->has(ref.name);
+    return _files.has(memberName(ref));
 }
 
 std::unique_ptr<SeekableReadStream> ResourceManager::open(const ResourceRef &ref) const {
+    // A stored member whose CRC doesn't match is read all the same, as the
+    // original (and STG-Engine) read them: some copies of the game have a
+    // few bits wrong in some of their music (SharedArchive).
     std::vector<uint8_t> data;
-    if (ref.archive.empty()) {
-        if (_files.read(ref.name, data))
-            return nullptr;
-    } else {
-        std::shared_ptr<ZipArchive> zip = getArchive(ref.archive);
-        const ZipArchive::Entry *entry = zip ? zip->entry(ref.name) : nullptr;
-        // A stored file whose CRC doesn't match is read all the same, as the
-        // original (and STG-Engine) read them: some copies of the game have
-        // a few bits wrong in some of their music.
-        bool crcOk = true;
-        if (!entry || zip->readUnchecked(*entry, data, crcOk))
-            return nullptr;
-        if (!crcOk)
-            log::warning("%s:%s is damaged (its CRC doesn't match); played as it is", ref.archive.c_str(),
-                         entry->name.c_str());
-    }
+    if (_files.read(memberName(ref), data))
+        return nullptr;
     return std::make_unique<MemoryReadStream>(std::move(data));
 }
 

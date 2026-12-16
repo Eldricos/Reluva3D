@@ -63,6 +63,13 @@ Error Generations::run() {
     _resources.addSearchPaths(_options.gameDir, _options.cd1, _options.cd2);
     _resources.checkDataFiles();
     _resources.openArchives();
+    if (_options.content) {
+        std::vector<std::string> unmet;
+        if (Error err = _resources.mountContent(*_options.content, &unmet))
+            return err;
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+    }
     _resources.scan();
     _resources.logInventory();
     loadFont();

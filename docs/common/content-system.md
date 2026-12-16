@@ -2400,7 +2400,7 @@ where it is owned.
 | P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | done |
 | P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | done |
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter; in parts below | done |
-| P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter | to do |
+| P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter; in parts below | in progress |
 | P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter | to do |
 | P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game | to do |
 | P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | to do |
@@ -2902,6 +2902,71 @@ Join (P7.2a):
   fingerprint and the setting to DirectPlay is not tested apart from a
   run, and two copies of the real game haven't been run against each
   other with other files (P7.9).
+
+P7.6, Star Trek: Generations and Deep Space Nine: Harbinger, audited
+as P7.1 audited the others. Both are native ports: Reluva is their
+program, no program of the game's runs, and neither plays over a
+network. Until P7.6 neither engine gave content support.
+Generations (`src/engines/stgenerations/`) reads its files from a
+`SearchSet` of the install's `DATA` folder and the CDs' `GENS`, and
+the members of its `.DAT` archives (zips) by the archive's name and
+theirs; `COMMON.DAT`'s and `OPTIONS.DAT`'s by their own names too,
+below the loose files. Harbinger (`src/engines/stharbinger/`) reads
+everything from a `SearchSet` of its folders, its script archives
+(`CC.ALL`) by name from the same set, so a loose file or an archive of
+a mod's replaces the game's.
+
+| Feature | Star Trek: Generations | Deep Space Nine: Harbinger |
+|---|---|---|
+| Choices, safe mode, packages, provenance, signatures, shared profiles | needs: content support, which these come with | needs: as Generations |
+| Mods over the game's files | needs: layers above its files; a `.DAT`'s member reached by a folder of the archive's name, which a mod's files can be in | needs: layers above its `SearchSet` |
+| Rebuilt archives | no: Reluva reads members one by one, a mod's file above the archive's | no: as Generations |
+| Package layout | needs: the archives' folders and `MOVIE` | needs: its data folders |
+| Code patches | no: no program of the game's runs | no: as Generations |
+| Scripts | needs: limits of their own and the start running them, as Midtown Madness 2's | needs: as Generations |
+| Fingerprints | no: no network play | no: as Generations |
+| Captured mods | needs: the release's files (`officialFiles`), made from the game | needs: as Generations |
+
+A whole `.DAT` in a mod isn't read as an archive: the game's are
+opened once from the install and the CDs, so a mod gives the members
+it changes, in the archive's folder.
+
+So P7.6's parts:
+
+| Part | What | State |
+|---|---|---|
+| P7.6a | Generations: mods over its files and its archives' members, choices met by the release, the layout, the settings a profile starts with | done |
+| P7.6b | Harbinger: mods over its files, choices, the layout | to do |
+| P7.6c | Scripts for both | to do |
+| P7.6d | The releases' files for captured mods, and a content check held with the real games | to do |
+
+P7.6a, in `src/engines/stgenerations/`:
+
+- **Mods over its files** (`ResourceManager::mountContent`,
+  `formats/resources.cpp`): the session's layers above everything
+  else, each a folder of loose files (`openLooseContentLayer`) at its
+  own priorities (`mountContentSession`). Every archive is now in the
+  `SearchSet` too, its members in a folder of the archive's name
+  (`STELLAR.DAT/DESIGN/STATES.INI`, `memberName`), below the loose
+  files and the two archives found by bare name; a resource of an
+  archive's is found by that name, so a mod's file in the folder
+  replaces the member, whatever its cases and slashes. A stored member
+  whose CRC is wrong is still read, as before. A choice of the
+  release's member is met by its archive; one the release hasn't got
+  is told in the log (*Mod profile: ...*).
+- **The layout** (`contentLayoutFor`): the game's archives (its data
+  files at the top of `DATA`, `COMMON.DAT` to `MUSIC.2`) and `MOVIE`.
+- **Settings**: the menu's settings are kept in the save folder
+  (`settings.ini`); a profile's first start takes the game's
+  (`takeGameSettings`), then keeps its own.
+- No native mods: the engine says it has none (`ContentSupport`
+  overlays only), so a profile with one doesn't start.
+- Tests: `stgenerations.unit.content` (member names; reads with and
+  without a profile, the later mod winning, a member by another case,
+  a backslash, a folder of another name; choices met and told; native
+  mods; an empty profile the same as none; the layout; the settings).
+  Each check was shown to fail with the code it guards broken. Not
+  done: a run of the real game with a profile (P7.6d).
 
 ### Later phases
 

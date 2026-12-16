@@ -10,6 +10,7 @@
 
 #include "engines/stgenerations/audio.h"
 #include "common/archive.h"
+#include "common/content_session.h"
 #include "common/fs.h"
 #include "graphics/palette.h"
 #include "engines/stgenerations/formats/bitmap.h"
@@ -84,6 +85,21 @@ public:
     /** Logs a summary of each archive's contents by file type. */
     void logInventory() const;
 
+    /**
+     * Mounts a mod profile's layers above everything else (after
+     * openArchives): each a folder of loose files, an archive's members in
+     * a folder of its name (memberName). The profile's per-resource choices
+     * are met by the release's files and members too.
+     * @param unmet Where the choices left as they were are told, if given.
+     */
+    Error mountContent(const ContentSession &session, std::vector<std::string> *unmet = nullptr);
+    /**
+     * The name a resource is found by among the files: a loose file's own,
+     * a member's after its archive's and a '/' ("STELLAR.DAT/SCRIPTS/...").
+     */
+    static std::string memberName(const ResourceRef &ref);
+    /** Every name a resource can be found by (memberName), a profile's files' too. */
+    std::vector<std::string> fileNames() const { return _files.list(); }
     /** Whether the resource is there. */
     bool hasResource(const ResourceRef &ref) const;
     /**
@@ -113,7 +129,8 @@ public:
 private:
     // Installed DATA folder, then each disc's GENS folder.
     std::vector<std::filesystem::path> _dataDirs;
-    // Loose files by name, then COMMON.DAT and OPTIONS.DAT.
+    // A mod profile's layers, loose files by name, then COMMON.DAT's and
+    // OPTIONS.DAT's members, then every archive's by memberName.
     SearchSet _files;
     std::map<std::string, std::shared_ptr<ZipArchive>> _archives;
     std::vector<ResourceRef> _images;

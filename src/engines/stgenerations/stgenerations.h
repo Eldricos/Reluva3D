@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_layout.h"
 #include "engines/engine.h"
 #include "engines/stgenerations/game/generations.h"
 
@@ -21,5 +22,19 @@ using MakeGame = std::function<std::unique_ptr<Generations>(Platform *platform, 
  * viewer's the viewer.
  */
 Error runGame(System &system, const GameTarget &target, const MakeGame &make);
+
+/**
+ * Where the game's files go in a mod's package: in a folder named as the
+ * archive they're members of (COMMON.DAT, STELLAR.DAT...), or MOVIE for
+ * the movies.
+ */
+ContentLayout contentLayoutFor();
+
+/**
+ * On a mod profile's start, its save folder takes the game's settings (the
+ * menu's, kept in the game's folder) from the game played without one,
+ * unless it has its own.
+ */
+void takeGameSettings(const GameTarget &target);
 
 } // namespace reluva::stgenerations

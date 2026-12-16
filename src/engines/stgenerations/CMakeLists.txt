@@ -81,9 +81,10 @@ reluva_add_engine_tests(stgenerations
         ${tests}/unit/sound.cpp
         ${tests}/unit/canvas.cpp
         ${tests}/unit/audio.cpp
+        ${tests}/unit/content.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.script unit.level unit.hud unit.combat unit.campaign unit.sound unit.canvas unit.audio engine)
+        unit.detection unit.formats unit.script unit.level unit.hud unit.combat unit.campaign unit.sound unit.canvas unit.audio unit.content engine)
 
 # Its engine test with the game's own files (tests/engines/stgenerations/
 # gamedata.cmake): RELUVA_STGENERATIONS=<the game's folder> ctest -L

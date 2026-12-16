@@ -155,6 +155,16 @@ it off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)):
 | `cd1=<folder>`, `cd2=<folder>` | reluva.ini | The CDs' folders, when they aren't in the game's own |
 | `fixed_save_date=<date>` | reluva.ini | For tests: saved games dated this (`01/01 00:00`), not by the clock, so a run is the same whenever it's made |
 
+### Mods
+
+Mods play through a mod profile, their files read over the game's
+([content system, P7.6](../../common/content-system.md)). A mod's
+loose file replaces the game's of its name; a member of one of the
+game's archives goes in a folder named as the archive
+(`STELLAR.DAT/DESIGN/STATES.INI`), the movies in `MOVIE`. A whole
+`.DAT` in a mod isn't read. A profile keeps its own saves and
+settings, its first start taking the game's settings.
+
 ### Saved games
 
 Saves go in the game's own folder of Reluva's (`games/<entry>/`), as
