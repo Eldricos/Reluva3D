@@ -21,9 +21,10 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Seen running, not traced in the code
 
-- **The frame rates of a drive,** about 58 a second in `Arena.sc2` and
-  30 in a career's city, on Reluva's clocks; settled by the same drives
-  on Windows ([systems/driving.md](systems/driving.md#open-questions)).
+- **The frame rates of a drive,** about 60 a second in `Arena.sc2` and
+  30 to 45 in a career's city; the game keeps time by the clock, so
+  this changes how smooth it looks, not its speed. Settled by the same
+  drives on Windows ([systems/driving.md](systems/driving.md#speed)).
 
 - **The game finds its CD by its drives:** run in the emulator it lists
   the drives, asks each one's type and opens `smk\intro.smk` on the
@@ -52,6 +53,9 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Inferred
 
+- **A won episode saves the career** as Leave City's does, through the
+  same function; not reached in a run
+  ([systems/driving.md](systems/driving.md#careers-saved-and-loaded)).
 - **The cities' maps of traffic, crime and the rest** are a byte for
   each 2 by 2 or 4 by 4 tiles, by their sizes: Reluva reads none of them
   yet ([formats/sc2.md](formats/sc2.md#the-chunks)).

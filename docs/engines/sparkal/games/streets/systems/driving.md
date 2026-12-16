@@ -1,6 +1,6 @@
 # Streets of SimCity: driving a city
 
-> **Status:** partial · **Code:** none of its own; the game's program, run as [hosting.md](hosting.md) describes, with what the shared emulator gained for it · **Checked against:** the English CD's `Streets.exe` run in Reluva's x86 emulator with scripted input, its frames looked at, its help file, and its code where marked · **Confidence:** seen, not traced unless marked
+> **Status:** done · **Code:** none of its own; the game's program, run as [hosting.md](hosting.md) describes, with what the shared emulator gained for it · **Checked against:** the English CD's `Streets.exe` run in Reluva's x86 emulator with scripted input, its frames looked at, its help file, and its code where marked · **Confidence:** seen, not traced unless marked
 
 ## Overview
 
@@ -11,9 +11,9 @@ plays, its settings and saves. As with the menus
 Reluva needed were more of Windows' drawing calls, for the settings
 panel, the help key's call, and the careers' folder the installer
 makes, without which no career was saved. Driving, pickups, the views, the
-targeted drivers, the settings panel and leaving a city all work, at
-about 58 frames a second in Player's Choice's `Arena.sc2` and about 30
-in a career's city.
+targeted drivers, the settings panel, leaving a city and the careers
+saved all work, at 30 to 60 frames a second, the game's clock keeping
+real time.
 
 ## How it works
 
@@ -36,9 +36,19 @@ From the game's help *(published)*, those marked tried in Reluva's runs:
 | F3 | The scenario's progress (tried) |
 | F4 | The dashboard off and on: the Front view (tried) |
 | C | The Chase views, one after another (tried) |
-| T, Shift-T | Target another driver, or the nearest: "Target Selected: Hunter" on the screen (T tried) |
+| T, Shift-T | Target another driver, or the nearest: "Target Selected: Rogue" on the screen (tried) |
 | F10 | Destroy the car, to come back mended somewhere in the city (tried) |
 | - and = | Zoom the city map out and in (tried) |
+
+### Speed
+
+The game times itself by the clock, not by its frames: in a career's
+drive, 40 seconds of this machine's time moved the mission's clock
+from 00:03 to 00:43, and its countdown from 19:56 to 19:16. Reluva
+gives it the time as it passes (`timeGetTime`, `QueryPerformanceCounter`),
+so it plays at its own speed however many frames it draws: about 60
+a second in `Arena.sc2`, 30 to 45 in a career's city, the player's
+window showing no more than 60.
 
 ### The drivers the computer plays
 
@@ -46,7 +56,10 @@ The help names the kinds: civilians, cops, hunters, who are after the
 player and may be disguised as either, and rogues, which an episode's
 player has to destroy *(published)*. T targets them one after another,
 and the map flashes the one targeted. In the runs they drove the city
-with the player, and T found a hunter in the Arena.
+with the player. In the Apocalypse career T selected a rogue, and
+Shift-T kept it, as the nearest; in Player's Choice's Arena T selected
+a hunter in one run and showed nothing in another, perhaps with no
+driver near.
 
 ### The settings panel
 
@@ -75,8 +88,17 @@ writes it at once (0x5727c0, called at 0x572e89): opened with `wb`
 under the full name the game's paths give it (0x533220), then, if that
 fails, with `games\careers\` put before that full name again, which
 can't be opened either *(from the code)*. In a run, Joe's career was
-1,252 bytes. The game's help says a career is also saved by itself when
-an episode is finished *(published)*; that wasn't reached in a run.
+1,252 bytes.
+
+An episode's end saves it again: the function that ends an episode
+(0x573380, which logs "Ending Episode") brings the career up to date
+and calls the same save *(from the code)*. Leave City in a career's
+drive ends the episode so (from 0x44ecf7, seen by the return addresses
+on the stack as the file was written): Joe's career was written again,
+1,462 bytes, and the game went back to the career's screen with the
+same episode lit. The help says the career is saved when an episode is
+finished *(published)*; one won wasn't reached in a run, but it's the
+same function's other caller (0x42a1a5) *(inferred)*.
 
 The installer's script makes `games\careers\`, empty
 (`setup\SETUP.INS`), and the program never makes it: Windows won't
@@ -120,7 +142,9 @@ gained, for the drive and its panel:
   pressed in a drive and its effect seen; the settings panel's pages
   and Leave City's Yes; the main menu's Exit, `streets.cfg` written and
   read at the next start; a career written by New Game, chosen in Load
-  Game's dialog in the next run and read back. The program's file
+  Game's dialog in the next run and read back, and written again by
+  Leave City; the mission's clock against this machine's over 40
+  seconds. The program's file
   calls were followed with `-files`, and where each was made from by
   the return addresses on its stack. `sparkal.unit.host` checks the
   careers' folder and a career written in it, `common.unit.windows`
@@ -128,9 +152,7 @@ gained, for the drive and its panel:
 
 ## Open questions
 
-- What a career's `.str` holds, and that it's written again when an
-  episode ends: an episode wasn't finished in a run, as that takes
-  playing it.
-- Whether the frame rates match the original's on the hardware it was
-  made for; the game's clocks are the emulator's, in real time.
-- Shift-T, not seen to target anyone in a run.
+- What a career's `.str` holds.
+- An episode won, and the career saved then: not reached in a run, as
+  that takes playing one through.
+- What frame rates the original had on the hardware it was made for.

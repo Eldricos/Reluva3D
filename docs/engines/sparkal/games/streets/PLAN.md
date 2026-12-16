@@ -91,12 +91,12 @@ Each phase ends with something that runs, is tested and is committed.
    ([systems/playing.md](systems/playing.md)). The radio needed nothing
    more: it plays a few seconds into a drive
    ([systems/radio.md](systems/radio.md)).
-6. **Driving, in software** (started): a city driven, missions, the
+6. **Driving, in software** (done): a city driven, missions, the
    drivers the computer plays, saves and settings, at the speed the
-   game was made for. Driving, the views, targeting the other drivers,
-   the settings panel, leaving a city, the settings kept and a career
-   saved and loaded all work, at about 30 to 58 frames a second; a
-   career saved again at an episode's end is still to be seen
+   game was made for. Driving, the keys and views, targeting the other
+   drivers, the settings panel, the settings kept, and a career saved
+   at New Game and when an episode ends, and loaded, all work; the
+   game keeps time by the clock, at 30 to 60 frames a second
    ([systems/driving.md](systems/driving.md)).
 7. **3dfx:** the game's Glide 2 renderer through the shared stand-in.
    The readme says the game goes back to its software renderer for its
