@@ -65,7 +65,7 @@ int cmdRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool surfacethunder run <game folder> [-log] [-files] [-limit instructions] "
+            "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] "
             "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail frame@x,z/x,z...] [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-args \"...\"]\n");
@@ -73,6 +73,7 @@ int cmdRun(int argc, char **argv) {
     }
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
     bool log = false;
+    uint64_t logFrom = 0; // -log-from: the stand-ins called, from a frame
     bool files = false;
     uint64_t limit = 4000000000ull;
     // -limit-from: from a frame, so many instructions more, to see where
@@ -175,6 +176,8 @@ int cmdRun(int argc, char **argv) {
         const std::string arg = argv[a];
         if (arg == "-log") {
             log = true;
+        } else if (arg == "-log-from" && a + 1 < argc) {
+            logFrom = std::strtoull(argv[++a], nullptr, 0);
         } else if (arg == "-files") {
             files = true;
         } else if (arg == "-limit-from" && a + 1 < argc) {
@@ -359,6 +362,8 @@ int cmdRun(int argc, char **argv) {
         game.directX().drawThreads = x86::DirectX::DrawThreads::kOne;
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
         frames++;
+        if (logFrom && frames == logFrom)
+            log = true;
         if (limitFrame && frames == limitFrame)
             cpu.setInstructionLimit(cpu.executed() + limitMore);
         if (untilFrame && frames == untilFrame)

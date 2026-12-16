@@ -283,7 +283,7 @@ failure the last stand-ins called and where the program was.
 - `-one-draw-thread`: the 3D drawn on the program's own thread, not
   the draw threads, for runs to compare.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
-- `-log`: each stand-in called; `-files`: each file asked for;
+- `-log`: each stand-in called (`-log-from <frame>`: from that frame); `-files`: each file asked for;
   `-calls <n>`: how many of the last calls a failure lists;
   `-memory <MB>`: the process's memory.
 
