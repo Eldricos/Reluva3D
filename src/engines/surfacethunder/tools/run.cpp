@@ -365,7 +365,7 @@ int cmdRun(int argc, char **argv) {
         if (logFrom && frames == logFrom)
             log = true;
         if (limitFrame && frames == limitFrame)
-            cpu.setInstructionLimit(cpu.executed() + limitMore);
+            cpu.setInstructionLimit(limitMore);
         if (untilFrame && frames == untilFrame)
             cpu.requestStop();
         int left = 0;
@@ -459,7 +459,7 @@ int cmdRun(int argc, char **argv) {
         }
         if (repeats > 1)
             std::printf("  (x%u)\n", repeats);
-        std::printf("[call] %s", name.c_str());
+        std::printf("[call] %s from %08x", name.c_str(), c.read32(c.reg[x86::Cpu::ESP])); // its return address
         if (name == "ADVAPI32.dll!RegQueryValueExA" && c.valid(c.arg(1), 1))
             std::printf(" \"%s\"", c.string(c.arg(1), 64).c_str());
         if (name.size() > 16 && name.compare(name.size() - 16, 16, "::QueryInterface") == 0)
