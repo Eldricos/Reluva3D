@@ -124,7 +124,9 @@ seconds), by its header *(confirmed)*.
     768 added.
   - What only this game asks: `acmMetrics` (MS ADPCM's format, 50
     bytes, as the largest) and Glide's `grSstQueryBoards`, which finds
-    no board, so the software renderer is used.
+    no board, so the software renderer is used; with the Renderer
+    setting on 3dfx, Glide on a Voodoo Graphics instead
+    ([glide.md](glide.md)).
 - **The shared emulator** gained what the run needed, for any program
   ([windows.md](../../../../../common/x86/windows.md)): temporary files,
   `CopyFileA`, `.INI` files, the heap's checks, the user's locale,
@@ -173,4 +175,5 @@ Playing it in Reluva's window, with input and sound, is
 - Which of the program's values `GetPrivateProfileIntA` and
   `GetPrivateProfileStringA` read at start-up, and from which file.
 - How the program chooses between its software renderer, Glide and
-  OpenGL when a board is found, and what it draws with OpenGL.
+  OpenGL when a board is found (with one, Glide: [glide.md](glide.md)),
+  and what it draws with OpenGL.

@@ -98,9 +98,12 @@ Each phase ends with something that runs, is tested and is committed.
    at New Game and when an episode ends, and loaded, all work; the
    game keeps time by the clock, at 30 to 60 frames a second
    ([systems/driving.md](systems/driving.md)).
-7. **3dfx:** the game's Glide 2 renderer through the shared stand-in.
-   The readme says the game goes back to its software renderer for its
-   menus, so the change between the two is part of it.
+7. **3dfx** (done): the game's Glide 2 renderer through the shared
+   stand-in, on a Voodoo Graphics board, chosen by the launcher's
+   Renderer setting. A drive is drawn with Glide, its dashboard written
+   through the pixel pipeline; Esc's panel and the menus in software,
+   Glide's frames shown while its screen is open. In software, about 15
+   frames a second ([systems/glide.md](systems/glide.md)).
 8. **Network play:** DirectPlay between copies of Reluva.
 9. **A full playthrough,** against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand), and a
@@ -117,4 +120,6 @@ Each phase ends with something that runs, is tested and is committed.
 | 2026-12-16 | Windows' Open and Save dialogs answered by the host: the emulator lists what the dialog would, the engine shows its own box for it | The game's file dialog is Windows' own, which isn't in the emulator; the list and the answer are Windows' behaviour, for any program, and how to show it is the engine's |
 | 2026-12-16 | The engine's box for a file dialog in the green of the game's menus, over its frame, rather than Windows' grey | The game shows Windows' dialog over its fullscreen menus; one in the game's colours fits there better than a copy of Windows' |
 | 2026-12-16 | The careers' folder made in the save folder by the engine as the game starts, not by the import | The installer makes `games\careers\` empty and the game writes a career there at New Game; an import holds files, not empty folders, and making the folder at the start also mends games imported before |
+| 2026-12-16 | The 3dfx renderer on a Voodoo Graphics board, chosen in the launcher, the software renderer the default | The Voodoo Graphics was the 3dfx card of 1997, which the game was made for; Glide in software draws a drive at about 15 frames a second where the game's own renderer draws 30 to 60 |
+| 2026-12-16 | Glide's frames shown while its screen is open, DirectDraw's otherwise | So the Voodoo Graphics did, its output passed through from the Windows card's while Glide's screen was closed; the game keeps presenting DirectDraw's frames, black, during a drive |
 | 2026-12-16 | On an 8-bit screen in DirectDraw's fullscreen, a window's GDI drawing lands on the primary surface, in the palette last realized | So it is on the hardware: the game draws its television with DirectDraw and the movie into it with Smacker and GDI, and shows its movies' colours only by realizing GDI palettes |

@@ -8,6 +8,7 @@
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/glide/glide2_x86.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/win32.h"
 
@@ -27,9 +28,16 @@ namespace reluva::sparkal {
  */
 class GameProcess {
 public:
-    /** The game folder the program is in, an import's; what it writes goes to `saveFolder`, made if it isn't there, with the careers' folder the installer makes. */
+    /**
+     * The game folder the program is in, an import's; what it writes goes
+     * to `saveFolder`, made if it isn't there, with the careers' folder the
+     * installer makes.
+     * @param glide Whether the program finds a 3dfx board, served by
+     *        Reluva's glide2x.dll, and drives with its Glide renderer;
+     *        else it finds none and draws everything in software.
+     */
     GameProcess(const std::filesystem::path &gameDir, const std::filesystem::path &saveFolder,
-                const std::string &commandLine = {});
+                const std::string &commandLine = {}, bool glide = false);
     ~GameProcess();
 
     /** Loads SMACKW32.DLL and Streets.exe, and runs the DLL's start-up. */
@@ -47,6 +55,8 @@ public:
     x86::DirectX &directX() { return *_directX; }
     x86::DirectSound &directSound() { return *_directSound; }
     x86::Joysticks &joysticks() { return *_joysticks; }
+    /** The Glide stand-in, or null when there's no board. */
+    glide::Glide2Dll *glide() { return _glide.get(); }
     ///@}
 
 private:
@@ -57,6 +67,7 @@ private:
     std::unique_ptr<x86::DirectSound> _directSound;
     std::unique_ptr<x86::DirectInput> _directInput;
     std::unique_ptr<x86::Joysticks> _joysticks;
+    std::unique_ptr<glide::Glide2Dll> _glide;
     const x86::Win32Process::Module *_exe = nullptr;
 };
 

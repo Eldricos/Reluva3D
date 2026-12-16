@@ -7,6 +7,7 @@
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/win32.h"
+#include "common/types.h"
 #include "engines/sparkal/host/game_process.h"
 
 #include <algorithm>
@@ -14,8 +15,8 @@
 
 namespace reluva::sparkal {
 
-Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer)
-    : _gameDir(std::move(gameDir)), _saveFolder(std::move(saveFolder)), _mixer(mixer) {
+Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer, bool glide)
+    : _gameDir(std::move(gameDir)), _saveFolder(std::move(saveFolder)), _mixer(mixer), _glide(glide) {
 }
 
 Player::~Player() {
@@ -120,7 +121,7 @@ void Player::answerFileDialog(std::optional<std::string> name) {
 }
 
 void Player::work() {
-    GameProcess game(_gameDir, _saveFolder);
+    GameProcess game(_gameDir, _saveFolder, {}, _glide);
     offerPads(game); // it looks for joysticks as it starts
     x86::Win32Process &process = game.process();
     process.output = [this](const std::string &text) {
@@ -128,29 +129,33 @@ void Player::work() {
         if (_output.size() < (1u << 20))
             _output += text + (text.empty() || text.back() != '\n' ? "\n" : "");
     };
-    game.directX().presented = [this](const x86::DirectX::Frame &f) {
-        // No more than a 60 Hz display would show, as the flips that waited
-        // for its vertical blank; a late frame doesn't hurry the next.
-        {
-            using namespace std::chrono;
-            constexpr auto kFrame = duration_cast<steady_clock::duration>(duration<double>(1.0 / 60));
-            const auto now = steady_clock::now();
-            if (_nextFlip > now)
-                std::this_thread::sleep_until(_nextFlip);
-            _nextFlip = std::max(_nextFlip, now) + kFrame;
+    glide::Glide2Dll *glide = game.glide();
+    game.directX().presented = [this, glide](const x86::DirectX::Frame &f) {
+        // While Glide's window is open the monitor shows the Voodoo board's
+        // output, passed through its cable, not the Windows card's.
+        if (glide && glide->core().pipeline().isOpen()) {
+            drain();
+            return;
         }
-        {
-            std::lock_guard<std::mutex> lock(_mutex);
-            _frame = f.pixels;
-            _width = f.width;
-            _height = f.height;
-            _frameX = f.x;
-            _frameY = f.y;
-            ++_frameNumber;
-        }
-        _frameReady.notify_all();
-        drain();
+        show(f.pixels, f.width, f.height, f.x, f.y);
     };
+    if (glide) {
+        glide->core().onSwap = [this, glide] {
+            Surface frame;
+            glide->core().pipeline().present(frame);
+            if (frame.w <= 0 || frame.h <= 0)
+                return;
+            // kRGBA32's bytes, R, G, B, A, to 0xAARRGGBB, opaque.
+            std::vector<uint32_t> pixels(size_t(frame.w) * size_t(frame.h));
+            for (int y = 0; y < frame.h; ++y) {
+                const uint8_t *row = frame.pixels.data() + size_t(y) * size_t(frame.pitch);
+                for (int x = 0; x < frame.w; ++x, row += 4)
+                    pixels[size_t(y) * size_t(frame.w) + size_t(x)] =
+                        0xff000000u | uint32_t(row[0]) << 16 | uint32_t(row[1]) << 8 | row[2];
+            }
+            show(std::move(pixels), frame.w, frame.h, 0, 0); // full screen
+        };
+    }
     // Windows' file dialog, modal: the game waits for the engine's answer,
     // Cancel if the player leaves meanwhile.
     process.fileDialog = [this](const x86::Win32Process::FileDialog &d) {
@@ -191,6 +196,30 @@ void Player::work() {
             _error = e.message;
     }
     _frameReady.notify_all();
+}
+
+void Player::show(std::vector<uint32_t> pixels, int width, int height, int x, int y) {
+    // No more than a 60 Hz display would show, as the flips that waited
+    // for its vertical blank; a late frame doesn't hurry the next.
+    {
+        using namespace std::chrono;
+        constexpr auto kFrame = duration_cast<steady_clock::duration>(duration<double>(1.0 / 60));
+        const auto now = steady_clock::now();
+        if (_nextFlip > now)
+            std::this_thread::sleep_until(_nextFlip);
+        _nextFlip = std::max(_nextFlip, now) + kFrame;
+    }
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _frame = std::move(pixels);
+        _width = width;
+        _height = height;
+        _frameX = x;
+        _frameY = y;
+        ++_frameNumber;
+    }
+    _frameReady.notify_all();
+    drain();
 }
 
 void Player::offerPads(GameProcess &game) {

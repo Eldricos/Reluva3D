@@ -38,9 +38,19 @@ None yet.
   Reluva shows nothing and the drive goes on. The help file is
   `help\ENGLISH\STREETS.HLP`, which other programs can read
   ([systems/driving.md](systems/driving.md#in-reluva)).
-- **No 3dfx board, nor OpenGL:** the game is told there's no board, so
-  it draws with its software renderer; its Glide and OpenGL renderers
-  aren't run ([systems/hosting.md](systems/hosting.md#in-reluva)).
+- **A 3dfx board only when asked for, and no OpenGL:** with the
+  Renderer setting on Software, the default, the game is told there's
+  no board, so it draws with its software renderer; on 3dfx it finds a
+  Voodoo Graphics and draws its drives with Glide
+  ([systems/glide.md](systems/glide.md)). Its OpenGL renderer isn't run
+  ([systems/hosting.md](systems/hosting.md#in-reluva)).
+- **Glide in software, slower:** the Glide stand-in draws its frames on
+  the processor, about 15 a second in a drive, where the board drew
+  them itself ([systems/glide.md](systems/glide.md#in-reluva)).
+- **No Ctrl-F9:** 3dfx's driver's hot key out of a 3dfx mode that
+  seems frozen, which the readme gives, does nothing; Esc's panel
+  leaves Glide as on the board
+  ([systems/glide.md](systems/glide.md#ctrl-f9)).
 - **Palettes realized entry for entry:** a palette realized on the
   8-bit screen becomes the screen's colours as they are; Windows would
   keep its twenty colours at the ends, which the game's palettes leave

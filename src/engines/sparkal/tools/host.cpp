@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 #include "audio/wav.h"
+#include "common/types.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
@@ -20,6 +21,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <map>
@@ -63,6 +65,20 @@ bool writeFrame(const x86::DirectX::Frame &f, const std::filesystem::path &file)
         picture.rgba[i * 4 + 2] = uint8_t(argb);
         picture.rgba[i * 4 + 3] = 255;
     }
+    return writeFile(file, image::encodePng(picture));
+}
+
+// A Glide frame, as the monitor showed it, as a PNG.
+bool writeFrame(const Surface &f, const std::filesystem::path &file) {
+    image::Image picture;
+    picture.w = f.w;
+    picture.h = f.h;
+    picture.rgba.resize(size_t(f.w) * size_t(f.h) * 4);
+    for (int y = 0; y < f.h; ++y)
+        std::memcpy(picture.rgba.data() + size_t(y) * size_t(f.w) * 4, f.pixels.data() + size_t(y) * size_t(f.pitch),
+                    size_t(f.w) * 4);
+    for (size_t i = 3; i < picture.rgba.size(); i += 4)
+        picture.rgba[i] = 255;
     return writeFile(file, image::encodePng(picture));
 }
 
@@ -132,13 +148,14 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool sparkal host <game folder> [-seconds N] [-args \"...\"] [-files] "
-            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file]\n");
+            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide]\n");
         return 2;
     }
     const std::filesystem::path dir = argv[2];
     double seconds = 30;
     std::string args;
     bool files = false;
+    bool glide = false;
     bool calls = false;
     size_t traceCount = 0;
     std::filesystem::path shots;
@@ -181,8 +198,10 @@ int cmdHost(int argc, char **argv) {
             every = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         else if (arg == "-save" && a + 1 < argc)
             save = argv[++a];
+        else if (arg == "-glide")
+            glide = true;
     }
-    GameProcess game(dir, save, args);
+    GameProcess game(dir, save, args, glide);
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     // A line at a time: a long run is often stopped, and what it said so far is wanted.
@@ -223,6 +242,24 @@ int cmdHost(int argc, char **argv) {
         std::snprintf(name, sizeof name, "frame_%05llu.png", static_cast<unsigned long long>(n));
         writeFrame(f, shots / name);
     };
+    // With -glide, the frames the board shows, apart from DirectDraw's.
+    std::atomic<uint64_t> glideFrames{0};
+    Surface glideFrame;
+    if (glide::Glide2Dll *g = game.glide()) {
+        g->core().log = [](const std::string &line) { std::printf("[glide] %s\n", line.c_str()); };
+        g->core().onSwap = [&, g] {
+            const uint64_t n = ++glideFrames;
+            if (n == 1)
+                std::printf("[glide frame] the first, after %llu instructions\n",
+                            static_cast<unsigned long long>(cpu.executed()));
+            g->core().pipeline().present(glideFrame);
+            if (shots.empty() || (n - 1) % every != 0 || glideFrame.w <= 0)
+                return;
+            char name[32];
+            std::snprintf(name, sizeof name, "glide_%05llu.png", static_cast<unsigned long long>(n));
+            writeFrame(glideFrame, shots / name);
+        };
+    }
     std::deque<std::string> recentCalls;
     std::mutex callsMutex;
     cpu.nativeTrace = [&](x86::Cpu &, const std::string &name) {
@@ -368,11 +405,24 @@ int cmdHost(int argc, char **argv) {
     } else {
         std::printf("the program exited with %u", exitCode);
     }
+    if (glide)
+        std::printf("; %llu Glide frames", static_cast<unsigned long long>(glideFrames.load()));
     std::printf("; %llu frames shown, %llu instructions, %.1f million a second\n",
                 static_cast<unsigned long long>(frames.load()), static_cast<unsigned long long>(cpu.executed()),
                 double(cpu.executed()) / 1e6 / std::max(took, 1e-6));
     if (game.directX().frame().width > 0)
         writeFrame(game.directX().frame(), save / "last-frame.png");
+    // With -glide, what the program asked of the board: each export's
+    // calls, and each mode's.
+    if (glide::Glide2Dll *g = game.glide()) {
+        for (const auto &[name, count] : g->calls()) {
+            std::printf("[glide calls] %s %llu", name.c_str(), static_cast<unsigned long long>(count));
+            if (auto m = g->modes().find(name); m != g->modes().end())
+                for (const auto &[mode, times] : m->second)
+                    std::printf(" (%u: %llu)", mode, static_cast<unsigned long long>(times));
+            std::printf("\n");
+        }
+    }
     return e && !timedOut ? 1 : 0;
 }
 
@@ -381,7 +431,7 @@ const Commands kCommands("sparkal",
                              {"host",
                               "<game folder> [-seconds N] [-args \"...\"] [-files] [-calls] [-trace count] "
                               "[-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] "
-                              "[-choose name]... [-wav file]",
+                              "[-choose name]... [-wav file] [-glide]",
                               "runs Streets.exe in the x86 emulator, and says how far it gets", cmdHost},
                          });
 

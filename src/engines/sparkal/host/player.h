@@ -38,9 +38,12 @@ public:
     /**
      * The game in `gameDir`, an import's; what it writes goes to
      * `saveFolder`. Its DirectSound plays through `mixer` if there's one,
-     * which must outlive the player.
+     * which must outlive the player. With `glide` the game finds a Voodoo
+     * Graphics board and draws its drives with Glide; its frames are shown
+     * while Glide's window is open, DirectDraw's otherwise.
      */
-    Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer = nullptr);
+    Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer = nullptr,
+           bool glide = false);
     /**
      * Closes the game's window, as Windows would when the player closes it,
      * and waits for its thread; stops it if it hasn't ended in a few seconds.
@@ -97,10 +100,12 @@ private:
     void work();
     void drain();                      // on the game's thread: the queued input passed on
     void offerPads(GameProcess &game); // on the game's thread
+    void show(std::vector<uint32_t> pixels, int width, int height, int x, int y); // on the game's thread
 
     std::filesystem::path _gameDir;
     std::filesystem::path _saveFolder;
     audio::Mixer *_mixer;
+    bool _glide;
     std::thread _thread;
     std::mutex _mutex;            // what follows, but for what says it's the game thread's
     GameProcess *_game = nullptr; // while it runs

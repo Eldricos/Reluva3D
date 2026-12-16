@@ -17,7 +17,7 @@ constexpr const char *kProgram = "Streets.exe";
 constexpr const char *kSmacker = "SMACKW32.DLL";
 
 // What the program asks of Windows that no other game here does.
-void addStandIns(x86::Win32Process &process) {
+void addStandIns(x86::Win32Process &process, bool glide) {
     // Asked only for the largest format a codec has, to size its buffers
     // (0x51caa0); MS ADPCM's, with its seven coefficients, is 50 bytes.
     process.provideStdcall("MSACM32.dll", "acmMetrics", 3, [](x86::Cpu &thread) {
@@ -27,18 +27,18 @@ void addStandIns(x86::Win32Process &process) {
         thread.write32(thread.arg(2), 50);
         return 0u;
     });
-    // No Voodoo board: the program draws with its own software renderer,
-    // the one the hosted spike is for.
-    process.provideStdcall("glide2x.dll", "_grSstQueryBoards@4", 1, [](x86::Cpu &thread) {
-        thread.write32(thread.arg(0), 0);
-        return 1u;
-    });
+    // No Voodoo board: the program draws with its own software renderer.
+    if (!glide)
+        process.provideStdcall("glide2x.dll", "_grSstQueryBoards@4", 1, [](x86::Cpu &thread) {
+            thread.write32(thread.arg(0), 0);
+            return 1u;
+        });
 }
 
 } // namespace
 
 GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesystem::path &saveFolder,
-                         const std::string &commandLine)
+                         const std::string &commandLine, bool glide)
     : _dir(gameDir), _cpu(std::make_unique<x86::Cpu>(256u << 20)) {
     // The careers' folder, which the installer makes empty (setup\SETUP.INS)
     // and an import has no file in: a career is written there as New Game
@@ -62,7 +62,15 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
     _directSound = std::make_unique<x86::DirectSound>(p);
     _directInput = std::make_unique<x86::DirectInput>(p);
     _joysticks = std::make_unique<x86::Joysticks>(p);
-    addStandIns(p);
+    addStandIns(p, glide);
+    if (glide) {
+        // A Voodoo Graphics board, the 3dfx card of the game's year (1997).
+        _glide = std::make_unique<glide::Glide2Dll>(*_cpu, p.memory(), glide::voodoo1Board());
+        _glide->readFile = [&p](const std::string &path, std::vector<uint8_t> &bytes) {
+            return readFile(p.hostPath(path, false), bytes);
+        };
+        _glide->provideTo(p);
+    }
 }
 
 GameProcess::~GameProcess() = default;

@@ -1,0 +1,147 @@
+# Streets of SimCity: its 3dfx renderer on the Glide stand-in
+
+> **Status:** partial · **Code:** `src/engines/sparkal/host/`, `src/emulation/x86/glide/`, `src/graphics/glide/` · **Checked against:** the English CD's `Streets.exe` run in Reluva's x86 emulator with a Voodoo Graphics board, its frames against the software renderer's, and its code where marked · **Confidence:** seen, not traced unless marked
+
+## Overview
+
+The plan's phase 7 ([PLAN.md](../PLAN.md#phases)): the game's own Glide 2
+renderer, run on Reluva's Glide stand-in
+([common/graphics/glide.md](../../../../../common/graphics/glide.md)) on a
+Voodoo Graphics board, the 3dfx card of the game's year. The game finds
+the board, opens Glide's screen when a drive starts and draws the city,
+the cars and its dashboard there; its menus, the garage and the
+settings panel stay in its software renderer, in DirectDraw, as the
+readme says: "when you hit ESC from within the game to bring up the
+menu, Streets will switch back to its software renderer to display the
+menu". The launcher's Renderer setting chooses it (`renderer=3dfx`); the
+software renderer is the default.
+
+## How it works
+
+### Finding the board
+
+`Streets.exe` imports 37 of Glide 2's functions from `glide2x.dll`
+*(confirmed)*. At start-up it asks `grSstQueryBoards`; with a board
+there it calls `grGlideInit` and `grSstSelect`, and uses Glide for
+its drives, as the readme says ("Streets auto-detects a 3Dfx enhanced
+card and will switch to that mode"); `-o0` on its command line forces
+the software renderer instead *(published, the readme; `-o0` not
+tried)*.
+
+### A drive
+
+When the drive starts it opens Glide's screen, 640 by 480
+(`grSstWinOpen`, once a drive). Each frame, counted over 167 frames of
+an Arena drive:
+
+- about 103 polygons (`grDrawPolygon`) and 8 lines (`grDrawLine`),
+  textured, with one texture table (`grTexDownloadTable`) for the
+  drive and the textures downloaded as they're needed
+  (`grTexDownloadMipMap`, about 800 in the first ten seconds), wrapped,
+  without mipmaps, nearly all bilinear and one set point-sampled a
+  frame;
+- table fog (`grFogMode` 2, `grFogTable` and `grFogColorValue` each
+  frame, the table from `guFogGenerateExp2`, made three times);
+- chroma-keying, switched on once a frame in one run and only twice in
+  another (not followed);
+- the dashboard and the car's roof as five linear frame buffer locks
+  (below), and two `grLfbWriteRegion`s;
+- `grBufferSwap`.
+
+The frames look as the software renderer's do, with the sky, fog and
+textures smoothed by the board.
+
+### The dashboard
+
+The dashboard and the roof's edge are pictures
+written into the back buffer through 16-bit 1:5:5:5 locks with the
+pixel pipeline (`grLfbLock` type 1, back buffer, mode 2, upper-left
+origin, pixel pipeline on). Before them the game calls
+`grDisableAllEffects`, sets the alpha test to GREATER than 0 and the
+colour combine to the iterated colour, the frame buffer write's own,
+and leaves the alpha combine on texture alpha
+(`grAlphaCombine(SCALE_OTHER, ONE, CONSTANT, TEXTURE)`). Where the
+picture is see-through its pixels are `0x03ff`: cyan with the alpha bit
+0. So the alpha test must see the written pixel's own alpha, not the
+alpha combine's, which is what the Glide guide says of frame buffer
+writes through the pipeline; Reluva's stand-in at first gave the
+combine's, and the dashboard's see-through parts were solid cyan
+([common/graphics/glide.md](../../../../../common/graphics/glide.md#linear-frame-buffer-writes)).
+
+The routine that does the locks (`0x51a900`, from the code) hands
+`grLfbLock` a local that holds the blit's clipped height for its
+`GrLfbInfo_t`, so the structure's size is the picture's height. Glide's
+manual says an unrecognized size fails the lock; Reluva's stand-in
+refused sizes under 20, which left out the 17-row roof each frame (one
+lock in five unanswered, and no unlock for it, since the game skips the
+unlock when a lock fails). Every dashboard piece's lock has its height
+for a size, so the boards the game was sold for can't have checked it
+*(inferred)*; the stand-in no longer does.
+
+### Esc, and back
+
+Esc in a drive closes Glide's screen (`grSstWinClose`) and the settings
+panel is drawn in software, through DirectDraw; Continue opens Glide's
+screen again (`grSstWinOpen`). On a Voodoo Graphics the monitor shows
+the board's output while its screen is open, passed through its cable
+from the Windows card, and the Windows card's otherwise, so Reluva shows
+the Glide frames while the stand-in's screen is open and DirectDraw's
+otherwise. During a drive the program keeps presenting DirectDraw
+frames, a few a second, black.
+
+### Ctrl-F9
+
+The readme gives Glide's hot key Ctrl-F9 as a way out of a 3dfx mode
+that seems frozen. That was 3dfx's driver's, not the game's; Reluva's
+stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+
+## In Reluva
+
+- **`sparkal::GameProcess`** (`host/game_process.h`, `.cpp`): with
+  `glide`, a `glide::Glide2Dll` on a Voodoo Graphics board
+  (`glide::voodoo1Board()`) provides `glide2x.dll`, its `gu3dfLoad`
+  files read through the program's own paths; without it, a stand-in
+  `grSstQueryBoards` finds no board, so the software renderer is used.
+- **`sparkal::Player`** (`host/player.h`, `.cpp`): with `glide`, each
+  `grBufferSwap` presents the front buffer as the frame shown, at no
+  more than 60 a second as DirectDraw's flips are; DirectDraw's frames
+  are left out while Glide's screen is open.
+- **The launcher's Renderer setting** (`renderer`: `software` or
+  `3dfx`), read by `SparkalEngine::run()`.
+- **`reluva-tool sparkal host -glide`**: the same board; `-shots`
+  writes each `-every` Glide frame as `glide_NNNNN.png` too, and the run
+  ends by counting each Glide function called and the modes asked for.
+- **The speed:** about 15 Glide frames a second, on the machine it was
+  tried on, against 30 to 60 in software. The Glide stand-in draws in
+  software here, about 65 ms a frame at 640 by 480 with bilinear
+  textures and fog; only about 15 million of the program's instructions
+  a second ran in that drive. The stand-in's GPU backend isn't used yet.
+
+## Sources and checks
+
+- **Where the facts come from:** the readme's "3Dfx support" and
+  command line sections; runs with `reluva-tool sparkal host -glide`, an
+  Arena drive chosen through Player's Choice, its Glide calls counted
+  and its frames written; the disassembly of `Streets.exe` at `0x51a900`
+  for the lock's structure; the Glide 2.4 Reference Manual and
+  Programming Guide, and the SST-1 specification, for what the board
+  does ([common/graphics/glide.md](../../../../../common/graphics/glide.md#sources-and-checks)).
+- **How it was checked:** the Glide frames of a drive looked at against
+  the software renderer's of the same drive: the dashboard see-through
+  where it should be, the roof drawn, the city fogged; locks and unlocks
+  counted equal (835 each over 167 frames). Esc and Continue in a drive:
+  one `grSstWinClose`, a second `grSstWinOpen`.
+  `common.unit.glide_more` checks the frame buffer writes' alpha and the
+  lock's size; `sparkal.unit.host` the board found and Glide's screen
+  opened and closed.
+
+## Open questions
+
+- What the two `grLfbWriteRegion`s a frame draw.
+- Whether the graphics settings the readme says 3dfx mode leaves out
+  (High/Low resolution, the ground and object textures) are greyed in
+  the panel.
+- A career's drive, the rear-view mirror and the other views, in Glide.
+- The stand-in's GPU backend for the drives, made on the game's thread
+  or handed to it.
+- What the game draws with OpenGL, which it also imports.

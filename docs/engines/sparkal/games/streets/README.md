@@ -10,7 +10,7 @@ SimCity 2000: races, missions, five careers, and network play.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English 1.0, Windows | `Streets.exe` and `geo/SIM3D1.MAX` | Recognised and imported; its program runs as far as the main menu, not yet playable |
+| English 1.0, Windows | `Streets.exe` and `geo/SIM3D1.MAX` | Recognised and imported; its program runs and is played, its menus, careers and drives, in software or with its 3dfx renderer |
 | Any other | The same files' names, as an unknown release | Recognised and imported, not supported |
 
 ## Where it stands
@@ -33,7 +33,9 @@ Choice with a city chosen, and driving, with its sound
 ([systems/playing.md](systems/playing.md)), its radio
 ([systems/radio.md](systems/radio.md)), and the drive's views, other
 drivers, settings panel and settings kept
-([systems/driving.md](systems/driving.md)). The plan is in
+([systems/driving.md](systems/driving.md)), in software or with its
+3dfx renderer on Reluva's Glide stand-in
+([systems/glide.md](systems/glide.md)). The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -50,7 +52,9 @@ the mouse and up to two game controllers (the launcher's *Game
 controller* setting leaves them out). Where the game opens Windows'
 file dialog, for Player's Choice's city, Reluva shows a list of the
 files instead: the arrows or the mouse choose, Enter opens, Esc
-cancels. What the game writes (`streets.cfg`, careers, cars) goes to
+cancels. The launcher's *Renderer* setting gives the game a 3dfx
+board: its drives are drawn with Glide, more slowly here than in
+software, and its menus in software, as on the board. What the game writes (`streets.cfg`, careers, cars) goes to
 the save folder.
 
 **The data viewer:** `reluva-viewer` with the game; Tab goes from page
@@ -85,7 +89,7 @@ to page.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts), [tiles.md](formats/tiles.md) (SCURK's tiles), [miff.md](formats/miff.md) (the scenarios and cars); and, not the game's, [menu-files.md](formats/menu-files.md) (the CD menus' pictures and sounds) |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator), [playing.md](systems/playing.md) (played in Reluva's window: menus, input, dialogs, sound), [radio.md](systems/radio.md) (the car's radio: its stations, when it plays, its settings), [driving.md](systems/driving.md) (a drive: its keys, the other drivers, the settings panel, settings and careers kept) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator), [playing.md](systems/playing.md) (played in Reluva's window: menus, input, dialogs, sound), [radio.md](systems/radio.md) (the car's radio: its stations, when it plays, its settings), [driving.md](systems/driving.md) (a drive: its keys, the other drivers, the settings panel, settings and careers kept), [glide.md](systems/glide.md) (its 3dfx renderer on the Glide stand-in) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

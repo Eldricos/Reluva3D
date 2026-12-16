@@ -34,8 +34,14 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   ([systems/game-files.md](systems/game-files.md#where-the-game-looks)).
 - **What the program does at start-up** with what it reads: the
   temporary file it makes, the `.INI` values it reads, and how it picks
-  its renderer when a 3dfx board is there. Reluva tells it there's no
-  board ([systems/hosting.md](systems/hosting.md#its-start-up-as-run)).
+  its renderer when a 3dfx board is there; with one it draws its drives
+  with Glide, as the readme says
+  ([systems/hosting.md](systems/hosting.md#its-start-up-as-run),
+  [systems/glide.md](systems/glide.md#finding-the-board)).
+- **The game's Glide calls,** counted over a drive: the polygons, fog,
+  textures and the dashboard's locks a frame, and Esc closing Glide's
+  screen; seen, not followed in the code but for the locks
+  ([systems/glide.md](systems/glide.md#a-drive)).
 - **Smacker's colours:** with twenty colours kept by Windows it gives
   the movie a palette of its own; told 256, it remapped the movie to the
   system palette's greys. Reluva answers as an 8-bit screen does, and
@@ -52,6 +58,12 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   ([systems/playing.md](systems/playing.md#the-way-through-the-menus)).
 
 ## Inferred
+
+- **The boards the game was sold for didn't check a lock's
+  `GrLfbInfo_t` size:** the game hands its dashboard's locks the
+  picture's height there, and the manual says an unrecognized size
+  fails; Reluva doesn't check it
+  ([systems/glide.md](systems/glide.md#the-dashboard)).
 
 - **A won episode saves the career** as Leave City's does, through the
   same function; not reached in a run

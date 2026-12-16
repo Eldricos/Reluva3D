@@ -34,6 +34,7 @@ void testStandIns(const std::filesystem::path &tmp) {
     CHECK(call("MSACM32.dll", "acmMetrics", {0, 50, out}) == 0 && cpu.read32(out) == 50);
     CHECK(call("MSACM32.dll", "acmMetrics", {0, 30, out}) == 8);
     // No 3dfx board, so the software renderer.
+    CHECK(!game.glide());
     cpu.write32(out, 7);
     CHECK(call("glide2x.dll", "_grSstQueryBoards@4", {out}) == 1 && cpu.read32(out) == 0);
     // 8-bit modes for the intro, the menus and the renderer.
@@ -49,6 +50,31 @@ void testStandIns(const std::filesystem::path &tmp) {
     const uint32_t file = call("KERNEL32.dll", "CreateFileA", {name, 0x40000000, 0, 0, 2, 0x80, 0});
     CHECK(file != 0xffffffffu && call("KERNEL32.dll", "CloseHandle", {file}) == 1);
     CHECK(std::filesystem::is_regular_file(tmp / "save" / "games" / "careers" / "joe.str"));
+}
+
+// With the 3dfx renderer: one Voodoo Graphics board, its Glide window
+// opened and closed as the game's drives do.
+void testGlide(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "game");
+    sparkal::GameProcess game(tmp / "game", tmp / "save", {}, true);
+    CHECK(game.glide());
+    if (!game.glide())
+        return;
+    x86::Cpu &cpu = game.cpu();
+    x86::Win32Process &process = game.process();
+    uint32_t r = 0;
+    auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided("glide2x.dll", name), args, r));
+        return r;
+    };
+    const uint32_t out = process.memory().alloc(4);
+    CHECK(call("_grSstQueryBoards@4", {out}) == 1 && cpu.read32(out) == 1);
+    call("_grGlideInit@0", {});
+    call("_grSstSelect@4", {0});
+    CHECK(call("_grSstWinOpen@28", {0, 7, 0, 0, 0, 2, 1}) == 1); // 640x480, 60 Hz
+    CHECK(game.glide()->core().pipeline().isOpen());
+    call("_grSstWinClose@0", {});
+    CHECK(!game.glide()->core().pipeline().isOpen());
 }
 
 void testNoProgram(const std::filesystem::path &tmp) {
@@ -89,6 +115,7 @@ void testPlayerWithoutProgram(const std::filesystem::path &tmp) {
 
 static const reluva::test::Suite kSuite("sparkal.unit.host", {
                                                                  {"stand-ins", testStandIns},
+                                                                 {"glide", testGlide},
                                                                  {"no program", testNoProgram},
                                                                  {"player without program", testPlayerWithoutProgram},
                                                              });

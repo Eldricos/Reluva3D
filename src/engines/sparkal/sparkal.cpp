@@ -45,7 +45,11 @@ public:
                     sys.stopAudio();
             }
         } audioStop{_sys, audioOut};
-        Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr);
+        // renderer=3dfx: a Voodoo Graphics board for the game to find, its
+        // drives drawn by the Glide stand-in.
+        const auto rendererSetting = _target.settings.find("renderer");
+        const bool glide = rendererSetting != _target.settings.end() && rendererSetting->second == "3dfx";
+        Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr, glide);
         const auto joystickSetting = _target.settings.find("joystick");
         const bool joystick = joystickSetting == _target.settings.end() || joystickSetting->second != "off";
         GamepadState pad;
@@ -214,7 +218,14 @@ public:
         joystick.label = "Game controller";
         joystick.tooltip = "Connected controllers offered to the game as its joysticks.";
         joystick.choices = {{"on", "Offered to the game"}, {"off", "Left out"}};
-        return {joystick};
+        GameOption renderer;
+        renderer.key = "renderer";
+        renderer.label = "Renderer";
+        renderer.tooltip = "The game's own software renderer, or its 3dfx one on a Voodoo Graphics board, drawn by "
+                           "Reluva's Glide stand-in (slower here). The menus are "
+                           "drawn in software either way.";
+        renderer.choices = {{"software", "Software"}, {"3dfx", "3dfx (Glide)"}};
+        return {joystick, renderer};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
