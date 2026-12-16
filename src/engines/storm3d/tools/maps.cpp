@@ -18,6 +18,7 @@
 
 #include <cstdio>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -206,9 +207,11 @@ int cmdProgramSave(int argc, char **argv) {
     std::printf("\n");
     for (const reluva::storm3d::ProgramSave::Object &o : save.objects)
         if (o.craft)
-            std::printf("  %s \"%s\" team %d: shields %g of %g, crew %g, energy %g%s\n", o.head.odf.c_str(),
-                        o.head.label.c_str(), o.head.team, double(o.health), double(o.maxHealth), double(o.crew),
-                        double(o.energy), o.specialForces ? ", special forces" : "");
+            std::printf("  %s \"%s\" team %d: shields %g of %g, crew %g, energy %g, speed %.1f, pace %d%s%s\n",
+                        o.head.odf.c_str(), o.head.label.c_str(), o.head.team, double(o.health), double(o.maxHealth),
+                        double(o.crew), double(o.energy),
+                        std::hypot(double(o.velocity[0]), double(o.velocity[1]), double(o.velocity[2])), o.speedState,
+                        o.enginesActive ? "" : ", engines off", o.specialForces ? ", special forces" : "");
     for (const reluva::storm3d::ProgramSave::Object &o : save.objects) {
         if (!o.building.empty() || !o.queued.empty()) {
             std::string list;

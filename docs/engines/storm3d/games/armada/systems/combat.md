@@ -141,12 +141,41 @@ From the code *(from the code)*:
   The pulses' and torpedoes' base definitions (`pulse.odf`,
   `photon.odf`) hit 0.7 of the time, with 0.5 more at a target stopped
   and 0.1 at one slow; the phasers' (`phaser.odf`) all of the time.
+  The program adds only the stop and warp modifiers; the slow ones are
+  read but never used ([hit chance](#hit-chance)).
 - **The debris** is the model's faces, each a piece of its own
   (0x572a40, the chunk manager): face by face, the density, 0.8, is
   added up, and each time the sum comes past 1, a face is broken off
   and 1 taken away, about four faces in five, starting from nothing
   again at each of the model's meshes; past
   `ST3D_CHUNK_MANAGER_MAX_CHUNKS` (1,500), the oldest go.
+
+### Hit chance
+
+A weapon's shot is rolled when it's fired (0x503480) *(from the code)*:
+
+- A shot at something that isn't a craft always hits. So does one at a
+  craft whose engines aren't on (+0x518, the engines' Active), and one
+  at a derelict (+0x4dc). The program's saves have every station's
+  engines off, and the wrecks', so a station is never missed.
+- Otherwise the chance is the weapon's `hitChance`, kept per target
+  class (0x4f8e00). The shooter's speed state adds its
+  `warpToHitModifier` at 0 and `stopToHitModifier` at 2. The target's
+  adds `toHitWarpModifier` at 0 and `toHitStopModifier` at 2. At 1
+  nothing is added: the slow modifiers are read but never used. A roll
+  from 0 to 1 (0x4fa510) at or under the chance hits.
+- The speed state is the craft's `craftSpeedState` (+0x688), as saved.
+  A craft starts at 1 (0x45ebfd). Flying for a point, it's 0 while
+  farther than its physics' `tooCloseForWarp` from it (0x42cbc4), and
+  1 nearer (0x42cb8a). The 0 also needs a flag its caller passes; which
+  moves leave it clear isn't known. It's 2 when the move ends (0x42ca83,
+  0x42cc82). Facing its target to fight, it's set to 1 each frame,
+  unless its engines are off or it's derelict (0x42accd).
+- In the program's saves, Vendetta's Worf fighting in place was at 1,
+  three destroyers waiting were at 2, and A Line in the Sand's moving
+  ships were nearly all at 0 *(confirmed)*. So a stopped target fighting
+  back is hit as often as a slow one: pulse.odf's 0.7, where 0.5 more
+  would make it sure.
 
 ### A fight with the computer
 
@@ -605,9 +634,12 @@ From the same run's frames and draws:
   Recrew takes crew from the pool the same way, to its most.
 - **Hit chance:** each shot hits by its weapon's `hitChance` with the
   modifiers for how it and its target move, a roll of Reluva's own;
-  one that misses flies past. A unit is stopped below half a unit a
-  second, at warp past its impulse speed, slow between *(guessed)*: how
-  the game tells them apart isn't known.
+  one that misses flies past. Each ship keeps its speed state as the
+  program does ([hit chance](#hit-chance)): at warp flying while
+  farther than `tooCloseForWarp` from its next point, slow nearer,
+  stopped when the move ends, and slow again fighting in place. Every
+  move counts as one that may warp *(guessed)*. It's loaded from and
+  saved to the program's `craftSpeedState`.
 - **Destroyed,** a unit breaks up: its model's faces, each a piece, at
   the chunk manager's density, as above, flying and turning by a roll
   of Reluva's own within the chunk manager's speeds, each about its
@@ -814,8 +846,6 @@ From the same run's frames and draws:
 - How the construction ship lost 110 crew while its shields lasted.
 - How fast and which way the debris's pieces fly and turn, within the
   chunk manager's limits, and the blue sparks of hull hits.
-- Where the game rolls a shot's hit, so how it tells a unit stopped,
-  slow or at warp; what `damageThreshold` does.
 - How a computer's special weapon fired at a place finds its range,
   and where its wormhole generator's conduit goes. No special weapon
   has been seen in the original: that wants its ships researched and

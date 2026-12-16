@@ -317,7 +317,9 @@ void readCraft(Fields &f, ProgramSave::Object &o) {
     o.crew = f.real("curCrew");
     o.nameIndex = f.integer("m_nameIndex");
     for (size_t s = 0; s < 5; ++s) {
-        f.flag("a system's Active");
+        const bool active = f.flag("a system's Active");
+        if (s == 1)
+            o.enginesActive = active;
         o.systems[s] = f.integer("a system's HitPoints");
         f.real("AdjustedHitPercent"), f.real("ModifiedRepairTime"), f.real("RepairTimeLeft");
         f.real("DisableTimeLeft"), f.flag("PermanentDisable");
@@ -330,7 +332,9 @@ void readCraft(Fields &f, ProgramSave::Object &o) {
     f.flag("m_blackHoleDeath"), f.point("m_blackHoleCenter"), f.real("transportDelay"),
         f.integer("transportDestination");
     f.flag("isTransporting"), f.flag("m_slow_for_formations"), f.flag("m_slow_for_combat"), f.flag("m_formation_move");
-    f.integer("queueStage"), f.block(4, "craftSpeedState"), f.integer("decommissionID"), f.real("recycleTimer");
+    f.integer("queueStage");
+    std::memcpy(&o.speedState, f.block(4, "craftSpeedState").data(), 4);
+    f.integer("decommissionID"), f.real("recycleTimer");
     f.flag("m_dying"), f.real("m_leftoverExplosion");
 }
 
@@ -702,14 +706,9 @@ void valuesOf(const ProgramSave::Object &o, const Odf &def, const Odf::Loader &l
     }
     // Its matrix's front row's heading.
     v.real("desired_facing", std::atan2(o.head.transform[6], o.head.transform[8]));
-    // Its pace: a station's 1; a ship's 2 at rest, 0 under way (the
-    // program's ships at rest drift by 1e-18 or so).
+    v.add("craftSpeedState", bytesOf(std::array<int32_t, 1>{o.speedState}.data(), 4));
     const float speed = std::hypot(o.velocity[0], o.velocity[1], o.velocity[2]);
     const bool moving = speed > 1e-3f;
-    const std::string &c = o.classLabel;
-    const bool station =
-        c == "starbase" || c == "shipyard" || c == "mining" || c == "research" || c == "turret" || c == "sensor";
-    v.add("craftSpeedState", bytesOf(std::array<int32_t, 1>{station ? 1 : moving ? 0 : 2}.data(), 4));
     // The game object's.
     v.point("pos", o.place == std::array<float, 3>{} ? o.head.position : o.place);
     v.real("v_mag", speed);
@@ -729,6 +728,7 @@ void valuesOf(const ProgramSave::Object &o, const Odf &def, const Odf::Loader &l
     v.integer("perceivedTeam", o.head.team);
     // What others steer round: what its definition says, else all but the
     // scenery that's only seen *(inferred from the saves)*.
+    const std::string &c = o.classLabel;
     const bool scenery = c == "nebula_obj" || c == "background_obj" || c == "planet_obj";
     v.flag("avoidMe", def.number("avoidMe", scenery ? 0 : 1) != 0);
     v.text("raceString", o.race);

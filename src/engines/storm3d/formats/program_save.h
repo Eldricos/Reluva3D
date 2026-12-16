@@ -32,6 +32,10 @@ struct ProgramSave {
         float crew = 0;                   // a craft's curCrew
         std::array<int32_t, 5> systems{}; // a craft's systems' hit points
         bool craft = false;
+        // A craft's craftSpeedState, how it moves for a shot's chance: 0
+        // at warp, 1 slow, 2 stopped; and whether its engines are on.
+        int32_t speedState = 1;
+        bool enginesActive = true;
         bool specialForces = false; // a script holds it (SetSpecialForcesFlag): the computer player won't send it
         uint32_t address = 0;       // where it was when saved: what a process's owner names
         // A producer's: what it's building (empty for none), when it's

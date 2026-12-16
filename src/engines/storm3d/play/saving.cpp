@@ -25,9 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 18;
-// The oldest still read: 18, the first with all the weapons' hardpoints.
-constexpr uint32_t kOldest = 18;
+constexpr uint32_t kVersion = 19;
+// The oldest still read: 19, the first with the ships' paces.
+constexpr uint32_t kOldest = 19;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -280,6 +280,7 @@ struct Saver {
         io(a, v._moonsLeft), io(a, v._saidAt), io(a, v._launching), io(a, v._specialOrders), io(a, v._belts);
         // The explosions for their shockwaves, which do damage.
         io(a, v._explosions);
+        io(a, v._paces), io(a, v._going);
     }
 };
 
@@ -438,6 +439,9 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             _scripted.insert(unit);
         else
             _scripted.erase(unit);
+        // craftSpeedState counts the other way: 0 at warp, 2 stopped.
+        if (unit < _paces.size() && o.speedState >= 0 && o.speedState <= 2)
+            _paces[unit] = Combat::Pace(2 - o.speedState);
         if (unit < _ships.size()) {
             _ships[unit].at = at;
             _ships[unit].heading = heading;
@@ -829,6 +833,8 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
         }
         o.craft = craft(i);
         o.specialForces = _scripted.count(i) != 0;
+        if (i < _paces.size())
+            o.speedState = 2 - int32_t(_paces[i]);
         const uint32_t own = 1u << std::clamp(u.slot, 0, 31);
         const uint32_t player = _slot >= 0 && _slot < 32 && seenBy(i, _slot) ? 1u << _slot : 0;
         o.visible = o.seen = own | player;

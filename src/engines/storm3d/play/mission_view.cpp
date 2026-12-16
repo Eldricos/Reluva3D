@@ -1786,10 +1786,31 @@ void MissionView::weighStances() {
 }
 
 Combat::Pace MissionView::paceOf(size_t unit) const {
-    // At warp is past its impulse speed *(guessed)*; a station never moves.
-    if (unit >= _ships.size() || unit >= _physics.size() || !_physics[unit] || std::abs(_ships[unit].speed) < 0.5f)
-        return Combat::Pace::kStopped;
-    return std::abs(_ships[unit].speed) > _physics[unit]->cornerSpeed ? Combat::Pace::kWarp : Combat::Pace::kSlow;
+    return unit < _paces.size() ? _paces[unit] : Combat::Pace::kSlow;
+}
+
+void MissionView::pace() {
+    for (size_t i = 0; i < _paces.size() && i < _going.size() && i < _ships.size() && i < _physics.size(); ++i) {
+        if (!_physics[i])
+            continue;
+        const Movement::Ship &ship = _ships[i];
+        // Under way it's at warp till within tooCloseForWarp of the point
+        // it flies for, slow from there (0x42cbc4, 0x42cb8a); stopped when
+        // the move ends (0x42ca83).
+        if (ship.goal) {
+            const gfx::Vec3 &to = ship.route.empty() ? *ship.goal : ship.route.front();
+            const bool far =
+                std::hypot(to[0] - ship.at[0], to[1] - ship.at[1], to[2] - ship.at[2]) >= _physics[i]->warpFrom;
+            _paces[i] = far ? Combat::Pace::kWarp : Combat::Pace::kSlow;
+        } else if (_going[i])
+            _paces[i] = Combat::Pace::kStopped;
+        _going[i] = ship.goal.has_value();
+        // Facing its target to fight it's slow again each frame, unless
+        // its engines are out or it's derelict (0x42accd).
+        if (!ship.goal && i < _targets.size() && _targets[i] >= 0 && i < _vitals.size() &&
+            _vitals[i].systems[Combat::kEngines].working() && !_vitals[i].derelict())
+            _paces[i] = Combat::Pace::kSlow;
+    }
 }
 
 void MissionView::think(double seconds) {
@@ -1960,6 +1981,8 @@ void MissionView::addFighter(const std::string &odf) {
     _weapons.push_back(read ? Combat::weaponsOf(def, loader) : std::vector<Combat::Weapon>{});
     _targets.push_back(-1);
     _chasing.push_back(false);
+    _paces.push_back(Combat::Pace::kSlow); // as the program makes a craft (0x45ebfd)
+    _going.push_back(false);
     _specials.push_back(read ? Combat::specialsOf(def, loader) : std::vector<Combat::Special>{});
     _cloaked.push_back(false);
     _cloakedWith.emplace_back(0, 0);
@@ -2155,7 +2178,12 @@ void MissionView::fight(double seconds) {
             // Another roll for whether it hits, by its hit chance for how
             // it and its target move.
             _roll = _roll * 1664525u + 1013904223u;
-            const bool miss = float(_roll >> 8) / float(1u << 24) >= Combat::hitChanceOf(w, paceOf(i), paceOf(aim));
+            // One at a unit whose engines are off, a station's among them,
+            // or a derelict always hits (0x5034b9).
+            const Combat::SystemState &engines = _vitals[aim].systems[Combat::kEngines];
+            const bool sure = engines.maxHitPoints <= 0 || !engines.working() || _vitals[aim].derelict();
+            const bool miss =
+                !sure && float(_roll >> 8) / float(1u << 24) > Combat::hitChanceOf(w, paceOf(i), paceOf(aim));
             _shots.push_back({aim,
                               muzzle,
                               w.speed,
@@ -3833,6 +3861,8 @@ void MissionView::stop() {
     _weapons.clear();
     _targets.clear();
     _chasing.clear();
+    _paces.clear();
+    _going.clear();
     _specials.clear();
     _cloaked.clear();
     _cloakedWith.clear();
@@ -4994,6 +5024,7 @@ void MissionView::draw(uint64_t millis) {
     engage();
     pursue();
     directFights();
+    pace();
     fight(seconds);
     runWormholes(seconds);
     runMarkers(seconds);

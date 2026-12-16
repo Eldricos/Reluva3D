@@ -703,6 +703,11 @@ private:
     std::map<size_t, double> _poolCarry;   // crew owed a unit from the pool, not yet a whole one
     std::vector<Hold> _holds;
     std::vector<bool> _chasing; // as _targets: its goal is its target's, set by pursue()
+    // As _targets: how each moves for a shot's chance, the program's
+    // craftSpeedState, which holds from one move to the next; and whether it
+    // had a goal last frame, so a move's end is seen.
+    std::vector<Combat::Pace> _paces;
+    std::vector<bool> _going;
     // The Director's Cut's fights: the centres, each ship's part and its
     // attack path, the way each fighting ship steers this frame, and the
     // paths read, by the definitions listing them.
@@ -1184,6 +1189,7 @@ private:
     void startSite(size_t builder, const gfx::Vec3 &at, const std::string &item, const Footprint &station);
     void think(double seconds);             // the computer players'
     Combat::Pace paceOf(size_t unit) const; // how it moves, for a shot's chance
+    void pace();                            // each ship's _paces from how it flies and fights this frame
     // A computer player: its slot, its build list, its counters.
     // A scout exploring (the explore order, 0x42a2a0): how far from where
     // it began it looks, the cell it's making for, and where it was 6

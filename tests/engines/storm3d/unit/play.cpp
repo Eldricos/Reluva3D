@@ -613,11 +613,12 @@ void testCombat() {
     CHECK(weapons.size() == 2 && weapons[0].range == 400 && weapons[0].delay == 4.5 && weapons[0].damage == 22);
     CHECK(weapons[0].variance == 2 && weapons[0].speed == 300 && weapons[0].sprite == "pphaser");
     CHECK(Combat::damageOf(weapons[0], 0) == 20 && Combat::damageOf(weapons[0], 1) == 24);
-    // pulse.odf's chances: 0.7 at a target moving fast, 0.8 at one slow,
-    // all at one stopped; a quarter less from a shooter at warp.
+    // pulse.odf's chances: 0.7 at a target moving fast or slow (the
+    // program never adds the slow modifiers), all at one stopped; a
+    // quarter less from a shooter at warp.
     using Pace = Combat::Pace;
     CHECK(std::abs(Combat::hitChanceOf(weapons[0], Pace::kStopped, Pace::kWarp) - 0.7f) < 1e-6f);
-    CHECK(std::abs(Combat::hitChanceOf(weapons[0], Pace::kStopped, Pace::kSlow) - 0.8f) < 1e-6f);
+    CHECK(std::abs(Combat::hitChanceOf(weapons[0], Pace::kStopped, Pace::kSlow) - 0.7f) < 1e-6f);
     CHECK(Combat::hitChanceOf(weapons[0], Pace::kStopped, Pace::kStopped) >= 1);
     CHECK(std::abs(Combat::hitChanceOf(weapons[0], Pace::kWarp, Pace::kWarp) - 0.45f) < 1e-6f);
     // An artillery shell does nothing itself: its objectName, left where

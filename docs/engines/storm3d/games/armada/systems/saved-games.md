@@ -277,6 +277,20 @@ fields, and there was no saved game of the program's to check one on.
   ([combat](combat.md#reloading-and-range)), Worf has 38 crew at 69.8
   and is lost by 72, where he had 17 at 74.7 before; the program's had
   16 at 79.4 *(confirmed)*.
+  Played on from the program's 54.8 save, Reluva's Worf had his
+  shields gone at 63.3 and was lost about 77; the program's had his
+  until about 66.7, and 47.7 crew at 72.6. The program's Toral and
+  destroyers missed Worf about three times in ten with their photons
+  and pulses, Reluva's never: Reluva counted the stopped Worf as
+  stopped for the shot's chance, and pulse.odf's 0.5 for a stopped
+  target took it past 1. The program's speed state for a ship fighting
+  in place is the slow one, which adds nothing
+  ([combat](combat.md#hit-chance)). With it, Reluva's Worf keeps his
+  shields to 68.7, then loses 34 crew in 6 seconds, the program's 35.
+  He's left 29 at 79.7, where the program's had 17.6. The two
+  seconds' gap is the rolls: in the program 14 hits past the
+  ordnance's threshold cost crew while his shields held, in Reluva 9
+  *(inferred)*.
 - **Dark Omens, in both games:** played from the start with no orders,
   saved each 55 seconds in the program to 1125.6 and each 30 in Reluva
   to 1319.0.

@@ -48,7 +48,13 @@ void Combat::readModifiers(const Odf &weapon, Weapon &w) {
 }
 
 float Combat::hitChanceOf(const Weapon &w, Pace shooter, Pace target) {
-    return w.hitChance + w.shooterModifier[size_t(shooter)] + w.targetModifier[size_t(target)];
+    // The slow modifiers are read but never added (0x503480).
+    float chance = w.hitChance;
+    if (shooter != Pace::kSlow)
+        chance += w.shooterModifier[size_t(shooter)];
+    if (target != Pace::kSlow)
+        chance += w.targetModifier[size_t(target)];
+    return chance;
 }
 
 std::vector<Combat::Weapon> Combat::weaponsOf(const Odf &unit, const Odf::Loader &loader) {
