@@ -35,9 +35,10 @@ None yet.
   names alone. Pressing each button in a mission, or the code that
   reads the key files, would settle it
   ([running.md](systems/running.md#in-reluva)).
-- An officer's `.buc` file's chunks other than the name (0x81): what
-  they hold is unknown, from one new officer's file. Files after a
-  mission won, or the code that writes them, would settle it
+- An officer's `.buc` file's chunks other than the name (0x81) and
+  the high score (0x86): what they hold is unknown, from a new
+  officer's file and the same officer's after the first mission. The
+  code that writes them would settle it
   ([running.md](systems/running.md#how-far-it-gets)).
 
 - Arcade's first mission's objects
@@ -52,7 +53,11 @@ None yet.
 
 ## Guessed
 
-None yet.
+- The officer's file's 0x82 chunks, added once the first mission is
+  won (0 and 7, 1 and 3), as a record each for a mission: the first
+  with its seven rafts, the second now open. By their numbers alone;
+  the file after the second mission, or the code that writes it,
+  would settle it ([running.md](systems/running.md#how-far-it-gets)).
 
 ## Settled
 

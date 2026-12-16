@@ -56,9 +56,9 @@ Each phase ends with something that runs, is tested and is committed.
    made and saved, mission select, and the first mission started in
    Direct3D 6 with its music, the ship sailed by the keys and by a
    gamepad, through DirectInput's joysticks
-   ([directx.md](../../common/x86/directx.md)). Still to do: a mission
-   played to its end, the officer's file after it, and the rest of the
-   missions
+   ([directx.md](../../common/x86/directx.md)); the first mission
+   played to its end, its results, the officer's file saved, and on
+   into the second. Still to do: the rest of the missions
    ([systems/running.md](systems/running.md#how-far-it-gets)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
    the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md)).

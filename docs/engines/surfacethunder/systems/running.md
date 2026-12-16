@@ -154,16 +154,23 @@ With the shared stand-ins it needed added
   ship sails by the arrow keys or a gamepad's left stick, leaving a
   wake. The mission starts a piece of music of its own (a new streaming
   thread, as above);
-- plays that mission to its exit: rafts picked up, delivered, the
-  gates opening, the prison and turrets sunk, and the ship sailed into
-  the whirlpool behind the last gate (below).
+- plays that mission to its end: rafts picked up, delivered, the gates
+  opening, the prison and turrets sunk, the ship sailed into the
+  whirlpool behind the last gate, the results ("SUCCESSFUL MISSION"),
+  the officer's file saved, and CONTINUE into the second mission
+  (below).
 
 An officer's file, as Accept wrote it for a new officer named "eld"
 (72 bytes), is a list of chunks, each a 4-byte tag, a 4-byte size and
 that many bytes: tag 0x80, 12 bytes (`9d 2b f3 a7`, then 1, 2 and 3
 as 16-bit numbers, then 0); 0x81, the name, null-ended (4 bytes); 0x83,
-8 bytes of 0; 0x85, a 32-bit 1; 0x86, a 32-bit 0. What the tags mean,
-but the name's, isn't known yet: one file has been seen. The
+8 bytes of 0; 0x85, a 32-bit 1; 0x86, a 32-bit 0. Once the first
+mission was won (144 bytes) 0x80's third number was 5, 0x86 held
+41500, the score, so it is the officer's high score, and two chunks
+were added, each tag 0x82 with 28 bytes: 0 then 7, and 1 then 3, the
+rest 0. They may be the first mission (its seven rafts) and the
+second, now open *(guessed)*. What the other tags mean isn't known.
+The
 officers' list reads the save folder's `*.buc` (the pattern pushed at
 0x41a838) and an officer's file is named at 0x41b19c.
 
@@ -236,9 +243,21 @@ says.
   one, the second at two, the exit at five; the third stayed shut.
 - A ship sunk comes back where it sank, mended but stopped, and won't
   answer Up until about 150 frames on. The ports don't mend it.
-- With every raft delivered (flags at 6, score 36500 on the run) the
-  exit's gate opens on a whirlpool, and sailing into it ends the
-  mission.
+- Behind the exit's gate is a whirlpool. Sailing into it with six
+  rafts delivered and one aboard (score 36500) counted the seventh
+  (41500), took the ship and ended the mission.
+- The results follow over the bay, with the cursor shown: "SUCCESSFUL
+  MISSION", the mission's time (2:01), what was sunk (ships 1, air
+  units 0, turrets 3, structures 1) and the life rafts ("7 out of
+  12"), and CONTINUE. Before showing them the game waits until every
+  action is let go: 0x446e20 returns the first of the screen's actions
+  still held (each tested at 0x4470b0), and the callers poll every
+  device (0x446fd0) until it returns none (0x416ccc, 0x41a67b,
+  0x41b916), drawing nothing meanwhile.
+- The officer's file is written as the results show (above). CONTINUE
+  goes straight into the second mission, its objective "Rescue 18 or
+  more life rafts to exit", with the hint "Rescue them all to get a
+  reward"; the score carries over.
 
 ### The run command
 
