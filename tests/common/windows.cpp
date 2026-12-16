@@ -3477,6 +3477,15 @@ static void testGdi() {
     CHECK(call("RealizePalette", {dc8}) == 0 && call("GetSystemPaletteUse", {dc8}) == 0);
     process.screenBits = 8;
     CHECK(call("RealizePalette", {dc8}) == 3 && call("GetSystemPaletteUse", {dc8}) == 1);
+    // Realized on an 8-bit screen, it's what the screen shows, entry for
+    // entry: what a primary surface with no palette of its own takes.
+    const std::vector<uint32_t> screen = process.screenPalette();
+    CHECK(screen.size() == 256 && screen[0] == 0xff000000u && screen[1] == 0xff00ff00u && screen[2] == 0xffff0000u);
+    const uint32_t entries = process.memory().alloc(12);
+    CHECK(!cpu.call(process.provided("GDI32.dll", "GetSystemPaletteEntries"), {dc8, 0, 3, entries}, r) && r == 3 &&
+          cpu.read32(entries + 4) == 0x0000ff00 && cpu.read32(entries + 8) == 0x000000ff);
+    // The twenty colours Windows keeps for itself on a palette device.
+    CHECK(call("GetDeviceCaps", {dc8, 24}) == 20 && call("GetDeviceCaps", {dc8, 106}) == 20);
 
     CHECK(call("SelectObject", {dc8, first}) == dib8);
     CHECK(call("DeleteObject", {dib8}) == 1 && call("DeleteObject", {palette}) == 1);
@@ -3519,7 +3528,22 @@ static void testOddsAndEnds() {
 
     const uint32_t block = call(k, "LocalAlloc", {0x40, 64});
     CHECK(block != 0 && cpu.read32(block) == 0 && cpu.read32(block + 60) == 0);
+    CHECK(call(k, "LocalFlags", {block}) == 0 && call(k, "LocalFlags", {block + 4}) == 0x8000); // LMEM_INVALID_HANDLE
     CHECK(call(k, "LocalFree", {block}) == 0);
+    CHECK(call(k, "HeapValidate", {call(k, "GetProcessHeap", {}), 0, 0}) == 1);
+    CHECK(call(k, "GetUserDefaultLCID", {}) == 0x409 && call(k, "GetSystemDefaultLCID", {}) == 0x409);
+
+    // DrawTextA: measured with DT_CALCRECT, a line's height a line; drawn
+    // centred in its rectangle, the height drawn returned.
+    const uint32_t rect = process.memory().alloc(16);
+    for (uint32_t i = 0; i < 4; ++i)
+        cpu.write32(rect + 4 * i, i < 2 ? 10 : 10 + 200);
+    const uint32_t oneLine = call(u, "DrawTextA", {0, text("Load Game"), minus, rect, 0x400});
+    const uint32_t right = cpu.read32(rect + 8);
+    CHECK(oneLine > 0 && right > 10 && cpu.read32(rect + 12) == 10 + oneLine);
+    CHECK(call(u, "DrawTextA", {0, text("Load\r\nGame"), minus, rect, 0x400}) == 2 * oneLine &&
+          cpu.read32(rect + 8) < right);
+    CHECK(call(u, "DrawTextA", {0, text("Load Game"), 4, rect, 0x1}) == oneLine);
 
     const uint32_t buffer = process.memory().alloc(2048);
     CHECK(call(u, "wsprintfA", {buffer, text("%s=%d %04x %c"), text("n"), uint32_t(-5), 0xab, 'z'}) == 11 &&
@@ -3552,6 +3576,11 @@ static void testOddsAndEnds() {
     // DebugBreak ends the run.
     const Error e = cpu.call(process.provided(k, "DebugBreak"), {}, r);
     CHECK(e && e.message.find("DebugBreak") != std::string::npos);
+    // So does FatalAppExitA, its message shown.
+    std::string fatal;
+    process.messageBox = [&](const std::string &, const std::string &message) { fatal = message; };
+    const Error ended = cpu.call(process.provided(k, "FatalAppExitA"), {0, text("no CD")}, r);
+    CHECK(ended && fatal == "no CD" && process.exited == 0xffffffffu);
 }
 
 // A3D created as a program creates it, a source made, filled through Lock,

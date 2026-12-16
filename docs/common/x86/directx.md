@@ -21,6 +21,10 @@ headers' (`directx/interfaces.cpp`).
   - a surface's device context (`GetDC`, `ReleaseDC`), for GDI's text
     and bitmaps ([windows.md](windows.md)): colours become the surface's
     pixels, a palettized surface's as its palette's nearest entry;
+  - an 8-bit primary surface with no palette of its own shows the colours
+    of the GDI palette last realized (`Win32Process::screenPalette`), as
+    a program that sets its colours only through GDI has them on the
+    hardware;
   - the display's gamma ramp (`IDirectDrawGammaControl`, from any
     surface).
 
@@ -28,7 +32,11 @@ headers' (`directx/interfaces.cpp`).
   the engine, through the gamma ramp. In a window, that's the window's
   client area. A program drawing its window through GDI instead
   (`Win32Process::windowDrawn`) has each blit's picture handed over the
-  same way. A frame says where it is on the screen (`Frame::x`, `y`: the
+  same way. In fullscreen, with the screen the program's, a window's
+  GDI drawing goes on the primary surface instead
+  (`Win32Process::screenSurface`), and the primary is handed over after
+  each blit: Streets of SimCity draws its movies so, over a picture it
+  drew with DirectDraw. A frame says where it is on the screen (`Frame::x`, `y`: the
   client area's corner in a window, 0, 0 full screen), so the engine
   can put the pointer where the player points on the picture. With `DirectX::presentLate` a flip hands over the frame
   before, once its draws are done, and the program goes on while this

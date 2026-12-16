@@ -633,6 +633,10 @@ void Win32Process::addStandIns() {
         const uint32_t n = _arena->size(c.arg(2));
         return n ? n : 0xffffffffu;
     });
+    // Every block's sound: the arena keeps its own books.
+    stdcall(k, "HeapValidate", 3, [](Cpu &) { return 1u; });
+    // HeapCompact: the largest block that could be had, which is a guess.
+    stdcall(k, "HeapCompact", 2, [](Cpu &) { return 0x100000u; });
     stdcall(k, "HeapReAlloc", 4, [this](Cpu &c) {
         const uint32_t flags = c.arg(1);
         const uint32_t old = c.arg(2);
@@ -690,6 +694,8 @@ void Win32Process::addStandIns() {
     };
     stdcall(k, "LocalAlloc", 2, allocMemory);
     stdcall(k, "LocalFree", 1, freeMemory);
+    // LocalFlags: none (fixed, not discarded, unlocked); a bad handle's LMEM_INVALID_HANDLE.
+    stdcall(k, "LocalFlags", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? 0u : 0x8000u; });
     stdcall(k, "LocalReAlloc", 3, resizeMemory);
     stdcall(k, "GlobalAlloc", 2, allocMemory);
     stdcall(k, "GlobalFree", 1, freeMemory);
@@ -928,6 +934,16 @@ void Win32Process::addStandIns() {
         c.abort("the program ended the process (exit code " + std::to_string(c.arg(0)) + ")");
         return 0u;
     });
+    // FatalAppExitA(action, message): the message shown, then the process
+    // ended as ExitProcess ends it (with host threads, theirs too).
+    stdcall(k, "FatalAppExitA", 2, [this](Cpu &c) {
+        if (messageBox)
+            messageBox("Fatal Application Exit", c.arg(1) ? c.string(c.arg(1)) : std::string());
+        uint32_t ignored = 0;
+        if (Error e = c.call(provided("KERNEL32.dll", "ExitProcess"), {0xffffffffu}, ignored))
+            c.abort(e.message);
+        return 0u;
+    });
     stdcall(k, "TerminateProcess", 2, [this](Cpu &c) {
         exited = c.arg(1);
         c.abort("the program ended the process (exit code " + std::to_string(c.arg(1)) + ")");
@@ -983,11 +999,13 @@ void Win32Process::addStandIns() {
     addFileStandIns();
     addSystemStandIns();
     addResourceStandIns();
+    addVersionStandIns();
     addDialogStandIns();
     addUserStandIns();
     addRegistryStandIns();
     addGdiStandIns();
     addMidiStandIns();
+    addMmioStandIns();
 
     // Text: code page 1252, mapped to Unicode's first 256 characters (the
     // C runtime's locale tables are built from these; the "C" locale only

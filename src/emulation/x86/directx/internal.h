@@ -252,6 +252,11 @@ public:
     uint32_t argb(int x, int y) const;
     /** The palette's 256 colours as 0xAARRGGBB, or nullptr. */
     const uint32_t *paletteArgb() const;
+    /**
+     * The surface's pixels as GDI draws into them, colours matched to its
+     * format (to its palette's nearest entry, if it has one).
+     */
+    Win32Process::GdiBitmap gdiBitmap() const;
     /** Notes that the pixels may have changed (d.version). */
     void touched() { ++d.version; }
 

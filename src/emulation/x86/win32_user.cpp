@@ -2193,7 +2193,8 @@ void Win32Process::addUserStandIns() {
         case 14:
             return 1u; // PLANES
         case 24:
-            return screenBits <= 8 ? 256u : ~0u; // NUMCOLORS: -1 above 8 bits
+            // NUMCOLORS: on a palette device, the twenty reserved colours; -1 above 8 bits.
+            return screenBits <= 8 ? 20u : ~0u;
         case 38:
             return screenBits <= 8 ? 0x100u : 0u; // RASTERCAPS: RC_PALETTE
         case 88:
@@ -2201,6 +2202,8 @@ void Win32Process::addUserStandIns() {
             return 96u; // LOGPIXELSX, LOGPIXELSY
         case 104:
             return screenBits <= 8 ? 256u : 0u; // SIZEPALETTE
+        case 106:
+            return screenBits <= 8 ? 20u : 0u; // NUMRESERVED
         case 116:
             return 60u; // VREFRESH
         default:
@@ -2208,7 +2211,7 @@ void Win32Process::addUserStandIns() {
         }
     });
     // GetSystemPaletteEntries: none unless the desktop has a palette, when
-    // they're greys.
+    // they're the palette last realized (screenPalette), greys before one is.
     stdcall(g, "GetSystemPaletteEntries", 4, [this](Cpu &c) {
         const uint32_t start = c.arg(1);
         const uint32_t count = c.arg(2);
@@ -2217,10 +2220,12 @@ void Win32Process::addUserStandIns() {
             return 0u;
         if (!out)
             return 256u;
+        const std::vector<uint32_t> screen = screenPalette();
         uint32_t n = 0;
         for (; n < count && start + n < 256 && c.valid(out + 4 * n, 4); ++n) {
             const uint32_t v = start + n;
-            c.write32(out + 4 * n, v | v << 8 | v << 16);
+            const uint32_t argb = v < screen.size() ? screen[v] : v * 0x010101u;
+            c.write32(out + 4 * n, (argb >> 16 & 0xff) | (argb & 0xff00) | (argb & 0xff) << 16);
         }
         return n;
     });

@@ -278,6 +278,58 @@ const uint32_t *Surface::paletteArgb() const {
     return palette ? palette->argb.data() : nullptr;
 }
 
+Win32Process::GdiBitmap Surface::gdiBitmap() const {
+    Win32Process::GdiBitmap b;
+    b.memory = d.memory;
+    b.width = d.width;
+    b.height = d.height;
+    b.pitch = d.pitch;
+    b.bits = int(d.format.bits);
+    const PixelFormat format = d.format;
+    // An 8-bit primary without a palette of its own shows the screen's.
+    std::vector<uint32_t> screen;
+    const uint32_t *palette = format.flags & kPfPaletteIndexed8 ? paletteArgb() : nullptr;
+    if (!palette && format.flags & kPfPaletteIndexed8 && d.caps[0] & kCapsPrimarySurface) {
+        screen = s->process.screenPalette();
+        palette = screen.empty() ? nullptr : screen.data();
+    }
+    if (palette) {
+        std::array<uint32_t, 256> colors;
+        std::copy(palette, palette + 256, colors.begin());
+        b.pixelOf = [colors](uint32_t ref) {
+            const int r = int(ref & 0xff);
+            const int g = int((ref >> 8) & 0xff);
+            const int bl = int((ref >> 16) & 0xff);
+            uint32_t best = 0;
+            int bestDistance = 1 << 30;
+            for (uint32_t i = 0; i < 256; ++i) {
+                const int dr = int((colors[i] >> 16) & 0xff) - r;
+                const int dg = int((colors[i] >> 8) & 0xff) - g;
+                const int db = int(colors[i] & 0xff) - bl;
+                const int distance = dr * dr + dg * dg + db * db;
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = i;
+                }
+            }
+            return best;
+        };
+        b.colorOf = [colors](uint32_t v) {
+            const uint32_t argb = colors[v & 0xff];
+            return (argb >> 16 & 0xff) | (argb & 0xff00) | (argb & 0xff) << 16;
+        };
+    } else {
+        b.pixelOf = [format](uint32_t ref) {
+            return format.fromArgb(0xff000000u | (ref & 0xff) << 16 | (ref & 0xff00) | (ref >> 16 & 0xff));
+        };
+        b.colorOf = [format](uint32_t v) {
+            const uint32_t argb = format.toArgb(v, nullptr);
+            return (argb >> 16 & 0xff) | (argb & 0xff00) | (argb & 0xff) << 16;
+        };
+    }
+    return b;
+}
+
 uint32_t Surface::argb(int x, int y) const {
     return d.format.toArgb(pixel(x, y), paletteArgb());
 }
@@ -397,48 +449,7 @@ std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cp
             return kDDErrInvalidParams;
         if (dc)
             return kDDErrSurfaceBusy;
-        Win32Process::GdiBitmap b;
-        b.memory = d.memory;
-        b.width = d.width;
-        b.height = d.height;
-        b.pitch = d.pitch;
-        b.bits = int(d.format.bits);
-        const PixelFormat format = d.format;
-        if (const uint32_t *argb = format.flags & kPfPaletteIndexed8 ? paletteArgb() : nullptr) {
-            std::array<uint32_t, 256> colors;
-            std::copy(argb, argb + 256, colors.begin());
-            b.pixelOf = [colors](uint32_t ref) {
-                const int r = int(ref & 0xff);
-                const int g = int((ref >> 8) & 0xff);
-                const int bl = int((ref >> 16) & 0xff);
-                uint32_t best = 0;
-                int bestDistance = 1 << 30;
-                for (uint32_t i = 0; i < 256; ++i) {
-                    const int dr = int((colors[i] >> 16) & 0xff) - r;
-                    const int dg = int((colors[i] >> 8) & 0xff) - g;
-                    const int db = int(colors[i] & 0xff) - bl;
-                    const int distance = dr * dr + dg * dg + db * db;
-                    if (distance < bestDistance) {
-                        bestDistance = distance;
-                        best = i;
-                    }
-                }
-                return best;
-            };
-            b.colorOf = [colors](uint32_t v) {
-                const uint32_t argb = colors[v & 0xff];
-                return (argb >> 16 & 0xff) | (argb & 0xff00) | (argb & 0xff) << 16;
-            };
-        } else {
-            b.pixelOf = [format](uint32_t ref) {
-                return format.fromArgb(0xff000000u | (ref & 0xff) << 16 | (ref & 0xff00) | (ref >> 16 & 0xff));
-            };
-            b.colorOf = [format](uint32_t v) {
-                const uint32_t argb = format.toArgb(v, nullptr);
-                return (argb >> 16 & 0xff) | (argb & 0xff00) | (argb & 0xff) << 16;
-            };
-        }
-        dc = s->process.createDeviceContext(std::move(b));
+        dc = s->process.createDeviceContext(gdiBitmap());
         c.write32(c.arg(1), dc);
         return kDDOk;
     }
@@ -978,7 +989,15 @@ void DirectX::State::presentShown() {
     // The part of the window on the surface, a row at a time.
     const int from = std::max(0, -x0);
     const int to = std::min(w, p->d.width - x0);
-    const dx::ArgbConverter convert(p->d.format, p->paletteArgb());
+    // An 8-bit primary with no palette of its own shows the screen's,
+    // which a program may set with GDI alone.
+    std::vector<uint32_t> screenColours;
+    const uint32_t *colours = p->paletteArgb();
+    if (!colours && p->d.format.flags & dx::kPfPaletteIndexed8) {
+        screenColours = process.screenPalette();
+        colours = screenColours.empty() ? nullptr : screenColours.data();
+    }
+    const dx::ArgbConverter convert(p->d.format, colours);
     const uint32_t bytes = p->d.format.bytes();
     for (int y = std::max(0, -y0); y < std::min(h, p->d.height - y0) && from < to; ++y) {
         const uint32_t at = p->d.memory + uint32_t((y0 + y) * p->d.pitch) + uint32_t(x0 + from) * bytes;

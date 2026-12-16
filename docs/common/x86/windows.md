@@ -66,12 +66,21 @@ C++ library have pages of their own ([directx.md](directx.md),
   and `VirtualQueryEx` describe (a block's pages committed, a module's as
   its image, other memory of the process committed, the rest free);
   `VirtualLock` and `VirtualProtect` need nothing, as every page is
-  readable and writable and stays in memory.
+  readable and writable and stays in memory. `HeapValidate` finds every
+  heap sound, `HeapCompact` says a megabyte could be had, and
+  `LocalFlags` says a block is fixed (`LMEM_INVALID_HANDLE` for one that
+  isn't a block).
 - **`win32_system.cpp`: the system.** System information (one Pentium
   II-class processor, 256 MB), the performance counter (microseconds),
   `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
-  English (United States) pictures, and `GetProfileStringA`: WIN.INI
-  holds nothing, so each key reads as its default. The time and the time zone are the
+  English (United States) pictures, the user's and the system's locale
+  (`GetUserDefaultLCID`, `GetSystemDefaultLCID`: US English), and
+  `GetProfileStringA`: WIN.INI holds nothing, so each key reads as its
+  default. `GetPrivateProfileStringA` and `GetPrivateProfileIntA` read a
+  program's own `.INI` files, through the drives or `mapPath`: sections
+  and keys in any case, `;` comments, a value's quotes taken off; a file
+  without a folder is in `C:\WINDOWS`; no key asks for the section's
+  keys. Nothing writes them yet. The time and the time zone are the
   host's (`GetLocalTime`, `GetSystemTime`, `GetTimeZoneInformation`,
   `FileTimeToLocalFileTime`, `FileTimeToSystemTime`). No console can be
   made; what's written to one goes to `output`. The environment stays
@@ -80,7 +89,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   it signalled. No other program can be run: `WinExec` and `LoadModule`
   fail with `ERROR_FILE_NOT_FOUND`, as for a program that isn't there,
   saying so to `output`. `DebugBreak` ends the run, naming it, there being
-  no debugger.
+  no debugger; `FatalAppExitA` shows its message (`messageBox`) and ends
+  the process as `ExitProcess` does.
 - **`win32_user.cpp`: USER32 and GDI32.** Window classes and windows, kept
   as records (procedure, place, size, visibility) that the engine can show
   as it likes. Making one sends `WM_NCCREATE` and `WM_CREATE`. Showing a
@@ -157,8 +167,12 @@ C++ library have pages of their own ([directx.md](directx.md),
   bitmap font scaled to it, in the text colour, over the background colour
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque
   and clipping rectangle; `GetTextExtentPoint32A` and
-  `GetTextExtentPointA` measure in the same font. The letters' shapes aren't the font's: no font of
-  Windows is at hand. Besides:
+  `GetTextExtentPointA` measure in the same font, and `DrawTextA` sets
+  lines in a rectangle (broken at line breaks, not to fit; DT_CENTER,
+  DT_RIGHT, DT_VCENTER, DT_BOTTOM, DT_NOCLIP, DT_CALCRECT). The letters'
+  shapes aren't the font's: no font of Windows is at hand, and a font
+  file a program brings (`AddFontResourceA`) is counted if it's there,
+  not read. Besides:
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
   - bitmaps are of 8, 16, 24 or 32 bits: `CreateDIBSection` (BI_RGB, or
@@ -182,14 +196,37 @@ C++ library have pages of their own ([directx.md](directx.md),
     `AnimatePalette` (only PC_RESERVED entries change) and an 8-bit DIB
     section's `SetDIBColorTable`. `RealizePalette` maps every entry on a
     desktop of 8 bits and none above, where `GetSystemPaletteUse` says
-    SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. A palette realized
-    doesn't change how a DirectDraw surface's context matches colours.
+    SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. On an 8-bit desktop the
+    palette realized becomes the screen's colours, entry for entry
+    (`screenPalette`), as PC_NOCOLLAPSE entries map; Windows' twenty kept
+    colours aren't put back at the ends. `GetSystemPaletteEntries` gives
+    those colours (greys before any is realized), and a DirectDraw
+    primary surface without a palette of its own shows them. At 8 bits
+    `GetDeviceCaps` says 20 for `NUMCOLORS` and `NUMRESERVED`, the colours
+    Windows keeps, as Smacker reads them to know it can have the rest;
+  - while a program has the screen in DirectDraw's fullscreen, a
+    window's context draws on the primary surface itself
+    (`screenSurface`, which DirectX sets), and its blits show the screen
+    (`screenDrawn`) rather than the window's own surface: so a movie
+    drawn with GDI lands among what DirectDraw drew, as on the hardware.
 - **Other pieces:** `OpenFileMappingA` finds no mapping by name (they
   have none), and `MapViewOfFileEx` maps a view as `MapViewOfFile` does
   where no address is asked for; `OpenProcess` opens only the program's
   own process, and `CreateProcessA` runs nothing (not found);
   `MoveFileA` moves a file where writes go, or copies one from where
   they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`).
+- **`win32_mmio.cpp`: WINMM's buffered files** (`mmio`), for reading
+  RIFF files such as WAVs: `mmioOpenA` reads a file whole into the
+  program's memory, or takes a block of it (FOURCC_MEM), only to be
+  read; `mmioRead` and `mmioSeek`; `mmioDescend` into the next chunk or
+  the first of an id, or a RIFF or LIST form of a type, within a parent
+  chunk, and `mmioAscend` past one's end; `mmioGetInfo`, `mmioAdvance`
+  and `mmioSetInfo` hand out the whole file as the buffer the program
+  reads itself.
+- **File versions** (`win32_resources.cpp`): `GetFileVersionInfoSizeA`,
+  `GetFileVersionInfoA` and `VerQueryValueA`, from a file's version
+  resource; the size asked for is twice the resource's, and text values
+  are given in ANSI in the second half, as Windows NT does.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
   values and hear of the program's writes. `RegDeleteKeyA` deletes a key
@@ -250,6 +287,11 @@ a host folder:
   file opened for writing that's never written isn't copied: Jedi Knight
   opens its 150 MB of archives so, and only reads them;
 - a CD drive is read-only, with its label and serial;
+- temporary files: `GetTempPathA` says `C:\WINDOWS\TEMP\`, and
+  `GetTempFileNameA` names a file by its prefix's first three letters and
+  a number in hex, making the first free one (with 0 asked) empty, where
+  writes go; `CopyFileA` copies onto a writable drive, over a file there
+  only if allowed;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
   drives, volume labels, free space and read-only file mappings;
@@ -355,7 +397,13 @@ executable's entry point on the main thread until it ends the process.
 
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
   paths, a new file's folder, and a serial port read plainly and
-  overlapped.
+  overlapped; and temporary files, copies, `.INI` files' strings,
+  numbers and keys, a WAV walked by `mmio` from a file and from memory,
+  a file without a version, and font files.
+- `testGdi` also checks the screen's colours once a palette is realized
+  at 8 bits, and `NUMCOLORS`; `testOddsAndEnds` the heap's checks,
+  `LocalFlags`, the locale, `DrawTextA` measuring and drawing, and
+  `FatalAppExitA`.
 
 ## Used by
 

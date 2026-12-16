@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <fstream>
 #include <ctime>
 
 namespace reluva::x86 {
@@ -824,6 +825,28 @@ void Win32Process::addDriveStandIns() {
     };
     stdcall(k, "DeleteFileA", 1, [remove](Cpu &c) { return remove(c.string(c.arg(0))) ? 1u : 0u; });
     stdcall(k, "RemoveDirectoryA", 1, [remove](Cpu &c) { return remove(c.string(c.arg(0))) ? 1u : 0u; });
+    // CopyFileA(from, to, failIfThere)
+    stdcall(k, "CopyFileA", 3, [this, writable](Cpu &c) {
+        const std::string to = c.string(c.arg(1));
+        if (!writable(drivePath(to))) {
+            _lastError = kAccessDenied;
+            return 0u;
+        }
+        const stdfs::path source = hostPath(drivePath(c.string(c.arg(0))), false);
+        const stdfs::path target = hostPath(drivePath(to), true);
+        std::error_code ec;
+        if (source.empty() || !stdfs::is_regular_file(source, ec)) {
+            _lastError = kFileNotFound;
+            return 0u;
+        }
+        if (c.arg(2) && stdfs::exists(target, ec)) {
+            _lastError = 80; // ERROR_FILE_EXISTS
+            return 0u;
+        }
+        stdfs::create_directories(target.parent_path(), ec);
+        stdfs::copy_file(source, target, stdfs::copy_options::overwrite_existing, ec);
+        return ec ? 0u : 1u;
+    });
     stdcall(k, "MoveFileA", 2, [this, writable, writableCopy](Cpu &c) {
         const std::string from = c.string(c.arg(0));
         const std::string to = c.string(c.arg(1));
@@ -876,6 +899,49 @@ void Win32Process::addDriveStandIns() {
     stdcall(k, "GetSystemDirectoryA", 2, [](Cpu &c) {
         c.writeString(c.arg(0), "C:\\WINDOWS\\SYSTEM", c.arg(1));
         return 17u;
+    });
+    // GetTempPathA(size, buffer): the length without its nul, or the size needed.
+    stdcall(k, "GetTempPathA", 2, [](Cpu &c) {
+        constexpr std::string_view kTemp = "C:\\WINDOWS\\TEMP\\";
+        if (c.arg(0) <= kTemp.size())
+            return uint32_t(kTemp.size() + 1);
+        c.writeString(c.arg(1), std::string(kTemp), c.arg(0));
+        return uint32_t(kTemp.size());
+    });
+    // GetTempFileNameA(folder, prefix, unique, buffer): with unique 0 the
+    // first free number's file is made, empty, as Windows makes it.
+    stdcall(k, "GetTempFileNameA", 4, [this, writable](Cpu &c) {
+        std::string folder = c.string(c.arg(0));
+        if (!folder.empty() && folder.back() != '\\')
+            folder += '\\';
+        const std::string prefix = c.string(c.arg(1)).substr(0, 3);
+        const uint32_t unique = c.arg(2) & 0xffff;
+        auto nameOf = [&](uint32_t number) {
+            char hex[8];
+            std::snprintf(hex, sizeof hex, "%X", number);
+            return folder + prefix + hex + ".TMP";
+        };
+        std::string name = nameOf(unique);
+        if (unique == 0) {
+            if (!writable(drivePath(folder))) {
+                _lastError = kAccessDenied;
+                return 0u;
+            }
+            std::error_code ec;
+            uint32_t number = 1;
+            for (; number <= 0xffff; ++number) {
+                name = nameOf(number);
+                if (!stdfs::exists(hostPath(drivePath(name), false), ec))
+                    break;
+            }
+            const stdfs::path p = hostPath(drivePath(name), true);
+            stdfs::create_directories(p.parent_path(), ec);
+            std::ofstream(p, std::ios::binary);
+            c.writeString(c.arg(3), name, 260);
+            return number;
+        }
+        c.writeString(c.arg(3), name, 260);
+        return unique;
     });
     stdcall(k, "GetLogicalDrives", 0, [this](Cpu &) {
         uint32_t mask = 0;

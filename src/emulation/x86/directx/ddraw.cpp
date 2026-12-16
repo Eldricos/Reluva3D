@@ -357,6 +357,17 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
     process.windowDrawn = [s](uint32_t window, const uint32_t *pixels, int width, int height) {
         s->presentWindow(window, pixels, width, height);
     };
+    process.screenSurface = [s]() -> std::optional<Win32Process::GdiBitmap> {
+        auto p = s->exclusive ? s->primary.lock() : nullptr;
+        if (!p)
+            return std::nullopt;
+        return p->gdiBitmap();
+    };
+    process.screenDrawn = [s] {
+        if (auto p = s->primary.lock())
+            p->touched();
+        s->presentShown();
+    };
     dx::Interfaces &i = s->interfaces;
     for (ComInterface *f :
          {&i.directDraw, &i.directDraw2, &i.directDraw4,  &i.directDraw7,   &i.surface,  &i.surface2,

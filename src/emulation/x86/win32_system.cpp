@@ -10,10 +10,14 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/fs.h"
+
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <fstream>
 
 namespace reluva::x86 {
 
@@ -152,6 +156,8 @@ constexpr uint64_t kUnixEpochTicks = 116444736000000000ull;
 void Win32Process::addSystemStandIns() {
     const char *k = "KERNEL32.dll";
     constexpr uint32_t kEnglishUs = 0x0409;
+    for (const char *name : {"GetUserDefaultLCID", "GetSystemDefaultLCID"})
+        stdcall(k, name, 0, [](Cpu &) { return kEnglishUs; });
     stdcall(k, "IsValidLocale", 2, [](Cpu &thread) { return thread.arg(0) == kEnglishUs ? 1u : 0u; });
     const auto localeInfo = [this](Cpu &thread, bool wide) {
         const uint32_t type = thread.arg(1) & 0xffff;
@@ -326,6 +332,85 @@ void Win32Process::addSystemStandIns() {
             text.resize(size - 1);
         c.writeString(buffer, text, uint32_t(text.size() + 1));
         return uint32_t(text.size());
+    });
+    // GetPrivateProfileStringA(section, key, default, buffer, size, file):
+    // read from the file as Windows reads it, names in any case. No key
+    // asks for the section's keys, nul after each and one more at the end.
+    // A file with no folder is in the Windows folder.
+    const auto profileLines = [this](Cpu &c, uint32_t file, uint32_t section) {
+        std::vector<std::pair<std::string, std::string>> keys;
+        std::string name = file ? c.string(file) : std::string();
+        if (name.find_first_of(":\\/") == std::string::npos)
+            name = "C:\\WINDOWS\\" + name;
+        std::ifstream in(hostPath(drivePath(name), false));
+        const std::string wanted = fs::toLower(c.string(section));
+        bool inside = false;
+        for (std::string line; std::getline(in, line);) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t'))
+                line.pop_back();
+            const size_t start = line.find_first_not_of(" \t");
+            if (start == std::string::npos || line[start] == ';')
+                continue;
+            line.erase(0, start);
+            if (line[0] == '[') {
+                const size_t end = line.find(']');
+                inside = end != std::string::npos && fs::toLower(line.substr(1, end - 1)) == wanted;
+                continue;
+            }
+            const size_t equals = line.find('=');
+            if (!inside || equals == std::string::npos)
+                continue;
+            std::string key = line.substr(0, equals);
+            while (!key.empty() && (key.back() == ' ' || key.back() == '\t'))
+                key.pop_back();
+            std::string value = line.substr(equals + 1);
+            value.erase(0, std::min(value.size(), value.find_first_not_of(" \t")));
+            if (value.size() >= 2 && (value[0] == '"' || value[0] == '\'') && value.back() == value[0])
+                value = value.substr(1, value.size() - 2);
+            keys.emplace_back(std::move(key), std::move(value));
+        }
+        return keys;
+    };
+    stdcall(k, "GetPrivateProfileStringA", 6, [profileLines](Cpu &c) {
+        const uint32_t buffer = c.arg(3);
+        const uint32_t size = c.arg(4);
+        if (!size || !c.valid(buffer, size) || !c.arg(0))
+            return 0u;
+        const auto keys = profileLines(c, c.arg(5), c.arg(0));
+        if (!c.arg(1)) {
+            std::string list;
+            for (const auto &key : keys)
+                if (list.size() + key.first.size() + 2 <= size)
+                    list += key.first + '\0';
+            for (size_t i = 0; i < list.size(); ++i)
+                c.write8(buffer + uint32_t(i), uint8_t(list[i]));
+            c.write8(buffer + uint32_t(list.size()), 0);
+            return uint32_t(list.empty() ? 0 : list.size() - 1);
+        }
+        const std::string wanted = fs::toLower(c.string(c.arg(1)));
+        std::string text = c.arg(2) ? c.string(c.arg(2)) : "";
+        for (const auto &key : keys)
+            if (fs::toLower(key.first) == wanted) {
+                text = key.second;
+                break;
+            }
+        if (text.size() >= size)
+            text.resize(size - 1);
+        c.writeString(buffer, text, uint32_t(text.size() + 1));
+        return uint32_t(text.size());
+    });
+    // GetPrivateProfileIntA(section, key, default, file): the number the
+    // value starts with, the default if there's none.
+    stdcall(k, "GetPrivateProfileIntA", 4, [profileLines](Cpu &c) {
+        const std::string wanted = fs::toLower(c.string(c.arg(1)));
+        for (const auto &key : profileLines(c, c.arg(3), c.arg(0)))
+            if (fs::toLower(key.first) == wanted) {
+                const char *text = key.second.c_str();
+                char *end = nullptr;
+                const long value = std::strtol(text, &end, 10);
+                return end == text ? c.arg(2) : uint32_t(value);
+            }
+        return c.arg(2);
     });
     stdcall(k, "GetComputerNameA", 2, [this](Cpu &c) {
         static const std::string kName = "RELUVA";

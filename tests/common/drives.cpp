@@ -2,8 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The Windows emulator's drives (Win32Process::addDrive): folders of this
-// machine as drive letters, with writes kept apart, and a serial port the
-// host provides, read plainly and overlapped.
+// machine as drive letters, with writes kept apart; what a program reads of
+// them besides plain files; and a serial port the host provides, read
+// plainly and overlapped.
 //
 //   reluva-tests common.unit.drives
 
@@ -78,6 +79,134 @@ void testWin32Files() {
     CHECK(original == "x");
     stdfs::remove_all(root);
 }
+// What a program reads of its drives besides plain files: temporary
+// files, copies, .INI files, RIFF files through mmio, the version a file
+// carries and the fonts it brings.
+void testWin32FileOddsAndEnds() {
+    namespace stdfs = std::filesystem;
+    const stdfs::path root = stdfs::temp_directory_path() / "reluva_win32_file_odds";
+    stdfs::remove_all(root);
+    stdfs::create_directories(root / "game" / "fonts");
+    std::ofstream(root / "game" / "fonts" / "Face.ttf") << "x";
+    std::ofstream(root / "game" / "game.ini") << "; set up\n[Video]\nMode = 640x480\nDepth=8 bits\n"
+                                              << "Name=\"quoted\"\n\n[other]\nMode=no\n";
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::Win32Process::Drive c;
+    c.root = root / "game";
+    c.writable = root / "save";
+    process.addDrive(c);
+    process.addDrive({'D', root / "game", {}, 5, "CD", 1});
+    auto call = [&](const char *dll, const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.standIn(dll, name), args, r));
+        return r;
+    };
+    const char *k = "KERNEL32.dll";
+    auto text = [&](const std::string &value) {
+        const uint32_t a = process.memory().alloc(uint32_t(value.size() + 1));
+        cpu.writeString(a, value, uint32_t(value.size() + 1));
+        return a;
+    };
+    const uint32_t buffer = process.memory().alloc(512);
+
+    // The temporary folder, and a file made in it with the first free name.
+    CHECK(call(k, "GetTempPathA", {4, buffer}) == 17);
+    CHECK(call(k, "GetTempPathA", {260, buffer}) == 16 && cpu.string(buffer) == "C:\\WINDOWS\\TEMP\\");
+    CHECK(call(k, "GetTempFileNameA", {text("C:\\"), text("PFIX"), 0, buffer}) == 1 &&
+          cpu.string(buffer) == "C:\\PFI1.TMP" && stdfs::exists(root / "save" / "PFI1.TMP"));
+    CHECK(call(k, "GetTempFileNameA", {text("C:\\"), text("PFI"), 0, buffer}) == 2);
+    CHECK(call(k, "GetTempFileNameA", {text("C:\\"), text("A"), 0x1f, buffer}) == 0x1f &&
+          cpu.string(buffer) == "C:\\A1F.TMP" && !stdfs::exists(root / "save" / "A1F.TMP"));
+    CHECK(call(k, "GetTempFileNameA", {text("D:\\"), text("A"), 0, buffer}) == 0);
+
+    // A copy: onto the writable drive only, over a file only if allowed.
+    CHECK(call(k, "CopyFileA", {text("C:\\game.ini"), text("C:\\copy.ini"), 1}) == 1 &&
+          stdfs::exists(root / "save" / "copy.ini"));
+    CHECK(call(k, "CopyFileA", {text("C:\\game.ini"), text("C:\\copy.ini"), 1}) == 0 &&
+          call(k, "GetLastError", {}) == 80);
+    CHECK(call(k, "CopyFileA", {text("C:\\game.ini"), text("C:\\copy.ini"), 0}) == 1);
+    CHECK(call(k, "CopyFileA", {text("C:\\none.ini"), text("C:\\x.ini"), 0}) == 0);
+    CHECK(call(k, "CopyFileA", {text("C:\\game.ini"), text("D:\\x.ini"), 0}) == 0);
+
+    // .INI files: names in any case, quotes taken off, a default where
+    // there's no key; a section's keys, nul after each.
+    const uint32_t ini = text("C:\\GAME.INI");
+    CHECK(call(k, "GetPrivateProfileStringA", {text("video"), text("MODE"), text("-"), buffer, 64, ini}) == 7 &&
+          cpu.string(buffer) == "640x480");
+    CHECK(call(k, "GetPrivateProfileStringA", {text("Video"), text("Name"), 0, buffer, 64, ini}) == 6 &&
+          cpu.string(buffer) == "quoted");
+    CHECK(call(k, "GetPrivateProfileStringA", {text("Video"), text("Mode"), 0, buffer, 4, ini}) == 3 &&
+          cpu.string(buffer) == "640");
+    CHECK(call(k, "GetPrivateProfileStringA", {text("Video"), text("Size"), text("big"), buffer, 64, ini}) == 3 &&
+          cpu.string(buffer) == "big");
+    CHECK(call(k, "GetPrivateProfileStringA", {text("Video"), 0, 0, buffer, 64, ini}) == 15 &&
+          cpu.string(buffer) == "Mode" && cpu.string(buffer + 5) == "Depth" && cpu.string(buffer + 11) == "Name" &&
+          cpu.read8(buffer + 16) == 0);
+    CHECK(call(k, "GetPrivateProfileIntA", {text("Video"), text("Depth"), 16, ini}) == 8);
+    CHECK(call(k, "GetPrivateProfileIntA", {text("Video"), text("Mode"), 16, ini}) == 640);
+    CHECK(call(k, "GetPrivateProfileIntA", {text("Video"), text("Name"), 16, ini}) == 16);
+    CHECK(call(k, "GetPrivateProfileIntA", {text("Video"), text("Rate"), 60, text("C:\\none.ini")}) == 60);
+
+    // A RIFF WAVE file through mmio: into the form, to its chunks, read
+    // with mmioRead and through the buffer the program reads itself.
+    {
+        std::ofstream wave(root / "game" / "beep.wav", std::ios::binary);
+        auto u32 = [&](uint32_t v) { wave.write(reinterpret_cast<const char *>(&v), 4); };
+        wave << "RIFF";
+        u32(4 + 8 + 4 + 8 + 3 + 1);
+        wave << "WAVEfmt ";
+        u32(4);
+        wave << "abcd" << "data";
+        u32(3);
+        wave << "xyz" << '\0';
+    }
+    const char *w = "WINMM.dll";
+    const uint32_t mmio = call(w, "mmioOpenA", {text("C:\\beep.wav"), 0, 0});
+    CHECK(mmio != 0);
+    CHECK(call(w, "mmioOpenA", {text("C:\\beep.wav"), 0, 1}) == 0); // MMIO_WRITE
+    const uint32_t riff = process.memory().alloc(20);
+    const uint32_t chunk = process.memory().alloc(20);
+    cpu.write32(riff + 8, 0x45564157); // "WAVE"
+    CHECK(call(w, "mmioDescend", {mmio, riff, 0, 0x20}) == 0 && cpu.read32(riff + 4) == 28 &&
+          cpu.read32(riff + 12) == 8);
+    cpu.write32(chunk, 0x61746164); // "data", past "fmt "
+    CHECK(call(w, "mmioDescend", {mmio, chunk, riff, 0x10}) == 0 && cpu.read32(chunk + 4) == 3 &&
+          cpu.read32(chunk + 12) == 32);
+    CHECK(call(w, "mmioRead", {mmio, buffer, 3}) == 3 && cpu.string(buffer, 3) == "xyz");
+    CHECK(call(w, "mmioAscend", {mmio, chunk, 0}) == 0 && call(w, "mmioSeek", {mmio, 0, 1}) == 36);
+    cpu.write32(chunk, 0x20746d66); // "fmt ": behind, so not found from here
+    CHECK(call(w, "mmioDescend", {mmio, chunk, riff, 0x10}) == 265);
+    CHECK(call(w, "mmioSeek", {mmio, 12, 0}) == 12);
+    CHECK(call(w, "mmioDescend", {mmio, chunk, riff, 0x10}) == 0);
+    const uint32_t info = process.memory().alloc(72);
+    CHECK(call(w, "mmioGetInfo", {mmio, info, 0}) == 0);
+    const uint32_t next = cpu.read32(info + 28);
+    CHECK(cpu.string(next, 4) == "abcd" && cpu.read32(info + 32) == cpu.read32(info + 24) + 36);
+    cpu.write32(info + 28, next + 4);
+    CHECK(call(w, "mmioSetInfo", {mmio, info, 0}) == 0 && call(w, "mmioSeek", {mmio, 0, 1}) == 24);
+    CHECK(call(w, "mmioAdvance", {mmio, info, 0}) == 0 && cpu.read32(info + 28) == cpu.read32(info + 24) + 24);
+    CHECK(call(w, "mmioClose", {mmio, 0}) == 0 && call(w, "mmioClose", {mmio, 0}) == 5);
+    // The same, in memory (FOURCC_MEM).
+    const uint32_t memory = process.memory().alloc(36);
+    std::ifstream in(root / "game" / "beep.wav", std::ios::binary);
+    for (uint32_t i = 0; i < 36; ++i)
+        cpu.write8(memory + i, uint8_t(in.get()));
+    std::fill_n(cpu.memory().data() + info, 72, uint8_t(0));
+    cpu.write32(info + 4, 0x204d454d);
+    cpu.write32(info + 20, 36);
+    cpu.write32(info + 24, memory);
+    const uint32_t inMemory = call(w, "mmioOpenA", {0, info, 0});
+    CHECK(inMemory != 0 && call(w, "mmioDescend", {inMemory, riff, 0, 0x20}) == 0);
+    CHECK(call(w, "mmioClose", {inMemory, 0}) == 0);
+
+    // No version in a file that isn't a program; a font file counted.
+    CHECK(call("VERSION.dll", "GetFileVersionInfoSizeA", {text("C:\\game.ini"), buffer}) == 0);
+    CHECK(call("GDI32.dll", "AddFontResourceA", {text("C:\\fonts\\face.ttf")}) == 1);
+    CHECK(call("GDI32.dll", "AddFontResourceA", {text("C:\\fonts\\none.ttf")}) == 0);
+    stdfs::remove_all(root);
+}
+
 // A serial port the host provides (Win32Process::openSerialPort): plain
 // reads, and overlapped ones left pending until there are bytes.
 void testWin32SerialPort() {
@@ -150,7 +279,9 @@ void testWin32SerialPort() {
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("common.unit.drives", {
-                                     {"files", [](const std::filesystem::path &) { testWin32Files(); }},
-                                     {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
-                                 });
+    kSuite("common.unit.drives",
+           {
+               {"files", [](const std::filesystem::path &) { testWin32Files(); }},
+               {"file odds and ends", [](const std::filesystem::path &) { testWin32FileOddsAndEnds(); }},
+               {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
+           });

@@ -532,6 +532,13 @@ public:
     int screenWidth = 800;
     int screenHeight = 600;
     int screenBits = 16;
+    /**
+     * What an 8-bit screen shows its colours by: the GDI palette last
+     * realized while the screen had one, entry for entry (as a palette of
+     * PC_NOCOLLAPSE entries maps), as ARGB; empty until one is. A primary
+     * surface with no DirectDraw palette of its own shows these. Any thread.
+     */
+    std::vector<uint32_t> screenPalette() const;
     /** A window the program made. */
     struct Window {
         std::string className;
@@ -708,6 +715,16 @@ public:
      * with.
      */
     std::function<void(uint32_t window, const uint32_t *pixels, int width, int height)> windowDrawn;
+    /**
+     * The screen's own pixels while a program owns it (DirectDraw's primary
+     * surface, fullscreen): a window's GDI drawing lands there, as on the
+     * hardware, and screenDrawn is told in place of windowDrawn. Empty, or
+     * no answer, for a window of its own.
+     */
+    ///@{
+    std::function<std::optional<GdiBitmap>()> screenSurface;
+    std::function<void()> screenDrawn;
+    ///@}
 
     // COM (ole32).
 
@@ -749,12 +766,14 @@ private:
     void addFileStandIns();
     void addSystemStandIns();
     void addResourceStandIns();
+    void addVersionStandIns();
     uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
     std::pair<uint32_t, uint32_t> resourceData(const Module &module, uint32_t handle) const;
     void addUserStandIns();
     void addRegistryStandIns();
     void addGdiStandIns();
     void addMidiStandIns();
+    void addMmioStandIns();
     void addDialogStandIns();
     void addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView);
     // A dialog box: its procedure (DLGPROC), and its end (EndDialog).
@@ -786,6 +805,7 @@ private:
         uint32_t bitmap = 0;      // the bitmap selected into a memory one; 0: its first
         uint32_t palette = 0;     // SelectPalette's; 0: the default
         uint32_t stretchMode = 1; // BLACKONWHITE
+        bool onScreen = false;    // a window's, drawing on screenSurface's
     };
     // CreateCompatibleBitmap's and CreateDIBSection's.
     struct GdiBitmapObject {
@@ -805,6 +825,8 @@ private:
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
     // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
+    mutable std::mutex _screenPaletteMutex;
+    std::vector<uint32_t> _screenPalette; // ARGB
     // A bitmap of 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
     GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,
                                std::vector<uint32_t> colors, uint32_t memory = 0);

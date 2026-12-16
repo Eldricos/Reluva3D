@@ -16,7 +16,9 @@
 #include <bit>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -302,6 +304,12 @@ Win32Process::DeviceContext &Win32Process::deviceContext(uint32_t dc) {
     // A window's: a surface the size of its client area, made anew when
     // the window's size has changed. The desktop's (GetDC(0)) has none.
     if (dc > kWindowDeviceContexts && dc <= kWindowDeviceContexts + 0xffff) {
+        if (auto screen = screenSurface ? screenSurface() : std::nullopt) {
+            d.target = std::move(*screen);
+            d.onScreen = true;
+            return d;
+        }
+        d.onScreen = false;
         const uint32_t window = 0x10000 | (dc & 0xffff);
         const auto area = clientArea(window);
         if (!area || (*area)[2] <= 0 || (*area)[3] <= 0)
@@ -323,7 +331,14 @@ Win32Process::DeviceContext &Win32Process::deviceContext(uint32_t dc) {
 }
 
 void Win32Process::drawnOn(uint32_t dc) {
-    if (!windowDrawn || dc <= kWindowDeviceContexts || dc > kWindowDeviceContexts + 0xffff)
+    if (dc <= kWindowDeviceContexts || dc > kWindowDeviceContexts + 0xffff)
+        return;
+    if (auto it = _deviceContexts.find(dc); it != _deviceContexts.end() && it->second.onScreen) {
+        if (screenDrawn)
+            screenDrawn();
+        return;
+    }
+    if (!windowDrawn)
         return;
     const uint32_t window = 0x10000 | (dc & 0xffff);
     auto it = _windowSurfaces.find(window);
@@ -341,6 +356,11 @@ uint32_t Win32Process::createDeviceContext(GdiBitmap bitmap) {
 
 void Win32Process::deleteDeviceContext(uint32_t dc) {
     _deviceContexts.erase(dc);
+}
+
+std::vector<uint32_t> Win32Process::screenPalette() const {
+    const std::lock_guard<std::mutex> lock(_screenPaletteMutex);
+    return _screenPalette;
 }
 
 void Win32Process::addGdiStandIns() {
@@ -415,6 +435,14 @@ void Win32Process::addGdiStandIns() {
         return std::exchange(dc.backMode, c.arg(1));
     });
     stdcall(g, "GdiFlush", 0, [](Cpu &) { return 1u; });
+    // A font file the program brings: counted as one font if it's there.
+    // Text is drawn in the one font of our own whatever the face asked.
+    stdcall(g, "AddFontResourceA", 1, [this](Cpu &c) {
+        std::error_code ec;
+        const std::filesystem::path p = hostPath(c.string(c.arg(0)), false);
+        return !p.empty() && std::filesystem::is_regular_file(p, ec) ? 1u : 0u;
+    });
+    stdcall(g, "RemoveFontResourceA", 1, [](Cpu &) { return 1u; });
 
     auto fontScale = [this](const DeviceContext &dc) {
         auto it = _fonts.find(dc.font);
@@ -496,6 +524,66 @@ void Win32Process::addGdiStandIns() {
         }
         drawText(c, dc, int32_t(c.arg(1)), int32_t(c.arg(2)), c.arg(5), c.arg(6), clip);
         return 1u;
+    });
+
+    // DrawTextA(dc, text, count, RECT*, format): lines broken at line
+    // breaks (as one with DT_SINGLELINE), set in the rectangle by DT_CENTER,
+    // DT_RIGHT, DT_VCENTER and DT_BOTTOM, clipped to it unless DT_NOCLIP;
+    // DT_CALCRECT only measures. Words aren't broken to fit. The height
+    // drawn is returned.
+    stdcall("USER32.dll", "DrawTextA", 5, [this, drawText, fontScale, kAnywhere](Cpu &c) {
+        const uint32_t rect = c.arg(3);
+        const uint32_t flags = c.arg(4);
+        if (!c.arg(1) || !c.valid(rect, 16))
+            return 0u;
+        DeviceContext &dc = deviceContext(c.arg(0));
+        const int count = int32_t(c.arg(2));
+        const std::string text = count < 0 ? c.string(c.arg(1)) : c.string(c.arg(1), size_t(count));
+        std::vector<std::pair<uint32_t, uint32_t>> lines; // where in the text, and how long
+        const bool single = flags & 0x20;
+        for (size_t at = 0;;) {
+            const size_t end = single ? text.size() : text.find('\n', at);
+            const size_t stop = end == std::string::npos ? text.size() : end;
+            size_t length = stop - at;
+            if (length && text[at + length - 1] == '\r')
+                --length;
+            lines.emplace_back(uint32_t(at), uint32_t(length));
+            if (stop >= text.size())
+                break;
+            at = stop + 1;
+        }
+        const int scale = fontScale(dc);
+        const int lineHeight = font::kLineHeight * scale;
+        const int height = int(lines.size()) * lineHeight;
+        std::array<int, 4> area{};
+        for (uint32_t i = 0; i < 4; ++i)
+            area[i] = int32_t(c.read32(rect + 4 * i));
+        if (flags & 0x400) { // DT_CALCRECT
+            uint32_t widest = 0;
+            for (const auto &line : lines)
+                widest = std::max(widest, line.second);
+            c.write32(rect + 8, uint32_t(area[0] + int(widest) * font::kAdvance * scale));
+            c.write32(rect + 12, uint32_t(area[1] + height));
+            return uint32_t(height);
+        }
+        int y = area[1];
+        if (single && (flags & 0x4)) // DT_VCENTER
+            y += (area[3] - area[1] - height) / 2;
+        else if (single && (flags & 0x8)) // DT_BOTTOM
+            y = area[3] - height;
+        const std::array<int, 4> clip = flags & 0x100 ? kAnywhere : area; // DT_NOCLIP
+        for (const auto &[at, length] : lines) {
+            const int width = int(length) * font::kAdvance * scale;
+            int x = area[0];
+            if (flags & 0x1) // DT_CENTER
+                x += (area[2] - area[0] - width) / 2;
+            else if (flags & 0x2) // DT_RIGHT
+                x = area[2] - width;
+            drawText(c, dc, x, y, c.arg(1) + at, length, clip);
+            y += lineHeight;
+        }
+        drawnOn(c.arg(0));
+        return uint32_t(height);
     });
 
     // Memory device contexts, and bitmaps.
@@ -780,7 +868,16 @@ void Win32Process::addGdiStandIns() {
     // of them on a desktop with a palette, none on one without.
     stdcall(g, "RealizePalette", 1, [this, paletteOf](Cpu &c) {
         const std::vector<uint32_t> *palette = paletteOf(c.arg(0));
-        return screenBits <= 8 && palette ? uint32_t(palette->size()) : 0u;
+        if (screenBits > 8 || !palette)
+            return 0u;
+        std::vector<uint32_t> argb(256, 0xff000000u);
+        for (size_t i = 0; i < std::min<size_t>(palette->size(), 256); ++i) {
+            const uint32_t e = (*palette)[i]; // PALETTEENTRY: red, green, blue, flags
+            argb[i] = 0xff000000u | (e & 0xff) << 16 | (e & 0xff00) | (e >> 16 & 0xff);
+        }
+        const std::lock_guard<std::mutex> lock(_screenPaletteMutex);
+        _screenPalette = std::move(argb);
+        return uint32_t(palette->size());
     });
     // GetNearestPaletteIndex(palette, colour)
     stdcall(g, "GetNearestPaletteIndex", 2, [this](Cpu &c) {
