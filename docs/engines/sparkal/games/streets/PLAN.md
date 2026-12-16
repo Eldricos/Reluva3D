@@ -83,13 +83,14 @@ Each phase ends with something that runs, is tested and is committed.
    speed, drawn by the game's software renderer. `reluva-tool sparkal
    host` runs them to the main menu, the movie at about 13 of its 15
    frames a second ([systems/hosting.md](systems/hosting.md)).
-5. **Menus, sound and input** (done, but the radio): the game on a
-   thread of its own, its frames shown, the keyboard, mouse and joystick
-   passed on, its sound through DirectSound; the garage, the car lot,
-   the careers and Player's Choice, which drives a city of SimCity
-   2000's, chosen in Reluva's own box for Windows' Open dialog
-   ([systems/playing.md](systems/playing.md)). How the radio is turned
-   on wasn't found.
+5. **Menus, sound and input** (done): the game on a thread of its own,
+   its frames shown, the keyboard, mouse and joystick passed on, its
+   sound and radio through DirectSound; the garage, the car lot, the
+   careers and Player's Choice, which drives a city of SimCity 2000's,
+   chosen in Reluva's own box for Windows' Open dialog
+   ([systems/playing.md](systems/playing.md)). The radio needed nothing
+   more: it plays a few seconds into a drive
+   ([systems/radio.md](systems/radio.md)).
 6. **Driving, in software:** a city driven, missions, the drivers the
    computer plays, saves and settings, at the speed the game was made
    for.

@@ -10,8 +10,8 @@ launcher. It runs on a thread of its own; its frames are shown in
 Reluva's window; the keyboard, mouse and game controllers are passed to
 it, and its DirectSound is heard through Reluva's mixer. Its menus, the
 careers, the garage, the car lot and Player's Choice, which drives a
-city of SimCity 2000's, all work, and it drives into its software 3D.
-The radio hasn't been heard yet.
+city of SimCity 2000's, all work, and it drives into its software 3D,
+with its radio ([radio.md](radio.md)).
 
 ## How it works
 
@@ -87,12 +87,9 @@ career started; its `_open` asks for them to be deleted when closed
 ### Sound
 
 DirectSound plays the menus' music from the first seconds and through
-the drive, in runs recorded at 22,050 Hz. The radio's music is WAV
-files under `sound\RADIO\STATIONS\` (Bluegrass, Jazz, Mix, Rock,
-Techno) and `COMMERCL\`; none was opened in the runs tried, with keys
-and clicks on the dashboard. The program's strings name a station
-menu and radio buttons, and the help speaks of keys to toggle the
-radio, the commercials and the DJs' chatter, with no key given.
+the drive, in runs recorded at 22,050 Hz. The car's radio plays
+through it too, a few seconds into a drive: its stations, when it
+plays and its settings are in [radio.md](radio.md).
 
 ## In Reluva
 
@@ -147,7 +144,6 @@ radio, the commercials and the DJs' chatter, with no key given.
 
 ## Open questions
 
-- How the radio is turned on, and whether it plays through DirectSound.
 - Where the program uses `GetSaveFileNameA`.
 - What the temporary files hold.
 - Whether the garage's Car Lot plate, where it does nothing, shows it's

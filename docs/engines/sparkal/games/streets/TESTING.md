@@ -63,7 +63,8 @@ Not yet.
 3. New Game: type a name, OK; a career from the list; its movie; the
    garage; Exit; drive with the arrows.
 4. Player's Choice: a city from the list Reluva shows, a difficulty,
-   the garage, its Car Lot, Done.
+   the garage, its Car Lot, Done; Exit, and a song on the radio a few
+   seconds into the drive.
 5. Car Factory: its parts, Save, Exit.
 6. Close the window while playing: asked first, and `streets.cfg` in
    the save folder after.
@@ -82,3 +83,4 @@ Not yet.
 | 2026-12-16 | English 1.0 | Linux | The 36 scenarios and 15 cars read by `reluva-tool sparkal miff`; the viewer's scenarios and cars page on them, headless, and looked at, the races' checkpoints on their courses |
 | 2026-12-16 | English 1.0 | Linux | `Streets.exe` run by `reluva-tool sparkal host` for 130 seconds: the intro movie in its television, in colour, the title, a driver's screen and the main menu, its frames written out and looked at |
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -input`: the intro ended with Esc; New Game, a name, a career, its movie, the garage and a drive; Player's Choice with `Arena.sc2`, its garage and car lot; the Car Factory; the sound recorded through the menus and a drive. Frames written out and looked at; the engine's chooser drawn over a frame |
+| 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -wav`: a drive in Player's Choice with `Arena.sc2`, the radio's KMIX playing Techno's `t5.WAV`, the recording matched against the file, in step with it |

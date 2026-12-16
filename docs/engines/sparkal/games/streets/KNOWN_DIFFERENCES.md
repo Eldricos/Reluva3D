@@ -25,9 +25,6 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-- **No radio heard:** how the game's radio is turned on wasn't found,
-  so its stations haven't been heard
-  ([systems/playing.md](systems/playing.md#sound)).
 - **The system's mouse pointer:** the game's pointer is Windows' own;
   Reluva shows its own system's instead, while the game shows one
   ([systems/playing.md](systems/playing.md#in-reluva)).

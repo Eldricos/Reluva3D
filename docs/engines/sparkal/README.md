@@ -11,7 +11,7 @@ in `src/engines/sparkal/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Streets of SimCity](games/streets/README.md) | `streets` | Maxis, 1997 | Windows | English 1.0 (`Streets.exe`, `geo/SIM3D1.MAX`); any other by those files' names, as an unknown release | Recognised and imported; its own program runs in the emulator and is played, its menus and driving, the radio not yet; a data viewer of its cities, models, pictures, fonts, SCURK's tiles, and its scenarios and cars |
+| [Streets of SimCity](games/streets/README.md) | `streets` | Maxis, 1997 | Windows | English 1.0 (`Streets.exe`, `geo/SIM3D1.MAX`); any other by those files' names, as an unknown release | Recognised and imported; its own program runs in the emulator and is played, its menus, driving and radio; a data viewer of its cities, models, pictures, fonts, SCURK's tiles, and its scenarios and cars |
 | SimCopter | | Maxis, 1996 | Windows | | Not yet recognised: after Streets of SimCity runs |
 
 Streets of SimCity's readme calls its 3D engine "a derivative of the
@@ -25,7 +25,7 @@ its application and window classes (`CSparkalApp`, `CSparkalWindow`).
 Streets of SimCity is recognised and imported from its CD, and its own
 program runs in the emulator and is played from the launcher: its
 menus, careers, garage, car lot, a city of SimCity 2000's, and driving,
-with its sound; the radio not yet. See
+with its sound and its radio. See
 [games/streets/](games/streets/README.md#where-it-stands).
 
 ## Using it

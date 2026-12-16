@@ -12,6 +12,12 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   name `cities\*.sc2` matches, as Reluva's emulator does. Settled by
   the dialog on Windows
   ([systems/playing.md](systems/playing.md#the-open-dialog)).
+- **The radio's pacing and settings:** a turn every 1.2 seconds, 4
+  seconds between items, the chances of each kind of item, its volume
+  and its settings, all from the program's code; in Reluva the game's
+  own code does it, so it can't differ, but the timings rest on the
+  emulator's clocks. Settled by timing the gaps in a recording on
+  Windows ([systems/radio.md](systems/radio.md#on-and-off)).
 
 ## Seen running, not traced in the code
 
