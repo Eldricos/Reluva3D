@@ -218,7 +218,11 @@ no copy of them.
   The grid's hot spot doesn't reach the top of its middle columns, as a
   hot spot's edges curve on the screen, so the first row's run there was
   filled from the second row up. In the window, the same drags made
-  with the mouse solved it too. The letters' board
+  with the mouse solved it too. Against recordings of the original:
+  the grid's clues the same, the bowls empty before the squares and
+  filled after, as in Reluva; level 1's safe, level 2's slider and
+  cabinet, level 3's sliding stones, riddles, chessboard and bowl, and
+  level 4's letters' board and mirror drawn the same. The letters' board
   (`phoenixvr.unit.letterboard`): the boxes and the sentence read from a
   `game.exe` made by the test, a letter put, taken out and the sentence
   made, the board emptied; and in level 4, played through, the sentence

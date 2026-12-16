@@ -70,7 +70,13 @@ found is reported, and the script goes on.
   it there, the hall's message shown after it. The unit tests
   (`phoenixvr.unit.movie`, `phoenixvr.unit.game`): the frames decoded by
   the clock, the end, the picture's place; the commands' folders, the
-  script waiting, a movie not there.
+  script waiting, a movie not there. Against recordings of the original
+  (another release): level 1's `safe.4xm`, its frames the same as
+  Reluva's (correlation 0.998) and played at 24 a second, 190 frames in
+  7.91 seconds, the safe shown as it ends; the logos at 25 a second. That
+  release's logos and credits are other movies: Wanadoo's and 4X
+  Technologies' logos where this one's end with The Adventure Company's,
+  and its credits in another font.
 
 ## Open questions
 

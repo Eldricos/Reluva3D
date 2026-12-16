@@ -167,8 +167,11 @@ the hot spot under the pointer, the game's own pointer drawn there
   85° at first (0x43a94e), only the keys change it (0x43eb88) and no
   script sets it (`Set_View_Clip` is the only view command they use);
   the viewport is the window's client, its width and height
-  (0x443cdb). Perhaps the recording's release isn't this one, or its
-  driver drew the view otherwise. Reluva keeps the code's 85°.
+  (0x443cdb). The recordings are of another release: its logos are
+  Wanadoo's and 4X Technologies', its credits another movie, where this
+  release's logos end with The Adventure Company's. So its `game.exe`
+  may start at another zoom *(guessed)*. Reluva keeps this release's
+  85°.
 
 - How fast the game stepped: once a frame, unlimited, so its look ran
   faster on a faster machine. Reluva steps 30 times a second, a guess

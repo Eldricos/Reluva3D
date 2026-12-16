@@ -147,7 +147,11 @@ button does. Not here yet:
   Elisabeth's letter shown. The unit tests (`phoenixvr.unit.game`): the
   menus' buttons clicked, the panels' warps there and back, a panel's
   warp opening the panel, `Call` and its depth, `Main_Menu`, a new game,
-  a script of the game's folder.
+  a script of the game's folder. Against recordings of the original:
+  the main menu, the general menu and the options laid out the same, to
+  the pixel, the pointer starting in the middle; the options without
+  their slider in Reluva (above); Elisabeth's letter, line for line. The
+  notebook isn't in the recordings.
 
 ## Open questions
 

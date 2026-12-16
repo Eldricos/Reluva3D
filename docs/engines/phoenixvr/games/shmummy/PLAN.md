@@ -49,8 +49,9 @@ Each phase ends with something that runs, is tested and is committed.
    [TESTING.md](TESTING.md#a-playthrough-by-hand)'s moves, and in the
    window from a new game to the credits by the same moves) and checked against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand) (in
-   progress: the hall, the safe, the inventory and each level's first
-   view compared; the panorama's zoom unexplained); the
+   progress: the screens, close-ups, menus, messages' times and movies'
+   rates compared, the recordings being of another release; the
+   panorama's zoom unexplained; the sounds still to do); the
    game-files test (done: [TESTING.md](TESTING.md#the-game-files-test)).
 9. **Other Phoenix VR games**, as copies are available to check.
 

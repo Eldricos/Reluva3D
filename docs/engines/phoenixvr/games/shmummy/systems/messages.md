@@ -100,7 +100,10 @@ taken as not given; no script gives them.
   and size; hidden, its time going on; `Display_Message` with its voice,
   the time, a line shown once, 0; a panel shown taking it away. Against
   recordings of the original: the hall's first message, its frame, font
-  and wrapping the same; a message gone when the general menu opens.
+  and wrapping the same; a message gone when the general menu opens;
+  in level 1, each message's frame up for the time its script gives
+  (3, 5 or 6 seconds, measured by its corner frame by frame), two in a
+  row kept up as one.
 
 ## Open questions
 
