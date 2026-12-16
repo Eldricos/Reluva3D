@@ -172,6 +172,7 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
     _look = Look{};
     _pointers = Pointers{};
     _sprites = Sprites{};
+    loadStartSprites();
     _sounds = Sounds(_mixer);
     _sounds.setFolder(_level);
     _looping.clear();
@@ -728,6 +729,7 @@ bool Game::display(int panel, bool on) {
         // While locked no panel is shown; taking one away still is (0x40c487).
         if (_inventory.locked() || !_panels.show(panel))
             return false;
+        _sprites.hideScreen();
         // A panel with a warp of its own goes to it, by the game's event 3 (0x4277b0).
         if (!Panels::warpOf(panel).empty())
             _pending = std::string(Panels::warpOf(panel));
@@ -736,6 +738,7 @@ bool Game::display(int panel, bool on) {
     const int was = _panels.current();
     if (!_panels.hide())
         return false;
+    _sprites.hideScreen();
     // And back, by its event 5.
     if (!Panels::warpOf(was).empty())
         _goBacks++;
@@ -976,6 +979,14 @@ int Game::random() {
     // rand() aren't counted here.
     _seed = _seed * 214013u + 2531011u;
     return int((_seed >> 16) & 0x7fff);
+}
+
+void Game::loadStartSprites() {
+    // The game's own, which the scripts show by name (0x4095d3, 0x40962c); its UserMsg ones have no
+    // files in the release. One missing is reported where a script shows it.
+    for (const auto &[name, file] : {std::pair{"GameFailed", "data/EN/Sprites/GameFailedTransp.tga"},
+                                     std::pair{"Loading", "data/EN/Sprites/Loading.tga"}})
+        _sprites.load(_game, name, file, std::nullopt, std::nullopt);
 }
 
 void Game::loadGauge() {

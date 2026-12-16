@@ -28,6 +28,13 @@ own too ([vr.md](../formats/vr.md)), played by `Play_Animbloc`. And
   arguments are an error.
 - **`Sprite_Load(name)`** (0x43dc00), with the name alone, lets the
   sprite go.
+- **The game's own** (0x4095d3, 0x40962c): at its start game.exe loads
+  `GameFailed` from `Sprites\GameFailedTransp.tga` and `Loading` from
+  `Sprites\Loading.tga`, in the language's folder (0x40ab80, so
+  `data\EN\`), and `UserMsg`, `UserMsg2` and `UserMsg3` from
+  `data\UserMsg*.tga`, which the release has no files for. The levels'
+  `LoadBack` shows `GameFailed` when Sherlock dies. Reluva loads the two
+  there are with each level's sprites.
 - **`Sprite_LoadV(name, file, ...)`** (0x434500) loads it as
   `Sprite_Load` does, then numbers the name: its place in a list of the
   names so loaded (0x48ee38, 0x48ee3c of them), added the first time,
@@ -51,6 +58,10 @@ own too ([vr.md](../formats/vr.md)), played by `Play_Animbloc`. And
   without a name empties the slot.
 - **Going to a warp** (0x438a30, 0x43d490) empties every warp slot and
   forgets which the pointer was over; the screen's stay.
+- **Showing a panel or taking it away** (`Display`, 0x40c4aa,
+  0x40c59c) empties screen slots 0 to 100, the gauge's (100) with them
+  until its next frame; the slots past 100 stay. Showing one already
+  shown, or any while the inventory is locked, doesn't.
 - **`Sh_Sprite_Cursor(sprite, frame, ...)`** has the pointer carry a
   sprite's frame ([pointers.md](pointers.md)); with nothing, none.
 

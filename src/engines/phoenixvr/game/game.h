@@ -254,6 +254,7 @@ private:
     void clickGriddlers(int mode, bool start);
     void drawGriddlers();
     int random();
+    void loadStartSprites();
     void loadGauge();
     void showGauge(const std::string &progress, float seconds, const std::string &warp);
     void stepTimers(float seconds);

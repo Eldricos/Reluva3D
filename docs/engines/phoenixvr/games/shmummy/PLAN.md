@@ -46,7 +46,9 @@ Each phase ends with something that runs, is tested and is committed.
    [puzzles.md](systems/puzzles.md#the-griddlers); level 4's letters' board,
    [puzzles.md](systems/puzzles.md#the-letters-board)), the five levels
    played through (all five played to the game's end without a window, by
-   [TESTING.md](TESTING.md#a-playthrough-by-hand)'s moves) and checked against recordings of the original, by the
+   [TESTING.md](TESTING.md#a-playthrough-by-hand)'s moves; in the window
+   the puzzles of levels 2 to 4 and the end, from saves, with the clock and
+   the griddlers still to do) and checked against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand); the
    game-files test.
 9. **Other Phoenix VR games**, as copies are available to check.

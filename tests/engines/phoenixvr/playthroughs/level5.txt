@@ -66,8 +66,6 @@ click 5  # I_SQUARES4
 click 1  # warpE5.vr -> warpE3.vr
 click 4  # I_CARPET2, not shown
 click 5  # the mechanism: MECH 1
-
-# Down the passage: the rope, put to the axe; the wooden box.
 click 0  # warpE3.vr -> warpE4.vr
 click 2  # warpE4.vr -> warpB4.vr
 click 0  # warpB4.vr -> warpB3.vr
@@ -198,6 +196,8 @@ click 5  # the lever in: MECH 2
 click 5  # the passage open: MECH 3
 hold I_LAMP2
 click 6  # I_LAMP3
+
+# Down the passage: the rope, put to the axe; the wooden box.
 click 0  # warpE3.vr -> warpE4.vr
 click 2  # warpE4.vr -> warpB4.vr
 click 0  # warpB4.vr -> warpB3.vr

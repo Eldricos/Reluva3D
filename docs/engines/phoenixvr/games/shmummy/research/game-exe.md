@@ -64,6 +64,8 @@ decoders).
 |---|---|
 | 0x407fb7.. | Makes the level's message list (+0x17c of the game object): `&` its separator (0x407fd9), `//` its comment mark (0x407fe6) |
 | 0x408344 | Loads `msgs.txt` into the lists at +0x1a4 and +0x17c, its path made by 0x40ab80 |
+| 0x40ab80 | A path in the language's folder: the base (0x48b9f4, or 0x476004 when none), the language's name from the table at 0x48b9b4 by 0x48c150, then the file, by the format at 0x47dbf0 |
+| 0x4095d3, 0x40962c | At the start, the game's own sprites by 0x40acd0: `GameFailed` (`Sprites\GameFailedTransp.tga`) and `Loading` (`Sprites\Loading.tga`), each by 0x40ab80; before them the `UserMsg` ones (`data\UserMsg*.tga`, 0x47d9e0), not in the release |
 | 0x40bd3e, 0x408d37, 0x408d56 | Name `items.txt`, `tips.txt`, `winmsgs.txt` |
 | 0x42df60 | Reads a list's file whole (fopen, fseek, ftell, malloc, fread), its size at +0x24, then 0x42e860 |
 | 0x42e860 | Splits it into lines (CR and the byte after it, or LF), a line at most 4,095 bytes in a stack buffer, unchecked; an empty line an empty entry (0x48b730); others split by strtok at the separator (+0x14, "" when none), parts starting with the comment mark (+0x20, +0x21) skipped |
@@ -212,7 +214,7 @@ decoders).
 | 0x421370 | `Name_Item(old, new)`: the item in the hand renamed |
 | 0x421ed0 | `Animate_Items`: `Play_Animbloc(animation, _, 1, 25)` for each item had, or used up with the last word |
 | 0x412240, 0x412280 | `Lock`, `Unlock`: +0x128 |
-| 0x412080, 0x40c430 | `Display(on[, panel[, 0, button, x, y]])`: a panel shown (the one before kept, +0x3a8, 0x40e600) or taken away (0x40e850); the screen sprites 0 to 100 cleared; none shown while locked (0x40c487); a button moved (0x4120fb) |
+| 0x412080, 0x40c430 | `Display(on[, panel[, 0, button, x, y]])`: a panel shown (the one before kept, +0x3a8, 0x40e600) or taken away (0x40e850); the screen sprites 0 to 100 cleared both ways (0x40c4aa, 0x40c59c), not when the panel's shown already (0x40c46d); none shown while locked (0x40c487); a button moved (0x4120fb) |
 | 0x40b5ea | Panel 2 shown at a level's load |
 | 0x41eb40, 0x40b778 | At a level's load, the items not kept (+0x8) taken out; `I_BANDAGE`, `I_RIBBON`, `I_CORR_CLOTH` kept (0x41f3ee); every hidden one let go (+0x188, +0x18c; 0x41ecf2) |
 | 0x427720 | Panel 10: plain, shown empty |
@@ -292,7 +294,7 @@ decoders).
 | 0x41c940 | `Gauge_Show(progress, seconds[, warp])`: shown (0x48c4c0), the variable (0x48c4c4), the warp (0x48c4d4), event 1000 (0x48c4e4), slot 100, 11 pictures, the seconds (0x48c4f0), 0 since shown (0x48c4f4), the time now (0x48c4f8), no callback (0x48c500); `gaugeappear` frames 0 to 0, then 10 |
 | 0x41c870 | Its pictures, `data\timer\timerdown\gauge%.2d.tga` (0x47dee4) as `gauge` and `data\timer\timerappear\CapsuleRotateCrop%.4d.tga` (0x47dea4) as `gaugeappear`, in screen slot 100 at (626, 160) |
 | 0x41cca0 | `Gauge_Hide`, its words not read: not shown |
-| 0x41c580 | The gauge each frame: its slot emptied if not shown, or while a panel but 1, 2 and 10 is (0x47ce18), the time then not counted; full, nothing; the times added to the seconds since shown until 3 (0x41c650); the variable moved, `gauge`'s frame 10 × it; the callback; full or 2, `Event(event, 2)` with no warp and the event −1 or over, else the warp |
+| 0x41c580 | The gauge each frame: its slot emptied if not shown, or while a panel but 1, 2 and 10 is (0x47ce18), the time then not counted (the clock's mark, 0x48c4f8, set to now); full, nothing; the time since the mark by the renderer's clock (vtable +0x14 now, +0x18 a difference in seconds, 0x41c64d), the mark set again only here, where the gauge is started (0x41ca31; 0x41f958 and 0x41fdd8, which set the torches' callback too) and at a load (0x40f466); the times added to the seconds since shown until 3 (0x41c650); the variable moved, `gauge`'s frame 10 × it; the callback; full or 2, `Event(event, 2)` with no warp and the event −1 or over, else the warp |
 | 0x41d050 | `Timer_Start(variable, seconds, target, endEvent, frameEvent)`: 0x20 bytes at 0x48c51c (count 0x48c518); the seconds below 0 if the variable is over the target |
 | 0x41d1e0 | `Timer_Stop(variable)`: the last one of the name taken out |
 | 0x41ccf0 | The timers each frame, by their own clock (0x48c510): those at the target ended; each moved, one past put at it and ended with its frame event first; each left's frame event |

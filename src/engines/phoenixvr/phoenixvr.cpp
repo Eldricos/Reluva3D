@@ -6,6 +6,7 @@
 // the game from its logos.
 
 #include "audio/mixer.h"
+#include "common/developer.h"
 #include "common/log.h"
 #include "engines/engine.h"
 #include "engines/phoenixvr/detection.h"
@@ -13,6 +14,7 @@
 #include "engines/phoenixvr/game/movie.h"
 
 #include <cmath>
+#include <cstdlib>
 
 namespace reluva::phoenixvr {
 
@@ -21,6 +23,9 @@ namespace {
 // The game steps as fast as it draws (0x43a9b5), and its turning speeds are
 // a step's; 30 steps a second is what it was made to look right at *(guessed)*.
 constexpr uint64_t kStepMs = 33;
+
+// A developer setting, not the game's: the scripts' reports on the console at 1 and over.
+constexpr const char *kDebugLevel = "debug_level";
 
 // A key's Windows key code (VK_), as the game keeps its keys by, or -1 for one it has no use for.
 int windowsKey(uint32_t k) {
@@ -97,7 +102,12 @@ public:
             [this, &mixer, heard](const std::filesystem::path &file) { playMovie(file, heard ? &mixer : nullptr); });
         _game.setSaveFolder(_target.savePath);
         _sys.setRelativeMouse(true);
+        if (kDeveloperKeys) {
+            const auto level = _target.settings.find(kDebugLevel);
+            log::setDebugLevel(level == _target.settings.end() ? 0 : std::atoi(level->second.c_str()));
+        }
         const Error err = playGame();
+        log::setDebugLevel(0);
         _sys.setRelativeMouse(false);
         _game.setMoviePlayer({});
         _game.setMixer(nullptr);
@@ -148,6 +158,7 @@ private:
         Surface screen;
         screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
         uint64_t next = _sys.getMillis();
+        uint64_t last = next;
         bool clicked = false;
         bool left = false;
         bool right = false;
@@ -188,7 +199,10 @@ private:
             const uint64_t now = _sys.getMillis();
             if (now >= next) {
                 _game.setButtons(left || pressedLeft, right || pressedRight);
-                _game.step(clicked);
+                // The gauge goes by the clock, not by the steps (0x41c64d), so a slow machine doesn't slow it;
+                // a movie the step played counts too, as nothing sets the clock's mark again after one.
+                _game.step(clicked, float(now - last) / 1000);
+                last = now;
                 pressedLeft = false;
                 pressedRight = false;
                 clicked = false;
@@ -256,6 +270,16 @@ public:
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return phoenixvr::planImport(id(), source);
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        if (!kDeveloperKeys)
+            return {};
+        return {{kDebugLevel,
+                 "Developer: console output",
+                 "What the scripts report, on the console, as the game runs",
+                 true,
+                 {{"0", "None"}, {"1", "The scripts' reports"}}}};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

@@ -87,6 +87,9 @@ public:
     /** Empties every warp slot, as going to a warp does (0x43d490). */
     void hideWarp();
 
+    /** Empties screen slots 0 to 100, as showing or taking away a panel does (0x40c4aa, 0x40c59c). */
+    void hideScreen();
+
     /** A slot, or nullptr if there's no such slot. */
     const Shown *slot(bool inWarp, int slot) const;
 

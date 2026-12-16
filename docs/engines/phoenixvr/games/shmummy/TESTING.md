@@ -58,8 +58,9 @@ Not yet.
 ### What the automated checks don't cover
 
 What a player sees and hears in a level beyond the pictures checked by
-hand below; the movies and sounds as they play in a level; the five
-levels played through in the window.
+hand below; the movies and sounds as they play in a level; every level
+played through in the window from its start (it was played from saves,
+below), and level 4's clock and level 5's griddlers in the window.
 
 ## A playthrough by hand
 
@@ -73,12 +74,22 @@ to put one to another there, `screen <x> <y> [click]`, `point <yaw> <pitch> [cli
 `sprite <slot> [click]` on a warp sprite, `key <key>` (a letter or a
 Windows key code), `wait <seconds>`, `spots`, `items`,
 `var <name> [value]`, `goto <warp>`, `shot <file.png>`, `save <n>` and
-`load <n>`. After
+`load <n>`. `save` saves as a player does, through the frame's notebook
+button and the general menu, so the save keeps the warp to go back to.
+To work out where to point in the window: `face <n>` turns the view to
+the middle of spot *n*, `where <n>` says whether the screen's middle is
+in it (or where the view is), `pointer` gives the pointer's place on the
+screen, and after `trace` each click of the level's moves says where it
+was and the view's angles. After
 each move it says what changed: the warp, the panel, the message, the
 hand, the items, and what the scripts reported. The movies are passed
 over. When the level ends, it says what is kept for the next; given more
 lists of moves, it goes on with the next level, one list each. When the
 game ends (`Exit_Game`), it says so.
+
+In the window, the developer setting **Developer: console output**
+(`debug_level`, built in with developer keys) set to 1 has the scripts'
+reports on the console as the game runs.
 
 [`tests/engines/phoenixvr/playthroughs/level1.txt`](../../../../../tests/engines/phoenixvr/playthroughs/level1.txt)
 plays level 1 from the hall to the study's fire: the safe's dates, the
@@ -154,6 +165,7 @@ sounds, against recordings of the original.
 | December 2026 | English, Windows CD | Linux | Level 1's intro: played at the hall's first visit, to its end into the hall; skipped with the space bar, the hall's message after it |
 | December 2026 | English, Windows CD | Linux | The logos, the main menu's six buttons, a new game to the hall; the frame's notebook button opening the general menu, the notebook's entry in black on its paper, the options' box ticked and unticked, Elisabeth's letter with its arrows |
 | December 2026 | English, Windows CD | Linux | A game saved in level 1's hall: the save menu's six frames, the slot's picture the hall in its hole with the level and the time; in a new run, the main menu's load menu listing it, the game loaded into the hall as it was, without the intro, the notebook's note kept |
+| December 2026 | English, Windows CD | Linux | In the window under Xvfb, with the mouse and keys sent as a player's, from saves the `play` tool made: level 2's slider put right by 50 clicks and the cabinet opened on its key; level 3's torch made and lit in the inventory, the gauge's capsule shown, the view turned by the edges to the wall that opened into the laboratory; level 4's letters' board spelt in full, the gauge draining; the gauge run out in real time to `LoadBack`, its "Sherlock has failed" sign alone on the screen, a click on it back to the main menu; level 5 from G2 with the bomb lit, turned and through the door in its 15 seconds, the end's movies and the credits played, and the window closed by `Exit_Game` |
 | December 2026 | English, Windows CD | Linux | The whole game played through without a window (`play` with `playthroughs/level1.txt` to `level5.txt`): level 5's griddlers solved, its machine fed, the game ended by `Exit_Game` after the end's movies |
 | December 2026 | English, Windows CD | Linux | Level 4 played through without a window after levels 1 to 3 (`play` with `playthroughs/level1.txt` to `level4.txt`): every puzzle done, the letters' board spelt to `LETTER_VICTORY`, the clock solved, the level ended with the bandage, the ribbon and the cloth |
 | December 2026 | English, Windows CD | Linux | Level 3 played through without a window after levels 1 and 2 (`play` with `playthroughs/level1.txt` to `level3.txt`): every puzzle done, the torch lit and put out by the oil lamp, the level ended with the bandage and the ribbon |

@@ -92,6 +92,7 @@ const char *const kSprites = "[var]:V\r\n"
                              "\tSprite_Warp(0, dot, 0, 90, 0, 0, 0, 15)\r\n"
                              "\tSprite_ScreenV(3, V, 100, 100)\r\n"
                              "\tSprite_Screen(4, nothing, 1, 1)\r\n"
+                             "\tSprite_Screen(110, GameFailed, 1, 1)\r\n"
                              "\tEvent(5)\r\n"
                              "\tEvent(5, _IN_EVENT)\r\n"
                              "[test]:5\r\n"
@@ -115,9 +116,12 @@ void testSprites(const std::filesystem::path &tmp) {
     write(game / "level1" / "script.lst", kSprites, std::strlen(kSprites));
     const std::vector<uint8_t> dot = targa();
     write(game / "level1" / "dot.tga", dot.data(), dot.size());
+    // One of the game's own sprites, which any level can show.
+    write(game / "data" / "EN" / "Sprites" / "GameFailedTransp.tga", dot.data(), dot.size());
     Game g;
     CHECK(!g.start(game, "level1"));
     CHECK(g.interpreter().variable("V") == 0.0f && g.interpreter().variable("EV") == 11.0f);
+    CHECK(g.sprites().slot(false, 110)->sprite >= 0);
     const Shown *warp = g.sprites().slot(true, 0);
     CHECK(warp && warp->sprite >= 0 && std::abs(warp->y - 1.5707964f) < 1e-5f);
     CHECK(g.sprites().slot(false, 3)->sprite >= 0 && g.sprites().slot(false, 4)->sprite == -1);
@@ -129,6 +133,9 @@ void testSprites(const std::filesystem::path &tmp) {
     for (const std::string &r : g.takeReports())
         reported = reported || r.find("no sprite 'nothing'") != std::string::npos;
     CHECK(reported);
+    // A panel shown empties the screen's slots up to 100.
+    CHECK(g.display(Panels::kMainMenu, true));
+    CHECK(g.sprites().slot(false, 3)->sprite == -1 && g.sprites().slot(false, 110)->sprite >= 0);
 }
 
 const char *const kMessages = "[warp]:m.vr\r\n"

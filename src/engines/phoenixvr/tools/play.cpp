@@ -36,6 +36,8 @@ struct Seen {
     std::string message;
     std::string held;
     std::vector<std::string> items;
+    // With `trace`, each click's screen point and the view, so the moves can be made again by hand.
+    bool tracing = false;
 };
 
 std::vector<std::string> itemNames(const Game &g) {
@@ -76,6 +78,11 @@ void run(Game &g, Seen &seen, float seconds) {
 }
 
 void click(Game &g, Seen &seen) {
+    if (seen.tracing)
+        std::printf("  click at %.0f %.0f, the view at yaw %.1f, pitch %.1f\n",
+                    double((g.look().pointerX() + 1) * Game::kWidth / 2),
+                    double((g.look().pointerY() + 1) * Game::kHeight / 2), double(g.look().view().yaw / kDegree),
+                    double(g.look().view().pitch / kDegree));
     g.setButtons(true, false);
     g.step(true);
     g.setButtons(false, false);
@@ -151,6 +158,51 @@ bool clickCell(Game &g, Seen &seen, const std::string &name) {
 // Takes an item in the hand as a player does: the inventory opened by its button, wherever the panel
 // has it, the item's cell clicked, and the inventory closed by its own. With `onto`, the item in the
 // hand is then put to that one, in the inventory, as the torches are made.
+// Prints the middle of the screen's points in hot spot n, as the view stands: where a click on it goes.
+void where(const Game &g, size_t n) {
+    double sumX = 0;
+    double sumY = 0;
+    int count = 0;
+    for (int y = 0; y < Game::kHeight; y += 2)
+        for (int x = 0; x < Game::kWidth; x += 2) {
+            float yaw = 0;
+            float pitch = 0;
+            viewDirection(g.look().view(), Game::kWidth, Game::kHeight, float(x), float(y), yaw, pitch);
+            if (g.spots()[n].contains(yaw, pitch)) {
+                sumX += x;
+                sumY += y;
+                count++;
+            }
+        }
+    if (count)
+        std::printf("  %zu: at (%.0f, %.0f)\n", n, sumX / count, sumY / count);
+    else
+        std::printf("  %zu: not on the screen, the view at yaw %.0f, pitch %.0f\n", n,
+                    double(g.look().view().yaw / kDegree), double(g.look().view().pitch / kDegree));
+}
+
+// Clicks the frame's notebook button: the general menu, the warp and the screen kept for a save.
+bool openMenu(Game &g, Seen &seen) {
+    const Button *button = g.panels().findButton("notebook");
+    if (!button)
+        return false;
+    pointAtScreen(g, float(button->x), float(button->y));
+    click(g, seen);
+    return g.panels().current() == Panels::kGeneralMenu;
+}
+
+// Clicks a panel's hot spot 0, its way out.
+void closePanel(Game &g, Seen &seen) {
+    if (g.spots().empty())
+        return;
+    float yaw = 0;
+    float pitch = 0;
+    spotMiddle(g.spots()[0], yaw, pitch);
+    g.pointAt(yaw, pitch);
+    g.step(false);
+    click(g, seen);
+}
+
 bool hold(Game &g, Seen &seen, const std::string &name, const std::string &onto = {}) {
     const Item *item = g.inventory().find(name);
     if (!item || item->cell < 0)
@@ -174,12 +226,7 @@ bool hold(Game &g, Seen &seen, const std::string &name, const std::string &onto 
         return false;
     if (g.spots().empty())
         return false;
-    float yaw = 0;
-    float pitch = 0;
-    spotMiddle(g.spots()[0], yaw, pitch);
-    g.pointAt(yaw, pitch);
-    g.step(false);
-    click(g, seen);
+    closePanel(g, seen);
     return true;
 }
 
@@ -260,6 +307,25 @@ bool move(Game &g, Seen &seen, const std::string &line) {
         if (!(in >> x0 >> y0 >> x1 >> y1))
             return false;
         drag(g, seen, x0, y0, x1, y1);
+    } else if (verb == "face") {
+        size_t n = 0;
+        if (!(in >> n) || n >= g.spots().size())
+            return false;
+        float yaw = 0;
+        float pitch = 0;
+        spotMiddle(g.spots()[n], yaw, pitch);
+        g.pointAt(yaw, pitch);
+        run(g, seen, 0.5f);
+    } else if (verb == "trace") {
+        seen.tracing = true;
+    } else if (verb == "pointer") {
+        std::printf("  the pointer at (%.0f, %.0f)\n", double((g.look().pointerX() + 1) * Game::kWidth / 2),
+                    double((g.look().pointerY() + 1) * Game::kHeight / 2));
+    } else if (verb == "where") {
+        size_t n = 0;
+        if (!(in >> n) || n >= g.spots().size())
+            return false;
+        where(g, n);
     } else if (verb == "wait") {
         float seconds = 0;
         if (!(in >> seconds))
@@ -326,7 +392,12 @@ bool move(Game &g, Seen &seen, const std::string &line) {
         int n = 0;
         if (!(in >> n))
             return false;
+        // A save is made from the general menu, the warp it was opened from kept, so it's opened first.
+        if (verb == "save" && !openMenu(g, seen))
+            std::printf("  ! couldn't open the general menu\n");
         const Error err = verb == "save" ? g.save(n) : g.load(n);
+        if (verb == "save")
+            closePanel(g, seen);
         if (err)
             std::printf("  ! %s\n", err.message.c_str());
         run(g, seen, 0.5f);
@@ -405,7 +476,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play", "<game folder> <level> [moves file...]",
          "play a level without a window, and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
-         "screen <x> <y> [click], drag <x0> <y0> <x1> <y1>, wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
+         "screen <x> <y> [click], face <n>, where <n>, pointer, trace, drag <x0> <y0> <x1> <y1>, wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
          "<n>), saying what each changed",
          cmdPlay},
     });

@@ -49,7 +49,9 @@ Each frame (0x41c580):
    (10), the time isn't counted, and its slot is emptied: the menus and
    the inventory stop it.
 3. With the variable at 1, nothing more.
-4. The time since it last moved is added to the seconds since shown;
+4. The time since it last moved, by the renderer's clock (its now, +0x14,
+   less the time it kept at 0x48c4f8, made seconds by
+   +0x18), is added to the seconds since shown;
    below 3, nothing more, and it hasn't moved. So the times added grow
    each frame, and it moves first some tenths of a second after it's
    shown, not 3 seconds; the seconds since shown are then ahead of the
@@ -128,7 +130,15 @@ moves its variable a frame at a time, the seconds since shown counted
 as the original counts them; `Timers` keeps the timers and runs their
 events through the game. `src/engines/phoenixvr/game/game.cpp` has the
 commands, shows the pictures, runs both after the hot spots each step,
-then the listeners, and saves and loads the gauge. With no panel shown at all the gauge goes
+then the listeners, and saves and loads the gauge. In the window each
+step is given the time since the one before, by the clock, as the
+original's gauge goes by its clock, not by its frames: a slow machine
+draws fewer frames, not a slower gauge, and the time a movie played in a
+step counts too, as only the gauge's starts and a load mark the clock
+again (0x41ca31, 0x41f958, 0x41fdd8, 0x40f466). The sprites' frames, the messages and the
+timers go by the same time there *(guessed)*. Without a window
+(`reluva-tool phoenixvr play`) each step is a thirtieth of a second, so
+the playthroughs come out the same each time. With no panel shown at all the gauge goes
 on *(guessed)*: in a level the frame is always there. The torches'
 callback is in `src/engines/phoenixvr/game/items.cpp`.
 
@@ -145,7 +155,8 @@ callback is in `src/engines/phoenixvr/game/items.cpp`.
   listeners, one a frame in order, one stopped never run. In
   Reluva: a save of level 1's hall given a gauge of 20 seconds by hand,
   loaded from the main menu: the capsule on the right edge, emptying as
-  the seconds went. Not yet seen in levels 3 to 5.
+  the seconds went. In the window: level 4's gauge run out in real time
+  to `LoadBack`, and level 5's bomb of 15 seconds beaten by the door.
 
 ## Open questions
 

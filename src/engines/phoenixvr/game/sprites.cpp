@@ -129,6 +129,11 @@ void Sprites::hideWarp() {
     _warp.fill({});
 }
 
+void Sprites::hideScreen() {
+    // The slots past 100 are kept.
+    std::fill_n(_screen.begin(), 101, Shown{});
+}
+
 const Shown *Sprites::slot(bool inWarp, int slot) const {
     if (slot < 0 || slot >= kSlots)
         return nullptr;

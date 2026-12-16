@@ -139,9 +139,10 @@ spots. A new game's inventory starts empty; a level's end keeps only the
 bandage, the ribbon and the cloth (0x41eb40), and lets every item not
 shown go (0x41ecf2), so level 1's used-up `I_WOOD` can be had again in
 level 4. Panel 10, the plain one, is shown empty (0x427720). A saved
-game keeps the items ([save.md](../formats/save.md)). Not here yet:
+game keeps the items ([save.md](../formats/save.md)). Showing a panel
+or taking it away empties the screen's sprites ([sprites.md](sprites.md)).
+Not here yet:
 
-- the screen sprites taken away when a panel is shown;
 - clicks are taken when the button is pressed, not let go.
 
 ## Sources and checks
