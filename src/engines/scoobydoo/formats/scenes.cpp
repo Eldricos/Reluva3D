@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// A scene's pictures, read from its records in the scripts, as a still
+// (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Drawing a scene).
+
+#include "engines/scoobydoo/formats/scenes.h"
+
+#include <algorithm>
+#include <cstddef>
+
+namespace reluva::scoobydoo {
+
+namespace {
+
+// A CommonInteractionScene's records: a kind, then a number or an entry.
+enum SceneRecord : uint16_t {
+    kBackground = 0,
+    kCharacters = 3,
+    kClickables = 8,
+    kPictureObjects = 10,
+};
+// An Avatar's record naming its animation.
+constexpr uint16_t kAvatarAnimation = 1;
+
+uint16_t le16(const std::vector<uint8_t> &d, size_t at) {
+    return uint16_t(d[at] | d[at + 1] << 8);
+}
+uint32_t le32(const std::vector<uint8_t> &d, size_t at) {
+    return uint32_t(le16(d, at)) | uint32_t(le16(d, at + 2)) << 16;
+}
+
+// Entry `index`'s records, if it's of class `className`.
+Error records(const ScriptFile &scripts, size_t index, const char *className, std::vector<uint8_t> &bytes,
+              size_t &recordSize) {
+    if (index >= scripts.entries().size())
+        return Error::fail("No entry " + std::to_string(index));
+    const ScriptClass &c = scripts.classOf(index);
+    if (c.name != className)
+        return Error::fail(scripts.entries()[index].name + " is a " + c.name + ", not a " + className);
+    if (Error e = scripts.read(index, bytes))
+        return e;
+    recordSize = c.recordSize;
+    bytes.resize(size_t(scripts.entries()[index].records) * recordSize);
+    return {};
+}
+
+Error animationPieces(const ScriptFile &scripts, int index, uint16_t mark, int x, int y, uint16_t depth,
+                      const std::string &from, std::vector<ScenePiece> &out) {
+    ScriptAnimation animation;
+    if (Error e = scripts.readAnimation(size_t(index), animation))
+        return e;
+    std::vector<ScenePiece> layers;
+    if (Error e = animationStill(animation, mark, layers))
+        return e;
+    for (ScenePiece &p : layers) {
+        p.x += x;
+        p.y += y;
+        p.depth = depth;
+        p.from = from;
+        out.push_back(p);
+    }
+    return {};
+}
+
+// A character's animation, or -1 if they have none.
+Error characterAnimation(const ScriptFile &scripts, int avatar, int &animation) {
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(avatar), "Avatar", bytes, size))
+        return e;
+    animation = -1;
+    for (size_t at = 0; at + size <= bytes.size(); at += size)
+        if (le16(bytes, at) == kAvatarAnimation)
+            animation = scripts.entryNamed(le32(bytes, at + 2));
+    return {};
+}
+
+} // namespace
+
+Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vector<ScenePiece> &out) {
+    out.clear();
+    size_t first = 0;
+    if (mark != 0) {
+        while (first < animation.frames.size() && animation.frames[first].mark != mark)
+            ++first;
+        if (first == animation.frames.size())
+            return Error::fail(animation.name + " has no part " + std::to_string(mark));
+    }
+    struct Layer {
+        bool shown = false;
+        ScenePiece piece;
+    };
+    std::vector<Layer> layers(animation.layers);
+    for (size_t f = first; f < animation.frames.size(); ++f) {
+        const AnimationFrame &frame = animation.frames[f];
+        if (f > first && frame.mark != 0)
+            break;
+        for (const AnimationLayerChange &c : frame.layers) {
+            Layer &l = layers[c.layer];
+            l.shown = c.shown;
+            l.piece.x = c.x;
+            l.piece.y = c.y;
+            if (c.newPicture)
+                l.piece.picture = c.picture;
+        }
+        // A part may move on from its first picture at once, and end
+        // emptied: its first frame that shows anything is the still.
+        if (std::any_of(layers.begin(), layers.end(), [](const Layer &l) { return l.shown; }))
+            break;
+    }
+    for (const Layer &l : layers)
+        if (l.shown)
+            out.push_back(l.piece);
+    return {};
+}
+
+Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out) {
+    out = {};
+    // A GenericScene, or the camp's GameCenterScene, names its
+    // CommonInteractionScene first.
+    if (index < scripts.entries().size() && scripts.classOf(index).name != "CommonInteractionScene") {
+        std::vector<uint8_t> bytes;
+        if (Error e = scripts.read(index, bytes))
+            return e;
+        const int common = bytes.size() >= 4 ? scripts.entryNamed(le32(bytes, 0)) : -1;
+        if (common < 0 || scripts.classOf(size_t(common)).name != "CommonInteractionScene")
+            return Error::fail(scripts.entries()[index].name + " is a " + scripts.classOf(index).name +
+                               ", which names no CommonInteractionScene first");
+        index = size_t(common);
+    }
+    std::vector<uint8_t> scene;
+    size_t sceneSize = 0;
+    if (Error e = records(scripts, index, "CommonInteractionScene", scene, sceneSize))
+        return e;
+
+    bool hasBackground = false;
+    for (size_t at = 0; at + sceneSize <= scene.size(); at += sceneSize) {
+        const uint16_t kind = le16(scene, at);
+        if (kind == kBackground) {
+            out.background = {le16(scene, at + 2), le16(scene, at + 4)};
+            hasBackground = true;
+            continue;
+        }
+        if (kind != kCharacters && kind != kClickables && kind != kPictureObjects)
+            continue;
+        const int list = scripts.entryNamed(le32(scene, at + 2));
+        if (list < 0)
+            continue;
+        const std::string &listName = scripts.entries()[size_t(list)].name;
+        std::vector<uint8_t> bytes;
+        size_t size = 0;
+        if (kind == kPictureObjects) {
+            // Its number, picture, depth, point, a second picture and a cursor.
+            if (Error e = records(scripts, size_t(list), "PictureObject", bytes, size))
+                return e;
+            for (size_t r = 0; r + size <= bytes.size(); r += size)
+                out.pieces.push_back({{le16(bytes, r + 4), le16(bytes, r + 6)},
+                                      int16_t(le16(bytes, r + 10)),
+                                      int16_t(le16(bytes, r + 12)),
+                                      le16(bytes, r + 8),
+                                      listName + " " + std::to_string(le32(bytes, r))});
+        } else if (kind == kClickables) {
+            // Its number, its depth, a number not known, and its animation.
+            if (Error e = records(scripts, size_t(list), "Clickable", bytes, size))
+                return e;
+            for (size_t r = 0; r + size <= bytes.size(); r += size) {
+                const int animation = scripts.entryNamed(le32(bytes, r + 8));
+                if (animation < 0)
+                    continue;
+                if (Error e = animationPieces(scripts, animation, 0, 0, 0, le16(bytes, r + 4),
+                                              scripts.entries()[size_t(animation)].name, out.pieces))
+                    return e;
+            }
+        } else {
+            // The character, their point and depth, and their dialog.
+            if (Error e = records(scripts, size_t(list), "AvatarInstance", bytes, size))
+                return e;
+            for (size_t r = 0; r + size <= bytes.size(); r += size) {
+                const int avatar = scripts.entryNamed(le32(bytes, r));
+                if (avatar < 0)
+                    continue;
+                int animation = -1;
+                if (Error e = characterAnimation(scripts, avatar, animation))
+                    return e;
+                if (animation < 0)
+                    continue;
+                if (Error e = animationPieces(scripts, animation, kStandingMark, int16_t(le16(bytes, r + 4)),
+                                              int16_t(le16(bytes, r + 6)), le16(bytes, r + 8),
+                                              scripts.entries()[size_t(avatar)].name, out.pieces))
+                    return e;
+            }
+        }
+    }
+    if (!hasBackground)
+        return Error::fail(scripts.entries()[index].name + " names no background");
+    std::stable_sort(out.pieces.begin(), out.pieces.end(),
+                     [](const ScenePiece &a, const ScenePiece &b) { return a.depth < b.depth; });
+    return {};
+}
+
+} // namespace reluva::scoobydoo

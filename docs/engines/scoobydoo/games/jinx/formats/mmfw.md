@@ -1,6 +1,6 @@
 # Scooby-Doo! Jinx at the Sphinx: MMFW resource files (`.MMP`, `.MMA`, `.MMF`, `.MMS`)
 
-> **Status:** partial · **Code:** `src/engines/scoobydoo/formats/mmfw.cpp`, `src/engines/scoobydoo/formats/scripts.cpp` · **Checked on:** the GSP CD's eight resource files, each read to its end and its checksum matched (December 2026) · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/scoobydoo/formats/mmfw.cpp`, `src/engines/scoobydoo/formats/pictures.cpp`, `src/engines/scoobydoo/formats/scripts.cpp` · **Checked on:** the GSP CD's eight resource files, each read to its end and its checksum matched, every picture drawn (December 2026) · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -64,19 +64,59 @@ field after the other.
 | Size | Field |
 |---|---|
 | 2 | 12, or the program refuses the file |
-| *n* | A byte: 41 in 1,500 of `HD.MMP`'s entries, 0 in 112, 47 in 1 |
-| *n* | A byte: 25 in 1,494 of `HD.MMP`'s, 8 in 110 |
-| 4 × *n* | The picture's size: its height, then its width (read at `0x42aec0`) *(inferred)* |
-| 4 × *n* | 0 in the 112 entries whose first byte is 0; otherwise a few thousand |
-| *n* | A byte: 1, or 0 in the same 112 entries |
+| *n* | A byte, its meaning not known: 41 in 1,500 of `HD.MMP`'s entries, 0 in 112 and 47 in 1; 1 in 920 of `Mummy.MMP`'s, 32 in 850, 9 in 193, 3 in 74, and 7, 0, 40, 15 or 44 in the other 54 |
+| *n* | The picture's flags: 1, a palette; 16, runs ([The pictures' pixels](#the-pictures-pixels)). 4 and 8 are set in many; Reluva leaves them aside, and every picture still draws |
+| 4 × *n* | The picture's size: its height, then its width, 2 bytes each (read at `0x42aec0`) |
+| 4 × *n* | Its size unpacked, or 0 if it's stored unpacked: 1,501 of `HD.MMP`'s are packed, and 209 of `Mummy.MMP`'s |
+| *n* | A byte: 1 in a picture with a palette, else 0 |
 | 2 | How many palettes follow: 0 in both files |
 | 1024 × that | Palettes, each read at `0x428710` *(inferred)* |
 
-A picture whose first byte is 0 holds its pixels plainly, 4 bytes each:
-`ToolbarSSsnack_0001.PICT`, 32 by 32, is 4,096 bytes of
-`ff 00 00 00`-like values *(inferred)*. The others are compressed (the
-program's `DecompressFromBufferedInput` in `UUEPAC`), in a form not yet
-worked out.
+### The pictures' pixels
+
+A packed picture is unpacked first, by the code at `0x42b560`: a stream
+of literal bytes and copies of what has already come out, which ends
+with a copy from no distance. What a code byte means depends on what came
+before it:
+
+| Code | When | What it does |
+|---|---|---|
+| 18 to 255 | The stream's first byte | Copies its value less 17 literal bytes |
+| 0 to 15 | After a copy's trailing literals were none | Copies that many literals, plus 3; 0 is a longer run: 15, plus 255 for each 0 byte after it, plus the first byte that isn't |
+| 0 to 15 | Just after a literal run | Copies 3 bytes from 2,049 back or more: by its bits 2 to 3 and the next byte's 8 |
+| 0 to 15 | After a copy | Copies 2 bytes from up to 1,024 back: the same bits |
+| 16 to 31 | Any time | Copies a length in its low 3 bits (0, longer, as above, from 7) plus 2, from 16,384 back or more by its bit 3 and the next two bytes' 14 bits; no distance at all ends the stream |
+| 32 to 63 | Any time | Copies a length in its low 5 bits (0, longer, from 31) plus 2, from up to 16,384 back, by the next two bytes' 14 bits |
+| 64 to 255 | Any time | Copies its bits 5 to 7 plus 1, from up to 2,048 back, by its bits 2 to 4 and the next byte's 8 |
+
+After a copy, the low 2 bits of its last byte but one (the code
+itself, or the first of its two distance bytes) are how many literal
+bytes follow it, 0 to 3. The table's unpacked size is
+the size this comes to, for every packed picture *(confirmed)*.
+
+The pixels, packed or not, are then:
+
+- **With a palette** (flag 1): 256 colours of 4 bytes first, and then
+  each pixel is a byte, a colour's number. Without one, each pixel is its
+  4 bytes.
+- **A colour** is 4 bytes: how see-through it is, 0 opaque and 255 not
+  there at all, then red, green and blue. The see-through ones soften
+  the edges of the gang's outlines and shadows *(inferred)*.
+- **With runs** (flag 16): 2*h*+1 two-byte offsets, from where they
+  start: each row's runs, then each row's pixels, the runs' end being the
+  pixels' start. A row's runs are bytes, pixels skipped and drawn by
+  turns, starting with a skip and coming to the picture's width; the
+  pixels drawn are taken in order. Pixels of 4 bytes start on a multiple
+  of 4, so the last row's runs may end in a byte or more of padding,
+  which is past the row's width.
+- **Without runs**, each row is its pixels, padded to a multiple of 4
+  bytes.
+
+The gang, the things over a background and the toolbar mostly have
+runs. Of the 47 backgrounds (`BKGD_`), 37 are whole rows of 4-byte
+pixels stored unpacked, and 10 have a palette. All 3,704 pictures in the two files read this way, each row
+coming to the picture's width and each row's pixels to its end
+*(confirmed)*.
 
 ### The films' table
 
@@ -147,8 +187,11 @@ records' classes give no names to their fields. What was found by
 reading them:
 
 - **A reference to another entry** is a 32-bit number, minus the
-  entry's number: `0xfffffbb0` is entry 1104. −1 also stands for none,
-  where a record has no entry to name *(inferred)*. A few are 16 bits,
+  entry's number: `0xfffffbb0` is entry 1104. −1 is entry 1,
+  `Daphne_A`: `daphneAAvatar` names her animation so, and the game draws
+  her at the dig site with it *(confirmed)*. As −1 also fills many fields
+  that aren't references, a field not known to be one isn't taken to
+  name entry 1. A few are 16 bits,
   minus the number in 16 bits: the boat puzzle's piles of fish and
   barrels name the gang's animations so, `0xfffb` for `Scooby_A`
   *(inferred)*.
@@ -178,8 +221,7 @@ it only when asked to (a flag at `0x42f` in the file's object).
 - `src/engines/scoobydoo/formats/mmfw.cpp` (`ResourceFile`) reads the
   header, the offsets, and the names and times, checks the offsets
   against the file's size, and reads an entry, the kind's own table or
-  the checksum when asked. The kinds' own tables and the entries' data
-  aren't read yet.
+  the checksum when asked.
 - `reluva-tool scoobydoo mmfw-list <file>` lists the header and the
   entries, `reluva-tool scoobydoo mmfw-extract <file> <folder>` writes
   the entries out as files, and `reluva-tool scoobydoo mmfw-check
@@ -190,23 +232,38 @@ it only when asked to (a flag at `0x42f` in the file's object).
   mms-classes <file>` lists the classes, `reluva-tool scoobydoo mms-dump
   <file> [entry...]` the entries and their records, and `reluva-tool
   scoobydoo mms-animation <file> <entry>...` animations as frames.
+- `src/engines/scoobydoo/formats/pictures.cpp` (`PictureFile`) reads the
+  pictures' table, unpacks a picture and draws it as RGBA.
+  `reluva-tool scoobydoo mmp-picture <file> <entry> <file.png>` writes
+  one out, and `reluva-tool scoobydoo mmp-check <file>...` draws every
+  picture and says which, if any, it couldn't.
+- The sounds' and films' tables and data aren't read yet.
 
 ## Sources and checks
 
 - **Where the facts come from:** `Scooby.exe`'s readers, at the
   addresses given, read with `reluva-tool pe-disasm`; the eight files
   compared with each other.
+- **The pictures' unpacking** was found by running the program in the
+  interpreter: the reads of a picture's bytes from `HD.MMP`, and the
+  code run just after, led to `0x42b560`. What it does was read from
+  its instructions, and written out in our own words above.
 - **The scripts' tables and records** past the classes' sizes: read off
   `Mummy.mms` with a script of our own, and the meanings checked by
   playing ([the scripts](../systems/scripts.md)).
 - **How it was checked:** every file on the GSP CD opened, and each
-  one's checksum matched; `scoobydoo.unit.mmfw` on files built in the
-  test.
+  one's checksum matched; every picture drawn by `mmp-check`, and some
+  compared by eye with the game's own frames; `scoobydoo.unit.mmfw` and
+  `scoobydoo.unit.pictures` on bytes built in the tests.
 
 ## Open questions
 
 - What the header's fields at `0x18`, `0x1a` and `0x1e` mean.
-- The pictures' first two bytes, and their 4-byte field; the
-  compression; how the palettes are used.
+- The pictures' first byte, and their flags 4 and 8; the palettes after
+  the table, of which there are none.
+- The sounds' entries: some are read in packed blocks of 4,096 bytes
+  through `DecompressFromBufferedInput` (`0x428b60`, which calls
+  `0x45f470`), whose output in a run looked like 16-bit samples
+  *(inferred)*.
 - The rest of the films' table, and the sounds' table (version 8).
 - What the scripts' table's fields at `0x1a2a` to `0x1a32` hold.

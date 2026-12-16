@@ -24,7 +24,11 @@ None yet.
   numbers, and has held at each step played, but no field is traced in
   `Scooby.exe`'s code yet. Settled by finding the code that reads them
   ([systems/scripts.md](systems/scripts.md)).
-
+- **The pictures' first byte, and their flags 4 and 8, change nothing
+  in how they're drawn.** Reluva leaves them aside; every picture still
+  draws, and those compared with the game's frames match. Settled by
+  the code that draws a picture
+  ([formats/mmfw.md](formats/mmfw.md#the-pictures-table)).
 - **A clue's second number is the suspect it points to.** It matched
   all five clues one game gave, and the culprit they pointed to. Settled
   by a game with another culprit, or by the code that reads it

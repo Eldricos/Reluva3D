@@ -47,8 +47,10 @@ finds the Poinsettia Stone at the dig site, which opens a door in the
 Sphinx. The prize machine at the pizzeria gives the scarab's other
 half, the bottle game the fifth clue, and inside the Sphinx the whole
 scarab opens the hidden chamber; Starry Skies, named at the finale, is
-unmasked, and the credits end the game. The game's scripts have been read far enough to find what each
-place needs ([systems/scripts.md](systems/scripts.md)). The plan is in
+unmasked, and the credits end the game. The game's scripts have been
+read far enough to find what each place needs, and its pictures to draw
+any place from them as it stands before anything moves
+([systems/scripts.md](systems/scripts.md#drawing-a-scene)). The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it

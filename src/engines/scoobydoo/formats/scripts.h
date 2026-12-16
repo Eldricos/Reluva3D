@@ -42,7 +42,7 @@ struct ResourceRef {
 struct AnimationLayerChange {
     uint16_t layer = 0;
     bool shown = false; // false: the layer is emptied
-    int16_t x = 0;      // its point on the 640 by 480 screen
+    int16_t x = 0;      // its point on the 640 by 480 screen, or from a character's own point in theirs
     int16_t y = 0;
     bool newPicture = false; // else it keeps the picture it had
     ResourceRef picture;
@@ -117,10 +117,16 @@ public:
 
     /**
      * The entry a record's 32-bit field names, or -1: references are
-     * minus the entry's number. -1 itself stands for none, so entry 1 is
-     * never taken to be named.
+     * minus the entry's number. For a field that may not be a reference
+     * at all: -1 fills many fields that aren't, so it's taken for none,
+     * and entry 1 is never taken to be named.
      */
     int reference(uint32_t value) const;
+    /**
+     * The same for a field known to name an entry: -1 there is entry 1,
+     * `Daphne_A`, as `daphneAAvatar` names her animation.
+     */
+    int entryNamed(uint32_t value) const { return value == 0xffffffffu && _entries.size() > 1 ? 1 : reference(value); }
     /**
      * The same for a 16-bit field, as the boat puzzle's piles of fish and
      * barrels name the gang's animations: minus the number in 16 bits.

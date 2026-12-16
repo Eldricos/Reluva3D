@@ -2,11 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Scooby-Doo's unit tests: the script file's table of classes and
-// entries, its references and its animations, on files built here.
+// entries, its references and its animations, and a scene drawn from
+// them, on files built here.
 //
 //   reluva-tests scoobydoo.unit.scripts
 
 #include "common/stream.h"
+#include "engines/scoobydoo/formats/scenes.h"
 #include "engines/scoobydoo/formats/scripts.h"
 
 #include "tests/support/test.h"
@@ -139,6 +141,8 @@ void testReferences(const stdfs::path &tmp) {
     CHECK(file.reference(0xfffffffd) == -1);
     CHECK(file.reference(7) == -1);
     CHECK(file.reference16(0xfffe) == 2 && file.reference16(0xffff) == -1 && file.reference16(2) == -1);
+    // In a field known to be a reference, -1 is entry 1.
+    CHECK(file.entryNamed(0xffffffff) == 1 && file.entryNamed(0xfffffffe) == 2 && file.entryNamed(0) == -1);
 }
 
 void testBroken(const stdfs::path &tmp) {
@@ -237,6 +241,85 @@ void testBrokenAnimation(const stdfs::path &tmp) {
     CHECK(fails(r));
 }
 
+// Records of 16- and 32-bit fields, as `{16, v}` and `{32, v}`.
+std::vector<uint8_t> fields(const std::vector<std::pair<int, uint32_t>> &values) {
+    Writer w;
+    for (const auto &[bits, v] : values) {
+        if (bits == 16)
+            w.u16(v);
+        else
+            w.u32(v);
+    }
+    return w.out;
+}
+
+uint32_t ref(uint32_t entry) {
+    return uint32_t(-int32_t(entry));
+}
+
+// The dig site, cut down: a GenericScene naming its common scene, whose
+// background is picture 42, with Daphne standing (her animation is entry
+// 1, named as -1), the tent to click, and the charcoal.
+void testScene(const stdfs::path &tmp) {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {
+        {"GenericScene", 4}, {"Animation", 10}, {"CommonInteractionScene", 10}, {"AvatarInstance", 14},
+        {"Avatar", 10},      {"Clickable", 12}, {"PictureObject", 22}};
+    const std::vector<std::vector<uint16_t>> daphne = {
+        {0},        {1, 2},          {2, 1},          {3},           {5, 1, 83},    {6, 0, 1, 129, 90}, {7, 325, 10000},
+        {5, 2, 83}, {6, 0, 1, 0, 0}, {7, 229, 10000}, {6, 1, 65535}, {5, 0, 65535}, {5, 32767, 83},     {6, 0, 65535}};
+    const std::vector<Entry> entries = {
+        {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
+        animation("Daphne_A", daphne),
+        {"theDigSiteCommonInfo", 2, 4,
+         fields({{16, 0},
+                 {16, 42},
+                 {16, 0},
+                 {32, 0},
+                 {16, 3},
+                 {32, ref(3)},
+                 {32, 0},
+                 {16, 8},
+                 {32, ref(5)},
+                 {32, 0},
+                 {16, 10},
+                 {32, ref(7)},
+                 {32, 0}})},
+        {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
+        {"daphneAAvatar", 4, 2, fields({{16, 0}, {32, 3}, {32, 0}, {16, 1}, {32, 0xffffffff}, {32, 0}})},
+        {"theDigSiteClickables", 5, 1, fields({{16, 1}, {16, 0}, {16, 201}, {16, 3}, {32, ref(6)}})},
+        animation("DSclickTent", kTent),
+        {"theDigSitePictureObjects", 6, 1,
+         fields({{32, 7}, {16, 1504}, {16, 10000}, {16, 201}, {16, 581}, {16, 335}, {32, 0xffffffff}, {32, 159}})},
+    };
+    std::vector<Entry> typed = entries;
+    typed[1].cls = 1;
+    typed[6].cls = 1;
+    CHECK(writeFile(tmp / "Mummy.mms", makeScripts(classes, typed)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    SceneStill still;
+    CHECK(!readSceneStill(file, 0, still));
+    CHECK(still.background.index == 42 && still.background.file == 0);
+    // By depth: the tent and the charcoal at 201, as listed, then Daphne
+    // at her point plus her body's, when her standing part first shows.
+    CHECK(still.pieces.size() == 3);
+    if (still.pieces.size() == 3) {
+        CHECK(still.pieces[0].picture.index == 67 && still.pieces[0].x == 393 && still.pieces[0].y == 164);
+        CHECK(still.pieces[0].from == "DSclickTent");
+        CHECK(still.pieces[1].picture.index == 1504 && still.pieces[1].x == 581 && still.pieces[1].depth == 201);
+        CHECK(still.pieces[2].picture.index == 229 && still.pieces[2].x == 423 && still.pieces[2].y == 200);
+        CHECK(still.pieces[2].depth == 301 && still.pieces[2].from == "daphneAAvatar");
+    }
+    CHECK(!readSceneStill(file, 2, still) && still.pieces.size() == 3);
+    CHECK(readSceneStill(file, 3, still)); // not a scene
+
+    ScriptAnimation anim;
+    std::vector<ScenePiece> layers;
+    CHECK(!file.readAnimation(1, anim));
+    CHECK(!animationStill(anim, 0, layers) && layers.size() == 1 && layers[0].picture.index == 325);
+    CHECK(animationStill(anim, 9, layers));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -246,4 +329,5 @@ static const reluva::test::Suite
                                          {"broken", [](const stdfs::path &tmp) { testBroken(tmp); }},
                                          {"animation", [](const stdfs::path &tmp) { testAnimation(tmp); }},
                                          {"broken animation", [](const stdfs::path &tmp) { testBrokenAnimation(tmp); }},
+                                         {"scene", [](const stdfs::path &tmp) { testScene(tmp); }},
                                      });

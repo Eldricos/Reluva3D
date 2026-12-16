@@ -30,7 +30,7 @@ Its records are pairs: a kind, and a number or an entry.
 
 | Kind | What it is |
 |---|---|
-| 0 | The scene's number, its own and not the place's |
+| 0 | Its background: a picture, as 42 in `Mummy.MMP` is `BKGD_Digsite.pict` |
 | 1 | Its music: a sound in `Mummy.MMA`, as 1142 is `DigSite.aif` and 1144 `GameCenter.aif` |
 | 2 | Its exits (`ExitMolecule`) |
 | 3 | The gang and others in it (`AvatarInstance`), each at a point |
@@ -147,6 +147,38 @@ Among the prize machine's animations are prizes named
 `RGprizeScarab` and `RGprizeSSnacks`; the coins played there won the
 scarab's other half ([the prize machine](#the-prize-machine-and-the-bottle-game)).
 
+### Drawing a scene
+
+A scene's still, before anything moves, is drawn from its records
+*(confirmed: the dig site drawn so matched the game's own frame, with
+every one of the gang where the game put them)*:
+
+- **The background** is kind 0's picture, drawn first.
+- **Its pictures that come and go** (kind 10, `PictureObject`): each
+  record is a number, a picture, a depth, the picture's top left corner,
+  a second picture or none, and a cursor. The dig site's charcoal is
+  number 7, `INVcharcoal.PICT` at 581, 335.
+- **What can be clicked** (kind 8, `Clickable`): a number, a depth, a
+  number not known (3 at the dig site), and an animation, drawn as its
+  first part first shows: the tent's top, at 393, 164.
+- **The characters** (kind 3, `AvatarInstance`): a character (an
+  `Avatar`), a point, a depth and a dialog. The character's kind 1
+  record names their animation, whose layers' points are from the
+  character's point. Its part at mark 2 has them standing: Fred's body,
+  `FredA_Idle_ZERO`, at 0, 0, as the first frame that shows anything
+  in it. Mark 1 is their lips alone.
+- **By depth**, the deeper in front: Scooby, at 601, stands over Velma,
+  at 401, as in the game. Pictures and clickables are mostly 201, the
+  gang 301 to 701 (Daphne, Velma, Fred, Scooby, Shaggy at the dig site),
+  and the pizzeria's table and its napkin 801 to 1101.
+
+What a still leaves out: the toolbar (kind 9), which the game draws over
+it, and whether a picture is showing: every picture that comes and goes
+is drawn, though a logic statement may hide it, as the Sphinx's open
+door is drawn before it opens. The boat trip names no background, and
+the puzzles' scenes, such as `RugBoothGameScene`, name no
+`CommonInteractionScene`, so neither is drawn this way.
+
 ### Items, flags and variables
 
 The items (`InventoryData`) are numbered from 0: half a scarab, the
@@ -235,9 +267,23 @@ prints entries as this page reads them, such as
 `ScriptFile::readAnimation` reads an animation as frames, each with its
 layers' changes, pictures, sounds and other events, and
 `reluva-tool scoobydoo mms-animation <file> <entry>...` prints them.
-What the other classes' fields mean isn't read by the code yet: no
-scene, logic statement or sequence is run from them, and no animation
-is drawn.
+
+`src/engines/scoobydoo/formats/scenes.cpp` (`readSceneStill`) reads a
+scene's still as [above](#drawing-a-scene), and
+`reluva-tool scoobydoo mms-scene <game folder> <scene> <file.png>`
+draws it, with the pictures from `HD.MMP` and the CD's `Mummy.MMP`, and
+lists what it drew:
+
+```text
+theDigSiteScene: background 42 in file 0
+  depth 201 at 393,164: picture 67 in file 0 (DSclickTent)
+  depth 201 at 581,335: picture 1504 in file 10000 (theDigSitePictureObjects 7)
+  depth 301 at 423,200: picture 229 in file 10000 (daphneAAvatar)
+  depth 501 at 362,200: picture 479 in file 10000 (fredAAvatar)
+```
+
+No logic statement or sequence is run from the scripts yet, and no
+animation plays.
 
 ## Sources and checks
 
@@ -246,6 +292,9 @@ is drawn.
 - **The animations' pictures and sounds:** their numbers looked up in
   the resource files with `mmfw-list`, and every animation read by
   `mms-animation` without an error.
+- **The scenes' stills:** the dig site drawn by `mms-scene` and the
+  game's own frame there, from a save, compared by eye; the camp, the
+  market, the pizzeria and the Sphinx's rear drawn and looked at.
 - **How it was checked:** each meaning above was used to play: the exits'
   rectangles were clicked, the pictures' points found the charcoal and
   the napkin, the boat puzzle's weights solved it, and the rug tent's
@@ -253,8 +302,8 @@ is drawn.
 
 ## Open questions
 
-- The animations' third record, and their kinds 8, 10 and 11; whether
-  a point is a picture's corner or its own origin.
+- The animations' third record, and their kinds 8, 10 and 11.
+- A picture object's second picture, and a clickable's third number.
 - The rest of most classes' fields.
 - The steps and kinds not listed, such as step 15 and 16 and kind 13.
 - Whether the culprit and the clues change between games, and how they
