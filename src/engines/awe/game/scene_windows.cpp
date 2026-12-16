@@ -535,7 +535,7 @@ std::vector<ScenePage::NoteLine> ScenePage::noteLines(int &pages) {
         if (!_ctx.fonts || size_t(font) >= _ctx.fonts->styles().size() || !_ctx.fonts->styles()[size_t(font)].font)
             return 0;
         const TextStyle &s = _ctx.fonts->styles()[size_t(font)];
-        return s.font->width(text, s.pixels);
+        return s.width(text);
     };
     const std::vector<NoteRow> rows = noteRows(section);
     if (isList(section) && _ui.level <= 1) {
@@ -648,7 +648,7 @@ bool ScenePage::notebookClick(int x, int y) {
         const int h = textHeight(font, 300, contents[i].name);
         const TextStyle *s =
             _ctx.fonts && size_t(font) < _ctx.fonts->styles().size() ? &_ctx.fonts->styles()[size_t(font)] : nullptr;
-        const int w = s && s->font ? s->font->width(contents[i].name, s->pixels) : 0;
+        const int w = s && s->font ? s->width(contents[i].name) : 0;
         if (inside(x, y, wx + kContents[0], cy, wx + kContents[0] + w, cy + h)) {
             playSound("select1");
             _ui.note = int(i);

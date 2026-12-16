@@ -32,7 +32,7 @@ std::vector<DialogueChoiceArea> drawDialogueBox(Surface &dst, const GameFonts &f
         const std::vector<std::string> lines = lineRows(*ls.font, ls.pixels, text, width);
         int y = top + (boxH - int(lines.size()) * rowH) / 2;
         for (const std::string &l : lines) {
-            fonts.draw(dst, ls, (dst.w - ls.font->width(l, ls.pixels)) / 2, y, l, colour);
+            fonts.draw(dst, ls, (dst.w - ls.width(l)) / 2, y, l, colour);
             y += rowH;
         }
         return areas;

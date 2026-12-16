@@ -449,7 +449,7 @@ void Inventory::draw(Surface &dst, const GameFonts &fonts) {
         if (const Row *r = _hover.empty() ? nullptr : row(_hover)) {
             const TextStyle *s = fonts.style("font 6");
             if (s && s->font && !r->description.empty() && r->description != "0") {
-                const int w = s->font->width(r->description, s->pixels);
+                const int w = s->width(r->description);
                 fonts.draw(dst, *s, bx + 41 + (265 - w) / 2, 437 - 59, r->description, kText);
             }
         }

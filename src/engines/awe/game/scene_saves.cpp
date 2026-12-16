@@ -345,7 +345,7 @@ void ScenePage::drawMessage() {
     const TextStyle *style = _ctx.fonts ? _ctx.fonts->style("location descriptions") : nullptr;
     if (!style || !style->font)
         return;
-    const int w = style->font->width(_message, style->pixels);
+    const int w = style->width(_message);
     const int h = style->font->lineHeight(style->pixels);
     _ctx.fonts->draw(_ctx.screen, *style, (frameW() - w) / 2, (placard.h - h) / 2 + top + 2, _message,
                      _ctx.fonts->colour("navigation text", {230, 170, 75}));
@@ -590,7 +590,7 @@ void ScenePage::slotKey(uint32_t key) {
         return;
     m.name += c;
     const TextStyle *style = _ctx.fonts ? _ctx.fonts->style("save, load, and options screens") : nullptr;
-    if (style && style->font && style->font->width(m.name, style->pixels) > 125)
+    if (style && style->font && style->width(m.name) > 125)
         m.name.pop_back();
 }
 
@@ -637,7 +637,7 @@ void ScenePage::drawSlots() {
             main = row.description;
             colour = on && !m.save ? picked : other;
         }
-        const int w = style->font->width(main, style->pixels);
+        const int w = style->width(main);
         _ctx.fonts->draw(_ctx.screen, *style, l.name - w / 2, top + (l.height - h) / 2, main, colour);
         // The caret just after the name, while the blink has it on
         // (0x434c91).
@@ -645,8 +645,8 @@ void ScenePage::drawSlots() {
             _ctx.fonts->draw(_ctx.screen, *style, l.name + w - w / 2, top + (l.height - h) / 2, "|", colour);
         if (row.exists) {
             _ctx.fonts->draw(_ctx.screen, *style, l.date, top + l.height - h, row.date, on ? picked : other);
-            _ctx.fonts->draw(_ctx.screen, *style, l.timeEnd - style->font->width(row.time, style->pixels),
-                             top + l.height - h, row.time, on ? picked : other);
+            _ctx.fonts->draw(_ctx.screen, *style, l.timeEnd - style->width(row.time), top + l.height - h, row.time,
+                             on ? picked : other);
         }
     }
     // The glow on the picked row, last, over its thumbnail and text
@@ -677,11 +677,11 @@ void ScenePage::drawYesNo() {
     const Color lit =
         l.lit ? dialogueColour(l.lit) : _ctx.fonts->colour("highlighted popup menu text", {255, 255, 255});
     const int lineH = style->font->lineHeight(style->pixels);
-    const int qw = style->font->width(_yesNo->text, style->pixels);
+    const int qw = style->width(_yesNo->text);
     _ctx.fonts->draw(_ctx.screen, *style, (frameW() - qw) / 2, l.questionFoot - lineH, _yesNo->text, plain);
     const std::string words[2] = {interfaceText("yes"), interfaceText("no")};
     for (int i = 0; i < 2; i++)
-        _yesNo->w[i] = style->font->width(words[i], style->pixels), _yesNo->h[i] = lineH;
+        _yesNo->w[i] = style->width(words[i]), _yesNo->h[i] = lineH;
     const int m = std::max(_yesNo->w[0], _yesNo->w[1]);
     _yesNo->x[0] = (m - _yesNo->w[0]) / 2 - m + l.yesEnd;
     _yesNo->x[1] = (m - _yesNo->w[1]) / 2 + l.noStart;

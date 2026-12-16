@@ -555,7 +555,7 @@ int ScenePage::textHeight(int font, int width, const std::string &text, int *lin
     if (!s.font)
         return 0;
     const int lh = s.font->lineHeight(s.pixels);
-    const int n = s.font->width(text, s.pixels) <= width ? 1 : int(gameRows(*s.font, s.pixels, text, width).size());
+    const int n = s.width(text) <= width ? 1 : int(gameRows(*s.font, s.pixels, text, width).size());
     if (lines)
         *lines = n;
     return n * lh;
@@ -572,7 +572,7 @@ int ScenePage::uiText(int font, int colour, int l, int t, int r, int b, int flag
     // A text that fits is one row as it is; a wider one is broken into
     // the game's rows, the last drawn only if it has more than one letter
     // (0x414b34), though it is counted in the height (0x414c30).
-    const bool wrapped = s.font->width(text, s.pixels) > r - l;
+    const bool wrapped = s.width(text) > r - l;
     const std::vector<std::string> lines =
         wrapped ? gameRows(*s.font, s.pixels, text, r - l) : std::vector<std::string>{text};
     const int h = int(lines.size()) * lh;
@@ -581,7 +581,7 @@ int ScenePage::uiText(int font, int colour, int l, int t, int r, int b, int flag
         const std::string &line = lines[i];
         if (i + 1 == lines.size() && wrapped && letters(line) <= 1)
             break;
-        const int w = s.font->width(line, s.pixels);
+        const int w = s.width(line);
         const int x = flags & 2 ? r - w : flags & 1 ? l + (r - l - w) / 2 : l;
         _ctx.fonts->draw(_ctx.screen, s, x, y, line, c, uint8_t(std::min(alpha, 255)));
         if (flags & 0x1000)
@@ -1694,7 +1694,7 @@ int ScenePage::drawScrapbook(int alpha, bool drawIt, int clickX, int clickY, std
         w = h = 0;
         if (_ctx.fonts && _ctx.fonts->styles().size() > 4 && _ctx.fonts->styles()[4].font) {
             const TextStyle &s = _ctx.fonts->styles()[4];
-            w = s.font->width(text, s.pixels);
+            w = s.width(text);
             h = s.font->lineHeight(s.pixels);
         }
     };

@@ -207,7 +207,7 @@ void Page::drawSubtitles(const std::vector<Subtitle> &subtitles, double seconds)
     const int lh = style->font->lineHeight(style->pixels);
     int y = frameH() - 64 + (64 - int(lines.size()) * lh) / 2;
     for (const std::string &l : lines) {
-        _ctx.fonts->draw(_ctx.screen, *style, (frameW() - style->font->width(l, style->pixels)) / 2, y, l, c);
+        _ctx.fonts->draw(_ctx.screen, *style, (frameW() - style->width(l)) / 2, y, l, c);
         y += lh;
     }
 }

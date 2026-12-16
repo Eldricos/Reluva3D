@@ -20,7 +20,19 @@ empty ring beside the plain arrow.
   Italic), `miwaza smart girl` the journal's `miwazasmartgirl.ttf`.
 - **Style and effect.** `bold` and `italic` in the third column, `shadow`
   and `stroke` in the fourth, each found anywhere in the word
-  (`0x4169bc` to `0x416a1d`). No row uses `stroke`.
+  (`0x4169bc` to `0x416a1d`). No row uses `stroke`, in this game or the
+  other two.
+- **A bold with no bold face.** The fonts go through the D3DX font code
+  linked in, which asks GDI (`CreateFontIndirectW` at `0x443d10`). The
+  journal's headings are `miwaza smart girl` in bold, and the font has no
+  bold face, so Windows makes one: each character a pixel wider than the
+  face's own advance. The longplay's notebook (act 1, 736 s) shows it.
+  The bold "Documents" is 90 pixels of ink. Its regular advance is 86 and
+  a pixel more per character gives 95. The regular headings beside it are
+  3 to 8 pixels narrower in ink than their advance ("Suspects" 71 to 76,
+  "Stopwatch Timings" 144 to 149). Orient Express's journal headings, in
+  `calisto mt` bold with no bold face installed, are made the same way.
+  *(inferred)*
 - **Thoughts.** A line whose speaker has `ego` in it (`poirotego`,
   `hastingsego`: 956 lines) is drawn in the table's thirteenth style,
   `ego dialogue` (`calisto mt`, 13, italic), not `dialogue`
@@ -48,8 +60,11 @@ empty ring beside the plain arrow.
   `ego` in it and the table has that style, and counts its rows in it.
 - `GameInfo::sideCursors`: the 18 cursors, and the ring beside the plain
   arrow out of a conversation.
-- Not yet: `stroke`; Windows' slanting of a font with no italic face
-  (none is needed here).
+- A bold with no bold face is drawn twice a pixel apart, and each
+  character advances a pixel more (`TextStyle::spacing`).
+- Not done because no game needs it: `stroke`, and Windows' made-up
+  slant for a font with no italic face (the one italic asked for,
+  `calisto mt`, has `CALISTI.TTF`).
 
 ## Sources and checks
 
@@ -57,3 +72,5 @@ empty ring beside the plain arrow.
   script; the speakers counted in the install's tables.
 - The cursors counted in every scene with `awe ac2-dump`; the plain
   arrow's ring drawn with `awe page-shot` in act 3, as in the longplay.
+- The headings' advances measured with the TrueType reader at 10 points;
+  their ink measured in the longplay's frame, scaled to 1024 pixels.

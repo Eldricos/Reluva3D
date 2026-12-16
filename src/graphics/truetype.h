@@ -57,17 +57,21 @@ public:
     float sizeForPoints(float points) const;
     /** From the top of a line to its baseline, in whole pixels. */
     int ascent(float pixels) const;
-    /** How far the text advances, in whole pixels rounded up. */
-    int width(std::string_view utf8, float pixels);
+    /**
+     * How far the text advances, in whole pixels rounded up.
+     * @param spacing pixels more after each character
+     */
+    int width(std::string_view utf8, float pixels, float spacing = 0);
 
     /**
      * Draws UTF-8 text with the top of its line at (x, y), clipped to the
      * surface, blended by its coverage times `alpha` (the surface's alpha
-     * raised as it is, so it can be an overlay). Nothing on a surface
-     * that isn't RGBA32.
+     * raised as it is, so it can be an overlay), `spacing` pixels more
+     * after each character. Nothing on a surface that isn't RGBA32.
      * @return The x after it.
      */
-    int draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha = 255);
+    int draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha = 255,
+             float spacing = 0);
 
     /**
      * The text broken into lines no wider than `maxWidth`, at spaces where

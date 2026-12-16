@@ -31,6 +31,14 @@ struct TextStyle {
     bool boldFace = false;     // the font file is a bold face (not drawn bold by doubling)
     ttf::Font *font = nullptr; // null if the game doesn't ship it (and Arial doesn't load)
     float pixels = 16;         // the size for font's draw calls
+
+    /**
+     * How far `utf8` advances in it: a bold made of a face that isn't one
+     * a pixel more a character, as Windows makes it.
+     */
+    int width(std::string_view utf8) const;
+    /** The pixels more after each character, as width() counts them. */
+    float spacing() const { return bold && !boldFace ? 1.0f : 0.0f; }
 };
 
 /** A game's fonts, their uses and its colours, from text/fonts.txt or its code. */

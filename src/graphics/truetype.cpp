@@ -244,14 +244,15 @@ bool Font::hintedGlyph(uint32_t cp, float pixels, Glyph &g) {
     return true;
 }
 
-int Font::width(std::string_view utf8, float pixels) {
+int Font::width(std::string_view utf8, float pixels, float spacing) {
     float x = 0;
     for (size_t i = 0; i < utf8.size();)
-        x += glyph(text::nextUtf8(utf8, i), pixels).advance;
+        x += glyph(text::nextUtf8(utf8, i), pixels).advance + spacing;
     return int(std::ceil(x));
 }
 
-int Font::draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha) {
+int Font::draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha,
+               float spacing) {
     if (dst.format != PixelFormat::kRGBA32)
         return x;
     const int baseline = y + ascent(pixels);
@@ -279,7 +280,7 @@ int Font::draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, 
                 p[3] = uint8_t(std::max<int>(p[3], a + p[3] * (255 - a) / 255));
             }
         }
-        pen += g.advance;
+        pen += g.advance + spacing;
     }
     return int(std::ceil(pen));
 }

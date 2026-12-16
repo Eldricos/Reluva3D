@@ -50,7 +50,7 @@ const TextStyle *styleOf(const GameFonts *fonts, int n) {
 }
 
 int widthOf(const TextStyle *s, const std::string &text) {
-    return s ? s->font->width(text, s->pixels) : int(text.size()) * 7;
+    return s ? s->width(text) : int(text.size()) * 7;
 }
 
 int heightOf(const TextStyle *s) {

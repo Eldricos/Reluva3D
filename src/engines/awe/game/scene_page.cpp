@@ -649,9 +649,7 @@ void ScenePage::drawActLoad() {
         if (s && s->font)
             _ctx.fonts->draw(_ctx.screen, *s, (frameW() - widthOf) / 2, top, text, Color{255, 255, 255});
     };
-    auto width = [](const TextStyle *s, const std::string &text) {
-        return s && s->font ? s->font->width(text, s->pixels) : 0;
-    };
+    auto width = [](const TextStyle *s, const std::string &text) { return s && s->font ? s->width(text) : 0; };
     const std::string loading = interfaceText("loading");
     const std::string wait = interfaceText("wait");
     const std::string percent = std::to_string(std::min<size_t>(100, _actLoad.step * 100 / _actLoad.steps)) + "%";

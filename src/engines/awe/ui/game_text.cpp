@@ -208,17 +208,26 @@ Color GameFonts::colourAt(size_t index, Color fallback) const {
     return index < _colours.size() ? _colours[index].second : fallback;
 }
 
+int TextStyle::width(std::string_view utf8) const {
+    return font ? font->width(utf8, pixels, spacing()) : 0;
+}
+
 int GameFonts::draw(Surface &dst, const TextStyle &style, int x, int y, std::string_view utf8, Color colour,
                     uint8_t alpha) const {
     if (!style.font)
         return x;
     if (style.shadow)
-        style.font->draw(dst, x + 1, y + 1, utf8, style.pixels, _shadow, alpha);
-    // No bold font is shipped: drawn twice, a pixel apart (unless the font
-    // is a bold face itself).
-    if (style.bold && !style.boldFace)
-        style.font->draw(dst, x + 1, y, utf8, style.pixels, colour, alpha);
-    return style.font->draw(dst, x, y, utf8, style.pixels, colour, alpha);
+        style.font->draw(dst, x + 1, y + 1, utf8, style.pixels, _shadow, alpha, style.spacing());
+    // No bold font is shipped: drawn twice, a pixel apart, each character
+    // a pixel wider (unless the font is a bold face itself). Windows' own
+    // bold, as the games' text goes through GDI (euts.exe 0x443d10,
+    // CreateFontIndirectW): the notebook's bold "Documents" is 90 pixels
+    // of ink in the longplay, wider than its 86 of regular advances
+    // (docs/engines/awe/games/euts/systems/interface.md).
+    const float spacing = style.spacing();
+    if (spacing > 0)
+        style.font->draw(dst, x + 1, y, utf8, style.pixels, colour, alpha, spacing);
+    return style.font->draw(dst, x, y, utf8, style.pixels, colour, alpha, spacing);
 }
 
 std::vector<Subtitle> parseSubtitles(std::string_view text) {

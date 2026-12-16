@@ -217,7 +217,7 @@ void ScenePage::drawOptions() {
         const Ac2Record *tick = objectWithFile(l.tick, 0);
         for (int i = 0; i < 9; i++) {
             const std::string label = interfaceText("options" + std::to_string(i + 1));
-            const int w = s && s->font ? s->font->width(label, s->pixels) : 0;
+            const int w = s && s->font ? s->width(label) : 0;
             if (i >= 3) {
                 const int row = l.boxRows[size_t(i - 3)];
                 const bool on = i == 3 ? m.staged[3] != 0 : _options.values[GameOptions::kShadows + i - 4] != 0;
@@ -239,7 +239,7 @@ void ScenePage::drawOptions() {
     const Ac2Record *check = objectWithFile("check.tga", 0);
     for (int i = 0; i < 9; i++) {
         const std::string label = interfaceText("options" + std::to_string(i + 1));
-        const int w = style && style->font ? style->font->width(label, style->pixels) : 0;
+        const int w = style && style->font ? style->width(label) : 0;
         const int h = style && style->font ? style->font->lineHeight(style->pixels) : 0;
         if (i < 3) {
             const Ac2Record *track = objectWithFile("sliderbar.jpg", i);

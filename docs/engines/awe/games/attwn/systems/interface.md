@@ -19,7 +19,9 @@ compares: the fonts, and the dialogue box.
 There's no `Text/fonts.txt`. The code adds the six font files in
 `Interface/Fonts` to Windows (`AddFontResourceA`, `0x4151f6`) and makes
 nine fonts of them by face name, size in points and bold (`0x40eb10`),
-kept in the screen object at `+0x4` on:
+kept in the screen object at `+0x4` on (none of the six is a bold face,
+so Windows makes the bold ones, drawn by Reluva as Evil Under the
+Sun's: its `systems/interface.md`):
 
 | | Face | File | Points | Bold |
 |---|---|---|---|---|
