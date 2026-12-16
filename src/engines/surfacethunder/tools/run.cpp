@@ -475,6 +475,30 @@ int cmdRun(int argc, char **argv) {
         return 1;
     };
 
+    // On the fixed clock, a minute of the program's time with every thread
+    // waiting and none run would last forever: what each thread waits in,
+    // and the run ended.
+    if (instructionsPerMs) {
+        uint64_t idleSince = 0;
+        uint64_t idleAt = ~uint64_t(0);
+        process.idleTick = [&, idleSince, idleAt]() mutable {
+            ++idleMs;
+            if (cpu.executed() != idleAt) {
+                idleAt = cpu.executed();
+                idleSince = idleMs;
+            }
+            if (idleMs - idleSince != 60000)
+                return;
+            std::printf("every thread waiting, none run for a minute, from frame %llu:\n%s"
+                        "last stand-ins called:",
+                        static_cast<unsigned long long>(frames), process.describeThreads().c_str());
+            for (const std::string &c : calls)
+                std::printf(" %s", c.c_str());
+            std::printf("\n");
+            process.requestExit();
+        };
+    }
+
     if (Error e = game.load()) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;

@@ -262,6 +262,9 @@ failure the last stand-ins called and where the program was.
 - `-fixed-clock <instructions per ms>`: the program's clock counts
   instructions, and each wait with every thread idle a millisecond, so
   a run repeats exactly; 400000 runs the game at about its own speed.
+  A minute of the program's time with every thread waiting and none
+  run would last for ever: the run ends then, saying what each thread
+  waits in.
 - `-dump <frame>@<address>,<size>,<file>`: the process's memory, from a
   hexadecimal address for a hexadecimal size, written to a file when
   that frame is shown.
@@ -274,6 +277,9 @@ failure the last stand-ins called and where the program was.
   from its object (above); each reached within 2.5 is printed. The
   speed is left to `-key`'s Up and Down. More than one, from later
   frames, follow each other.
+- `-limit-from <frame>@<instructions>`: the run stopped so many
+  instructions after a frame, saying where the program was: for one
+  that has stopped showing frames.
 - `-one-draw-thread`: the 3D drawn on the program's own thread, not
   the draw threads, for runs to compare.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
