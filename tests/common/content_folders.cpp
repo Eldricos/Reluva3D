@@ -27,6 +27,13 @@ std::string sha256(const std::string &bytes) {
     return hash.hexDigest();
 }
 
+// The session keeps a folder as the system spells it (on Windows, not
+// always as the test did).
+bool same(const stdfs::path &a, const stdfs::path &b) {
+    std::error_code ec;
+    return stdfs::equivalent(a, b, ec);
+}
+
 std::string read(const ContentScriptFiles &files, const std::string &name) {
     std::optional<std::vector<uint8_t>> bytes;
     if (files.read(name, 1024, bytes) || !bytes)
@@ -65,8 +72,8 @@ void testLayers(const stdfs::path &tmp) {
     std::vector<std::string> unmet;
     CHECK(succeeded(contentFolderLayers(*session, fixture.release(), "Some Game", supplies, layers, &unmet)));
     CHECK(unmet.empty());
-    CHECK(layers.size() == 2 && layers[0].folder == fixture.mods / "alpha" &&
-          layers[1].folder == fixture.mods / "beta");
+    CHECK(layers.size() == 2 && same(layers[0].folder, fixture.mods / "alpha") &&
+          same(layers[1].folder, fixture.mods / "beta"));
     // Every mod's copy is left out, so the release's shows.
     if (layers.size() == 2)
         CHECK(layers[0].hidden == layers[1].hidden &&
@@ -198,7 +205,7 @@ void testScripts(const stdfs::path &tmp) {
     CHECK(layers.size() == 3 && layers[1].folder.parent_path() == run.cache);
     if (layers.size() != 3)
         return;
-    CHECK(layers[0].folder == fixture.mods / "alpha" && layers[2].folder == fixture.mods / "beta");
+    CHECK(same(layers[0].folder, fixture.mods / "alpha") && same(layers[2].folder, fixture.mods / "beta"));
     CHECK(contentDeletionHides(layers[1].hidden, "tracks/hidden.trk"));
     const ContentScriptFiles after = contentFolderScriptFiles(fixture.release(), layers, 2);
     CHECK(read(after, "made.txt") == "alpha cd" && read(after, "asset") == "beta");
