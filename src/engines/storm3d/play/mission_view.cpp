@@ -1796,13 +1796,15 @@ void MissionView::pace() {
         const Movement::Ship &ship = _ships[i];
         // Under way it's at warp till within tooCloseForWarp of the point
         // it flies for, slow from there (0x42cbc4, 0x42cb8a); stopped when
-        // the move ends (0x42ca83).
+        // the move ends (0x42ca83). Idle, it's held at its own place, and
+        // within tooCloseToTurn of it it's stopped unless it flies by
+        // borgPhysics (0x42cbe1, 0x42d190).
         if (ship.goal) {
             const gfx::Vec3 &to = ship.route.empty() ? *ship.goal : ship.route.front();
             const bool far =
                 std::hypot(to[0] - ship.at[0], to[1] - ship.at[1], to[2] - ship.at[2]) >= _physics[i]->warpFrom;
             _paces[i] = far ? Combat::Pace::kWarp : Combat::Pace::kSlow;
-        } else if (_going[i])
+        } else if (_going[i] || !_physics[i]->borg)
             _paces[i] = Combat::Pace::kStopped;
         _going[i] = ship.goal.has_value();
         // Facing its target to fight it's slow again each frame, unless

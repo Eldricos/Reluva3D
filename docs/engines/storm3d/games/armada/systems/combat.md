@@ -171,6 +171,16 @@ A weapon's shot is rolled when it's fired (0x503480) *(from the code)*:
   moves leave it clear isn't known. It's 2 when the move ends (0x42ca83,
   0x42cc82). Facing its target to fight, it's set to 1 each frame,
   unless its engines are off or it's derelict (0x42accd).
+- Flying, a craft whose physics hasn't `borgPhysics` is set to 2 once
+  within its `tooCloseToTurn` of the point (0x42cbe1, 0x42d190). With
+  `borgPhysics` it's set to 2 there only when it's flagged to stop at
+  the end (+0x104, 0x42cc15). In the program's first saves of A Line in
+  the Sand, Unholy Alliances and four other missions, nearly every idle
+  craft the map placed is at 2. The Cubes, spheres, Diamonds and
+  Locutus, whose physics (`bbatphys.odf`, `bcnsphys.odf`) are the only
+  ones with `borgPhysics`, are at 1 *(confirmed)*. So an idle craft is
+  held at its own place by this flight, and a stopped target is hit
+  more often *(inferred)*.
 - In the program's saves, Vendetta's Worf fighting in place was at 1,
   three destroyers waiting were at 2, and A Line in the Sand's moving
   ships were nearly all at 0 *(confirmed)*. So a stopped target fighting
@@ -637,8 +647,9 @@ From the same run's frames and draws:
   one that misses flies past. Each ship keeps its speed state as the
   program does ([hit chance](#hit-chance)): at warp flying while
   farther than `tooCloseForWarp` from its next point, slow nearer,
-  stopped when the move ends, and slow again fighting in place. Every
-  move counts as one that may warp *(guessed)*. It's loaded from and
+  stopped when the move ends or idle without `borgPhysics`, and slow
+  again fighting in place. Every move counts as one that may warp
+  *(guessed)*. It's loaded from and
   saved to the program's `craftSpeedState`.
 - **Destroyed,** a unit breaks up: its model's faces, each a piece, at
   the chunk manager's density, as above, flying and turning by a roll

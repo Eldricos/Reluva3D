@@ -59,6 +59,7 @@ Movement::Physics Movement::physicsOf(const Odf &unit, const Odf::Loader &loader
     p.turnRate = float(physics.number("yawRotationRate", p.turnRate));
     p.warpFrom = float(physics.number("tooCloseForWarp", p.warpFrom));
     p.turnFrom = float(physics.number("tooCloseToTurn", p.turnFrom));
+    p.borg = physics.number("borgPhysics", 0) != 0;
     Odf fast;
     if (!fast.load("fastphys.odf", loader) && fast.number("frontBackInertia") > 0)
         p.response = float(fast.number("impulseSpeed", 20) / fast.number("frontBackInertia"));
