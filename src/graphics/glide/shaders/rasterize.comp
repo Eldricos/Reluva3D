@@ -43,7 +43,7 @@ const int sAlphaLighting = 10, sConstant = 11, sChromakey = 12, sChromaColor = 1
 const int sDepthMode = 16, sDepthFunc = 17, sDepthMask = 18, sDepthBias = 19, sColorMask = 20, sAlphaMask = 21;
 const int sDither = 22, sFogMode = 23, sFogColor = 24, sBlendRgbSrc = 25, sBlendRgbDst = 26, sBlendAlphaSrc = 27;
 const int sBlendAlphaDst = 28, sTexture = 29, sTmusUsed = 30, sAlphaBuffer = 31, sBlend = 32, sColorSlot = 33;
-const int sChromaRange = 34, sChromaRangeMax = 35, sChromaRangeMin = 52;
+const int sChromaRange = 34, sChromaRangeMax = 35, sChromaRangeMin = 52, sLfbWrite = 53;
 const int sFogTable = 36; // 16 words, four entries each
 const int sTmu = 64, sTmuWords = 48;
 // Within a TMU's words.
@@ -370,6 +370,8 @@ void shade(int x, int row) {
     c.g = combineChannel(cf, ci, cl.g, co.g, al, combineFactor(cfac, cl.g, ao, al, texture.a, texture.g));
     c.b = combineChannel(cf, ci, cl.b, co.b, al, combineFactor(cfac, cl.b, ao, al, texture.a, texture.b));
     c.a = combineChannel(af, ai, al, ao, al, combineFactor(afac, al, ao, al, texture.a, texture.a));
+    if (S(sLfbWrite) != 0u) // a write through a lock: its own alpha
+        c.a = iterated.a;
     if (S(sChromakey) != 0u) {
         // The key, or with chroma ranging every component in its range
         // (software_renderer.cpp's chromaKeyed).

@@ -627,7 +627,9 @@ void Pipeline::lfbWrite(int bufferId, int x, int y, int mode, uint32_t value, bo
     v.ooz = float(depth);
     const int savedBuffer = _state.renderBuffer;
     _state.renderBuffer = bufferId;
+    _state.lfbWrite = true;
     _renderer->point(*this, v);
+    _state.lfbWrite = false;
     _state.renderBuffer = savedBuffer;
 }
 

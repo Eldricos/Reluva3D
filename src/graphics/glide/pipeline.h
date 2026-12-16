@@ -265,6 +265,12 @@ struct State {
     std::array<uint8_t, 64> fogTable{};
     int clip[4] = {0, 0, 640, 480}; // x0, y0, x1, y1: the first inclusive, the second exclusive
     int renderBuffer = kBufferBack;
+    // A linear frame buffer write through the pixel pipeline is under way:
+    // its own alpha, not the alpha combine's, is what the alpha test and
+    // blending see ("incoming pixel alpha values are either retrieved from
+    // the incoming pixel or from the constant alpha register, depending on
+    // the write mode", Glide 2.2 Programming Guide, chapter 11).
+    bool lfbWrite = false;
     bool originLowerLeft = false;
     uint32_t stwHints = 0;
     int lfbConstantAlpha = 0xff;

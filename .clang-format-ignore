@@ -14,6 +14,7 @@
 # Generated (each names the script that writes it)
 src/backends/graphics/sdl3/shaders/compiled.h
 src/emulation/x86/runtime/msvcp60_dll.h
+src/graphics/glide/shaders/glide_kernels.h
 src/video/indeo5_tables.cpp
 src/engines/stgenerations/formats/opcodes.cpp
 tests/common/data/*.h

@@ -244,9 +244,11 @@ void GlideDll::flushMirror(Mirror &m) {
 
 uint32_t GlideDll::lfbLock(uint32_t type, uint32_t buffer, uint32_t writeMode, uint32_t origin, bool pipeline,
                            uint32_t info) {
-    // GrLfbInfo_t: size (20, set by the caller), lfbPtr, strideInBytes,
-    // writeMode, origin.
-    if (!guest(info, 20) || _cpu.read32(info) < 20)
+    // GrLfbInfo_t: size, lfbPtr, strideInBytes, writeMode, origin. The
+    // size isn't checked: Streets of SimCity passes a local holding the
+    // blit's height as the structure (0x51a900), and its dashboard drew on
+    // the boards it was sold for.
+    if (!guest(info, 20))
         return 0;
     Glide2LfbLock lock;
     if (!_core->lfbLock(int(type), int(buffer), int(writeMode), int(origin), pipeline, lock))

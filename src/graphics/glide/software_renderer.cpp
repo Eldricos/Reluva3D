@@ -342,6 +342,8 @@ void SoftwareRenderer::shade(Setup &su, int x, int row, const Values &v) {
     } else {
         c = combinePixel(su.combine, iterated, texture, su.constant, z >> 8, &chromaOther);
     }
+    if (s.lfbWrite)
+        c.a = iterated.a;
     if (s.chromakey && chromaKeyed(s, chromaOther)) {
         ++stats.chromaFail;
         return;

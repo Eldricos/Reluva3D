@@ -149,6 +149,57 @@ void testLfbSwizzle() {
     CHECK(!cpu.call(dll.exports().at("_grLfbUnlock@8"), {1, kBufferBack}, result));
     CHECK(dll.glide().lfbRead(kBufferBack, 0, 2, false) == 0xf800);
     CHECK(dll.glide().lfbRead(kBufferBack, 1, 2, false) == 0x001f);
+    // GrLfbInfo_t's size isn't checked: Streets of SimCity passes a blit's
+    // height there (17 for its car's roof).
+    CHECK(!cpu.call(dll.exports().at("_grLfbUnlock@8"), {1, kBufferBack}, result));
+    cpu.write32(info, 17);
+    CHECK(!cpu.call(dll.exports().at("_grLfbLock@24"), {1, kBufferBack, kLfb1555, 0, 0, info}, result) && result);
+    CHECK(!cpu.call(dll.exports().at("_grLfbUnlock@8"), {1, kBufferBack}, result));
+}
+
+// A 1555 write through the pixel pipeline is tested and blended by its own
+// alpha bit, whatever the alpha combine gives: Streets of SimCity's
+// dashboard, see-through where its pixels' alpha is 0, with the alpha
+// combine left on texture alpha.
+void testLfbPipelineAlpha() {
+    Glide2 g = openGlide2();
+    g.disableAllEffects();
+    g.colorCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherConstant, false);
+    g.alphaCombine(kFuncScaleOther, kFactorOne, kLocalConstant, kOtherTexture, false);
+    g.constantColorValue(0xff000000); // the alpha combine would give an opaque 255
+    g.alphaTestFunction(kCmpGreater);
+    g.alphaTestReferenceValue(0);
+    g.pipeline().buffer(kBufferBack)[10 * 640 + 10] = 0x1234;
+    g.pipeline().buffer(kBufferBack)[10 * 640 + 11] = 0x1234;
+    Glide2LfbLock lock;
+    CHECK(g.lfbLock(1, kBufferBack, kLfb1555, 0, true, lock) && lock.pixelPipeline);
+    g.lfbWrite(lock, 10, 10, 0x03ff); // cyan, alpha 0: left out
+    g.lfbWrite(lock, 11, 10, 0x83ff); // cyan, alpha 1: drawn
+    g.lfbUnlock(1, kBufferBack);
+    CHECK(g.lfbRead(kBufferBack, 10, 10, false) == 0x1234);
+    CHECK(g.lfbRead(kBufferBack, 11, 10, false) == 0x07ff);
+    // Blended by it too: alpha 0 adds nothing, alpha 1 replaces.
+    g.alphaTestFunction(kCmpAlways);
+    g.alphaBlendFunction(kBlendSrcAlpha, kBlendOneMinusSrcAlpha, kBlendOne, kBlendZero);
+    CHECK(g.lfbLock(1, kBufferBack, kLfb1555, 0, true, lock));
+    g.lfbWrite(lock, 10, 10, 0x03ff);
+    g.lfbUnlock(1, kBufferBack);
+    CHECK(g.lfbRead(kBufferBack, 10, 10, false) == 0x1234);
+    // A triangle afterwards takes the alpha combine's again: 255 from the
+    // constant, not its vertices' 0.
+    g.alphaBlendFunction(kBlendOne, kBlendZero, kBlendOne, kBlendZero);
+    g.alphaCombine(kFuncScaleOther, kFactorOne, kLocalConstant, kOtherConstant, false);
+    g.alphaTestFunction(kCmpLess);
+    g.alphaTestReferenceValue(255);
+    Glide2Vertex v[3];
+    for (int i = 0; i < 3; ++i) {
+        v[i].x = 100.0f + (i == 1 ? 40.0f : 0.0f);
+        v[i].y = 100.0f + (i == 2 ? 40.0f : 0.0f);
+        v[i].r = v[i].g = v[i].b = 255;
+        v[i].oow = 1;
+    }
+    g.drawTriangle(v[0], v[1], v[2]);
+    CHECK(g.lfbRead(kBufferBack, 105, 105, false) == 0);
 }
 
 // Anti-aliasing.
@@ -594,6 +645,7 @@ static const reluva::test::Suite
            {
                {"lfb formats", [](const std::filesystem::path &) { testLfbFormats(); }},
                {"lfb swizzle", [](const std::filesystem::path &) { testLfbSwizzle(); }},
+               {"lfb pipeline alpha", [](const std::filesystem::path &) { testLfbPipelineAlpha(); }},
                {"antialiasing", [](const std::filesystem::path &) { testAntialiasing(); }},
                {"texture manager", [](const std::filesystem::path &) { testTextureManager(); }},
                {"utilities", [](const std::filesystem::path &) { testUtilities(); }},

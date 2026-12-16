@@ -210,6 +210,15 @@ void scene(Glide2 &g) {
         g.pipeline().lfbWrite(kBufferBack, 250 + x, 250, kLfb565, 0xffff, false);
     g.alphaBlendFunction(kBlendSrcAlpha, kBlendOneMinusSrcAlpha, kBlendOne, kBlendZero);
     g.drawTriangle(vtx(240, 245, 0, 0, 0, 128), vtx(360, 245, 0, 0, 0, 128), vtx(300, 265, 0, 0, 0, 128));
+    // 1555 writes through the pipeline, tested by their own alpha bit, not
+    // the alpha combine's constant 255.
+    g.alphaCombine(kFuncScaleOther, kFactorOne, kLocalConstant, kOtherConstant, false);
+    g.colorCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherConstant, false);
+    g.alphaTestFunction(kCmpGreater);
+    g.alphaTestReferenceValue(0);
+    for (int x = 0; x < 100; ++x)
+        g.pipeline().lfbWrite(kBufferBack, 250 + x, 270, kLfb1555, (x & 1) ? 0x83e0 : 0x001f, true);
+    g.alphaTestFunction(kCmpAlways);
     // Anti-aliased primitives: the coverage pixels, blended by alpha.
     g.aaDrawTriangle(vtx(30, 380, 255, 255, 255), vtx(90, 395.3f, 255, 128, 0), vtx(45.6f, 440, 0, 128, 255), true,
                      true, true);

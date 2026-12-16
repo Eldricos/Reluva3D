@@ -78,6 +78,7 @@ enum StateWord : int {
     kSChromaRangeMax = 35,
     kSFogTable = 36,
     kSChromaRangeMin = 52,
+    kSLfbWrite = 53,
     kSTmu = 64,
     kSTmuWords = 48,
 };
@@ -383,6 +384,7 @@ uint32_t GpuRenderer::stateFor(Pipeline &p) {
     r[kSChromaColor] = s.chromakeyColor;
     r[kSChromaRange] = s.chromaRange;
     r[kSChromaRangeMin] = s.chromaRangeMin;
+    r[kSLfbWrite] = s.lfbWrite;
     r[kSChromaRangeMax] = s.chromaRangeMax;
     r[kSAlphaTest] = uint32_t(s.alphaTest);
     r[kSAlphaRef] = uint32_t(s.alphaRef);
