@@ -5,6 +5,7 @@
 // playing a scene from the scripts (docs/engines/scoobydoo/games/jinx/formats/mmfw.md,
 // systems/scripts.md).
 
+#include "audio/wav.h"
 #include "common/fs.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
@@ -16,6 +17,7 @@
 #include "engines/scoobydoo/game/scene_player.h"
 #include "image/image.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -96,6 +98,7 @@ struct Game {
     PictureFile cd;
     SoundFile hdSounds;
     SoundFile cdSounds;
+    SoundTables soundTables;
     std::map<std::pair<uint16_t, uint16_t>, image::Image> cache;
 
     bool open(const char *folderName) {
@@ -110,21 +113,44 @@ struct Game {
         return !fails(scripts.open(*scriptsPath)) && !fails(hd.open(*hdPath)) && !fails(cd.open(*cdPath));
     }
 
-    // The sounds too, for how long a line lasts.
+    // The sounds too, and the program's tables to decode them, for the lines.
     bool openSounds(const char *folderName) {
         const std::filesystem::path folder = folderName;
         const auto hdPath = fs::findFile(folder, "HD.MMA");
         const auto cdPath = fs::findFile(folder, std::string(kCdFolder) + "Mummy.MMA");
-        if (!hdPath || !cdPath) {
-            std::fprintf(stderr, "%s needs HD.MMA and %sMummy.MMA\n", folderName, kCdFolder);
+        const auto exe = fs::findFile(folder, "Scooby.exe");
+        if (!hdPath || !cdPath || !exe) {
+            std::fprintf(stderr, "%s needs HD.MMA, %sMummy.MMA and Scooby.exe\n", folderName, kCdFolder);
             return false;
         }
-        return !fails(hdSounds.open(*hdPath)) && !fails(cdSounds.open(*cdPath));
+        return !fails(hdSounds.open(*hdPath)) && !fails(cdSounds.open(*cdPath)) &&
+               !fails(readSoundTables(*exe, soundTables));
+    }
+
+    const SoundFile &sounds(const ResourceRef &line) const {
+        return line.file == hdSounds.fileNumber() ? hdSounds : cdSounds;
     }
 
     uint32_t lineLength(const ResourceRef &line) const {
-        const SoundFile &file = line.file == hdSounds.fileNumber() ? hdSounds : cdSounds;
+        const SoundFile &file = sounds(line);
         return line.index < file.sounds().size() ? file.sounds()[line.index].milliseconds() : 0;
+    }
+
+    // Adds a line to a track of one channel at the sounds' rate, from `at` milliseconds.
+    bool addLine(const SceneLine &line, std::vector<int16_t> &track) const {
+        audio::Sound sound;
+        if (fails(sounds(line.line).decode(line.line.index, soundTables, sound)))
+            return false;
+        const auto first = size_t(uint64_t(line.at) * kSoundRate / 1000);
+        const auto channels = size_t(sound.channels);
+        for (size_t i = 0; i < sound.frames() && first + i < track.size(); ++i) {
+            int sum = 0;
+            for (size_t c = 0; c < channels; ++c)
+                sum += sound.samples[i * channels + c];
+            const int mixed = track[first + i] + sum / int(channels);
+            track[first + i] = int16_t(std::clamp(mixed, -32768, 32767));
+        }
+        return true;
     }
 
     // A scene's entry, by name or number.
@@ -196,7 +222,8 @@ int cmdScene(int argc, char **argv) {
 
 // A scene played for a time, as frames: frame0000.png on, one for each
 // step at the rate asked, with a sequence run from the start if asked, and
-// what it did that isn't drawn.
+// what it did that isn't drawn. The sequence's lines are heard in
+// lines.wav, as long as the frames.
 int cmdScenePlay(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
@@ -221,6 +248,7 @@ int cmdScenePlay(int argc, char **argv) {
     std::error_code ec;
     std::filesystem::create_directories(argv[4], ec);
     const int frames = int(seconds * rate);
+    std::vector<int16_t> track(size_t(frames / rate * kSoundRate), 0);
     uint32_t played = 0; // in milliseconds
     for (int f = 0; f < frames; ++f) {
         const auto due = uint32_t(f * 1000.0 / rate);
@@ -228,6 +256,9 @@ int cmdScenePlay(int argc, char **argv) {
         played = due;
         for (const std::string &n : scene.takeNotes())
             std::printf("%s\n", n.c_str());
+        for (const SceneLine &line : scene.takeLines())
+            if (!game.addLine(line, track))
+                return 1;
         image::Image out;
         if (!game.draw(scene.background(), scene.pieces(), out))
             return 1;
@@ -236,7 +267,18 @@ int cmdScenePlay(int argc, char **argv) {
         if (!savePng(out, (std::filesystem::path(argv[4]) / name).string().c_str()))
             return 1;
     }
-    std::printf("%d frames in %s\n", frames, argv[4]);
+    if (argc > 7) {
+        audio::Sound lines;
+        lines.rate = kSoundRate;
+        lines.channels = 1;
+        lines.samples = std::move(track);
+        const std::filesystem::path wav = std::filesystem::path(argv[4]) / "lines.wav";
+        if (!writeFile(wav, audio::encodePcmWav(lines))) {
+            std::fprintf(stderr, "cannot write %s\n", wav.string().c_str());
+            return 1;
+        }
+    }
+    std::printf("%d frames in %s%s\n", frames, argv[4], argc > 7 ? ", and the lines in lines.wav" : "");
     return 0;
 }
 
@@ -248,8 +290,10 @@ const Commands kCommands(
         {"mmp-check", "<file>...", "whether every picture in the files can be drawn", cmdPictureCheck},
         {"mms-scene", "<game folder> <scene> <file.png>",
          "a scene, named or numbered, drawn from the scripts as it stands before anything moves", cmdScene},
-        {"mms-scene-play", "<game folder> <scene> <folder> [seconds] [frames a second]",
-         "a scene, named or numbered, played for a time (5 s at 12 a second unless asked) as PNG frames", cmdScenePlay},
+        {"mms-scene-play", "<game folder> <scene> <folder> [seconds] [frames a second] [sequence]",
+         "a scene, named or numbered, played for a time (5 s at 12 a second unless asked) as PNG frames, with a "
+         "sequence run in it and its lines in lines.wav",
+         cmdScenePlay},
     });
 
 } // namespace

@@ -57,6 +57,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _overlayPlayer.reset();
     _overlay.reset();
     _notes.clear();
+    _lines.clear();
     _random.seed(seed);
     _sinceFidget = 0;
     _clock = 0;
@@ -113,6 +114,12 @@ std::vector<std::string> ScenePlayer::takeNotes() {
     return out;
 }
 
+std::vector<SceneLine> ScenePlayer::takeLines() {
+    std::vector<SceneLine> out;
+    out.swap(_lines);
+    return out;
+}
+
 void ScenePlayer::step() {
     while (running()) {
         if (_waitForAll) {
@@ -130,6 +137,7 @@ void ScenePlayer::step() {
             break;
         case kLine:
             _speaking = _lineLength ? _lineLength({s.value, s.extra}) : 0;
+            _lines.push_back({{s.value, s.extra}, _speaker, _clock});
             note("person " + std::to_string(_speaker) + " says line " + std::to_string(s.value) + " in file " +
                  std::to_string(s.extra));
             break;

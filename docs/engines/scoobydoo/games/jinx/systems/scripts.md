@@ -262,9 +262,11 @@ then Daphne, Velma, Shaggy and Fred speak in turn, and the town's fright
 has the gang jump (part 244 each), then the chase over the whole screen
 (`GStownCenter`), then the market, place 12.
 
-What Reluva doesn't do yet: the lines aren't heard (they decode, as
-[EPAC](../formats/epac.md) says, but the scene player plays no sound),
-and the lips don't move (each line's sound has its lips, a shape a 25th
+The speakers' numbers are the gang's: 1 Scooby, 2 Fred, 3 Daphne,
+4 Shaggy, 5 Velma, as the lines' sounds' names end in each one's
+initials (`22_14_01_1_sh.aif` said by person 4) *(inferred)*.
+
+What Reluva doesn't do yet: the lips don't move (each line's sound has its lips, a shape a 25th
 of a second, as [the sounds' entries](../formats/mmfw.md#the-sounds-entries)
 say, and an `Avatar`'s kind 6 records name their lips' pictures, each
 with a second number not known), the films aren't shown, the steps not known
@@ -379,7 +381,9 @@ plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
 `reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
-and lists what the sequence did that isn't drawn:
+writes the sequence's lines, decoded, into `lines.wav` from the times
+they start, as long as the frames, and lists what the sequence did that
+isn't drawn:
 
 ```text
 0.0 s: runs theDigSiteSequencePickUpCharcoal
@@ -411,7 +415,9 @@ asked, not when a click or a timeout would start it.
 - **The sequences run:** the dig site's arrival and charcoal, the
   town's fright and the camp's first arrival run by `mms-scene-play`
   and their frames looked at; the films' numbers looked up with
-  `mmfw-list`.
+  `mmfw-list`. The charcoal's and the arrival's lines placed in
+  `lines.wav` at the times the notes give, each as long as its sound,
+  and the sounds' names, from `mmfw-list`, against who says them.
 - **How it was checked:** each meaning above was used to play: the exits'
   rectangles were clicked, the pictures' points found the charcoal and
   the napkin, the boat puzzle's weights solved it, and the rug tent's

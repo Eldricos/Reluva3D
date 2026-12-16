@@ -18,6 +18,13 @@
 
 namespace reluva::scoobydoo {
 
+/** A line a sequence has spoken: which, who says it, and when it starts. */
+struct SceneLine {
+    ResourceRef line; // the sound and its file
+    uint16_t speaker = 0;
+    uint32_t at = 0; // in milliseconds since the scene opened
+};
+
 /**
  * Plays a scene: its pictures where they stand, what can be clicked
  * playing its first part, and the characters standing, each animation
@@ -54,6 +61,8 @@ public:
     bool running() const { return _step < _steps.size(); }
     /** What the sequences did that isn't drawn, since the last call: lines, films, items, flags. */
     std::vector<std::string> takeNotes();
+    /** The lines started since the last call, to be heard from their times. */
+    std::vector<SceneLine> takeLines();
 
     const ResourceRef &background() const { return _layout.background; }
     /** What's over the background now, in the order it's drawn: by depth, then as the scene lists it. */
@@ -90,6 +99,7 @@ private:
     std::unique_ptr<ScriptAnimation> _overlay; // a whole-screen animation a sequence plays, while it plays
     std::unique_ptr<AnimationPlayer> _overlayPlayer;
     std::vector<std::string> _notes;
+    std::vector<SceneLine> _lines;
 };
 
 } // namespace reluva::scoobydoo

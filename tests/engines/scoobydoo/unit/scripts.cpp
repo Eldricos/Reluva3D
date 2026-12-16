@@ -355,6 +355,11 @@ void testScene(const stdfs::path &tmp) {
         CHECK(notes[2] == "11.0 s: gives item 2" && notes[3] == "11.0 s: flag 3 = 1");
     }
     CHECK(scene.takeNotes().empty());
+    const std::vector<SceneLine> lines = scene.takeLines();
+    CHECK(lines.size() == 1);
+    if (lines.size() == 1)
+        CHECK(lines[0].line.index == 330 && lines[0].speaker == 3 && lines[0].at == 10000);
+    CHECK(scene.takeLines().empty());
     CHECK(readSceneStill(file, 3, still)); // not a scene
 
     ScriptAnimation anim;
