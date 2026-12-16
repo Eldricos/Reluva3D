@@ -367,7 +367,7 @@ int cmdAweShot(int argc, char **argv) {
                      "  each with ctrl+ before it for Ctrl held;\n"
                      "  savedir:<folder> for the game\'s saves; ms:N lets N milliseconds pass;\n"
                      "  move:x,y, click:x,y and release:x,y move, click and let go of the mouse, rclick:x,y\n"
-                     "  right-clicks; start:<act|slotN> starts a game there, run:<script> runs a script\n"
+                     "  right-clicks; start:<act|slotN|save:slotN> starts a game there, run:<script> runs a script\n"
                      "  (the scenes page); -3d draws the scenes' characters, in a window's renderer\n");
         return 2;
     }
@@ -1212,7 +1212,7 @@ int cmdBinkInfo(int argc, char **argv) {
 // same size (the buffers' old memory aside, the same layout).
 int cmdAweSave(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool awe save-check <slot.ac2>... [-v]\n");
+        std::fprintf(stderr, "usage: reluva-tool awe save-check <slot.ac2|slot.ac3>... [-v]\n");
         return 2;
     }
     bool verbose = false;
@@ -1229,12 +1229,18 @@ int cmdAweSave(int argc, char **argv) {
             failed++;
             continue;
         }
-        if (reluva::Error e = awe::readSaveGame(data, save)) {
+        // In the layout of the game whose saves have its extension.
+        awe::SaveLayout layout;
+        const std::string ext = reluva::fs::toLower(std::filesystem::path(argv[i]).extension().string());
+        for (const awe::GameInfo *g : awe::games())
+            if (g->saves.extension && ext == g->saves.extension)
+                layout = g->saves.layout;
+        if (reluva::Error e = awe::readSaveGame(data, save, layout)) {
             std::printf("%s: %s\n", argv[i], e.message.c_str());
             failed++;
             continue;
         }
-        const size_t again = awe::writeSaveGame(save).size();
+        const size_t again = awe::writeSaveGame(save, layout).size();
         std::printf("%s: \"%s\" %s %s, act %02d%c, %s, %s; time %d weather %d moving %d; %zu tags, %zu timers, "
                     "%zu text tags, %zu positions, %zu talks, %zu items%s%s; written back %zu bytes of %zu\n",
                     argv[i], save.description.c_str(), save.date.c_str(), save.time.c_str(), save.actMajor,
@@ -1307,5 +1313,5 @@ const reluva::tool::Commands kCommands(
          "paths planned by Reluva's port and by the game's own code, compared", reluva::awe::aweCommandPath},
         {"script-check", "<game folder> [-v]",
          "every script in the install read, and the verbs it uses that Reluva lacks", reluva::awe::aweCommandScripts},
-        {"save-check", "<slot.ac2>... [-v]", "a saved game's records, read and written back", cmdAweSave},
+        {"save-check", "<slot.ac2|slot.ac3>... [-v]", "a saved game's records, read and written back", cmdAweSave},
     });

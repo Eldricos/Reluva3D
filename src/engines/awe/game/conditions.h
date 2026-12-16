@@ -138,6 +138,13 @@ struct GameState {
     int freeSlot() const;
 };
 
+/**
+ * The act as a scene's visit tag holds it: its name ("06a"), or with acts
+ * by number alone (GameFlow::actLetters false) its two digits ("06", as
+ * euts.exe 0x43f520 writes it).
+ */
+std::string visitAct(const GameState &state);
+
 /** The key of a thread's progress in GameState::talks, the name and act lower-cased. */
 std::string talkKey(std::string_view name, std::string_view act, int part, int thread);
 

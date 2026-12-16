@@ -148,7 +148,7 @@ bool testClause(std::string_view clause, const GameState &state) {
         else if (when == "ever")
             result = true;
         else
-            result = within(acts, when.empty() ? state.act : when);
+            result = within(acts, when.empty() ? visitAct(state) : when);
     } else if (word == "cantalk") {
         // A dry run of "talk" with the same words (0x407f24).
         std::vector<std::string> talk(w.begin() + 1, w.end());
@@ -288,6 +288,12 @@ int GameState::freeSlot() const {
             taken |= i.slot == slot && i.state >= 1 && i.state <= 3;
     }
     return slot;
+}
+
+std::string visitAct(const GameState &state) {
+    if (state.game && !state.game->flow.actLetters && state.act.size() > 2)
+        return state.act.substr(0, 2);
+    return state.act;
 }
 
 std::string talkKey(std::string_view name, std::string_view act, int part, int thread) {

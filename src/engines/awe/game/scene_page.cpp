@@ -402,8 +402,9 @@ queued:
     // The visit, after the events: "!beenhere this" holds during the
     // first visit's.
     std::string &acts = _state.texts[_state.scene];
-    if ((" " + acts + " ").find(" " + _state.act + " ") == std::string::npos)
-        acts += (acts.empty() ? "" : " ") + _state.act;
+    const std::string act = visitAct(_state);
+    if ((" " + acts + " ").find(" " + act + " ") == std::string::npos)
+        acts += (acts.empty() ? "" : " ") + act;
 }
 
 void ScenePage::playMusic() {
@@ -2982,6 +2983,10 @@ bool ScenePage::changeScene(const std::string &name, int entry, bool walkIn) {
     // Leaving (0x423390): where the player was is kept (the game keeps
     // the scene itself), and the act's time, weather and moving apply.
     for (const Character &c : _characters) {
+        // None from a scene a new game left behind (its name cleared), as
+        // the viewer's scene before a game starts.
+        if (_state.scene.empty())
+            break;
         if (c.player)
             _positions[_state.scene] = {c.x, c.z, c.rotY};
         else if (c.record && (!(_state.game && _state.game->flow.keepsShownPlaces) || objectShown(*c.record)))

@@ -47,7 +47,9 @@ word, so it's 0 after a `<` or `>`; the one use is `eventsleft 1`
 (`Hotel.Upstairs_Hallway05_05`).
 
 **Visits** (`0x409431`). Entering a scene adds the act to the text tag
-named after its file, as in Orient Express (`0x437452`). But
+named after its file, as in Orient Express (`0x437452`). The act is its
+number alone, two digits with no letter (`%02d`, `0x43f520`): a save the
+game made in act 1 holds `01`. But
 `beenthere <scene>` doesn't add `.ac3` and compare whole names: it joins
 the acts of every text tag whose name holds `<scene>`, ignoring case
 (`0x4137d0`, matched by `wcsstr` at `0x43fb40`). The act, or `ever`, is

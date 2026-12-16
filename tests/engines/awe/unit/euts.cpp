@@ -193,7 +193,13 @@ void testVisits() {
           testCondition("beenthere ext.tennis_court01 01", state));
     CHECK(testCondition("beenhere this", state) && !testCondition("beenthere this 01", state));
     CHECK(!testCondition("beenthere ext.tennis_court02", state));
+    // The act as the story holds it ("01a"), against a visit the game
+    // wrote by number alone ("01", a save of the original's).
+    state.act = "01a";
+    state.texts = {{"poirot.flat_01.ac3", "01"}};
+    CHECK(visitAct(state) == "01" && testCondition("beenthere poirot.flat_01", state));
     state.game = nullptr;
+    state.act = "05";
     state.texts = {{"salon_01_06a.ac2", "05"}};
     CHECK(!testCondition("beenthere salon_01", state) && testCondition("beenthere salon_01_06a", state));
 }

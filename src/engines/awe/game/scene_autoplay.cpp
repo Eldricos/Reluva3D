@@ -21,14 +21,18 @@ namespace reluva::awe {
 void ScenePage::startAt(const std::string &where) {
     // As a new game, but straight to the act ("act 04a" as 03A's Event
     // has it) or the save ("preload slot7, load, fade in" as the load screen does).
-    // "new": a new game as the program starts one, at the main menu.
+    // "new": a new game as the program starts one, at the main menu;
+    // "save:slot0" a player's save, as the load screen loads it.
     newGame();
     _autoChoices.clear();
     const std::string w = fs::toLower(where);
     if (w == "new")
         return;
     _runner->clear();
-    if (w.rfind("slot", 0) == 0)
+    if (w.rfind("save:", 0) == 0) {
+        preload(savesFolder() / (w.substr(5) + saveExtension()), false);
+        _runner->run("load, fade in");
+    } else if (w.rfind("slot", 0) == 0)
         _runner->run("preload " + w + ", load, fade in");
     else
         _runner->run("act " + w);

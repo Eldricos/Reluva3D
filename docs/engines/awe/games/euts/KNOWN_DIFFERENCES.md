@@ -37,6 +37,11 @@ None yet.
   answer calls besides the switch (`0x437370`) isn't followed
   ([systems/developers.md](systems/developers.md)).
 
+- **Saved names** are written in lower case and in the order of their
+  names, where the game keeps them as written, in the order they were
+  set ([systems/saves.md](systems/saves.md)). Reluva reads either; whether
+  the game reads Reluva's wasn't tried.
+
 ## Additions outside the game
 
 - **Screenshots.** Shift+F12 in a game saves the screen as a TGA, under

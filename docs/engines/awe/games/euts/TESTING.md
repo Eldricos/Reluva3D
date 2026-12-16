@@ -137,7 +137,7 @@ show is in [Last checked](#last-checked).
 - [ ] Save in each act, mid-conversation and on a puzzle screen, then
       load: the scene, items, characters and music come back.
 - [ ] A save's slot: its name, date and the 256 by 192 picture.
-- [ ] Load a save made by the original game, if you have one.
+- [x] Load a save made by the original game, if you have one.
 
 ### Off the route
 
@@ -156,6 +156,11 @@ show is in [Last checked](#last-checked).
 - [ ] Acts 7 and 8: the cave, the summation, the credits.
 
 ## Last checked
+
+16 December 2026: a save made by the original (act 1, Poirot's flat)
+checked by `awe save-check` and loaded by `awe page-shot
+start:save:slot0`, on Linux: read and written back byte for byte, the
+scene as its picture ([systems/saves.md](systems/saves.md)).
 
 16 December 2026: `awe.engine` with this game's part added, on Linux:
 the same record on each of three runs.

@@ -103,8 +103,9 @@ public:
 
     /**
      * A new game started without the menus at an act ("04a": its PreLoad,
-     * location and Post Load) or from a developer's save ("slot7"); "new"
-     * leaves it at the main menu.
+     * location and Post Load), from a developer's save ("slot7") or from
+     * a player's in the saves folder ("save:slot0"); "new" leaves it at
+     * the main menu.
      */
     void startAt(const std::string &where);
     /** A script run as the scenes' are (a tool's: "startpass michel"). */

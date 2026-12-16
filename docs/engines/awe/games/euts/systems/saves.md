@@ -110,7 +110,21 @@ Express's is the same:
   for this game alone. The three completion cells
 are the act's row's ([acts.md](acts.md)), saved and restored with it.
 
+A save is read and written with the layout of the game whose extension
+it has (`awe save-check`). The visits Reluva writes hold the act's number
+alone, as the game's do (`visitAct`, [acts.md](acts.md)). It writes the
+lists' names in lower case and in their names' order
+([../KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+
 ## Sources and checks
+
+- **A save made by the game** (`slot0.ac3`, "START", act 1 in Poirot's
+  flat, with its picture): `awe save-check` read it and wrote it back
+  byte for byte (18,046 bytes). `awe page-shot ... savedir:<folder>
+  start:save:slot0` loaded it: Poirot at his desk, as its picture. F2
+  then wrote the same records, the same size; only the names' case and
+  order differ. Before, Reluva's visits held `01a`, so `beenthere` failed
+  in a loaded game.
 
 - **Ctrl:** `awe page-shot` in act 3: `ctrl+s` and `ctrl+p` leave the
   game as it was, `s` opens the save screen and `esc` the in-game menu;
