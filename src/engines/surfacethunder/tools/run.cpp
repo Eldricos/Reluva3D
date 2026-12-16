@@ -88,8 +88,9 @@ int cmdRun(int argc, char **argv) {
     uint64_t every = 25;
     uint64_t untilFrame = 0;
     // -fixed-clock: the program's milliseconds are the instructions run over
-    // this many, and each wait with every thread idle one more, so the
-    // random numbers it seeds from the clock, and so a run, repeat.
+    // this many, and each wait with every thread idle one more, and its
+    // date follows them, so the random numbers it seeds from either, and
+    // so a run, repeat.
     uint64_t instructionsPerMs = 0;
     // -one-draw-thread: the 3D drawn on the program's own thread
     // (DirectX::DrawThreads::kOne), for runs to compare.
@@ -306,6 +307,9 @@ int cmdRun(int argc, char **argv) {
             return uint32_t(cpu.executed() / instructionsPerMs + idleMs);
         };
         process.idleTick = [&idleMs] { ++idleMs; };
+        // The date too, as the game seeds its random numbers from it
+        // (0x435e60): noon on 1 June 2000, UTC, on by the same clock.
+        process.wallClock = [&process] { return int64_t(959860800) + process.milliseconds() / 1000; };
     }
     const auto started = std::chrono::steady_clock::now();
     auto nowMs = [&]() -> uint64_t {

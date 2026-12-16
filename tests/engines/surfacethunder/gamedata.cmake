@@ -37,9 +37,10 @@
 # english-1.0 (the English 1.0 CD imported, made on Linux); make others
 # with RELUVA_GAMEDATA_UPDATE=1, and check them (TESTING.md).
 #
-# The run's clock follows the instructions run, and its threads take turns
-# by them, so a run repeats exactly: the fleets the game places at random
-# (it seeds from the clock) and the first mission's enemies alike. The
+# The run's clock follows the instructions run, its date the clock, and its
+# threads take turns by the instructions, so a run repeats exactly: the
+# fleets the game places at random (it seeds from the clock) and the first
+# mission's enemies (from the date) alike. The
 # game's code calls the x87's sin and cos, which Reluva works out with the
 # system's maths library: on another system the last bit can differ, and a
 # run can then go differently with nothing broken (the mission's route
@@ -220,7 +221,7 @@ if(STEP STREQUAL "hotseat")
     # grid's first rows, missing player 1's ships.
     shots(first 1000 240 FALSE 24 25 26 27 28 99 89 79 69 95 96 97 49 48 47 65 55)
     shots(second 1120 240 TRUE 0 1 2 3 4 9 10 11 12 13 16 17 18 19 20 22)
-    record_game(hotseat 5400 2 -every 500 ${to_hotseat} ${first} ${second})
+    record_game(hotseat 5600 2 -every 500 ${to_hotseat} ${first} ${second})
 endif()
 
 if(STEP STREQUAL "arcade")
@@ -258,7 +259,7 @@ if(STEP STREQUAL "arcade")
     endforeach()
     # The steering let go in the whirlpool; the results, then CONTINUE.
     list(APPEND input -sail 4550@ -click 4800@320,306)
-    record_game(arcade 5000 2 -every 200 ${input})
+    record_game(arcade 5200 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")

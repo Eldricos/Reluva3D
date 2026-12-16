@@ -64,6 +64,7 @@ CD's `RESOURCE` folder the game won't be able to run from it.
 
 - `reluva-tests surfacethunder` runs its unit tests and its engine test
   (`tests/engines/surfacethunder/`).
-- A game-files test, when it has one: see
+- The game-files test, with your own copy of the game
+  (`RELUVA_SURFACETHUNDER`, `ctest -L gamedata`): see
   [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).

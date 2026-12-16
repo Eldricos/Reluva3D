@@ -1,0 +1,14 @@
+hotseat: 370751c2f4210700 | stopped at frame 5600 after 90464899333 instructions
+frame_00001.tga: 16dc43ade655176c
+frame_00501.tga: cae24f04b6d328f1
+frame_01001.tga: 26127ccf04d7b4d4
+frame_01501.tga: cec001cb9ff61585
+frame_02001.tga: 147d78f7c2e4dc01
+frame_02501.tga: c2dc2156e7ba91bb
+frame_03001.tga: 1c201822818a9363
+frame_03501.tga: c1d3c69f54d3a5b3
+frame_04001.tga: 20a646048284ea15
+frame_04501.tga: 3c7bee2829adae01
+frame_05001.tga: 358ad71742f1551c
+frame_05501.tga: a04af7dc998391bc
+save.DisplaySettings.ini: 15366d8069203e2b

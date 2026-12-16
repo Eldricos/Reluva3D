@@ -43,8 +43,8 @@ run, so every run starts alike, and runs on a fixed clock (`run
 | `menus` | The intro skipped, the main menu, Classic against the computer: the ship-placement board, the fleet placed at random and the battle begun, in Direct3D 6, to frame 1200 |
 | `software` | The same with the game's own software renderer (`Type = 1`, device 0) |
 | `classic` | A game against the computer won: player 1 firing at each of the computer's 17 cells in turn, "Player 1 wins!" and the results, to frame 4600 |
-| `hotseat` | Hotseat: both players' fleets placed, player 1 firing at player 2's cells and player 2 at the lower grid's first rows, to "Player 1 wins!", frame 5400 |
-| `arcade` | Arcade: an officer, "eld", made; the first mission, "Anchors Away", sailed and fought by set input to its exit; its results ("SUCCESSFUL MISSION", 7 of 12 life rafts); CONTINUE into the second mission; the officer's file as saved, to frame 5000 |
+| `hotseat` | Hotseat: both players' fleets placed, player 1 firing at player 2's cells and player 2 at the lower grid's first rows, to "Player 1 wins!" and the results, to frame 5600 |
+| `arcade` | Arcade: an officer, "eld", made; the first mission, "Anchors Away", sailed and fought by set input to its exit; its results ("SUCCESSFUL MISSION", 6 of 12 life rafts, 36500); CONTINUE into the second mission's objective; the officer's file as saved, to frame 5200 |
 
 Each run's record holds a checksum of its output, a frame every 100 to
 500 and every file in its save folder. The records, in
@@ -55,9 +55,10 @@ are where this route's clock places them, read from the game's memory
 ([running.md](systems/running.md#classics-fleets-in-memory)); a change
 that moves the clock before the fleets are placed moves them, and those
 steps then miss. The same goes for the first mission, whose enemies'
-moves come from the clock too: there the ship's route no longer meets
-them. The clock follows the instructions run, and the threads take turns
-by them, so a run repeats exactly on one machine (every step run twice
+moves come from the date (`time`) as it loads: there the ship's route
+no longer meets them. The clock follows the instructions run, the date
+follows the clock from noon on 1 June 2000 (UTC), and the threads take
+turns by the instructions, so a run repeats exactly on one machine (every step run twice
 the same, under other runs' load too); on another system the maths
 library's last bit can make a run differ with nothing broken, so keep a
 baseline of your own (`RELUVA_GAMEDATA_RECORDS`,
@@ -108,3 +109,4 @@ with `RELUVA_GAMEDATA_UPDATE=1` and review the records' diff.
 | December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run -fixed-clock`: Hotseat and a game against the computer each played to "Player 1 wins!", player 1 firing at the fleet an earlier run of the same clock showed |
 | December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run -fixed-clock` with a new save folder: the game picking Direct3D 6, and a game against the computer in it played to its end ("Player 2 wins!", the results); with `Type = 1`, the software renderer still |
 | December 2026 | English 1.0 | Linux, a virtual display | The engine in Direct3D 6: Classic's menus to the battle, a shot answered, Escape pausing |
+| December 2026 | English 1.0 | Linux | The game-files test (`ctest -L gamedata`): its seven steps recorded, their last frames looked at (the wins, the results, the second mission's objective), then all run again, three at once, each the same as its record |

@@ -176,8 +176,9 @@ officers' list reads the save folder's `*.buc` (the pattern pushed at
 
 The fleets are placed at random from the game's random numbers, which
 it seeds from the clock: `srand(GetTickCount())` at 0x40b412,
-0x40b596 and 0x4394e3, `srand(time(0))` at 0x435e62. On the run command's fixed
-clock a run, placements and all, repeats exactly, so one run can show
+0x40b596 and 0x4394e3, `srand(time(0))` at 0x435e62 as a mission
+loads (`time` at 0x467697, from `GetLocalTime` and `GetSystemTime`). On the run command's fixed clock, which gives the date
+too, a run, placements and all, repeats exactly, so one run can show
 where a fleet is and the next fire at it; that is how the games above
 were won. Once a game is over the loser's ships are all drawn on the
 target grid. A cell already fired at doesn't take a second shot: the
@@ -264,7 +265,10 @@ says.
   answer Up until about 150 frames on. The ports don't mend it.
 - Behind the exit's gate is a whirlpool. Sailing into it with six
   rafts delivered and one aboard (score 36500) counted the seventh
-  (41500), took the ship and ended the mission.
+  (41500), took the ship and ended the mission. That run's random
+  numbers came from the host's date; on the run command's fixed date
+  the same input ends with six rafts (36500), as the game-files
+  test's `arcade` step plays it.
 - The results follow over the bay, with the cursor shown: "SUCCESSFUL
   MISSION", the mission's time (2:01), what was sunk (ships 1, air
   units 0, turrets 3, structures 1) and the life rafts ("7 out of
@@ -298,7 +302,8 @@ failure the last stand-ins called and where the program was.
   hexadecimal mask of `GamepadButton`'s bits) from a frame, for a count
   of frames, then let go.
 - `-fixed-clock <instructions per ms>`: the program's clock counts
-  instructions, and each wait with every thread idle a millisecond, so
+  instructions, and each wait with every thread idle a millisecond, and
+  its date and time are noon on 1 June 2000, UTC, on by that clock, so
   a run repeats exactly; 400000 runs the game at about its own speed.
   A minute of the program's time with every thread waiting and none
   run would last for ever: the run ends then, saying what each thread
@@ -387,7 +392,3 @@ sound hasn't been listened to.
 
 - What `DisplaySettings.ini`'s renderer types and IDs are, read in the
   code; and what the four test scenes at start decide.
-- Why runs of the same input on the fixed clock went different ways
-  after frame 1100 in the first mission, the same in pairs: two runs
-  with and two without memory dumps matched to frame 1500 when tried
-  again, with the draw threads and with one.
