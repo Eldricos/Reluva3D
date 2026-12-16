@@ -6,6 +6,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 
+#include <chrono>
 #include <system_error>
 #include <vector>
 
@@ -56,12 +57,27 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
     p.addDrive({'D', gameDir, {}, 5, "STREETS", 0x2f3e4d5c});
     // Smacker's and the program's threads each on a thread of this machine.
     p.useHostThreads();
+    // The network thread runs below normal priority and never waits
+    // (0x492f30), and the main thread doesn't either. How often Windows 95
+    // let it on is not known: 20 ms keeps network play moving (guessed).
+    p.starvedAfter = 20;
     _directX = std::make_unique<x86::DirectX>(p);
     // The intro, the menus and the software renderer are 8-bit colour.
     _directX->modes.insert(_directX->modes.begin(), {{640, 480, 8}, {800, 600, 8}, {1024, 768, 8}});
     _directSound = std::make_unique<x86::DirectSound>(p);
     _directInput = std::make_unique<x86::DirectInput>(p);
     _joysticks = std::make_unique<x86::Joysticks>(p);
+    _directPlay = std::make_unique<x86::DirectPlay>(p);
+    // The network answered between the program's own calls to DirectPlay
+    // too, so players can join a host whose menus aren't asking.
+    p.onSlice = [this](x86::Cpu &) {
+        const int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+                .count();
+        int64_t last = _networkAt.load();
+        if (now - last >= 20 && _networkAt.compare_exchange_strong(last, now))
+            _directPlay->update();
+    };
     addStandIns(p, glide);
     if (glide) {
         // A Voodoo Graphics board, the 3dfx card of the game's year (1997).

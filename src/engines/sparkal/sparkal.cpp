@@ -14,6 +14,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -49,7 +50,7 @@ public:
         // drives drawn by the Glide stand-in.
         const auto rendererSetting = _target.settings.find("renderer");
         const bool glide = rendererSetting != _target.settings.end() && rendererSetting->second == "3dfx";
-        Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr, glide);
+        Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr, glide, network());
         const auto joystickSetting = _target.settings.find("joystick");
         const bool joystick = joystickSetting == _target.settings.end() || joystickSetting->second != "off";
         GamepadState pad;
@@ -161,6 +162,28 @@ private:
                                     " is still running. Anything since the game was last saved will be lost.\n\n" +
                                     (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
                                 toLauncher);
+    }
+
+    // Network play over the machine's network: sessions looked for on the
+    // local networks and on this machine, and at the host the joinaddress
+    // setting names.
+    x86::DirectPlay::Network network() {
+        x86::DirectPlay::Network n;
+        n.open = [this](uint16_t port) {
+            std::unique_ptr<net::UdpSocket> socket;
+            return _sys.openUdp(port, socket) ? nullptr : std::move(socket);
+        };
+        n.search.push_back(net::Address::broadcast(x86::kDirectPlayPort));
+        for (uint32_t ip : _sys.broadcastAddresses())
+            n.search.push_back({ip, x86::kDirectPlayPort});
+        n.search.push_back({0x7f000001, x86::kDirectPlayPort});
+        if (const auto join = _target.settings.find("joinaddress"); join != _target.settings.end()) {
+            const auto [host, port] = net::splitHostPort(join->second, x86::kDirectPlayPort);
+            uint32_t ip = 0;
+            if (!host.empty() && _sys.resolveHost(host, ip))
+                n.search.push_back({ip, port});
+        }
+        return n;
     }
 
     System &_sys;

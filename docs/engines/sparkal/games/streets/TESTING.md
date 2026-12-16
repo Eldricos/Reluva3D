@@ -15,7 +15,7 @@ files):
 | `sparkal.unit.max` | The models, from a file built in the test: its palette, each model's names, number, points and faces, a face's fields; damaged files refused (a wrong header or length, a face on point 0 or past the model's points, a face of the wrong length, a model past the end) |
 | `sparkal.unit.miff` | The scenarios and cars, from ones built in the test: a MIFF file's tags, numbers and texts (in Windows-1252); a scenario's title, city, start, checkpoints and events, an event's area with its corners ordered; a car's plate, worth, fuel and weapons; damaged ones refused (not MIFF, a wrong length, a chunk too short or past the end, an event of an unknown kind or too short for its kind, its texts' length wrong, its sound cut off, a checkpoint of the wrong size), and each kind refused as the other |
 | `sparkal.unit.textures` | The texture files, from ones built in the test: each picture's size and pixels, rows in order and stored bottom first; damaged files refused (a wrong length, counts that differ, a size that isn't the list's, a row past its pixels, a picture cut short, bytes after the last) |
-| `sparkal.unit.host` | The hosted program's set-up, without the game's files: `acmMetrics` and Glide's board count as it answers them, with the software renderer and with the 3dfx one (a board found, Glide's screen opened and closed), the 8-bit display modes, and the error when the program isn't there; the player's thread ending with it, saying why |
+| `sparkal.unit.host` | The hosted program's set-up, without the game's files: `acmMetrics` and Glide's board count as it answers them, with the software renderer and with the 3dfx one (a board found, Glide's screen opened and closed), the 8-bit display modes, DirectPlay's TCP/IP offered only with a network and the scheduler's turn for a starved thread set, and the error when the program isn't there; the player's thread ending with it, saying why |
 | `sparkal.unit.chooser` | Reluva's box for the game's file dialogs: choosing with the arrows, a letter, the mouse and its wheel; Esc and Cancel; nothing to open; a name typed to save under, without what Windows won't have in one; drawn over a frame |
 | `sparkal.unit.font` | The bitmap fonts, from one built in the test: its keys, in any case and with a section twice, each character's rectangle and a line's width, its bitmap found beside it; damaged ones refused (no `[Detail 1]`, a number short, an empty rectangle, a key not a number, characters past 255, a character past the bitmap's edge) |
 | `sparkal.unit.tiles` | SCURK's tile set, from one built in the test: each tile's number, size and pixels, with either end mark and an empty row; damaged ones refused (bytes after the last tile, tables past the end, a row wider than its tile, a row or run of an unknown kind, a tile without its end mark or past the file's end); the palette from a program built in the test, by its bitmap's number |
@@ -50,6 +50,9 @@ Not yet.
   through them
   ([systems/hosting.md](systems/hosting.md#sources-and-checks),
   [systems/playing.md](systems/playing.md#sources-and-checks)).
+- Network play: two copies of the program, one hosting and one
+  joining, run by hand with `reluva-tool sparkal host -net`
+  ([systems/network.md](systems/network.md#sources-and-checks)).
 - The engine in a window, with a person's keyboard, mouse and
   controller, and the sound heard; and with the 3dfx renderer, Glide's
   frames shown in a drive and the software renderer's in its menus.
@@ -80,6 +83,11 @@ Not yet.
 10. With the Renderer setting on 3dfx: a drive in Glide, fogged, with
     the dashboard and the roof's edge drawn; Esc's panel in software,
     and Continue back in Glide.
+11. Network play, two copies: one's Network, New Game, a city, OK, the
+    garage and Exit; the other's Network, Join Game, a name, TCP/IP and
+    the host's game, "Connecting To Server" until the host drives, then
+    a drive in the same city with the other's car. A city the joiner
+    hasn't, offered for download and sent.
 
 ## Last checked
 
@@ -100,3 +108,4 @@ Not yet.
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -input`: F10 and the map's - and = in a drive; a career written by New Game in `games\careers\`, then chosen in Load Game's dialog in another run and its screen shown |
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -input`: in the Apocalypse career, T and Shift-T; Leave City writing the career again; the mission's clock over 40 seconds, in step with this machine's |
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -glide -input`: a drive in Player's Choice with `Arena.sc2` on a Voodoo Graphics, its Glide frames written out and looked at against the software renderer's (the dashboard see-through where it should be, the roof drawn, fog); its Glide calls counted, locks and unlocks equal; Esc and Continue closing and opening Glide's screen |
+| 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -net -input`, two copies on one machine: New Game with `Arena.sc2` hosted, Join Game finding it; the city found by the joiner, and in another run downloaded from the host byte for byte; both driving in Arena with the other's car on the road. Their DirectPlay calls and frames looked at |

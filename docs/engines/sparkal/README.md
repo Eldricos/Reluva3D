@@ -11,7 +11,7 @@ in `src/engines/sparkal/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Streets of SimCity](games/streets/README.md) | `streets` | Maxis, 1997 | Windows | English 1.0 (`Streets.exe`, `geo/SIM3D1.MAX`); any other by those files' names, as an unknown release | Recognised and imported; its own program runs in the emulator and is played, its menus, driving and radio, in software or 3dfx; a data viewer of its cities, models, pictures, fonts, SCURK's tiles, and its scenarios and cars |
+| [Streets of SimCity](games/streets/README.md) | `streets` | Maxis, 1997 | Windows | English 1.0 (`Streets.exe`, `geo/SIM3D1.MAX`); any other by those files' names, as an unknown release | Recognised and imported; its own program runs in the emulator and is played, its menus, driving and radio, in software or 3dfx, and network play; a data viewer of its cities, models, pictures, fonts, SCURK's tiles, and its scenarios and cars |
 | SimCopter | | Maxis, 1996 | Windows | | Not yet recognised: after Streets of SimCity runs |
 
 Streets of SimCity's readme calls its 3D engine "a derivative of the
@@ -26,7 +26,8 @@ Streets of SimCity is recognised and imported from its CD, and its own
 program runs in the emulator and is played from the launcher: its
 menus, careers, garage, car lot, a city of SimCity 2000's, and driving,
 with its sound and its radio, drawn by its software renderer or by its
-3dfx one on Reluva's Glide stand-in. See
+3dfx one on Reluva's Glide stand-in, and network games between copies
+of Reluva. See
 [games/streets/](games/streets/README.md#where-it-stands).
 
 ## Using it

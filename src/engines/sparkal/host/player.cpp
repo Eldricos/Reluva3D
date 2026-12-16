@@ -15,8 +15,10 @@
 
 namespace reluva::sparkal {
 
-Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer, bool glide)
-    : _gameDir(std::move(gameDir)), _saveFolder(std::move(saveFolder)), _mixer(mixer), _glide(glide) {
+Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer, bool glide,
+               x86::DirectPlay::Network network)
+    : _gameDir(std::move(gameDir)), _saveFolder(std::move(saveFolder)), _mixer(mixer), _glide(glide),
+      _network(std::move(network)) {
 }
 
 Player::~Player() {
@@ -123,6 +125,7 @@ void Player::answerFileDialog(std::optional<std::string> name) {
 void Player::work() {
     GameProcess game(_gameDir, _saveFolder, {}, _glide);
     offerPads(game); // it looks for joysticks as it starts
+    game.directPlay().network = _network;
     x86::Win32Process &process = game.process();
     process.output = [this](const std::string &text) {
         std::lock_guard<std::mutex> lock(_mutex);
@@ -169,8 +172,12 @@ void Player::work() {
         _dialog.reset();
         return std::exchange(_dialogAnswer, std::nullopt);
     };
-    // The menus wait for messages: the input is taken then too.
-    process.idle = [this] { drain(); };
+    // The menus wait for messages: the input is taken then too, and the
+    // network answered.
+    process.idle = [this, &game] {
+        drain();
+        game.directPlay().update();
+    };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;

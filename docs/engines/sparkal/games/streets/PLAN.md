@@ -104,7 +104,12 @@ Each phase ends with something that runs, is tested and is committed.
    through the pixel pipeline; Esc's panel and the menus in software,
    Glide's frames shown while its screen is open. In software, about 15
    frames a second ([systems/glide.md](systems/glide.md)).
-8. **Network play:** DirectPlay between copies of Reluva.
+8. **Network play** (done): DirectPlay 2 between copies of Reluva,
+   through the shared stand-in. A game hosted in a city and joined, the
+   city found by the joiner or downloaded from the host, and both
+   driving in it, on one machine; the game's network thread given turns
+   as Windows gives a starved thread
+   ([systems/network.md](systems/network.md)).
 9. **A full playthrough,** against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand), and a
    game-files test.
@@ -123,3 +128,6 @@ Each phase ends with something that runs, is tested and is committed.
 | 2026-12-16 | The 3dfx renderer on a Voodoo Graphics board, chosen in the launcher, the software renderer the default | The Voodoo Graphics was the 3dfx card of 1997, which the game was made for; Glide in software draws a drive at about 15 frames a second where the game's own renderer draws 30 to 60 |
 | 2026-12-16 | Glide's frames shown while its screen is open, DirectDraw's otherwise | So the Voodoo Graphics did, its output passed through from the Windows card's while Glide's screen was closed; the game keeps presenting DirectDraw's frames, black, during a drive |
 | 2026-12-16 | On an 8-bit screen in DirectDraw's fullscreen, a window's GDI drawing lands on the primary surface, in the palette last realized | So it is on the hardware: the game draws its television with DirectDraw and the movie into it with Smacker and GDI, and shows its movies' colours only by realizing GDI palettes |
+| 2026-12-16 | DirectPlay 2's two functions (`DirectPlayEnumerate`, `DirectPlayCreate`) and WSOCK32's byte order in the shared emulator; the game's own socket driver left out | They're DirectPlay's and Winsock's, for any program; the game plays over DirectPlay, and its socket driver isn't reached from its menus' TCP/IP |
+| 2026-12-16 | A thread kept from running gets a turn after a time the engine sets, in the shared scheduler, off unless set | Windows does this for every program, but only Streets is known to need it, and other games' runs were checked with priority alone; 20 ms for Streets, a guess, since how often Windows 95 did it isn't published |
+| 2026-12-16 | DirectPlay's messages up to 65,000 bytes, about one UDP datagram, rather than 1,300 | Streets sends a city's file in pieces of up to 4.5 KB, and drops a player whose `Send` fails; IP breaks a large datagram up on the way |

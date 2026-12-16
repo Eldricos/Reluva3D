@@ -10,7 +10,7 @@ SimCity 2000: races, missions, five careers, and network play.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English 1.0, Windows | `Streets.exe` and `geo/SIM3D1.MAX` | Recognised and imported; its program runs and is played, its menus, careers and drives, in software or with its 3dfx renderer |
+| English 1.0, Windows | `Streets.exe` and `geo/SIM3D1.MAX` | Recognised and imported; its program runs and is played, its menus, careers and drives, in software or with its 3dfx renderer, and over the network |
 | Any other | The same files' names, as an unknown release | Recognised and imported, not supported |
 
 ## Where it stands
@@ -35,7 +35,9 @@ Choice with a city chosen, and driving, with its sound
 drivers, settings panel and settings kept
 ([systems/driving.md](systems/driving.md)), in software or with its
 3dfx renderer on Reluva's Glide stand-in
-([systems/glide.md](systems/glide.md)). The plan is in
+([systems/glide.md](systems/glide.md)), and in network games between
+copies of Reluva, a city sent to a joiner who hasn't it
+([systems/network.md](systems/network.md)). The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -56,6 +58,15 @@ cancels. The launcher's *Renderer* setting gives the game a 3dfx
 board: its drives are drawn with Glide, more slowly here than in
 software, and its menus in software, as on the board. What the game writes (`streets.cfg`, careers, cars) goes to
 the save folder.
+
+**Network play:** Network, then New Game on one copy and Join Game on
+the others, with Internet TCP/IP as the provider. Join Game finds the
+games hosted by other copies of Reluva on the local network and on the
+same machine; for a host further away, set `joinaddress` in the game's
+section of `reluva.ini` to its address (`host` or `host:port`). A
+host's router has to pass UDP port 47624 on to it for players from
+outside. A joiner without the host's city is offered it, and keeps it
+in the save folder's `cities`.
 
 **The data viewer:** `reluva-viewer` with the game; Tab goes from page
 to page.
@@ -89,7 +100,7 @@ to page.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts), [tiles.md](formats/tiles.md) (SCURK's tiles), [miff.md](formats/miff.md) (the scenarios and cars); and, not the game's, [menu-files.md](formats/menu-files.md) (the CD menus' pictures and sounds) |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator), [playing.md](systems/playing.md) (played in Reluva's window: menus, input, dialogs, sound), [radio.md](systems/radio.md) (the car's radio: its stations, when it plays, its settings), [driving.md](systems/driving.md) (a drive: its keys, the other drivers, the settings panel, settings and careers kept), [glide.md](systems/glide.md) (its 3dfx renderer on the Glide stand-in) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator), [playing.md](systems/playing.md) (played in Reluva's window: menus, input, dialogs, sound), [radio.md](systems/radio.md) (the car's radio: its stations, when it plays, its settings), [driving.md](systems/driving.md) (a drive: its keys, the other drivers, the settings panel, settings and careers kept), [glide.md](systems/glide.md) (its 3dfx renderer on the Glide stand-in), [network.md](systems/network.md) (network play over DirectPlay) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

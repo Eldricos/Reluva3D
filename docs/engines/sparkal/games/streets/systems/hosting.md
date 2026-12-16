@@ -27,12 +27,12 @@ comdlg32, WSOCK32 and the usual KERNEL32, USER32, GDI32 and ADVAPI32
 0x400000 as the program does, and is relocated; it imports WINMM's
 `waveOut`, for when it isn't given DirectSound.
 
-Of the 145 functions nothing stood in for at first, 29 are now the
+Of the 145 functions nothing stood in for at first, 33 are now the
 shared emulator's or the host's, nearly all because a run called them
-([In Reluva](#in-reluva)). The other 116 weren't called in the menus
-or in a drive:
-OpenGL's 35, Glide's but one, WSOCK32's 17 and DirectPlay's two (the
-network game), scroll bars, `WinHelpA`, Smacker's `waveOut`, `FillRect`
+([In Reluva](#in-reluva)): among them DirectPlay's two and WSOCK32's
+`htonl` and `ntohl`, for the network game ([network.md](network.md)).
+The other 112 weren't called in the menus, in a drive or in a network
+game: OpenGL's 35, Glide's but one, WSOCK32's other 15, scroll bars, `WinHelpA`, Smacker's `waveOut`, `FillRect`
 and the like.
 
 ### Its start-up, as run
@@ -127,6 +127,9 @@ seconds), by its header *(confirmed)*.
     no board, so the software renderer is used; with the Renderer
     setting on 3dfx, Glide on a Voodoo Graphics instead
     ([glide.md](glide.md)).
+  - The shared DirectPlay, its network given by the engine, and the
+    scheduler's turn for a starved thread, for the game's network
+    thread ([network.md](network.md)).
 - **The shared emulator** gained what the run needed, for any program
   ([windows.md](../../../../../common/x86/windows.md)): temporary files,
   `CopyFileA`, `.INI` files, the heap's checks, the user's locale,
@@ -142,7 +145,9 @@ seconds), by its header *(confirmed)*.
   each file opened, `-calls` each stand-in called, `-shots folder` writes
   a frame in each `-every` (30) as PNG, `-args` sets the command line
   and `-save folder` where it writes; the last frame is written there as
-  `last-frame.png`.
+  `last-frame.png`. `-net` plays on this machine's network, and
+  `-join host[:port]` adds a host to look for
+  ([network.md](network.md#in-reluva)).
 - **The speed:** about 150 million instructions a second on the machine
   it was tried on; the movie shows about 13 of its 15 frames a second,
   and the menu about 75 frames a second.

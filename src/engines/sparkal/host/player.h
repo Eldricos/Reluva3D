@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/events.h"
+#include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/win32.h"
 
@@ -40,10 +41,11 @@ public:
      * `saveFolder`. Its DirectSound plays through `mixer` if there's one,
      * which must outlive the player. With `glide` the game finds a Voodoo
      * Graphics board and draws its drives with Glide; its frames are shown
-     * while Glide's window is open, DirectDraw's otherwise.
+     * while Glide's window is open, DirectDraw's otherwise. Network play
+     * goes over `network`, if it has one.
      */
     Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer = nullptr,
-           bool glide = false);
+           bool glide = false, x86::DirectPlay::Network network = {});
     /**
      * Closes the game's window, as Windows would when the player closes it,
      * and waits for its thread; stops it if it hasn't ended in a few seconds.
@@ -106,6 +108,7 @@ private:
     std::filesystem::path _saveFolder;
     audio::Mixer *_mixer;
     bool _glide;
+    x86::DirectPlay::Network _network;
     std::thread _thread;
     std::mutex _mutex;            // what follows, but for what says it's the game thread's
     GameProcess *_game = nullptr; // while it runs

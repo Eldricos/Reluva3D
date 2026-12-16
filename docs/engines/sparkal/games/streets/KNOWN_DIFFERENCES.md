@@ -51,6 +51,16 @@ None yet.
   seems frozen, which the readme gives, does nothing; Esc's panel
   leaves Glide as on the board
   ([systems/glide.md](systems/glide.md#ctrl-f9)).
+- **Network play between copies of Reluva only, over TCP/IP:** the
+  game's DirectPlay goes through Reluva's stand-in, whose protocol is
+  its own, so a copy on Windows can't join; there's no IPX, modem or
+  serial connection, and the host's address, where Windows asked for
+  it in a box, is the `joinaddress` setting
+  ([systems/network.md](systems/network.md#in-reluva)).
+- **The network thread's turns:** it runs below normal priority and
+  never waits; Reluva lets it run once it has waited 20 ms, which is a
+  guess at Windows' scheduler
+  ([systems/network.md](systems/network.md#the-network-thread)).
 - **Palettes realized entry for entry:** a palette realized on the
   8-bit screen becomes the screen's colours as they are; Windows would
   keep its twenty colours at the ends, which the game's palettes leave

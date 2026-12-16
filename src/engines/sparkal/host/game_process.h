@@ -8,10 +8,12 @@
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/dplay.h"
 #include "emulation/x86/glide/glide2_x86.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/win32.h"
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -55,6 +57,8 @@ public:
     x86::DirectX &directX() { return *_directX; }
     x86::DirectSound &directSound() { return *_directSound; }
     x86::Joysticks &joysticks() { return *_joysticks; }
+    /** Network play: no connection to offer until its `network` is set. */
+    x86::DirectPlay &directPlay() { return *_directPlay; }
     /** The Glide stand-in, or null when there's no board. */
     glide::Glide2Dll *glide() { return _glide.get(); }
     ///@}
@@ -67,6 +71,8 @@ private:
     std::unique_ptr<x86::DirectSound> _directSound;
     std::unique_ptr<x86::DirectInput> _directInput;
     std::unique_ptr<x86::Joysticks> _joysticks;
+    std::unique_ptr<x86::DirectPlay> _directPlay;
+    std::atomic<int64_t> _networkAt{0}; // when the network was last answered, in steady milliseconds
     std::unique_ptr<glide::Glide2Dll> _glide;
     const x86::Win32Process::Module *_exe = nullptr;
 };

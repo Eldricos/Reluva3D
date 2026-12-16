@@ -3,11 +3,13 @@
 
 // The Sparkal engine's unit tests: the hosted program's set-up
 // (GameProcess) and its thread (Player), without the game's files: what it
-// stands in for that no other game asks, the display modes it offers, and
-// what's said when the program isn't there.
+// stands in for that no other game asks, the display modes it offers, its
+// network, and what's said when the program isn't there.
 
 #include "engines/sparkal/host/game_process.h"
 #include "engines/sparkal/host/player.h"
+
+#include "common/net.h"
 
 #include "tests/support/test.h"
 
@@ -111,11 +113,34 @@ void testPlayerWithoutProgram(const std::filesystem::path &tmp) {
     CHECK(player.pointerShown());
 }
 
+// Network play: DirectPlay offers TCP/IP only once there's a network, and
+// the network thread, below normal priority, isn't kept from running.
+void testNetwork(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "game");
+    sparkal::GameProcess game(tmp / "game", tmp / "save");
+    x86::Cpu &cpu = game.cpu();
+    x86::Win32Process &process = game.process();
+    CHECK(process.starvedAfter > 0);
+    int listed = 0;
+    const uint32_t callback = cpu.addNative("test!EnumerateA", [&](x86::Cpu &c) {
+        ++listed;
+        c.reg[x86::Cpu::EAX] = 1;
+        return 20u;
+    });
+    uint32_t r = 1;
+    const uint32_t enumerate = process.provided("DPLAYX.dll", "#2");
+    CHECK(!cpu.call(enumerate, {callback, 0}, r) && r == 0 && listed == 0);
+    auto network = net::LoopbackNetwork::create();
+    game.directPlay().network.open = [network](uint16_t port) { return network->open(port); };
+    CHECK(!cpu.call(enumerate, {callback, 0}, r) && r == 0 && listed == 1);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("sparkal.unit.host", {
                                                                  {"stand-ins", testStandIns},
                                                                  {"glide", testGlide},
+                                                                 {"network", testNetwork},
                                                                  {"no program", testNoProgram},
                                                                  {"player without program", testPlayerWithoutProgram},
                                                              });

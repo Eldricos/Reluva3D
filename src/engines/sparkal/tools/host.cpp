@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 #include "audio/wav.h"
+#include "backends/networking/sockets/socket_net.h"
 #include "common/types.h"
 #include "common/events.h"
 #include "common/stream.h"
@@ -148,7 +149,7 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool sparkal host <game folder> [-seconds N] [-args \"...\"] [-files] "
-            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide]\n");
+            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide] [-net] [-join host[:port]]\n");
         return 2;
     }
     const std::filesystem::path dir = argv[2];
@@ -156,6 +157,8 @@ int cmdHost(int argc, char **argv) {
     std::string args;
     bool files = false;
     bool glide = false;
+    bool network = false;
+    std::string join;
     bool calls = false;
     size_t traceCount = 0;
     std::filesystem::path shots;
@@ -198,10 +201,39 @@ int cmdHost(int argc, char **argv) {
             every = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         else if (arg == "-save" && a + 1 < argc)
             save = argv[++a];
+        else if (arg == "-net")
+            network = true;
+        else if (arg == "-join" && a + 1 < argc)
+            join = argv[++a], network = true;
         else if (arg == "-glide")
             glide = true;
     }
     GameProcess game(dir, save, args, glide);
+    if (network) {
+        // Network play over this machine's network: sessions looked for on
+        // the local networks, on this machine and at -join's address.
+        x86::DirectPlay::Network &n = game.directPlay().network;
+        game.directPlay().log = [](const std::string &line) { std::printf("[network] %s\n", line.c_str()); };
+        n.open = [](uint16_t port) {
+            std::string error;
+            auto socket = net::openSystemUdp(port, error);
+            if (!socket)
+                std::printf("[network] %s\n", error.c_str());
+            return socket;
+        };
+        n.search.push_back(net::Address::broadcast(x86::kDirectPlayPort));
+        for (uint32_t ip : net::systemBroadcastAddresses())
+            n.search.push_back({ip, x86::kDirectPlayPort});
+        n.search.push_back({0x7f000001, x86::kDirectPlayPort});
+        if (!join.empty()) {
+            const auto [host, port] = net::splitHostPort(join, x86::kDirectPlayPort);
+            uint32_t ip = 0;
+            if (net::resolveSystemHost(host, ip))
+                n.search.push_back({ip, port});
+            else
+                std::printf("[network] can't find %s\n", host.c_str());
+        }
+    }
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     // A line at a time: a long run is often stopped, and what it said so far is wanted.
@@ -305,10 +337,20 @@ int cmdHost(int argc, char **argv) {
             }
         }
     };
+    // The host's own slice work (the network answered) goes on.
     if (!actions.empty()) {
-        process.onSlice = [&](x86::Cpu &) { act(); };
-        process.idle = act;
+        process.onSlice = [&, earlier = process.onSlice](x86::Cpu &c) {
+            if (earlier)
+                earlier(c);
+            act();
+        };
     }
+    // While the program waits for messages: the input, and the network.
+    process.idle = [&] {
+        if (!actions.empty())
+            act();
+        game.directPlay().update();
+    };
     std::vector<uint32_t> recent(std::max<size_t>(traceCount, 1));
     size_t recentAt = 0;
     if (traceCount)
@@ -431,7 +473,7 @@ const Commands kCommands("sparkal",
                              {"host",
                               "<game folder> [-seconds N] [-args \"...\"] [-files] [-calls] [-trace count] "
                               "[-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] "
-                              "[-choose name]... [-wav file] [-glide]",
+                              "[-choose name]... [-wav file] [-glide] [-net] [-join host[:port]]",
                               "runs Streets.exe in the x86 emulator, and says how far it gets", cmdHost},
                          });
 

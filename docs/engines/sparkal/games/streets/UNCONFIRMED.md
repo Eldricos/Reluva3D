@@ -21,6 +21,11 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Seen running, not traced in the code
 
+- **Network play as seen between two copies of Reluva,** on one
+  machine: the menus, DirectPlay's calls in turn, the city's download;
+  not against two copies on Windows, nor over a network with loss
+  ([systems/network.md](systems/network.md)).
+
 - **The frame rates of a drive,** about 60 a second in `Arena.sc2` and
   30 to 45 in a career's city; the game keeps time by the clock, so
   this changes how smooth it looks, not its speed. Settled by the same
@@ -58,6 +63,12 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   ([systems/playing.md](systems/playing.md#the-way-through-the-menus)).
 
 ## Inferred
+
+- **Windows 95's Open dialog wrote the file's title** into a buffer the
+  program gave a size of 0: the game sends the title to the players
+  joining as the city's name, so a joiner could find no city
+  otherwise; Reluva writes it
+  ([systems/network.md](systems/network.md#the-city)).
 
 - **The boards the game was sold for didn't check a lock's
   `GrLfbInfo_t` size:** the game hands its dashboard's locks the
@@ -102,7 +113,12 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Guessed
 
-None yet.
+- **How often the network thread runs:** it runs below normal priority
+  and never waits, nor does the main thread; Reluva gives it a turn
+  once it has waited 20 ms, which keeps network play going. How often
+  Windows 95 did isn't published; settled by timing the game's
+  `Receive` calls on Windows
+  ([systems/network.md](systems/network.md#the-network-thread)).
 
 ## Settled
 
