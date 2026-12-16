@@ -53,7 +53,35 @@ does, against its record (`data/engine-record.txt`).
 
 ### The game-files test
 
-Not yet.
+Point `RELUVA_SHMUMMY` at the game's folder (an install, or the CD's game
+folder or a copy of it: the one holding `game.exe` and `Script.lst`), or
+add the game in the launcher, and run the steps labelled `gamedata`
+(`tests/engines/phoenixvr/gamedata.cmake`):
+
+    RELUVA_SHMUMMY=/path/to/Mummy ctest --test-dir build -L gamedata -R phoenixvr
+
+On Windows: `set RELUVA_SHMUMMY=C:\Games\Mummy`, then
+`ctest --test-dir build -C Release -L gamedata -R phoenixvr`. Without the
+variable or a launcher entry the steps show as skipped.
+
+| Step | What it runs |
+|---|---|
+| `phoenixvr.gamedata.release` | What the game is (`detect`) |
+| `phoenixvr.gamedata.files` | Every Targa picture, WAV sound and text list read, each with a checksum of what it reads as (`files-check -v`) |
+| `phoenixvr.gamedata.scripts` | Every script read, each warp's files looked for, the commands counted (`script-check`) |
+| `phoenixvr.gamedata.pictures` | Every VR picture decoded, with each frame of its animations put on it, a checksum of each (`vr-check -v`) |
+| `phoenixvr.gamedata.movies` | Every movie's frames and sound decoded, a checksum of each (`4xm-check -v`); the longest step, about three minutes |
+| `phoenixvr.gamedata.play` | The whole game played without a window, from a new game to `Exit_Game`, by `playthroughs/level1.txt` to `level5.txt` ([below](#a-playthrough-by-hand)): what each move changed |
+
+The `-v` listings name each file by its path from the game's folder in
+lower case, in that order, so a copy whose letters' case differs, or
+whose disk lists its files in another order, gives the same record.
+Each step's output is checksummed into a record in
+`tests/engines/phoenixvr/data/gamedata/english/`, made on Linux from the
+English Windows CD's game folder; the output itself is kept in
+`build/gamedata/phoenixvr/<step>/`, the last run's beside it. A change
+that's meant: run with `RELUVA_GAMEDATA_UPDATE=1`, and look at what
+changed in the outputs before keeping the records.
 
 ### What the automated checks don't cover
 

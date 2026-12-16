@@ -10,7 +10,7 @@ Engine id `phoenixvr`, in `src/engines/phoenixvr/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Sherlock Holmes: The Mystery of the Mummy](games/shmummy/README.md) | `shmummy` | Frogwares, DreamCatcher, 2002 | Windows | English | Recognised and imported |
+| [Sherlock Holmes: The Mystery of the Mummy](games/shmummy/README.md) | `shmummy` | Frogwares, DreamCatcher, 2002 | Windows | English | Playable from a new game to the credits |
 
 The same middleware is said to run other games of its time (Amerzone, The
 Messenger, Necronomicon, the Dracula games, The Omega Stone); each would
@@ -18,8 +18,10 @@ get a folder in `games/` once a copy has been checked *(published)*.
 
 ## Where it stands
 
-The Mystery of the Mummy's English release is recognised and imported;
-the engine shows an empty screen. The plan is in
+The Mystery of the Mummy's English release is recognised and imported,
+and plays from its logos and a new game to the credits, its five levels
+with their puzzles, inventory, movies, sound, saving and loading
+([games/shmummy/README.md](games/shmummy/README.md)). The plan is in
 [games/shmummy/PLAN.md](games/shmummy/PLAN.md).
 
 ## Using it
@@ -52,8 +54,10 @@ moves up to this folder once another game is found to share it.
 
 - `reluva-tests phoenixvr` runs its unit tests and its engine test
   (`tests/engines/phoenixvr/`).
-- A game-files test, when it has one: see
-  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- A game-files test, with your own copy of the game: `RELUVA_SHMUMMY=<its
+  folder> ctest -L gamedata -R phoenixvr`
+  ([TESTING.md](games/shmummy/TESTING.md#the-game-files-test),
+  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)).
 - What they cover, and what to check by hand:
   [The Mystery of the Mummy's TESTING.md](games/shmummy/TESTING.md).
 

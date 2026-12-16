@@ -8,7 +8,7 @@ is "Phoenix VR 1.8p" by 4X Technologies.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows CD | `game.exe` and `Script.lst` ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; the menus, saving and loading, and level 1's warps walked |
+| English, Windows CD | `game.exe` and `Script.lst` ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; played from a new game to the credits, in the window and without one |
 
 ## Where it stands
 
@@ -39,7 +39,10 @@ used ([menus.md](systems/menus.md)), and its games saved and loaded
 other in the inventory, level 3's torches among them
 ([items.md](systems/items.md)), and level 5's picture grid played
 ([puzzles.md](systems/puzzles.md#the-griddlers)). The five levels play from
-the first's start to the game's end ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
+the first's start to the game's end, in the window as without one
+([TESTING.md](TESTING.md#a-playthrough-by-hand)), and the game-files test
+checks every file and the whole game again on your own copy
+([TESTING.md](TESTING.md#the-game-files-test)).
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it

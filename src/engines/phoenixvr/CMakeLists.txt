@@ -77,10 +77,11 @@ reluva_add_engine_tests(phoenixvr
     TOPICS
         unit.detection unit.game unit.griddlers unit.import unit.interpreter unit.inventory unit.letterboard unit.look unit.messages unit.movie unit.notebook unit.panorama unit.pointers unit.puzzles unit.save unit.script unit.sounds unit.sprites unit.text unit.vr engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(phoenixvr
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (tests/engines/phoenixvr/gamedata.cmake):
+# RELUVA_SHMUMMY=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
+# (Engine tests).
+reluva_add_gamedata_test(phoenixvr
+    GAME shmummy
+    ENV RELUVA_SHMUMMY
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files scripts pictures movies play)

@@ -7,6 +7,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/phoenixvr/tools/checklist.h"
 #include "image/image.h"
 #include "video/fourxm.h"
 
@@ -139,10 +140,12 @@ int cmdSound(int argc, char **argv) {
     return 0;
 }
 
-// Every movie under a folder decoded, picture and sound.
+// Every movie under a folder decoded, picture and sound; with -v, each one's path and a checksum of
+// its frames and its sound.
 int cmdCheck(int argc, char **argv) {
+    const bool listed = argc > 3 && std::string(argv[3]) == "-v";
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool phoenixvr 4xm-check <game folder>\n");
+        std::fprintf(stderr, "usage: reluva-tool phoenixvr 4xm-check <game folder> [-v]\n");
         return 2;
     }
     std::error_code ec;
@@ -150,25 +153,33 @@ int cmdCheck(int argc, char **argv) {
     int failed = 0;
     long frames = 0;
     size_t samples = 0;
-    for (const auto &entry : std::filesystem::recursive_directory_iterator(argv[2], ec)) {
-        if (!entry.is_regular_file() || fs::toLower(entry.path().extension().string()) != ".4xm")
-            continue;
+    for (const auto &[name, path] : phoenixvr::checks::gameFiles(argv[2], {".4xm"}, ec)) {
         files++;
         fourxm::Decoder movie;
-        if (!openMovie(entry.path(), movie)) {
+        if (!openMovie(path, movie)) {
             failed++;
             continue;
         }
+        phoenixvr::checks::Checksum pictures;
+        phoenixvr::checks::Checksum sound;
+        bool ok = true;
         while (!movie.endOfVideo()) {
             const int index = movie.framesDecoded();
             if (Error err = movie.decodeNextFrame()) {
-                std::printf("%s: frame %d: %s\n", entry.path().string().c_str(), index, err.message.c_str());
+                std::printf("%s: frame %d: %s\n", name.c_str(), index, err.message.c_str());
                 failed++;
+                ok = false;
                 break;
             }
             frames++;
-            samples += movie.takeAudio().size();
+            pictures.values(movie.picture());
+            const std::vector<int16_t> heard = movie.takeAudio();
+            sound.values(heard);
+            samples += heard.size();
         }
+        if (ok && listed)
+            std::printf("%s: %d frames %s, sound %s\n", name.c_str(), movie.framesDecoded(), pictures.hex().c_str(),
+                        sound.hex().c_str());
     }
     std::printf("%d movies, %ld frames, %zu samples; %d failed\n", files, frames, samples, failed);
     return failed ? 1 : 0;
@@ -180,7 +191,8 @@ const Commands kCommands("phoenixvr",
                              {"4xm-decode", "<file.4xm> <output dir or .raw> [step]",
                               "write a movie's frames as PNG (every step'th), or all as 5-6-5 pixels", cmdDecode},
                              {"4xm-sound", "<file.4xm> <out.wav>", "write a movie's sound as a WAV file", cmdSound},
-                             {"4xm-check", "<game folder>", "decode every movie in a folder", cmdCheck},
+                             {"4xm-check", "<game folder> [-v]",
+                              "decode every movie in a folder; -v lists each with a checksum", cmdCheck},
                          });
 
 } // namespace

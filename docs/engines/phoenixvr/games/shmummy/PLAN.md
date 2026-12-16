@@ -49,7 +49,7 @@ Each phase ends with something that runs, is tested and is committed.
    [TESTING.md](TESTING.md#a-playthrough-by-hand)'s moves, and in the
    window from a new game to the credits by the same moves) and checked against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand); the
-   game-files test.
+   game-files test (done: [TESTING.md](TESTING.md#the-game-files-test)).
 9. **Other Phoenix VR games**, as copies are available to check.
 
 ## Decisions

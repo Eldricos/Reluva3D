@@ -9,6 +9,7 @@
 #include "engines/phoenixvr/formats/hotspots.h"
 #include "engines/phoenixvr/formats/vr.h"
 #include "engines/phoenixvr/render/panorama.h"
+#include "engines/phoenixvr/tools/checklist.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -108,38 +109,44 @@ int cmdVrDecode(int argc, char **argv) {
     return 0;
 }
 
-// Every .vr under a folder decoded, with every frame of its animations.
+// Every .vr under a folder decoded, with every frame of its animations; with -v, each one's path and a
+// checksum of its picture and of it after each frame.
 int cmdVrCheck(int argc, char **argv) {
+    const bool listed = argc > 3 && std::string(argv[3]) == "-v";
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool phoenixvr vr-check <game folder>\n");
+        std::fprintf(stderr, "usage: reluva-tool phoenixvr vr-check <game folder> [-v]\n");
         return 2;
     }
     std::error_code ec;
     int files = 0;
     int failed = 0;
     int frames = 0;
-    for (const auto &entry : std::filesystem::recursive_directory_iterator(argv[2], ec)) {
-        if (!entry.is_regular_file() || fs::toLower(entry.path().extension().string()) != ".vr")
-            continue;
+    for (const auto &[name, path] : checks::gameFiles(argv[2], {".vr"}, ec)) {
         files++;
         VrFile vr;
         image::Image picture;
-        Error err;
-        if (!readVr(entry.path(), vr)) {
+        if (!readVr(path, vr)) {
             failed++;
             continue;
         }
-        err = decodeVrPicture(vr, picture);
+        Error err = decodeVrPicture(vr, picture);
+        checks::Checksum sum;
+        sum.values(picture.rgba);
+        int own = 0;
         for (const VrAnimation &a : vr.animations) {
             for (const VrFrame &f : a.frames) {
                 if (!err)
                     err = applyVrFrame(f, picture);
+                sum.values(picture.rgba);
                 frames++;
+                own++;
             }
         }
         if (err) {
-            std::printf("%s: %s\n", entry.path().string().c_str(), err.message.c_str());
+            std::printf("%s: %s\n", name.c_str(), err.message.c_str());
             failed++;
+        } else if (listed) {
+            std::printf("%s: %s, %d frames\n", name.c_str(), sum.hex().c_str(), own);
         }
     }
     std::printf("%d pictures, %d frames; %d failed\n", files, frames, failed);
@@ -221,7 +228,8 @@ const Commands kCommands(
          "write a picture as PNG (a panorama's six faces), and an animation's frames", cmdVrDecode},
         {"vr-view", "<file.vr> <out.png> [yaw pitch fov] [--spots]",
          "draw a panorama as the game shows it, angles in degrees (pitch 90 level), and its hot spots", cmdVrView},
-        {"vr-check", "<game folder>", "decode every picture and animation frame in a folder", cmdVrCheck},
+        {"vr-check", "<game folder> [-v]",
+         "decode every picture and animation frame in a folder; -v lists each with a checksum", cmdVrCheck},
     });
 
 } // namespace
