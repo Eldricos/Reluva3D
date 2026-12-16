@@ -481,7 +481,11 @@ fields, and there was no saved game of the program's to check one on.
   hardpoints ([combat](combat.md#reloading-and-range)), the saves part
   from 390. By 878.6 five rebel ships, at about (2600, 1100), fire on
   the player's yard from out of the base's reach, and it's gone by
-  928.8; the rest the player keeps to 1249.7 *(confirmed)*.
+  928.8; the rest the player keeps to 1249.7 *(confirmed)*. With shots
+  rolled by the program's speed states ([combat](combat.md#hit-chance)),
+  the rebels reach the moon again: the yard by 928.8, the mining station
+  and freighter by 1059.3 and a destroyer by 1129.8, in a run saved each
+  30 seconds to 1320 *(confirmed)*.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
@@ -562,6 +566,11 @@ fields, and there was no saved game of the program's to check one on.
   program's player cruisers and the warbird had moved a little and one
   cruiser had lost half its shields by 454.9, while Reluva's stayed
   where they started, whole; what they answered isn't followed here.
+  In the runs since, saved each 30 seconds to 630 to 690, the attack
+  comes later: the program's five cruisers and destroyer are built by
+  345.7 and on the warbird by 492.4, Reluva's built between 420 and
+  450, gathered by (300, 900) by 570 and sent at the warbird by 630
+  *(confirmed)*. Why its Klingons build them later isn't followed here.
 - **Resurrection (`borg1`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 898.8, where
   its run's time ran out, and each 30 in Reluva to 1308.3. The
@@ -737,7 +746,14 @@ fields, and there was no saved game of the program's to check one on.
   the program itself goes otherwise from its save, and the late Borg
   ships in the runs from the start are not a rule Reluva lacks
   *(confirmed)*. Without
-  orders the mission doesn't end in either game *(confirmed)*.
+  orders the mission doesn't end in either game *(confirmed)*. With
+  shots rolled by the program's speed states
+  ([combat](combat.md#hit-chance)), Reluva's player keeps more than the
+  program's to 1120.6: two `fbattle`, four `fcruise1`, three `fdestroy`
+  and 19 turrets, against one, two, two and 12. It loses a freighter, a
+  mining station, `fresear2` and a yard the program keeps. Counting its
+  idle ships stopped, as the program does, changes no save's units
+  *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
