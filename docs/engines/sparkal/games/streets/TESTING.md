@@ -56,4 +56,5 @@ Not yet.
 | 2026-12-15 | English 1.0 | Linux | The five texture files read by `reluva-tool sparkal textures` and their pictures looked at; the models drawn with their textures, and the pictures page on the Windows bitmaps, headless, and looked at |
 | 2026-12-15 | English 1.0 | Linux | The eight fonts read by `reluva-tool sparkal font`, their rectangles drawn over their bitmaps and lines set in each by the viewer, headless, and looked at |
 | 2026-12-15 | English 1.0 | Linux | `TILES.DB`'s 1,500 tiles read and written out by `reluva-tool sparkal tiles` with WinSCURK's palette; the viewer's tiles page, headless, and looked at |
+| 2026-12-16 | English 1.0 | Linux | The CD menus' 4 `.DAP` and 29 `.DAW` files read by the shared bitmap and WAV readers |
 | 2026-12-16 | English 1.0 | Linux | The 36 scenarios and 15 cars read by `reluva-tool sparkal miff`; the viewer's scenarios and cars page on them, headless, and looked at, the races' checkpoints on their courses |

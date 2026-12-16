@@ -60,7 +60,7 @@ Each phase ends with something that runs, is tested and is committed.
    from the CD, or the CD and an install, into one folder
    ([systems/game-files.md](systems/game-files.md)). Which file the
    game looks for on the CD is left for when it runs.
-3. **Readers and the data viewer** (in progress), a format page each: the
+3. **Readers and the data viewer** (done), a format page each: the
    `.sc2` cities (done: [formats/sc2.md](formats/sc2.md), read on every
    city on the CD and drawn by the viewer); the `.MAX` models (done:
    [formats/max.md](formats/max.md), every model of the three files
@@ -73,7 +73,10 @@ Each phase ends with something that runs, is tested and is committed.
    `scenarios\` and `Games\`, chunked binary files, not text (started:
    [formats/miff.md](formats/miff.md), all 51 read, their checkpoints and
    events' texts; much of what their numbers mean still to find); the
-   `.DAP` and `.DAW` files; and the viewer's pages for them.
+   `.DAP` and `.DAW` files (done: [formats/menu-files.md](formats/menu-files.md),
+   the CD menus' bitmaps and WAVs under other names, not the game's
+   and not imported, so nothing to read); and the viewer's pages for
+   them.
 4. **A hosted spike:** `Streets.exe` and `SMACKW32.DLL` run in the x86
    interpreter, a `reluva-tool sparkal` command saying how far they
    get. The gate: the intro movie and the main menu at a usable speed,

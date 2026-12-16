@@ -36,7 +36,10 @@ The CD's other folders and files aren't the game's: its installer
 (`SETUP.EXE`, `setup\`), DirectX 5 (`DX5\`, `DSETUP*.DLL`), its autorun
 menu (`automenu.exe`, `ardata\`, `dxdt\`), 3dfx's and Microsoft's
 drivers (`shared\`), and other firms' programs (`acrowin\`, `ereg\`,
-`gateway\`, `edocs\`, `Ip.exe`, `video.avi`).
+`gateway\`, `edocs\`, `Ip.exe`, `video.avi`). The menus in `dxdt\`,
+`ereg\` and `gateway\` are copies of the autorun menu's program, their
+pictures and sounds the `.DAP` and `.DAW` files
+([formats/menu-files.md](../formats/menu-files.md)).
 
 ### What the program reads
 
