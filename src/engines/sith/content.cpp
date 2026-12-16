@@ -128,9 +128,11 @@ Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &la
     if (Error e = contentLayers(*target.content, game, target.path, layers, unmet))
         return e;
     std::vector<std::string> printed;
+    // The save folder is C:'s writable copy, which keeps names starting
+    // with ".reluva-" from the game.
     if (Error e = runContentFolderScripts(*target.content, {target.path},
-                                          {scriptLimits(), "sith", target.savePath, target.savePath / "cache"}, layers,
-                                          printed))
+                                          {scriptLimits(), "sith", target.savePath, target.savePath / ".reluva-cache"},
+                                          layers, printed))
         return e;
     for (const std::string &line : printed)
         log::warning("Mod script, %s", line.c_str());

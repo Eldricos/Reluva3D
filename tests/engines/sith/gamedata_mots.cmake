@@ -32,6 +32,13 @@
 #   wide219  the same at 21:9 (1120 by 480)
 #   widesw   the same at 16:9 drawn by the game's own renderer, in 8-bit
 #            colour; the others through Direct3D (-d3d)
+#   content  mod profiles over the install: the files the game's Windows
+#            finds on C: with none, an empty profile and a test mod (a copy
+#            of a file the game reads from its archives, a patch to
+#            jkm.exe applied as it loads, a script), a rival's file chosen
+#            against, the game run as it starts reading the mod's copy,
+#            safe mode seeing what no profile does, the install and mods
+#            unchanged (sith content-check)
 # As for Jedi Knight, the host steps record only what a run decides
 # itself, the clicks at set seconds (gamedata_host.cmake).
 #
@@ -82,6 +89,8 @@ elseif(STEP STREQUAL "formats")
     set(record "${record}formats: ${sum} | ${failures} failing, as in the game\n")
 elseif(STEP STREQUAL "movies")
     record_run(movies "S5L3ECS\\.SAN" sith movies "${game_dir}" -all)
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" sith content-check "${game_dir}" "${OUTPUT}/content-scratch")
 elseif(STEP STREQUAL "start")
     record_host(start 30 "" -keys "4:esc")
 elseif(STEP STREQUAL "level")

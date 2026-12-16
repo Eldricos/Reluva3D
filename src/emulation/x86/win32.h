@@ -343,7 +343,8 @@ public:
      * Instead of mapPath, the program may see drives: each letter a folder
      * of this machine, names matched ignoring case. Files written go under
      * `writable` when it's set (the folder itself stays as it was), and are
-     * read from there first. Types: 3 a fixed disk, 5 a CD-ROM. The first
+     * read from there first; names at its top starting with ".reluva-"
+     * are Reluva's, never the program's. Types: 3 a fixed disk, 5 a CD-ROM. The first
      * drive added puts the stand-ins for files, folders and drives of their
      * own in place of those above, with handles (addHandle); and devices
      * (openSerialPort) and overlapped reads, which need host threads.

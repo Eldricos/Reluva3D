@@ -108,8 +108,9 @@ The game keeps `InstallData` in its registry (the save folder's
   the same as the game shows it *(confirmed)*.
 - **Mods** play through a mod profile as Jedi Knight's do, `JKM.EXE`
   the program a mod may patch
-  ([content system, P7.5](../../../../common/content-system.md)). Not
-  yet held to the content system's obligations with the real game.
+  ([content system, P7.5](../../../../common/content-system.md)),
+  held to the content system's obligations with the real game (the
+  `content` step, [TESTING.md](TESTING.md)).
 
 ### Its files
 

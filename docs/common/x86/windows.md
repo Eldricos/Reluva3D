@@ -258,8 +258,9 @@ a host folder:
   drive's own files or its layers have takes away the written copy and
   hides the name, and what is under it, from then on: those files stay
   as they are. The names are kept in `.reluva-deleted` at the top of
-  the writable folder, which the program can't see, open or change, so
-  they last from one run to the next. A file or folder made again by a
+  the writable folder, so they last from one run to the next. Every
+  name there that starts with `.reluva-` is Reluva's own (that record,
+  an engine's caches), which the program can't see, open or change. A file or folder made again by a
   name hidden so is the program's own, empty for a folder. A moved
   folder is copied as the program sees it; `MoveFileA` takes no name
   that is there, `RemoveDirectoryA` no folder with anything in it, and

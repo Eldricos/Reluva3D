@@ -77,4 +77,11 @@ std::vector<DetectedGame> detectCd(const FileLookup &files);
 /** The releases in `dir`: the detection table's, or else the fallback's. */
 std::vector<DetectedGame> detectGames(const std::filesystem::path &dir);
 
+/**
+ * The files of the game's release (release_files.cpp): every one a
+ * captured install may hold as the game's own, by its name in the install
+ * (lower case). None for a game Reluva has no release's list of.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
+
 } // namespace reluva::sith

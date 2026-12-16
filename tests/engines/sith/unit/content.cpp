@@ -10,6 +10,7 @@
 #include "engines/content_start.h"
 #include "engines/registry.h"
 #include "engines/sith/content.h"
+#include "engines/sith/games.h"
 #include "engines/sith/host/game_process.h"
 
 #include "tests/engines/sith/fixtures.h"
@@ -17,10 +18,12 @@
 #include "tests/support/content_fixture.h"
 #include "tests/support/program_writer.h"
 
+#include "common/fs.h"
 #include "common/sha256.h"
 
 #include <algorithm>
 #include <map>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -360,9 +363,15 @@ void testScripts(const stdfs::path &tmp) {
     std::vector<ContentFolderLayer> layers;
     CHECK(succeeded(sith::startContent(*launched, layers)));
     // alpha, its script's files, beta.
-    CHECK(layers.size() == 3 && layers[1].folder.parent_path() == launched->savePath / "cache");
-    Guest guest(fixture.game, layers, tmp / "saves");
+    CHECK(layers.size() == 3 && layers[1].folder.parent_path() == launched->savePath / ".reluva-cache");
+    // The save folder is C:'s writable copy: the cache in it isn't the game's.
+    Guest guest(fixture.game, layers, launched->savePath);
     CHECK(guest.read("C:\\resource\\mat\\made.mat") == "alpha");
+    for (const auto &[name, folder] : guest.list("C:"))
+        CHECK(!name.starts_with(".reluva"));
+    CHECK(stdfs::is_directory(launched->savePath / ".reluva-cache"));
+    CHECK(guest.read("C:\\.reluva-cache\\" + layers[1].folder.filename().string() + "\\resource\\mat\\made.mat") ==
+          "(missing)");
 }
 
 // The launcher's start, and a profile's settings starting as the game's.
@@ -410,6 +419,39 @@ void testLayout(const stdfs::path &) {
 
 } // namespace
 
+// The releases' files, for a captured install: each name once, the
+// detection's signatures among them.
+void testOfficialFiles(const stdfs::path &) {
+    const MetaEngine *meta = findEngine("sith");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    for (const auto &[game, count] : {std::pair<std::string, size_t>{"jk", 53}, {"mots", 55}}) {
+        const auto files = meta->officialFiles(game);
+        CHECK(files.size() == count);
+        std::set<std::string> names;
+        for (const FileSignature &file : files) {
+            CHECK(file.md5.size() == 32 && file.size > 0 && file.name == fs::toLower(file.name));
+            names.insert(file.name);
+        }
+        CHECK(names.size() == files.size());
+        for (const GameVariant &variant : sith::detectionTable())
+            if (variant.gameId == game)
+                for (const FileSignature &known : variant.files)
+                    CHECK(known.md5.empty() || std::any_of(files.begin(), files.end(), [&](const FileSignature &f) {
+                              return f.name == fs::toLower(known.name) && f.md5 == known.md5 && f.size == known.size;
+                          }));
+    }
+    const auto jk = meta->officialFiles("jk");
+    for (const char *name : {"jk.exe", "smackw32.dll", "resource/res1hi.gob", "resource/video/01-02a.smk",
+                             "episode/jk1.gob", "controls/ch flightstick pro.ctl"})
+        CHECK(std::any_of(jk.begin(), jk.end(), [&](const FileSignature &f) { return f.name == name; }));
+    const auto mots = meta->officialFiles("mots");
+    for (const char *name : {"olhook.dll", "sith.exe", "resource/jkmsndlo.goo", "episode/jkm_kfy.goo"})
+        CHECK(std::any_of(mots.begin(), mots.end(), [&](const FileSignature &f) { return f.name == name; }));
+    CHECK(meta->officialFiles("other").empty());
+}
+
 static const reluva::test::Suite kSuite("sith.unit.content", {
                                                                  {"archives", testArchives},
                                                                  {"reads", testReads},
@@ -419,4 +461,5 @@ static const reluva::test::Suite kSuite("sith.unit.content", {
                                                                  {"scripts", testScripts},
                                                                  {"content start", testContentStart},
                                                                  {"layout", testLayout},
+                                                                 {"official files", testOfficialFiles},
                                                              });

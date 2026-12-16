@@ -317,6 +317,9 @@ public:
         return Error::success();
     }
     std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return sith::officialFiles(gameId);
+    }
     std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
         return sith::contentLayout(installedGame(target));
     }

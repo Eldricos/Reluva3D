@@ -13,6 +13,7 @@ reluva_add_engine(sith
         game_files.cpp
         games.cpp
         import.cpp
+        release_files.cpp
         host/game_process.cpp
         host/player.cpp
         render/draw3d.cpp
@@ -51,6 +52,7 @@ reluva_add_engine_viewers(sith
 # SDL backend.
 reluva_add_engine_tools(sith WITH_SDL
     SOURCES
+        tools/content.cpp
         tools/files.cpp
         tools/formats.cpp
         tools/host.cpp
@@ -82,10 +84,10 @@ reluva_add_gamedata_test(sith
     GAME jk
     ENV RELUVA_JK
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release formats movies start level wide wide1610 wide219 widesw)
+    STEPS release formats movies start level wide wide1610 wide219 widesw content)
 reluva_add_gamedata_test(sith
     NAME sith.mots
     GAME mots
     ENV RELUVA_MOTS
     SCRIPT ${tests}/gamedata_mots.cmake
-    STEPS release formats movies start level wide wide1610 wide219 widesw)
+    STEPS release formats movies start level wide wide1610 wide219 widesw content)

@@ -65,8 +65,9 @@ installer and the readme.
 - **Mods** play through a mod profile, their files read over the
   install as the game finds loose files before its archives'; a mod
   may patch `JK.EXE` and have a script, once agreed to
-  ([content system, P7.5](../../../../common/content-system.md)). Not
-  yet held to the content system's obligations with the real game.
+  ([content system, P7.5](../../../../common/content-system.md)),
+  checked by the `content` step ([TESTING.md](TESTING.md)), not yet run
+  with the real game, as Mysteries of the Sith's has been.
   Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

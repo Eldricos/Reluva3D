@@ -91,6 +91,15 @@ std::string storedZip(const std::map<std::string, std::string> &files);
 /** The SHA-256 of some bytes, in hex. */
 std::string digestBytes(const std::string &bytes);
 /**
+ * A patch (P6.7) to the program `file` that changes its time stamp's low
+ * byte, in its header as loaded, which no code reads: one that shows it
+ * applied without changing what the program does. Empty if `file` isn't
+ * a program.
+ * @param address Where it changes, as the program is loaded at its base.
+ * @param after The byte it writes there.
+ */
+std::string stampPatch(const std::filesystem::path &file, uint32_t &address, uint8_t &after);
+/**
  * Prints each name added, missing or different between two fingerprints
  * of the same thing, but those in `expected`, and how many; the number
  * found. `what` names it in the summary line.

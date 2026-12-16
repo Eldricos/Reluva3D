@@ -2788,7 +2788,7 @@ So P7.5's parts:
 | Part | What | State |
 |---|---|---|
 | P7.5a | Mods over C:, choices met by the archives, patches, scripts, the layout | done |
-| P7.5b | The releases' files for captured mods, and a content check held with the real games | to do: needs the games |
+| P7.5b | The releases' files for captured mods, and a content check held with the real games | done for Mysteries of the Sith; Jedi Knight's run needs its program |
 | P7.5c | A fingerprint exchanged beside the game's own network play | to do |
 
 P7.5a, in `src/engines/sith/`:
@@ -2828,6 +2828,44 @@ P7.5a, in `src/engines/sith/`:
   check was shown to fail with the code it guards broken. A patch to
   `SMACKW32.DLL` is reviewed and applied as the program's are, but not
   run apart in a test.
+
+P7.5b, with the real games (the US releases: Jedi Knight's install and
+its two CDs, Mysteries of the Sith's install and CD):
+
+- **Release files** (`sith::officialFiles`, `release_files.cpp`): 53
+  for Jedi Knight, 55 for Mysteries of the Sith. Each is an install's
+  files, but the uninstaller's record (`DeIsL1.isu`) and the shortcuts,
+  which each machine's set-up makes, and the CDs' `GAMEDATA` as an
+  install places it: `RESOURCE` and `MININSTALL` in `resource/`,
+  `EPISODE` in `episode/`, `CONTROLS` in `controls/`, `EXE` at the top.
+  The CDs' markers (`JK_.CD`) are left out, as an install never has
+  one there. The copy of Jedi Knight held no `JK.EXE`, in the install
+  or on CD 1, so its signature is detection's. Tests:
+  `sith.unit.content` (*official files*: each list's size, names once
+  in lower case, detection's signatures in them, Jedi Knight's program,
+  a cut scene and a controller's settings). With the real game
+  (`sith capture-check`): a copy of Mysteries of the Sith's install
+  with its readme changed, a material added, an episode and the
+  uninstaller's record taken away, and a cut scene copied from the CD:
+  the readme and the material kept as a mod, the cut scene the game's
+  own, both folders unchanged.
+- **The content check** (`sith content-check`, the game-files test's
+  `content` step for both games): the files the game's own Windows
+  functions find on C:, 33 for Mysteries of the Sith; the files it reads
+  from its archives as it starts having looked for each loose first,
+  386: the test mod's copy of the first, `ui/jkstrings.uni`, and a
+  rival's of the second, `ui/sft/small0.sft`, taken back from the
+  release; the mod's patch to `JKM.EXE` applied as it loads; its script
+  run; the game run as it starts, until it waits at New Player, reading
+  the mod's `jkstrings.uni`; safe mode; the install and mods unchanged:
+  0 problems, the same record twice. Its first run found 1: C:'s
+  writable folder is the profile's save folder, so the game saw the
+  scripts' cache in it as `C:\cache`. So the cache is
+  `.reluva-cache`, and a drive keeps every name at the top of its
+  writable folder that starts with `.reluva-` from the program, as it
+  kept its record of deleted names
+  ([windows.md](x86/windows.md)). Jedi Knight's check waits for a copy
+  with its program.
 
 ### Later phases
 

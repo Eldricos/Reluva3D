@@ -194,6 +194,28 @@ std::string storedZip(const std::map<std::string, std::string> &files) {
     return out;
 }
 
+std::string stampPatch(const std::filesystem::path &file, uint32_t &address, uint8_t &after) {
+    std::ifstream in(file, std::ios::binary);
+    const std::string bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    const auto u32 = [&](size_t at) {
+        uint32_t v = 0;
+        for (int i = 3; i >= 0; --i)
+            v = (v << 8) | uint8_t(bytes[at + size_t(i)]);
+        return v;
+    };
+    if (bytes.size() < 0x40)
+        return {};
+    const uint32_t header = u32(0x3c);
+    if (uint64_t(header) + 0x40 > bytes.size() || bytes.compare(header, 4, std::string("PE\0\0", 4)) != 0)
+        return {};
+    const uint8_t before = uint8_t(bytes[header + 8]);
+    after = uint8_t(before ^ 0xff);
+    address = u32(header + 0x34) + header + 8;
+    char edit[64];
+    std::snprintf(edit, sizeof edit, "%x %02x %02x\n", address, before, after);
+    return "reluva-patch 1\nprogram " + digestBytes(bytes) + "\n" + edit;
+}
+
 std::string digestBytes(const std::string &bytes) {
     Sha256 hash;
     hash.update(bytes.data(), bytes.size());

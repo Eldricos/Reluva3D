@@ -54,6 +54,7 @@ the game, one step each:
 | `wide1610` | The same at 16:10, 768 by 480 (`-wide 768`) |
 | `wide219` | The same at 21:9, 1120 by 480 (`-wide 1120`) |
 | `widesw` | The same at 16:9 drawn by the game's own renderer in 8-bit colour; the three above through Direct3D (`-d3d`) |
+| `content` | Mod profiles over the install (`sith content-check`): the files the game's Windows finds on C: with none, an empty profile and a test mod, against none; the mod's copy of a file the game reads from its archives, its patch to `JK.EXE` applied as it loads and its script; a rival's file taken back from the release; the game run for 30 seconds as it starts, reading the mod's copy; safe mode as no profile; the install and mods unchanged |
 
 The game runs on the machine's clock, not an instruction clock, so the
 hosted steps keep only what the run decides itself, up to a point any

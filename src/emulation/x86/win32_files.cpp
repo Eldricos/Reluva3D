@@ -227,11 +227,14 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
 }
 
 // The record of names the program deleted, at the top of a drive's
-// writable folder; the program never sees it.
+// writable folder.
 constexpr const char *kDeletedRecord = ".reluva-deleted";
 
-bool isDeletedRecord(const std::vector<std::string> &names) {
-    return names.size() == 1 && lower(names[0]) == kDeletedRecord;
+// Whether `names` is in what Reluva keeps at the top of a drive's writable
+// folder (the deleted record, an engine's caches), which the program never
+// sees.
+bool isReluvaOwn(const std::vector<std::string> &names) {
+    return !names.empty() && lower(names[0]).starts_with(".reluva-");
 }
 
 // The first `count` of `names` as the record keeps them.
@@ -410,7 +413,7 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
     if (!drive)
         return {};
     std::vector<std::string> names = parts(full);
-    if (!drive->writable.empty() && isDeletedRecord(names))
+    if (!drive->writable.empty() && isReluvaOwn(names))
         return {};
     stdfs::path base;
     const stdfs::path read = layeredPath(*drive, names, base);
@@ -461,7 +464,7 @@ std::vector<Win32Process::FolderEntry> Win32Process::folderEntries(const std::st
             child.back() = e.path().filename().string();
             if (seen.count(lower(child.back())))
                 continue;
-            if (source.copy ? isDeletedRecord(child) : deleted(drive->letter, child))
+            if (source.copy ? isReluvaOwn(child) : deleted(drive->letter, child))
                 continue;
             // A layer's own files aren't the drive's, nor what it hides.
             if (source.layer && (layerHides(child) || choiceHides(*source.layer, child)))
