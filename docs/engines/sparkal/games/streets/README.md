@@ -22,8 +22,9 @@ install, into one folder
 SimCity 2000's own files ([formats/sc2.md](formats/sc2.md)), and the
 3D models ([formats/max.md](formats/max.md)) with their textures, and
 the pictures ([formats/textures.md](formats/textures.md)) and its
-bitmap fonts ([formats/fonts.md](formats/fonts.md)), and SCURK's
-tiles ([formats/tiles.md](formats/tiles.md)), which the data viewer
+bitmap fonts ([formats/fonts.md](formats/fonts.md)), SCURK's tiles
+([formats/tiles.md](formats/tiles.md)), and the careers' scenarios and
+the cars ([formats/miff.md](formats/miff.md)), which the data viewer
 draws. Nothing runs yet: the game shows an empty screen. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
@@ -55,6 +56,10 @@ to page.
 - **SCURK's tiles,** `TILES.DB` in WinSCURK's palette, a screen of them
   at a time: Left/Right pick a tile, said below them, Up/Down a screen
   (Home/End).
+- **The scenarios and cars,** every `.scn` in `scenarios\` and `.car` in
+  `games\`: a scenario's numbers, texts and events, and its city with
+  its start, checkpoints and events' areas on it; a car's worth and its
+  chunks. Up/Down pick a file (PageUp/PageDown by 10, Home/End).
 
 ## This folder
 
@@ -62,7 +67,7 @@ to page.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts), [tiles.md](formats/tiles.md) (SCURK's tiles) |
+| [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts), [tiles.md](formats/tiles.md) (SCURK's tiles), [miff.md](formats/miff.md) (the scenarios and cars) |
 | [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

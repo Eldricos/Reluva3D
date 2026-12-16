@@ -13,6 +13,7 @@ files):
 | `sparkal.unit.detection` | Recognising the game's releases: an unknown release by its files' names, in any case; the program without the CD's data isn't the game |
 | `sparkal.unit.sc2` | The cities, from one built in the test: its name, labels, heights, water and buildings; runs of each kind unpacked; damaged files refused (a wrong header or length, a chunk cut short or of the wrong size, a run of 0, a needed chunk missing), and a chunk it doesn't know kept |
 | `sparkal.unit.max` | The models, from a file built in the test: its palette, each model's names, number, points and faces, a face's fields; damaged files refused (a wrong header or length, a face on point 0 or past the model's points, a face of the wrong length, a model past the end) |
+| `sparkal.unit.miff` | The scenarios and cars, from ones built in the test: a MIFF file's tags, numbers and texts (in Windows-1252); a scenario's title, city, start, checkpoints and events, an event's area with its corners ordered; a car's plate, worth, fuel and weapons; damaged ones refused (not MIFF, a wrong length, a chunk too short or past the end, an event of an unknown kind or too short for its kind, its texts' length wrong, its sound cut off, a checkpoint of the wrong size), and each kind refused as the other |
 | `sparkal.unit.textures` | The texture files, from ones built in the test: each picture's size and pixels, rows in order and stored bottom first; damaged files refused (a wrong length, counts that differ, a size that isn't the list's, a row past its pixels, a picture cut short, bytes after the last) |
 | `sparkal.unit.font` | The bitmap fonts, from one built in the test: its keys, in any case and with a section twice, each character's rectangle and a line's width, its bitmap found beside it; damaged ones refused (no `[Detail 1]`, a number short, an empty rectangle, a key not a number, characters past 255, a character past the bitmap's edge) |
 | `sparkal.unit.tiles` | SCURK's tile set, from one built in the test: each tile's number, size and pixels, with either end mark and an empty row; damaged ones refused (bytes after the last tile, tables past the end, a row wider than its tile, a row or run of an unknown kind, a tile without its end mark or past the file's end); the palette from a program built in the test, by its bitmap's number |
@@ -27,8 +28,8 @@ mouse on a tile, each layer; then a model file of its own, a pyramid
 filled, in wires and turned, and a square with its texture and without;
 then the pictures, one that doesn't read, a texture file's first two
 and a Windows bitmap; then a font, with its rectangles and without;
-then SCURK's tiles, two of its own, each picked in turn), its screens'
-hashes against its record
+then SCURK's tiles, two of its own, each picked in turn; then a
+scenario on its city, and a car), its screens' hashes against its record
 (`data/engine-record.txt`).
 
 ### The game-files test
@@ -55,3 +56,4 @@ Not yet.
 | 2026-12-15 | English 1.0 | Linux | The five texture files read by `reluva-tool sparkal textures` and their pictures looked at; the models drawn with their textures, and the pictures page on the Windows bitmaps, headless, and looked at |
 | 2026-12-15 | English 1.0 | Linux | The eight fonts read by `reluva-tool sparkal font`, their rectangles drawn over their bitmaps and lines set in each by the viewer, headless, and looked at |
 | 2026-12-15 | English 1.0 | Linux | `TILES.DB`'s 1,500 tiles read and written out by `reluva-tool sparkal tiles` with WinSCURK's palette; the viewer's tiles page, headless, and looked at |
+| 2026-12-16 | English 1.0 | Linux | The 36 scenarios and 15 cars read by `reluva-tool sparkal miff`; the viewer's scenarios and cars page on them, headless, and looked at, the races' checkpoints on their courses |

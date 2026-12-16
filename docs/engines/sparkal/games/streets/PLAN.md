@@ -69,9 +69,11 @@ Each phase ends with something that runs, is tested and is committed.
    them); the bitmap fonts (done: [formats/fonts.md](formats/fonts.md),
    all eight read and set in the viewer); `TILES.DB`, SCURK's tiles
    (done: [formats/tiles.md](formats/tiles.md), all 1,500 read and
-   drawn in WinSCURK's palette); the
-   text files in `Games\` and `scenarios\`; the `.DAP` and `.DAW`
-   files; and the viewer's pages for them.
+   drawn in WinSCURK's palette); the scenarios and cars in
+   `scenarios\` and `Games\`, chunked binary files, not text (started:
+   [formats/miff.md](formats/miff.md), all 51 read, their checkpoints and
+   events' texts; much of what their numbers mean still to find); the
+   `.DAP` and `.DAW` files; and the viewer's pages for them.
 4. **A hosted spike:** `Streets.exe` and `SMACKW32.DLL` run in the x86
    interpreter, a `reluva-tool sparkal` command saying how far they
    get. The gate: the intro movie and the main menu at a usable speed,

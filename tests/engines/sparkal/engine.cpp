@@ -89,7 +89,7 @@ Event mouseAt(int x, int y) {
 // textured square, then without its texture; then the pictures: one that doesn't read, a texture file's
 // first two, and a Windows bitmap; then a font, with its characters'
 // rectangles and without; then SCURK's tiles, the first picked, then the
-// second; Esc leaves.
+// second; then a scenario on its city, and a car; Esc leaves.
 void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
     const MetaViewer *viewer = findViewer("sparkal");
     if (!viewer)
@@ -112,7 +112,9 @@ void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
                              {"viewer.font", keyDown('r')},
                              {"viewer.font-plain", keyDown(key::kTab)},
                              {"viewer.tiles", keyDown(key::kRight)},
-                             {"viewer.next-tile", keyDown(key::kEscape)}});
+                             {"viewer.next-tile", keyDown(key::kTab)},
+                             {"viewer.scenario", keyDown(key::kDown)},
+                             {"viewer.car", keyDown(key::kEscape)}});
     GameTarget target;
     target.engineId = "sparkal";
     target.gameId = "streets";
@@ -146,6 +148,11 @@ void engineTest(const std::filesystem::path &tmp) {
     if (!writeFile(cd / "exe" / "TILES.DB", sparkal::testdata::tileSet({block, dot})) ||
         !writeFile(cd / "exe" / "WINSCURK.EXE", sparkal::testdata::scurkProgram()))
         return test::fail("can't write SCURK's tiles");
+    std::filesystem::create_directories(cd / "scenarios" / "Race");
+    std::filesystem::create_directories(cd / "Games" / "Stock Cars");
+    if (!writeFile(cd / "scenarios" / "Race" / "Race01.scn", sparkal::testdata::scenarioFile()) ||
+        !writeFile(cd / "Games" / "Stock Cars" / "Test 1.car", sparkal::testdata::carFile()))
+        return test::fail("can't write the scenario and the car");
     test::Record rec;
     const MetaEngine *engine = findEngine("sparkal");
     if (!engine)

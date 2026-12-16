@@ -30,7 +30,8 @@ None yet.
   far its cities ([formats/sc2.md](formats/sc2.md#in-reluva)) and its
   models ([formats/max.md](formats/max.md#in-reluva)) and pictures
   ([formats/textures.md](formats/textures.md#in-reluva)) and fonts
-  ([formats/fonts.md](formats/fonts.md#in-reluva)), and SCURK's tiles
-  ([formats/tiles.md](formats/tiles.md#in-reluva)).
+  ([formats/fonts.md](formats/fonts.md#in-reluva)), SCURK's tiles
+  ([formats/tiles.md](formats/tiles.md#in-reluva)), and the scenarios
+  and cars ([formats/miff.md](formats/miff.md#in-reluva)).
 - **Importing** from the CD into one folder, so the game is to run
   without it ([systems/game-files.md](systems/game-files.md#importing-it)).

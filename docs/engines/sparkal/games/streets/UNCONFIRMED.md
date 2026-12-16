@@ -43,6 +43,10 @@ None yet.
   tiles look in it; SCURK's code hasn't been traced to say so, nor what
   the 4 bytes after each tile's number are
   ([formats/tiles.md](formats/tiles.md#the-palette)).
+- **A scenario's tiles,** its start, checkpoints and events' areas: x
+  taken as the city's row and y its column, by where they land (on
+  roads, along the races' courses); and which numbers of an event are
+  its area's corners ([formats/miff.md](formats/miff.md#the-tiles)).
 - **The models' z axis** may run the other way to the viewer's, which
   would show them mirrored ([formats/max.md](formats/max.md#in-reluva)).
 - **The CD is a reissue with the first release's program:** its readme

@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The Sparkal engine's data viewer, in reluva-viewer: so far the cities,
-// the models, the pictures, the fonts and SCURK's tiles (see viewers.h for each page's
+// the models, the pictures, the fonts, SCURK's tiles, and the scenarios
+// and cars (see viewers.h for each page's
 // keys). Tab goes to the next page; Esc leaves.
 
 #include "common/fs.h"
@@ -43,6 +44,7 @@ namespace {
 using sparkal::BitmapPage;
 using sparkal::CityPage;
 using sparkal::FontPage;
+using sparkal::MissionPage;
 using sparkal::ModelPage;
 using sparkal::TilePage;
 using sparkal::ViewerPage;
@@ -90,6 +92,17 @@ std::vector<std::filesystem::path> findFonts(const std::filesystem::path &dir) {
     return out;
 }
 
+// The scenarios, in scenarios/, then the cars, in games/.
+std::vector<std::filesystem::path> findMissions(const std::filesystem::path &dir) {
+    std::vector<std::filesystem::path> out;
+    for (const auto &[folder, extension] : {std::pair{"scenarios", ".scn"}, {"games", ".car"}})
+        if (const auto found = fs::findDirectory(dir, folder))
+            for (const std::string &rel : fs::listFiles(*found))
+                if (fs::toLower(std::filesystem::path(rel).extension().string()) == extension)
+                    out.push_back(*found / rel);
+    return out;
+}
+
 class SparkalViewer : public Engine {
 public:
     SparkalViewer(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
@@ -117,12 +130,16 @@ public:
         const auto scurk = fs::findFile(_target.path, "WINSCURK.EXE");
         pages.push_back(std::make_unique<TilePage>(_screen, tiles ? *tiles : std::filesystem::path(),
                                                    scurk ? *scurk : std::filesystem::path()));
+        const auto cities = fs::findDirectory(_target.path, "cities");
+        pages.push_back(std::make_unique<MissionPage>(_screen, findMissions(_target.path),
+                                                      cities ? *cities : std::filesystem::path()));
         size_t current = 0;
         while (current < pages.size() && pages[current]->count() == 0)
             current++;
         if (current == pages.size())
-            return Error::fail("Nothing to show in " + _target.path.string() +
-                               ": import the game from its CD for its cities, models, pictures, fonts and tiles");
+            return Error::fail(
+                "Nothing to show in " + _target.path.string() +
+                ": import the game from its CD for its cities, models, pictures, fonts, tiles, scenarios and cars");
         if (Error err = _sys.initGraphics(sparkal::kViewerW, sparkal::kViewerH, PixelFormat::kRGBA32))
             return err;
         _screen.create(sparkal::kViewerW, sparkal::kViewerH, PixelFormat::kRGBA32);

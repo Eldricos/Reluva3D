@@ -8,6 +8,7 @@
 #include "engines/sparkal/formats/font.h"
 #include "engines/sparkal/formats/max.h"
 #include "engines/sparkal/formats/sc2.h"
+#include "engines/sparkal/formats/scenario.h"
 #include "engines/sparkal/formats/textures.h"
 #include "engines/sparkal/formats/tiles.h"
 #include "image/bmp.h"
@@ -172,6 +173,39 @@ private:
     bool _rects = true;
     BitmapFont _font;
     std::string _error;
+};
+
+/**
+ * The careers' scenarios and the cars, every one a MIFF file: a
+ * scenario's numbers and texts, its city with its start, checkpoints and
+ * events' areas over it, and its events; a car's worth and its chunks.
+ *   Up/Down: previous/next file   PageUp/PageDown: jump 10   Home/End: first/last
+ */
+class MissionPage : public ViewerPage {
+public:
+    /** `files` are the `.scn` and `.car` files to show; `cities` the folder their cities are in. */
+    MissionPage(Surface &screen, std::vector<std::filesystem::path> files, std::filesystem::path cities);
+    size_t count() const override { return _files.size(); }
+    void activate() override;
+    void handleEvent(const Event &ev) override;
+
+private:
+    void open(size_t index);
+    void redraw();
+    void drawScenario();
+    void drawCar();
+
+    Surface &_screen;
+    std::vector<std::filesystem::path> _files;
+    std::filesystem::path _cities;
+    size_t _current = 0;
+    bool _opened = false;
+    MiffFile _file;
+    Scenario _scenario; // when the file is one
+    CarFile _car;       // when it's one of those
+    Sc2City _city;      // the scenario's
+    std::string _error;
+    std::string _cityError;
 };
 
 /**

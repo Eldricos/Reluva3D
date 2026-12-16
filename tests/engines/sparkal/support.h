@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // What the Sparkal engine's tests share: SimCity 2000 cities, Maxis
-// model and texture files, bitmap fonts, and SCURK's tile set and the
-// program its palette is in, built in the tests, laid out as the game's
-// files are.
+// model and texture files, bitmap fonts, SCURK's tile set and the
+// program its palette is in, and MIFF scenarios and cars, built in the
+// tests, laid out as the game's files are.
 
 #pragma once
 
@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::sparkal::testdata {
@@ -464,6 +465,103 @@ inline std::vector<uint8_t> scurkProgram() {
         c[2] = uint8_t(i);
     }
     return f;
+}
+
+/** A chunk for miffFile: its tag as the program spells it, and its data. */
+using TestChunk = std::pair<std::string, std::vector<uint8_t>>;
+
+/** A MIFF file of `family` and `kind` (four letters each), its chunks in order. */
+inline std::vector<uint8_t> miffFile(const std::string &family, const std::string &kind,
+                                     const std::vector<TestChunk> &chunks) {
+    // Each tag held the other way round, as the program writes them.
+    auto tag = [](std::vector<uint8_t> &out, const std::string &t) { out.insert(out.end(), t.rbegin(), t.rend()); };
+    std::vector<uint8_t> out = {'M', 'I', 'F', 'F', 2, 0, 0, 0};
+    tag(out, family);
+    tag(out, kind);
+    out.resize(out.size() + 12, 0);
+    writeLE32(out.data() + 16, 100);
+    writeLE32(out.data() + 24, 1);
+    for (const auto &[t, data] : chunks) {
+        tag(out, t);
+        const size_t at = out.size();
+        out.resize(at + 4);
+        writeLE32(out.data() + at, uint32_t(data.size() + 8));
+        out.insert(out.end(), data.begin(), data.end());
+    }
+    writeLE32(out.data() + 20, uint32_t(out.size()));
+    return out;
+}
+
+/** A chunk's data: a number, or a text with its 0. */
+///@{
+inline std::vector<uint8_t> miffNumber(int32_t v) {
+    std::vector<uint8_t> out(4);
+    writeLE32(out.data(), uint32_t(v));
+    return out;
+}
+inline std::vector<uint8_t> miffText(const std::string &s) {
+    std::vector<uint8_t> out(s.begin(), s.end());
+    out.push_back(0);
+    return out;
+}
+///@}
+
+/** An event's chunk: `fields` must be as many as its kind has, then its texts, and the 4 bytes the game leaves. */
+inline std::vector<uint8_t> miffEvent(int32_t number, int32_t kind, const std::vector<int32_t> &fields,
+                                      const std::string &message, const std::string &label, const std::string &sound) {
+    std::vector<uint8_t> out = miffNumber(number);
+    auto add = [&](const std::vector<uint8_t> &b) { out.insert(out.end(), b.begin(), b.end()); };
+    add(miffNumber(kind));
+    for (int32_t f : fields)
+        add(miffNumber(f));
+    add(miffNumber(int32_t(message.size() + label.size() + 2)));
+    add(miffText(message));
+    add(miffText(label));
+    add(miffText(sound));
+    out.insert(out.end(), 4, 0xcd);
+    return out;
+}
+
+/**
+ * A scenario in Tutorial.sc2: its start at 5,7, two checkpoints, an
+ * event of kind 1 covering 2,3 to 6,9 (given corner last first), a bonus
+ * of kind 0, and Windows-1252 in its text.
+ */
+inline std::vector<uint8_t> scenarioFile() {
+    return miffFile("SCED", "STSC",
+                    {{"CITY", miffText("Tutorial.sc2")},
+                     {"NAME", miffText("01 Test Drive")},
+                     {"TIME", miffNumber(110)},
+                     {"LOCX", miffNumber(5)},
+                     {"LOCY", miffNumber(7)},
+                     {"LAPS", miffNumber(2)},
+                     {"ITXT", miffText("Don\x92t crash.")},
+                     {"WTXT", {0}},
+                     {"#EVS", miffNumber(2)},
+                     {"EVNT", miffEvent(1, 1, {0, 0, 5, 1, 6, 9, 2, 3, 1}, "\\c*** Welcome ***", "", "radar2.wav")},
+                     {"EVNT", miffEvent(2, 0, {0, 500, 2, 1, 2, 0}, "", "500 Bonus", "rcr-140.wav")},
+                     {"#CHK", miffNumber(2)},
+                     {"CHCK", miffNumber(5 | 7 << 16)},
+                     {"CHCK", miffNumber(10 | 20 << 16)}});
+}
+
+/** A car with plate 1ABC234, worth $5110, two weapons on its frame. */
+inline std::vector<uint8_t> carFile() {
+    const std::vector<uint8_t> id(24, 7);
+    return miffFile("STSC", "SCAR",
+                    {{"CAR ", miffNumber(0)},
+                     {"LCNP", miffText("1ABC234")},
+                     {"VALC", miffNumber(5110)},
+                     {"MILE", miffNumber(12)},
+                     {"F_ID", id},
+                     {"F_#M", miffNumber(2)},
+                     {"F_MI", miffNumber(0)},
+                     {"W_ID", id},
+                     {"F_MI", miffNumber(1)},
+                     {"W_ID", id},
+                     {"MAXG", miffNumber(500)},
+                     {"GAS ", miffNumber(250)},
+                     {"DONE", miffNumber(0)}});
 }
 
 } // namespace reluva::sparkal::testdata
