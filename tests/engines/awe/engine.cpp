@@ -13,7 +13,8 @@
 // the files written), compared with tests/engines/awe/data/engine-record.txt.
 // Then And Then There Were None's the same way, from an install of its
 // own kind: ac.exe, its text scrambled, its scenes .ac1, its acts by
-// chapter and its scenes by place.
+// chapter and its scenes by place. Then Evil Under the Sun's: euts.exe,
+// its scenes and saves .ac3, at 1024 by 768.
 //
 //   reluva-tests awe.engine [--update]
 
@@ -21,6 +22,7 @@
 #include "common/headless_system.h"
 #include "image/image.h"
 #include "engines/awe/attwn/attwn.h"
+#include "engines/awe/euts/euts.h"
 #include "engines/awe/formats/savegame.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
@@ -118,9 +120,10 @@ std::vector<uint8_t> picture(int w, int h, Color colour) {
 }
 
 // A scene: its picture at the top left, and a hotspot over most of the
-// screen running `script` (named `name`, as the menu's Play is).
+// screen running `script` (named `name`, as the menu's Play is). The
+// script is 512 characters long in an .ac3.
 std::vector<uint8_t> scene(const std::string &path, const std::string &picture, const std::string &name,
-                           const std::string &script) {
+                           const std::string &script, size_t scriptChars = 256) {
     Bytes b;
     b.tag("SCEN");
     b.text(path, 256);
@@ -146,7 +149,7 @@ std::vector<uint8_t> scene(const std::string &path, const std::string &picture, 
         b.f32(0);
         for (uint32_t v : {200u, 200u, 824u, 600u})
             b.u32(v);
-        b.text(script, 256);
+        b.text(script, scriptChars);
         b.u16(0); // listA
         b.u16(0); // listB
     }
@@ -260,6 +263,31 @@ void makeAttwnInstall(const std::filesystem::path &dir) {
     putFile(dir / "Locations" / "Test" / "Base" / "two.tga", picture(400, 300, {160, 200, 60}));
 }
 
+void makeEutsInstall(const std::filesystem::path &dir) {
+    putFile(dir / "euts.exe", {'M', 'Z', 0, 0});
+    putFile(dir / "granny2.dll", {'M', 'Z', 0, 0});
+    putFile(dir / "Text" / "itemlist.txt", utf16File("Item Name\tIn-game Item Description\n"));
+    putFile(dir / "Text" / "interface.txt",
+            utf16File("Tag\tText\tTranslation\ntitle\tEvil Under the Sun, the test's\t0\n"));
+    // Its acts by number, three completion columns.
+    putFile(dir / "Text" / "acts.txt",
+            utf16File("Act\tPreLoad\tLocation to Load\tPost Load\tTime of Day\tWeather\tMusic\t"
+                      "Completion Condition\tCompletion Condition Cont.\tCompletion Condition Cont.\n"
+                      "01A\tfade out\ttest\t\"scene test_01 1 0, fade in\"\tday\t0\t0\t0\t0\t0\n"));
+    const size_t kLong = 512;
+    putFile(dir / "Locations" / "Menu.Main" / "menu.main_01.ac3",
+            scene("Locations\\Menu.Main\\menu.main_01.ac3", "locations\\menu.main\\menu.tga", "playgameover", "act 01a",
+                  kLong));
+    putFile(dir / "Locations" / "Menu.Main" / "menu.tga", picture(512, 384, {200, 160, 60}));
+    putFile(dir / "Locations" / "Test" / "test_01.ac3",
+            scene("Locations\\Test\\test_01.ac3", "locations\\test\\one.tga", "door", "tag opened 1, scene test_02 1 0",
+                  kLong));
+    putFile(dir / "Locations" / "Test" / "test_02.ac3",
+            scene("Locations\\Test\\test_02.ac3", "locations\\test\\two.tga", "", "", kLong));
+    putFile(dir / "Locations" / "Test" / "one.tga", picture(512, 384, {60, 160, 200}));
+    putFile(dir / "Locations" / "Test" / "two.tga", picture(512, 384, {160, 200, 60}));
+}
+
 // Every file under `dir`, and for a saved game what it holds (not its
 // bytes: it keeps the date and time it was made).
 std::string listFiles(const std::filesystem::path &dir) {
@@ -273,7 +301,8 @@ std::string listFiles(const std::filesystem::path &dir) {
             awe::SaveGame save;
             const std::string ext = it->path().extension().string();
             if ((ext == ".ac2" && !awe::readSaveGame(data, save)) ||
-                (ext == ".ac1" && !awe::readSaveGame(data, save, awe::attwn::game().saves.layout))) {
+                (ext == ".ac1" && !awe::readSaveGame(data, save, awe::attwn::game().saves.layout)) ||
+                (ext == ".ac3" && !awe::readSaveGame(data, save, awe::euts::game().saves.layout))) {
                 what += " (" + save.location + ", " + save.scene + "; tags";
                 for (const auto &[tag, value] : save.tags)
                     what += " " + tag + "=" + std::to_string(value);
@@ -351,6 +380,19 @@ void engineTest(const std::filesystem::path &tmp) {
         std::vector<PlayingSystem::Input> withN = {{500, key('n')}};
         withN.insert(withN.end(), inputs.begin(), inputs.end());
         play("attwn.viewer", [&](System &sys, const GameTarget &t) { return viewer->create(sys, t); }, withN);
+    }
+
+    // Evil Under the Sun: the same, at 1024 by 768.
+    const std::filesystem::path euts = tmp / "euts";
+    makeEutsInstall(euts);
+    const auto foundEuts = engine->detect(euts);
+    rec.add("euts.detect", foundEuts.empty() ? "(none)" : foundEuts[0].gameId + " " + foundEuts[0].description);
+    target = {"euts", "awe", "euts", "Evil Under the Sun", euts, {}, {}};
+    play("euts.run", [&](System &sys, const GameTarget &t) { return engine->create(sys, t); }, inputs);
+    if (const MetaViewer *viewer = findViewer("awe")) {
+        std::vector<PlayingSystem::Input> withN = {{500, key('n')}};
+        withN.insert(withN.end(), inputs.begin(), inputs.end());
+        play("euts.viewer", [&](System &sys, const GameTarget &t) { return viewer->create(sys, t); }, withN);
     }
 
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/awe/data/engine-record.txt", "awe.engine",

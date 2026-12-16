@@ -27,7 +27,16 @@ The game is playable from a new game to the credits; each phase of
 
 ### The basic engine test
 
-Not yet in `awe.engine`.
+`awe.engine` (`tests/engines/awe/engine.cpp`), after the other two
+games', makes a small install of this game's kind, without any of its
+files: stand-ins for `euts.exe` and `granny2.dll`, `acts.txt` of one act
+by number, the main menu's `menu.main_01.ac3` with its `playgameover`,
+and two `.ac3` scenes of a place, their scripts 512 characters long. It
+finds the game as the launcher does (the unknown release's entry), then
+plays it at 1024 by 768, in the engine and in the data viewer: Play,
+act 1's first scene, a click that sets a tag and goes on, a quick save
+(`quick.ac3`, read back in this game's layout). Its lines in
+`tests/engines/awe/data/engine-record.txt` start `euts.`.
 
 ### The game-files test: with your own copy of the game
 
@@ -147,6 +156,9 @@ show is in [Last checked](#last-checked).
 - [ ] Acts 7 and 8: the cave, the summation, the credits.
 
 ## Last checked
+
+16 December 2026: `awe.engine` with this game's part added, on Linux:
+the same record on each of three runs.
 
 16 December 2026: the route played by the mouse in a window on the
 English release, Linux, a virtual display (`awe game-run -play <route>
