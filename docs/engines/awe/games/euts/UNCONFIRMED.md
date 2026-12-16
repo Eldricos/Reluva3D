@@ -7,7 +7,11 @@ is below.
 
 ## Read from the code, not seen running
 
-None yet.
+- **`act6.txt`'s stray characters**
+  ([systems/fingerboard.md](systems/fingerboard.md)): the game keeps them
+  on each condition, so act 6's board deals the same seven cards
+  whatever has been done, and never Linda's. The longplay never opens
+  the board. Reluva drops them ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)).
 
 ## Seen running, not traced in the code
 
@@ -15,39 +19,41 @@ None yet.
 
 ## Inferred
 
-- **The map's moved pins' depth**
-  ([systems/timeline.md](systems/timeline.md)): the game sets a moved
-  pin's z to its y; whether that reorders them wasn't traced. Reluva keeps
-  each pin's own.
-- **The chemist's tube in hand under a hotspot's cursor**
-  ([systems/chemistry.md](systems/chemistry.md)): read as hidden there
-  (`0x4185ed`); not seen in the original.
-- **The Finger of Suspicion's turning sense**
-  ([systems/fingerboard.md](systems/fingerboard.md)): that angles grow
-  clockwise, from the actions' angles matching the dial's labels; the
-  magnet's `act 5`, taken as act 5 alone.
-- **`act6.txt`'s stray characters**
-  ([systems/fingerboard.md](systems/fingerboard.md)): each line ends in
-  CR LF NUL CR LF NUL; how the game's condition reader takes the two
-  characters that leaves wasn't traced. Reluva drops them.
-- **The torn letter's picked colour**
-  ([systems/puzzles.md](systems/puzzles.md)): taken as green and alpha
-  × 0.75, the colour's order read from Orient Express.
-- **A click on Linda's box without the index cards**
-  ([systems/puzzles.md](systems/puzzles.md)): whether the grumble or the
-  hotspot under it runs first wasn't traced.
-- **A click that closes a window** ([systems/inventory.md](systems/inventory.md)):
-  whether it also reaches the scene (`0x41b490`). Reluva takes it as the
-  window's.
-- **The drop-down's hit test** ([systems/dropdown.md](systems/dropdown.md)):
-  whether the picture's own test (`0x4394f0`) is by its pixels. Reluva
-  takes the slots' squares alone, which lie inside the picture.
+None.
 
 ## Guessed
 
 None yet.
 
 ## Settled
+
+- **The chemist's tube in hand under a hotspot's cursor**
+  ([systems/chemistry.md](systems/chemistry.md)): hidden (`0x4185ed`), as
+  the act 5 longplay shows and Reluva did.
+- **The Finger of Suspicion's turning sense**
+  ([systems/fingerboard.md](systems/fingerboard.md)): clockwise, from the
+  draw's roll (`0x40e5d9`); the magnet's `act 5` act 5 alone
+  (`0x40873c`), as Reluva did. The longplay never opens the board.
+- **The cursors** ([systems/interface.md](systems/interface.md)), found
+  on the way: 18 pictures, and the ring beside the plain arrow; Reluva
+  had Orient Express's 16, so the left and right cursors of 18 hotspots
+  were wrong, and the bare arrow.
+- **The map's moved pins' depth**
+  ([systems/timeline.md](systems/timeline.md)): drawn by the z the game
+  sets to their y (`0x413030`), the lower over the higher; Reluva had kept
+  each pin's own.
+- **The torn letter's picked colour**
+  ([systems/puzzles.md](systems/puzzles.md)): red, green and blue, the
+  fourth unread (`0x439275`); a picked piece pink and opaque, as in the
+  longplay. Reluva had faded it as well.
+- **A click on Linda's box without the index cards**
+  ([systems/puzzles.md](systems/puzzles.md)): the grumble, then the
+  hotspot's script (`0x418ff0`, `0x4190ed`), as Reluva did.
+- **A click that closes a window** ([systems/inventory.md](systems/inventory.md)):
+  the window's alone (`0x418f5c`), as Reluva did.
+- **The drop-down's hit test** ([systems/dropdown.md](systems/dropdown.md)):
+  by the picture's alpha (`0x4394f0`); Reluva had taken the slots'
+  squares alone.
 
 - **Which systems in `euts.exe` are this game's own** and which are left
   over from another game's code: phase 4 settled each from the data. The

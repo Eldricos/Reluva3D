@@ -1267,9 +1267,14 @@ bool ScenePage::dropSlotOn(int slot) const {
     return true;
 }
 
-int ScenePage::dropSlotAt(int x, int y) const {
-    // 0x41a7c0: only fully down; 50 pixels square about a slot's centre.
+int ScenePage::dropSlotAt(int x, int y) {
+    // 0x41a7c0: only fully down, on the picture's opaque pixels (0x4394f0
+    // by its alpha, 0x41a804), then 50 pixels square about a slot's centre.
+    // A tab's bottom corners are clear, about 21 pixels a slot.
     if (_ui.dropState == 0 || _ui.barAlpha != 255 || y > kDropHeight)
+        return -1;
+    const image::Image &bar = picture("interface/dropdownmenu.tga");
+    if (x < kDropLeft || y < 0 || x - kDropLeft >= bar.w || y >= bar.h || bar.pixel(x - kDropLeft, y)[3] == 0)
         return -1;
     for (int i = 0; i < 5; i++) {
         const int cx = kDropLeft + kDropSlots[i];

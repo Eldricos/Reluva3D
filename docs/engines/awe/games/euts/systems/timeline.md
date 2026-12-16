@@ -55,7 +55,12 @@ On each visit (`0x425fd0`):
 - Both keys' Binks go to their first frame and are paused.
 - `map_time` is read; when unset, it counts as 0.
 - **From act 5 on**, the scene is set to that time (`0x426e10`):
-  - each pin whose row's condition holds goes to that time's place;
+  - each pin whose row's condition holds goes to that time's place, its
+    z set to its y as well (and on each step of a winding, `0x42635b`);
+    the scene draws by depth, or by z where an object has none
+    (`0x413030`), so a pin lower on the map is drawn over one above it.
+    They overlap by a few pixels at most (Patrick's over Arlena's,
+    8:00 to 10:25);
   - the minute hand turns to minutes × 6;
   - the hour hand turns to minutes × 0.5 + hours × 30;
   - `map_time` is written back.
@@ -152,8 +157,5 @@ mouse is over a pin and no winding is going on.
 
 - **The keys' turning.** Bink's own timing while a key plays, about half
   its 30 frames at 15 a second, isn't confirmed.
-- **The pins' depth.** The game sets a moved pin's z to its y. Whether
-  that changes the order the scene draws them in wasn't traced. Reluva
-  keeps each pin's own.
 - **The card's scaling.** That the sprite scales from its top-left comes
   from how the puzzle centres it.

@@ -35,7 +35,11 @@ nothing in the game names them.
 - **Slots.** Their centres are 70, 146, 224, 300 and 378 pixels into it
   (`0x48ee2c`). Each 64-pixel icon is centred 32 pixels down. A click
   counts in a 50-pixel square about the centre (`0x41a7c0`), and only
-  with the drop-down fully down.
+  with the drop-down fully down and on the picture's opaque pixels: the
+  picture's own hit test (`0x4394f0`, called at `0x41a804`) reads the
+  alpha of a 32-bit picture. A tab's bottom corners are clear, about 21
+  pixels a slot; a click there, or anywhere right of x 288 above y 60
+  off a slot, does nothing (`0x41a730`).
 - **Which slots can be used** (`0x41a890`). In act 8, all but Hastings'.
   In act 1, the menu, and the others once the flat's scripts have set
   `interface_hastings`, `interface_inventory`, `interface_notebook` and
@@ -111,5 +115,5 @@ nothing in the game names them.
   and with `topmenu 3`, drawn with `awe page-shot`. The script went on
   after the reveal.
 - **Test:** `awe.unit.euts` "stopwatch".
-- **Not confirmed:** whether the background's own hit test is per pixel
-  (`0x4394f0`). Reluva takes the slots' squares alone.
+- **The hit test:** `dropdownmenu.tga`'s alpha read; its clear pixels in
+  each slot's square counted.

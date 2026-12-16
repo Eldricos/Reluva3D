@@ -23,6 +23,12 @@ None yet.
   Reluva wraps the end into 0..359
   ([systems/fingerboard.md](systems/fingerboard.md)). A row's condition
   would have to change between dealing and the spin.
+- **Act 6's Finger of Suspicion.** `act6.txt`'s doubled line ends leave
+  two stray characters on every condition, so the game deals the same
+  seven cards whatever has been done, never Linda's, and `fosvalid`
+  always holds in act 6 (`0x43f6ed`). Reluva reads the conditions without
+  them ([systems/fingerboard.md](systems/fingerboard.md)), so the board
+  follows the act as the other acts' do.
 
 ## Not yet as the original
 

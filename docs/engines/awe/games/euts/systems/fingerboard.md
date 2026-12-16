@@ -21,7 +21,10 @@ its draw runs right after the scene's (`0x40306b`), so the cards lie over
 the scene.
 
 Angles here are in degrees, 0 pointing right, growing clockwise on the
-screen. The dish's picture (`dish.png`, at (359,119), 575 by 416) has its
+screen: the draw gives the dish and its card the angle × π/180 as their
+roll (`0x40e5d9`, `0x40f5fe`), which the sprite draw turns clockwise with
+y down (`0x4391a7`), as Orient Express's sprites; 270 points up, at
+Talk. The dish's picture (`dish.png`, at (359,119), 575 by 416) has its
 finger pointing right, and the dish turns about its middle (287,208), so
 about (646,327) on the screen.
 
@@ -35,6 +38,26 @@ act's number: `act1.txt` to `act7.txt`. There is none for act 8.
 - Each other line is Name, Action, Condition, split at tabs. One pair of
   enclosing quotes is taken off.
 - Rows stay in the file's order. No condition is tested on reading.
+
+**`act6.txt`'s line ends.** Each of its lines ends in the bytes 0D 0A 00
+0D 0A 00, as if the file was saved with each LF turned into CR LF. The
+file is opened as bytes (`0x43f540`, `rb`) and read in two-byte
+characters (`fgetws`), so a line ends U+0A0D U+0D00 LF. The reader takes
+off a last LF, then a last CR alone (`0x43f6cc`, `0x43f6ed`), which
+leaves both strays on the condition:
+- the quotes come off a cell only when it starts and ends with them
+  (`0x43f740`), so Linda's `"has porterpackage, !has keymonk"` keeps
+  them, its first word `"has` is no word the reader knows, and the row
+  never holds;
+- the others' last word takes the strays, so `talk`, `has` and `tag`
+  find nothing (`0x43b280`, `0x41d870`, `0x413560`), and each `!`
+  condition always holds.
+
+So in the game act 6's board deals Gladys, Horace, Henry, Patrick,
+Barry, Weston and Kenneth (Stephen has no card) whatever has been done,
+never Linda, and `fosvalid` always holds in act 6. Reluva reads the file
+without the strays, so each row holds as its condition says
+([../KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 
 `fosvalid` (`0x408c3f`, `0x40f200`) holds if any row's condition holds now,
 whether or not its name has a card. An empty table gives false. It decides
@@ -163,7 +186,8 @@ would never stop. Reluva wraps it
 
 ### The magnet
 
-`magnet01.png` (on the desk, `condition "act 5"`) runs `action magnet`
+`magnet01.png` (on the desk, `condition "act 5"`, which holds in act 5
+alone: `act N` compares the act's number for equality, `0x40873c`) runs `action magnet`
 when clicked with the finger still (`0x40f2ac`):
 - magnet01 hides, and `magnet02.png` follows the mouse at the grab's
   offset.
@@ -223,16 +247,7 @@ Drawing is after the scene (`0x40e3b0`), in this order:
 
 ## Open questions
 
-
-- **`act6.txt`'s line ends.** Each line ends in CR LF NUL CR LF NUL, as
-  if the file was saved with each LF turned into CR LF. As UTF-16, that
-  leaves two stray characters on each condition. How the game's condition
-  reader takes them wasn't traced. Reluva reads the file without them.
-- **The rotation's sense.** That angles grow clockwise comes from the
-  five actions' angles matching the labels on the dial, not from the
-  renderer's code.
-- **The magnet's condition.** `act 5` on magnet01 shows it in act 5 alone
-  if the condition compares the act's number for equality.
+None.
 - **A card dropped during Poirot's line.** A second card dropped into the
   dish before `action spin` runs would take the first one's place, and
   the first would be lost from the piles. Whether clicks reach the board

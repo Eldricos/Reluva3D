@@ -138,8 +138,10 @@ taken out of the scene is back on the rack next time.
     rack.
   - Put to Oils and Waxes: the movie, "candle wax", `chemtest03` 2 and
     `act5chemtest` 1.
-- **Not confirmed:** the tube in hand under a hotspot's own cursor is as
-  read (`0x4185ed`), not seen in the original.
+- **The tube under a hotspot's cursor** is hidden (`0x4185ed`): in the
+  act 5 longplay, the tube shows in the empty ring by the rack and on
+  the book's page, and goes when the cursor turns to the cog over a
+  chapter.
 
 ## Open questions
 

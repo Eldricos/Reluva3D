@@ -190,5 +190,9 @@ Built at `0x41ee10`. A two-page spread. There is no X, no "?" and no line.
   - the notebook's contents, the suspects' list blinking and a portrait;
   - Major Barry's page and the J.N. letter full screen.
 - **Test:** `awe.unit.euts` "notevalid".
-- **Not confirmed:** whether a click that closes a window also reaches
-  the scene. Reluva takes it as the window's.
+- **A click that closes a window** is the window's alone: the mouse-down
+  handler asks the window first (`0x418f5c`) and, if it took the click,
+  leaves (`0x41919e`); a click off the window closes it (`0x41b54d`), as
+  does its X (`0x41cfad`). Only with an item in hand and the inventory or
+  examine open does a click off the window reach the scene, as the item
+  used there.

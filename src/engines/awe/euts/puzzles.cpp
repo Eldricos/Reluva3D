@@ -124,7 +124,9 @@ const Table &ScenePage::fingerTable() const {
         if (!_ctx.files.read("text/fos/act" + std::to_string(act) + ".txt", data)) {
             // act6.txt was saved with each line's end doubled into CR LF
             // NUL CR LF NUL; as UTF-16 that leaves two stray characters on
-            // every line, taken here as the line's end.
+            // every line, taken here as the line's end. The game keeps them
+            // on the conditions (0x43f6ed), which then never test as
+            // written (docs/engines/awe/games/euts/KNOWN_DIFFERENCES.md).
             static const uint8_t kDoubled[] = {0x0d, 0x0a, 0x00, 0x0d, 0x0a, 0x00};
             if (std::search(data.begin(), data.end(), std::begin(kDoubled), std::end(kDoubled)) != data.end()) {
                 std::vector<uint8_t> fixed;
@@ -621,7 +623,9 @@ void ScenePage::setTime(int column) {
             continue;
         PictureOverride &p = _overrides[row.pin];
         p.x = row.x[size_t(column)], p.y = row.y[size_t(column)];
-        p.depth = row.pin->f("depth") != 0 ? row.pin->f("depth") : row.pin->f("z");
+        // Its z set to its y (0x426e10), the depth by z when it has none
+        // (0x413030): a pin lower on the map drawn over one above it.
+        p.depth = row.pin->f("depth") != 0 ? row.pin->f("depth") : p.y;
     }
     t.now = column;
     if (t.minuteHand)
@@ -709,7 +713,7 @@ void ScenePage::timelineUpdate(float seconds) {
                     continue;
                 PictureOverride &p = _overrides[row.pin];
                 p.x = mix(row.x[from], row.x[to]), p.y = mix(row.y[from], row.y[to]);
-                p.depth = row.pin->f("depth") != 0 ? row.pin->f("depth") : row.pin->f("z");
+                p.depth = row.pin->f("depth") != 0 ? row.pin->f("depth") : p.y; // as above (0x42635b)
             }
             // The minute hand the short way over the hour, or a whole
             // turn for an hour's step.
@@ -884,7 +888,9 @@ void ScenePage::letterClick(int x, int y) {
         l.selected = -1;
     } else if (l.selected < 0) {
         l.selected = cell;
-        _overrides[piece(cell)].colour = {1, 0.75f, 1, 0.75f};
+        // Its fourth float is set to 0.75 too, but the draw takes alpha
+        // from the picture itself (0x439275): pink, opaque.
+        _overrides[piece(cell)].colour = {1, 0.75f, 1, 1};
     } else {
         _overrides[piece(l.selected)].colour = {1, 1, 1, 1};
         l.other = cell;

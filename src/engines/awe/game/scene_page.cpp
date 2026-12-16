@@ -4088,7 +4088,7 @@ void ScenePage::handleEvent(const Event &event) {
         if (_slots && !hotspotAt(ev.mouseX, ev.mouseY) && slotClick(ev.mouseX, ev.mouseY))
             return;
         // A puzzle sees the click first, then the hotspot under it runs
-        // (0x4161c1).
+        // (0x4161c1; Evil Under the Sun's 0x418ff0, 0x4190ed).
         if (puzzleActive())
             puzzleClick(ev.mouseX, ev.mouseY);
         _runner->setFromCharacter(false);

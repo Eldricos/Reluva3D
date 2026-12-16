@@ -866,7 +866,7 @@ private:
     bool dropUpdate(float dt);
     void drawDropDown();
     bool dropSlotOn(int slot) const;
-    int dropSlotAt(int x, int y) const;           // the slot under the mouse, the drop-down down; -1 none
+    int dropSlotAt(int x, int y);                 // the slot under the mouse, the drop-down down; -1 none
     HandInput dropInput(int slot, bool &clicked); // a hand's next input towards the slot's click
     void dropClick(int slot);
     bool startTopMenu(ScriptRunner &runner, const ScriptEvent &e);

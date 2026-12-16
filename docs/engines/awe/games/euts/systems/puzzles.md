@@ -105,7 +105,10 @@ cell (0 to 34).
 **A click** (`0x4401d0`) is ignored once solved or while two pieces
 slide. The cell is found by its rectangle alone.
 - With nothing picked, the cell is picked and its piece coloured
-  (1, 0.75, 1, 0.75).
+  (1, 0.75, 1, 0.75) (`0x440245`): red, green and blue as the draw reads
+  them (`0x439275`), the fourth unread, so the piece is pink and stays
+  opaque, as in the longplay (act 5, its green about 0.79 of the
+  piece beside it).
 - The picked cell again lets it go.
 - Another cell swaps the two: both slide past each other in a straight
   line over 0.8 seconds (`t` falls by 1.25 a second), drawn over the
@@ -133,7 +136,10 @@ once the box is open.
 
 **A click** (`0x435240`):
 - **Without Miss Porter's index cards** (`has indexcards`), nothing
-  turns. One of `talk gen_puzzle 1`, `5` or `8` runs, by `rand() % 3`.
+  turns. One of `talk gen_puzzle 1`, `5` or `8` runs, by `rand() % 3`;
+  the scene's click handler gives the puzzle the click first
+  (`0x418ff0`), then queues the script of any hotspot under it after the
+  grumble (`0x4190ed`).
 - **With them,** and no ring turning, the click is tried on each ring,
   inner first (`0x4394f0`): the point is turned back by the ring's angle
   and must land on a pixel of its picture that isn't clear. The ring hit
@@ -196,11 +202,7 @@ angles.
 
 ## Open questions
 
-- **The letter's picked colour.** That the colour is in the order red,
-  green, blue, alpha comes from reading Orient Express's; so a picked
-  piece is taken as green and alpha × 0.75.
-- **A click on the box without the cards** runs the grumble, then any
-  hotspot under the click. Which runs first wasn't traced.
+None.
 
 - **The ride's order.** That Will's talk holds up the arrival queued
   after it, and that the scene's own `fade in` runs first, comes from the
