@@ -98,6 +98,10 @@ before the scene is ready does nothing, so give each step room.
 15. The staircase (300,290): the chase, half a scarab in the toolbar,
     and a click on the scene that waits after (300,200) brings the gang
     back together in the corridor.
+16. From there, the left door (90,220) and the journal given to Daphne
+    from the toolbar: it's read aloud. Then the corridor's left edge
+    (10,350) and the souvenir stall (280,220): Joseph, and the lamp on
+    his counter (168,250) gives the flashlight.
 
 ## Last checked
 

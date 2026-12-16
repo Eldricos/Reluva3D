@@ -40,12 +40,12 @@ game quit and started again comes back as it was left. A Scooby Snack
 given to Shaggy takes the gang on to the Sphinx, its rear and the boat
 dock, and at the rear Starry Skies' mini computer game gives the first
 clue. Snacks won at the fruit stall open the pyramid, where Helmut Pith
-gives the second, and a chase down a secret passage finds Daphne
-again. The plan is in [PLAN.md](PLAN.md).
+gives the second, a chase down a secret passage finds Daphne again,
+and Joseph lends a flashlight. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not yet played past the chase in the pyramid. To import it, choose
+Not yet played past Joseph and his flashlight. To import it, choose
 **Import Game...** and select the CD, a copy of its files, the folder
 with its image, or the folder the game was installed to. An install
 needs its CD added too, with **Add CD or installed game...**: the game

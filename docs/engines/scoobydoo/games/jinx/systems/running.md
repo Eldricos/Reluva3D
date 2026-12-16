@@ -407,9 +407,26 @@ from there *(confirmed)*:
   a hand pointing left everywhere; a click goes on, a run down a slide
   with "No brakes!", and the whole gang together again in the corridor:
   "we didn't so much find her as... we bumped into each other!"
+- **Back in the servants' chamber,** with Daphne, the journal given
+  to her from the toolbar is read aloud and shown open: Thelma met "a
+  very nice merchant named Joseph", who "keeps popping up and
+  disappearing". Clicking Daphne: "According to Thelma's journal, this
+  is the servant's chamber."
+- **Outside, at the souvenir stall** by the pyramid, Joseph is there
+  now: "a purveyor of quality merchandise and quality information". A
+  pyramid-shaped lamp on his counter is a flashlight, lent to the gang
+  and put in the toolbar. He asks them to visit him in the bazaar, says
+  goodbye, and is gone.
+- **In the market** after that, Joseph is in his rug tent, with small
+  talk and jokes; nothing there gave a clue yet. Papyrus Pizza has a
+  couple now (the Turnbuckles, by the script's names), with lines of
+  their own ("Yep, it's a scorcher", "The old songs remind me of happier
+  times") and nothing more yet.
 - **Saves** made in the market, the corridor (before and after the
-  chase) and the King's Chamber each come back where they were made. Byte 123 was 21, 16 and 20 in
-  them, which fits it holding the place *(guessed)*. With the statue
+  chase), the King's Chamber, at the souvenir stall and in the pizzeria
+  each come back where they were made. Byte 123 was 21, 16 and 20 in
+  them, then 13 at the stall and 24 in the pizzeria, which fits it
+  holding the place *(guessed)*. With the statue
   given, the save is 311 bytes again.
 - **Clicks** in these scenes are sometimes ignored, while the gang is
   idle and talking. The same click a few seconds later works. Whether
@@ -427,8 +444,10 @@ from there *(confirmed)*:
 ## Open questions
 
 - How far a game goes: it has been played as far as the second clue,
-  in the pyramid, and the chase down its secret passage, which gives
-  half a scarab.
+  in the pyramid, the chase down its secret passage, which gives half a
+  scarab, and Joseph's flashlight.
+- What the rug tent and the couple at the pizzeria need, and where the
+  coin for its prize machine comes from.
 - What mends the dock's pulley, so the boat goes to the dig site and
   its stone.
 - Why some clicks are ignored while the gang is idle.
