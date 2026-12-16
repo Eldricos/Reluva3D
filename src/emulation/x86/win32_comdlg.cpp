@@ -129,8 +129,15 @@ void Win32Process::addFileDialogStandIns() {
         const size_t dot = path.find('.', nameAt);
         c.write16(o + kFileOffset, uint16_t(nameAt));
         c.write16(o + kFileExtension, uint16_t(dot == std::string::npos ? path.size() : dot + 1));
-        if (const uint32_t title = c.read32(o + kFileTitle); title && c.read32(o + kMaxFileTitle))
-            c.writeString(title, path.substr(nameAt), c.read32(o + kMaxFileTitle));
+        // With nMaxFileTitle 0 the title is written all the same: Streets
+        // of SimCity's dialog gives 0 for its buffer (0x5137f2) and hands
+        // the title to players joining (0x4a8e46), so Windows 95's must
+        // have written it (inferred).
+        if (const uint32_t title = c.read32(o + kFileTitle)) {
+            const std::string name = path.substr(nameAt);
+            const uint32_t room = c.read32(o + kMaxFileTitle);
+            c.writeString(title, name, room ? room : uint32_t(name.size() + 1));
+        }
         return 1;
     };
     stdcall("comdlg32.dll", "GetOpenFileNameA", 1, [answer](Cpu &c) { return answer(c, false); });

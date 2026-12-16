@@ -411,6 +411,7 @@ public:
         // (ms; 0: no limit).
         std::function<bool()> waitFor;
         uint64_t waitUntil = 0;
+        uint64_t readySince = 0; // ms: when it last became ready without a turn (0: it has one, or waits)
         std::string name;
         uint64_t instructions = 0; // run on it, up to its last turn's end
         // Notified when its turn comes (one each, so a change of thread
@@ -467,6 +468,9 @@ public:
     void signalEventWhen(uint32_t handle, std::function<bool()> condition);
     // Instructions between thread changes.
     uint32_t slice = 20000;
+    // Nonzero: a thread kept ready this long (ms) by ones of higher priority
+    // gets a turn, as Windows boosts starved threads. 0: priority alone.
+    uint32_t starvedAfter = 0;
     // Nonzero: the time every file gives (a FILETIME), rather than the
     // host's, for runs that must be the same each time.
     uint64_t fixedFileTime = 0;
@@ -983,6 +987,8 @@ private:
     void addThreadStandIns();
     // Hands the processor to the next thread that can run (or keeps it).
     bool schedule(std::unique_lock<std::mutex> &lock);
+    // `next`, or the thread kept ready longest past starvedAfter.
+    Thread *starved(Thread *next, const std::function<bool(const Thread &)> &runnable);
     void runThread(std::shared_ptr<Thread> t);
     void exitAll(std::unique_lock<std::mutex> &lock);
     uint32_t allocTib(uint32_t stackTop, uint32_t stackBottom, uint32_t id);

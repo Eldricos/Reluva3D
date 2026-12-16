@@ -27,6 +27,7 @@ namespace reluva::x86 {
 namespace {
 
 const char *const kClsidDirectPlay = "{d1eb6d20-8923-11d0-9d97-00a0c90a43cb}";
+const char *const kIidDirectPlay = "{5454e9a0-db65-11ce-921c-00aa006c4972}";
 const char *const kIidDirectPlay2 = "{2b74f7c0-9154-11cf-a9cd-00aa006886e3}";
 const char *const kIidDirectPlay2A = "{9d460580-a822-11cf-960c-0080c7534e82}";
 const char *const kIidDirectPlay3 = "{133efe40-32dc-11d0-9cfb-00a0c90a43cb}";
@@ -93,6 +94,37 @@ const std::vector<ComInterface::Method> kDirectPlay3 = {
     {"GetPlayerFlags", 2},
 };
 constexpr size_t kDirectPlay2Methods = 32;
+
+// The first IDirectPlay's, which DirectPlayCreate gives: programs of
+// DirectPlay 2 ask it for IDirectPlay2A at once, so only IUnknown's are
+// stood in for.
+const std::vector<ComInterface::Method> kDirectPlay1 = {
+    {"QueryInterface", 2},
+    {"AddRef", 0},
+    {"Release", 0},
+    {"AddPlayerToGroup", 2},
+    {"Close", 0},
+    {"CreatePlayer", 4},
+    {"CreateGroup", 3},
+    {"DeletePlayerFromGroup", 2},
+    {"DestroyPlayer", 1},
+    {"DestroyGroup", 1},
+    {"EnableNewPlayers", 1},
+    {"EnumGroupPlayers", 4},
+    {"EnumGroups", 4},
+    {"EnumPlayers", 4},
+    {"EnumSessions", 5},
+    {"GetCaps", 1},
+    {"GetMessageCount", 2},
+    {"GetPlayerCaps", 2},
+    {"GetPlayerName", 5},
+    {"Initialize", 1},
+    {"Open", 1},
+    {"Receive", 5},
+    {"SaveSession", 1},
+    {"Send", 5},
+    {"SetPlayerName", 3},
+};
 
 // IDirectPlayLobby2's methods; IDirectPlayLobby's are all but the last.
 const std::vector<ComInterface::Method> kLobby2 = {
@@ -185,9 +217,10 @@ constexpr uint32_t kSysDeleteGroupFromGroup = 0x106;
 constexpr uint32_t kSysChat = 0x109;
 constexpr uint32_t kSessionDescSize = 0x50;
 
-// What a message may hold: about what a UDP datagram carries unbroken,
-// less the protocol's header.
-constexpr uint32_t kMaxMessage = 1300;
+// What a message may hold: about what one UDP datagram carries (65,507
+// bytes, which IP breaks up on the way), less the protocol's header.
+// Streets sends a city's file to one joining in pieces of up to 4.5 KB.
+constexpr uint32_t kMaxMessage = 65000;
 
 // The protocol's timings, in milliseconds.
 constexpr uint64_t kResendMs = 250;
@@ -459,6 +492,7 @@ struct Found {
 
 struct DirectPlay::State {
     ComHost com;
+    ComInterface directPlay1 = {"IDirectPlay", kIidDirectPlay, kDirectPlay1};
     ComInterface directPlay2 = makeInterface("IDirectPlay2", kIidDirectPlay2, kDirectPlay2Methods);
     ComInterface directPlay2A = makeInterface("IDirectPlay2A", kIidDirectPlay2A, kDirectPlay2Methods);
     ComInterface directPlay3 = makeInterface("IDirectPlay3", kIidDirectPlay3, kDirectPlay3.size());
@@ -471,6 +505,10 @@ struct DirectPlay::State {
     std::recursive_mutex lock;
     std::vector<std::weak_ptr<ComObject>> objects;
     DirectPlay::Traffic traffic;
+    // DirectPlayEnumerate's TCP/IP provider: its GUID and names, made once.
+    uint32_t providerGuid = 0;
+    uint32_t providerName = 0;
+    uint32_t providerNameW = 0;
     State(Win32Process &p, DirectPlay &o) : com(p), owner(o) {}
 };
 
@@ -481,7 +519,8 @@ public:
     DirectPlay::State *s = nullptr;
 
     const ComInterface *query(const std::string &iid) override {
-        for (const ComInterface *f : {&s->directPlay3A, &s->directPlay3, &s->directPlay2A, &s->directPlay2})
+        for (const ComInterface *f :
+             {&s->directPlay3A, &s->directPlay3, &s->directPlay2A, &s->directPlay2, &s->directPlay1})
             if (iid == f->iid)
                 return f;
         return nullptr;
@@ -489,6 +528,8 @@ public:
 
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     void update();
+    // Made by DirectPlayCreate with TCP/IP's GUID: its connection chosen.
+    void connectTcpIp() { _connection = true; }
 
 private:
     enum class Role { kNone, kHost, kJoining, kJoined };
@@ -2327,6 +2368,8 @@ void Play::handleEvent(uint32_t link, const std::vector<uint8_t> &event) {
 
 std::optional<uint32_t> Play::invoke(const ComInterface &iface, int index, Cpu &c) {
     std::lock_guard<std::recursive_mutex> guard(s->lock);
+    if (&iface == &s->directPlay1)
+        return std::nullopt;
     const std::string_view m = iface.methods[size_t(index)].name;
     const bool w = wide(iface);
     if (m == "EnumConnections")
@@ -2577,8 +2620,8 @@ DirectPlay::~DirectPlay() = default;
 
 DirectPlay::DirectPlay(Win32Process &process) : _s(std::make_unique<State>(process, *this)) {
     State *s = _s.get();
-    for (ComInterface *f : {&s->directPlay2, &s->directPlay2A, &s->directPlay3, &s->directPlay3A, &s->lobby, &s->lobbyA,
-                            &s->lobby2, &s->lobby2A})
+    for (ComInterface *f : {&s->directPlay1, &s->directPlay2, &s->directPlay2A, &s->directPlay3, &s->directPlay3A,
+                            &s->lobby, &s->lobbyA, &s->lobby2, &s->lobby2A})
         s->com.define(*f);
     // DirectPlayLobbyCreate(service provider, lobby*, outer, data, size):
     // JK.EXE imports the ANSI one by ordinal 4.
@@ -2598,6 +2641,69 @@ DirectPlay::DirectPlay(Win32Process &process) : _s(std::make_unique<State>(proce
     process.provideStdcall("DPLAYX.dll", "#4", 5, createLobby(false));
     process.provideStdcall("DPLAYX.dll", "DirectPlayLobbyCreateA", 5, createLobby(false));
     process.provideStdcall("DPLAYX.dll", "DirectPlayLobbyCreateW", 5, createLobby(true));
+    // DirectPlay 2's way to a connection, before COM's: the service
+    // providers listed by DirectPlayEnumerate, one chosen by its GUID in
+    // DirectPlayCreate. Streets of SimCity imports them by ordinals 2 and 1.
+    // DirectPlayEnumerate(callback, context): the callback (guid*, name,
+    // major, minor, context) for TCP/IP, when there's a network.
+    auto enumerate = [s](bool wide) {
+        return [s, wide](Cpu &c) -> uint32_t {
+            const uint32_t callback = c.arg(0);
+            if (!callback)
+                return kEInvalidArg;
+            if (!s->owner.network.open)
+                return kSOk;
+            // The GUID and name stay: they are DPLAYX's list's on Windows,
+            // and Streets of SimCity keeps the GUID's pointer for
+            // DirectPlayCreate.
+            uint32_t &guid = s->providerGuid;
+            uint32_t &text = wide ? s->providerNameW : s->providerName;
+            // Short: Streets of SimCity lists it in its television, 22
+            // characters wide.
+            const std::string name = "Internet TCP/IP";
+            Win32Process &p = s->com.process();
+            if (!guid) {
+                guid = p.memory().alloc(16);
+                ComHost::writeGuid(c, guid, kTcpIp);
+            }
+            if (!text) {
+                text = p.memory().alloc(textBytes(name, wide));
+                writeText(c, text, name, wide);
+            }
+            uint32_t keepGoing = 0;
+            // The provider's version, as DirectX 5's might give it (guessed).
+            const Error e = c.call(callback, {guid, text, 5, 0, c.arg(1)}, keepGoing);
+            return e ? kEFail : kSOk;
+        };
+    };
+    process.provideStdcall("DPLAYX.dll", "#2", 2, enumerate(false));
+    process.provideStdcall("DPLAYX.dll", "DirectPlayEnumerateA", 2, enumerate(false));
+    process.provideStdcall("DPLAYX.dll", "DirectPlayEnumerate", 2, enumerate(false));
+    process.provideStdcall("DPLAYX.dll", "DirectPlayEnumerateW", 2, enumerate(true));
+    // DirectPlayCreate(service provider*, IDirectPlay**, outer): an object
+    // with its connection made, given as the first IDirectPlay.
+    auto create = [s](Cpu &c) -> uint32_t {
+        const uint32_t provider = c.arg(0);
+        const uint32_t out = c.arg(1);
+        if (c.arg(2))
+            return kNoAggregation;
+        if (!c.valid(provider, 16) || !c.valid(out, 4))
+            return kEInvalidArg;
+        if (ComHost::guid(c, provider) != kTcpIp || !s->owner.network.open)
+            return kUnavailable;
+        auto play = std::make_shared<Play>();
+        play->s = s;
+        play->connectTcpIp();
+        {
+            std::lock_guard<std::recursive_mutex> guard(s->lock);
+            std::erase_if(s->objects, [](const std::weak_ptr<ComObject> &o) { return o.expired(); });
+            s->objects.push_back(play);
+        }
+        c.write32(out, s->com.pointer(play, s->directPlay1));
+        return kSOk;
+    };
+    process.provideStdcall("DPLAYX.dll", "#1", 3, create);
+    process.provideStdcall("DPLAYX.dll", "DirectPlayCreate", 3, create);
     auto earlier = process.createComObject;
     process.createComObject = [s, &process, earlier](const std::string &clsid, const std::string &iid, uint32_t out) {
         if (clsid != kClsidDirectPlay)

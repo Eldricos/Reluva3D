@@ -164,6 +164,58 @@ static void testMessageWaitPumpsIdle() {
     CHECK(!process.run(exe, exitCode) && polls == 2);
 }
 
+// A thread below normal priority gets a turn now and then while a normal
+// one spins without waiting (starvedAfter), as Streets' network thread needs.
+static void testStarvedThreadRuns() {
+    x86::Cpu cpu(8u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    process.starvedAfter = 5;
+    uint32_t ticks = 0;
+    int slices = 0;
+    process.milliseconds = [&] { return ++ticks; };
+    process.onSlice = [&](x86::Cpu &) {
+        if (++slices > 10000)
+            process.requestExit(); // starved for good: end rather than hang
+    };
+    process.slice = 500;
+    const uint32_t flag = process.memory().alloc(4);
+    const uint32_t slot = process.memory().alloc(4);
+    auto code = [&](std::vector<uint8_t> bytes) {
+        const uint32_t at = process.memory().alloc(uint32_t(bytes.size()));
+        std::copy(bytes.begin(), bytes.end(), cpu.memory().begin() + at);
+        return at;
+    };
+    auto le = [](uint32_t v) {
+        return std::vector<uint8_t>{uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16), uint8_t(v >> 24)};
+    };
+    std::vector<uint8_t> setting = {0xc7, 0x05}; // mov dword [flag], 1; ret 4
+    for (uint8_t b : le(flag))
+        setting.push_back(b);
+    setting.insert(setting.end(), {1, 0, 0, 0, 0xc2, 4, 0});
+    const uint32_t low = code(setting);
+    process.provideStdcall("TEST.dll", "Start", 0, [&](x86::Cpu &c) {
+        uint32_t handle = 0;
+        uint32_t r = 0;
+        CHECK(!c.call(process.provided("KERNEL32.dll", "CreateThread"), {0, 0, low, 0, 4, 0}, handle) && handle);
+        CHECK(!c.call(process.provided("KERNEL32.dll", "SetThreadPriority"), {handle, 0xffffffffu}, r) && r == 1);
+        CHECK(!c.call(process.provided("KERNEL32.dll", "ResumeThread"), {handle}, r) && r == 1);
+        return 0u;
+    });
+    cpu.write32(slot, process.provided("TEST.dll", "Start"));
+    std::vector<uint8_t> spinning = {0xff, 0x15}; // call [Start]; spin until the flag is set; ret
+    for (uint8_t b : le(slot))
+        spinning.push_back(b);
+    spinning.insert(spinning.end(), {0x83, 0x3d});
+    for (uint8_t b : le(flag))
+        spinning.push_back(b);
+    spinning.insert(spinning.end(), {0, 0x74, 0xf7, 0xc3});
+    x86::Win32Process::Module exe;
+    exe.entry = code(spinning);
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode) && cpu.read32(flag) == 1 && slices < 10000);
+}
+
 static void testThreads() {
     x86::Cpu cpu(64u << 20);
     x86::Win32Process process(cpu);
@@ -2936,6 +2988,80 @@ static void testDialogs() {
 // this end's own data stays here; chat, groups in groups, the session's
 // description changed; a player's event set by a message for it; and the
 // methods a session without security or a lobby answers no to.
+// DirectPlay 2's way to a connection, as Streets of SimCity takes it:
+// DirectPlayEnumerateA (ordinal 2) lists TCP/IP when there's a network,
+// its GUID kept after; DirectPlayCreate (ordinal 1) makes the first
+// IDirectPlay with the connection made, which gives IDirectPlay2A, and
+// that hosts a session the other side finds and joins.
+static void testDirectPlay2() {
+    const char *const kTcpIp = "{36e95ee0-8577-11cf-960c-0080c7534e82}";
+    {
+        x86::Cpu cpu(16u << 20);
+        x86::Win32Process process(cpu);
+        x86::DirectPlay directPlay(process);
+        int listed = 0;
+        const uint32_t callback = cpu.addNative("test!EnumerateA", [&](x86::Cpu &c) {
+            ++listed;
+            c.reg[x86::Cpu::EAX] = 1;
+            return 20u;
+        });
+        uint32_t r = 1;
+        CHECK(!cpu.call(process.provided("DPLAYX.dll", "#2"), {callback, 0}, r) && r == 0 && listed == 0);
+        const uint32_t sp = process.memory().alloc(16);
+        const uint32_t out = process.memory().alloc(4);
+        x86::ComHost::writeGuid(cpu, sp, kTcpIp);
+        CHECK(!cpu.call(process.provided("DPLAYX.dll", "#1"), {sp, out, 0}, r) && r == 0x887700fau); // UNAVAILABLE
+        // Winsock's byte order, which the game packs its messages with.
+        CHECK(!cpu.call(process.provided("WSOCK32.dll", "#14"), {0x12345678}, r) && r == 0x78563412u); // ntohl
+        CHECK(!cpu.call(process.provided("WSOCK32.dll", "#8"), {0x78563412}, r) && r == 0x12345678u);  // htonl
+        CHECK(!cpu.call(process.provided("WSOCK32.dll", "#9"), {0xabcd1234}, r) && r == 0x3412u);      // htons
+    }
+
+    auto network = net::LoopbackNetwork::create();
+    PlaySide host(network);
+    x86::Cpu &cpu = host.cpu;
+    uint32_t guidAt = 0;
+    std::string name;
+    uint32_t major = 0;
+    const uint32_t callback = cpu.addNative("test!EnumerateA", [&](x86::Cpu &c) {
+        guidAt = c.arg(0);
+        name = c.string(c.arg(1));
+        major = c.arg(2);
+        CHECK(c.arg(4) == 0x1234); // the context
+        c.reg[x86::Cpu::EAX] = 1;
+        return 20u;
+    });
+    uint32_t r = 1;
+    CHECK(!cpu.call(host.process.provided("DPLAYX.dll", "#2"), {callback, 0x1234}, r) && r == 0);
+    CHECK(guidAt && x86::ComHost::guid(cpu, guidAt) == kTcpIp && name == "Internet TCP/IP" && major == 5);
+    const uint32_t out = host.mem(4);
+    const uint32_t create = host.process.provided("DPLAYX.dll", "#1");
+    CHECK(!cpu.call(create, {guidAt, out, 0x100}, r) && r == 0x80040110u); // CLASS_E_NOAGGREGATION
+    CHECK(!cpu.call(create, {host.guid("{0f1d6860-88d9-11cf-9c4e-00a0c905425e}"), out, 0}, r) && r == 0x887700fau);
+    // The pointer the program kept still names TCP/IP.
+    CHECK(!cpu.call(create, {guidAt, out, 0}, r) && r == 0);
+    const uint32_t first = cpu.read32(out);
+    auto method = [&](uint32_t object, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), object);
+        uint32_t result = 0xffffffffu;
+        CHECK(!cpu.call(cpu.read32(cpu.read32(object) + 4 * uint32_t(index)), args, result));
+        return result;
+    };
+    const uint32_t second = host.mem(4);
+    CHECK(method(first, 0, {host.guid("{9d460580-a822-11cf-960c-0080c7534e82}"), second}) == 0); // IDirectPlay2A
+    CHECK(method(first, 2, {}) == 1); // Release: the IDirectPlay2A holds it
+    host.dp = cpu.read32(second);
+    // Its connection made: no InitializeConnection, a session hosted.
+    CHECK(host.call(24, {host.sessionDesc("Arena"), 2}) == 0); // Open: create
+    const uint32_t hostPlayer = host.createPlayer("Host1");
+    CHECK(hostPlayer != 0);
+    PlaySide joiner(network);
+    joiner.directPlay.waiting = [&] { host.directPlay.update(); };
+    CHECK(joiner.connect() == 1);
+    joiner.join([&] { host.directPlay.update(); });
+    CHECK(joiner.createPlayer("joe") != 0);
+}
+
 static void testDirectPlayChanges() {
     auto network = net::LoopbackNetwork::create();
     PlaySide host(network);
@@ -3971,6 +4097,7 @@ static const test::Suite
                {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
                {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
+               {"starved thread", [](const std::filesystem::path &) { testStarvedThreadRuns(); }},
                {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
                {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
                {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
@@ -3984,6 +4111,7 @@ static const test::Suite
                {"user and kernel, more", [](const std::filesystem::path &tmp) { testUserAndKernelMore(tmp); }},
                {"direct3d 1", [](const std::filesystem::path &) { testDirect3D1(); }},
                {"directplay", [](const std::filesystem::path &) { testDirectPlay(); }},
+               {"directplay 2", [](const std::filesystem::path &) { testDirectPlay2(); }},
                {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
                {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
                {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},

@@ -166,6 +166,8 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
             if (runnable(*t) && (!next || t->priority > next->priority))
                 next = t;
         }
+        if (next && starvedAfter)
+            next = starved(next, runnable);
         if (!next) {
             if (self->finished &&
                 std::none_of(_threads.begin(), _threads.end(), [](const auto &t) { return !t->finished; }))
@@ -183,6 +185,7 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
             lock.lock();
         }
     }
+    next->readySince = 0;
     if (next == self)
         return true;
     if (!self->finished)
@@ -196,6 +199,26 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
     self->turn.wait(lock, [&] { return _running == self; });
     _cpu.loadContext(self->context);
     return true;
+}
+
+Win32Process::Thread *Win32Process::starved(Thread *next, const std::function<bool(const Thread &)> &runnable) {
+    // Windows lets a ready thread that higher ones keep from running have
+    // a turn now and then (Microsoft's "Priority Inversion" and "Priority
+    // Boosts" pages), so one that polls below normal priority still runs.
+    const uint64_t t = now() + 1; // so that 0 stays "not ready"
+    Thread *longest = nullptr;
+    for (const auto &thread : _threads) {
+        if (thread.get() == next || !runnable(*thread)) {
+            thread->readySince = 0;
+            continue;
+        }
+        if (!thread->readySince)
+            thread->readySince = t;
+        if (thread->priority < next->priority && t - thread->readySince >= starvedAfter &&
+            (!longest || thread->readySince < longest->readySince))
+            longest = thread.get();
+    }
+    return longest ? longest : next;
 }
 
 bool Win32Process::wait(const std::function<bool()> &ready, uint32_t timeoutMs) {

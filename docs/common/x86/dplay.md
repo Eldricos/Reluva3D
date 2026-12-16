@@ -4,8 +4,9 @@
 
 `src/emulation/x86/dplay.cpp`: DirectPlay 3, Microsoft's multiplayer
 API of 1997, for programs run in the [x86 emulator](README.md), made
-through `CoCreateInstance` as the DirectPlay COM class; and its lobby,
-made by `DPLAYX.dll`'s `DirectPlayLobbyCreateA` and `W`. Its sessions are
+through `CoCreateInstance` as the DirectPlay COM class, or by
+`DPLAYX.dll`'s `DirectPlayCreate` as DirectPlay 2's programs make it; and
+its lobby, made by `DPLAYX.dll`'s `DirectPlayLobbyCreateA` and `W`. Its sessions are
 played between copies of Reluva, over a protocol of Reluva's own on UDP;
 it doesn't talk to Microsoft's DirectPlay.
 
@@ -21,6 +22,21 @@ it doesn't talk to Microsoft's DirectPlay.
   `EnumConnections` gave, or any DirectPlay address whose service
   provider is TCP/IP's. `Initialize` answers
   `DPERR_ALREADYINITIALIZED`, the object having been made through COM.
+- **DirectPlay 2's way to a connection:** `DirectPlayEnumerateA`
+  (ordinal 2, as Streets of SimCity imports it; also by name, and
+  `DirectPlayEnumerate` and `W`) calls its callback once for TCP/IP
+  when there's a network, named "Internet TCP/IP" (short, as the game
+  lists it in a narrow box), version 5.0 *(guessed)*; none without one.
+  The GUID and name it gives stay where they are: on Windows they're
+  `DPLAYX.dll`'s list's, and Streets keeps the GUID's pointer for
+  `DirectPlayCreate`. `DirectPlayCreate(provider, IDirectPlay**,
+  outer)` (ordinal 1, and by name) makes an object with its connection
+  made for TCP/IP's GUID, given as the first `IDirectPlay`, whose
+  `QueryInterface` gives `IDirectPlay2` and `IDirectPlay3`; another
+  provider, or no network, answers `DPERR_UNAVAILABLE`, an outer
+  object `CLASS_E_NOAGGREGATION`. Of `IDirectPlay`'s own methods only
+  `IUnknown`'s are stood in for: the programs ask it for
+  `IDirectPlay2A` at once.
 - **Sessions:** `EnumSessions`, waiting or not (`DPENUMSESSIONS_ASYNC`:
   each call lists what has answered so far, and asks again each second);
   `Open` to create one or to join one listed, and `SecureOpen` as `Open`
@@ -61,8 +77,9 @@ it doesn't talk to Microsoft's DirectPlay.
 - **Messages:** `Send` to a player, a group or everyone, guaranteed or
   not; `SendChatMessage`, always guaranteed; `Receive` (from or to a
   player, or peeking); `GetMessageCount`. A message, or a player's or
-  group's data, is at most 1,300 bytes (`GetCaps`); a larger one is
-  refused with `DPERR_SENDTOOBIG`.
+  group's data, is at most 65,000 bytes (`GetCaps`), about what one UDP
+  datagram carries; a larger one is refused with `DPERR_SENDTOOBIG`.
+  Streets of SimCity sends pieces of a city's file of up to 4.5 KB.
 - **System messages:** a player or group made or gone
   (`DPSYS_CREATEPLAYERORGROUP`, with the group it was made in, and
   `DPSYS_DESTROYPLAYERORGROUP`); a player added to or taken from a group,
@@ -184,6 +201,12 @@ or by a test's one thread.
   data, `DirectPlayLobbyCreateA` as `DPLAYX.dll`'s ordinal 4 with its
   five arguments, and the lobby's methods it calls by their place in the
   vtable ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+  Streets of SimCity's code gives `DirectPlayCreate` and
+  `DirectPlayEnumerateA` as ordinals 1 and 2: it calls 1 with a provider's
+  GUID, a place for the object and NULL, then asks the object for
+  `IDirectPlay2A` (`0x5a9ca1`), and 2 with a callback and its context
+  (`0x5a94ca`); `IDirectPlay`'s identifier and methods are
+  `dplay.h`'s.
 - **The protocol** is Reluva's own, not Microsoft's.
 - `common.unit.windows`'s DirectPlay cases, over the loopback network
   (`net::LoopbackNetwork`), each end a process of its own:
@@ -205,15 +228,29 @@ or by a test's one thread.
     leaves, the first who joined hosts and the other plays on through
     it; a newcomer finds and joins the new host; that host leaves, and
     the two left play on.
+  - `directplay 2`: DirectPlay 2's way, as Streets of SimCity takes it:
+    without a network no provider and `DPERR_UNAVAILABLE`; with one,
+    TCP/IP listed, its GUID still there after, `DirectPlayCreate`
+    refusing an outer object and another provider, its `IDirectPlay`
+    giving `IDirectPlay2A`, which hosts a session another end joins;
+    and Winsock's byte order, which the game packs its messages with
+    ([windows.md](windows.md)).
   - `directplay lobby`: not lobbied, as Jedi Knight asks; no
     applications; an address made, read, made again from its elements
     and taken by `InitializeConnection`.
 - Jedi Knight hosted and joined between two copies on one machine; with
   the lobby it asks whether a lobby started it, is told not, and goes on
   to its menus ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- Streets of SimCity hosted and joined between two copies on one
+  machine, through `DirectPlayCreate`: the joiner found the host's city,
+  or downloaded it from the host, and both drove in it
+  ([network.md](../../engines/sparkal/games/streets/systems/network.md)).
 - **Confidence:** published for the API; the protocol is Reluva's own.
 
 ## Used by
+
+- **`sparkal`**: Streets of SimCity's network play
+  ([network.md](../../engines/sparkal/games/streets/systems/network.md)).
 
 - **`sith`**: Jedi Knight's multiplayer
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).

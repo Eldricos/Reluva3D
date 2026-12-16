@@ -154,6 +154,22 @@ constexpr uint64_t kUnixEpochTicks = 116444736000000000ull;
 } // namespace
 
 void Win32Process::addSystemStandIns() {
+    // Windows Sockets 1.1's byte order: network order is big-endian. By
+    // ordinal (the specification's: htonl 8, htons 9, ntohl 14, ntohs 15)
+    // and name. Streets of SimCity packs its DirectPlay messages with the
+    // 32-bit two; the sockets themselves aren't stood in for here.
+    const auto swap32 = [](Cpu &thread) {
+        const uint32_t v = thread.arg(0);
+        return v >> 24 | (v >> 8 & 0xff00u) | (v << 8 & 0xff0000u) | v << 24;
+    };
+    const auto swap16 = [](Cpu &thread) {
+        const uint32_t v = thread.arg(0) & 0xffff;
+        return v >> 8 | (v & 0xff) << 8;
+    };
+    for (const char *name : {"#8", "htonl", "#14", "ntohl"})
+        stdcall("WSOCK32.dll", name, 1, swap32);
+    for (const char *name : {"#9", "htons", "#15", "ntohs"})
+        stdcall("WSOCK32.dll", name, 1, swap16);
     const char *k = "KERNEL32.dll";
     constexpr uint32_t kEnglishUs = 0x0409;
     for (const char *name : {"GetUserDefaultLCID", "GetSystemDefaultLCID"})

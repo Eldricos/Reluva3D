@@ -160,6 +160,14 @@ void testWin32FileOddsAndEnds() {
           (asked.files == std::vector<std::string>{"A.sc2", "B.SC2"}) && asked.name.empty());
     CHECK(cpu.string(name) == "C:\\cities\\B.SC2" && cpu.read16(ofn + 56) == 10 && cpu.read16(ofn + 58) == 12 &&
           cpu.string(title) == "B.SC2");
+    // A title's buffer with no size given still gets the title, as
+    // Streets of SimCity's dialog needs.
+    cpu.write32(ofn + 40, 0);
+    cpu.writeString(title, "*.sc2", 64);
+    cpu.writeString(name, "C:\\cities\\*.sc2", 260);
+    answer = "A.sc2";
+    CHECK(call(dlg, "GetOpenFileNameA", {ofn}) == 1 && cpu.string(title) == "A.sc2");
+    cpu.write32(ofn + 40, 64);
     // Saving: the filter's patterns, in lpstrInitialDir, and lpstrDefExt.
     const uint32_t filter = process.memory().alloc(32);
     cpu.writeString(filter, "Text", 32);

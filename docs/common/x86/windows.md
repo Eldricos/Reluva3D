@@ -90,7 +90,11 @@ C++ library have pages of their own ([directx.md](directx.md),
   fail with `ERROR_FILE_NOT_FOUND`, as for a program that isn't there,
   saying so to `output`. `DebugBreak` ends the run, naming it, there being
   no debugger; `FatalAppExitA` shows its message (`messageBox`) and ends
-  the process as `ExitProcess` does.
+  the process as `ExitProcess` does. Of WSOCK32, Windows Sockets 1.1's byte order:
+  `htonl`, `htons`, `ntohl` and `ntohs`, by the specification's
+  ordinals (8, 9, 14, 15) and by name; Streets of SimCity packs its
+  DirectPlay messages with `htonl` and `ntohl`. The sockets aren't stood in for here
+  (NFS III's host has its own).
 - **`win32_user.cpp`: USER32 and GDI32.** Window classes and windows, kept
   as records (procedure, place, size, visibility) that the engine can show
   as it likes. Making one sends `WM_NCCREATE` and `WM_CREATE`. Showing a
@@ -248,6 +252,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   by the name when it has wildcards, as Windows lists them; the answer
   written back as the full path, with `nFileOffset`, `nFileExtension`,
   the title and `lpstrDefExt`'s extension where the name has none.
+  The title is written even when `nMaxFileTitle` is 0: Streets of
+  SimCity gives 0 and sends the title to the players joining its
+  network game, so Windows 95's must have written it *(inferred)*.
   Without an answer it's Cancel; a buffer too short gives
   `FNERR_BUFFERTOOSMALL` (`CommDlgExtendedError`). Hooks and templates
   aren't run.
@@ -344,7 +351,16 @@ block; only the one holding the turn runs, and the processor's context
 - one that wakes a thread of higher priority hands over at once;
 - otherwise they change over when one waits, and every few thousand
   instructions (`slice`), so that a thread polling a variable lets the
-  others run.
+  others run;
+- with `starvedAfter` set, a thread kept ready that long by ones of
+  higher priority gets a turn, the one ready longest first, as Windows
+  boosts a thread that has waited too long to run (Microsoft's
+  "Priority Boosts" and "Priority Inversion" pages). Streets of SimCity
+  needs it: its network thread runs below normal priority and never
+  waits, nor does its main thread
+  ([network.md](../../engines/sparkal/games/streets/systems/network.md#the-network-thread)).
+  How long Windows let a thread wait isn't published for Windows 95; the
+  engine sets it. Off by default, so other programs keep priority alone.
 
 `useHostThreads` puts their stand-ins in place: threads, events, mutexes
 (a named one is found again by `CreateMutexA` and `OpenMutexA`; no other
@@ -400,6 +416,9 @@ executable's entry point on the main thread until it ends the process.
   taken and released and a named mutex found again; a file read, moved
   through and written with the 16-bit functions; `VirtualQuery` in a
   block and beyond memory.
+- `testStarvedThreadRuns` (`starved thread`) checks, with host threads
+  and `starvedAfter`, that a thread below normal priority gets a turn
+  while the main thread spins without waiting.
 - `testInput` checks the messages input becomes, double clicks, key
   states and `ClipCursor`. It also checks DirectInput's mouse (its state,
   its movement since the last read, its buffer) and keyboard.
@@ -431,7 +450,8 @@ executable's entry point on the main thread until it ends the process.
   numbers and keys, a WAV walked by `mmio` from a file and from memory,
   a file without a version, and font files; a file deleted on close;
   and the Open and Save dialogs: a name's wildcard, a filter's pattern,
-  the folder, the answer written back, Cancel and a buffer too short.
+  the folder, the answer written back, a title with no size given,
+  Cancel and a buffer too short.
 - `testUserAndKernelMore` checks a window's extra bytes.
 - `testGdi` also checks the screen's colours once a palette is realized
   at 8 bits, and `NUMCOLORS`; `testOddsAndEnds` the heap's checks,
