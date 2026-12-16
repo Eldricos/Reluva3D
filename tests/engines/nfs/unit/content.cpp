@@ -957,26 +957,35 @@ void testOfficialFiles(const stdfs::path &) {
     CHECK(nfs != nullptr);
     if (!nfs)
         return;
-    const auto files = nfs->officialFiles("nfs3");
-    CHECK(files.size() == 971);
-    std::set<std::string> names;
-    for (const FileSignature &file : files) {
-        CHECK(file.md5.size() == 32 && file.size > 0);
-        names.insert(fs::toLower(file.name));
+    for (const auto &[game, count] : {std::pair{std::string("nfs3"), size_t(971)}, {"nfs2se", 1016}}) {
+        const auto files = nfs->officialFiles(game);
+        CHECK(files.size() == count);
+        std::set<std::string> names;
+        for (const FileSignature &file : files) {
+            CHECK(file.md5.size() == 32 && file.size > 0);
+            names.insert(fs::toLower(file.name));
+        }
+        CHECK(names.size() == files.size());
+        // Detection's signatures among them, whatever their case.
+        for (const GameVariant &variant : nfs::detectionTable())
+            if (variant.gameId == game)
+                for (const FileSignature &known : variant.files)
+                    CHECK(std::any_of(files.begin(), files.end(), [&](const FileSignature &f) {
+                        return fs::toLower(f.name) == fs::toLower(known.name) && f.md5 == known.md5 &&
+                               f.size == known.size;
+                    }));
+        // The CD's own extras aren't the game's: no installer, no DirectX.
+        CHECK(!names.contains("setup/english/setup.exe") && !names.contains("automenu.exe") &&
+              !names.contains("autorun.exe") && !names.contains("utility/patchw32.dll"));
+        CHECK(std::none_of(names.begin(), names.end(), [](const std::string &n) { return n.starts_with("redist/"); }));
+        CHECK(nfs->secretFiles(game).empty());
     }
-    CHECK(names.size() == files.size());
-    // Detection's signatures among them, whatever their case.
-    for (const GameVariant &variant : nfs::detectionTable())
-        if (variant.gameId == std::string("nfs3"))
-            for (const FileSignature &known : variant.files)
-                CHECK(std::any_of(files.begin(), files.end(), [&](const FileSignature &f) {
-                    return fs::toLower(f.name) == fs::toLower(known.name) && f.md5 == known.md5 && f.size == known.size;
-                }));
-    // The CD's own extras aren't the game's: no installer, no DirectX.
-    CHECK(!names.contains("setup/english/setup.exe") && !names.contains("automenu.exe"));
-    CHECK(std::none_of(names.begin(), names.end(), [](const std::string &n) { return n.starts_with("redist/"); }));
-    CHECK(nfs->officialFiles("nfs2se").empty());
-    CHECK(nfs->secretFiles("nfs3").empty());
+    // NFS II SE's: both programs, and the CD's alone among them.
+    const auto second = nfs->officialFiles("nfs2se");
+    for (const char *name : {"nfs2sen.exe", "nfs2sea.exe", "patchw32.dll", "gamedata/tracks/se/tr00.trk",
+                             "fedata/pc/audio/english/english.viv"})
+        CHECK(std::any_of(second.begin(), second.end(), [&](const FileSignature &f) { return f.name == name; }));
+    CHECK(nfs->officialFiles("other").empty());
 }
 
 } // namespace

@@ -33,6 +33,16 @@
 #            Grounds (2 laps, 9 cars) driven to its end by the road
 #            driver (-roaddrive): each lap's place and the finishing
 #            place, with the end state and last frame as for host
+#   content  mod profiles over the install and the CD: the files the
+#            game's Windows finds on C: and D: with none, an empty profile
+#            and a test mod, the CD's speech archive rebuilt from the
+#            mod's copy of a member, the mod's copy of a CD's track read
+#            from D:, its patches to both programs (the 3dfx one on the CD
+#            alone) agreed to and applied as each loads, its script run, a
+#            rival's files chosen against (a CD's track among them), the
+#            game run into a race reading the mod's files, safe mode
+#            seeing what no profile does, the install, CD and mods
+#            unchanged (nfs content-check)
 # A command that fails fails the step. The records, in
 # tests/engines/nfs/data/gamedata/nfs2se-<release>/<step>.txt, hold only
 # counts and checksums. The step passes when its record is the same as the
@@ -177,6 +187,8 @@ elseif(STEP STREQUAL "host_glide")
         message(FATAL_ERROR "No nfs2sea.exe in the install or on the CD")
     endif()
     record_host(host_glide -program "${program}" -limit 16000000000 -every 50)
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" nfs content-check "${game_dir}" "${OUTPUT}/content-scratch")
 elseif(STEP STREQUAL "drive")
     # Enter skips the movie, Enter opens game setup, Down and Right twice
     # make the race type a knockout, four Downs and Enter are DONE, two

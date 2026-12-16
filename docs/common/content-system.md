@@ -2397,7 +2397,7 @@ where it is owned.
 |---|---|---|
 | P7.1 | Audit: each Phase 6 feature (choices, safe mode, fingerprints, packages, rebuilt archives, code patches, scripts, captured mods) against Midtown Madness 2, Need for Speed III and Elite Force: where it applies and what it needs, or why it doesn't | done |
 | P7.2 | The features P7.1 finds missing, game by game, held to the obligations with the real games; in parts below | done |
-| P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | to do |
+| P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | done |
 | P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | to do |
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter | to do |
 | P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter | to do |
@@ -2645,7 +2645,7 @@ So P7.3's parts:
 | Part | What | State |
 |---|---|---|
 | P7.3a | Mods over the CD, the CD in choices, rebuilt archives, patches and scripts; its layout | done |
-| P7.3b | Its release's files for captured mods, and `nfs content-check` held with the real game | to do: needs the game |
+| P7.3b | Its release's files for captured mods, and `nfs content-check` held with the real game | done |
 
 P7.3a, in `src/engines/nfs/`:
 
@@ -2672,8 +2672,42 @@ P7.3a, in `src/engines/nfs/`:
   agreed to and one to a program the install has refused as made for
   another, a script reading the CD's music, and a start's choices and
   archives knowing the CD) and `nfs.unit.detection` (the layout). Each
-  check was shown to fail with the code it guards broken. Not done: the
-  real game (P7.3b).
+  check was shown to fail with the code it guards broken. The real game
+  is P7.3b's.
+
+P7.3b, with the real game (the US CD, English and Spanish set-up, and
+an install from it):
+
+- **Release files** (`nfs::officialFiles`, `release_files.cpp`): 1,016,
+  made from the CD as NFS III's were: every file of its `GameData` and
+  `FeData`, its two programs, `eacsnd.dll`, `dsetup.dll`, `shell.dll`,
+  and `patchw32.dll`, which the install takes from the CD's `UTILITY`.
+  The install's copies are the CD's but its settings (`CONFIG.DAT`), a
+  file the game writes. The install's `patch.exe` (from the CD's
+  `UTILITY/PATCH.BIN`) wasn't in the copy checked, which a virus
+  scanner had taken out of both, so it isn't listed: a captured install
+  with it has it left out with the programs. Tests:
+  `nfs.unit.content` (*official files*: each list's size, names once,
+  detection's signatures in it, none of the CD's extras; NFS II SE's
+  programs and CD-only files). With the real game (`nfs capture-check`):
+  a copy of the install with a note, its readme changed, a CD's track
+  copied in and another under its own name, against the install: the
+  note, the readme and the track under another name kept as a mod, the
+  CD's track the game's own, both folders unchanged.
+- **The content check** (`nfs content-check`, the game-files test's
+  `content` step for both games): the files the game's own Windows
+  functions find on C: and now D: too, 2,413 for NFS II SE (2,686 for
+  NFS III); the test mod's copy of the CD's `TR00.TRK` found on D:, and
+  a member of the CD's `ENGLISH.VIV` making it rebuilt, with the CD's
+  members (not its bytes: the CD's leaves gaps between them); the mod's
+  patches to both programs agreed to, each applied as it loads, the 3dfx
+  one from the CD; its script run; a rival's `TR02.TRK`, only the CD's,
+  taken back from the release; the game run into a race at Proving
+  Grounds with the keys of its game test, reading the mod's text, fonts
+  and `TR00.TRK` and the cache's `ENGLISH.VIV`; safe mode; the install,
+  CD and mods unchanged: 0 problems, the same record twice. With the
+  host's D: left without the layers it found 3 problems, and with the
+  patch review left without the CD 2.
 
 ### Later phases
 

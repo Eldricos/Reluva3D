@@ -429,16 +429,32 @@ int cmdContentCheck(int argc, char **argv) {
         // its archive rebuilt, byte for byte the CD's.
         if (second) {
             View view(profile, target.savePath / "game");
-            const auto file = view.hostPath("D:\\" + track);
-            std::printf("D:'s %s: %s\n", track.c_str(),
-                        within(file, check.modFolder("test")) ? "the test mod's" : "not the test mod's");
-            problems += within(file, check.modFolder("test")) ? 0 : 1;
-            const std::string cdName = std::string(kCd) + "/" + rebuilt;
-            if (seen.count(cdName) == 0 || vanilla.count(cdName) == 0 || seen.at(cdName) != vanilla.at(cdName) ||
-                !within(view.hostPath("D:\\" + rebuilt), target.savePath / "cache")) {
-                std::printf("  D:'s %s isn't the CD's, rebuilt\n", rebuilt.c_str());
-                ++problems;
-            }
+            const bool fromTest = within(view.hostPath("D:\\" + track), check.modFolder("test"));
+            std::printf("D:'s %s: %s\n", track.c_str(), fromTest ? "the test mod's" : "not the test mod's");
+            problems += fromTest ? 0 : 1;
+            // Its members': the CD's is laid out with gaps a rebuilt one hasn't.
+            const auto members = [](const std::filesystem::path &file) {
+                nfs::VivArchive viv;
+                std::vector<std::pair<std::string, std::vector<uint8_t>>> out;
+                if (file.empty() || viv.open(file))
+                    return out;
+                for (const auto &entry : viv.entries()) {
+                    std::vector<uint8_t> bytes;
+                    if (viv.read(entry.name, bytes))
+                        return decltype(out)();
+                    out.emplace_back(entry.name, std::move(bytes));
+                }
+                return out;
+            };
+            const auto file = view.hostPath("D:\\" + rebuilt);
+            const auto cdArchive = reluva::fs::findFile(folders.cd, rebuilt);
+            const auto played = members(file);
+            const bool same = cdArchive && !played.empty() && played == members(*cdArchive);
+            std::printf("D:'s %s: %s\n", rebuilt.c_str(),
+                        !within(file, target.savePath / "cache") ? "not rebuilt"
+                        : same                                   ? "rebuilt, with the CD's members"
+                                                                 : "rebuilt, not with the CD's members");
+            problems += within(file, target.savePath / "cache") && same ? 0 : 1;
         }
         const std::string scriptFile = "written by the test mod's script from " +
                                        std::to_string(testFiles["readme.txt"].size()) + " bytes of readme.txt\r\n";
