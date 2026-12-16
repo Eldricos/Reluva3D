@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// A scene's animations played over time
-// (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Playing a scene).
+// A scene's animations played over time, and its sequences run
+// (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Playing a scene,
+// Running a sequence).
 
 #include "engines/scoobydoo/game/scene_player.h"
 
@@ -15,17 +16,53 @@ namespace {
 // How often one of the characters standing plays an idle part: the game
 // shows one about every five seconds *(guessed)*.
 constexpr uint32_t kFidgetEvery = 5000;
+// The longest the players move on at once while a sequence runs, so its
+// next step starts close to when the last ended.
+constexpr uint32_t kSlice = 10;
+// What a whole-screen animation is drawn at: in front of everything.
+constexpr uint16_t kOverlayDepth = 0xffff;
+
+// A Sequence's steps (systems/scripts.md, Sequences).
+enum Step : uint16_t {
+    kSpeaker = 0,
+    kLine = 1,
+    kActor = 2,
+    kPart = 3,
+    kFilm = 4,
+    kWholeScreen = 5,
+    kGive = 7,
+    kTake = 8,
+    kGoTo = 9,
+    kToggle = 14,
+    kVariable = 29,
+    kVariableValue = 30,
+    kFlag = 31,
+    kFlagValue = 32,
+    kWait = 33,
+    kWaitFor = 34,
+};
 
 } // namespace
 
 Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) {
+    _scripts = &scripts;
     _players.clear();
     _playing.clear();
     _animations.clear();
+    _steps.clear();
+    _step = 0;
+    _busy.clear();
+    _speaking = _waiting = 0;
+    _waitForAll = false;
+    _overlayPlayer.reset();
+    _overlay.reset();
+    _notes.clear();
     _random.seed(seed);
     _sinceFidget = 0;
+    _clock = 0;
     if (Error e = readSceneLayout(scripts, index, _layout))
         return e;
+    _hidden.assign(_layout.actors.size(), false);
     for (const SceneActor &a : _layout.actors) {
         if (a.animation < 0)
             continue;
@@ -39,22 +76,163 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     return {};
 }
 
+Error ScenePlayer::run(size_t index, LineLength lineLength) {
+    if (!_scripts)
+        return Error::fail("No scene is open");
+    std::vector<SequenceStep> steps;
+    if (Error e = readSequence(*_scripts, index, steps))
+        return e;
+    _steps = std::move(steps);
+    _step = 0;
+    _lineLength = std::move(lineLength);
+    _speaker = 0;
+    _actor = -1;
+    _busy.clear();
+    _speaking = _waiting = 0;
+    _waitForAll = false;
+    note("runs " + _scripts->entries()[index].name);
+    step();
+    return {};
+}
+
+int ScenePlayer::personPlayer(uint16_t person) const {
+    for (size_t i = 0; i < _players.size(); ++i)
+        if (_playing[i]->character && _playing[i]->person == person)
+            return int(i);
+    return -1;
+}
+
+void ScenePlayer::note(std::string text) {
+    const uint32_t tenths = _clock / 100;
+    _notes.push_back(std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + " s: " + std::move(text));
+}
+
+std::vector<std::string> ScenePlayer::takeNotes() {
+    std::vector<std::string> out;
+    out.swap(_notes);
+    return out;
+}
+
+void ScenePlayer::step() {
+    while (running()) {
+        if (_waitForAll) {
+            const bool overlay = _overlayPlayer && !_overlayPlayer->finished();
+            if (_speaking > 0 || !_busy.empty() || overlay)
+                return;
+            _waitForAll = false;
+        }
+        if (_waiting > 0)
+            return;
+        const SequenceStep &s = _steps[_step++];
+        switch (s.op) {
+        case kSpeaker:
+            _speaker = s.value;
+            break;
+        case kLine:
+            _speaking = _lineLength ? _lineLength({s.value, s.extra}) : 0;
+            note("person " + std::to_string(_speaker) + " says line " + std::to_string(s.value) + " in file " +
+                 std::to_string(s.extra));
+            break;
+        case kActor:
+            _actor = personPlayer(s.value);
+            if (_actor < 0)
+                note("person " + std::to_string(s.value) + " isn't here");
+            break;
+        case kPart:
+            if (_actor >= 0) {
+                if (_players[size_t(_actor)].play(s.value)) {
+                    note(_playing[size_t(_actor)]->from + " has no part " + std::to_string(s.value));
+                    (void)_players[size_t(_actor)].play(kStandingMark);
+                } else if (std::find(_busy.begin(), _busy.end(), size_t(_actor)) == _busy.end()) {
+                    _busy.push_back(size_t(_actor));
+                }
+            }
+            break;
+        case kFilm:
+            note("film " + std::to_string(s.value) + " in file " + std::to_string(s.extra) + " (not played)");
+            break;
+        case kWholeScreen: {
+            const int entry = _scripts->entryNamed(s.entry);
+            auto animation = std::make_unique<ScriptAnimation>();
+            if (entry < 0 || _scripts->readAnimation(size_t(entry), *animation)) {
+                note("no animation " + std::to_string(s.entry));
+                break;
+            }
+            _overlayPlayer.reset();
+            _overlay = std::move(animation);
+            _overlayPlayer = std::make_unique<AnimationPlayer>(*_overlay);
+            (void)_overlayPlayer->play(0);
+            note("plays " + _overlay->name);
+            break;
+        }
+        case kGive:
+        case kTake:
+            note(std::string(s.op == kGive ? "gives" : "takes") + " item " + std::to_string(s.value));
+            break;
+        case kGoTo:
+            note("goes to place " + std::to_string(s.value));
+            break;
+        case kToggle:
+            for (size_t i = 0; i < _layout.actors.size(); ++i)
+                if (_layout.actors[i].animation < 0 && _layout.actors[i].number == s.value)
+                    _hidden[i] = !_hidden[i];
+            break;
+        case kVariable:
+        case kFlag:
+            // Its value is the next step's.
+            if (_step < _steps.size() && _steps[_step].op == (s.op == kVariable ? kVariableValue : kFlagValue)) {
+                const SequenceStep &value = _steps[_step++];
+                note(std::string(s.op == kVariable ? "variable " : "flag ") + std::to_string(s.value) + " = " +
+                     std::to_string(value.value));
+            }
+            break;
+        case kWait:
+            _waitForAll = true;
+            break;
+        case kWaitFor:
+            _waiting = s.value;
+            break;
+        default:
+            note("step " + std::to_string(s.op) + " " + std::to_string(s.value) + " not known");
+            break;
+        }
+    }
+}
+
 void ScenePlayer::advance(uint32_t ms) {
-    // In steps that end where a fidget is due, so it starts on time.
     while (ms > 0) {
-        const uint32_t step = std::min(ms, kFidgetEvery - _sinceFidget);
+        uint32_t slice = std::min(ms, kFidgetEvery - _sinceFidget);
+        if (running())
+            slice = std::min(slice, kSlice);
         for (size_t i = 0; i < _players.size(); ++i) {
             AnimationPlayer &p = _players[i];
-            p.advance(step);
+            p.advance(slice);
+            // A part that comes to a frame that waits is done with, as the
+            // gang's standing parts do *(inferred)*.
+            if (p.finished() || p.held())
+                _busy.erase(std::remove(_busy.begin(), _busy.end(), i), _busy.end());
             if (p.finished() && _playing[i]->character)
                 (void)p.play(kStandingMark);
         }
-        ms -= step;
-        _sinceFidget += step;
+        if (_overlayPlayer) {
+            _overlayPlayer->advance(slice);
+            if (_overlayPlayer->finished()) {
+                _overlayPlayer.reset();
+                _overlay.reset();
+            }
+        }
+        _speaking -= std::min(_speaking, slice);
+        _waiting -= std::min(_waiting, slice);
+        ms -= slice;
+        _clock += slice;
+        _sinceFidget += slice;
+        // The gang don't fidget while a sequence has them act.
         if (_sinceFidget == kFidgetEvery) {
             _sinceFidget = 0;
-            fidget();
+            if (!running())
+                fidget();
         }
+        step();
     }
 }
 
@@ -75,14 +253,19 @@ void ScenePlayer::fidget() {
 std::vector<ScenePiece> ScenePlayer::pieces() const {
     std::vector<ScenePiece> out;
     auto next = _players.begin();
-    for (const SceneActor &a : _layout.actors) {
+    for (size_t i = 0; i < _layout.actors.size(); ++i) {
+        const SceneActor &a = _layout.actors[i];
         if (a.animation < 0) {
-            out.push_back({a.picture, a.x, a.y, a.depth, a.from});
+            if (!_hidden[i])
+                out.push_back({a.picture, a.x, a.y, a.depth, a.from});
             continue;
         }
         for (const ShownLayer &l : (next++)->shown())
             out.push_back({l.picture, l.x + a.x, l.y + a.y, a.depth, a.from});
     }
+    if (_overlayPlayer)
+        for (const ShownLayer &l : _overlayPlayer->shown())
+            out.push_back({l.picture, l.x, l.y, kOverlayDepth, _overlay->name});
     std::stable_sort(out.begin(), out.end(),
                      [](const ScenePiece &a, const ScenePiece &b) { return a.depth < b.depth; });
     return out;

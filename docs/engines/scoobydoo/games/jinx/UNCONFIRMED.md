@@ -15,6 +15,16 @@ None yet.
 
 ## Inferred
 
+- **A sequence's wait (step 33) takes a part at a frame that waits as
+  ended,** as Fred's, Daphne's, Velma's and Shaggy's standing parts end
+  on one. Settled by the code that runs a sequence's wait, or a capture
+  of a sequence that waits on one of them standing
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
+- **A sound's length is in 25ths of a second.** It fits the sounds'
+  unpacked sizes at the game's 22,050 samples a second, but no line's
+  timing was measured in a run. Settled by a recording of a sequence's
+  lines against their lengths
+  ([formats/mmfw.md](formats/mmfw.md#the-sounds-table)).
 - **An animation's kind 11 is a jump to the frame with its mark.** It
   played Scooby's standing loop as the game does, but other jumps, such
   as the prize machine's, weren't compared. Settled by the code that
@@ -41,6 +51,9 @@ None yet.
 
 ## Guessed
 
+- **The gang don't fidget while a sequence runs.** Settled by a capture
+  of a long sequence
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
 - **One of the gang standing fidgets every five seconds, picked at
   random, with part 3, 4 or 5.** The game was seen to fidget one of
   them at a time, about five seconds apart, but who, which part and

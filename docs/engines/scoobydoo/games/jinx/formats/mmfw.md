@@ -118,6 +118,29 @@ pixels stored unpacked, and 10 have a palette. All 3,704 pictures in the two fil
 coming to the picture's width and each row's pixels to its end
 *(confirmed)*.
 
+### The sounds' table
+
+Version 8, then a field at a time for every sound, as in the pictures'
+table. These four fields were read off the two files by a script of our
+own; more follow, not read yet:
+
+| Size | Field |
+|---|---|
+| 2 | 8 |
+| *n* | A byte: 5, 13, 69 or 77 |
+| *n* | A byte: 9, 34 or 62 |
+| 4 × *n* | How long the sound plays, in 25ths of a second *(inferred)* |
+| 4 × *n* | Its size once unpacked |
+
+The game's sound buffers are 22,050 samples a second, 16-bit, one
+channel (as it sets them up with DirectSound in a run), so a second is
+44,100 bytes, and a 25th of one 1,764. Every sound longer than six
+seconds has an unpacked size between 1,753 and 1,777 times its length,
+the size being rounded up to a multiple of 1,024 in most *(confirmed)*.
+So the length is read as 25ths of a second: Shaggy's first line in
+`HD.MMA`, `Global_9501_1_SHAGGY.AIF`, is 50, two seconds, and 88,064
+bytes unpacked.
+
 ### The films' table
 
 Read at `0x408c50`. As with pictures, a field at a time.
@@ -237,7 +260,9 @@ it only when asked to (a flag at `0x42f` in the file's object).
   `reluva-tool scoobydoo mmp-picture <file> <entry> <file.png>` writes
   one out, and `reluva-tool scoobydoo mmp-check <file>...` draws every
   picture and says which, if any, it couldn't.
-- The sounds' and films' tables and data aren't read yet.
+- `src/engines/scoobydoo/formats/sounds.cpp` (`SoundFile`) reads the
+  sounds' table's first fields, for how long a line lasts. The sounds'
+  data, and the films' table and data, aren't read yet.
 
 ## Sources and checks
 
@@ -255,6 +280,9 @@ it only when asked to (a flag at `0x42f` in the file's object).
   one's checksum matched; every picture drawn by `mmp-check`, and some
   compared by eye with the game's own frames; `scoobydoo.unit.mmfw` and
   `scoobydoo.unit.pictures` on bytes built in the tests.
+- **The sounds' lengths:** the game's sound buffers' format printed in
+  a run of the interpreter, and each sound's length against its
+  unpacked size for both files.
 
 ## Open questions
 
@@ -265,5 +293,6 @@ it only when asked to (a flag at `0x42f` in the file's object).
   through `DecompressFromBufferedInput` (`0x428b60`, which calls
   `0x45f470`), whose output in a run looked like 16-bit samples
   *(inferred)*.
-- The rest of the films' table, and the sounds' table (version 8).
+- The rest of the films' table, and of the sounds' table: its two bytes,
+  and the fields after the sizes.
 - What the scripts' table's fields at `0x1a2a` to `0x1a32` hold.

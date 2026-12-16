@@ -264,7 +264,7 @@ uint32_t ref(uint32_t entry) {
 void testScene(const stdfs::path &tmp) {
     const std::vector<std::pair<std::string, uint16_t>> classes = {
         {"GenericScene", 4}, {"Animation", 10}, {"CommonInteractionScene", 10}, {"AvatarInstance", 14},
-        {"Avatar", 10},      {"Clickable", 12}, {"PictureObject", 22}};
+        {"Avatar", 10},      {"Clickable", 12}, {"PictureObject", 22},          {"Sequence", 10}};
     const std::vector<std::vector<uint16_t>> daphne = {
         {0},        {1, 2},          {2, 1},          {3},           {5, 1, 83},    {6, 0, 1, 129, 90}, {7, 325, 10000},
         {5, 2, 83}, {6, 0, 1, 0, 0}, {7, 229, 10000}, {6, 1, 65535}, {5, 0, 65535}, {5, 32767, 83},     {6, 0, 65535}};
@@ -291,6 +291,12 @@ void testScene(const stdfs::path &tmp) {
         animation("DSclickTent", kTent),
         {"theDigSitePictureObjects", 6, 1,
          fields({{32, 7}, {16, 1504}, {16, 10000}, {16, 201}, {16, 581}, {16, 335}, {32, 0xffffffff}, {32, 159}})},
+        // Picking up the charcoal: Daphne speaks, then plays her standing
+        // part, the charcoal goes, and item 2 and flag 3 are set.
+        {"theDigSiteSequencePickUpCharcoal", 7, 9,
+         fields({{16, 0}, {32, 3}, {32, 0},  {16, 1},  {16, 330}, {16, 0},  {32, 0},  {16, 2}, {32, 3}, {32, 0},
+                 {16, 3}, {32, 2}, {32, 0},  {16, 33}, {32, 0},   {32, 0},  {16, 14}, {32, 7}, {32, 0}, {16, 7},
+                 {32, 2}, {32, 0}, {16, 31}, {32, 3},  {32, 0},   {16, 32}, {32, 1},  {32, 0}})},
     };
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -331,6 +337,24 @@ void testScene(const stdfs::path &tmp) {
     CHECK(playing.size() == 3 && scene.background().index == 42);
     if (playing.size() == 3)
         CHECK(playing[2].picture.index == 229 && playing[2].x == 423 && playing[2].depth == 301);
+
+    // The line takes a second: the charcoal goes when it has ended, and
+    // Daphne's part has come to the frame she stands on.
+    CHECK(scene.run(3));
+    CHECK(!scene.run(8, [](const ResourceRef &line) { return line.index == 330 ? 1000u : 0u; }));
+    CHECK(scene.running());
+    scene.advance(990);
+    CHECK(scene.running() && scene.pieces().size() == 3);
+    scene.advance(20);
+    CHECK(!scene.running() && scene.pieces().size() == 2);
+    const std::vector<std::string> notes = scene.takeNotes();
+    CHECK(notes.size() == 4);
+    if (notes.size() == 4) {
+        CHECK(notes[0] == "10.0 s: runs theDigSiteSequencePickUpCharcoal");
+        CHECK(notes[1] == "10.0 s: person 3 says line 330 in file 0");
+        CHECK(notes[2] == "11.0 s: gives item 2" && notes[3] == "11.0 s: flag 3 = 1");
+    }
+    CHECK(scene.takeNotes().empty());
     CHECK(readSceneStill(file, 3, still)); // not a scene
 
     ScriptAnimation anim;

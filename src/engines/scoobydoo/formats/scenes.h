@@ -40,6 +40,8 @@ struct SceneActor {
     int y = 0;
     uint16_t depth = 0;
     bool character = false; // a character, standing; else a picture, or what can be clicked
+    uint16_t person = 0;    // a character's number: 1 Scooby, 2 Fred, 3 Daphne, 4 Shaggy, 5 Velma, ...
+    uint32_t number = 0;    // a picture's number, as a sequence names it
     std::string from;       // the entry that puts it there
 };
 
@@ -77,6 +79,17 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
  * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Drawing a scene).
  */
 Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out);
+
+/** One step of a `Sequence`: an operation and its numbers (systems/scripts.md, Sequences). */
+struct SequenceStep {
+    uint16_t op = 0;
+    uint16_t value = 0; // its first number
+    uint16_t extra = 0; // its second, as a line's or a film's file
+    uint32_t entry = 0; // the first two as one, for a step that names an entry
+};
+
+/** The steps of `Sequence` entry `index`. */
+Error readSequence(const ScriptFile &scripts, size_t index, std::vector<SequenceStep> &out);
 
 /** A scene's layout drawn as a still, each animation at the first frame of its part that shows anything. */
 Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out);

@@ -101,14 +101,31 @@ A `Sequence` is a list of steps, an operation and its numbers:
 
 | Step | What it does |
 |---|---|
-| 0, 1, 33 | Who speaks, the line they say, and waiting for it to end |
-| 2, 3 | A person, and what they do |
-| 4 | Two numbers, such as `4 2 3000` and `4 17 1000`: not known, the second perhaps a time in milliseconds *(guessed)* |
+| 0, 1 | Who speaks (the person's number, as an `Avatar`'s first record gives it), then the line they say: a sound and its file, 10000 for `HD.MMA`, else `Mummy.MMA` |
+| 2, 3 | A person, then the part of their animation they play, by its mark: `2 1`, `3 19` is Scooby playing part 19 |
+| 4 | A film, and its file, as the films' files number themselves at `0x18`: 3000 `Mummy.MMF`, 1000 `Mummy_01.MMF`, 2000 `Mummy_02.MMF`, 0 `Mummy_HD.MMF` |
+| 5 | An `Animation` played over the whole screen, named as an entry: `Intro_01d`, `GStownCenter` |
+| 6, 13 | A number, 34 in all six; not known |
 | 7, 8 | An item given, or taken away |
 | 9 | Going to a place |
-| 14 | A picture object shown, or hidden if it is shown |
+| 10, 11, 12 | Not known; always 0 |
+| 14 | A picture object, by its number, shown, or hidden if it is shown |
+| 15, 16 | Not known; always 0. 16 comes before films and the gang's frights, and 15 after them |
+| 17 | A number, 229 to 236 in the servants' chamber; not known |
+| 19 | Not known; always 0 |
+| 28 | A picture object, named as an entry: the boat dock's hook and rope |
 | 29, 30 | A variable set, and its value |
 | 31, 32 | A flag set, and its value |
+| 33 | Waiting for the line, the parts and the animation started before it to end |
+| 34 | A wait, in milliseconds: 400 to 1300 |
+
+Step 4 is a film because each number fits the film of that number in
+that file: finding the stone at the dig site is `4 8 2000`,
+`DSresolveCorrect.flm`, and missing it `4 9 2000` to `4 11 2000`, the
+three `DSresolveIncorrect` films; the pizzeria's first visit is `4 5
+3000` with the Turnbuckles there and `4 4 3000` without,
+`PPfirstEntryWithTrnbuckles.flm` and `PPfirstEntryNoTrnbuckles.flm`
+*(confirmed)*.
 
 Picking up the charcoal, for one, is three lines, the charcoal's picture
 hidden, item 2 given, and flag 3 cleared; finding the stone turns the
@@ -223,6 +240,34 @@ part 3, 4 or 5 *(guessed)*. Every `Avatar` of the gang has the same
 records 2 to 5 (`2 2`, `3 8`, `4 80`, `5 1`), which may say how
 *(guessed)*.
 
+### Running a sequence
+
+A sequence is run a step at a time, as the table above reads it, until
+a step waits:
+
+- **A line** takes as long as its sound plays: the sounds' table gives
+  each sound's length ([the sounds' table](../formats/mmfw.md#the-sounds-table)).
+- **A part** (2, 3) is started, and the steps go on while it plays.
+  The character stands again once it ends.
+- **Waiting** (33) is for the line, every part started, and the
+  whole-screen animation to end. A part that comes to a frame that waits
+  is taken as ended, as a part that ends standing does, or the sequence
+  would never go on *(inferred)*.
+- **A whole-screen animation** (5) is drawn over everything, its layers
+  at their own points, and goes when it ends.
+- **The gang don't fidget** while a sequence runs *(guessed)*.
+
+So the dig site's first arrival from the boat has Fred turn (part 27),
+then Daphne, Velma, Shaggy and Fred speak in turn, and the town's fright
+has the gang jump (part 244 each), then the chase over the whole screen
+(`GStownCenter`), then the market, place 12.
+
+What Reluva doesn't do yet: the lines aren't heard and the lips don't
+move (an `Avatar`'s kind 6 records name their lips' pictures, each with
+a second number not known), the films aren't shown, the steps not known
+are left aside, and the items, flags, variables and places a sequence
+sets are only noted.
+
 ### Items, flags and variables
 
 The items (`InventoryData`) are numbered from 0: half a scarab, the
@@ -328,12 +373,22 @@ theDigSiteScene: background 42 in file 0
 
 `src/engines/scoobydoo/game/animation_player.cpp` (`AnimationPlayer`)
 plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
-scene, as [above](#playing-a-scene).
-`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second]`
-draws it as PNG frames, five seconds at twelve a second unless asked.
+scene and a sequence in it, as [above](#playing-a-scene).
+`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence]`
+draws it as PNG frames, five seconds at twelve a second unless asked,
+and lists what the sequence did that isn't drawn:
 
-No logic statement or sequence is run from the scripts yet: a scene
-plays as it stands before anyone acts in it.
+```text
+0.0 s: runs theDigSiteSequencePickUpCharcoal
+0.0 s: person 4 says line 330 in file 0
+1.6 s: person 5 says line 331 in file 0
+2.7 s: person 2 says line 332 in file 0
+5.8 s: gives item 2
+5.8 s: flag 3 = 1
+```
+
+No logic statement is run from the scripts yet: a sequence runs when
+asked, not when a click or a timeout would start it.
 
 ## Sources and checks
 
@@ -350,6 +405,10 @@ plays as it stands before anyone acts in it.
   Fred matched against their animations' pictures at their points, and
   the same thirty seconds played by `mms-scene-play` matched the same
   way.
+- **The sequences run:** the dig site's arrival and charcoal, the
+  town's fright and the camp's first arrival run by `mms-scene-play`
+  and their frames looked at; the films' numbers looked up with
+  `mmfw-list`.
 - **How it was checked:** each meaning above was used to play: the exits'
   rectangles were clicked, the pictures' points found the charcoal and
   the napkin, the boat puzzle's weights solved it, and the rug tent's
@@ -362,7 +421,9 @@ plays as it stands before anyone acts in it.
   gang's parts 6 to 8 are; and what moves a frame that waits on.
 - A picture object's second picture, and a clickable's third number.
 - The rest of most classes' fields.
-- The steps and kinds not listed, such as step 15 and 16 and kind 13.
+- The steps not known (6, 10 to 13, 15 to 17, 19) and the kinds not
+  listed, such as kind 13.
+- How the lips move with a line.
 - Whether the culprit and the clues change between games, and how they
   are chosen.
 - The prizes' second number, and what the other prizes do.

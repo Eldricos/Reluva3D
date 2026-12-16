@@ -20,7 +20,8 @@ enum SceneRecord : uint16_t {
     kClickables = 8,
     kPictureObjects = 10,
 };
-// An Avatar's record naming its animation.
+// An Avatar's records naming who they are, and their animation.
+constexpr uint16_t kAvatarPerson = 0;
 constexpr uint16_t kAvatarAnimation = 1;
 
 uint16_t le16(const std::vector<uint8_t> &d, size_t at) {
@@ -45,8 +46,8 @@ Error records(const ScriptFile &scripts, size_t index, const char *className, st
     return {};
 }
 
-// A character's animation, or -1 if they have none.
-Error characterAnimation(const ScriptFile &scripts, int avatar, int &animation) {
+// A character's person and animation, or -1 if they have none.
+Error character(const ScriptFile &scripts, int avatar, uint16_t &person, int &animation) {
     std::vector<uint8_t> bytes;
     size_t size = 0;
     if (Error e = records(scripts, size_t(avatar), "Avatar", bytes, size))
@@ -55,6 +56,8 @@ Error characterAnimation(const ScriptFile &scripts, int avatar, int &animation) 
     for (size_t at = 0; at + size <= bytes.size(); at += size)
         if (le16(bytes, at) == kAvatarAnimation)
             animation = scripts.entryNamed(le32(bytes, at + 2));
+        else if (le16(bytes, at) == kAvatarPerson)
+            person = le16(bytes, at + 2);
     return {};
 }
 
@@ -138,6 +141,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 return e;
             for (size_t r = 0; r + size <= bytes.size(); r += size) {
                 SceneActor a;
+                a.number = le32(bytes, r);
                 a.picture = {le16(bytes, r + 4), le16(bytes, r + 6)};
                 a.x = int16_t(le16(bytes, r + 10));
                 a.y = int16_t(le16(bytes, r + 12));
@@ -167,7 +171,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 if (avatar < 0)
                     continue;
                 SceneActor a;
-                if (Error e = characterAnimation(scripts, avatar, a.animation))
+                if (Error e = character(scripts, avatar, a.person, a.animation))
                     return e;
                 if (a.animation < 0)
                     continue;
@@ -183,6 +187,17 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
     }
     if (!hasBackground)
         return Error::fail(scripts.entries()[index].name + " names no background");
+    return {};
+}
+
+Error readSequence(const ScriptFile &scripts, size_t index, std::vector<SequenceStep> &out) {
+    out.clear();
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, index, "Sequence", bytes, size))
+        return e;
+    for (size_t at = 0; at + size <= bytes.size(); at += size)
+        out.push_back({le16(bytes, at), le16(bytes, at + 2), le16(bytes, at + 4), le32(bytes, at + 2)});
     return {};
 }
 

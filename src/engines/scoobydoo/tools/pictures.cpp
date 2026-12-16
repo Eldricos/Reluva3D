@@ -12,6 +12,7 @@
 #include "engines/scoobydoo/formats/pictures.h"
 #include "engines/scoobydoo/formats/scenes.h"
 #include "engines/scoobydoo/formats/scripts.h"
+#include "engines/scoobydoo/formats/sounds.h"
 #include "engines/scoobydoo/game/scene_player.h"
 #include "image/image.h"
 
@@ -93,6 +94,8 @@ struct Game {
     ScriptFile scripts;
     PictureFile hd;
     PictureFile cd;
+    SoundFile hdSounds;
+    SoundFile cdSounds;
     std::map<std::pair<uint16_t, uint16_t>, image::Image> cache;
 
     bool open(const char *folderName) {
@@ -105,6 +108,23 @@ struct Game {
             return false;
         }
         return !fails(scripts.open(*scriptsPath)) && !fails(hd.open(*hdPath)) && !fails(cd.open(*cdPath));
+    }
+
+    // The sounds too, for how long a line lasts.
+    bool openSounds(const char *folderName) {
+        const std::filesystem::path folder = folderName;
+        const auto hdPath = fs::findFile(folder, "HD.MMA");
+        const auto cdPath = fs::findFile(folder, std::string(kCdFolder) + "Mummy.MMA");
+        if (!hdPath || !cdPath) {
+            std::fprintf(stderr, "%s needs HD.MMA and %sMummy.MMA\n", folderName, kCdFolder);
+            return false;
+        }
+        return !fails(hdSounds.open(*hdPath)) && !fails(cdSounds.open(*cdPath));
+    }
+
+    uint32_t lineLength(const ResourceRef &line) const {
+        const SoundFile &file = line.file == hdSounds.fileNumber() ? hdSounds : cdSounds;
+        return line.index < file.sounds().size() ? file.sounds()[line.index].milliseconds() : 0;
     }
 
     // A scene's entry, by name or number.
@@ -175,15 +195,16 @@ int cmdScene(int argc, char **argv) {
 }
 
 // A scene played for a time, as frames: frame0000.png on, one for each
-// step at the rate asked.
+// step at the rate asked, with a sequence run from the start if asked, and
+// what it did that isn't drawn.
 int cmdScenePlay(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
-                             "[seconds] [frames a second]\n");
+                             "[seconds] [frames a second] [sequence]\n");
         return 2;
     }
     Game game;
-    if (!game.open(argv[2]))
+    if (!game.open(argv[2]) || !game.openSounds(argv[2]))
         return 1;
     const double seconds = argc > 5 ? std::strtod(argv[5], nullptr) : 5.0;
     const double rate = argc > 6 ? std::strtod(argv[6], nullptr) : 12.0;
@@ -194,6 +215,9 @@ int cmdScenePlay(int argc, char **argv) {
     ScenePlayer scene;
     if (fails(scene.open(game.scripts, game.scene(argv[3]))))
         return 1;
+    if (argc > 7 &&
+        fails(scene.run(game.scene(argv[7]), [&game](const ResourceRef &line) { return game.lineLength(line); })))
+        return 1;
     std::error_code ec;
     std::filesystem::create_directories(argv[4], ec);
     const int frames = int(seconds * rate);
@@ -202,6 +226,8 @@ int cmdScenePlay(int argc, char **argv) {
         const auto due = uint32_t(f * 1000.0 / rate);
         scene.advance(due - played);
         played = due;
+        for (const std::string &n : scene.takeNotes())
+            std::printf("%s\n", n.c_str());
         image::Image out;
         if (!game.draw(scene.background(), scene.pieces(), out))
             return 1;

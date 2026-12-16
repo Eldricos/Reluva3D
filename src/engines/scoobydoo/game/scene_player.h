@@ -10,21 +10,28 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
+#include <memory>
 #include <random>
+#include <string>
 #include <vector>
 
 namespace reluva::scoobydoo {
 
 /**
- * Plays a scene as it is before anyone acts in it: its pictures where
- * they stand, what can be clicked playing its first part, and the
- * characters standing, each animation at its own frames' times. Now and
- * then one of the characters standing plays one of their idle parts, and
- * then stands again
- * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Playing a scene).
+ * Plays a scene: its pictures where they stand, what can be clicked
+ * playing its first part, and the characters standing, each animation
+ * at its own frames' times. Now and then one of the characters standing
+ * plays one of their idle parts, and then stands again. A sequence run
+ * in it has the characters speak and play their parts, and changes what
+ * shows (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Playing a
+ * scene, Running a sequence).
  */
 class ScenePlayer {
 public:
+    /** How long a line plays, in milliseconds: the sound and its file, as a sequence names them. */
+    using LineLength = std::function<uint32_t(const ResourceRef &line)>;
+
     ScenePlayer() = default;
     // The players point into _animations.
     ScenePlayer(const ScenePlayer &) = delete;
@@ -35,23 +42,54 @@ public:
      * @param seed Picks who plays which idle part when, the same each time for the same seed.
      */
     Error open(const ScriptFile &scripts, size_t index, uint32_t seed = 1);
-    /** Moves every animation on by `ms` milliseconds. */
+    /**
+     * Starts `Sequence` entry `index`, in place of any running. Its lines
+     * last as `lineLength` says; without it they take no time.
+     */
+    Error run(size_t index, LineLength lineLength = {});
+    /** Moves every animation, and the sequence, on by `ms` milliseconds. */
     void advance(uint32_t ms);
+
+    /** Whether a sequence is running. */
+    bool running() const { return _step < _steps.size(); }
+    /** What the sequences did that isn't drawn, since the last call: lines, films, items, flags. */
+    std::vector<std::string> takeNotes();
 
     const ResourceRef &background() const { return _layout.background; }
     /** What's over the background now, in the order it's drawn: by depth, then as the scene lists it. */
     std::vector<ScenePiece> pieces() const;
 
 private:
+    // Runs the sequence's steps until one waits.
+    void step();
     // Has one of the characters standing play an idle part.
     void fidget();
+    // The player of person `person`'s animation, or -1.
+    int personPlayer(uint16_t person) const;
+    void note(std::string text);
 
+    const ScriptFile *_scripts = nullptr;
     SceneLayout _layout;
     std::deque<ScriptAnimation> _animations;  // a deque, so the players' pointers into it stay good
     std::vector<AnimationPlayer> _players;    // one for each of the layout's animations, in its order
     std::vector<const SceneActor *> _playing; // the actor each player plays
+    std::vector<bool> _hidden;                // for each of the layout's actors
     std::mt19937 _random;
     uint32_t _sinceFidget = 0; // in milliseconds
+    uint32_t _clock = 0;       // since open(), in milliseconds
+
+    std::vector<SequenceStep> _steps;
+    size_t _step = 0;
+    LineLength _lineLength;
+    uint16_t _speaker = 0;
+    int _actor = -1;                           // the player step 2 chose
+    std::vector<size_t> _busy;                 // players whose parts a wait waits for
+    uint32_t _speaking = 0;                    // what's left of the line, in milliseconds
+    uint32_t _waiting = 0;                     // what's left of a timed wait, in milliseconds
+    bool _waitForAll = false;                  // waiting for the line and the parts to end
+    std::unique_ptr<ScriptAnimation> _overlay; // a whole-screen animation a sequence plays, while it plays
+    std::unique_ptr<AnimationPlayer> _overlayPlayer;
+    std::vector<std::string> _notes;
 };
 
 } // namespace reluva::scoobydoo

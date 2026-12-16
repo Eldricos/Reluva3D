@@ -2,12 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Scooby-Doo's unit tests: MMFW resource files' header, tables and
-// checksum, on files built here.
+// checksum, and the sounds' table, on files built here.
 //
 //   reluva-tests scoobydoo.unit.mmfw
 
 #include "common/stream.h"
 #include "engines/scoobydoo/formats/mmfw.h"
+#include "engines/scoobydoo/formats/sounds.h"
 
 #include "tests/support/test.h"
 
@@ -44,9 +45,10 @@ struct Entry {
 };
 
 // A file of `kind` with `entries`, laid out as the game's are, and its
-// checksum right unless `breakChecksum`.
+// checksum right unless `breakChecksum`. The kind's own table is
+// `kindTable`, or only its version, 12.
 std::vector<uint8_t> makeFile(const std::string &tag, bool big, bool named, const std::vector<Entry> &entries,
-                              bool breakChecksum = false) {
+                              bool breakChecksum = false, const std::vector<uint8_t> &kindTable = {0, 12}) {
     Writer w;
     w.big = big;
     w.bytes(tag, 16);
@@ -57,7 +59,7 @@ std::vector<uint8_t> makeFile(const std::string &tag, bool big, bool named, cons
     w.u32(0x2e0f2ac1);
     w.u32(0x2e0f2ac2);
     w.u16(uint16_t(entries.size()));
-    const size_t tables = (entries.size() + 1) * 4 + (named ? 2 + entries.size() * 36 : 0) + 2;
+    const size_t tables = (entries.size() + 1) * 4 + (named ? 2 + entries.size() * 36 : 0) + kindTable.size();
     uint32_t at = uint32_t(0x24 + tables);
     for (const Entry &e : entries) {
         w.u32(at);
@@ -71,7 +73,7 @@ std::vector<uint8_t> makeFile(const std::string &tag, bool big, bool named, cons
         for (const Entry &e : entries)
             w.u32(e.time);
     }
-    w.u16(12); // the kind's own table: only its version here
+    w.out.insert(w.out.end(), kindTable.begin(), kindTable.end());
     for (const Entry &e : entries)
         w.out.insert(w.out.end(), e.data.begin(), e.data.end());
     const uint32_t crc = mmfwCrc(0, w.out.data() + 0x18, w.out.size() - 0x18) ^ (breakChecksum ? 1 : 0);
@@ -122,6 +124,29 @@ void testScripts(const stdfs::path &tmp) {
     CHECK(!file.checksum(crc) && crc == file.storedChecksum());
 }
 
+// Two sounds, two seconds and a fifth of one: a field at a time.
+void testSounds(const stdfs::path &tmp) {
+    const std::vector<uint8_t> table = {0, 8, 69, 13, 34,   9, 0, 0, 0,    50, 0, 0,
+                                        0, 5, 0,  1,  0x58, 0, 0, 0, 0x22, 0,  0, 0};
+    CHECK(writeFile(tmp / "HD.MMA",
+                    makeFile("MMFW Sounds", true, true, {{"a.AIF", {1}, 0}, {"b.AIF", {2}, 0}}, false, table)));
+    SoundFile file;
+    CHECK(!file.open(tmp / "HD.MMA") && file.sounds().size() == 2 && file.fileNumber() == 10000);
+    if (file.sounds().size() == 2) {
+        CHECK(file.sounds()[0].kind == 69 && file.sounds()[0].kind2 == 34);
+        CHECK(file.sounds()[0].length == 50 && file.sounds()[0].milliseconds() == 2000);
+        CHECK(file.sounds()[0].unpackedSize == 88064);
+        CHECK(file.sounds()[1].milliseconds() == 200 && file.sounds()[1].unpackedSize == 8704);
+    }
+    // Another version, and a table cut short.
+    CHECK(writeFile(tmp / "old.MMA", makeFile("MMFW Sounds", true, true, {{"a", {1}, 0}}, false, {0, 7})));
+    CHECK(file.open(tmp / "old.MMA"));
+    CHECK(writeFile(tmp / "short.MMA", makeFile("MMFW Sounds", true, true, {{"a", {1}, 0}}, false, {0, 8, 69})));
+    CHECK(file.open(tmp / "short.MMA"));
+    CHECK(writeFile(tmp / "HD.MMP", makeFile("MMFW Pictures", true, true, {{"a", {1}, 0}})));
+    CHECK(file.open(tmp / "HD.MMP"));
+}
+
 void testBroken(const stdfs::path &tmp) {
     ResourceFile file;
     std::vector<uint8_t> bytes = makeFile("MMFW Sounds", true, true, {{"a", {1}, 0}}, true);
@@ -149,6 +174,7 @@ static const reluva::test::Suite kSuite("scoobydoo.unit.mmfw",
                                         {
                                             {"checksum", [](const stdfs::path &) { testCrc(); }},
                                             {"pictures", [](const stdfs::path &tmp) { testPictures(tmp); }},
+                                            {"sounds", [](const stdfs::path &tmp) { testSounds(tmp); }},
                                             {"scripts", [](const stdfs::path &tmp) { testScripts(tmp); }},
                                             {"broken", [](const stdfs::path &tmp) { testBroken(tmp); }},
                                         });
