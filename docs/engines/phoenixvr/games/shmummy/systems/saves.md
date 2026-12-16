@@ -61,7 +61,8 @@ and unless a game has just been loaded (0x47b6ff):
   of its name. `Load_Letters` sets each letter's variable that is at 0 or
   more (0x412650). This is how the letters had in one level are still had
   in the next;
-- the items shown are taken out, all but the three kept (0x41eb40);
+- the items shown are taken out, all but the three kept (0x41eb40), and
+  every item not shown let go (0x41ecf2);
 - the notebook is emptied (0x42cb60): its notes are the level's messages;
 - the gauge is hidden and the timers let go (0x401ad7), and the puzzles
   let go (0x401b40) ([puzzles.md](puzzles.md)).

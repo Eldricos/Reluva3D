@@ -148,6 +148,12 @@ bool hold(Game &g, Seen &seen, const std::string &name, const std::string &onto 
     click(g, seen);
     if (g.panels().current() != Panels::kInventory)
         return false;
+    // What's in the hand put back on its cell first: on another's, a click does nothing.
+    if (const Item *held = g.inventory().held(); held && held->name != name) {
+        const std::string back = held->name;
+        if (!clickCell(g, seen, back))
+            return false;
+    }
     if (!clickCell(g, seen, name))
         return false;
     if (!onto.empty() && !clickCell(g, seen, onto))

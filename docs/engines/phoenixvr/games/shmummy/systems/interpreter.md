@@ -84,6 +84,11 @@ and `Or` (0x448e50, 0x448fb0) do the same with whole numbers, their
 fractions cut off (0x45fa10), bit by bit. `Not(var)` (0x449110) sets it
 to 1 if it's 0, else 0.
 
+`Console_Message(0, variable)` (0x4122c0), with both words and the
+first 0, writes `[VAR]: variable = value` to the game's log, the value
+with two places (`%.2f`, through 0x438750); level 4's clock and hole
+use it. Reluva reports it as a script's line.
+
 ### The commands that end the lines
 
 - **`End`, `End_Script`, `Quit_Script`** (0x446d50), with no arguments,

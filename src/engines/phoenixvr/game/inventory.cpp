@@ -235,6 +235,8 @@ void Inventory::keepAcrossLevels() {
     if (const Item *h = held(); h && !kept(*h))
         _held.clear();
     _shown.erase(std::remove_if(_shown.begin(), _shown.end(), [&](const Item &i) { return !kept(i); }), _shown.end());
+    // Every hidden one goes, kept or not (0x41ecf2): level 1's I_WOOD, used up, would stop level 4's.
+    _hidden.clear();
     _scroll = 0;
 }
 

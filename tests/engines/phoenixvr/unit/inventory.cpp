@@ -53,6 +53,20 @@ void testItems() {
     CHECK(!inv.held() && !inv.find("BENT_KEY") && !inv.remove("BENT_KEY"));
 }
 
+// A level's end: the three kept, and no item not shown left over to stop the next level's Add_Item.
+void testLevelEnd() {
+    Inventory inv;
+    inv.add("I_BANDAGE", 1);
+    inv.add("I_WOOD", 2);
+    inv.add("SECRET", 3, Inventory::Added::kInvisible);
+    inv.take("I_WOOD");
+    inv.use("I_WOOD", true);
+    CHECK(!inv.add("I_WOOD", 2));
+    inv.keepAcrossLevels();
+    CHECK(inv.shown().size() == 1 && inv.find("I_BANDAGE") && !inv.find("I_WOOD") && !inv.find("SECRET"));
+    CHECK(is(inv.add("I_WOOD", 2), "I_WOOD", 1));
+}
+
 void testUses() {
     Inventory inv;
     inv.add("W_MATCHES", 1);
@@ -155,6 +169,7 @@ static const reluva::test::Suite kSuite("phoenixvr.unit.inventory",
                                         {
                                             {"items", [](const std::filesystem::path &) { testItems(); }},
                                             {"uses", [](const std::filesystem::path &) { testUses(); }},
+                                            {"level end", [](const std::filesystem::path &) { testLevelEnd(); }},
                                             {"grid", [](const std::filesystem::path &) { testGrid(); }},
                                             {"clicks", [](const std::filesystem::path &) { testClicks(); }},
                                             {"special items", [](const std::filesystem::path &) { testSpecial(); }},

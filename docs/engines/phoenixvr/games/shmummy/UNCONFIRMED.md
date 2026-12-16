@@ -22,6 +22,12 @@ What Reluva does that hasn't been checked against the running original.
 - **The jump keys.** Read from game.exe's code; only seen in Reluva
   ([interpreter.md](systems/interpreter.md#the-commands-that-end-the-lines)).
   Settled by pressing `A` in level 2's slider in the original.
+- **Level 4's letters' board and the listeners.** Read from game.exe's
+  code; in Reluva, level 4 played through without a window
+  ([puzzles.md](systems/puzzles.md#the-letters-board),
+  [timers.md](systems/timers.md#the-listeners)). Settled by spelling the
+  sentence in the original, and by its animations' events coming one a
+  frame.
 
 ## Seen running, not traced in the code
 

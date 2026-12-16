@@ -180,6 +180,7 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
     _voice.clear();
     _carried.clear();
     _timers.clear();
+    _listeners.clear();
     _contextWarp.clear();
     _viewAfter.reset();
     _messagesRead = _messages.load(game);
@@ -699,7 +700,7 @@ void Game::defineItemCommands() {
             return Flow::kGoOn;
         const int given = atoiArg(st, 1, 0);
         const int panel = given != 0 ? given : _panels.current();
-        if (panel >= Panels::kCount - 1 && _unknown.insert("display " + std::to_string(panel)).second)
+        if (panel >= Panels::kCount && _unknown.insert("display " + std::to_string(panel)).second)
             i.report(st.line, "panel " + std::to_string(panel) + " isn't known yet");
         const bool on = atoiArg(st, 0, 0) != 0;
         const bool done = display(panel, on);
@@ -838,6 +839,53 @@ void Game::definePuzzleCommands() {
                                int(valueOf(i, st.args[4]))});
         return Flow::kGoOn;
     });
+    // Listen_Anim(variable, event) (0x402b90): the variable set to 0, and the event run once it isn't, as
+    // Play_Animbloc sets its result at its end. Stop_Listen_Anim drops the last of that name (0x402cc0).
+    in.define("listen_anim", [this](Interpreter &i, const Statement &st) {
+        if (st.args.size() < 2)
+            return Flow::kGoOn;
+        _listeners.push_back({st.args[0], int(valueOf(i, st.args[1]))});
+        i.setVariable(st.args[0], 0);
+        return Flow::kGoOn;
+    });
+    in.define("stop_listen_anim", [this](Interpreter &, const Statement &st) {
+        if (st.args.empty())
+            return Flow::kGoOn;
+        for (size_t n = _listeners.size(); n-- > 0;)
+            if (_listeners[n].variable == st.args[0]) {
+                _listeners.erase(_listeners.begin() + std::ptrdiff_t(n));
+                break;
+            }
+        return Flow::kGoOn;
+    });
+    // Mouse_Clip: the letter carried (LETTER_NUMBER) put in the board's box under the pointer, or with none
+    // the box emptied; the sentence made, LETTER_VICTORY set (0x4139e0, 0x4340a0). The board is game.exe's.
+    in.define("mouse_clip", [this](Interpreter &i, const Statement &st) {
+        if (!_letterBoard.hasBoxes()) {
+            std::vector<uint8_t> exe;
+            const std::optional<std::filesystem::path> file = fs::findFile(_game, "game.exe");
+            if (!file || !readFile(*file, exe))
+                i.report(st.line, "no game.exe in " + _game.string() + " for the letters' board");
+            else if (Error err = _letterBoard.read(exe))
+                i.report(st.line, err.message);
+        }
+        placeLetter();
+        return Flow::kGoOn;
+    });
+    in.define("exit_mouse_clip", [this](Interpreter &, const Statement &) {
+        _letterBoard.clear();
+        return Flow::kGoOn;
+    });
+    // Console_Message(0, word): the word's value written to the game's report (0x4122c0, its +0xe4); any other
+    // first word, nothing. Level 4's hole has three.
+    in.define("console_message", [](Interpreter &i, const Statement &st) {
+        if (st.args.size() >= 2 && int(std::atof(st.args[0].c_str())) == 0) {
+            char text[64];
+            std::snprintf(text, sizeof text, " = %.2f", double(valueOf(i, st.args[1])));
+            i.report(st.line, "[VAR]: " + st.args[1] + text);
+        }
+        return Flow::kGoOn;
+    });
     in.define("timer_stop", [this](Interpreter &, const Statement &st) {
         if (!st.args.empty())
             _timers.stop(st.args[0]);
@@ -974,9 +1022,49 @@ void Game::stepTimers(float seconds) {
         if (_warp)
             _interpreter.event(*_warp, n, 2);
     });
+    stepListeners();
     // The griddlers' drag last (0x41df90).
     if (_griddlers.dragging())
         clickGriddlers(_griddlers.dragMode(), false);
+}
+
+void Game::placeLetter() {
+    const std::optional<std::pair<float, float>> at = pointerPlace(_look, kWidth, kHeight);
+    const int box = at ? _letterBoard.boxAt(int(at->first), int(at->second)) : -1;
+    if (box < 0)
+        return;
+    const int letter = int(_interpreter.variable("LETTER_NUMBER").value_or(-1));
+    if (letter < 0) {
+        _sprites.hide(false, box);
+        _letterBoard.set(box, -1);
+    } else {
+        // At the box's middle, the letter's sprite named by its number (0x434129).
+        const LetterBoard::Box &b = _letterBoard.box(box);
+        Shown place;
+        place.x = float((b.left + b.right) / 2);
+        place.y = float((b.top + b.bottom) / 2);
+        place.loop = 0;
+        _sprites.show(false, box, std::to_string(letter), place);
+        _letterBoard.set(box, letter);
+        _interpreter.setVariable("LETTER_NUMBER", -1);
+        _pointers.drop();
+        _carried.clear();
+    }
+    if (_letterBoard.solved())
+        _interpreter.setVariable("LETTER_VICTORY", 1);
+}
+
+void Game::stepListeners() {
+    // Only the first whose variable has been set, each frame (0x402a70).
+    for (size_t n = 0; n < _listeners.size(); n++) {
+        if (_interpreter.variable(_listeners[n].variable).value_or(0) == 0)
+            continue;
+        const int event = _listeners[n].event;
+        _listeners.erase(_listeners.begin() + std::ptrdiff_t(n));
+        if (_warp)
+            _interpreter.event(*_warp, event, 2);
+        return;
+    }
 }
 
 void Game::saveContext() {

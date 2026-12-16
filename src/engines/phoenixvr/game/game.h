@@ -14,6 +14,7 @@
 #include "engines/phoenixvr/formats/vr.h"
 #include "engines/phoenixvr/formats/text.h"
 #include "engines/phoenixvr/game/griddlers.h"
+#include "engines/phoenixvr/game/letterboard.h"
 #include "engines/phoenixvr/game/interpreter.h"
 #include "engines/phoenixvr/game/inventory.h"
 #include "engines/phoenixvr/game/look.h"
@@ -161,6 +162,9 @@ public:
     /** The mouse's move since the last step, in pixels, right and down positive. */
     void moveMouse(int dx, int dy) { _look.moveMouse(dx, dy); }
 
+    /** The sprite the pointer carries (`SH_Sprite_Cursor`), or "". */
+    const std::string &carried() const { return _carried; }
+
     /** Draws the view and the pointer, filling an RGBA32 surface. */
     void draw(Surface &out) const;
 
@@ -253,6 +257,8 @@ private:
     void loadGauge();
     void showGauge(const std::string &progress, float seconds, const std::string &warp);
     void stepTimers(float seconds);
+    void stepListeners();
+    void placeLetter();
     void saveContext();
     void loadContext();
     SaveGame saved();
@@ -309,7 +315,14 @@ private:
     // burn, each stick's steps made and the name it has now (0x408d82).
     SavedTorches _torches{{}, 1200, {}, {}, {}};
     Timers _timers;
+    // Listen_Anim's (0x48b584): a variable, and the event to run once it isn't 0.
+    struct Listener {
+        std::string variable;
+        int event = 0;
+    };
+    std::vector<Listener> _listeners;
     Griddlers _griddlers;
+    LetterBoard _letterBoard;
     std::array<image::Image, 2> _pieces; // the cells marked empty and filled, piece0.tga and piece1.tga
     bool _left = false;
     bool _right = false;

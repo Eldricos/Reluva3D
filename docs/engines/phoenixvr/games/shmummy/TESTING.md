@@ -11,10 +11,11 @@ files):
 | Suite | What it checks |
 |---|---|
 | `phoenixvr.unit.detection` | Recognising the game's releases, and a Phoenix VR folder not in the table |
-| `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once; sprites loaded and shown, `Event`, a sprite's `[stest]` clicked, `Sprite_ScreenV`; `Display_Message` with its voice and time, the sounds played over and over not started again, the music; the items' commands and their values, `Lock`, `Display` going to the inventory and back; the movies found in the level's and the game's folders, the script waiting for them, one not there; the menus by their buttons, the messages noted, a panel's warp, `Call`'s depth, `Main_Menu`, a new game, the game's own script; a game saved from the general menu and its file, loaded in the same level, from another and from the main menu, the letters and three items a level's end keeps; a puzzle done, the gauge's event 1000 and the timers' events in a script, the gauge saved and loaded, both reset at a level's end; a torch made by clicks in the inventory, the second stick refused, the warning and the gauge's warp, the oil lamp, the parcel opened and the bag's letter read; `Set_Jump_Key`'s keys set, cleared, all cleared, `_BACK` and the wrong count reported |
+| `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once; sprites loaded and shown, `Event`, a sprite's `[stest]` clicked, `Sprite_ScreenV`; `Display_Message` with its voice and time, the sounds played over and over not started again, the music; the items' commands and their values, `Lock`, `Display` going to the inventory and back; the movies found in the level's and the game's folders, the script waiting for them, one not there; the menus by their buttons, the messages noted, a panel's warp, `Call`'s depth, `Main_Menu`, a new game, the game's own script; a game saved from the general menu and its file, loaded in the same level, from another and from the main menu, the letters and three items a level's end keeps; a puzzle done, the gauge's event 1000 and the timers' events in a script, the gauge saved and loaded, both reset at a level's end; a torch made by clicks in the inventory, the second stick refused, the warning and the gauge's warp, the oil lamp, the parcel opened and the bag's letter read; `Set_Jump_Key`'s keys set, cleared, all cleared, `_BACK` and the wrong count reported; `Listen_Anim`'s events one a frame, one stopped never run, and `Console_Message`; the plain panel 10 shown, nothing reported |
 | `phoenixvr.unit.griddlers` | Level 5's picture grid: a cell filled, marked, emptied and undone, not toggled; the drag along a row, a column and on a slant; the cells before and past the grid; solved, and the cheat; the picture drawn, a cell's tenth column from the piece's next row; the pattern read from a `game.exe` made by hand, and refused when it isn't one; the grid played through a script, the right button undoing |
+| `phoenixvr.unit.letterboard` | Level 4's letters' board: the boxes and the sentence read from a `game.exe` made by hand; in a script, a letter put in its box, taken out, the sentence made to `LETTER_VICTORY`, the board emptied, and no `game.exe` reported |
 | `phoenixvr.unit.interpreter` | Running scripts: values and constants, assignments, conditions with each comparison, the counting commands, the ends, which of a test's parts runs when, `Event`'s kinds, the sprites' clicks |
-| `phoenixvr.unit.inventory` | The inventory: each command's value, the uses, the cells taken and freed, the scroll, the cells' boxes, a click taking, putting back and moving an item, a lock; the special items' callbacks by their names, an old name kept used up, a use of one not in the hand, the callbacks and the parcel saved and read back |
+| `phoenixvr.unit.inventory` | The inventory: each command's value, the uses, the cells taken and freed, the scroll, the cells' boxes, a click taking, putting back and moving an item, a lock; the special items' callbacks by their names, an old name kept used up, a use of one not in the hand, the callbacks and the parcel saved and read back; a level's end letting the hidden items go, so a used-up one can be had again |
 | `phoenixvr.unit.notebook` | The notebook: messages noted once, the lines' dates, a page's lines newest first, the pages kept going back and forth |
 | `phoenixvr.unit.look` | Looking round: the mode a still and a panorama take, each mode's pointer and turning, the clip, the keys and the zoom, the pointer put on a direction |
 | `phoenixvr.unit.messages` | The messages: the font's wrapping by words, the lines left out, the ink and the colours, the time shown and its text, where it's drawn and its size |
@@ -65,7 +66,8 @@ hand below; the movies and sounds as they play in a level; levels 2 to
 `reluva-tool phoenixvr play <game folder> <level> [moves]` plays a level
 without a window, from a list of moves, one a line: `click <n>` on the
 warp's hot spot *n*, `hold <item>` to take an item in the hand through
-the inventory (its rows moved by the arrows to the item), `put <item> <onto>`
+the inventory (its rows moved by the arrows to the item, what the hand
+held put back first), `put <item> <onto>`
 to put one to another there, `screen <x> <y> [click]`, `point <yaw> <pitch> [click]`,
 `sprite <slot> [click]` on a warp sprite, `key <key>` (a letter or a
 Windows key code), `wait <seconds>`, `spots`, `items`,
@@ -106,6 +108,20 @@ and the ribbon still kept. Besides the `TEXT_JP` letter, one thing is
 reported: `metal-lever3.wav`, the sound of the tiles solved, which the
 game's files don't have.
 
+[`tests/engines/phoenixvr/playthroughs/level4.txt`](../../../../../tests/engines/phoenixvr/playthroughs/level4.txt)
+plays level 4 after the three before
+(`play <game folder> level1 level1.txt level2.txt level3.txt level4.txt`):
+the cellar's fire put out with the buckets, the desk wedged with the
+wood, the chain and the powder, the wells' lantern, brush and bottle,
+the stone door, the hall's hairpin, burnt letter, note, lit lantern and
+levers, the corridor's three hooks and the cloth, the salon against its
+gauge with the spear, the curtains and the shield, the letters' board
+spelt, the hole cut with the bottle, and the clock's gear, hooks, cups
+and key. It ends the level with the bandage, the ribbon and the cloth
+kept. Reported besides the `TEXT_JP` letter: the two animations the
+pictures haven't (`wood`, `desk`), and the `[VAR]` lines of
+`Console_Message`.
+
 Still to do by hand, in the window: each level with its movies and
 sounds, against recordings of the original.
 
@@ -123,6 +139,7 @@ sounds, against recordings of the original.
 | December 2026 | English, Windows CD | Linux | Level 1's intro: played at the hall's first visit, to its end into the hall; skipped with the space bar, the hall's message after it |
 | December 2026 | English, Windows CD | Linux | The logos, the main menu's six buttons, a new game to the hall; the frame's notebook button opening the general menu, the notebook's entry in black on its paper, the options' box ticked and unticked, Elisabeth's letter with its arrows |
 | December 2026 | English, Windows CD | Linux | A game saved in level 1's hall: the save menu's six frames, the slot's picture the hall in its hole with the level and the time; in a new run, the main menu's load menu listing it, the game loaded into the hall as it was, without the intro, the notebook's note kept |
+| December 2026 | English, Windows CD | Linux | Level 4 played through without a window after levels 1 to 3 (`play` with `playthroughs/level1.txt` to `level4.txt`): every puzzle done, the letters' board spelt to `LETTER_VICTORY`, the clock solved, the level ended with the bandage, the ribbon and the cloth |
 | December 2026 | English, Windows CD | Linux | Level 3 played through without a window after levels 1 and 2 (`play` with `playthroughs/level1.txt` to `level3.txt`): every puzzle done, the torch lit and put out by the oil lamp, the level ended with the bandage and the ribbon |
 | December 2026 | English, Windows CD | Linux | Level 2 played through without a window after level 1 (`play` with `playthroughs/level1.txt` and `level2.txt`): every puzzle done, the level ended with the bandage and the ribbon; the slider's `A` key going to `warp2enigma1.vr` |
 | December 2026 | English, Windows CD | Linux | Level 1 played through without a window (`play` with `playthroughs/level1.txt`): every puzzle done, the level ended; pictures taken of the safe set, the seal door, the stove and the inventory, each as it should be |

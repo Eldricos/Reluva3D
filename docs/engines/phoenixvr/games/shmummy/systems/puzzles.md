@@ -131,6 +131,39 @@ Nothing of it is saved: the script's `GRIDDLERS` keeps how far it went
 and 5 once `GRIDDLERS` is 1, and the grid's hot spot passes it to
 `Griddlers_Click`; pointers 5 and 6 are the chalk and the pencil.
 
+### The letters' board
+
+Level 4's `enigma4CDD.vr` is a board of 96 boxes, six rows of 16, to
+spell a sentence in with the 26 letters on its edge. The boxes are in
+the program, 96 rectangles of four whole numbers, left, top, right and
+bottom on the 640 x 480 screen (0x48004c); the sentence is too, 96
+letters, 0 for `A` to 25, −1 for a box left empty, one for each
+language by the table at 0x480038 (0x48c150 the language; English
+0x47f8b8, then French, German, Italian and Spanish). In English:
+
+    YOU WILL FIND
+    IF YOU CUT
+
+    UNDER
+    THE RELIGION
+    THE PLACE SHINES
+
+A letter's hot spot sets `LETTER_NUMBER` to it and puts its sprite on
+the pointer; the board's hot spot runs **`Mouse_Clip`** (0x4139e0,
+0x4340a0), which finds the box under the pointer:
+
+- **With a letter** (`LETTER_NUMBER` 0 or over), the sprite named by
+  its number (`itoa`) is shown in screen slot *box* at the box's middle,
+  frames 0 to 0 at 25 a second; the box takes the letter,
+  `LETTER_NUMBER` becomes −1 and the pointer's sprite goes.
+- **With none**, the box's slot and the box are emptied.
+- **Then the boxes are checked** against the sentence (0x434310): all 96
+  the same sets `LETTER_VICTORY` to 1, which the script waits for.
+
+A point in no box does nothing. **`Exit_Mouse_Clip`** (0x4342c0)
+empties every box (−1, the table at 0x47f738, 0x4342e0); the script
+runs it on leaving the board. Nothing of it is saved.
+
 ## In Reluva
 
 `src/engines/phoenixvr/game/puzzles.cpp`: `Puzzles` keeps the list,
@@ -157,6 +190,13 @@ each step, after the timers. Where it isn't as the game:
   the game's window takes both (0x437dc0); a button pressed and let go
   within one step counts as held for it.
 
+`src/engines/phoenixvr/game/letterboard.cpp`: `LetterBoard` keeps the
+boxes, finds the one under a point and checks the sentence; `game.cpp`
+has `Mouse_Clip` and `Exit_Mouse_Clip`. The boxes and the sentence are
+read from the player's `game.exe`, the first time a letter is put, in
+English; without it nothing is put, and that's reported. Reluva holds
+no copy of them.
+
 ## Sources and checks
 
 - **Where the facts come from:** `game.exe`'s code, read with objdump,
@@ -174,7 +214,11 @@ each step, after the timers. Where it isn't as the game:
   when it isn't one; and a grid played through a script, the right
   button undoing and a drag over every row solving it. Not yet in a
   level of the game; the pattern was read from the game's own
-  `game.exe` by hand, 31 rows of 29.
+  `game.exe` by hand, 31 rows of 29. The letters' board
+  (`phoenixvr.unit.letterboard`): the boxes and the sentence read from a
+  `game.exe` made by the test, a letter put, taken out and the sentence
+  made, the board emptied; and in level 4, played through, the sentence
+  spelt to `LETTER_VICTORY`.
 
 ## Open questions
 

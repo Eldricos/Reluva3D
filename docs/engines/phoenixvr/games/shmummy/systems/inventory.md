@@ -136,10 +136,11 @@ those before, and draws them, the inventory's items too.
 `src/engines/phoenixvr/game/game.cpp` gives the commands; it takes a
 click for a panel's button or the inventory's cells before the hot
 spots. A new game's inventory starts empty; a level's end keeps only the
-bandage, the ribbon and the cloth (0x41eb40). A saved game keeps the
-items ([save.md](../formats/save.md)). Not here yet:
+bandage, the ribbon and the cloth (0x41eb40), and lets every item not
+shown go (0x41ecf2), so level 1's used-up `I_WOOD` can be had again in
+level 4. Panel 10, the plain one, is shown empty (0x427720). A saved
+game keeps the items ([save.md](../formats/save.md)). Not here yet:
 
-- the plain panel 10: it can be shown, empty;
 - the screen sprites taken away when a panel is shown;
 - clicks are taken when the button is pressed, not let go.
 

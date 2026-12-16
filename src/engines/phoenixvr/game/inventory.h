@@ -145,7 +145,7 @@ public:
 
     /**
      * At a level's load (0x41eb40): the items shown taken out, but for the
-     * three kept to the next level (0x41f3ee); those not shown stay.
+     * three kept to the next level (0x41f3ee), and every one not shown.
      */
     void keepAcrossLevels();
 

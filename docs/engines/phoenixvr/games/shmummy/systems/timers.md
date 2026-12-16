@@ -110,6 +110,17 @@ second each, `Timer_Start(POSW1,0.1,POSWD1,33,34)`, test 34 drawing them
 each frame and 33 counting the ones done. A level's end lets the timers
 go (0x41c510); a saved game doesn't keep them.
 
+### The listeners
+
+`Listen_Anim(variable, event)` (0x402b90), with both words, adds a
+listener after the others (20 bytes each at 0x48b584, the count at
+0x48b580) and sets the variable to 0. Each frame, after the timers
+(0x402a70), the first listener whose variable isn't 0 is taken out and
+`Event(event, 2)` run: one a frame. `Stop_Listen_Anim(variable)`
+(0x402cc0) takes out the last of that name. A level's end lets them go
+(0x402a00, from 0x40b81d). Level 4 listens to the animations it plays,
+as `Play_Animbloc` sets their variables at their end.
+
 ## In Reluva
 
 `src/engines/phoenixvr/game/timers.cpp`: `Gauge` keeps the gauge and
@@ -117,7 +128,7 @@ moves its variable a frame at a time, the seconds since shown counted
 as the original counts them; `Timers` keeps the timers and runs their
 events through the game. `src/engines/phoenixvr/game/game.cpp` has the
 commands, shows the pictures, runs both after the hot spots each step,
-and saves and loads the gauge. With no panel shown at all the gauge goes
+then the listeners, and saves and loads the gauge. With no panel shown at all the gauge goes
 on *(guessed)*: in a level the frame is always there. The torches'
 callback is in `src/engines/phoenixvr/game/items.cpp`.
 
@@ -130,7 +141,8 @@ callback is in `src/engines/phoenixvr/game/items.cpp`.
   `phoenixvr.unit.game`): the gauge's first move, its frames, paused by a
   menu, full once; the timers up and down, their events in order, one at
   its target, one stopped, one started by an event; in a script, the
-  gauge's event 1000, its slot emptied, and a save and load of it. In
+  gauge's event 1000, its slot emptied, and a save and load of it; the
+  listeners, one a frame in order, one stopped never run. In
   Reluva: a save of level 1's hall given a gauge of 20 seconds by hand,
   loaded from the main menu: the capsule on the right edge, emptying as
   the seconds went. Not yet seen in levels 3 to 5.

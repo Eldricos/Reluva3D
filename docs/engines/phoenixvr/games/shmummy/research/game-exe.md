@@ -190,6 +190,8 @@ decoders).
 | 0x447410, 0x43c310 | `Play_Animbloc(name, var, value, rate)`: not if playing; the first frame at once; defaults 0 and 25 |
 | 0x43c550 | Each frame, an animation's next frame if 1/rate has passed (one at most); after the last, stopped and `var` set to `value` |
 | 0x447490, 0x43c4c0 | `Stop_Animbloc(name, _, flag)`: flag 0 stops it, else clears +0x38 |
+| 0x43c4a4 | `Play_Animbloc` of an animation the picture hasn't (by name, with case): nothing, not reported |
+| 0x4122c0 | `Console_Message(0, variable)`: `[VAR]: %s = %.2f` to the log (0x438750) |
 
 ## The inventory and the panels
 
@@ -209,7 +211,8 @@ decoders).
 | 0x412240, 0x412280 | `Lock`, `Unlock`: +0x128 |
 | 0x412080, 0x40c430 | `Display(on[, panel[, 0, button, x, y]])`: a panel shown (the one before kept, +0x3a8, 0x40e600) or taken away (0x40e850); the screen sprites 0 to 100 cleared; none shown while locked (0x40c487); a button moved (0x4120fb) |
 | 0x40b5ea | Panel 2 shown at a level's load |
-| 0x41eb40, 0x40b778 | At a level's load, the items not kept (+0x8) taken out; `I_BANDAGE`, `I_RIBBON`, `I_CORR_CLOTH` kept (0x41f3ee) |
+| 0x41eb40, 0x40b778 | At a level's load, the items not kept (+0x8) taken out; `I_BANDAGE`, `I_RIBBON`, `I_CORR_CLOTH` kept (0x41f3ee); every hidden one let go (+0x188, +0x18c; 0x41ecf2) |
+| 0x427720 | Panel 10: plain, shown empty |
 | 0x4277b0 | A panel shown or hidden; the inventory's posts event 3 with `Inventory.vr`, or 5 |
 | 0x421ca0 | Draws an item in its cell, a screen sprite by its middle (the cells at 0x47e348); the one in the hand's cell left empty and its name shown |
 | 0x421920 | The inventory's mouse: the idle pointer; a click taking, putting back or moving an item; the special items' callback (0x423260) |
@@ -304,6 +307,15 @@ decoders).
 | 0x41dee0 | The click's command: the right button alone, mode 10 |
 | 0x41df90 | The drag, each frame: the click again, not a press |
 | 0x47df14 | The picture to make: 31 pointers to rows of 29 characters, `#` filled |
+| 0x402b90 | `Listen_Anim(variable, event)`, two words or nothing: 20 bytes at 0x48b584 (count 0x48b580); the variable set to 0 (0x4050a0) |
+| 0x402cc0 | `Stop_Listen_Anim(variable)`: the last of the name taken out |
+| 0x402a70 | The listeners each frame: the first whose variable isn't 0 taken out, `Event(event, 2)` |
+| 0x402a00 | The listeners let go, at a level's end (0x40b81d) |
+| 0x4139e0, 0x4340a0 | `Mouse_Clip`: the letters' board (+0x1ec of the game); `LETTER_NUMBER` and the pointer; the box's screen slot shown with the sprite `itoa(letter)` at its middle, frames 0, 0, 0, rate 25, or emptied with −1; `LETTER_NUMBER` −1, the pointer's sprite cleared |
+| 0x48004c | The board's 96 boxes: left, top, right, bottom, 16 bytes each |
+| 0x480038 | The sentences by language (0x48c150): English 0x47f8b8, then French, German, Italian, Spanish; 96 letters each, −1 empty |
+| 0x434310 | The boxes (0x47f738) against the sentence: the same, `LETTER_VICTORY` 1 |
+| 0x4342c0, 0x4342e0 | `Exit_Mouse_Clip`: every box −1 |
 
 ## The special items
 

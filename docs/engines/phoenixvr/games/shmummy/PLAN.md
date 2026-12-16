@@ -43,8 +43,9 @@ Each phase ends with something that runs, is tested and is committed.
    puzzles, the gauge and the timers, [puzzles.md](systems/puzzles.md),
    [timers.md](systems/timers.md); the special items,
    [items.md](systems/items.md); level 5's picture grid,
-   [puzzles.md](systems/puzzles.md#the-griddlers)), the five levels
-   played through (levels 1 to 3 played to their end without a window, by
+   [puzzles.md](systems/puzzles.md#the-griddlers); level 4's letters' board,
+   [puzzles.md](systems/puzzles.md#the-letters-board)), the five levels
+   played through (levels 1 to 4 played to their end without a window, by
    [TESTING.md](TESTING.md#a-playthrough-by-hand)'s moves) and checked against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand); the
    game-files test.

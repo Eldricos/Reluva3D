@@ -223,10 +223,11 @@ void testItems(const std::filesystem::path &tmp) {
     g.interpreter().event(*g.warp(), 7, 2);
     g.step(false);
     CHECK(g.warp()->picture == "room.vr" && g.panels().current() == 10);
+    // The plain panel, as level 4's letters' board has it: shown, empty, and nothing reported.
     bool reported = false;
     for (const std::string &r : g.takeReports())
-        reported = reported || r.find("panel 10 isn't known yet") != std::string::npos;
-    CHECK(reported);
+        reported = reported || r.find("panel 10") != std::string::npos;
+    CHECK(!reported);
     g.interpreter().event(*g.warp(), 8, 2);
     g.step(false);
     CHECK(g.warp()->picture == "inventory.vr" && g.panels().current() == Panels::kInventory);
@@ -724,6 +725,49 @@ void testJumpKeys(const std::filesystem::path &tmp) {
     g.setKey(Game::kKeys, true);
 }
 
+const char *const kListeners = "[var]:DONE\r\n"
+                               "[var]:GONE\r\n"
+                               "[var]:EV = 0\r\n"
+                               "[warp]:a.vr\r\n"
+                               "[test]:-1\r\n"
+                               "\tDONE = 5\r\n"
+                               "\tListen_Anim(DONE, 7)\r\n"
+                               "\tListen_Anim(DONE, 8)\r\n"
+                               "\tListen_Anim(GONE, 8)\r\n"
+                               "\tStop_Listen_Anim(GONE)\r\n"
+                               "\tListen_Anim(DONE)\r\n"
+                               "\tConsole_Message(0, EV)\r\n"
+                               "\tConsole_Message(1, EV)\r\n"
+                               "[test]:7\r\n"
+                               "\tadd(EV, EV, 1)\r\n"
+                               "[test]:8\r\n"
+                               "\tadd(EV, EV, 10)\r\n";
+
+void testListeners(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kListeners, std::strlen(kListeners));
+    Game g;
+    CHECK(!g.start(game, "level1"));
+    int said = 0;
+    for (const std::string &r : g.takeReports())
+        said += r.find("[VAR]: EV = 0.00") != std::string::npos ? 1 : 0;
+    CHECK(said == 1);
+    // Listening sets the variable to 0, and nothing runs till it's changed.
+    Interpreter &in = g.interpreter();
+    CHECK(in.variable("DONE") == 0.0f);
+    g.step(false);
+    CHECK(in.variable("EV") == 0.0f);
+    // One a frame, first first; the one stopped never runs.
+    in.setVariable("DONE", 1);
+    in.setVariable("GONE", 1);
+    g.step(false);
+    CHECK(in.variable("EV") == 1.0f);
+    g.step(false);
+    CHECK(in.variable("EV") == 11.0f);
+    g.step(false);
+    CHECK(in.variable("EV") == 11.0f);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -739,4 +783,5 @@ static const reluva::test::Suite
                {"puzzles and gauge", [](const std::filesystem::path &tmp) { testPuzzlesAndGauge(tmp); }},
                {"item callbacks", [](const std::filesystem::path &tmp) { testCallbacks(tmp); }},
                {"jump keys", [](const std::filesystem::path &tmp) { testJumpKeys(tmp); }},
+               {"listeners", [](const std::filesystem::path &tmp) { testListeners(tmp); }},
            });

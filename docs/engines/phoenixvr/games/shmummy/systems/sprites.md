@@ -110,6 +110,12 @@ if a frame's time has passed since the last, the next is put in: one
 at most each frame. **`Stop_Animbloc(name, _, flag)`** (0x447490,
 0x43c4c0) stops it if `flag` is 0; no script uses it.
 
+An animation the picture hasn't, its name matched with case, does
+nothing and says nothing (0x43c4a4); its variable stays as it was.
+Level 4 asks for two that aren't there, `wood` in `warpcca.vr` and
+`desk` in `warpDBD.vr`; Reluva reports them, as a help to whoever
+looks into a level.
+
 ## In Reluva
 
 `src/engines/phoenixvr/game/sprites.cpp`: `Sprites` holds the 256 and
