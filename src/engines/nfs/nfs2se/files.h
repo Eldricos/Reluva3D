@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_layout.h"
 #include "common/types.h"
 #include "engines/nfs/folders.h"
 #include "engines/nfs/game_files.h"
@@ -51,6 +52,14 @@ std::filesystem::path playProgram(const GameFolders &folders, bool glide);
  * it (docs/engines/nfs/formats/fsh.md).
  */
 std::vector<uint8_t> racePalette(const GameFiles &files);
+
+/**
+ * Where NFS II SE's mods put their files (P6.9d): under its GameData and
+ * FeData, as the install and the CD have them. Its cars are members of
+ * one archive (cardata.viv) and its tracks files of one folder, so
+ * neither comes as a folder to place.
+ */
+ContentLayout contentLayout();
 
 /** Why `folders` can't be NFS II SE's (no tracks in them), or success. */
 Error checkFolders(const GameFolders &folders);

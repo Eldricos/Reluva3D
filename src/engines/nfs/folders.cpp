@@ -11,9 +11,12 @@
 #include "common/log.h"
 #include "common/mod_directory_archive.h"
 #include "engines/nfs/formats/viv.h"
+#include "engines/nfs/games.h"
 
 #include <algorithm>
 #include <map>
+#include <optional>
+#include <set>
 
 namespace reluva::nfs {
 
@@ -30,17 +33,17 @@ void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::
 }
 
 Error contentLayers(const ContentSession &session, const std::filesystem::path &install,
-                    std::vector<ContentFolderLayer> &out, std::vector<std::string> *unmet) {
+                    const std::filesystem::path &cd, std::vector<ContentFolderLayer> &out,
+                    std::vector<std::string> *unmet) {
     auto search = contentSearchLayers(session);
     for (const ContentSearchLayer &layer : search)
         if (!layer.mod ||
             (layer.kind != ContentKind::kCommunityOverlay && layer.kind != ContentKind::kCompatibilityPatch))
             return Error::fail("Need for Speed can't play " + layer.id + ": only mods that add or replace files");
-    auto notes = applyResourceChoices(session, search, [&](const ContentSearchLayer *layer, std::string_view name) {
-        // As the program finds it: whatever the case, and never a layer's
-        // own manifest, which a choice can't name. A member of an archive
-        // (generatedLayers) is the archive's, or in a folder named as it.
-        const std::filesystem::path &folder = layer ? layer->folder : install;
+    // As the program finds it: whatever the case, and never a layer's own
+    // manifest, which a choice can't name. A member of an archive
+    // (generatedLayers) is the archive's, or in a folder named as it.
+    const auto has = [](const std::filesystem::path &folder, std::string_view name) {
         if (fs::findFile(folder, name))
             return true;
         const std::string key = normalizeArchiveName(name);
@@ -50,6 +53,11 @@ Error contentLayers(const ContentSession &session, const std::filesystem::path &
         const auto archive = fs::findFile(folder, key.substr(0, end + 4));
         VivArchive viv;
         return archive && !viv.open(*archive) && viv.has(key.substr(end + 5));
+    };
+    auto notes = applyResourceChoices(session, search, [&](const ContentSearchLayer *layer, std::string_view name) {
+        if (layer)
+            return has(layer->folder, name);
+        return has(install, name) || (!cd.empty() && has(cd, name));
     });
     std::vector<ContentFolderLayer> layers;
     for (ContentSearchLayer &layer : search)
@@ -218,7 +226,7 @@ Error writeMembers(const std::vector<ContentContainerMember> &members, std::vect
 
 } // namespace
 
-Error generatedLayers(const stdfs::path &install, const std::vector<ContentFolderLayer> &layers,
+Error generatedLayers(const stdfs::path &install, const stdfs::path &cd, const std::vector<ContentFolderLayer> &layers,
                       const stdfs::path &cache, std::vector<ContentFolderLayer> &out) {
     // Normalized archive name -> each layer's member folder of it, by the layer's spelling.
     std::map<std::string, std::map<size_t, std::string>> archives;
@@ -227,12 +235,14 @@ Error generatedLayers(const stdfs::path &install, const std::vector<ContentFolde
             archives[key][i] = name;
     std::vector<ContentFolderLayer> generated;
     for (const auto &[key, archive] : archives) {
-        // Spelled as the install has it, so the game lists it so.
+        // Spelled as the install has it, else the CD, so the game lists it so.
         std::string name = archive.begin()->second;
-        if (const auto installed = fs::findFile(install, name)) {
-            const auto relative = installed->lexically_relative(install).generic_u8string();
-            name.assign(relative.begin(), relative.end());
-        }
+        for (const stdfs::path &root : {install, cd})
+            if (const auto released = root.empty() ? std::nullopt : fs::findFile(root, name)) {
+                const auto relative = released->lexically_relative(root).generic_u8string();
+                name.assign(relative.begin(), relative.end());
+                break;
+            }
         ContentContainerRequest request{"nfs", "as installed", "viv", "1", name, {}, kGeneratedVivBytes};
         auto whole = [&](const stdfs::path &folder, const std::string &origin) -> Error {
             const auto file = fs::findFile(folder, name);
@@ -246,6 +256,9 @@ Error generatedLayers(const stdfs::path &install, const std::vector<ContentFolde
         };
         if (Error e = whole(install, "install"))
             return e;
+        if (request.sources.empty() && !cd.empty())
+            if (Error e = whole(cd, "cd"))
+                return e;
         if (request.sources.empty())
             request.sources.push_back({"empty", std::make_shared<VivArchive>(), {}});
         bool changed = false;
@@ -287,51 +300,78 @@ Error generatedLayers(const stdfs::path &install, const std::vector<ContentFolde
 
 namespace {
 
-// A folder's files at its top only: where the programs and their patches
-// are. Below, a mod's folder named as an archive (generatedLayers) would
-// collide with the install's file for a whole stack.
+// Folders' files at their tops only, the first folder's over the next's:
+// where the programs and their patches are. Below, a mod's folder named as
+// an archive (generatedLayers) would collide with the install's file for a
+// whole stack.
 class TopFiles : public Archive {
 public:
-    explicit TopFiles(std::unique_ptr<Archive> inner) : _inner(std::move(inner)) {}
+    explicit TopFiles(std::vector<std::unique_ptr<Archive>> inner) : _inner(std::move(inner)) {}
     std::vector<std::string> list() const override {
         std::vector<std::string> out;
-        for (std::string &name : _inner->list())
-            if (top(name))
-                out.push_back(std::move(name));
+        std::set<std::string> seen;
+        for (const auto &inner : _inner)
+            for (std::string &name : inner->list())
+                if (top(name) && seen.insert(normalizeArchiveName(name)).second)
+                    out.push_back(std::move(name));
         return out;
     }
     // The stack reads only names it was listed.
-    bool has(std::string_view name) const override { return _inner->has(name); }
-    Error read(std::string_view name, std::vector<uint8_t> &out) const override { return _inner->read(name, out); }
+    bool has(std::string_view name) const override { return owner(name) != nullptr; }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        const Archive *inner = owner(name);
+        if (!inner)
+            return Error::fail("Not found: " + std::string(name));
+        return inner->read(name, out);
+    }
     Error openReader(std::string_view name, ContentReadBudget budget,
                      std::unique_ptr<ContentReader> &out) const override {
-        return _inner->openReader(name, budget, out);
+        const Archive *inner = owner(name);
+        if (!inner)
+            return Error::fail("Not found: " + std::string(name));
+        return inner->openReader(name, budget, out);
     }
-    std::string describe() const override { return _inner->describe(); }
+    std::string describe() const override { return _inner.front()->describe(); }
 
 private:
     static bool top(std::string_view name) { return name.find_first_of("/\\") == std::string_view::npos; }
-    std::unique_ptr<Archive> _inner;
+    const Archive *owner(std::string_view name) const {
+        for (const auto &inner : _inner)
+            if (inner->has(name))
+                return inner.get();
+        return nullptr;
+    }
+    std::vector<std::unique_ptr<Archive>> _inner;
 };
 
-Error topFiles(const stdfs::path &folder, std::unique_ptr<Archive> &out) {
-    auto archive = std::make_unique<ModDirectoryArchive>();
-    if (Error e = archive->open(folder))
-        return e;
-    out = std::make_unique<TopFiles>(std::move(archive));
+// An empty folder in `folders` stands for none.
+Error topFiles(const std::vector<stdfs::path> &folders, std::unique_ptr<Archive> &out) {
+    std::vector<std::unique_ptr<Archive>> inner;
+    for (const stdfs::path &folder : folders) {
+        if (folder.empty())
+            continue;
+        auto archive = std::make_unique<ModDirectoryArchive>();
+        if (Error e = archive->open(folder))
+            return e;
+        inner.push_back(std::move(archive));
+    }
+    out = std::make_unique<TopFiles>(std::move(inner));
     return Error::success();
 }
 
 } // namespace
 
-Error reviewPatches(const ContentSession &session, const stdfs::path &install, ContentCodeReview &out) {
+Error reviewPatches(const ContentSession &session, const stdfs::path &install, const stdfs::path &cd,
+                    ContentCodeReview &out) {
     ContentStack stack;
     std::unique_ptr<Archive> base;
-    if (Error e = topFiles(install, base); e || (e = stack.add({"base", ContentKind::kBase, std::move(base), {}})))
+    // NFS II SE's 3dfx program is on its CD alone.
+    if (Error e = topFiles({install, cd}, base);
+        e || (e = stack.add({"base", ContentKind::kBase, std::move(base), {}})))
         return e;
     for (const ModInfo &mod : session.plan().mountedMods()) {
         std::unique_ptr<Archive> files;
-        if (Error e = topFiles(mod.folder, files);
+        if (Error e = topFiles({mod.folder}, files);
             e || (e = stack.add({"mod:" + mod.id, mod.kind, std::move(files), {}})))
             return Error::fail(mod.id + ": " + e.message);
     }
@@ -367,10 +407,14 @@ ContentScriptLimits scriptLimits() {
 
 namespace {
 
-// The files a script of the layer `top` reads: the layers up to it, then the install.
-ContentScriptFiles scriptFiles(const stdfs::path &install, const std::vector<ContentFolderLayer> &layers, size_t top) {
+// The files a script of the layer `top` reads: the layers up to it, then
+// the install, then the CD.
+ContentScriptFiles scriptFiles(const stdfs::path &install, const stdfs::path &cd,
+                               const std::vector<ContentFolderLayer> &layers, size_t top) {
     std::vector<ContentFolderLayer> view(layers.begin(), layers.begin() + static_cast<std::ptrdiff_t>(top + 1));
     view.insert(view.begin(), ContentFolderLayer{install, {}});
+    if (!cd.empty())
+        view.insert(view.begin(), ContentFolderLayer{cd, {}});
     auto read = [view](const std::string &name, uint64_t limit, std::optional<std::vector<uint8_t>> &out) {
         for (auto layer = view.rbegin(); layer != view.rend(); ++layer) {
             if (contentDeletionHides(layer->hidden, name))
@@ -417,8 +461,9 @@ ContentScriptFiles scriptFiles(const stdfs::path &install, const std::vector<Con
 
 } // namespace
 
-Error scriptLayers(const ContentSession &session, const stdfs::path &install, const stdfs::path &savePath,
-                   const stdfs::path &cache, std::vector<ContentFolderLayer> &layers, std::vector<std::string> &log) {
+Error scriptLayers(const ContentSession &session, const stdfs::path &install, const stdfs::path &cd,
+                   const stdfs::path &savePath, const stdfs::path &cache, std::vector<ContentFolderLayer> &layers,
+                   std::vector<std::string> &log) {
     const ContentScriptLimits limits = scriptLimits();
     std::vector<ContentFolderLayer> next = layers;
     std::vector<std::string> lines;
@@ -434,7 +479,7 @@ Error scriptLayers(const ContentSession &session, const stdfs::path &install, co
         ContentScriptRun run{script.level, limits, nullptr, {}};
         if (Error e = loadContentScriptData(dataFile, 4 * limits.storedBytes + 64 * 1024, run.data))
             return Error::fail(script.mod + "'s script: " + e.message);
-        const ContentScriptFiles files = scriptFiles(install, next, at);
+        const ContentScriptFiles files = scriptFiles(install, cd, next, at);
         run.files = &files;
         ContentScriptResult result;
         if (Error e = runContentScript(*script.bytes, std::string(kContentScriptName), run, result))
@@ -461,20 +506,30 @@ Error scriptLayers(const ContentSession &session, const stdfs::path &install, co
     return Error::success();
 }
 
+stdfs::path cdFolder(const GameTarget &target) {
+    const GameInfo *game = findGame(target.gameId);
+    const stdfs::path cd = findFolders(target.path, target.settings, game ? game->executable : "nfs3.exe").cd;
+    std::error_code ec;
+    if (cd.empty() || stdfs::equivalent(cd, target.path, ec))
+        return {};
+    return cd;
+}
+
 Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *unmet) {
     layers.clear();
     if (!target.content)
         return Error::success();
+    const stdfs::path cd = cdFolder(target);
     std::vector<ContentFolderLayer> generated;
-    if (Error err = contentLayers(*target.content, target.path, layers, unmet))
+    if (Error err = contentLayers(*target.content, target.path, cd, layers, unmet))
         return err;
     std::vector<std::string> printed;
     if (Error err =
-            scriptLayers(*target.content, target.path, target.savePath, target.savePath / "cache", layers, printed))
+            scriptLayers(*target.content, target.path, cd, target.savePath, target.savePath / "cache", layers, printed))
         return err;
     for (const std::string &line : printed)
         log::warning("Mod script, %s", line.c_str());
-    if (Error err = generatedLayers(target.path, layers, target.savePath / "cache", generated))
+    if (Error err = generatedLayers(target.path, cd, layers, target.savePath / "cache", generated))
         return err;
     layers.insert(layers.end(), generated.begin(), generated.end());
     startSettingsFrom(target.savePath, target.gameSavePath);

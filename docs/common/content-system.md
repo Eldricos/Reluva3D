@@ -1201,8 +1201,9 @@ P5.4, `src/emulation/x86/win32*`, `src/engines/nfs/folders.*`,
   made from the file the profile shows.
 - Need for Speed's start under a profile gives C: the session's mods'
   folders in the profile's order (`nfs::contentLayers`,
-  `GameFolders::layers`); D: stays the CD, so its check and its music
-  and movies are the CD's. Only a community mod's folder can be a
+  `GameFolders::layers`); D: stayed the CD, so its check and its music
+  and movies were the CD's, until P7.3a put the layers over D: as well
+  for NFS II SE, which reads its tracks there. Only a community mod's folder can be a
   layer: the games have no mods of their own and no official layers
   are kept for them, so `contentSupport` is overlays only.
 - A mod's DLL is never loaded: `LoadLibraryA` reads the install alone
@@ -1281,7 +1282,7 @@ Need for Speed III (the retail program in Reluva's emulator):
 | Obligation | How it holds | Check |
 |---|---|---|
 | The same when RMS is off | Without a profile C: has no layers, as before; an empty profile gives the same files, through the game's own Windows functions | *adapter obligations*: every file listed and read, with and without |
-| Disabled content absent everywhere | The program reaches files only through Reluva's Windows, every function of which goes through the profile's view (P5.3's audit, kept complete by `nfs.unit.files`); unused mods and a native one are never layers; the CD is the CD | *adapter obligations*: no marker in any file the game can list and read; *layers*: a native mod refused |
+| Disabled content absent everywhere | The program reaches files only through Reluva's Windows, every function of which goes through the profile's view (P5.3's audit, kept complete by `nfs.unit.files`); unused mods and a native one are never layers, over the install or the CD | *adapter obligations*: no marker in any file the game can list and read; *layers*: a native mod refused |
 | Derived files included | None: Glide's textures and every other file Reluva reads for the game come through the same view | none to check |
 | Sources unchanged | Writes, deletions and moves change the profile's save folder only | *writes*, *changes*: the install, mods and CD snapshotted |
 | Coherent enumeration | One merged listing per folder, the same names `CreateFileA` opens | *adapter obligations*: each listed name once and readable; *reads*: listings |
@@ -2618,6 +2619,61 @@ P7.2c, Elite Force, in `src/engines/idtech3/`:
   fingerprint is the same. Each check was shown to fail with the code it
   guards broken. The session's running of the scripts as the game starts
   is not tested apart from the content check, which mounts as it does.
+
+P7.3, Need for Speed II SE, first audited as P7.1 audited the others.
+It plays through NFS III's host (`nfs::GameHost`), so its features are
+NFS III's code, given the game's id; what differs is where its files
+are. Its install has the software program, its DLLs and some data; its
+tracks (`GameData/Tracks/se`, `.../pc`), music, movies and speech,
+and its 3dfx program `nfs2sea.exe`, are on the CD alone, which the game
+reads as D:
+([first survey](../engines/nfs/games/nfs2se/research/first-survey.md)).
+
+| Feature | Need for Speed II SE |
+|---|---|
+| Choices, safe mode, packages, provenance, signatures, shared profiles | has, NFS III's; but a choice of the release's file only the CD has was never met, as the release was the install alone |
+| Fingerprints | has: the Play page and its exchange beside the game's protocol (P7.2b) are NFS III's, given NFS II SE's program |
+| Package layout | needs: none yet |
+| Mods over the game's files | needs: the layers were over C: alone, and D: was the CD as it is, so no mod could change a track, its music, movies or speech |
+| Rebuilt archives | needs: the base archive was the install's, so a member of an archive only the CD has (its speech) made one of the mod's members alone |
+| Code patches | needs: the review saw the install's programs alone, not the 3dfx program on the CD |
+| Scripts | needs: a script read the install and the layers, not the CD |
+| Captured mods | needs: its release's files (`officialFiles`), made from the CD and install |
+
+So P7.3's parts:
+
+| Part | What | State |
+|---|---|---|
+| P7.3a | Mods over the CD, the CD in choices, rebuilt archives, patches and scripts; its layout | done |
+| P7.3b | Its release's files for captured mods, and `nfs content-check` held with the real game | to do: needs the game |
+
+P7.3a, in `src/engines/nfs/`:
+
+- **The CD as the release's** (`nfs::cdFolder`, `folders.cpp`): the
+  CD's folder a start gives the host (`findFolders`, by the game's
+  program and `cdpath`), none when it is the install itself. The host
+  puts the session's layers over D: as over C:, so a mod's file
+  replaces one of the CD's as the game reads it from there, and a
+  choice of the release's file is met by the CD's
+  (`contentLayers`). An archive the layers change members of is rebuilt
+  from the install's, else the CD's, spelled as that one has it
+  (`generatedLayers`). The patch review sees the programs at the
+  install's top and, for those it hasn't, the CD's (`reviewPatches`); a
+  script reads the layers, then the install, then the CD
+  (`scriptFiles`). NFS III's music and movies, also on its CD, take
+  mods the same way.
+- **Layout** (`nfs2se::contentLayout`): a package's `GameData` and
+  `FeData`. Its cars are members of `cardata.viv` and its tracks files
+  of one folder, so neither is a folder to place, as NFS III's are.
+- Tests: `nfs.unit.content` (*reads*: the mods over D:; *the CD*: the
+  CD's folder as a start finds it and not the install's own, a choice
+  met by the CD's file, the CD's speech archive rebuilt and without the
+  CD the members alone, a patch to the CD's 3dfx program reviewed and
+  agreed to and one to a program the install has refused as made for
+  another, a script reading the CD's music, and a start's choices and
+  archives knowing the CD) and `nfs.unit.detection` (the layout). Each
+  check was shown to fail with the code it guards broken. Not done: the
+  real game (P7.3b).
 
 ### Later phases
 

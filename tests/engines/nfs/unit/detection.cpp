@@ -113,7 +113,13 @@ void testListings(const stdfs::path &tmp) {
         CHECK(track.kind == "track" && track.folder == "GameData/Tracks" && track.marker == "*.frd" &&
               track.existing == tracks && track.reserved.empty() && !track.added);
     }
+    // NFS II SE's: its folders, its cars and tracks not folders of their own.
     target.gameId = "nfs2se";
+    const auto second = engine ? engine->contentLayout(target) : std::nullopt;
+    CHECK(second && second->game == "Need for Speed II SE" &&
+          (second->folders == std::vector<std::string>{"GameData", "FeData"}) && second->files.empty() &&
+          second->slots.empty());
+    target.gameId = "other";
     CHECK(engine && !engine->contentLayout(target));
 
     const stdfs::path cd = tmp / "listings-cd";

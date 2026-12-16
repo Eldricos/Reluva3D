@@ -117,7 +117,7 @@ public:
     Error reviewContentCode(const GameTarget &target, const ContentSession &session,
                             ContentCodeReview &out) const override {
         ContentCodeReview review;
-        if (Error e = nfs::reviewPatches(session, target.path, review);
+        if (Error e = nfs::reviewPatches(session, target.path, nfs::cdFolder(target), review);
             e || (e = reviewContentScripts(session, nfs::scriptLimits().scriptBytes, review)))
             return e;
         out = std::move(review);
@@ -128,6 +128,8 @@ public:
         return nfs::officialFiles(gameId);
     }
     std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        if (target.gameId == "nfs2se")
+            return nfs::nfs2se::contentLayout();
         if (target.gameId != "nfs3")
             return std::nullopt;
         return nfs::nfs3ContentLayout(target.path);

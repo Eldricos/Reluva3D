@@ -94,6 +94,13 @@ std::vector<uint8_t> racePalette(const GameFiles &files) {
     return {};
 }
 
+ContentLayout contentLayout() {
+    ContentLayout layout;
+    layout.game = "Need for Speed II SE";
+    layout.folders = {"GameData", "FeData"};
+    return layout;
+}
+
 Error checkFolders(const GameFolders &folders) {
     if (!tracks(folders).empty())
         return Error::success();

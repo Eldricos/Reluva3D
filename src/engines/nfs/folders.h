@@ -28,8 +28,9 @@ struct GameFolders {
     std::filesystem::path cd; // empty: no CD's files found
     std::string cdSource;     // how `cd` was found, for messages
     /**
-     * A mod profile's folders, read over the install as if their files
-     * were its own, lowest first; never over the CD.
+     * A mod profile's folders, read over the install and over the CD as
+     * if their files were each's own, lowest first: NFS II SE reads its
+     * tracks, music, movies and speech from the CD alone.
      */
     std::vector<ContentFolderLayer> layers;
     /**
@@ -44,34 +45,40 @@ struct GameFolders {
  * The folders `session`'s layers read over the install (GameFolders::
  * layers), lowest first, each with the names the profile's per-resource
  * choices leave out of it (applyResourceChoices; the release is the
- * install's own files). The game has no mods of its own and Reluva keeps
- * no official layers for it, so only a community mod's folder can be one;
- * anything else fails the start.
+ * install's own files and the CD's). The game has no mods of its own and
+ * Reluva keeps no official layers for it, so only a community mod's
+ * folder can be one; anything else fails the start.
+ * @param cd The CD's folder (cdFolder), or empty for none.
  * @param unmet Where the choices not applied are told, if given.
  */
 Error contentLayers(const ContentSession &session, const std::filesystem::path &install,
-                    std::vector<ContentFolderLayer> &out, std::vector<std::string> *unmet = nullptr);
+                    const std::filesystem::path &cd, std::vector<ContentFolderLayer> &out,
+                    std::vector<std::string> *unmet = nullptr);
 
 /**
  * The .viv archives the layers change members of, rebuilt (E5): a layer's
  * folder named as an archive (`GameData/CarModel/<car>/car.viv/`) holds
  * files that replace or join the archive's, as the game can only read
  * whole archives. Each archive is built from the highest whole one (a
- * layer's, else the install's; none starts it empty) and the member
+ * layer's, else the install's, else the CD's when `cd` isn't empty; none
+ * starts it empty) and the member
  * folders above it, in order, as generateContentContainer does, and kept
  * under `cache`. `out` gets one folder per archive to read over every
  * layer, unchanged on failure.
  */
-Error generatedLayers(const std::filesystem::path &install, const std::vector<ContentFolderLayer> &layers,
-                      const std::filesystem::path &cache, std::vector<ContentFolderLayer> &out);
+Error generatedLayers(const std::filesystem::path &install, const std::filesystem::path &cd,
+                      const std::vector<ContentFolderLayer> &layers, const std::filesystem::path &cache,
+                      std::vector<ContentFolderLayer> &out);
 
 /**
  * The patches to the game's programs (`<program>.exe.rpatch` at a mod's
- * top, P6.7) in `session`'s mods, over the install, reviewed for the
- * player (reviewContentPatches). The host applies the ones agreed to
- * (GameFolders::patches) to the program it loads.
+ * top, P6.7) in `session`'s mods, over the programs at the top of the
+ * install and, for those it hasn't, of the CD (`cd`, if not empty),
+ * reviewed for the player (reviewContentPatches). The host applies the
+ * ones agreed to (GameFolders::patches) to the program it loads.
  */
-Error reviewPatches(const ContentSession &session, const std::filesystem::path &install, ContentCodeReview &out);
+Error reviewPatches(const ContentSession &session, const std::filesystem::path &install,
+                    const std::filesystem::path &cd, ContentCodeReview &out);
 
 /**
  * What a mod's script may use in Need for Speed III and II SE (P6.8):
@@ -83,7 +90,8 @@ ContentScriptLimits scriptLimits();
 
 /**
  * Run the scripts the player let `session`'s mods run, lowest mod first,
- * each over the install and `layers` up to its own mod's, earlier
+ * each over the CD (`cd`, if not empty), the install and `layers` up to
+ * its own mod's, earlier
  * scripts' files included (ContentScriptFiles). The files each writes go
  * into a folder kept under `cache` (keepContentFiles) and placed in
  * `layers` just above its mod's, so the mods above still win. A
@@ -91,7 +99,7 @@ ContentScriptLimits scriptLimits();
  * with the first script that does, or whose check() stops the start.
  * @param log Where the scripts' printing goes, each line with its mod.
  */
-Error scriptLayers(const ContentSession &session, const std::filesystem::path &install,
+Error scriptLayers(const ContentSession &session, const std::filesystem::path &install, const std::filesystem::path &cd,
                    const std::filesystem::path &savePath, const std::filesystem::path &cache,
                    std::vector<ContentFolderLayer> &layers, std::vector<std::string> &log);
 
@@ -105,6 +113,13 @@ Error scriptLayers(const ContentSession &session, const std::filesystem::path &i
  * FeData/config/config.dat; NFS II SE's are elsewhere and aren't copied).
  */
 void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::path &shared);
+
+/**
+ * The CD's folder the game will be given (findFolders, by `target`'s
+ * settings and game), or empty if there's none or it's the install
+ * itself, whose files are read already.
+ */
+std::filesystem::path cdFolder(const GameTarget &target);
 
 /**
  * A start under a mod profile (`target.content`): the folders read over

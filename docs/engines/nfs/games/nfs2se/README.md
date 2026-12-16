@@ -51,6 +51,11 @@ the cars' data is in both. The CD's 3dfx program, `NFS2SEA.EXE`, is in
   screens in the race's palette, as the software game draws them),
   strings, fonts, sounds, music, and movies with their sound. Its retail files were surveyed in
   [research/first-survey.md](research/first-survey.md).
+- **Mods** play through a mod profile as NFS III's do, their files
+  over the install and the CD's, the 3dfx program on the CD patched as
+  the install's
+  ([content system, P7.3](../../../../common/content-system.md)); not
+  yet tried with the real game.
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

@@ -136,7 +136,7 @@ void makeInstall(const ContentFixture &fixture, const stdfs::path &tmp) {
 
 std::vector<ContentFolderLayer> sessionLayers(const ContentSession &session, const stdfs::path &install) {
     std::vector<ContentFolderLayer> layers;
-    CHECK(succeeded(nfs::contentLayers(session, install, layers)));
+    CHECK(succeeded(nfs::contentLayers(session, install, {}, layers)));
     return layers;
 }
 
@@ -154,7 +154,7 @@ void testLayers(const stdfs::path &tmp) {
     CHECK(!fixture.start({true, false}));
     if (const auto native = fixture.start({true, true})) {
         std::vector<ContentFolderLayer> out{{tmp, {}}};
-        CHECK(nfs::contentLayers(*native, fixture.game, out) && out.size() == 1);
+        CHECK(nfs::contentLayers(*native, fixture.game, {}, out) && out.size() == 1);
     }
 }
 
@@ -169,8 +169,8 @@ void testReads(const stdfs::path &tmp) {
     CHECK(guest.read("C:\\ASSET") == "beta" && guest.read("C:\\maps\\Alpha.map") == "alpha");
     CHECK(guest.read("C:\\only-base") == "base" && guest.read("C:\\maps\\base.map") == "base");
     CHECK(guest.read("C:\\reluva.mod.ini") == "(missing)" && guest.read("C:\\maps\\unused.map") == "(missing)");
-    // The CD is the CD.
-    CHECK(guest.read("D:\\GameData\\Audio\\pc\\track.mus") == "music" && guest.read("D:\\asset") == "(missing)");
+    // The mods are over the CD too, where NFS II SE reads its tracks.
+    CHECK(guest.read("D:\\GameData\\Audio\\pc\\track.mus") == "music" && guest.read("D:\\asset") == "beta");
     // A folder only a mod has is there, as a folder.
     writeFile(fixture.mods / "beta" / "cars" / "new" / "car.viv", "car");
     CHECK(guest.call("GetFileAttributesA", {guest.text("C:\\cars\\new")}) == 0x10);
@@ -193,6 +193,8 @@ void testReads(const stdfs::path &tmp) {
         maps.push_back(name);
     CHECK((maps == std::vector<std::string>{"alpha.map", "base.map", "reluva.mod.ini"}));
     CHECK(guest.read("C:\\maps\\reluva.mod.ini") == "a map's notes");
+    writeFile(fixture.mods / "alpha" / "gamedata" / "audio" / "PC" / "Track.mus", "alpha music");
+    CHECK(guest.read("D:\\GameData\\Audio\\pc\\TRACK.MUS") == "alpha music");
 }
 
 // What the game writes goes to the profile's save folder, copied from
@@ -397,7 +399,7 @@ void testResourceChoices(const stdfs::path &tmp) {
         return;
     std::vector<ContentFolderLayer> layers;
     std::vector<std::string> unmet;
-    CHECK(succeeded(nfs::contentLayers(*session, fixture.game, layers, &unmet)));
+    CHECK(succeeded(nfs::contentLayers(*session, fixture.game, {}, layers, &unmet)));
     // The install hasn't got alpha.map: the order decides it, and it's told.
     CHECK(unmet.size() == 1 && layers.size() == 2 && layers[1].hidden == std::set<std::string>{"asset"});
     Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
@@ -460,7 +462,7 @@ void testGeneratedArchives(const stdfs::path &tmp) {
         return;
     const auto layers = sessionLayers(*session, fixture.game);
     std::vector<ContentFolderLayer> generated{{tmp / "stale", {}}};
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, layers, tmp / "cache", generated)));
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, layers, tmp / "cache", generated)));
     CHECK(generated.size() == 1 && generated[0].folder.parent_path() == tmp / "cache");
     auto all = layers;
     all.insert(all.end(), generated.begin(), generated.end());
@@ -474,19 +476,19 @@ void testGeneratedArchives(const stdfs::path &tmp) {
     CHECK(guest.call("GetFileAttributesA", {guest.text("C:\\GameData\\CarModel\\Diab\\car.viv")}) != 0x10);
 
     // Spelled as the install has it, whatever the mod's folder is called.
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[1]}, tmp / "cache", generated)));
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, {layers[1]}, tmp / "cache", generated)));
     Guest spelled(fixture.game, tmp / "cd", generated, tmp / "saves1");
     CHECK((spelled.list("C:\\GameData\\CarModel\\Diab") ==
            std::vector<std::pair<std::string, bool>>{{"car.viv", false}}));
 
     // Without the member folders, nothing is built.
     std::vector<ContentFolderLayer> none{{tmp / "stale", {}}};
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, tmp / "cache", none)) && none.empty());
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, {}, tmp / "cache", none)) && none.empty());
 
     // A choice for a member: the layer that has it leaves it out.
     auto chosen = layers;
     chosen[1].hidden.insert("gamedata/carmodel/diab/car.viv/car.fce");
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, chosen, tmp / "cache", generated)));
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, chosen, tmp / "cache", generated)));
     Guest choosing(fixture.game, tmp / "cd", generated, tmp / "saves2");
     CHECK((members(choosing.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
            Members{{"carp.txt", "base carp"}, {"car.fce", "alpha fce"}, {"dash.qfs", "alpha dash"}}));
@@ -495,17 +497,18 @@ void testGeneratedArchives(const stdfs::path &tmp) {
     // with none above, it is read as it is.
     stdfs::remove_all(fixture.mods / "alpha" / car / "car.viv");
     writeFile(fixture.mods / "alpha" / car / "car.viv", vivText({{"carp.txt", "alpha carp"}}));
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, layers, tmp / "cache", generated)) && generated.size() == 1);
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, layers, tmp / "cache", generated)) && generated.size() == 1);
     Guest whole(fixture.game, tmp / "cd", generated, tmp / "saves3");
     CHECK((members(whole.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
            Members{{"carp.txt", "alpha carp"}, {"Car.fce", "beta fce"}}));
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[0]}, tmp / "cache", generated)) && generated.empty());
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[1], layers[0]}, tmp / "cache", generated)) &&
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, {layers[0]}, tmp / "cache", generated)) &&
+          generated.empty());
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, {layers[1], layers[0]}, tmp / "cache", generated)) &&
           generated.empty());
     // Unless a choice leaves the whole one out: then the install's.
     auto wholeHidden = layers;
     wholeHidden[0].hidden.insert("gamedata/carmodel/diab/car.viv");
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, wholeHidden, tmp / "cache", generated)));
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, wholeHidden, tmp / "cache", generated)));
     Guest install(fixture.game, tmp / "cd", generated, tmp / "saves5");
     CHECK((members(install.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
            Members{{"carp.txt", "base carp"}, {"car.fce", "beta fce"}}));
@@ -515,14 +518,15 @@ void testGeneratedArchives(const stdfs::path &tmp) {
     stdfs::create_directory_symlink(fixture.mods / "beta" / "gamedata" / "carmodel" / "diab" / "CAR.VIV",
                                     fixture.mods / "alpha" / "linked.viv");
 #endif
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[0]}, tmp / "cache", generated)) && generated.empty());
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, {layers[0]}, tmp / "cache", generated)) &&
+          generated.empty());
     stdfs::remove_all(fixture.mods / "alpha" / ".rms-stage-x");
     stdfs::remove(fixture.mods / "alpha" / "linked.viv");
     // An archive the install hasn't got is made of the members alone,
     // spelled as the lowest layer's folder.
     writeFile(fixture.mods / "alpha" / "GameData" / "CarModel" / "New" / "car.viv" / "carp.txt", "new carp");
     writeFile(fixture.mods / "beta" / "gamedata" / "carmodel" / "new" / "CAR.VIV" / "car.fce", "new fce");
-    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[0], layers[1]}, tmp / "cache", generated)) &&
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, {layers[0], layers[1]}, tmp / "cache", generated)) &&
           generated.size() == 2);
     Guest added(fixture.game, tmp / "cd", generated, tmp / "saves4");
     CHECK((members(added.read("C:\\GameData\\CarModel\\New\\car.viv")) ==
@@ -533,10 +537,10 @@ void testGeneratedArchives(const stdfs::path &tmp) {
     // What can't be built fails the start, and leaves out as it was.
     const auto before = generated;
     writeFile(fixture.mods / "beta" / "gamedata" / "carmodel" / "diab" / "CAR.VIV" / "sub" / "x", "x");
-    CHECK(nfs::generatedLayers(fixture.game, layers, tmp / "cache", generated) && generated == before);
+    CHECK(nfs::generatedLayers(fixture.game, {}, layers, tmp / "cache", generated) && generated == before);
     stdfs::remove_all(fixture.mods / "beta" / "gamedata" / "carmodel" / "diab" / "CAR.VIV" / "sub");
     writeFile(fixture.mods / "alpha" / car / "car.viv", "damaged");
-    CHECK(nfs::generatedLayers(fixture.game, layers, tmp / "cache", generated) && generated == before);
+    CHECK(nfs::generatedLayers(fixture.game, {}, layers, tmp / "cache", generated) && generated == before);
 }
 
 // The start builds them in the profile's folder, and a member's choice
@@ -781,6 +785,9 @@ void testScripts(const stdfs::path &tmp) {
     std::string failure;
     stdfs::path saves;
     CHECK(started(ContentScriptLevel::kSettings, layers, failure, &saves));
+    // Without a profile's folder, the script's data would be written beside the tests.
+    if (saves.empty())
+        return;
     const auto data = contentScriptDataPath(saves, scripted);
     ContentScriptData kept;
     CHECK(succeeded(loadContentScriptData(data, 4096, kept)));
@@ -831,6 +838,120 @@ void testScripts(const stdfs::path &tmp) {
           failure == "Scripted's script: reluva.mod.lua:8: asked to fail");
 }
 
+// The CD's files are the release's as the install's are: NFS II SE reads
+// its tracks from the CD alone, and its 3dfx program is there.
+void testCd(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    makeInstall(fixture, tmp);
+    const stdfs::path cd = tmp / "cd";
+    GameTarget target;
+    target.engineId = "nfs";
+    target.gameId = "nfs2se";
+    target.description = "Need for Speed II SE";
+    target.target = fixture.target;
+    target.path = fixture.game;
+    // As the host is given it, but not the install itself, read already.
+    CHECK(nfs::cdFolder(target).empty());
+    writeFile(cd / "NFS2SEN.EXE", "program");
+    CHECK(nfs::cdFolder(target) == cd);
+    target.settings["cdpath"] = fixture.game.string();
+    writeFile(fixture.game / "GameData" / "Audio" / "pc" / "own.mus", "music");
+    CHECK(nfs::cdFolder(target).empty());
+    target.settings["cdpath"] = cd.string();
+    CHECK(nfs::cdFolder(target) == cd);
+
+    // A choice of the release's file only the CD has.
+    writeFile(cd / "GameData" / "Tracks" / "se" / "TR00.TRK", "cd track");
+    writeFile(fixture.mods / "beta" / "gamedata" / "tracks" / "se" / "tr00.trk", "beta track");
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "GameData/Tracks/se/tr00.trk", "")));
+    const auto session = fixture.start({true, false});
+    if (!session)
+        return;
+    std::vector<ContentFolderLayer> layers;
+    std::vector<std::string> unmet;
+    CHECK(succeeded(nfs::contentLayers(*session, fixture.game, {}, layers, &unmet)) && unmet.size() == 1);
+    unmet.clear();
+    CHECK(succeeded(nfs::contentLayers(*session, fixture.game, cd, layers, &unmet)) && unmet.empty());
+    {
+        Guest guest(fixture.game, cd, layers, tmp / "saves");
+        CHECK(guest.read("D:\\GameData\\Tracks\\se\\tr00.trk") == "cd track");
+    }
+
+    // An archive only the CD has is rebuilt from the CD's, spelled as it is.
+    const stdfs::path speech = stdfs::path("FeData") / "pc" / "audio" / "english";
+    writeFile(cd / speech / "Speech.viv", vivText({{"a.asf", "cd a"}, {"b.asf", "cd b"}}));
+    writeFile(fixture.mods / "alpha" / "fedata" / "PC" / "audio" / "english" / "speech.viv" / "b.asf", "alpha b");
+    std::vector<ContentFolderLayer> generated;
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, cd, layers, tmp / "cache", generated)) && generated.size() == 1);
+    auto all = layers;
+    all.insert(all.end(), generated.begin(), generated.end());
+    {
+        Guest guest(fixture.game, cd, all, tmp / "saves2");
+        CHECK((members(guest.read("D:\\FeData\\pc\\audio\\english\\speech.viv")) ==
+               Members{{"a.asf", "cd a"}, {"b.asf", "alpha b"}}));
+        CHECK((guest.list("D:\\FeData\\pc\\audio\\english") ==
+               std::vector<std::pair<std::string, bool>>{{"Speech.viv", false}}));
+    }
+    // Without the CD, the members alone.
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, layers, tmp / "cache", generated)));
+    {
+        Guest guest(fixture.game, cd, generated, tmp / "saves3");
+        CHECK((members(guest.read("D:\\FeData\\pc\\audio\\english\\speech.viv")) == Members{{"b.asf", "alpha b"}}));
+    }
+
+    // A patch to the CD's program, and a script reading the CD, reviewed
+    // and run as the start does.
+    const std::string program = tinyProgram();
+    writeFile(cd / "NFS2SEA.EXE", program);
+    writeFile(fixture.game / "nfs2sen.exe", "installed");
+    const std::string patch = "reluva-patch 1\nprogram " + sha256(program) + "\n401001 01 02\n";
+    writeFile(fixture.mods / "coded" / "reluva.mod.ini", "[mod]\nschema=1\nname=Coded\nversion=1\n");
+    writeFile(fixture.mods / "coded" / "nfs2sea.exe.rpatch", patch);
+    writeFile(fixture.mods / "coded" / "nfs2sen.exe.rpatch", patch);
+    writeFile(fixture.mods / "coded" / "reluva.mod.lua", "-- reluva-script 1\n-- level content\nfunction build()\n"
+                                                         "    reluva.write(\"heard.txt\", reluva.read(\"GameData/"
+                                                         "Audio/pc/track.mus\"))\nend\n");
+    std::string coded;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "coded", coded)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, coded, true)));
+    const MetaEngine *meta = findEngine("nfs");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    // The fixture's mods are for its game; cdpath gives the CD all the same.
+    target.gameId = "nfs3";
+    target.description = "Need for Speed III";
+    ContentStart start;
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
+    if (start.step() != ContentStart::Step::kCode) {
+        std::printf("  the start: %s\n", start.error().c_str());
+        return;
+    }
+    const auto &items = start.code()->items();
+    std::vector<std::string> named;
+    for (const ContentCodeItem &item : items)
+        named.push_back(item.name + " " + item.target);
+    // The install's program over the CD's of the same name: that patch
+    // isn't for it.
+    CHECK((named == std::vector<std::string>{"nfs2sea.exe.rpatch nfs2sea.exe", "reluva.mod.lua "}));
+    CHECK(start.code()->refused().size() == 1 &&
+          start.code()->refused()[0] == "Coded, nfs2sen.exe.rpatch: made for another version of nfs2sen.exe");
+    start.allowScript(0, ContentScriptLevel::kContent);
+    CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+    const auto launched = start.take();
+    if (!launched || !launched->content)
+        return;
+    CHECK(launched->content->approvedPatches().size() == 1);
+    std::vector<ContentFolderLayer> started;
+    CHECK(succeeded(nfs::startContent(*launched, started)));
+    Guest guest(fixture.game, cd, started, tmp / "saves4");
+    CHECK(guest.read("C:\\heard.txt") == "music");
+    // The start's choices and rebuilt archives know the CD too.
+    CHECK(guest.read("D:\\GameData\\Tracks\\se\\tr00.trk") == "cd track");
+    CHECK((members(guest.read("D:\\FeData\\pc\\audio\\english\\speech.viv")) ==
+           Members{{"a.asf", "cd a"}, {"b.asf", "alpha b"}}));
+}
+
 void testOfficialFiles(const stdfs::path &) {
     const MetaEngine *nfs = findEngine("nfs");
     CHECK(nfs != nullptr);
@@ -872,5 +993,6 @@ static const reluva::test::Suite kSuite("nfs.unit.content", {
                                                                 {"changes", testChanges},
                                                                 {"adapter obligations", testObligations},
                                                                 {"content start", testContentStart},
+                                                                {"the CD", testCd},
                                                                 {"official files", testOfficialFiles},
                                                             });

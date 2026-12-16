@@ -114,7 +114,9 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
         if (_options.callLog)
             say(std::string(found ? "  file " : "  no file ") + path);
     };
-    // C: the install folder, with what the game writes kept apart; D: the CD.
+    // C: the install folder, with what the game writes kept apart; D: the
+    // CD. A mod's files are over both, as the game reads some of its own
+    // from the CD alone.
     x86::Win32Process::Drive c;
     c.letter = 'C';
     c.root = _folders.install;
@@ -126,6 +128,7 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
         x86::Win32Process::Drive d;
         d.letter = 'D';
         d.root = _folders.cd;
+        d.layers = _folders.layers;
         d.type = 5;
         d.label = _options.driveLabel;
         d.serial = 0x1998;
