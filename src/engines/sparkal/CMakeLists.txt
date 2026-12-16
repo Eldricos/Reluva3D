@@ -64,10 +64,10 @@ reluva_add_engine_tests(sparkal
     TOPICS
         unit.chooser unit.detection unit.font unit.host unit.import unit.max unit.miff unit.sc2 unit.textures unit.tiles engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(sparkal
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (see docs/DEVELOPMENT.md,
+# Engine tests, and tests/engines/sparkal/gamedata.cmake).
+reluva_add_gamedata_test(sparkal
+    GAME streets
+    ENV RELUVA_STREETS
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release cities models textures fonts tiles scenarios start drive career glide)

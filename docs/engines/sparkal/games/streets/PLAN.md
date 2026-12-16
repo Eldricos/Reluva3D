@@ -110,9 +110,13 @@ Each phase ends with something that runs, is tested and is committed.
    driving in it, on one machine; the game's network thread given turns
    as Windows gives a starved thread
    ([systems/network.md](systems/network.md)).
-9. **A full playthrough,** against recordings of the original, by the
-   checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand), and a
-   game-files test.
+9. **A full playthrough** (done), by the checklist in
+   [TESTING.md](TESTING.md#a-playthrough-by-hand), and a game-files
+   test of eleven steps. Closing the window lets the game ask whether
+   to quit, and text past ASCII is drawn as Windows-1252. No recordings
+   of the original were to be had to compare against, and no episode
+   was finished by scripted input
+   ([TESTING.md](TESTING.md#last-checked)).
 
 ## Decisions
 
@@ -131,3 +135,5 @@ Each phase ends with something that runs, is tested and is committed.
 | 2026-12-16 | DirectPlay 2's two functions (`DirectPlayEnumerate`, `DirectPlayCreate`) and WSOCK32's byte order in the shared emulator; the game's own socket driver left out | They're DirectPlay's and Winsock's, for any program; the game plays over DirectPlay, and its socket driver isn't reached from its menus' TCP/IP |
 | 2026-12-16 | A thread kept from running gets a turn after a time the engine sets, in the shared scheduler, off unless set | Windows does this for every program, but only Streets is known to need it, and other games' runs were checked with priority alone; 20 ms for Streets, a guess, since how often Windows 95 did it isn't published |
 | 2026-12-16 | DirectPlay's messages up to 65,000 bytes, about one UDP datagram, rather than 1,300 | Streets sends a city's file in pieces of up to 4.5 KB, and drops a player whose `Send` fails; IP breaks a large datagram up on the way |
+| 2026-12-16 | The game-files test's hosted steps keep each file opened once, in the order first opened, up to a file named | The game opens some files at every frame, so how many times depends on the machine's speed; which files and in which order, up to a point every run reaches, doesn't |
+| 2026-12-16 | Closing the window closes the game's, and the game asks whether to quit; Reluva's own question only with a file dialog open, or a second close within 10 seconds | So it is on Windows, and the game's Yes saves its settings; Reluva's question, asked first, left the game's unanswered and the settings unsaved |

@@ -69,8 +69,9 @@ everything was read from Streets of SimCity.
 
 - `reluva-tests sparkal` runs its unit tests and its engine test
   (`tests/engines/sparkal/`).
-- A game-files test, when it has one: see
-  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- `ctest -L gamedata`, with `RELUVA_STREETS` at an imported copy of the
+  game, runs its game-files test
+  ([docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)).
 - What they cover, and what to check by hand:
   [games/streets/TESTING.md](games/streets/TESTING.md).
 

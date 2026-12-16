@@ -37,9 +37,36 @@ and results against its record (`data/engine-record.txt`).
 
 ### The game-files test
 
-<!-- Once it has one: with your own copy of the game, what it runs and
-what its records hold. See docs/DEVELOPMENT.md, "Engine tests". -->
-Not yet.
+With your own copy, `RELUVA_STREETS=<a folder Reluva imported the game
+into> ctest --test-dir build -L gamedata`. Without the variable, the
+launcher's entry for the game is used.
+`tests/engines/sparkal/gamedata.cmake` runs `reluva-tool sparkal`
+commands on the game, one step each:
+
+| Step | What it runs |
+|---|---|
+| `release` | What the game is (`reluva-tool detect`), and the files of the import (`files`), as a checksum |
+| `cities` | Every city in `cities\` read (`city`): their names, sizes and what they hold, as a checksum, and how many read |
+| `models` | Each of `geo\`'s model files read (`models`), as a checksum each |
+| `textures` | The five texture files read with the models' palette (`textures`), and their pictures written out, as checksums |
+| `fonts` | Each of `fonts\`'s fonts read (`font`), as a checksum each |
+| `tiles` | `TILES.DB` read with WinSCURK's palette (`tiles`), and its tiles written out, as checksums |
+| `scenarios` | Every scenario and car read (`miff`), as a checksum each |
+| `start` | The game run until the intro's end, Esc pressed (`host`, 25 seconds): the files opened up to a sound it looks for after it (`dis097.wav`), as a checksum |
+| `drive` | Player's Choice in `Arena.sc2`, its garage and a drive (50 seconds): the files opened up to the drive's money gauge (`moneygge.def`), as a checksum |
+| `career` | New Game, a name, a career, its garage, a drive, Leave City and Yes (80 seconds): the files opened up to the drive, as a checksum, and the career written |
+| `glide` | The drive of `drive` with the 3dfx renderer (`-glide`): its files, and the Glide functions it called, as a checksum and a count |
+
+The game runs on the machine's clock, so the hosted steps keep only what
+the run decides itself: each file opened once, in the order first
+opened, up to a file any machine that plays the game reaches in time.
+The game opens some files again at every frame, so how many times
+depends on the machine. A machine busy with other work can run the
+game too slowly to get there in time, and the step then fails: run
+them on a machine left idle. The records, in
+`tests/engines/sparkal/data/gamedata/<release>/`, hold only counts,
+names of the game's files and checksums. They were made on Linux with
+the English CD, imported (`english-1.0`).
 
 ### What the automated checks don't cover
 
@@ -89,6 +116,12 @@ Not yet.
     a drive in the same city with the other's car. A city the joiner
     hasn't, offered for download and sent.
 
+No recordings of the original were to be had, so the screens were
+looked at against the game's own pictures and help, not against
+Windows. In the runs of 2026-12-16 every item was reached with
+`reluva-tool sparkal host -input` but item 8's episode finished, which
+takes playing a career's tasks through, more than scripted input does.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -109,3 +142,5 @@ Not yet.
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -input`: in the Apocalypse career, T and Shift-T; Leave City writing the career again; the mission's clock over 40 seconds, in step with this machine's |
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -glide -input`: a drive in Player's Choice with `Arena.sc2` on a Voodoo Graphics, its Glide frames written out and looked at against the software renderer's (the dashboard see-through where it should be, the roof drawn, fog); its Glide calls counted, locks and unlocks equal; Esc and Continue closing and opening Glide's screen |
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -net -input`, two copies on one machine: New Game with `Arena.sc2` hosted, Join Game finding it; the city found by the joiner, and in another run downloaded from the host byte for byte; both driving in Arena with the other's car on the road. Their DirectPlay calls and frames looked at |
+| 2026-12-16 | English 1.0 | Linux | The game-files test, all eleven steps against their records, run twice |
+| 2026-12-16 | English 1.0 | Linux | The checklist above with `reluva-tool sparkal host -input`, but for an episode finished: the Car Factory's parts bought, Save refused without an engine and then writing the car, read back by `reluva-tool sparkal miff`, and Exit; the window closed in a drive (`close`), the game asking, Yes writing `streets.cfg`; the parts' text in Windows-1252, its right quote drawn; network play again, both driving in Arena. Frames written out and looked at |

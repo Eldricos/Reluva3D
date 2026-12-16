@@ -75,6 +75,7 @@ public:
         // The game's Open and Save dialogs, Reluva's over its last frame.
         std::optional<FileChooser> chooser;
         Surface shown;
+        std::optional<std::chrono::steady_clock::time_point> askedToClose;
         while (true) {
             if (!chooser)
                 if (auto d = player.fileDialog()) {
@@ -88,6 +89,16 @@ public:
             }
             Event ev;
             while (_sys.pollEvent(ev)) {
+                // The window closed: the game's window procedure takes it as
+                // a wish to quit (0x55428e), the game asks, and if so saves
+                // its settings. Reluva asks instead while a file dialog is
+                // open, or if the game hasn't ended 10 seconds after.
+                if (ev.type == EventType::kQuit && !chooser &&
+                    (!askedToClose || std::chrono::steady_clock::now() - *askedToClose > std::chrono::seconds(10))) {
+                    player.askToClose();
+                    askedToClose = std::chrono::steady_clock::now();
+                    continue;
+                }
                 const bool leaving = ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher;
                 if (leaving && confirmQuit(ev.type == EventType::kReturnToLauncher))
                     return Error::success();

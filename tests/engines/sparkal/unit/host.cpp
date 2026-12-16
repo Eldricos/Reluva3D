@@ -110,6 +110,7 @@ void testPlayerWithoutProgram(const std::filesystem::path &tmp) {
     CHECK(!player.frame(pixels, w, h) && player.framesShown() == 0);
     CHECK(!player.fileDialog());
     player.answerFileDialog(std::nullopt); // none waiting: nothing happens
+    player.askToClose();                   // nor here, with no window
     CHECK(player.pointerShown());
 }
 

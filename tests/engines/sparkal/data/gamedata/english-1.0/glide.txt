@@ -1,0 +1,2 @@
+glide: 4eaf5cd35a433bfc | 287 files opened, to moneygge.def
+glide.functions: e11655301b334f66 | 34 called

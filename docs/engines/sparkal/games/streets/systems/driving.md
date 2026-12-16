@@ -75,8 +75,8 @@ Yes goes back to the main menu.
 The program reads `streets.cfg` and `input.cfg` from its folder as it
 starts. Its Exit button in the main menu writes `streets.cfg` (280
 bytes) and ends the program with 0; the next start reads it back.
-Reluva's player posts `WM_CLOSE` when its window is closed, so the
-settings are saved then too ([playing.md](playing.md#in-reluva)).
+Closing the window asks "Are you sure you want to quit?" first, and
+Yes saves them too ([playing.md](playing.md#input)).
 `input.cfg`, the keys, isn't written while they're left as they are.
 
 ### Careers saved and loaded

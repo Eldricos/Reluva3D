@@ -66,6 +66,15 @@ has (the dashboards' pictures, `bmp\dash\`) from there, and the rest
 from its own folder ([hosting.md](hosting.md#its-start-up-as-run)).
 Where it keeps the install's folder isn't known yet.
 
+Run, it also looks for files that neither the CD nor the install has,
+and goes on without them: `tweak\sim3d.twk`, again and again;
+`sound\English\dis094.wav` to `dis105.wav`, in its folder and on the
+CD, which has no `sound\English\` (all 489 of its sound files are
+imported); and in a drive `bmp\dash0.bmp` to `dash6.bmp`,
+`seatwin2.bmp`, `flap0.bmp` and `flap1.bmp`, the dashboard drawn from
+the car's own pictures in `bmp\dash\` *(seen, not traced)*. What the
+missing ones would have held isn't known.
+
 ### Telling releases apart
 
 The copy these pages were written from has one program, the same file

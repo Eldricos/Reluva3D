@@ -45,7 +45,13 @@ As seen in runs, with the clicks and keys given:
    parts, with Buy, Sell, Delete and Done. The help says as much: cars
    are bought only in a Death Match's or a Player's Choice garage.
 7. **Car Factory** opens the factory: the car's value, the parts by
-   kind, a schematic, Save, New, Load and Delete, and Exit.
+   kind, a schematic, Save, New, Load and Delete, and Exit. A kind
+   chosen opens its parts, each with its price and a line about it,
+   with Buy, Sell and Done. Save, with no engine bought, says "This car
+   needs an engine before we can deliver it."; with one, it writes the
+   car to `games\New Cars\<its plate>.car`, asking no name, and says
+   it has been delivered, to be bought in a garage's car lot *(seen,
+   not traced)*.
 
 ### Input
 
@@ -55,7 +61,11 @@ index 0; its class asks for 4, at 0x4a6204) *(from the code)*, and
 calls it with each message; with none it passes the message to
 `DefWindowProcA`. Its keys and mouse buttons are window messages; a
 press of a button captures the mouse (`SetCapture`) and its release
-asks who has it (`GetCapture`).
+asks who has it (`GetCapture`). `WM_CLOSE`, like `WM_DESTROY`, clears
+a flag of the game's and goes no further (0x55428e) *(from the code)*;
+the game then asks "Are you sure you want to quit?", with Yes and No,
+and Yes writes `streets.cfg` and ends the program with 0 *(seen, not
+traced)*.
 
 ### The game's boxes
 
@@ -103,16 +113,21 @@ plays and its settings are in [radio.md](radio.md).
   allowed. The input waiting is passed on at each frame and whenever
   the program looks for a message and finds none: the mouse at its
   place in the frame, its buttons, keys as Windows' virtual keys and
-  scan codes, and up to two controllers as joysticks. Closing it posts
-  `WM_CLOSE` to the game's window, so it saves its settings as it ends,
-  and stops it after 3 seconds if it hasn't. A file dialog waits for the
-  engine's answer; the player leaving cancels it.
+  scan codes, and up to two controllers as joysticks. `askToClose`
+  posts `WM_CLOSE` to the game's window and leaves the game to ask
+  whether to quit. The player going posts it too, and stops the program
+  after 3 seconds if it hasn't ended. A file dialog waits for the
+  engine's answer; the player going cancels it.
 - **`SparkalEngine`** (`src/engines/sparkal/sparkal.cpp`): the window 640
   by 480, the frames shown as they come, the system's pointer shown
   while the game shows its own (Windows', drawn over the frame), the
   mixer playing what DirectSound plays, and the launcher's Game
-  controller setting (`joystick`). Closing the window asks first, as
-  what isn't saved would be lost.
+  controller setting (`joystick`). Closing the window closes the
+  game's, which asks whether to quit and saves its settings if so, as
+  on Windows. Reluva asks instead ("Quit anyway?", as what isn't saved
+  would be lost) when the window is closed with a file dialog open, or
+  again within 10 seconds of the game's being asked, or Ctrl+F5 is
+  pressed.
 - **`sparkal::FileChooser`** (`src/engines/sparkal/file_chooser.h`,
   `.cpp`): Reluva's own box for the game's Open and Save dialogs, over
   its last frame in the green of its menus: the files the dialog lists,
@@ -127,7 +142,8 @@ plays and its settings are in [radio.md](radio.md).
 - **`reluva-tool sparkal host`** takes the game through its menus:
   `-input "<seconds>:<what>,..."`, a key (held for `:<seconds>`), or the
   mouse moved to or clicked at a place on the frame (`move:<x>:<y>`,
-  `click:<x>:<y>`), the seconds counted from the frame `-after` names,
+  `click:<x>:<y>`), or the window closed (`close`), the seconds
+  counted from the frame `-after` names,
   each said with the frame it came at;
   `-choose name` answers the next file dialog; `-wav file` records what
   DirectSound plays.
@@ -141,8 +157,10 @@ plays and its settings are in [radio.md](radio.md).
   game's help file for the car lot.
 - **How it was checked:** each screen above reached and looked at; a
   drive of 20 seconds with the arrows; the sound recorded through the
-  menus and a drive, never silent after the first seconds.
-  `sparkal.unit.host` checks the player without a program,
+  menus and a drive, never silent after the first seconds; a car built
+  in the Car Factory, saved and read back by `reluva-tool sparkal
+  miff`; the window closed in a drive, the question answered Yes and
+  `streets.cfg` written. `sparkal.unit.host` checks the player without a program,
   `sparkal.unit.chooser` the chooser, `sparkal.engine` the engine
   started on a stand-in program, and `common.unit.windows` and
   `common.unit.drives` what the emulator gained.

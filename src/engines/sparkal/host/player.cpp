@@ -27,6 +27,7 @@ Player::~Player() {
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _closing = true;
+        ++_closesAsked;
         _dialogAnswered.notify_all();
     }
     const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(3);
@@ -53,6 +54,11 @@ Player::~Player() {
 
 void Player::start() {
     _thread = std::thread([this] { work(); });
+}
+
+void Player::askToClose() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    ++_closesAsked;
 }
 
 void Player::input(const Event &event) {
@@ -264,8 +270,8 @@ void Player::drain() {
             return;
         events.swap(_events);
         _pointerShown = game->process().cursorShown();
-        close = _closing && !_closeSent;
-        _closeSent = _closeSent || close;
+        close = _closesSent < _closesAsked;
+        _closesSent = _closesAsked;
         frameX = _frameX;
         frameY = _frameY;
     }

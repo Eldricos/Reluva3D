@@ -83,11 +83,12 @@ bool writeFrame(const Surface &f, const std::filesystem::path &file) {
     return writeFile(file, image::encodePng(picture));
 }
 
-// Something done at a moment of the run (-input): a key pressed, or the
-// mouse moved to or clicked at a place on the frame shown.
+// Something done at a moment of the run (-input): a key pressed, the
+// mouse moved to or clicked at a place on the frame shown, or the window
+// closed.
 struct Action {
     double at = 0; // seconds from the start
-    enum class Kind { kKey, kMove, kClick } kind = Kind::kKey;
+    enum class Kind { kKey, kMove, kClick, kClose } kind = Kind::kKey;
     uint32_t virtualKey = 0;
     uint32_t scanCode = 0;
     int x = 0;
@@ -97,8 +98,8 @@ struct Action {
     bool done = false;
 };
 
-// "<seconds>:<key>[:<held>]", "<seconds>:move:<x>:<y>" and
-// "<seconds>:click:<x>:<y>", comma-separated; false if one can't be read.
+// "<seconds>:<key>[:<held>]", "<seconds>:move:<x>:<y>",
+// "<seconds>:click:<x>:<y>" and "<seconds>:close", comma-separated; false if one can't be read.
 bool parseInput(const std::string &text, std::vector<Action> &out) {
     static const std::map<std::string, uint32_t> kKeys = {
         {"esc", key::kEscape}, {"enter", key::kReturn}, {"space", key::kSpace}, {"tab", key::kTab},
@@ -116,7 +117,9 @@ bool parseInput(const std::string &text, std::vector<Action> &out) {
         if (std::sscanf(item.c_str(), "%lf:%15[a-z0-9]", &a.at, what) != 2)
             return false;
         const std::string name = what;
-        if (name == "move" || name == "click") {
+        if (name == "close") {
+            a.kind = Action::Kind::kClose;
+        } else if (name == "move" || name == "click") {
             a.kind = name == "move" ? Action::Kind::kMove : Action::Kind::kClick;
             double at = 0;
             if (std::sscanf(item.c_str(), "%lf:%*[a-z]:%d:%d", &at, &a.x, &a.y) != 3)
@@ -317,6 +320,13 @@ int cmdHost(int argc, char **argv) {
         for (Action &a : actions) {
             if (!a.started && now >= a.at) {
                 a.started = true;
+                if (a.kind == Action::Kind::kClose) {
+                    // As Reluva's player does when its window is closed.
+                    process.postMessage(process.mainWindow(), 0x10, 0, 0); // WM_CLOSE
+                    a.done = true;
+                    std::printf("[input] %.1f s, frame %zu: window closed\n", now, size_t(frames));
+                    continue;
+                }
                 if (a.kind == Action::Kind::kKey)
                     process.key(a.virtualKey, a.scanCode, true);
                 else

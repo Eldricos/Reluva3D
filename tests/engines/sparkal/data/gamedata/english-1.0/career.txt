@@ -1,0 +1,2 @@
+career: f48bbf8e78ef9a8a | 330 files opened, to moneygge.def
+written: games/careers/joe.str

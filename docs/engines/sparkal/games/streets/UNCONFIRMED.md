@@ -61,6 +61,17 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   Lot plate does nothing in a career, as in Reluva's runs; settled by
   playing the original
   ([systems/playing.md](systems/playing.md#the-way-through-the-menus)).
+- **The Car Factory's Save** writes the car under its plate, asking no
+  name, and refuses a car without an engine; and **closing the window**
+  makes the game ask whether to quit, Yes saving its settings. As in
+  Reluva's runs; settled by the same on Windows, or by following the
+  code from the window procedure
+  ([systems/playing.md](systems/playing.md#input)).
+- **The files the game looks for and goes on without** (`tweak\`,
+  `sound\English\`, some of `bmp\`'s): neither the CD nor the install
+  has them; what they'd hold, and whether another release has them,
+  isn't known
+  ([systems/game-files.md](systems/game-files.md#where-the-game-looks)).
 
 ## Inferred
 

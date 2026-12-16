@@ -55,6 +55,12 @@ public:
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /**
+     * Closes the game's window, as Windows would when the player closes it,
+     * and leaves the game to answer: it asks whether to quit, and if so
+     * saves its settings and ends.
+     */
+    void askToClose();
+    /**
      * Queues an input event: keys, and the mouse's place on the frame and
      * its buttons. The game takes them at its next frame, or when it looks
      * for a message and finds none.
@@ -124,8 +130,9 @@ private:
     int _frameY = 0;
     bool _pointerShown = true;
     std::chrono::steady_clock::time_point _nextFlip{}; // the game thread's
-    bool _closing = false;                             // the game's window is to be closed
-    bool _closeSent = false;                           // and the game thread has asked it to
+    bool _closing = false;                             // the player is going
+    unsigned _closesAsked = 0;                         // times the game's window is to be closed
+    unsigned _closesSent = 0;                          // and the game thread has asked it to
     bool _stopping = false;
     bool _finished = false;
     bool _ended = false;
