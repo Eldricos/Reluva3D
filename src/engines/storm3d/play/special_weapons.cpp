@@ -190,6 +190,12 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target, co
             _running[key] = {special.energy, 0};
         return true;
     }
+    if (shot == "utribeam" && !aimed && (unit >= _targets.size() || _targets[unit] < 0)) {
+        // Fired with no target, the program only triggers the weapon
+        // (0x460930, 0x5002f0): it goes off once the ship has one.
+        _triggered[unit] = special.weapon;
+        return true;
+    }
     _vitals[unit].energy -= special.energy;
     if (shot == "warpcoreoverload" || shot == "posijammer" || shot == "holoemitter") {
         // Fired at each of its area's targets: engines out for its
@@ -244,18 +250,24 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target, co
         // The beam does nothing itself but leaves its objectName (muball) at
         // where it's aimed, for its lifeTimer, which fires its own weapon
         // (guballbm) every frame it can (0x4e2910, 0x450ec0).
+        // Fired with no target, as the computer fires a weapon without
+        // needTarget (0x4286ad), it goes at what the ship is firing at
+        // *(inferred)*.
+        int at = target;
+        if (!aimed && unit < _targets.size())
+            at = _targets[unit];
         const Odf::Loader loader = odfLoader();
         Odf weapon;
         Odf beam;
         Odf ball;
         Odf gun;
         Odf phaser;
-        if (!aimed || weapon.load(special.weapon + ".odf", loader) ||
+        if (at < 0 || size_t(at) >= units.size() || _dead[size_t(at)] || weapon.load(special.weapon + ".odf", loader) ||
             beam.load(weapon.string("ordName") + ".odf", loader) ||
             ball.load(beam.string("objectName") + ".odf", loader) ||
             gun.load(ball.string("weapon1") + ".odf", loader) || phaser.load(gun.string("ordName") + ".odf", loader))
             return true;
-        Field f{"uball", units[size_t(target)].middle(), slot, now, now + ball.number("lifeTimer", 5)};
+        Field f{"uball", units[size_t(at)].middle(), slot, now, now + ball.number("lifeTimer", 5)};
         f.radius = float(gun.number("range"));
         f.damage = float(phaser.number("damageBase"));
         f.variance = float(phaser.number("damageVariance"));

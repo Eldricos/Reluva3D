@@ -874,6 +874,9 @@ private:
         size_t target = 0;
     };
     std::map<size_t, SpecialOrder> _specialOrders;
+    // A ship's special weapon triggered with nothing to fire at, by its
+    // weapon's name: it fires at the ship's next target in its reach.
+    std::map<size_t, std::string> _triggered;
     void runSpecialOrders();
     std::set<int> _teamsOff;             // computer players whose AI is off (DisableTeam)
     std::set<int> _atWillSides;          // players whose ships fire specials unpaced (AllowMultipleSpecialWeaponFire)

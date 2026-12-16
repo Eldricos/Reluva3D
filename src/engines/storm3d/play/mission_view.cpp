@@ -4685,6 +4685,28 @@ bool MissionView::researched(size_t unit, const Combat::Special &special) const 
 void MissionView::runSpecialOrders() {
     // Each ship after its target, as it moves, till in reach; then fired.
     const std::vector<MapScene::Unit> &units = _scene.units();
+    for (auto it = _triggered.begin(); it != _triggered.end();) {
+        const size_t unit = it->first;
+        Combat::Special *special = nullptr;
+        if (unit < _specials.size())
+            for (Combat::Special &sp : _specials[unit])
+                if (sp.weapon == it->second)
+                    special = &sp;
+        if (!special || _dead[unit] || _vitals[unit].energy < special->energy) {
+            it = _triggered.erase(it);
+            continue;
+        }
+        const int target = unit < _targets.size() ? _targets[unit] : -1;
+        if (target < 0 || size_t(target) >= units.size() || _dead[size_t(target)] ||
+            distanceOf(units[unit].middle(), units[size_t(target)].middle()) - units[unit].radius() -
+                    units[size_t(target)].radius() >
+                special->range) {
+            ++it;
+            continue;
+        }
+        it = _triggered.erase(it);
+        fireSpecial(unit, *special, target);
+    }
     for (auto it = _specialOrders.begin(); it != _specialOrders.end();) {
         const size_t unit = it->first;
         const SpecialOrder order = it->second;

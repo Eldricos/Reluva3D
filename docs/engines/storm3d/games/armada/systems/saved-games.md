@@ -755,7 +755,15 @@ fields, and there was no saved game of the program's to check one on.
   and 19 turrets, against one, two, two and 12. It loses a freighter, a
   mining station, `fresear2` and a yard the program keeps. Counting its
   idle ships stopped, as the program does, changes no save's units
-  *(confirmed)*.
+  *(confirmed)*. Its Diamonds fired their Ultritium Bursts with no
+  target, a moment before they picked one, and Reluva had spent the
+  energy and placed no ball. Holding the trigger till they have a
+  target ([combat](combat.md)), the Diamonds wear down the group by
+  (3200, 3400): Reluva loses a battleship, two cruisers and a destroyer
+  between 638.5 and 709.0, the program between 750.5 and 805.1, and
+  the player's warships at 1120.6 are the program's at 1078.2 (one
+  `fbattle`, two `fcruise1`, two `fdestroy`), with 16 turrets against
+  12 *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early

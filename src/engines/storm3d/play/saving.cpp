@@ -25,9 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 19;
-// The oldest still read: 19, the first with the ships' paces.
-constexpr uint32_t kOldest = 19;
+constexpr uint32_t kVersion = 20;
+// The oldest still read: 20, the first with the held triggers.
+constexpr uint32_t kOldest = 20;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -278,6 +278,7 @@ struct Saver {
             io(a, v._computers), io(a, v._mapObjects);
         io(a, v._nextVoice), io(a, v._jukebox), io(a, v._lastTrack), io(a, v._trackRoll);
         io(a, v._moonsLeft), io(a, v._saidAt), io(a, v._launching), io(a, v._specialOrders), io(a, v._belts);
+        io(a, v._triggered);
         // The explosions for their shockwaves, which do damage.
         io(a, v._explosions);
         io(a, v._paces), io(a, v._going);

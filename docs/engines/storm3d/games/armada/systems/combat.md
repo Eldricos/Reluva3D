@@ -345,7 +345,13 @@ From the definitions:
   for its `lifeTimer` (5); the ball fires its own weapon, `guballbm`,
   an area cannon, every `shotDelay` (1) at up to `maxTargets` (5) of the
   others' units within its `range` (300), each a phaser of 200 give or
-  take 20 (0x4e2910, 0x450ec0) *(from the code)*.
+  take 20 (0x4e2910, 0x450ec0) *(from the code)*. Its definition gives
+  no `needTarget`, so the computer fires it with no target, and that
+  only triggers the weapon (0x4286ad, 0x460930, 0x5002f0)
+  *(from the code)*. Reluva holds such a trigger, energy unspent, till
+  the ship has a target in the beam's reach, then fires at it
+  *(inferred: A Line in the Sand's Diamonds fire a moment before they
+  pick a target, and wear down the player's ships as the program's do)*.
 - **Sensors out** (hit to nothing, knocked out, jammed by the
   positronic jammer for its `specialValue`, or derelict) only bring the
   unit's sight to its `damagedScan`; its weapons' reach and aim stay
