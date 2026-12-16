@@ -763,7 +763,7 @@ fields, and there was no saved game of the program's to check one on.
   between 638.5 and 709.0, the program between 750.5 and 805.1, and
   the player's warships at 1120.6 are the program's at 1078.2 (one
   `fbattle`, two `fcruise1`, two `fdestroy`), with 16 turrets against
-  12 *(confirmed)*.
+  12. The other 18 missions' saves don't change with it *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
