@@ -28,8 +28,35 @@ struct SceneStill {
     std::vector<ScenePiece> pieces; // in the order they're drawn: by depth, then as the scene lists them
 };
 
+/**
+ * One thing a scene puts over its background: a picture that stays put,
+ * or an animation playing a part from a point.
+ */
+struct SceneActor {
+    int animation = -1;  // the animation's entry, or -1 for a picture
+    uint16_t mark = 0;   // the part it starts at: 0 for its first frame
+    ResourceRef picture; // for a picture
+    int x = 0;           // a picture's top left corner, or the point an animation's layers are from
+    int y = 0;
+    uint16_t depth = 0;
+    bool character = false; // a character, standing; else a picture, or what can be clicked
+    std::string from;       // the entry that puts it there
+};
+
+/** What a scene's records put on the screen, before anything moves. */
+struct SceneLayout {
+    ResourceRef background;
+    std::vector<SceneActor> actors; // in the order the scene lists them
+};
+
 /** The part of a character's animation that has them standing still. */
 constexpr uint16_t kStandingMark = 2;
+/**
+ * The parts a character plays now and then while standing: each ends on
+ * its own, where the parts after them loop *(inferred)*.
+ */
+constexpr uint16_t kFirstIdleMark = 3;
+constexpr uint16_t kLastIdleMark = 5;
 
 /**
  * The layers an animation shows at the first frame of the part starting
@@ -41,14 +68,17 @@ constexpr uint16_t kStandingMark = 2;
 Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vector<ScenePiece> &out);
 
 /**
- * Reads a scene still from the scripts: entry `index` is a
+ * Reads what a scene puts on the screen from the scripts: entry `index` is a
  * `CommonInteractionScene`, or a scene that names one first, as a
  * `GenericScene` and the camp's `GameCenterScene` do. Its background (kind 0), its
  * pictures that come and go (kind 10), what can be clicked at its first
- * part (kind 8), and the characters standing (kind 3) are drawn, all of
- * them, whether or not the game would show them at that moment
+ * part (kind 8), and the characters standing (kind 3), all of them,
+ * whether or not the game would show them at that moment
  * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Drawing a scene).
  */
+Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out);
+
+/** A scene's layout drawn as a still, each animation at the first frame of its part that shows anything. */
 Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out);
 
 } // namespace reluva::scoobydoo

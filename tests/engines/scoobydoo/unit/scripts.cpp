@@ -2,14 +2,15 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Scooby-Doo's unit tests: the script file's table of classes and
-// entries, its references and its animations, and a scene drawn from
-// them, on files built here.
+// entries, its references and its animations, and a scene drawn and
+// played from them, on files built here.
 //
 //   reluva-tests scoobydoo.unit.scripts
 
 #include "common/stream.h"
 #include "engines/scoobydoo/formats/scenes.h"
 #include "engines/scoobydoo/formats/scripts.h"
+#include "engines/scoobydoo/game/scene_player.h"
 
 #include "tests/support/test.h"
 
@@ -311,6 +312,25 @@ void testScene(const stdfs::path &tmp) {
         CHECK(still.pieces[2].depth == 301 && still.pieces[2].from == "daphneAAvatar");
     }
     CHECK(!readSceneStill(file, 2, still) && still.pieces.size() == 3);
+
+    SceneLayout layout;
+    CHECK(!readSceneLayout(file, 0, layout) && layout.actors.size() == 3);
+    if (layout.actors.size() == 3) {
+        CHECK(layout.actors[0].character && layout.actors[0].animation == 1);
+        CHECK(layout.actors[0].mark == kStandingMark && layout.actors[0].x == 423);
+        CHECK(!layout.actors[1].character && layout.actors[1].animation == 6 && layout.actors[1].mark == 0);
+        CHECK(layout.actors[2].animation < 0 && layout.actors[2].picture.index == 1504);
+    }
+    // Daphne's standing part ends, and she stands again; she has no
+    // idle parts to play.
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    for (int step = 0; step < 100; ++step)
+        scene.advance(100);
+    const std::vector<ScenePiece> playing = scene.pieces();
+    CHECK(playing.size() == 3 && scene.background().index == 42);
+    if (playing.size() == 3)
+        CHECK(playing[2].picture.index == 229 && playing[2].x == 423 && playing[2].depth == 301);
     CHECK(readSceneStill(file, 3, still)); // not a scene
 
     ScriptAnimation anim;

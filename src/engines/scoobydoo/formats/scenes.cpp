@@ -45,24 +45,6 @@ Error records(const ScriptFile &scripts, size_t index, const char *className, st
     return {};
 }
 
-Error animationPieces(const ScriptFile &scripts, int index, uint16_t mark, int x, int y, uint16_t depth,
-                      const std::string &from, std::vector<ScenePiece> &out) {
-    ScriptAnimation animation;
-    if (Error e = scripts.readAnimation(size_t(index), animation))
-        return e;
-    std::vector<ScenePiece> layers;
-    if (Error e = animationStill(animation, mark, layers))
-        return e;
-    for (ScenePiece &p : layers) {
-        p.x += x;
-        p.y += y;
-        p.depth = depth;
-        p.from = from;
-        out.push_back(p);
-    }
-    return {};
-}
-
 // A character's animation, or -1 if they have none.
 Error characterAnimation(const ScriptFile &scripts, int avatar, int &animation) {
     std::vector<uint8_t> bytes;
@@ -115,7 +97,7 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
     return {};
 }
 
-Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out) {
+Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out) {
     out = {};
     // A GenericScene, or the camp's GameCenterScene, names its
     // CommonInteractionScene first.
@@ -154,23 +136,27 @@ Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out) {
             // Its number, picture, depth, point, a second picture and a cursor.
             if (Error e = records(scripts, size_t(list), "PictureObject", bytes, size))
                 return e;
-            for (size_t r = 0; r + size <= bytes.size(); r += size)
-                out.pieces.push_back({{le16(bytes, r + 4), le16(bytes, r + 6)},
-                                      int16_t(le16(bytes, r + 10)),
-                                      int16_t(le16(bytes, r + 12)),
-                                      le16(bytes, r + 8),
-                                      listName + " " + std::to_string(le32(bytes, r))});
+            for (size_t r = 0; r + size <= bytes.size(); r += size) {
+                SceneActor a;
+                a.picture = {le16(bytes, r + 4), le16(bytes, r + 6)};
+                a.x = int16_t(le16(bytes, r + 10));
+                a.y = int16_t(le16(bytes, r + 12));
+                a.depth = le16(bytes, r + 8);
+                a.from = listName + " " + std::to_string(le32(bytes, r));
+                out.actors.push_back(a);
+            }
         } else if (kind == kClickables) {
             // Its number, its depth, a number not known, and its animation.
             if (Error e = records(scripts, size_t(list), "Clickable", bytes, size))
                 return e;
             for (size_t r = 0; r + size <= bytes.size(); r += size) {
-                const int animation = scripts.entryNamed(le32(bytes, r + 8));
-                if (animation < 0)
+                SceneActor a;
+                a.animation = scripts.entryNamed(le32(bytes, r + 8));
+                if (a.animation < 0)
                     continue;
-                if (Error e = animationPieces(scripts, animation, 0, 0, 0, le16(bytes, r + 4),
-                                              scripts.entries()[size_t(animation)].name, out.pieces))
-                    return e;
+                a.depth = le16(bytes, r + 4);
+                a.from = scripts.entries()[size_t(a.animation)].name;
+                out.actors.push_back(a);
             }
         } else {
             // The character, their point and depth, and their dialog.
@@ -180,20 +166,46 @@ Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out) {
                 const int avatar = scripts.entryNamed(le32(bytes, r));
                 if (avatar < 0)
                     continue;
-                int animation = -1;
-                if (Error e = characterAnimation(scripts, avatar, animation))
+                SceneActor a;
+                if (Error e = characterAnimation(scripts, avatar, a.animation))
                     return e;
-                if (animation < 0)
+                if (a.animation < 0)
                     continue;
-                if (Error e = animationPieces(scripts, animation, kStandingMark, int16_t(le16(bytes, r + 4)),
-                                              int16_t(le16(bytes, r + 6)), le16(bytes, r + 8),
-                                              scripts.entries()[size_t(avatar)].name, out.pieces))
-                    return e;
+                a.mark = kStandingMark;
+                a.character = true;
+                a.x = int16_t(le16(bytes, r + 4));
+                a.y = int16_t(le16(bytes, r + 6));
+                a.depth = le16(bytes, r + 8);
+                a.from = scripts.entries()[size_t(avatar)].name;
+                out.actors.push_back(a);
             }
         }
     }
     if (!hasBackground)
         return Error::fail(scripts.entries()[index].name + " names no background");
+    return {};
+}
+
+Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out) {
+    out = {};
+    SceneLayout layout;
+    if (Error e = readSceneLayout(scripts, index, layout))
+        return e;
+    out.background = layout.background;
+    for (const SceneActor &a : layout.actors) {
+        if (a.animation < 0) {
+            out.pieces.push_back({a.picture, a.x, a.y, a.depth, a.from});
+            continue;
+        }
+        ScriptAnimation animation;
+        if (Error e = scripts.readAnimation(size_t(a.animation), animation))
+            return e;
+        std::vector<ScenePiece> layers;
+        if (Error e = animationStill(animation, a.mark, layers))
+            return e;
+        for (ScenePiece &p : layers)
+            out.pieces.push_back({p.picture, p.x + a.x, p.y + a.y, a.depth, a.from});
+    }
     std::stable_sort(out.pieces.begin(), out.pieces.end(),
                      [](const ScenePiece &a, const ScenePiece &b) { return a.depth < b.depth; });
     return {};

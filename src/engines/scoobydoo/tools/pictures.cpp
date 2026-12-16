@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's Scooby-Doo commands for the pictures, and for drawing a
-// scene from the scripts (docs/engines/scoobydoo/games/jinx/formats/mmfw.md,
+// reluva-tool's Scooby-Doo commands for the pictures, and for drawing and
+// playing a scene from the scripts (docs/engines/scoobydoo/games/jinx/formats/mmfw.md,
 // systems/scripts.md).
 
 #include "common/fs.h"
@@ -12,10 +12,13 @@
 #include "engines/scoobydoo/formats/pictures.h"
 #include "engines/scoobydoo/formats/scenes.h"
 #include "engines/scoobydoo/formats/scripts.h"
+#include "engines/scoobydoo/game/scene_player.h"
 #include "image/image.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <map>
 #include <string>
 
 namespace {
@@ -84,6 +87,68 @@ int cmdPictureCheck(int argc, char **argv) {
     return bad ? 1 : 0;
 }
 
+// The scripts and both pictures files of a game folder, and the pictures
+// read so far.
+struct Game {
+    ScriptFile scripts;
+    PictureFile hd;
+    PictureFile cd;
+    std::map<std::pair<uint16_t, uint16_t>, image::Image> cache;
+
+    bool open(const char *folderName) {
+        const std::filesystem::path folder = folderName;
+        const auto scriptsPath = fs::findFile(folder, "Mummy.mms");
+        const auto hdPath = fs::findFile(folder, "HD.MMP");
+        const auto cdPath = fs::findFile(folder, std::string(kCdFolder) + "Mummy.MMP");
+        if (!scriptsPath || !hdPath || !cdPath) {
+            std::fprintf(stderr, "%s needs Mummy.mms, HD.MMP and %sMummy.MMP\n", folderName, kCdFolder);
+            return false;
+        }
+        return !fails(scripts.open(*scriptsPath)) && !fails(hd.open(*hdPath)) && !fails(cd.open(*cdPath));
+    }
+
+    // A scene's entry, by name or number.
+    size_t scene(const char *name) const {
+        const int byName = scripts.find(name);
+        return byName >= 0 ? size_t(byName) : size_t(std::strtoul(name, nullptr, 10));
+    }
+
+    const image::Image *picture(const ResourceRef &ref) {
+        const auto key = std::make_pair(ref.file, ref.index);
+        if (auto it = cache.find(key); it != cache.end())
+            return &it->second;
+        const PictureFile *file = ref.file == hd.fileNumber() ? &hd : ref.file == cd.fileNumber() ? &cd : nullptr;
+        image::Image img;
+        if (!file) {
+            std::fprintf(stderr, "No pictures file %u\n", ref.file);
+            return nullptr;
+        }
+        if (fails(file->read(ref.index, img)))
+            return nullptr;
+        return &(cache[key] = std::move(img));
+    }
+
+    // The background with the pieces over it, in their order.
+    bool draw(const ResourceRef &background, const std::vector<ScenePiece> &pieces, image::Image &out) {
+        const image::Image *back = picture(background);
+        if (!back)
+            return false;
+        Surface screen;
+        screen.create(back->w, back->h, PixelFormat::kRGBA32);
+        image::blit(screen, *back, 0, 0);
+        for (const ScenePiece &p : pieces) {
+            const image::Image *img = picture(p.picture);
+            if (!img)
+                return false;
+            image::blit(screen, *img, p.x, p.y);
+        }
+        out.w = screen.w;
+        out.h = screen.h;
+        out.rgba = std::move(screen.pixels);
+        return true;
+    }
+};
+
 // A scene, named or numbered, drawn from the scripts as it stands before
 // anything moves, with what it drew.
 int cmdScene(int argc, char **argv) {
@@ -91,62 +156,74 @@ int cmdScene(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo mms-scene <game folder> <scene> <file.png>\n");
         return 2;
     }
-    const std::filesystem::path folder = argv[2];
-    const auto scriptsPath = fs::findFile(folder, "Mummy.mms");
-    const auto hdPath = fs::findFile(folder, "HD.MMP");
-    const auto cdPath = fs::findFile(folder, std::string(kCdFolder) + "Mummy.MMP");
-    if (!scriptsPath || !hdPath || !cdPath) {
-        std::fprintf(stderr, "%s needs Mummy.mms, HD.MMP and %sMummy.MMP\n", argv[2], kCdFolder);
+    Game game;
+    if (!game.open(argv[2]))
         return 1;
-    }
-    ScriptFile scripts;
-    PictureFile hd;
-    PictureFile cd;
-    if (fails(scripts.open(*scriptsPath)) || fails(hd.open(*hdPath)) || fails(cd.open(*cdPath)))
-        return 1;
-    const int byName = scripts.find(argv[3]);
-    const size_t index = byName >= 0 ? size_t(byName) : size_t(std::strtoul(argv[3], nullptr, 10));
+    const size_t index = game.scene(argv[3]);
     SceneStill still;
-    if (fails(readSceneStill(scripts, index, still)))
+    if (fails(readSceneStill(game.scripts, index, still)))
         return 1;
-
-    const auto picture = [&](const ResourceRef &ref, image::Image &out) {
-        const PictureFile *file = ref.file == hd.fileNumber() ? &hd : ref.file == cd.fileNumber() ? &cd : nullptr;
-        if (!file)
-            return Error::fail("No pictures file " + std::to_string(ref.file));
-        return file->read(ref.index, out);
-    };
-    image::Image background;
-    if (fails(picture(still.background, background)))
-        return 1;
-    Surface screen;
-    screen.create(background.w, background.h, PixelFormat::kRGBA32);
-    image::blit(screen, background, 0, 0);
-    std::printf("%s: background %u in file %u\n", scripts.entries()[index].name.c_str(), still.background.index,
+    std::printf("%s: background %u in file %u\n", game.scripts.entries()[index].name.c_str(), still.background.index,
                 still.background.file);
-    for (const ScenePiece &p : still.pieces) {
-        image::Image img;
-        if (fails(picture(p.picture, img)))
-            return 1;
-        image::blit(screen, img, p.x, p.y);
+    for (const ScenePiece &p : still.pieces)
         std::printf("  depth %u at %d,%d: picture %u in file %u (%s)\n", p.depth, p.x, p.y, p.picture.index,
                     p.picture.file, p.from.c_str());
-    }
     image::Image out;
-    out.w = screen.w;
-    out.h = screen.h;
-    out.rgba = screen.pixels;
+    if (!game.draw(still.background, still.pieces, out))
+        return 1;
     return savePng(out, argv[4]) ? 0 : 1;
 }
 
-const Commands
-    kCommands("scoobydoo",
-              {
-                  {"mmp-picture", "<file> <entry> <file.png>",
-                   "a picture from a pictures file, named or numbered, as a PNG", cmdPicture},
-                  {"mmp-check", "<file>...", "whether every picture in the files can be drawn", cmdPictureCheck},
-                  {"mms-scene", "<game folder> <scene> <file.png>",
-                   "a scene, named or numbered, drawn from the scripts as it stands before anything moves", cmdScene},
-              });
+// A scene played for a time, as frames: frame0000.png on, one for each
+// step at the rate asked.
+int cmdScenePlay(int argc, char **argv) {
+    if (argc < 5) {
+        std::fprintf(stderr, "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
+                             "[seconds] [frames a second]\n");
+        return 2;
+    }
+    Game game;
+    if (!game.open(argv[2]))
+        return 1;
+    const double seconds = argc > 5 ? std::strtod(argv[5], nullptr) : 5.0;
+    const double rate = argc > 6 ? std::strtod(argv[6], nullptr) : 12.0;
+    if (seconds <= 0 || rate <= 0) {
+        std::fprintf(stderr, "the time and the rate must be more than 0\n");
+        return 2;
+    }
+    ScenePlayer scene;
+    if (fails(scene.open(game.scripts, game.scene(argv[3]))))
+        return 1;
+    std::error_code ec;
+    std::filesystem::create_directories(argv[4], ec);
+    const int frames = int(seconds * rate);
+    uint32_t played = 0; // in milliseconds
+    for (int f = 0; f < frames; ++f) {
+        const auto due = uint32_t(f * 1000.0 / rate);
+        scene.advance(due - played);
+        played = due;
+        image::Image out;
+        if (!game.draw(scene.background(), scene.pieces(), out))
+            return 1;
+        char name[32];
+        std::snprintf(name, sizeof name, "frame%04d.png", f);
+        if (!savePng(out, (std::filesystem::path(argv[4]) / name).string().c_str()))
+            return 1;
+    }
+    std::printf("%d frames in %s\n", frames, argv[4]);
+    return 0;
+}
+
+const Commands kCommands(
+    "scoobydoo",
+    {
+        {"mmp-picture", "<file> <entry> <file.png>", "a picture from a pictures file, named or numbered, as a PNG",
+         cmdPicture},
+        {"mmp-check", "<file>...", "whether every picture in the files can be drawn", cmdPictureCheck},
+        {"mms-scene", "<game folder> <scene> <file.png>",
+         "a scene, named or numbered, drawn from the scripts as it stands before anything moves", cmdScene},
+        {"mms-scene-play", "<game folder> <scene> <folder> [seconds] [frames a second]",
+         "a scene, named or numbered, played for a time (5 s at 12 a second unless asked) as PNG frames", cmdScenePlay},
+    });
 
 } // namespace

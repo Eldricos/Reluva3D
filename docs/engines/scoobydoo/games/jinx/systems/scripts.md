@@ -103,7 +103,7 @@ A `Sequence` is a list of steps, an operation and its numbers:
 |---|---|
 | 0, 1, 33 | Who speaks, the line they say, and waiting for it to end |
 | 2, 3 | A person, and what they do |
-| 4 | A wait, the number in milliseconds *(guessed)* |
+| 4 | Two numbers, such as `4 2 3000` and `4 17 1000`: not known, the second perhaps a time in milliseconds *(guessed)* |
 | 7, 8 | An item given, or taken away |
 | 9 | Going to a place |
 | 14 | A picture object shown, or hidden if it is shown |
@@ -134,7 +134,8 @@ over:
 | 7 | A picture, and its file | The picture the layer before it shows now; without it, a layer keeps its picture and moves |
 | 8 | Two numbers | Before a sound, mostly `1 1` |
 | 9 | A sound, and its file | A sound played at the frame |
-| 10, 11 | A number | Not known: 10 is 0 to 5, 11 is 1 to 8 in most, and 178, 179, 180 and 228 in the prize machine's lights and coin and the toolbar's main menu |
+| 10 | A number | Not known: 0 to 5. The gang's idle parts have it near their end |
+| 11 | A mark | The frame after this one is the frame with that mark, not the next: a loop, or a jump *(inferred)*. Mostly 1 to 8, and 178, 179, 180 and 228 in the prize machine's lights and coin and the toolbar's main menu |
 
 Pictures and sounds are named as in the rest of the script, by their
 number and the file's: `DSclickTent`'s first picture is 67 in
@@ -146,6 +147,13 @@ fireworks the gang set off by clicking it, one each time *(inferred)*.
 Among the prize machine's animations are prizes named
 `RGprizeScarab` and `RGprizeSSnacks`; the coins played there won the
 scarab's other half ([the prize machine](#the-prize-machine-and-the-bottle-game)).
+
+Kind 11 is read as a jump because all 196 of them name a mark in their
+own animation, 78 of them the part they are in, and because the game
+plays Scooby's standing part so: its frames show pictures 813 to 825,
+and frame 21, at 824, has `11 2`. Thirty seconds of the dig site
+captured from the game, ten frames a second, showed 813 to 824 over and
+over, once a second, and never 825 *(confirmed)*.
 
 ### Drawing a scene
 
@@ -178,6 +186,42 @@ is drawn, though a logic statement may hide it, as the Sphinx's open
 door is drawn before it opens. The boat trip names no background, and
 the puzzles' scenes, such as `RugBoothGameScene`, name no
 `CommonInteractionScene`, so neither is drawn this way.
+
+### Playing a scene
+
+A scene plays as its still is drawn, each animation from its part, a
+frame at a time for the frame's time:
+
+- **A part** runs from the frame with its mark, or the first frame for
+  mark 0, and ends at the next part's first frame, or the last frame.
+  Its layers stay as its last frame left them, often emptied.
+- **A jump** (kind 11) goes to the frame with its mark when the frame
+  with it has had its time.
+- **A frame that waits** (65535) stays until the game moves it on. Fred,
+  Daphne, Velma and Shaggy stand on one in their standing part.
+  Scooby's standing part loops instead.
+- **What can be clicked** plays its first part, the part at frame 0, and
+  stays at its end: the tent holds still *(inferred)*.
+- **The characters stand**, and stand again when a part they play ends.
+
+Every animation of the gang has the same parts 1 to 8:
+
+| Mark | What it is |
+|---|---|
+| 1 | Their lips alone |
+| 2 | Standing |
+| 3, 4, 5 | Fidgets that end on their own, and have kind 10 near the end *(inferred)* |
+| 6, 7, 8 | Short loops, each going back to its own mark: perhaps talking or waiting *(guessed)* |
+
+Now and then one of the gang fidgets while the rest stand: in the thirty
+seconds captured at the dig site, Fred played parts 3 and 4 (matched by
+their pictures), and Scooby and Daphne one each, about five seconds
+apart, one at a time; Velma and Shaggy didn't *(confirmed)*. Which of them,
+which part and when are the game's own choices, and not known: Reluva
+picks one of the gang standing, at random, every five seconds, to play
+part 3, 4 or 5 *(guessed)*. Every `Avatar` of the gang has the same
+records 2 to 5 (`2 2`, `3 8`, `4 80`, `5 1`), which may say how
+*(guessed)*.
 
 ### Items, flags and variables
 
@@ -282,8 +326,14 @@ theDigSiteScene: background 42 in file 0
   depth 501 at 362,200: picture 479 in file 10000 (fredAAvatar)
 ```
 
-No logic statement or sequence is run from the scripts yet, and no
-animation plays.
+`src/engines/scoobydoo/game/animation_player.cpp` (`AnimationPlayer`)
+plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
+scene, as [above](#playing-a-scene).
+`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second]`
+draws it as PNG frames, five seconds at twelve a second unless asked.
+
+No logic statement or sequence is run from the scripts yet: a scene
+plays as it stands before anyone acts in it.
 
 ## Sources and checks
 
@@ -295,6 +345,11 @@ animation plays.
 - **The scenes' stills:** the dig site drawn by `mms-scene` and the
   game's own frame there, from a save, compared by eye; the camp, the
   market, the pizzeria and the Sphinx's rear drawn and looked at.
+- **The scenes played:** thirty seconds of the dig site captured from
+  the game ten frames a second, from a save, each frame's Scooby and
+  Fred matched against their animations' pictures at their points, and
+  the same thirty seconds played by `mms-scene-play` matched the same
+  way.
 - **How it was checked:** each meaning above was used to play: the exits'
   rectangles were clicked, the pictures' points found the charcoal and
   the napkin, the boat puzzle's weights solved it, and the rug tent's
@@ -302,7 +357,9 @@ animation plays.
 
 ## Open questions
 
-- The animations' third record, and their kinds 8, 10 and 11.
+- The animations' third record, and their kinds 8 and 10.
+- How the game picks who fidgets, with which part, and when; what the
+  gang's parts 6 to 8 are; and what moves a frame that waits on.
 - A picture object's second picture, and a clickable's third number.
 - The rest of most classes' fields.
 - The steps and kinds not listed, such as step 15 and 16 and kind 13.

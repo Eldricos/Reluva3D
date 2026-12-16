@@ -51,6 +51,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool scoobydoo mms-classes <file>` | The script file's classes, their record sizes, and how many entries each has |
 | `reluva-tool scoobydoo mms-animation <file> <entry>...` | The script file's animations as frames: layers, pictures, sounds and events |
 | `reluva-tool scoobydoo mms-scene <game folder> <scene> <file.png>` | A scene's still, drawn from the scripts and the pictures, and what it drew |
+| `reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second]` | A scene played for a time from the scripts, as PNG frames |
 | `reluva-tool scoobydoo mmp-picture <file> <entry> <file.png>` | One picture from `HD.MMP` or `Mummy.MMP`, unpacked and drawn |
 | `reluva-tool scoobydoo mmp-check <file>...` | Every picture in the files drawn, and any that couldn't be |
 | `reluva-tool scoobydoo mms-dump <file> [entry...]` | The script file's entries, by name or number, and their records, with references written as the entries they name |

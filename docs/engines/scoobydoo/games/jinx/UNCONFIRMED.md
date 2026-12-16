@@ -15,6 +15,11 @@ None yet.
 
 ## Inferred
 
+- **An animation's kind 11 is a jump to the frame with its mark.** It
+  played Scooby's standing loop as the game does, but other jumps, such
+  as the prize machine's, weren't compared. Settled by the code that
+  plays an animation
+  ([systems/scripts.md](systems/scripts.md#animations)).
 - **The mystery is chosen at random when a game starts.** The save's
   fields set when the difficulty is picked differed between two new
   games for the same name. Settled by finding the call that picks them
@@ -36,6 +41,12 @@ None yet.
 
 ## Guessed
 
+- **One of the gang standing fidgets every five seconds, picked at
+  random, with part 3, 4 or 5.** The game was seen to fidget one of
+  them at a time, about five seconds apart, but who, which part and
+  when are its own. Settled by the code that starts a fidget, or by
+  longer captures of the gang standing
+  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
 - **The culprit is picked with the clues,** and kept in variable 8: each
   suspect has more clues than a game gives. Settled with the mystery's
   choice above

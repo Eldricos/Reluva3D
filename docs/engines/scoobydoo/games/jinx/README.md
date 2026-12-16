@@ -49,8 +49,9 @@ half, the bottle game the fifth clue, and inside the Sphinx the whole
 scarab opens the hidden chamber; Starry Skies, named at the finale, is
 unmasked, and the credits end the game. The game's scripts have been
 read far enough to find what each place needs, and its pictures to draw
-any place from them as it stands before anything moves
-([systems/scripts.md](systems/scripts.md#drawing-a-scene)). The plan is in
+any place from them and play it as it is before anyone acts in it,
+the gang standing and fidgeting
+([systems/scripts.md](systems/scripts.md#playing-a-scene)). The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it

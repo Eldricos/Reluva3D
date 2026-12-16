@@ -51,8 +51,9 @@ struct AnimationLayerChange {
 /**
  * Something an animation does at a frame besides drawing: kind 9 is a
  * sound, `value` its number and `extra` its file; 8 comes before sounds
- * with two numbers of its own; 10 and 11 hold a number whose meaning
- * isn't known yet.
+ * with two numbers of its own; 11 goes on to the frame with `value`'s
+ * mark, not the next *(inferred)*; 10 holds a number whose meaning isn't
+ * known yet.
  */
 struct AnimationEvent {
     uint16_t kind = 0;

@@ -22,9 +22,9 @@ Each phase ends with something that runs, is tested and is committed.
    with no CD ([systems/game-files.md](systems/game-files.md)).
 3. **Readers and the data viewer** (in progress: the resource files'
    header and tables, the pictures unpacked and drawn, the scripts'
-   classes, entries and animations, and a scene's still drawn from them,
-   [formats/mmfw.md](formats/mmfw.md),
-   [systems/scripts.md](systems/scripts.md#drawing-a-scene)): one reader for the MMFW resource
+   classes, entries and animations, and a scene drawn and played from
+   them, [formats/mmfw.md](formats/mmfw.md),
+   [systems/scripts.md](systems/scripts.md#playing-a-scene)): one reader for the MMFW resource
    file, shared by its four kinds (the header, the offsets, the names,
    the checksum), then what each kind holds. For pictures, the palette
    and the compressed pixels. For sounds, raw and compressed samples. For
