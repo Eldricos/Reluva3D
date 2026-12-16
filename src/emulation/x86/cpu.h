@@ -299,8 +299,14 @@ public:
     // be made; off, its loop calls each instruction's handler. Both run the
     // same handlers, so they agree to the instruction.
     bool jitOn = true;
-    /** Stops a run with an error after this many more instructions (0: never). */
-    void setInstructionLimit(uint64_t limit) { _limit = limit; }
+    /**
+     * Stops a run with an error after this many more instructions (0:
+     * never), counted from now if a run is under way, else from its start.
+     */
+    void setInstructionLimit(uint64_t limit) {
+        _limit = limit;
+        _limitAt = _executed + limit;
+    }
     // Reads in the first page give 0 rather than faulting, as Windows 95
     // and 98 let programs read low memory (writes still fault).
     bool readableFirstPage = false;
