@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/content_code.h"
+#include "common/content_folder_layer.h"
+#include "common/content_script.h"
+#include "common/content_session.h"
+#include "common/types.h"
+
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace reluva {
+
+/**
+ * Mod profiles for a game whose own program reads its files (P7.4): its
+ * mods' folders read as plain folders over its release's, as a hosted
+ * program's drives show them (x86::Win32Process::Drive::layers). The
+ * release is one or more folders, the first's files over the next's: an
+ * install over its CD's copy. An empty folder among them stands for none.
+ */
+using ContentRelease = std::vector<std::filesystem::path>;
+
+/**
+ * Whether a folder has a file by its normalized name, as the game finds
+ * it, beyond a file of that name: a member of an archive in it, say.
+ */
+using ContentFolderSupplies = std::function<bool(const std::filesystem::path &folder, std::string_view name)>;
+
+/**
+ * The folders `session`'s mods are read as, over `release`, lowest
+ * first, each with the names the profile's per-resource choices leave out
+ * of it (applyResourceChoices; the release's file is any of its folders').
+ * Only a community mod's folder or a compatibility patch can be one: the
+ * games have no mods of their own and no official layers; anything else
+ * fails, naming `game`.
+ * @param supplies What else a folder has, beyond its files; may be null.
+ * @param unmet Where the choices not applied are told, if given.
+ */
+Error contentFolderLayers(const ContentSession &session, const ContentRelease &release, const std::string &game,
+                          const ContentFolderSupplies &supplies, std::vector<ContentFolderLayer> &out,
+                          std::vector<std::string> *unmet = nullptr);
+
+/**
+ * The patches to the game's programs (`<program>.rpatch` at a mod's top,
+ * P6.7) in `session`'s mods, over the programs at the top of the
+ * release's folders, the first's over the next's, reviewed for the
+ * player (reviewContentPatches). A host applies the ones agreed to as it
+ * loads each (x86::applyContentPatches).
+ * @param isProgram Which names, normalized, are the game's programs.
+ */
+Error reviewFolderPatches(const ContentSession &session, const ContentRelease &release,
+                          const std::function<bool(std::string_view)> &isProgram, ContentCodeReview &out);
+
+/**
+ * What a mod's script of the layer `top` reads (P6.8): `layers` up to
+ * it, highest first, then the release's folders, each by any case; a
+ * layer's hidden names, its manifest and staging names are never seen.
+ */
+ContentScriptFiles contentFolderScriptFiles(const ContentRelease &release,
+                                            const std::vector<ContentFolderLayer> &layers, size_t top);
+
+/** Where a game's mods' scripts run, and with what. */
+struct ContentFolderScripts {
+    ContentScriptLimits limits;
+    /** The engine's id, for the cache's keys (ContentCacheDescriptor). */
+    std::string engine;
+    /** The profile's save folder, where each script's data is kept (contentScriptDataPath). */
+    std::filesystem::path savePath;
+    /** Where the files the scripts write are kept (keepContentFiles). */
+    std::filesystem::path cache;
+};
+
+/**
+ * Run the scripts the player let `session`'s mods run, lowest mod first,
+ * each over the release and `layers` up to its own mod's, earlier
+ * scripts' files included (contentFolderScriptFiles). The files each
+ * writes go into a folder kept under `run.cache` and placed in `layers`
+ * just above its mod's, so the mods above still win. Fails with the
+ * first script that does, or whose check() stops the start, `layers`
+ * unchanged.
+ * @param log Where the scripts' printing goes, each line with its mod.
+ */
+Error runContentFolderScripts(const ContentSession &session, const ContentRelease &release,
+                              const ContentFolderScripts &run, std::vector<ContentFolderLayer> &layers,
+                              std::vector<std::string> &log);
+
+} // namespace reluva

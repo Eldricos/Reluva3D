@@ -5,9 +5,8 @@
 
 #include "engines/nfs/host/content_exchange.h"
 
-#include "common/content_patch.h"
 #include "common/pe.h"
-#include "common/sha256.h"
+#include "emulation/x86/content_patch.h"
 #include "emulation/x86/format.h"
 
 #include <algorithm>
@@ -480,34 +479,11 @@ Error GameHost::load() {
 }
 
 Error GameHost::applyPatches(const std::vector<uint8_t> &program) {
-    Sha256 hash;
-    hash.update(program.data(), program.size());
-    const std::string digest = hash.hexDigest();
     std::string name = _options.program;
     std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-    // Through write8, so the cached and translated code of those bytes is
-    // checked again before it next runs.
-    const ContentPatchMemory memory{[this](uint32_t address, size_t size, std::vector<uint8_t> &out) {
-                                        if (!_cpu->valid(address, uint32_t(size)))
-                                            return false;
-                                        out.resize(size);
-                                        for (size_t i = 0; i < size; ++i)
-                                            out[i] = _cpu->read8(address + uint32_t(i));
-                                        return true;
-                                    },
-                                    [this](uint32_t address, std::span<const uint8_t> bytes) {
-                                        for (size_t i = 0; i < bytes.size(); ++i)
-                                            _cpu->write8(address + uint32_t(i), bytes[i]);
-                                    }};
-    for (const ContentApprovedPatch &approved : _folders.patches) {
-        // Another of the game's programs (NFS II SE's other renderer's).
-        if (approved.program != name)
-            continue;
-        if (Error e = applyContentCodePatch(approved.patch, digest, memory))
-            return Error::fail(approved.mod + ", " + approved.name + ": " + e.message);
-        say("patched by " + approved.mod + ": " + approved.name);
-    }
-    return Error::success();
+    // Another of the game's programs is left alone (NFS II SE's other renderer's).
+    return x86::applyContentPatches(*_cpu, *_exe, name, program, _folders.patches,
+                                    [this](const std::string &line) { say(line.substr(0, line.size() - 1)); });
 }
 
 void GameHost::choosePositionalUpdates() {

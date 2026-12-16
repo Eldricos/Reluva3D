@@ -3,6 +3,7 @@
 
 #include "engines/nfs/folders.h"
 
+#include "common/content_folders.h"
 #include "common/content_generated.h"
 #include "common/content_names.h"
 #include "common/content_read.h"
@@ -35,17 +36,9 @@ void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::
 Error contentLayers(const ContentSession &session, const std::filesystem::path &install,
                     const std::filesystem::path &cd, std::vector<ContentFolderLayer> &out,
                     std::vector<std::string> *unmet) {
-    auto search = contentSearchLayers(session);
-    for (const ContentSearchLayer &layer : search)
-        if (!layer.mod ||
-            (layer.kind != ContentKind::kCommunityOverlay && layer.kind != ContentKind::kCompatibilityPatch))
-            return Error::fail("Need for Speed can't play " + layer.id + ": only mods that add or replace files");
-    // As the program finds it: whatever the case, and never a layer's own
-    // manifest, which a choice can't name. A member of an archive
-    // (generatedLayers) is the archive's, or in a folder named as it.
-    const auto has = [](const std::filesystem::path &folder, std::string_view name) {
-        if (fs::findFile(folder, name))
-            return true;
+    // A member of an archive (generatedLayers) is the archive's, or in a
+    // folder named as it.
+    const auto member = [](const std::filesystem::path &folder, std::string_view name) {
         const std::string key = normalizeArchiveName(name);
         const size_t end = key.rfind(".viv/");
         if (end == std::string::npos)
@@ -54,18 +47,7 @@ Error contentLayers(const ContentSession &session, const std::filesystem::path &
         VivArchive viv;
         return archive && !viv.open(*archive) && viv.has(key.substr(end + 5));
     };
-    auto notes = applyResourceChoices(session, search, [&](const ContentSearchLayer *layer, std::string_view name) {
-        if (layer)
-            return has(layer->folder, name);
-        return has(install, name) || (!cd.empty() && has(cd, name));
-    });
-    std::vector<ContentFolderLayer> layers;
-    for (ContentSearchLayer &layer : search)
-        layers.push_back({layer.folder, std::move(layer.hidden)});
-    out = std::move(layers);
-    if (unmet)
-        unmet->insert(unmet->end(), notes.begin(), notes.end());
-    return Error::success();
+    return contentFolderLayers(session, {install, cd}, "Need for Speed", member, out, unmet);
 }
 
 namespace {
@@ -298,90 +280,11 @@ Error generatedLayers(const stdfs::path &install, const stdfs::path &cd, const s
     return Error::success();
 }
 
-namespace {
-
-// Folders' files at their tops only, the first folder's over the next's:
-// where the programs and their patches are. Below, a mod's folder named as
-// an archive (generatedLayers) would collide with the install's file for a
-// whole stack.
-class TopFiles : public Archive {
-public:
-    explicit TopFiles(std::vector<std::unique_ptr<Archive>> inner) : _inner(std::move(inner)) {}
-    std::vector<std::string> list() const override {
-        std::vector<std::string> out;
-        std::set<std::string> seen;
-        for (const auto &inner : _inner)
-            for (std::string &name : inner->list())
-                if (top(name) && seen.insert(normalizeArchiveName(name)).second)
-                    out.push_back(std::move(name));
-        return out;
-    }
-    // The stack reads only names it was listed.
-    bool has(std::string_view name) const override { return owner(name) != nullptr; }
-    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
-        const Archive *inner = owner(name);
-        if (!inner)
-            return Error::fail("Not found: " + std::string(name));
-        return inner->read(name, out);
-    }
-    Error openReader(std::string_view name, ContentReadBudget budget,
-                     std::unique_ptr<ContentReader> &out) const override {
-        const Archive *inner = owner(name);
-        if (!inner)
-            return Error::fail("Not found: " + std::string(name));
-        return inner->openReader(name, budget, out);
-    }
-    std::string describe() const override { return _inner.front()->describe(); }
-
-private:
-    static bool top(std::string_view name) { return name.find_first_of("/\\") == std::string_view::npos; }
-    const Archive *owner(std::string_view name) const {
-        for (const auto &inner : _inner)
-            if (inner->has(name))
-                return inner.get();
-        return nullptr;
-    }
-    std::vector<std::unique_ptr<Archive>> _inner;
-};
-
-// An empty folder in `folders` stands for none.
-Error topFiles(const std::vector<stdfs::path> &folders, std::unique_ptr<Archive> &out) {
-    std::vector<std::unique_ptr<Archive>> inner;
-    for (const stdfs::path &folder : folders) {
-        if (folder.empty())
-            continue;
-        auto archive = std::make_unique<ModDirectoryArchive>();
-        if (Error e = archive->open(folder))
-            return e;
-        inner.push_back(std::move(archive));
-    }
-    out = std::make_unique<TopFiles>(std::move(inner));
-    return Error::success();
-}
-
-} // namespace
-
 Error reviewPatches(const ContentSession &session, const stdfs::path &install, const stdfs::path &cd,
                     ContentCodeReview &out) {
-    ContentStack stack;
-    std::unique_ptr<Archive> base;
-    // NFS II SE's 3dfx program is on its CD alone.
-    if (Error e = topFiles({install, cd}, base);
-        e || (e = stack.add({"base", ContentKind::kBase, std::move(base), {}})))
-        return e;
-    for (const ModInfo &mod : session.plan().mountedMods()) {
-        std::unique_ptr<Archive> files;
-        if (Error e = topFiles({mod.folder}, files);
-            e || (e = stack.add({"mod:" + mod.id, mod.kind, std::move(files), {}})))
-            return Error::fail(mod.id + ": " + e.message);
-    }
-    ContentCodeReview review;
-    // Which of the programs runs is chosen later.
-    const auto isProgram = [](std::string_view name) { return name.ends_with(".exe"); };
-    if (Error e = reviewContentPatches(session, std::move(stack), isProgram, review))
-        return e;
-    out = std::move(review);
-    return Error::success();
+    // Which of the programs runs is chosen later; NFS II SE's 3dfx one is on its CD alone.
+    return reviewFolderPatches(
+        session, {install, cd}, [](std::string_view name) { return name.ends_with(".exe"); }, out);
 }
 
 ContentScriptLimits scriptLimits() {
@@ -405,105 +308,10 @@ ContentScriptLimits scriptLimits() {
     return limits;
 }
 
-namespace {
-
-// The files a script of the layer `top` reads: the layers up to it, then
-// the install, then the CD.
-ContentScriptFiles scriptFiles(const stdfs::path &install, const stdfs::path &cd,
-                               const std::vector<ContentFolderLayer> &layers, size_t top) {
-    std::vector<ContentFolderLayer> view(layers.begin(), layers.begin() + static_cast<std::ptrdiff_t>(top + 1));
-    view.insert(view.begin(), ContentFolderLayer{install, {}});
-    if (!cd.empty())
-        view.insert(view.begin(), ContentFolderLayer{cd, {}});
-    auto read = [view](const std::string &name, uint64_t limit, std::optional<std::vector<uint8_t>> &out) {
-        for (auto layer = view.rbegin(); layer != view.rend(); ++layer) {
-            if (contentDeletionHides(layer->hidden, name))
-                continue;
-            const auto file = fs::findFile(layer->folder, name);
-            std::error_code ec;
-            if (!file || !stdfs::is_regular_file(stdfs::symlink_status(*file, ec)))
-                continue;
-            std::vector<uint8_t> bytes;
-            if (Error e = readContentFile(*file, limit, bytes))
-                return e;
-            out = std::move(bytes);
-            return Error::success();
-        }
-        out.reset();
-        return Error::success();
-    };
-    auto list = [view](const std::string &folder) {
-        std::vector<std::string> names;
-        for (const ContentFolderLayer &layer : view) {
-            const auto dir = folder.empty() ? std::optional<stdfs::path>(layer.folder)
-                                            : fs::findDirectory(layer.folder, folder.substr(0, folder.size() - 1));
-            if (!dir)
-                continue;
-            std::error_code ec;
-            for (auto it = stdfs::directory_iterator(*dir, ec); !ec && it != stdfs::directory_iterator();
-                 it.increment(ec)) {
-                const auto status = it->symlink_status(ec);
-                const bool isFolder = stdfs::is_directory(status);
-                if (!isFolder && !stdfs::is_regular_file(status))
-                    continue;
-                const auto spelled = it->path().filename().generic_u8string();
-                std::string name = normalizeArchiveName(std::string(spelled.begin(), spelled.end()));
-                if (isFolder)
-                    name += '/';
-                if (!isContentStageName(name) && !contentDeletionHides(layer.hidden, folder + name))
-                    names.push_back(std::move(name));
-            }
-        }
-        return names;
-    };
-    return {read, list};
-}
-
-} // namespace
-
 Error scriptLayers(const ContentSession &session, const stdfs::path &install, const stdfs::path &cd,
                    const stdfs::path &savePath, const stdfs::path &cache, std::vector<ContentFolderLayer> &layers,
                    std::vector<std::string> &log) {
-    const ContentScriptLimits limits = scriptLimits();
-    std::vector<ContentFolderLayer> next = layers;
-    std::vector<std::string> lines;
-    for (const ContentApprovedScript &script : session.approvedScripts()) {
-        const stdfs::path folder = session.folder(script.localId);
-        const auto layer = std::find_if(next.begin(), next.end(), [&](const ContentFolderLayer &l) {
-            return !folder.empty() && l.folder == folder;
-        });
-        if (layer == next.end())
-            return Error::fail(script.mod + "'s script: its mod isn't in the profile");
-        const size_t at = static_cast<size_t>(layer - next.begin());
-        const auto dataFile = contentScriptDataPath(savePath, script.localId);
-        ContentScriptRun run{script.level, limits, nullptr, {}};
-        if (Error e = loadContentScriptData(dataFile, 4 * limits.storedBytes + 64 * 1024, run.data))
-            return Error::fail(script.mod + "'s script: " + e.message);
-        const ContentScriptFiles files = scriptFiles(install, cd, next, at);
-        run.files = &files;
-        ContentScriptResult result;
-        if (Error e = runContentScript(*script.bytes, std::string(kContentScriptName), run, result))
-            return Error::fail(script.mod + "'s script: " + e.message);
-        for (const std::string &line : result.log)
-            lines.push_back(script.mod + ": " + line);
-        if (!result.problem.empty())
-            return Error::fail(script.mod + ": " + result.problem);
-        if (result.data != run.data)
-            if (Error e = saveContentScriptData(dataFile, result.data))
-                return Error::fail(script.mod + "'s script: " + e.message);
-        if (result.files.empty())
-            continue;
-        const ContentCacheDescriptor descriptor{"nfs", "as installed", "1", "script", "1", "files", script.digest, {}};
-        stdfs::path kept;
-        if (Error e = keepContentFiles(descriptor, result.files, cache, kept))
-            return Error::fail(script.mod + "'s script: " + e.message);
-        // What the player chose another mod's file for, the script's mod supplies none of.
-        ContentFolderLayer written{kept, next[at].hidden};
-        next.insert(next.begin() + static_cast<std::ptrdiff_t>(at + 1), std::move(written));
-    }
-    layers = std::move(next);
-    log.insert(log.end(), lines.begin(), lines.end());
-    return Error::success();
+    return runContentFolderScripts(session, {install, cd}, {scriptLimits(), "nfs", savePath, cache}, layers, log);
 }
 
 stdfs::path cdFolder(const GameTarget &target) {

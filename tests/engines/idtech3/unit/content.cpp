@@ -10,7 +10,7 @@
 #include "common/sha256.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
-#include "engines/idtech3/eliteforce/code_patch.h"
+#include "emulation/x86/content_patch.h"
 #include "engines/idtech3/eliteforce/sp_game_host.h"
 #include "engines/idtech3/eliteforce/sp_ui_host.h"
 #include "engines/idtech3/filesystem.h"
@@ -846,8 +846,8 @@ void testSinglePlayerPatches(const std::filesystem::path &tmp) {
         if (process.load(program, bytes, module) || !module || (module->base != 0x1000000) != moved)
             return false;
         said.clear();
-        Error e =
-            eliteforce::patchModule(cpu, *module, program, bytes, with, [&](const std::string &line) { said += line; });
+        Error e = x86::applyContentPatches(cpu, *module, program, bytes, with,
+                                           [&](const std::string &line) { said += line; });
         failure = e.message;
         return !e && !cpu.call(module->base + 0x1000, {}, result);
     };

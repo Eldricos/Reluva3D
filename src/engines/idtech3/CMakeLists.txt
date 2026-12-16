@@ -38,7 +38,6 @@ reluva_add_engine(idtech3
         client/sp_play_page.cpp
         client/start_page.cpp
         eliteforce/cgame_host.cpp
-        eliteforce/code_patch.cpp
         eliteforce/game_bots.cpp
         eliteforce/game_host.cpp
         eliteforce/game_info.cpp

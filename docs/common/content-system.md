@@ -2398,7 +2398,7 @@ where it is owned.
 | P7.1 | Audit: each Phase 6 feature (choices, safe mode, fingerprints, packages, rebuilt archives, code patches, scripts, captured mods) against Midtown Madness 2, Need for Speed III and Elite Force: where it applies and what it needs, or why it doesn't | done |
 | P7.2 | The features P7.1 finds missing, game by game, held to the obligations with the real games; in parts below | done |
 | P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | done |
-| P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | to do |
+| P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | done |
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter | to do |
 | P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter | to do |
 | P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter | to do |
@@ -2570,7 +2570,7 @@ P7.2c, Elite Force, in `src/engines/idtech3/`:
   own manifest in the folder it lays out from is the mod's, not replaced
   by one made for it (`common.unit.content_package`).
 - **Code patches** (`reviewSinglePlayerPatches`, `playedSinglePlayerDir`
-  in `filesystem.cpp`; `eliteforce/code_patch.*`): a mod patches single
+  in `filesystem.cpp`; `emulation/x86/content_patch.*` since P7.4): a mod patches single
   player's DLLs as NFS III's mods patch its program (P6.7):
   `efgamex86.dll.rpatch` or `efuix86.dll.rpatch` at the top of its
   folder, reviewed with its QVMs, against the DLL single player would
@@ -2708,6 +2708,59 @@ an install from it):
   CD and mods unchanged: 0 problems, the same record twice. With the
   host's D: left without the layers it found 3 problems, and with the
   patch review left without the CD 2.
+
+P7.4, the hosted games in general: what each engine that runs a
+game's own program on the x86 host (`x86::Win32Process`) gives a
+profile, and what of it NFS and Elite Force had made their own.
+
+| Engine | Its files on the host | Writes | Mods today |
+|---|---|---|---|
+| Need for Speed II SE, III | drives: C: the install, D: the CD, both with the layers | C:'s copied to the save folder | layers, rebuilt archives, patches, scripts |
+| Elite Force (single player's DLLs) | its own file system (`SearchSet`); the DLLs alone on the host | the game's own | paks and folders, patches to the DLLs |
+| Jedi Knight, Mysteries of the Sith | drives: C: the install, D: the CD in the drive | C:'s copied to the save folder | none: P7.5 |
+| Ultimate Yahtzee | drives: C: the game, D: the disc, `mapPath` over them | C:'s copied to the save folder | none: P7.8 |
+| LEGO Island, LEGO Alpha Team | a `mapPath` of their own: the install folder's path and the CD's drive are the game folder | the save folder, read back first | none: P7.8 |
+
+So the host has what a profile's files need: a drive's layers
+(`Drive::layers`), read over its files as a mod's folders, with the
+names a choice hides left out; and its contained writes (`Drive::writable`),
+a file copied to the save folder before it is changed and deletions
+recorded there, so the game's own folders stay as they are. An engine
+on drives gives its layers to them; LEGO Island's and Alpha Team's own
+`mapPath` sees neither, and wants drives first. What each game's files
+need beyond that (Jedi Knight's `.gob` archives rebuilt, say) is its
+own round's.
+
+What was NFS's or Elite Force's own, and is now shared:
+
+- **Code patches** (`x86::applyContentPatches`,
+  `emulation/x86/content_patch.*`): Elite Force's DLL patcher, now NFS's
+  host's too. A patch's addresses, the program's at the base it asks
+  for, move with a module loaded elsewhere, and none may fall outside
+  its image: NFS's host had let a patch write any memory the guest
+  could, another module's included.
+- **Mods as folders over a release** (`common/content_folders.*`): a
+  release of one or more folders, the first's files over the next's (an
+  install over its CD), and what NFS had over them: the layers, only of
+  mods that add or replace files, with the choices of the release's
+  file met by any of its folders, or by what the engine says a folder
+  supplies, an archive's member say (`contentFolderLayers`); the review
+  of the patches to the programs at the folders' tops
+  (`reviewFolderPatches`); what a script reads (`contentFolderScriptFiles`);
+  and the scripts run, each one's files kept and placed just above its
+  mod (`runContentFolderScripts`). NFS's `folders.cpp` is these, given
+  its game's name, its archives and its programs.
+- Tests: `common.unit.content_folders` (a choice met by the CD alone and
+  by a member, unmet without them, a native mod refused naming the game;
+  a patch to the CD's program reviewed, the install's copy of a program
+  on both the one patched, a file not a program and one below the top
+  left out; a script's view, the install's file over the CD's, its
+  hidden names unseen, its files above its mod and under the next,
+  a script whose mod isn't a layer refused), and NFS's and Elite Force's
+  own as before. Each check was shown to fail with the code it guards
+  broken. With the real games, the content checks of NFS III, NFS II SE
+  and Elite Force (the `content` steps) found 0 problems, their records
+  unchanged.
 
 ### Later phases
 

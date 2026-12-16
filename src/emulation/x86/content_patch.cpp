@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/idtech3/eliteforce/code_patch.h"
+#include "emulation/x86/content_patch.h"
 
 #include "common/content_patch.h"
 #include "common/sha256.h"
 
-namespace reluva::idtech3::eliteforce {
+namespace reluva::x86 {
 
-Error patchModule(x86::Cpu &cpu, const x86::Win32Process::Module &module, std::string_view program,
-                  const std::vector<uint8_t> &file, const std::vector<ContentApprovedPatch> &patches,
-                  const std::function<void(const std::string &)> &say) {
+Error applyContentPatches(Cpu &cpu, const Win32Process::Module &module, std::string_view program,
+                          const std::vector<uint8_t> &file, const std::vector<ContentApprovedPatch> &patches,
+                          const std::function<void(const std::string &)> &say) {
     Sha256 hash;
     hash.update(file.data(), file.size());
     const std::string digest = hash.hexDigest();
@@ -45,4 +45,4 @@ Error patchModule(x86::Cpu &cpu, const x86::Win32Process::Module &module, std::s
     return Error::success();
 }
 
-} // namespace reluva::idtech3::eliteforce
+} // namespace reluva::x86
