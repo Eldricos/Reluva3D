@@ -24,7 +24,8 @@ headers' (`directx/interfaces.cpp`).
   - an 8-bit primary surface with no palette of its own shows the colours
     of the GDI palette last realized (`Win32Process::screenPalette`), as
     a program that sets its colours only through GDI has them on the
-    hardware;
+    hardware; another 8-bit surface without one has the display's colours
+    for GDI: the primary's palette, else that one;
   - the display's gamma ramp (`IDirectDrawGammaControl`, from any
     surface).
 
@@ -283,7 +284,9 @@ use.
   the vtables: a clear, a Gouraud triangle, the depth test, a textured
   quad with point sampling, and a flip; GDI's text through the back
   buffer's device context; and Direct3D 1's device list, its
-  descriptions' sizes and colour models. `testDirect3D1` makes a version 1
+  descriptions' sizes and colour models. `testDirectX8BitText` writes
+  GDI text on an 8-bit off-screen surface without a palette, in the
+  primary's. `testDirect3D1` makes a version 1
   device of a back buffer, clears its viewport to a material's colour,
   draws a square of two triangles from an execute buffer of
   pre-transformed vertices, and loads a texture by its handle.

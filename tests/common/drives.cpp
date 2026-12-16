@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -128,6 +129,55 @@ void testWin32FileOddsAndEnds() {
     CHECK(call(k, "CopyFileA", {text("C:\\game.ini"), text("C:\\copy.ini"), 0}) == 1);
     CHECK(call(k, "CopyFileA", {text("C:\\none.ini"), text("C:\\x.ini"), 0}) == 0);
     CHECK(call(k, "CopyFileA", {text("C:\\game.ini"), text("D:\\x.ini"), 0}) == 0);
+
+    // A temporary file (FILE_FLAG_DELETE_ON_CLOSE): gone once it's closed.
+    const uint32_t temporary = call(k, "CreateFileA", {text("C:\\t80.1"), 0xc0000000, 0, 0, 2, 0x04000080, 0});
+    CHECK(temporary != 0xffffffff && stdfs::exists(root / "save" / "t80.1"));
+    CHECK(call(k, "CloseHandle", {temporary}) == 1 && !stdfs::exists(root / "save" / "t80.1"));
+
+    // The Open dialog: the files its name's wildcard shows, put to the
+    // host; the answer written back as Windows writes it.
+    stdfs::create_directories(root / "game" / "cities");
+    for (const char *name : {"A.sc2", "B.SC2", "c.txt"})
+        std::ofstream(root / "game" / "cities" / name) << "x";
+    x86::Win32Process::FileDialog asked;
+    std::optional<std::string> answer = "B.SC2";
+    process.fileDialog = [&](const x86::Win32Process::FileDialog &d) {
+        asked = d;
+        return answer;
+    };
+    const char *dlg = "comdlg32.dll";
+    const uint32_t ofn = process.memory().alloc(76);
+    const uint32_t name = process.memory().alloc(260);
+    const uint32_t title = process.memory().alloc(64);
+    cpu.write32(ofn, 76);
+    cpu.write32(ofn + 28, name);
+    cpu.write32(ofn + 32, 260);
+    cpu.write32(ofn + 36, title);
+    cpu.write32(ofn + 40, 64);
+    cpu.writeString(name, "C:\\cities\\*.sc2", 260);
+    CHECK(call(dlg, "GetOpenFileNameA", {ofn}) == 1 && !asked.save && asked.folder == "C:\\cities\\" &&
+          (asked.files == std::vector<std::string>{"A.sc2", "B.SC2"}) && asked.name.empty());
+    CHECK(cpu.string(name) == "C:\\cities\\B.SC2" && cpu.read16(ofn + 56) == 10 && cpu.read16(ofn + 58) == 12 &&
+          cpu.string(title) == "B.SC2");
+    // Saving: the filter's patterns, in lpstrInitialDir, and lpstrDefExt.
+    const uint32_t filter = process.memory().alloc(32);
+    cpu.writeString(filter, "Text", 32);
+    cpu.writeString(filter + 5, "*.txt", 27);
+    cpu.write8(filter + 11, 0);
+    cpu.write32(ofn + 12, filter);
+    cpu.write32(ofn + 44, text("C:\\cities"));
+    cpu.write32(ofn + 60, text("txt"));
+    cpu.write8(name, 0);
+    answer = "notes";
+    CHECK(call(dlg, "GetSaveFileNameA", {ofn}) == 1 && asked.save &&
+          (asked.files == std::vector<std::string>{"c.txt"}) && cpu.string(name) == "C:\\cities\\notes.txt");
+    // Cancel; a name too long for the program's buffer.
+    answer.reset();
+    CHECK(call(dlg, "GetOpenFileNameA", {ofn}) == 0 && call(dlg, "CommDlgExtendedError", {}) == 0);
+    answer = "notes";
+    cpu.write32(ofn + 32, 8);
+    CHECK(call(dlg, "GetOpenFileNameA", {ofn}) == 0 && call(dlg, "CommDlgExtendedError", {}) == 0x3003);
 
     // .INI files: names in any case, quotes taken off, a default where
     // there's no key; a section's keys, nul after each.

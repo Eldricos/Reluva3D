@@ -286,12 +286,18 @@ Win32Process::GdiBitmap Surface::gdiBitmap() const {
     b.pitch = d.pitch;
     b.bits = int(d.format.bits);
     const PixelFormat format = d.format;
-    // An 8-bit primary without a palette of its own shows the screen's.
+    // An 8-bit surface without a palette of its own has the display's: the
+    // primary's, else the one GDI realized (Streets of SimCity's dialogs
+    // write their text on such a surface).
     std::vector<uint32_t> screen;
     const uint32_t *palette = format.flags & kPfPaletteIndexed8 ? paletteArgb() : nullptr;
-    if (!palette && format.flags & kPfPaletteIndexed8 && d.caps[0] & kCapsPrimarySurface) {
-        screen = s->process.screenPalette();
-        palette = screen.empty() ? nullptr : screen.data();
+    if (!palette && format.flags & kPfPaletteIndexed8) {
+        if (const auto primary = s->primary.lock(); primary && primary.get() != this)
+            palette = primary->paletteArgb();
+        if (!palette) {
+            screen = s->process.screenPalette();
+            palette = screen.empty() ? nullptr : screen.data();
+        }
     }
     if (palette) {
         std::array<uint32_t, 256> colors;

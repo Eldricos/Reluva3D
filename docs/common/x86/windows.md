@@ -100,7 +100,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   and waits for the activation before it starts. Other pieces:
   - the active window and the focus (`SetFocus`, with `WM_KILLFOCUS` and
     `WM_SETFOCUS`), and window longs (`GetWindowLongA`, `SetWindowLongA`:
-    the procedure, style, identifier and user data);
+    the procedure, style, identifier and user data, and the class's extra
+    bytes, `cbWndExtra`, a long at a time from index 0);
   - `GetWindow` and `GetTopWindow` among windows in the order they were
     made, and `GetClassInfoA` for a class's style and procedure;
   - one message queue, which the engine posts its input to and
@@ -223,6 +224,16 @@ C++ library have pages of their own ([directx.md](directx.md),
   chunk, and `mmioAscend` past one's end; `mmioGetInfo`, `mmioAdvance`
   and `mmioSetInfo` hand out the whole file as the buffer the program
   reads itself.
+- **`win32_comdlg.cpp`: comdlg32's Open and Save dialogs**
+  (`GetOpenFileNameA`, `GetSaveFileNameA`), put to the host
+  (`fileDialog`): the files the dialog would list in its folder
+  (`lpstrInitialDir`, or the name's own), by the filter type chosen, or
+  by the name when it has wildcards, as Windows lists them; the answer
+  written back as the full path, with `nFileOffset`, `nFileExtension`,
+  the title and `lpstrDefExt`'s extension where the name has none.
+  Without an answer it's Cancel; a buffer too short gives
+  `FNERR_BUFFERTOOSMALL` (`CommDlgExtendedError`). Hooks and templates
+  aren't run.
 - **File versions** (`win32_resources.cpp`): `GetFileVersionInfoSizeA`,
   `GetFileVersionInfoA` and `VerQueryValueA`, from a file's version
   resource; the size asked for is twice the resource's, and text values
@@ -291,7 +302,9 @@ a host folder:
   `GetTempFileNameA` names a file by its prefix's first three letters and
   a number in hex, making the first free one (with 0 asked) empty, where
   writes go; `CopyFileA` copies onto a writable drive, over a file there
-  only if allowed;
+  only if allowed; a file opened with `FILE_FLAG_DELETE_ON_CLOSE` (the
+  C runtime's `_O_TEMPORARY`) is removed from where writes go once its
+  last handle is closed, never from the drive;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
   drives, volume labels, free space and read-only file mappings;
@@ -399,7 +412,10 @@ executable's entry point on the main thread until it ends the process.
   paths, a new file's folder, and a serial port read plainly and
   overlapped; and temporary files, copies, `.INI` files' strings,
   numbers and keys, a WAV walked by `mmio` from a file and from memory,
-  a file without a version, and font files.
+  a file without a version, and font files; a file deleted on close;
+  and the Open and Save dialogs: a name's wildcard, a filter's pattern,
+  the folder, the answer written back, Cancel and a buffer too short.
+- `testUserAndKernelMore` checks a window's extra bytes.
 - `testGdi` also checks the screen's colours once a palette is realized
   at 8 bits, and `NUMCOLORS`; `testOddsAndEnds` the heap's checks,
   `LocalFlags`, the locale, `DrawTextA` measuring and drawing, and

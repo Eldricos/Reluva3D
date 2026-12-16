@@ -73,6 +73,9 @@ private:
  */
 bool windowsKey(uint32_t key, uint32_t &virtualKey, uint32_t &scanCode);
 
+/** Whether `name` matches a Windows wildcard (`*` and `?`), ignoring case; `*.*` matches every name. */
+bool windowsWildcard(const std::string &pattern, const std::string &name);
+
 /**
  * Something a handle refers to (Win32Process::addHandle): a file, an
  * event, a thread...
@@ -558,6 +561,7 @@ public:
         uint32_t userData = 0;
         uint32_t controlId = 0;
         uint32_t checkState = 0;
+        std::vector<uint32_t> extra; // its class's cbWndExtra bytes, for GetWindowLong's indices from 0
         // List and combo box state for dialogs answered by the host.
         std::vector<std::string> items; // a list box's or combo box's
         int selection = -1;             // which item is chosen, -1 none
@@ -638,6 +642,20 @@ public:
 
     // What MessageBoxA shows: by default, passed to `output`.
     std::function<void(const std::string &caption, const std::string &text)> messageBox;
+    /** An Open or Save dialog (comdlg32's GetOpenFileNameA, GetSaveFileNameA), for the host to answer. */
+    struct FileDialog {
+        bool save = false;
+        std::string title;              // the dialog's, empty for Windows' own
+        std::string folder;             // where it opens, a Windows path ending in a backslash
+        std::vector<std::string> files; // the files there its filter shows, sorted
+        std::string name;               // the name it starts with, if any
+    };
+    /**
+     * Answers a file dialog: the name chosen, in the dialog's folder (or a
+     * whole Windows path); nothing for Cancel. Without it every dialog is
+     * cancelled.
+     */
+    std::function<std::optional<std::string>(const FileDialog &dialog)> fileDialog;
 
     /** A dialog box the program has made, as the engine is told of it. */
     struct DialogShown {
@@ -774,6 +792,7 @@ private:
     void addGdiStandIns();
     void addMidiStandIns();
     void addMmioStandIns();
+    void addFileDialogStandIns();
     void addDialogStandIns();
     void addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView);
     // A dialog box: its procedure (DLGPROC), and its end (EndDialog).

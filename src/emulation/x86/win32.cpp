@@ -1006,6 +1006,7 @@ void Win32Process::addStandIns() {
     addGdiStandIns();
     addMidiStandIns();
     addMmioStandIns();
+    addFileDialogStandIns();
 
     // Text: code page 1252, mapped to Unicode's first 256 characters (the
     // C runtime's locale tables are built from these; the "C" locale only

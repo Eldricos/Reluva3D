@@ -667,6 +667,7 @@ void Win32Process::addUserStandIns() {
         win.title = title ? c.string(title) : std::string();
         win.proc = cls->second.fields[1];
         win.classStyle = cls->second.fields[0];
+        win.extra.assign((std::min(cls->second.fields[3], 1024u) + 3) / 4, 0); // cbWndExtra, in longs
         win.style = style & ~kWsVisible;
         win.exStyle = exStyle;
         win.parent = parent;
@@ -990,7 +991,9 @@ void Win32Process::addUserStandIns() {
             return &win.exStyle;
         case -21: // GWL_USERDATA
             return &win.userData;
-        default:
+        default: // the class's extra bytes, a long at a time
+            if (index >= 0 && index % 4 == 0 && size_t(index / 4) < win.extra.size())
+                return &win.extra[size_t(index / 4)];
             return nullptr;
         }
     };

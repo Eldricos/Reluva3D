@@ -42,9 +42,10 @@ std::string upper(std::string s) {
     return s;
 }
 
-// Whether `name` matches a Windows wildcard (* and ?), ignoring case. "*.*"
-// matches names without a dot too, as Windows' does.
-bool wildcard(const std::string &pattern, const std::string &name) {
+} // namespace
+
+// "*.*" matches names without a dot too, as Windows' does.
+bool windowsWildcard(const std::string &pattern, const std::string &name) {
     if (pattern == "*.*" || pattern == "*")
         return true;
     const std::string p = upper(pattern);
@@ -71,6 +72,8 @@ bool wildcard(const std::string &pattern, const std::string &name) {
     return pi == p.size();
 }
 
+namespace {
+
 uint64_t fileTimeOf(const std::filesystem::path &path) {
     std::error_code ec;
     const auto t = std::filesystem::last_write_time(path, ec);
@@ -91,6 +94,7 @@ namespace {
 namespace stdfs = std::filesystem;
 
 constexpr uint32_t kGenericWrite = 0x40000000;
+constexpr uint32_t kDeleteOnClose = 0x04000000; // FILE_FLAG_DELETE_ON_CLOSE
 // Errors.
 constexpr uint32_t kFileNotFound = 2;
 constexpr uint32_t kPathNotFound = 3;
@@ -131,9 +135,14 @@ struct FileObject : KernelObject {
         std::fseek(file, at, SEEK_SET);
         return true;
     }
+    // FILE_FLAG_DELETE_ON_CLOSE's: the writable copy, removed once the last handle is closed
+    stdfs::path deleteOnClose;
     ~FileObject() override {
         if (file)
             std::fclose(file);
+        std::error_code ec;
+        if (!deleteOnClose.empty())
+            stdfs::remove(deleteOnClose, ec);
     }
 };
 
@@ -373,7 +382,8 @@ void Win32Process::addDriveStandIns() {
     };
 
     // CreateFileA(name, access, share, security, disposition, flags, template)
-    auto open = [this, writable, writableCopy](const std::string &name, bool write, uint32_t disposition) -> uint32_t {
+    auto open = [this, writable, writableCopy](const std::string &name, bool write, uint32_t disposition,
+                                               uint32_t flags = 0) -> uint32_t {
         // COM1-COM9 (or \\.\COMn): the host's serial ports.
         {
             std::string device = name.rfind("\\\\.\\", 0) == 0 ? name.substr(4) : name;
@@ -470,11 +480,15 @@ void Win32Process::addDriveStandIns() {
         }
         if (fileOpened)
             fileOpened(full, true);
+        // A temporary file (the C runtime's tmpfile, _O_TEMPORARY): only
+        // ever one written, never the drive's own.
+        if ((flags & kDeleteOnClose) && writable(full))
+            f->deleteOnClose = writableCopy(name, false);
         _lastError = (disposition == 2 || disposition == 4) && exists ? kAlreadyExists : 0;
         return addHandle(f);
     };
     stdcall(k, "CreateFileA", 7,
-            [open](Cpu &c) { return open(c.string(c.arg(0)), (c.arg(1) & kGenericWrite) != 0, c.arg(4)); });
+            [open](Cpu &c) { return open(c.string(c.arg(0)), (c.arg(1) & kGenericWrite) != 0, c.arg(4), c.arg(5)); });
     // _lopen(name, mode): OF_READ 0, OF_WRITE 1, OF_READWRITE 2; an HFILE, -1 if it fails.
     stdcall(k, "_lopen", 2, [open](Cpu &c) { return open(c.string(c.arg(0)), (c.arg(1) & 3) != 0, 3); });
     stdcall(k, "_lclose", 1,
@@ -1373,7 +1387,7 @@ void Win32Process::addFileStandIns() {
         std::error_code ec;
         if (host)
             for (std::filesystem::directory_iterator it(*host, ec), end; !ec && it != end; it.increment(ec))
-                if (wildcard(pattern, it->path().filename().string()))
+                if (windowsWildcard(pattern, it->path().filename().string()))
                     s.entries.push_back(*it);
         std::sort(s.entries.begin(), s.entries.end());
         if (s.entries.empty()) {

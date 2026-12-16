@@ -660,6 +660,7 @@ static void testUserAndKernelMore(const std::filesystem::path &tmp) {
     });
     const uint32_t wc = process.memory().alloc(40);
     cpu.write32(wc + 4, proc);
+    cpu.write32(wc + 12, 8); // cbWndExtra
     cpu.write32(wc + 36, text("More"));
     CHECK(!cpu.call(fn("USER32.dll", "RegisterClassA"), {wc}, r) && r != 0);
     CHECK(!cpu.call(fn("USER32.dll", "CreateWindowExA"),
@@ -683,6 +684,12 @@ static void testUserAndKernelMore(const std::filesystem::path &tmp) {
     CHECK(!cpu.call(fn("USER32.dll", "GetWindowLongA"), {hwnd, uint32_t(-16)}, r) && r == 0x00cf0000);
     CHECK(!cpu.call(fn("USER32.dll", "SetWindowLongA"), {hwnd, uint32_t(-21), 42}, r) && r == 0);
     CHECK(!cpu.call(fn("USER32.dll", "GetWindowLongA"), {hwnd, uint32_t(-21)}, r) && r == 42);
+    // The class's extra bytes: two longs, nothing past them.
+    CHECK(!cpu.call(fn("USER32.dll", "GetWindowLongA"), {hwnd, 4}, r) && r == 0);
+    CHECK(!cpu.call(fn("USER32.dll", "SetWindowLongA"), {hwnd, 4, 0x1234}, r) && r == 0);
+    CHECK(!cpu.call(fn("USER32.dll", "GetWindowLongA"), {hwnd, 4}, r) && r == 0x1234);
+    CHECK(!cpu.call(fn("USER32.dll", "SetWindowLongA"), {hwnd, 8, 1}, r) && r == 0);
+    CHECK(!cpu.call(fn("USER32.dll", "GetWindowLongA"), {hwnd, 8}, r) && r == 0);
     const uint32_t rc = process.memory().alloc(16);
     CHECK(!cpu.call(fn("USER32.dll", "SetRect"), {rc, 1, 2, 3, 4}, r) && r == 1 && cpu.read32(rc + 12) == 4);
     CHECK(!cpu.call(fn("USER32.dll", "SystemParametersInfoA"), {0x30, 0, rc, 0}, r) && r == 1 &&
@@ -1328,6 +1335,75 @@ static void testRetainedMode() {
     CHECK(pixelAt(46, 30) == 0xf800); // the red half
     CHECK(pixelAt(36, 30) == 0x001f); // the black half, left out
     CHECK(pixelAt(28, 30) == 0x001f); // left of its origin: nothing
+}
+
+// GDI text on an 8-bit off-screen surface with no palette of its own:
+// drawn in the primary's palette, as Windows' display has it (Streets of
+// SimCity's dialogs write their text so).
+static void testDirectX8BitText() {
+    x86::Cpu cpu(32u << 20);
+    x86::Win32Process process(cpu);
+    x86::DirectX dx(process);
+    dx.modes.push_back({64, 48, 8});
+    uint32_t r = 0;
+    auto mem = [&](uint32_t size) { return process.memory().alloc(size); };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    auto gdi = [&](const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided("GDI32.dll", name), args, r));
+        return r;
+    };
+    const uint32_t out = mem(4);
+    const uint32_t iid = mem(16);
+    x86::ComHost::writeGuid(cpu, iid, "{15e65ec0-3b9c-11d2-b92f-00609797ea5b}");
+    CHECK(!cpu.call(process.provided("DDRAW.dll", "DirectDrawCreateEx"), {0, out, iid, 0}, r) && r == 0);
+    const uint32_t dd = cpu.read32(out);
+    CHECK(call(dd, 20, {0, 0x11}) == 0 && call(dd, 21, {64, 48, 8, 0, 0}) == 0);
+    const uint32_t desc = mem(124);
+    std::memset(cpu.memory().data() + desc, 0, 124);
+    cpu.write32(desc, 124);
+    cpu.write32(desc + 4, 0x1);     // CAPS
+    cpu.write32(desc + 104, 0x200); // PRIMARYSURFACE
+    CHECK(call(dd, 6, {desc, out, 0}) == 0);
+    const uint32_t primary = cpu.read32(out);
+    // Its palette: black but for entry 7, green.
+    const uint32_t entries = mem(1024);
+    std::memset(cpu.memory().data() + entries, 0, 1024);
+    cpu.write32(entries + 7 * 4, 0x0000ff00);         // red 0, green 255, blue 0
+    CHECK(call(dd, 5, {0x44, entries, out, 0}) == 0); // CreatePalette: 8BIT, ALLOW256
+    CHECK(call(primary, 31, {cpu.read32(out)}) == 0); // SetPalette
+    cpu.write32(desc + 4, 0x1 | 0x2 | 0x4);           // CAPS, HEIGHT, WIDTH
+    cpu.write32(desc + 8, 16);
+    cpu.write32(desc + 12, 16);
+    cpu.write32(desc + 104, 0x40); // OFFSCREENPLAIN
+    CHECK(call(dd, 6, {desc, out, 0}) == 0);
+    const uint32_t offscreen = cpu.read32(out);
+    CHECK(call(offscreen, 17, {out}) == 0); // GetDC
+    const uint32_t dc = cpu.read32(out);
+    const uint32_t text = mem(4);
+    cpu.writeString(text, "Hi", 4);
+    gdi("SetBkMode", {dc, 1});
+    gdi("SetTextColor", {dc, 0x0200ff00}); // PALETTERGB green
+    CHECK(gdi("TextOutA", {dc, 1, 1, text, 2}) == 1);
+    CHECK(call(offscreen, 26, {dc}) == 0); // ReleaseDC
+    const uint32_t lockDesc = mem(124);
+    cpu.write32(lockDesc, 124);
+    CHECK(call(offscreen, 25, {0, lockDesc, 1, 0}) == 0); // Lock
+    const uint32_t pixels = cpu.read32(lockDesc + 36);
+    const uint32_t pitch = cpu.read32(lockDesc + 16);
+    int green = 0;
+    int other = 0;
+    for (uint32_t y = 0; y < 16; ++y)
+        for (uint32_t x = 0; x < 16; ++x) {
+            const uint8_t v = cpu.read8(pixels + y * pitch + x);
+            green += v == 7;
+            other += v != 7 && v != 0;
+        }
+    CHECK(green > 10 && other == 0);
+    CHECK(call(offscreen, 32, {0}) == 0); // Unlock
 }
 
 static void testDirectX() {
@@ -3758,6 +3834,7 @@ static const test::Suite
                {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
                {"message wait pumps idle", [](const std::filesystem::path &) { testMessageWaitPumpsIdle(); }},
                {"directx", [](const std::filesystem::path &) { testDirectX(); }},
+               {"directx 8-bit text", [](const std::filesystem::path &) { testDirectX8BitText(); }},
                {"input", [](const std::filesystem::path &) { testInput(); }},
                {"a3d", [](const std::filesystem::path &) { testA3d(); }},
                {"direct3d 5", [](const std::filesystem::path &) { testDirect3D5(); }},
