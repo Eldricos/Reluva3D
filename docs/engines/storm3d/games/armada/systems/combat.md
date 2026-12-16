@@ -75,7 +75,12 @@ From the code *(from the code)*:
     ordnance's `hullCrewModifier`, in percent, and one more at most;
   - **critically**: destroyed, if a whole point got through.
   The shields at nothing are kept at nothing: they don't destroy a
-  unit, as one set to nothing in the original's memory showed.
+  unit, as one set to nothing in the original's memory showed. A hit
+  takes them below nothing, through an add with no floor (0x46af20 to
+  0x46aff0), and what goes on is the part that bypassed them less where
+  they ended, so the whole overflow; then, at nothing or under, they're
+  set to nothing and their delay starts (0x461feb). So no overflow is
+  carried to the next hit *(from the code)*.
 - **Under one crew** (0x463410): none, and the unit derelict (its
   +0x4dc): its systems off; one being decommissioned is destroyed
   instead (0x4634bf). It isn't destroyed, and it doesn't keep its

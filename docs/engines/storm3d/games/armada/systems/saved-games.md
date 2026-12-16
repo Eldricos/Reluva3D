@@ -485,7 +485,18 @@ fields, and there was no saved game of the program's to check one on.
   rolled by the program's speed states ([combat](combat.md#hit-chance)),
   the rebels reach the moon again: the yard by 928.8, the mining station
   and freighter by 1059.3 and a destroyer by 1129.8, in a run saved each
-  30 seconds to 1320 *(confirmed)*.
+  30 seconds to 1320 *(confirmed)*. The moon is lost because the first
+  raid's destroyers both die, where the program's first run left one
+  crewless by the base. Played with four other seeds for the shots'
+  rolls, Reluva destroys both raiders by 416.6 every time, within about
+  four seconds of their shields going, with 34 to 39 of their 40 crew,
+  and the rebels take the yard by 928.8 and then the moon's stations
+  *(confirmed)*. The program's raiders go otherwise from one run to
+  the next: a second run, saved each 6.5 seconds from 248.6, had
+  `Bop2T` destroyed by 335.9 and `Bop1T`, its shields at -8.45, down
+  from 40 crew to 16.5 by 342.4, the run's last save *(confirmed)*. A
+  raider lasting long enough to lose its crew is the rarer end in
+  Reluva; whether the program's rolls make it likelier isn't known.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
