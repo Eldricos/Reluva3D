@@ -78,13 +78,36 @@ system's sound at start, and plays on silent without it.
   stopped by name in any case, all stopped, the music in place of the
   other; the lists: a sound played over and over not started again, the
   music not started again until stopped; `Play_Sound` started each time.
-  In level 5, both of its sounds found. Not yet listened to against the
-  original.
+  In level 5, both of its sounds found. Against recordings of the
+  original (another release, its sound mixed in): each of the levels'
+  voices and sounds looked for in the recording's sound by
+  cross-correlation, and set beside what Reluva starts on the moves of
+  [TESTING.md](../TESTING.md#a-playthrough-by-hand) (`play`'s `sounds`).
+  Every voice and sound is heard as its file, at its own pitch, and all
+  at one level against each other, voices, sounds and music alike, the
+  stereo files too (in each recording within about a tenth, the
+  options at full); each of Reluva's messages from `Display_Message`
+  has its voice, an item's none; the music starts again just after a
+  movie that stopped it (level 1's safe: the movie ends at 77.1
+  seconds, the music back at 77.4), and level 4's changes from
+  `level4tr.wav` to `level4.wav` as the script says. What Reluva plays
+  and the recording doesn't, and the other way round, is down to the
+  players' ways through: the recording's player tried more things.
+  Movies' sound comes 0.46 seconds after their first frame in the
+  recording, and a sound the script starts just before a movie 0.16
+  seconds after it; the recording's own lag can't be told from the
+  game's.
 
 ## Open questions
 
 - Whether sounds are stopped when the player goes to another warp or
   level: nothing in `Goto_Warp` stops them.
 - What a count of times above 1 does.
+- What started level 3's music again in the recording: it loops every
+  109.3 seconds from the level's start, then begins afresh at 692.8
+  seconds, while the hourglass puzzle is reset ("I must have made a
+  mistake"), where no script plays it; perhaps the recording's own doing.
+- Whether a movie's sound starts with its first frame: in the
+  recording it comes 0.46 seconds after it, as above.
 - What the voices' volume is against the sounds': the same, in the
   game.

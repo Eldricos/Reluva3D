@@ -11,6 +11,7 @@
 
 #include <fstream>
 #include <string>
+#include <vector>
 
 using namespace reluva;
 using namespace reluva::phoenixvr;
@@ -68,6 +69,12 @@ void testMusic(const std::filesystem::path &tmp) {
     Sounds silent;
     silent.setFolder(tmp);
     CHECK(!silent.play("level1.wav", 1) && silent.playing("level1.wav") == 1);
+    // What started, for the tools, once each; a file not there isn't listed.
+    CHECK(silent.playMusic("missing.wav", 0));
+    CHECK(!silent.playMusic("LEVEL2.wav", 0));
+    const std::vector<std::string> started = silent.takeStarted();
+    CHECK(started.size() == 2 && started[0] == "sound level1.wav" && started[1] == "music level2.wav");
+    CHECK(silent.takeStarted().empty());
 }
 
 } // namespace

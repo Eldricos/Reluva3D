@@ -8,6 +8,7 @@
 #include "common/stream.h"
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace reluva::phoenixvr {
@@ -86,10 +87,15 @@ Error Sounds::start(Channel &channel, const std::string &file, int loops, audio:
     }
     channel.name = k;
     channel.started = ++_started;
+    _startedFiles.push_back((&channel == &_music ? "music " : "sound ") + k);
     channel.used = true;
     if (_mixer)
         channel.handle = _mixer->play(sound, type, volume, 0, loops == 0);
     return Error::success();
+}
+
+std::vector<std::string> Sounds::takeStarted() {
+    return std::exchange(_startedFiles, {});
 }
 
 void Sounds::halt(Channel &channel) {

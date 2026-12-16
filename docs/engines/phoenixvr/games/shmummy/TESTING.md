@@ -107,7 +107,8 @@ To work out where to point in the window: `face <n>` turns the view to
 the middle of spot *n*, `where <n>` says whether the screen's middle is
 in it (or where the view is), `pointer` gives the pointer's place on the
 screen, and after `trace` each click of the level's moves says where it
-was and the view's angles. After
+was and the view's angles; after `sounds` it lists each sound and music
+started, as `sound <file>` or `music <file>`. After
 each move it says what changed: the warp, the panel, the message, the
 hand, the items, and what the scripts reported. The movies are passed
 over. When the level ends, it says what is kept for the next; given more
@@ -203,7 +204,7 @@ Against recordings of the original (a longplay of the five levels,
 recording's frames most like them, found by correlation, and its
 panoramas matched to `vr-view`'s over the yaw, pitch and zoom (by
 scripts kept outside the repository, as the recordings are). Still to
-do: each level's movies and sounds, side by side.
+do: the notebook and the gauge's end, which the recordings don't show.
 
 ## Last checked
 
@@ -211,6 +212,7 @@ do: each level's movies and sounds, side by side.
 |---|---|---|---|
 | December 2026 | English, Windows CD | Linux | Against a longplay recording of the original: level 1's hall, its frame, buttons, message box, font and wrapping on Reluva's to the pixel; the safe's close-up the same, the bag gone from it a frame after; the inventory's screen the same but for the message, which the original takes away when a panel is shown and Reluva now does; each level's first view facing and level where Reluva's does, but zoomed about 82.5° to Reluva's 85° ([panorama.md](systems/panorama.md#open-questions)) |
 | December 2026 | English, Windows CD | Linux | Against the same recordings, which are of Wanadoo's release (its logos and credits other movies): a shot after each of the five levels' moves set beside the recording's frame most like it; the close-ups the same (level 1's photographs and seal door, level 2's slider and cabinet, level 3's stones, riddles, chessboard and bowl, level 4's letters' board and mirror, level 5's griddlers, its clues and bowls); the main and general menus and the options to the pixel but for the options' slider; Elisabeth's letter; level 1's messages each up for its script's time; `safe.4xm` at 24 frames a second and the logos at 25, their frames the same. Not in the recordings: the notebook, the gauge's end |
+| December 2026 | English, Windows CD | Linux | The sounds against the same recordings: every level's voices and sounds found in the recording's sound by cross-correlation and set beside what Reluva starts on the playthrough's moves (`play`'s `sounds`); each heard as its file, at its pitch, at one level with the rest; every `Display_Message` with its voice; the music back after the movies and changed as the scripts say. Not settled: a movie's sound 0.46 seconds after its first frame, and level 3's music started afresh once, neither explained ([sound.md](systems/sound.md#open-questions)) |
 | December 2026 | English, Windows CD | Linux | The 36 movies: every frame and sample the same as `game.exe`'s decoders' (`compare.sh`); `4xm-check` decodes them all |
 | December 2026 | English, Windows CD | Linux | Level 1's hall drawn every 45°, up and down, with its hot spots (`vr-view --spots`): no seams, upright, the spots on what they're for |
 | December 2026 | English, Windows CD | Linux | The viewer looking round level 1's hall in modes 2 and 3: the view turns at the edge and follows the mouse, the pointer over the sphinx names its hot spot; the game's pipe over nothing and hand over the hot spots |

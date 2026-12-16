@@ -217,6 +217,7 @@ public:
      */
     bool display(int panel, bool on);
     const Sounds &sounds() const { return _sounds; }
+    Sounds &sounds() { return _sounds; }
 
     /** The warp's picture as it is now, its animations' frames on it: a still, or a panorama's strip. */
     const image::Image &picture() const { return _picture; }

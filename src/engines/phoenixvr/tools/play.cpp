@@ -38,6 +38,8 @@ struct Seen {
     std::vector<std::string> items;
     // With `trace`, each click's screen point and the view, so the moves can be made again by hand.
     bool tracing = false;
+    // With `sounds`, each sound and music started.
+    bool listingSounds = false;
 };
 
 std::vector<std::string> itemNames(const Game &g) {
@@ -68,7 +70,10 @@ void report(Game &g, Seen &seen) {
     for (const std::string &name : seen.items)
         if (std::find(items.begin(), items.end(), name) == items.end())
             std::printf("  - %s\n", name.c_str());
-    seen = {warp, g.panels().current(), g.messages().text(), hand, items, seen.tracing};
+    for (const std::string &started : g.sounds().takeStarted())
+        if (seen.listingSounds)
+            std::printf("  %s\n", started.c_str());
+    seen = {warp, g.panels().current(), g.messages().text(), hand, items, seen.tracing, seen.listingSounds};
 }
 
 void run(Game &g, Seen &seen, float seconds) {
@@ -323,6 +328,8 @@ bool move(Game &g, Seen &seen, const std::string &line) {
         run(g, seen, 0.5f);
     } else if (verb == "trace") {
         seen.tracing = true;
+    } else if (verb == "sounds") {
+        seen.listingSounds = true;
     } else if (verb == "pointer") {
         std::printf("  the pointer at (%.0f, %.0f)\n", double((g.look().pointerX() + 1) * Game::kWidth / 2),
                     double((g.look().pointerY() + 1) * Game::kHeight / 2));
@@ -481,7 +488,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play", "<game folder> <level> [moves file...]",
          "play a level without a window, and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
-         "screen <x> <y> [click], face <n>, where <n>, pointer, trace, drag <x0> <y0> <x1> <y1>, wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
+         "screen <x> <y> [click], face <n>, where <n>, pointer, trace, sounds, drag <x0> <y0> <x1> <y1>, wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
          "<n>), saying what each changed",
          cmdPlay},
     });

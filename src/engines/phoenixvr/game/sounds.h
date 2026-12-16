@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace reluva::phoenixvr {
 
@@ -56,6 +57,12 @@ public:
     /** How many sounds of that file are playing. */
     int playing(const std::string &file) const;
 
+    /**
+     * The files started since the last call, in order, each "sound <file>"
+     * or "music <file>", for the tools to list.
+     */
+    std::vector<std::string> takeStarted();
+
     /** Whether the music is playing, and its file. */
     ///@{
     bool musicPlaying() const { return isPlaying(_music); }
@@ -79,6 +86,7 @@ private:
     std::array<Channel, kChannels> _channels;
     Channel _music;
     uint64_t _started = 0;
+    std::vector<std::string> _startedFiles;
     std::map<std::string, std::shared_ptr<const audio::Sound>> _decoded;
 };
 
