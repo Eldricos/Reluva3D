@@ -189,7 +189,9 @@ void testSoundBytes(const stdfs::path &tmp) {
     SoundEntry entry;
     CHECK(!file.readEntry(0, entry) && entry.lips == std::vector<uint8_t>({7, 9}) && entry.data.size() == 4);
     audio::Sound sound;
-    CHECK(!file.decode(0, t, sound) && sound.rate == 22050 && sound.channels == 1);
+    SoundTables tables;
+    tables.bytes = t;
+    CHECK(!file.decode(0, tables, sound) && sound.rate == 22050 && sound.channels == 1);
     CHECK(sound.samples == std::vector<int16_t>({100, 2148, 2156, 2149}));
     CHECK(file.sounds()[0].milliseconds() == 80);
 }
@@ -206,7 +208,7 @@ void testEpacEntry(const stdfs::path &tmp) {
     CHECK(entry.lips == std::vector<uint8_t>({5}) && entry.blocks == std::vector<uint16_t>({2, 1}));
     CHECK(entry.data == std::vector<uint8_t>({2, 3, 4}));
     audio::Sound sound;
-    CHECK(file.decode(0, soundBytesTable(), sound)); // not decoded yet
+    CHECK(file.decode(0, SoundTables{}, sound)); // no EPAC tables read
     // Blocks that don't come to the entry's size.
     const std::vector<uint8_t> shortData = {5, 0, 2, 0, 9, 2, 3, 4};
     CHECK(writeFile(tmp / "bad.MMA", makeFile("MMFW Sounds", true, true, {{"a.aif", shortData, 0}}, false, table)));

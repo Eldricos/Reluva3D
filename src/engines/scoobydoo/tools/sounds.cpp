@@ -28,13 +28,13 @@ bool fails(const Error &e) {
     return bool(e);
 }
 
-bool openTable(const std::filesystem::path &folder, SoundBytesTable &table) {
+bool openTables(const std::filesystem::path &folder, SoundTables &tables) {
     const auto exe = fs::findFile(folder, "Scooby.exe");
     if (!exe) {
-        std::fprintf(stderr, "%s has no Scooby.exe, whose table the sounds need\n", folder.string().c_str());
+        std::fprintf(stderr, "%s has no Scooby.exe, whose tables the sounds need\n", folder.string().c_str());
         return false;
     }
-    return !fails(readSoundBytesTable(*exe, table));
+    return !fails(readSoundTables(*exe, tables));
 }
 
 // One sound, named or numbered, as a WAVE file, with its lips listed.
@@ -43,8 +43,8 @@ int cmdSound(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo mma-sound <game folder> <file> <entry> <file.wav>\n");
         return 2;
     }
-    SoundBytesTable table;
-    if (!openTable(argv[2], table))
+    SoundTables tables;
+    if (!openTables(argv[2], tables))
         return 1;
     SoundFile file;
     if (fails(file.open(argv[3])))
@@ -62,7 +62,7 @@ int cmdSound(int argc, char **argv) {
         std::printf(" %u", l);
     std::printf("\n");
     audio::Sound sound;
-    if (fails(file.decode(index, table, sound)))
+    if (fails(file.decode(index, tables, sound)))
         return 1;
     if (!writeFile(argv[5], audio::encodePcmWav(sound))) {
         std::fprintf(stderr, "cannot write %s\n", argv[5]);
@@ -71,15 +71,15 @@ int cmdSound(int argc, char **argv) {
     return 0;
 }
 
-// Every sound in the files read, and the SoundBytes ones decoded: how many
-// of each codec, and any that couldn't be.
+// Every sound in the files decoded: how many of each codec, and any that
+// couldn't be.
 int cmdSoundCheck(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo mma-check <game folder> <file>...\n");
         return 2;
     }
-    SoundBytesTable table;
-    if (!openTable(argv[2], table))
+    SoundTables tables;
+    if (!openTables(argv[2], tables))
         return 1;
     int bad = 0;
     for (int a = 3; a < argc; a++) {
@@ -92,8 +92,8 @@ int cmdSoundCheck(int argc, char **argv) {
             SoundEntry entry;
             Error e = file.readEntry(i, entry);
             audio::Sound sound;
-            if (!e && file.sounds()[i].codec() == SoundCodec::kBytes) {
-                e = file.decode(i, table, sound);
+            if (!e) {
+                e = file.decode(i, tables, sound);
                 decoded += e ? 0 : 1;
             }
             if (e) {
@@ -113,8 +113,7 @@ const Commands kCommands("scoobydoo",
                          {
                              {"mma-sound", "<game folder> <file> <entry> <file.wav>",
                               "a sound from a sounds file, named or numbered, as a WAVE file, and its lips", cmdSound},
-                             {"mma-check", "<game folder> <file>...",
-                              "whether every sound in the files can be read, and the SoundBytes ones decoded",
+                             {"mma-check", "<game folder> <file>...", "whether every sound in the files can be decoded",
                               cmdSoundCheck},
                          });
 

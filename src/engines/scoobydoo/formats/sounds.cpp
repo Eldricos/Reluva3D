@@ -10,6 +10,9 @@
 #include "common/pe.h"
 #include "common/stream.h"
 
+#include <algorithm>
+#include <string>
+
 namespace reluva::scoobydoo {
 
 namespace {
@@ -65,6 +68,12 @@ Error readSoundBytesTable(const std::filesystem::path &exe, SoundBytesTable &out
         if ((code & 0x7f) >= kFirstStep && code != kSilence && out[size_t(code)] != stepValue(uint8_t(code)))
             return Error::fail(exe.string() + "'s SoundBytes table isn't the one known");
     return {};
+}
+
+Error readSoundTables(const std::filesystem::path &exe, SoundTables &out) {
+    if (Error e = readSoundBytesTable(exe, out.bytes))
+        return e;
+    return readEpacTables(exe, out.epac);
 }
 
 std::vector<int16_t> decodeSoundBytes(const SoundBytesTable &table, const std::vector<uint8_t> &bytes, int channels) {
@@ -149,19 +158,33 @@ Error SoundFile::readEntry(size_t index, SoundEntry &out) const {
     return {};
 }
 
-Error SoundFile::decode(size_t index, const SoundBytesTable &table, audio::Sound &out) const {
+Error SoundFile::decode(size_t index, const SoundTables &tables, audio::Sound &out) const {
     out = {};
     SoundEntry entry;
     if (Error e = readEntry(index, entry))
         return e;
     const SoundInfo &info = _sounds[index];
+    const std::string &name = _file.entries()[index].name;
     out.rate = kSoundRate;
     out.channels = info.channels();
-    if (info.codec() != SoundCodec::kBytes)
-        return Error::fail(_file.entries()[index].name + " is EPAC, which isn't decoded yet");
-    if (entry.data.size() * 2 != info.unpackedSize)
-        return Error::fail(_file.entries()[index].name + ": its samples don't come to its unpacked size");
-    out.samples = decodeSoundBytes(table, entry.data, out.channels);
+    if (info.codec() == SoundCodec::kBytes) {
+        if (entry.data.size() * 2 != info.unpackedSize)
+            return Error::fail(name + ": its samples don't come to its unpacked size");
+        out.samples = decodeSoundBytes(tables.bytes, entry.data, out.channels);
+        return {};
+    }
+    if (info.codec() != SoundCodec::kEpac)
+        return Error::fail(name + ": a codec the game doesn't have");
+    EpacDecoder decoder(tables.epac, out.channels);
+    const size_t blockSamples = kEpacBlockSamples * size_t(out.channels);
+    out.samples.resize(entry.blocks.size() * blockSamples);
+    size_t at = 0;
+    for (size_t b = 0; b < entry.blocks.size(); ++b) {
+        if (Error e = decoder.decode(entry.data.data() + at, entry.blocks[b], out.samples.data() + b * blockSamples))
+            return Error::fail(name + ", block " + std::to_string(b) + ": " + e.message);
+        at += entry.blocks[b];
+    }
+    out.samples.resize(std::min(out.samples.size(), size_t(info.unpackedSize / 2)));
     return {};
 }
 

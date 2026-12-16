@@ -5,6 +5,7 @@
 
 #include "audio/sound.h"
 #include "common/types.h"
+#include "engines/scoobydoo/formats/epac.h"
 #include "engines/scoobydoo/formats/mmfw.h"
 
 #include <array>
@@ -23,7 +24,7 @@ constexpr uint8_t kSoundLips = 0x40; // the entry starts with a lip shape for ea
 /** How a sound's samples are stored: SoundInfo::kind2's low two bits. */
 enum class SoundCodec : uint8_t {
     kBytes = 1, // a byte a sample, looked up in Scooby.exe's table (SoundBytes)
-    kEpac = 2,  // EPAC, in blocks of 1024 samples a channel
+    kEpac = 2,  // EPAC, in blocks of 1024 samples a channel (formats/epac.h)
 };
 
 /** The game's sounds are 22,050 samples a second, as its sound buffers are set up *(inferred)*. */
@@ -69,6 +70,15 @@ Error readSoundBytesTable(const std::filesystem::path &exe, SoundBytesTable &out
  */
 std::vector<int16_t> decodeSoundBytes(const SoundBytesTable &table, const std::vector<uint8_t> &bytes, int channels);
 
+/** What decoding the sounds takes from `Scooby.exe`. */
+struct SoundTables {
+    SoundBytesTable bytes{};
+    EpacTables epac;
+};
+
+/** Reads the SoundBytes and EPAC tables from `Scooby.exe`. */
+Error readSoundTables(const std::filesystem::path &exe, SoundTables &out);
+
 /** `HD.MMA` or `Mummy.MMA`: its sounds' table and entries. */
 class SoundFile {
 public:
@@ -82,11 +92,8 @@ public:
 
     /** Sound `index`'s entry, split into its parts. */
     Error readEntry(size_t index, SoundEntry &out) const;
-    /**
-     * Sound `index` decoded. EPAC isn't decoded yet: it fails for those.
-     * @param table For SoundBytes sounds.
-     */
-    Error decode(size_t index, const SoundBytesTable &table, audio::Sound &out) const;
+    /** Sound `index` decoded, cut to its unpacked size. */
+    Error decode(size_t index, const SoundTables &tables, audio::Sound &out) const;
 
 private:
     ResourceFile _file;

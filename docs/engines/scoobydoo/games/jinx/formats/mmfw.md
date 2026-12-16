@@ -169,11 +169,8 @@ An entry is, in turn:
   127 for 0 to 7, and 176 on the same steps down. 248 is 0 itself, not
   a step.
 
-EPAC is a perceptual coder, a library built into the program
-(`UUEPAC::DecompressFromBufferedInput`, by its run-time type name), of
-some 4,500 instructions from `0x45f270` to `0x464fb4`, with state of
-over 300 KB (`0x45f28c`). It takes rates of 8,000 to 44,100 a second.
-It isn't decoded yet.
+EPAC is a transform coder built into the program, with a page of its
+own: [EPAC](epac.md).
 
 ### The films' table
 
@@ -297,12 +294,13 @@ it only when asked to (a flag at `0x42f` in the file's object).
 - `src/engines/scoobydoo/formats/sounds.cpp` (`SoundFile`) reads the
   sounds' table's first fields and splits an entry into its lips,
   blocks and samples, and decodes the SoundBytes sounds with the table
-  read from the player's own `Scooby.exe`.
+  read from the player's own `Scooby.exe`, and the EPAC ones
+  ([EPAC](epac.md#in-reluva)).
   `reluva-tool scoobydoo mma-sound <game folder> <file> <entry> <file.wav>`
   writes a sound out and lists its lips, and
   `reluva-tool scoobydoo mma-check <game folder> <file>...` reads every
-  sound and decodes the SoundBytes ones. EPAC, and the films' table and
-  data, aren't decoded yet.
+  sound and decodes them all. The films' table and data aren't decoded
+  yet.
 
 ## Sources and checks
 
@@ -332,7 +330,6 @@ it only when asked to (a flag at `0x42f` in the file's object).
 - What the header's fields at `0x18`, `0x1a` and `0x1e` mean.
 - The pictures' first byte, and their flags 4 and 8; the palettes after
   the table, of which there are none.
-- How EPAC decodes a block.
 - Where the program takes a sound's rate from: 22,050 for all is
   inferred.
 - The rest of the films' table, and of the sounds' table: its two bytes,

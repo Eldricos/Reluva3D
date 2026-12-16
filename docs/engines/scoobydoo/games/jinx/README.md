@@ -69,7 +69,7 @@ reads most of its pictures, sounds and films from the CD.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md) |
+| [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md), [EPAC, the sounds' codec](formats/epac.md) |
 | [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
