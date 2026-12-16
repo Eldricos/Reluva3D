@@ -247,7 +247,9 @@ fields, and there was no saved game of the program's to check one on.
   its weapons out (the program's 349 at 608.7). After that the rolls
   part: the program's volleys at 610 left it its engines, and Reluva's
   took engines, life support and sensors, so it couldn't leave for
-  ROAM4 and a critical destroyed it at about 614.4, with all its
+  ROAM4 and a critical destroyed it at about 614.4 (with the turret
+  the program had lost by 589.8 left gone, 346 crew at 608.8 and
+  destroyed by 614.8 *(confirmed)*), with all its
   systems out and so its 29.5 percent of hits gone to critical.
   Since ships sent at a point stop their radius further out
   ([mission scripts](mission-scripts.md)), a Son'a battleship and a
@@ -597,7 +599,11 @@ fields, and there was no saved game of the program's to check one on.
   program's bids on its way, once within 750 of where it's going
   ([combat](combat.md)), and spent its 1000 on the Holo Emitter; from
   its save at 886 in both, the program's blast took Locutus's crew to
-  727 by 943.8, Reluva's to 731 by 941, on its 400 recharged.
+  727 by 943.8, Reluva's to 731 by 941, on its 400 recharged. With the
+  Romulan yards' builds loaded as the seconds still to go (they had
+  finished at once, a warbird and a cruiser more), Reluva's Locutus has
+  728 crew and 503 shields at 943.8, the program's 727 and 406
+  *(confirmed)*.
   Bidding so, and over the square of its `rangeScan`, Reluva's ship
   fires before it's there, and Locutus has 1,424 at 1260
   *(confirmed)*.
