@@ -78,6 +78,7 @@ decoders).
 |---|---|
 | 0x412740 | `Display_Message` (more than above): seconds > 0 restart the timer (0x48bbe8, 0x48bb40) and every time is kept (0x48c044); a line's text to the notebook (0x42c850); if messages are on (0x47cdf0), 0x40c7e0 and the voice `voice\%04d.wav` (0x47dda0) in `%s\%s\data\%s\%s` (0x47dbdc), the one before (0x48c174) stopped by name |
 | 0x40b2f6 | Each frame: a message whose time is above 0 and past taken away |
+| 0x408ceb, 0x4034a8 | The screen slots the game keeps for itself, counted from 40 (0x47ce20): the message's three, each button's two and more; so within the 0 to 100 a panel empties |
 | 0x409024 | Reads `data\AnimFrame\Frame0010TranspSmall.tga` as the sprite `FrameNotes` and the picture at 0x48b760 (its width, height, pixels) |
 | 0x40c7e0 | Shows a text in a game slot: the colour (0x40c830: white, black, 0xff, green, 0xff0000, grey, 0xffff, 0xff00ff, 0xffff00), the font (0x40c899: 8 x 14 `Courier8_14`, 12 x 14 `Arial12_14`, kept, 9 x 15 `Courier9_15`), the place (the frame's half plus 313 and 357), the size (the frame's); slot 0 written into the frame (0x405610, from 24, 42), made a sprite and shown (renderer +0x80, +0x8c); empty text, the slot emptied |
 | 0x4053c0, 0x405290 | A font: its picture cut into cells row by row; `!` to 255 |

@@ -152,7 +152,8 @@ void Messages::show(std::string_view text, float seconds, uint32_t colour) {
 }
 
 void Messages::replace(std::string_view text, float seconds, uint32_t colour) {
-    if (!_shown) {
+    // The time is the message's, not its picture's: one hidden by a panel still counts.
+    if (!_shown && _seconds <= 0) {
         show(text, seconds, colour);
         return;
     }
@@ -169,8 +170,13 @@ void Messages::clear() {
     _since = 0;
 }
 
+void Messages::hide() {
+    _shown.reset();
+    _text.clear();
+}
+
 void Messages::step(float seconds) {
-    if (!_shown || _seconds <= 0)
+    if (_seconds <= 0)
         return;
     _since += seconds;
     if (_since > _seconds)

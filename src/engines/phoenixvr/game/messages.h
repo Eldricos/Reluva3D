@@ -77,6 +77,12 @@ public:
     /** Takes the message away. */
     void clear();
 
+    /**
+     * Takes the message's picture away and leaves its time counting, as
+     * showing or taking away a panel empties its screen slot (0x40c4aa).
+     */
+    void hide();
+
     /** Counts `seconds` of the time it's shown, and takes it away once that's past (0x40b2f6). */
     void step(float seconds);
 

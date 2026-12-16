@@ -104,6 +104,16 @@ void testShown() {
     CHECK(m.shown());
     m.show("", 5);
     CHECK(!m.shown());
+    // Hidden by a panel, its time still counts for the items' messages.
+    m.show("!", 2);
+    m.step(1);
+    m.hide();
+    CHECK(!m.shown() && m.text().empty());
+    m.replace("$", 9);
+    m.step(0.9f);
+    CHECK(m.shown() && m.text() == "$");
+    m.step(0.2f);
+    CHECK(!m.shown());
     // In the bottom right of a window twice the size.
     m.show("$", 5);
     Surface out;

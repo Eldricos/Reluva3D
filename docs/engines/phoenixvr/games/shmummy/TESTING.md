@@ -198,13 +198,18 @@ the end's movies and `Exit_Game`. Reported besides the `TEXT_JP`
 letter: five animations the pictures haven't (`stair1`, `axe` twice,
 `lamp`, `book`).
 
-Still to do by hand, in the window: each level with its movies and
-sounds, against recordings of the original.
+Against recordings of the original (a longplay of the five levels,
+640 x 480): screens of Reluva's (`play`'s `shot`) set beside the
+recording's frames most like them, found by correlation, and its
+panoramas matched to `vr-view`'s over the yaw, pitch and zoom (by
+scripts kept outside the repository, as the recordings are). Still to
+do: each level's movies and sounds, side by side.
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English, Windows CD | Linux | Against a longplay recording of the original: level 1's hall, its frame, buttons, message box, font and wrapping on Reluva's to the pixel; the safe's close-up the same, the bag gone from it a frame after; the inventory's screen the same but for the message, which the original takes away when a panel is shown and Reluva now does; each level's first view facing and level where Reluva's does, but zoomed about 82.5° to Reluva's 85° ([panorama.md](systems/panorama.md#open-questions)) |
 | December 2026 | English, Windows CD | Linux | The 36 movies: every frame and sample the same as `game.exe`'s decoders' (`compare.sh`); `4xm-check` decodes them all |
 | December 2026 | English, Windows CD | Linux | Level 1's hall drawn every 45°, up and down, with its hot spots (`vr-view --spots`): no seams, upright, the spots on what they're for |
 | December 2026 | English, Windows CD | Linux | The viewer looking round level 1's hall in modes 2 and 3: the view turns at the edge and follows the mouse, the pointer over the sphinx names its hot spot; the game's pipe over nothing and hand over the hot spots |

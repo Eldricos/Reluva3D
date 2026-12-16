@@ -41,6 +41,18 @@ the frame's width over 2 plus 313 and its height over 2 plus 357 when
 the place isn't given (0x40c809), so its top left is at (313, 357) and
 it reaches the 640 x 480 window's right edge. Empty text takes it away.
 
+- **Its slot** is one of three the message takes at start-up from the
+  game's own count (0x408ceb), which starts at 40 (0x47ce20); the
+  panels' buttons take theirs from the same count (0x4034a8). So
+  showing or taking away a panel, which empties the screen's slots 0 to
+  100 ([sprites.md](sprites.md#showing)), takes the message away; its
+  time goes on counting (0x48bbe8). The recordings show it: level 1's
+  "I should read the letter" gone the moment the general menu opens,
+  and level 4's powder keg's as the inventory opens. A message put up
+  before a close-up's `Display` goes with it: level 4's clock's (96),
+  shown by the click that goes there, is gone at once, its voice heard;
+  that visit isn't in the recordings *(inferred)*.
+
 - **The font** (`font`, 0 when not given): 0 is `data\Courier8_14.tga`,
   cells of 8 x 14; 1 names `Arial12_14.tga` (12 x 14) and 3 and above
   `Courier9_15.tga` (9 x 15), which the release doesn't have; 2 keeps
@@ -68,7 +80,8 @@ it reaches the 640 x 480 window's right edge. Empty text takes it away.
 `src/engines/phoenixvr/game/messages.cpp`: `loadFont` and `drawText` are
 the font and the writing, `messageColour` the colours; `Messages` holds
 the frame and the message shown, counts its time (`step`) and draws it
-over the warp's sprites and under the screen's (`draw`).
+over the warp's sprites and under the screen's (`draw`); a panel
+shown or taken away hides it, its time still counting (`hide`).
 `src/engines/phoenixvr/game/game.cpp` reads the level's list at start
 and gives `Display_Message`, its voice played with the sounds
 ([sound.md](sound.md)). The font and the place given in the script are
@@ -84,8 +97,10 @@ taken as not given; no script gives them.
   words. The unit tests (`phoenixvr.unit.messages`,
   `phoenixvr.unit.game`): the wrapping each way, a line started, the
   lines left out, a cell's place; the ink; the time; the drawing's place
-  and size; `Display_Message` with its voice, the time, a line shown
-  once, 0.
+  and size; hidden, its time going on; `Display_Message` with its voice,
+  the time, a line shown once, 0; a panel shown taking it away. Against
+  recordings of the original: the hall's first message, its frame, font
+  and wrapping the same; a message gone when the general menu opens.
 
 ## Open questions
 
@@ -95,5 +110,5 @@ taken as not given; no script gives them.
   which is the same both ways, is used.
 - What the other frames of `data\AnimFrame` (1 to 9) are for: a frame
   opening, perhaps for the notebook *(guessed)*.
-- How a message is taken away when the player goes to another warp, if
-  it is.
+- Whether a message stays when the player goes to another warp: the
+  screen's slots do (0x438a30), so it should *(inferred)*.

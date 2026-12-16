@@ -730,6 +730,7 @@ bool Game::display(int panel, bool on) {
         if (_inventory.locked() || !_panels.show(panel))
             return false;
         _sprites.hideScreen();
+        _messages.hide();
         // A panel with a warp of its own goes to it, by the game's event 3 (0x4277b0).
         if (!Panels::warpOf(panel).empty())
             _pending = std::string(Panels::warpOf(panel));
@@ -739,6 +740,7 @@ bool Game::display(int panel, bool on) {
     if (!_panels.hide())
         return false;
     _sprites.hideScreen();
+    _messages.hide();
     // And back, by its event 5.
     if (!Panels::warpOf(was).empty())
         _goBacks++;

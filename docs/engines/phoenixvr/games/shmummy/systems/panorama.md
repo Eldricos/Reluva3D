@@ -152,9 +152,23 @@ the hot spot under the pointer, the game's own pointer drawn there
   panorama take, the static pointer, mode 2's turning at an edge and
   dying away, mode 3's coasting, the clip, the keys and the zoom. In the
   viewer, level 1's hall turned in modes 2 and 3, the pointer over the
-  sphinx naming its hot spot.
+  sphinx naming its hot spot. Against recordings of the original (a
+  longplay, 640 x 480): the first view of each level's first warp
+  (level 1's `warpaa.vr`, 2's `warpa.vr`, 3's `warp3wa.vr`, 4's
+  `warpCCD.vr`, 5's `warpAj.vr`), its picture's middle matched to
+  `vr-view`'s by correlation over the yaw, pitch and zoom: yaw 0 and
+  pitch 90° each time, as Reluva starts, but the zoom 82° to 82.5°, not
+  85°. The frame and its buttons lie on Reluva's to the pixel, so the
+  recording isn't cut or scaled; the panorama is 4% larger each way.
 
 ## Open questions
+
+- Why the recordings' view is narrower than the code's: the zoom is
+  85° at first (0x43a94e), only the keys change it (0x43eb88) and no
+  script sets it (`Set_View_Clip` is the only view command they use);
+  the viewport is the window's client, its width and height
+  (0x443cdb). Perhaps the recording's release isn't this one, or its
+  driver drew the view otherwise. Reluva keeps the code's 85°.
 
 - How fast the game stepped: once a frame, unlimited, so its look ran
   faster on a faster machine. Reluva steps 30 times a second, a guess

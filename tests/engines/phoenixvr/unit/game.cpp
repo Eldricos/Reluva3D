@@ -156,7 +156,9 @@ const char *const kMessages = "[warp]:m.vr\r\n"
                               "\tPlay_Sound(drip.wav, 50, 0)\r\n" // the engine's own: none kept, so twice
                               "\tPlay_Sound(DRIP.wav, 50, 0)\r\n"
                               "\tDisplay_Message(1, 0)\r\n"
-                              "\tDisplay_Message(0)\r\n";
+                              "\tDisplay_Message(0)\r\n"
+                              "[test]:9\r\n"
+                              "\tDisplay_Message(1, 0)\r\n";
 
 void writeWav(const std::filesystem::path &file) {
     audio::Sound sound;
@@ -191,6 +193,10 @@ void testMessagesAndSounds(const std::filesystem::path &tmp) {
     CHECK(g.sounds().playing("drip.wav") == 2 && !g.messages().shown());
     g.interpreter().event(*g.warp(), 8, 2);
     CHECK(g.sounds().musicPlaying() && !g.messages().shown() && g.sounds().playing("drip.wav") == 4);
+    // A panel shown takes the message away with the screen's slots, as the recordings show.
+    g.interpreter().event(*g.warp(), 9, 2);
+    CHECK(g.messages().shown());
+    CHECK(g.display(Panels::kMainMenu, true) && !g.messages().shown());
 }
 
 const char *const kItems = "[var]:HELD = 0\r\n"

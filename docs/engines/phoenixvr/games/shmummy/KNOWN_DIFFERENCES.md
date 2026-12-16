@@ -33,9 +33,7 @@ None yet.
   folder for the game, not `C:\TMOTM\data\`.
 - **The inventory is partly there**
   ([inventory.md](systems/inventory.md#in-reluva)): putting one item to
-  another does nothing, as the special items' callbacks aren't there;
-  the screen sprites aren't
-  cleared when a panel is shown.
+  another does nothing, as the special items' callbacks aren't there.
 - **The menus are partly there** ([menus.md](systems/menus.md#in-reluva)):
   quitting doesn't ask first; the options have no filter's slider; the
   buttons have no pictures for over and pressed, and no tips; Esc
