@@ -19,6 +19,23 @@ ContentLayout contentLayoutFor() {
     return layout;
 }
 
+ContentScriptLimits scriptLimits() {
+    ContentScriptLimits limits;
+    limits.scriptBytes = 256 * 1024;
+    limits.memoryBytes = 64 * 1024 * 1024;
+    // A few seconds' work at the start.
+    limits.steps = 200'000'000;
+    limits.readBytes = 128 * 1024 * 1024;
+    limits.readFiles = 4096;
+    limits.writeBytes = 64 * 1024 * 1024;
+    limits.writeFiles = 1024;
+    limits.options = 32;
+    limits.storedBytes = 64 * 1024;
+    // No program of the game's runs: a script is the only code a mod has.
+    limits.writable = [](std::string_view name) { return portableContentScriptName(name) && !name.ends_with(".lua"); };
+    return limits;
+}
+
 void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::path &shared) {
     // Empty, either would be the working folder.
     if (own.empty() || shared.empty())

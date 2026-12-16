@@ -155,7 +155,8 @@ Mods play through a mod profile, their files read over the game's
 ([content system, P7.6](../../common/content-system.md)), named as in
 the CDs' `DS9` folder (`SOUND/NAME.RAW`, `ART/B/R/BRDG0000.CMP`). A
 mod's script archive (`CC.ALL` with its `CC.LST`) replaces the game's
-whole. A profile keeps its own saves and settings, its first start
+whole. A mod may have a script, once agreed to, reading and writing
+files by those names. A profile keeps its own saves and settings, its first start
 taking the game's `dlas.ds9`.
 
 ### Saved games

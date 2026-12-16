@@ -30,7 +30,7 @@ void Harbinger::initResources() {
         _resources.addGamePath(path);
     if (_options.content) {
         std::vector<std::string> unmet;
-        if (Error e = _resources.mountContent(*_options.content, &unmet))
+        if (Error e = _resources.mountContent(*_options.content, &unmet, _options.scripts))
             fatal("Cannot start Harbinger with the mod profile: %s", e.message.c_str());
         for (const std::string &line : unmet)
             log::warning("Mod profile: %s", line.c_str());

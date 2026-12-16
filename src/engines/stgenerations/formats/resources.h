@@ -11,6 +11,7 @@
 #include "engines/stgenerations/audio.h"
 #include "common/archive.h"
 #include "common/content_session.h"
+#include "common/content_set_scripts.h"
 #include "common/fs.h"
 #include "graphics/palette.h"
 #include "engines/stgenerations/formats/bitmap.h"
@@ -88,18 +89,29 @@ public:
     /**
      * Mounts a mod profile's layers above everything else (after
      * openArchives): each a folder of loose files, an archive's members in
-     * a folder of its name (memberName). The profile's per-resource choices
-     * are met by the release's files and members too.
+     * a folder of its name (memberName), a mod's script's files just above
+     * its mod's. The profile's per-resource choices are met by the
+     * release's files and members too.
      * @param unmet Where the choices left as they were are told, if given.
      */
-    Error mountContent(const ContentSession &session, std::vector<std::string> *unmet = nullptr);
+    Error mountContent(const ContentSession &session, std::vector<std::string> *unmet = nullptr,
+                       const ContentScriptFolders &scripts = {});
+    /**
+     * Run the scripts the player let `session`'s mods run, each over the
+     * game's files as they are under its mod (runContentSetScripts), for
+     * mountContent.
+     */
+    static Error runContentScripts(const ContentSession &session, const std::filesystem::path &gameDir,
+                                   const std::filesystem::path &cd1, const std::filesystem::path &cd2,
+                                   const ContentFolderScripts &run, ContentScriptFolders &out,
+                                   std::vector<std::string> &log);
     /**
      * The name a resource is found by among the files: a loose file's own,
      * a member's after its archive's and a '/' ("STELLAR.DAT/SCRIPTS/...").
      */
     static std::string memberName(const ResourceRef &ref);
-    /** Every name a resource can be found by (memberName), a profile's files' too. */
-    std::vector<std::string> fileNames() const { return _files.list(); }
+    /** Every resource by the name it's found by (memberName), a profile's files too. */
+    const SearchSet &files() const { return _files; }
     /** Whether the resource is there. */
     bool hasResource(const ResourceRef &ref) const;
     /**

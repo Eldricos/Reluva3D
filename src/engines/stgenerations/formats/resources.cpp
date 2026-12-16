@@ -108,9 +108,11 @@ private:
 };
 
 // Each layer of a mod profile takes this many priorities, its own files
-// at the first; above the install's and the discs' (0 to 10).
+// at the first and its script's at the last; above the install's and the
+// discs' (0 to 10).
 constexpr int kLayerSpan = 10;
 constexpr int kFirstLayer = 100;
+constexpr int kScriptRank = kLayerSpan - 1;
 
 } // namespace
 
@@ -283,10 +285,30 @@ void ResourceManager::logInventory() const {
     }
 }
 
-Error ResourceManager::mountContent(const ContentSession &session, std::vector<std::string> *unmet) {
+Error ResourceManager::mountContent(const ContentSession &session, std::vector<std::string> *unmet,
+                                    const ContentScriptFolders &scripts) {
     // The game has no mods of its own (contentSupport): every layer is a
     // folder of files read as its own are.
-    return mountContentSession(session, _files, kFirstLayer, kLayerSpan, openLooseContentLayer, unmet);
+    ContentLayerOpener open;
+    if (Error e = withContentScriptFolders(session, openLooseContentLayer, scripts, kScriptRank, std::nullopt, open))
+        return e;
+    return mountContentSession(session, _files, kFirstLayer, kLayerSpan, open, unmet);
+}
+
+Error ResourceManager::runContentScripts(const ContentSession &session, const std::filesystem::path &gameDir,
+                                         const std::filesystem::path &cd1, const std::filesystem::path &cd2,
+                                         const ContentFolderScripts &run, ContentScriptFolders &out,
+                                         std::vector<std::string> &log) {
+    const auto mount = [&](const ContentLayerOpener &open, std::shared_ptr<const SearchSet> &view) {
+        auto resources = std::make_shared<ResourceManager>();
+        resources->addSearchPaths(gameDir, cd1, cd2);
+        resources->openArchives();
+        if (Error e = mountContentSession(session, resources->_files, kFirstLayer, kLayerSpan, open))
+            return e;
+        view = std::shared_ptr<const SearchSet>(resources, &resources->_files);
+        return Error::success();
+    };
+    return runContentSetScripts(session, run, openLooseContentLayer, kScriptRank, mount, out, log);
 }
 
 std::string ResourceManager::memberName(const ResourceRef &ref) {

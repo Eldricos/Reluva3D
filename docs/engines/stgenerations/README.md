@@ -162,7 +162,8 @@ Mods play through a mod profile, their files read over the game's
 loose file replaces the game's of its name; a member of one of the
 game's archives goes in a folder named as the archive
 (`STELLAR.DAT/DESIGN/STATES.INI`), the movies in `MOVIE`. A whole
-`.DAT` in a mod isn't read. A profile keeps its own saves and
+`.DAT` in a mod isn't read. A mod may have a script, once agreed to,
+reading and writing files by those names. A profile keeps its own saves and
 settings, its first start taking the game's settings.
 
 ### Saved games

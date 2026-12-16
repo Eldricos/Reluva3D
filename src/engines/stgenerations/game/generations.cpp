@@ -65,7 +65,7 @@ Error Generations::run() {
     _resources.openArchives();
     if (_options.content) {
         std::vector<std::string> unmet;
-        if (Error err = _resources.mountContent(*_options.content, &unmet))
+        if (Error err = _resources.mountContent(*_options.content, &unmet, _options.scripts))
             return err;
         for (const std::string &line : unmet)
             log::warning("Mod profile: %s", line.c_str());

@@ -8,6 +8,7 @@
 
 #include "common/developer.h"
 #include "audio/mixer.h"
+#include "common/content_code.h"
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/settings.h"
@@ -150,8 +151,17 @@ public:
             options.startScene = setting(_target, kStartScene);
         log::setDebugLevel(options.debug ? std::atoi(setting(_target, kDebugLevel).c_str()) : 0);
         options.content = _target.content;
-        if (_target.content)
+        if (_target.content) {
+            std::vector<std::string> printed;
+            if (Error err = Resources::runContentScripts(
+                    *_target.content, options.paths,
+                    {scriptLimits(), "stharbinger", _target.savePath, _target.savePath / ".reluva-cache"},
+                    options.scripts, printed))
+                return err;
+            for (const std::string &line : printed)
+                log::warning("Mod script, %s", line.c_str());
             startSettingsFrom(_target.savePath, _target.gameSavePath);
+        }
 
         // The sound: the game's three kinds at the player's volumes.
         audio::Mixer mixer(_sys.audioRate());
@@ -259,6 +269,20 @@ public:
     std::optional<ContentLayout> contentLayout(const GameTarget & /*target*/) const override {
         return contentLayoutFor();
     }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
 
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {

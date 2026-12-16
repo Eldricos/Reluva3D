@@ -134,38 +134,21 @@ namespace {
 
 constexpr int kScriptRank = kPrioritiesPerFolder - 1;
 
-// The session's files as the game reads them, its mods' scripts' files
-// each just above its mod; with `top`, only the layers up to that one.
-Error mountUpTo(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
-                std::vector<std::string> &warnings, const ScriptFolders &scripts, const std::string *top) {
-    std::set<std::string> shown;
-    for (const ContentSearchLayer &layer : contentSearchLayers(session)) {
-        shown.insert(layer.id);
-        if (top && layer.id == *top)
-            break;
-    }
-    if (top && !shown.contains(*top))
-        return Error::fail(*top + " isn't in the profile");
+// The game has no mod mechanism of its own: every layer, a mod's or an
+// official one, is a folder the game reads as it reads its own.
+ContentLayerOpener folderOpener(std::vector<std::string> &warnings) {
+    return [&warnings](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
+        if (layer.kind == ContentKind::kNativeMod || layer.kind == ContentKind::kEnhancement)
+            return Error::fail("Midtown Madness 2 can't play " + layer.id + " as its own kind of mod");
+        return openGameFolder(layer.folder, layer.mod != nullptr, warnings, out);
+    };
+}
+
+Error mountWith(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
+                std::vector<std::string> &warnings, const ContentLayerOpener &open) {
     SearchSet next;
     if (Error err = mountInstall(next, install, false, warnings))
         return err;
-    // The game has no mod mechanism of its own: every layer, a mod's or an
-    // official one, is a folder the game reads as it reads its own.
-    const auto open = [&](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
-        if (layer.kind == ContentKind::kNativeMod || layer.kind == ContentKind::kEnhancement)
-            return Error::fail("Midtown Madness 2 can't play " + layer.id + " as its own kind of mod");
-        if (!shown.contains(layer.id))
-            return Error::success();
-        if (Error err = openGameFolder(layer.folder, layer.mod != nullptr, warnings, out))
-            return err;
-        if (const auto it = scripts.find(layer.id); it != scripts.end()) {
-            auto written = std::make_unique<ModDirectoryArchive>();
-            if (Error err = written->open(it->second))
-                return err;
-            out.push_back({std::move(written), kScriptRank});
-        }
-        return Error::success();
-    };
     if (Error err = mountContentSession(session, next, kPrioritiesPerFolder, kPrioritiesPerFolder, open, &warnings))
         return err;
     set = std::move(next);
@@ -176,7 +159,10 @@ Error mountUpTo(SearchSet &set, const std::filesystem::path &install, const Cont
 
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
                        std::vector<std::string> &warnings, const ScriptFolders &scripts) {
-    return mountUpTo(set, install, session, warnings, scripts, nullptr);
+    ContentLayerOpener open;
+    if (Error err = withContentScriptFolders(session, folderOpener(warnings), scripts, kScriptRank, std::nullopt, open))
+        return err;
+    return mountWith(set, install, session, warnings, open);
 }
 
 ContentScriptLimits scriptLimits() {
@@ -202,41 +188,17 @@ ContentScriptLimits scriptLimits() {
 Error runContentScripts(const ContentSession &session, const std::filesystem::path &install,
                         const std::filesystem::path &savePath, const std::filesystem::path &cache, ScriptFolders &out,
                         std::vector<std::string> &log) {
-    const ContentScriptLimits limits = scriptLimits();
-    ScriptFolders written;
-    std::vector<std::string> lines;
-    for (const ContentApprovedScript &script : session.approvedScripts()) {
-        const std::string layer = "mod:" + script.localId;
-        std::vector<std::string> warnings;
-        auto view = std::make_shared<SearchSet>();
-        if (Error e = mountUpTo(*view, install, session, warnings, written, &layer))
-            return Error::fail(script.mod + "'s script: " + e.message);
-        const ContentScriptFiles files = contentScriptFiles(view);
-        const auto dataFile = contentScriptDataPath(savePath, script.localId);
-        ContentScriptRun run{script.level, limits, &files, {}};
-        if (Error e = loadContentScriptData(dataFile, 4 * limits.storedBytes + 64 * 1024, run.data))
-            return Error::fail(script.mod + "'s script: " + e.message);
-        ContentScriptResult result;
-        if (Error e = runContentScript(*script.bytes, std::string(kContentScriptName), run, result))
-            return Error::fail(script.mod + "'s script: " + e.message);
-        for (const std::string &line : result.log)
-            lines.push_back(script.mod + ": " + line);
-        if (!result.problem.empty())
-            return Error::fail(script.mod + ": " + result.problem);
-        if (result.data != run.data)
-            if (Error e = saveContentScriptData(dataFile, result.data))
-                return Error::fail(script.mod + "'s script: " + e.message);
-        if (result.files.empty())
-            continue;
-        const ContentCacheDescriptor descriptor{"age", "as installed", "1", "script", "1", "files", script.digest, {}};
-        std::filesystem::path kept;
-        if (Error e = keepContentFiles(descriptor, result.files, cache, kept))
-            return Error::fail(script.mod + "'s script: " + e.message);
-        written[layer] = kept;
-    }
-    out = std::move(written);
-    log.insert(log.end(), lines.begin(), lines.end());
-    return Error::success();
+    // A script's view's warnings are the game's own, told when it starts.
+    std::vector<std::string> warnings;
+    const auto mount = [&](const ContentLayerOpener &open, std::shared_ptr<const SearchSet> &view) {
+        auto set = std::make_shared<SearchSet>();
+        if (Error e = mountWith(*set, install, session, warnings, open))
+            return e;
+        view = std::move(set);
+        return Error::success();
+    };
+    return runContentSetScripts(session, {scriptLimits(), "age", savePath, cache}, folderOpener(warnings), kScriptRank,
+                                mount, out, log);
 }
 
 } // namespace reluva::age

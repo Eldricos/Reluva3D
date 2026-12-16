@@ -6,6 +6,7 @@
 #pragma once
 
 #include "common/content_layout.h"
+#include "common/content_script.h"
 
 #include <filesystem>
 
@@ -17,6 +18,12 @@ namespace reluva::stharbinger {
  * the linker's tables at the top.
  */
 ContentLayout contentLayoutFor();
+
+/**
+ * What a mod's script may use (P6.8): sized for the game's files (its
+ * videos, the largest, a few tens of MB), and never to write a script.
+ */
+ContentScriptLimits scriptLimits();
 
 /**
  * A profile's save folder `own` starts with the game's settings from

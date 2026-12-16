@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_layout.h"
+#include "common/content_script.h"
 #include "engines/engine.h"
 #include "engines/stgenerations/game/generations.h"
 
@@ -36,5 +37,11 @@ ContentLayout contentLayoutFor();
  * unless it has its own.
  */
 void takeGameSettings(const GameTarget &target);
+
+/**
+ * What a mod's script may use (P6.8): sized for the game's files (its
+ * movies, the largest, about 30 MB), and never to write a script.
+ */
+ContentScriptLimits scriptLimits();
 
 } // namespace reluva::stgenerations

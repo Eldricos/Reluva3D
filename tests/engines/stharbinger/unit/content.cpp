@@ -7,6 +7,7 @@
 //
 //   reluva-tests stharbinger.unit.content
 
+#include "engines/content_start.h"
 #include "engines/registry.h"
 #include "engines/stharbinger/content.h"
 #include "engines/stharbinger/formats/resources.h"
@@ -67,10 +68,10 @@ struct Game {
     std::vector<std::string> unmet;
     Error mounted;
 
-    Game(const ContentFixture &fixture, const ContentSession *session) {
+    Game(const ContentFixture &fixture, const ContentSession *session, const ContentScriptFolders &scripts = {}) {
         resources.addGamePath(fixture.game.string());
         if (session)
-            mounted = resources.mountContent(*session, &unmet);
+            mounted = resources.mountContent(*session, &unmet, scripts);
     }
 };
 
@@ -184,6 +185,97 @@ void testSettings(const stdfs::path &tmp) {
     CHECK(fileText(game / "dlas.ds9") == "game");
 }
 
+const std::string kScript = R"(-- reluva-script 1
+-- level settings
+function build()
+    if reluva.read("PALETTES/Y.PAL") == "fail" then error("asked to fail") end
+    reluva.write("SOUND/BEEP.RAW", reluva.read("SOUND/BEEP.RAW") .. " scripted")
+    reluva.write("CC.ALL", reluva.read("CC.ALL") .. "w")
+    reluva.write("seen.txt", reluva.read("PALETTES/Y.PAL") .. (reluva.exists("shadowed.txt") and " sees above" or ""))
+    reluva.write("shadowed.txt", "script")
+    reluva.store("runs", tostring(tonumber(reluva.stored("runs") or "0") + 1))
+    print("built")
+end
+)";
+
+// A mod's script (P6.8) at a start: it reads the game's files as they are
+// under its mod, the script archive inside SSE.ALL among them; what it
+// writes is read just above its mod, and its data is kept in the
+// profile's folder.
+void testScripts(const stdfs::path &tmp) {
+    const auto writable = scriptLimits().writable;
+    CHECK(writable("SOUND/BEEP.RAW") && writable("DEEP.EXE") && !writable("x.lua"));
+    ContentFixture fixture = makeFixture(tmp);
+    makeInstall(fixture);
+    // The script's mod has CC.ALL's list but not CC.ALL: it reads the one below.
+    writeFile(fixture.mods / "scripted" / "reluva.mod.ini", "[mod]\nschema=1\nname=Scripted\nversion=1\n");
+    writeFile(fixture.mods / "scripted" / "reluva.mod.lua", kScript);
+    putFile(fixture.mods / "scripted" / "CC.LST", {0, 0, 0, 0, 4, 0, 0, 0});
+    writeFile(fixture.mods / "above" / "reluva.mod.ini", "[mod]\nschema=1\nname=Above\n");
+    writeFile(fixture.mods / "above" / "shadowed.txt", "above");
+    std::string scripted;
+    std::string above;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "scripted", scripted)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, scripted, true)));
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "above", above)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, above, true)));
+    const MetaEngine *meta = findEngine("stharbinger");
+    CHECK(meta && meta->contentScriptLimits());
+    if (!meta)
+        return;
+    GameTarget target;
+    target.engineId = "stharbinger";
+    target.gameId = "ds9harbinger";
+    target.target = fixture.target;
+    target.path = fixture.game;
+
+    // A start with the script allowed; the game's files then, or why it fails.
+    std::optional<GameTarget> launched;
+    const auto started = [&](std::unique_ptr<Game> &out, std::string &failure) {
+        ContentStart start;
+        CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
+        if (start.step() != ContentStart::Step::kCode)
+            return false;
+        CHECK(start.code()->items().size() == 1);
+        start.allowScript(0, ContentScriptLevel::kSettings);
+        CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+        launched = start.take();
+        if (!launched || !launched->content || launched->savePath.empty())
+            return false;
+        ContentScriptFolders scripts;
+        std::vector<std::string> printed;
+        const Error e = Resources::runContentScripts(
+            *launched->content, {launched->path.string()},
+            {scriptLimits(), "stharbinger", launched->savePath, launched->savePath / ".reluva-cache"}, scripts,
+            printed);
+        failure = e.message;
+        if (e)
+            return false;
+        CHECK((printed == std::vector<std::string>{"Scripted: built"}));
+        out = std::make_unique<Game>(fixture, launched->content.get(), scripts);
+        return succeeded(out->mounted);
+    };
+    std::unique_ptr<Game> game;
+    std::string failure;
+    CHECK(started(game, failure));
+    if (!game || !launched)
+        return;
+    // beta's sound under the script, alpha's CC.ALL with the script's list.
+    CHECK(read(game->resources, "SOUND/BEEP.RAW") == "beta scripted");
+    CHECK(read(game->resources, "CC.ALL") == "xyzw");
+    auto cc = game->resources.getArchive("CC");
+    CHECK(cc && cc->size() == 1 && cc->entrySize(0) == 4);
+    CHECK(read(game->resources, "seen.txt") == "beta palette");
+    CHECK(read(game->resources, "shadowed.txt") == "above");
+    ContentScriptData kept;
+    CHECK(succeeded(loadContentScriptData(contentScriptDataPath(launched->savePath, scripted), 4096, kept)));
+    CHECK((kept.stored == std::map<std::string, std::string>{{"runs", "1"}}));
+
+    // Its error stops the start.
+    writeFile(fixture.mods / "beta" / "PALETTES" / "Y.PAL", "fail");
+    CHECK(!started(game, failure) && failure == "Scripted's script: reluva.mod.lua:4: asked to fail");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stharbinger.unit.content", {
@@ -193,4 +285,5 @@ static const reluva::test::Suite kSuite("stharbinger.unit.content", {
                                                                         {"empty profile", testEmptyProfile},
                                                                         {"layout", testLayout},
                                                                         {"settings", testSettings},
+                                                                        {"scripts", testScripts},
                                                                     });

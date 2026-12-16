@@ -52,6 +52,7 @@ add_library(reluva_common STATIC
     content_manager.cpp
     content_session.cpp
     content_search.cpp
+    content_set_scripts.cpp
     content_native.cpp
     content_code.cpp
     content_official.cpp

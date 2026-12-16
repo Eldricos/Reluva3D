@@ -2937,7 +2937,7 @@ So P7.6's parts:
 |---|---|---|
 | P7.6a | Generations: mods over its files and its archives' members, choices met by the release, the layout, the settings a profile starts with | done |
 | P7.6b | Harbinger: mods over its files, choices, the layout, the settings a profile starts with | done |
-| P7.6c | Scripts for both | to do |
+| P7.6c | Scripts for both, the running shared with Midtown Madness 2 | done |
 | P7.6d | The releases' files for captured mods, and a content check held with the real games | to do |
 
 P7.6a, in `src/engines/stgenerations/`:
@@ -2992,6 +2992,37 @@ P7.6b, in `src/engines/stharbinger/`:
   broken. Not done: the engine's passing of the profile to its
   resources is not tested apart from a run, nor the real game with a
   profile (P7.6d).
+
+P7.6c, the scripts, for both games:
+
+- **Shared** (`common/content_set_scripts.*`): for a game whose files
+  are one search set with the profile's layers over it, as Midtown
+  Madness 2's and both of these are. `runContentSetScripts` runs each
+  script the player allowed, lowest mod first, over the set the engine
+  makes afresh with the layers up to the script's mod
+  (`withContentScriptFolders` with that layer as the top), earlier
+  scripts' files included; the files it writes are kept as Midtown
+  Madness 2's were, and `withContentScriptFolders` mounts them at the
+  last rank of their mod's layer, so the mods above still win. Midtown
+  Madness 2's `runContentScripts` and `mountContentGame` now use it,
+  their tests unchanged.
+- **The games** (`ResourceManager::runContentScripts`,
+  `Resources::runContentScripts`, `scriptLimits` in each): the scripts
+  run at the start, before the game's sound, a failing one stopping
+  it; their cache is the profile's `.reluva-cache`. A script reads and
+  writes by the names the game finds its files by: Generations'
+  archives' members in the archive's folder
+  (`STELLAR.DAT/DESIGN/STATES.INI`), Harbinger's script archives by
+  their bare names (`CC.ALL`). No program of either game runs, so a
+  script may write anything but another script.
+- Tests: `stgenerations.unit.content` and `stharbinger.unit.content`
+  (*scripts*: a member or a file read under the script's mod and
+  written over it, a mod above still winning, its data kept, its
+  error stopping the start; a top layer not in the profile), with
+  `age.unit.content` for the shared code. Each check was shown to
+  fail with the code it guards broken, but for a script's rank in its
+  layer, which the search set's order of adding makes the same at
+  rank 0.
 
 ### Later phases
 

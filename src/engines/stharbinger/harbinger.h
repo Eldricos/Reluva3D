@@ -56,6 +56,8 @@ struct Options {
     bool original = false; // none of the added conveniences: exactly as the original plays
     // The mod profile played, frozen for the run; null for the game as it is.
     std::shared_ptr<const ContentSession> content;
+    // The files its mods' scripts wrote, by their mods' layers.
+    ContentScriptFolders scripts;
 };
 
 /**

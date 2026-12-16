@@ -8,6 +8,7 @@
 // viewer is in pages/, for reluva-viewer.
 
 #include "audio/mixer.h"
+#include "common/content_code.h"
 #include "common/developer.h"
 #include "common/fs.h"
 #include "common/log.h"
@@ -188,6 +189,20 @@ public:
     std::optional<ContentLayout> contentLayout(const GameTarget & /*target*/) const override {
         return contentLayoutFor();
     }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
 
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
@@ -244,6 +259,23 @@ ContentLayout contentLayoutFor() {
     return layout;
 }
 
+ContentScriptLimits scriptLimits() {
+    ContentScriptLimits limits;
+    limits.scriptBytes = 256 * 1024;
+    limits.memoryBytes = 64 * 1024 * 1024;
+    // A few seconds' work at the start.
+    limits.steps = 200'000'000;
+    limits.readBytes = 128 * 1024 * 1024;
+    limits.readFiles = 4096;
+    limits.writeBytes = 64 * 1024 * 1024;
+    limits.writeFiles = 1024;
+    limits.options = 32;
+    limits.storedBytes = 64 * 1024;
+    // No program of the game's runs: a script is the only code a mod has.
+    limits.writable = [](std::string_view name) { return portableContentScriptName(name) && !name.ends_with(".lua"); };
+    return limits;
+}
+
 void takeGameSettings(const GameTarget &target) {
     if (!target.content || target.gameSavePath.empty())
         return;
@@ -262,6 +294,18 @@ Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
                 enableDebugChannel(text::trim(channel));
     }
 
+    Options options = optionsFor(target);
+    if (target.content) {
+        std::vector<std::string> printed;
+        if (Error err = ResourceManager::runContentScripts(
+                *target.content, options.gameDir, options.cd1, options.cd2,
+                {scriptLimits(), "stgenerations", target.savePath, target.savePath / ".reluva-cache"}, options.scripts,
+                printed))
+            return err;
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+    }
+
     audio::Mixer mixer(system.audioRate());
     mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume));
     // No sound card shouldn't stop anyone playing.
@@ -273,7 +317,7 @@ Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
     platform.setSoundOutput(!audioErr);
     platform.setWindowCaption("Reluva - " + target.description);
     // The game goes before the mixer it plays through.
-    Error result = make(&platform, optionsFor(target))->run();
+    Error result = make(&platform, options)->run();
     system.stopAudio();
     system.setMouseCursor(nullptr);
     return result;

@@ -7,6 +7,7 @@
 //
 //   reluva-tests stgenerations.unit.content
 
+#include "engines/content_start.h"
 #include "engines/registry.h"
 #include "engines/stgenerations/formats/resources.h"
 #include "engines/stgenerations/stgenerations.h"
@@ -67,11 +68,11 @@ struct Resources {
     std::vector<std::string> unmet;
     Error mounted;
 
-    Resources(const ContentFixture &fixture, const ContentSession *session) {
+    Resources(const ContentFixture &fixture, const ContentSession *session, const ContentScriptFolders &scripts = {}) {
         resources.addSearchPaths(fixture.game, {}, {});
         resources.openArchives();
         if (session)
-            mounted = resources.mountContent(*session, &unmet);
+            mounted = resources.mountContent(*session, &unmet, scripts);
     }
 };
 
@@ -97,7 +98,7 @@ void testReads(const stdfs::path &tmp) {
         CHECK(read(plain.resources, "", "STELLAR.DAX/DESIGN/OTHER.INI") == "(missing)");
         CHECK(read(plain.resources, "", "STELLAR.DATxDESIGN/OTHER.INI") == "(missing)");
         CHECK(read(plain.resources, "", "STELLAR.DAT/") == "(missing)");
-        const auto names = plain.resources.fileNames();
+        const auto names = plain.resources.files().list();
         CHECK(std::count(names.begin(), names.end(), "STELLAR.DAT/DESIGN/OTHER.INI") == 1);
     }
     const auto session = fixture.start({true, false});
@@ -113,7 +114,7 @@ void testReads(const stdfs::path &tmp) {
     CHECK(read(modded.resources, "", "font.fnt") == "common");
     CHECK(read(modded.resources, "", "loose.txt") == "beta loose");
     CHECK(read(modded.resources, "", "secret") == "(missing)");
-    const auto names = modded.resources.fileNames();
+    const auto names = modded.resources.files().list();
     CHECK(std::count(names.begin(), names.end(), "loose.txt") >= 1);
 }
 
@@ -207,6 +208,98 @@ void testSettings(const stdfs::path &tmp) {
     CHECK(fileText(same.gameSavePath / "settings.ini") == "game");
 }
 
+const std::string kScript = R"(-- reluva-script 1
+-- level settings
+function build()
+    if reluva.read("loose.txt") == "fail" then error("asked to fail") end
+    reluva.write("STELLAR.DAT/DESIGN/STATES.INI", reluva.read("STELLAR.DAT/DESIGN/STATES.INI") .. " scripted")
+    reluva.write("seen.txt", reluva.read("loose.txt") .. (reluva.exists("shadowed.txt") and " sees above" or ""))
+    reluva.write("shadowed.txt", "script")
+    reluva.write("own.txt", "script")
+    reluva.store("runs", tostring(tonumber(reluva.stored("runs") or "0") + 1))
+    print("built")
+end
+)";
+
+// A mod's script (P6.8) at a start: it reads the game's files and
+// members as they are under its mod, what it writes is read just above
+// its mod, and its data is kept in the profile's folder.
+void testScripts(const stdfs::path &tmp) {
+    const auto writable = scriptLimits().writable;
+    CHECK(writable("STELLAR.DAT/DESIGN/STATES.INI") && writable("SGENS.EXE") && !writable("x.lua"));
+    ContentFixture fixture = makeFixture(tmp);
+    makeInstall(fixture);
+    writeFile(fixture.mods / "scripted" / "reluva.mod.ini", "[mod]\nschema=1\nname=Scripted\nversion=1\n");
+    writeFile(fixture.mods / "scripted" / "reluva.mod.lua", kScript);
+    writeFile(fixture.mods / "scripted" / "own.txt", "mod");
+    writeFile(fixture.mods / "above" / "reluva.mod.ini", "[mod]\nschema=1\nname=Above\n");
+    writeFile(fixture.mods / "above" / "shadowed.txt", "above");
+    std::string scripted;
+    std::string above;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "scripted", scripted)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, scripted, true)));
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "above", above)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, above, true)));
+    const MetaEngine *meta = findEngine("stgenerations");
+    CHECK(meta && meta->contentScriptLimits());
+    if (!meta)
+        return;
+    GameTarget target;
+    target.engineId = "stgenerations";
+    target.gameId = "stgenerations";
+    target.target = fixture.target;
+    target.path = fixture.game;
+
+    // A start with the script allowed; the game's files then, or why it fails.
+    std::optional<GameTarget> launched;
+    const auto started = [&](std::unique_ptr<Resources> &out, std::string &failure) {
+        ContentStart start;
+        CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
+        if (start.step() != ContentStart::Step::kCode)
+            return false;
+        CHECK(start.code()->items().size() == 1);
+        start.allowScript(0, ContentScriptLevel::kSettings);
+        CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+        launched = start.take();
+        if (!launched || !launched->content || launched->savePath.empty())
+            return false;
+        ContentScriptFolders scripts;
+        std::vector<std::string> printed;
+        const Error e = ResourceManager::runContentScripts(
+            *launched->content, launched->path, {}, {},
+            {scriptLimits(), "stgenerations", launched->savePath, launched->savePath / ".reluva-cache"}, scripts,
+            printed);
+        failure = e.message;
+        if (e)
+            return false;
+        CHECK((printed == std::vector<std::string>{"Scripted: built"}));
+        out = std::make_unique<Resources>(fixture, launched->content.get(), scripts);
+        return succeeded(out->mounted);
+    };
+    std::unique_ptr<Resources> game;
+    std::string failure;
+    CHECK(started(game, failure));
+    if (!game || !launched)
+        return;
+    // alpha's member under the script; beta's loose file; above's over the script's.
+    CHECK(read(game->resources, "STELLAR.DAT", "DESIGN/STATES.INI") == "alpha scripted");
+    CHECK(read(game->resources, "", "seen.txt") == "beta loose");
+    CHECK(read(game->resources, "", "shadowed.txt") == "above");
+    CHECK(read(game->resources, "", "own.txt") == "script");
+    ContentScriptData kept;
+    CHECK(succeeded(loadContentScriptData(contentScriptDataPath(launched->savePath, scripted), 4096, kept)));
+    CHECK((kept.stored == std::map<std::string, std::string>{{"runs", "1"}}));
+    // A script only of a layer of the profile's.
+    ContentLayerOpener open;
+    const Error notThere =
+        withContentScriptFolders(*launched->content, openLooseContentLayer, {}, 9, std::string("mod:none"), open);
+    CHECK(notThere && notThere.message == "mod:none isn't in the profile");
+
+    // Its error stops the start.
+    writeFile(fixture.mods / "beta" / "loose.txt", "fail");
+    CHECK(!started(game, failure) && failure == "Scripted's script: reluva.mod.lua:4: asked to fail");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stgenerations.unit.content", {
@@ -217,4 +310,5 @@ static const reluva::test::Suite kSuite("stgenerations.unit.content", {
                                                                           {"empty profile", testEmptyProfile},
                                                                           {"layout", testLayout},
                                                                           {"settings", testSettings},
+                                                                          {"scripts", testScripts},
                                                                       });

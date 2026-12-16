@@ -60,6 +60,8 @@ struct Options {
     std::string description; // the release, as detection names it
     // The mod profile played, frozen for the run; null for the game as it is.
     std::shared_ptr<const ContentSession> content;
+    // The files its mods' scripts wrote, by their mods' layers.
+    ContentScriptFolders scripts;
     bool unknownVariant = false; // found by its executable alone, not by kVariants: warned about
     // Developer: start the story at one of its sections, or straight into
     // space combat n.

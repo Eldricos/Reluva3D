@@ -70,10 +70,39 @@ void Resources::addGamePath(const std::string &nativePath) {
     }
 }
 
-Error Resources::mountContent(const ContentSession &session, std::vector<std::string> *unmet) {
-    // Above the game's folders (0 and down), ten priorities a layer. The
-    // game has no mods of its own: every layer is a folder of files.
-    return mountContentSession(session, _search, 100, 10, openLooseContentLayer, unmet);
+namespace {
+
+// Above the game's folders (0 and down), each layer of a mod profile
+// takes this many priorities, its own files at the first and its
+// script's at the last.
+constexpr int kLayerSpan = 10;
+constexpr int kFirstLayer = 100;
+constexpr int kScriptRank = kLayerSpan - 1;
+
+} // namespace
+
+Error Resources::mountContent(const ContentSession &session, std::vector<std::string> *unmet,
+                              const ContentScriptFolders &scripts) {
+    // The game has no mods of its own: every layer is a folder of files.
+    ContentLayerOpener open;
+    if (Error e = withContentScriptFolders(session, openLooseContentLayer, scripts, kScriptRank, std::nullopt, open))
+        return e;
+    return mountContentSession(session, _search, kFirstLayer, kLayerSpan, open, unmet);
+}
+
+Error Resources::runContentScripts(const ContentSession &session, const std::vector<std::string> &paths,
+                                   const ContentFolderScripts &run, ContentScriptFolders &out,
+                                   std::vector<std::string> &log) {
+    const auto mount = [&](const ContentLayerOpener &open, std::shared_ptr<const SearchSet> &view) {
+        auto resources = std::make_shared<Resources>();
+        for (const std::string &path : paths)
+            resources->addGamePath(path);
+        if (Error e = mountContentSession(session, resources->_search, kFirstLayer, kLayerSpan, open))
+            return e;
+        view = std::shared_ptr<const SearchSet>(resources, &resources->_search);
+        return Error::success();
+    };
+    return runContentSetScripts(session, run, openLooseContentLayer, kScriptRank, mount, out, log);
 }
 
 std::unique_ptr<SeekableReadStream> Resources::openFile(const std::string &name) const {

@@ -8,6 +8,7 @@
 #include "common/content_script.h"
 #include "common/content_search.h"
 #include "common/content_session.h"
+#include "common/content_set_scripts.h"
 #include "common/types.h"
 
 #include <filesystem>
@@ -56,11 +57,8 @@ std::vector<std::filesystem::path> addOnArchivesIn(const std::filesystem::path &
  */
 Error mountGame(SearchSet &set, const std::filesystem::path &install, std::vector<std::string> &warnings);
 
-/**
- * The folders of files mods' scripts wrote (runContentScripts), by the
- * layer of the mod whose script wrote each ("mod:<local ID>").
- */
-using ScriptFolders = std::map<std::string, std::filesystem::path>;
+/** The folders of files mods' scripts wrote (runContentScripts). */
+using ScriptFolders = ContentScriptFolders;
 
 /**
  * The same under a mod profile's launch session: the install without its
