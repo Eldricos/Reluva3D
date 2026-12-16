@@ -34,6 +34,10 @@ None yet.
   it runs into what's beside it in places (Player's Choice's "City
   File:")
   ([common/x86/windows.md](../../../../common/x86/windows.md#what-reluva-supports)).
+- **No help viewer:** F1 opens the game's help in Windows' viewer;
+  Reluva shows nothing and the drive goes on. The help file is
+  `help\ENGLISH\STREETS.HLP`, which other programs can read
+  ([systems/driving.md](systems/driving.md#in-reluva)).
 - **No 3dfx board, nor OpenGL:** the game is told there's no board, so
   it draws with its software renderer; its Glide and OpenGL renderers
   aren't run ([systems/hosting.md](systems/hosting.md#in-reluva)).

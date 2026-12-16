@@ -11,7 +11,8 @@ Reluva's window; the keyboard, mouse and game controllers are passed to
 it, and its DirectSound is heard through Reluva's mixer. Its menus, the
 careers, the garage, the car lot and Player's Choice, which drives a
 city of SimCity 2000's, all work, and it drives into its software 3D,
-with its radio ([radio.md](radio.md)).
+with its radio ([radio.md](radio.md)). What a drive holds is in
+[driving.md](driving.md).
 
 ## How it works
 
@@ -73,8 +74,11 @@ and as filter a copy of only its first string, "SimCity Files
 (*.sc2)": the copy (0x4a8dba) stops at the first nul, so the pattern
 after it is whatever was on the stack *(from the code)*. Windows lists
 what a name with wildcards matches, so the dialog shows the cities.
-The answer is written back as the full path. The program also imports
-`GetSaveFileNameA`; where it's used isn't known.
+The answer is written back as the full path. The program's
+`GetSaveFileNameA` (0x5138c3, reached from 0x410477 through 0x482e40)
+saves a course, "Streets of SimCity Course Files (*.ssc)"
+*(from the code)*; which screen offers it isn't checked. Load Game's
+dialog is in [driving.md](driving.md#careers-saved-and-loaded).
 
 ### Temporary files
 
@@ -144,7 +148,7 @@ plays and its settings are in [radio.md](radio.md).
 
 ## Open questions
 
-- Where the program uses `GetSaveFileNameA`.
+- Which screen saves a course (`GetSaveFileNameA`).
 - What the temporary files hold.
 - Whether the garage's Car Lot plate, where it does nothing, shows it's
   closed on Windows.

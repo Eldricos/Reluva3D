@@ -21,6 +21,10 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Seen running, not traced in the code
 
+- **The frame rates of a drive,** about 58 a second in `Arena.sc2` and
+  30 in a career's city, on Reluva's clocks; settled by the same drives
+  on Windows ([systems/driving.md](systems/driving.md#open-questions)).
+
 - **The game finds its CD by its drives:** run in the emulator it lists
   the drives, asks each one's type and opens `smk\intro.smk` on the
   CD-ROM drive, then reads the CD's own pictures from there. An import

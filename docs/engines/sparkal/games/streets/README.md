@@ -30,8 +30,10 @@ its intro movie to the main menu, drawn by its software renderer
 ([systems/hosting.md](systems/hosting.md)), and is played from the
 launcher: its menus, the careers, the garage, the car lot, Player's
 Choice with a city chosen, and driving, with its sound
-([systems/playing.md](systems/playing.md)), and its radio
-([systems/radio.md](systems/radio.md)). The plan is in
+([systems/playing.md](systems/playing.md)), its radio
+([systems/radio.md](systems/radio.md)), and the drive's views, other
+drivers, settings panel and settings kept
+([systems/driving.md](systems/driving.md)). The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -83,7 +85,7 @@ to page.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts), [tiles.md](formats/tiles.md) (SCURK's tiles), [miff.md](formats/miff.md) (the scenarios and cars); and, not the game's, [menu-files.md](formats/menu-files.md) (the CD menus' pictures and sounds) |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator), [playing.md](systems/playing.md) (played in Reluva's window: menus, input, dialogs, sound), [radio.md](systems/radio.md) (the car's radio: its stations, when it plays, its settings) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator), [playing.md](systems/playing.md) (played in Reluva's window: menus, input, dialogs, sound), [radio.md](systems/radio.md) (the car's radio: its stations, when it plays, its settings), [driving.md](systems/driving.md) (a drive: its keys, the other drivers, the settings panel, settings and careers kept) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
