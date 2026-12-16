@@ -104,6 +104,14 @@ until the click's direction is on the screen (the screen point found as
 the game finds it), and moves the pointer there until the same hot spot
 is under it; elsewhere it moves to the screen point. It waits for the
 click's warp before each, and skips the movies with the space bar.
+[`tests/engines/phoenixvr/playthroughs/window.py`](../../../../../tests/engines/phoenixvr/playthroughs/window.py)
+does that, through XTest (Xvfb will do), with the game started at its
+logos or main menu: it measures the mouse's unit in the main menu,
+starts a new game and plays every move to the end, about an hour and a
+half; it can go on from a given move, and a file named `stop` stops it
+between moves. Its first lines say how to run it. Under Xvfb, keep a
+client connected to the display, as the display can go when the game's
+window, its last client, closes.
 
 [`tests/engines/phoenixvr/playthroughs/level1.txt`](../../../../../tests/engines/phoenixvr/playthroughs/level1.txt)
 plays level 1 from the hall to the study's fire: the safe's dates, the
