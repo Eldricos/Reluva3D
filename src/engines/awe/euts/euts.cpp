@@ -26,7 +26,7 @@ const GameInfo &game() {
                       "",
                       "windows",
                       {{"euts.exe", "", -1}, {"Text/itemlist.txt", "", -1}, {"granny2.dll", "", -1}}}},
-        .playable = false, // its scenes aren't read yet (docs/engines/awe/games/euts/PLAN.md)
+        .playable = true, // played from a new game to the credits (TESTING.md)
         // Setup's typical install, as the other two games': the game, and
         // euts.exe, readme.txt and ac.ico beside it (disc 1's data1.hdr).
         .setupGroups = {"Program Executable Files", "Txt Files"},

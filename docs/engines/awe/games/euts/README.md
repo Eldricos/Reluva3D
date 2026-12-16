@@ -7,7 +7,7 @@ Game id `euts`, on the [AWE engine](../../README.md); its own code is in
 
 | Release | Recognised by | State |
 |---|---|---|
-| English retail, three CDs (`euts.exe`, 27 September 2007) | `euts.exe` and `Text/itemlist.txt` | its files read; not playable |
+| English retail, three CDs (`euts.exe`, 27 September 2007) | `euts.exe` and `Text/itemlist.txt` | Playable from a new game to the credits |
 | Any other | the same files, whatever their contents | as the English, untried |
 
 ## Where it stands
@@ -31,12 +31,20 @@ menus. In phase 5 the game is played from a new game to the credits, by
 the mouse and by the hand, in the game-files test
 ([TESTING.md](TESTING.md)), and set against a longplay of the
 original: the same movies in the same acts, the opening to the second.
+Played in a window, every frame drawn, it reaches the credits, and the
+launcher starts it at its main menu.
 
 ## Using it
 
-Not playable yet. Its files can be looked at: add the installed game to
-the launcher, or import it from the CDs (the first, then "Add other
-disc..." for each of the other two), and open it in `reluva-viewer`.
+Add the installed game's folder (the one holding `euts.exe`) in the
+launcher, or import it from the CDs: the first, then *Add other
+disc...* for each of the other two.
+
+- **The game:** playable: the launcher starts it at its main menu. What
+  it does otherwise than the original is in
+  [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md).
+- **The data viewer:** `reluva-viewer <entry>` or `reluva-viewer <game
+  folder>`: its scenes, pictures, text, sounds and movies.
 
 ## This folder
 

@@ -121,7 +121,7 @@ did.
    - **Detection:** `euts.exe` and `Text/itemlist.txt`, with a fallback
      for other releases; the window's size (1024×768) and title
      (`interface.txt`'s, as Orient Express's: `0x4017c0`, `0x401a13`), in
-     the game's table (`src/engines/awe/euts/`). Not playable yet.
+     the game's table (`src/engines/awe/euts/`), not yet playable then.
    - **Granny 2.7:** another magic, three new curve formats, identity
      curves with no dimension, the quaternions' sum rounded otherwise,
      curves that end short of their animation, `PixelBytes`
@@ -259,6 +259,8 @@ did.
      of act 8's summation, the opening to the second, and every movie in
      the footage played by the route in the same act
      ([TESTING.md](TESTING.md#against-a-longplay-of-the-original)).
+   - Played in a window, every frame drawn, to the credits; then made
+     playable in the launcher (done, 16 December 2026).
 
 ## Decisions
 

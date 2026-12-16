@@ -1,8 +1,10 @@
 # Evil Under the Sun: known differences from the original
 
 Where Reluva knowingly differs from the original game. What may differ but
-hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md). The game
-isn't playable yet ([PLAN.md](PLAN.md)), so these sections fill as it is.
+hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md). It runs on
+the engine's shared code, so Orient Express's differences
+([../motoe/KNOWN_DIFFERENCES.md](../motoe/KNOWN_DIFFERENCES.md)) hold
+here too where its code is the same.
 
 ## By choice
 
@@ -24,8 +26,7 @@ None yet.
 
 ## Not yet as the original
 
-- **It isn't played yet** ([PLAN.md](PLAN.md)): its files are read, its
-  scenes not yet.
+None known.
 
 ## Additions outside the game
 

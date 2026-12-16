@@ -1,14 +1,14 @@
 # Evil Under the Sun: testing
 
-The game is recognised and its files read, but not played yet
-([PLAN.md](PLAN.md)); each phase adds its tests here.
+The game is playable from a new game to the credits; each phase of
+[PLAN.md](PLAN.md) added its tests here.
 
 ## Automated checks
 
 ### Unit tests
 
 - **`awe.unit.attwn`** (detection): made-up files are recognised as this
-  game, not playable, with Granny 2.7's arithmetic and the 1024×768
+  game, playable, with Granny 2.7's arithmetic and the 1024×768
   frame.
 - **`awe.unit.formats`** (`ac3`): an `.ac3` scene made in the test,
   its long scripts and new fields, read whole, and by its file's name.
@@ -100,9 +100,69 @@ The results phase 1 had are in [PLAN.md](PLAN.md#phases).
 
 ## A playthrough by hand
 
-Not yet possible.
+Things to try in a real window, on real hardware, that the checks don't
+or can't. Note the act and scene for anything that looks or sounds
+wrong, and if possible compare with the same moment of the longplay.
+None of it has been played by a person yet; what a virtual display can
+show is in [Last checked](#last-checked).
+
+### Throughout
+
+- [ ] The window: the 1024 by 768 picture keeps its shape at your window
+      or screen size.
+- [ ] Sound: music, effects and voices; their volume sliders work;
+      nothing crackles or stops.
+- [ ] Frame rate: walking and the sea stay smooth.
+- [ ] The drop-down along the top: it comes down at the top edge, its
+      slots open the inventory, notebook, scrapbook and the other
+      windows, the stopwatch counts.
+- [ ] The cursor: the verb over hotspots, doors and people; an item in
+      hand.
+- [ ] Keys: Escape and P the in-game menu, S the save screen, L the load
+      screen, none of them with Ctrl held; I the inventory; F2 saves,
+      F3 loads the quick save.
+
+### Options, saving and loading
+
+- [ ] Each option changes at once and is kept after quitting.
+- [ ] Save in each act, mid-conversation and on a puzzle screen, then
+      load: the scene, items, characters and music come back.
+- [ ] A save's slot: its name, date and the 256 by 192 picture.
+- [ ] Load a save made by the original game, if you have one.
+
+### Off the route
+
+- [ ] Use items on the wrong things and people; combine the wrong items.
+- [ ] The Finger of Suspicion with the wrong cards; the chemist's tests
+      with the wrong tubes; the puzzles answered wrongly.
+- [ ] The telephone's wrong numbers; the timeline's pins in the wrong
+      places.
+
+### Moments worth a close look
+
+- [ ] The prologue: the flat, the logos and act 1's movie, the first
+      conversation's captions.
+- [ ] Act 4: Smuggler's End, the darts and the tunnels, Hastings's call
+      with the timeline in the flat.
+- [ ] Acts 7 and 8: the cave, the summation, the credits.
 
 ## Last checked
+
+16 December 2026: the route played by the mouse in a window on the
+English release, Linux, a virtual display (`awe game-run -play <route>
+-mouse -3d -draw -sound`, Vulkan on llvmpipe): all 1,639 actions to the
+credits, every frame drawn, 601.9 minutes of game time, in about 11.5
+hours over three runs. The first crashed at action 1,001, after the
+darts: Hastings's call showed the flat, whose timeline had rewound its
+keys' video loops, and the window made their textures from pixels that
+weren't there (fixed). Actions 1 to 1,000 were drawn in the first run,
+995 on in the second and 1,230 on in the third, after the machine was
+restarted. Screenshots every 50 actions looked right. The launcher's
+`reluva euts`, with and without a sound device: the main menu as the
+longplay's; Play Game ran the logos, act 1's movie and the flat's
+conversation with captions; Escape opened the in-game menu. Ctrl with P
+and S left the game as it was, S opened the save screen (`awe
+page-shot`).
 
 14 December 2026: the route steps on the English release, Linux. The
 search found the same route as a search run apart from the test; the

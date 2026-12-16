@@ -11,14 +11,14 @@ Company on what looks like one engine, grown from game to game:
 |------|------|--------|
 | Murder on the Orient Express (`motoe`) | 2006 | first target: [games/motoe/](games/motoe/README.md) |
 | And Then There Were None (`attwn`) | 2005 | second: [games/attwn/](games/attwn/README.md), playable; the older version (scenes and saves are `.ac1`) |
-| Evil Under the Sun (`euts`) | 2007 | third: [games/euts/](games/euts/README.md), its files read; Orient Express's code grown on (scenes and saves are `.ac3`) |
+| Evil Under the Sun (`euts`) | 2007 | third: [games/euts/](games/euts/README.md), playable; Orient Express's code grown on (scenes and saves are `.ac3`) |
 
 As with id Tech 3, one Reluva engine (`src/engines/awe/`, `awe` in
 `engines.cfg`) serves the family. What the shared code needs to know of
 each game is in a table (`games.h`); each game's own code is in a folder of
-its own (`motoe/`, `attwn/`), as docs/ADDING_AN_ENGINE.md lays engines out.
-Orient Express was built first, then And Then There Were None; Evil Under
-the Sun is next.
+its own (`motoe/`, `attwn/`, `euts/`), as docs/ADDING_AN_ENGINE.md lays engines out.
+Orient Express was built first, then And Then There Were None, then Evil
+Under the Sun.
 
 ## Where it stands
 
@@ -26,8 +26,7 @@ the Sun is next.
   [games/motoe/](games/motoe/README.md#where-it-stands).
 - And Then There Were None plays from a new game to the credits:
   [games/attwn/](games/attwn/README.md#where-it-stands).
-- Evil Under the Sun is recognised and imported from its CDs, and all
-  its files are read, its scenes drawn; not played yet:
+- Evil Under the Sun plays from a new game to the credits:
   [games/euts/](games/euts/README.md#where-it-stands).
 
 ## Using it

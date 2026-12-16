@@ -1,8 +1,9 @@
 # Evil Under the Sun: unconfirmed items
 
 What these pages say that hasn't been confirmed against the original
-running. Nothing has been worked out from the code yet; the survey's
-first findings are in [PLAN.md](PLAN.md#what-the-survey-found).
+running. Most of the game was read from `euts.exe` and checked against a
+longplay of the original ([TESTING.md](TESTING.md)); what that left open
+is below.
 
 ## Read from the code, not seen running
 
@@ -41,10 +42,6 @@ None yet.
 - **The drop-down's hit test** ([systems/dropdown.md](systems/dropdown.md)):
   whether the picture's own test (`0x4394f0`) is by its pixels. Reluva
   takes the slots' squares alone, which lie inside the picture.
-- **Which systems in `euts.exe` are this game's own** and which are left
-  over from another game's code: the survey lists what the strings name
-  ([PLAN.md](PLAN.md#what-the-survey-found)); phase 4 settles each from
-  the data.
 
 ## Guessed
 
@@ -52,4 +49,8 @@ None yet.
 
 ## Settled
 
-None yet.
+- **Which systems in `euts.exe` are this game's own** and which are left
+  over from another game's code: phase 4 settled each from the data. The
+  drop-down, the inventory's windows, the suspects' cards, the chemist's
+  tests, the timeline and the puzzles are the game's; Orient Express's
+  footprints are left unused ([systems/footprints.md](systems/footprints.md)).

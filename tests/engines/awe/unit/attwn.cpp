@@ -777,7 +777,7 @@ void testDetection(const std::filesystem::path &tmp) {
     putFile(euts / "Text" / "itemlist.txt", bytes("Item\n"));
     const std::vector<DetectedGame> third = detectGames(euts);
     CHECK(third.size() == 1 && third[0].gameId == "euts");
-    CHECK(!openInstall(euts, files, &game) && game && std::string(game->id) == "euts" && !game->playable);
+    CHECK(!openInstall(euts, files, &game) && game && std::string(game->id) == "euts" && game->playable);
     CHECK(game && game->granny == GrannyVersion::k27 && game->width == 1024);
     CHECK(findGame("attwn") && findGame("motoe") && findGame("euts"));
 }
