@@ -51,8 +51,8 @@ Each phase ends with something that runs, is tested and is committed.
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand) (in
    progress: the screens, close-ups, menus, messages' times and movies'
    rates compared, the recordings being of another release; the
-   panorama's zoom unexplained; the sounds compared, two delays not
-   settled); the
+   panorama's zoom unexplained; the sounds compared, their delays the
+   recording's own); the
    game-files test (done: [TESTING.md](TESTING.md#the-game-files-test)).
 9. **Other Phoenix VR games**, as copies are available to check.
 

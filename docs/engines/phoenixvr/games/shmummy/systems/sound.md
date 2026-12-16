@@ -95,19 +95,22 @@ system's sound at start, and plays on silent without it.
   players' ways through: the recording's player tried more things.
   Movies' sound comes 0.46 seconds after their first frame in the
   recording, and a sound the script starts just before a movie 0.16
-  seconds after it; the recording's own lag can't be told from the
-  game's.
+  seconds after it. That is the recording's own lag: a message's box and
+  its voice start in the same step of the game
+  ([messages.md](messages.md)), and in the
+  recording the voice comes 0.26 to 0.46 seconds after the box (six
+  messages of level 3); a movie's file has its sound from the first frame
+  on, a sound chunk beside each picture. Level 3's music jumps back 35.7
+  seconds at 636.9 seconds, while the general menu is open, and loops on
+  from there: the recording is cut there, the hand jumping across the
+  menu between two frames and the system's own pointer showing, so about
+  73.6 seconds are missing (35.7 short of a whole loop of 109.3)
+  *(inferred)*.
 
 ## Open questions
 
 - Whether sounds are stopped when the player goes to another warp or
   level: nothing in `Goto_Warp` stops them.
 - What a count of times above 1 does.
-- What started level 3's music again in the recording: it loops every
-  109.3 seconds from the level's start, then begins afresh at 692.8
-  seconds, while the hourglass puzzle is reset ("I must have made a
-  mistake"), where no script plays it; perhaps the recording's own doing.
-- Whether a movie's sound starts with its first frame: in the
-  recording it comes 0.46 seconds after it, as above.
 - What the voices' volume is against the sounds': the same, in the
   game.
