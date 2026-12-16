@@ -10,7 +10,7 @@ SimCity 2000: races, missions, five careers, and network play.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English 1.0, Windows | `Streets.exe` and `geo/SIM3D1.MAX` | Recognised and imported; nothing runs yet |
+| English 1.0, Windows | `Streets.exe` and `geo/SIM3D1.MAX` | Recognised and imported; its program runs as far as the main menu, not yet playable |
 | Any other | The same files' names, as an unknown release | Recognised and imported, not supported |
 
 ## Where it stands
@@ -25,7 +25,11 @@ the pictures ([formats/textures.md](formats/textures.md)) and its
 bitmap fonts ([formats/fonts.md](formats/fonts.md)), SCURK's tiles
 ([formats/tiles.md](formats/tiles.md)), and the careers' scenarios and
 the cars ([formats/miff.md](formats/miff.md)), which the data viewer
-draws. Nothing runs yet: the game shows an empty screen. The plan is in [PLAN.md](PLAN.md).
+draws. Its own program, `Streets.exe`, runs in the emulator through
+its intro movie to the main menu, drawn by its software renderer, with
+`reluva-tool sparkal host` ([systems/hosting.md](systems/hosting.md));
+it can't be played yet, and from the launcher the game shows an empty
+screen. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -68,7 +72,7 @@ to page.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts), [tiles.md](formats/tiles.md) (SCURK's tiles), [miff.md](formats/miff.md) (the scenarios and cars); and, not the game's, [menu-files.md](formats/menu-files.md) (the CD menus' pictures and sounds) |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

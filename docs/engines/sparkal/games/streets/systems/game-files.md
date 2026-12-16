@@ -59,9 +59,12 @@ It reads part of its data from the install and part from the CD, and
 when it can't find the CD it asks for it: "Please insert the Streets of
 SimCity CD-ROM or select 'Cancel' to quit Streets of SimCity", in its
 string table, in each of its languages. It imports
-`GetLogicalDriveStringsA` and `GetDriveTypeA`, to look through the
-drives for it *(inferred)*. Which file it looks for, and where it keeps
-the install's folder, aren't known yet.
+`GetLogicalDriveStringsA` and `GetDriveTypeA`, and run in the emulator
+it lists the drives, asks each one's type and opens `smk\intro.smk` on
+the CD-ROM drive *(seen, not traced)*; it then reads what only the CD
+has (the dashboards' pictures, `bmp\dash\`) from there, and the rest
+from its own folder ([hosting.md](hosting.md#its-start-up-as-run)).
+Where it keeps the install's folder isn't known yet.
 
 ### Telling releases apart
 

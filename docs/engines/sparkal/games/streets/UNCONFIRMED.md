@@ -11,16 +11,24 @@ None yet.
 
 ## Seen running, not traced in the code
 
-None yet.
+- **The game finds its CD by its drives:** run in the emulator it lists
+  the drives, asks each one's type and opens `smk\intro.smk` on the
+  CD-ROM drive, then reads the CD's own pictures from there. An import
+  is both its install and its CD, as drives C and D. Settled by tracing
+  its search in the code
+  ([systems/game-files.md](systems/game-files.md#where-the-game-looks)).
+- **What the program does at start-up** with what it reads: the
+  temporary file it makes, the `.INI` values it reads, and how it picks
+  its renderer when a 3dfx board is there. Reluva tells it there's no
+  board ([systems/hosting.md](systems/hosting.md#its-start-up-as-run)).
+- **Smacker's colours:** with twenty colours kept by Windows it gives
+  the movie a palette of its own; told 256, it remapped the movie to the
+  system palette's greys. Reluva answers as an 8-bit screen does, and
+  realizes palettes entry for entry; checked by the movie's look, not
+  against Windows ([systems/hosting.md](systems/hosting.md#the-intro-movie)).
 
 ## Inferred
 
-- **The game finds its CD by its drives:** it imports
-  `GetLogicalDriveStringsA` and `GetDriveTypeA`, and asks for the CD
-  when it can't find it; which file it looks for isn't known. An import
-  gives it one folder holding both, which it's to be told is its
-  install and its CD. Settled by logging its calls when it runs
-  ([systems/game-files.md](systems/game-files.md#where-the-game-looks)).
 - **The cities' maps of traffic, crime and the rest** are a byte for
   each 2 by 2 or 4 by 4 tiles, by their sizes: Reluva reads none of them
   yet ([formats/sc2.md](formats/sc2.md#the-chunks)).

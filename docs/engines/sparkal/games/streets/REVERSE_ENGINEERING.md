@@ -17,9 +17,11 @@ extended. The facts themselves are on their pages, each with its source.
   made from it: [PLAN.md](PLAN.md#what-the-files-are) says what's on
   them.
 - **The executable:** `Streets.exe` (3,400,192 bytes, MD5 of the whole
-  file `df473d94fb4d6741628d58c251224c02`), so far only its PE headers,
-  import table, strings and the class names its run-time type
-  information keeps.
+  file `df473d94fb4d6741628d58c251224c02`): its PE headers, import
+  table, strings and the class names its run-time type information
+  keeps; its disassembly where a page gives an address; and the program
+  itself run in Reluva's emulator, with `SMACKW32.DLL`, whose export
+  names give the functions `Streets.exe` imports from it by ordinal.
 - **The readme** on the CD (`readme.txt`, "Last Minute Info: October
   21, 1997"): its command line options, and that the 3D engine is "a
   derivative of the SimCopter engine".
@@ -45,6 +47,12 @@ extended. The facts themselves are on their pages, each with its source.
 - **The game's files read with scripts** of one's own (Python, not part
   of Reluva) to try a layout on all of them at once, before the reader
   is written: the cities' chunks and their sizes, unpacked, on all 54.
+- **Running the program** in the emulator (`reluva-tool sparkal host`):
+  the files it opens and the stand-ins it calls, in order, and its
+  frames written out, to see what it does and what it needs
+  ([systems/hosting.md](systems/hosting.md)). A disassembly
+  (`objdump -d -M intel`), with the import table's names put beside the
+  calls through it by a script, is read where the run alone doesn't say.
 - **Listings of the CD and an install,** every file's MD5 compared, to
   find which files the installer copies and where
   ([systems/game-files.md](systems/game-files.md#the-install-and-the-cd)).
@@ -58,6 +66,7 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `reluva-tool sparkal files <game folder>` | Every file in a game's folder, with its size |
 | `reluva-tool sparkal city <file.sc2>` | A city's chunks, heights, water and labels; given a folder, every city in it, and whether each reads |
+| `reluva-tool sparkal host <game folder> [-seconds N] [-files] [-calls] [-trace count] [-shots folder] [-every frames] [-args "..."] [-save folder]` | Runs `Streets.exe` in the emulator: the modules, what nothing stands in for, where it stopped and why; the files it opens, the stand-ins it calls, its frames as PNGs |
 | `reluva-tool sparkal font <file.DEF>` | A bitmap font's keys and its characters' rectangles |
 | `reluva-tool sparkal miff <file.scn or file.car>` | A MIFF file's chunks, and a scenario's or a car's fields as read |
 | `reluva-tool sparkal models <file.MAX>` | A model file's models (number, names, points, faces), and its faces by type |

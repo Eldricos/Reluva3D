@@ -64,3 +64,6 @@ are in `tests/common/` (`common.unit.x86`, `common.unit.jit`,
 - **`nfs`**: Need for Speed III's whole program, with its threads, drives,
   DirectX of its own and its Voodoo renderers on the Glide stand-in
   ([its README](../../engines/nfs/games/nfs3/README.md)).
+- **`sparkal`**: Streets of SimCity's whole program, with Smacker's DLL,
+  its threads, drives and DirectX, as far as its main menu
+  ([hosting.md](../../engines/sparkal/games/streets/systems/hosting.md)).

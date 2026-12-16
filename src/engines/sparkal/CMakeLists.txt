@@ -14,6 +14,7 @@ reluva_add_engine(sparkal
         formats/scenario.cpp
         formats/textures.cpp
         formats/tiles.cpp
+        host/game_process.cpp
         sparkal.cpp)
 
 # Its data viewer, in reluva-viewer only (docs/DEVELOPMENT.md, The data
@@ -34,6 +35,7 @@ reluva_add_engine_tools(sparkal
     SOURCES
         tools/cities.cpp
         tools/files.cpp
+        tools/host.cpp
         tools/miff.cpp
         tools/fonts.cpp
         tools/models.cpp
@@ -48,6 +50,7 @@ reluva_add_engine_tests(sparkal
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/font.cpp
+        ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/max.cpp
         ${tests}/unit/miff.cpp
@@ -56,7 +59,7 @@ reluva_add_engine_tests(sparkal
         ${tests}/unit/tiles.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.font unit.import unit.max unit.miff unit.sc2 unit.textures unit.tiles engine)
+        unit.detection unit.font unit.host unit.import unit.max unit.miff unit.sc2 unit.textures unit.tiles engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

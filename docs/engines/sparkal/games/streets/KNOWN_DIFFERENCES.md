@@ -21,7 +21,22 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-None yet.
+- **The game runs only in a tool:** `reluva-tool sparkal host` runs its
+  program to the main menu, but it gets no input and isn't shown in
+  Reluva's window, and nothing past the menu has been tried
+  ([systems/hosting.md](systems/hosting.md)).
+- **Its text is in Reluva's own font:** the game adds `Hatten.ttf` and
+  writes its menus in it; Reluva draws GDI's text in its built-in bitmap
+  font, scaled, as it has no TrueType renderer for GDI
+  ([common/x86/windows.md](../../../../common/x86/windows.md#what-reluva-supports)).
+- **No 3dfx board, nor OpenGL:** the game is told there's no board, so
+  it draws with its software renderer; its Glide and OpenGL renderers
+  aren't run ([systems/hosting.md](systems/hosting.md#in-reluva)).
+- **Palettes realized entry for entry:** a palette realized on the
+  8-bit screen becomes the screen's colours as they are; Windows would
+  keep its twenty colours at the ends, which the game's palettes leave
+  alone anyway *(inferred)*
+  ([systems/hosting.md](systems/hosting.md#the-intro-movie)).
 
 ## Additions outside the game
 
