@@ -25,9 +25,17 @@ None yet.
   `Scooby.exe`'s code yet. Settled by finding the code that reads them
   ([systems/scripts.md](systems/scripts.md)).
 
+- **A clue's second number is the suspect it points to.** It matched
+  all five clues one game gave, and the culprit they pointed to. Settled
+  by a game with another culprit, or by the code that reads it
+  ([systems/scripts.md](systems/scripts.md#clues-and-the-finale)).
+
 ## Guessed
 
-None yet.
+- **The culprit is picked with the clues,** and kept in variable 8: each
+  suspect has more clues than a game gives. Settled with the mystery's
+  choice above
+  ([systems/scripts.md](systems/scripts.md#clues-and-the-finale)).
 
 ## Settled
 

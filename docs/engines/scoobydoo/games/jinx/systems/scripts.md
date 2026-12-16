@@ -144,8 +144,8 @@ tent holds still on its first part, and its three other parts are the
 fireworks the gang set off by clicking it, one each time *(inferred)*.
 
 Among the prize machine's animations are prizes named
-`RGprizeScarab` and `RGprizeSSnacks`, so the coins probably buy the
-scarab's other half there *(guessed)*.
+`RGprizeScarab` and `RGprizeSSnacks`; the coins played there won the
+scarab's other half ([the prize machine](#the-prize-machine-and-the-bottle-game)).
 
 ### Items, flags and variables
 
@@ -163,10 +163,59 @@ tested:
 - **Flag 88:** the napkin has been taken.
 - **Variable 20:** the Scooby Snacks still needed to go into the
   Sphinx: 2, 3 or 4 by the level.
+- **Flag 84:** the prize machine's scarab has been won; going back into
+  the pizzeria then gives item 1, the whole scarab.
 - **Variables 7 and 8:** at the finale, the suspect named and the one
-  who did it, numbered 0 Helmut, 1 Starry, 2 Ishmael, 3 Joseph and 4 the
-  Turnbuckles. That the culprit is a variable suggests it changes from
-  one game to another *(guessed)*.
+  who did it, numbered as the clues number them (below).
+
+### Clues and the finale
+
+The 29 clues are `ClueInformation` entries, from `alienKeyChainClue` to
+`wetBandagesClue`, listed in `theClues`. Each one's first number is its
+own, from 0 to 28, and its second the suspect it points to: 0 Helmut,
+1 Starry, 2 Ishmael, 3 Joseph, 4 the Turnbuckles, and 5 for
+`finalTreasureClue` alone. Then come its picture on the board, three times, in `Mummy.MMP`
+(`SCssAlienKeyChain` for the first), and its text.
+That the second number is the suspect was inferred from the five clues
+a game gave, which matched it: the patch (`nasaPatchClue`), the UFO
+model (`flyingSaucerClue`), the star chart and the bumper sticker all
+point to Starry, and the luggage tag to the Turnbuckles. Named at the
+finale, Starry was the one who did it *(confirmed)*. Each suspect has
+five or six clues, more than a game gives, so a game probably picks the
+clues and the culprit, and the culprit is variable 8 *(guessed)*.
+
+### The prize machine and the bottle game
+
+`theRedemptionGameScene` names its five prizes (`RedemptionGamePrize`),
+each a place on the board, a number, a point and its animation:
+
+| Prize | Place | Point | Animation |
+|---|---|---|---|
+| `rgScoobySnacks` | 0 | 250, 206 | `RGprizeSSnacks` |
+| `rgCheeseburger` | 1 | 368, 118 | `RGprizeBurger` |
+| `rgSandStatue` | 2 | 368, 206 | `RGprizeSarcophagus` |
+| `rgSandburger` | 2 | 368, 206 | `RGprizeSandBurger` |
+| `rgScarab` | 3 | 250, 118 | `RGprizeScarab` |
+
+The scarab's point is the board's top left, where the light stopped
+when it was won *(confirmed)*. The two in place 2 are probably one
+prize or the other by the game *(guessed)*. Its lights run by one of
+three animations, `RGlightsSpooky`, `RGlightsSpookier` and
+`RGlightsSpooktacular`, one for each level *(inferred)*.
+
+`thePizzeriaFountainScene` names its levels (`pfLevels`), each a set of
+six bottles, a tune and the whole tune's sound:
+
+| Level | Bottles' notes | Tune | Sound |
+|---|---|---|---|
+| 1 | `Note1` to `Note6` | 0, 1, 2, 1, 0 | `BottleSong1.AIF` |
+| 2 | `Note1` to `Note6` | 0, 1, 2, 4, 1, 2, 0 | `BottleSong2.AIF` |
+| 3 | `Note3` to `Note8` | 5, 4, 3, 2, 1, 2, 3, 1, 4 | `BottleSong3.AIF` |
+
+The bottles are numbered from the left, and each names its animation
+(`PSFbottle01` to `06`); in theirs, mark 2 is a bottle under the
+pointer and mark 137 a bottle struck *(inferred)*. The first tune was
+played and won *(confirmed)*.
 
 ## In Reluva
 
@@ -208,4 +257,6 @@ is drawn.
   a point is a picture's corner or its own origin.
 - The rest of most classes' fields.
 - The steps and kinds not listed, such as step 15 and 16 and kind 13.
-- Whether the culprit changes between games, and how it is chosen.
+- Whether the culprit and the clues change between games, and how they
+  are chosen.
+- The prizes' second number, and what the other prizes do.

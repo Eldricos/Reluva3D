@@ -44,13 +44,16 @@ gives the second, a chase down a secret passage finds Daphne again,
 and Joseph lends a flashlight. Joseph's rug game gives the third, a
 pulley puzzle on the boat the fourth, and a map traced in the pyramid
 finds the Poinsettia Stone at the dig site, which opens a door in the
-Sphinx. The game's scripts have been read far enough to find what each
+Sphinx. The prize machine at the pizzeria gives the scarab's other
+half, the bottle game the fifth clue, and inside the Sphinx the whole
+scarab opens the hidden chamber; Starry Skies, named at the finale, is
+unmasked, and the credits end the game. The game's scripts have been read far enough to find what each
 place needs ([systems/scripts.md](systems/scripts.md)). The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not yet played past the door in the Sphinx. To import it, choose
+Played to the end at the easiest level, *Spooky*. To import it, choose
 **Import Game...** and select the CD, a copy of its files, the folder
 with its image, or the folder the game was installed to. An install
 needs its CD added too, with **Add CD or installed game...**: the game

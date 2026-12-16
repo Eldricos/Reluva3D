@@ -490,6 +490,53 @@ what they mean was inferred from them; what happened was played
   at the rear with the door open each came back where they were made.
   Byte 123 was 31 at the dig site.
 
+### The fifth clue, the hidden chamber and the finale
+
+The rest was played the same way, the script read first and then
+clicked *(confirmed)*:
+
+- **The prize machine** at Papyrus Pizza is behind the exit from 495 to
+  561 across and 203 to 308 down (place 26, `theRedemptionGameScene`).
+  The coins go in its slot (160, 370), and a light runs round the
+  prizes anticlockwise, about 0.13 seconds a bulb. *Stop* (310, 318)
+  takes the prize the light stopped at: at the top left corner it is
+  the scarab's other half, which joins the first to make the whole
+  scarab. By the script the scarab's prize is the one at 250, 118, the
+  top left of four (`rgScarab`), and flag 84 is set; the other prizes
+  are Scooby Snacks, a cheeseburger, a sandburger and a sand statue.
+- **The bottle game** is behind the pizzeria's exit from 324 to 381
+  across and 227 to 282 down (place 25, `thePizzeriaFountainScene`).
+  The Turnbuckles' anniversary tune is played on six bottles, from 55
+  to 575 across at 230 down, and has to be played back on them, all of
+  it. At the easiest level it is five notes, bottles 0, 1, 2, 1 and 0
+  from the left (`pfSequenceLevel01`); a recording's pitches showed
+  each note, about 550, 620 and 657 Hz for the first three. Played
+  right, the Turnbuckles give the fifth clue, a bumper sticker reading
+  "Honk if you're from Mars", and join the suspects.
+- **Scooby Snacks** for the Sphinx's door came from the fruit stall,
+  three caught. At the rear the box of Snacks (180, 440 in the toolbar)
+  given to Shaggy (525, 320) and to Scooby (300, 390) takes the gang
+  through the door (420, 230), into the Sphinx's dark interior.
+- **The flashlight** (505, 440 in the toolbar) used on the dark
+  (320, 200) lights the way to the hidden chamber
+  (`theSphinxHiddenChamberScene`).
+- **The whole scarab** (500, 440 in the toolbar) used on the sun carving
+  on the chamber's wall (315, 145) frees Thelma, the mummy comes, and
+  the final clue, a golden camel statue, goes on the board's *Final
+  Clue* post.
+- **The finale** (`theFinaleScene`) asks who did it. Four of the five
+  clues pointed to Starry Skies: the patch, the UFO model, the star
+  chart and the bumper sticker; the luggage tag, "B.T.", to the
+  Turnbuckles. Starry (65, 95) was right: "Starry wants to prove the
+  existence of alien life", and "I would have gotten away with it, if
+  it hadn't been for you meddling kids." The epilogue and the credits
+  follow, and the game goes back to its *Sign In* screen. That the
+  script says which suspect each clue points to is in
+  [the scripts](scripts.md#clues-and-the-finale).
+- **The saves** made at the pizzeria with all five clues and in the
+  hidden chamber came back where they were made, and the game quit
+  from its *Sign In* screen after the credits without an error.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Scooby.exe`'s code at the addresses
@@ -501,13 +548,10 @@ what they mean was inferred from them; what happened was played
 
 ## Open questions
 
-- How far a game goes: it has been played as far as the fourth clue
-  and the open door in the Sphinx's side; inside, by the script, come
-  the Sphinx's dark interior (where the flashlight is used), the hidden
-  chamber, the whole scarab and the finale.
-- The couple at the pizzeria, and its prize machine, which the coins
-  may be for: its animations include a scarab
-  ([the scripts](scripts.md#animations)).
+- The harder levels, *Spookier* and *Spooktacular*: only *Spooky* has
+  been played to the end.
+- What the prize machine's other prizes do, and whether a coin can be
+  lost on one.
 - Why some clicks are ignored while the gang is idle.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.

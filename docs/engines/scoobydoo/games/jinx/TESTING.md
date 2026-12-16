@@ -114,6 +114,18 @@ before the scene is ready does nothing, so give each step room.
     flagstone clicked (165,240 in the run played) gives the stone. At
     the Sphinx's rear, the stone used on the wall (450,200) and the
     symbols pressed in the stone's order open the door.
+20. At Papyrus Pizza, the prize machine (528,255): the coins in its
+    slot (160,370), and *Stop* (310,318) as the light reaches the top
+    left corner gives the scarab's other half, then the whole scarab.
+21. The bottles (352,255): the tune played back, bottles 0, 1, 2, 1, 0
+    from the left (55 to 575 across, at 230), gives the bumper sticker.
+22. Snacks from the fruit stall; at the Sphinx's rear the Snacks from
+    the toolbar (180,440) given to Shaggy (525,320) and Scooby
+    (300,390), and the door (420,230). In the dark, the flashlight
+    (505,440) on the dark (320,200); in the hidden chamber, the whole
+    scarab (500,440) on the carving (315,145).
+23. At the finale, Starry Skies (65,95): the unmasking, the credits, and
+    the *Sign In* screen; quit from there.
 
 ## Last checked
 
