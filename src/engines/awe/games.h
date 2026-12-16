@@ -556,6 +556,12 @@ struct GameInfo {
      * and the stopwatch; false: Orient Express's bar of the train's cars.
      */
     bool dropDown = false;
+    /**
+     * Evil Under the Sun's cursors (euts.exe 0x416baa): 18 pictures, left
+     * and right at 15 and 16 and the empty ring at 17; and the ring drawn
+     * beside the plain arrow too, out of a conversation (0x418630).
+     */
+    bool sideCursors = false;
     /** What the drop-down's stopwatch runs in the scene shown (its file name). */
     std::string (*stopwatch)(const GameState &state, const std::string &scene) = nullptr;
     /** Its own window over its scenes (the journal); null: none. */

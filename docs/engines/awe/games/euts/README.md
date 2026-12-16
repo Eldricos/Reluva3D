@@ -55,7 +55,7 @@ disc...* for each of the other two.
 | [formats/ac3.md](formats/ac3.md) | The scene files |
 | [systems/dialogue.md](systems/dialogue.md) | The dialogue tables, `talk`, `act`, `shuffle` |
 | [systems/characters.md](systems/characters.md) | Heads, eyes, faces, poses, `anim` |
-| [systems/interface.md](systems/interface.md) | Fonts |
+| [systems/interface.md](systems/interface.md) | Fonts and cursors |
 | [systems/acts.md](systems/acts.md) | Acts, their end, `eventsleft`, the loading screen |
 | [systems/dropdown.md](systems/dropdown.md) | The drop-down along the top, `topmenu`, the stopwatch |
 | [systems/inventory.md](systems/inventory.md) | The inventory, examine and the notebook, `notevalid` |

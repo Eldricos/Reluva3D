@@ -122,6 +122,7 @@ const GameInfo &game() {
         .inventory = {.cards = false, .cursorAt = {31, 31}, .itemColumns = {5, 3, 6}, .windows = true},
         .safe = {},
         .dropDown = true,
+        .sideCursors = true,
         .stopwatch = stopwatch,
         .exe = "euts.exe",
         // Its binkw32.dll is 1.8s (0x1801d000).

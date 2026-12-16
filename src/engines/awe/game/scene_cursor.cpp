@@ -22,17 +22,19 @@ namespace reluva::awe {
 
 namespace {
 
-// The cursor pictures, by number (0x413f78).
-constexpr int kCursorCount = 16;
+// The cursor pictures, by number (0x413f78): Orient Express's 16, the
+// empty ring last; Evil Under the Sun's 18 put left and right before it
+// (euts.exe 0x416c58).
+constexpr int kCursorCount = 18;
 constexpr const char *kCursors[kCursorCount] = {
     "interface/cursor01.tga",      "interface/cursor02.tga",     "interface/cursorlook.tga",
     "interface/cursortake.tga",    "interface/cursoropen.tga",   "interface/cursorwalk.tga",
     "interface/cursortalk.tga",    "interface/cursorlisten.tga", "interface/cursorstairs.tga",
     "interface/cursorkeyhole.tga", "interface/cursorback.tga",   "interface/cursoroperate.tga",
     "interface/cursorshadow.tga",  "interface/cursorup.tga",     "interface/cursordown.tga",
-    "interface/cursorempty.tga"};
+    "interface/cursorleft.tga",    "interface/cursorright.tga",  "interface/cursorempty.tga"};
 constexpr int kCursorOperate = 11;
-constexpr int kCursorEmpty = 15;
+constexpr int kCursorEmpty = 17;
 
 bool isCharacter(const Ac2Record &o) {
     return o.tag == "NPCX" || o.tag == "PCXX";
@@ -329,12 +331,19 @@ void ScenePage::drawCursor() {
         put(art, x + rules.cursorAt[0], y + rules.cursorAt[1]);
         return;
     }
-    if (cursor > 1 && cursor < kCursorCount)
-        put(kCursors[cursor], x, y);
-    else if (_chemistry && _chemistry->tube > 0)
+    const bool sides = _ctx.game && _ctx.game->sideCursors;
+    if (cursor > 1 && cursor < (sides ? kCursorCount : 16)) {
+        put(kCursors[!sides && cursor == 15 ? kCursorEmpty : cursor], x, y);
+    } else {
+        // Evil Under the Sun's plain arrow has the ring beside it, but in
+        // a conversation (the dialogue manager's flag, 0x418630).
+        if (sides && !_dialogue->active())
+            put(kCursors[kCursorEmpty], x, y);
         // The chemist's tube in hand, where an item would be (euts.exe
         // 0x407980).
-        put("locations/leather.chemist/cutouts/curtesttube.png", x + 31, y + 31);
+        if (_chemistry && _chemistry->tube > 0)
+            put("locations/leather.chemist/cutouts/curtesttube.png", x + 31, y + 31);
+    }
     // The person's portrait over a pin on the map (euts.exe 0x426fe0).
     if (_timeline) {
         const std::string person = timelinePortrait();
