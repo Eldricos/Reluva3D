@@ -316,7 +316,8 @@ From the runs and their sound *(confirmed)*:
 - **Quitting at the Sphinx** once stopped the program with the C
   runtime's message *R6025 – pure virtual function call* (from 0x469d55),
   after the save was written. Six more runs of the same inputs quit
-  cleanly; why it happened isn't known.
+  cleanly. It came once more on quitting in the market, again after the
+  save; why isn't known.
 
 ### The Sphinx's rear, and the mini computer
 
@@ -359,6 +360,53 @@ From the runs, their sound and the script's names *(confirmed)*:
   to 33, which fits it holding the place *(guessed)*. Bytes 64, 87, 94,
   264 and 268 went from 0 to 1, and byte 203 from 0 to 2.
 
+### The way to the stone
+
+The stone the symbols need is the Poinsettia Stone
+(`invPoinsettiaStone`). By the script's names it is found at the dig
+site (`theDigSiteSequenceFindPoinsettiaStone`), which the boat at the
+dock goes to (`theBoatTripToDigSite...`). The boat goes once a pulley
+is mended at the dock (`theBoatDockClickOnPulleyPuzzle`,
+`BDaddHoleHook`, `BDaddHoleRope`), and the trip has its own sequences
+for a map taken from the Sphinx or not (`withMapFromSphinx`,
+`withoutMapFromSphinx`) *(confirmed, as names; what they do is
+inferred)*. In the runs, the dock has nothing to click yet but the way
+back, and the boat stays shut, so something else comes first. Played on
+from there *(confirmed)*:
+
+- **The fruit stall** gives Scooby Snacks: two runs of its catching
+  game, steered by a script that follows what falls, brought the count
+  to 5 and to 3. The game ends by itself, back in the market, with
+  "Groovy!" and "Well done!" as fruit is caught.
+- **The camp's hut** leads to the pyramid, beside a souvenir stall with
+  a sale sign. Its doorway, at the right, leads to the pyramid's
+  entrance: "My cousin Thelma might be in there. Yes, this is where she
+  was supposed to meet us."
+- **The entrance** needs two Snacks: "Like there is no way we're going
+  in there!" "Would you do it for two Scooby Snacks?" Each is given as
+  in the camp; then the door leads in.
+- **Inside,** a corridor with two doors and a torch. "Let's split up":
+  Fred and Daphne go left, to a store room full of statues. There a
+  journal lies on the floor, the *archaeological journal of Thelma
+  Dinkley*, which goes into the toolbar ("she was chasing the mummy
+  too"), and a map of a dig site is drawn on the wall, "too heavy to
+  move". The right door is the King's Chamber, with its sarcophagi, for
+  Velma, Shaggy and Scooby.
+- **The torch,** clicked, goes out, and Daphne is gone. Fred looks for
+  her alone.
+- **In the King's Chamber,** Helmut Pith, an art historian, asks for
+  the green jade ushabti. The statue from the camp, given from the
+  toolbar, gets the second clue, a UFO model, and makes him the second
+  suspect. Then a sarcophagus moves aside on a staircase, and Helmut is
+  gone.
+- **Saves** made in the market, the corridor and the King's Chamber
+  each come back where they were made. Byte 123 was 21, 16 and 20 in
+  them, which fits it holding the place *(guessed)*. With the statue
+  given, the save is 311 bytes again.
+- **Clicks** in these scenes are sometimes ignored, while the gang is
+  idle and talking. The same click a few seconds later works. Whether
+  the original does the same isn't known.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Scooby.exe`'s code at the addresses
@@ -370,8 +418,11 @@ From the runs, their sound and the script's names *(confirmed)*:
 
 ## Open questions
 
-- How far a game goes: it has been played as far as the first clue,
-  from the mini computer at the Sphinx's rear.
+- How far a game goes: it has been played as far as the second clue,
+  in the pyramid's King's Chamber, and the staircase found there.
+- What mends the dock's pulley, so the boat goes to the dig site and
+  its stone.
+- Why some clicks are ignored while the gang is idle.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.
 - Why quitting at the Sphinx once ended in *R6025*: a call through an

@@ -58,7 +58,7 @@ Each phase ends with something that runs, is tested and is committed.
    saved at its quit and loaded back
    ([systems/running.md](systems/running.md#the-first-scene-and-a-game-saved-and-loaded)).
    Left: `Scooby.ini`, the Sound choices, and the saves' fields.
-7. **A full playthrough** (begun: as far as the first clue),
+7. **A full playthrough** (begun: as far as the second clue),
    by a checklist in [TESTING.md](TESTING.md),
    checked against recordings of the original. A game-files test runs
    scripted routes.

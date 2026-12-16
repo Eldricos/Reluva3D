@@ -87,6 +87,14 @@ before the scene is ready does nothing, so give each step room.
     a box at 98 + 61 × its place from 0, 420), and press *Test Data*
     (80,355). Starry gives the patch, and the *Suspects and Clues* board
     shows it; its jar (605,445) goes back to the rear.
+13. The fruit stall, played to its end, raises the Snacks. Then from the
+    camp, the hut (328,175), the pyramid's doorway (520,300) and its
+    entrance (210,280): two Snacks given to Shaggy and Scooby let the
+    gang in.
+14. Inside, the left door (90,220): the journal (565,380) goes into
+    the toolbar. Back out (110,290), the torch (312,160): Daphne is
+    gone. The right door (550,220): Helmut asks for the statue; given
+    from the toolbar, he gives the UFO model, and a staircase opens.
 
 ## Last checked
 
