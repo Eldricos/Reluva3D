@@ -225,10 +225,10 @@ Every animation of the gang has the same parts 1 to 8:
 
 | Mark | What it is |
 |---|---|
-| 1 | Their lips alone |
+| 1 | Their mouths alone, one after another ([Lips](#lips)) |
 | 2 | Standing |
 | 3, 4, 5 | Fidgets that end on their own, and have kind 10 near the end *(inferred)* |
-| 6, 7, 8 | Short loops, each going back to its own mark: perhaps talking or waiting *(guessed)* |
+| 6, 7, 8 | Talking: standing, with their mouth in layer 8 ([Lips](#lips)); each loops back to its own mark |
 
 Now and then one of the gang fidgets while the rest stand: in the thirty
 seconds captured at the dig site, Fred played parts 3 and 4 (matched by
@@ -237,8 +237,9 @@ apart, one at a time; Velma and Shaggy didn't *(confirmed)*. Which of them,
 which part and when are the game's own choices, and not known: Reluva
 picks one of the gang standing, at random, every five seconds, to play
 part 3, 4 or 5 *(guessed)*. Every `Avatar` of the gang has the same
-records 2 to 5 (`2 2`, `3 8`, `4 80`, `5 1`), which may say how
-*(guessed)*.
+records 2 to 5 (`2 2`, `3 8`, `4 80`, `5 1`): 3 and 4 are for their
+lips ([Lips](#lips)), and 2 and 5 may name the parts standing and
+the mouths, as their numbers are those marks *(guessed)*.
 
 ### Running a sequence
 
@@ -247,6 +248,7 @@ a step waits:
 
 - **A line** takes as long as its sound plays: the sounds' table gives
   each sound's length ([the sounds' table](../formats/mmfw.md#the-sounds-table)).
+  The speaker's mouth moves with it ([Lips](#lips)).
 - **A part** (2, 3) is started, and the steps go on while it plays.
   The character stands again once it ends.
 - **Waiting** (33) is for the line, every part started, and the
@@ -266,12 +268,50 @@ The speakers' numbers are the gang's: 1 Scooby, 2 Fred, 3 Daphne,
 4 Shaggy, 5 Velma, as the lines' sounds' names end in each one's
 initials (`22_14_01_1_sh.aif` said by person 4) *(inferred)*.
 
-What Reluva doesn't do yet: the lips don't move (each line's sound has its lips, a shape a 25th
-of a second, as [the sounds' entries](../formats/mmfw.md#the-sounds-entries)
-say, and an `Avatar`'s kind 6 records name their lips' pictures, each
-with a second number not known), the films aren't shown, the steps not known
+What Reluva doesn't do yet: the films aren't shown, the steps not known
 are left aside, and the items, flags, variables and places a sequence
 sets are only noted.
+
+### Lips
+
+A line's sound has its lips: a value for each 40 milliseconds of it, 0
+in its silences ([the sounds' entries](../formats/mmfw.md#the-sounds-entries)).
+While it plays, the speaker's mouth follows them *(from the code)*:
+
+- **The mouths** are the `Avatar`'s kind 6 records, each naming a
+  `LipsPicture`: a picture, its file, and a value given twice, in both
+  bytes of a 16-bit field. Fred's are pictures 480, 481, 484, 485, 483
+  and 482 of `HD.MMP`, with values 1, 3, 6, 8, 9 and 10; they go from
+  shut to open wide, by their pictures.
+- **Where:** the kind 3 record, 8 for all the gang, is the layer of
+  their animation the mouth is drawn in: the game takes it as a layer's
+  number (`0x406200`) and sets that layer's picture to the mouth
+  (`0x441cdb`). The mouth goes where the part playing puts that layer.
+  Parts 6, 7 and 8 put it on the face, Fred's at 22, 0 and Daphne's at
+  17, 0, with their bodies as they stand; standing doesn't show it.
+- **When:** the kind 4 record, 80, is how often the mouth may change, in
+  milliseconds: the game runs its tick (`0x441c70`) again that long
+  after each one (`0x424110`).
+- **Which mouth:** at each tick the game takes the line's value at the
+  sound's position, in milliseconds, over 40 (`0x4116d0`; 0 past the
+  end). The mouth for it is the first whose value is above it, or the
+  last if none is. The mouth shown moves at most one towards it each
+  tick, so it opens and shuts a mouth at a time. A line starts from the
+  first mouth: the tick sets it back when its state is 1 (`0x441c86`),
+  as at a line's start *(inferred)*.
+
+A run of the game showed it: with Fred speaking at the dig site, the
+tick read thresholds 1, 3, 6, 8, 9, 10 and Fred's six pictures, every
+80 ms, and his mouth was drawn at 384, 200, his point (362, 200) plus
+22, 0. Daphne's was at 440, 200, her point plus 17, 0, matched in the
+game's frames against her mouths' pictures *(confirmed)*.
+
+What isn't known is which of parts 6 to 8 the game has a speaker play,
+and what happens when the line ends. Reluva has a speaker who stands
+play part 6 while the line plays, and stand again when it ends, the
+mouth going with it *(guessed)*. A speaker the sequence has playing
+another part keeps it, and shows the mouth only if the part shows layer
+8.
 
 ### Items, flags and variables
 
@@ -381,9 +421,10 @@ plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
 `reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
-writes the sequence's lines, decoded, into `lines.wav` from the times
-they start, as long as the frames, and lists what the sequence did that
-isn't drawn:
+draws the speakers' mouths moving with their lines, writes the
+sequence's lines, decoded, into `lines.wav` from the times they start,
+as long as the frames, and lists what the sequence did that isn't
+drawn:
 
 ```text
 0.0 s: runs theDigSiteSequencePickUpCharcoal
@@ -418,6 +459,13 @@ asked, not when a click or a timeout would start it.
   `mmfw-list`. The charcoal's and the arrival's lines placed in
   `lines.wav` at the times the notes give, each as long as its sound,
   and the sounds' names, from `mmfw-list`, against who says them.
+- **The lips:** the tick's code read, then logged in a run of the game
+  in the interpreter (`play`), clicking Fred at the dig site: its
+  thresholds, its pictures, its 80 ms and the mouth's layer and point.
+  The game's frames from that run, and from one clicking Daphne,
+  matched against the mouths' pictures to find where each is drawn.
+  The charcoal sequence played by `mms-scene-play` shows Shaggy's,
+  Velma's and Fred's mouths there, looked at by eye.
 - **How it was checked:** each meaning above was used to play: the exits'
   rectangles were clicked, the pictures' points found the charcoal and
   the napkin, the boat puzzle's weights solved it, and the rug tent's
@@ -426,13 +474,15 @@ asked, not when a click or a timeout would start it.
 ## Open questions
 
 - The animations' third record, and their kinds 8 and 10.
-- How the game picks who fidgets, with which part, and when; what the
-  gang's parts 6 to 8 are; and what moves a frame that waits on.
+- How the game picks who fidgets, with which part, and when; and what
+  moves a frame that waits on.
 - A picture object's second picture, and a clickable's third number.
 - The rest of most classes' fields.
 - The steps not known (6, 10 to 13, 15 to 17, 19) and the kinds not
   listed, such as kind 13.
-- How the lips move with a line.
+- Which of parts 6 to 8 the game has a speaker play, what it does with
+  the mouth when the line ends, and what an `Avatar`'s records 2 and 5
+  are for.
 - Whether the culprit and the clues change between games, and how they
   are chosen.
 - The prizes' second number, and what the other prizes do.

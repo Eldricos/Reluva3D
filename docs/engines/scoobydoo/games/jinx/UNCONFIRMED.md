@@ -20,11 +20,11 @@ None yet.
   on one. Settled by the code that runs a sequence's wait, or a capture
   of a sequence that waits on one of them standing
   ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
-- **A lip shape is a 25th of a second, and every sound 22,050 samples
-  a second.** The lips' count fits the speech's unpacked sizes at the
+- **Every sound is 22,050 samples a second.** The lips' count, a
+  shape each 40 ms by the code, fits the speech's unpacked sizes at the
   rate of the game's sound buffers, and a note decoded at it is a C♯,
-  but neither is traced in the code. Settled by the code that gives
-  the decoder its rate, and a recording of a line against its lips
+  but the rate isn't traced in the code. Settled by the code that gives
+  the decoder its rate
   ([formats/mmfw.md](formats/mmfw.md#the-sounds-table)).
 - **An animation's kind 11 is a jump to the frame with its mark.** It
   played Scooby's standing loop as the game does, but other jumps, such
@@ -37,8 +37,8 @@ None yet.
   in `Scooby.exe`, or by two games' suspects and clues compared
   ([systems/running.md](systems/running.md#the-first-scene-and-a-game-saved-and-loaded)).
 - **What the scripts' records mean** is read from their names and
-  numbers, and has held at each step played, but no field is traced in
-  `Scooby.exe`'s code yet. Settled by finding the code that reads them
+  numbers, and has held at each step played, but few fields are traced
+  in `Scooby.exe`'s code yet: an `Avatar`'s lips records are. Settled by finding the code that reads them
   ([systems/scripts.md](systems/scripts.md)).
 - **The pictures' first byte, and their flags 4 and 8, change nothing
   in how they're drawn.** Reluva leaves them aside; every picture still
@@ -51,6 +51,13 @@ None yet.
   ([systems/scripts.md](systems/scripts.md#clues-and-the-finale)).
 
 ## Guessed
+
+- **A speaker standing plays part 6 while their line plays, and
+  stands again when it ends, their mouth going with it.** Parts 6, 7
+  and 8 all show the mouth's layer, but which the game plays, and what
+  ends it, isn't known. Settled by the code that starts a line, or a
+  capture of a speaker's parts through a line
+  ([systems/scripts.md](systems/scripts.md#lips)).
 
 - **The gang don't fidget while a sequence runs.** Settled by a capture
   of a long sequence

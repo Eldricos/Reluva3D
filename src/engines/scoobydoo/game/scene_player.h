@@ -36,8 +36,13 @@ struct SceneLine {
  */
 class ScenePlayer {
 public:
-    /** How long a line plays, in milliseconds: the sound and its file, as a sequence names them. */
-    using LineLength = std::function<uint32_t(const ResourceRef &line)>;
+    /** What a line's sound gives: how long it plays, and its lips, a value each 40 milliseconds. */
+    struct LineSound {
+        uint32_t milliseconds = 0;
+        std::vector<uint8_t> lips;
+    };
+    /** A line's sound, by the sound and its file as a sequence names them. */
+    using LineInfo = std::function<LineSound(const ResourceRef &line)>;
 
     ScenePlayer() = default;
     // The players point into _animations.
@@ -51,9 +56,10 @@ public:
     Error open(const ScriptFile &scripts, size_t index, uint32_t seed = 1);
     /**
      * Starts `Sequence` entry `index`, in place of any running. Its lines
-     * last as `lineLength` says; without it they take no time.
+     * last, and move the speaker's lips, as `lineInfo` says; without it
+     * they take no time.
      */
-    Error run(size_t index, LineLength lineLength = {});
+    Error run(size_t index, LineInfo lineInfo = {});
     /** Moves every animation, and the sequence, on by `ms` milliseconds. */
     void advance(uint32_t ms);
 
@@ -75,6 +81,10 @@ private:
     void fidget();
     // The player of person `person`'s animation, or -1.
     int personPlayer(uint16_t person) const;
+    // Moves the speaker's mouth on to its shape for the line's time now.
+    void moveLips();
+    // Stops the speaker's mouth, and has them stand if they were talking.
+    void stopLips();
     void note(std::string text);
 
     const ScriptFile *_scripts = nullptr;
@@ -89,11 +99,16 @@ private:
 
     std::vector<SequenceStep> _steps;
     size_t _step = 0;
-    LineLength _lineLength;
+    LineInfo _lineInfo;
     uint16_t _speaker = 0;
     int _actor = -1;                           // the player step 2 chose
     std::vector<size_t> _busy;                 // players whose parts a wait waits for
     uint32_t _speaking = 0;                    // what's left of the line, in milliseconds
+    int _lipsPlayer = -1;                      // the player whose mouth moves, or -1
+    std::vector<uint8_t> _lips;                // the line's lips
+    uint32_t _lineClock = 0;                   // since the line started, in milliseconds
+    uint32_t _sinceLips = 0;                   // since the mouth last moved, in milliseconds
+    size_t _lipShape = 0;                      // the mouth shown, in the actor's lips
     uint32_t _waiting = 0;                     // what's left of a timed wait, in milliseconds
     bool _waitForAll = false;                  // waiting for the line and the parts to end
     std::unique_ptr<ScriptAnimation> _overlay; // a whole-screen animation a sequence plays, while it plays

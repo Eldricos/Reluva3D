@@ -20,9 +20,13 @@ enum SceneRecord : uint16_t {
     kClickables = 8,
     kPictureObjects = 10,
 };
-// An Avatar's records naming who they are, and their animation.
+// An Avatar's records: who they are, their animation, and their lips
+// (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Lips).
 constexpr uint16_t kAvatarPerson = 0;
 constexpr uint16_t kAvatarAnimation = 1;
+constexpr uint16_t kAvatarLipsLayer = 3;
+constexpr uint16_t kAvatarLipsEvery = 4;
+constexpr uint16_t kAvatarLipsPicture = 6;
 
 uint16_t le16(const std::vector<uint8_t> &d, size_t at) {
     return uint16_t(d[at] | d[at + 1] << 8);
@@ -46,18 +50,35 @@ Error records(const ScriptFile &scripts, size_t index, const char *className, st
     return {};
 }
 
-// A character's person and animation, or -1 if they have none.
-Error character(const ScriptFile &scripts, int avatar, uint16_t &person, int &animation) {
+// A character's person, animation (or -1 if they have none) and lips.
+Error character(const ScriptFile &scripts, int avatar, SceneActor &out) {
     std::vector<uint8_t> bytes;
     size_t size = 0;
     if (Error e = records(scripts, size_t(avatar), "Avatar", bytes, size))
         return e;
-    animation = -1;
-    for (size_t at = 0; at + size <= bytes.size(); at += size)
-        if (le16(bytes, at) == kAvatarAnimation)
-            animation = scripts.entryNamed(le32(bytes, at + 2));
-        else if (le16(bytes, at) == kAvatarPerson)
-            person = le16(bytes, at + 2);
+    out.animation = -1;
+    for (size_t at = 0; at + size <= bytes.size(); at += size) {
+        const uint16_t kind = le16(bytes, at);
+        if (kind == kAvatarAnimation) {
+            out.animation = scripts.entryNamed(le32(bytes, at + 2));
+        } else if (kind == kAvatarPerson) {
+            out.person = le16(bytes, at + 2);
+        } else if (kind == kAvatarLipsEvery) {
+            out.lipsEvery = le16(bytes, at + 2);
+        } else if (kind == kAvatarLipsLayer) {
+            out.lipsLayer = le16(bytes, at + 2);
+        } else if (kind == kAvatarLipsPicture) {
+            // A picture, its file, and the value it's shown below, twice over.
+            const int entry = scripts.entryNamed(le32(bytes, at + 2));
+            std::vector<uint8_t> lips;
+            size_t lipsSize = 0;
+            if (entry < 0 || records(scripts, size_t(entry), "LipsPicture", lips, lipsSize) || lips.size() < 6)
+                continue;
+            out.lips.push_back({{le16(lips, 0), le16(lips, 2)}, lips[4]});
+        }
+    }
+    if (out.lipsLayer < 0)
+        out.lips.clear();
     return {};
 }
 
@@ -171,7 +192,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 if (avatar < 0)
                     continue;
                 SceneActor a;
-                if (Error e = character(scripts, avatar, a.person, a.animation))
+                if (Error e = character(scripts, avatar, a))
                     return e;
                 if (a.animation < 0)
                     continue;

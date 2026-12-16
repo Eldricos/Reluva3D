@@ -19,6 +19,8 @@ constexpr uint32_t kFidgetEvery = 5000;
 // The longest the players move on at once while a sequence runs, so its
 // next step starts close to when the last ended.
 constexpr uint32_t kSlice = 10;
+// How long each of a line's lip values lasts, in milliseconds (0x4116d0).
+constexpr uint32_t kLipsStep = 40;
 // What a whole-screen animation is drawn at: in front of everything.
 constexpr uint16_t kOverlayDepth = 0xffff;
 
@@ -53,6 +55,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _step = 0;
     _busy.clear();
     _speaking = _waiting = 0;
+    _lipsPlayer = -1;
     _waitForAll = false;
     _overlayPlayer.reset();
     _overlay.reset();
@@ -77,7 +80,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     return {};
 }
 
-Error ScenePlayer::run(size_t index, LineLength lineLength) {
+Error ScenePlayer::run(size_t index, LineInfo lineInfo) {
     if (!_scripts)
         return Error::fail("No scene is open");
     std::vector<SequenceStep> steps;
@@ -85,7 +88,8 @@ Error ScenePlayer::run(size_t index, LineLength lineLength) {
         return e;
     _steps = std::move(steps);
     _step = 0;
-    _lineLength = std::move(lineLength);
+    _lineInfo = std::move(lineInfo);
+    stopLips();
     _speaker = 0;
     _actor = -1;
     _busy.clear();
@@ -135,12 +139,29 @@ void ScenePlayer::step() {
         case kSpeaker:
             _speaker = s.value;
             break;
-        case kLine:
-            _speaking = _lineLength ? _lineLength({s.value, s.extra}) : 0;
+        case kLine: {
+            LineSound sound = _lineInfo ? _lineInfo({s.value, s.extra}) : LineSound{};
+            _speaking = sound.milliseconds;
+            _lips = std::move(sound.lips);
+            stopLips();
+            _lipsPlayer = personPlayer(_speaker);
+            if (_lipsPlayer >= 0 && (_playing[size_t(_lipsPlayer)]->lips.empty() || _speaking == 0))
+                _lipsPlayer = -1;
+            // The mouth starts shut, then may open a shape each tick (0x441c70).
+            _lineClock = _sinceLips = 0;
+            _lipShape = 0;
+            if (_lipsPlayer >= 0) {
+                moveLips();
+                // Standing shows no mouth: the speaker talks, unless the sequence has them act.
+                AnimationPlayer &p = _players[size_t(_lipsPlayer)];
+                if (p.mark() == kStandingMark && p.play(kTalkingMark))
+                    (void)p.play(kStandingMark);
+            }
             _lines.push_back({{s.value, s.extra}, _speaker, _clock});
             note("person " + std::to_string(_speaker) + " says line " + std::to_string(s.value) + " in file " +
                  std::to_string(s.extra));
             break;
+        }
         case kActor:
             _actor = personPlayer(s.value);
             if (_actor < 0)
@@ -210,7 +231,7 @@ void ScenePlayer::step() {
 void ScenePlayer::advance(uint32_t ms) {
     while (ms > 0) {
         uint32_t slice = std::min(ms, kFidgetEvery - _sinceFidget);
-        if (running())
+        if (running() || _lipsPlayer >= 0)
             slice = std::min(slice, kSlice);
         for (size_t i = 0; i < _players.size(); ++i) {
             AnimationPlayer &p = _players[i];
@@ -230,6 +251,17 @@ void ScenePlayer::advance(uint32_t ms) {
             }
         }
         _speaking -= std::min(_speaking, slice);
+        if (_lipsPlayer >= 0) {
+            _lineClock += slice;
+            _sinceLips += slice;
+            // The mouth goes with the line *(guessed)*.
+            if (_speaking == 0) {
+                stopLips();
+            } else if (_sinceLips >= std::max(_playing[size_t(_lipsPlayer)]->lipsEvery, kSlice)) {
+                _sinceLips = 0;
+                moveLips();
+            }
+        }
         _waiting -= std::min(_waiting, slice);
         ms -= slice;
         _clock += slice;
@@ -242,6 +274,30 @@ void ScenePlayer::advance(uint32_t ms) {
         }
         step();
     }
+}
+
+void ScenePlayer::moveLips() {
+    const std::vector<LipShape> &lips = _playing[size_t(_lipsPlayer)]->lips;
+    // A value each 40 ms, none past the end (0x4116d0).
+    const size_t at = _lineClock / kLipsStep;
+    const uint8_t value = at < _lips.size() ? _lips[at] : 0;
+    size_t shape = lips.size() - 1;
+    for (size_t i = 0; i < lips.size(); ++i)
+        if (value < lips[i].below) {
+            shape = i;
+            break;
+        }
+    // One shape a tick at most, either way.
+    _lipShape = std::clamp(shape, _lipShape == 0 ? 0 : _lipShape - 1, _lipShape + 1);
+}
+
+void ScenePlayer::stopLips() {
+    if (_lipsPlayer < 0)
+        return;
+    AnimationPlayer &p = _players[size_t(_lipsPlayer)];
+    if (p.mark() == kTalkingMark)
+        (void)p.play(kStandingMark);
+    _lipsPlayer = -1;
 }
 
 void ScenePlayer::fidget() {
@@ -268,8 +324,12 @@ std::vector<ScenePiece> ScenePlayer::pieces() const {
                 out.push_back({a.picture, a.x, a.y, a.depth, a.from});
             continue;
         }
-        for (const ShownLayer &l : (next++)->shown())
-            out.push_back({l.picture, l.x + a.x, l.y + a.y, a.depth, a.from});
+        // The speaker's mouth is shown in its layer, where their part puts it (0x441cdb).
+        const bool speaking = _lipsPlayer >= 0 && _playing[size_t(_lipsPlayer)] == &a;
+        for (const ShownLayer &l : (next++)->shown()) {
+            const bool mouth = speaking && l.layer == a.lipsLayer;
+            out.push_back({mouth ? a.lips[_lipShape].picture : l.picture, l.x + a.x, l.y + a.y, a.depth, a.from});
+        }
     }
     if (_overlayPlayer)
         for (const ShownLayer &l : _overlayPlayer->shown())

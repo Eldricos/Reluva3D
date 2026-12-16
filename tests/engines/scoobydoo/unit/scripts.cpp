@@ -263,11 +263,28 @@ uint32_t ref(uint32_t entry) {
 // 1, named as -1), the tent to click, and the charcoal.
 void testScene(const stdfs::path &tmp) {
     const std::vector<std::pair<std::string, uint16_t>> classes = {
-        {"GenericScene", 4}, {"Animation", 10}, {"CommonInteractionScene", 10}, {"AvatarInstance", 14},
-        {"Avatar", 10},      {"Clickable", 12}, {"PictureObject", 22},          {"Sequence", 10}};
-    const std::vector<std::vector<uint16_t>> daphne = {
-        {0},        {1, 2},          {2, 1},          {3},           {5, 1, 83},    {6, 0, 1, 129, 90}, {7, 325, 10000},
-        {5, 2, 83}, {6, 0, 1, 0, 0}, {7, 229, 10000}, {6, 1, 65535}, {5, 0, 65535}, {5, 32767, 83},     {6, 0, 65535}};
+        {"GenericScene", 4},    {"Animation", 10}, {"CommonInteractionScene", 10},
+        {"AvatarInstance", 14}, {"Avatar", 10},    {"Clickable", 12},
+        {"PictureObject", 22},  {"Sequence", 10},  {"LipsPicture", 6}};
+    const std::vector<std::vector<uint16_t>> daphne = {{0},
+                                                       {1, 2},
+                                                       {2, 1},
+                                                       {3},
+                                                       {5, 1, 83},
+                                                       {6, 0, 1, 129, 90},
+                                                       {7, 325, 10000},
+                                                       {5, 2, 83},
+                                                       {6, 0, 1, 0, 0},
+                                                       {7, 229, 10000},
+                                                       {6, 1, 65535},
+                                                       {5, 0, 65535},
+                                                       {5, 6, 65535},
+                                                       {6, 0, 1, 0, 0},
+                                                       {7, 229, 10000},
+                                                       {6, 1, 2, 17, 0},
+                                                       {7, 142, 10000},
+                                                       {5, 32767, 83},
+                                                       {6, 0, 65535}};
     const std::vector<Entry> entries = {
         {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
@@ -286,17 +303,25 @@ void testScene(const stdfs::path &tmp) {
                  {32, ref(7)},
                  {32, 0}})},
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
-        {"daphneAAvatar", 4, 2, fields({{16, 0}, {32, 3}, {32, 0}, {16, 1}, {32, 0xffffffff}, {32, 0}})},
+        // Her mouth moves every 80 ms, in layer 1.
+        {"daphneAAvatar", 4, 7,
+         fields({{16, 0},  {32, 3}, {32, 0},       {16, 1}, {32, 0xffffffff}, {32, 0},       {16, 4},
+                 {32, 80}, {32, 0}, {16, 3},       {32, 1}, {32, 0},          {16, 6},       {32, ref(9)},
+                 {32, 0},  {16, 6}, {32, ref(10)}, {32, 0}, {16, 6},          {32, ref(11)}, {32, 0}})},
         {"theDigSiteClickables", 5, 1, fields({{16, 1}, {16, 0}, {16, 201}, {16, 3}, {32, ref(6)}})},
         animation("DSclickTent", kTent),
         {"theDigSitePictureObjects", 6, 1,
          fields({{32, 7}, {16, 1504}, {16, 10000}, {16, 201}, {16, 581}, {16, 335}, {32, 0xffffffff}, {32, 159}})},
-        // Picking up the charcoal: Daphne speaks, then plays her standing
-        // part, the charcoal goes, and item 2 and flag 3 are set.
+        // Picking up the charcoal: Daphne plays her standing part and
+        // speaks, the charcoal goes, and item 2 and flag 3 are set.
         {"theDigSiteSequencePickUpCharcoal", 7, 9,
-         fields({{16, 0}, {32, 3}, {32, 0},  {16, 1},  {16, 330}, {16, 0},  {32, 0},  {16, 2}, {32, 3}, {32, 0},
-                 {16, 3}, {32, 2}, {32, 0},  {16, 33}, {32, 0},   {32, 0},  {16, 14}, {32, 7}, {32, 0}, {16, 7},
-                 {32, 2}, {32, 0}, {16, 31}, {32, 3},  {32, 0},   {16, 32}, {32, 1},  {32, 0}})},
+         fields({{16, 2},   {32, 3}, {32, 0},  {16, 3},  {32, 2}, {32, 0},  {16, 0},  {32, 3}, {32, 0}, {16, 1},
+                 {16, 330}, {16, 0}, {32, 0},  {16, 33}, {32, 0}, {32, 0},  {16, 14}, {32, 7}, {32, 0}, {16, 7},
+                 {32, 2},   {32, 0}, {16, 31}, {32, 3},  {32, 0}, {16, 32}, {32, 1},  {32, 0}})},
+        // Her mouths: shut below 1, then two more open.
+        {"daphneALips0", 8, 1, fields({{16, 480}, {16, 10000}, {16, 0x0101}})},
+        {"daphneALips1", 8, 1, fields({{16, 481}, {16, 10000}, {16, 0x0606}})},
+        {"daphneALips2", 8, 1, fields({{16, 482}, {16, 10000}, {16, 0x0a0a}})},
     };
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -338,13 +363,33 @@ void testScene(const stdfs::path &tmp) {
     if (playing.size() == 3)
         CHECK(playing[2].picture.index == 229 && playing[2].x == 423 && playing[2].depth == 301);
 
+    CHECK(layout.actors[0].lips.size() == 3 && layout.actors[0].lipsEvery == 80);
+    CHECK(layout.actors[0].lipsLayer == 1 && layout.actors[0].lips[1].below == 6);
+
     // The line takes a second: the charcoal goes when it has ended, and
-    // Daphne's part has come to the frame she stands on.
+    // Daphne's part has come to the frame she stands on. She talks while
+    // it plays, her mouth opening a shape a tick to the loudest, and
+    // stands again when it ends.
     CHECK(scene.run(3));
-    CHECK(!scene.run(8, [](const ResourceRef &line) { return line.index == 330 ? 1000u : 0u; }));
+    CHECK(!scene.run(8, [](const ResourceRef &line) {
+        return ScenePlayer::LineSound{line.index == 330 ? 1000u : 0u, {0, 0, 9, 9, 9, 9, 9, 9}};
+    }));
     CHECK(scene.running());
-    scene.advance(990);
-    CHECK(scene.running() && scene.pieces().size() == 3);
+    auto mouth = [&scene]() -> int {
+        for (const ScenePiece &p : scene.pieces())
+            if (p.picture.index >= 480 && p.picture.index <= 482)
+                return p.x == 423 + 17 && p.y == 200 ? int(p.picture.index) : -1;
+        return 0;
+    };
+    CHECK(mouth() == 480);
+    scene.advance(80);
+    CHECK(mouth() == 481);
+    scene.advance(80);
+    CHECK(mouth() == 482);
+    scene.advance(240); // past the lips' values: shut again, a shape a tick
+    CHECK(mouth() == 480);
+    scene.advance(590);
+    CHECK(scene.running() && scene.pieces().size() == 4);
     scene.advance(20);
     CHECK(!scene.running() && scene.pieces().size() == 2);
     const std::vector<std::string> notes = scene.takeNotes();

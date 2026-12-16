@@ -138,11 +138,13 @@ Speech is EPAC with lips (flags 69), music EPAC with two channels
 and a few lines. Of the 1,812 sounds in the two files, 1,676 are EPAC
 and 136 SoundBytes.
 
-A lip shape is a 25th of a second *(inferred)*. The game's sound
-buffers are 22,050 samples a second, 16-bit, one channel (as it sets
-them up with DirectSound in a run), so a 25th of a second is 1,764
-bytes, and every sound with lips longer than six seconds has an
-unpacked size between 1,753 and 1,777 times its number of shapes. The
+A lip shape is a 25th of a second: the game reads a line's lips at its
+sound's position in milliseconds over 40 (`0x4116d0`) *(from the code)*.
+The sizes agree: the game's sound buffers are 22,050 samples a second,
+16-bit, one channel (as it sets them up with DirectSound in a run), so
+a 25th of a second is 1,764 bytes, and every sound with lips longer
+than six seconds has an unpacked size between 1,753 and 1,777 times its
+number of shapes. The
 rate is the same for SoundBytes: `Note1.AIF` decoded at it is a note of
 552 Hz, a C♯ *(inferred)*.
 
@@ -151,8 +153,8 @@ rate is the same for SoundBytes: `Note1.AIF` decoded at it is a note of
 An entry is, in turn:
 
 - **Its lips**, if flag 64 is set: a byte for each 25th of a second,
-  0 to 40, how open the mouth is *(inferred: they are 0 in the
-  silences at a line's start and end)*.
+  0 to 40, how open the mouth is: the game picks the speaker's mouth by
+  it ([the scripts' lips](../systems/scripts.md#lips)).
 - **For EPAC, its blocks' sizes:** a two-byte size for each block of
   1,024 samples a channel (2,048 unpacked bytes, 4,096 with two
   channels), then the blocks. For every EPAC sound in both files the

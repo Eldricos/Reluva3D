@@ -28,6 +28,12 @@ struct SceneStill {
     std::vector<ScenePiece> pieces; // in the order they're drawn: by depth, then as the scene lists them
 };
 
+/** One of a character's mouths: its picture, shown while the line's lip value is below `below`. */
+struct LipShape {
+    ResourceRef picture;
+    uint8_t below = 0;
+};
+
 /**
  * One thing a scene puts over its background: a picture that stays put,
  * or an animation playing a part from a point.
@@ -42,6 +48,10 @@ struct SceneActor {
     bool character = false; // a character, standing; else a picture, or what can be clicked
     uint16_t person = 0;    // a character's number: 1 Scooby, 2 Fred, 3 Daphne, 4 Shaggy, 5 Velma, ...
     uint32_t number = 0;    // a picture's number, as a sequence names it
+    /** A character's mouths while they speak, quietest first; the last for any value past them. */
+    std::vector<LipShape> lips;
+    int lipsLayer = -1;     // the layer of their animation the mouth is shown in
+    uint32_t lipsEvery = 0; // in milliseconds: how often the mouth may change
     std::string from;       // the entry that puts it there
 };
 
@@ -59,6 +69,8 @@ constexpr uint16_t kStandingMark = 2;
  */
 constexpr uint16_t kFirstIdleMark = 3;
 constexpr uint16_t kLastIdleMark = 5;
+/** The part the gang play while they speak, one of three alike *(guessed)*: it shows their mouth's layer. */
+constexpr uint16_t kTalkingMark = 6;
 
 /**
  * The layers an animation shows at the first frame of the part starting

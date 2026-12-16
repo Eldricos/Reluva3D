@@ -131,9 +131,14 @@ struct Game {
         return line.file == hdSounds.fileNumber() ? hdSounds : cdSounds;
     }
 
-    uint32_t lineLength(const ResourceRef &line) const {
+    ScenePlayer::LineSound lineSound(const ResourceRef &line) const {
         const SoundFile &file = sounds(line);
-        return line.index < file.sounds().size() ? file.sounds()[line.index].milliseconds() : 0;
+        if (line.index >= file.sounds().size())
+            return {};
+        SoundEntry entry;
+        if (fails(file.readEntry(line.index, entry)))
+            return {};
+        return {file.sounds()[line.index].milliseconds(), std::move(entry.lips)};
     }
 
     // Adds a line to a track of one channel at the sounds' rate, from `at` milliseconds.
@@ -243,7 +248,7 @@ int cmdScenePlay(int argc, char **argv) {
     if (fails(scene.open(game.scripts, game.scene(argv[3]))))
         return 1;
     if (argc > 7 &&
-        fails(scene.run(game.scene(argv[7]), [&game](const ResourceRef &line) { return game.lineLength(line); })))
+        fails(scene.run(game.scene(argv[7]), [&game](const ResourceRef &line) { return game.lineSound(line); })))
         return 1;
     std::error_code ec;
     std::filesystem::create_directories(argv[4], ec);

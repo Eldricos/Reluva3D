@@ -43,6 +43,7 @@ void AnimationPlayer::enter(size_t index) {
         l.shown = c.shown;
         l.layer.x = c.x;
         l.layer.y = c.y;
+        l.layer.layer = c.layer;
         if (c.newPicture)
             l.layer.picture = c.picture;
     }

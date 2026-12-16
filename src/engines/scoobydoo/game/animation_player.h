@@ -16,6 +16,7 @@ struct ShownLayer {
     ResourceRef picture;
     int x = 0;
     int y = 0;
+    uint16_t layer = 0; // which of the animation's layers
 };
 
 /**
