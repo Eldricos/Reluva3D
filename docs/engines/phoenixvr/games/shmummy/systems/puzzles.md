@@ -58,7 +58,7 @@ nothing more is done. So a step is set only once the ones before it
 are done, and the puzzle is done if every step after it was done
 already. Nothing is ever undone. `create_puzzle(PUZZLE_DIVAN_STATUS,
 1, puzzle_divan_open, puzzle_divan_hammer, puzzle_divan_anubis)` is
-level 2's divan: opened, then hit with the hammer, then Anubis put in.
+level 3's divan: opened, then hit with the hammer, then Anubis put in.
 
 **Done**, the status variable is set to 1 if it's below 1, else one is
 added to it (0x430687). A step done again once all are done counts

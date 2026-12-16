@@ -65,7 +65,8 @@ hand below; the movies and sounds as they play in a level; levels 2 to
 `reluva-tool phoenixvr play <game folder> <level> [moves]` plays a level
 without a window, from a list of moves, one a line: `click <n>` on the
 warp's hot spot *n*, `hold <item>` to take an item in the hand through
-the inventory, `screen <x> <y> [click]`, `point <yaw> <pitch> [click]`,
+the inventory (its rows moved by the arrows to the item), `put <item> <onto>`
+to put one to another there, `screen <x> <y> [click]`, `point <yaw> <pitch> [click]`,
 `sprite <slot> [click]` on a warp sprite, `key <key>` (a letter or a
 Windows key code), `wait <seconds>`, `spots`, `items`,
 `var <name> [value]`, `goto <warp>`, `shot <file.png>`, `save <n>` and
@@ -94,6 +95,17 @@ skips it, tried too), the cupboard's sceptre and the statue. It ends the
 level with the bandage and the ribbon kept, and nothing reported but the
 `TEXT_JP` letter.
 
+[`tests/engines/phoenixvr/playthroughs/level3.txt`](../../../../../tests/engines/phoenixvr/playthroughs/level3.txt)
+plays level 3 after the two before
+(`play <game folder> level1 level1.txt level2.txt level3.txt`): the wine
+cellar's divan, its bar's bottles and tiles (17 moves), a torch made in
+the inventory, the laboratory's jar, chair and shelf's keys, the store
+room's four elements, oil lamp and panel, the mirrors and the coin, the
+tomb's water and its four statuettes. It ends the level with the bandage
+and the ribbon still kept. Besides the `TEXT_JP` letter, one thing is
+reported: `metal-lever3.wav`, the sound of the tiles solved, which the
+game's files don't have.
+
 Still to do by hand, in the window: each level with its movies and
 sounds, against recordings of the original.
 
@@ -111,6 +123,7 @@ sounds, against recordings of the original.
 | December 2026 | English, Windows CD | Linux | Level 1's intro: played at the hall's first visit, to its end into the hall; skipped with the space bar, the hall's message after it |
 | December 2026 | English, Windows CD | Linux | The logos, the main menu's six buttons, a new game to the hall; the frame's notebook button opening the general menu, the notebook's entry in black on its paper, the options' box ticked and unticked, Elisabeth's letter with its arrows |
 | December 2026 | English, Windows CD | Linux | A game saved in level 1's hall: the save menu's six frames, the slot's picture the hall in its hole with the level and the time; in a new run, the main menu's load menu listing it, the game loaded into the hall as it was, without the intro, the notebook's note kept |
+| December 2026 | English, Windows CD | Linux | Level 3 played through without a window after levels 1 and 2 (`play` with `playthroughs/level1.txt` to `level3.txt`): every puzzle done, the torch lit and put out by the oil lamp, the level ended with the bandage and the ribbon |
 | December 2026 | English, Windows CD | Linux | Level 2 played through without a window after level 1 (`play` with `playthroughs/level1.txt` and `level2.txt`): every puzzle done, the level ended with the bandage and the ribbon; the slider's `A` key going to `warp2enigma1.vr` |
 | December 2026 | English, Windows CD | Linux | Level 1 played through without a window (`play` with `playthroughs/level1.txt`): every puzzle done, the level ended; pictures taken of the safe set, the seal door, the stove and the inventory, each as it should be |
 | December 2026 | English, Windows CD | Linux | The gauge: a save of level 1's hall given a gauge of 20 seconds by hand, loaded from the main menu; the capsule on the screen's right edge, emptying a frame every two seconds |

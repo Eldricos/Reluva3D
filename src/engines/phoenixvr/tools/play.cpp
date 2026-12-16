@@ -109,9 +109,35 @@ void pointAtScreen(Game &g, float x, float y) {
     g.step(false);
 }
 
+// Clicks an item's cell in the inventory open, its rows moved by the arrows until it's shown.
+bool clickCell(Game &g, Seen &seen, const std::string &name) {
+    const Item *item = g.inventory().find(name);
+    if (!item || item->cell < 0)
+        return false;
+    for (;;) {
+        const int row = item->cell / Inventory::kColumns - g.inventory().scroll();
+        if (row >= 0 && row < Inventory::kRows)
+            break;
+        const Button *arrow = g.panels().findButton(row < 0 ? "arrow2" : "arrow");
+        const int was = g.inventory().scroll();
+        if (!arrow)
+            return false;
+        pointAtScreen(g, float(arrow->x), float(arrow->y));
+        click(g, seen);
+        if (g.inventory().scroll() == was)
+            return false;
+    }
+    const int slot = item->cell - g.inventory().scroll() * Inventory::kColumns;
+    const Inventory::Rect r = Inventory::slotRect(slot);
+    pointAtScreen(g, float(r.left + r.right) / 2, float(r.top + r.bottom) / 2);
+    click(g, seen);
+    return true;
+}
+
 // Takes an item in the hand as a player does: the inventory opened by its button, wherever the panel
-// has it, the item's cell clicked, and the inventory closed by its own.
-bool hold(Game &g, Seen &seen, const std::string &name) {
+// has it, the item's cell clicked, and the inventory closed by its own. With `onto`, the item in the
+// hand is then put to that one, in the inventory, as the torches are made.
+bool hold(Game &g, Seen &seen, const std::string &name, const std::string &onto = {}) {
     const Item *item = g.inventory().find(name);
     if (!item || item->cell < 0)
         return false;
@@ -122,10 +148,10 @@ bool hold(Game &g, Seen &seen, const std::string &name) {
     click(g, seen);
     if (g.panels().current() != Panels::kInventory)
         return false;
-    const int slot = item->cell - g.inventory().scroll() * Inventory::kColumns;
-    const Inventory::Rect r = Inventory::slotRect(slot);
-    pointAtScreen(g, float(r.left + r.right) / 2, float(r.top + r.bottom) / 2);
-    click(g, seen);
+    if (!clickCell(g, seen, name))
+        return false;
+    if (!onto.empty() && !clickCell(g, seen, onto))
+        return false;
     if (g.spots().empty())
         return false;
     float yaw = 0;
@@ -254,6 +280,12 @@ bool move(Game &g, Seen &seen, const std::string &line) {
         in >> name;
         if (!hold(g, seen, name))
             std::printf("  ! couldn't take %s in the hand\n", name.c_str());
+    } else if (verb == "put") {
+        std::string name;
+        std::string onto;
+        in >> name >> onto;
+        if (!hold(g, seen, name, onto))
+            std::printf("  ! couldn't put %s to %s\n", name.c_str(), onto.c_str());
     } else if (verb == "items") {
         for (const Item &item : g.inventory().shown())
             std::printf("  %s: cell %d, state %d\n", item.name.c_str(), item.cell, item.state);
@@ -341,7 +373,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play", "<game folder> <level> [moves file...]",
          "play a level without a window, and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
-         "screen <x> <y> [click], wait <s>, hold <item>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
+         "screen <x> <y> [click], wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
          "<n>), saying what each changed",
          cmdPlay},
     });

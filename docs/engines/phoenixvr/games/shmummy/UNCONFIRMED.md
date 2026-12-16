@@ -8,17 +8,17 @@ What Reluva does that hasn't been checked against the running original.
   checked against each other; no save made by the original has been read
   ([save.md](formats/save.md)). Settled by loading one in Reluva.
 - **The puzzles, the gauge and the timers.** Read from game.exe's
-  commands and its frame's hook; only the gauge's pictures have been
-  seen in Reluva, from a save edited by hand ([puzzles.md](systems/puzzles.md),
-  [timers.md](systems/timers.md)). Settled by playing level 2's divan
-  and level 4's bomb.
-- **The special items' callbacks.** Read from game.exe's code; in Reluva
-  only level 2's parcel opened yet ([items.md](systems/items.md)). Settled
-  by making level 3's torches, and opening the parcel in the original.
+  commands and its frame's hook; in Reluva, level 3's puzzles played
+  through and the gauge's pictures seen, from a save edited by hand
+  ([puzzles.md](systems/puzzles.md), [timers.md](systems/timers.md)).
+  Settled by playing level 3's divan and level 4's bomb in the original.
+- **The special items' callbacks.** Read from game.exe's code; in Reluva,
+  level 2's parcel opened, and level 3's torch made and its oil lamp
+  ([items.md](systems/items.md)). Settled by doing the same in the
+  original.
 - **Level 5's picture grid.** Read from game.exe's code; not played in
   Reluva yet ([puzzles.md](systems/puzzles.md#the-griddlers)). Settled by
   solving it in level 5, and with the cheat's hot spot at its top right.
-
 - **The jump keys.** Read from game.exe's code; only seen in Reluva
   ([interpreter.md](systems/interpreter.md#the-commands-that-end-the-lines)).
   Settled by pressing `A` in level 2's slider in the original.

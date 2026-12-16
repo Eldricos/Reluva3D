@@ -47,6 +47,10 @@ own (0x43d020): a new one stops the one before.
 own (0x4491f0 to 0x449610), take their volume in hundredths and the file
 as given; the scripts use `Play_Sound` twice, in level 5.
 
+One sound the scripts name isn't among the game's files: level 3's
+`metal-lever3.wav`, for the bar's tiles in their places (`enigma3w.vr`).
+The English CD has no file of that name in any folder.
+
 ## In Reluva
 
 `src/engines/phoenixvr/game/sounds.cpp`: `Sounds` is the channels and
