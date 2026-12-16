@@ -566,11 +566,12 @@ fields, and there was no saved game of the program's to check one on.
   program's player cruisers and the warbird had moved a little and one
   cruiser had lost half its shields by 454.9, while Reluva's stayed
   where they started, whole; what they answered isn't followed here.
-  In the runs since, saved each 30 seconds to 630 to 690, the attack
-  comes later: the program's five cruisers and destroyer are built by
-  345.7 and on the warbird by 492.4, Reluva's built between 420 and
-  450, gathered by (300, 900) by 570 and sent at the warbird by 630
-  *(confirmed)*. Why its Klingons build them later isn't followed here.
+  In the runs since, the attack keeps to the program's times: the five
+  cruisers and the destroyer are built by 345.7 in the program and by
+  336.4 in Reluva, gathered by (300, 900) and sent at the warbird, its
+  shields at 1,218 at 492.4 in the program and 1,064 at 496.0 in
+  Reluva *(confirmed)*. A run whose last save is at 470 of the
+  mission's clock, as the reruns' are, ends before they reach it.
 - **Resurrection (`borg1`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 898.8, where
   its run's time ran out, and each 30 in Reluva to 1308.3. The
