@@ -25,7 +25,8 @@ reluva_add_engine_tools(scoobydoo
         tools/mmfw.cpp
         tools/pictures.cpp
         tools/play.cpp
-        tools/run.cpp)
+        tools/run.cpp
+        tools/sounds.cpp)
 
 # Its tests (tests/engines/scoobydoo/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in

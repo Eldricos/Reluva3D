@@ -262,9 +262,11 @@ then Daphne, Velma, Shaggy and Fred speak in turn, and the town's fright
 has the gang jump (part 244 each), then the chase over the whole screen
 (`GStownCenter`), then the market, place 12.
 
-What Reluva doesn't do yet: the lines aren't heard and the lips don't
-move (an `Avatar`'s kind 6 records name their lips' pictures, each with
-a second number not known), the films aren't shown, the steps not known
+What Reluva doesn't do yet: the lines aren't heard, as they are EPAC,
+and the lips don't move (each line's sound has its lips, a shape a 25th
+of a second, as [the sounds' entries](../formats/mmfw.md#the-sounds-entries)
+say, and an `Avatar`'s kind 6 records name their lips' pictures, each
+with a second number not known), the films aren't shown, the steps not known
 are left aside, and the items, flags, variables and places a sequence
 sets are only noted.
 

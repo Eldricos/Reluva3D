@@ -20,10 +20,11 @@ None yet.
   on one. Settled by the code that runs a sequence's wait, or a capture
   of a sequence that waits on one of them standing
   ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
-- **A sound's length is in 25ths of a second.** It fits the sounds'
-  unpacked sizes at the game's 22,050 samples a second, but no line's
-  timing was measured in a run. Settled by a recording of a sequence's
-  lines against their lengths
+- **A lip shape is a 25th of a second, and every sound 22,050 samples
+  a second.** The lips' count fits the speech's unpacked sizes at the
+  rate of the game's sound buffers, and a note decoded at it is a C♯,
+  but neither is traced in the code. Settled by the code that gives
+  the decoder its rate, and a recording of a line against its lips
   ([formats/mmfw.md](formats/mmfw.md#the-sounds-table)).
 - **An animation's kind 11 is a jump to the frame with its mark.** It
   played Scooby's standing loop as the game does, but other jumps, such

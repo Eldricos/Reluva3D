@@ -122,24 +122,58 @@ coming to the picture's width and each row's pixels to its end
 
 Version 8, then a field at a time for every sound, as in the pictures'
 table. These four fields were read off the two files by a script of our
-own; more follow, not read yet:
+own, and their meanings from how the program uses them; more follow, not
+read yet:
 
 | Size | Field |
 |---|---|
 | 2 | 8 |
-| *n* | A byte: 5, 13, 69 or 77 |
-| *n* | A byte: 9, 34 or 62 |
-| 4 × *n* | How long the sound plays, in 25ths of a second *(inferred)* |
-| 4 × *n* | Its size once unpacked |
+| *n* | A byte of flags: 8 for two channels, 64 for lips; 1 and 4 in every sound |
+| *n* | A byte: its low two bits the codec (read at `0x41de30`), 1 SoundBytes, 2 EPAC; the rest (`0x41de50`) 2 in SoundBytes, 8 or 15 in EPAC |
+| 4 × *n* | With lips, how many lip shapes; else 0 |
+| 4 × *n* | Its size once unpacked, 16-bit samples |
 
-The game's sound buffers are 22,050 samples a second, 16-bit, one
-channel (as it sets them up with DirectSound in a run), so a second is
-44,100 bytes, and a 25th of one 1,764. Every sound longer than six
-seconds has an unpacked size between 1,753 and 1,777 times its length,
-the size being rounded up to a multiple of 1,024 in most *(confirmed)*.
-So the length is read as 25ths of a second: Shaggy's first line in
-`HD.MMA`, `Global_9501_1_SHAGGY.AIF`, is 50, two seconds, and 88,064
-bytes unpacked.
+Speech is EPAC with lips (flags 69), music EPAC with two channels
+(flags 13); the SoundBytes sounds are the sign-in's prompts, effects
+and a few lines. Of the 1,812 sounds in the two files, 1,676 are EPAC
+and 136 SoundBytes.
+
+A lip shape is a 25th of a second *(inferred)*. The game's sound
+buffers are 22,050 samples a second, 16-bit, one channel (as it sets
+them up with DirectSound in a run), so a 25th of a second is 1,764
+bytes, and every sound with lips longer than six seconds has an
+unpacked size between 1,753 and 1,777 times its number of shapes. The
+rate is the same for SoundBytes: `Note1.AIF` decoded at it is a note of
+552 Hz, a C♯ *(inferred)*.
+
+### The sounds' entries
+
+An entry is, in turn:
+
+- **Its lips**, if flag 64 is set: a byte for each 25th of a second,
+  0 to 40, how open the mouth is *(inferred: they are 0 in the
+  silences at a line's start and end)*.
+- **For EPAC, its blocks' sizes:** a two-byte size for each block of
+  1,024 samples a channel (2,048 unpacked bytes, 4,096 with two
+  channels), then the blocks. For every EPAC sound in both files the
+  lips, the sizes and the blocks come to the entry's size *(confirmed)*.
+  The program passes each block to the decoder on its own (`0x428b60`,
+  calling `0x45f470`), with the rate and channels from the flags.
+- **For SoundBytes, a byte a sample**, interleaved by channel: half the
+  unpacked size in every one *(confirmed)*. Read at `0x42c570`: a byte
+  is looked up in a table of 256 16-bit values in `Scooby.exe` at
+  `0x4a5eb8`. Codes 0 to 47 are levels, rising from 1 to 30,826, and
+  128 to 175 the same below 0. The rest are steps added to the
+  channel's last sample: 48 to 55 are 8 to 15 times 256, each 8 codes
+  after a half of the last, down to 112 to 119 for 8 to 15, then 120 to
+  127 for 0 to 7, and 176 on the same steps down. 248 is 0 itself, not
+  a step.
+
+EPAC is a perceptual coder, a library built into the program
+(`UUEPAC::DecompressFromBufferedInput`, by its run-time type name), of
+some 4,500 instructions from `0x45f270` to `0x464fb4`, with state of
+over 300 KB (`0x45f28c`). It takes rates of 8,000 to 44,100 a second.
+It isn't decoded yet.
 
 ### The films' table
 
@@ -261,8 +295,14 @@ it only when asked to (a flag at `0x42f` in the file's object).
   one out, and `reluva-tool scoobydoo mmp-check <file>...` draws every
   picture and says which, if any, it couldn't.
 - `src/engines/scoobydoo/formats/sounds.cpp` (`SoundFile`) reads the
-  sounds' table's first fields, for how long a line lasts. The sounds'
-  data, and the films' table and data, aren't read yet.
+  sounds' table's first fields and splits an entry into its lips,
+  blocks and samples, and decodes the SoundBytes sounds with the table
+  read from the player's own `Scooby.exe`.
+  `reluva-tool scoobydoo mma-sound <game folder> <file> <entry> <file.wav>`
+  writes a sound out and lists its lips, and
+  `reluva-tool scoobydoo mma-check <game folder> <file>...` reads every
+  sound and decodes the SoundBytes ones. EPAC, and the films' table and
+  data, aren't decoded yet.
 
 ## Sources and checks
 
@@ -280,19 +320,21 @@ it only when asked to (a flag at `0x42f` in the file's object).
   one's checksum matched; every picture drawn by `mmp-check`, and some
   compared by eye with the game's own frames; `scoobydoo.unit.mmfw` and
   `scoobydoo.unit.pictures` on bytes built in the tests.
-- **The sounds' lengths:** the game's sound buffers' format printed in
-  a run of the interpreter, and each sound's length against its
-  unpacked size for both files.
+- **The sounds:** the game's sound buffers' format printed in a run of
+  the interpreter; the program's code that reads the table and the
+  entries, and decodes SoundBytes, read from its instructions and
+  written out in our own words above; every entry's parts against its
+  size, by `mma-check`; an EPAC block's input and output recorded from
+  the decoder in a run, which found the blocks' sizes in the entry.
 
 ## Open questions
 
 - What the header's fields at `0x18`, `0x1a` and `0x1e` mean.
 - The pictures' first byte, and their flags 4 and 8; the palettes after
   the table, of which there are none.
-- The sounds' entries: some are read in packed blocks of 4,096 bytes
-  through `DecompressFromBufferedInput` (`0x428b60`, which calls
-  `0x45f470`), whose output in a run looked like 16-bit samples
-  *(inferred)*.
+- How EPAC decodes a block.
+- Where the program takes a sound's rate from: 22,050 for all is
+  inferred.
 - The rest of the films' table, and of the sounds' table: its two bytes,
   and the fields after the sizes.
 - What the scripts' table's fields at `0x1a2a` to `0x1a32` hold.

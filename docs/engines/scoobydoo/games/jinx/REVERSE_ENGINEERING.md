@@ -54,6 +54,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence]` | A scene played for a time from the scripts, as PNG frames, with a sequence run in it, and what the sequence did |
 | `reluva-tool scoobydoo mmp-picture <file> <entry> <file.png>` | One picture from `HD.MMP` or `Mummy.MMP`, unpacked and drawn |
 | `reluva-tool scoobydoo mmp-check <file>...` | Every picture in the files drawn, and any that couldn't be |
+| `reluva-tool scoobydoo mma-sound <game folder> <file> <entry> <file.wav>` | One sound as a WAVE file, and its lips; EPAC not yet |
+| `reluva-tool scoobydoo mma-check <game folder> <file>...` | Every sound in the files read, and the SoundBytes ones decoded |
 | `reluva-tool scoobydoo mms-dump <file> [entry...]` | The script file's entries, by name or number, and their records, with references written as the entries they name |
 
 ## Working files not included

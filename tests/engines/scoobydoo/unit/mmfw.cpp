@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Scooby-Doo's unit tests: MMFW resource files' header, tables and
-// checksum, and the sounds' table, on files built here.
+// checksum, and the sounds' table and entries, on files built here.
 //
 //   reluva-tests scoobydoo.unit.mmfw
 
@@ -124,7 +124,8 @@ void testScripts(const stdfs::path &tmp) {
     CHECK(!file.checksum(crc) && crc == file.storedChecksum());
 }
 
-// Two sounds, two seconds and a fifth of one: a field at a time.
+// Two sounds: a line of two seconds, with lips, and a sound of two
+// channels without: a field at a time.
 void testSounds(const stdfs::path &tmp) {
     const std::vector<uint8_t> table = {0, 8, 69, 13, 34,   9, 0, 0, 0,    50, 0, 0,
                                         0, 5, 0,  1,  0x58, 0, 0, 0, 0x22, 0,  0, 0};
@@ -136,7 +137,10 @@ void testSounds(const stdfs::path &tmp) {
         CHECK(file.sounds()[0].kind == 69 && file.sounds()[0].kind2 == 34);
         CHECK(file.sounds()[0].length == 50 && file.sounds()[0].milliseconds() == 2000);
         CHECK(file.sounds()[0].unpackedSize == 88064);
-        CHECK(file.sounds()[1].milliseconds() == 200 && file.sounds()[1].unpackedSize == 8704);
+        // Without lips, its samples' time: 8704 bytes of two channels.
+        CHECK(file.sounds()[1].milliseconds() == 98 && file.sounds()[1].unpackedSize == 8704);
+        CHECK(file.sounds()[0].codec() == SoundCodec::kEpac && file.sounds()[1].codec() == SoundCodec::kBytes);
+        CHECK(file.sounds()[0].channels() == 1 && file.sounds()[1].channels() == 2);
     }
     // Another version, and a table cut short.
     CHECK(writeFile(tmp / "old.MMA", makeFile("MMFW Sounds", true, true, {{"a", {1}, 0}}, false, {0, 7})));
@@ -145,6 +149,68 @@ void testSounds(const stdfs::path &tmp) {
     CHECK(file.open(tmp / "short.MMA"));
     CHECK(writeFile(tmp / "HD.MMP", makeFile("MMFW Pictures", true, true, {{"a", {1}, 0}})));
     CHECK(file.open(tmp / "HD.MMP"));
+}
+
+// A table as the game's is laid out: levels 0 to 47 (here 100 times the
+// code), then steps of a mantissa shifted down a place each 8 codes.
+SoundBytesTable soundBytesTable() {
+    SoundBytesTable t{};
+    for (int c = 0; c < 128; ++c) {
+        int v = c * 100;
+        if (c >= 48) {
+            const int group = (c - 48) / 8;
+            const int m = (c - 48) % 8;
+            v = group == 9 ? m : (8 + m) << (8 - group);
+        }
+        t[size_t(c)] = int16_t(v);
+        t[size_t(c + 128)] = int16_t(-v);
+    }
+    return t;
+}
+
+void testSoundBytes(const stdfs::path &tmp) {
+    const SoundBytesTable t = soundBytesTable();
+    // A level, two steps up (2048, then 8), one down (-7), 248 for 0
+    // itself, and a step from there.
+    const std::vector<int16_t> mono = decodeSoundBytes(t, {10, 48, 112, 255, 248, 112}, 1);
+    CHECK(mono == std::vector<int16_t>({1000, 3048, 3056, 3049, 0, 8}));
+    // Each channel steps from its own last sample.
+    const std::vector<int16_t> stereo = decodeSoundBytes(t, {1, 2, 112, 113}, 2);
+    CHECK(stereo == std::vector<int16_t>({100, 200, 108, 209}));
+    SoundBytesTable read;
+    CHECK(readSoundBytesTable(tmp / "none.exe", read));
+
+    // A SoundBytes entry with lips: 2 shapes, then 4 samples.
+    const std::vector<uint8_t> table = {0, 8, 0x45, 9, 0, 0, 0, 2, 0, 0, 0, 8};
+    CHECK(writeFile(tmp / "bytes.MMA",
+                    makeFile("MMFW Sounds", true, true, {{"a.aif", {7, 9, 1, 48, 112, 255}, 0}}, false, table)));
+    SoundFile file;
+    CHECK(!file.open(tmp / "bytes.MMA"));
+    SoundEntry entry;
+    CHECK(!file.readEntry(0, entry) && entry.lips == std::vector<uint8_t>({7, 9}) && entry.data.size() == 4);
+    audio::Sound sound;
+    CHECK(!file.decode(0, t, sound) && sound.rate == 22050 && sound.channels == 1);
+    CHECK(sound.samples == std::vector<int16_t>({100, 2148, 2156, 2149}));
+    CHECK(file.sounds()[0].milliseconds() == 80);
+}
+
+// An EPAC entry: lips, its blocks' sizes, then the blocks.
+void testEpacEntry(const stdfs::path &tmp) {
+    const std::vector<uint8_t> table = {0, 8, 0x45, 0x22, 0, 0, 0, 1, 0, 0, 0x10, 0};
+    const std::vector<uint8_t> data = {5, 0, 2, 0, 1, 2, 3, 4};
+    CHECK(writeFile(tmp / "epac.MMA", makeFile("MMFW Sounds", true, true, {{"a.aif", data, 0}}, false, table)));
+    SoundFile file;
+    CHECK(!file.open(tmp / "epac.MMA"));
+    SoundEntry entry;
+    CHECK(!file.readEntry(0, entry));
+    CHECK(entry.lips == std::vector<uint8_t>({5}) && entry.blocks == std::vector<uint16_t>({2, 1}));
+    CHECK(entry.data == std::vector<uint8_t>({2, 3, 4}));
+    audio::Sound sound;
+    CHECK(file.decode(0, soundBytesTable(), sound)); // not decoded yet
+    // Blocks that don't come to the entry's size.
+    const std::vector<uint8_t> shortData = {5, 0, 2, 0, 9, 2, 3, 4};
+    CHECK(writeFile(tmp / "bad.MMA", makeFile("MMFW Sounds", true, true, {{"a.aif", shortData, 0}}, false, table)));
+    CHECK(!file.open(tmp / "bad.MMA") && file.readEntry(0, entry));
 }
 
 void testBroken(const stdfs::path &tmp) {
@@ -175,6 +241,8 @@ static const reluva::test::Suite kSuite("scoobydoo.unit.mmfw",
                                             {"checksum", [](const stdfs::path &) { testCrc(); }},
                                             {"pictures", [](const stdfs::path &tmp) { testPictures(tmp); }},
                                             {"sounds", [](const stdfs::path &tmp) { testSounds(tmp); }},
+                                            {"sound bytes", [](const stdfs::path &tmp) { testSoundBytes(tmp); }},
+                                            {"epac entry", [](const stdfs::path &tmp) { testEpacEntry(tmp); }},
                                             {"scripts", [](const stdfs::path &tmp) { testScripts(tmp); }},
                                             {"broken", [](const stdfs::path &tmp) { testBroken(tmp); }},
                                         });
