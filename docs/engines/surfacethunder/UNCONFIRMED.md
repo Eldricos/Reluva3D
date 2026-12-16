@@ -40,6 +40,11 @@ None yet.
   officer's file and the same officer's after the first mission. The
   code that writes them would settle it
   ([running.md](systems/running.md#how-far-it-gets)).
+- The officer's file's 0x82 chunks as a record for each mission
+  reached, its number then 7 for won and 3 for open: by the files after
+  the first and second missions won (0 and 7, 1 and 3; then 0 and 7, 1
+  and 7, 2 and 3). The code that writes them would settle it
+  ([running.md](systems/running.md#how-far-it-gets)).
 
 - Arcade's first mission's objects
   ([running.md](systems/running.md#arcades-first-mission)): which is
@@ -50,14 +55,24 @@ None yet.
   by passing a port within about 6, by where the ship was when the
   flag's count rose. The code that reads the objects' kinds would
   settle them.
+- Arcade's second mission's objects
+  ([running.md](systems/running.md#arcades-second-mission)): the flame
+  turret, the guns, the barrels and their fires, the mines and the
+  boats, by their names in memory where they have them, where they are
+  and what happened near them; the fires as the mission file's
+  "floaty napalm", by their life and spread; 40000 health as the reward
+  for rescuing every raft, by when it came. The code that runs each
+  kind would settle them.
+- The mission grids' layout ([geo.md](formats/geo.md)): the tiles'
+  kinds as the program's terrain table's models, by the counts and the
+  names; their places on the ground, by the objects' places falling on
+  water and shores. The code that reads the file would settle it.
 
 ## Guessed
 
-- The officer's file's 0x82 chunks, added once the first mission is
-  won (0 and 7, 1 and 3), as a record each for a mission: the first
-  with its seven rafts, the second now open. By their numbers alone;
-  the file after the second mission, or the code that writes it,
-  would settle it ([running.md](systems/running.md#how-far-it-gets)).
+- In the mission grids, the header's six floats as depths, the
+  tiles' -3.0 as a height and bits 12 to 14 of a tile as its turn:
+  by their values alone ([geo.md](formats/geo.md)).
 
 ## Settled
 
@@ -66,3 +81,7 @@ it belongs to says so, an item can go. -->
 - December 2026: the game runs from an import's own `Resource\` folder,
   standing as its CD: the hosted 1.0 release plays its intro movies from
   there ([running.md](systems/running.md)).
+- December 2026: the officer's file's 0x82 chunks aren't the missions'
+  rafts, as once guessed: after the first mission won with six rafts
+  the first still held 7, and after the second the second held 7 too
+  ([running.md](systems/running.md#how-far-it-gets)).

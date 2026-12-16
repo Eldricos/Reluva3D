@@ -168,8 +168,10 @@ as 16-bit numbers, then 0); 0x81, the name, null-ended (4 bytes); 0x83,
 mission was won (144 bytes) 0x80's third number was 5, 0x86 held
 41500, the score, so it is the officer's high score, and two chunks
 were added, each tag 0x82 with 28 bytes: 0 then 7, and 1 then 3, the
-rest 0. They may be the first mission (its seven rafts) and the
-second, now open *(guessed)*. What the other tags mean isn't known.
+rest 0. Once the second was won (180 bytes) 0x80's third number was
+6, 0x86 106000, and the 0x82 chunks 0 then 7, 1 then 7 and 2 then 3:
+a chunk for each mission reached, its number, then 7 for won and 3
+for open *(inferred)*. What the other tags mean isn't known.
 The
 officers' list reads the save folder's `*.buc` (the pattern pushed at
 0x41a838) and an officer's file is named at 0x41b19c.
@@ -282,6 +284,78 @@ says.
   more life rafts to exit", with the hint "Rescue them all to get a
   reward"; the score carries over.
 
+### Arcade's second mission
+
+"All Ahead Full" (`msn01-00`, objective "Rescue 18 or more life rafts
+to exit") was played to its exit on the run command from the officer
+the first left, its route found as the first's was: from the objects
+in memory, and a course planned over the mission's grid
+([geo.md](../formats/geo.md)). All 20 rafts were rescued. What follows
+was seen in those runs, and what the objects are read from how they
+behaved ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- From the main menu, Arcade, the officer's name, OK, mission select's
+  OK (the second mission chosen) and the briefing's: the ship is in
+  the mission by frame 900. It starts at (-84.5, -62.1) with 30000
+  health, in a bay with six rafts, and sails east, north through a
+  gate, west along a channel with two islands, north past a second
+  port and up a long channel to the last port, beside the exit's
+  gate and the whirlpool behind it.
+- The 20 rafts are picked up by passing within about 1.5 of them:
+  ones passed at 1.7 or more were left. Three ports deliver them, at
+  (-21.6, -52.9), (-65.2, -27.1) and (-110.5, 26.4), passed at about 6.
+  The gate at (-22, -38) opened with six delivered, and was shut again
+  when the ship came back to it from the channel beyond: from there
+  the first port can't be reached. The exit's gate, at (-106, 18),
+  opened once all 20 were delivered (its flags gaining 0x8000000);
+  whether 18 open it wasn't seen. With all 20 delivered the ship's
+  most health went from 30000 to 40000, the hint's reward
+  *(inferred)*.
+- The second table, of guns and other fixed things (above), starts at
+  0xc3f4e8 here: each entry has its name at +0x6c and its wreck's at
+  +0x8c. Its first is a `ComboTurret` on the channel's eastern island,
+  at (-44.15, -32.1), with 13000 health: it sweeps four arms of flame
+  round itself, each about 10 long by the pictures, and sets a ship
+  they touch alight. On the western island, at (-52.08, -32.43), is a
+  `RegularTurret` (4500), which began turning to the ship at frame
+  2210, with the ship about 19.5 away (its target at +0xfc, its angle
+  at +0x40). Forward shots sink it from 4 to 7 away.
+- Two barrels (kind 22, 900 health), at (-49.85, -29.7) and (-49.8,
+  -34.3), burst when hit into six fires each
+  (kind 24, 900 health) about 2 round them, which burn about 590
+  frames; the mission's `TDmsn01-00.ini` gives `[generation]
+  FloatyNapalmLife = 20000` and `FloatyNapalmDistance = 2.5`,
+  the same fires *(inferred)*. A ship near a burst, or touched by the
+  flames, burns (its flags gaining 0x40) and loses about 28 health a
+  frame, more while among the fires, for about 20 seconds of the
+  game's clock (`[flames] FireBurnTime = 20000`); a burst at frame
+  2290 burned out by about 2985.
+- Mines (kind 0x406 in the second table, 1000 health) hurt a ship
+  within about 2 to 3: one at (-48.62, -61.38) in the bay, two by the
+  second port at (-72.12, -26.25) and (-70.5, -28.62). One at (-48.12,
+  -31.88), between the islands, was gone by frame 2700; what took it
+  wasn't seen.
+- `RangingTurret`s (kind 0x77, 8000 health) stand three in the bay,
+  one at (-84.38, -44.92), and four along the north channel at (-55.87,
+  2.15), (-56, 7.25), (-56.5, 12.6) and (-74.32, 34.45). In that
+  channel the ship lost 1000 to 3200 at a time, from them and from
+  three boats (kind 4, 3500 and 5000 health) that came after it; a
+  ship (kind 2, 12000) waits by the last rafts.
+- A ship sunk comes back where it sank, mended, 50 to 175 frames
+  later; it can't be hurt for about 300 frames more (its flags gaining
+  0x20 at times), and stays stopped until Up is pressed again. The HUD's ships, 3 at the
+  start, lose one each time. Here the rafts aboard stayed aboard: two
+  before sinking, two after, delivered later. The ship sank twice on
+  this route: by the flame turret, which it then sank from where it
+  came back, firing to port for those 300 frames; and by the guns and
+  boats of the north channel.
+- Sailing into the whirlpool, at (-104.75, 11), takes the ship (its
+  flags 0x1c00000), and the results follow: "SUCCESSFUL MISSION", the
+  mission's time (3:49), ships 0, air units 0, turrets 2, structures 0,
+  and the life rafts, "20 out of 20". The score was 106000.
+- The game-files test's `arcade2` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -289,7 +363,8 @@ far it gets: the imports nothing stands in for, by DLL, and on a
 failure the last stand-ins called and where the program was.
 
 - `-save <folder>`: the save folder.
-- `-shots <folder>`, `-every <n>`: every nth frame shown, as a TGA.
+- `-shots <folder>`, `-every <n>`: every nth frame shown, as a TGA;
+  `-shots-from <frame>`: none before that frame.
 - `-until <frame>`, `-limit <instructions>`: when to stop.
 - `-click <frame>@<x>,<y>`, `-key <frame>@<name>[,<count>]`: input, at
   a frame. A click is held for one frame; `-press`, `-release` and
@@ -392,3 +467,7 @@ sound hasn't been listened to.
 
 - What `DisplaySettings.ini`'s renderer types and IDs are, read in the
   code; and what the four test scenes at start decide.
+- Whether a ship sunk keeps its rafts aboard: in the second mission it
+  did, where the first mission's runs found them lost.
+- Whether Arcade's second mission's exit opens at 18 rafts delivered,
+  as its objective says, or only at 20.

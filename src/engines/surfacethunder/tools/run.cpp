@@ -66,7 +66,7 @@ int cmdRun(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
-            "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] "
+            "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
             "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail frame@x,z/x,z...] [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-args \"...\"]\n");
         return 2;
@@ -86,6 +86,7 @@ int cmdRun(int argc, char **argv) {
     std::string shotsDir;
     std::string arguments;
     uint64_t every = 25;
+    uint64_t shotsFrom = 0; // -shots-from: no frames saved before this one
     uint64_t untilFrame = 0;
     // -fixed-clock: the program's milliseconds are the instructions run over
     // this many, and each wait with every thread idle one more, and its
@@ -198,6 +199,8 @@ int cmdRun(int argc, char **argv) {
             saveDir = argv[++a];
         } else if (arg == "-shots" && a + 1 < argc) {
             shotsDir = argv[++a];
+        } else if (arg == "-shots-from" && a + 1 < argc) {
+            shotsFrom = std::strtoull(argv[++a], nullptr, 0);
         } else if (arg == "-every" && a + 1 < argc) {
             every = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         } else if (arg == "-fixed-clock" && a + 1 < argc) {
@@ -439,7 +442,7 @@ int cmdRun(int argc, char **argv) {
             } else if (k.held && frames >= k.frame + k.frames) {
                 letGo(k);
             }
-        if (shotsDir.empty() || (frames - 1) % every != 0 || f.width <= 0 || f.height <= 0)
+        if (shotsDir.empty() || frames < shotsFrom || (frames - 1) % every != 0 || f.width <= 0 || f.height <= 0)
             return;
         char name[32];
         std::snprintf(name, sizeof name, "frame_%05llu.tga", static_cast<unsigned long long>(frames));
@@ -556,7 +559,7 @@ const reluva::tool::Commands kCommands(
     {
         {"run",
          "<game folder> [-log] [-files] [-limit instructions] [-calls count] [-memory MB] [-save folder] "
-         "[-shots folder] [-every frames] [-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... "
+         "[-shots folder] [-every frames] [-shots-from frame] [-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... "
          "[-pad frame@x,y,buttons,frames]... [-until frame] "
          "[-args \"...\"]",
          "run Battleship2.exe in the x86 interpreter, and say how far it gets: what nothing stands in for, "

@@ -45,6 +45,7 @@ run, so every run starts alike, and runs on a fixed clock (`run
 | `classic` | A game against the computer won: player 1 firing at each of the computer's 17 cells in turn, "Player 1 wins!" and the results, to frame 4600 |
 | `hotseat` | Hotseat: both players' fleets placed, player 1 firing at player 2's cells and player 2 at the lower grid's first rows, to "Player 1 wins!" and the results, to frame 5600 |
 | `arcade` | Arcade: an officer, "eld", made; the first mission, "Anchors Away", sailed and fought by set input to its exit; its results ("SUCCESSFUL MISSION", 6 of 12 life rafts, 36500); CONTINUE into the second mission's objective; the officer's file as saved, to frame 5200 |
+| `arcade2` | Arcade's second mission, "All Ahead Full", from the officer `arcade`'s route leaves (played again first): its 20 life rafts rescued by set input, the flame turret sunk, the ship sunk twice, through the exit; its results ("SUCCESSFUL MISSION", 20 out of 20), to frame 8100 |
 
 Each run's record holds a checksum of its output, a frame every 100 to
 500 and every file in its save folder. The records, in
@@ -72,7 +73,7 @@ with `RELUVA_GAMEDATA_UPDATE=1` and review the records' diff.
   save files.
 - The engine in Reluva's window: the runs are the run command's, without
   a window, its input set by frame.
-- Arcade past the first mission, and losing one.
+- Arcade past the second mission, and losing one.
 
 ## A playthrough by hand
 
@@ -110,3 +111,4 @@ with `RELUVA_GAMEDATA_UPDATE=1` and review the records' diff.
 | December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run -fixed-clock` with a new save folder: the game picking Direct3D 6, and a game against the computer in it played to its end ("Player 2 wins!", the results); with `Type = 1`, the software renderer still |
 | December 2026 | English 1.0 | Linux, a virtual display | The engine in Direct3D 6: Classic's menus to the battle, a shot answered, Escape pausing |
 | December 2026 | English 1.0 | Linux | The game-files test (`ctest -L gamedata`): its seven steps recorded, their last frames looked at (the wins, the results, the second mission's objective), then all run again, three at once, each the same as its record |
+| December 2026 | English 1.0 | Linux | The game-files test's `arcade2` step: Arcade's second mission played to its results (20 out of 20 life rafts), recorded, its last frame looked at, then run again with `arcade` beside it, each the same as its record |

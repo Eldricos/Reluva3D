@@ -29,6 +29,9 @@
 #             "Anchors Away", sailed and fought to its exit by set input,
 #             its results, and CONTINUE into the second mission; the
 #             officer's file as the game saved it
+#   arcade2   the second mission, "All Ahead Full", from the officer the
+#             first left (its route played again first, unrecorded): its
+#             20 rafts rescued, through its exit, to its results
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -100,13 +103,18 @@ function(write_settings dir type)
 endfunction()
 
 # The game run on a fixed clock to frame `until` from a new save folder
-# with renderer `type`, with `ARGN` for its input and frames kept: its
-# output, then each frame kept and each file in the save folder.
+# with renderer `type` (or, with `keep_save` set, the step's save folder
+# as it is), with `ARGN` for its input and frames kept: its output, then
+# each frame kept and each file in the save folder.
 function(record_game name until type)
     set(dir "${OUTPUT}/${STEP}")
-    file(REMOVE_RECURSE "${dir}/save" "${dir}/shots/${name}")
-    file(MAKE_DIRECTORY "${dir}/save" "${dir}/shots/${name}")
-    write_settings("${dir}/save" ${type})
+    file(REMOVE_RECURSE "${dir}/shots/${name}")
+    file(MAKE_DIRECTORY "${dir}/shots/${name}")
+    if(NOT keep_save)
+        file(REMOVE_RECURSE "${dir}/save")
+        file(MAKE_DIRECTORY "${dir}/save")
+        write_settings("${dir}/save" ${type})
+    endif()
     record_run(${name} " after [0-9]+ instructions" surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000
                -until ${until} -save "${dir}/save" -shots "${dir}/shots/${name}" ${ARGN})
     file(GLOB shots "${dir}/shots/${name}/*.tga")
@@ -224,7 +232,29 @@ if(STEP STREQUAL "hotseat")
     record_game(hotseat 5600 2 -every 500 ${to_hotseat} ${first} ${second})
 endif()
 
-if(STEP STREQUAL "arcade")
+# The a, d, w and s keys in turn, one every 3 frames from `from` to `to`,
+# appended to <var>: firing every way.
+function(fire_around var from to)
+    set(sides a d w s)
+    set(out ${${var}})
+    set(at 0)
+    foreach(frame RANGE ${from} ${to} 3)
+        math(EXPR side "${at} % 4")
+        list(GET sides ${side} key)
+        list(APPEND out -key ${frame}@${key},2)
+        math(EXPR at "${at} + 1")
+    endforeach()
+    set(${var} "${out}" PARENT_SCOPE)
+endfunction()
+
+# A course to steer from `frame`, appended to <var>: the places in ARGN,
+# written out in pieces, joined.
+function(course var frame)
+    string(JOIN "" path ${ARGN})
+    set(${var} ${${var}} -sail ${frame}@${path} PARENT_SCOPE)
+endfunction()
+
+if(STEP STREQUAL "arcade" OR STEP STREQUAL "arcade2")
     # Arcade Battleship from the main menu; a new officer, "eld", typed and
     # accepted; mission select's OK and the first mission's briefing; the
     # objective's box closed.
@@ -249,17 +279,79 @@ if(STEP STREQUAL "arcade")
          -sail 3550@79,-26/86,-26.5/92,-24/88,-26.5/81,-26/76,-27/68,-33/66,-39/70,-37/76,-40/82,-42/90,-42/96,-42)
     # Firing every way in turn from 2520, which sinks the gun beside the
     # way, the prison and its island's gun.
-    set(sides a d w s)
-    set(at 0)
-    foreach(frame RANGE 2520 4599 3)
-        math(EXPR side "${at} % 4")
-        list(GET sides ${side} key)
-        list(APPEND input -key ${frame}@${key},2)
-        math(EXPR at "${at} + 1")
-    endforeach()
+    fire_around(input 2520 4599)
     # The steering let go in the whirlpool; the results, then CONTINUE.
     list(APPEND input -sail 4550@ -click 4800@320,306)
+endif()
+
+if(STEP STREQUAL "arcade")
     record_game(arcade 5200 2 -every 200 ${input})
+endif()
+
+# The second mission, "All Ahead Full", from the officer the first left:
+# its 20 rafts rescued and through its exit, to its results. The places
+# are the game's (x, z); running.md says what is there.
+if(STEP STREQUAL "arcade2")
+    set(dir "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${dir}/save")
+    file(MAKE_DIRECTORY "${dir}/save")
+    write_settings("${dir}/save" 2)
+    run_tool(first surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 5200 -save "${dir}/save"
+             ${input})
+    # Arcade Battleship, the officer chosen, mission select's OK and the
+    # briefing; the objective's box closed.
+    set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
+              -click 560@578,433 -key 860@return,3)
+    # Ahead over the first six rafts, round the first port to deliver
+    # them (the gate opening at six), through it and over two more.
+    list(APPEND input -key 900@up,8)
+    course(input 905 -82,-62/-73.6,-63.2/-70,-62/-65.6,-59.6/-62,-62/-57.6,-62.2/-54,-58
+         /-49.1,-55.8/-46,-58/-39.5,-58.4/-34,-54/-31.6,-55.8/-26,-50/-24,-47/-28,-45/-31,-49/-27,-51/-24,-47
+         /-23,-43/-22,-38/-22,-34/-25.4,-30.4/-27,-32.4/-60,-32.4)
+    fire_around(input 1000 2010)
+    # Slowed, then ahead, firing forward to sink the gun on the western
+    # island; a barrel there bursts and sets the ship alight.
+    list(APPEND input -key 2040@down,2 -key 2046@down,2 -key 2052@down,2 -key 2115@up,8 -key 2325@down,2
+         -key 2331@down,2 -sail 2332@)
+    foreach(frame RANGE 2200 2348 4)
+        list(APPEND input -key ${frame}@w,2)
+    endforeach()
+    # Burning: east, out of the barrel's fire, round until it's out, then
+    # west, sunk by the flame turret; back where it sank, firing to port
+    # sinks the turret while the ship can't be hurt.
+    list(APPEND input -key 2352@up,8)
+    course(input 2352 -40,-31/-30,-31/-26,-29/-27,-26.5/-31,-26/-35,-27.5/-35.5,-31
+         /-32,-33.5/-27,-32/-26,-29/-27,-26.5/-31,-26/-35,-27.5/-35.5,-31/-32,-33.5/-27,-32/-26,-29/-27,-26.5
+         /-31,-26/-35,-27.5/-35.5,-31/-32,-33.5/-27,-32)
+    course(input 2975 -38,-29/-44,-28.3/-48.25,-27.9/-52,-27.3/-55,-28.5/-57.5,-31.75/-59.5,-29.5/-62,-32.8/-66,-33.3
+         /-62.5,-35/-59.5,-29.5/-62,-32.8/-66,-33.3/-62.5,-35/-59.5,-29.5/-62,-32.8/-66,-33.3)
+    foreach(frame RANGE 3150 3450 3)
+        list(APPEND input -key ${frame}@a,2)
+    endforeach()
+    # Ahead again over the channel's rafts, round the second port to
+    # deliver them, then the last one in the channel and the one to the
+    # south-west, each brought back past it.
+    list(APPEND input -key 3310@up,8)
+    course(input 4100 -52,-27.5/-46,-27/-40,-28/-38.5,-32/-41,-36/-48,-36/-54,-36.5/-59,-34/-59.5,-29.5/-62,-32.8
+         /-66,-33.3/-62.5,-35/-59.5,-29.5/-62,-32.8/-66,-33.3)
+    course(input 4700 -71,-40/-75.5,-42.8/-78.25,-42.6/-77,-45.5/-72.5,-44.5/-69.5,-38/-66,-34/-61.5,-31/-63,-34.5
+         /-66,-33.3/-61.5,-31/-63,-34.5)
+    # North, firing, over the last seven rafts; sunk on the way and back,
+    # round the last port to deliver them, and through the exit (open at
+    # 20) into the whirlpool, to the results.
+    course(input 5400 -74,-34/-77,-28.5/-78,-26/-75.1,-17.4/-70,-18/-66,-10/-66,-2/-60.9,2.5/-61.1,7.5/-66,10/-62,18
+         /-58.2,17.9/-62,22/-70,29.6/-74,26/-83.1,21.2/-86,22/-94,26/-96.4,29.2)
+    fire_around(input 5400 6399)
+    course(input 6400 -76,26/-83.1,21.25/-90,24/-96.4,29.25/-101,28/-105,26/-106.5,30.5/-102,31/-105,26
+         /-106.5,30.5/-102,31/-105,26/-106.5,30.5/-102,31/-105,26)
+    fire_around(input 6400 7400)
+    foreach(frame RANGE 6500 7400 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 7410 -103,25/-105.8,21/-106,17/-105.3,14/-104.75,11/-104.75,9)
+    fire_around(input 7410 7700)
+    set(keep_save TRUE)
+    record_game(arcade2 8100 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")

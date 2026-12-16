@@ -59,15 +59,16 @@ Each phase ends with something that runs, is tested and is committed.
    gamepad, through DirectInput's joysticks
    ([directx.md](../../common/x86/directx.md)); the first mission
    played to its end, its results, the officer's file saved, and on
-   into the second. Still to do: the rest of the missions
+   into the second; the second, "All Ahead Full", played to its end
+   with all its rafts. Still to do: the rest of the missions
    ([systems/running.md](systems/running.md#how-far-it-gets)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
    the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md)).
 9. **The game-files test** and a playthrough checklist in
    [TESTING.md](TESTING.md) (started, December 2026): the release, the
    archives, the menus in both renderers, a game won against the
-   computer, one in Hotseat, and Arcade's first mission to its end,
-   each run repeating to the frame. Still to do: steps for what's added
+   computer, one in Hotseat, and Arcade's first two missions to their
+   ends, each run repeating to the frame. Still to do: steps for what's added
    later (the other missions, network play).
 
 ## Decisions
