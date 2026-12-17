@@ -67,6 +67,11 @@ None yet.
   the second mission's gate scripts against what the gates did and
   the two commands' handlers read, so for the other commands by
   likeness. The program's script reader would settle it.
+- The scripts' labels ([gle.md](formats/gle.md)): the words after
+  the nodes as the labels' nodes and `GOTO n` as going to `LABEL n`,
+  by 30 of 34 files matching and every `GOTO` naming a label; and the
+  `FLAG` commands as marking steps done, by their names and the exit
+  gate's script. The program's script reader would settle them.
 - The mission grids' layout ([geo.md](formats/geo.md)): the tiles'
   kinds as the program's terrain table's models, by the counts and the
   names; their places on the ground, by the objects' places falling on
@@ -77,14 +82,21 @@ None yet.
 - In the mission grids, the header's six floats as depths, the
   tiles' -3.0 as a height and bits 12 to 14 of a tile as its turn:
   by their values alone ([geo.md](formats/geo.md)).
-- The 80 bytes after some scripts' nodes as more places to start:
-  their first words are node numbers, as many as the count at 0x10
-  ([gle.md](formats/gle.md)).
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- December 2026: the second mission's exit gate is in its map, where
+  it was once thought not to be, with its own script,
+  `OverallMissoinReward`, which opens it past 17 rafts delivered: read
+  from the objects in memory and the script
+  ([gle.md](formats/gle.md)). The `@` once read before the first
+  gate's scripts' names is a byte of the number before them; those
+  scripts are on two trigger boxes of the gate's group.
+- December 2026: the 80 bytes after some scripts' nodes aren't more
+  places to start, as once guessed, but their labels' nodes
+  ([gle.md](formats/gle.md)).
 - December 2026: the game runs from an import's own `Resource\` folder,
   standing as its CD: the hosted 1.0 release plays its intro movies from
   there ([running.md](systems/running.md)).

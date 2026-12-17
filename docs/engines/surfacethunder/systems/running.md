@@ -310,19 +310,32 @@ behaved ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
   off it and adds one to those delivered, at 0xbb4204 and 0xc6f0fc
   (0x4036ce), and the score is at 0xbb420c.
 - The gates are worked by the mission's scripts
-  ([gle.md](../formats/gle.md)), named in its map
-  (`msn01-00.gmb`). The gate at (-22, -38), the only one in the map,
-  has `OpenRightnow`, which opens it once more than 5 rafts are
-  delivered (`MAX RESCUE 5`), and `Gateclose67`, which shuts it again
-  once the ship has passed: back from the channel beyond, the ship
-  found it shut, so the first port can't be reached from there. A gate
-  opens by the script command `GATE OPEN` (0x407580), which sets its
-  flag 0x8000000. The exit's gate, at (-106, 18), and its posts aren't
-  in the map; the same command opened it on the frame after the 18th
-  raft was delivered, as the objective says.
-- A `CrateHealth` at (-104, 22.38), sailed over, gave the ship 10000
-  health, to 40000, over its most (30000); a `CrateXtraLife` lies
-  beside it. The crates are in the second table (below).
+  ([gle.md](../formats/gle.md)), named in its map (`msn01-00.gmb`).
+  The first gate, at (-22, -38), is in group 267 (+0xc8 of its
+  object), with two trigger boxes of the same group beside it:
+  `OpenRightnow`, 3 by 3 at (-14.9, -38.5), opens it once more than 5
+  rafts are delivered (`MAX RESCUE 5`), and `Gateclose67`, 4 by 4 at
+  (-22.4, -32.9), shuts it again once the ship has passed: back from
+  the channel beyond, the ship found it shut, so the first port can't
+  be reached from there. A gate opens by the script command `GATE
+  OPEN` (0x407580), which sets its flag 0x8000000: the script's own
+  object if that is a gate (kinds 307 to 309, by 0x427870), or else
+  every gate of the object's group, as for the trigger boxes.
+- The exit's gate (kind 309, group 114, at (-106, 18)) runs its own
+  script, `OverallMissoinReward` (so spelled), and its posts (kinds
+  500 and 501) stand either side of it. The script opens the gate once
+  more than 17 rafts are delivered, the objective's 18: it opened on
+  the frame after the 18th delivery, the store made in the first case
+  above. The same script shows three groups of crates as more are
+  delivered (`SHOWGRP`): after the fifth, group 300 (`CrateArmor`,
+  `CrateHealth` and `CrateTurret`, about (-26, -48), by the first
+  port); after the tenth, group 269 (`CrateSpeed`, at (-69.6,
+  -22.9)); and after the 18th, group 262 (`CrateXtraLife` at (-108,
+  21.4) and `CrateHealth` at (-104, 22.4)), the hint's reward for
+  rescuing more than are needed.
+- The `CrateHealth` at (-104, 22.38), sailed over, gave the ship
+  10000 health, to 40000, over its most (30000); the `CrateXtraLife`
+  lies beside it. The crates are in the second table (below).
 - The second table, of guns and other fixed things (above), starts at
   0xc3f4e8 here: each entry has its name at +0x6c and its wreck's at
   +0x8c. Its first is a `ComboTurret` on the channel's eastern island,
@@ -478,11 +491,15 @@ sound hasn't been listened to.
 - The music's thread: the program's code around it read with
   `reluva-tool pe-disasm`, and the threads it makes and the waits they
   make logged with temporary prints in the stand-ins.
+- The second mission's scripts: which each object runs read from its
+  entry in a `-dump` of the objects two frames before the exit opened
+  (the script names at +0x120, 32 bytes each), the scripts decoded
+  from `ai.mgf`, and the gate command's code read with `reluva-tool
+  pe-disasm`.
 
 ## Open questions
 
 - What `DisplaySettings.ini`'s renderer types and IDs are, read in the
   code; and what the four test scenes at start decide.
-- What opens the second mission's exit at 18: no script in its map
-  names that gate, so the program's own objective check, or a script
-  started some other way.
+- Where the first gate's trigger boxes are kept while the mission
+  runs: they aren't in the table at 0xc104e8 with the gates.
