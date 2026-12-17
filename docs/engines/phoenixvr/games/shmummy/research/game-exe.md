@@ -26,6 +26,12 @@ Read from a disassembly (`objdump -d -M intel game.exe`).
 | 0x452680 | The same for a still, 640 wide |
 | 0x44ffb0 | A strip's planes kept to 0..0xff0000 and written as 5-6-5 with error diffusion, the error going on to the next strip through 0x965f54, 0x96b954, 0x971354 |
 | 0x44fd60 | The same, 5-5-5 |
+| 0x452187 | Between strips: the ninth row of the planes, the error passed down, added into the first and cleared, before the dither |
+| 0x4506a0 | A still's strip as 0x44ffb0, 640 wide (from 0x453b90) |
+| 0x446890 | An animation's frame: its block places and coded blocks read, to 0x457450 |
+| 0x457450 | A frame's decoder, a second copy of the codec (its tables 0x454740, symbols 0x456250, IDCT 0x455b30): each block coloured (0x454ca0) and dithered at its place, 0x454dc0 at 16 bits, else 0x455460; its planes 4 × 72 bytes a channel, calloc'd (0x457504) |
+| 0x454ca0 | A frame block's colour in whole numbers << 16: R = Y + 8 Cr / 5, G = Y − Cb / 3 − 4 Cr / 5, B = Y + 2 Cb, Y + 128, each division toward zero |
+| 0x454dc0 | A frame block's 5-6-5 dither: Floyd and Steinberg's 7, 3, 5, 1 / 16, even rows left to right, odd right to left, the right end's pixel passing nothing; nothing from block to block |
 
 ## Movies (.4xm)
 
@@ -174,6 +180,15 @@ The software drawer's cube, the one the game draws with:
 | 0x44bb80 | A slot's blend (vtable +0x88): 0 for every slot at first (0x44aef8); only `Sprite_Warp_Mode`, `Sprite_Screen_Mode` and `Sprite_Cursor_Mode` change it, and no script calls them |
 | 0x442640 | The software drawer's picture (vtable +0xc0): the frame's colours and alpha, clipped to the window (0x442ab0 with alpha, 0x442980 without) at the picture's own size, then by the blend: 0 by alpha (0x442c80) or copied (0x442c10); 1 halved with the screen (0x442eb0, 0x442e00); 2 another (0x4430f0, 0x443020) |
 | 0x442c80 | Blend 0: alpha 0 left, 255 copied, else each 5-6-5 channel (picture × alpha >> 8) + (screen × (255 − alpha) >> 8) |
+
+## Colour
+
+| Address | What |
+|---|---|
+| 0x44b8d5 | In 0x44b760, a sprite's or pointer's picture from a TGA: read top row first (0x457b70 for 32 bits, 0x457c70 for 24), to 16 bits by 0x458180 when the display is 15-bit (+0x38 = 0xf), 0x458630 otherwise; a 32-bit picture's alpha kept beside it, a byte a pixel (0x44b96f) |
+| 0x458630 | A TGA to 5-6-5: its channels in 16.16, every row but the last dithered by Floyd and Steinberg's weights, even rows left to right and odd right to left, each but its last pixel in its direction; then every pixel to its nearest level (0x4580d0) |
+| 0x458030 | A pixel's nearest 5-6-5 levels, as 8-bit values: each channel's top 5 or 6 bits, one more when the bits below are half a step or more, kept to the top |
+| 0x4580d0 | The same, packed as 5-6-5 |
 
 ## The scripts' runner
 

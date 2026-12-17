@@ -89,6 +89,13 @@ public:
     /** The folder the saved games are kept in, `Slot<n>.sav` and its picture `Slot<n>.tga`. */
     void setSaveFolder(const std::filesystem::path &folder);
 
+    /** The colours everything is read and drawn in, kHigh at first; set before start(). */
+    void setColour(ColourDepth colour) {
+        _colour = colour;
+        _pointers.setColour(colour);
+        _sprites.setColour(colour);
+    }
+
     /**
      * Saves the game in slot `n` (0 to 5), as the saving menu does
      * (0x432a80): its picture, the screen's when the general menu was
@@ -308,6 +315,7 @@ private:
     Script _script;
     Interpreter _interpreter;
     Look _look;
+    ColourDepth _colour = ColourDepth::kHigh;
     Pointers _pointers;
     const Warp *_warp = nullptr;
     std::vector<const Warp *> _history; // the warps before, for Go_Back; the last first

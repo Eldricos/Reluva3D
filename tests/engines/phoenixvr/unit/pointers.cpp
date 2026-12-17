@@ -51,6 +51,7 @@ void testChoose() {
 
 void testLoad(const std::filesystem::path &tmp) {
     Pointers pointers;
+    pointers.setColour(ColourDepth::kTrue);
     CHECK(loadCursors(tmp, pointers));
     std::filesystem::create_directories(tmp / "DATA" / "Sprites");
     const char *names[] = {"cursor_none.tga", "CURSOR_ACTION.TGA", "cursor_take.tga", "cursor_look.tga",
@@ -63,6 +64,18 @@ void testLoad(const std::filesystem::path &tmp) {
         CHECK(pointers.pointer(n) && pointers.pointer(n)->picture.rgba[0] == n + 1);
     CHECK(pointers.pointer(0)->hotX == 12 && pointers.pointer(0)->hotY == 19);
     CHECK(pointers.pointer(4)->hotX == 1 && pointers.pointer(4)->hotY == 7);
+    // In 16-bit colour each pixel is one of 5-6-5's, red's 3 of 8 to a step dithered to 0 and 8.
+    pointers.setColour(ColourDepth::kHigh);
+    CHECK(!loadCursors(tmp, pointers));
+    bool both[2] = {};
+    for (size_t i = 0; i < pointers.pointer(2)->picture.rgba.size(); i += 4) {
+        const uint8_t red = pointers.pointer(2)->picture.rgba[i];
+        CHECK(red == 0 || red == 8);
+        both[red / 8] = true;
+    }
+    CHECK(both[0] && both[1]);
+    pointers.setColour(ColourDepth::kTrue);
+    CHECK(!loadCursors(tmp, pointers));
     CHECK(pointers.pointer(5) == nullptr);
 }
 
@@ -115,11 +128,14 @@ void testDraw() {
     // Half see-through, each part cut by >> 8 as the game's are: over its
     // own colour a little darker.
     s.create(640, 480, PixelFormat::kRGBA32);
-    drawPointer(s, Pointer{solid(1, 1, 200, 128), 0, 0}, 5, 5);
+    drawPointer(s, Pointer{solid(1, 1, 200, 128), 0, 0}, 5, 5, ColourDepth::kTrue);
     CHECK(s.row(5)[5 * 4] == 100);
     s.row(6)[6 * 4] = 200;
-    drawPointer(s, Pointer{solid(1, 1, 200, 128), 0, 0}, 6, 6);
+    drawPointer(s, Pointer{solid(1, 1, 200, 128), 0, 0}, 6, 6, ColourDepth::kTrue);
     CHECK(s.row(6)[6 * 4] == 199);
+    // In 16-bit colour the same on 5-6-5's channels: red's 25 over nothing is 12.
+    drawPointer(s, Pointer{solid(1, 1, 200, 128), 0, 0}, 7, 7);
+    CHECK(load565(s.row(7) + 7 * 4) >> 11 == 12);
     // A carried sprite's middle at the pointer and its offset; the offset
     // isn't sized with the window.
     s.create(1280, 960, PixelFormat::kRGBA32);

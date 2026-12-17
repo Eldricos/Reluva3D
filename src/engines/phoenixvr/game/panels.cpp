@@ -27,12 +27,12 @@ constexpr int kLabelHeight = 60;
 constexpr int kSlotHalfWidth = 67;
 constexpr int kSlotHalfHeight = 60;
 
-Error readPicture(const std::filesystem::path &dir, const std::string &file, image::Image &out) {
+Error readPicture(const std::filesystem::path &dir, const std::string &file, image::Image &out, ColourDepth colour) {
     const auto path = fs::findFile(dir, file);
     std::vector<uint8_t> data;
     if (!path || !readFile(*path, data))
         return Error::fail("Couldn't read " + file);
-    if (Error err = image::decode(data, out))
+    if (Error err = decodePicture(data, out, colour))
         return Error::fail(file + ": " + err.message);
     return Error::success();
 }
@@ -155,21 +155,22 @@ bool Button::track(int px, int py, bool pressed) {
     return clicked;
 }
 
-Error Panels::load(const std::filesystem::path &game, const std::filesystem::path &level) {
+Error Panels::load(const std::filesystem::path &game, const std::filesystem::path &level, ColourDepth colour) {
+    _colour = colour;
     Error first = Error::success();
     const auto keep = [&](Error err) {
         if (err && !first)
             first = std::move(err);
     };
-    keep(loadFont(game, _font));
+    keep(loadFont(game, _font, _colour));
     const auto readButton = [&](Button &b) {
         if (!hasPicture(b))
             return;
-        keep(readPicture(game, "data/" + b.name + ".tga", b.picture));
+        keep(readPicture(game, "data/" + b.name + ".tga", b.picture, _colour));
         // Not every button has these; one without is drawn as it is (0x403fb0).
-        if (readPicture(game, "data/" + b.name + "_over.tga", b.over))
+        if (readPicture(game, "data/" + b.name + "_over.tga", b.over, _colour))
             b.over = image::Image{};
-        if (readPicture(game, "data/" + b.name + "_down.tga", b.down))
+        if (readPicture(game, "data/" + b.name + "_down.tga", b.down, _colour))
             b.down = image::Image{};
     };
     for (std::vector<Button> &panel : _buttons)
@@ -183,16 +184,16 @@ Error Panels::load(const std::filesystem::path &game, const std::filesystem::pat
                 b.tipPicture = tipPicture(_font, b.tip);
     for (Button &b : _boxButtons)
         b.tipPicture = tipPicture(_font, b.tip);
-    keep(readPicture(game, "data/Slider.tga", _filter.track));
-    keep(readPicture(game, "data/SliderBall.tga", _filter.knob));
-    keep(readPicture(game, "data/SliderBall_down.tga", _filter.knobDown));
+    keep(readPicture(game, "data/Slider.tga", _filter.track, _colour));
+    keep(readPicture(game, "data/SliderBall.tga", _filter.knob, _colour));
+    keep(readPicture(game, "data/SliderBall_down.tga", _filter.knobDown, _colour));
     _filter.tipPicture = tipPicture(_font, _filter.tip);
-    keep(readPicture(game, "data/Notes_Paper.tga", _paper));
+    keep(readPicture(game, "data/Notes_Paper.tga", _paper, _colour));
     // The level's own, taken to come first: each level and the game's folder have one.
-    if (readPicture(level, "inter.tga", _frame))
-        keep(readPicture(game, "inter.tga", _frame));
+    if (readPicture(level, "inter.tga", _frame, _colour))
+        keep(readPicture(game, "inter.tga", _frame, _colour));
     image::Image window;
-    keep(readPicture(game, "data/window1.tga", window));
+    keep(readPicture(game, "data/window1.tga", window, _colour));
     std::vector<uint8_t> questions;
     std::vector<std::string> lines;
     if (const auto found = fs::findFile(game, "data/EN/winmsgs.txt"); found && readFile(*found, questions))
@@ -207,8 +208,8 @@ Error Panels::load(const std::filesystem::path &game, const std::filesystem::pat
     _slotFont = Font{};
     _slotFont.cellWidth = 9;
     _slotFont.cellHeight = 17;
-    keep(readPicture(game, "data/Courier9_17.tga", _slotFont.picture));
-    keep(readPicture(game, "data/LoadMenuClear.tga", _menuClear));
+    keep(readPicture(game, "data/Courier9_17.tga", _slotFont.picture, _colour));
+    keep(readPicture(game, "data/LoadMenuClear.tga", _menuClear, _colour));
     std::vector<uint8_t> data;
     if (const auto items = fs::findFile(game, "data/EN/items.txt"); items && readFile(*items, data))
         _items = parseTextList(data);
@@ -378,7 +379,7 @@ const std::string &Panels::itemName(int number) const {
 void Panels::drawCentred(Surface &out, const image::Image &picture, int x, int y) const {
     const float sx = float(out.w) / 640.0f;
     const float sy = float(out.h) / 480.0f;
-    drawPicture(out, picture, picture.w / 2, picture.h / 2, float(x) * sx, float(y) * sy);
+    drawPicture(out, picture, picture.w / 2, picture.h / 2, float(x) * sx, float(y) * sy, _colour);
 }
 
 void Panels::draw(Surface &out, const PanelView &view) const {
@@ -408,7 +409,7 @@ void Panels::draw(Surface &out, const PanelView &view) const {
         for (int n = 0; n < kSaveSlots; n++)
             if (const image::Image &p = view.slotPictures[size_t(n)]; !p.rgba.empty()) {
                 const auto [mx, my] = slotMiddle(n);
-                drawPicture(out, p, 0, 0, float(mx - kSlotHalfWidth) * sx, float(my - kSlotHalfHeight) * sy);
+                drawPicture(out, p, 0, 0, float(mx - kSlotHalfWidth) * sx, float(my - kSlotHalfHeight) * sy, _colour);
             }
     }
     // The box by its middle at the screen's, its buttons over it (0x42bc00), taken to be over the panel.
@@ -453,12 +454,12 @@ void Panels::drawInventory(Surface &out, const PanelView &view) const {
         const Inventory::Rect r = Inventory::slotRect(slot);
         const size_t frame = size_t(item->frame) < sprite->frames.size() ? size_t(item->frame) : 0;
         drawPicture(out, sprite->frames[frame], sprite->hotX, sprite->hotY, float((r.left + r.right) / 2) * sx,
-                    float((r.top + r.bottom) / 2) * sy);
+                    float((r.top + r.bottom) / 2) * sy, _colour);
     }
     if (const Item *held = inventory.held()) {
         image::Image label{kLabelWidth, kLabelHeight, std::vector<uint8_t>(size_t(kLabelWidth) * kLabelHeight * 4)};
         drawText(label, _font, itemName(held->number), 0xffffff, 0, 0);
-        drawPicture(out, label, 0, 0, float(kLabelLeft) * sx, float(kLabelTop) * sy);
+        drawPicture(out, label, 0, 0, float(kLabelLeft) * sx, float(kLabelTop) * sy, _colour);
     }
 }
 

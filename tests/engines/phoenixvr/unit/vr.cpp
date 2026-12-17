@@ -54,19 +54,48 @@ image::Image blank(int w, int h) {
 }
 
 // A block of its DC values alone: symbol 0 (the end of a block) three
-// times, coded 1, the end of the stream 0. Y 16 is 144 grey; Cr 10 adds
-// 1.402 × 10 to red and takes 0.714 × 10 from green.
+// times, coded 1, the end of the stream 0. Y 16 is 144 grey; by the
+// frames' formulas Cr 10 adds 8 / 5 × 10 to red and takes 4 / 5 × 10 from
+// green.
 void testFlatBlock() {
     const std::vector<uint8_t> huffman = {0, 0, 3, 0, 0xe0};
     VrFrame frame;
     frame.blocks = {8};
     frame.coded = coded(huffman, 3, {}, {0x08, 0x00, 0x50});
     image::Image img = blank(16, 8);
-    CHECK(!applyVrFrame(frame, img));
+    CHECK(!applyVrFrame(frame, img, ColourDepth::kTrue));
     const uint8_t *p = img.pixel(8, 0);
-    CHECK(p[0] == 158 && p[1] == 136 && p[2] == 144 && p[3] == 255);
+    CHECK(p[0] == 160 && p[1] == 136 && p[2] == 144 && p[3] == 255);
     CHECK(std::memcmp(img.pixel(15, 7), p, 4) == 0);
     CHECK(img.pixel(7, 0)[3] == 0);
+
+    // Each a 5-6-5 level, so no error to carry: 20, 34 and 18, shown with
+    // their top bits repeated below.
+    img = blank(16, 8);
+    CHECK(!applyVrFrame(frame, img));
+    p = img.pixel(8, 0);
+    CHECK(p[0] == 165 && p[1] == 138 && p[2] == 148 && p[3] == 255);
+    CHECK(std::memcmp(img.pixel(15, 7), p, 4) == 0);
+}
+
+// A flat grey 132 between two levels of red's 5 bits, 128 and 136: the
+// dither mixes the two, about half each.
+void testFrameDither() {
+    VrFrame frame;
+    frame.blocks = {0};
+    // Y 4: 128 + 4.
+    frame.coded = coded({0, 0, 3, 0, 0xe0}, 3, {}, {0x20, 0x00, 0x00});
+    image::Image img = blank(8, 8);
+    CHECK(!applyVrFrame(frame, img));
+    int high = 0;
+    for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+            const int red = img.pixel(x, y)[0] >> 3;
+            CHECK(red == 16 || red == 17);
+            high += red == 17;
+        }
+    }
+    CHECK(high > 16 && high < 48);
 }
 
 // One coefficient after the DC, the first in the zigzag (a horizontal
@@ -78,7 +107,7 @@ void testCoefficient() {
     frame.blocks = {0};
     frame.coded = coded(huffman, 4, {0x80}, {0x08, 0x00, 0x00});
     image::Image img = blank(8, 8);
-    CHECK(!applyVrFrame(frame, img));
+    CHECK(!applyVrFrame(frame, img, ColourDepth::kTrue));
     CHECK(img.pixel(0, 0)[0] > img.pixel(7, 0)[0]);
     CHECK(img.pixel(0, 0)[0] == img.pixel(0, 0)[1] && img.pixel(0, 0)[0] == img.pixel(0, 0)[2]);
     for (int y = 1; y < 8; y++)
@@ -86,7 +115,7 @@ void testCoefficient() {
 
     // The same bit 0 is -1: the gradient turns round.
     frame.coded = coded(huffman, 4, {0x00}, {0x08, 0x00, 0x00});
-    CHECK(!applyVrFrame(frame, img));
+    CHECK(!applyVrFrame(frame, img, ColourDepth::kTrue));
     CHECK(img.pixel(0, 0)[0] < img.pixel(7, 0)[0]);
 }
 
@@ -159,6 +188,7 @@ void testFace() {
 static const reluva::test::Suite kSuite("phoenixvr.unit.vr",
                                         {
                                             {"flat block", [](const std::filesystem::path &) { testFlatBlock(); }},
+                                            {"frame dither", [](const std::filesystem::path &) { testFrameDither(); }},
                                             {"coefficient", [](const std::filesystem::path &) { testCoefficient(); }},
                                             {"bad data", [](const std::filesystem::path &) { testBadData(); }},
                                             {"chunks", [](const std::filesystem::path &) { testChunks(); }},

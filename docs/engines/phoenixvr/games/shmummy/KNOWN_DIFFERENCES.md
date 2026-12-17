@@ -5,10 +5,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-- **Pictures in 24-bit colour.** `game.exe` takes its pictures to the
-  display's 16-bit colour, with error diffusion; Reluva keeps the 24 bits
-  the codec gives, which look the same but for the dither's grain and
-  banding ([vr.md](formats/vr.md#colour)).
 - **Saved games in Reluva's folder for the game**, as for its other
   games, not `C:\TMOTM\data\` ([saves.md](systems/saves.md#in-reluva)).
 
@@ -24,11 +20,12 @@ None yet.
 - **Saving and loading are partly there** ([saves.md](systems/saves.md#in-reluva)):
   a sound's path is written without the game's root, as
   `Level<n>\<file>`.
-- **A panorama's colours aren't cut to 5-6-5** ([panorama.md](systems/panorama.md#in-reluva)):
-  each pixel takes the game's texel, but in the picture's own colours;
-  through the filter a pixel can differ from the game's by a step of
-  5-6-5, and the last row takes the row above where the game's reads
-  past its picture.
+- **The filter's last row** takes the row above, where the game's reads
+  past its picture ([panorama.md](systems/panorama.md#in-reluva)).
+- **The messages' and tips' text and boxes aren't put together in
+  5-6-5**, but in 8-bit channels from the 5-6-5 pictures; and a 15-bit
+  display's colours aren't followed, only a 5-6-5 one's
+  ([colour.md](systems/colour.md#in-reluva)).
 - **`Call` goes at most 64 deep**, where the original's would run out
   of stack; past it the call is reported and passed over.
 - **A press let go within a step still clicks a hot spot**, where the
@@ -40,4 +37,6 @@ None yet.
 
 ## Additions outside the game
 
-None yet.
+- **24-bit colour**, by the launcher's Colours setting: the pictures'
+  own colours, with no dither's grain, where the game's are 16-bit
+  ([colour.md](systems/colour.md#in-reluva)).

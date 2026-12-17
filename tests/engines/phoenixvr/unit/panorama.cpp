@@ -87,8 +87,13 @@ void testFilter() {
         plain.rgba[i + 2] = 200;
         plain.rgba[i + 3] = 255;
     }
-    drawPanorama(plain, ViewAngles{}, s, true);
+    drawPanorama(plain, ViewAngles{}, s, true, ColourDepth::kTrue);
     CHECK(s.row(10)[40] == 100 && s.row(10)[41] == 50 && s.row(10)[42] == 200);
+    // So does a 5-6-5 colour summed as 5-6-5: 12, 12 and 25 of 31, 63 and 31.
+    for (size_t i = 0; i < plain.rgba.size(); i += 4)
+        store565(&plain.rgba[i], uint16_t((12 << 11) | (12 << 5) | 25));
+    drawPanorama(plain, ViewAngles{}, s, true);
+    CHECK(load565(s.row(10) + 40) == ((12 << 11) | (12 << 5) | 25));
     // Where two tiles meet, a pixel takes from both: neither tile's 0 or 40.
     drawPanorama(numberedStrip(40), ViewAngles{}, s, true);
     bool between = false;

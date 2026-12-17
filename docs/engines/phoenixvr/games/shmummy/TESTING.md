@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `phoenixvr.unit.colour` | The game's 16-bit colour: 5-6-5 kept in RGBA, a TGA's nearest levels and its dither, the blend on 5-6-5's channels |
 | `phoenixvr.unit.detection` | Recognising the game's releases, and a Phoenix VR folder not in the table |
 | `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once; sprites loaded and shown, `Event`, a sprite's `[stest]` clicked, `Sprite_ScreenV`; `Display_Message` with its voice and time, the sounds played over and over not started again, the music; the items' commands and their values, `Lock`, `Display` going to the inventory and back; the movies found in the level's and the game's folders, the script waiting for them, one not there; the menus by their buttons, the messages noted, a panel's warp, `Call`'s depth, `Main_Menu`, a new game, the game's own script; a game saved from the general menu and its file, loaded in the same level, from another and from the main menu, the letters and three items a level's end keeps; a puzzle done, the gauge's event 1000 and the timers' events in a script, the gauge saved and loaded, both reset at a level's end; a torch made by clicks in the inventory, the second stick refused, the warning and the gauge's warp, the oil lamp, the parcel opened and the bag's letter read; `Set_Jump_Key`'s keys set, cleared, all cleared, `_BACK` and the wrong count reported; `Listen_Anim`'s events one a frame, one stopped never run, and `Console_Message`; the plain panel 10 shown, nothing reported; `Play_Sound` started each time |
 | `phoenixvr.unit.griddlers` | Level 5's picture grid: a cell filled, marked, emptied and undone, not toggled; the drag along a row, a column and on a slant; the cells before and past the grid; solved, and the cheat; the picture drawn, a cell's tenth column from the piece's next row; the pattern read from a `game.exe` made by hand, and refused when it isn't one; the grid played through a script, the right button undoing |
@@ -28,7 +29,7 @@ files):
 | `phoenixvr.unit.save` | Saved games: a file laid out by hand read, every part, and written again the same; a bad header, version or a file cut short refused |
 | `phoenixvr.unit.script` | Reading scripts (each mark, a test's unmarked lines apart, each comparison, both comments, the errors) and hot spots, their bounds in either order the shorter way round |
 | `phoenixvr.unit.text` | The text lists' lines, and `display_message`'s numbers and counts |
-| `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand |
+| `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand: the pictures' and the frames' formulas, the frames' dither |
 | `phoenixvr.unit.import` | Importing from the CD's files or an install, the CD's leftovers left behind |
 
 The movies' decoder is shared code, with its own suite,
@@ -210,6 +211,7 @@ do: the notebook and the gauge's end, which the recordings don't show.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English, Windows CD | Linux | The colours against `game.exe`'s own converters run under emulation: all 266 `.vr` pictures and their 1,559 frames (0x452020, 0x453b90, 0x457450) and all 429 `.tga` files (0x458630), every pixel the same 5-6-5 colour; the panorama drawer at random views, its filter on and off, the same at every pixel but the filter's last row; level 1's hall drawn in 16 bits through the filter, as the game starts ([colour.md](systems/colour.md#sources-and-checks)) |
 | December 2026 | English, Windows CD | Linux | The whole game in the window under Xvfb, by `window.py` from a new game: all 1230 moves of the five levels, the end's movies and the credits, the window closed by `Exit_Game`; the same lines reported as by `play` |
 | December 2026 | English, Windows CD | Linux | The letters closed over the frame's bag (`phoenixvr.unit.game`): let go there once the room is back, the inventory not opened, as in the recordings, where 25 of 26 closings leave it shut; a press after it opening it |
 | December 2026 | English, Windows CD | Linux | A movie's sound track (`common.unit.fourxm`, `phoenixvr.unit.game`): a movie of two, the second heard by its place, its chunks by its number, none past the last; `SH_Play_Movie`'s track passed to the player |

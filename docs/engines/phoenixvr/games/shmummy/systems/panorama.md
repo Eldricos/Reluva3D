@@ -180,9 +180,9 @@ virtual key):
 `src/engines/phoenixvr/render/panorama.cpp` draws a strip as the
 software drawer does (`drawPanorama`), its filter too: the same texel
 at each pixel, in the same order of operations, from the strip's RGBA.
-The halving sums 8-bit channels where the game's sums 5-6-5, so a
-filtered pixel can differ by one step of 5-6-5; under the last row,
-where the game reads past its picture, Reluva takes the last row again.
+The halving sums 5-6-5's channels as the game's does, or 8-bit ones in
+24-bit colour ([colour.md](colour.md)); under the last row, where the
+game reads past its picture, Reluva takes the last row again.
 `Game` turns the filter on as the game's renderer does.
 `viewDirection` gives the yaw and pitch under a point, as the game tests
 hot spots, and `screenPoint` the other way. `reluva-tool phoenixvr
@@ -208,9 +208,9 @@ the hot spot under the pointer, the game's own pointer drawn there
   `_ftol` and the allocator stood in for), on level 1's `warpab.vr` and
   on a strip whose every texel is its own place: at the first view and
   at random views, zooms and pitches, Reluva's picture takes the same
-  texel at every pixel; with the filter, every pixel within one step of
-  5-6-5 but for the last row, and the game's halving of its own big
-  picture as described, to the pixel. Level 1's hall (`warpaf.vr`) drawn every 45°
+  texel at every pixel; with the filter, in 16-bit colour, the same
+  colour at every pixel but for the last row, and the game's halving of
+  its own big picture as described, to the pixel. Level 1's hall (`warpaf.vr`) drawn every 45°
   and looking up and down: the faces meet with no seam, the floor and
   ceiling join the walls, nothing is upside down or mirrored; its hot
   spots, drawn over it, lie on the sphinx, the cabinet, the doorway and

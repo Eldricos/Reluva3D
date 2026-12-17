@@ -135,9 +135,11 @@ public:
     /**
      * Reads the buttons' pictures and makes their tips, the frame
      * (`inter.tga`), the notebook's paper, the font, items.txt, and the
-     * boxes that ask (`window1`, `winmsgs.txt`).
+     * boxes that ask (`window1`, `winmsgs.txt`); the pictures in `colour`,
+     * and drawn in it.
      */
-    Error load(const std::filesystem::path &game, const std::filesystem::path &level);
+    Error load(const std::filesystem::path &game, const std::filesystem::path &level,
+               ColourDepth colour = ColourDepth::kHigh);
 
     /** The warp a panel is shown on, or "" for one shown over the warp. */
     static std::string_view warpOf(int panel);
@@ -223,6 +225,7 @@ private:
 
     std::array<std::vector<Button>, kCount> _buttons;
     std::vector<Button> _boxButtons;
+    ColourDepth _colour = ColourDepth::kHigh;
     Slider _filter;
     bool _tipOnSlider = false;
     std::array<image::Image, 3> _boxes; // `window1` with each question written in

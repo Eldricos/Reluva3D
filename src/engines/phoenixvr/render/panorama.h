@@ -7,6 +7,7 @@
 // textured quads, clipped and filled span by span. See docs/engines/phoenixvr/games/shmummy/systems/panorama.md.
 
 #include "common/types.h"
+#include "engines/phoenixvr/formats/vr.h"
 #include "image/image.h"
 
 namespace reluva::phoenixvr {
@@ -29,8 +30,11 @@ struct ViewAngles {
  * surface, filling it, as the game's software drawer draws its cube
  * (0x4410b0): each pixel its texel's, perspective found every 32 pixels.
  * @param filter the options' filter: drawn twice as big, then halved (0x44d6a0).
+ * @param colour the strip's colours, and so the filter's: in 5-6-5 as the
+ *        game's, or in 8 bits a channel.
  */
-void drawPanorama(const image::Image &strip, const ViewAngles &view, Surface &out, bool filter = false);
+void drawPanorama(const image::Image &strip, const ViewAngles &view, Surface &out, bool filter = false,
+                  ColourDepth colour = ColourDepth::kHigh);
 
 /**
  * The direction through the point (x, y) of a `width` x `height` view, as a

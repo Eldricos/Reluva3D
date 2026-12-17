@@ -8,6 +8,7 @@
 // right. See docs/engines/phoenixvr/games/shmummy/systems/messages.md.
 
 #include "common/types.h"
+#include "engines/phoenixvr/render/colour.h"
 #include "image/image.h"
 
 #include <cstdint>
@@ -28,7 +29,7 @@ struct Font {
 };
 
 /** Reads `data/Courier8_14.tga`, the messages' font: 8 x 14 cells (0x40c90a). */
-Error loadFont(const std::filesystem::path &game, Font &font);
+Error loadFont(const std::filesystem::path &game, Font &font, ColourDepth colour = ColourDepth::kHigh);
 
 /**
  * Writes `text` into a picture as the game does (0x4057e0): from (`left`,
@@ -55,8 +56,11 @@ public:
     static constexpr int kLeft = 313;
     static constexpr int kTop = 357;
 
-    /** Reads the font and the frame (`data/AnimFrame/Frame0010TranspSmall.tga`, 0x409024). */
-    Error load(const std::filesystem::path &game);
+    /**
+     * Reads the font and the frame (`data/AnimFrame/Frame0010TranspSmall.tga`,
+     * 0x409024), in `colour`, and draws in it.
+     */
+    Error load(const std::filesystem::path &game, ColourDepth colour = ColourDepth::kHigh);
 
     /** Puts the font and frame in, as load() does with the files. */
     void set(Font font, image::Image frame);
@@ -97,6 +101,7 @@ public:
 
 private:
     Font _font;
+    ColourDepth _colour = ColourDepth::kHigh;
     image::Image _frame;
     std::optional<image::Image> _shown;
     std::string _text;

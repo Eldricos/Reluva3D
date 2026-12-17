@@ -49,7 +49,7 @@ Error Sprites::load(const std::filesystem::path &level, std::string_view name, c
     image::Image picture;
     if (!path || !readFile(*path, data))
         return Error::fail("Couldn't read " + file);
-    if (Error err = image::decode(data, picture))
+    if (Error err = decodePicture(data, picture, _colour))
         return Error::fail(file + ": " + err.message);
     return add(name, std::move(picture), frame, hot);
 }
@@ -196,7 +196,8 @@ void Sprites::drawWarp(Surface &out, const ViewAngles &view) const {
         float x = 0;
         float y = 0;
         if (pic && screenPoint(view, out.w, out.h, shown.x, shown.y, x, y))
-            drawPicture(out, *pic, _sprites[size_t(shown.sprite)].hotX, _sprites[size_t(shown.sprite)].hotY, x, y);
+            drawPicture(out, *pic, _sprites[size_t(shown.sprite)].hotX, _sprites[size_t(shown.sprite)].hotY, x, y,
+                        _colour);
     }
 }
 
@@ -208,7 +209,7 @@ void Sprites::drawScreen(Surface &out) const {
         const Shown &shown = _screen[size_t(i)];
         if (const image::Image *pic = picture(shown))
             drawPicture(out, *pic, _sprites[size_t(shown.sprite)].hotX, _sprites[size_t(shown.sprite)].hotY,
-                        shown.x * sx, shown.y * sy);
+                        shown.x * sx, shown.y * sy, _colour);
     }
 }
 

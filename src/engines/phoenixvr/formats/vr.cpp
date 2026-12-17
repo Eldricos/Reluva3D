@@ -38,7 +38,10 @@ constexpr std::array<int, 64> kZigzag = {0,  1,  8,  16, 9,  2,  3,  10, 17, 24,
 constexpr uint32_t kMaxSymbols = 5000000;
 constexpr int kEndOfStream = 256;
 
-/** Bits taken from each byte's highest first; past the end, zeros (as the bytes that follow are, to the original). */
+/**
+ * Bits taken from each byte's highest first; past the end, zeros, where the
+ * original reads on past its buffer (no picture of the release reads so far).
+ */
 class BitReader {
 public:
     BitReader() = default;
@@ -243,7 +246,10 @@ public:
         const uint8_t *ac = stream(d, size, at, streamSize);
         if (!ac)
             return Error::fail("a picture's coefficients are cut short");
-        _ac = BitReader(ac, streamSize);
+        // Past its end the coefficients run on into the DC stream, as they
+        // do in the original's one buffer: the last blocks of most pictures
+        // and frames read there.
+        _ac = BitReader(ac, static_cast<size_t>(d + size - ac));
         const uint8_t *dc = stream(d, size, at, streamSize);
         if (!dc)
             return Error::fail("a picture's DC values are cut short");
@@ -321,24 +327,133 @@ private:
     std::array<int, 64> _chroma{};
 };
 
-/** JFIF's YCbCr to RGB, in 16.16 fixed point as the original's tables are (0x44f110). */
-void storeBlock(const std::array<std::array<int, 64>, 3> &block, image::Image &img, int x0, int y0) {
-    // Each term is truncated on its own, as the tables hold them.
+using Block = std::array<std::array<int, 64>, 3>;
+using Plane = std::vector<int>;
+
+constexpr int kWhite = 0xff0000; // 255 in 16.16
+
+/** A pixel's 5-6-5 colour, from 16.16 channels each kept to 0..255 (0x44ffb0). */
+uint16_t pack565(int r, int g, int b) {
+    return static_cast<uint16_t>(((r >> 8) & 0xf800) + ((g >> 13) & 0xffe0) + (b >> 19));
+}
+
+void storeTrue(uint8_t *p, int r, int g, int b) {
+    p[0] = static_cast<uint8_t>(std::clamp(r, 0, kWhite) >> 16);
+    p[1] = static_cast<uint8_t>(std::clamp(g, 0, kWhite) >> 16);
+    p[2] = static_cast<uint8_t>(std::clamp(b, 0, kWhite) >> 16);
+    p[3] = 255;
+}
+
+/**
+ * A picture's block in 16.16 RGB, by JFIF's formulas as the original's
+ * tables hold them (0x44f110, 0x450b10), each term truncated on its own and
+ * its fraction kept for the dither.
+ */
+void pictureColours(const Block &block, std::array<int, 64> &r, std::array<int, 64> &g, std::array<int, 64> &b) {
     auto term = [](int v, double c) { return static_cast<int>(v * c); };
-    auto component = [](int y, int c) { return static_cast<uint8_t>(std::clamp(y + c, 0, 0xff0000) >> 16); };
     for (int i = 0; i < 64; i++) {
-        const int x = x0 + (i & 7);
-        const int y = y0 + (i >> 3);
-        if (x >= img.w || y >= img.h)
-            continue;
         const int luma = (block[0][i] + 128) << 16;
         const int cb = block[1][i];
         const int cr = block[2][i];
-        uint8_t *p = img.pixel(x, y);
-        p[0] = component(luma, term(cr, 91881.472));
-        p[1] = component(luma, term(cb, -22553.55904) + term(cr, -46801.87904));
-        p[2] = component(luma, term(cb, 116129.792));
-        p[3] = 255;
+        r[i] = luma + term(cr, 91881.472);
+        g[i] = luma + term(cb, -22553.55904) + term(cr, -46801.87904);
+        b[i] = luma + term(cb, 116129.792);
+    }
+}
+
+/**
+ * An animation's block in 16.16 RGB, by the formulas of the frames' own
+ * decoder (0x454ca0), whole numbers each divided toward zero: R = Y + 8 Cr / 5,
+ * G = Y - Cb / 3 - 4 Cr / 5, B = Y + 2 Cb.
+ */
+void frameColours(const Block &block, std::array<int, 72> &r, std::array<int, 72> &g, std::array<int, 72> &b) {
+    for (int i = 0; i < 64; i++) {
+        const int luma = block[0][i] + 128;
+        const int cb = block[1][i];
+        const int cr = block[2][i];
+        r[i] = (luma + 8 * cr / 5) << 16;
+        g[i] = (luma - cb / 3 - 4 * cr / 5) << 16;
+        b[i] = (luma + 2 * cb) << 16;
+    }
+}
+
+/**
+ * A picture's 8 rows of blocks in 16-bit colour, as 0x44ffb0 (a panorama)
+ * and 0x4506a0 (a still) dither them: half of each pixel's error to the
+ * right, half down, none from the last column. The planes hold 9 rows: the
+ * ninth takes the last row's error, for the next 8 rows' first (0x452187).
+ */
+void ditherRows(Plane &r, Plane &g, Plane &b, image::Image &img, int y0) {
+    const int w = img.w;
+    for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < w; x++) {
+            const size_t i = static_cast<size_t>(y) * w + x;
+            r[i] = std::clamp(r[i], 0, kWhite);
+            g[i] = std::clamp(g[i], 0, kWhite);
+            b[i] = std::clamp(b[i], 0, kWhite);
+            store565(img.pixel(x, y0 + y), pack565(r[i], g[i], b[i]));
+            img.pixel(x, y0 + y)[3] = 255;
+            if (x == w - 1)
+                continue;
+            const int er = (r[i] - (r[i] & 0xf80000)) >> 1;
+            const int eg = (g[i] - (g[i] & 0xfc0000)) >> 1;
+            const int eb = (b[i] - (b[i] & 0xf80000)) >> 1;
+            r[i + 1] += er;
+            g[i + 1] += eg;
+            b[i + 1] += eb;
+            r[i + w] += er;
+            g[i + w] += eg;
+            b[i + w] += eb;
+        }
+    }
+}
+
+/**
+ * An animation's block in 16-bit colour, as 0x454dc0 dithers it: Floyd and
+ * Steinberg's weights, 7/16 ahead and 3, 5 and 1/16 below, the rows taken
+ * left to right then right to left; each row's last pixel passes nothing on,
+ * and nothing passes from one block to the next. The planes are 9 rows of 8,
+ * flat, so an even row's first pixel gives its 3/16 to its own last pixel.
+ */
+void ditherBlock(std::array<int, 72> &r, std::array<int, 72> &g, std::array<int, 72> &b, image::Image &img, int x0,
+                 int y0) {
+    auto pixel = [&](int i) {
+        r[i] = std::clamp(r[i], 0, kWhite);
+        g[i] = std::clamp(g[i], 0, kWhite);
+        b[i] = std::clamp(b[i], 0, kWhite);
+        const int x = x0 + (i & 7);
+        const int y = y0 + (i >> 3);
+        if (x < img.w && y < img.h) {
+            store565(img.pixel(x, y), pack565(r[i], g[i], b[i]));
+            img.pixel(x, y)[3] = 255;
+        }
+    };
+    auto spread = [&](std::array<int, 72> &plane, int i, int mask, int ahead, int behind, int below, int beyond) {
+        const int e = plane[i] - (plane[i] & mask);
+        plane[i + ahead] += (7 * e) >> 4;
+        plane[i + behind] += (3 * e) >> 4;
+        plane[i + below] += (5 * e) >> 4;
+        plane[i + beyond] += e >> 4;
+    };
+    for (int y = 0; y < 8; y++) {
+        const int row = y * 8;
+        if (y % 2 == 0) {
+            for (int i = row; i < row + 7; i++) {
+                pixel(i);
+                spread(r, i, 0xf80000, 1, 7, 8, 9);
+                spread(g, i, 0xfc0000, 1, 7, 8, 9);
+                spread(b, i, 0xf80000, 1, 7, 8, 9);
+            }
+            pixel(row + 7);
+        } else {
+            pixel(row + 7);
+            for (int i = row + 6; i >= row; i--) {
+                pixel(i);
+                spread(r, i, 0xf80000, -1, 9, 8, 7);
+                spread(g, i, 0xfc0000, -1, 9, 8, 7);
+                spread(b, i, 0xf80000, -1, 9, 8, 7);
+            }
+        }
     }
 }
 
@@ -406,31 +521,61 @@ Error parseVr(const std::vector<uint8_t> &data, VrFile &out) {
     return Error::success();
 }
 
-Error decodeVrPicture(const VrFile &file, image::Image &out) {
+Error decodeVrPicture(const VrFile &file, image::Image &out, ColourDepth colour) {
     out.w = file.panorama ? kPanoramaWidth : kStillWidth;
     out.h = file.panorama ? kPanoramaHeight : kStillHeight;
     out.rgba.assign(static_cast<size_t>(out.w) * out.h * 4, 0);
     BlockDecoder decoder;
     if (Error err = decoder.open(file.coded))
         return err;
-    std::array<std::array<int, 64>, 3> block;
+    const size_t rowSize = static_cast<size_t>(out.w) * 8;
+    Plane r(rowSize + out.w);
+    Plane g(rowSize + out.w);
+    Plane b(rowSize + out.w);
+    Block block;
+    std::array<int, 64> br;
+    std::array<int, 64> bg;
+    std::array<int, 64> bb;
     for (int y = 0; y < out.h; y += 8) {
         for (int x = 0; x < out.w; x += 8) {
             if (Error err = decoder.next(block))
                 return err;
-            storeBlock(block, out, x, y);
+            pictureColours(block, br, bg, bb);
+            for (int i = 0; i < 64; i++) {
+                const size_t at = static_cast<size_t>(i >> 3) * out.w + x + (i & 7);
+                r[at] = br[i];
+                g[at] = bg[i];
+                b[at] = bb[i];
+            }
         }
+        if (colour == ColourDepth::kTrue) {
+            for (size_t i = 0; i < rowSize; i++)
+                storeTrue(out.rgba.data() + (static_cast<size_t>(y) * out.w + i) * 4, r[i], g[i], b[i]);
+            continue;
+        }
+        for (int x = 0; x < out.w; x++) {
+            r[x] += r[rowSize + x];
+            g[x] += g[rowSize + x];
+            b[x] += b[rowSize + x];
+        }
+        std::fill(r.begin() + static_cast<std::ptrdiff_t>(rowSize), r.end(), 0);
+        std::fill(g.begin() + static_cast<std::ptrdiff_t>(rowSize), g.end(), 0);
+        std::fill(b.begin() + static_cast<std::ptrdiff_t>(rowSize), b.end(), 0);
+        ditherRows(r, g, b, out, y);
     }
     return Error::success();
 }
 
-Error applyVrFrame(const VrFrame &frame, image::Image &picture) {
+Error applyVrFrame(const VrFrame &frame, image::Image &picture, ColourDepth colour) {
     if (frame.blocks.empty())
         return Error::success();
     BlockDecoder decoder;
     if (Error err = decoder.open(frame.coded))
         return err;
-    std::array<std::array<int, 64>, 3> block;
+    Block block;
+    std::array<int, 72> r{};
+    std::array<int, 72> g{};
+    std::array<int, 72> b{};
     for (uint32_t at : frame.blocks) {
         if (Error err = decoder.next(block))
             return err;
@@ -438,7 +583,14 @@ Error applyVrFrame(const VrFrame &frame, image::Image &picture) {
         const int y = static_cast<int>(at / static_cast<uint32_t>(picture.w));
         if (y >= picture.h)
             return Error::fail("an animation's block is outside its picture");
-        storeBlock(block, picture, x, y);
+        frameColours(block, r, g, b);
+        if (colour == ColourDepth::kHigh) {
+            ditherBlock(r, g, b, picture, x, y);
+            continue;
+        }
+        for (int i = 0; i < 64; i++)
+            if (x + (i & 7) < picture.w && y + (i >> 3) < picture.h)
+                storeTrue(picture.pixel(x + (i & 7), y + (i >> 3)), r[i], g[i], b[i]);
     }
     return Error::success();
 }

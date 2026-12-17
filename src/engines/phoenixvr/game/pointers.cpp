@@ -34,7 +34,7 @@ constexpr std::array<CursorFile, 5> kCursorFiles{{
 // A picture over the screen as the software drawer blends it (0x442c80):
 // alpha 0 left, 255 copied, else each channel's two parts each cut by >> 8,
 // so a part-clear pixel comes out a little darker.
-void blend(Surface &out, const image::Image &picture, int x, int y) {
+void blend(Surface &out, const image::Image &picture, int x, int y, ColourDepth colour) {
     for (int row = std::max(0, -y); row < picture.h && y + row < out.h; ++row) {
         uint8_t *to = out.row(y + row);
         for (int col = std::max(0, -x); col < picture.w && x + col < out.w; ++col) {
@@ -43,8 +43,10 @@ void blend(Surface &out, const image::Image &picture, int x, int y) {
             uint8_t *d = to + size_t(x + col) * 4;
             if (a == 0)
                 continue;
-            for (int c = 0; c < 3; ++c)
-                d[c] = a == 255 ? from[c] : uint8_t(((from[c] * a) >> 8) + ((d[c] * (255 - a)) >> 8));
+            if (a == 255)
+                std::copy_n(from, 3, d);
+            else
+                blendPixel(d, from, a, colour);
             d[3] = 255;
         }
     }
@@ -52,7 +54,7 @@ void blend(Surface &out, const image::Image &picture, int x, int y) {
 
 } // namespace
 
-void drawPicture(Surface &out, const image::Image &from, int hotX, int hotY, float x, float y) {
+void drawPicture(Surface &out, const image::Image &from, int hotX, int hotY, float x, float y, ColourDepth colour) {
     if (from.w == 0 || from.h == 0)
         return;
     const int width = int(std::lround(float(out.w) / kScreenWidth * float(from.w)));
@@ -65,7 +67,7 @@ void drawPicture(Surface &out, const image::Image &from, int hotX, int hotY, flo
             std::copy_n(from.pixel(col * from.w / width, row * from.h / height), 4, sized.pixel(col, row));
     const float sizedHotX = float(hotX) * float(width) / float(from.w);
     const float sizedHotY = float(hotY) * float(height) / float(from.h);
-    blend(out, sized, int(std::lround(x - sizedHotX)), int(std::lround(y - sizedHotY)));
+    blend(out, sized, int(std::lround(x - sizedHotX)), int(std::lround(y - sizedHotY)), colour);
 }
 
 void Pointers::load(int n, image::Image picture) {
@@ -128,7 +130,7 @@ Error loadCursors(const std::filesystem::path &game, Pointers &pointers) {
         image::Image picture;
         if (!path || !readFile(*path, data))
             return Error::fail(std::string("Couldn't read data/Sprites/") + kCursorFiles[n].name);
-        if (Error err = image::decode(data, picture))
+        if (Error err = decodePicture(data, picture, pointers.colour()))
             return err;
         pointers.load(int(n), std::move(picture));
         pointers.setHotPoint(int(n), kCursorFiles[n].hotX, kCursorFiles[n].hotY);
@@ -145,7 +147,7 @@ Error loadCursor(const std::filesystem::path &level, int n, const std::string &f
     image::Image picture;
     if (!path || !readFile(*path, data))
         return Error::fail("Couldn't read " + file);
-    if (Error err = image::decode(data, picture))
+    if (Error err = decodePicture(data, picture, pointers.colour()))
         return err;
     pointers.load(n, std::move(picture));
     if (hot)
@@ -165,14 +167,14 @@ std::optional<std::pair<float, float>> pointerPlace(const Look &look, int width,
     }
 }
 
-void drawPointer(Surface &out, const Pointer &pointer, float x, float y) {
-    drawPicture(out, pointer.picture, pointer.hotX, pointer.hotY, x, y);
+void drawPointer(Surface &out, const Pointer &pointer, float x, float y, ColourDepth colour) {
+    drawPicture(out, pointer.picture, pointer.hotX, pointer.hotY, x, y, colour);
 }
 
-void drawCarried(Surface &out, const Carried &carried, float x, float y) {
+void drawCarried(Surface &out, const Carried &carried, float x, float y, ColourDepth colour) {
     // A sprite's hot point is its middle (0x44b760).
     drawPicture(out, carried.picture, carried.picture.w / 2, carried.picture.h / 2, x + float(carried.dx),
-                y + float(carried.dy));
+                y + float(carried.dy), colour);
 }
 
 } // namespace reluva::phoenixvr

@@ -502,17 +502,20 @@ void drawCube(const image::Image &strip, const Camera &cam, const Target &t) {
 // The filter's halving of a picture drawn twice as big (0x44d6a0): each
 // pixel the sum of four of the big one's round (2x + 1, 2y + 1), its
 // corners where x + y is even and its sides' middles where it's odd, over
-// 4, each channel's remainder carried to the next pixel of the row. A
+// 4, each channel's remainder carried to the next pixel of the row. The
+// game's channels are 5-6-5's; in 24-bit colour Reluva sums 8-bit ones. A
 // row's last pixel takes the next row's first, as the game's does; under
 // the last row the game reads past its picture, where Reluva takes the
 // last row again.
-void halve(const std::vector<uint8_t> &big, int width, int height, Surface &out) {
+void halve(const std::vector<uint8_t> &big, int width, int height, Surface &out, bool high) {
     const size_t bigWidth = size_t(width) * 2;
     const size_t last = big.size() / 4 - 1;
     auto at = [&](int x, int y) {
         const size_t row = size_t(std::min(y, height * 2 - 1));
         return big.data() + std::min(row * bigWidth + size_t(x), last) * 4;
     };
+    // Each channel's bits in 5-6-5.
+    constexpr std::array<int, 3> kBits = {5, 6, 5};
     for (int y = 0; y < height; ++y) {
         uint8_t *row = out.row(y);
         std::array<int, 3> carry{};
@@ -525,9 +528,13 @@ void halve(const std::vector<uint8_t> &big, int width, int height, Surface &out)
             else
                 taps = {at(bx + 1, by), at(bx, by + 1), at(bx + 2, by + 1), at(bx + 1, by + 2)};
             for (size_t c = 0; c < 3; ++c) {
-                const int sum = carry[c] + taps[0][c] + taps[1][c] + taps[2][c] + taps[3][c];
-                row[size_t(x) * 4 + c] = uint8_t(sum >> 2);
+                const int shift = high ? 8 - kBits[c] : 0;
+                int sum = carry[c];
+                for (const uint8_t *t : taps)
+                    sum += t[c] >> shift;
                 carry[c] = sum & 3;
+                const int v = sum >> 2;
+                row[size_t(x) * 4 + c] = uint8_t(high ? (v << shift) | (v >> (kBits[c] - shift)) : v);
             }
             row[size_t(x) * 4 + 3] = 255;
         }
@@ -536,7 +543,7 @@ void halve(const std::vector<uint8_t> &big, int width, int height, Surface &out)
 
 } // namespace
 
-void drawPanorama(const image::Image &strip, const ViewAngles &view, Surface &out, bool filter) {
+void drawPanorama(const image::Image &strip, const ViewAngles &view, Surface &out, bool filter, ColourDepth colour) {
     if (strip.w != kPanoramaWidth || strip.h != kPanoramaHeight || out.w <= 0 || out.h <= 0)
         return;
     std::fill(out.pixels.begin(), out.pixels.end(), uint8_t(0));
@@ -552,7 +559,7 @@ void drawPanorama(const image::Image &strip, const ViewAngles &view, Surface &ou
     cam.halfHeight = cam.height * 0.5f;
     std::vector<uint8_t> big(size_t(out.w) * out.h * 16, 0);
     drawCube(strip, cam, Target{big.data(), out.w * 2, out.h * 2, size_t(out.w) * 8});
-    halve(big, out.w, out.h, out);
+    halve(big, out.w, out.h, out, colour == ColourDepth::kHigh);
 }
 
 void viewDirection(const ViewAngles &view, int width, int height, float x, float y, float &yaw, float &pitch) {

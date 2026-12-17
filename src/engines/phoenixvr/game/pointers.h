@@ -8,6 +8,7 @@
 
 #include "common/types.h"
 #include "engines/phoenixvr/game/look.h"
+#include "engines/phoenixvr/render/colour.h"
 #include "image/image.h"
 
 #include <array>
@@ -43,6 +44,12 @@ public:
     /** The scripts' `_ON_IDDLE` and `_ON_TEST` (0x480bf8). */
     static constexpr int kOnIdle = 0;
     static constexpr int kOnTest = 1;
+
+    /** The colours the pointers' pictures are read in (kHigh at first). */
+    ///@{
+    void setColour(ColourDepth colour) { _colour = colour; }
+    ColourDepth colour() const { return _colour; }
+    ///@}
 
     /** Puts a picture in pointer `n`, its hot point the middle until set (0x44b760). */
     void load(int n, image::Image picture);
@@ -83,6 +90,7 @@ public:
 
 private:
     std::array<std::optional<Pointer>, kCount> _pointers;
+    ColourDepth _colour = ColourDepth::kHigh;
     std::optional<Carried> _carried;
     int _idle = 0;
     int _test = 1;
@@ -115,15 +123,16 @@ std::optional<std::pair<float, float>> pointerPlace(const Look &look, int width,
  * 640 x 480 it's stretched with it, where the game sizes only the hot
  * point (0x44c040, 0x44c150); the game's window is 640 x 480.
  */
-void drawPicture(Surface &out, const image::Image &picture, int hotX, int hotY, float x, float y);
+void drawPicture(Surface &out, const image::Image &picture, int hotX, int hotY, float x, float y,
+                 ColourDepth colour = ColourDepth::kHigh);
 
 /** Draws a pointer with its hot point at (x, y), as drawPicture draws. */
-void drawPointer(Surface &out, const Pointer &pointer, float x, float y);
+void drawPointer(Surface &out, const Pointer &pointer, float x, float y, ColourDepth colour = ColourDepth::kHigh);
 
 /**
  * Draws the carried sprite beside a pointer at (x, y), over it (0x44c230):
  * sized as drawPointer sizes, its offset not.
  */
-void drawCarried(Surface &out, const Carried &carried, float x, float y);
+void drawCarried(Surface &out, const Carried &carried, float x, float y, ColourDepth colour = ColourDepth::kHigh);
 
 } // namespace reluva::phoenixvr

@@ -91,7 +91,11 @@ value's lowest. A block's plane is:
    value whose top bit is 0 is negative (*v* − 2^*s* + 1).
 
 The last values read may run a few bits past the end of their stream;
-`game.exe` reads on into the bytes after it.
+`game.exe` reads on into the bytes after it, which for the coefficients
+are the DC values' size and values, in the same buffer. The last blocks
+of most pictures and frames take bits from there: 211 of the release's
+266 files decode otherwise if they're read as zeros. No picture reads
+past the DC values.
 
 ### Dequantising and the inverse DCT
 
@@ -112,13 +116,32 @@ Each result is divided by 16, toward zero, and kept to −128..127.
 
 ### Colour
 
-In `game.exe`: `0x450b10` (a still's `0x452680`) and `0x44ffb0`.
+In `game.exe`: `0x450b10` (a panorama's) and `0x452680` (a still's), from
+the tables `0x44f110` makes; then `0x44ffb0` (a panorama's dither) and
+`0x4506a0` (a still's), for a 5-6-5 display; `0x44fb10` and `0x450200`
+for a 5-5-5 one (by the display's format, 0xf for 15 bits, 0x4462ba,
+0x4464b2).
 
 Y + 128, Cb and Cr are turned into RGB by JFIF's formulas in 16.16 fixed
 point, each term truncated on its own: R = Y + 1.402 Cr, G = Y − 0.34414
-Cb − 0.71414 Cr, B = Y + 1.772 Cb, each kept to 0..255. `game.exe` then
-takes them to 16-bit colour (5-6-5 or 5-5-5, as the display is) with error
-diffusion, carrying each pixel's error to the next pixels and rows.
+Cb − 0.71414 Cr, B = Y + 1.772 Cb. The fractions are kept, in a plane for
+each channel 9 rows high and as wide as the picture.
+
+The picture is taken to 16-bit colour 8 rows at a time, as its blocks
+are decoded (0x452020, 0x453b90):
+
+1. **A row of blocks** is turned into colour, into the planes' first 8
+   rows.
+2. **The ninth row**, the error the 8 rows before passed down, is added
+   to the first, then cleared (0x452187).
+3. **Each pixel**, row by row, left to right: its channels kept to 0..255
+   (stored back), the pixel written as 5-6-5 from their top bits (R & 0xf8
+   << 8, G & 0xfc << 3, B >> 3), and each channel's error (what the 5 or
+   6 bits leave) halved: half to the pixel on its right, half to the one
+   below. A row's last pixel passes nothing on.
+
+So the error runs down the whole picture, a panorama's from tile to tile
+and face to face, as they're stored.
 
 ### A panorama's faces
 
@@ -152,14 +175,34 @@ Each frame:
 A frame changes the picture for good: the next frame is coded against
 what the last left.
 
+A frame is decoded by a second copy of the codec in `game.exe` (0x457450,
+from 0x446890), its tables, symbols and inverse DCT as the picture's, but
+not its colour:
+
+- **The colour** (0x454ca0) is in whole numbers, each division toward
+  zero: R = Y + 8 Cr / 5, G = Y − Cb / 3 − 4 Cr / 5, B = Y + 2 Cb, with Y
+  + 128. Beside the picture's formulas, its red is stronger by 0.2 Cr and
+  its blue by 0.23 Cb.
+- **The dither** (0x454dc0 for 5-6-5, 0x455460 for 5-5-5, by the depth
+  the frame is drawn at, 0x45755b) is each block's alone, nothing passed
+  from one to the next: Floyd and Steinberg's weights, 7/16 to the next
+  pixel and 3, 5 and 1/16 to the three below, behind, under and ahead;
+  the even rows left to right, the odd right to left, the pixel at each
+  row's right end passing nothing on; each channel kept to 0..255 and its error what its 5
+  or 6 bits leave. The block is 9 rows of 8 one after another (0x457504:
+  4 × 72 bytes a channel), so an even row's first pixel gives its 3/16 to
+  its own row's last, and an odd row's last gives its 7/16 and 1/16 to the
+  row above's and its own; the ninth row is never read.
+
 ## In Reluva
 
 `src/engines/phoenixvr/formats/vr.cpp` reads the chunks (`parseVr`),
 decodes a picture to RGBA (`decodeVrPicture`) and a frame onto it
 (`applyVrFrame`), and takes a face out of a panorama's strip
-(`panoramaFace`). It decodes to 24-bit colour and doesn't dither, where
-the original reduces the picture to 16-bit colour
-([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
+(`panoramaFace`), in 16-bit colour as `game.exe` on a 5-6-5 display or,
+by the `colour` setting, in the codec's 24 bits with no dither
+([colour.md](../systems/colour.md)); the frames each in their own
+decoder's colours either way. A 5-5-5 display's dithers aren't followed.
 
 `reluva-tool phoenixvr vr-info <file.vr>` says what a file holds,
 `reluva-tool phoenixvr vr-decode <file.vr> <dir> [animation]` writes the
@@ -179,7 +222,11 @@ frame in a folder.
   header's count; pictures
   and frames looked at (the main menu, the hall's panorama, the cupboard
   opening in `level1\warpdd.vr`); the unit tests (`phoenixvr.unit.vr`) on
-  blocks coded by hand.
+  blocks coded by hand. Against `game.exe`'s own decoders run under
+  emulation (unicorn: 0x452020 for a panorama, 0x453b90 for a still and
+  0x457450 for a frame, at 16 bits, the allocator stood in for): every
+  picture of the release and every frame of its animations, each applied
+  in the file's order, the same 5-6-5 colour at every pixel.
 
 ## Open questions
 

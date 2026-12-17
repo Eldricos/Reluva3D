@@ -7,6 +7,7 @@
 // codec, and their animations. See docs/engines/phoenixvr/games/shmummy/formats/vr.md.
 
 #include "common/types.h"
+#include "engines/phoenixvr/render/colour.h"
 #include "image/image.h"
 
 #include <cstdint>
@@ -53,12 +54,17 @@ Error parseVr(const std::vector<uint8_t> &data, VrFile &out);
 
 /**
  * Decodes the picture: a still 640×480, or a panorama as stored, a strip
- * 256×6144 (panoramaFace() takes a face out of it). Opaque RGBA.
+ * 256×6144 (panoramaFace() takes a face out of it). Opaque RGBA; in
+ * ColourDepth::kHigh, store565's 5-6-5 colours, dithered as game.exe's for a
+ * 16-bit display; in kTrue the codec's 24 bits, not dithered.
  */
-Error decodeVrPicture(const VrFile &file, image::Image &out);
+Error decodeVrPicture(const VrFile &file, image::Image &out, ColourDepth colour = ColourDepth::kHigh);
 
-/** Decodes a frame's blocks onto the picture they belong to, as decodeVrPicture gave it. */
-Error applyVrFrame(const VrFrame &frame, image::Image &picture);
+/**
+ * Decodes a frame's blocks onto the picture they belong to, as
+ * decodeVrPicture gave it, in the same `colour`.
+ */
+Error applyVrFrame(const VrFrame &frame, image::Image &picture, ColourDepth colour = ColourDepth::kHigh);
 
 /**
  * Face `face` (0-5: four sides, then the ceiling and the floor) of a

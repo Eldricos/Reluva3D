@@ -26,6 +26,10 @@ constexpr uint64_t kStepMs = 33;
 
 constexpr float kDegree = 0.017453292f;
 
+// The colours the game is drawn in: "16", as game.exe on a 16-bit display (the
+// first, so the default), or "24", the pictures' own.
+constexpr const char *kColour = "colour";
+
 // A developer setting, not the game's: the scripts' reports on the console at 1 and over.
 constexpr const char *kDebugLevel = "debug_level";
 
@@ -104,6 +108,9 @@ public:
             playMovie(file, track, heard ? &mixer : nullptr);
         });
         _game.setSaveFolder(_target.savePath);
+        const auto colour = _target.settings.find(kColour);
+        _game.setColour(colour != _target.settings.end() && colour->second == "24" ? ColourDepth::kTrue
+                                                                                   : ColourDepth::kHigh);
         _sys.setRelativeMouse(true);
         if (kDeveloperKeys) {
             const auto level = _target.settings.find(kDebugLevel);
@@ -295,13 +302,20 @@ public:
     }
 
     std::vector<GameOption> engineOptions() const override {
-        if (!kDeveloperKeys)
-            return {};
-        return {{kDebugLevel,
-                 "Developer: console output",
-                 "What the scripts report, on the console, as the game runs",
-                 true,
-                 {{"0", "None"}, {"1", "The scripts' reports"}}}};
+        std::vector<GameOption> options = {
+            {kColour,
+             "Colours",
+             "16-bit as the game draws them, its pictures dithered to 65,536 colours; or the pictures' own 24-bit "
+             "colour, without the dither's grain",
+             true,
+             {{"16", "16-bit, as the game"}, {"24", "24-bit"}}}};
+        if (kDeveloperKeys)
+            options.push_back({kDebugLevel,
+                               "Developer: console output",
+                               "What the scripts report, on the console, as the game runs",
+                               true,
+                               {{"0", "None"}, {"1", "The scripts' reports"}}});
+        return options;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

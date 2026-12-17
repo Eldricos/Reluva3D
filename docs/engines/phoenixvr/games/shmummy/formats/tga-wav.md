@@ -34,10 +34,11 @@ are WAV files.
 
 ## Behaviour
 
-How the game draws the pictures (which colour is see-through in the
-32-bit files with no alpha declared, how the fonts' glyphs are laid
-out) and plays the sounds is for the interpreter
-([PLAN.md](../PLAN.md), phase 7).
+`game.exe` takes each picture to the display's 16-bit colour as it reads
+it, with error diffusion ([colour.md](../systems/colour.md)). How it
+draws the pictures (which colour is see-through in the 32-bit files with
+no alpha declared, how the fonts' glyphs are laid out) and plays the
+sounds is for the interpreter ([PLAN.md](../PLAN.md), phase 7).
 
 ## In Reluva
 

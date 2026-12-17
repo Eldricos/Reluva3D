@@ -184,11 +184,11 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
     _listeners.clear();
     _contextWarp.clear();
     _viewAfter.reset();
-    _messagesRead = _messages.load(game);
+    _messagesRead = _messages.load(game, _colour);
     _quit = false;
     _toMenu = false;
     _panels = Panels{};
-    const Error panelsRead = _panels.load(game, _level);
+    const Error panelsRead = _panels.load(game, _level, _colour);
     // A level starts with the frame and its buttons (0x40b5ea).
     if (!level.empty())
         _panels.show(Panels::kFrame);
@@ -929,7 +929,7 @@ void Game::defineGriddlersCommands() {
             const std::string name = "piece" + std::to_string(n) + ".tga";
             std::vector<uint8_t> data;
             const std::optional<std::filesystem::path> file = fs::findFile(_level, name);
-            if (!file || !readFile(*file, data) || image::decode(data, _pieces[n]))
+            if (!file || !readFile(*file, data) || decodePicture(data, _pieces[n], _colour))
                 i.report(st.line, "Couldn't read " + name);
         }
         return Flow::kGoOn;
@@ -1193,7 +1193,7 @@ void Game::scanSlots() {
         _slots[size_t(n)] = slot;
         // Its picture by the name in it (0x431bf0).
         if (readFile(_saveFolder / (slot.file + ".tga"), data))
-            (void)image::decode(data, _slotPictures[size_t(n)]);
+            (void)decodePicture(data, _slotPictures[size_t(n)], _colour);
     }
 }
 
@@ -1562,7 +1562,7 @@ bool Game::goTo(const std::string &picture) {
     const std::optional<std::filesystem::path> vrPath = fs::findFile(_level, to->picture);
     if (!vrPath || !readFile(*vrPath, bytes)) {
         _reports.push_back("no picture " + to->picture);
-    } else if (Error err = parseVr(bytes, _vr); err || (err = decodeVrPicture(_vr, _picture))) {
+    } else if (Error err = parseVr(bytes, _vr); err || (err = decodeVrPicture(_vr, _picture, _colour))) {
         _reports.push_back(to->picture + ": " + err.message);
         _picture = {};
         _vr = {};
@@ -1684,7 +1684,7 @@ bool Game::playing(std::string_view name) const {
 }
 
 bool Game::nextFrame(Animation &animation) {
-    if (Error err = applyVrFrame(animation.frames->frames[animation.next], _picture))
+    if (Error err = applyVrFrame(animation.frames->frames[animation.next], _picture, _colour))
         _reports.push_back(_warp->picture + ": " + err.message);
     animation.next++;
     animation.since = 0;
@@ -1717,7 +1717,7 @@ void Game::draw(Surface &out) const {
     } else if (still()) {
         image::blit(out, _picture, 0, 0);
     } else {
-        drawPanorama(_picture, _look.view(), out, filtering());
+        drawPanorama(_picture, _look.view(), out, filtering(), _colour);
     }
     // The message is a screen sprite of the game's own, under the scripts' (0x44bf90).
     _sprites.drawWarp(out, _look.view());
@@ -1728,9 +1728,9 @@ void Game::draw(Surface &out) const {
     if (!place)
         return;
     if (const Pointer *pointer = _pointers.shown(_over))
-        drawPointer(out, *pointer, place->first, place->second);
+        drawPointer(out, *pointer, place->first, place->second, _colour);
     if (const Carried *carried = _pointers.carried())
-        drawCarried(out, *carried, place->first, place->second);
+        drawCarried(out, *carried, place->first, place->second, _colour);
 }
 
 std::vector<std::string> Game::takeReports() {

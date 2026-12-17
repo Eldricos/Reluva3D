@@ -20,23 +20,23 @@ namespace {
 constexpr int kTextLeft = 24;
 constexpr int kTextTop = 42;
 
-Error readPicture(const std::filesystem::path &game, const std::string &file, image::Image &out) {
+Error readPicture(const std::filesystem::path &game, const std::string &file, image::Image &out, ColourDepth colour) {
     const auto path = fs::findFile(game, file);
     std::vector<uint8_t> data;
     if (!path || !readFile(*path, data))
         return Error::fail("Couldn't read " + file);
-    if (Error err = image::decode(data, out))
+    if (Error err = decodePicture(data, out, colour))
         return Error::fail(file + ": " + err.message);
     return Error::success();
 }
 
 } // namespace
 
-Error loadFont(const std::filesystem::path &game, Font &font) {
+Error loadFont(const std::filesystem::path &game, Font &font, ColourDepth colour) {
     font = Font{};
     font.cellWidth = 8;
     font.cellHeight = 14;
-    return readPicture(game, "data/Courier8_14.tga", font.picture);
+    return readPicture(game, "data/Courier8_14.tga", font.picture, colour);
 }
 
 int drawText(image::Image &into, const Font &font, std::string_view text, uint32_t colour, int left, int top) {
@@ -121,12 +121,13 @@ uint32_t messageColour(int n) {
     }
 }
 
-Error Messages::load(const std::filesystem::path &game) {
+Error Messages::load(const std::filesystem::path &game, ColourDepth colour) {
+    _colour = colour;
     Font font;
     image::Image frame;
-    if (Error err = loadFont(game, font))
+    if (Error err = loadFont(game, font, colour))
         return err;
-    if (Error err = readPicture(game, "data/AnimFrame/Frame0010TranspSmall.tga", frame))
+    if (Error err = readPicture(game, "data/AnimFrame/Frame0010TranspSmall.tga", frame, colour))
         return err;
     set(std::move(font), std::move(frame));
     return Error::success();
@@ -188,7 +189,7 @@ void Messages::draw(Surface &out) const {
     const int hotY = _shown->h / 2;
     const float sx = float(out.w) / 640.0f;
     const float sy = float(out.h) / 480.0f;
-    drawPicture(out, *_shown, hotX, hotY, float(hotX + kLeft) * sx, float(hotY + kTop) * sy);
+    drawPicture(out, *_shown, hotX, hotY, float(hotX + kLeft) * sx, float(hotY + kTop) * sy, _colour);
 }
 
 } // namespace reluva::phoenixvr

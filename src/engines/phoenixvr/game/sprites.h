@@ -55,6 +55,9 @@ public:
     static constexpr int kCount = 256;
     static constexpr int kSlots = 127;
 
+    /** The colours the sprites' pictures are read and drawn in (kHigh at first). */
+    void setColour(ColourDepth colour) { _colour = colour; }
+
     /**
      * `Sprite_Load(name, file[, frame[, hotX, hotY]])` (0x447500,
      * 0x43d8b0): the level's picture `file` as the sprite's frame
@@ -136,6 +139,7 @@ private:
     int index(std::string_view name) const;
 
     std::vector<Sprite> _sprites;
+    ColourDepth _colour = ColourDepth::kHigh;
     std::array<Shown, kSlots> _warp;
     std::array<Shown, kSlots> _screen;
     std::vector<std::string> _numbered;
