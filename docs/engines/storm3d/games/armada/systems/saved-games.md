@@ -597,14 +597,23 @@ fields, and there was no saved game of the program's to check one on.
   as the program's do, so `kcruise28`'s bid stays ahead of a third
   cruiser's ([movement](movement.md)) *(confirmed)*. With both, in
   Reluva the three go for the start together, at 45, as in the program,
-  where before `kcruise28` went alone and was lost. There, Reluva's
-  three fire on Sela, who loses 771 shields by 225.9 of the scripts'
-  clock. They lose `kcruise28` by 195.9 and the special ship by 210.9,
-  where the program's cruiser `rcruise1257` is down to 11 shields and
-  103 crew by 181.9 and its special ship leaves at 50 with 88 crew and
-  lasts past 291.1. Sela is destroyed by 520.9 and the mission lost,
-  as in the program. Why they fire on different ships isn't followed
-  here.
+  where before `kcruise28` went alone and was lost. There the
+  program's cruisers, read in its memory every half second from 110
+  of the scripts' clock, were on order 7 at `rcruise1257` from 400
+  out, their alerts on Sela only till it came in reach, and stopped
+  in reach of it: the first enemy their survey found, the map's grid
+  going by rows of z, its cell before the scouts', `rcruise1258`'s
+  and Sela's ([computer player](computer-player.md)) *(confirmed)*.
+  Reluva's hunt took the first by unit number, `rcruise1258`, then
+  Sela in reach, who lost 771 shields by 225.9. Surveying as the
+  program does, Reluva's three go for `rcruise1257`, down to no
+  shields and 103 crew by 183.6, where the program's had 11 and 103
+  by 181.9; Sela is untouched till the late attack. Reluva's lose
+  the special ship by 171.6, `kcruise28` by 180.6 and `kcruise10` by
+  193.9; the program's special ship leaves at 50 with 88 crew and
+  lasts past 291.1, where Reluva's turns for home at 157 and goes
+  back to its hunt, which isn't followed here. Sela is destroyed by
+  522.9 and the mission lost, as in the program by 520.9.
 - **Resurrection (`borg1`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 898.8, where
   its run's time ran out, and each 30 in Reluva to 1308.3. The

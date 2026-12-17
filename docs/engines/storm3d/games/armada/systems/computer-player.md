@@ -402,8 +402,8 @@ all (0x4142e0).
   the cell's middle than twice their `rangeScan`, or than once it and
   not already fighting, go there together in formation; nearer, each
   fights where it is: order 7 with no target (0x4108da), as AI_Attack
-  without one gives, a hunt for the first enemy in its sensors' square.
-  One still on order 7 within twice its `rangeScan` is left to it
+  without one gives, a hunt (below). One still on order 7 within
+  twice its `rangeScan` is left to it
   (0x4108ce). In Assimilation the Romulan raiders sent at the player's
   Borg fleet flew in among it and died *(confirmed)*. Escorts follow
   their ship (0x40f1b0). A ship sent where the planner finds no way is
@@ -430,6 +430,36 @@ record's +0xa8), not one with three units or more within 125 of it, the
 searcher aside, the target itself among them, which spreads its attacks
 (0x433360) *(from the code)*. That the units counted are ships (their
 flag 0x80) is *(inferred)*.
+
+A hunt, order 7 with no commanded target, picks its target afresh
+each update (0x427f10) *(from the code)*:
+
+- **The survey** (0x424020): the units in the square of its sensors'
+  reach about it that the map's grid holds (0x40e850), each of
+  another player's that its player sees. The grid, made again each
+  update from the units' list (0x465360), has cells 200 across, a
+  unit's by its place over 200, rounded to nearest; each is put at
+  the head of its cell's list, so the last listed comes first
+  (0x46547a). The survey goes by rows of z, then x.
+- **Its picks:** the enemy with the most `attackPower` to its shields
+  (its `attackPower` alone under 1 shield), the first of those tied;
+  the one with the most shields; and the nearest by hull, which the
+  survey never gets past the first it meets, as it keeps 1 for the
+  best distance after it (0x4243f3).
+- **Which it goes for:** the most dangerous while it's within its
+  longest weapon's range less 50, middle to middle (0x4281a9); else
+  the first met (0x428244), flown at and attacked once it's within
+  that. Its guns meanwhile are on what its alert holds in reach
+  (0x42e160).
+- In Unholy Alliances, read in the program's memory every half
+  second, the Klingons' two cruisers held the player's `rcruise1257`
+  from 400 out, their alerts on Sela only till it came in reach: its
+  cell (5, 1) came before the scouts' (6, 1), `rcruise1258`'s (7, 1)
+  and Sela's (6, 2) *(confirmed)*.
+- In Reluva the units' list is its own order of units, which is taken
+  to be the program's *(inferred)*. Taking the first by that order,
+  and out of its reach the nearest in reach, Reluva's went for Sela.
+  The square is kept exact, where the grid's cells may widen it.
 
 In Reluva each computer player plans and commits so, as above
 (`Strategy::plan`, `Strategy::walk`, `MissionView::walk`), with the

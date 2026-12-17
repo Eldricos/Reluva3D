@@ -180,21 +180,15 @@ void MissionView::runScriptOrders() {
             // Its target kept while it's a living unit as hostile as it was
             // (0x42e160), chased; a point gone to, within its reach less
             // 50 of it. Then the attack fights where it is; the
-            // computer's hunts on, for the first unit it's at war with in
-            // its sensors' square (0x4278c0, 0x427f10).
+            // computer's hunts on (0x4278c0, 0x427f10).
             // One it looked for itself is no commanded target (the
-            // program's saves have its CommandedTarget 0): what its alert
-            // holds in reach is fought first, and kept while it's there
-            // (0x42e160, 0x42e540), as Sto'Vo'Kor's Borg cruisers shot
-            // the cannons firing at them and not the miner they'd seen.
-            if (o.kind == ScriptOrder::Kind::kHunt && o.found) {
-                auto held = unitOfHandle(o.target);
-                if (!held || _dead[*held] || apart(unit, *held) > reachOf(unit)) {
-                    const int near = nearestInReach(unit, [this](int slot, size_t j) { return seenBy(j, slot); });
-                    if (near >= 0)
-                        o.target = handleOfUnit(size_t(near)), o.hostile = true;
-                }
-            }
+            // program's saves have its CommandedTarget 0), looked for
+            // afresh each update (0x42810e); its guns meanwhile on what
+            // its alert holds in reach (0x42e160, 0x42e540), as
+            // Sto'Vo'Kor's Borg cruisers shot the cannons firing at them.
+            if (o.kind == ScriptOrder::Kind::kHunt && o.found)
+                if (const int now = huntTarget(unit); now >= 0)
+                    o.target = handleOfUnit(size_t(now)), o.hostile = true;
             if (o.target > 0) {
                 auto target = unitOfHandle(o.target);
                 if (target && hostile(units[unit].slot, units[*target].slot) == o.hostile)
@@ -223,14 +217,7 @@ void MissionView::runScriptOrders() {
                 done = nearestInReach(unit, [this](int slot, size_t j) { return seenBy(j, slot); }) < 0;
                 break;
             }
-            const float scan = unit < _scans.size() ? _scans[unit] : 500;
-            int found = -1;
-            for (size_t i = 0; i < units.size(); ++i)
-                if (!_dead[i] && _classes[i] != "wormhole_obj" && hostileTo(unit, i) &&
-                    std::abs(units[i].at[0] - ship.at[0]) <= scan && std::abs(units[i].at[2] - ship.at[2]) <= scan) {
-                    found = int(i);
-                    break;
-                }
+            const int found = huntTarget(unit);
             if (found < 0) {
                 ship.goal.reset();
                 done = true;
@@ -245,6 +232,54 @@ void MissionView::runScriptOrders() {
         }
         it = done ? _scriptOrders.erase(it) : std::next(it);
     }
+}
+
+int MissionView::huntTarget(size_t unit) const {
+    // The enemies its player sees in the square of its rangeScan, surveyed
+    // in the map's grid's order (0x424020, 0x40e850): cells 200 across,
+    // a unit's by its place over 200 rounded to nearest, rows of z then x,
+    // each cell's units last made first, as each is put at the head of its
+    // cell's list (0x465424, 0x46547a). The one with the most attackPower
+    // to its shields, the first of those tied, is gone for while it's
+    // within its longest weapon's range less 50, middle to middle
+    // (0x4281a9); else the first surveyed (0x428244): the "nearest" the
+    // survey keeps only ever holds the first, its best distance being set
+    // to 1 (0x4243f3). Unholy Alliances' Klingon cruisers went for the
+    // player's cruiser of the westward cell, not the other nor Sela.
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    constexpr float kCell = 200;
+    const float scan = unit < _scans.size() ? _scans[unit] : 500;
+    const gfx::Vec3 me = units[unit].middle();
+    auto cellOf = [&](size_t j) {
+        return std::pair{std::nearbyint(units[j].at[2] / kCell), std::nearbyint(units[j].at[0] / kCell)};
+    };
+    std::vector<size_t> foes;
+    for (size_t j = 0; j < units.size() && j < _dead.size(); ++j)
+        if (!_dead[j] && _classes[j] != "wormhole_obj" && hostileTo(unit, j) && seenBy(j, units[unit].slot) &&
+            std::abs(units[j].at[0] - me[0]) <= scan && std::abs(units[j].at[2] - me[2]) <= scan)
+            foes.push_back(j);
+    std::stable_sort(foes.begin(), foes.end(), [&](size_t a, size_t b) {
+        const auto ca = cellOf(a);
+        const auto cb = cellOf(b);
+        return ca != cb ? ca < cb : a > b;
+    });
+    if (foes.empty())
+        return -1;
+    auto danger = [&](size_t j) {
+        const float power = j < _attackPowers.size() ? _attackPowers[j] : 0.5f;
+        return power / std::max(1.0f, _vitals[j].shields);
+    };
+    size_t worst = foes.front();
+    for (size_t j : foes)
+        if (danger(j) > danger(worst))
+            worst = j;
+    float range = 0;
+    for (const Combat::Weapon &w : _weapons[unit])
+        range = std::max(range, w.range);
+    const gfx::Vec3 it = units[worst].middle();
+    if (std::hypot(it[0] - me[0], it[1] - me[1], it[2] - me[2]) < range - 50)
+        return int(worst);
+    return int(foes.front());
 }
 
 void MissionView::searchAndDestroy(size_t unit) {

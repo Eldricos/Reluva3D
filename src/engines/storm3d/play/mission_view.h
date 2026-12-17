@@ -1265,6 +1265,7 @@ private:
     /// The enemy nearest unit @p i in its weapons' reach that its alert
     /// would take (0x42e540), -1 for none; @p sees says what its player sees.
     int nearestInReach(size_t i, const std::function<bool(int, size_t)> &sees) const;
+    int huntTarget(size_t unit) const;     // what a computer's hunt goes for now, or -1
     float reachOf(size_t i) const;         // its longest weapon's range less 25, hull to hull
     float apart(size_t i, size_t j) const; // between two units' hulls
     std::vector<float> _scans;             // by unit: how far it sees (rangeScan)

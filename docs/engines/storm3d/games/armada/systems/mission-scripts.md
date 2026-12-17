@@ -230,12 +230,14 @@ for what they take from Armada.exe.
     601 seconds, fought on at the base until its sensors failed and it
     saw no one, at 613.9, and stopped then *(confirmed)*. Both refuse a
     target that's gone or destroyed, leaving the ship's order as it
-    was (0x4351c7, 0x4355e7) *(from the code)*. `AI_Attack` hunts on, for the first unit
-    it's at war with in the square of its `rangeScan` about it, till
-    there's none (0x4278c0, 0x427f10) *(from the code)*. That one isn't
+    was (0x4351c7, 0x4355e7) *(from the code)*. `AI_Attack` hunts on, till its
+    survey of the square of its `rangeScan` about it finds no enemy,
+    for the target the survey gives each update
+    ([computer player](computer-player.md)) (0x4278c0, 0x427f10)
+    *(from the code)*. That one isn't
     a commanded target: the program's saves have the hunters'
-    `CommandedTarget` 0, and what their alert holds in reach is fought
-    first, and kept while it's there (0x42e160, 0x42e540). In
+    `CommandedTarget` 0, and their guns are on what their alert holds
+    in reach, kept while it's there (0x42e160, 0x42e540). In
     Sto'Vo'Kor two Borg cruisers so stood by the mining station, their
     guns on the cannons firing at them and their assimilators on the
     station's crew, saved every 7.6 seconds *(confirmed)*. `SetPosition` puts
