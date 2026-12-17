@@ -595,6 +595,80 @@ clicked *(confirmed)*:
   hidden chamber came back where they were made, and the game quit
   from its *Sign In* screen after the credits without an error.
 
+### At *Spookier*
+
+A second game, played to the end at the middle level, the same way: the
+script read first and then clicked. It went as at *Spooky*, but for
+these, each played *(confirmed)* unless marked:
+
+- **Choosing it:** *Spookier* is at about 285, 440 on the difficulty
+  screen. The save made then gave the mystery: Joseph the culprit,
+  picked at random; the paintbrush, the register tape, the NASA patch,
+  the hat feather and the snow globe for its clues (variables 9 to 13:
+  17, 20, 16, 11, 22); and three Scooby Snacks for the pyramid and three
+  for the Sphinx (variables 18 and 20)
+  ([formats/sav.md](../formats/sav.md#the-variables)).
+- **The mini computer** gave its landmarks in feet: Aya Sofya (184),
+  the Leaning Tower of Pisa (180), the Meenakshi Temple (171), the
+  Colosseum (158), Himeji Castle (151), the Acropolis (148), the
+  "Treasury of Pharoah" (131, so spelled) and Borobudur Temple (105),
+  eight for eight boxes. The right arrow (536, 240) goes through them; a
+  click on the one shown (314, 190), then on a box (98 + 61 × *n*, 420),
+  places it. *Test Data* (80, 355)
+  gave the first clue, the paintbrush.
+- **The pyramid's entrance** took three Snacks, given in turn to
+  Shaggy, Scooby and Shaggy; the fruit stall's game had brought them
+  from 0 to 4.
+- **The journal,** shown open after Daphne reads it, closes with a
+  click outside the book (15, 100).
+- **The pyramid's surroundings** (place 14) lead back to the camp along
+  their bottom edge, 30 to 478 across and 380 down
+  (`thePyramidCenterExits`).
+- **Joseph's rug game** has sixteen rugs, four rows of four, at 163,
+  255, 351 and 450 across and 64, 164, 262 and 364 down. Won, it gave
+  the third clue, the NASA patch.
+- **The pulley puzzle** hangs four barrels. The script has three sets
+  for the level (`bpBucketsSpookier01` to `03`, with
+  `bpFishCountSpookier01` to `03`), and the counterweights are shown in
+  the reverse of the script's order: the first set played,
+  `bpBucketsSpookier03`'s 4½, 6, 3½ and 5 pounds, was shown 5, 3½, 6
+  and 4½ from the left, as *Spooky*'s 3, 6 and 2 had been shown 2, 6
+  and 3. Left by the jar and come back to, the puzzle drew another set,
+  `Spookier02`: 4½, 9½, 6 and 5 pounds, with two half-pound, six 1-pound
+  and nine 2-pound fish, all used: 2, 2 and ½; 2, 2, 2, 2, 1 and ½; 2, 2,
+  1 and 1; 2, 1, 1 and 1. A basket takes a click only on one of its
+  fish, so as it empties the click has to find one. In the first set,
+  with fish put in quickly, the puzzle stopped taking clicks on the
+  baskets and barrels; the jar still worked. Ishmael gave the fourth
+  clue, the hat feather.
+- **The map** marked the same flagstone as at *Spooky*, left of the
+  obelisk at the back (variable 15 was 0 in both).
+- **The Sphinx's door** has four groups of symbols. The stone's order
+  was the wall's third, fourth, first and second, pressed at 413, 533,
+  180 and 320 across and about 150 down.
+- **The prize machine's light** runs clockwise at this level: up the
+  left side, along the top, down the right side and back along the
+  bottom, about 0.09 seconds a bulb and 2.3 seconds round. *Stop*
+  pressed as the top bulb of the left side lit gave the scarab's half on
+  the first play, and the coins were gone after it. By the code, the
+  Scooby Snacks prize adds six Snacks, at most 99 (0x457d1e)
+  *(from the code)*.
+- **The bottle game** played the script's second tune: bottles 0, 1, 2,
+  4, 1, 2 and 0 from the left, clicked back from the script without
+  listening, gave the fifth clue, the snow globe.
+- **The Sphinx's door** took the three Snacks the same way, given to
+  Shaggy, Scooby and Shaggy; a run of the fruit stall's game had brought
+  them from 1 to 3.
+- **The finale:** the golden camel was the final clue again. Three
+  clues pointed to Joseph ([the scripts](scripts.md#clues-and-the-finale)),
+  and Joseph (460, 90) was right: he was the mummy. The credits and the
+  *Sign In* screen followed, and the game quit from there cleanly. The
+  save was gone then: the program deletes it once the final clue is in
+  ([formats/sav.md](../formats/sav.md#overview)).
+- **Quitting** at the souvenir stall stopped the program with *R6025*
+  once more, after the save was written; quitting in the pizzeria and
+  at *Sign In* was clean.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Scooby.exe`'s code at the addresses
@@ -606,14 +680,17 @@ clicked *(confirmed)*:
 
 ## Open questions
 
-- The harder levels, *Spookier* and *Spooktacular*: only *Spooky* has
-  been played to the end.
-- What the prize machine's other prizes do, and whether a coin can be
-  lost on one.
+- The hardest level, *Spooktacular*: *Spooky* and *Spookier* have been
+  played to the end, not it.
+- What the cheeseburger, the sandburger and the sand statue do, and
+  whether a coin can be lost on one.
+- Why the pulley puzzle at *Spookier* once stopped taking clicks, and
+  whether the original does the same.
 - Why some clicks are ignored while the gang is idle.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.
-- Why quitting at the Sphinx once ended in *R6025*: a call through an
-  object already gone, perhaps, at a moment the timing of a run decides.
+- Why quitting at the Sphinx, in the market and at the souvenir stall
+  has ended in *R6025*: a call through an object already gone, perhaps,
+  at a moment the timing of a run decides.
 - What a few of the save file's flags hold
   ([formats/sav.md](../formats/sav.md#open-questions)).

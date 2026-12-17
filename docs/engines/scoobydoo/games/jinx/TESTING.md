@@ -143,9 +143,30 @@ Settings and saves, each from a save folder of its own:
     435`); the jar (612,30) back to the Main Menu, then Quit and Yes
     (60,310 and 75,220). `save-dump` gives a dialog volume below 1,024.
 
+At *Spookier*, from a save folder of its own, as steps 1 to 23 but for
+these ([systems/running.md](systems/running.md#at-spookier)):
+
+27. *Spookier* (285,440) on the difficulty screen. `save-dump` on the
+    save gives level 1, and 3 Snacks needed for the pyramid and 3 for
+    the Sphinx.
+28. The mini computer: eight landmarks in feet, tallest first, in eight
+    boxes; the pyramid's entrance takes three Snacks.
+29. The rug game: sixteen rugs, four rows of four.
+30. The pulley puzzle: four barrels, their counterweights the reverse
+    of the script's set; every fish placed, Ishmael climbs out.
+31. The Sphinx's door: four groups of symbols, pressed in the stone's
+    order.
+32. The prize machine: the light runs clockwise; *Stop* as it reaches
+    the top left corner gives the scarab's half.
+33. The bottles: 0, 1, 2, 4, 1, 2, 0 from the left gives the fifth
+    clue.
+34. Three Snacks at the Sphinx's rear, then steps 22 and 23 with the
+    culprit `save-dump` names; after the credits, the save is gone.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | The checklist above, by screenshots; the sound by a speech-to-text program |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 24 to 26, and `save-dump` on 140 saves made in runs |
+| December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 27 to 34: a game at *Spookier* to the end, by screenshots |

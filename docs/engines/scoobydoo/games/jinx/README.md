@@ -61,7 +61,8 @@ not heard yet
 
 ## Using it
 
-Played to the end at the easiest level, *Spooky*. To import it, choose
+Played to the end at the easiest level, *Spooky*, and the middle one,
+*Spookier*. To import it, choose
 **Import Game...** and select the CD, a copy of its files, the folder
 with its image, or the folder the game was installed to. An install
 needs its CD added too, with **Add CD or installed game...**: the game

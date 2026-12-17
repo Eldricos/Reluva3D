@@ -25,20 +25,16 @@ None yet.
   as the prize machine's, weren't compared. Settled by the code that
   plays an animation
   ([systems/scripts.md](systems/scripts.md#animations)).
-- **A mystery's five clues are four for its culprit and one for another
-  suspect.** So it was in three games, and the culprit is chosen at
-  random by the code, but the clues' choosing isn't traced. Settled by
-  the code after 0x401557 that picks them
+- **How many of a mystery's five clues point to its culprit depends
+  on the level.** Three games at *Spooky* gave four for the culprit and
+  one for another suspect; one at *Spookier* gave three and two, and the
+  culprit is chosen at random by the code, but the clues' choosing isn't
+  traced. Settled by the code after 0x401557 that picks them
   ([formats/sav.md](formats/sav.md#the-variables)).
 - **What the scripts' records mean** is read from their names and
   numbers, and has held at each step played, but few fields are traced
   in `Scooby.exe`'s code yet: an `Avatar`'s lips records are. Settled by finding the code that reads them
   ([systems/scripts.md](systems/scripts.md)).
-- **A clue's second number is the suspect it points to.** It matched
-  all five clues one game gave, and the culprit they pointed to. Settled
-  by a game with another culprit, or by the code that reads it
-  ([systems/scripts.md](systems/scripts.md#clues-and-the-finale)).
-
 - **A film's sound is 22,050 samples a second, and its kind 8 chunks
   leave the frame shown as it is.** The rate code is 1 in every track,
   and the chunks' sizes fit the frames' times at that rate; kind 8 sets
