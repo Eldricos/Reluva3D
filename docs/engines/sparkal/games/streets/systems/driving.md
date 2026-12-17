@@ -54,6 +54,21 @@ original *(confirmed)*: Windows' heap leaves that memory not zero,
 where the emulator's starts as zeros, so Reluva sets the field once
 the view is made ([In Reluva](#in-reluva)).
 
+### The help
+
+F1, in the menus as in a drive, asks Windows' help viewer for the help
+file's contents (`WinHelpA` with `HELP_INDEX`, 0x43c953, from a method
+of the class whose table is at 0x5c3ec8) *(from the code)*:
+`C:\help\English\streets.hlp`, as a run asks it *(confirmed)*. The
+manual's and the key card's Keyboard Command Chart give Help first, in
+the font they print keys in, where F3 and F4 are the 3 and 4 the help
+calls them *(published)*. Windows' viewer opens beside the game; the
+CD's readme says that in full screen it switches to the desktop and
+can leave the game out of reach, and that F1 or `?` in the game's Open
+dialogs does the same *(published)*. Whether the game goes on behind
+the viewer when it's in a window isn't known
+([Open questions](#open-questions)).
+
 ### Keys
 
 From the game's help *(published)*, those marked tried in Reluva's runs:
@@ -62,7 +77,7 @@ From the game's help *(published)*, those marked tried in Reluva's runs:
 |---|---|
 | Arrows | Drive (tried) |
 | Esc | The settings panel, the game paused (tried) |
-| F1 | The help, through Windows' help viewer (tried: see [In Reluva](#in-reluva)) |
+| F1 | The help, through Windows' help viewer, at its contents (tried: see [The help](#the-help)) |
 | F3 | The scenario's progress (tried) |
 | F4 | The dashboard off and on: the Front view (tried) |
 | C | The Chase views, one after another (tried) |
@@ -163,8 +178,18 @@ gained, for the drive and its panel:
 - `GetTextMetricsA`, `EnumFontFamiliesA`, `UnrealizeObject` and
   `GetSysColor`'s colours;
 - a window's scroll bars, kept but not drawn;
-- `WinHelpA`, which shows nothing: F1 goes on with the drive rather
-  than ending the run ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+- `WinHelpA`, which passes the help asked for to the host
+  ([The help](#the-help)).
+
+The help is shown by the engine (`src/engines/sparkal/sparkal.cpp`), in
+Reluva's help viewer, the one Yahtzee's and Midtown Madness 2's menus
+use ([winhelp.md](../../../../../common/winhelp.md)): its Contents, the
+topics in the file's order as there's no `.CNT` beside it, its Index
+and Find, over the game at 640 by 480. The game's thread waits in
+`WinHelpA` until it's closed (`sparkal::Player::showHelp`), so a drive
+stands still meanwhile, its clock too; keys and buttons let go of
+reach the game still, so none is left held when it goes on
+([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
 
 ## Sources and checks
 
@@ -183,11 +208,17 @@ gained, for the drive and its panel:
   Game's dialog in the next run and read back, and written again by
   Leave City; the mission's clock against this machine's over 40
   seconds; the drives of the recordings' first part against Reluva's
-  of the same career, frame by frame. The program's file
+  of the same career, frame by frame; F1 at the main menu and in a
+  career's drive, through the whole engine on a scripted window, its
+  screens written out: the help's Contents, a topic with its picture,
+  Esc back and Esc to close, the game going on, the drive's clock
+  having stood still. The program's file
   calls were followed with `-files`, and where each was made from by
   the return addresses on its stack. `sparkal.unit.host` checks the
-  careers' folder and a career written in it, `common.unit.windows`
-  what the emulator gained.
+  careers' folder and a career written in it, and the help's wait;
+  `common.unit.windows` what the emulator gained, `WinHelpA` given to
+  the host among it; `common.unit.windows_resources` a help file of
+  uncompressed blocks read past its first.
 
 ## Open questions
 
@@ -197,3 +228,5 @@ gained, for the drive and its panel:
   WON!" in the game's box, then a movie in a box on black, a car
   arriving at a city hall to a crowd *(confirmed)*.
 - What frame rates the original had on the hardware it was made for.
+- Whether the game goes on behind Windows' help viewer when it's run in
+  a window, or stands still as Reluva's does.

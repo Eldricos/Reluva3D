@@ -79,7 +79,7 @@ public:
     bool frame(std::vector<uint32_t> &pixels, int &width, int &height);
     /**
      * Waits until the game shows a frame not yet taken, asks for a file
-     * dialog or ends, for at most `most`.
+     * dialog or its help, or ends, for at most `most`.
      * @return Whether one of them happened.
      */
     bool waitForFrame(std::chrono::milliseconds most);
@@ -103,6 +103,18 @@ public:
     std::optional<x86::Win32Process::FileDialog> fileDialog();
     /** The name chosen in the dialog fileDialog() gave, or nothing for Cancel. */
     void answerFileDialog(std::optional<std::string> name);
+    /**
+     * The help file the game asked Windows' viewer to show (F1), on this
+     * machine, given once; the game stands still until helpClosed().
+     */
+    std::optional<std::filesystem::path> helpFile();
+    /** The help helpFile() gave was closed: the game goes on. */
+    void helpClosed();
+    /**
+     * On the game's thread, for WinHelpA: `file` offered by helpFile(),
+     * and waited on until it's closed or the player goes.
+     */
+    void showHelp(std::filesystem::path file);
 
 private:
     void work();
@@ -141,7 +153,9 @@ private:
     std::optional<x86::Win32Process::FileDialog> _dialog; // waiting to be given to the engine
     bool _dialogOpen = false;                             // the game waits for its answer
     std::optional<std::string> _dialogAnswer;
-    std::condition_variable _dialogAnswered;
+    std::condition_variable _dialogAnswered;    // or the help closed
+    std::optional<std::filesystem::path> _help; // waiting to be given to the engine
+    bool _helpOpen = false;                     // the game waits for it to close
     struct Pad {
         bool connected = false;
         GamepadState state;

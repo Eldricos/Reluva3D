@@ -263,6 +263,14 @@ int cmdHost(int argc, char **argv) {
         }
         return choices[chosen++];
     };
+    // The help asked for (F1), said; Windows' viewer would show it while
+    // the game went on.
+    process.help = [&process](const x86::Win32Process::HelpRequest &r) {
+        std::error_code ec;
+        const std::filesystem::path file = process.hostPath(r.file, false);
+        std::printf("[help] %s, command %u%s\n", r.file.c_str(), r.command,
+                    !file.empty() && std::filesystem::is_regular_file(file, ec) ? "" : "  (not found)");
+    };
     std::atomic<uint64_t> frames{0};
     if (!shots.empty())
         std::filesystem::create_directories(shots);

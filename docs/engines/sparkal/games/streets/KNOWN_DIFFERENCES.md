@@ -16,6 +16,12 @@ systems (a CD check, a mode the hardware no longer has). -->
   files over the game, in the green of its menus; it has no folders to
   go through, nor types of file to choose
   ([systems/playing.md](systems/playing.md#in-reluva)).
+- **The help over the game, which waits:** F1 opens the game's help in
+  Windows' viewer, in a window of its own, which in full screen leaves
+  the game for the desktop. Reluva shows the same help in its own
+  viewer over the game, in its own fonts, and the game stands still
+  until it's closed, a drive's clock too
+  ([systems/driving.md](systems/driving.md#the-help)).
 
 ## Bugs fixed
 
@@ -34,10 +40,6 @@ None yet.
   it runs into what's beside it in places (Player's Choice's "City
   File:")
   ([common/x86/windows.md](../../../../common/x86/windows.md#what-reluva-supports)).
-- **No help viewer:** F1 opens the game's help in Windows' viewer;
-  Reluva shows nothing and the drive goes on. The help file is
-  `help\ENGLISH\STREETS.HLP`, which other programs can read
-  ([systems/driving.md](systems/driving.md#in-reluva)).
 - **A 3dfx board only when asked for, and no OpenGL:** with the
   Renderer setting on Software, the default, the game is told there's
   no board, so it draws with its software renderer; on 3dfx it finds a

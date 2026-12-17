@@ -88,8 +88,9 @@ bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
 
 bool Player::waitForFrame(std::chrono::milliseconds most) {
     std::unique_lock<std::mutex> lock(_mutex);
-    return _frameReady.wait_for(lock, most,
-                                [this] { return _frameNumber != _frameTaken || _finished || _dialog.has_value(); });
+    return _frameReady.wait_for(lock, most, [this] {
+        return _frameNumber != _frameTaken || _finished || _dialog.has_value() || _help.has_value();
+    });
 }
 
 uint64_t Player::framesShown() {
@@ -126,6 +127,27 @@ void Player::answerFileDialog(std::optional<std::string> name) {
     _dialogAnswer = std::move(name);
     _dialogOpen = false;
     _dialogAnswered.notify_all();
+}
+
+std::optional<std::filesystem::path> Player::helpFile() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return std::exchange(_help, std::nullopt);
+}
+
+void Player::helpClosed() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _helpOpen = false;
+    _dialogAnswered.notify_all();
+}
+
+void Player::showHelp(std::filesystem::path file) {
+    std::unique_lock<std::mutex> lock(_mutex);
+    _help = std::move(file);
+    _helpOpen = true;
+    _frameReady.notify_all();
+    _dialogAnswered.wait(lock, [this] { return !_helpOpen || _closing || _stopping; });
+    _helpOpen = false;
+    _help.reset();
 }
 
 void Player::work() {
@@ -177,6 +199,15 @@ void Player::work() {
         _dialogOpen = false;
         _dialog.reset();
         return std::exchange(_dialogAnswer, std::nullopt);
+    };
+    // F1's help, which Windows shows in a viewer of its own: here over the
+    // game, which waits for it to close, as in full screen the game was
+    // left for the viewer.
+    process.help = [this, &process](const x86::Win32Process::HelpRequest &r) {
+        std::filesystem::path file = process.hostPath(r.file, false);
+        std::error_code ec;
+        if (!file.empty() && std::filesystem::is_regular_file(file, ec))
+            showHelp(std::move(file));
     };
     // The menus wait for messages: the input is taken then too, and the
     // network answered.

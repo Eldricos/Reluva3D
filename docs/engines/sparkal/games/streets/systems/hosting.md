@@ -27,13 +27,16 @@ comdlg32, WSOCK32 and the usual KERNEL32, USER32, GDI32 and ADVAPI32
 0x400000 as the program does, and is relocated; it imports WINMM's
 `waveOut`, for when it isn't given DirectSound.
 
-Of the 145 functions nothing stood in for at first, 33 are now the
+Of the 145 functions nothing stood in for at first, 45 are now the
 shared emulator's or the host's, nearly all because a run called them
 ([In Reluva](#in-reluva)): among them DirectPlay's two and WSOCK32's
-`htonl` and `ntohl`, for the network game ([network.md](network.md)).
-The other 112 weren't called in the menus, in a drive or in a network
-game: OpenGL's 35, Glide's but one, WSOCK32's other 15, scroll bars, `WinHelpA`, Smacker's `waveOut`, `FillRect`
-and the like.
+`htonl` and `ntohl`, for the network game ([network.md](network.md)),
+and `WinHelpA`, for F1. The other 100 weren't called in the menus, in a
+drive or in a network game: OpenGL's 35 and GLU's one, with GDI's five
+for OpenGL's pixel formats; Glide's but one, which Reluva's
+`glide2x.dll` serves when the game is given a board
+([glide.md](glide.md)); WSOCK32's other 15; and WINMM's eight `waveOut`
+functions, for Smacker without DirectSound.
 
 ### Its start-up, as run
 
@@ -147,7 +150,8 @@ seconds), by its header *(confirmed)*.
   and `-save folder` where it writes; the last frame is written there as
   `last-frame.png`. `-net` plays on this machine's network, and
   `-join host[:port]` adds a host to look for
-  ([network.md](network.md#in-reluva)).
+  ([network.md](network.md#in-reluva)). The help the game asks for, F1's,
+  is said (`[help]`), with its file and command.
 - **The speed:** about 150 million instructions a second on the machine
   it was tried on; the movie shows about 13 of its 15 frames a second,
   and the menu about 75 frames a second.

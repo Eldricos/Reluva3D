@@ -7,13 +7,16 @@
 
 #include "audio/mixer.h"
 #include "common/settings.h"
+#include "common/stream.h"
 #include "engines/engine.h"
 #include "engines/sparkal/detection.h"
 #include "engines/sparkal/file_chooser.h"
 #include "engines/sparkal/host/player.h"
+#include "graphics/help_viewer.h"
 
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -75,6 +78,20 @@ public:
         // The game's Open and Save dialogs, Reluva's over its last frame.
         std::optional<FileChooser> chooser;
         Surface shown;
+        // The game's help (F1), over the game, which waits while it's open.
+        HelpViewer help;
+        std::filesystem::path helpLoaded;
+        bool helpText = false;
+        auto showHelp = [&] {
+            if (helpText != help.wantsTextInput()) {
+                helpText = help.wantsTextInput();
+                _sys.setTextInput(helpText);
+            }
+            Surface over;
+            over.create(kHelpWidth, kHelpHeight, PixelFormat::kRGBA32);
+            help.draw(over);
+            _sys.updateScreen(over);
+        };
         std::optional<std::chrono::steady_clock::time_point> askedToClose;
         while (true) {
             if (!chooser)
@@ -83,7 +100,28 @@ public:
                     shown = _screen;
                     _sys.setTextInput(d->save);
                 }
-            if (const bool shown = player.pointerShown(); shown != pointer) {
+            if (!help.isOpen())
+                if (auto file = player.helpFile()) {
+                    if (Error err = loadHelp(help, *file, helpLoaded)) {
+                        std::fprintf(stderr, "%s\n", err.message.c_str());
+                        player.helpClosed();
+                    } else {
+                        // The viewer is drawn at 640 x 480; the game's next
+                        // frame sets the screen back to its own size.
+                        if (width != kHelpWidth || height != kHelpHeight) {
+                            width = kHelpWidth;
+                            height = kHelpHeight;
+                            if (Error err = _sys.initGraphics(width, height, PixelFormat::kRGBA32))
+                                return err;
+                            _screen.create(width, height, PixelFormat::kRGBA32);
+                        }
+                        help.open();
+                        _sys.setMouseCursorVisible(true);
+                        pointer = true;
+                        showHelp();
+                    }
+                }
+            if (const bool shown = player.pointerShown(); shown != pointer && !help.isOpen()) {
                 pointer = shown;
                 _sys.setMouseCursorVisible(pointer);
             }
@@ -91,9 +129,10 @@ public:
             while (_sys.pollEvent(ev)) {
                 // The window closed: the game's window procedure takes it as
                 // a wish to quit (0x55428e), the game asks, and if so saves
-                // its settings. Reluva asks instead while a file dialog is
-                // open, or if the game hasn't ended 10 seconds after.
-                if (ev.type == EventType::kQuit && !chooser &&
+                // its settings. Reluva asks instead while a file dialog or
+                // the help is open, or if the game hasn't ended 10 seconds
+                // after.
+                if (ev.type == EventType::kQuit && !chooser && !help.isOpen() &&
                     (!askedToClose || std::chrono::steady_clock::now() - *askedToClose > std::chrono::seconds(10))) {
                     player.askToClose();
                     askedToClose = std::chrono::steady_clock::now();
@@ -104,10 +143,27 @@ public:
                     return Error::success();
                 if (leaving)
                     continue;
-                if (chooser)
+                if (help.isOpen()) {
+                    // Keys and buttons let go of reach the game still, so
+                    // none is held when it goes on.
+                    if (ev.type == EventType::kKeyUp || ev.type == EventType::kMouseUp)
+                        player.input(ev);
+                    help.handle(ev);
+                    if (help.isOpen()) {
+                        if (ev.type != EventType::kMouseMove)
+                            showHelp();
+                    } else {
+                        if (helpText)
+                            _sys.setTextInput(false);
+                        helpText = false;
+                        player.helpClosed();
+                        _sys.updateScreen(_screen);
+                    }
+                } else if (chooser) {
                     chooser->input(ev);
-                else
+                } else {
                     player.input(ev);
+                }
             }
             if (chooser) {
                 if (chooser->open()) {
@@ -142,7 +198,7 @@ public:
                         row[3] = 255;
                     }
                 }
-                if (!chooser)
+                if (!chooser && !help.isOpen())
                     _sys.updateScreen(_screen);
             }
             if (const std::string out = player.takeOutput(); !out.empty())
@@ -157,6 +213,23 @@ public:
     }
 
 private:
+    static constexpr int kHelpWidth = 640;
+    static constexpr int kHelpHeight = 480;
+
+    // The help file into `help`, unless it's the one already `loaded`: its
+    // Contents (the topics, as there's no .CNT beside it), Index and Find.
+    static Error loadHelp(HelpViewer &help, const std::filesystem::path &file, std::filesystem::path &loaded) {
+        if (help.loaded() && file == loaded)
+            return Error::success();
+        std::vector<uint8_t> bytes;
+        if (!readFile(file, bytes))
+            return Error::fail("Couldn't read " + file.string());
+        if (Error err = help.loadBrowser(std::move(bytes), "Streets of SimCity Help", {}))
+            return Error::fail(file.string() + ": " + err.message);
+        loaded = file;
+        return Error::success();
+    }
+
     // What the chooser says it's for: open or save, and in which folder.
     static std::string dialogHeading(const x86::Win32Process::FileDialog &d) {
         std::string folder = d.folder;

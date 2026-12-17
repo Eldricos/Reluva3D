@@ -14,7 +14,10 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <optional>
+#include <thread>
 #include <vector>
 
 using namespace reluva;
@@ -114,6 +117,31 @@ void testPlayerWithoutProgram(const std::filesystem::path &tmp) {
     CHECK(player.pointerShown());
 }
 
+// F1's help: offered to the engine once, the game's thread waiting until
+// it's closed.
+void testHelp(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "game");
+    sparkal::Player player(tmp / "game", tmp / "save");
+    CHECK(!player.helpFile());
+    std::atomic<bool> back{false};
+    std::thread game([&] {
+        player.showHelp(tmp / "STREETS.HLP");
+        back = true;
+    });
+    std::optional<std::filesystem::path> file;
+    for (int i = 0; i < 500 && !file; ++i) {
+        player.waitForFrame(std::chrono::milliseconds(10));
+        file = player.helpFile();
+    }
+    CHECK(file && *file == tmp / "STREETS.HLP");
+    CHECK(!player.helpFile()); // given once
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    CHECK(!back);
+    player.helpClosed();
+    game.join();
+    CHECK(back);
+}
+
 // Network play: DirectPlay offers TCP/IP only once there's a network, and
 // the network thread, below normal priority, isn't kept from running.
 void testNetwork(const std::filesystem::path &tmp) {
@@ -165,6 +193,7 @@ static const reluva::test::Suite kSuite("sparkal.unit.host", {
                                                                  {"glide", testGlide},
                                                                  {"network", testNetwork},
                                                                  {"mirror", testMirror},
+                                                                 {"help", testHelp},
                                                                  {"no program", testNoProgram},
                                                                  {"player without program", testPlayerWithoutProgram},
                                                              });
