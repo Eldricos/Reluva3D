@@ -494,9 +494,10 @@ fields, and there was no saved game of the program's to check one on.
   *(confirmed)*. The program's raiders go otherwise from one run to
   the next: a second run, saved each 6.5 seconds from 248.6, had
   `Bop2T` destroyed by 335.9 and `Bop1T`, its shields at -8.45, down
-  from 40 crew to 16.5 by 342.4, the run's last save *(confirmed)*. A
-  raider lasting long enough to lose its crew is the rarer end in
-  Reluva; whether the program's rolls make it likelier isn't known.
+  from 40 crew to 16.5 by 342.4, and played on, destroyed by 348.9,
+  both raiders gone as in Reluva *(confirmed)*. So whether one is left
+  crewless, and the moon kept, is down to the rolls in the program too;
+  one run of two left one.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
