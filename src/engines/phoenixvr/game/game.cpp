@@ -1021,10 +1021,10 @@ void Game::showGauge(const std::string &progress, float seconds, const std::stri
 }
 
 void Game::stepTimers(float seconds) {
-    // As the frame's hook runs them (0x427210). The gauge waits while a menu is over the game: any panel
-    // but the frame, its button and the plain one, 10 (0x41c5a6); none shown is taken not to.
+    // As the frame's hook runs them (0x427210). The gauge counts only under the frame, its button or the plain
+    // panel, 10 (0x41c5cb): a menu over the game stops it, and so does none at all, −1 (0x47ce18).
     const int panel = _panels.current();
-    const bool paused = panel >= 0 && panel != Panels::kButton && panel != Panels::kFrame && panel != 10;
+    const bool paused = panel != Panels::kButton && panel != Panels::kFrame && panel != 10;
     const Gauge::Tick tick =
         _gauge.step(_interpreter, seconds, paused, [this](float elapsed) { return torchesCallback(elapsed); });
     if (tick.empty) {

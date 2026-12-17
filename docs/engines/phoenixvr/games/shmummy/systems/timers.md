@@ -45,9 +45,9 @@ it puts `gaugeappear`'s first frame up, then its last, held.
 Each frame (0x41c580):
 
 1. Not shown, its slot is emptied.
-2. With a panel shown but the frame (2), its button (1) or the plain one
-   (10), the time isn't counted, and its slot is emptied: the menus and
-   the inventory stop it.
+2. With any panel but the frame (2), its button (1) or the plain one
+   (10), or none at all (−1, 0x47ce18), the time isn't counted, and its
+   slot is emptied (0x41c5cb): the menus and the inventory stop it.
 3. With the variable at 1, nothing more.
 4. The time since it last moved, by the renderer's clock (its now, +0x14,
    less the time it kept at 0x48c4f8, made seconds by
@@ -138,8 +138,7 @@ step counts too, as only the gauge's starts and a load mark the clock
 again (0x41ca31, 0x41f958, 0x41fdd8, 0x40f466). The sprites' frames, the messages and the
 timers go by the same time there *(guessed)*. Without a window
 (`reluva-tool phoenixvr play`) each step is a thirtieth of a second, so
-the playthroughs come out the same each time. With no panel shown at all the gauge goes
-on *(guessed)*: in a level the frame is always there. The torches'
+the playthroughs come out the same each time. The torches'
 callback is in `src/engines/phoenixvr/game/items.cpp`.
 
 ## Sources and checks

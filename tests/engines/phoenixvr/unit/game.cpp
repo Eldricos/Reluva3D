@@ -668,6 +668,15 @@ void testPuzzlesAndGauge(const std::filesystem::path &tmp) {
     CHECK(!g.load(0));
     CHECK(g.gauge().shown() && g.interpreter().variable("BOMB") == bomb);
     CHECK(g.puzzles().saved().size() == 1);
+    // Under the frame it goes on; with no panel at all it waits, as under a menu.
+    CHECK(g.display(Panels::kFrame, true));
+    for (int n = 0; n < 3; n++)
+        g.step(false);
+    const float moved = g.interpreter().variable("BOMB").value_or(0);
+    CHECK(moved > bomb && g.display(Panels::kFrame, false) && g.panels().current() < 0);
+    for (int n = 0; n < 30; n++)
+        g.step(false);
+    CHECK(g.interpreter().variable("BOMB") == moved);
     // A level's end lets the puzzles go and hides the gauge.
     g.endLevel();
     CHECK(g.puzzles().saved().empty() && !g.gauge().shown());
