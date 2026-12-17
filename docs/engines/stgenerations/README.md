@@ -164,7 +164,9 @@ game's archives goes in a folder named as the archive
 (`STELLAR.DAT/DESIGN/STATES.INI`), the movies in `MOVIE`. A whole
 `.DAT` in a mod isn't read. A mod may have a script, once agreed to,
 reading and writing files by those names. A profile keeps its own saves and
-settings, its first start taking the game's settings.
+settings, its first start taking the game's settings. A copy of the game
+changed outside Reluva can be kept as a mod: the files of the release's
+are known by their signatures, and a changed `sgens.exe` is never kept.
 
 ### Saved games
 

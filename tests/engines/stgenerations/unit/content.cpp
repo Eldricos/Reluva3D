@@ -7,6 +7,7 @@
 //
 //   reluva-tests stgenerations.unit.content
 
+#include "common/fs.h"
 #include "engines/content_start.h"
 #include "engines/registry.h"
 #include "engines/stgenerations/formats/resources.h"
@@ -19,6 +20,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::stgenerations;
@@ -304,6 +306,30 @@ void testScripts(const stdfs::path &tmp) {
     CHECK(!started(game, failure) && failure == "Scripted's script: reluva.mod.lua:4: asked to fail");
 }
 
+// The release's files, for a captured copy: each name once, lowercase,
+// signed, the files detection knows among them.
+void testOfficialFiles(const stdfs::path &) {
+    const MetaEngine *meta = findEngine("stgenerations");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    const auto files = meta->officialFiles("stgenerations");
+    CHECK(files.size() == 2366);
+    std::set<std::string> names;
+    for (const FileSignature &file : files) {
+        CHECK(file.md5.size() == 32 && file.size > 0 && file.name == fs::toLower(file.name));
+        names.insert(file.name);
+    }
+    CHECK(names.size() == files.size());
+    for (const char *name : {"sgens.exe", "data/common.dat", "disc2/gens/stellar.dat", "disc1/gens/music.1",
+                             "disc2/gens/music.2", "disc1/gens/movie/mov_01.avi"})
+        CHECK(std::any_of(files.begin(), files.end(), [&](const FileSignature &f) { return f.name == name; }));
+    // Each machine's set-up makes these, and the player changes the settings.
+    for (const char *name : {"sgens.ini", "deisl1.isu", "shi.url"})
+        CHECK(std::none_of(files.begin(), files.end(), [&](const FileSignature &f) { return f.name == name; }));
+    CHECK(meta->officialFiles("other").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stgenerations.unit.content", {
@@ -315,4 +341,5 @@ static const reluva::test::Suite kSuite("stgenerations.unit.content", {
                                                                           {"layout", testLayout},
                                                                           {"settings", testSettings},
                                                                           {"scripts", testScripts},
+                                                                          {"official files", testOfficialFiles},
                                                                       });

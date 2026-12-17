@@ -17,7 +17,7 @@ Run by `reluva-tests stgenerations` (and ctest, and CI on every system):
 | `stgenerations.unit.formats` | Fonts, subtitles, overlays, sprite sets, script files |
 | `stgenerations.unit.canvas` | The game's drawing surface, BMPs, palettes |
 | `stgenerations.unit.audio` | The game's sound calls on Reluva's mixer |
-| `stgenerations.unit.content` | Mod profiles: a mod's files over the game's and its archives' members, choices, the layout, the settings a profile starts with, scripts |
+| `stgenerations.unit.content` | Mod profiles: a mod's files over the game's and its archives' members, choices, the layout, the settings a profile starts with, scripts, the release's files |
 | `stgenerations.unit.detection` | The installed game and its CDs found, importing them (all at once, a part at a time, the whole copy of a damaged one, between the CDs or the install and a CD), the files then searched |
 | `stgenerations.engine` | The whole engine, on a game built in code: imported as the launcher does, then played: the title, the menu, a new game's movie, an automatic save, the bridge, a saved game named and loaded, the settings, quitting through the credits; recorded in `tests/engines/stgenerations/data/engine-record.txt` |
 
@@ -40,6 +40,7 @@ import of the game, or the install and both CDs side by side), steps
 | `front_end` | The title, the menu, a new game, its movies skipped, the bridge, a save named and loaded |
 | `mission` | The first away mission: its briefing, PROCEED, a few steps in |
 | `combat` | The first space combat: the briefing, PROCEED, the helm's orders, phasers, a torpedo |
+| `content` | The game under mod profiles, as the launcher starts it (`stgenerations content-check`): only with Reluva's import, as it reads and leaves the folder unchanged |
 
 The records (`tests/engines/stgenerations/data/gamedata/english/`) were
 made on Linux from an import of the 2 CD English release. They hold only

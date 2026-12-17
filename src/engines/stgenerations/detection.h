@@ -7,6 +7,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::stgenerations {
@@ -49,5 +50,11 @@ std::vector<DetectedGame> detectInstall(const std::string &engineId, const std::
 void addPartToImport(ImportPlan &plan, const GamePart &part);
 /** Sets the plan's notes: what it copies, and what's still missing. */
 void noteImport(ImportPlan &plan);
+
+/**
+ * The release's files (MetaEngine::officialFiles), named as Reluva's
+ * import holds them; none for another game.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
 
 } // namespace reluva::stgenerations

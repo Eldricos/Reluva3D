@@ -86,9 +86,10 @@ public:
             return Error::fail(_zip->describe() + ": no " + std::string(name));
         bool crcOk = true;
         Error err = _zip->readUnchecked(*e, out, crcOk);
+        // A member by its archive's name, as the game names it.
         if (!err && !crcOk)
-            log::warning("%s:%s is damaged (its CRC doesn't match); played as it is", _zip->describe().c_str(),
-                         e->name.c_str());
+            log::warning("%s:%s is damaged (its CRC doesn't match); played as it is",
+                         (_folder.empty() ? _zip->describe() : _folder).c_str(), e->name.c_str());
         return err;
     }
     std::string describe() const override { return _zip->describe(); }
