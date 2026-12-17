@@ -4,7 +4,7 @@
 
 ## Overview
 
-A warp's panorama is drawn as the inside of a cube, through OpenGL: 24
+A warp's panorama is drawn as the inside of a cube: 24
 quads, a 256 x 256 tile of the picture's strip on each
 ([vr.md](../formats/vr.md)), seen from its middle. Where the camera
 looks is three angles and a zoom; the same angles place the hot spots
@@ -27,8 +27,8 @@ looks is three angles and a zoom; the same angles place the hot spots
   the third.
 - **The tiles' textures** are 5-6-5, filtered linearly, their edges
   clamped (`GL_CLAMP`, 0x443c3e): each tile is filtered on its own, with
-  nothing from the next one. The options' filter changes none of this
-  ([menus.md](menus.md#the-options-panel-4)).
+  nothing from the next one. This is the OpenGL drawer's; the game
+  makes the software one ([menus.md](menus.md#the-options-panel-4)).
 
 ### The camera
 
@@ -111,9 +111,11 @@ puts the pointer in the middle, looking where the view does.
 0x43e9c0 reads the keys held (a flag a key, at +0x94cc + 4 × the
 virtual key):
 
-- **The arrows** turn the view 1° a step (0x47647c), but only in the
-  game's state 2 (+0xc), which may be a debugging one; the clip follows
-  in the next step.
+- **In state 0**, the one the game plays in (0x427419), only the filter's
+  key is read (0x43ec36). The rest are read only in states 1 and 2
+  (+0xc), which the game doesn't use ([menus.md](menus.md#how-the-game-runs)).
+- **The arrows** turn the view 1° a step (0x47647c), in state 2 only;
+  the clip follows in the next step.
 - **The numeric pad's + and −** zoom in and out 5° a press (0x476478),
   kept to 45° and 100° (0x476470, 0x476474).
 - **M** cycles the default mode from 0 to 3 and logs "Cursor mode
@@ -124,7 +126,10 @@ virtual key):
 
 `src/engines/phoenixvr/render/panorama.cpp` draws a strip as the cube
 (`drawPanorama`), a ray a pixel through the game's table of quads, each
-tile filtered as OpenGL would; `viewDirection` gives the yaw and pitch
+tile filtered as OpenGL would, the same whatever the filter; the game's
+own drawer draws in software and, with the filter on, draws a panorama
+twice as big and halves it ([menus.md](menus.md#the-options-panel-4)).
+`viewDirection` gives the yaw and pitch
 under a point, as the game tests hot spots, and `screenPoint` the other
 way. `reluva-tool phoenixvr vr-view <file.vr> <out.png> [yaw pitch fov]
 [--spots]` draws a view, its hot spots tinted.
@@ -180,6 +185,9 @@ the hot spot under the pointer, the game's own pointer drawn there
 - The pointer's modes against the original: their feel, and the sign of
   the mouse's move, which comes from the order of Windows' messages.
 - What the game's state 2 (+0xc), the only one with the arrow keys, is.
+- How the software drawer (type 0, the one the game makes) draws the
+  quads (0x4413d0, 0x44ea10): whether its picture is the OpenGL drawer's
+  as this page has it *(inferred)*, and how it samples a tile.
 - Whether `GL_CLAMP` showed a dark line at the tiles' edges on the
   cards of the time, as the OpenGL standard has it; Reluva clamps to the
   edge, as most drivers then did.

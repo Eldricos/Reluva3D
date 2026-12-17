@@ -35,7 +35,14 @@ shown on a warp of its own; the buttons are drawn over it.
 
 No key opens a menu: the window's keys are only kept (0x43f790), and in
 play only the filter's key (`Set_Filter_Key`) is acted on (0x43ec36).
-Esc and the space bar skip a movie ([movies.md](movies.md)).
+Esc and the space bar skip a movie ([movies.md](movies.md)); otherwise
+Esc does nothing. The engine reads Esc only in its states 1 and 2
+(+0xc, 0x43ea53), where it ends the script as `End` does, without
+letting go of what's loaded (+8 cleared, 0x43eafa). The engine's set-up
+(0x438660) puts it in state 1 if its second argument is set, else 0, and
+the game passes 0 (0x427419); nothing puts it in state 2 that was found.
+So in play Esc is passed over, and the game is left by the menus' Quit
+or by closing its window.
 
 ### A panel's warp
 
@@ -155,10 +162,12 @@ refresh (0x42a460) puts the knob on the filter's mode.
 The filter's modes are none, once the view is still and always: in mode
 1 the filter is on when more than 0.025 seconds (0x476548) have gone by
 since the view last moved (renderer +0x88, 0x438a66). The renderer hands
-it to its drawer (vtable +0x4c). The OpenGL drawer's (0x443e00), the one
-the game makes, passes it over and its textures are always filtered
-linearly (0x443bf9), so the slider changes nothing seen; the software
-drawer's (0x4410b0) draws the picture twice as big with it on. No script
+it to its drawer (vtable +0x4c). The game makes the drawer of type 0
+(0x427419, 0x440a10), which draws with no OpenGL: a still is copied row
+by row whatever the filter, and with the filter on a panorama is drawn
+twice as wide and high (0x44b180) and halved, the 5-6-5 pixels of each
+2 x 2 summed by their parts and divided by 4 (0x44d6a0). The OpenGL
+drawer, type 1 (0x443290), passes the filter over (0x443e00). No script
 sets the filter (`Set_Filter_Mode`, `Set_Filter_Key`).
 
 Sliders for the music's and the sounds' volumes are made (0x47cdf4,
@@ -195,9 +204,11 @@ their warps, and draws them; `src/engines/phoenixvr/game/game.cpp` gives
 button does; `Button::track` is a button's frame of the mouse, and
 `Panels` the boxes that ask, drawn over the panel *(inferred)*;
 `Slider::trackMouse` is the filter's slider's frame of the mouse, its
-mode kept by `Game` and in its saves, and drawn as the OpenGL drawer
-draws whatever the mode. Not as the original:
+mode kept by `Game` and in its saves. Esc is kept as a key and does
+nothing else. Not as the original:
 
+- the panorama is drawn the same whatever the filter
+  ([panorama.md](panorama.md#in-reluva));
 - `Call` is cut short past 64 deep, where the original's would run out
   of stack.
 
@@ -231,6 +242,10 @@ draws whatever the mode. Not as the original:
   blur. The notebook and the boxes that ask aren't in the recordings.
 
 ## Open questions
+
+- What the engine's state 1 is: its Esc, the keys E, S, A, D and F and
+  the default pointer's M look like a developer's mode, and +0x2c, which
+  the set-up clears for it, goes to the drawer's set-up (vtable +0x8).
 
 - Where a box that asks is among the screen's sprites: made after the
   panels, it would be under their buttons by its number (0x44bf90);

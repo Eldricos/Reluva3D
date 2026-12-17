@@ -33,8 +33,9 @@ None yet.
 - **The inventory is partly there**
   ([inventory.md](systems/inventory.md#in-reluva)): putting one item to
   another does nothing, as the special items' callbacks aren't there.
-- **The menus are partly there** ([menus.md](systems/menus.md#in-reluva)):
-  Esc leaves the game.
+- **The panorama is drawn as OpenGL would** ([panorama.md](systems/panorama.md#in-reluva)):
+  each pixel filtered linearly, where the game's drawer draws in
+  software, halving a picture drawn twice as big when the filter is on.
 - **`Call` goes at most 64 deep**, where the original's would run out
   of stack; past it the call is reported and passed over.
 - **A movie's sound track isn't chosen**: `SH_Play_Movie`'s second

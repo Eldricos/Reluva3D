@@ -120,7 +120,11 @@ decoders).
 | 0x43f862 | `WM_MOUSEMOVE`: the move since the last; with the pointer hidden, `SetCursorPos` to the window's middle |
 | 0x43e1f0 | Keeps a mouse move (+0x9498, +0x949c), replacing the last; 0x43e210 reads it |
 | 0x43ecb0 | A step of the look: 0x43e340, then the keys, then the time the view last moved (+0x88) |
-| 0x43e9c0 | The keys, a flag each at +0x94cc + 4 × the virtual key: the arrows turn by 1° (0x47647c) in state 2 (+0xc); the pad's + and − zoom; M cycles the default mode ("Cursor mode changed [%d]") |
+| 0x43e9c0 | The keys, a flag each at +0x94cc + 4 × the virtual key: in state 0 (+0xc) only the filter's key (0x43ec36); in state 2 the arrows turn by 1° (0x47647c), then as state 1: Esc, the pad's + and − zoom, M cycles the default mode ("Cursor mode changed [%d]") |
+| 0x43ea53 | Esc in states 1 and 2: with +0x14 set, it's cleared (0x44a290); else the run flag +8 cleared, ending the script's run (0x43a9b5) |
+| 0x438660 | The engine's set-up (vtable +0): the window; its second argument set, state 1 and +0x2c cleared, else state 0; the drawer by the third, 0 for 0x440a10, 1 for 0x443290 |
+| 0x427419 | The game sets the engine up with 0 and 0: state 0, the drawer of type 0 |
+| 0x44d6a0 | Halves a 5-6-5 picture: each 2 x 2's red and blue and its green summed apart, divided by 4 |
 
 ## The pointers
 
@@ -263,8 +267,8 @@ decoders).
 | 0x403db0 | Draws a slider: `Slider` by its middle, `SliderBall` (`_down` held) at x − hw + 10 + (hw − 10) × 2 × step / (N − 1), y + 3 |
 | 0x42a380 | The filter's slider's callback: twice the value, rounded, to the renderer (vtable +0x3c) and 0x47cdfc |
 | 0x438a40 | The renderer's frame: in filter mode 1 (+0x30) the filter on after 0.025 s (0x476548) without the view moving (+0x88); handed to the drawer (vtable +0x4c) |
-| 0x440a10, 0x4410b0 | The software drawer (type 0): its draw twice as big with the filter on |
-| 0x443290 | Makes the OpenGL drawer (type 1, vtable 0x47656c), the one the game uses; its draw (0x443e00) passes the filter over |
+| 0x440a10, 0x4410b0 | The software drawer (type 0, vtable 0x476494), the one the game makes; no OpenGL. Its draw: a still copied row by row; a panorama's 24 quads (0x4413d0), with the filter on twice as big (0x44b180) and halved (0x44d6a0) |
+| 0x443290 | Makes the OpenGL drawer (type 1, vtable 0x47656c); its draw (0x443e00) passes the filter over |
 | 0x42a5f0, 0x42a710 | The letters (panel 8): no buttons; the pointers 0 and 1 |
 | 0x412650 | `Load_Letters`: the 36 letters of the table at 0x47b950 (a file, a sprite's name, a value), `Sprites\Letters\%s.tga` (0x47dd84) in the language's folder (0x40ab80) |
 | 0x42a780, 0x42b570 | The main menu (panel 0): its six buttons; new game 0x42b470 (`LoadBack.vr`), credits 0x42b400 |

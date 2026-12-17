@@ -212,8 +212,9 @@ public:
 
     /**
      * The filter's mode, as the options' slider sets it (0x47cdfc): 0 none,
-     * 1 once the view is still, 2 always; 1 at first. The game's OpenGL
-     * drawer passes it over (0x443e00), so it changes nothing drawn.
+     * 1 once the view is still, 2 always; 1 at first. With it on, the
+     * game's drawer draws a panorama twice as big and halves it (0x4410b0);
+     * Reluva's panorama is drawn the same whatever it is.
      */
     int filter() const { return _filter; }
 

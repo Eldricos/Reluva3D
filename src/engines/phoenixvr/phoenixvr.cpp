@@ -154,7 +154,11 @@ private:
         return Error::success();
     }
 
-    /** Plays the script started until it ends, or the window is closed or Esc pressed. */
+    /**
+     * Plays the script started until it ends or the window is closed. Esc
+     * is only kept, as the game's: it reads it only in the engine's states
+     * 1 and 2 (0x43ea53), and the game makes it in state 0 (0x427419).
+     */
     void play() {
         logReports();
         Surface screen;
@@ -172,8 +176,7 @@ private:
         while (!_quit && !_game.ended() && !_game.quitAsked()) {
             Event ev;
             while (_sys.pollEvent(ev)) {
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape)) {
+                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
                     _quit = true;
                 } else if (kDeveloperKeys && ev.type == EventType::kKeyDown && ev.key == key::kF1 + 11 &&
                            (ev.mods & keymod::kShift)) {

@@ -179,7 +179,7 @@ gauge's and the timers', run each step after the hot spots ([timers.md](timers.m
 any other is reported once and passed over. The
 engine plays the game with it as the original does, the logos, the
 main menu and the five levels in turn ([menus.md](menus.md#how-the-game-runs)),
-30 steps a second, until Esc or `Exit_Game`.
+30 steps a second, until `Exit_Game` or the window is closed.
 
 ## Sources and checks
 

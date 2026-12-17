@@ -210,6 +210,7 @@ do: the notebook and the gauge's end, which the recordings don't show.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English, Windows CD | Linux | Esc in the window: in the main menu and in level 1's hall it leaves nothing, the game going on; a movie still skipped by it ([menus.md](systems/menus.md#how-the-game-runs)) |
 | December 2026 | English, Windows CD | Linux | The options' filter slider in the window: its knob on the middle step at first, "Filtering" and the hand over the track, pressed near its left end to the first step, the knob there ([menus.md](systems/menus.md#the-options-panel-4)) |
 | December 2026 | English, Windows CD | Linux | The menus' buttons in the window: the main menu's options drawn over with its tip, as the recordings show the general menu's way back; the box asking whether to leave, its question in three lines, Cancel taking it away and OK closing the window ([menus.md](systems/menus.md#the-buttons)) |
 | December 2026 | English, Windows CD | Linux | Against a longplay recording of the original: level 1's hall, its frame, buttons, message box, font and wrapping on Reluva's to the pixel; the safe's close-up the same, the bag gone from it a frame after; the inventory's screen the same but for the message, which the original takes away when a panel is shown and Reluva now does; each level's first view facing and level where Reluva's does, but zoomed about 82.5° to Reluva's 85° ([panorama.md](systems/panorama.md#open-questions)) |
