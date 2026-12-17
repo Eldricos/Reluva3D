@@ -115,6 +115,29 @@ there's no Arial
 ([truetype.md](../../../../../common/truetype.md#for-windows-gdi)).
 Without either, the text is in Reluva's built-in font.
 
+### The mouse pointer
+
+The pointer is the game's own arrow, drawn by Windows over its screen:
+
+- **Its picture** is the program's cursor 104 (a cursor group of one, a
+  32 by 32 cursor of black and white): a white arrow edged in black,
+  its hotspot at its tip, (11, 7), as the resource has them *(confirmed)*.
+- **Set once,** as the window's class is registered (0x4a6222, at
+  0x554070): `LoadCursorA(instance, 104)`, then `SetCursor` with it.
+  The class has no cursor of its own, and the window procedure doesn't
+  answer `WM_SETCURSOR`, so Windows puts no other over it. With a flag
+  set (0x6906c4, by 0x53a730) it's `SetCursor(NULL)` instead, which
+  hides it; at that point the flag isn't set *(from the code)*.
+- **Always shown:** the program never calls `ShowCursor`, and takes the
+  mouse as Windows' messages, not through DirectInput, which would hide
+  it *(from the code)*. The recordings show it over the menus, the
+  garage, a drive (on the dashboard's radio, where the player left it)
+  and Esc's panel *(confirmed)*.
+
+In Reluva the window shows that picture in place of this computer's
+pointer, scaled as the frame is; Reluva's own file box and help viewer,
+which stand for Windows' dialogs, show this computer's.
+
 ### The open dialog
 
 The program calls `GetOpenFileNameA` (0x5137a0) with flags
@@ -158,8 +181,8 @@ plays and its settings are in [radio.md](radio.md).
   after 3 seconds if it hasn't ended. A file dialog waits for the
   engine's answer; the player going cancels it.
 - **`SparkalEngine`** (`src/engines/sparkal/sparkal.cpp`): the window 640
-  by 480, the frames shown as they come, the system's pointer shown
-  while the game shows its own (Windows', drawn over the frame), the
+  by 480, the frames shown as they come, the game's pointer shown in
+  place of the system's ([The mouse pointer](#the-mouse-pointer)), the
   mixer playing what DirectSound plays, and the launcher's Game
   controller setting (`joystick`). Closing the window closes the
   game's, which asks whether to quit and saves its settings if so, as

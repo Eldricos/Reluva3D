@@ -274,7 +274,20 @@ int cmdHost(int argc, char **argv) {
     std::atomic<uint64_t> frames{0};
     if (!shots.empty())
         std::filesystem::create_directories(shots);
+    // The game's pointer as it changes: its picture, and whether it's shown.
+    const Cursor *pointerSeen = nullptr;
+    std::optional<bool> pointerShown;
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
+        const Cursor *pointer = process.cursorPicture();
+        if (pointer != pointerSeen || game.pointerShown() != pointerShown) {
+            pointerSeen = pointer;
+            pointerShown = game.pointerShown();
+            if (pointer)
+                std::printf("[pointer] the game's, %dx%d, hotspot %d,%d, %s\n", pointer->w, pointer->h, pointer->hotX,
+                            pointer->hotY, *pointerShown ? "shown" : "hidden");
+            else
+                std::printf("[pointer] Windows', %s\n", *pointerShown ? "shown" : "hidden");
+        }
         const uint64_t n = ++frames;
         if (n == 1)
             std::printf("[frame] the first, %dx%d, after %llu instructions\n", f.width, f.height,

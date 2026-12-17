@@ -103,6 +103,12 @@ bool Player::pointerShown() {
     return _pointerShown;
 }
 
+Cursor Player::pointerPicture(uint64_t &changes) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    changes = _pointerChanges;
+    return _pointerPicture;
+}
+
 bool Player::finished(bool &ended, std::string &error) {
     std::lock_guard<std::mutex> lock(_mutex);
     ended = _ended;
@@ -300,7 +306,14 @@ void Player::drain() {
         if (!game)
             return;
         events.swap(_events);
-        _pointerShown = game->process().cursorShown();
+        _pointerShown = game->pointerShown();
+        // The process keeps each picture where it is, so one not seen
+        // before is a new one.
+        if (const Cursor *picture = game->process().cursorPicture(); picture != _pointerSeen) {
+            _pointerSeen = picture;
+            _pointerPicture = picture ? *picture : Cursor{};
+            ++_pointerChanges;
+        }
         close = _closesSent < _closesAsked;
         _closesSent = _closesAsked;
         frameX = _frameX;

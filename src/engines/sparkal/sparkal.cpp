@@ -12,6 +12,7 @@
 #include "engines/sparkal/detection.h"
 #include "engines/sparkal/file_chooser.h"
 #include "engines/sparkal/host/player.h"
+#include "graphics/cursor.h"
 #include "graphics/help_viewer.h"
 
 #include <chrono>
@@ -70,10 +71,14 @@ public:
         player.start();
         _sys.updateScreen(_screen); // black while it starts
         _sys.setWindowTitle("Reluva - " + _target.description);
-        // The game's pointer is Windows' own, drawn over its frames: the
-        // system's here, shown while the game shows it.
+        // The game's pointer, its own arrow (cursor 104), which Windows
+        // drew over its frames: here in place of the system's, shown while
+        // the game shows it. The system's over Reluva's file box and help,
+        // which stand for Windows' own.
         bool pointer = true;
         _sys.setMouseCursorVisible(true);
+        uint64_t pictureChanges = 0;
+        bool pictureShown = false; // the game's, not the system's
         std::vector<uint32_t> pixels;
         // The game's Open and Save dialogs, Reluva's over its last frame.
         std::optional<FileChooser> chooser;
@@ -124,6 +129,16 @@ public:
             if (const bool shown = player.pointerShown(); shown != pointer && !help.isOpen()) {
                 pointer = shown;
                 _sys.setMouseCursorVisible(pointer);
+            }
+            {
+                uint64_t changes = 0;
+                Cursor picture = player.pointerPicture(changes);
+                const bool own = !chooser && !help.isOpen() && !picture.empty();
+                if (own != pictureShown || (own && changes != pictureChanges)) {
+                    _sys.setMouseCursor(own ? &picture : nullptr);
+                    pictureShown = own;
+                }
+                pictureChanges = changes;
             }
             Event ev;
             while (_sys.pollEvent(ev)) {

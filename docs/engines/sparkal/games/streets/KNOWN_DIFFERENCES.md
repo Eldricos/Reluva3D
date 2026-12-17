@@ -31,9 +31,6 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-- **The system's mouse pointer:** the game's pointer is Windows' own;
-  Reluva shows its own system's instead, while the game shows one
-  ([systems/playing.md](systems/playing.md#in-reluva)).
 - **Its Arial is this computer's:** the game's own Haettenschweiler is
   drawn from its `Hatten.ttf`, but Arial is Windows', so Reluva uses
   this computer's Arial, or Liberation Sans, made to Arial's widths,

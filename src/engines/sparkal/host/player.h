@@ -7,6 +7,7 @@
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/win32.h"
+#include "graphics/cursor.h"
 
 #include <array>
 #include <chrono>
@@ -85,8 +86,14 @@ public:
     bool waitForFrame(std::chrono::milliseconds most);
     /** How many frames the game has shown so far. */
     uint64_t framesShown();
-    /** Whether the game shows the mouse pointer (ShowCursor's count). */
+    /** Whether the game shows the mouse pointer (ShowCursor's count, SetCursor's cursor). */
     bool pointerShown();
+    /**
+     * The game's own pointer, the cursor SetCursor last set; empty for
+     * Windows' own.
+     * @param changes Set to how many times it has changed, to see a new one.
+     */
+    Cursor pointerPicture(uint64_t &changes);
     /**
      * Whether the program has stopped.
      * @param ended Set to whether it stopped by itself, exiting.
@@ -141,6 +148,9 @@ private:
     int _frameX = 0;
     int _frameY = 0;
     bool _pointerShown = true;
+    Cursor _pointerPicture;
+    uint64_t _pointerChanges = 0;
+    const Cursor *_pointerSeen = nullptr;              // the game thread's: the process's, last copied
     std::chrono::steady_clock::time_point _nextFlip{}; // the game thread's
     bool _closing = false;                             // the player is going
     unsigned _closesAsked = 0;                         // times the game's window is to be closed

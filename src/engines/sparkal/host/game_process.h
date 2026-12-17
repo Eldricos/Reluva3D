@@ -62,6 +62,11 @@ public:
     /** The Glide stand-in, or null when there's no board. */
     glide::Glide2Dll *glide() { return _glide.get(); }
     ///@}
+    /**
+     * Whether Windows shows the game's pointer: the game hasn't hidden it,
+     * and doesn't hold the mouse through DirectInput, which hides it.
+     */
+    bool pointerShown() const { return _process->cursorShown() && !_directInput->mouseHeld(); }
 
 private:
     void mirrorOn(x86::Cpu &c); // on the game's threads, once its view is made
