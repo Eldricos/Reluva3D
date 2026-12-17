@@ -326,14 +326,22 @@ all (0x4142e0).
   is gone between 85 and 95 s after the program's save at 449.2 is
   loaded, and its battleship with the second wave's cruiser, let go at the
   wormhole's far mouth, make one squad paired with all 132 goals, which
-  goes for the Borg fleet *(confirmed)*. Reluva does this for attacks,
-  done with no enemy ship left in their cell. An explore goal done by
-  the next plan, by the code the same, leaves its ships in their squads
-  in The Alpha and the Omega *(confirmed)*. So in
-  The Alpha and the Omega, Part I, the program's Cube3, ASS and ASS3,
-  last sent exploring, are paired with explore goals only at 397 and
-  424 seconds, and never bid for the attack on the player
-  *(confirmed)*. A ship lost or taken leaves its squad.
+  goes for the Borg fleet *(confirmed)*. An explore goal is tested by
+  the steps the plan has just made again from the cells seen, which its
+  ships mark as they go, so one whose cell a ship has stood in since the
+  last plan is done there, while its ships are still sent. In Call to
+  Power the battleship from the yard at (5208, 360), going for the
+  explore goal (5400, 3000), was given (5000, 1800) as it passed 308
+  from it at about 437 seconds, coasted into its cell, and at the next
+  plan was a squad of its own paired with all 62 goals; with two idle
+  destroyers it made the three ships the attack on the mining station's
+  cell, (5800, 6200), needs, and they set out at about 440
+  *(confirmed)*. Reluva does this for attacks, done with no enemy ship
+  left in their cell, and for explore goals. In The Alpha and the
+  Omega, Part I, the program's Cube3, ASS and ASS3, last sent
+  exploring, are paired with explore goals only at 397 and 424 seconds,
+  and never bid for the attack on the player *(confirmed)*. A ship lost
+  or taken leaves its squad.
 - **Pairings** *(confirmed)*: a squad bids only for the goals it was
   paired with, and a pairing is made only when its goal has none (a
   new goal, or one back under the caps or no longer done: every squad,

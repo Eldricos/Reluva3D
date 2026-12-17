@@ -35,17 +35,18 @@ The program's, *(from the code)* with no save there to check it on:
   can be passed over (0x4b15f0 and the like).
 - **In order** (0x543be0): the settings, a map's with, in a save,
   `missionSave` 0, `campaignNumber`, `missionNumber` and `runType` after
-  the map's name, and `start_time`, the game's clock, before its tech
-  tree; the objects' count and the objects; `[Teams]`, nine players'
-  records (dilithium, officers, crew, colours, then relations and the
-  allies' attack counts) and who sees whose; `[AiMission]`, the AI
-  processes' records; the areas of interest; the paths; the shots in
-  flight, explosions and effects; `[Global AI]`, the nine computer
-  players; the shroud (one word a cell, a bit a player); the special
-  flags' next id; `[CCA_Scripts]`, the scripts' variables; `[Ghosts]`;
-  and `[ScriptUtils]`: the difficulty, the scripts' camera
-  (`cameraReady`, `cameraCallCount`), the Ctrl-number groups and the
-  objectives' file. Where the player's view was isn't kept.
+  the map's name, and `start_time`, the game's clock (the float at
+  0x6629c4, 0x4fb810), before its tech tree; the objects' count and the
+  objects; `[Teams]`, nine players' records (dilithium, officers, crew,
+  colours, then relations and the allies' attack counts) and who sees
+  whose; `[AiMission]`, the AI processes' records; the areas of
+  interest; the paths; the shots in flight, explosions and effects;
+  `[Global AI]`, the nine computer players; the shroud (one word a cell,
+  a bit a player); the special flags' next id; `[CCA_Scripts]`, the
+  scripts' variables; `[Ghosts]`; and `[ScriptUtils]`: the difficulty,
+  the scripts' camera (`cameraReady`, `cameraCallCount`), the
+  Ctrl-number groups and the objectives' file. Where the player's view
+  was isn't kept.
 - **An object:** the seven fields a map's starts with (its definition,
   handle, place, side, name, address, matrix), then its class's own
   save: the most derived class's fields first and its base's after, down

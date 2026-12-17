@@ -1101,15 +1101,20 @@ void MissionView::plan(Computer &c) {
         Strategy::capped(Strategy::goalsOf(cells, across, down, c.personality, escorted), c.personality);
     std::erase_if(_launching, [this](const auto &l) { return _dead[l.first] || !leaving(l.first); });
     std::erase_if(_launchOut, [this](const auto &l) { return !_launching.count(l.first); });
-    // An attack of the last plan with no enemy ship left in its cell on the
-    // map just made (0x40eba0) gives the ships its last walk sent a squad
-    // of their own, which pairs with every goal (0x414090, 0x414ac0): so
-    // Assimilation's second Romulan wave, let go by the far mouth, goes on
-    // to the Borg fleet.
+    // A goal of the last plan done on the map just made gives the ships its
+    // last walk sent a squad of their own, which pairs with every goal
+    // (0x414090, 0x414ac0): an attack with no enemy ship left in its cell
+    // (0x40eba0), so Assimilation's second Romulan wave, let go by the far
+    // mouth, goes on to the Borg fleet; an explore goal whose cell isn't a
+    // step from those seen now (0x40f590), so Call to Power's battleship,
+    // sent at (5000, 1800) as it passed, raids the mining station.
     for (size_t g = 0; g < c.scheduler.goals.size(); ++g) {
         const Strategy::Goal &goal = c.scheduler.goals[g];
         const size_t cell = size_t(goal.z * across + goal.x);
-        if (goal.kind == Strategy::Kind::kAttack && cell < cells.size() && cells[cell].enemyShips <= 0)
+        if (cell >= cells.size())
+            continue;
+        if ((goal.kind == Strategy::Kind::kAttack && cells[cell].enemyShips <= 0) ||
+            (goal.kind == Strategy::Kind::kExplore && _seenSteps[cell] != 1))
             Strategy::finished(c.scheduler, g);
     }
     Strategy::plan(c.scheduler, goals, shipsOf(c), c.personality);
