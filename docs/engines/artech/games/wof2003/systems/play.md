@@ -59,6 +59,10 @@ NO at (547, 310): YES gave Tom the turn back, and the tag was gone.
 JACKPOT, in the Jackpot round, pays nothing for the letter (Tom's N),
 and the puzzle solved on the same turn pays the jackpot shown over the
 board, $5,550, money flying to the score, with the round's money.
+$10,000, in round 2, pays nothing for the letter either (Tom's three Ts
+left him at $0); the wedge itself flies to the score as a tag, and the
+puzzle solved on that turn paid $10,500, the round's least, $500, and
+the $10,000.
 
 The first round starts with the person; after that the turn order moves
 on. A round's money is kept only by the one who solves it, and no less
@@ -136,10 +140,11 @@ in tens of dollars ($500 is 50); the others are marked by a kind in the
 top bits: 0x0800 Lose a Turn, 0x1800 Bankrupt, 0x2000 the Prize (seen:
 PRIZE shown when landed on, and it turns back into its dollar value
 once won), 0x4000 the Jackpot (seen: JACKPOT where Tom landed),
-0x6000 $10,000 *(inferred)*; and 0x8000, added over a dollar value,
-landed on in round 1, FREE SPIN. Landed on in Reluva's match: dollar
-values and the top value, Lose a Turn, Bankrupt (a computer player's),
-the Prize, Free Spin and the Jackpot (Tom's); not yet $10,000.
+0x6000 $10,000 (seen: $10,000 where Tom landed); and 0x8000, added over
+a dollar value, landed on in round 1, FREE SPIN. Landed on in Reluva's
+matches: dollar values and the top value, Lose a Turn, Bankrupt (a
+computer player's), the Prize, Free Spin, the Jackpot and $10,000
+(Tom's).
 
 Each round's wheel is made from one base wheel by a level from 1 to 4
 (0x425090, the round number at most 4, from 0x4a53ac): the top value

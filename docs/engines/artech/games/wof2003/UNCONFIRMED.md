@@ -41,9 +41,6 @@ What Reluva does that hasn't been checked against the running original.
   name is null in the code, and Reluva's interpreter stopped reading it;
   the original isn't run to that point
   ([play.md](systems/play.md#after-the-last-round)).
-- **0x6000 is the $10,000 wedge:** read from where round 2's wheel puts
-  it, between two thirds of Bankrupt; not landed on yet
-  ([play.md](systems/play.md#the-wheel)).
 
 ## Guessed
 
@@ -51,6 +48,9 @@ None yet.
 
 ## Settled
 
+- **0x6000 is the $10,000 wedge:** read from where round 2's wheel puts
+  it, between two thirds of Bankrupt; Tom's spin aimed at it landed on
+  $10,000 ([play.md](systems/play.md#the-wheel)).
 - **How the puzzles are drawn:** `rand()` modulo the file's count as each
   round starts, passing over those used and 13 never used (`0x41cd30`,
   from the code); each of a match's six draws worked out from the seed

@@ -22,6 +22,9 @@
 #             second (run -fixed-clock)
 #   match     a 5-round Normal Game played through by clicks and keys at
 #             set times, a frame kept each 10 seconds (run -fixed-clock)
+#   ten-thousand
+#             the same game's first two rounds played another way, onto
+#             the $10,000 wedge, a frame kept each 10 seconds
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept: tests/engines/artech/data/gamedata/<release>/
@@ -133,6 +136,19 @@ elseif(STEP STREQUAL "match")
                 -key 806.5 p -click 816 557 382 -type 817.5 rykeeanenmind -key 822.4 enter
                 -click 1103.5 400 337 -key 1118 m -click 1124.5 557 382 -type 1125.75 thfifthtfrpri -key 1130.9 enter
                 -key 1231 g -key 1232.5 b -key 1234 m -key 1235.5 a -type 1240 jukyd -key 1243.5 enter)
+elseif(STEP STREQUAL "ten-thousand")
+    # The match's set-up; then Tom solves round 1 (43) at once, which
+    # brings round 2 on so early that the spin after his turn's first
+    # pick is the 38th call to rand(), onto the $10,000 wedge at 39,
+    # only on round 2's wheel. T, and the missing letters typed: Enter
+    # once they've flown in. The score screen, $11,000, by 340 s; the
+    # match is already long, so this one stops there.
+    record_game(ten-thousand -seconds 345 -every 10
+                -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 38 250 275 -click 41 400 430
+                -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
+                -click 135 557 382 -type 137.5 bananasplitpeasoup -key 143.6 enter
+                -click 271.6 400 337 -key 286.1 t
+                -click 302.5 557 382 -type 304.5 auhorroberlouissevenson -key 314 enter)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

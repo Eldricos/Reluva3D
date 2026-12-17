@@ -39,6 +39,7 @@ frames a run keeps, against a record
 | `movies` | `movies`: the 225 movies decoded |
 | `start` | `run -fixed-clock 80000` for 40 seconds: the copyright screen, the intro movies and the main menu, a frame a second |
 | `match` | `run -fixed-clock 80000` for 1,315 seconds, a frame each 10: a 5-round Normal Game against two computer players. Round 1: Tom spins $500 (N), buys an A, $500 (S), then Free Spin (L); his clock runs out, YES takes the free spin, and he solves. Round 2: three spins and letters, an O bought, solved, aimed at a Fill in the number puzzle for round 3. Round 3, the Jackpot round: the Jackpot wedge (N), solved, the jackpot paid; the Bonus Question, answered right. Round 4: the top value, $5,000 (T), an O bought, the Prize (P), solved, the prize paid. Round 5: a computer player on Bankrupt; Tom spins $400 (M) and solves. The Bonus Round won (JUNKYARD), back at the main menu; and the records it keeps in `wheel.ini` ([play.md](systems/play.md)) |
+| `ten-thousand` | `run -fixed-clock 80000` for 345 seconds, a frame each 10: the same game's set-up; Tom solves round 1 at once, which brings round 2 on early enough that his first spin lands on $10,000 (T), and he solves it; the score screen with his $11,000 |
 
 The runs are on the fixed clock
 ([hosting.md](systems/hosting.md#in-reluva)), so each repeats exactly;
@@ -52,9 +53,9 @@ before you keep them.
 
 Without the game's files, the game itself: the engine test starts it on
 an install whose program can't run, and records that it says why. With
-them, the match goes one way through the game: Tom spins nine times,
-landing on dollar values and the top value, Free Spin, the Jackpot and
-the Prize, but not on $10,000, and Bankrupt only by a computer player;
+them, two matches go one way each through the game: Tom spins ten
+times, landing on dollar values and the top value, Free Spin, the
+Jackpot, the Prize and $10,000, and Bankrupt only by a computer player;
 a wrong Bonus Question answer, a lost Bonus Round, Solo play,
 tournaments and the other menus aren't run; and its frames are compared
 with the original only by hand (below). The shared
@@ -128,10 +129,10 @@ compared on so far:
   match: Tom spinning, calling consonants (typed), buying vowels, Free
   Spin (its tag, and YES taking it when his clock ran out), the
   Jackpot (paid with the puzzle), the top value, the Prize (its tag,
-  the round's prize paid with the puzzle); computer players on Lose a
-  Turn and Bankrupt; a Jackpot round. Not yet landed on in Reluva: the
-  $10,000 wedge; Tom on Bankrupt was seen in an earlier match, not this
-  one.
+  the round's prize paid with the puzzle), and in the second match
+  $10,000 (its tag, paid with the puzzle); computer players on Lose a
+  Turn and Bankrupt; a Jackpot round. Tom on Bankrupt was seen in an
+  earlier match, not these.
 - [ ] A Bonus Question after a puzzle of its categories. In the Hawaii
   recording, and in Reluva's match: the panel of three answers, the
   pointer lighting one, a click giving it, as in the recording; the
@@ -157,3 +158,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | The match extended and its record made again, then passed: Tom spins ($500, then Lose a Turn), calls N, buys an A, and solves five puzzles; round 5's puzzle, aimed at from the puzzle draw worked out in the code, brings a Bonus Question, answered A, as the Hawaii recording's player answered theirs, with a click; the Bonus Round (TOKYO) won, $85,750 in `wheel.ini`. Each puzzle drawn checked against a count of the calls to `rand()`. Its frames looked at |
 | December 2026 | English CD, imported | Linux | The match given more of the wheel and its record made again, then passed: in round 5 Tom lands on Bankrupt ($1,100 lost), then on the Prize, and solving it pays the round's prize (skiing, $4,150); each landing aimed at from the wheel's table and the calls to `rand()` before the spin, and each where the count said. The Bonus Question kept (round 5, answered A); the Bonus Round now WINNERS, $26,600 in `wheel.ini`. Its frames looked at |
 | December 2026 | English CD, imported | Linux | The match made again for Free Spin, then passed: rounds 1 to 4 replanned from the wheel's table and the calls to `rand()`, so that Tom lands on Free Spin and takes it, on the Jackpot and is paid it, on the top value and on the Prize; round 3's puzzle aimed at for the Bonus Question (FANTASIA ####, B). A computer player lands on Bankrupt. The Bonus Round's prize draw found to stop the program on its 11th prize; round 5 aimed away from it. $42,700 in `wheel.ini`. Its frames looked at |
+| December 2026 | English CD, imported | Linux | A second match added, `ten-thousand`, and recorded, then passed: round 1 solved at once, so that Tom's first spin of round 2 is the call to `rand()` that lands on the $10,000 wedge; T, solved, $10,500 for the round. Its frames looked at |
