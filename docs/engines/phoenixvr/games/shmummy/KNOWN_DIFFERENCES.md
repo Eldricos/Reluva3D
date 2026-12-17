@@ -22,9 +22,6 @@ None yet.
   read from there; a cell's last row is clear past its piece, and the
   cheat's random numbers are Reluva's own, made as the game's library
   makes them ([puzzles.md](systems/puzzles.md#in-reluva)).
-- **The bag's and the parcel's messages stay 5 seconds** when no message
-  is shown, where the original's set no time of their own; a renamed
-  item's picture is drawn at once ([items.md](systems/items.md#in-reluva)).
 - **The gauge goes on with no panel shown at all**, which the original's
   would take as a menu; in a level the frame is always shown
   ([timers.md](systems/timers.md#in-reluva)).

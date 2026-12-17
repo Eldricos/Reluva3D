@@ -212,7 +212,7 @@ void Game::showRow(int row) {
     // As Display_Message's text, but no voice, no note and no time of its own (0x40c7e0).
     if (row < 0 || size_t(row) >= _messageList.size() || _messageList[size_t(row)].text.empty())
         return;
-    _messages.replace(_messageList[size_t(row)].text, 5);
+    _messages.replace(_messageList[size_t(row)].text);
 }
 
 } // namespace reluva::phoenixvr

@@ -45,7 +45,9 @@ When a callback makes a thing anew, the item clicked is renamed, its
 picture by its new name, and its old name is added again, used up and
 not shown (0x41ee40 with 4): the scripts see the old one's variable 3,
 and an `Add_Item` of it does nothing. The new name's variable isn't set.
-The item in the hand is used once (0x421150) and the hand emptied.
+The item in the hand is used once (0x421150) and the hand emptied. The
+click runs the callback (the item's vtable +4, 0x423260) and then draws
+the item clicked again (0x421a56), so by its new name at once.
 
 ### The torches
 
@@ -117,7 +119,12 @@ clicked (0x420040) is read: `TEXT_TREASURE_BAG` 1, `L_POS` set to
 
 The bag's and the parcel's messages are shown as `Display_Message`'s
 are, but with no voice, no note in the notebook and no time of their own
-(0x40c7e0).
+(0x40c7e0). Each frame takes the message shown away once the time the
+last `Display_Message` set is past, and sets that time to 0 (0x40b2f6,
+0x40b33c): so an item's message goes when what's left of that time runs
+out, and with none left stays until another takes its place, or the
+inventory's or the letters' panel is taken away
+([messages.md](messages.md#the-frame-and-the-text)).
 
 ### The axe and the lamps
 
@@ -135,13 +142,7 @@ game.exe saves, so the files are the same; read, an address known is
 put back, as the game puts its own back by the name. `src/engines/phoenixvr/game/items.cpp`
 has the callbacks and the torches' gauge callback, and
 `src/engines/phoenixvr/game/game.cpp` runs them on a click in the
-inventory. Not as the original:
-
-- the bag's and the parcel's messages, with no message shown, stay 5
-  seconds *(guessed)*: the original's set no time;
-- the item renamed is drawn by its new name at once *(inferred)*: the
-  original's code doesn't draw it again, which may leave the old picture
-  until the inventory is drawn again.
+inventory, as above.
 
 ## Sources and checks
 
@@ -157,5 +158,5 @@ inventory. Not as the original:
 
 ## Open questions
 
-- Whether the original draws a renamed item's new picture at once.
-- How long the bag's and the parcel's messages stay in the original.
+
+None.

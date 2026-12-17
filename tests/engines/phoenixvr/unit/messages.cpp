@@ -109,11 +109,19 @@ void testShown() {
     m.step(1);
     m.hide();
     CHECK(!m.shown() && m.text().empty());
-    m.replace("$", 9);
+    m.replace("$");
     m.step(0.9f);
     CHECK(m.shown() && m.text() == "$");
     m.step(0.2f);
     CHECK(!m.shown());
+    // With no time going, one stays until another takes its place.
+    m.replace("$");
+    m.step(100);
+    CHECK(m.shown() && m.text() == "$");
+    m.show("!", 0);
+    m.replace("$");
+    m.step(100);
+    CHECK(m.shown() && m.text() == "$");
     // In the bottom right of a window twice the size.
     m.show("$", 5);
     Surface out;

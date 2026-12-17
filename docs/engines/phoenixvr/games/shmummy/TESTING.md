@@ -210,6 +210,7 @@ do: the notebook and the gauge's end, which the recordings don't show.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English, Windows CD | Linux | The items' messages (`phoenixvr.unit.messages`): one put up while a message's time goes on goes with it; with none going, it stays |
 | December 2026 | English, Windows CD | Linux | Saves' volumes and paths (`phoenixvr.unit.game`): a save given a music volume of 0.5 and a sound volume of 0.25, loaded from the main menu; `MUSIC` 50, and the next save has the same volumes, its music `Level1\tune.wav` at 0.5 |
 | December 2026 | English, Windows CD | Linux | The clicks as the game takes them: a hot spot on the press, the inventory's cells and the saved games' slots when let go, all five levels played through by the game-files test ([inventory.md](systems/inventory.md#the-inventorys-screen), [saves.md](systems/saves.md)) |
 | December 2026 | English, Windows CD | Linux | The pointer in the window over level 1's hall, blended as the software drawer blends pictures (0x442c80): its edges as before, no fringe ([pointers.md](systems/pointers.md#where-its-drawn)) |

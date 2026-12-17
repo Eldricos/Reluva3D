@@ -151,12 +151,9 @@ void Messages::show(std::string_view text, float seconds, uint32_t colour) {
     _since = 0;
 }
 
-void Messages::replace(std::string_view text, float seconds, uint32_t colour) {
-    // The time is the message's, not its picture's: one hidden by a panel still counts.
-    if (!_shown && _seconds <= 0) {
-        show(text, seconds, colour);
-        return;
-    }
+void Messages::replace(std::string_view text, uint32_t colour) {
+    // The time is the message's, not its picture's: one hidden by a panel still counts. One past is 0
+    // (0x40b33c), so stays.
     const float was = _seconds;
     const float since = _since;
     show(text, was, colour);
