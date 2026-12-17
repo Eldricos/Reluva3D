@@ -131,7 +131,9 @@ for speed is in [systems/playing.md](systems/playing.md#in-reluva).
   (`Textures/Walls.utx`, `Maps/M01.dsm`, `int/M01.int`,
   `mp3/song.mp3`), and its new packages are found where the search path
   looks. A mod may have a script, once agreed to. A profile keeps its
-  own saves and settings, its first start taking the game's.
+  own saves and settings, its first start taking the game's. A copy of
+  the game changed outside Reluva is imported with what it changed
+  kept as a mod, against the release's files.
 
 ## This folder
 

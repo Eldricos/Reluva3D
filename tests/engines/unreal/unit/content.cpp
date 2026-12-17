@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::unreal;
@@ -390,6 +391,33 @@ void testSaveNames(const stdfs::path &) {
     CHECK(savedGameBase(std::string(70, 'x')) == std::string(64, 'x'));
 }
 
+// The release's files, for a captured copy: each name once, lowercase,
+// signed, detection's signatures among them.
+void testOfficialFiles(const stdfs::path &) {
+    const MetaEngine *meta = findEngine("unreal");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    const auto files = meta->officialFiles("ds9fallen");
+    CHECK(files.size() == 390);
+    std::set<std::string> names;
+    for (const FileSignature &file : files) {
+        CHECK(file.md5.size() == 32 && file.size > 0 && file.name == fs::toLower(file.name));
+        names.insert(file.name);
+    }
+    CHECK(names.size() == files.size());
+    const auto has = [&](const FileSignature &want) {
+        return std::any_of(files.begin(), files.end(), [&](const FileSignature &f) {
+            return f.name == want.name && f.md5 == want.md5 && f.size == want.size;
+        });
+    };
+    CHECK(has({"system/ds9.exe", "0bbf37d2d1b0d023fafb3f727f975507", 604291}));
+    CHECK(has({"system/engine.u", "4127f15b637f34af3a23efc7758b9d47", 4356401}));
+    for (const char *name : {"system/default.ini", "int/gen_dialogue.txt", "movies/intro.avi"})
+        CHECK(std::any_of(files.begin(), files.end(), [&](const FileSignature &f) { return f.name == name; }));
+    CHECK(meta->officialFiles("ue1").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("unreal.unit.content", {
@@ -404,4 +432,5 @@ static const reluva::test::Suite kSuite("unreal.unit.content", {
                                                                    {"scripts", testScripts},
                                                                    {"config names", testConfigNames},
                                                                    {"save names", testSaveNames},
+                                                                   {"official files", testOfficialFiles},
                                                                });

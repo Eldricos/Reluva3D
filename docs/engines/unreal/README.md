@@ -59,6 +59,7 @@ In `src/engines/unreal/`:
 | `unreal.cpp` | The `MetaEngine` (name, detection, making an `Engine`) and the `Engine` |
 | `content.*` | Mod profiles: the start under one, the layout, scripts' limits |
 | `games.cpp` | The detection table and what each game changes |
+| `release_files.cpp` | Each release's files, for a copy changed outside Reluva (captured mods) |
 | `formats/` | The game's files with a mod profile's over them (`game_files.*`); the file formats: packages and their search path, properties, textures, sounds, BSP models, meshes, fonts, actors and class defaults, the dialogue tables, saved games (read and written) |
 | `vm/` | The UnrealScript VM: the compiled script read and written out as text, the interpreter, and the natives (Core's, the level's, physics, climbing, paths, dialogue, canvas, console, sound, effects, splines, animation, attachment, travel, saves, documents) |
 | `game/` | A level being played (`LevelPlay`), its zones, and collision against its BSP |
@@ -66,7 +67,7 @@ In `src/engines/unreal/`:
 | `audio/` | A level's sound, through the shared mixer |
 | `ui/` | The movie player (`MoviePlayer`, `ui/movie.h`) |
 | `pages/` | The data viewer's pages |
-| `tools/` | `reluva-tool unreal` commands (`reluva-tool help unreal` lists them), and the software renderer `unreal play` draws with |
+| `tools/` | `reluva-tool unreal` commands (`reluva-tool help unreal` lists them; `content.cpp` holds the content and capture checks), and the software renderer `unreal play` draws with |
 
 ## Tests
 

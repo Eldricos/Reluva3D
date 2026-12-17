@@ -28,6 +28,7 @@ reluva_add_engine(unreal
         game/level_play.cpp
         game/zones.cpp
         games.cpp
+        release_files.cpp
         render/level_view.cpp
         render/lighting.cpp
         render/mesh_render.cpp
@@ -69,6 +70,7 @@ reluva_add_engine_viewers(unreal
 reluva_add_engine_tools(unreal
     SOURCES
         tools/commands.cpp
+        tools/content.cpp
         tools/soft_renderer.cpp)
 
 # Its tests (tests/engines/unreal/), in reluva-tests: the unit tests by
@@ -96,4 +98,4 @@ reluva_add_gamedata_test(unreal
     GAME ds9fallen
     ENV RELUVA_DS9FALLEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release packages points scripts levels play)
+    STEPS release packages points scripts levels play content)

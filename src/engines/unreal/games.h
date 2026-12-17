@@ -30,4 +30,10 @@ const GameInfo *findGame(std::string_view gameId);
  */
 std::vector<DetectedGame> detect(const char *engineId, const std::filesystem::path &dir);
 
+/**
+ * A release's files (MetaEngine::officialFiles), named from the game's
+ * top as its install has them; none for a game without a list.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
+
 } // namespace reluva::unreal

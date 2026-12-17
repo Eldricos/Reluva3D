@@ -2401,7 +2401,7 @@ where it is owned.
 | P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | done |
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter; in parts below | done |
 | P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter; in parts below | done |
-| P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter; in parts below | in progress |
+| P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter; in parts below | done |
 | P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game | to do |
 | P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | to do |
 
@@ -3102,7 +3102,7 @@ So P7.7's parts:
 | Part | What | State |
 |---|---|---|
 | P7.7a | Mods over its files, choices, the layout, the settings a profile starts with, scripts; what a mod's package names can't make the engine write | done |
-| P7.7b | The release's files for captured mods, and a content check held with the real game | to do: needs the game |
+| P7.7b | The release's files for captured mods, and a content check held with the real game | done |
 
 P7.7a, in `src/engines/unreal/`:
 
@@ -3143,6 +3143,45 @@ P7.7a, in `src/engines/unreal/`:
   was shown to fail with the code it guards broken. Not tested apart
   from a run: the `int` folder a running level reads, the dialogue
   tables' header rows, the movies and the start map from `Default.ini`.
+
+P7.7b, with the real game (the English Windows release, installed from
+its CD, never run, so with no `DS9.ini` of a player's):
+
+- **Release files** (`officialFiles`, `release_files.cpp`): every file
+  of the install, 390, named from its top in lower case. It has no
+  file of the machine's or the player's to leave out; the CD's `Maps`,
+  `Sounds` and `Textures` were checked byte for byte against the
+  install's first. Test: `unreal.unit.content` (*official files*: the
+  count, names once in lower case and signed, the program's and
+  `Engine.u`'s signatures, the files the engine starts from among
+  them, none for an unidentified game). With the real game
+  (`capture-check`): a copy with `system/Default.ini` changed, a map
+  added and `system/DS9.exe` changed, against a release with
+  `help/ds9h.url` taken away: the changed and the added kept as a mod,
+  the program left out, the file taken away named as official and
+  still missing, both folders unchanged; 0 problems.
+- **The content check** (`content-check`,
+  `src/engines/unreal/tools/content.cpp`, over
+  `devtools/set_content_check.*`; the game-files test's `content`
+  step): the files the game finds as it starts (`GameFiles` as the
+  check's search set), 390; the test mod's `system/default.ini`, read
+  at the start, and its other files found, a rival's taken back by the
+  profile's choices, the unused mod's not there, the script's file
+  written and found; the game run for 15 seconds, Esc pressed once to
+  skip the opening movie (a second quits from the level), the same
+  screens with no profile, an empty one and the test mod; nothing
+  written but the script's cache in the profile; safe mode; the
+  content system, mods, package and install unchanged: 0 problems,
+  the same record twice. The engine's level loop never waits, so the
+  check's clock moves 33 ms with each screen it shows (`frameMillis`;
+  0 for the others, whose waits move it).
+- The `levels` record changed with P7.7a: four maps' `.int` files are
+  spelled `L1A`, `L1B` where the maps are `L1a`, `L1b`, which the
+  engine looked for only in the maps' spelling before; read as
+  Windows reads them, any case, their actors get 44 strings more.
+- Not done: the game played on with a mod's file changing what is
+  shown; `Default.ini`'s line more changes nothing the first screens
+  show.
 
 ### Later phases
 

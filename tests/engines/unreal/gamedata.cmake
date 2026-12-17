@@ -24,6 +24,11 @@
 #            draws the rifle, saves, loads the save back and carries on;
 #            and the settings a console command sets, written and read on
 #            the next level (play)
+#   content  mod profiles over the game: the files it reads with none,
+#            an empty profile and a test mod (System/Default.ini with a
+#            line more, a script's file), a rival's files left out, safe
+#            mode, runs of the game; the install and the mods unchanged
+#            (content-check)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/unreal/data/gamedata/<release>/<step>.txt. The step passes
@@ -86,6 +91,8 @@ elseif(STEP STREQUAL "play")
     record_run(settings "prop DS9" unreal play "${game_dir}" M04_KiraL1 config "${dir}"
         play wait 1 console "set Engine.PlayerPawn MouseSensitivity 5" travel M01_SiskoL1A wait 1
         prop DS9_SiskoEVA0 MouseSensitivity)
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" unreal content-check "${game_dir}" "${OUTPUT}/content-scratch")
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

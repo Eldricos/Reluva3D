@@ -20,7 +20,7 @@ files). `reluva-tests unreal` runs them, and `ctest` with the rest.
 | `unreal.unit.levels` | The BSP model, actors, zone visibility, collision |
 | `unreal.unit.meshes` | Meshes, the imported-model block, animation sets and poses, class defaults and mesh actors |
 | `unreal.unit.script` | Compiled script read and written as text, the VM, and settings written to the `.ini` files |
-| `unreal.unit.content` | Mod profiles: a mod's folders over the game's packages, settings, text and music, choices, the layout, the start and its settings, scripts, config and save names a package can't lead out of their folders |
+| `unreal.unit.content` | Mod profiles: a mod's folders over the game's packages, settings, text and music, choices, the layout, the start and its settings, scripts, config and save names a package can't lead out of their folders; the release's files for captured mods |
 
 ### The basic engine test
 
@@ -48,6 +48,7 @@ either the steps are skipped.
 | `scripts` | Every class's compiled UnrealScript written as text (`unreal script -all`), with a checksum of all of it |
 | `levels` | Every map's scripts run for 20 seconds, the player logged in (`unreal run -all`) |
 | `play` | M04_KiraL1 played: the rifle drawn, the game saved and loaded back; a console `set` written and read again on M01_SiskoL1A (`unreal play`) |
+| `content` | Mod profiles over the game: the files it finds with none, an empty profile and a test mod (`System/Default.ini` with a line more, a script's file), a rival's left out by choices, the game run with each, safe mode; the install and mods unchanged (`unreal content-check`) |
 
 Each command's output, with the game's folder and the timings taken out,
 is checksummed, with a summary line, into a record in
