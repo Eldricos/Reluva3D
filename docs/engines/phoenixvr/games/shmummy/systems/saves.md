@@ -95,7 +95,8 @@ game's attempts to load them fail, and nothing is drawn there.
 
 A click on a slot in the saving menu saves there at once if the slot is
 empty. If it has a game, the menu first asks "Do you want to save the
-game?" (the `winmsgs.txt` box, 0x40c750). The save (0x432a80):
+game?" (the `winmsgs.txt` box, 0x40c750, [menus.md](menus.md#the-general-menu-panel-3)),
+the slot kept for its OK (0x432e60). The save (0x432a80):
 
 1. names the game `User<k>`, *k* its place among the games listed, and
    `Slot<n>`, with the local time;
@@ -117,8 +118,8 @@ The menu stays open.
 
 ### Loading
 
-A click on a slot with a game in the loading menu asks "Load game?".
-Then (0x433290, 0x4103d0):
+A click on a slot with a game in the loading menu asks "Load game?";
+on an empty one it does nothing (0x433630). With OK (0x433290, 0x4103d0):
 
 1. the file is read: the items, the notebook, the puzzles and the
    torches at once,
@@ -145,7 +146,6 @@ two menus' buttons and slots. The files go in the folder Reluva keeps for
 the game (its `savePath`). Files from the original game can be copied
 there, and Reluva's can be copied to it. Not as the original:
 
-- neither menu asks first, before writing over a game or loading one;
 - the volumes and the filter are written as the game starts with them
   (1, 1 and 1), as Reluva has no sliders for them;
 - the second kind's items, which this game never makes, are read as
@@ -168,8 +168,9 @@ there, and Reluva's can be copied to it. Not as the original:
   the notebook's note with its first time. The unit tests
   (`phoenixvr.unit.game`, `phoenixvr.unit.save`): a save from the general
   menu and the file it writes; a load in the same level, from another
-  level and from the main menu; the letters and the three items kept at a
-  level's end.
+  level and from the main menu, each asking first; a game not written
+  over with Cancel; the letters and the three items kept at a level's
+  end.
 
 ## Open questions
 

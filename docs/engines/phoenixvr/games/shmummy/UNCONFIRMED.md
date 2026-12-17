@@ -33,6 +33,12 @@ What Reluva does that hasn't been checked against the running original.
   [timers.md](systems/timers.md#the-listeners)). Settled by spelling the
   sentence in the original, and by its animations' events coming one a
   frame.
+- **The boxes that ask.** Read from game.exe's code; in Reluva, the box
+  to leave seen, and the loading and saving menus' in the unit tests;
+  none is in the recordings. Where the box is drawn among the screen's
+  sprites wasn't worked out, so Reluva draws it over the panel
+  ([menus.md](systems/menus.md#open-questions)). Settled by leaving, and
+  by saving over a game, in the original.
 
 ## Seen running, not traced in the code
 

@@ -22,24 +22,47 @@
 
 namespace reluva::phoenixvr {
 
-/** A button of a panel: its picture, placed by its middle, and the box a click takes. */
+/**
+ * A button of a panel or of a box asking first (0x403fb0): its pictures,
+ * placed by its middle, the box the mouse takes, its tip, and what the mouse
+ * last did to it.
+ */
 struct Button {
     std::string name; // its picture's, data/<name>.tga
     int x = 0;        // its middle, on the 640 x 480 screen
     int y = 0;
     int halfWidth = 0; // the box's, from the middle (0x404673)
     int halfHeight = 0;
-    bool shown = true; // a button not shown isn't drawn and takes no click
+    std::string tip;    // its tip's text, from the program's own table (0x47cbe0); "" for none
+    bool check = false; // a check box (0x4045a0): `<name>_down` drawn when on, nothing when over
+    bool shown = true;  // a button not shown isn't drawn and takes no mouse
     image::Image picture;
-    image::Image down; // a check box's when it's on (`<name>_down`)
+    image::Image over; // `<name>_over`, with the pointer over it (+0x35c)
+    image::Image down; // `<name>_down`, held down, or a check box's when on (+0x460)
+    image::Image tipPicture;
+    bool hovered = false; // the pointer over it at its last frame (+8)
+    bool held = false;    // pressed with the pointer over it, and not let go (+9)
 
     bool contains(int px, int py) const {
         return px >= x - halfWidth && px <= x + halfWidth && py >= y - halfHeight && py <= y + halfHeight;
     }
+
+    /**
+     * A frame's mouse, as the game's buttons take it (0x404240, 0x404640):
+     * over it, held while `pressed`; let go over it after being held, a
+     * click. Off it, a button held is let go only while still pressed, so
+     * one let go in the frame the pointer left it clicks when the pointer
+     * comes back over it.
+     * @return Whether it was clicked.
+     */
+    bool track(int px, int py, bool pressed);
 };
 
 /** The loading and saving menus' six slots (0x4312e8): 134 x 120 each, by their middles. */
 constexpr int kSaveSlots = 6;
+
+/** The boxes that ask first (0x40c270), as `winmsgs.txt`'s lines: to leave, to load, to save. */
+enum class Ask { kNone = -1, kQuit, kLoad, kSave };
 
 /** What the panels draw that isn't theirs. */
 struct PanelView {
@@ -71,7 +94,11 @@ public:
 
     Panels();
 
-    /** Reads the buttons' pictures, the frame (`inter.tga`), the notebook's paper, the font, and items.txt. */
+    /**
+     * Reads the buttons' pictures and makes their tips, the frame
+     * (`inter.tga`), the notebook's paper, the font, items.txt, and the
+     * boxes that ask (`window1`, `winmsgs.txt`).
+     */
     Error load(const std::filesystem::path &game, const std::filesystem::path &level);
 
     /** The warp a panel is shown on, or "" for one shown over the warp. */
@@ -104,7 +131,22 @@ public:
     /** The loading and saving menus' slot under a point of the screen, edges in (0x432090), or -1. */
     static int slotAt(int x, int y);
 
-    /** The current panel's button under a point of the screen, or nullptr. */
+    /** The box shown over the panel, and its question; only its buttons take the mouse then (0x40b28f). */
+    ///@{
+    Ask asking() const { return _asking; }
+    void ask(Ask box) { _asking = box; }
+    ///@}
+
+    /**
+     * A frame's mouse at a point of the screen: the box's buttons, or with
+     * none the current panel's, each as Button::track (0x40b294, 0x40b2c1);
+     * the pointer kept for the tip.
+     * @param pressed Whether a mouse button is held.
+     * @return The button clicked, or nullptr.
+     */
+    const Button *track(int x, int y, bool pressed);
+
+    /** The box's button, or with no box the current panel's, under a point of the screen, or nullptr. */
     const Button *buttonAt(int x, int y) const;
 
     /** The current panel's button by its picture's name, shown or not, or nullptr. */
@@ -127,9 +169,19 @@ public:
 
 private:
     void drawCentred(Surface &out, const image::Image &picture, int x, int y) const;
+    void drawButton(Surface &out, const Button &b, bool on) const;
     void drawInventory(Surface &out, const PanelView &view) const;
+    std::vector<Button> *tracked();
+    const Button *tipShown() const;
 
     std::array<std::vector<Button>, kCount> _buttons;
+    std::vector<Button> _boxButtons;
+    std::array<image::Image, 3> _boxes; // `window1` with each question written in
+    Ask _asking = Ask::kNone;
+    int _tipPanel = -1; // whose tip is shown, by the pointer: a panel, kCount the box, -1 none
+    size_t _tipButton = 0;
+    int _pointerX = 0;
+    int _pointerY = 0;
     image::Image _frame;
     image::Image _paper;
     image::Image _menuClear;

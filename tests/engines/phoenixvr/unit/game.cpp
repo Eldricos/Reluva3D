@@ -316,6 +316,14 @@ void pointTo(Game &g, int fromX, int fromY, int x, int y) {
     g.moveMouse(int(std::lround((x - fromX) / 1.6)), int(std::lround((y - fromY) / 1.2)));
 }
 
+// A click where the pointer is: pressed in a step, let go in the next, as the buttons take it.
+void click(Game &g) {
+    g.setButtons(true, false);
+    g.step(true);
+    g.setButtons(false, false);
+    g.step(false);
+}
+
 void testMenus(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     write(game / "level1" / "script.lst", kMenus, std::strlen(kMenus));
@@ -327,24 +335,34 @@ void testMenus(const std::filesystem::path &tmp) {
     g.step(false);
     // The frame's notebook opens the general menu, on its own warp.
     pointTo(g, 320, 240, 155, 429);
-    g.step(true);
+    click(g);
     CHECK(g.panels().current() == Panels::kGeneralMenu && g.warp()->picture == "General_Menu.vr");
     pointTo(g, 155, 429, 387, 118); // its notes
-    g.step(true);
+    click(g);
     CHECK(g.panels().current() == Panels::kNotebook && g.warp()->picture == "Notes_Menu.vr");
     pointTo(g, 387, 118, 476, 455); // back to the menu
-    g.step(true);
+    click(g);
     CHECK(g.panels().current() == Panels::kGeneralMenu && g.warp()->picture == "General_Menu.vr");
     pointTo(g, 476, 455, 257, 327); // options
-    g.step(true);
+    click(g);
     CHECK(g.panels().current() == Panels::kOptions && g.messagesOn());
     pointTo(g, 257, 327, 359, 250); // its check box: the messages off
-    g.step(true);
+    click(g);
     CHECK(!g.messagesOn());
     pointTo(g, 359, 250, 319, 373);
-    g.step(true);
-    pointTo(g, 319, 373, 388, 326); // and out of the menu
-    g.step(true);
+    click(g);
+    // Quitting asks first; while the box is shown the menu under it takes no click.
+    pointTo(g, 319, 373, 317, 396);
+    click(g);
+    CHECK(g.panels().asking() == Ask::kQuit && !g.quitAsked());
+    pointTo(g, 317, 396, 388, 326);
+    click(g);
+    CHECK(g.panels().current() == Panels::kGeneralMenu && g.panels().asking() == Ask::kQuit);
+    pointTo(g, 388, 326, 354, 267); // its Cancel
+    click(g);
+    CHECK(g.panels().asking() == Ask::kNone && !g.quitAsked());
+    pointTo(g, 354, 267, 388, 326); // and out of the menu
+    click(g);
     CHECK(g.panels().current() == Panels::kFrame && g.warp()->picture == "room.vr");
     // With the messages off, one is noted but not shown; one without text isn't noted.
     g.interpreter().event(*g.warp(), 5, 2);
@@ -367,6 +385,46 @@ void testMenus(const std::filesystem::path &tmp) {
     CHECK(g.notebook().entries().empty());
     write(game / "Script.lst", kMenus, std::strlen(kMenus));
     CHECK(!g.start(game, "", "Script.lst") && g.panels().current() == -1 && !g.menuAsked());
+}
+
+void testButtons() {
+    Button b;
+    b.x = 100;
+    b.y = 100;
+    b.halfWidth = 10;
+    b.halfHeight = 10;
+    // Over it, then held; let go over it, a click.
+    CHECK(!b.track(105, 100, false) && b.hovered && !b.held);
+    CHECK(!b.track(105, 100, true) && b.hovered && b.held);
+    CHECK(b.track(105, 100, false) && !b.hovered && !b.held);
+    // Held and taken off it while still pressed, nothing.
+    CHECK(!b.track(100, 100, true) && b.held);
+    CHECK(!b.track(200, 100, true) && !b.hovered && !b.held);
+    CHECK(!b.track(100, 100, false));
+    // Let go in the frame it left, it's still held, and clicks when the pointer comes back.
+    CHECK(!b.track(100, 100, true));
+    CHECK(!b.track(200, 100, false) && b.held);
+    CHECK(b.track(100, 100, false));
+    // A check box is never over.
+    b.check = true;
+    CHECK(!b.track(100, 100, true) && !b.hovered && b.held);
+    CHECK(b.track(100, 100, false) && !b.hovered);
+}
+
+void testQuit(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kMenus, std::strlen(kMenus));
+    Game g;
+    CHECK(!g.start(game, "level1"));
+    g.step(false);
+    pointTo(g, 320, 240, 155, 429);
+    click(g);
+    pointTo(g, 155, 429, 317, 396);
+    click(g);
+    // The box's OK leaves.
+    pointTo(g, 317, 396, 286, 267);
+    click(g);
+    CHECK(g.quitAsked() && g.panels().asking() == Ask::kNone);
 }
 
 const char *const kSaves = "[var]:LOADMODE=0\r\n"
@@ -429,13 +487,13 @@ void testSaves(const std::filesystem::path &tmp) {
     g.step(false);
     // Saved from the general menu, in the second slot.
     pointTo(g, 320, 240, 155, 429);
-    g.step(true);
+    click(g);
     pointTo(g, 155, 429, 419, 223);
-    g.step(true);
+    click(g);
     CHECK(g.panels().current() == Panels::kSave && g.warp()->picture == "Load_Menu.vr");
     pointTo(g, 419, 223, 418, 85);
-    g.step(true);
-    CHECK(g.slot(1) && g.slot(1)->file == "Slot1" && !g.slot(0));
+    click(g);
+    CHECK(g.slot(1) && g.slot(1)->file == "Slot1" && !g.slot(0) && g.panels().asking() == Ask::kNone);
     std::vector<uint8_t> data;
     SaveGame saved;
     CHECK(readFile(tmp / "saves" / "Slot1.sav", data) && !readSave(data, saved));
@@ -447,21 +505,34 @@ void testSaves(const std::filesystem::path &tmp) {
     image::Image shot;
     CHECK(readFile(tmp / "saves" / "Slot1.tga", picture) && !image::decode(picture, shot) &&
           shot.w == Game::kShotWidth && shot.h == Game::kShotHeight);
+    // A slot with a game asks first, and with Cancel isn't written over.
+    g.interpreter().setVariable("A", 7);
+    pointTo(g, 418, 85, 418, 85);
+    click(g);
+    CHECK(g.panels().asking() == Ask::kSave);
+    pointTo(g, 418, 85, 354, 267);
+    click(g);
+    CHECK(g.panels().asking() == Ask::kNone && readFile(tmp / "saves" / "Slot1.sav", data) && !readSave(data, saved) &&
+          saved.variables[3].value == 5.0f);
+    g.interpreter().setVariable("A", 5);
     // Out of the menus, A changed, and the game loaded back in the same level: at once.
-    pointTo(g, 418, 85, 561, 415);
-    g.step(true);
+    pointTo(g, 354, 267, 561, 415);
+    click(g);
     pointTo(g, 561, 415, 388, 326);
-    g.step(true);
+    click(g);
     CHECK(g.panels().current() == Panels::kFrame && g.warp()->picture == "hall.vr");
     g.interpreter().setVariable("A", 9);
     CHECK(g.goTo("room.vr"));
     pointTo(g, 388, 326, 155, 429);
-    g.step(true);
+    click(g);
     pointTo(g, 155, 429, 227, 223);
-    g.step(true);
+    click(g);
     CHECK(g.panels().current() == Panels::kLoad);
     pointTo(g, 227, 223, 418, 85);
-    g.step(true);
+    click(g);
+    CHECK(g.panels().asking() == Ask::kLoad && g.interpreter().variable("A") == 9.0f);
+    pointTo(g, 418, 85, 286, 267); // the box's OK
+    click(g);
     CHECK(g.interpreter().variable("A") == 5.0f && g.interpreter().variable("LOADMODE") == 1.0f &&
           g.interpreter().variable("MUSIC") == 100.0f && !g.loadPending());
     CHECK(g.panels().current() == Panels::kFrame && g.warp()->picture == "hall.vr");
@@ -478,11 +549,13 @@ void testSaves(const std::filesystem::path &tmp) {
     // Loaded from another level: its LoadBack.vr ends this one, which keeps the items loaded.
     g.step(false);
     pointTo(g, 320, 240, 155, 429);
-    g.step(true);
+    click(g);
     pointTo(g, 155, 429, 227, 223);
-    g.step(true);
+    click(g);
     pointTo(g, 227, 223, 418, 85);
-    g.step(true);
+    click(g);
+    pointTo(g, 418, 85, 286, 267);
+    click(g);
     CHECK(g.ended() && g.loadPending() && g.level() == -1);
     g.endLevel();
     CHECK(g.inventory().shown().size() == 2);
@@ -493,10 +566,12 @@ void testSaves(const std::filesystem::path &tmp) {
     g.display(Panels::kMainMenu, true);
     g.step(false);
     pointTo(g, 320, 240, 227, 223);
-    g.step(true);
+    click(g);
     CHECK(g.panels().current() == Panels::kLoad);
     pointTo(g, 227, 223, 418, 85);
-    g.step(true);
+    click(g);
+    pointTo(g, 418, 85, 286, 267);
+    click(g);
     CHECK(g.ended() && g.loadPending() && g.level() == 0);
     CHECK(!g.start(game, "level1") && !g.loadPending() && g.warp()->picture == "hall.vr");
 }
@@ -794,6 +869,8 @@ static const reluva::test::Suite
                {"items", [](const std::filesystem::path &tmp) { testItems(tmp); }},
                {"movies", [](const std::filesystem::path &tmp) { testMovies(tmp); }},
                {"menus", [](const std::filesystem::path &tmp) { testMenus(tmp); }},
+               {"buttons", [](const std::filesystem::path &) { testButtons(); }},
+               {"quit", [](const std::filesystem::path &tmp) { testQuit(tmp); }},
                {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
                {"puzzles and gauge", [](const std::filesystem::path &tmp) { testPuzzlesAndGauge(tmp); }},
                {"item callbacks", [](const std::filesystem::path &tmp) { testCallbacks(tmp); }},

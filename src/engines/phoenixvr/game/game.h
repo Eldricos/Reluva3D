@@ -266,7 +266,7 @@ private:
     SaveGame saved();
     void scanSlots();
     void takeShot();
-    void pressButton(const Button &button);
+    void clickButton(const Button &button);
     void refreshPanels();
     void playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file);
     void apply(const std::optional<Inventory::Change> &change);
@@ -348,6 +348,7 @@ private:
     std::optional<ViewAngles> _viewAfter; // where Load_Context's warp looks, once it's gone to
     std::filesystem::path _saveFolder;
     std::array<std::optional<SaveSlot>, kSaveSlots> _slots;
+    int _askedSlot = 0; // the slot a box asks to load or save (+0xec0)
     std::array<image::Image, kSaveSlots> _slotPictures;
     std::string _menuWarp; // the warp the general menu was opened from (+0x3f8)
     image::Image _shot;    // the screen then

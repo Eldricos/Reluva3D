@@ -223,6 +223,11 @@ decoders).
 | 0x421ca0 | Draws an item in its cell, a screen sprite by its middle (the cells at 0x47e348); the one in the hand's cell left empty and its name shown |
 | 0x421920 | The inventory's mouse: the idle pointer; a click taking, putting back or moving an item; the special items' callback (0x423260) |
 | 0x403fb0, 0x404673 | A button: `%s`, `%s_over`, `%s_down` in `%s\data\%s.tga`; its box by half sizes |
+| 0x404240 | A button's mouse each frame (x, y, pressed): over it, +8 set and +9 the press; let go over it with +9 set, both cleared and the click (+0x568); off it, +8 cleared, +9 only while still pressed; over and not clicked, the hover (+0x248, the hand) and the tip |
+| 0x404420 | Draws a button: held (+9) its `_down` (+0x460), else over (+8) its `_over` (+0x35c), else itself (+0x258); a name left empty for a file not there passed over |
+| 0x404640, 0x404840 | A check box's mouse: as a button's but +8 never set, a click turning its state (+0x578); drawn `_down` when on |
+| 0x4034f0, 0x413a40 | A button's tip (flag 8): a picture of the text's length × 8 + 2 by 16, its edge black, inside bytes ff ff 00 3c (cyan a quarter seen through), the text in 0xff0000 at (1, 1) in `Courier8_14` (0x48b590, 0x40331b); drawn by its middle at the pointer's x, the font's height and 2 above its y (0x40432e) |
+| 0x47cbe0 | The tips' texts, 19 entries of six languages; English: Letters, Notes, Load, Save, Options, Quit, Back, Filtering, Show Notes, Start New Game, Credits, OK, Cancel, Music volume, Sound volume, Level, and three of the CD and the title |
 | 0x427ce0, 0x427d00 | The inventory's button (`Display(1, 7)`) and the notebook's |
 | 0x422180 | The item in the hand's sprite on the pointer, 50 and 50 from it |
 
@@ -258,7 +263,10 @@ decoders).
 | 0x412650 | `Load_Letters`: the 36 letters of the table at 0x47b950 (a file, a sprite's name, a value), `Sprites\Letters\%s.tga` (0x47dd84) in the language's folder (0x40ab80) |
 | 0x42a780, 0x42b570 | The main menu (panel 0): its six buttons; new game 0x42b470 (`LoadBack.vr`), credits 0x42b400 |
 | 0x40c270, 0x42b680 | The boxes that ask, `window1`, their text from `winmsgs.txt`; OK to leave 0x40ac90 (`WM_CLOSE`) |
-| 0x43f790, 0x40b240 | The window's keys kept (+0x94cc); each frame the panel's and the box's mouse |
+| 0x42b680 | A box: `b_active` (286, 267) and `b_cancel` (354, 267), 17 x 13, tips B12 and B13; `window1` with its line of `winmsgs.txt` written white from (50, 40) (0x42b7c5); engine +0 set while shown (0x42bc42) |
+| 0x42bc00 | A box shown: the idle pointer the pipe, by its middle at (320, 240), its buttons shown |
+| 0x432e60, 0x433630 | A slot clicked: saving, an empty one at once, a used one box 2; loading, a used one box 1; the slot kept (+0xec0) for the box's OK (0x40ac50, 0x40ac10) |
+| 0x43f790, 0x40b240 | The window's keys kept (+0x94cc); each frame the panel's mouse, unless engine +0 is set (0x40b28f), and the box's |
 
 ## Saving and loading
 

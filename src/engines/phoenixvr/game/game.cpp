@@ -1338,7 +1338,7 @@ void Game::playMovie(Interpreter &in, int line, const std::filesystem::path &fol
         _moviePlayer(*found);
 }
 
-void Game::pressButton(const Button &button) {
+void Game::clickButton(const Button &button) {
     const std::string &name = button.name;
     const int panel = _panels.current();
     if (name == "inventory") {
@@ -1376,10 +1376,19 @@ void Game::pressButton(const Button &button) {
     } else if (name == "b_credits") {
         playMovie(_interpreter, 0, _game, "credits.4xm");
     } else if (name == "b_quit" || name == "b_quit2") {
-        // The game asks first, in a box of its own (0x4293a0).
-        _quit = true;
-    } else if (panel == Panels::kMainMenu && name == "b_save") {
-        // It has nothing to do (0x42a780).
+        _panels.ask(Ask::kQuit); // 0x4293a0
+    } else if (name == "b_active") {
+        // Each box's OK takes the box away first; leaving closes the window (0x40ac90, 0x40ac10, 0x40ac50).
+        const Ask box = _panels.asking();
+        _panels.ask(Ask::kNone);
+        if (box == Ask::kQuit)
+            _quit = true;
+        else if (Error err = box == Ask::kSave ? save(_askedSlot) : load(_askedSlot))
+            _reports.push_back(err.message);
+    } else if (name == "b_cancel") {
+        _panels.ask(Ask::kNone); // 0x42bb30
+    } else if ((panel == Panels::kMainMenu && name == "b_save") || name == "fake") {
+        // They have nothing to do: the main menu's save (0x42a780), and the options' boxes for tips (0x429550).
     } else if (_unknown.insert("button " + name).second) {
         _reports.push_back("the " + name + " isn't there yet");
     }
@@ -1437,21 +1446,34 @@ bool Game::clickPanel(bool clicked) {
     } else if (panel == Panels::kMainMenu || panel == Panels::kGeneralMenu || panel == Panels::kOptions ||
                panel == Panels::kNotebook || panel == Panels::kLetters || panel == Panels::kLoad ||
                panel == Panels::kSave) {
-        // The menus' idle pointer is the pipe, the hand over a button (0x403a00, 0x429430).
-        _pointers.choose(Pointers::kOnIdle, _panels.buttonAt(x, y) ? 1 : 0);
+        // The menus' idle pointer is the pipe, the hand over a button but the options' boxes for tips
+        // (0x403a00, 0x429430).
+        const Button *b = _panels.buttonAt(x, y);
+        _pointers.choose(Pointers::kOnIdle, b && b->name != "fake" ? 1 : 0);
     }
+    // The buttons take a click when the mouse is let go over them, the frame after it was pressed at
+    // the earliest; the press is theirs (0x404240).
+    const bool asking = _panels.asking() != Ask::kNone;
+    const bool overButton = _panels.buttonAt(x, y) != nullptr;
+    if (const Button *b = _panels.track(x, y, clicked || _left || _right))
+        clickButton(*b);
     if (!clicked)
         return false;
-    if (const Button *b = _panels.buttonAt(x, y)) {
-        pressButton(*b);
+    if (overButton)
         return true;
-    }
+    // With a box shown, the panel takes no mouse (0x40b28f).
+    if (asking)
+        return false;
     if (panel == Panels::kLoad || panel == Panels::kSave) {
-        // The saving menu saves in any slot, the loading one loads a used one (0x432e60, 0x433630).
+        // A used slot asks first; the saving menu saves in an empty one at once, the loading one does
+        // nothing with it (0x432e60, 0x433630).
         const int n = Panels::slotAt(x, y);
         if (n < 0 || (panel == Panels::kLoad && !_slots[size_t(n)]))
             return false;
-        if (Error err = panel == Panels::kSave ? save(n) : load(n))
+        _askedSlot = n;
+        if (_slots[size_t(n)])
+            _panels.ask(panel == Panels::kSave ? Ask::kSave : Ask::kLoad);
+        else if (Error err = save(n))
             _reports.push_back(err.message);
         return true;
     }

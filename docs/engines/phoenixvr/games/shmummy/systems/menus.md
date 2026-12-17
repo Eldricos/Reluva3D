@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the menus, the letters, and how the game runs
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/panels.cpp`, `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; the logos, the main menu, a new game, the general menu, the options and the letters in Reluva · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/panels.cpp`, `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; the logos, the main menu, a new game, the general menu, the options, the box to leave and the letters in Reluva; recordings of the original · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -50,6 +50,42 @@ of `Display(0)` on one hot spot, which takes the panel away.
 Over a menu's button the idle pointer is the hand (0x403a00); elsewhere
 the pipe (0x429430).
 
+### The buttons
+
+Each frame a button takes the mouse (0x404240): over it, it is *over*;
+pressed over it, *held*; let go over it while held, it is clicked, and
+both are cleared. So a click is taken when the button is let go, not when
+it's pressed. Taken off it while still pressed, it lets go without a
+click; let go in the very frame it was left, it stays held, and clicks
+when the pointer next comes over it.
+
+A button is drawn held as its `<name>_down.tga`, over (or held, without
+a `_down`) as its `<name>_over.tga`, else as itself (0x404420); a file
+that isn't there is passed over. The menus' buttons have all three; the
+frame's `inventory` and `notebook` only `_down`; `b_back3` neither. A
+check box (0x4045a0) is never over: drawn `_down` when on, it turns on
+or off when let go (0x404640).
+
+Most of the menus' buttons have a **tip**: their name, as the program's
+own table gives it (0x47cbe0), shown while the pointer is over the button
+but not in the frame it's clicked (a check box's then too). It is a
+picture the text's length × 8 + 2 wide and 16 high: a black edge, inside
+cyan seen three quarters through, and the text in red in `Courier8_14`
+from (1, 1) (0x413a40). It is drawn by its middle at the pointer's x, 16
+above its y (the font's height and 2, 0x40432e).
+
+| Panel | Tips |
+|---|---|
+| Main menu | Start New Game, Options, Load, Save, Quit, Credits |
+| General menu | Letters, Notes, Load, Save, Quit, Options, Back |
+| Options | Show Notes on the check box and on a box with no picture over the frame's sign at (236, 249); Filtering on the filter's slider and on another at (236, 156); Back |
+| Loading and saving | Back on `b_back2` |
+| A box that asks | OK, Cancel |
+
+The inventory's, the notebook's and the frame's buttons have none. The
+two boxes with no picture are only there for their tips: the pointer
+over them stays the pipe.
+
 ### The main menu (panel 0)
 
 The panel at 0x42a780 lies over `Main_Menu.vr`, Baker Street with an empty frame. It has no warp
@@ -80,10 +116,15 @@ warp's name (engine +0x3f8) and takes a picture of the screen, 135 x
 | `b_options` | (257, 327) | 47 x 40 | the options (0x429380) |
 | `b_back` | (388, 326) | 48 x 39 | closes it (0x4292d0) |
 
-Leaving asks in a box (`window1`, 263 x 139, 0x40c270) with the first
-line of `winmsgs.txt` ([text.md](../formats/text.md)), `OK` at (286,
-267) and `Cancel` at (354, 267), 17 x 13 each way; OK closes the window
-(0x40ac90).
+Leaving asks in a box (0x40c270, 0x42b680): `window1` (263 x 139) by its
+middle at the screen's, the first line of `winmsgs.txt`
+([text.md](../formats/text.md)) written in it white from (50, 40), so
+in lines of 20 characters; `b_active` (OK) at (286, 267) and `b_cancel`
+at (354, 267), 17 x 13 each way. While a box is shown the panel under it
+takes no mouse at all (0x40b28f), only the box's buttons; the idle pointer
+is the pipe, the hand over them. OK takes the box away and closes the
+window (0x40ac90); Cancel takes it away (0x42bb30). The other two lines
+are the loading and saving menus' boxes ([saves.md](saves.md)).
 
 ### The options (panel 4)
 
@@ -92,7 +133,7 @@ The panel at 0x429550:
 | Control | Middle | What it does |
 |---|---|---|
 | a slider of three steps, `Slider` and `SliderBall` | (357, 161), 77 x 6 | the filter (0 to 2, 0x42a380), as `Set_Filter_Mode` sets it |
-| `check`, `check_down` when on | (359, 250) | "Show Notes": the messages shown and heard, 1 at first (0x47cdf0, 0x42a3d0) |
+| `check`, `check_down` when on | (359, 250), 18 x 18 | "Show Notes": the messages shown and heard, 1 at first (0x47cdf0, 0x42a3d0) |
 | `b_back2` | (319, 373), 32 x 26 | closes it |
 
 Sliders for the music's and the sounds' volumes are made (0x47cdf4,
@@ -126,11 +167,11 @@ other until a letter had is found.
 `src/engines/phoenixvr/game/panels.cpp` holds the panels' buttons and
 their warps, and draws them; `src/engines/phoenixvr/game/game.cpp` gives
 `Load_Letters`, `Call`, `Main_Menu` and `Exit_Game` and does what each
-button does. Not here yet:
+button does; `Button::track` is a button's frame of the mouse, and
+`Panels` the boxes that ask, drawn over the panel *(inferred)*. Not here
+yet:
 
-- the box asking whether to leave: the quit buttons leave at once;
 - the filter's slider, as Reluva draws without the filter;
-- the buttons' `_over` and `_down` pictures, and their tips;
 - `Call` is cut short past 64 deep, where the original's would run out
   of stack.
 
@@ -147,15 +188,23 @@ button does. Not here yet:
   Elisabeth's letter shown. The unit tests (`phoenixvr.unit.game`): the
   menus' buttons clicked, the panels' warps there and back, a panel's
   warp opening the panel, `Call` and its depth, `Main_Menu`, a new game,
-  a script of the game's folder. Against recordings of the original:
+  a script of the game's folder; a button over, held, clicked when let
+  go, let go off it, and held from the frame it was left; the box to
+  leave, the menu under it taking no click, Cancel and OK. In Reluva's
+  window: the main menu's options over, with its tip; the box to leave,
+  Cancel, and OK closing the window. Against recordings of the original:
   the main menu, the general menu and the options laid out the same, to
   the pixel, the pointer starting in the middle; the options without
-  their slider in Reluva (above); Elisabeth's letter, line for line. The
-  notebook isn't in the recordings.
+  their slider in Reluva (above); Elisabeth's letter, line for line; a
+  tip, "Back" on the general menu's way back: 34 x 16, by the pointer,
+  the box's inside bluer and less red than the button around it, as cyan
+  makes it, and its letters red-brown, as red is through the recording's
+  blur. The notebook and the boxes that ask aren't in the recordings.
 
 ## Open questions
 
 - Where the slider's knob is for each step, and how it is dragged.
-- Whether the check box's 18 x 18 is its box's whole size or half:
-  Reluva takes it as the whole.
+- Where a box that asks is among the screen's sprites: made after the
+  panels, it would be under their buttons by its number (0x44bf90);
+  Reluva draws it over them, as it has to be seen.
 - What the main menu's events 9 and 7 do (0x40b470, 0x40abd0).
