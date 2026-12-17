@@ -30,9 +30,6 @@ None yet.
   a save writes the volumes as a game starts; a sound's
   path is written from the game's folder; the games are kept in Reluva's
   folder for the game, not `C:\TMOTM\data\`.
-- **The inventory is partly there**
-  ([inventory.md](systems/inventory.md#in-reluva)): putting one item to
-  another does nothing, as the special items' callbacks aren't there.
 - **A panorama's colours aren't cut to 5-6-5** ([panorama.md](systems/panorama.md#in-reluva)):
   each pixel takes the game's texel, but in the picture's own colours;
   through the filter a pixel can differ from the game's by a step of
@@ -43,10 +40,9 @@ None yet.
 - **A movie's sound track isn't chosen**: `SH_Play_Movie`'s second
   number is passed over, the first track played; no script gives one
   and no movie has two ([movies.md](systems/movies.md#in-reluva)).
-- **Clicks on the hot spots, the inventory's cells and the saved games'
-  slots are taken when the button is pressed**, where the original
-  takes them when it's let go; the menus' buttons take theirs when it's
-  let go, as the original's do.
+- **A press let go within a step still clicks a hot spot**, where the
+  original's, let go before its next frame, is lost
+  ([interpreter.md](systems/interpreter.md#when-a-test-runs)).
 - **The game steps 30 times a second**, where the original steps as fast
   as it draws, its turning a step's
   ([interpreter.md](systems/interpreter.md#open-questions)).

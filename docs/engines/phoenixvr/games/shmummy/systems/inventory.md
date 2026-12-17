@@ -117,7 +117,11 @@ in the hand is drawn empty. The name of the item in the hand, its line of
 a box 400 x 60.
 
 The pointer over the screen (0x421920): 1 of the idle ones over an item
-or with one in the hand, else 0. A click, the button let go (0x40b240):
+or with one in the hand, else 0. A click is the button let go: the
+panels' mouse is the buttons held, either, from the window's messages
+(0x437dc0), and each frame let go is held at the frame before and not
+now (0x40b240, read only at 0x421a2e). The press goes on to the hot
+spots, as any not over a button does:
 
 - **Nothing in the hand**, on an item's cell: it's taken, as `Take_Item`.
 - **An item in the hand**, on its own cell or an empty one: it's put
@@ -141,9 +145,7 @@ shown go (0x41ecf2), so level 1's used-up `I_WOOD` can be had again in
 level 4. Panel 10, the plain one, is shown empty (0x427720). A saved
 game keeps the items ([save.md](../formats/save.md)). Showing a panel
 or taking it away empties the screen's sprites ([sprites.md](sprites.md)).
-Not here yet:
-
-- clicks are taken when the button is pressed, not let go.
+A cell takes its click as the button is let go, as the game's does.
 
 ## Sources and checks
 

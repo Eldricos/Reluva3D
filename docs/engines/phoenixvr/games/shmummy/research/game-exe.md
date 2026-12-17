@@ -215,6 +215,10 @@ The software drawer's cube, the one the game draws with:
 | 0x43d650 | The sprites' hover, after the hot spots' (0x43a9f1): warp slot *n* is test *n* + 0x2000; out, in, click as the hot spots', a click not stopping the others; any under the pointer sets +0xa5a8 |
 | 0x43bcbc | The script's reader keeping `[STEST]:n` as test *n* + 0x2000 |
 | 0x44a690 | Whether a direction is in a hot spot: each pair of bounds, the lesser to the greater, or, more than π apart, the greater to the lesser + 2π; in it as it is or + 2π |
+| 0x43f917, 0x43e230 | The engine's window, each button message: the buttons held (wParam) kept at +0x94a0 when they change; so a press is a hot spot's click, letting go none |
+| 0x437dc0 | The panels' window: a button down or up sets the panels' mouse held (0x48c158) for either button; one over a panel's button (0x40b3d0) is kept from the engine's window |
+| 0x40b240 | The panels' frame: let go (0x48c040) is held at the last frame and not now, read only by the inventory's click (0x421a2e) |
+| 0x432110 | The save menus' frame: each slot pressed while held over it, clicked let go over it while pressed (vtable +0x10: 0x432e60 saving, 0x433630 loading), the press lost held off it |
 | 0x449b92 | A hot spot with a test under the pointer takes the click (+0x94a0 cleared) |
 | 0x438a30, 0x43d490 | Going to a warp: the clip let go, every warp sprite and what was under the pointer forgotten |
 | 0x448830, 0x438fd0 | `Event(n[, kind])`: kind 0 the first test *n* with an `[IN]`, 1 with an `[OUT]`, 2 (not given) the first's `[CLIC]` or unmarked lines; answers 0 |

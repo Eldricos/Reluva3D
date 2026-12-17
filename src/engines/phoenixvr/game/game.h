@@ -282,6 +282,8 @@ private:
     void apply(const std::optional<Inventory::Change> &change);
     void carryHeld();
     bool clickPanel(bool clicked);
+    void clickSlots(int x, int y, bool held);
+    void clickInventory(int x, int y);
     bool playAnimation(const std::string &name, const std::string &variable, float value, float rate);
     bool nextFrame(Animation &animation);
     void stepAnimations(float seconds);
@@ -338,9 +340,11 @@ private:
     std::array<image::Image, 2> _pieces; // the cells marked empty and filled, piece0.tga and piece1.tga
     bool _left = false;
     bool _right = false;
-    uint32_t _seed = 1;         // rand()'s, unseeded
-    image::Image _notebookPage; // the page shown, written
-    size_t _notebookEnd = 0;    // where it ends
+    bool _heldBefore = false;                    // a button held at the last step, for the panels' let-go (0x48c03f)
+    std::array<bool, kSaveSlots> _slotPressed{}; // each slot pressed on and not yet let go off it (0x432110)
+    uint32_t _seed = 1;                          // rand()'s, unseeded
+    image::Image _notebookPage;                  // the page shown, written
+    size_t _notebookEnd = 0;                     // where it ends
     bool _messagesOn = true;
     int _filter = 1;
     float _stillFor = 0;             // seconds since the view last moved (the look's +0x88)

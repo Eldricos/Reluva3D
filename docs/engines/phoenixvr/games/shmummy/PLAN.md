@@ -31,7 +31,7 @@ Each phase ends with something that runs, is tested and is committed.
    coded by 4X's own DCT codec, worked out from the files and from
    `game.exe`'s decoder. The gate: every `.vr` decodes, and a panorama
    looks right in the viewer.
-6. **The panorama view** (in progress: drawn as the game draws it, and looked round with the pointer's three modes, [panorama.md](systems/panorama.md), the game's own pointers drawn over it, [pointers.md](systems/pointers.md)): a warp drawn as the original draws it, looked
+6. **The panorama view** (in progress: drawn as the game's software drawer draws it, pixel for pixel, its filter too, and looked round with the pointer's three modes, [panorama.md](systems/panorama.md), the game's own pointers drawn over it, [pointers.md](systems/pointers.md)): a warp drawn as the original draws it, looked
    around with the mouse, its hot spots under the pointer, the game's
    own pointers.
 7. **The script interpreter** (in progress: values, conditions, the counting commands, when a test runs, level 1 walked warp to warp, and the sprites, their `[stest]`s, `Event` and the picture's animations ([sprites.md](systems/sprites.md)), the messages and their voices ([messages.md](systems/messages.md)), the sounds and music ([sound.md](systems/sound.md)), the inventory and its panels ([inventory.md](systems/inventory.md)), the movies ([movies.md](systems/movies.md)), the notebook and the menus, their buttons' pictures, tips, boxes that ask and the filter's slider ([notebook.md](systems/notebook.md), [menus.md](systems/menus.md)), [interpreter.md](systems/interpreter.md)): variables, conditions, the blocks run on
@@ -50,9 +50,10 @@ Each phase ends with something that runs, is tested and is committed.
    window from a new game to the credits by the same moves) and checked against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand) (in
    progress: the screens, close-ups, menus, messages' times and movies'
-   rates compared, the recordings being of another release; the
-   panorama's zoom unexplained; the sounds compared, their delays the
-   recording's own); the
+   rates compared, the recordings being of another release; each
+   level's first view on the recordings' at the game's zoom; the sounds
+   compared, their delays the recording's own); the clicks taken as the
+   game takes them; the
    game-files test (done: [TESTING.md](TESTING.md#the-game-files-test)).
 9. **Other Phoenix VR games**, as copies are available to check.
 

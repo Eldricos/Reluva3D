@@ -1430,6 +1430,11 @@ void Game::carryHeld() {
 }
 
 bool Game::clickPanel(bool clicked) {
+    // The panels' mouse is the buttons held each frame, either of them; let go is held at the frame before
+    // and not now (0x437dc0, 0x40b240).
+    const bool held = _left || _right;
+    const bool letGo = _heldBefore && !held;
+    _heldBefore = held;
     const auto place = pointerPlace(_look, kWidth, kHeight);
     if (!place)
         return false;
@@ -1458,32 +1463,55 @@ bool Game::clickPanel(bool clicked) {
     // the earliest; the press is theirs (0x404240).
     const bool asking = _panels.asking() != Ask::kNone;
     const bool overButton = _panels.buttonAt(x, y) != nullptr || _panels.onSlider(x, y);
-    if (const Button *b = _panels.track(x, y, clicked || _left || _right))
+    if (const Button *b = _panels.track(x, y, clicked || held))
         clickButton(*b);
     // The slider's step is the filter's mode (0x42a380: twice its value, rounded).
     _filter = _panels.filterStep();
-    if (!clicked)
-        return false;
-    if (overButton)
-        return true;
     // With a box shown, the panel takes no mouse (0x40b28f).
-    if (asking)
-        return false;
-    if (panel == Panels::kLoad || panel == Panels::kSave) {
+    if (panel != Panels::kLoad && panel != Panels::kSave)
+        _slotPressed = {};
+    else if (!asking)
+        clickSlots(x, y, held);
+    if (!asking && letGo && panel == Panels::kInventory && Inventory::slotAt(x, y) >= 0)
+        clickInventory(x, y);
+    // A press over a button is the panel's (0x40b3d0); any other goes on to the hot spots, the
+    // inventory's cells and the slots taking theirs as it's let go.
+    return clicked && overButton;
+}
+
+void Game::clickSlots(int x, int y, bool held) {
+    // A slot takes a click let go over it, pressed on it before; held off it, the press is lost, and
+    // let go off it, kept (0x432110).
+    const int over = Panels::slotAt(x, y);
+    for (int n = 0; n < kSaveSlots; n++) {
+        bool &pressed = _slotPressed[size_t(n)];
+        if (n != over) {
+            if (held)
+                pressed = false;
+            continue;
+        }
+        if (held) {
+            pressed = true;
+            continue;
+        }
+        if (!pressed)
+            continue;
+        pressed = false;
         // A used slot asks first; the saving menu saves in an empty one at once, the loading one does
         // nothing with it (0x432e60, 0x433630).
-        const int n = Panels::slotAt(x, y);
-        if (n < 0 || (panel == Panels::kLoad && !_slots[size_t(n)]))
-            return false;
+        const int panel = _panels.current();
+        if (panel == Panels::kLoad && !_slots[size_t(n)])
+            return;
         _askedSlot = n;
         if (_slots[size_t(n)])
             _panels.ask(panel == Panels::kSave ? Ask::kSave : Ask::kLoad);
         else if (Error err = save(n))
             _reports.push_back(err.message);
-        return true;
+        return;
     }
-    if (_panels.current() != Panels::kInventory || Inventory::slotAt(x, y) < 0)
-        return false;
+}
+
+void Game::clickInventory(int x, int y) {
     // An item had that has a callback runs it first, the item in the hand or none given to it; it may take
     // the click, or the item clicked away, and the hand changed takes it too (0x421a2e, 0x423260).
     if (const Item *there = _inventory.inSlot(Inventory::slotAt(x, y));
@@ -1496,10 +1524,9 @@ bool Game::clickPanel(bool clicked) {
             apply(_inventory.remove(name));
         const Item *after = _inventory.held();
         if ((flags & 1) || held != (after ? after->name : ""))
-            return true;
+            return;
     }
     apply(_inventory.click(x, y));
-    return true;
 }
 
 bool Game::goTo(const std::string &picture) {

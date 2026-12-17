@@ -93,6 +93,13 @@ with a good `Slot<n>.sav` header has a game, and is drawn with its
 `BoxEmpty0.tga` to `BoxEmpty5.tga`, are not in the English release. The
 game's attempts to load them fail, and nothing is drawn there.
 
+A slot takes the mouse each frame (0x432110), as the menus' buttons
+do ([menus.md](menus.md#the-buttons)) but for one thing: held over it,
+it's pressed, wherever the press began; let go over it while pressed,
+it's clicked; held off it, the press is lost, but let go off it, it's
+kept, and clicks when the pointer next comes over it. The press itself
+goes on to the menu's hot spots, which aren't under the slots.
+
 A click on a slot in the saving menu saves there at once if the slot is
 empty. If it has a game, the menu first asks "Do you want to save the
 game?" (the `winmsgs.txt` box, 0x40c750, [menus.md](menus.md#the-general-menu-panel-3)),

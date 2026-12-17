@@ -138,7 +138,12 @@ Each frame (0x4497a0), with the pointer's angles:
    hot spot *n* is `[test]:n`.
 3. **The `[in]`** of every one it came over. What these lines answer
    doesn't stop the others.
-4. **A click** (+0x94a0, cleared once seen): for each hot spot the
+4. **A click** (+0x94a0, cleared once seen): the buttons held, either,
+   as the window's last button message gave them, only when they change
+   (0x43f917, 0x43e230). So the press is the click, seen by the next
+   frame, and letting go makes none; a press let go before the frame
+   comes is lost. A press over a panel's button doesn't reach it
+   (0x437dc0, 0x40b3d0). For each hot spot the
    pointer is over, the test's `[clic]` if it's marked; if not, its lines
    before any mark, but only if it has neither `[in]` nor `[out]` (so
    `[test]:1` with only `sh_goto_warp (warpae.vr)` goes there, and a test
@@ -163,7 +168,9 @@ nothing is cut into words as the game runs.
 
 `src/engines/phoenixvr/game/game.cpp`: `Game` is a level played: its
 script read, its first warp entered, each step the look, the hot spots
-and the warp to go to, and the view and pointer drawn. Of the commands
+and the warp to go to, and the view and pointer drawn. A press is a
+hot spot's click, as the game's is; one let go within a step still
+counts, where the game's let go before its frame is lost. Of the commands
 it knows the warps' (`Sh_Goto_Warp`, `Goto_Warp`, `Go_Back`, `Set_Jump_Key`), the look's
 (`Set_View_Clip`, `Cursor_Mode`, `Cursor_Set_Speed`) and the pointers'
 (`Load_Cursors`, `Cursor_Load`, `Cursor_Close`, `Cursor_Set`,

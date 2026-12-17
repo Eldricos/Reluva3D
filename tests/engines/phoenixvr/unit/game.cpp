@@ -531,6 +531,16 @@ void testSaves(const std::filesystem::path &tmp) {
     image::Image shot;
     CHECK(readFile(tmp / "saves" / "Slot1.tga", picture) && !image::decode(picture, shot) &&
           shot.w == Game::kShotWidth && shot.h == Game::kShotHeight);
+    // Pressed on a slot and let go off it, it takes nothing (0x432110).
+    pointTo(g, 418, 85, 222, 85);
+    g.setButtons(true, false);
+    g.step(true);
+    pointTo(g, 222, 85, 320, 160);
+    g.step(false);
+    g.setButtons(false, false);
+    g.step(false);
+    CHECK(!g.slot(0) && g.panels().asking() == Ask::kNone);
+    pointTo(g, 320, 160, 418, 85);
     // A slot with a game asks first, and with Cancel isn't written over.
     g.interpreter().setVariable("A", 7);
     pointTo(g, 418, 85, 418, 85);
@@ -708,7 +718,7 @@ struct Clicker {
         pointTo(g, x, y, tx, ty);
         x = tx;
         y = ty;
-        g.step(true);
+        click(g);
     }
 };
 
@@ -746,8 +756,18 @@ void testCallbacks(const std::filesystem::path &tmp) {
         Clicker c{g};
         makeTorch(g, c);
         const Interpreter &in = g.interpreter();
+        // A cell takes its click as the button's let go, not as it's pressed (0x40b240).
+        const Inventory::Rect rag = Inventory::slotRect(5);
+        pointTo(g, c.x, c.y, (rag.left + rag.right) / 2, (rag.top + rag.bottom) / 2);
+        c.x = (rag.left + rag.right) / 2;
+        c.y = (rag.top + rag.bottom) / 2;
+        g.setButtons(true, false);
+        g.step(true);
+        CHECK(!g.inventory().held());
+        g.setButtons(false, false);
+        g.step(false);
+        CHECK(g.inventory().held() && g.inventory().held()->name == "WINE_RAG2");
         // The second stick takes nothing while the first is made and there's been no warning.
-        c.at(5); // the second rag
         c.at(4); // to the second stick
         CHECK(g.inventory().held() && g.inventory().held()->name == "WINE_RAG2" && in.variable("WINE_STICK2") == 1.0f);
         c.at(5); // put back
