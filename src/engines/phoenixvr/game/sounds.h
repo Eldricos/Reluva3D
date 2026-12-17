@@ -48,8 +48,11 @@ public:
     /** Stops every sound but the music (0x43cfe0). */
     void stopAll();
 
-    /** Plays a WAV file as the music, the music before stopped. */
-    Error playMusic(const std::string &file, int loops);
+    /**
+     * Plays a WAV file as the music, the music before stopped.
+     * @param volume From 0, audio::kMaxVolume as recorded.
+     */
+    Error playMusic(const std::string &file, int loops, int volume = audio::kMaxVolume);
 
     /** Stops the music (0x43d100). */
     void stopMusic();

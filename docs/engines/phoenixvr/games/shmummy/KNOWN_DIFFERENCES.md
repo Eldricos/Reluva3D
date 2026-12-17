@@ -9,6 +9,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   display's 16-bit colour, with error diffusion; Reluva keeps the 24 bits
   the codec gives, which look the same but for the dither's grain and
   banding ([vr.md](formats/vr.md#colour)).
+- **Saved games in Reluva's folder for the game**, as for its other
+  games, not `C:\TMOTM\data\` ([saves.md](systems/saves.md#in-reluva)).
 
 ## Bugs fixed
 
@@ -27,9 +29,8 @@ None yet.
   would take as a menu; in a level the frame is always shown
   ([timers.md](systems/timers.md#in-reluva)).
 - **Saving and loading are partly there** ([saves.md](systems/saves.md#in-reluva)):
-  a save writes the volumes as a game starts; a sound's
-  path is written from the game's folder; the games are kept in Reluva's
-  folder for the game, not `C:\TMOTM\data\`.
+  a sound's path is written without the game's root, as
+  `Level<n>\<file>`.
 - **A panorama's colours aren't cut to 5-6-5** ([panorama.md](systems/panorama.md#in-reluva)):
   each pixel takes the game's texel, but in the picture's own colours;
   through the filter a pixel can differ from the game's by a step of

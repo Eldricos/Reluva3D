@@ -537,14 +537,14 @@ void Game::defineMessageCommands() {
         char voice[32];
         std::snprintf(voice, sizeof voice, "data/EN/voice/%04d.wav", n);
         _voice = voice;
-        (void)_sounds.play(_voice, 1, audio::SoundType::kSpeech);
+        (void)_sounds.play(_voice, 1, audio::SoundType::kSpeech, soundLevel());
         return Flow::kGoOn;
     });
 }
 
 void Game::defineSoundCommands() {
     Interpreter &in = _interpreter;
-    // Sh_Play_Sound(file[, volume[, loops]]): the volume not used, `loops` 1 if not given and 0
+    // Sh_Play_Sound(file[, volume[, loops]]): the volume not used, the options' instead; `loops` 1 if not given and 0
     // over and over; one played over and over isn't started again until it's stopped (0x413270, 0x411a60).
     in.define("sh_play_sound", [this](Interpreter &i, const Statement &st) {
         if (st.args.empty())
@@ -555,7 +555,7 @@ void Game::defineSoundCommands() {
             return Flow::kGoOn;
         if (loops == 0)
             _looping.insert(name);
-        if (Error err = _sounds.play(st.args[0], loops))
+        if (Error err = _sounds.play(st.args[0], loops, audio::SoundType::kEffects, soundLevel()))
             i.report(st.line, err.message);
         return Flow::kGoOn;
     });
@@ -586,7 +586,7 @@ void Game::defineSoundCommands() {
             return Flow::kGoOn;
         _music = fs::toLower(st.args[0]);
         _musicLoops = atoiArg(st, 2, 0);
-        if (Error err = _sounds.playMusic(st.args[0], _musicLoops))
+        if (Error err = _sounds.playMusic(st.args[0], _musicLoops, musicLevel()))
             i.report(st.line, err.message);
         return Flow::kGoOn;
     });
@@ -637,7 +637,7 @@ void Game::defineItemCommands() {
         const std::optional<Inventory::Change> change = _inventory.add(st.args[0], atoiArg(st, 1, 0));
         apply(change);
         if (change && atoiArg(st, 2, 0) != 0)
-            if (Error err = _sounds.play("noise1.wav", 1))
+            if (Error err = _sounds.play("noise1.wav", 1, audio::SoundType::kEffects, soundLevel()))
                 i.report(st.line, err.message);
         return Flow::kGoOn;
     });
@@ -1101,9 +1101,8 @@ void Game::saveContext() {
     for (SavedVariable &v : _levelVariables[size_t(_levelNumber)])
         v.value = _interpreter.variable(v.name).value_or(-1.0f);
     _contextMessagesOn = _messagesOn;
-    // The volumes as the game starts with them (0x47cdf4, 0x47cdf8): their sliders are never shown.
-    _context.musicVolume = 1;
-    _context.soundVolume = 1;
+    _context.musicVolume = _musicVolume;
+    _context.soundVolume = _soundVolume;
     _context.filter = uint32_t(_filter);
     if (!_menuWarp.empty())
         _context.warp = _menuWarp;
@@ -1118,6 +1117,9 @@ void Game::loadContext() {
         if (v.value >= 0)
             _interpreter.setVariable(v.name, v.value);
     _messagesOn = _contextMessagesOn;
+    // The volumes kept for the sounds to come, though their sliders are never shown (0x40f176, 0x40f186).
+    _musicVolume = _context.musicVolume;
+    _soundVolume = _context.soundVolume;
     _interpreter.setVariable("MUSIC", _context.musicVolume * 100);
     // As the slider would set it, a mode past the last taken as the last (0x403cb5).
     _filter = int(std::min<uint32_t>(_context.filter, 2));
@@ -1151,7 +1153,7 @@ void Game::loadContext() {
     for (const SavedSound &sound : _context.sounds) {
         const std::string file = fileOf(sound.path);
         _looping.insert(fs::toLower(file));
-        if (Error err = _sounds.play(file, 0))
+        if (Error err = _sounds.play(file, 0, audio::SoundType::kEffects, soundLevel()))
             _reports.push_back(err.message);
     }
     _sounds.stopMusic();
@@ -1160,7 +1162,7 @@ void Game::loadContext() {
         const std::string file = fileOf(music.path);
         _music = fs::toLower(file);
         _musicLoops = int(music.loops);
-        if (Error err = _sounds.playMusic(file, _musicLoops))
+        if (Error err = _sounds.playMusic(file, _musicLoops, musicLevel()))
             _reports.push_back(err.message);
     }
     if (_context.gauge.shown)
@@ -1220,14 +1222,15 @@ SaveGame Game::saved() {
     save.carriedX = uint32_t(_carriedX);
     save.carriedY = uint32_t(_carriedY);
     save.carriedFrame = uint32_t(_carriedFrame);
-    // The game keys its sounds by their path from its folder (0x413270).
-    const std::string folder = _level.filename().string() + "\\";
+    // The game keys its sounds by their path, its folder's, the level's name in its table and the file's
+    // (0x413270, 0x47dc8c; 0x47dae8); Reluva can't give a folder of Windows', so writes from the level's.
+    const std::string folder = "Level" + std::to_string(_levelNumber + 1) + "\\";
     save.sounds.clear();
     for (const std::string &name : _looping)
-        save.sounds.push_back({folder + name, 1, 0});
+        save.sounds.push_back({folder + name, _soundVolume, 0});
     save.music.clear();
     if (!_music.empty())
-        save.music.push_back({folder + _music, 1, uint32_t(_musicLoops)});
+        save.music.push_back({folder + _music, _musicVolume, uint32_t(_musicLoops)});
     save.gauge = _gauge.saved();
     save.torches = _torches;
     save.puzzles = _puzzles.saved();

@@ -53,8 +53,8 @@ void Sounds::stopAll() {
         halt(c);
 }
 
-Error Sounds::playMusic(const std::string &file, int loops) {
-    return start(_music, file, loops, audio::SoundType::kMusic, audio::kMaxVolume);
+Error Sounds::playMusic(const std::string &file, int loops, int volume) {
+    return start(_music, file, loops, audio::SoundType::kMusic, volume);
 }
 
 void Sounds::stopMusic() {

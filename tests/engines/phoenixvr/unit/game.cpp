@@ -525,8 +525,8 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(saved.level == 0 && saved.warp == "hall.vr" && saved.variables.size() == 5 &&
           saved.variables[3].name == "A" && saved.variables[3].value == 5.0f && saved.variables[4].value == 0.0f);
     CHECK(saved.shown.size() == 2 && saved.notebook.size() == 1 && (saved.timesLeft == std::vector<int32_t>{1, -1}));
-    CHECK(saved.music.size() == 1 && saved.music[0].path == "level1\\tune.wav" && saved.onIdle == 1 &&
-          saved.filter == 1);
+    CHECK(saved.music.size() == 1 && saved.music[0].path == "Level1\\tune.wav" && saved.music[0].volume == 1.0f &&
+          saved.onIdle == 1 && saved.filter == 1);
     std::vector<uint8_t> picture;
     image::Image shot;
     CHECK(readFile(tmp / "saves" / "Slot1.tga", picture) && !image::decode(picture, shot) &&
@@ -597,6 +597,13 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(g.inventory().shown().size() == 2);
     CHECK(!g.start(game, "level1") && g.warp()->picture == "hall.vr" && g.interpreter().variable("A") == 5.0f);
 
+    // A game's volumes, which only a load changes, kept for the next save (0x40f176).
+    CHECK(readFile(tmp / "saves" / "Slot1.sav", data) && !readSave(data, saved));
+    saved.musicVolume = 0.5f;
+    saved.soundVolume = 0.25f;
+    const std::vector<uint8_t> louder = writeSave(saved);
+    write(tmp / "saves" / "Slot1.sav", louder.data(), louder.size());
+
     // And from the main menu: its LoadBack.vr ends the menu's script, for the level loaded.
     CHECK(!g.start(game, "", "Script.lst") && g.level() == -1);
     g.display(Panels::kMainMenu, true);
@@ -610,6 +617,9 @@ void testSaves(const std::filesystem::path &tmp) {
     click(g);
     CHECK(g.ended() && g.loadPending() && g.level() == 0);
     CHECK(!g.start(game, "level1") && !g.loadPending() && g.warp()->picture == "hall.vr");
+    CHECK(g.interpreter().variable("MUSIC") == 50.0f && !g.save(2));
+    CHECK(readFile(tmp / "saves" / "Slot2.sav", data) && !readSave(data, saved) && saved.musicVolume == 0.5f &&
+          saved.soundVolume == 0.25f && saved.music.size() == 1 && saved.music[0].volume == 0.5f);
 }
 
 const char *const kPuzzles = "[var]:DONE = 0\r\n"

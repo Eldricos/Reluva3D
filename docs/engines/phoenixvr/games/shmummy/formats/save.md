@@ -29,7 +29,7 @@ was checked in both.
 | Warp | string: where the general menu was opened from |
 | View and options | yaw, pitch and zoom (floats, the renderer's +0x48 to +0x50); the music's and the sounds' volume (floats); the filter (32 bits) |
 | Pointers | `_ON_TEST`'s and `_ON_IDDLE`'s pointers (0x47ce00, 0x47ce04); the sprite carried by the pointer (string, empty for none), its place and frame (32 bits each) |
-| Sounds | a count, then each sound played over and over: its path (string, `<folder>\<level>\<file>`), the volume (float) and 0 |
+| Sounds | a count, then each sound played over and over: its path (string, `<root>\<level>\<file>`, 0x47dc8c: the root 0x48b9d4, the level's name from 0x47dae8, `Level1` to `Level5`), the volume (float) and 0 |
 | Music | the same: the music playing, the volume and its loops |
 | Gauge | shown (a byte); the variable it fills (string); the event it runs when full (32 bits); its slot, 100, and its pictures, 11 (32 bits each); the seconds it takes and the seconds since shown (floats); the time it last moved (32 bits, not read back); 16 bytes of a callback; the warp it goes to when full (string) ([timers.md](../systems/timers.md#the-gauge)) |
 | Torches | level 3's two: five bytes (each lit, the warning given, each burnt out), the time they burn (float, 1200 when the game starts, 0x408d82), each stick's steps made (32 bits each), each stick's name now (two strings, empty for none) ([timers.md](../systems/timers.md#the-torches)) |

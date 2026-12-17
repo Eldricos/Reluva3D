@@ -37,7 +37,9 @@ waiting (0x48c03e). Otherwise it keeps:
 game was loaded for, while the load waits. In this order it:
 
 1. sets each of that level's variables kept at 0 or more;
-2. sets the options back, and `MUSIC` to the music's volume × 100;
+2. sets the options back, and `MUSIC` to the music's volume × 100; the
+   volumes are those of the sounds and music played from then on
+   (0x40f176, 0x40f186), though their sliders are never shown;
 3. sets the filter, and the pointers and the sprite carried (0x40e030);
 4. goes to the warp kept, and looks the way kept (events 3 and 4);
 5. gives the level's messages their times left, if the level has as many
@@ -150,15 +152,20 @@ on an empty one it does nothing (0x433630). With OK (0x433290, 0x4103d0):
 level's end (`Game::endLevel`), saving (`Game::save`) and loading
 (`Game::load`) as above. `src/engines/phoenixvr/game/panels.cpp` has the
 two menus' buttons and slots. The files go in the folder Reluva keeps for
-the game (its `savePath`). Files from the original game can be copied
-there, and Reluva's can be copied to it. Not as the original:
+the game (its `savePath`), by choice, as for Reluva's other games; the
+original keeps them in `C:\TMOTM\data\` on Windows NT, else in the
+program's `data\` (0x408380). Files from the original game can be copied
+there, and Reluva's can be copied to it. A loaded game's volumes are
+kept, for the sounds to come and the next save. Not as the original:
 
-- the volumes are written as the game starts with them (1 and 1), as
-  their sliders are never shown;
 - the second kind's items, which this game never makes, are read as
   plain items;
-- a sound's path is written from the game's folder, `level1\<file>`.
-  Read, only its file name is used;
+- a sound's path is written as `Level<n>\<file>`, the level's name
+  from the game's table (0x47dae8). The game puts its root before it,
+  which with sh.ini's `install=2` (0x408b05, 0x408b18) is the program's
+  folder, its short name, ending in `\` (0x4082ab, 0x4082fd): so
+  `<folder>\\Level<n>\<file>` *(inferred)*. Reluva has no Windows folder
+  to give. Read, only its file name is used;
 - the screen's picture is a pixel taken for each, the pointer on it, as
   how 0x40b910 makes it smaller wasn't read *(guessed)*.
 

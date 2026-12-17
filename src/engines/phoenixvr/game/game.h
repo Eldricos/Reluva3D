@@ -28,6 +28,7 @@
 #include "engines/phoenixvr/game/timers.h"
 #include "image/image.h"
 
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <functional>
@@ -290,6 +291,11 @@ private:
     void goPending();
     void jumpKeys();
     bool still() const { return _picture.w == kWidth; }
+    int musicLevel() const { return volumeLevel(_musicVolume); }
+    int soundLevel() const { return volumeLevel(_soundVolume); }
+    static int volumeLevel(float volume) {
+        return std::clamp(int(volume * float(audio::kMaxVolume)), 0, audio::kMaxBoostVolume);
+    }
     static constexpr std::array<float, 36> noLetters() {
         std::array<float, 36> values{};
         values.fill(-1);
@@ -347,6 +353,8 @@ private:
     size_t _notebookEnd = 0;                     // where it ends
     bool _messagesOn = true;
     int _filter = 1;
+    float _musicVolume = 1;          // the options' music volume (0x47cdf4), only a loaded game changing it
+    float _soundVolume = 1;          // and the sounds', the voices' too (0x47cdf8)
     float _stillFor = 0;             // seconds since the view last moved (the look's +0x88)
     ViewAngles _lastView;            // the view the last step had
     const Warp *_lastWarp = nullptr; // and its warp
