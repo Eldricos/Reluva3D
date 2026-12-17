@@ -4,7 +4,7 @@
 // Windows programs' resources: a string table read from a DLL's
 // resources (readPeStrings, and LoadStringA in the x86 emulator), one
 // found by its number (findResource), a
-// dialog from them (DialogBoxParamA), and
+// dialog from them (DialogBoxParamA), a cursor (LoadCursorA), and
 // Windows Help files (.hlp): topics, text and pictures.
 //
 //   reluva-tests common.unit.windows_resources
@@ -622,6 +622,99 @@ void testWinHelpBlocks() {
     }
 }
 
+// A DLL whose resources hold a cursor group, 7, of two: one 16 wide whose
+// cursor (9) isn't there, and the 32-wide entry, cursor 3, a 4 by 2
+// picture in black and white, its hotspot at (1, 0).
+std::vector<uint8_t> cursorDll() {
+    std::vector<uint8_t> f = stringTableDll();
+    auto put16 = [&](size_t at, uint32_t v) {
+        f[at] = uint8_t(v);
+        f[at + 1] = uint8_t(v >> 8);
+    };
+    auto put32 = [&](size_t at, uint32_t v) {
+        put16(at, v & 0xffff);
+        put16(at + 2, v >> 16);
+    };
+    // The tree, in place of the strings': type 1 -> 3 and type 12 -> 7.
+    const size_t r = 0x200;
+    std::fill(f.begin() + r, f.begin() + 0x400, 0);
+    put16(r + 14, 2);
+    put32(r + 16, 1);
+    put32(r + 20, 0x80000000 | 0x20);
+    put32(r + 24, 12);
+    put32(r + 28, 0x80000000 | 0x50);
+    auto leaf = [&](size_t names, uint32_t name, size_t languages, size_t entry, uint32_t rva, uint32_t size) {
+        put16(r + names + 14, 1);
+        put32(r + names + 16, name);
+        put32(r + names + 20, 0x80000000 | uint32_t(languages));
+        put16(r + languages + 14, 1);
+        put32(r + languages + 16, 1033);
+        put32(r + languages + 20, uint32_t(entry));
+        put32(r + entry, rva);
+        put32(r + entry + 4, size);
+    };
+    leaf(0x20, 3, 0x38, 0x80, 0x10a0, 4 + 40 + 8 + 16);
+    leaf(0x50, 7, 0x68, 0x90, 0x1100, 6 + 2 * 14);
+    // The cursor: the hotspot, the DIB's header, black and white, the
+    // colours and the mask bottom up, a row 4 bytes.
+    size_t at = r + 0xa0;
+    put16(at, 1);
+    put16(at + 2, 0);
+    put32(at + 4, 40);
+    put32(at + 8, 4);
+    put32(at + 12, 4);
+    put16(at + 16, 1);
+    put16(at + 18, 1);
+    at += 4 + 40;
+    put32(at, 0);
+    put32(at + 4, 0x00ffffff);
+    f[at + 8] = 0xc0;  // the bottom row: white, white, black, black
+    f[at + 12] = 0x30; // the top: black, black, white, white
+    f[at + 16] = 0x10; // the bottom's last see-through
+    f[at + 20] = 0x80; // the top's first
+    // The group: reserved, 2 (cursors), 2 entries of 14 bytes.
+    at = r + 0x100;
+    put16(at + 2, 2);
+    put16(at + 4, 2);
+    put16(at + 6, 16);
+    put16(at + 6 + 12, 9);
+    put16(at + 20, 32);
+    put16(at + 20 + 12, 3);
+    return f;
+}
+
+void testCursor() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    const x86::Win32Process::Module *m = nullptr;
+    CHECK(!process.load("cursor.dll", cursorDll(), m) && m);
+    if (!m)
+        return;
+    uint32_t r = 0;
+    auto user = [&](const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided("USER32.dll", name), args, r));
+        return r;
+    };
+    // Windows' arrow to start with, which has no picture of the program's.
+    CHECK(process.cursorShown() && !process.cursorPicture());
+    const uint32_t arrow = user("LoadCursorA", {0, 32512});
+    const uint32_t own = user("LoadCursorA", {m->base, 7});
+    CHECK(own != arrow && user("LoadCursorA", {m->base, 7}) == own);
+    // Shown once set: the 32-wide entry's picture.
+    CHECK(user("SetCursor", {own}) == arrow);
+    const Cursor *picture = process.cursorPicture();
+    CHECK(picture && picture->w == 4 && picture->h == 2 && picture->hotX == 1 && picture->hotY == 0);
+    if (picture) {
+        CHECK(picture->pixel(0, 0)[3] == 0 && picture->pixel(1, 0)[0] == 0 && picture->pixel(1, 0)[3] == 255);
+        CHECK(picture->pixel(2, 0)[0] == 255 && picture->pixel(3, 1)[3] == 0 && picture->pixel(0, 1)[1] == 255);
+    }
+    // None: no pointer; Windows' own again: no picture.
+    CHECK(user("SetCursor", {0}) == own && !process.cursorShown() && !process.cursorPicture());
+    CHECK(user("SetCursor", {arrow}) == 0 && process.cursorShown() && !process.cursorPicture());
+    // A group that isn't there: a handle, no picture.
+    CHECK(user("SetCursor", {user("LoadCursorA", {m->base, 8})}) == arrow && !process.cursorPicture());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -634,6 +727,7 @@ static const reluva::test::Suite
                {"combo dropdown", [](const std::filesystem::path &) { testComboDropdown(); }},
                {"LoadStringA", [](const std::filesystem::path &) { testLoadString(); }},
                {"dialog resource", [](const std::filesystem::path &) { testDialogResource(); }},
+               {"cursor", [](const std::filesystem::path &) { testCursor(); }},
                {"help file", [](const std::filesystem::path &) { testWinHelp(); }},
                {"help file's blocks", [](const std::filesystem::path &) { testWinHelpBlocks(); }},
            });

@@ -439,6 +439,11 @@ uint32_t Win32Process::pointerWindow() const {
     return 0;
 }
 
+const Cursor *Win32Process::cursorPicture() const {
+    auto it = _cursorPictures.find(_cursor);
+    return it == _cursorPictures.end() ? nullptr : &it->second;
+}
+
 void Win32Process::mouseMoveTo(int x, int y) {
     movePointerTo(x, y, true);
 }
@@ -2154,8 +2159,42 @@ void Win32Process::addUserStandIns() {
 
     // Icons, cursors and the mouse pointer.
     stdcall(u, "LoadIconA", 2, [](Cpu &c) { return kResourceHandles + (c.arg(1) & 0xffff); });
-    stdcall(u, "LoadCursorA", 2, [](Cpu &c) { return kResourceHandles + (c.arg(1) & 0xffff); });
-    stdcall(u, "SetCursor", 1, [](Cpu &) { return 0u; });
+    // LoadCursorA(instance, name): a module's own cursor is read for its
+    // picture, its group's 32 by 32 entry (else the first); Windows' own
+    // (no instance) are numbers alone.
+    static_assert(kArrowCursor == kResourceHandles + 32512);
+    stdcall(u, "LoadCursorA", 2, [this](Cpu &c) {
+        const uint32_t handle = kResourceHandles + (c.arg(1) & 0xffff);
+        const Module *module = c.arg(0) ? moduleAt(c.arg(0)) : nullptr;
+        if (!module || _cursorPictures.count(handle))
+            return handle;
+        constexpr uint32_t kRtCursor = 1;
+        constexpr uint32_t kRtGroupCursor = 12;
+        const auto [group, groupSize] = resourceData(*module, findModuleResource(*module, kRtGroupCursor, c.arg(1)));
+        if (groupSize < 6)
+            return handle;
+        // The group: 6 bytes, then 14 an entry, its width first and its
+        // cursor's number last.
+        const uint32_t count = std::min<uint32_t>(c.read16(group + 4), (groupSize - 6) / 14);
+        uint32_t id = 0;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint32_t entry = group + 6 + 14 * i;
+            if (i == 0 || c.read16(entry) == 32)
+                id = c.read16(entry + 12);
+            if (c.read16(entry) == 32)
+                break;
+        }
+        const auto [data, size] = resourceData(*module, findModuleResource(*module, kRtCursor, id));
+        if (count && size && c.valid(data, size)) {
+            Cursor picture = cursor::fromWindowsCursor(c.memory().data() + data, size);
+            if (!picture.empty())
+                _cursorPictures[handle] = std::move(picture);
+        }
+        return handle;
+    });
+    // SetCursor(cursor): the one shown from then on, none hiding the
+    // pointer; the one before is returned.
+    stdcall(u, "SetCursor", 1, [this](Cpu &c) { return std::exchange(_cursor, c.arg(0)); });
     stdcall(u, "GetCursorPos", 1, [this](Cpu &c) {
         if (!c.valid(c.arg(0), 8))
             return 0u;

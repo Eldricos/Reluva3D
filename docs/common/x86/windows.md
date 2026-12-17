@@ -127,8 +127,17 @@ C++ library have pages of their own ([directx.md](directx.md),
     host (`help`), which can show it, and says Windows' viewer opened
     so the program goes on; without a host's, nothing is shown;
   - frames and captions are Windows 98's sizes;
-  - the mouse pointer, and the desktop's size and colour depth, which the
-    engine sets;
+  - the mouse pointer's place, and the desktop's size and colour depth,
+    which the engine sets;
+  - the pointer's picture: `LoadCursorA` from a module's resources reads
+    its cursor group's 32-wide entry (else its first) and decodes the
+    cursor (`cursor::fromWindowsCursor`: 1, 4, 8, 24 or 32 bits, the
+    mask making pixels see-through, or a 32-bit one's alpha), and
+    `SetCursor` makes it the one shown; the engine asks for it
+    (`cursorPicture`). Windows' own cursors (no module) have no picture.
+    `SetCursor(NULL)` hides the pointer, as `ShowCursor`'s count below 0
+    does (`cursorShown`). A pixel that inverts what's under it, which a
+    picture can't, is drawn black *(guessed)*;
   - `MessageBoxA` and `MessageBoxW` are reported and answered so the
     program goes on;
   - nothing is ever waiting to be painted (`GetUpdateRect`, `BeginPaint`),
@@ -446,8 +455,10 @@ executable's entry point on the main thread until it ends the process.
   button, then by the engine's Cancel) and modeless (Enter through
   `IsDialogMessageA`, then destroyed with its controls).
   `tests/common/windows_resources.cpp` (`common.unit.windows_resources`)
-  loads a module with a string table and checks `LoadStringA`, and one
-  with a dialog found by its name.
+  loads a module with a string table and checks `LoadStringA`; one
+  with a dialog found by its name; and one with a cursor group, its
+  32-wide entry's picture read, `SetCursor` giving the one before, none
+  hiding the pointer, and Windows' arrow having no picture.
 - `testUserAndKernelMore` also checks a file moved, not onto one there
   nor from one not; the locale's values and the room they need; no
   mapping by name nor view at an address; the own process only; nothing

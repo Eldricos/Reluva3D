@@ -6,6 +6,7 @@
 #include "common/pe.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
+#include "graphics/cursor.h"
 
 #include <array>
 #include <atomic>
@@ -621,8 +622,17 @@ public:
     // The mouse pointer, on the screen.
     int cursorX = 0;
     int cursorY = 0;
-    /** Whether the program shows the mouse pointer (ShowCursor's count isn't below 0). */
-    bool cursorShown() const { return _cursorShown >= 0; }
+    /**
+     * Whether the program shows the mouse pointer: ShowCursor's count isn't
+     * below 0, and SetCursor's last cursor isn't none.
+     */
+    bool cursorShown() const { return _cursorShown >= 0 && _cursor != 0; }
+    /**
+     * The picture of SetCursor's last cursor, if it's one of the program's
+     * own (LoadCursorA from its resources); null for Windows' own. Asked on
+     * the program's thread.
+     */
+    const Cursor *cursorPicture() const;
     // Called when the program looks for a message and none is queued.
     std::function<void()> idle;
     // Input, as the engine passes it on.
@@ -922,6 +932,8 @@ private:
     static constexpr uint32_t kWindowDeviceContexts = 0x30000;
     // GetStockObject's handles: this and the object's number.
     static constexpr uint32_t kStockObjects = 0x28000;
+    // LoadCursorA's handle for Windows' arrow (IDC_ARROW, 32512).
+    static constexpr uint32_t kArrowCursor = 0x20000 + 32512;
     // The windows' surfaces, 32 bits a pixel, each its client area's size.
     std::map<uint32_t, GdiBitmapObject> _windowSurfaces;
     // After a blit into `dc`: windowDrawn told, if it's a window's.
@@ -956,6 +968,8 @@ private:
     std::vector<Message> _messages;
     bool _paintingWindow = false;
     int _cursorShown = 0;
+    uint32_t _cursor = kArrowCursor;            // SetCursor's; Windows' arrow until then
+    std::map<uint32_t, Cursor> _cursorPictures; // the program's own, by handle
     struct RegistryKey {
         std::string path; // as first given
         std::vector<std::pair<std::string, std::pair<uint32_t, std::vector<uint8_t>>>> values;
