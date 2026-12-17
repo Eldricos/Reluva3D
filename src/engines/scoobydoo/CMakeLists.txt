@@ -16,6 +16,7 @@ reluva_add_engine(scoobydoo
         formats/films.cpp
         formats/sounds.cpp
         game/animation_player.cpp
+        game/game_data.cpp
         game/scene_player.cpp
         host/game_process.cpp
         host/player.cpp)
@@ -26,10 +27,23 @@ reluva_add_engine_tools(scoobydoo
         tools/files.cpp
         tools/films.cpp
         tools/mmfw.cpp
+        tools/pages.cpp
         tools/pictures.cpp
         tools/play.cpp
         tools/run.cpp
         tools/sounds.cpp)
+
+# Its data viewer, in reluva-viewer (pages/viewer.cpp).
+reluva_add_engine_viewers(scoobydoo
+    ACCESSOR scoobydooMetaViewer
+    SOURCES
+        pages/film_page.cpp
+        pages/pages.cpp
+        pages/picture_page.cpp
+        pages/scene_page.cpp
+        pages/script_page.cpp
+        pages/sound_page.cpp
+        pages/viewer.cpp)
 
 # Its tests (tests/engines/scoobydoo/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in

@@ -20,14 +20,15 @@ Each phase ends with something that runs, is tested and is committed.
    Game...* from the CD, or an image of it, into one folder: the `Jinx`
    folder, plus the CD root's resource files and logos, so the game runs
    with no CD ([systems/game-files.md](systems/game-files.md)).
-3. **Readers and the data viewer** (in progress: the resource files'
+3. **Readers and the data viewer** (done: the resource files'
    header and tables, the pictures unpacked and drawn, the scripts'
    classes, entries and animations, the sounds' entries and lips, their
    SoundBytes and EPAC samples ([formats/epac.md](formats/epac.md)), the
    films' frames and sound, and a scene
    drawn and played from them with its sequences,
    [formats/mmfw.md](formats/mmfw.md),
-   [systems/scripts.md](systems/scripts.md#running-a-sequence)): one reader for the MMFW resource
+   [systems/scripts.md](systems/scripts.md#running-a-sequence); the
+   viewer's pages, [README.md](README.md#using-it)): one reader for the MMFW resource
    file, shared by its four kinds (the header, the offsets, the names,
    the checksum), then what each kind holds. For pictures, the palette
    and the compressed pixels. For sounds, raw and compressed samples. For

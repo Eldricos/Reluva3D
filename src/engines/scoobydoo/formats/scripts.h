@@ -133,6 +133,12 @@ public:
      * barrels name the gang's animations: minus the number in 16 bits.
      */
     int reference16(uint16_t value) const { return reference(uint32_t(int32_t(int16_t(value)))); }
+    /**
+     * Record `record` of entry `index`, whose bytes are `data`, as 16-bit
+     * numbers, with the references written as "@" and the entries they
+     * name: a 32-bit one where it fits, else a 16-bit one.
+     */
+    std::string recordText(size_t index, const std::vector<uint8_t> &data, uint32_t record) const;
 
 private:
     ResourceFile _file;

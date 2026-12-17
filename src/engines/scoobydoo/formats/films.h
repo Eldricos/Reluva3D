@@ -93,6 +93,24 @@ private:
     uint32_t _time = 0;
 };
 
+/** A film's frame at a time as it plays on, its frames read in turn up to it. */
+class FilmPlayer {
+public:
+    /** Starts on film `info`'s bytes, showing its first frame. */
+    Error open(const FilmInfo &info, std::vector<uint8_t> bytes);
+    /** Shows the last frame due by `ms` into the film; it goes on, never back. */
+    Error seek(uint32_t ms);
+    /** The frame shown, as RGBA. */
+    const image::Image &frame() const { return _frame; }
+    /** Whether the last frame is shown. */
+    bool ended() const { return !_more; }
+
+private:
+    FilmDecoder _decoder;
+    image::Image _frame;
+    bool _more = false; // the decoder holds the next frame, not shown yet
+};
+
 /** How long a film plays, in milliseconds: when its last frame is shown. */
 Error readFilmLength(const std::vector<uint8_t> &bytes, uint32_t &out);
 

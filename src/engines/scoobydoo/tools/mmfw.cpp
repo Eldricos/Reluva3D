@@ -147,30 +147,10 @@ int cmdScriptClasses(int argc, char **argv) {
     return 0;
 }
 
-// An entry's records as 16-bit numbers, with references written as the
-// entries they name: a 32-bit one where it fits, else a 16-bit one. The
-// fields' sizes aren't known, so a number in 0xf000 to 0xfffe could be
-// taken for a reference; none in Mummy.mms seems to be.
+// An entry's records, a line each.
 void printRecords(const ScriptFile &file, size_t index, const std::vector<uint8_t> &data) {
-    const size_t words = file.classOf(index).recordSize / 2;
-    for (uint32_t r = 0; r < file.entries()[index].records; r++) {
-        const uint8_t *p = data.data() + size_t(r) * words * 2;
-        auto word = [p](size_t w) { return uint16_t(p[2 * w] | p[2 * w + 1] << 8); };
-        std::string line = "   ";
-        for (size_t w = 0; w < words; w++) {
-            const int ref = w + 1 < words ? file.reference(uint32_t(word(w + 1)) << 16 | word(w)) : -1;
-            const int ref16 = file.reference16(word(w));
-            if (ref >= 0) {
-                line += " @" + file.entries()[size_t(ref)].name;
-                w++;
-            } else if (ref16 >= 0) {
-                line += " @" + file.entries()[size_t(ref16)].name;
-            } else {
-                line += " " + std::to_string(word(w));
-            }
-        }
-        std::printf("%s\n", line.c_str());
-    }
+    for (uint32_t r = 0; r < file.entries()[index].records; r++)
+        std::printf("    %s\n", file.recordText(index, data, r).c_str());
 }
 
 // The bytes after an entry's records, as the names they hold.

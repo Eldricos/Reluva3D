@@ -30,4 +30,6 @@ None yet.
 ## Additions outside the game
 
 <!-- What Reluva adds around the game: viewers, tools, settings. -->
-None yet.
+| Addition | Where |
+|---|---|
+| A viewer of the game's data: the scenes played with any sequence run in them, the films, the pictures, the sounds with their lips, and the scripts' entries and records. In `reluva-viewer`, not in the game. | [README.md](README.md#using-it) |

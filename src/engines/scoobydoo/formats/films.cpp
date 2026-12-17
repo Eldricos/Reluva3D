@@ -339,4 +339,26 @@ Error decodeFilmSound(const FilmInfo &info, const std::vector<uint8_t> &bytes, c
     return {};
 }
 
+Error FilmPlayer::open(const FilmInfo &info, std::vector<uint8_t> bytes) {
+    _more = false;
+    if (Error e = _decoder.open(info, std::move(bytes)))
+        return e;
+    bool shown = false;
+    if (Error e = _decoder.next(shown))
+        return e;
+    _decoder.picture(_frame);
+    if (!shown)
+        return {};
+    return _decoder.next(_more);
+}
+
+Error FilmPlayer::seek(uint32_t ms) {
+    while (_more && _decoder.time() <= ms) {
+        _decoder.picture(_frame);
+        if (Error e = _decoder.next(_more))
+            return e;
+    }
+    return {};
+}
+
 } // namespace reluva::scoobydoo

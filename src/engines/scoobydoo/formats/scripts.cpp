@@ -229,4 +229,31 @@ int ScriptFile::reference(uint32_t value) const {
     return int(index);
 }
 
+std::string ScriptFile::recordText(size_t index, const std::vector<uint8_t> &data, uint32_t record) const {
+    const size_t words = classOf(index).recordSize / 2;
+    const size_t start = size_t(record) * words * 2;
+    if (start + words * 2 > data.size())
+        return {};
+    const uint8_t *p = data.data() + start;
+    auto word = [p](size_t w) { return uint16_t(p[2 * w] | p[2 * w + 1] << 8); };
+    // The fields' sizes aren't known, so a number in 0xf000 to 0xfffe
+    // could be taken for a reference; none in Mummy.mms seems to be.
+    std::string line;
+    for (size_t w = 0; w < words; w++) {
+        if (!line.empty())
+            line += ' ';
+        const int ref = w + 1 < words ? reference(uint32_t(word(w + 1)) << 16 | word(w)) : -1;
+        const int ref16 = reference16(word(w));
+        if (ref >= 0) {
+            line += "@" + _entries[size_t(ref)].name;
+            w++;
+        } else if (ref16 >= 0) {
+            line += "@" + _entries[size_t(ref16)].name;
+        } else {
+            line += std::to_string(word(w));
+        }
+    }
+    return line;
+}
+
 } // namespace reluva::scoobydoo

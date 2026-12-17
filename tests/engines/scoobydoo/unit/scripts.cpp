@@ -2,15 +2,18 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Scooby-Doo's unit tests: the script file's table of classes and
-// entries, its references and its animations, and a scene drawn and
-// played from them, on files built here.
+// entries, its references and its animations, a scene drawn and played
+// from them, and the data viewer's pages showing it, on files built here.
 //
 //   reluva-tests scoobydoo.unit.scripts
 
 #include "common/stream.h"
 #include "engines/scoobydoo/formats/scenes.h"
 #include "engines/scoobydoo/formats/scripts.h"
+#include "engines/scoobydoo/game/game_data.h"
 #include "engines/scoobydoo/game/scene_player.h"
+#include "engines/scoobydoo/pages/pages.h"
+#include "engines/viewer_registry.h"
 
 #include "tests/support/test.h"
 
@@ -261,7 +264,7 @@ uint32_t ref(uint32_t entry) {
 // The dig site, cut down: a GenericScene naming its common scene, whose
 // background is picture 42, with Daphne standing (her animation is entry
 // 1, named as -1), the tent to click, and the charcoal.
-void testScene(const stdfs::path &tmp) {
+std::vector<uint8_t> digSite() {
     const std::vector<std::pair<std::string, uint16_t>> classes = {
         {"GenericScene", 4},    {"Animation", 10}, {"CommonInteractionScene", 10},
         {"AvatarInstance", 14}, {"Avatar", 10},    {"Clickable", 12},
@@ -329,7 +332,11 @@ void testScene(const stdfs::path &tmp) {
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
     typed[6].cls = 1;
-    CHECK(writeFile(tmp / "Mummy.mms", makeScripts(classes, typed)));
+    return makeScripts(classes, typed);
+}
+
+void testScene(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite()));
     ScriptFile file;
     CHECK(!file.open(tmp / "Mummy.mms"));
     SceneStill still;
@@ -434,6 +441,148 @@ void testScene(const stdfs::path &tmp) {
     CHECK(animationStill(anim, 9, layers));
 }
 
+void putBe16(std::vector<uint8_t> &out, uint32_t v) {
+    out.push_back(uint8_t(v >> 8));
+    out.push_back(uint8_t(v));
+}
+
+void putBe32(std::vector<uint8_t> &out, uint32_t v) {
+    putBe16(out, v >> 16);
+    putBe16(out, v & 0xffff);
+}
+
+// A pictures file numbered `number`, of `count` pictures of 4-byte
+// pixels: one each, `colour(i)`, but for `big`, 640 by 480 of it.
+std::vector<uint8_t> pictures(uint16_t number, size_t count, size_t big, Color (*colour)(size_t)) {
+    std::vector<std::vector<uint8_t>> data(count);
+    std::vector<uint8_t> table;
+    putBe16(table, 12);
+    for (size_t i = 0; i < count; ++i)
+        table.push_back(32); // its kind
+    for (size_t i = 0; i < count; ++i)
+        table.push_back(0); // its flags: no palette, no runs
+    for (size_t i = 0; i < count; ++i) {
+        putBe16(table, i == big ? 480 : 1);
+        putBe16(table, i == big ? 640 : 1);
+    }
+    for (size_t i = 0; i < count; ++i)
+        putBe32(table, 0); // not packed
+    for (size_t i = 0; i < count; ++i)
+        table.push_back(0);
+    for (size_t i = 0; i < count; ++i) {
+        const Color c = colour(i);
+        for (size_t px = 0; px < (i == big ? 640u * 480u : 1u); ++px)
+            data[i].insert(data[i].end(), {0, c.r, c.g, c.b});
+    }
+    std::vector<uint8_t> out;
+    const std::string tag = "MMFW Pictures";
+    out.assign(tag.begin(), tag.end());
+    out.resize(16);
+    out.insert(out.end(), {'M', 'M'});
+    putBe16(out, 3);
+    putBe32(out, 0);
+    putBe16(out, number);
+    putBe32(out, 0);
+    putBe32(out, 0);
+    putBe16(out, uint32_t(count));
+    uint32_t at = uint32_t(0x24 + (count + 1) * 4 + 2 + count * 36 + table.size());
+    for (size_t i = 0; i < count; ++i) {
+        putBe32(out, at);
+        at += uint32_t(data[i].size());
+    }
+    putBe32(out, at);
+    putBe16(out, 0);
+    for (size_t i = 0; i < count; ++i) {
+        const std::string name = "P" + std::to_string(i);
+        for (size_t c = 0; c < 32; ++c)
+            out.push_back(c < name.size() ? uint8_t(name[c]) : 0);
+    }
+    for (size_t i = 0; i < count; ++i)
+        putBe32(out, 0);
+    out.insert(out.end(), table.begin(), table.end());
+    for (const auto &d : data)
+        out.insert(out.end(), d.begin(), d.end());
+    return out;
+}
+
+Color cdColour(size_t i) {
+    return {uint8_t(i), 0, 0};
+}
+
+Color hdColour(size_t i) {
+    return {uint8_t(i), uint8_t(i >> 8), 200};
+}
+
+bool pixelIs(const Surface &s, int x, int y, Color c) {
+    const uint8_t *p = s.pixels.data() + (size_t(y) * size_t(s.w) + size_t(x)) * 4;
+    return p[0] == c.r && p[1] == c.g && p[2] == c.b;
+}
+
+// The dig site's pictures: its background and the tent on the CD, the
+// rest on the hard disk, as numbered there; no sounds or films.
+void testPages(const stdfs::path &tmp) {
+    GameData empty;
+    const Error none = empty.open(tmp);
+    CHECK(none && none.message.find("Mummy.mms") != std::string::npos);
+
+    stdfs::create_directories(tmp / "cd");
+    CHECK(writeFile(tmp / "Mummy.mms", digSite()));
+    CHECK(writeFile(tmp / "HD.MMP", pictures(10000, 1505, 2000, hdColour)));
+    CHECK(writeFile(tmp / "cd" / "Mummy.MMP", pictures(0, 68, 42, cdColour)));
+    GameData data;
+    CHECK(!data.open(tmp));
+    CHECK(data.soundsError().message.find("HD.MMA") != std::string::npos);
+    CHECK(data.pictureFiles().size() == 2 && data.filmFiles().empty() && data.soundFiles().empty());
+    CHECK(data.entry("theDigSiteScene") == 0 && data.entry("2") == 2 && data.entry("none") == -1);
+    const image::Image *charcoal = data.picture({1504, 10000});
+    CHECK(charcoal && charcoal->w == 1);
+    Error why;
+    CHECK(!data.picture({1, 7}, &why) && why.message == "No pictures file 7");
+    SceneStill still;
+    image::Image drawn;
+    CHECK(!readSceneStill(data.scripts(), 0, still) && !data.drawScene(still.background, still.pieces, drawn));
+    CHECK(drawn.w == 640 && drawn.pixel(393, 164)[0] == 67 && drawn.pixel(0, 0)[0] == 42);
+
+    Surface screen;
+    screen.create(kPageW, kPageH, PixelFormat::kRGBA32);
+    std::vector<std::unique_ptr<Page>> pages = makePages(screen, data, nullptr);
+    CHECK(pages.size() == 5);
+    if (pages.size() != 5)
+        return;
+    const char *names[] = {"scenes", "films", "pictures", "sounds", "scripts"};
+    const size_t counts[] = {1, 0, 1505 + 68, 0, data.scripts().entries().size()};
+    for (size_t i = 0; i < 5; ++i)
+        CHECK(std::string(pages[i]->name()) == names[i] && pages[i]->count() == counts[i]);
+
+    // The scene, with the sequence named most like it; the charcoal goes
+    // once it runs, its line taking no time without the sounds.
+    Page &scenes = *pages[0];
+    scenes.activate(0);
+    CHECK(scenes.title() == "Jinx at the Sphinx scenes: theDigSiteScene, theDigSiteSequencePickUpCharcoal");
+    CHECK(pixelIs(screen, 581, 335, hdColour(1504)) && pixelIs(screen, 0, 0, cdColour(42)));
+    scenes.handleKey(key::kReturn, 0);
+    for (uint64_t t = 10; t <= 200; t += 10)
+        scenes.update(t);
+    CHECK(pixelIs(screen, 581, 335, cdColour(42)));
+
+    // The hard disk's pictures first, in the middle of the screen: one pixel at (319, 239).
+    Page &pics = *pages[2];
+    pics.activate(0);
+    CHECK(pixelIs(screen, 319, 239, hdColour(0)));
+    pics.handleKey(key::kRight, 0);
+    CHECK(pixelIs(screen, 319, 239, hdColour(1)) && pics.title() == "Jinx at the Sphinx pictures: HD.MMP P1");
+    pics.handleKey(key::kDown, 0);
+    CHECK(pics.title() == "Jinx at the Sphinx pictures: cd/Mummy.MMP P0");
+
+    Page &scripts = *pages[4];
+    scripts.activate(0);
+    scripts.handleKey(key::kDown, 0);
+    scripts.handleKey(key::kReturn, 0);
+    CHECK(scripts.title() == "Jinx at the Sphinx scripts: Daphne_A");
+
+    CHECK(findViewer("scoobydoo") != nullptr);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -444,4 +593,5 @@ static const reluva::test::Suite
                                          {"animation", [](const stdfs::path &tmp) { testAnimation(tmp); }},
                                          {"broken animation", [](const stdfs::path &tmp) { testBrokenAnimation(tmp); }},
                                          {"scene", [](const stdfs::path &tmp) { testScene(tmp); }},
+                                         {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
                                      });

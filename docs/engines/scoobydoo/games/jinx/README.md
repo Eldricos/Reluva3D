@@ -63,6 +63,38 @@ with its image, or the folder the game was installed to. An install
 needs its CD added too, with **Add CD or installed game...**: the game
 reads most of its pictures, sounds and films from the CD.
 
+A viewer of the game's data opens in `reluva-viewer`, not in the game:
+from its list, or as `reluva-viewer <name>` (a game added in the
+launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
+**Esc** leaves it.
+
+- **Scenes**, played from the scripts as
+  [systems/scripts.md](systems/scripts.md#playing-a-scene) says, with
+  their lines and films heard: **Left/Right** the previous or next
+  scene, **Up/Down** the previous or next sequence (**PageUp/PageDown**
+  ten at a time), starting at the one named most like the scene,
+  **Enter** runs it, **Space** pauses, **R** opens the scene again. The
+  info line names the scene and the sequence, and what the sequence did
+  last.
+- **Films**, with their sound: **Left/Right** the previous or next,
+  which plays at once, **Home/End** the first or last, **Space** or
+  **Enter** plays it again or stops it.
+- **Pictures** of `HD.MMP` and the CD's `Mummy.MMP`: **Left/Right** the
+  previous or next, **PageUp/PageDown** ten at a time, **Home/End** the
+  first or last, **Up/Down** the other file, **Z** zooms, **B** changes
+  the background.
+- **Sounds** of `HD.MMA` and the CD's `Mummy.MMA`, a line's lips drawn
+  under the list as it plays: **Up/Down** the previous or next,
+  **PageUp/PageDown** a page at a time, **Space** or **Enter** plays or
+  stops, **A** plays each as it's chosen.
+- **Scripts**, the entries of `Mummy.mms` with their classes: **Up/Down**
+  and **PageUp/PageDown** move, **C** goes to the next entry of another
+  class, **Enter** shows the entry's records, references written as the
+  entries they name, and goes back.
+
+`reluva-tool scoobydoo page <game folder> <page> <out.png> [key...]`
+draws a page after the keys given, without a window.
+
 ## This folder
 
 | Page | What's in it |

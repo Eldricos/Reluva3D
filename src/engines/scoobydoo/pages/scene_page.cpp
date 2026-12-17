@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The Scenes page: a scene played from the scripts, as mms-scene-play
+// plays it, with a sequence run in it when asked, its lines and films
+// heard and its films shown (docs/engines/scoobydoo/games/jinx/systems/scripts.md).
+//   Left/Right: previous/next scene   Up/Down: previous/next sequence
+//   PageUp/PageDown: ten sequences at a time   Enter: run the sequence
+//   Space: pause or go on   R: the scene from its start
+
+#include "engines/scoobydoo/pages/pages.h"
+
+#include "common/events.h"
+
+#include <algorithm>
+
+namespace reluva::scoobydoo {
+
+namespace {
+
+constexpr uint64_t kDrawEvery = 40; // milliseconds
+constexpr uint64_t kLongestStep = 200;
+
+// How many characters two names start with alike.
+size_t alike(const std::string &a, const std::string &b) {
+    size_t n = 0;
+    while (n < a.size() && n < b.size() && a[n] == b[n])
+        ++n;
+    return n;
+}
+
+bool endsWith(const std::string &s, const std::string &end) {
+    return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;
+}
+
+class ScenePage : public Page {
+public:
+    ScenePage(Surface &screen, GameData &data, audio::Mixer *mixer) : _screen(screen), _data(data), _mixer(mixer) {
+        const ScriptFile &file = _data.scripts();
+        for (size_t i = 0; i < file.entries().size(); ++i) {
+            const std::string &cls = file.classOf(i).name;
+            SceneLayout layout;
+            // A place's CommonInteractionScene has the gang as its scene
+            // has them, and nothing of its own to see.
+            if (endsWith(cls, "Scene") && cls != "CommonInteractionScene" && !readSceneLayout(file, i, layout))
+                _scenes.push_back(i);
+            else if (cls == "Sequence")
+                _sequences.push_back(i);
+        }
+    }
+
+    const char *name() const override { return "scenes"; }
+    size_t count() const override { return _scenes.size(); }
+
+    void activate(uint64_t nowMs) override {
+        if (!_opened)
+            openScene(nowMs);
+        _last = nowMs;
+        setPaused(_paused);
+        draw(nowMs);
+    }
+
+    void deactivate() override { setPaused(true); }
+
+    void handleKey(uint32_t key, uint64_t nowMs) override {
+        const int scenes = int(_scenes.size());
+        const int sequences = int(_sequences.size());
+        switch (key) {
+        case key::kRight:
+        case key::kLeft:
+            _scene = (_scene + (key == key::kRight ? 1 : scenes - 1)) % scenes;
+            openScene(nowMs);
+            break;
+        case key::kDown:
+            _sequence = std::min(sequences - 1, _sequence + 1);
+            break;
+        case key::kUp:
+            _sequence = std::max(0, _sequence - 1);
+            break;
+        case key::kPageDown:
+            _sequence = std::min(sequences - 1, _sequence + 10);
+            break;
+        case key::kPageUp:
+            _sequence = std::max(0, _sequence - 10);
+            break;
+        case key::kReturn:
+            runSequence();
+            break;
+        case key::kSpace:
+            _paused = !_paused;
+            setPaused(_paused);
+            break;
+        case 'r':
+            openScene(nowMs);
+            break;
+        default:
+            return;
+        }
+        _last = nowMs;
+        draw(nowMs);
+    }
+
+    void update(uint64_t nowMs) override {
+        // A long wait, as for a window dragged, isn't played through at once.
+        const uint64_t step = std::min(nowMs - _last, kLongestStep);
+        _last = nowMs;
+        if (!_paused && _error.empty()) {
+            _player.advance(uint32_t(step));
+            takeWhatStarted();
+        }
+        if (nowMs - _drawn >= kDrawEvery)
+            draw(nowMs);
+    }
+
+    std::string title() const override {
+        const auto &entries = _data.scripts().entries();
+        std::string out = "Jinx at the Sphinx scenes: " + entries[_scenes[size_t(_scene)]].name;
+        if (!_sequences.empty())
+            out += ", " + entries[_sequences[size_t(_sequence)]].name;
+        return out;
+    }
+
+private:
+    void openScene(uint64_t nowMs) {
+        stopSounds();
+        _opened = true;
+        _paused = false;
+        _note.clear();
+        _error.clear();
+        _last = nowMs;
+        const size_t index = _scenes[size_t(_scene)];
+        if (Error e = _player.open(_data.scripts(), index)) {
+            _error = e.message;
+            return;
+        }
+        // The sequence whose name is most like the scene's, as the
+        // sequences are named for the places they're run in.
+        const std::string &sceneName = _data.scripts().entries()[index].name;
+        size_t best = 0;
+        for (size_t s = 0; s < _sequences.size(); ++s) {
+            const size_t n = alike(sceneName, _data.scripts().entries()[_sequences[s]].name);
+            if (n > best) {
+                best = n;
+                _sequence = int(s);
+            }
+        }
+    }
+
+    void runSequence() {
+        if (_sequences.empty() || !_error.empty())
+            return;
+        stopSounds();
+        _paused = false;
+        const Error e = _player.run(
+            _sequences[size_t(_sequence)], [this](const ResourceRef &line) { return _data.lineSound(line); },
+            [this](const ResourceRef &film) { return _data.filmLength(film); });
+        if (e)
+            _note = e.message;
+        takeWhatStarted();
+    }
+
+    // Plays the lines and films the sequence has started, and keeps its last note.
+    void takeWhatStarted() {
+        for (std::string &n : _player.takeNotes())
+            _note = std::move(n);
+        for (const SceneLine &line : _player.takeLines()) {
+            auto sound = std::make_shared<audio::Sound>();
+            play(_data.decodeSound(line.line, *sound), sound, audio::SoundType::kSpeech);
+        }
+        for (const SceneFilm &film : _player.takeFilms()) {
+            const FilmInfo *info = nullptr;
+            std::vector<uint8_t> bytes;
+            Error e = _data.readFilm(film.film, info, bytes);
+            if (!e)
+                e = _film.open(*info, std::move(bytes));
+            if (e) {
+                _note = e.message;
+                continue;
+            }
+            auto sound = std::make_shared<audio::Sound>();
+            play(_data.decodeFilmSound(film.film, *sound), sound, audio::SoundType::kEffects);
+        }
+    }
+
+    // Plays a sound, unless decoding it failed.
+    void play(const Error &decoded, std::shared_ptr<audio::Sound> sound, audio::SoundType type) {
+        if (decoded) {
+            _note = decoded.message;
+            return;
+        }
+        if (_mixer)
+            _sounds.push_back(_mixer->play(std::move(sound), type));
+    }
+
+    void setPaused(bool paused) {
+        if (!_mixer)
+            return;
+        for (audio::SoundHandle h : _sounds)
+            if (_mixer->isPlaying(h))
+                _mixer->setPaused(h, paused);
+    }
+
+    void stopSounds() {
+        if (_mixer)
+            for (audio::SoundHandle h : _sounds)
+                _mixer->stop(h);
+        _sounds.clear();
+    }
+
+    void draw(uint64_t nowMs) {
+        _drawn = nowMs;
+        fillRect(_screen, 0, 0, kPageW, kPictureH, {0, 0, 0});
+        const ScriptFile &file = _data.scripts();
+        std::string state = _error;
+        if (_error.empty()) {
+            if (_player.film()) {
+                if (Error e = _film.seek(_player.filmTime()))
+                    state = e.message;
+                if (_film.frame().w > 0)
+                    image::blit(_screen, _film.frame(), 0, 0);
+            } else {
+                image::Image picture;
+                if (Error e = _data.drawScene(_player.background(), _player.pieces(), picture))
+                    state = e.message;
+                else
+                    image::blit(_screen, picture, 0, 0);
+            }
+            if (state.empty())
+                state = _note.empty() ? std::string("Enter: run the sequence") : _note;
+        }
+        if (_paused)
+            state += "   [paused]";
+        const std::string sequence =
+            _sequences.empty() ? std::string("no sequences") : file.entries()[_sequences[size_t(_sequence)]].name;
+        drawInfo(_screen,
+                 file.entries()[_scenes[size_t(_scene)]].name + " " + std::to_string(_scene + 1) + "/" +
+                     std::to_string(_scenes.size()) + "   " + sequence + " " + std::to_string(_sequence + 1) + "/" +
+                     std::to_string(_sequences.size()),
+                 state);
+    }
+
+    Surface &_screen;
+    GameData &_data;
+    audio::Mixer *_mixer;
+    std::vector<size_t> _scenes;    // the entries that are scenes
+    std::vector<size_t> _sequences; // the entries that are sequences
+    int _scene = 0;
+    int _sequence = 0;
+    bool _opened = false; // a scene has been opened, so showing the page again goes on with it
+    ScenePlayer _player;
+    FilmPlayer _film;
+    bool _paused = false;
+    std::string _note;                       // what the sequence did last
+    std::string _error;                      // why the scene can't be played
+    std::vector<audio::SoundHandle> _sounds; // the lines and films playing
+    uint64_t _last = 0;                      // when the scene was last moved on
+    uint64_t _drawn = 0;
+};
+
+} // namespace
+
+std::unique_ptr<Page> makeScenePage(Surface &screen, GameData &data, audio::Mixer *mixer) {
+    return std::make_unique<ScenePage>(screen, data, mixer);
+}
+
+} // namespace reluva::scoobydoo

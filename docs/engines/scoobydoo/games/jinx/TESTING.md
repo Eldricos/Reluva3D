@@ -14,6 +14,9 @@ files):
 | `scoobydoo.unit.mmfw` | MMFW resource files built in the test: the header, the names and times, an entry's bytes, the checksum (and its value for `123456789`), and files that are refused |
 | `scoobydoo.unit.epac` | EPAC blocks built in the test, with made-up tables: long blocks against the transform written out the long way, the next block's overlap, an empty block's silence, mid and side, and blocks and tables that are refused |
 | `scoobydoo.unit.films` | A film of two pixels built in the test: its whole frame, a change of one colour, its times shown and a time alone, and a track's sound placed at its frame's time; chunks, changes and tracks that are refused |
+| `scoobydoo.unit.pictures` | Pictures built in the test: the packing undone, runs of see-through pixels and of a palette's colours, 4-byte pixels, rows padded to 4, and rows that run past their width |
+| `scoobydoo.unit.animation` | An animation's parts played over time: a part's frames at their times, a loop back to its mark, a frame that holds, and the first frame that shows anything |
+| `scoobydoo.unit.scripts` | A scripts file built in the test: its classes and entries, references, animations, the dig site's still, the scene played with a sequence run in it (its line, the speaker's lips and a film the steps wait for), and the data viewer's pages on it with pictures files built for it: the scene drawn and its sequence run, the pictures in turn, an entry's records |
 | `scoobydoo.unit.import` | Importing from a copy of the CD, an install with the CD added, and the CD's image: which files go where, and what the notes say |
 
 ### The basic engine test
