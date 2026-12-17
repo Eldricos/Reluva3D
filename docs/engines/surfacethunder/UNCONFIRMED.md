@@ -69,9 +69,14 @@ None yet.
   likeness. The program's script reader would settle it.
 - The scripts' labels ([gle.md](formats/gle.md)): the words after
   the nodes as the labels' nodes and `GOTO n` as going to `LABEL n`,
-  by 30 of 34 files matching and every `GOTO` naming a label; and the
-  `FLAG` commands as marking steps done, by their names and the exit
-  gate's script. The program's script reader would settle them.
+  by 30 of 34 files matching and every `GOTO` naming a label. The
+  program's script loader would settle it.
+- The command table's parameter kinds ([sai.md](formats/sai.md)): each
+  value's meaning, by the descriptions of the commands that have it.
+  The code that reads a script's numbers by kind would settle them.
+- One more script run each frame after the objects' as the mission's
+  own ([gle.md](formats/gle.md#how-a-script-runs)), by where it is
+  run, not by what it holds.
 - The mission grids' layout ([geo.md](formats/geo.md)): the tiles'
   kinds as the program's terrain table's models, by the counts and the
   names; their places on the ground, by the objects' places falling on
@@ -87,6 +92,13 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- December 2026: how the mission scripts run, read in the program's
+  script runner (0x4406b0) and watched: each object's script once a
+  frame, from `START` to the next `END`, its flags (`FLAG SET`, 20 to
+  a script) kept from frame to frame; the exit script's flags were
+  seen set as its steps came due. The first gate's trigger boxes are
+  objects in the table with the gates until their scripts' `KILL`
+  removes them ([gle.md](formats/gle.md#how-a-script-runs)).
 - December 2026: the second mission's exit gate is in its map, where
   it was once thought not to be, with its own script,
   `OverallMissoinReward`, which opens it past 17 rafts delivered: read

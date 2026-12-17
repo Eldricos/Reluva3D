@@ -320,19 +320,23 @@ behaved ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
   be reached from there. A gate opens by the script command `GATE
   OPEN` (0x407580), which sets its flag 0x8000000: the script's own
   object if that is a gate (kinds 307 to 309, by 0x427870), or else
-  every gate of the object's group, as for the trigger boxes.
+  every gate of the object's group, as for the trigger boxes. The
+  boxes are objects in the same table as the gate (34 and 35 there,
+  flags 0x7003) until each script's last command, `KILL`, takes its
+  box out of the game: by frame 2000 both were gone.
 - The exit's gate (kind 309, group 114, at (-106, 18)) runs its own
   script, `OverallMissoinReward` (so spelled), and its posts (kinds
   500 and 501) stand either side of it. The script opens the gate once
   more than 17 rafts are delivered, the objective's 18: it opened on
   the frame after the 18th delivery, the store made in the first case
   above. The same script shows three groups of crates as more are
-  delivered (`SHOWGRP`): after the fifth, group 300 (`CrateArmor`,
+  delivered (`SHOWGRP`): from the sixth, group 300 (`CrateArmor`,
   `CrateHealth` and `CrateTurret`, about (-26, -48), by the first
-  port); after the tenth, group 269 (`CrateSpeed`, at (-69.6,
-  -22.9)); and after the 18th, group 262 (`CrateXtraLife` at (-108,
-  21.4) and `CrateHealth` at (-104, 22.4)), the hint's reward for
-  rescuing more than are needed.
+  port); from the 11th, group 269 (`CrateSpeed`, at (-69.6, -22.9));
+  and from the 19th, group 262 (`CrateXtraLife` at (-108, 21.4) and
+  `CrateHealth` at (-104, 22.4)), the hint's reward for rescuing more
+  than are needed. The scripts run once a frame, each from its start,
+  and keep their steps done in flags ([gle.md](../formats/gle.md)).
 - The `CrateHealth` at (-104, 22.38), sailed over, gave the ship
   10000 health, to 40000, over its most (30000); the `CrateXtraLife`
   lies beside it. The crates are in the second table (below).
@@ -501,5 +505,3 @@ sound hasn't been listened to.
 
 - What `DisplaySettings.ini`'s renderer types and IDs are, read in the
   code; and what the four test scenes at start decide.
-- Where the first gate's trigger boxes are kept while the mission
-  runs: they aren't in the table at 0xc104e8 with the gates.
