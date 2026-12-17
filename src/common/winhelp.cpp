@@ -643,7 +643,7 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
             stream.insert(stream.end(), topic + at + kBlockHeader, topic + at + kBlockHeader + n);
         }
     }
-    const uint32_t perBlock = compressed ? kDecompressedBlock : uint32_t(blockSize);
+    const uint32_t perBlock = kDecompressedBlock;
     auto offsetOf = [&](uint32_t pos, size_t &at) {
         const size_t block = pos / perBlock;
         const size_t offset = pos % perBlock;

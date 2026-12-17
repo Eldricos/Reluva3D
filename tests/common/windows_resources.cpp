@@ -539,6 +539,89 @@ void testWinHelp() {
     CHECK(winhelp::readHelp(f, topics)); // not a help file
 }
 
+// Uncompressed topics in 4 KB blocks still place their records at a
+// block's number times 0x4000: in Streets of SimCity's help, a text record
+// runs on past its block's end, and the next topic is in the next block.
+void testWinHelpBlocks() {
+    std::vector<uint8_t> f(16, 0);
+    auto u8 = [&](uint32_t v) { f.push_back(uint8_t(v)); };
+    auto u16 = [&](uint32_t v) { u8(v & 0xFF), u8(v >> 8 & 0xFF); };
+    auto u32 = [&](uint32_t v) { u16(v & 0xFFFF), u16(v >> 16); };
+    auto bytes = [&](const std::string &s) { f.insert(f.end(), s.begin(), s.end()); };
+    auto fileHeader = [&](uint32_t used) { u32(used), u32(used), u8(0); };
+
+    const uint32_t system = uint32_t(f.size());
+    fileHeader(12);
+    u16(0x036C), u16(33), u16(1), u32(0), u16(0);
+
+    // The records as they'd be unpacked, then cut into blocks.
+    std::vector<uint8_t> records;
+    auto r8 = [&](uint32_t v) { records.push_back(uint8_t(v)); };
+    auto r32 = [&](uint32_t v) { r8(v & 0xFF), r8(v >> 8 & 0xFF), r8(v >> 16 & 0xFF), r8(v >> 24); };
+    auto rBytes = [&](const std::string &s) { records.insert(records.end(), s.begin(), s.end()); };
+    constexpr uint32_t kBlock = 4096;
+    constexpr uint32_t kHeader = 12;
+    const auto place = [&](size_t at) { // a record's place, by its offset in `records`
+        const uint32_t block = uint32_t(at / (kBlock - kHeader));
+        return block * 0x4000 + kHeader + uint32_t(at % (kBlock - kHeader));
+    };
+    const auto topicHeader = [&](const std::string &title, uint32_t next) {
+        const std::string ld2 = title + std::string(1, '\0');
+        r32(21 + 28 + uint32_t(ld2.size())), r32(uint32_t(ld2.size())), r32(0xFFFFFFFF), r32(next), r32(21 + 28);
+        r8(0x02);
+        r32(0), r32(0xFFFFFFFF), r32(0xFFFFFFFF), r32(0), r32(0xFFFFFFFF), r32(0xFFFFFFFF), r32(0xFFFFFFFF);
+        rBytes(ld2);
+    };
+    const std::vector<uint8_t> ld1 = {0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x00,
+                                      0x00, 0x00, 0x80, 0x01, 0x00, 0x82, 0xFF};
+    const std::string ld2("Across\0 blocks\0\0", 16);
+    const uint32_t textSize = 21 + uint32_t(ld1.size() + ld2.size());
+    // The text starts 20 bytes before the first block's end.
+    const size_t textAt = kBlock - kHeader - 20;
+    const size_t secondAt = textAt + textSize;
+    topicHeader("First", place(textAt));
+    records.resize(textAt, 0);
+    r32(textSize), r32(uint32_t(ld2.size())), r32(place(0)), r32(place(secondAt)), r32(21 + uint32_t(ld1.size()));
+    r8(0x20);
+    records.insert(records.end(), ld1.begin(), ld1.end());
+    rBytes(ld2);
+    topicHeader("Second", 0xFFFFFFFF);
+    CHECK(place(secondAt) >= 0x4000); // in the second block
+
+    const uint32_t topic = uint32_t(f.size());
+    const size_t perBlock = kBlock - kHeader;
+    const uint32_t blocks = uint32_t((records.size() + perBlock - 1) / perBlock);
+    fileHeader(uint32_t(blocks * kHeader + records.size()));
+    for (uint32_t b = 0; b < blocks; ++b) {
+        u32(0xFFFFFFFF), u32(b == 0 ? place(0) : place(secondAt)), u32(place(0)); // the block's header
+        const size_t from = b * perBlock;
+        f.insert(f.end(), records.begin() + std::ptrdiff_t(from),
+                 records.begin() + std::ptrdiff_t(std::min(records.size(), from + perBlock)));
+    }
+
+    const uint32_t directory = uint32_t(f.size());
+    fileHeader(38 + 1024);
+    u16(0x293B), u16(0x0402), u16(1024);
+    bytes(std::string("z4\0\0\0\0\0\0\0\0\0\0\0\0\0\0", 16));
+    u16(0), u16(0), u16(0), u16(0xFFFF), u16(1), u16(1), u32(2);
+    const size_t page = f.size();
+    u16(0), u16(2), u16(0xFFFF), u16(0xFFFF);
+    bytes(std::string("|SYSTEM\0", 8)), u32(system);
+    bytes(std::string("|TOPIC\0", 7)), u32(topic);
+    f.resize(page + 1024, 0);
+    const uint32_t header[4] = {0x00035F3F, directory, 0xFFFFFFFF, uint32_t(f.size())};
+    for (int i = 0; i < 16; ++i)
+        f[size_t(i)] = uint8_t(header[i / 4] >> (i % 4 * 8));
+
+    std::vector<winhelp::Topic> topics;
+    CHECK(!winhelp::readHelp(f, topics));
+    CHECK(topics.size() == 2);
+    if (topics.size() == 2) {
+        CHECK(topics[0].title == "First" && topics[0].text == "Across blocks");
+        CHECK(topics[1].title == "Second");
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -552,4 +635,5 @@ static const reluva::test::Suite
                {"LoadStringA", [](const std::filesystem::path &) { testLoadString(); }},
                {"dialog resource", [](const std::filesystem::path &) { testDialogResource(); }},
                {"help file", [](const std::filesystem::path &) { testWinHelp(); }},
+               {"help file's blocks", [](const std::filesystem::path &) { testWinHelpBlocks(); }},
            });

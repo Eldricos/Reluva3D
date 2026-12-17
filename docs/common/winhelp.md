@@ -54,7 +54,8 @@ and before (Windows 3.0's) aren't read.
 first, the last topic header) and then the records. Compressed blocks
 are LZ77, unpacked to up to 16 KB. A record's place is its block's
 number times 0x4000 plus its offset in the unpacked block, header
-counted. The first record is at 12.
+counted, in uncompressed 4 KB blocks too (see
+[Sources and checks](#sources-and-checks)). The first record is at 12.
 
 **LZ77** (the help compiler's): a flag byte, then eight items, its bits
 lowest first. A 0 bit is a byte as it is. A 1 bit is a 16-bit word:
@@ -215,6 +216,14 @@ be the record before it (they all are). Those things are:
 - A table cell is its column (-1 ends the row), then three bytes,
   then a paragraph as anywhere else. That was measured on the file's six
   tables.
+- In a file whose topics aren't compressed (flags 0, as Streets of
+  SimCity's `STREETS.HLP` and SCURK's `SCURK.HLP`), records are still
+  placed at a block's number times 0x4000, though the blocks are 4 KB:
+  the record that runs past the first block's end names the next as
+  0x41dc, which is 0x1dc into the second block, where it is. Counting
+  4 KB a block stopped both files after five topics; counted this way
+  they read through, 137 topics and 126, each record where the one
+  before it says *(confirmed)*.
 
 - **Confidence:** published unless marked (docs/DOCUMENTATION_STANDARD.md).
 - **Yahtzee pictures.** Checked the type 8 wrapper and record bounds
@@ -224,4 +233,5 @@ be the record before it (they all are). Those things are:
 ## Used by
 
 - **`age`**: Midtown Madness 2's `MM2HELP.HLP` (2.7 MB: 183 topics, 135 with titles, and 24 pictures), shown by the menus' Help button ([menus.md](../engines/age/games/mm2/systems/menus.md#the-navigation-bar-and-quit)).
+- **`sparkal`**: Streets of SimCity's `STREETS.HLP`, shown when F1 is pressed ([driving.md](../engines/sparkal/games/streets/systems/driving.md#in-reluva)).
 - **`yahtzee`** uses the English `YAHTZEE.HLP` for the game's [Help menu](../engines/yahtzee/systems/help.md).
