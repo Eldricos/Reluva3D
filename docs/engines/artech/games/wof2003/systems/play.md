@@ -45,16 +45,23 @@ is turned by Vanna and pays the wedge's value: two Ns on $500 paid
 $1,000. BUY A VOWEL shows the five vowels about 3 seconds after the
 click; one typed costs $250, and a vowel typed before they show isn't
 taken. Called letters are taken off the strip. LOSE A TURN passes the
-turn on, Vanna shown over the wheel. A computer player landed on PRIZE
-and called a letter in the puzzle; what that wins isn't seen yet.
+turn on, Vanna shown over the wheel. BANKRUPT takes the round's money
+and passes the turn: Tom, on it with $1,100 in round 5, was left with
+$0, the money of rounds already won kept. PRIZE pays nothing for the
+letter (Tom's F on it left his $1,800 as it was), but the PRIZE tag
+flies to the player's score and stays there; it's taken off the wheel
+($350 again) for the rest of the round.
 
 The first round starts with the person; after that the turn order moves
 on. A round's money is kept only by the one who solves it, and no less
 than $500 for it: rounds solved by the person with $0 in them paid $500;
 one with $750 in it ($1,000 from the Ns, less $250 for an A) paid $750.
-Before some rounds a prize is shown, won with the puzzle *(inferred)*:
-a trip ($4,600), a sailing trip ($8,655), skiing ($4,150). The third
-round was a Jackpot round, a movie of the jackpot before it.
+Before some rounds a prize is shown: a trip ($4,600), a sailing trip
+($8,655), skiing ($4,150). It's won by landing on PRIZE and then solving
+the puzzle: Tom did both in round 5 and was paid skiing's $4,150 with
+the round's money; rounds solved without the PRIZE tag didn't pay their
+prize. The third round was a Jackpot round, a movie of the jackpot
+before it.
 
 ### Solving
 
@@ -81,8 +88,9 @@ player clicked theirs, C (COCKTAIL, after "? PARTY ? LOUNGE ?
 WIENERS"). In Reluva's match, Tom solved HEY DIDDLE DIDDLE THE CAT AND
 THE FIDDLE, Next line please, and clicked A, THE COW JUMPED OVER THE
 MOON, the right one: Vanna spoke to it, and Tom's total went from
-$2,250 to $5,750 with the round's $500, so the answer paid $3,000
-*(inferred)*. A wrong answer isn't run yet.
+$2,250 to $11,200 with the round's $1,800 and skiing's $4,150, so the
+answer paid $3,000 *(inferred)*, as it did in an earlier match where
+the round paid $500. A wrong answer isn't run yet.
 
 ### After the last round
 
@@ -92,11 +100,54 @@ then a puzzle with R, S, T, L, N and E shown. Three consonants and a
 vowel are typed (G, B, M, A here; keys 0.35 seconds apart lost the M,
 typed while the B was still going in *(inferred)*, and 1.5 seconds apart
 lost none), shown where they are, then the rest is typed as in a round,
-Enter to give it (TOKYO here, with none of G, B, M and A: O, K, Y and O
-typed after the T). Enter before then gives up: the answer is shown,
-the prize lost. Won, the prize's movie plays (a cruise, $80,000), its
-value added to the winnings; then WINNER with the total ($85,750), and
-the main menu.
+Enter to give it (WINNERS here, People, with none of G, B, M and A: W
+and I typed; TOKYO in an earlier match). Enter before then gives up:
+the answer is shown, the prize lost. Won, the prize's movie plays (a
+hang-gliding trip here, $15,400; a cruise, $80,000, in the earlier
+match), its value added to the winnings; then WINNER with the total,
+and the main menu. `wheel.ini` kept Tom's $26,600: the $11,200 of the
+rounds and the prize.
+
+### The wheel
+
+*(from the code)* The wheel is 72 positions, three to
+each of its 24 wedges, in a table of 16-bit entries (from 0x4a61d8;
+0x4a62c0 points at its start, 0x4a61b8). A dollar wedge holds its value
+in tens of dollars ($500 is 50); the others are marked by a kind in the
+top bits: 0x0800 Lose a Turn, 0x1800 Bankrupt, 0x2000 the Prize (seen:
+PRIZE shown when landed on, and it turns back into its dollar value
+once won), 0x4000 the Jackpot *(inferred)*, only in the Jackpot round,
+0x6000 $10,000 *(inferred)*; and 0x8000, added over a dollar value, not
+yet landed on (Free Spin, perhaps). Landed on in Reluva's match: dollar
+values, Lose a Turn and Bankrupt (Tom's), the Prize (Tom's, and a
+computer player's); not yet the Jackpot, $10,000 or 0x8000.
+
+Each round's wheel is made from one base wheel by a level from 1 to 4
+(0x425090, the round number at most 4, from 0x4a53ac): the top value
+put in positions 29 to 31 (0x425140), then the level's extras.
+
+| Level | Top value | Extras |
+|---|---|---|
+| 1 | $1,000 | 0x8000 over the $300 at 62 to 64 (0x4251d0, when 0x4a51e4 is 0) |
+| 2 | $2,500 | $10,000 at 39, between two thirds of Bankrupt (0x4252d0); the Prize at 14 to 16 (0x425260); 0x8000 at 62 to 64 |
+| 3 | $3,500 | Bankrupt at 38 to 40 (0x4252a0); the Jackpot at 41 to 43 (0x425220); the Prize; and 0x425350, not traced |
+| 4 | $5,000 | the Prize; and 0x4253b0, not traced (round 5's wheel had a second Bankrupt at 38 to 40) |
+
+The base wheel, from position 0: $600 (its third at 71), $400, $300,
+Lose a Turn, $800, $350, $450, $700, $300, $600, the top value, $300,
+$600, $300, $500, $800, $550, $400, $300, $900, $500, $300, $900,
+Bankrupt.
+
+Where a spin lands is drawn as it starts: `rand()` modulo 72, the
+position (0x41923a for the person's spin, 0x420068 for a computer
+player's), handed to the wheel (0x422940, by a pointer at 0x481f68)
+with the one it's at. The wheel works out its turning to stop there
+(0x422a90): at the position's angle, less `rand()` modulo 10, plus 2,
+steps, so that it stops somewhere in the wedge, unless the wedge and
+its neighbours are all Bankrupt or Lose a Turn; then one more call
+picks the sound. So, like the puzzles, every landing follows from the
+calls before it (*confirmed*: each spin of the match, Tom's and the
+computer players', landed where the count said).
 
 ### How the puzzles are drawn
 

@@ -34,8 +34,13 @@ What Reluva does that hasn't been checked against the running original.
 - **A puzzle's rows hold whole words:** where two rows run edge to edge
   they are read as two words ([puzzles.md](formats/puzzles.md#records)).
 - **A right Bonus Question answer pays $3,000:** Tom's total went up by
-  that more than the round's $500; the amount isn't shown, and only one
-  answer has been given ([play.md](systems/play.md#the-bonus-question)).
+  that more than the round's money, in two matches (once with a prize
+  as well); the amount isn't shown, and only one answer has been given
+  ([play.md](systems/play.md#the-bonus-question)).
+- **What the wheel's other kinds are:** 0x4000 as the Jackpot, 0x6000
+  as $10,000 and 0x8000 as Free Spin are read from where each round's
+  wheel puts them, not from landing on them
+  ([play.md](systems/play.md#the-wheel)).
 
 ## Guessed
 

@@ -38,7 +38,7 @@ frames a run keeps, against a record
 | `puzzles` | `puzzles` on `Regular.bin` and `Bonus.bin` |
 | `movies` | `movies`: the 225 movies decoded |
 | `start` | `run -fixed-clock 80000` for 40 seconds: the copyright screen, the intro movies and the main menu, a frame a second |
-| `match` | `run -fixed-clock 80000` for 1,110 seconds, a frame each 10: a 5-round Normal Game against two computer players, Tom spinning ($500, then Lose a Turn), calling N, buying an A and solving each puzzle; the Bonus Question after a Next line please puzzle, answered right; the Bonus Round won (TOKYO, a cruise), back at the main menu; and the records it keeps in `wheel.ini` ([play.md](systems/play.md)) |
+| `match` | `run -fixed-clock 80000` for 1,325 seconds, a frame each 10: a 5-round Normal Game against two computer players, Tom spinning ($500, then Lose a Turn), calling N, buying an A and solving rounds 1 to 4; in round 5 landing on $600, $500 and Bankrupt, then on his next turn $600 and the Prize, and solving it, a Next line please puzzle: the Bonus Question, answered right; the Bonus Round won (WINNERS, a hang-gliding trip), back at the main menu; and the records it keeps in `wheel.ini` ([play.md](systems/play.md)) |
 
 The runs are on the fixed clock
 ([hosting.md](systems/hosting.md#in-reluva)), so each repeats exactly;
@@ -52,9 +52,10 @@ before you keep them.
 
 Without the game's files, the game itself: the engine test starts it on
 an install whose program can't run, and records that it says why. With
-them, the match goes one way through the game: Tom spins twice, calls
-one consonant and buys one vowel, landing only on a dollar value and
-Lose a Turn; a wrong Bonus Question answer, Solo play,
+them, the match goes one way through the game: Tom spins seven times,
+landing on dollar values, Lose a Turn, Bankrupt and the Prize, but not
+on Free Spin, $10,000 or the Jackpot; a wrong Bonus Question answer, a
+lost Bonus Round, Solo play,
 tournaments and the other menus aren't run; and its frames are compared
 with the original only by hand (below). The shared
 stand-ins it needed have their own tests (`common.unit.windows_media`,
@@ -124,9 +125,11 @@ compared on so far:
   solving; Bankrupt, Lose a Turn, Free Spin, the Prize and $10,000
   wedges, the Jackpot. The board, the wheel, the score screen, solving,
   and Vanna in the flower ring at each round's start match. In Reluva's
-  match: Tom spinning, calling a consonant (typed), buying a vowel, Lose
-  a Turn; a computer player on the Prize wedge; a Jackpot round. Not
-  yet landed on in Reluva: Bankrupt, Free Spin, the $10,000 wedge.
+  match: Tom spinning, calling consonants (typed), buying a vowel, Lose
+  a Turn, Bankrupt (his round's $1,100 lost), the Prize (its tag to his
+  score, the round's prize paid with the puzzle); a computer player on
+  the Prize; a Jackpot round. Not yet landed on in Reluva: Free Spin,
+  the $10,000 wedge, the Jackpot wedge.
 - [ ] A Bonus Question after a puzzle of its categories. In the Hawaii
   recording, and in Reluva's match: the panel of three answers, the
   pointer lighting one, a click giving it, as in the recording; the
@@ -150,3 +153,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | The game-files test made and passed twice (`release`, `archives`, `puzzles`, `movies`, `start`, `match`): a 5-round Normal Game played through on the fixed clock, Tom winning $2,500 and the Bonus Round's $80,000, `wheel.ini` written with Tom's winnings; its frames looked at. Not against recordings of the original: none yet |
 | December 2026 | English CD, imported | Linux | Against four recordings of the original: the intro movies, the main menu, Vanna's introduction, the board, the wheel, the score screen, solving, the Bonus Round won and its prize's movie match. Vanna's movies were drawn on a grey box: their transparency masks are now decoded, every mask of 167 movies the same as Intel's codec gives, and she's drawn over the set as in the recordings. The game-files records made again; `reluva-tests` passes |
 | December 2026 | English CD, imported | Linux | The match extended and its record made again, then passed: Tom spins ($500, then Lose a Turn), calls N, buys an A, and solves five puzzles; round 5's puzzle, aimed at from the puzzle draw worked out in the code, brings a Bonus Question, answered A, as the Hawaii recording's player answered theirs, with a click; the Bonus Round (TOKYO) won, $85,750 in `wheel.ini`. Each puzzle drawn checked against a count of the calls to `rand()`. Its frames looked at |
+| December 2026 | English CD, imported | Linux | The match given more of the wheel and its record made again, then passed: in round 5 Tom lands on Bankrupt ($1,100 lost), then on the Prize, and solving it pays the round's prize (skiing, $4,150); each landing aimed at from the wheel's table and the calls to `rand()` before the spin, and each where the count said. The Bonus Question kept (round 5, answered A); the Bonus Round now WINNERS, $26,600 in `wheel.ini`. Its frames looked at |

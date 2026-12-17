@@ -51,6 +51,13 @@ extended. The facts themselves are on their pages, each with its source.
   made and where it returned to (a local change to `run`'s tracing, not
   kept), and working each draw out from the seed: the puzzle on the board
   each time. A match's script is aimed at a puzzle the same way.
+- **Where the wheel lands** was found the same way: the call to the
+  wheel (`0x422940`) traced with its arguments, the position it was at
+  and the one drawn for it, and the table of positions (`0x4a61d8`)
+  dumped from a run, each round's wheel made from it. With the order of
+  the calls known (a spin's, a letter's, the idle picks every few
+  seconds), a spin is moved to a wedge by moving its click past one more
+  call or one fewer, then checked by a run.
 
 ## The tools
 

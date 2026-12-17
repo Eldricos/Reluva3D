@@ -101,14 +101,16 @@ elseif(STEP STREQUAL "match")
     # Normal Game, one player, the 5-round game (twice left of Standard),
     # "tom", Hawaii. Round 1 (Regular.bin's 43): a spin, $500, N typed;
     # BUY A VOWEL, A; a spin, Lose a Turn; solved on Tom's next turn.
-    # Rounds 2 to 5 (2186, 1472, 951, 576) solved on Tom's first turn,
-    # the last by its missing letters. The puzzles follow from every call
-    # to rand() before them (play.md): round 4's answer given before the
-    # turn's second pick puts round 5 on a Next line please puzzle, so the
-    # Bonus Question, A clicked. Then the Bonus Round (Bonus.bin's 61,
-    # TOKYO): G, B, M and A picked, the rest typed. Back at the main menu,
-    # its records kept, by 1095 s.
-    record_game(match -seconds 1110 -every 10
+    # Rounds 2 to 4 (2186, 1472, 951) solved on Tom's first turn. The
+    # puzzles and the landings follow from every call to rand() before
+    # them (play.md): round 4's answer given before the turn's second pick
+    # puts round 5 on a Next line please puzzle (576). There Tom spins
+    # $600 (Y), $500 (C), then, held past the clock, Bankrupt; on his next
+    # turn $600 (T), then, held to the next pick, the Prize (F), and
+    # solves by the missing letters: the Bonus Question, A clicked. Then
+    # the Bonus Round (Bonus.bin's 95, WINNERS): G, B, M and A picked, W
+    # and I typed. Back at the main menu, its records kept, by 1310 s.
+    record_game(match -seconds 1325 -every 10
                 -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 38 250 275 -click 41 400 430
                 -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
                 -click 135 395 342 -key 150 n -click 157 250 380 -key 161.5 a -click 170 400 337
@@ -116,9 +118,10 @@ elseif(STEP STREQUAL "match")
                 -click 549 557 382 -type 550.5 "fiji islands" -key 556 enter
                 -click 663 557 382 -type 664.5 "washing cash machine" -key 673 enter
                 -click 752 557 382 -type 753.5 "for external use only" -key 761 enter
-                -click 902.5 557 382 -type 904 heydiddediddethectndthefidde -key 914 enter
-                -click 932.5 400 378
-                -key 1034 g -key 1035.5 b -key 1037 m -key 1038.5 a -type 1043 okyo -key 1045.5 enter)
+                -click 902.5 400 337 -key 917 y -click 923.5 400 337 -key 938 c -click 951.5 400 337
+                -click 1063.8 400 337 -key 1078.3 t -click 1091.8 400 337 -key 1106.3 f
+                -click 1115.8 557 382 -type 1117.3 hddddddhdhdd -key 1123.5 enter -click 1142.5 400 378
+                -key 1245 g -key 1246.5 b -key 1248 m -key 1249.5 a -type 1254 wi -key 1256.5 enter)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()
