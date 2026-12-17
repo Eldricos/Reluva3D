@@ -59,6 +59,82 @@ Cursor fromSurface(const Surface &surface, const Color *palette, int transparent
     return c;
 }
 
+Cursor fromWindowsCursor(const uint8_t *data, size_t size) {
+    auto u16 = [&](size_t at) { return uint32_t(data[at] | data[at + 1] << 8); };
+    auto u32 = [&](size_t at) { return u16(at) | u16(at + 2) << 16; };
+    constexpr size_t kInfo = 4; // the DIB's header, after the hotspot
+    if (!data || size < kInfo + 40 || u32(kInfo) < 40)
+        return {};
+    const int w = int(int32_t(u32(kInfo + 4)));
+    const int h = int(int32_t(u32(kInfo + 8))) / 2; // the colours, then the mask
+    const uint32_t bits = u16(kInfo + 14);
+    if (w <= 0 || w > 256 || h <= 0 || h > 256 || u32(kInfo + 16) != 0 ||
+        (bits != 1 && bits != 4 && bits != 8 && bits != 24 && bits != 32))
+        return {};
+    const uint32_t used = u32(kInfo + 32);
+    const size_t colors = bits <= 8 ? (used ? used : 1u << bits) : 0;
+    const size_t table = kInfo + u32(kInfo);
+    const size_t image = table + colors * 4;
+    const size_t stride = (size_t(w) * bits + 31) / 32 * 4;
+    const size_t maskStride = (size_t(w) + 31) / 32 * 4;
+    const size_t mask = image + stride * size_t(h);
+    if (mask + maskStride * size_t(h) > size)
+        return {};
+    // A 32-bit cursor's alpha, where it has any, in place of the mask.
+    bool alpha = false;
+    if (bits == 32)
+        for (int y = 0; y < h && !alpha; ++y)
+            for (int x = 0; x < w && !alpha; ++x)
+                alpha = data[image + size_t(y) * stride + size_t(x) * 4 + 3] != 0;
+    Cursor c;
+    c.w = w;
+    c.h = h;
+    c.hotX = std::min(int(u16(0)), w - 1);
+    c.hotY = std::min(int(u16(2)), h - 1);
+    c.rgba.assign(size_t(w) * size_t(h) * 4, 0);
+    for (int y = 0; y < h; ++y) {
+        const size_t row = image + size_t(h - 1 - y) * stride; // bottom up
+        const size_t maskRow = mask + size_t(h - 1 - y) * maskStride;
+        for (int x = 0; x < w; ++x) {
+            uint8_t b = 0;
+            uint8_t g = 0;
+            uint8_t r = 0;
+            uint8_t a = 255;
+            if (bits <= 8) {
+                const size_t bit = size_t(x) * bits;
+                const uint32_t index = (data[row + bit / 8] >> (8 - bits - bit % 8)) & ((1u << bits) - 1);
+                if (index >= colors)
+                    continue;
+                b = data[table + index * 4];
+                g = data[table + index * 4 + 1];
+                r = data[table + index * 4 + 2];
+            } else {
+                const size_t at = row + size_t(x) * (bits / 8);
+                b = data[at];
+                g = data[at + 1];
+                r = data[at + 2];
+                if (alpha)
+                    a = data[at + 3];
+            }
+            const bool masked = (data[maskRow + size_t(x) / 8] >> (7 - x % 8)) & 1;
+            if (masked && !alpha) {
+                // The mask set and the colour black: see-through. Set and
+                // a colour: Windows turns what's under it to its inverse,
+                // which a picture can't; drawn black instead.
+                if (!(r | g | b))
+                    continue;
+                r = g = b = 0;
+            }
+            uint8_t *p = c.pixel(x, y);
+            p[0] = r;
+            p[1] = g;
+            p[2] = b;
+            p[3] = a;
+        }
+    }
+    return c;
+}
+
 Cursor scaled(const Cursor &c, float factor, bool smooth) {
     if (c.empty() || !(factor > 0))
         return c;

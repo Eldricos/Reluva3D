@@ -544,6 +544,10 @@ renderer and compares them with the reference frames there:
 - **Where a system can't show it** (too large, say), the backend draws it
   over the picture itself. `RELUVA_SOFTWARE_CURSOR=1` forces that, to try
   it. The testbed shows both: press C in it.
+- **Pictures from a game's files**: `graphics/cursor.h` makes a cursor
+  from palette indices, a surface, or a Windows program's cursor
+  resource (`fromWindowsCursor`), as the x86 emulator's `LoadCursorA`
+  reads them.
 
 ## Floating point
 

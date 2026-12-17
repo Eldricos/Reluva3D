@@ -53,6 +53,14 @@ Cursor fromIndexed(const uint8_t *pixels, int w, int h, int pitch, const uint8_t
 Cursor fromSurface(const Surface &surface, const Color *palette, int transparent, int hotX, int hotY);
 
 /**
+ * A Windows cursor as its program keeps it, a cursor resource (type 1):
+ * the hotspot's x and y (16 bits each), then a DIB of 1, 4, 8, 24 or 32
+ * bits whose height is twice the cursor's, its colours over the mask
+ * that makes pixels see-through. Empty if it isn't one.
+ */
+Cursor fromWindowsCursor(const uint8_t *data, size_t size);
+
+/**
  * The cursor `factor` times its size (fractions round to the nearest
  * pixel, at least 1), its hotspot moved with it: sharp pixels, or smoothed.
  * An empty cursor, or a factor not above 0, gives the cursor as it is.

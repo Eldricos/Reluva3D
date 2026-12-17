@@ -1643,8 +1643,9 @@ static const reluva::test::Suite
                     {"mixer pause", [](const std::filesystem::path &) { testMixerPause(); }},
                 });
 
-// Cursors (graphics/cursor.h): made from palette indices or a surface,
-// scaled with their hotspot, and drawn by a backend that has to.
+// Cursors (graphics/cursor.h): made from palette indices, a surface or a
+// Windows cursor, scaled with their hotspot, and drawn by a backend that
+// has to.
 static void testCursors() {
     using namespace reluva;
     uint8_t palette[768] = {};
@@ -1702,6 +1703,48 @@ static void testCursors() {
     CHECK(target.row(0)[0] == 50 && target.row(0)[4] == 255 && target.row(0)[5] == 0 && target.row(0)[8] == 50);
     cursor::draw(target, c, 3, 3); // its red pixel at (3, 2), its blue at (4, 2): off the surface
     CHECK(target.row(2)[12] == 255 && target.row(2)[13] == 0);
+
+    // A Windows cursor resource: the hotspot, then a DIB twice the height,
+    // its colours bottom up, then the mask bottom up.
+    auto windowsCursor = [](int bits, int hotX, int hotY, const std::vector<uint8_t> &table,
+                            const std::vector<uint8_t> &colors, const std::vector<uint8_t> &mask) {
+        std::vector<uint8_t> d = {uint8_t(hotX), 0, uint8_t(hotY), 0};
+        auto put32 = [&](uint32_t v) {
+            for (int k = 0; k < 4; ++k)
+                d.push_back(uint8_t(v >> (8 * k)));
+        };
+        put32(40);
+        put32(4); // 4 wide
+        put32(4); // 2 high, then the mask's 2
+        d.push_back(1), d.push_back(0);
+        d.push_back(uint8_t(bits)), d.push_back(0);
+        for (int k = 0; k < 6; ++k)
+            put32(0);
+        d.insert(d.end(), table.begin(), table.end());
+        d.insert(d.end(), colors.begin(), colors.end());
+        d.insert(d.end(), mask.begin(), mask.end());
+        return d;
+    };
+    // 1 bit, black and white. The top row: see-through, black, white, and
+    // the mask over white (inverting what's under it on Windows); the
+    // bottom: white, white, black, see-through. A row is 4 bytes.
+    const std::vector<uint8_t> mono = windowsCursor(1, 1, 0, {0, 0, 0, 0, 255, 255, 255, 0},
+                                                    {0xc0, 0, 0, 0, 0x30, 0, 0, 0}, {0x10, 0, 0, 0, 0x90, 0, 0, 0});
+    const Cursor w = cursor::fromWindowsCursor(mono.data(), mono.size());
+    CHECK(w.w == 4 && w.h == 2 && w.hotX == 1 && w.hotY == 0);
+    CHECK(w.pixel(0, 0)[3] == 0 && w.pixel(1, 0)[0] == 0 && w.pixel(1, 0)[3] == 255);
+    CHECK(w.pixel(2, 0)[0] == 255 && w.pixel(2, 0)[3] == 255 && w.pixel(3, 0)[0] == 0 && w.pixel(3, 0)[3] == 255);
+    CHECK(w.pixel(0, 1)[1] == 255 && w.pixel(2, 1)[0] == 0 && w.pixel(2, 1)[3] == 255 && w.pixel(3, 1)[3] == 0);
+    // 32 bits with alpha: that, not the mask. Blue, green, red, alpha.
+    std::vector<uint8_t> argb(4 * 4 * 2, 0);
+    argb[16 + 0] = 9, argb[16 + 2] = 200, argb[16 + 3] = 128; // the top row's first pixel
+    const std::vector<uint8_t> deep = windowsCursor(32, 0, 0, {}, argb, std::vector<uint8_t>(8, 0xff));
+    const Cursor d = cursor::fromWindowsCursor(deep.data(), deep.size());
+    CHECK(d.w == 4 && d.pixel(0, 0)[0] == 200 && d.pixel(0, 0)[2] == 9 && d.pixel(0, 0)[3] == 128);
+    CHECK(d.pixel(1, 0)[3] == 0 && d.pixel(0, 1)[3] == 0);
+    // Cut short, or not a DIB: none.
+    CHECK(cursor::fromWindowsCursor(mono.data(), mono.size() - 1).empty());
+    CHECK(cursor::fromWindowsCursor(mono.data(), 20).empty() && cursor::fromWindowsCursor(nullptr, 0).empty());
 
     // The headless System keeps what it was given.
     HeadlessSystem sys;
