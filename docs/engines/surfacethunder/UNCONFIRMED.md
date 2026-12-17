@@ -62,6 +62,14 @@ None yet.
   and what happened near them; the fires as the mission file's
   "floaty napalm", by their life and spread. The code that runs each
   kind would settle them.
+- Arcade's fourth mission
+  ([running.md](systems/running.md#arcades-fourth-mission)): the
+  mines going off only within about 1, by which ones the ship passed
+  and which cost it health; the guns' fire radii as the range their
+  shells fall at, and a broadside as two large guns and a small, by
+  where the radar was hit from and for how much; the cliff tiles, by
+  where the ship stopped against them. The code that moves a shell and
+  tests a mine would settle them.
 - Arcade's third mission's air rockets
   ([running.md](systems/running.md#arcades-third-mission)): that a
   rocket flies straight ahead and hits only what the bow points at, by

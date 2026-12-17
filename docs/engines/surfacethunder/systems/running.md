@@ -444,6 +444,72 @@ objects are read from how they behaved
 - The game-files test's `arcade3` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's fourth mission
+
+"Be Mine" (`Msn03-00`, objective "Locate and destroy the enemy radar
+station", hint "Sink the enemy destroyer quickly") was played to its
+exit on the run command, from the main menu with the save the third
+left. Its map is ice, cut into channels; the course was planned on the
+mission's grid and then fixed where the game had a cliff the grid's
+tiles didn't show (kinds 15, 23, 24, 25 and 33 are cliff edges, though
+counted part water). What follows was seen in those runs
+([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- The ship is the table's first object again, at (-30.8, 47.2), at the
+  foot of a western channel whose only way out is at its head, about
+  z 90.
+- Nineteen mines (second table, kind 0x65, 5000 health each, not the
+  second mission's kind 0x406) fill that channel
+  from x -37 to -24 and z 60 to 80, there from the start; they show
+  (their flag 2 cleared) as the ship comes near. A mine goes off only
+  when the ship passes within about 1: two passed at 0.1 and 0.2 cost
+  5000 each, others passed at 1.0 to 1.4 did nothing, and the guns'
+  shells don't touch them. More lie at about (36 to 40, -3 to -9) and
+  (54 to 60, 0 to 15).
+- Two icebergs (kind 214, radius 5.8, script `Wptloop`) drift through
+  the channel's eastern half, one down x -20 at about 0.02 a frame, the
+  other back and forth at x -11 to -16, z 53 to 67. One crushed the
+  ship, from 30000 to nothing in about 100 frames.
+- The destroyer (object 26, `Destroyer2`, kind 9, 12000 health, script
+  `sdrMineWpt`) waits at (-22.9, 92.6) until it meets the ship, which
+  at full speed it did at about frame 1260, then circles the passage
+  at the channel's head, x -20 to -6, firing and leaving a trail of
+  mines (seen in the pictures; they are in neither table). The
+  mission's `TDmsn03-00.ini` gives `[EnemyShipTweaks] MinesPerShip =
+  32` and `MinesLifeTime = 60000`. A ship that follows it sinks fast:
+  from 19450 to 3700 in 60 frames. Stopped at the passage's west end,
+  firing ahead, the ship sank it, its shots taking 1000 to 4000 a hit,
+  and was sunk once doing it.
+- Five patrol boats (`PTBoat1`, 5000 health, `PatrolChase`) guard the
+  passage, 13 more (3000) are shown by `showgroup204` by the radar, 15
+  `RegularTurret`s (4500) and three `ArcticTurret`s (16000) line the
+  way. Health crates at (2.6, 70.4) and elsewhere restore it to 30000.
+- The way on: east along the passage, down the eastern channel, west,
+  south down the west side, east along z 2 and north up x 34. The two
+  gates there (objects 7 and 10, group 47, script `GateAnyNat`) were
+  open from the start, their flag 0x8000000 set by frame 1000. Over the
+  `CrateInvincible` at (33.75, 40.2) the ship's health didn't change
+  from frame 3600 to 3990, under fire.
+- The radar (`EnemyRadar`, the second table's 16th entry, 25000
+  health) stands on an ice island with buildings at (72.73, 60.8), in a
+  basin. Circling it anticlockwise about 7.5 out, firing to port, took
+  it from 25000 at frame 3950 to nothing by 4140; driving at it, or
+  circling closer, hardly touched it. `ShipData.ini` explains why: the
+  ship's large guns (`PlayerBSLargeTurret`, 1000 damage) and small
+  (`PlayerBSSmallTurret`, 500) fire every 500 ms with `SideFireRadius
+  = 8.0` and `FrontBackFireRadius = 6.0`, the range their shells fall
+  at *(inferred)*; the radar's 2500 at a time is two large and a small
+  *(inferred)*.
+- The exit's gate (object 15 at (70, 74), `GateObject`) opened as the
+  radar fell, and the whirlpool (object 2) behind it took the ship. The
+  steering must be let go there: held, the game went on at about a
+  frame a minute and showed nothing new in 20 minutes. Let go, the
+  results came: "SUCCESSFUL MISSION", time 1:57, ships 8, air units 0,
+  turrets 2, structures 1, life rafts "0 out of 0"; the score was 15000
+  and two ships were left of three.
+- The game-files test's `arcade4` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -564,3 +630,11 @@ sound hasn't been listened to.
 - Why the third mission's results count six air units for three
   zeppelins downed: each zeppelin counted twice, or something else
   shot down with them, such as their bombs.
+- Whether the fourth mission's `CrateInvincible` makes the ship
+  invincible at once or is kept as a power-up for E (`ShipData.ini`
+  gives it `InvinciblePower` and `InvincibleUseRate`, as for one kept);
+  and what the results' eight ships are.
+- Why the game, with the steering held after the whirlpool takes the
+  ship, slows to about a frame a minute rather than waiting as after
+  the first three: nearly every call it makes then is the C library's
+  per-thread data (0x468c39), as `rand()` (0x46644d) uses.

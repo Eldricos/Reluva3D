@@ -35,6 +35,10 @@
 #   arcade3   the third mission, "Splashdown", from the officer the
 #             second left (the first two played again, unrecorded): its
 #             three zeppelins shot down, through its exit, to its results
+#   arcade4   the fourth mission, "Be Mine", from the officer the third
+#             left (the first three played again, unrecorded): the
+#             destroyer sunk and the radar station destroyed, through its
+#             exit, to its results
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -257,7 +261,7 @@ function(course var frame)
     set(${var} ${${var}} -sail ${frame}@${path} PARENT_SCOPE)
 endfunction()
 
-if(STEP MATCHES "^arcade[23]?$")
+if(STEP MATCHES "^arcade[234]?$")
     # Arcade Battleship from the main menu; a new officer, "eld", typed and
     # accepted; mission select's OK and the first mission's briefing; the
     # objective's box closed.
@@ -294,7 +298,7 @@ endif()
 # The second mission, "All Ahead Full", from the officer the first left:
 # its 20 rafts rescued and through its exit, to its results. The places
 # are the game's (x, z); running.md says what is there.
-if(STEP MATCHES "^arcade[23]$")
+if(STEP MATCHES "^arcade[234]$")
     set(dir "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${dir}/save")
     file(MAKE_DIRECTORY "${dir}/save")
@@ -363,7 +367,7 @@ endif()
 # The third mission, "Splashdown", from the officer the second left (its
 # route played again first, unrecorded): its three zeppelins shot down
 # with air rockets and through its exit, to its results.
-if(STEP STREQUAL "arcade3")
+if(STEP MATCHES "^arcade[34]$")
     run_tool(second surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 8100 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -393,8 +397,56 @@ if(STEP STREQUAL "arcade3")
            /-34,-94/-34,-86/-38,-78/-42,-70/-45,-60/-43.5,-52/-42.5,-45/-43,-40/-47,-37/-52,-36/-54,-33/-54.2,-29.2)
     fire_around(input 1740 3550)
     list(APPEND input -sail 3600@)
+endif()
+
+if(STEP STREQUAL "arcade3")
     set(keep_save TRUE)
     record_game(arcade3 4000 2 -every 200 ${input})
+endif()
+
+# The fourth mission, "Be Mine", from the officer the third left (the
+# first three played again, unrecorded): the destroyer and the radar
+# station destroyed and through the exit, to its results.
+if(STEP STREQUAL "arcade4")
+    run_tool(third surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
+             ${input})
+    # Arcade Battleship, the officer chosen, mission select's OK and the
+    # briefing; the objective's box closed.
+    set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
+              -click 560@578,433 -key 860@return,3)
+    # Full ahead up the start's channel, threading its minefield (a mine
+    # goes off only within about 1), slowed at its head and firing ahead
+    # at the destroyer as it circles the top passage, sunk once by it and
+    # sinking it once back.
+    list(APPEND input -key 900@up,8 -key 1385@down,8)
+    course(input 905 -31.4,60/-31.65,65.7/-31.9,68.5/-32.2,71.5/-32.5,74.4/-32.0,77.9/-31.3,81/-30.5,86/-28,89.5
+           /-18,91.5)
+    foreach(frame RANGE 1300 2026 4)
+        list(APPEND input -key ${frame}@w,2)
+    endforeach()
+    # Ahead, firing every way: east along the top, down the eastern
+    # channel over a health crate, west, south down the western side and
+    # east along the south, then north through the open gate.
+    list(APPEND input -key 2030@up,8)
+    course(input 2030 -10,92/-4,89/-2,84/-1.5,76/2.4,70.4/-1,62/-1,56/1,46/2,38/-2,33/-10,31/-20,31/-30,30/-34,26
+           /-33,20/-32,15.6/-30,10/-28.4,3/-26,2/-18,2/-10,2/-2,2/6,2/14,2/22,8/26,16/30,24/34,28)
+    fire_around(input 2030 3520)
+    # On north over the invincibility crate, east through the second gate,
+    # and round the radar's island anticlockwise about 7.5 out, where the
+    # side guns' shells fall, firing to port until it falls; then north
+    # through the exit, opened by its fall, into the whirlpool, the
+    # steering let go there.
+    course(input 3522 34,36/33.75,40.2/34,48/36,53/42,54/50,54/58,56/65.2,60.8/67.4,55.5/72.7,53.3/78.0,55.5
+           /80.2,60.8/78.0,66.1/72.7,68.3/67.4,66.1/65.2,60.8/67.4,55.5/72.7,53.3/78.0,55.5/80.2,60.8/78.0,66.1
+           /72.7,68.3/67.4,66.1)
+    fire_around(input 3522 3878)
+    foreach(frame RANGE 3880 4150 3)
+        list(APPEND input -key ${frame}@a,2)
+    endforeach()
+    course(input 4160 72,68/70.3,71/70,75/69.9,78.75)
+    list(APPEND input -sail 4250@)
+    set(keep_save TRUE)
+    record_game(arcade4 4800 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")

@@ -1,0 +1,27 @@
+arcade4: 06a7b23ca3a5da0d | stopped at frame 4800 after 60380721679 instructions
+frame_00001.tga: 16dc43ade655176c
+frame_00201.tga: b029a933e911957f
+frame_00401.tga: bd1938489c041b2a
+frame_00601.tga: bd1938489c041b2a
+frame_00801.tga: bd1938489c041b2a
+frame_01001.tga: 0dd8377c2280534e
+frame_01201.tga: 5c0b781b572af1e9
+frame_01401.tga: 2b668883c3ae9aa5
+frame_01601.tga: c6d28cf6fcc67b5b
+frame_01801.tga: 910e44ff73bdcca3
+frame_02001.tga: be369f6e48ea4334
+frame_02201.tga: f4888c66b2a84974
+frame_02401.tga: 6c9543078dd6be4f
+frame_02601.tga: e1fcbc8d6dd0dc92
+frame_02801.tga: ddc92aed5b263251
+frame_03001.tga: 46efd1f52575766a
+frame_03201.tga: ec2208122fbab5aa
+frame_03401.tga: d6870aba52e8291c
+frame_03601.tga: ffc2eabce04d520b
+frame_03801.tga: 29170c92b4043ed1
+frame_04001.tga: 06842d9ea52c8c6c
+frame_04201.tga: 27f7bb0aec128771
+frame_04401.tga: abb257077b9747be
+frame_04601.tga: d4029c73d2f46af6
+save.DisplaySettings.ini: 15366d8069203e2b
+save.eld.buc: 70b940639a8246c0
