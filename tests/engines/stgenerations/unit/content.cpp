@@ -29,7 +29,7 @@ namespace {
 namespace stdfs = std::filesystem;
 
 ContentFixture makeFixture(const stdfs::path &tmp) {
-    return ContentFixture(tmp, "stgenerations", "stgenerations", "Star Trek: Generations");
+    return ContentFixture(tmp, "stgenerations", "stgenerations", "Generations");
 }
 
 std::string fileText(const stdfs::path &path) {
