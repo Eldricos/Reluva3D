@@ -977,8 +977,8 @@ void Game::drawGriddlers() {
 }
 
 int Game::random() {
-    // As MSVCRT's rand(), which game.exe imports and never seeds (it has no srand); its other calls of
-    // rand() aren't counted here.
+    // As MSVCRT's rand(), which game.exe imports and never seeds (it has no srand). The cheat's is its only call
+    // (0x41de7c), so the numbers go on from one cheat to the next for as long as the game runs.
     _seed = _seed * 214013u + 2531011u;
     return int((_seed >> 16) & 0x7fff);
 }

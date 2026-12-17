@@ -122,7 +122,8 @@ characters, `#` for a cell filled (0x47df14).
   is over 60, about two in five, without drawing or checking
   (0x41de70); the script draws after it. `game.exe` imports `rand` from
   MSVCRT but no `srand`, so the numbers start from the library's seed,
-  1.
+  1; this is its only call of it (0x41de7c), so each cheat goes on
+  from the last for as long as the game runs.
 - **`Griddlers_Close`** lets the picture's file go; the sprite stays
   until the panel is taken away (0x41d870).
 
@@ -183,9 +184,9 @@ each step, after the timers. Where it isn't as the game:
   whatever follows the piece in its memory; that is taken to be little
   seen, between the grid's lines *(guessed)*.
 - **The picture isn't written to a file**: it's made in memory.
-- **`rand()` is Reluva's own**, made as MSVCRT's, from 1; the game's
-  other calls of it aren't counted, so the cheat's cells may not be the
-  same as the game's.
+- **`rand()` is Reluva's own**, made as MSVCRT's, from 1, and counts
+  only the cheat's calls, as `game.exe` makes no others; the libraries
+  it loads may share MSVCRT's numbers, which isn't known *(inferred)*.
 - **The right button clicks as the left does**, in the whole game, as
   the game's window takes both (0x437dc0); a button pressed and let go
   within one step counts as held for it.

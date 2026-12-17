@@ -19,9 +19,8 @@ None yet.
 ## Not yet as the original
 
 - **Level 5's picture grid needs the game's `game.exe`**, its picture
-  read from there; a cell's last row is clear past its piece, and the
-  cheat's random numbers are Reluva's own, made as the game's library
-  makes them ([puzzles.md](systems/puzzles.md#in-reluva)).
+  read from there, and a cell's last row is clear past its piece
+  ([puzzles.md](systems/puzzles.md#in-reluva)).
 - **Saving and loading are partly there** ([saves.md](systems/saves.md#in-reluva)):
   a sound's path is written without the game's root, as
   `Level<n>\<file>`.

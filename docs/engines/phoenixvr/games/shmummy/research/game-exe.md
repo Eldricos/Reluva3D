@@ -360,7 +360,7 @@ The software drawer's cube, the one the game draws with:
 | 0x41db20 | A cell set, its bounds checked: mode 10 puts back its value before; another value keeps the old one |
 | 0x41dbc0 | `Griddlers_Click`: 5 → 1, 6 → 2, else 0; the cell (x − 190) / 10, (y − 93) / 10; along a row or column from the last cell; with a change, the check, the drawing and `Event(33)` |
 | 0x41dd4e | Solved: every `#` cell 2, every other neither 0 nor 2 |
-| 0x41de70 | `Griddlers_Cheat`: each cell set right when `rand() % 100` > 60 |
+| 0x41de70 | `Griddlers_Cheat`: each cell set right when `rand() % 100` > 60; the only call of `rand` (0x41de7c, by the thunk 0x45fbda) |
 | 0x41dee0 | The click's command: the right button alone, mode 10 |
 | 0x41df90 | The drag, each frame: the click again, not a press |
 | 0x47df14 | The picture to make: 31 pointers to rows of 29 characters, `#` filled |
