@@ -2400,7 +2400,7 @@ where it is owned.
 | P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | done |
 | P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | done |
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter; in parts below | done |
-| P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter; in parts below | in progress |
+| P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter; in parts below | done |
 | P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter | to do |
 | P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game | to do |
 | P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | to do |
@@ -2938,7 +2938,7 @@ So P7.6's parts:
 | P7.6a | Generations: mods over its files and its archives' members, choices met by the release, the layout, the settings a profile starts with | done |
 | P7.6b | Harbinger: mods over its files, choices, the layout, the settings a profile starts with | done |
 | P7.6c | Scripts for both, the running shared with Midtown Madness 2 | done |
-| P7.6d | The releases' files for captured mods, and a content check held with the real games | to do |
+| P7.6d | The releases' files for captured mods, and a content check held with the real games | done |
 
 P7.6a, in `src/engines/stgenerations/`:
 
@@ -2966,7 +2966,7 @@ P7.6a, in `src/engines/stgenerations/`:
   a backslash, a folder of another name; choices met and told; native
   mods; an empty profile the same as none; the layout; the settings).
   Each check was shown to fail with the code it guards broken. Not
-  done: a run of the real game with a profile (P7.6d).
+  done here: a run of the real game with a profile (P7.6d).
 
 P7.6b, in `src/engines/stharbinger/`:
 
@@ -3023,6 +3023,49 @@ P7.6c, the scripts, for both games:
   fail with the code it guards broken, but for a script's rank in its
   layer, which the search set's order of adding makes the same at
   rank 0.
+
+P7.6d, with the real games (Generations' English 2 CD release,
+installed, and Harbinger's English DOS release's two CDs), each as
+Reluva's import holds it:
+
+- **Release files** (`officialFiles`, each engine's
+  `release_files.cpp`): every file of the import, named as it holds
+  them, 2,366 for Generations (the install at the top, each CD's
+  `GENS` in `disc1/` and `disc2/`) and 3,635 for Harbinger (`disc1/`,
+  `disc2/`). Generations' leaves out the install's uninstaller record
+  (`DeIsL1.isu`), its web shortcut (`SHI.URL`) and `sgens.ini`, the
+  player's settings. Harbinger's has no install's files: none has been
+  seen, and its program and scripts come from disc 1's `SSE/SSE.ALL`,
+  which is in it. Each import was checked byte for byte against the
+  install and the CDs first. Tests: `stgenerations.unit.content` and
+  `stharbinger.unit.content` (*official files*: the count, names once
+  in lower case and signed, detection's files among them, the
+  machine's own files not). With the real games (`capture-check`): a
+  copy of each with a picture or a palette changed, a file added and
+  a program changed, against a release with a file taken away: the
+  changed and the added kept as a mod, the program left out, the file
+  taken away named as official and still missing, both folders
+  unchanged; 0 problems for each.
+- **The content check** (`content-check` in each engine's tools,
+  over `devtools/set_content_check.*`, shared by the two; the
+  game-files test's `content` step): the files the game's search set
+  holds as it starts, 8,600 for Generations (its archives' members
+  among them) and 3,587 for Harbinger; the test mod's copy of the
+  first a script finds (`stellar.dat/design/states.ini`, `ds9.lcc`)
+  and its other files in the set, a rival's taken back by the
+  profile's choices, the unused mod's not there, the script's file
+  written and found; the game run for 15 seconds, Esc pressed to skip
+  its videos, the same screens with no profile, an empty one and the
+  test mod; nothing written but the script's cache in the profile;
+  safe mode; the content system, mods, package and install unchanged:
+  0 problems for each, the same record twice. Its first run of
+  Generations found 4: a member of `GALORN1.DAT` that the release
+  holds damaged (`troi0083.wav`, [its TESTING](../engines/stgenerations/TESTING.md))
+  can't be read, with a profile or without; such a file is now
+  compared by name, said, and never picked as the one a mod replaces.
+- Not done: the game played on with a mod's file changing what is
+  shown; the runs stop at the first screens, which none of the
+  replaced files change.
 
 ### Later phases
 

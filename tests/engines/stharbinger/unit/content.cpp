@@ -7,6 +7,7 @@
 //
 //   reluva-tests stharbinger.unit.content
 
+#include "common/fs.h"
 #include "engines/content_start.h"
 #include "engines/registry.h"
 #include "engines/stharbinger/content.h"
@@ -19,6 +20,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::stharbinger;
@@ -280,6 +282,27 @@ void testScripts(const stdfs::path &tmp) {
     CHECK(!started(game, failure) && failure == "Scripted's script: reluva.mod.lua:4: asked to fail");
 }
 
+// The release's files, for a captured copy: each name once, lowercase,
+// signed, the files detection knows among them.
+void testOfficialFiles(const stdfs::path &) {
+    const MetaEngine *meta = findEngine("stharbinger");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    const auto files = meta->officialFiles("ds9harbinger");
+    CHECK(files.size() == 3635);
+    std::set<std::string> names;
+    for (const FileSignature &file : files) {
+        CHECK(file.md5.size() == 32 && file.size > 0 && file.name == fs::toLower(file.name));
+        names.insert(file.name);
+    }
+    CHECK(names.size() == files.size());
+    for (const char *name : {"disc1/sse/sse.all", "disc1/sse/sse.lst", "disc1/sse/sse.cat", "disc1/ds9/torpedos/cd",
+                             "disc2/ds9/torpedos/cd"})
+        CHECK(std::any_of(files.begin(), files.end(), [&](const FileSignature &f) { return f.name == name; }));
+    CHECK(meta->officialFiles("other").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stharbinger.unit.content", {
@@ -290,4 +313,5 @@ static const reluva::test::Suite kSuite("stharbinger.unit.content", {
                                                                         {"layout", testLayout},
                                                                         {"settings", testSettings},
                                                                         {"scripts", testScripts},
+                                                                        {"official files", testOfficialFiles},
                                                                     });

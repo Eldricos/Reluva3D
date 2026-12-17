@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::stharbinger {
@@ -43,5 +44,11 @@ bool playable(const std::vector<GamePart> &parts);
  */
 std::optional<DetectedGame> recogniseRelease(const std::string &engineId, const std::vector<GamePart> &parts,
                                              const std::vector<GameVariant> &table);
+
+/**
+ * The release's files (MetaEngine::officialFiles), named as Reluva's
+ * import holds them; none for another game.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
 
 } // namespace reluva::stharbinger

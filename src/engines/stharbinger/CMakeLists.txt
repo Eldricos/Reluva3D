@@ -9,6 +9,7 @@ reluva_add_engine(stharbinger
     SOURCES
         stharbinger.cpp
         detection.cpp
+        release_files.cpp
         harbinger.cpp
         content.cpp
         platform.cpp
@@ -44,7 +45,8 @@ reluva_add_engine_tools(stharbinger
         tools/archives.cpp
         tools/scripts.cpp
         tools/dialogue.cpp
-        tools/exe.cpp)
+        tools/exe.cpp
+        tools/content.cpp)
 
 # Its tests (tests/engines/stharbinger/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -67,4 +69,4 @@ reluva_add_gamedata_test(stharbinger
     GAME ds9harbinger
     ENV RELUVA_STHARBINGER
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release info scripts conversations)
+    STEPS release info scripts conversations content)

@@ -11,7 +11,7 @@ in code, never the game's own:
 |---|---|
 | `stharbinger.unit.formats` | Archives, scripts and name lists, RLE frames, raw sound detection, a disc's folders, dialogue records, fonts and lip-sync |
 | `stharbinger.unit.game` | The script interpreter, conversations, videos and cursors, the action sequences, the game menu with saving and loading, the credits and deck map, playing as the original, special functions, animations |
-| `stharbinger.unit.content` | Mod profiles: a mod's files over the game's and its script archives, choices, the layout, the settings a profile starts with, scripts |
+| `stharbinger.unit.content` | Mod profiles: a mod's files over the game's and its script archives, choices, the layout, the settings a profile starts with, scripts, the release's files |
 | `stharbinger.unit.detection` | Finding the game on a CD, both CDs, an install; CD names with `;1`; importing both CDs |
 
 The Smacker decoder, DCL and the mixer's streams are tested with the shared
@@ -29,8 +29,9 @@ Run by the same `reluva-tests stharbinger`, on data built in code:
 
 `RELUVA_STHARBINGER=/path/to/the/game ctest --test-dir build -L gamedata`
 runs the game-files test (`tests/engines/stharbinger/gamedata.cmake`): the
-game's parts and files, what its data holds, and every conversation played
-through three times. The path is anything the launcher takes: a CD, both CDs
+game's parts and files, what its data holds, every conversation played
+through three times, and the game under mod profiles as the launcher starts
+it (the `content` step, `stharbinger content-check`). The path is anything the launcher takes: a CD, both CDs
 side by side, an install, or Reluva's import of them.
 
 The records are in `tests/engines/stharbinger/data/gamedata/<release>/`, one

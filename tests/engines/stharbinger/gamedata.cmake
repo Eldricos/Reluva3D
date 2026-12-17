@@ -17,6 +17,11 @@
 #   scripts        every scene and dialogue script listed (script, dialogue)
 #   conversations  every conversation played through three times, replies
 #                  picked at random (conversations)
+#   content        mod profiles over the game: the files it reads with none,
+#                  an empty profile and a test mod (DS9.LCC with a line more,
+#                  from a package), a rival's files left out by choices, a
+#                  script, runs of the game, safe mode, the game and mods
+#                  unchanged (content-check)
 # A command that fails fails the step. What each prints (paths taken out) is
 # checksummed, with a summary line, into a record:
 # tests/engines/stharbinger/data/gamedata/<release>/<step>.txt. The step
@@ -58,6 +63,8 @@ elseif(STEP STREQUAL "scripts")
     record_file(dialogue.txt "${out}/dialogue/dialogue.txt")
 elseif(STEP STREQUAL "conversations")
     record_run(conversations "conversations played" stharbinger conversations "${game_dir}" 3)
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" stharbinger content-check "${game_dir}" "${OUTPUT}/content-scratch")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

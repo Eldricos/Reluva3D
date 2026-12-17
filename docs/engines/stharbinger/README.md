@@ -157,7 +157,9 @@ the CDs' `DS9` folder (`SOUND/NAME.RAW`, `ART/B/R/BRDG0000.CMP`). A
 mod's script archive (`CC.ALL` with its `CC.LST`) replaces the game's
 whole. A mod may have a script, once agreed to, reading and writing
 files by those names. A profile keeps its own saves and settings, its first start
-taking the game's `dlas.ds9`.
+taking the game's `dlas.ds9`. A copy of the game changed outside Reluva
+can be kept as a mod: the files of the CDs' are known by their
+signatures, and a changed program is never kept.
 
 ### Saved games
 
