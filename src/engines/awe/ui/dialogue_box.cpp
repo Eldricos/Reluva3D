@@ -56,11 +56,8 @@ std::vector<DialogueChoiceArea> drawDialogueBox(Surface &dst, const GameFonts &f
         }
     }
     // The choices, one under another, each after its bullet.
-    const bool own = layout.colours[0] != 0;
-    const Color plain =
-        own ? dialogueColour(layout.colours[0]) : fonts.colour("dialogue text when choosing", {255, 255, 130});
-    const Color lit = own ? dialogueColour(layout.colours[1])
-                          : fonts.colour("highlighted dialogue text when choosing", {255, 255, 180});
+    const Color plain = dialogueColour(fonts, layout, 6);
+    const Color lit = dialogueColour(fonts, layout, 7);
     const int kLeft = layout.left;
     auto bulletAt = [&](int x, int y, bool on) {
         const image::Image *bullet = on && pictures.bulletOn ? pictures.bulletOn : pictures.bullet;
@@ -166,11 +163,11 @@ Color dialogueColour(uint32_t argb) {
 }
 
 Color dialogueColour(const GameFonts &fonts, const DialogueBoxLayout &layout, int place) {
-    static const char *const kColours[] = {
-        "dialogue text when choosing", "highlighted dialogue text when choosing", "dialogue for main character",
-        "dialogue text for second character in conversation", "dialogue text for third character in conversation"};
-    const size_t c = size_t(std::clamp(place - 6, 0, 4));
-    return layout.colours[0] != 0 ? dialogueColour(layout.colours[c]) : fonts.colour(kColours[c]);
+    // By the row in fonts.txt's colours, as the games take them (euts.exe
+    // 0x43f0c6 passes it to the text's draw): their uses' words differ,
+    // Evil Under the Sun's 8 being "dialogue for hastings".
+    const int c = std::clamp(place - 6, 0, 4);
+    return layout.colours[0] != 0 ? dialogueColour(layout.colours[size_t(c)]) : fonts.colourAt(size_t(place));
 }
 
 } // namespace reluva::awe

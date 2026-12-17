@@ -74,7 +74,12 @@ on):
   `hastings` is a player. Neither is ever the character talked to
   (0x43b6f0). Poirot's lines are colour 6 and Hastings' 8; the others
   alternate 9 and 10 as in Orient Express, but a player's line leaves
-  that alternation where it was (0x43cdd0).
+  that alternation where it was (0x43cdd0). The number is the colour's
+  row in `fonts.txt`'s colours, passed to the text's draw (0x43f0c6):
+  6 "dialogue text when choosing (also poirot)", 8 "dialogue for
+  hastings", 9 and 10 the second and third characters'. Orient Express's
+  rows are the same but named differently (8 is "dialogue for main
+  character"), so the row counts, not the name.
 - **Goodbyes.** A part that already has an exit thread (`3`) keeps it;
   a goodbye is only made for a part without one (0x43bdbd–0x43be2d).
 - **The finale.** There's no `act >07a` test. In act 8, a part whose
@@ -160,6 +165,10 @@ game's rules (`SpeakerColours`); Orient Express's reset isn't followed.
 - `GameFlow::actLetters` false: the `act` condition reads the first two
   characters as the number and the letter as 1.
 - `euts::verb` runs `shuffle`, with the C library's `rand()`.
+- A line's colour is the row of that number in `fonts.txt`'s colours
+  (`dialogueColour`), for every game. Taken by its name, as it was, this
+  game's Poirot and Hastings both fell to a default, so their lines were
+  drawn alike (reported from a play by hand).
 - The manager's changes are `DialogueRules` fields: `partner`,
   `playerColour`/`partnerColour`, `playersContained`,
   `playerKeepsColour`, `finaleExit`/`finaleParts` (`finale` is
