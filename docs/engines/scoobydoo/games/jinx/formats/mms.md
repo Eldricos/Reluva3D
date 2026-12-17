@@ -25,7 +25,7 @@ no gap; in `Mummy.mms` they start at `0x1a28`, 6930, 9056, 15720 and
 | 2 | 12, or the program refuses the file |
 | 2 | The text's code page, less 10000, a Macintosh one: `0xffff`, none ([The text](#the-text)) |
 | 2 | The Windows code page the text needs: `0xffff` |
-| 4, 4, 2 | Given with each entry the program reads (`0x4198cc`): 1, 1665 and 0 |
+| 4, 4, 2 | Given with each entry `MMScriptLoader` reads (`0x4198cc`, at `0x18` to `0x20` of what it gives back): 1, 1665 and 0 |
 | 2 | The number of classes, 104 |
 | 2 × that | Each class's record size in bytes, from 4 to 204 ([The entries](#the-entries)) |
 | | The classes' names: [a name table](#the-name-tables) |
@@ -49,7 +49,7 @@ Where the first code page isn't `0xffff`, the program turns the text
 after an entry's records (`0x4199bd`) from that Macintosh code page,
 10000 more than the number, into the one Windows uses, by way of
 Unicode. If Windows' code page isn't the second, it stops at opening
-the file with a message (`0x41979f`). `Mummy.mms` asks for neither, so its text
+the file with "Incorrect language in script file" (`0x41979f`). `Mummy.mms` asks for neither, so its text
 is read as it is.
 
 ### The name tables
@@ -122,6 +122,9 @@ reading them:
 
 ## Open questions
 
-- What the program does with the 1, 1665 and 0 it gives with each entry.
+- What the program does with the 1, 1665 and 0 it gives with each
+  entry. No code found reads them back: not the reference manager
+  (`MMStandardReferenceManager`), nor any code that reads those three
+  places together.
 - The records' fields, most of which have no names: see
   [the scripts](../systems/scripts.md).

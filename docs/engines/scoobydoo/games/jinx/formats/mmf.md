@@ -58,9 +58,25 @@ again at `0x4082c0` and `0x408390`):
   1,500 and 500 (`0x408280`),
 - rounded up to a multiple of 4,096, and no more than the film.
 
-The rate then reads as 64,000 bytes a second *(inferred)*. The player
-keeps the lead too, when the film has sound (`0x40a8a1`); where it
-uses it then hasn't been found.
+The rate then reads as 64,000 bytes a second *(inferred)*.
+
+The player keeps the lead too, when the film has sound (`0x40a8a1`), and
+uses it twice more:
+
+- **Each track's buffer** holds the lead's worth of its sound: its
+  bytes a second (11,025 times the rate's 1, 2 or 4, times 2 for 16-bit
+  samples and 2 for two channels) times the lead, over 1,000, rounded
+  up to a multiple of 4,096 (`0x41d100`, given the lead at `0x40a9ae`).
+- **When the frames fall behind:** after it has read the chunks whose
+  time has come, if the next frame's time is more than the lead behind
+  the clock, the player stops every track still playing (`0x40ae21`,
+  stopping each at `0x41c410`). Its sound buffered ahead has then run
+  out.
+
+The bytes read before a film starts don't come from a steady rate: for
+each film, the rate needed from then on to have every frame's chunks
+read by its time is from 40,830 to 496,269 bytes a second. They end
+inside a chunk in 56 of the 76 films *(confirmed)*.
 
 ### The entries
 
@@ -161,5 +177,5 @@ with: in the rug seller's film the first frame comes after 19 chunks of
 ## Open questions
 
 - How the tools that made the films came to the bytes read before a
-  film starts: they're from 3% to 70% of the film.
-- What the player does with the lead once the film has started.
+  film starts: they're from 3% to 70% of the film, and fit neither a
+  steady rate nor the chunks' boundaries.

@@ -33,7 +33,8 @@ The program reads it only when the file is opened with a flag that
 keeps it (at `0x42e` in the file's object), and else skips it
 (`0x413ed5`). The game opens its pictures without the flag (`0x421ec0`),
 so in play it's never read. A writer at `0x414150` puts it back, for a
-tool that saves the file, which the game doesn't use.
+tool that saves the file, which the game doesn't use. No other code
+reads it: unlike the other fields, it has no accessor.
 
 Its values: 41 in 1,500 of `HD.MMP`'s pictures, 0 in 112 and 47 in 1;
 1 in 920 of `Mummy.MMP`'s, 32 in 850, 9 in 193, 3 in 74, and 7, 0, 40,
