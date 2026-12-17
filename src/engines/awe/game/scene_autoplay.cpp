@@ -226,8 +226,8 @@ bool ScenePage::click(size_t i) {
     return true;
 }
 
-std::vector<uint8_t> ScenePage::saveToMemory() const {
-    return writeSaveGame(captureSave("search"), saveLayout());
+std::vector<uint8_t> ScenePage::saveToMemory(const std::string &name) const {
+    return writeSaveGame(captureSave(name), saveLayout());
 }
 
 bool ScenePage::loadFromMemory(const std::vector<uint8_t> &data) {

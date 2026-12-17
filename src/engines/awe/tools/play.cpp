@@ -1016,7 +1016,8 @@ int aweCommandSolve(int argc, char **argv) {
     // reluva-tool awe game-run <game> -solve <out> [-from <file>] [-budget n] [-level n] [-noclimb]
     //     [-goal text] [-t s] [-v]
     // reluva-tool awe game-run <game> -play <file> [-list] [-reload] [-log n] [-mouse]
-    //     [-3d [-draw] | -characters] [-sound] [-wav file] [-times] [-shot n|<n>c<k> out.tga]... [-shots dir] [-v]
+    //     [-3d [-draw] | -characters] [-sound] [-wav file] [-times] [-shot n|<n>c<k> out.tga]... [-shots dir]
+    //     [-savegame <file.ac3> <name>] [-v]
 
     // As the game opens them (attwn's renamed and scrambled ones).
     std::unique_ptr<reluva::Archive> archive;
@@ -1050,6 +1051,8 @@ int aweCommandSolve(int argc, char **argv) {
     bool draw = false;
     bool sound = false;
     std::string wavFile;
+    std::string saveTo;
+    std::string saveName;
     std::map<size_t, std::string> shots;
     std::string shotsDir; // -shots: a frame before every action
     std::map<std::pair<size_t, size_t>, std::string> choiceShots;
@@ -1083,6 +1086,8 @@ int aweCommandSolve(int argc, char **argv) {
             times = true;
         else if (a == "-reload")
             reload = true;
+        else if (a == "-savegame" && i + 2 < argc)
+            saveTo = argv[i + 1], saveName = argv[i + 2], i += 2;
         else if (a == "-reloadeach")
             reloadEach = true;
         else if (a == "-wander" && i + 2 < argc)
@@ -1155,6 +1160,13 @@ int aweCommandSolve(int argc, char **argv) {
                         wanderer.actions, wanderer.scenes.size(), wanderer.problems);
         if (reloadEach)
             std::printf("saved and loaded after every action: %zu differences\n", g_reloadDiffs);
+        if (!saveTo.empty()) {
+            // Where the route stopped, as the save screen would save it,
+            // for the game itself to load.
+            const std::vector<uint8_t> save = player.page().saveToMemory(saveName);
+            std::ofstream(saveTo, std::ios::binary)
+                .write(reinterpret_cast<const char *>(save.data()), std::streamsize(save.size()));
+        }
         if (!wavFile.empty()) {
             // 16-bit stereo PCM.
             std::ofstream out(wavFile, std::ios::binary);

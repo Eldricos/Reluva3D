@@ -238,9 +238,10 @@ public:
     /**
      * The game saved to memory, and loaded from it as the save and load
      * screens do (false if the save doesn't read).
+     * @param name the save's name, as typed on the save screen
      */
     ///@{
-    std::vector<uint8_t> saveToMemory() const;
+    std::vector<uint8_t> saveToMemory(const std::string &name = "search") const;
     bool loadFromMemory(const std::vector<uint8_t> &data);
     ///@}
     /**

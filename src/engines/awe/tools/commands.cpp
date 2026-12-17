@@ -1296,7 +1296,7 @@ const reluva::tool::Commands kCommands(
          "      <game folder> -solve <out.txt> [-from <playthrough>] [-budget n] [-level n] [-noclimb] [-goal text] "
          "[-characters] [-v]\n"
          "      <game folder> -play <playthrough> [-list] [-reload] [-log n] [-mouse] [-3d [-draw] | -characters] "
-         "[-sound] [-wav file] [-times] [-shot n out.tga] [-v]",
+         "[-sound] [-wav file] [-times] [-shot n out.tga] [-savegame <file.ac3> <name>] [-v]",
          "play the acts without a player as far as they go; -solve searches for a way from a new game to the "
          "credits, -play plays one back (-3d in a window, -draw drawing every frame)",
          cmdAweActs},
