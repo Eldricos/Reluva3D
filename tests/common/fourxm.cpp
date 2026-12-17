@@ -248,6 +248,14 @@ void testMovie() {
     chunk(vt, "vtrk", vtrk);
     std::vector<uint8_t> st;
     chunk(st, "strk", strk);
+    // A second sound track, numbered 7: PCM at 11025.
+    std::vector<uint8_t> strk7(40, 0);
+    strk7[0] = 7;
+    strk7[28] = 1;
+    strk7[32] = 0x11;
+    strk7[33] = 0x2b;
+    strk7[36] = 16;
+    chunk(st, "strk", strk7);
     std::vector<uint8_t> tracks = list("VTRK", vt);
     const std::vector<uint8_t> strkList = list("STRK", st);
     tracks.insert(tracks.end(), strkList.begin(), strkList.end());
@@ -264,6 +272,11 @@ void testMovie() {
     put16(sound, 0);
     put32(sound, 0x77);
     chunk(f0, "snd_", withTrack(sound));
+    std::vector<uint8_t> sound7;
+    put32(sound7, 7); // the track's number, then the size
+    put32(sound7, 2);
+    put16(sound7, 0x1234);
+    chunk(f0, "snd_", sound7);
     WordBits bits;
     bits.put("11111"
              "0"
@@ -311,6 +324,12 @@ void testMovie() {
     Surface surface;
     movie.toSurface(surface);
     CHECK(surface.w == 16 && surface.pixels[0] == 0x10 && surface.pixels[1] == 0x45 && surface.pixels[2] == 0xa5);
+
+    // The second sound track, by its place; its chunks by its number. Past the last, none.
+    CHECK(!movie.open(riff, 1) && movie.hasAudio() && movie.audioRate() == 11025);
+    CHECK(!movie.decodeNextFrame());
+    CHECK(movie.takeAudio() == std::vector<int16_t>({0x1234}));
+    CHECK(!movie.open(riff, 2) && !movie.hasAudio());
 
     CHECK(movie.open(std::vector<uint8_t>(riff.begin(), riff.begin() + 12)));
     riff[8] = 'X';

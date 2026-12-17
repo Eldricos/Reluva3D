@@ -268,6 +268,9 @@ The software drawer's cube, the one the game draws with:
 | 0x4138c0 | `SH_Play_Movie(file[, track])`: the level's `%s\%s\%s` (0x47dc8c), or with no level `%s\%s` (0x47ddcc); `track` by `atoi`, 0 when not given; the renderer's +0xd8 with them and 0 |
 | 0x4473f0 | `Play_Movie(file)`: +0xd8 with the file as named, 0, 0 |
 | 0x43c650 | +0xd8: 4X's player made (0x460f00), the movie opened; the screen's mode with +0x2c set (0x43ca20); the picture's place, its middle (0x43c755); the sound's track if there are that many, at most 16 (0x43c791); each frame (0x43c818) drawn and waited for (+0x4c, 0x43c99f); ended by the last frame or the keys Esc and space (+0x9538, +0x954c; 0x43c97c), the window's messages handled (0x43fad0); the player let go (0x460f60) |
+| 0x461a70, 0x461ab0 | The player's tracks, a list (+0x1c): how many of a kind (2 the sound's), and the *n*th of a kind, in the header's order |
+| 0x4616c8, 0x461d00 | A `strk`'s 40 bytes kept whole, its first word the track's number; a chunk's track found by its kind and that number |
+| 0x42b400 | The credits' button: `credits.4xm` in the game's folder, the renderer's +0xd8 with track 0 |
 | 0x43ca20 | The smallest of 320 x 240, 512 x 384, 640 x 480, 800 x 600, 1024 x 768, 1280 x 1024 and 1600 x 1200 a size fits in |
 
 ## The notebook, the letters and the menus

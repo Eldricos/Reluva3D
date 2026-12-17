@@ -532,7 +532,7 @@ Error decodeAdpcm(const uint8_t *data, size_t size, int count, bool stereo, std:
     return Error::success();
 }
 
-Error Decoder::open(std::vector<uint8_t> file) {
+Error Decoder::open(std::vector<uint8_t> file, int soundTrack) {
     _file = std::move(file);
     _frames.clear();
     _pieces.clear();
@@ -540,6 +540,8 @@ Error Decoder::open(std::vector<uint8_t> file) {
     _next = 0;
     _width = _height = 0;
     _audioType = -1;
+    _audioTrack = 0;
+    int sounds = 0;
     if (_file.size() < 12 || le32(_file.data()) != tag("RIFF") || le32(_file.data() + 8) != tag("4XMV"))
         return Error::fail("4xm: not a 4X movie");
 
@@ -569,7 +571,9 @@ Error Decoder::open(std::vector<uint8_t> file) {
             } else if (id == tag("vtrk") && size >= 36 && !_width) {
                 _width = static_cast<int>(le32(_file.data() + body + 28));
                 _height = static_cast<int>(le32(_file.data() + body + 32));
-            } else if (id == tag("strk") && size >= 40 && _audioType < 0) {
+            } else if (id == tag("strk") && size >= 40 && sounds++ == soundTrack) {
+                // Its number first, which its chunks give (the game's player, 0x461d00).
+                _audioTrack = le32(_file.data() + body);
                 _audioType = static_cast<int>(le32(_file.data() + body + 4));
                 _audioChannels = static_cast<int>(le32(_file.data() + body + 28));
                 _audioRate = static_cast<int>(le32(_file.data() + body + 32));
@@ -598,9 +602,10 @@ Error Decoder::decodeNextFrame() {
     const int index = _next++;
     for (const Chunk &chunk : _frames[size_t(index)]) {
         const uint8_t *data = _file.data() + chunk.at;
-        // Every chunk starts with its track's number; there is one of each.
+        // Every chunk starts with its track's number; there is one video track.
         if (chunk.size < 4)
             continue;
+        const uint32_t track = le32(data);
         data += 4;
         const size_t size = chunk.size - 4;
         if (chunk.tag == tag("ifrm")) {
@@ -625,7 +630,7 @@ Error Decoder::decodeNextFrame() {
             if (Error e = decodePredictedFrame(done.data(), done.size(), _width, _height, _shown.data(), _other.data()))
                 return e;
             std::swap(_shown, _other);
-        } else if (chunk.tag == tag("snd_") && size >= 4) {
+        } else if (chunk.tag == tag("snd_") && size >= 4 && track == _audioTrack) {
             if (Error e = decodeSound(data, size))
                 return e;
         }

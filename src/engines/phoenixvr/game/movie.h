@@ -28,8 +28,8 @@ public:
     Movie &operator=(const Movie &) = delete;
     ~Movie() { stop(); }
 
-    /** Reads the movie and decodes its first frame. */
-    Error open(const std::filesystem::path &file);
+    /** Reads the movie and decodes its first frame, `track` its sound's (0x43c791). */
+    Error open(const std::filesystem::path &file, int track = 0);
 
     /** Starts its sound on `mixer`; with none it plays silent. */
     void start(audio::Mixer *mixer);

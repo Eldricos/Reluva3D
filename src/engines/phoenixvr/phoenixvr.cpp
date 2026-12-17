@@ -100,8 +100,9 @@ public:
         // Without sound the game plays on silent.
         const bool heard = !audio::startMixerOutput(_sys, mixer);
         _game.setMixer(heard ? &mixer : nullptr);
-        _game.setMoviePlayer(
-            [this, &mixer, heard](const std::filesystem::path &file) { playMovie(file, heard ? &mixer : nullptr); });
+        _game.setMoviePlayer([this, &mixer, heard](const std::filesystem::path &file, int track) {
+            playMovie(file, track, heard ? &mixer : nullptr);
+        });
         _game.setSaveFolder(_target.savePath);
         _sys.setRelativeMouse(true);
         if (kDeveloperKeys) {
@@ -224,11 +225,11 @@ private:
     }
 
     /** Plays a movie to its end, or until Esc or the space bar (0x43c97c: keys 27 and 32). */
-    void playMovie(const std::filesystem::path &file, audio::Mixer *mixer) {
+    void playMovie(const std::filesystem::path &file, int track, audio::Mixer *mixer) {
         if (_quit)
             return;
         Movie movie;
-        if (Error err = movie.open(file)) {
+        if (Error err = movie.open(file, track)) {
             log::warning("phoenixvr: %s", err.message.c_str());
             return;
         }

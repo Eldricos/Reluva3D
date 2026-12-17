@@ -123,10 +123,11 @@ public:
     }
 
     /**
-     * What plays a movie, the file found: the scripts wait for it, as the
-     * game's do (0x43c650). Without one, a movie found is passed over.
+     * What plays a movie, the file found and its sound's track: the
+     * scripts wait for it, as the game's do (0x43c650). Without one, a
+     * movie found is passed over.
      */
-    using MoviePlayer = std::function<void(const std::filesystem::path &)>;
+    using MoviePlayer = std::function<void(const std::filesystem::path &, int track)>;
     void setMoviePlayer(MoviePlayer player) { _moviePlayer = std::move(player); }
 
     /**
@@ -279,7 +280,7 @@ private:
     void takeShot();
     void clickButton(const Button &button);
     void refreshPanels();
-    void playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file);
+    void playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file, int track);
     void apply(const std::optional<Inventory::Change> &change);
     void carryHeld();
     bool clickPanel(bool clicked);

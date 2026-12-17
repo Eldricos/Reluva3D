@@ -32,9 +32,6 @@ None yet.
   past its picture.
 - **`Call` goes at most 64 deep**, where the original's would run out
   of stack; past it the call is reported and passed over.
-- **A movie's sound track isn't chosen**: `SH_Play_Movie`'s second
-  number is passed over, the first track played; no script gives one
-  and no movie has two ([movies.md](systems/movies.md#in-reluva)).
 - **A press let go within a step still clicks a hot spot**, where the
   original's, let go before its next frame, is lost
   ([interpreter.md](systems/interpreter.md#when-a-test-runs)).

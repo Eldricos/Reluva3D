@@ -51,8 +51,12 @@ Error decodeAdpcm(const uint8_t *data, size_t size, int count, bool stereo, std:
  */
 class Decoder {
 public:
-    /** Reads the header and finds the frames. Fails if it isn't a 4XMV file or has no video track. */
-    Error open(std::vector<uint8_t> file);
+    /**
+     * Reads the header and finds the frames. Fails if it isn't a 4XMV file or has no video track.
+     * @param soundTrack which of the sound tracks is heard, counted in the header's order; with
+     *     fewer, none is
+     */
+    Error open(std::vector<uint8_t> file, int soundTrack = 0);
 
     /** The picture's size in pixels. */
     ///@{
@@ -105,6 +109,7 @@ private:
     int _audioChannels = 0;
     int _audioRate = 0;
     int _audioBits = 0;
+    uint32_t _audioTrack = 0; // the number its `snd_` chunks start with
     std::vector<std::vector<Chunk>> _frames;
     int _next = 0;
     std::vector<uint16_t> _shown;

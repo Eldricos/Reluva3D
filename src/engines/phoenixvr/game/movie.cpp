@@ -10,11 +10,18 @@
 
 namespace reluva::phoenixvr {
 
-Error Movie::open(const std::filesystem::path &file) {
+namespace {
+
+constexpr int kTracks = 16;
+
+} // namespace
+
+Error Movie::open(const std::filesystem::path &file, int track) {
     std::vector<uint8_t> bytes;
     if (!readFile(file, bytes))
         return Error::fail("can't open " + file.filename().string());
-    if (Error err = _decoder.open(std::move(bytes)))
+    // The game's player looks at 16 sound tracks at most (0x43c791); past them, as past the last, none.
+    if (Error err = _decoder.open(std::move(bytes), track < kTracks ? track : -1))
         return Error::fail(file.filename().string() + ": " + err.message);
     if (Error err = _decoder.decodeNextFrame())
         return Error::fail(file.filename().string() + ": " + err.message);

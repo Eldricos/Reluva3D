@@ -210,6 +210,7 @@ do: the notebook and the gauge's end, which the recordings don't show.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English, Windows CD | Linux | A movie's sound track (`common.unit.fourxm`, `phoenixvr.unit.game`): a movie of two, the second heard by its place, its chunks by its number, none past the last; `SH_Play_Movie`'s track passed to the player |
 | December 2026 | English, Windows CD | Linux | The gauge with no panel at all (`phoenixvr.unit.game`): going on under the frame, waiting once the frame is taken away |
 | December 2026 | English, Windows CD | Linux | The items' messages (`phoenixvr.unit.messages`): one put up while a message's time goes on goes with it; with none going, it stays |
 | December 2026 | English, Windows CD | Linux | Saves' volumes and paths (`phoenixvr.unit.game`): a save given a music volume of 0.5 and a sound volume of 0.25, loaded from the main menu; `MUSIC` 50, and the next save has the same volumes, its music `Level1\tune.wav` at 0.5 |

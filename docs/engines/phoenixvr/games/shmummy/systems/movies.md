@@ -34,7 +34,11 @@ Both call the renderer's +0xd8 (0x43c650) with the file, the track and 0.
   in its middle (0x43c755). Every movie of the release is 640 x 480, so
   it fills the game's window.
 - **The sound.** The track asked for, if the movie has that many (at
-  most 16, 0x43c791): else the movie plays silent.
+  most 16, 0x43c791): else the movie plays silent. The sound tracks are
+  counted in the header's order (0x461ab0); a `snd_` chunk goes to the
+  track whose number, the first word of its `strk`, it starts with
+  (0x460c2a, 0x461d00). The credits' button plays `credits.4xm` with
+  track 0 (0x42b438).
 - **The frames**, one at a time (0x43c818), each waited for on the
   player's own clock (0x43c99f) *(inferred: what +0x4c waits for isn't
   read)*.
@@ -56,8 +60,7 @@ it's decoded, and draws the frame in the middle of the screen on black.
 calls the player the engine gives it, the script waiting;
 `src/engines/phoenixvr/phoenixvr.cpp` plays it in the 640 x 480 window
 until it's over, Esc or the space bar is pressed, or the window is
-closed. The track is not chosen: a movie's first sound track plays,
-which is the only one any of the release's has. A movie that can't be
+closed, with the sound's track the script gives. A movie that can't be
 found is reported, and the script goes on.
 
 ## Sources and checks

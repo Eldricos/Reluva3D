@@ -14,8 +14,11 @@ in `src/video/fourxm.cpp` (`reluva::fourxm::Decoder`).
   chunk in a frame starts with its track's number (0 in every file seen).
   A chunk's data is padded to an even size.
 - **`vtrk`** (68 bytes): the width at byte 28, the height at 32.
-- **`strk`** (40 bytes): the sound's kind at byte 4 (0 PCM, 1 4X's ADPCM),
-  channels at 28, rate at 32, bits at 36.
+- **`strk`** (40 bytes): the track's number at byte 0, which its `snd_`
+  chunks start with; the sound's kind at byte 4 (0 PCM, 1 4X's ADPCM),
+  channels at 28, rate at 32, bits at 36. `open()` takes which of the
+  sound tracks to hear, in the header's order, as The Mystery of the
+  Mummy's player chooses one (its `game.exe`, 0x461ab0, 0x461d00).
 - **Pictures:** 16-bit, RGB 5-6-5, kept as the game's decoder makes them;
   `toSurface()` widens them to RGBA8888.
   - **`ifrm`** (an intra frame): a u32 size and that many bytes of

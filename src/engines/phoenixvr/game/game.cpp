@@ -593,13 +593,13 @@ void Game::defineSoundCommands() {
     // Sh_Play_Movie(file[, track]): the level's file; `track` its sound's, 0 if not given (0x4138c0).
     in.define("sh_play_movie", [this](Interpreter &i, const Statement &st) {
         if (!st.args.empty())
-            playMovie(i, st.line, _level, st.args[0]);
+            playMovie(i, st.line, _level, st.args[0], atoiArg(st, 1, 0));
         return Flow::kGoOn;
     });
     // Play_Movie(file): the file as named, from the game's folder (0x4473f0).
     in.define("play_movie", [this](Interpreter &i, const Statement &st) {
         if (!st.args.empty())
-            playMovie(i, st.line, _game, st.args[0]);
+            playMovie(i, st.line, _game, st.args[0], 0);
         return Flow::kGoOn;
     });
     // Its argument isn't looked at (0x413870).
@@ -1332,14 +1332,15 @@ Error Game::load(int n) {
     return Error::success();
 }
 
-void Game::playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file) {
+void Game::playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file,
+                     int track) {
     const std::optional<std::filesystem::path> found = fs::findFile(folder, file);
     if (!found) {
         in.report(line, "no movie " + file);
         return;
     }
     if (_moviePlayer)
-        _moviePlayer(*found);
+        _moviePlayer(*found, track);
 }
 
 void Game::clickButton(const Button &button) {
@@ -1378,7 +1379,7 @@ void Game::clickButton(const Button &button) {
         display(panel, false);
         _pending = "LoadBack.vr";
     } else if (name == "b_credits") {
-        playMovie(_interpreter, 0, _game, "credits.4xm");
+        playMovie(_interpreter, 0, _game, "credits.4xm", 0); // track 0 (0x42b438)
     } else if (name == "b_quit" || name == "b_quit2") {
         _panels.ask(Ask::kQuit); // 0x4293a0
     } else if (name == "b_active") {

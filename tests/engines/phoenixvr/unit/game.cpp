@@ -254,7 +254,7 @@ void testItems(const std::filesystem::path &tmp) {
 const char *const kMovies = "[var]:N = 0\r\n"
                             "[warp]:m.vr\r\n"
                             "[test]:-1\r\n"
-                            "\tsh_play_movie(Clip.4XM)\r\n"
+                            "\tsh_play_movie(Clip.4XM,2)\r\n"
                             "\tN = 1\r\n"
                             "\tplay_movie(logos.4xm)\r\n"
                             "\tsh_play_movie(gone.4xm)\r\n";
@@ -268,13 +268,16 @@ void testMovies(const std::filesystem::path &tmp) {
     std::vector<std::filesystem::path> played;
     // The lines after a movie run once it's over.
     bool before = false;
-    g.setMoviePlayer([&](const std::filesystem::path &file) {
+    std::vector<int> tracks;
+    g.setMoviePlayer([&](const std::filesystem::path &file, int track) {
         played.push_back(file);
+        tracks.push_back(track);
         before = before || g.interpreter().variable("N") == 0.0f;
     });
     CHECK(!g.start(game, "level1"));
     CHECK(played.size() == 2 && before && g.interpreter().variable("N") == 1.0f);
     CHECK(played.size() == 2 && played[0] == game / "level1" / "clip.4xm" && played[1] == game / "logos.4xm");
+    CHECK(tracks == std::vector<int>({2, 0}));
     bool reported = false;
     for (const std::string &r : g.takeReports())
         reported = reported || r.find("no movie gone.4xm") != std::string::npos;
