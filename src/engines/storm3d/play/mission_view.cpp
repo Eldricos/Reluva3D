@@ -1100,6 +1100,7 @@ void MissionView::plan(Computer &c) {
     const std::vector<Strategy::Goal> goals =
         Strategy::capped(Strategy::goalsOf(cells, across, down, c.personality, escorted), c.personality);
     std::erase_if(_launching, [this](const auto &l) { return _dead[l.first] || !leaving(l.first); });
+    std::erase_if(_launchOut, [this](const auto &l) { return !_launching.count(l.first); });
     // An attack of the last plan with no enemy ship left in its cell on the
     // map just made (0x40eba0) gives the ships its last walk sent a squad
     // of their own, which pairs with every goal (0x414090, 0x414ac0): so
@@ -1119,15 +1120,26 @@ bool MissionView::leaving(size_t unit) const {
     return l != _launching.end() && _ships[unit].goal && *_ships[unit].goal == l->second;
 }
 
+bool MissionView::held(size_t unit) const {
+    auto out = _launchOut.find(unit);
+    if (!leaving(unit) || out == _launchOut.end())
+        return false;
+    const Movement::Ship &ship = _ships[unit];
+    return (out->second[0] - ship.at[0]) * std::sin(ship.heading) +
+               (out->second[2] - ship.at[2]) * std::cos(ship.heading) >
+           0;
+}
+
 std::vector<Strategy::Ship> MissionView::shipsOf(const Computer &c) const {
     // Every craft of its own but freighters, construction ships, and those
     // exploring; armed or not. One a script has taken (SetSpecialForcesFlag)
     // is in a squad but not sent (0x419d10, 0x4109f0), and so, by Reluva's
     // choice, is one on a script's order other than the computer's own
-    // (AI_Attack); so is
-    // one still leaving the yard that built it, which the yard's own order
-    // holds (0x54b630 sets the unit's 0x67c, which 0x4109f0 refuses)
-    // *(inferred)*: a squad formed then is paired with no goal.
+    // (AI_Attack); so is one its yard still pushes out (0x54b630 sets the
+    // unit's 0x67c, which 0x4109f0 refuses), till the yard's order to its
+    // point clears it (0x4255a0): a squad formed then is paired with no
+    // goal. In Call to Power the program's third destroyer was sent
+    // exploring on its way to that point.
     const std::vector<MapScene::Unit> &units = _scene.units();
     const BznMap &map = _scene.map();
     std::vector<Strategy::Ship> ships;
@@ -1137,7 +1149,7 @@ std::vector<Strategy::Ship> MissionView::shipsOf(const Computer &c) const {
             continue;
         auto order = _scriptOrders.find(i);
         const bool refused =
-            _scripted.count(i) || (order != _scriptOrders.end() && !order->second.byComputer) || leaving(i);
+            _scripted.count(i) || (order != _scriptOrders.end() && !order->second.byComputer) || held(i);
         const double strength = double(_vitals[i].maxShields) * (i < _attackPowers.size() ? _attackPowers[i] : 0.5f);
         ships.push_back({i, units[i].middle()[0] - map.area[0], units[i].middle()[2] - map.area[4], strength, refused});
     }
@@ -2889,6 +2901,11 @@ void MissionView::launch(size_t builder, const std::string &item) {
     if (unit && _physics[*unit]) {
         _ships[*unit].goal = to;
         _launching[*unit] = to;
+        // Held till it's past the builder's and its own radii, and a tenth
+        // more, from the builder's middle, along its heading (0x54d6a3).
+        const gfx::Vec3 middle = from.middle();
+        const float clear = 1.1f * (from.radius() + _scene.units()[*unit].radius());
+        _launchOut[*unit] = {middle[0] + std::sin(heading) * clear, middle[1], middle[2] + std::cos(heading) * clear};
     }
     // A freighter goes to work as the map's do, for its side's nearest
     // mining station, which is where the original's takes its cargo when

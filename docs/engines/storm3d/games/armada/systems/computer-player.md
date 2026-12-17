@@ -342,9 +342,15 @@ all (0x4142e0).
   while its average utility is unset). A goal done or past the caps
   loses its pairings (0x4143e1). A ship just built is in its yard's
   build queue (`QueueManager`, which sets the unit's 0x67c that
-  0x4109f0 refuses, 0x54b630) till it's out (0x42562b) *(inferred)*,
-  so its squad, new then, is paired with nothing, and gets only goals
-  bare after. Read in the hosted original's memory in Gray Eminence at
+  0x4109f0 refuses, 0x54b630) while the yard pushes it out: till it's
+  past the yard's radius and its own, and a tenth more, from the yard's
+  middle along its heading (0x54d6a3), then the yard orders it to its
+  launch point, and taking that order clears 0x67c (0x4255a0)
+  *(from the code)*. A squad new while it's held is paired with
+  nothing, and gets only goals bare after. In Call to Power the third
+  destroyer from the yard at (6101, 2246), out at 400.9 seconds, was
+  sent exploring a few seconds later, still on its way to its launch
+  point *(confirmed)*. Read in the hosted original's memory in Gray Eminence at
   700 and 820 seconds: the three scouts built before the attack AIP
   was loaded, and the latest ship, had all 105 goals; the nine built
   between, 9 to 14 each, a defend goal and explore goals; only the
