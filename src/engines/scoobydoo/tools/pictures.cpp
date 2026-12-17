@@ -10,6 +10,7 @@
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/scoobydoo/detection.h"
+#include "engines/scoobydoo/formats/films.h"
 #include "engines/scoobydoo/formats/pictures.h"
 #include "engines/scoobydoo/formats/scenes.h"
 #include "engines/scoobydoo/formats/scripts.h"
@@ -22,6 +23,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <string>
 
 namespace {
@@ -99,6 +101,8 @@ struct Game {
     SoundFile hdSounds;
     SoundFile cdSounds;
     SoundTables soundTables;
+    std::vector<std::unique_ptr<FilmFile>> films;
+    std::map<std::pair<uint16_t, uint16_t>, uint32_t> filmLengths;
     std::map<std::pair<uint16_t, uint16_t>, image::Image> cache;
 
     bool open(const char *folderName) {
@@ -127,6 +131,69 @@ struct Game {
                !fails(readSoundTables(*exe, soundTables));
     }
 
+    // The films' files there are: an import may lack Mummy_01.MMF.
+    bool openFilms(const char *folderName) {
+        const std::filesystem::path folder = folderName;
+        const std::string cd = kCdFolder;
+        for (const std::string &name :
+             {std::string("Mummy_HD.MMF"), cd + "Mummy.MMF", cd + "Mummy_01.MMF", cd + "Mummy_02.MMF"}) {
+            const auto path = fs::findFile(folder, name);
+            if (!path)
+                continue;
+            auto file = std::make_unique<FilmFile>();
+            if (fails(file->open(*path)))
+                return false;
+            films.push_back(std::move(file));
+        }
+        return true;
+    }
+
+    // A film's table entry and bytes, or false with a message.
+    bool readFilm(const ResourceRef &film, const FilmInfo *&info, std::vector<uint8_t> &bytes) const {
+        for (const auto &file : films)
+            if (file->fileNumber() == film.file && film.index < file->films().size()) {
+                info = &file->films()[film.index];
+                return !fails(file->resources().read(film.index, bytes));
+            }
+        std::fprintf(stderr, "No film %u in file %u\n", film.index, film.file);
+        return false;
+    }
+
+    uint32_t filmLength(const ResourceRef &film) {
+        const auto key = std::make_pair(film.file, film.index);
+        if (auto it = filmLengths.find(key); it != filmLengths.end())
+            return it->second;
+        const FilmInfo *info = nullptr;
+        std::vector<uint8_t> bytes;
+        uint32_t ms = 0;
+        if (readFilm(film, info, bytes))
+            (void)fails(readFilmLength(bytes, ms));
+        return filmLengths[key] = ms;
+    }
+
+    // Adds a film's sound, its channels as one, to a track as addLine() does.
+    bool addFilmSound(const SceneFilm &film, std::vector<int16_t> &track) const {
+        const FilmInfo *info = nullptr;
+        std::vector<uint8_t> bytes;
+        audio::Sound sound;
+        if (!readFilm(film.film, info, bytes) || fails(decodeFilmSound(*info, bytes, soundTables.bytes, sound)))
+            return false;
+        mix(sound, film.at, track);
+        return true;
+    }
+
+    static void mix(const audio::Sound &sound, uint32_t at, std::vector<int16_t> &track) {
+        const auto first = size_t(uint64_t(at) * kSoundRate / 1000);
+        const auto channels = size_t(sound.channels);
+        for (size_t i = 0; i < sound.frames() && first + i < track.size(); ++i) {
+            int sum = 0;
+            for (size_t c = 0; c < channels; ++c)
+                sum += sound.samples[i * channels + c];
+            const int mixed = track[first + i] + sum / int(channels);
+            track[first + i] = int16_t(std::clamp(mixed, -32768, 32767));
+        }
+    }
+
     const SoundFile &sounds(const ResourceRef &line) const {
         return line.file == hdSounds.fileNumber() ? hdSounds : cdSounds;
     }
@@ -146,15 +213,7 @@ struct Game {
         audio::Sound sound;
         if (fails(sounds(line.line).decode(line.line.index, soundTables, sound)))
             return false;
-        const auto first = size_t(uint64_t(line.at) * kSoundRate / 1000);
-        const auto channels = size_t(sound.channels);
-        for (size_t i = 0; i < sound.frames() && first + i < track.size(); ++i) {
-            int sum = 0;
-            for (size_t c = 0; c < channels; ++c)
-                sum += sound.samples[i * channels + c];
-            const int mixed = track[first + i] + sum / int(channels);
-            track[first + i] = int16_t(std::clamp(mixed, -32768, 32767));
-        }
+        mix(sound, line.at, track);
         return true;
     }
 
@@ -227,8 +286,9 @@ int cmdScene(int argc, char **argv) {
 
 // A scene played for a time, as frames: frame0000.png on, one for each
 // step at the rate asked, with a sequence run from the start if asked, and
-// what it did that isn't drawn. The sequence's lines are heard in
-// lines.wav, as long as the frames.
+// what it did that isn't drawn. Its films are drawn over the whole
+// screen while they play, and its lines and films are heard in
+// sound.wav, as long as the frames.
 int cmdScenePlay(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
@@ -236,7 +296,7 @@ int cmdScenePlay(int argc, char **argv) {
         return 2;
     }
     Game game;
-    if (!game.open(argv[2]) || !game.openSounds(argv[2]))
+    if (!game.open(argv[2]) || !game.openSounds(argv[2]) || !game.openFilms(argv[2]))
         return 1;
     const double seconds = argc > 5 ? std::strtod(argv[5], nullptr) : 5.0;
     const double rate = argc > 6 ? std::strtod(argv[6], nullptr) : 12.0;
@@ -247,14 +307,20 @@ int cmdScenePlay(int argc, char **argv) {
     ScenePlayer scene;
     if (fails(scene.open(game.scripts, game.scene(argv[3]))))
         return 1;
-    if (argc > 7 &&
-        fails(scene.run(game.scene(argv[7]), [&game](const ResourceRef &line) { return game.lineSound(line); })))
+    if (argc > 7 && fails(scene.run(
+                        game.scene(argv[7]), [&game](const ResourceRef &line) { return game.lineSound(line); },
+                        [&game](const ResourceRef &film) { return game.filmLength(film); })))
         return 1;
     std::error_code ec;
     std::filesystem::create_directories(argv[4], ec);
     const int frames = int(seconds * rate);
     std::vector<int16_t> track(size_t(frames / rate * kSoundRate), 0);
     uint32_t played = 0; // in milliseconds
+    // The film playing, its frame shown, and when its next frame is.
+    FilmDecoder film;
+    image::Image filmFrame;
+    bool filmMore = false;
+    uint32_t filmNext = 0;
     for (int f = 0; f < frames; ++f) {
         const auto due = uint32_t(f * 1000.0 / rate);
         scene.advance(due - played);
@@ -264,9 +330,30 @@ int cmdScenePlay(int argc, char **argv) {
         for (const SceneLine &line : scene.takeLines())
             if (!game.addLine(line, track))
                 return 1;
+        for (const SceneFilm &started : scene.takeFilms()) {
+            const FilmInfo *info = nullptr;
+            std::vector<uint8_t> bytes;
+            if (!game.readFilm(started.film, info, bytes) || !game.addFilmSound(started, track) ||
+                fails(film.open(*info, std::move(bytes))) || fails(film.next(filmMore)))
+                return 1;
+            film.picture(filmFrame);
+            if (fails(film.next(filmMore)))
+                return 1;
+            filmNext = film.time();
+        }
         image::Image out;
-        if (!game.draw(scene.background(), scene.pieces(), out))
+        if (scene.film()) {
+            // Its frames up to now: the first shows from its start.
+            while (filmMore && filmNext <= scene.filmTime()) {
+                film.picture(filmFrame);
+                if (fails(film.next(filmMore)))
+                    return 1;
+                filmNext = film.time();
+            }
+            out = filmFrame;
+        } else if (!game.draw(scene.background(), scene.pieces(), out)) {
             return 1;
+        }
         char name[32];
         std::snprintf(name, sizeof name, "frame%04d.png", f);
         if (!savePng(out, (std::filesystem::path(argv[4]) / name).string().c_str()))
@@ -277,13 +364,13 @@ int cmdScenePlay(int argc, char **argv) {
         lines.rate = kSoundRate;
         lines.channels = 1;
         lines.samples = std::move(track);
-        const std::filesystem::path wav = std::filesystem::path(argv[4]) / "lines.wav";
+        const std::filesystem::path wav = std::filesystem::path(argv[4]) / "sound.wav";
         if (!writeFile(wav, audio::encodePcmWav(lines))) {
             std::fprintf(stderr, "cannot write %s\n", wav.string().c_str());
             return 1;
         }
     }
-    std::printf("%d frames in %s%s\n", frames, argv[4], argc > 7 ? ", and the lines in lines.wav" : "");
+    std::printf("%d frames in %s%s\n", frames, argv[4], argc > 7 ? ", and the lines and films in sound.wav" : "");
     return 0;
 }
 
@@ -297,7 +384,7 @@ const Commands kCommands(
          "a scene, named or numbered, drawn from the scripts as it stands before anything moves", cmdScene},
         {"mms-scene-play", "<game folder> <scene> <folder> [seconds] [frames a second] [sequence]",
          "a scene, named or numbered, played for a time (5 s at 12 a second unless asked) as PNG frames, with a "
-         "sequence run in it and its lines in lines.wav",
+         "sequence run in it, its films shown, and its lines and films' sound in sound.wav",
          cmdScenePlay},
     });
 

@@ -12,6 +12,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -23,6 +24,12 @@ struct SceneLine {
     ResourceRef line; // the sound and its file
     uint16_t speaker = 0;
     uint32_t at = 0; // in milliseconds since the scene opened
+};
+
+/** A film a sequence has played: which, and when it starts. */
+struct SceneFilm {
+    ResourceRef film; // the film and its file
+    uint32_t at = 0;  // in milliseconds since the scene opened
 };
 
 /**
@@ -43,6 +50,8 @@ public:
     };
     /** A line's sound, by the sound and its file as a sequence names them. */
     using LineInfo = std::function<LineSound(const ResourceRef &line)>;
+    /** How long a film plays, in milliseconds, by the film and its file as a sequence names them. */
+    using FilmLength = std::function<uint32_t(const ResourceRef &film)>;
 
     ScenePlayer() = default;
     // The players point into _animations.
@@ -56,10 +65,10 @@ public:
     Error open(const ScriptFile &scripts, size_t index, uint32_t seed = 1);
     /**
      * Starts `Sequence` entry `index`, in place of any running. Its lines
-     * last, and move the speaker's lips, as `lineInfo` says; without it
-     * they take no time.
+     * last, and move the speaker's lips, as `lineInfo` says, and its
+     * films last as `filmLength` says; without them they take no time.
      */
-    Error run(size_t index, LineInfo lineInfo = {});
+    Error run(size_t index, LineInfo lineInfo = {}, FilmLength filmLength = {});
     /** Moves every animation, and the sequence, on by `ms` milliseconds. */
     void advance(uint32_t ms);
 
@@ -69,6 +78,12 @@ public:
     std::vector<std::string> takeNotes();
     /** The lines started since the last call, to be heard from their times. */
     std::vector<SceneLine> takeLines();
+    /** The films started since the last call, to be heard from their times. */
+    std::vector<SceneFilm> takeFilms();
+    /** The film playing over the whole screen, or null: what's drawn in place of the scene. */
+    const ResourceRef *film() const { return _film ? &*_film : nullptr; }
+    /** How far into the film playing it is, in milliseconds. */
+    uint32_t filmTime() const { return _filmTime; }
 
     const ResourceRef &background() const { return _layout.background; }
     /** What's over the background now, in the order it's drawn: by depth, then as the scene lists it. */
@@ -85,6 +100,8 @@ private:
     void moveLips();
     // Stops the speaker's mouth, and has them stand if they were talking.
     void stopLips();
+    // Plays a film over the whole screen, in place of any playing.
+    void playFilm(const ResourceRef &film);
     void note(std::string text);
 
     const ScriptFile *_scripts = nullptr;
@@ -100,6 +117,7 @@ private:
     std::vector<SequenceStep> _steps;
     size_t _step = 0;
     LineInfo _lineInfo;
+    FilmLength _filmLength;
     uint16_t _speaker = 0;
     int _actor = -1;                           // the player step 2 chose
     std::vector<size_t> _busy;                 // players whose parts a wait waits for
@@ -113,6 +131,10 @@ private:
     bool _waitForAll = false;                  // waiting for the line and the parts to end
     std::unique_ptr<ScriptAnimation> _overlay; // a whole-screen animation a sequence plays, while it plays
     std::unique_ptr<AnimationPlayer> _overlayPlayer;
+    std::optional<ResourceRef> _film; // the film playing
+    uint32_t _filmTime = 0;           // into it, in milliseconds
+    uint32_t _filmLeft = 0;           // of it, in milliseconds
+    std::vector<SceneFilm> _films;
     std::vector<std::string> _notes;
     std::vector<SceneLine> _lines;
 };

@@ -255,6 +255,10 @@ a step waits:
   whole-screen animation to end. A part that comes to a frame that waits
   is taken as ended, as a part that ends standing does, or the sequence
   would never go on *(inferred)*.
+- **A film** (4) plays over the whole screen, in place of the scene,
+  and the steps after it wait until it ends: in the sequences, a place
+  or a fright's chase comes after a film, not over it *(inferred)*.
+  Its sound is the film's own ([the films' sound](../formats/mmfw.md#the-films-sound)).
 - **A whole-screen animation** (5) is drawn over everything, its layers
   at their own points, and goes when it ends.
 - **The gang don't fidget** while a sequence runs *(guessed)*.
@@ -268,8 +272,7 @@ The speakers' numbers are the gang's: 1 Scooby, 2 Fred, 3 Daphne,
 4 Shaggy, 5 Velma, as the lines' sounds' names end in each one's
 initials (`22_14_01_1_sh.aif` said by person 4) *(inferred)*.
 
-What Reluva doesn't do yet: the films aren't shown, the steps not known
-are left aside, and the items, flags, variables and places a sequence
+What Reluva doesn't do yet: the steps not known are left aside, and the items, flags, variables and places a sequence
 sets are only noted.
 
 ### Lips
@@ -421,10 +424,10 @@ plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
 `reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
-draws the speakers' mouths moving with their lines, writes the
-sequence's lines, decoded, into `lines.wav` from the times they start,
-as long as the frames, and lists what the sequence did that isn't
-drawn:
+draws the speakers' mouths moving with their lines and the films in
+place of the scene, writes the sequence's lines and films' sound,
+decoded, into `sound.wav` from the times they start, as long as the
+frames, and lists what the sequence did that isn't drawn:
 
 ```text
 0.0 s: runs theDigSiteSequencePickUpCharcoal
@@ -457,8 +460,13 @@ asked, not when a click or a timeout would start it.
   town's fright and the camp's first arrival run by `mms-scene-play`
   and their frames looked at; the films' numbers looked up with
   `mmfw-list`. The charcoal's and the arrival's lines placed in
-  `lines.wav` at the times the notes give, each as long as its sound,
+  `sound.wav` at the times the notes give, each as long as its sound,
   and the sounds' names, from `mmfw-list`, against who says them.
+- **The films in sequences:** every sequence with a step 4 read for
+  what comes after it; the souvenir stall's flashlight
+  (`theSouvenirSequenceWithJosephClickFlashlight`) played by
+  `mms-scene-play`, its film's frames matched against `mmf-film`'s, and
+  the place it goes to seen to come after the film's 31 seconds.
 - **The lips:** the tick's code read, then logged in a run of the game
   in the interpreter (`play`), clicking Fred at the dig site: its
   thresholds, its pictures, its 80 ms and the mouth's layer and point.

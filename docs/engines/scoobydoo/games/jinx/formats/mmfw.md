@@ -379,7 +379,8 @@ it only when asked to (a flag at `0x42f` in the file's object).
   writes a film's frames as PNG files at a steady rate, twelve a second
   unless asked, and its sound as `sound.wav`, and
   `reluva-tool scoobydoo mmf-check <game folder> <file>...` plays every
-  film through.
+  film through. `mms-scene-play` shows the films a sequence plays
+  ([systems/scripts.md](../systems/scripts.md#in-reluva)).
 
 ## Sources and checks
 

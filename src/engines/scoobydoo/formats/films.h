@@ -93,6 +93,9 @@ private:
     uint32_t _time = 0;
 };
 
+/** How long a film plays, in milliseconds: when its last frame is shown. */
+Error readFilmLength(const std::vector<uint8_t> &bytes, uint32_t &out);
+
 /**
  * Decodes a film's sound: its tracks mixed, from its start, in two
  * channels at 22,050 samples a second. `table` is for the SoundBytes

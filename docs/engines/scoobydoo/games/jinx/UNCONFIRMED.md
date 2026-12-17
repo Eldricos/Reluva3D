@@ -56,6 +56,11 @@ None yet.
   the film's clock but not the flag kind 6 sets. Settled by a run of a
   film in the game, its sound and frames recorded
   ([formats/mmfw.md](formats/mmfw.md#the-films-entries)).
+- **A sequence's steps wait for its film to end.** In every sequence
+  with a film, what follows it, a place or a fright's chase, reads as
+  coming after it. Settled by the code that runs step 4, or a run of a
+  sequence with a film in the game
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
 
 ## Guessed
 

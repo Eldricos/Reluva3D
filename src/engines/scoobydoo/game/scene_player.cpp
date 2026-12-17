@@ -61,6 +61,9 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _overlay.reset();
     _notes.clear();
     _lines.clear();
+    _film.reset();
+    _filmTime = _filmLeft = 0;
+    _films.clear();
     _random.seed(seed);
     _sinceFidget = 0;
     _clock = 0;
@@ -80,7 +83,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     return {};
 }
 
-Error ScenePlayer::run(size_t index, LineInfo lineInfo) {
+Error ScenePlayer::run(size_t index, LineInfo lineInfo, FilmLength filmLength) {
     if (!_scripts)
         return Error::fail("No scene is open");
     std::vector<SequenceStep> steps;
@@ -89,6 +92,7 @@ Error ScenePlayer::run(size_t index, LineInfo lineInfo) {
     _steps = std::move(steps);
     _step = 0;
     _lineInfo = std::move(lineInfo);
+    _filmLength = std::move(filmLength);
     stopLips();
     _speaker = 0;
     _actor = -1;
@@ -118,6 +122,23 @@ std::vector<std::string> ScenePlayer::takeNotes() {
     return out;
 }
 
+std::vector<SceneFilm> ScenePlayer::takeFilms() {
+    std::vector<SceneFilm> out;
+    out.swap(_films);
+    return out;
+}
+
+void ScenePlayer::playFilm(const ResourceRef &film) {
+    _films.push_back({film, _clock});
+    note("plays film " + std::to_string(film.index) + " in file " + std::to_string(film.file));
+    _filmTime = 0;
+    _filmLeft = _filmLength ? _filmLength(film) : 0;
+    if (_filmLeft > 0)
+        _film = film;
+    else
+        _film.reset();
+}
+
 std::vector<SceneLine> ScenePlayer::takeLines() {
     std::vector<SceneLine> out;
     out.swap(_lines);
@@ -126,6 +147,10 @@ std::vector<SceneLine> ScenePlayer::takeLines() {
 
 void ScenePlayer::step() {
     while (running()) {
+        // A film holds the steps after it until it ends, as the sequences
+        // read: a place goes after a film, not over it *(inferred)*.
+        if (_film)
+            return;
         if (_waitForAll) {
             const bool overlay = _overlayPlayer && !_overlayPlayer->finished();
             if (_speaking > 0 || !_busy.empty() || overlay)
@@ -178,7 +203,7 @@ void ScenePlayer::step() {
             }
             break;
         case kFilm:
-            note("film " + std::to_string(s.value) + " in file " + std::to_string(s.extra) + " (not played)");
+            playFilm({s.value, s.extra});
             break;
         case kWholeScreen: {
             const int entry = _scripts->entryNamed(s.entry);
@@ -231,7 +256,7 @@ void ScenePlayer::step() {
 void ScenePlayer::advance(uint32_t ms) {
     while (ms > 0) {
         uint32_t slice = std::min(ms, kFidgetEvery - _sinceFidget);
-        if (running() || _lipsPlayer >= 0)
+        if (running() || _lipsPlayer >= 0 || _film)
             slice = std::min(slice, kSlice);
         for (size_t i = 0; i < _players.size(); ++i) {
             AnimationPlayer &p = _players[i];
@@ -263,6 +288,12 @@ void ScenePlayer::advance(uint32_t ms) {
             }
         }
         _waiting -= std::min(_waiting, slice);
+        if (_film) {
+            _filmTime += slice;
+            _filmLeft -= std::min(_filmLeft, slice);
+            if (_filmLeft == 0)
+                _film.reset();
+        }
         ms -= slice;
         _clock += slice;
         _sinceFidget += slice;

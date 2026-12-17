@@ -81,7 +81,7 @@ std::vector<uint8_t> makeScripts(const std::vector<std::pair<std::string, uint16
     for (const Entry &e : entries)
         t.u16(e.cls);
     t.names(entryNames);
-    t.out.resize(t.out.size() - poolCut);
+    t.out.erase(t.out.end() - std::ptrdiff_t(poolCut), t.out.end());
 
     Writer w;
     const std::string tag = "MMFW Scripts";
@@ -322,6 +322,9 @@ void testScene(const stdfs::path &tmp) {
         {"daphneALips0", 8, 1, fields({{16, 480}, {16, 10000}, {16, 0x0101}})},
         {"daphneALips1", 8, 1, fields({{16, 481}, {16, 10000}, {16, 0x0606}})},
         {"daphneALips2", 8, 1, fields({{16, 482}, {16, 10000}, {16, 0x0a0a}})},
+        // Film 5 in file 1000, then flag 3 is set.
+        {"theDigSiteSequenceFilm", 7, 3,
+         fields({{16, 4}, {16, 5}, {16, 1000}, {32, 0}, {16, 31}, {32, 3}, {32, 0}, {16, 32}, {32, 1}, {32, 0}})},
     };
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -406,6 +409,23 @@ void testScene(const stdfs::path &tmp) {
         CHECK(lines[0].line.index == 330 && lines[0].speaker == 3 && lines[0].at == 10000);
     CHECK(scene.takeLines().empty());
     CHECK(readSceneStill(file, 3, still)); // not a scene
+
+    // The film takes half a second, and the flag waits for it.
+    CHECK(!scene.run(12, {}, [](const ResourceRef &film) { return film.index == 5 && film.file == 1000 ? 500u : 0u; }));
+    CHECK(scene.film() && scene.film()->index == 5 && scene.filmTime() == 0);
+    scene.advance(300);
+    CHECK(scene.film() && scene.filmTime() == 300 && scene.running());
+    scene.advance(200);
+    CHECK(!scene.film() && !scene.running());
+    const std::vector<std::string> filmNotes = scene.takeNotes();
+    CHECK(filmNotes.size() == 3);
+    if (filmNotes.size() == 3)
+        CHECK(filmNotes[1] == "11.0 s: plays film 5 in file 1000" && filmNotes[2] == "11.5 s: flag 3 = 1");
+    const std::vector<SceneFilm> films = scene.takeFilms();
+    CHECK(films.size() == 1 && films[0].film.file == 1000 && films[0].at == 11010);
+    // Without a length it takes no time.
+    CHECK(!scene.run(12));
+    CHECK(!scene.film() && !scene.running());
 
     ScriptAnimation anim;
     std::vector<ScenePiece> layers;

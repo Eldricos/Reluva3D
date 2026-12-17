@@ -235,6 +235,21 @@ void FilmDecoder::picture(image::Image &out) const {
     }
 }
 
+Error readFilmLength(const std::vector<uint8_t> &bytes, uint32_t &out) {
+    out = 0;
+    for (size_t at = 0; at < bytes.size();) {
+        Chunk c;
+        if (Error e = chunkAt(bytes, at, c))
+            return e;
+        at = c.at + c.size;
+        if (c.kind == kEnd)
+            return {};
+        if (c.kind == kShow && c.size >= 4)
+            out = std::max(out, be32(bytes, c.at));
+    }
+    return Error::fail("The film ends with no end");
+}
+
 Error decodeFilmSound(const FilmInfo &info, const std::vector<uint8_t> &bytes, const SoundBytesTable &table,
                       audio::Sound &out) {
     out = {};
