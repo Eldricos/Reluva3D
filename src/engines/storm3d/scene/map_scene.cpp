@@ -584,6 +584,8 @@ void MapScene::setBackground(const std::string &model) {
 }
 
 float MapScene::Unit::radius() const {
+    if (sphere > 0)
+        return sphere;
     const float dx = (hi[0] - lo[0]) / 2;
     const float dy = (hi[1] - lo[1]) / 2;
     const float dz = (hi[2] - lo[2]) / 2;
@@ -628,6 +630,7 @@ bool MapScene::addUnit(const StartUnit &unit, float heading) {
     u.slot = unit.slot;
     u.colour = unit.colour;
     u.object = unit.object;
+    u.sphere = built->radius * look.scale;
     _units.push_back(u);
     UnitModel m;
     m.placed = _placed.size() - 1;
@@ -833,6 +836,13 @@ void MapScene::setDamaged(size_t unit, bool damaged) {
 }
 
 std::optional<gfx::Vec3> MapScene::nodeAt(size_t unit, const std::string &node) {
+    const std::optional<gfx::Mat4> place = nodeMatrixAt(unit, node);
+    if (!place)
+        return std::nullopt;
+    return gfx::Vec3{(*place)[12], (*place)[13], (*place)[14]};
+}
+
+std::optional<gfx::Mat4> MapScene::nodeMatrixAt(size_t unit, const std::string &node) {
     if (unit >= _unitModels.size())
         return std::nullopt;
     const Look &host = lookFor(_units[unit].odf);
@@ -842,10 +852,8 @@ std::optional<gfx::Vec3> MapScene::nodeAt(size_t unit, const std::string &node) 
         return std::nullopt;
     const std::vector<gfx::Mat4> world = ModelTree::worldMatrices(model);
     for (size_t i = 0; i < model.nodes.size() && i < world.size(); ++i)
-        if (text::equalsIgnoreCase(model.nodes[i].name, node)) {
-            const gfx::Mat4 place = gfx::multiply(_placed[_unitModels[unit].placed].second, world[i]);
-            return gfx::Vec3{place[12], place[13], place[14]};
-        }
+        if (text::equalsIgnoreCase(model.nodes[i].name, node))
+            return gfx::multiply(_placed[_unitModels[unit].placed].second, world[i]);
     return std::nullopt;
 }
 
@@ -884,8 +892,10 @@ void MapScene::hideUnit(size_t unit) {
     for (auto [it, end] = _attached.equal_range(unit); it != end; ++it)
         _placed[it->second].second = gfx::Mat4{};
     // And its box far below the map, where nothing picks it.
-    if (unit < _units.size())
+    if (unit < _units.size()) {
         _units[unit].lo = _units[unit].hi = _units[unit].at = {0, -1e6f, 0};
+        _units[unit].sphere = 0;
+    }
 }
 
 void MapScene::moveUnit(size_t unit, const gfx::Vec3 &at, float heading) {

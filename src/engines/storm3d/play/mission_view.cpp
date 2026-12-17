@@ -2857,10 +2857,12 @@ void MissionView::launch(size_t builder, const std::string &item) {
         }
         return;
     }
-    // Out of its builder's buildHardpoint (hp01 without), to twice the
-    // builder's radius on past it (0x45ba30); that way out, the node's own
-    // axis, is taken as from the builder's middle to the node *(inferred)*.
-    // Without the node, where the original's construction ship went.
+    // Out of its builder's buildHardpoint (hp01 without), along the node's
+    // own z axis (0x45ba30): three of the builder's radii on, as every
+    // builder read in Call to Power's memory had it, five yards at 192.2
+    // for their 64.1 and the starbase at 303 for its 98 (the code takes
+    // twice the radius times an axis 1.5 long). Without the node, where
+    // the original's construction ship went.
     gfx::Vec3 to = launchPointOf(from.at);
     gfx::Vec3 at = from.middle();
     at[1] = to[1];
@@ -2868,15 +2870,13 @@ void MissionView::launch(size_t builder, const std::string &item) {
     if (!builderDef.load(from.odf + ".odf", odfLoader())) {
         const std::string node =
             builderDef.string("buildHardpoint").empty() ? "hp01" : builderDef.string("buildHardpoint");
-        if (auto hp = _scene.nodeAt(builder, node)) {
-            const gfx::Vec3 middle = from.middle();
-            const float dx = (*hp)[0] - middle[0];
-            const float dz = (*hp)[2] - middle[2];
-            const float length = std::hypot(dx, dz);
-            if (length > 1e-3f) {
-                at = *hp;
-                const float out = 2 * from.radius();
-                to = {(*hp)[0] + dx / length * out, (*hp)[1], (*hp)[2] + dz / length * out};
+        if (auto m = _scene.nodeMatrixAt(builder, node)) {
+            const gfx::Vec3 axis{(*m)[8], (*m)[9], (*m)[10]};
+            const float length = std::hypot(axis[0], axis[1], axis[2]);
+            if (length > 1e-6f) {
+                at = {(*m)[12], (*m)[13], (*m)[14]};
+                const float out = 3 * from.radius() / length;
+                to = {at[0] + axis[0] * out, at[1] + axis[1] * out, at[2] + axis[2] * out};
             }
         }
     }
@@ -5157,6 +5157,8 @@ void MissionView::draw(uint64_t millis) {
                 others.push_back(n);
         }
         const int avoidanceClass = i < _avoidanceClasses.size() ? _avoidanceClasses[i] : 5;
+        if (!_avoiding)
+            _ships[i].rounding = false;
         const gfx::Vec3 steer = _avoiding ? Movement::avoid(_ships[i], _scene.units()[i].middle(),
                                                             ringHalfOf(_scene.units()[i]), avoidanceClass, want, others)
                                           : want;

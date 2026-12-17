@@ -404,8 +404,8 @@ fields, and there was no saved game of the program's to check one on.
   ship beside it. From where Reluva's battleship took its target the
   ship's edge was 182 away and the base's 188, both measured with
   half their models' boxes' diagonals; the program's radius, its
-  +0x60, isn't known, and a larger one for the base would have it
-  taken *(inferred)*. Five destroyers then wear the
+  +0x60, is the model's sphere through its farthest vertex, larger for
+  the base, which would have it taken *(inferred)*. Five destroyers then wear the
   Avenger down by Martok's base while two battleships fire on the
   base; the Avenger's crew is gone by about 841 seconds and the
   mission is lost with it, at about 854 seconds, in both

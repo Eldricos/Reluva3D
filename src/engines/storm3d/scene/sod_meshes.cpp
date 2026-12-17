@@ -164,6 +164,11 @@ SodMeshes::Built SodMeshes::build(const SodModel &model, int level) {
                 sum += (p[d] - middle[d]) * (p[d] - middle[d]) / (half[d] * half[d]);
             farthest = std::max(farthest, sum);
         }
+        float most = 0;
+        for (const gfx::Vec3 &p : points)
+            most = std::max(most, (p[0] - middle[0]) * (p[0] - middle[0]) + (p[1] - middle[1]) * (p[1] - middle[1]) +
+                                      (p[2] - middle[2]) * (p[2] - middle[2]));
+        built.radius = std::sqrt(most);
         const float grow = farthest > 0 ? std::sqrt(farthest) : 1;
         const float longest = std::max({half[0], half[1], half[2]}) * grow;
         for (size_t d = 0; d < 3; ++d)

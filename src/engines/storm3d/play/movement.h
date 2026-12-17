@@ -47,6 +47,7 @@ public:
         std::vector<gfx::Vec3> route;    // the points it passes on its way, first first
         float waiting = 0;               // seconds before it sets off
         gfx::Vec3 avoiding{};            // the way avoid() chose for it last frame
+        bool rounding = false;           // this frame's way is one of avoid()'s ten round others
         float most = 0;                  // a cap on its speed: impulse closing to fight, a formation's leader's; 0 none
         std::optional<size_t> leader;    // in a formation, the ship whose speed it keeps to
         std::optional<gfx::Vec3> ledTo;  // the goal it was sent to with it, for as long as it keeps that

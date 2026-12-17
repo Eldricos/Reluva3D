@@ -296,9 +296,9 @@ Sto'Vo'Kor), each second taking the less of the two (0x45c90b) *(from
 the code)*; with none, Reluva takes `cfgMaxCrew`. In To the Gates
 of Sto'Vo'Kor the Klingon base, 452 from Krios IV's middle, grew the
 counter 4.37 a second (4305 to 4543 in 54.6 seconds): 3.5 × 1.25 ×
-1.0 *(confirmed)*. Reluva's radius for the planet is half its model's
-box's diagonal, as for other objects; the program's, at the object's
-+0x60, may differ *(guessed)*.
+1.0 *(confirmed)*. The planet's radius, at the object's +0x60, is its
+model's sphere, as for other objects
+([building](building.md#which-cells-are-taken)) *(from the code)*.
 
 ### The menu, surrendering and the debriefing
 

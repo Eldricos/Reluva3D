@@ -101,10 +101,19 @@ program's group move below has it.
 
 - **Warp** (0x42caa0, 0x42df80): a ship hurrying flies at warp,
   `warpSpeed` (the destroyer's `destphys.odf` 100, the construction
-  ship's 50), headed within 45 degrees of its way and further than
-  `tooCloseForWarp` (10) from its end; otherwise at impulse.
+  ship's 50), headed within 45 degrees of the way it steers, round
+  others too (0x42d1b0's way), and further than `tooCloseForWarp` (10)
+  from its end; otherwise at impulse.
   `headingCloseEnoughForWarp` (30 degrees) is read but, by the order of
   the calls, never decides it *(inferred)*.
+- **Round others** (0x42d1b0, 0x42d570, 0x42dd10): further than
+  `tooCloseToTurn` from its end, a ship's speed is the length of the
+  way it steers times its warp factor and impulse. A way the avoidance
+  chose is 1 long (0.75 blocked), so a ship going round others drops
+  the braking for its end that the way to it carries. In Call to Power
+  a destroyer out of its yard, going round two at its point, came to
+  79 within 47 of it, and ran on into the next cell, which it so
+  explored *(confirmed)*.
 - **The end:** within `tooCloseToTurn` (50 the construction ship's) of
   its end a ship no longer turns, but brakes for the point along its
   heading (`braccelControlStiffness`, critically damped), its order done

@@ -412,6 +412,24 @@ all (0x4142e0).
   committed to the Borg fleet's cell and others but never leave home,
   so the second raid is the script's wave alone *(confirmed)*
   ([movement](movement.md#the-path-planner)).
+  Call to Power's first Cardassian raid comes of exploring so
+  *(confirmed)*: a destroyer out of its yard at about 379 s, going
+  round two at its point (see [movement](movement.md#steering-from-the-code)),
+  runs on into the cell west of it, which seen makes (5400, 3000) a
+  new goal; that destroyer is paired with it alone and sent there,
+  stopping at (5897, 2909) behind the asteroid fields that wall the
+  yards' corner. The battleships are then paired with the new explore
+  goals by those fields, one going for (5400, 3000) from the west;
+  between 420 and 440 s their goals are done, and the battleship and
+  two destroyers, each a new squad paired with every goal, go for the
+  Romulan mining station's cell (5800, 6200), three ships by 480. Some
+  of those explore goals' middles lie in the fields, where every plan
+  fails and the ship sent stands, as the program's destroyers did at
+  420 s; and one within `rangeScan` of its goal's middle but outside
+  its cell hunts there with nothing to find. Reluva follows the same
+  steps, but which ship ends on which goal differs by a few seconds
+  here and there, and in its runs every explorer was left so, standing
+  or hunting, and no raid came by 637 s *(inferred)*.
 - **Exploring scouts:** in a skirmish, a scout of its standing idle is
   given the explore order and is out of the scheduler's hands for good
   (0x428bd5): from 500 round where it began, the cell not seen nearest

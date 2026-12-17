@@ -108,6 +108,7 @@ gfx::Vec3 Movement::avoid(Ship &ship, const gfx::Vec3 &middle, float radius, int
     constexpr float kStill = 2;
     constexpr float kBlocked = 0.75f;
     const float length = std::sqrt(dot(want, want));
+    ship.rounding = false;
     if (length < 1e-6f) {
         ship.avoiding = want;
         return want;
@@ -180,6 +181,7 @@ gfx::Vec3 Movement::avoid(Ship &ship, const gfx::Vec3 &middle, float radius, int
             best = k;
     }
     const float throttle = scores[best] < 0 ? kBlocked : 1;
+    ship.rounding = true;
     ship.avoiding = {ways[best][0] * throttle, ways[best][1] * throttle, ways[best][2] * throttle};
     return ship.avoiding;
 }
@@ -293,12 +295,20 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
                                                 double((*steer)[2]) * (*steer)[2]));
             }
             turnUnderWay(ship, aim, float(seconds));
-            want = std::min(double(physics.topSpeed), std::sqrt(2 * kBraking * left)) * share;
+            // Round others, at the share of its top speed the way chosen
+            // gives: that way's length is the program's speed, which drops
+            // the braking for its end that the way to it carries (0x42dd10).
+            // In Call to Power a destroyer out of its yard, going round
+            // two at its point, came to 79 within 47 of it.
+            const double most = ship.rounding ? double(physics.topSpeed)
+                                              : std::min(double(physics.topSpeed), std::sqrt(2 * kBraking * left));
+            want = most * share;
             // Warp, its top speed, only past tooCloseForWarp of its goal and
-            // headed within 45 degrees of its way: the program's
+            // headed within 45 degrees of the way it steers, round others
+            // too (0x42d1b0's way, 0x42df80): the program's
             // headingCloseEnoughForWarp is passed over (0x42caa0).
             constexpr float kWarpCone = std::numbers::pi_v<float> / 4;
-            if (std::abs(off) > kWarpCone || (ship.route.empty() && left < physics.warpFrom))
+            if (std::abs(aim) > kWarpCone || (ship.route.empty() && left < physics.warpFrom))
                 want = std::min(want, double(physics.cornerSpeed));
         }
     }

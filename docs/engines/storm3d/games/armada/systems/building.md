@@ -101,8 +101,10 @@ first dilithium moon:
   its middle (0x44cfcd); an asteroid belt 75 about points along its
   path, as [movement](movement.md#the-path-planner) gives (0x433073).
   Planets and backgrounds mark nothing. A model's radius is the sphere the program copies from the model
-  (0x582ba0); Reluva takes half its box's diagonal, 53.3 the moon's
-  *(guessed)*.
+  (0x582ba0): about its box's middle, through the vertex farthest from
+  it, times the model's scale (0x5487af-0x54886d) *(from the code)*;
+  Call to Power's Cardassian yards' is 64.07, matching memory
+  *(confirmed)*.
 - **A station's own,** drawn as it's placed: an odd square of cells
   about its site's cell, as many across as its box widened by its
   buffer is, in whole cells. The Pulse Cannon's (12.3 and 10) is the one
@@ -157,8 +159,11 @@ first dilithium moon:
   starts; the others can be taken off one by one, costing nothing
   (0x4587a0). A site given up is paid back if it was begun.
 - **Where a ship comes out:** at the builder's `buildHardpoint` (the
-  definitions' `build`, `hp01` without), and it goes to twice the
-  builder's radius on past it, along the node's axis (0x45ba30); a
+  definitions' `build`, `hp01` without), and it goes to three of the
+  builder's radii on from the node, along the node's own z axis
+  (0x45ba30: twice the radius times an axis 1.5 long): five yards in
+  Call to Power at 192.2 for their 64.1, the Romulan starbase at 303
+  for its 98 *(confirmed)*; a
   mining station's freighter at its `dock`. Every ship a builder makes
   goes to that one point, which the rally point moves (0x425b38), by an
   order of its own, 0x27 (0x54d681). Under that order a ship within 100
@@ -187,9 +192,9 @@ finds the button under a click), lists the items (`buildListOf`, lit by
 `buildMenuOf` where the map's tech tree allows them), queues one (`orderOf`), five at most; each builder's first item is
 paid for as it starts (`pay`), waiting while it can't be, and built on
 by the frame's time, and when it's done, `MapScene::addUnit` adds the
-unit at its builder's `buildHardpoint`, from which it flies twice the
-builder's radius on, out from the builder's middle *(inferred: the
-node's own axis isn't read)*, or, without the node, to `launchPointOf`,
+unit at its builder's `buildHardpoint`, from which it flies three
+of the builder's radii along the node's z axis, or, without the node,
+to `launchPointOf`,
 by the movement rules ([movement.md](movement.md)). Cancel takes off
 the one being built, paid back whole if it was paid for. The computer's
 voice says each as the program does

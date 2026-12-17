@@ -88,6 +88,9 @@ public:
         // Its shield: an ellipsoid about the box's middle, these its
         // semi-axes, in the model's own coordinates.
         gfx::Vec3 shield{};
+        // Its sphere about the box's middle, in the model's own coordinates:
+        // through the vertex farthest from it (0x548865).
+        float radius = 0;
         bool empty() const { return lo[0] > hi[0]; }
     };
 

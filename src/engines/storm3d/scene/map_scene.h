@@ -195,7 +195,13 @@ public:
         gfx::Vec3 lo{};                  // the model's box, scaled, turned and placed
         gfx::Vec3 hi{};
         std::optional<size_t> object; // the map's object it is, if it was one
-        /** How far its box's corners reach from its middle. */
+        float sphere = 0;             // its model's sphere's radius, scaled
+        /**
+         * Its model's sphere's radius, as the program copies it from the
+         * model (0x582ba0): through the vertex farthest from its box's
+         * middle, whichever way it's turned; half its box's diagonal for a
+         * model of sprites alone.
+         */
         float radius() const;
         gfx::Vec3 middle() const { return {(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}; }
     };
@@ -257,6 +263,8 @@ public:
     bool attachTo(size_t unit, const std::string &node, const std::string &odf);
     /** Where a node of a standing unit's model is in the world (a transwarp gate's `gate`); none if it hasn't one. */
     std::optional<gfx::Vec3> nodeAt(size_t unit, const std::string &node);
+    /** A node of a standing unit's model in the world, its axes too (a yard's `build`); none if it hasn't one. */
+    std::optional<gfx::Mat4> nodeMatrixAt(size_t unit, const std::string &node);
     /** Stops drawing a unit: one destroyed. */
     void hideUnit(size_t unit);
     /** Puts a unit somewhere else, turned to `heading` (radians from +z towards +x). */
