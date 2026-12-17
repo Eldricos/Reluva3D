@@ -48,6 +48,23 @@ public:
      * program loads: for tools to watch it. Before start().
      */
     void setSetup(std::function<void(GameProcess &)> setup) { _setup = std::move(setup); }
+    /**
+     * For runs that repeat exactly, as tests need: the program's
+     * milliseconds become the instructions run over `instructionsPerMs`,
+     * and one more for each wait with every thread idle; its date and time
+     * zone are fixed, as its C runtime seeds `rand` from the date
+     * (0x461fcf). Before start().
+     */
+    void setFixedClock(uint64_t instructionsPerMs) { _instructionsPerMs = instructionsPerMs; }
+    /**
+     * Called on the game's thread each time it is about to take the input
+     * queued, with the program's milliseconds and the picture: input given
+     * from it lands at the same point of every run on a fixed clock. It
+     * returns false to stop the game. Before start().
+     */
+    void setOnTurn(std::function<bool(uint32_t ms, const std::vector<uint32_t> &picture)> onTurn) {
+        _onTurn = std::move(onTurn);
+    }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /**
@@ -94,6 +111,8 @@ private:
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
     std::function<void(GameProcess &)> _setup;
+    uint64_t _instructionsPerMs = 0;
+    std::function<bool(uint32_t, const std::vector<uint32_t> &)> _onTurn;
     GameProcess *_game = nullptr;       // the game thread's, while it runs
     std::map<uint32_t, Drawn> _windows; // the game thread's
     std::vector<uint32_t> _picture;     // the game thread's

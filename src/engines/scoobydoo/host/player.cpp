@@ -8,9 +8,37 @@
 #include "audio/mixer.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 
 namespace reluva::scoobydoo {
+
+namespace {
+
+// The date and time a fixed clock's runs all see: noon on Monday the 1st
+// of October 2001, UTC, with no time zone.
+void fixDate(x86::Win32Process &process) {
+    auto date = [](x86::Cpu &c) {
+        if (!c.valid(c.arg(0), 16))
+            return 0u;
+        const uint16_t words[8] = {2001, 10, 1, 1, 12, 0, 0, 0};
+        for (uint32_t i = 0; i < 8; ++i)
+            c.write16(c.arg(0) + 2 * i, words[i]);
+        return 0u;
+    };
+    process.provideStdcall("KERNEL32.dll", "GetLocalTime", 1, date);
+    process.provideStdcall("KERNEL32.dll", "GetSystemTime", 1, date);
+    // TIME_ZONE_INFORMATION, 172 bytes: a bias of 0 and no changes.
+    process.provideStdcall("KERNEL32.dll", "GetTimeZoneInformation", 1, [](x86::Cpu &c) {
+        if (!c.valid(c.arg(0), 172))
+            return 0xffffffffu;
+        for (uint32_t i = 0; i < 172; i += 4)
+            c.write32(c.arg(0) + i, 0);
+        return 0u; // TIME_ZONE_ID_UNKNOWN
+    });
+}
+
+} // namespace
 
 Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer)
     : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer) {
@@ -74,6 +102,14 @@ void Player::work() {
     // Its message loop never waits: when it finds no message, it moves the
     // game on (running.md).
     process.idle = [this] { drain(); };
+    std::atomic<uint64_t> idleMs{0};
+    if (_instructionsPerMs) {
+        process.milliseconds = [&game, &idleMs, ipm = _instructionsPerMs] {
+            return uint32_t(game.cpu().executed() / ipm + idleMs);
+        };
+        process.idleTick = [&idleMs] { ++idleMs; };
+        fixDate(process);
+    }
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
@@ -152,6 +188,11 @@ void Player::compose() {
 }
 
 void Player::drain() {
+    if (_onTurn && _game && !_onTurn(_game->process().milliseconds(), _picture)) {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _stopping = true;
+        _game->cpu().requestStop();
+    }
     std::deque<Event> events;
     {
         std::lock_guard<std::mutex> lock(_mutex);

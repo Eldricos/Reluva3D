@@ -67,10 +67,10 @@ reluva_add_engine_tests(scoobydoo
     TOPICS
         unit.animation unit.detection unit.epac unit.films unit.import unit.mmfw unit.pictures unit.saves unit.scripts engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(scoobydoo
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
+# tests): RELUVA_JINX=<an import of Jinx at the Sphinx>.
+reluva_add_gamedata_test(scoobydoo
+    GAME jinx
+    ENV RELUVA_JINX
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files pictures sounds films scripts scenes viewer new_game load)

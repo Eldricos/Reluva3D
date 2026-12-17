@@ -56,7 +56,8 @@ everything comes from Jinx at the Sphinx.
 
 - `reluva-tests scoobydoo` runs its unit tests and its engine test
   (`tests/engines/scoobydoo/`).
-- A game-files test, when it has one: see
+- Its game-files test, with your own copy of the game
+  (`RELUVA_JINX`, ctest `scoobydoo.gamedata.<step>`): see
   [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand:
   [games/jinx/TESTING.md](games/jinx/TESTING.md).

@@ -197,6 +197,22 @@ brings the *Quit?* screen, with Scooby; Yes there ends the game. A click
 there has to hold the button a moment: one let go at once does nothing
 *(confirmed)*.
 
+`-fixed-clock <instructions per ms>` runs it so that a run repeats
+exactly: the program's clock (`timeGetTime`, and the time DirectSound,
+MCIWnd and `RDTSC` see) follows the instructions run, plus a millisecond
+for each wait with nothing to do, and the threads take turns by
+instructions. The date it reads is fixed too, noon on 1 October 2001
+with no time zone, as the C runtime's `time` (0x46aa87, from
+`GetLocalTime` and `GetSystemTime`) seeds `rand` (0x461fcf)
+*(from the code)*. The seconds given to the options are then the
+program's, and the input is given on its thread as it takes it. The
+sound isn't mixed, as that goes by the host's clock. At 20,000
+instructions a millisecond, the Sign In screen is up by 69 s, and 70 s
+of the program's take about 9 s *(confirmed)*. Two runs with the same
+options give the same pictures and saves *(confirmed)*: the game-files
+test plays its runs this way ([TESTING.md](../TESTING.md#the-game-files-test)).
+`-commands` can't go with it, as its lines come by the host's clock.
+
 Play starts a game for the name typed: the difficulty screen, then the
 opening film, then Shaggy and Scooby in the desert *(confirmed)*. It
 first makes the player's save file, `<name>.sav` (extension at

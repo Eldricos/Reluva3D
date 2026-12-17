@@ -1,0 +1,10 @@
+new_game: 1621a8c4576d06fc | the game exited after 137.67 s of the program's
+new_game.100.tga: 99da56866faafce7
+new_game.115.tga: 83bbe75533a7b056
+new_game.125.tga: c094209a4e87cd88
+new_game.132.tga: 2d7555c384e9a94b
+new_game.30.tga: 123de3ce19520b58
+new_game.70.tga: a6358098f15b119a
+new_game.80.tga: 35f9f00d64f8fb71
+new_game.fred.sav: 89868df07f2f4f6c
+new_game.fred.sav.dump: 6ae0053ac475d588

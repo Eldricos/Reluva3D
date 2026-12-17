@@ -14,6 +14,7 @@
 #include "image/image.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -103,6 +104,40 @@ void press(Player &player, uint32_t key, bool down) {
     player.input(ev);
 }
 
+// Does one step: the picture saved, or its input given.
+void doStep(Player &player, const Step &s, const std::vector<uint32_t> &pixels) {
+    if (s.kind == Step::Kind::kShot) {
+        writeShot(pixels, s.text);
+    } else if (s.kind == Step::Kind::kMove) {
+        Event ev;
+        ev.type = EventType::kMouseMove;
+        ev.mouseX = s.x;
+        ev.mouseY = s.y;
+        player.input(ev);
+    } else if (s.kind == Step::Kind::kClick || s.kind == Step::Kind::kRelease) {
+        Event ev;
+        ev.mouseX = s.x;
+        ev.mouseY = s.y;
+        ev.button = MouseButton::kLeft;
+        ev.type = EventType::kMouseMove;
+        if (s.kind == Step::Kind::kClick)
+            player.input(ev);
+        ev.type = s.kind == Step::Kind::kClick ? EventType::kMouseDown : EventType::kMouseUp;
+        player.input(ev);
+    } else if (s.kind == Step::Kind::kType) {
+        for (char c : s.text) {
+            // Printable keys are their lower-case ASCII (common/events.h).
+            const uint32_t key = uint32_t(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+            press(player, key, true);
+            press(player, key, false);
+        }
+    } else {
+        const uint32_t key = s.text == "return" ? key::kReturn : s.text == "escape" ? key::kEscape : key::kBackspace;
+        press(player, key, true);
+        press(player, key, false);
+    }
+}
+
 // Reads one input or shot from args at a, moving a past it, with its
 // seconds counted from base. False if args[a] isn't one.
 bool parseStep(const std::vector<std::string> &args, size_t &a, double base, std::vector<Step> &steps) {
@@ -162,7 +197,8 @@ int cmdPlay(int argc, char **argv) {
             stderr,
             "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-wav file] [-for seconds] "
             "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] "
-            "[-key seconds return|escape|backspace] [-commands file] [-ini Key=VALUE]\n");
+            "[-key seconds return|escape|backspace] [-commands file] [-ini Key=VALUE] "
+            "[-fixed-clock instructions-per-ms]\n");
         return 2;
     }
     std::string saveDir;
@@ -170,6 +206,7 @@ int cmdPlay(int argc, char **argv) {
     std::string wavFile;
     double seconds = 120;
     std::string commandsFile;
+    uint64_t instructionsPerMs = 0;
     Preferences preferences;
     std::vector<Step> steps;
     const std::vector<std::string> args(argv, argv + argc);
@@ -185,6 +222,8 @@ int cmdPlay(int argc, char **argv) {
             seconds = std::atof(argv[++a]);
         } else if (arg == "-commands" && a + 1 < argc) {
             commandsFile = argv[++a];
+        } else if (arg == "-fixed-clock" && a + 1 < argc) {
+            instructionsPerMs = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         } else if (const std::string next = a + 1 < argc ? argv[a + 1] : "";
                    arg == "-ini" && next.find('=') != std::string::npos) {
             preferences[next.substr(0, next.find('='))] = next.substr(next.find('=') + 1);
@@ -195,6 +234,13 @@ int cmdPlay(int argc, char **argv) {
             std::fprintf(stderr, "unknown option %s\n", arg.c_str());
             return 2;
         }
+    }
+
+    // Read as they're written, commands come when the clock says, which a
+    // run that repeats can't have.
+    if (instructionsPerMs && !commandsFile.empty()) {
+        std::fprintf(stderr, "-commands can't go with -fixed-clock\n");
+        return 2;
     }
 
     // Scooby.ini goes in the save folder, so only with one; without -ini,
@@ -218,7 +264,27 @@ int cmdPlay(int argc, char **argv) {
     int loudest = 0; // in all
     uint32_t cursor = 0;
     int lately = 0; // since the last step
-    Player player(argv[2], saveDir, &mixer);
+    // On a fixed clock, the seconds are the program's, and each step is
+    // done on the game's thread as it takes input, so that the run
+    // repeats: without the sound, which is mixed by the host's clock.
+    Player player(argv[2], saveDir, instructionsPerMs ? nullptr : &mixer);
+    std::atomic<uint32_t> programMs{0};
+    if (instructionsPerMs) {
+        player.setFixedClock(instructionsPerMs);
+        player.setOnTurn([&](uint32_t ms, const std::vector<uint32_t> &picture) {
+            programMs = ms;
+            const double now = ms / 1000.0;
+            for (Step &s : steps) {
+                if (s.done || now < s.at)
+                    continue;
+                s.done = true;
+                doStep(player, s, picture);
+                if (s.kind == Step::Kind::kShot)
+                    std::printf("%.2f s: saved %s\n", s.at, s.text.c_str());
+            }
+            return now < seconds;
+        });
+    }
     // -wav: the sound as mixed, its header written again with the length
     // at the end.
     std::FILE *wav = wavFile.empty() ? nullptr : std::fopen(wavFile.c_str(), "wb");
@@ -258,6 +324,20 @@ int cmdPlay(int argc, char **argv) {
     // what to do next can be chosen from the shots, as a player would.
     std::FILE *commands = commandsFile.empty() ? nullptr : std::fopen(commandsFile.c_str(), "rb");
     std::string unread; // what's been read of a line not yet ended
+    while (instructionsPerMs) {
+        bool ended = false;
+        std::string error;
+        if (player.finished(ended, error)) {
+            const double now = programMs / 1000.0;
+            if (!ended && error.empty())
+                std::printf("stopped after %.0f s of the program's\n", std::min(now, seconds));
+            else
+                std::printf("the game %s after %.2f s of the program's%s%s\n", ended ? "exited" : "stopped", now,
+                            error.empty() ? "" : ": ", error.c_str());
+            return error.empty() ? 0 : 1;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
     while (true) {
         const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
         if (commands) {
@@ -305,38 +385,7 @@ int cmdPlay(int argc, char **argv) {
             if (s.done || now < s.at)
                 continue;
             s.done = true;
-            if (s.kind == Step::Kind::kShot) {
-                writeShot(pixels, s.text);
-            } else if (s.kind == Step::Kind::kMove) {
-                Event ev;
-                ev.type = EventType::kMouseMove;
-                ev.mouseX = s.x;
-                ev.mouseY = s.y;
-                player.input(ev);
-            } else if (s.kind == Step::Kind::kClick || s.kind == Step::Kind::kRelease) {
-                Event ev;
-                ev.mouseX = s.x;
-                ev.mouseY = s.y;
-                ev.button = MouseButton::kLeft;
-                ev.type = EventType::kMouseMove;
-                if (s.kind == Step::Kind::kClick)
-                    player.input(ev);
-                ev.type = s.kind == Step::Kind::kClick ? EventType::kMouseDown : EventType::kMouseUp;
-                player.input(ev);
-            } else if (s.kind == Step::Kind::kType) {
-                for (char c : s.text) {
-                    // Printable keys are their lower-case ASCII (common/events.h).
-                    const uint32_t key = uint32_t(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
-                    press(player, key, true);
-                    press(player, key, false);
-                }
-            } else {
-                const uint32_t key = s.text == "return"   ? key::kReturn
-                                     : s.text == "escape" ? key::kEscape
-                                                          : key::kBackspace;
-                press(player, key, true);
-                press(player, key, false);
-            }
+            doStep(player, s, pixels);
             std::printf("%.1f s: %s (loudest sample since the last step %d)\n", now,
                         s.kind == Step::Kind::kShot ? ("saved " + s.text).c_str() : "input", lately);
             lately = 0;
@@ -364,9 +413,10 @@ const reluva::tool::Commands kCommands(
         {"play",
          "<game folder> [-save folder] [-log file] [-wav file] [-for seconds] [-shot seconds file.tga] [-move seconds x y] "
          "[-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] [-key seconds return|escape|backspace] "
-         "[-commands file] [-ini Key=VALUE]",
+         "[-commands file] [-ini Key=VALUE] [-fixed-clock instructions-per-ms]",
          "play the game as the engine does, with no window: input at the times given, the picture saved "
-         "when asked, and Scooby.ini's preferences given",
+         "when asked, and Scooby.ini's preferences given; on a fixed clock, by the program's seconds, a run "
+         "repeats exactly",
          cmdPlay},
     });
 

@@ -29,7 +29,36 @@ does, against its record (`data/engine-record.txt`).
 
 <!-- Once it has one: with your own copy of the game, what it runs and
 what its records hold. See docs/DEVELOPMENT.md, "Engine tests". -->
-Not yet.
+With your own copy, imported (`tests/engines/scoobydoo/gamedata.cmake`,
+ctest `scoobydoo.gamedata.<step>`, label `gamedata`): the game's folder
+from `RELUVA_JINX`, or the launcher's entry for it. What the game saves
+goes to the build's output folder, not the game's.
+
+```sh
+RELUVA_JINX=/path/to/Jinx ctest --test-dir build -L gamedata
+```
+
+| Step | What it runs |
+|---|---|
+| `release` | What the game is (`detect`) |
+| `files` | The folder's files and their sizes, and every MMFW file's checksum (`files`, `mmfw-check`) |
+| `pictures` | Every picture drawn (`mmp-check`) |
+| `sounds` | Every sound decoded (`mma-check`) |
+| `films` | Every film played through (`mmf-check`) |
+| `scripts` | The script file's classes and every entry's records (`mms-classes`, `mms-dump`) |
+| `scenes` | Three scenes' stills, and the town's first 3 s played, drawn from the scripts (`mms-scene`, `mms-scene-play`) |
+| `viewer` | Each of the data viewer's pages, a few keys pressed (`page`) |
+| `new_game` | `Scooby.exe` on a fixed clock from a new save folder: the logos, FRED signed in, Spooky, the opening film skipped, the statue taken, and the game quit from the Main Menu, as in steps 1 to 6 below; its pictures at set seconds, and its save, as checksums, and the save read (`play -fixed-clock 20000`, `save-dump`) |
+| `load` | The same, then again on that save folder: FRED picked, the camp, and the van's toolbar with the statue in it (step 7) |
+
+The records, in `tests/engines/scoobydoo/data/gamedata/english/`, hold
+only checksums, counts and summary lines. The runs' clock follows the
+instructions run, the threads take turns by them, and the date is
+fixed ([systems/running.md](systems/running.md#playing-it)), so they
+repeat exactly: two runs gave the same records. A change to the
+pictures' colours failed `scenes` and `viewer`, and the pointer put a
+pixel off failed `new_game`. If a change is meant, run again with
+`RELUVA_GAMEDATA_UPDATE=1` and review the records' diff.
 
 ### What the automated checks don't cover
 
