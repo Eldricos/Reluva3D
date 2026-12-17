@@ -71,9 +71,6 @@ None yet.
   the nodes as the labels' nodes and `GOTO n` as going to `LABEL n`,
   by 30 of 34 files matching and every `GOTO` naming a label. The
   program's script loader would settle it.
-- The command table's parameter kinds ([sai.md](formats/sai.md)): each
-  value's meaning, by the descriptions of the commands that have it.
-  The code that reads a script's numbers by kind would settle them.
 - One more script run each frame after the objects' as the mission's
   own ([gle.md](formats/gle.md#how-a-script-runs)), by where it is
   run, not by what it holds.
@@ -92,6 +89,11 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- December 2026: the command table's parameter kinds, once read from
+  the descriptions alone, checked in the handlers of commands of each
+  kind; kind 6 is a variable's number, not a unit's, as once written.
+  The program reads the kinds only for its log
+  ([sai.md](formats/sai.md#the-commands)).
 - December 2026: how the mission scripts run, read in the program's
   script runner (0x4406b0) and watched: each object's script once a
   frame, from `START` to the next `END`, its flags (`FLAG SET`, 20 to

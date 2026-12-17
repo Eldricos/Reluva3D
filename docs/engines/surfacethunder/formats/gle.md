@@ -105,7 +105,12 @@ Running an object's script (0x4057a0) points 0xc743f4 at its state,
 and the run points 0x499ad8 at the script within it, from +4: the
 number of its start node at +8, its label table at +0x10, the node it
 is at at +0x14, where its nodes are (20 bytes each in memory) at
-+0x18, and its flags at +0x120.
++0x18, and its flags at +0x120. After them come its 20 unit
+variables, at +0x178, and its 20 waypoint variables, at +0x1c8
+([sai.md](sai.md#the-commands)). Some commands, `NEXT WPT` among
+them, copy the script's flags and variables to the scripts of the
+other objects in its object's group (0x4057e0, the group by +0x198
+and +0xb8).
 
 ### Examples
 
