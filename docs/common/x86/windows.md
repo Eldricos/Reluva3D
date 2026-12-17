@@ -123,8 +123,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   - a window's scroll bars (`SetScrollRange`, `SetScrollPos` kept within
     the range, `ShowScrollBar`) are kept but not drawn: the programs
     that use them draw their own;
-  - `WinHelpA` shows nothing, there being no help viewer, and says it
-    opened so the program goes on;
+  - `WinHelpA` passes the help file and what was asked of it to the
+    host (`help`), which can show it, and says Windows' viewer opened
+    so the program goes on; without a host's, nothing is shown;
   - frames and captions are Windows 98's sizes;
   - the mouse pointer, and the desktop's size and colour depth, which the
     engine sets;
@@ -461,7 +462,8 @@ executable's entry point on the main thread until it ends the process.
   points and a wide one; `FillRect` with each kind of brush;
   `GetTextMetricsA` against `GetTextExtentPoint32A`; `DrawTextA`'s word
   breaks, a word too wide and the flags without them; scroll bars'
-  ranges and places; and `WinHelpA`.
+  ranges and places; and `WinHelpA`, given to the host but for
+  `HELP_QUIT`.
 
 ## Used by
 

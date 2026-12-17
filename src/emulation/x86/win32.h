@@ -668,6 +668,19 @@ public:
      * cancelled.
      */
     std::function<std::optional<std::string>(const FileDialog &dialog)> fileDialog;
+    /** What the program asked of Windows' help viewer (WinHelpA). */
+    struct HelpRequest {
+        std::string file;     // the help file, a Windows path
+        uint32_t command = 0; // HELP_CONTEXT (1), HELP_CONTENTS (3), HELP_FINDER (0x0b) and the others
+        uint32_t data = 0;    // the command's: a topic's context number, a keyword's address
+    };
+    /**
+     * Shows the help a program asks for: on the program's thread, which
+     * waits, as no viewer runs beside it. Called for every command but
+     * HELP_QUIT (2), which closes Windows' viewer. Without it nothing is
+     * shown.
+     */
+    std::function<void(const HelpRequest &request)> help;
 
     /** A dialog box the program has made, as the engine is told of it. */
     struct DialogShown {

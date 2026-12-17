@@ -3855,8 +3855,18 @@ static void testPanelDrawing() {
     CHECK(user("ShowScrollBar", {hwnd, 3, 1}) == 1 && user("ShowScrollBar", {hwnd + 1, 3, 1}) == 0);
     CHECK(user("SetScrollRange", {hwnd, 5, 0, 1, 0}) == 0);
 
-    // F1's help: there's none to show, and the program goes on.
+    // Help: without a host to show it the program just goes on; with one,
+    // it's given what was asked, but for HELP_QUIT.
     CHECK(user("WinHelpA", {hwnd, text("STREETS.HLP"), 3, 0}) == 1);
+    std::vector<x86::Win32Process::HelpRequest> asked;
+    process.help = [&asked](const x86::Win32Process::HelpRequest &r) { asked.push_back(r); };
+    CHECK(user("WinHelpA", {hwnd, text("D:\\help\\STREETS.HLP"), 3, 0}) == 1);
+    CHECK(user("WinHelpA", {hwnd, text("STREETS.HLP"), 2, 0}) == 1);
+    CHECK(user("WinHelpA", {hwnd, 0, 3, 0}) == 1);
+    CHECK(user("WinHelpA", {hwnd, text("STREETS.HLP"), 1, 42}) == 1);
+    CHECK(asked.size() == 2 && asked[0].file == "D:\\help\\STREETS.HLP" && asked[0].command == 3);
+    CHECK(asked.size() == 2 && asked[1].command == 1 && asked[1].data == 42);
+    process.help = nullptr;
     CHECK(gdi("UnrealizeObject", {0}) == 1);
     CHECK(gdi("DeleteObject", {red}) == 1 && gdi("DeleteDC", {dc}) == 1);
 }

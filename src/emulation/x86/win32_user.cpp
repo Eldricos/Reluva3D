@@ -2300,9 +2300,15 @@ void Win32Process::addUserStandIns() {
             }
         return any ? 1u : 0u;
     });
-    // WinHelpA(window, file, command, data): there's no help viewer, so
-    // nothing is shown; it answers as if Windows' had opened.
-    stdcall(u, "WinHelpA", 4, [](Cpu &) { return 1u; });
+    // WinHelpA(window, file, command, data): shown by the host if it can;
+    // either way it answers as if Windows' viewer had opened, so the
+    // program goes on.
+    stdcall(u, "WinHelpA", 4, [this](Cpu &c) {
+        constexpr uint32_t kHelpQuit = 2;
+        if (help && c.arg(1) && c.arg(2) != kHelpQuit)
+            help({c.string(c.arg(1)), c.arg(2), c.arg(3)});
+        return 1u;
+    });
     stdcall(g, "GetStockObject", 1, [](Cpu &c) { return kStockObjects + c.arg(0); });
 }
 
