@@ -19,7 +19,7 @@ namespace {
 
 constexpr int kLipsH = 90; // the lips' graph, at the bottom of the picture's place
 constexpr int kPageRows = 30;
-constexpr uint32_t kLipsStep = 40; // a lip shape for each 40 ms (formats/mmfw.md, the sounds' entries)
+constexpr uint32_t kLipsStep = 40; // a lip shape for each 40 ms (formats/mma.md, Lips and time)
 
 struct Item {
     size_t file = 0;

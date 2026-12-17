@@ -24,9 +24,11 @@ the first 5,000 bytes, as `reluva --hash` prints them.
 The English release is recognised in a folder it runs from, and
 imported from its CD, a copy or an image of it, or an install with the
 CD added ([systems/game-files.md](systems/game-files.md)). Its resource
-files' headers and entries are read, and their checksums checked
-([formats/mmfw.md](formats/mmfw.md)); what the entries hold isn't read
-yet. The engine runs `Scooby.exe` in the x86 interpreter, shows what it
+files are read, their checksums checked
+([formats/mmfw.md](formats/mmfw.md)), and their pictures, sounds, films
+and scripts decoded ([formats/mmp.md](formats/mmp.md),
+[formats/mma.md](formats/mma.md), [formats/mmf.md](formats/mmf.md),
+[formats/mms.md](formats/mms.md)). The engine runs `Scooby.exe` in the x86 interpreter, shows what it
 draws and passes on the mouse and keys
 ([systems/running.md](systems/running.md)). It plays the three logos'
 films and shows the title and the Sign In screen, where a name can be
@@ -101,7 +103,7 @@ draws a page after the keys given, without a window.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md), [EPAC, the sounds' codec](formats/epac.md) |
+| [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md), [pictures](formats/mmp.md), [sounds](formats/mma.md), [films](formats/mmf.md), [scripts](formats/mms.md), [EPAC, the sounds' codec](formats/epac.md) |
 | [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

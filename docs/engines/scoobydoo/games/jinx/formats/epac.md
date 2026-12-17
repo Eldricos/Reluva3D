@@ -5,7 +5,7 @@
 ## Overview
 
 EPAC is the codec of all the game's speech and music: 1,676 of the 1,812
-sounds ([the sounds' entries](mmfw.md#the-sounds-entries)). It is a
+sounds ([the sounds' entries](mma.md#the-entries)). It is a
 transform coder, built into `Scooby.exe` (`UUEPAC::DecompressFromBufferedInput`,
 by its run-time type name), from `0x45f270` to `0x464fb4`. Each block
 codes 1,024 samples a channel as frequencies: a modified discrete cosine
@@ -181,4 +181,4 @@ can differ by 1.
 - What the header's first bit is for, as the decoder doesn't use it.
 - How the game picks a sound's rate code, or whether all its sounds
   are 22,050 a second, as inferred
-  ([the sounds' table](mmfw.md#the-sounds-table)).
+  ([the sounds' table](mma.md#the-table)).

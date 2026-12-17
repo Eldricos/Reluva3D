@@ -26,7 +26,9 @@ Each phase ends with something that runs, is tested and is committed.
    SoundBytes and EPAC samples ([formats/epac.md](formats/epac.md)), the
    films' frames and sound, and a scene
    drawn and played from them with its sequences,
-   [formats/mmfw.md](formats/mmfw.md),
+   [formats/mmfw.md](formats/mmfw.md), a page for each kind's table and
+   entries ([mmp.md](formats/mmp.md), [mma.md](formats/mma.md),
+   [mmf.md](formats/mmf.md), [mms.md](formats/mms.md)),
    [systems/scripts.md](systems/scripts.md#running-a-sequence); the
    viewer's pages, [README.md](README.md#using-it)): one reader for the MMFW resource
    file, shared by its four kinds (the header, the offsets, the names,

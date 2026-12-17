@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's Scooby-Doo commands for the films
-// (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The films' entries).
+// (docs/engines/scoobydoo/games/jinx/formats/mmf.md, The entries).
 
 #include "audio/wav.h"
 #include "common/fs.h"

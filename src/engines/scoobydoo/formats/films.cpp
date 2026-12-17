@@ -2,8 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The films' table, and their frames and sound
-// (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The films' table,
-// The films' entries).
+// (docs/engines/scoobydoo/games/jinx/formats/mmf.md).
 
 #include "engines/scoobydoo/formats/films.h"
 

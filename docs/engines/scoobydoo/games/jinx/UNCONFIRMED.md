@@ -20,12 +20,6 @@ None yet.
   on one. Settled by the code that runs a sequence's wait, or a capture
   of a sequence that waits on one of them standing
   ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
-- **Every sound is 22,050 samples a second.** The lips' count, a
-  shape each 40 ms by the code, fits the speech's unpacked sizes at the
-  rate of the game's sound buffers, and a note decoded at it is a C♯,
-  but the rate isn't traced in the code. Settled by the code that gives
-  the decoder its rate
-  ([formats/mmfw.md](formats/mmfw.md#the-sounds-table)).
 - **An animation's kind 11 is a jump to the frame with its mark.** It
   played Scooby's standing loop as the game does, but other jumps, such
   as the prize machine's, weren't compared. Settled by the code that
@@ -40,11 +34,6 @@ None yet.
   numbers, and has held at each step played, but few fields are traced
   in `Scooby.exe`'s code yet: an `Avatar`'s lips records are. Settled by finding the code that reads them
   ([systems/scripts.md](systems/scripts.md)).
-- **The pictures' first byte, and their flags 4 and 8, change nothing
-  in how they're drawn.** Reluva leaves them aside; every picture still
-  draws, and those compared with the game's frames match. Settled by
-  the code that draws a picture
-  ([formats/mmfw.md](formats/mmfw.md#the-pictures-table)).
 - **A clue's second number is the suspect it points to.** It matched
   all five clues one game gave, and the culprit they pointed to. Settled
   by a game with another culprit, or by the code that reads it
@@ -55,7 +44,7 @@ None yet.
   and the chunks' sizes fit the frames' times at that rate; kind 8 sets
   the film's clock but not the flag kind 6 sets. Settled by a run of a
   film in the game, its sound and frames recorded
-  ([formats/mmfw.md](formats/mmfw.md#the-films-entries)).
+  ([formats/mmf.md](formats/mmf.md#the-entries)).
 - **A sequence's steps wait for its film to end.** In every sequence
   with a film, what follows it, a place or a fright's chase, reads as
   coming after it. Settled by the code that runs step 4, or a run of a
@@ -66,7 +55,7 @@ None yet.
 
 - **Each run of a film's SoundBytes track starts from 0.** Settled by
   the code that starts a track's player again after it stops
-  ([formats/mmfw.md](formats/mmfw.md#the-films-sound)).
+  ([formats/mmf.md](formats/mmf.md#the-sound)).
 
 - **A speaker standing plays part 6 while their line plays, and
   stands again when it ends, their mouth going with it.** Parts 6, 7
@@ -93,6 +82,16 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **Every sound is 22,050 samples a second** (December 2026). The
+  sounds' flags give each sound's rate by a code, read at `0x41dc80`
+  and turned into 11,025, 22,050 or 44,100 at `0x41dd00`, and every
+  sound's code is 1
+  ([formats/mma.md](formats/mma.md#the-flags)).
+- **The pictures' first byte, and their flags 4 and 8, change nothing
+  in how they're drawn** (December 2026). The game never reads the
+  first byte, and flags 4 and 8 say how a picture is clicked on, not
+  drawn, as the program's reader and click test show
+  ([formats/mmp.md](formats/mmp.md#the-first-byte)).
 - **Play on the Sign In screen didn't need `Mummy_01.MMF`'s films**
   (December 2026). That had been the guess for why Play does nothing;
   with the CD's own file it still did nothing. The reason was its save

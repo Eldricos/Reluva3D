@@ -15,14 +15,14 @@ namespace reluva::scoobydoo {
 
 /** What the pictures' table says of one picture. */
 struct PictureInfo {
-    /** The table's first byte: 41 in most of HD.MMP, 1, 9 or 32 in most of Mummy.MMP; its meaning isn't known. */
+    /** The table's first byte, which the game skips (0x413ed5): 41 in most of HD.MMP, 1, 9 or 32 in most of Mummy.MMP. */
     uint8_t kind = 0;
-    uint8_t flags = 0; // kPicturePalette, kPictureRuns, and bits not known
+    uint8_t flags = 0; // kPicturePalette, kPictureRuns, and in bits 2 and 3 how it's clicked on (0x413dc0)
     uint16_t width = 0;
     uint16_t height = 0;
     /** The picture's size once unpacked, or 0 if it's stored as it is. */
     uint32_t unpackedSize = 0;
-    /** The table's last byte: 1 in a picture with a palette, else 0. */
+    /** The table's last byte, where its colours come from (0x413d60): 1 its own palette, as in every picture with one, else 0. */
     uint8_t hasPalette = 0;
 };
 
@@ -34,8 +34,8 @@ constexpr uint8_t kPictureRuns = 0x10;
 /**
  * Unpacks a picture stored packed (PictureInfo::unpackedSize not 0): a
  * stream of literal runs and copies of what's already out, read at
- * 0x42b560 (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The
- * pictures).
+ * 0x42b560 (docs/engines/scoobydoo/games/jinx/formats/mmp.md, The
+ * pixels).
  * @return An error if the stream runs out, reaches back before its start,
  *         or doesn't come to `size` bytes.
  */

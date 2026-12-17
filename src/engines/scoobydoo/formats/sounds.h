@@ -15,7 +15,7 @@
 
 namespace reluva::scoobydoo {
 
-/** SoundInfo::kind's bits (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The sounds' table). */
+/** SoundInfo::kind's bits (docs/engines/scoobydoo/games/jinx/formats/mma.md, The flags). */
 ///@{
 constexpr uint8_t kSoundStereo = 0x08;
 constexpr uint8_t kSoundLips = 0x40; // the entry starts with a lip shape for each 25th of a second
@@ -27,13 +27,13 @@ enum class SoundCodec : uint8_t {
     kEpac = 2,  // EPAC, in blocks of 1024 samples a channel (formats/epac.h)
 };
 
-/** The game's sounds are 22,050 samples a second, as its sound buffers are set up *(inferred)*. */
+/** The rate every sound's flags give: code 1, 22,050 samples a second (0x41dd00). */
 constexpr int kSoundRate = 22050;
 
 /** What the sounds' table gives for one sound. */
 struct SoundInfo {
-    uint8_t kind = 0;  // kSoundStereo, kSoundLips, and bits 1 and 4, set in every sound
-    uint8_t kind2 = 0; // its codec in the low two bits; the rest 2 for SoundBytes, 8 or 15 for EPAC
+    uint8_t kind = 0;  // kSoundStereo, kSoundLips, and the rate code 1 and 16-bit samples, set in every sound
+    uint8_t kind2 = 0; // its codec in the low two bits; the rest a number the game doesn't use in play
     /** With lips, how many lip shapes, a 25th of a second each; else 0. */
     uint32_t length = 0;
     /** Its size once unpacked, 16-bit samples; for EPAC, a whole number of blocks. */

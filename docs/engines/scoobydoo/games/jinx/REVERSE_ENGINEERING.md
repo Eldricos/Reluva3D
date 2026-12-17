@@ -76,7 +76,7 @@ decompiler, run on our own copy, gave the functions' first reading.
 `reluva-tool scoobydoo mma-check` and the decoder's unit tests take
 their place.
 
-The films ([formats/mmfw.md](formats/mmfw.md#the-films-entries)) were
+The films ([formats/mmf.md](formats/mmf.md#the-entries)) were
 worked out with scratch scripts, not kept: a prototype of the frames'
 decoding, and counts of every film's chunks and of its sound's runs
 against its frames' times. The angr decompiler, run on our own copy,

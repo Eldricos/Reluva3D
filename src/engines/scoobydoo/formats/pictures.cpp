@@ -3,7 +3,7 @@
 
 // The pictures' table, and their pixels: packed or not, with a palette or
 // not, as runs or as whole rows
-// (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The pictures).
+// (docs/engines/scoobydoo/games/jinx/formats/mmp.md).
 
 #include "engines/scoobydoo/formats/pictures.h"
 

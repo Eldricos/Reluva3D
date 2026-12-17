@@ -85,8 +85,7 @@ struct ScriptAnimation {
 /**
  * `Mummy.mms`, the game's scripts: an MMFW resource file whose own table
  * names its classes and entries, and gives each entry's class and number
- * of records (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The
- * scripts' table). An entry is read as raw records; what their fields
+ * of records (docs/engines/scoobydoo/games/jinx/formats/mms.md). An entry is read as raw records; what their fields
  * mean is in docs/engines/scoobydoo/games/jinx/systems/scripts.md.
  */
 class ScriptFile {

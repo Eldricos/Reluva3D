@@ -2,8 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The sounds' table, their entries, and the SoundBytes samples
-// (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The sounds' table,
-// The sounds' entries).
+// (docs/engines/scoobydoo/games/jinx/formats/mma.md).
 
 #include "engines/scoobydoo/formats/sounds.h"
 

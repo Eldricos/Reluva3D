@@ -16,7 +16,7 @@
 
 namespace reluva::scoobydoo {
 
-/** A film's sound track's bits, as the films' table gives them (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The films' table). */
+/** A film's sound track's bits, as the films' table gives them (docs/engines/scoobydoo/games/jinx/formats/mmf.md, The table). */
 ///@{
 constexpr uint8_t kFilmTrackRate = 0x03;       // a code for its rate: 1 in every track, 22,050 a second
 constexpr uint8_t kFilmTrack16Bit = 0x04;      // 16-bit samples, or SoundBytes ones decoded to them
@@ -27,18 +27,18 @@ constexpr uint8_t kFilmTrackUsed = 0x40;       // the track is there: the tracks
 
 /** What the films' table says of one film. */
 struct FilmInfo {
-    uint8_t kind = 0;   // 0 or 4; its meaning isn't known
-    uint8_t field2 = 0; // 0 in every film
+    uint8_t kind = 0;   // bit 0 a palette; bits 1 and 2 how it's clicked on, as a picture's are: 0 or 4
+    uint8_t field2 = 0; // where its colours come from, as a picture's last byte: 0 in every film
     int top = 0;        // its frame: 0, 0, 480, 640 in every film
     int left = 0;
     int bottom = 0;
     int right = 0;
-    /** Not known: at least as big as its first frame's packed bytes, and at most 1,543,466. */
+    /** The size of the game's buffer for a frame's packed bytes (0x40a813): at least the biggest frame's. */
     uint32_t field5 = 0;
     std::array<uint8_t, 4> tracks{}; // each sound track's kFilmTrack* bits
-    uint16_t field7 = 0;             // 1500 in every film
-    uint32_t field8 = 0;             // not known: in the hundreds of thousands to millions
-    uint16_t field9 = 0;             // 500 in every film
+    uint16_t field7 = 0;             // its sound's lead in ms, 1500 in every film
+    uint32_t field8 = 0;             // bytes the game reads before it starts, with field7's lead (0x408108)
+    uint16_t field9 = 0;             // a rate to read field7's lead at, 500 in every film (0x408280)
 
     int width() const { return right - left; }
     int height() const { return bottom - top; }
@@ -65,7 +65,7 @@ private:
 /**
  * Shows a film's frames one after another, from its entry's bytes: a
  * whole first frame, then the changes from each frame to the next
- * (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The films' entries).
+ * (docs/engines/scoobydoo/games/jinx/formats/mmf.md, The entries).
  */
 class FilmDecoder {
 public:

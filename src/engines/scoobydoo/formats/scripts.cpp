@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The script file's own table: its classes, and its entries' names,
-// classes and record counts (docs/engines/scoobydoo/games/jinx/formats/mmfw.md).
+// classes and record counts (docs/engines/scoobydoo/games/jinx/formats/mms.md).
 
 #include "engines/scoobydoo/formats/scripts.h"
 

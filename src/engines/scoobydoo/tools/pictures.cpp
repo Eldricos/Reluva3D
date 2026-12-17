@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's Scooby-Doo commands for the pictures, and for drawing and
-// playing a scene from the scripts (docs/engines/scoobydoo/games/jinx/formats/mmfw.md,
+// playing a scene from the scripts (docs/engines/scoobydoo/games/jinx/formats/mmp.md,
 // systems/scripts.md).
 
 #include "audio/wav.h"

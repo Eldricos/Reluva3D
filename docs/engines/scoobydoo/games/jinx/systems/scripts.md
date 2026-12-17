@@ -6,7 +6,7 @@
 
 The game's places, the people in them, what can be clicked, what is said
 and what happens are data, not code: the 1,666 entries of `Mummy.mms`
-([its layout](../formats/mmfw.md#the-scripts-table)). Each entry is
+([its layout](../formats/mms.md#the-table)). Each entry is
 named and has a class, and an entry's records are its class's fields.
 This page says what the records were found to mean: first from their
 names and numbers, then by playing the game with what they said, which
@@ -247,7 +247,7 @@ A sequence is run a step at a time, as the table above reads it, until
 a step waits:
 
 - **A line** takes as long as its sound plays: the sounds' table gives
-  each sound's length ([the sounds' table](../formats/mmfw.md#the-sounds-table)).
+  each sound's length ([the sounds' table](../formats/mma.md#the-table)).
   The speaker's mouth moves with it ([Lips](#lips)).
 - **A part** (2, 3) is started, and the steps go on while it plays.
   The character stands again once it ends.
@@ -258,7 +258,7 @@ a step waits:
 - **A film** (4) plays over the whole screen, in place of the scene,
   and the steps after it wait until it ends: in the sequences, a place
   or a fright's chase comes after a film, not over it *(inferred)*.
-  Its sound is the film's own ([the films' sound](../formats/mmfw.md#the-films-sound)).
+  Its sound is the film's own ([the films' sound](../formats/mmf.md#the-sound)).
 - **A whole-screen animation** (5) is drawn over everything, its layers
   at their own points, and goes when it ends.
 - **The gang don't fidget** while a sequence runs *(guessed)*.
@@ -278,7 +278,7 @@ sets are only noted.
 ### Lips
 
 A line's sound has its lips: a value for each 40 milliseconds of it, 0
-in its silences ([the sounds' entries](../formats/mmfw.md#the-sounds-entries)).
+in its silences ([the sounds' entries](../formats/mma.md#the-entries)).
 While it plays, the speaker's mouth follows them *(from the code)*:
 
 - **The mouths** are the `Avatar`'s kind 6 records, each naming a

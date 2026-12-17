@@ -50,12 +50,13 @@ public:
     uint16_t version() const { return _version; }
     /** The CRC the header holds, of the file from byte 0x18 on (see checksum()). */
     uint32_t storedChecksum() const { return _checksum; }
+    /** The file's number, which the scripts name it by: 0, 1000, 2000, 3000 or 10000. */
+    uint16_t field18() const { return _field18; }
     /**
-     * The header's three fields between the CRC and the count, which the
-     * program keeps but whose meaning isn't known yet.
+     * The header's two time stamps: the program accepts the file only if
+     * one is the value it holds for the file's kind and number (0x4241c0).
      */
     ///@{
-    uint16_t field18() const { return _field18; }
     uint32_t field1a() const { return _field1a; }
     uint32_t field1e() const { return _field1e; }
     ///@}

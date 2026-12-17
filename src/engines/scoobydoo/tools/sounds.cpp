@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's Scooby-Doo commands for the sounds
-// (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The sounds' entries).
+// (docs/engines/scoobydoo/games/jinx/formats/mma.md, The entries).
 
 #include "audio/wav.h"
 #include "common/fs.h"
