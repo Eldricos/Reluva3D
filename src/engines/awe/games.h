@@ -285,8 +285,10 @@ struct GameFlow {
     const char *musica = "sound\\music\\%s.mp3"; ///< what "musica `<name>`" plays, looping
     const char *menu = "menu.%s_01";             ///< the scene "menu `<name>`" shows
     const char *mainMenu = "menu.main";          ///< the main menu's place
-    bool letterKeys = true;           ///< P, S and L open the in-game, save and load menus (Escape does either way)
-    bool lettersWithoutCtrl = false;  ///< and only with Ctrl up (euts.exe 0x4196ae)
+    bool letterKeys = true;          ///< P, S and L open the in-game, save and load menus (Escape does either way)
+    bool lettersWithoutCtrl = false; ///< and only with Ctrl up (euts.exe 0x4196ae)
+    /** No game keys during a conversation (motoe.exe 0x416654, euts.exe 0x419531). */
+    bool keysWaitForTalk = true;
     const char *newGame = "playover"; ///< the main menu's hotspot that starts a new game
     /**
      * An act's change: the screen fades in from black to this picture,

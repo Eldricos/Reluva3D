@@ -369,6 +369,11 @@ bool ScenePage::gameKey(uint32_t key, bool ctrl) {
     }
     if (developerKey(key, ctrl))
         return true;
+    // The rest wait for a conversation to end (euts.exe 0x419531 ->
+    // 0x43e6b0, motoe.exe 0x416654): Escape opens no menu over it, whose
+    // script would end the one that started the talk.
+    if (_dialogue->active() && (!_ctx.game || _ctx.game->flow.keysWaitForTalk))
+        return true;
     bool escaped = false;
     if (key == key::kEscape) {
         if (atMainMenu()) {

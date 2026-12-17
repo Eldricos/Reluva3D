@@ -38,7 +38,11 @@ Escape key), Save Game, Load Game, Options, and Main Menu
 **Escape** on the main menu asks `yesno quit2 0`. Anywhere else out of
 the menus it opens the in-game menu (`0x419f60`):
 `fade out, topmenu hide, menu ingame, fade in`. In a menu, a hotspot with
-the `VK_ESCAPE` key takes it first.
+the `VK_ESCAPE` key takes it first. While a conversation is on, Escape
+and every other key after the developers' Ctrl lists do nothing
+(0x419531 → 0x43e6b0: the talk on, or two more of its states, `+0x22c`
+and `+0x2c0`, not traced). So a menu never ends the script that started
+the talk, such as act 1's three stories after Poirot's challenge.
 
 The yes/no question's kinds: 0 quits, 1 goes to the main menu, 2 saves
 over a slot.
@@ -102,6 +106,9 @@ That is 56 videos in 31 scenes: bushes, grass, the pub's sign.
 ## In Reluva
 
 - The menus and their keys are the shared code, unchanged.
+- `GameFlow::keysWaitForTalk`: no game keys during a conversation, as
+  in Orient Express (`motoe.exe` 0x416654). Off for And Then There Were
+  None, whose test (`ac.exe` 0x416eff) wasn't traced.
 - `OptionsLayout` gives this game's screen:
   - `thumbLeft` 692;
   - `thumb` `slider.png`;
@@ -111,6 +118,10 @@ That is 56 videos in 31 scenes: bushes, grass, the pub's sign.
 - Reluva keeps the settings in its own folder, as for the other games.
 
 ## Sources and checks
+
+- **Reported:** Escape during act 1's first conversation skipped the three
+  stories after it in Reluva, and opened the in-game menu behind the
+  box; in the original it does nothing.
 
 - **Code read:** `euts.exe` at the addresses above, against `motoe.exe`.
 - **Data:** the menu scenes, read with `awe ac2-dump`; the videos with
