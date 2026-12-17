@@ -67,12 +67,6 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   Reluva's runs; settled by the same on Windows, or by following the
   code from the window procedure
   ([systems/playing.md](systems/playing.md#input)).
-- **The rear-view mirror at a drive's start:** off in Reluva, as
-  nothing in the program sets it before M; on from the first frame in
-  every drive of the recordings of the original. Either the player had
-  pressed M before recording, or Windows' heap left that memory not
-  zero. Settled by a run on Windows from a fresh start
-  ([systems/driving.md](systems/driving.md#the-rear-view-mirror)).
 - **The files the game looks for and goes on without** (`tweak\`,
   `sound\English\`, some of `bmp\`'s): neither the CD nor the install
   has them; what they'd hold, and whether another release has them,
@@ -141,4 +135,7 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
-None yet.
+- **The rear-view mirror at a drive's start** (2026-12-17): on in the
+  original, seen in a fresh install with a new game on Windows, so not
+  from a press of M before; Reluva now starts with it on
+  ([systems/driving.md](systems/driving.md#the-rear-view-mirror)).

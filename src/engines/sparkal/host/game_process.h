@@ -64,6 +64,8 @@ public:
     ///@}
 
 private:
+    void mirrorOn(x86::Cpu &c); // on the game's threads, once its view is made
+
     std::filesystem::path _dir;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
@@ -72,7 +74,8 @@ private:
     std::unique_ptr<x86::DirectInput> _directInput;
     std::unique_ptr<x86::Joysticks> _joysticks;
     std::unique_ptr<x86::DirectPlay> _directPlay;
-    std::atomic<int64_t> _networkAt{0}; // when the network was last answered, in steady milliseconds
+    std::atomic<int64_t> _networkAt{0};  // when the network was last answered, in steady milliseconds
+    std::atomic<bool> _mirrorSet{false}; // the drive's view made, its mirror on
     std::unique_ptr<glide::Glide2Dll> _glide;
     const x86::Win32Process::Module *_exe = nullptr;
 };

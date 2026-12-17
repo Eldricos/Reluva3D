@@ -136,12 +136,35 @@ void testNetwork(const std::filesystem::path &tmp) {
     CHECK(!cpu.call(enumerate, {callback, 0}, r) && r == 0 && listed == 1);
 }
 
+// The rear-view mirror on at the start, as on Windows: the drive's view,
+// once made, has its field set; another class's object at the address is
+// left as it is.
+void testMirror(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "game");
+    for (const uint32_t vtable : {0x5c3e1cu, 0x5c3e14u}) {
+        sparkal::GameProcess game(tmp / "game", tmp / "save");
+        x86::Cpu &cpu = game.cpu();
+        x86::Win32Process &process = game.process();
+        process.onSlice(cpu); // no view yet: nothing to do, asked again later
+        const uint32_t view = process.memory().alloc(16);
+        cpu.write32(view, vtable);
+        cpu.write32(view + 4, 0);
+        cpu.write32(0x6ef44c, view);
+        process.onSlice(cpu);
+        CHECK(cpu.read32(view + 4) == (vtable == 0x5c3e1c ? 1u : 0u));
+        cpu.write32(view + 4, 0); // M pressed: set only the once
+        process.onSlice(cpu);
+        CHECK(cpu.read32(view + 4) == 0);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("sparkal.unit.host", {
                                                                  {"stand-ins", testStandIns},
                                                                  {"glide", testGlide},
                                                                  {"network", testNetwork},
+                                                                 {"mirror", testMirror},
                                                                  {"no program", testNoProgram},
                                                                  {"player without program", testPlayerWithoutProgram},
                                                              });

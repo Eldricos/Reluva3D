@@ -47,12 +47,12 @@ drawn in a picture of its own every other frame, under `mirror.bmp`,
 at the top right (0x456630, called from 0x453df6 when the view's
 field 4 is set) *(from the code)*. Nothing in the program sets that
 field before M does: the view's constructor (0x451060) leaves it as
-the memory was, it isn't in `streets.cfg` or the career's file, and in
-Reluva, whose memory starts as zeros, the mirror starts off. In every
-recording of the original it is on from a drive's first frame
-*(confirmed)*: whether because the player had pressed M before, or
-because Windows' memory wasn't zero there, isn't known
-([UNCONFIRMED.md](../UNCONFIRMED.md#seen-running-not-traced-in-the-code)).
+the memory was, and it isn't in `streets.cfg` or the career's file
+*(from the code)*. On Windows the mirror is on from the first drive,
+in a fresh install with a new game as in the recordings of the
+original *(confirmed)*: Windows' heap leaves that memory not zero,
+where the emulator's starts as zeros, so Reluva sets the field once
+the view is made ([In Reluva](#in-reluva)).
 
 ### Keys
 
@@ -147,6 +147,11 @@ New Game does.
   `.cpp`) makes `games\careers\` in the save folder before the program
   starts, as the installer would: an import holds only files, and the
   CD has none in that folder.
+- It turns the rear-view mirror on once the drive's view is made
+  (0x6ef44c, of the class whose table is at 0x5c3e1c), by setting its
+  field 4 as Windows' memory left it; M then turns it off and on as in
+  the original. Only once, so that a player's M isn't undone, and only
+  in a view of this release's class.
 
 The shared emulator ([windows.md](../../../../../common/x86/windows.md))
 gained, for the drive and its panel:

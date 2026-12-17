@@ -116,6 +116,17 @@ function(record_host name seconds until)
     set(out "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${out}/save")
     file(MAKE_DIRECTORY "${out}/save")
+    # The drive goes by the local clock, the night's sky and windows from 18
+    # to 6 (0x44c570), so in a zone where it is near noon: the same files
+    # opened at any hour. POSIX's TZ counts hours west of UTC.
+    string(TIMESTAMP hour "%H" UTC)
+    math(EXPR east "12 - ${hour}")
+    if(east LESS 0)
+        math(EXPR west "0 - ${east}")
+        set(ENV{TZ} "DAY+${west}")
+    else()
+        set(ENV{TZ} "DAY-${east}")
+    endif()
     run_tool(log sparkal host "${game_dir}" -seconds ${seconds} -files -save "${out}/save" ${ARGN})
     if(EXISTS "${out}/${name}.txt")
         file(RENAME "${out}/${name}.txt" "${out}/${name}.previous.txt")

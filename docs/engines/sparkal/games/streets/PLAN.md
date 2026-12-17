@@ -116,7 +116,8 @@ Each phase ends with something that runs, is tested and is committed.
    to quit, and text past ASCII is drawn as Windows-1252. Compared
    against recordings of the original, a career played on Windows:
    the screens and drives alike, day and night by the clock as in the
-   original, and the rear-view mirror's start left open. No episode
+   original, and the rear-view mirror on at a drive's start as on
+   Windows. No episode
    was finished by scripted input
    ([TESTING.md](TESTING.md#last-checked)).
 
@@ -139,3 +140,5 @@ Each phase ends with something that runs, is tested and is committed.
 | 2026-12-16 | DirectPlay's messages up to 65,000 bytes, about one UDP datagram, rather than 1,300 | Streets sends a city's file in pieces of up to 4.5 KB, and drops a player whose `Send` fails; IP breaks a large datagram up on the way |
 | 2026-12-16 | The game-files test's hosted steps keep each file opened once, in the order first opened, up to a file named | The game opens some files at every frame, so how many times depends on the machine's speed; which files and in which order, up to a point every run reaches, doesn't |
 | 2026-12-16 | Closing the window closes the game's, and the game asks whether to quit; Reluva's own question only with a file dialog open, or a second close within 10 seconds | So it is on Windows, and the game's Yes saves its settings; Reluva's question, asked first, left the game's unanswered and the settings unsaved |
+| 2026-12-17 | The rear-view mirror's field set by the host once the drive's view is made, rather than the emulator's heap filled with bytes not zero | The mirror on is what Windows gives, but from memory its heap happened to leave; filling the heap with anything but zeros wouldn't give Windows' bytes and could change what else the program does with memory it never set. Setting the one field, once, in a view of this release's class, gives what the player saw |
+| 2026-12-17 | The game-files test's drives run with the clock near noon (`TZ`) | The game draws by night from 18 to 6 by the local clock and opens other files for it, so a record made by day failed at night; noon is where the recordings of the original were too |

@@ -70,7 +70,9 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
     _directPlay = std::make_unique<x86::DirectPlay>(p);
     // The network answered between the program's own calls to DirectPlay
     // too, so players can join a host whose menus aren't asking.
-    p.onSlice = [this](x86::Cpu &) {
+    p.onSlice = [this](x86::Cpu &c) {
+        if (!_mirrorSet.load(std::memory_order_relaxed))
+            mirrorOn(c);
         const int64_t now =
             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
                 .count();
@@ -90,6 +92,21 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
 }
 
 GameProcess::~GameProcess() = default;
+
+void GameProcess::mirrorOn(x86::Cpu &c) {
+    // The drive's view (0x6ef44c, made at start-up by 0x451060) shows the
+    // rear-view mirror while its field 4 isn't 0, and M flips it. Its
+    // constructor leaves it as the heap had it: not 0 on Windows, where the
+    // mirror is on at the first drive, and 0 in the emulator's heap. Set
+    // once, as Windows' memory had it, and only in a view of this release's
+    // class (vtable 0x5c3e1c, 0x451413).
+    const uint32_t view = c.valid(0x6ef44c, 4) ? c.read32(0x6ef44c) : 0;
+    if (!view || !c.valid(view, 8))
+        return;
+    if (c.read32(view) == 0x5c3e1c && c.read32(view + 4) == 0)
+        c.write32(view + 4, 1);
+    _mirrorSet = true;
+}
 
 Error GameProcess::load() {
     std::vector<uint8_t> file;
