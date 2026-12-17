@@ -350,8 +350,8 @@ own, from 0 to 28, and its second the suspect it points to: 0 Helmut,
 1 Starry, 2 Ishmael, 3 Joseph, 4 the Turnbuckles, and 5 for
 `finalTreasureClue` alone. Then come its picture on the board, three times, in `Mummy.MMP`
 (`SCssAlienKeyChain` for the first), and its text.
-That the second number is the suspect was inferred from the clues two
-games gave, with two culprits, which matched it. In the first, the patch (`nasaPatchClue`), the UFO
+That the second number is the suspect was inferred from the clues three
+games gave, with three culprits, which matched it. In the first, the patch (`nasaPatchClue`), the UFO
 model (`flyingSaucerClue`), the star chart and the bumper sticker all
 point to Starry, and the luggage tag to the Turnbuckles. Named at the
 finale, Starry was the one who did it *(confirmed)*. Each suspect has
@@ -362,7 +362,11 @@ another suspect ([formats/sav.md](../formats/sav.md#the-variables)). In
 the game played at *Spookier*, three pointed to Joseph, the culprit (the
 paintbrush, the register tape and the snow globe), one to Starry (the
 NASA patch) and one to the Turnbuckles (the hat feather); named at the
-finale, Joseph was the one *(confirmed)*. Whether the level decides how
+finale, Joseph was the one *(confirmed)*. At *Spooktacular*, three
+pointed to the Turnbuckles, the culprit (the luggage tag, the T-shirt
+and the torn tag), one to Ishmael (the fish hook) and one to Helmut (the
+Egyptian figure, `egyptArtifactClue`); named at the finale, the
+Turnbuckles were the ones *(confirmed)*. Whether the level decides how
 many point to the culprit isn't known.
 
 ### The prize machine and the bottle game

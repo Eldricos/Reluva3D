@@ -163,6 +163,23 @@ these ([systems/running.md](systems/running.md#at-spookier)):
 34. Three Snacks at the Sphinx's rear, then steps 22 and 23 with the
     culprit `save-dump` names; after the credits, the save is gone.
 
+At *Spooktacular*, the same way
+([systems/running.md](systems/running.md#at-spooktacular)):
+
+35. *Spooktacular* (510,435) on the difficulty screen. `save-dump`
+    gives level 2, and 4 Snacks needed for the pyramid and 4 for the
+    Sphinx.
+36. The rug game: twenty rugs, four rows of five. The pulley puzzle:
+    five barrels.
+37. The map: the flagstone dug up is picture object 23 + the marked
+    flagstone `save-dump` gives.
+38. The Sphinx's door: five groups of symbols. The bottles: 5, 4, 3, 2,
+    1, 2, 3, 1, 4 from the left.
+39. The prize machine: the light runs anticlockwise, fast; *Stop* as it
+    reaches the top left corner gives the scarab's half.
+40. Four Snacks at the Sphinx's rear, then the finale with the culprit
+    `save-dump` names; after the credits, the save is gone.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -170,3 +187,4 @@ these ([systems/running.md](systems/running.md#at-spookier)):
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | The checklist above, by screenshots; the sound by a speech-to-text program |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 24 to 26, and `save-dump` on 140 saves made in runs |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 27 to 34: a game at *Spookier* to the end, by screenshots |
+| December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 35 to 40: a game at *Spooktacular* to the end, by screenshots |

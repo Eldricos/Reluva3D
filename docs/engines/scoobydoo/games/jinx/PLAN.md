@@ -73,8 +73,8 @@ Each phase ends with something that runs, is tested and is committed.
    read, with what their flags and variables hold: the flags are the
    scripts', numbered the same ([formats/sav.md](formats/sav.md)).
    Left: a few flags set by code not yet found.
-7. **A full playthrough** (done at *Spooky* and *Spookier*;
-   *Spooktacular* left),
+7. **A full playthrough** (done at all three levels; the game-files
+   test left),
    by a checklist in [TESTING.md](TESTING.md),
    checked against recordings of the original. A game-files test runs
    scripted routes.

@@ -11,7 +11,8 @@ game is quit (0x43cc70). Once the mystery's final clue is found, the
 Suspects and Clues screen deletes it: with flag 72 set (tested at
 0x45d3bd) it calls 0x43cdf0, which removes the player's file through
 0x429fe0 and `DeleteFileA` (0x42a0c2) *(from the code)*; after the
-*Spookier* finale the save folder held no save *(confirmed)*. It holds the game's state object, written by
+*Spookier* and *Spooktacular* finales the save folder held no save
+*(confirmed)*. It holds the game's state object, written by
 its method at 0x4311f0 and read back by 0x430f60, then a list the
 game's own part of that object adds (written at 0x401370, read at
 0x401300). The file is little-endian.
@@ -101,9 +102,9 @@ Those matched so far:
 | 7 | The culprit: 0 Helmut, 1 Starry, 2 Ishmael, 3 Joseph, 4 the Turnbuckles | `Scooby.ini`'s `Culprit` sets it (0x401547), and two games made with Joseph named had 3 *(confirmed)* |
 | 1 | Not used: nothing in the code or the scripts reads or sets it | Always 0 *(from the code)* |
 | 8 | The suspect named at the finale, 5 for none | 5 in a new game (0x401552); set on the Suspects and Clues screen (0x45d43a), and the finale's rules compare it with variable 7 *(from the code)* |
-| 9 to 13 | The five clues the mystery gives, by the clues' numbers | They matched the five clues a game gave *(confirmed)*. In three games at *Spooky*, four pointed to the culprit and one to another suspect; in one at *Spookier*, three to the culprit and two to others *(seen, not traced)* |
+| 9 to 13 | The five clues the mystery gives, by the clues' numbers | They matched the five clues a game gave *(confirmed)*. In three games at *Spooky*, four pointed to the culprit and one to another suspect; in one each at *Spookier* and *Spooktacular*, three to the culprit and two to others *(seen, not traced)* |
 | 14 | 8, the treasure's clue (`finalTreasureClue`) | In every save *(seen, not traced)* |
-| 15 | The flagstone marked on the map, 0 to 4 | Chosen at random, tried again up to twice when it is 16 or 17, the third kept (0x401428); read at 0x44a346 to choose one of five *(from the code)*; which flagstone it is, by number, isn't settled |
+| 15 | The flagstone marked on the map, 0 to 4 | Chosen at random, tried again up to twice when it is 16 or 17, the third kept (0x401428); read at 0x44a346 to choose one of five *(from the code)*. It is picture object 23 + its number at the dig site: 0 was the one at 128, 218 in two games, and 2 the one at 412, 257 in a third, each dug up there *(confirmed)*; 1, 3 and 4 haven't been seen |
 | 16, 17 | Flagstones the level takes away, 5 for none: 3 and 4 at *Spooky*, 4 at *Spookier*, none at *Spooktacular* | Set by the level (0x401419, 0x401423); the dig site's state (0x44a830, 0x44a8b2) does something to picture object 23 + each, its flagstones: takes it away, by the name *(inferred)* |
 | 18 | The Scooby Snacks still needed to go into the pyramid: 2, 3 or 4 by the level | Set by the level (0x401835); the pyramid's entrance takes them (0x4558e5), and its rules test it *(from the code)* |
 | 19 | The Sphinx's tracks clicked, 0 to 2 | The Sphinx front's sequences *(from the code)* |
@@ -130,7 +131,9 @@ puzzle *(seen, not traced)*. The save made as the door opened at
 *Spooky* holds three, `sdpHieroglyphSpooky01`, `06` and `09`; the later
 ones hold the same three and -1 twice, and the others five -1s. At
 *Spookier* the door's save holds four, `sdpHieroglyphSpookier05`, `07`,
-`08` and `04`, and -1 once *(confirmed)*.
+`08` and `04`, and -1 once; at *Spooktacular* five,
+`sdpHieroglyphSpooktacular07`, `10`, `08`, `01` and `02`
+*(confirmed)*.
 
 ### The scenes' numbers
 
@@ -169,5 +172,6 @@ takes (the table at 0x4a23f0), by number:
 
 - What flags 4, 12 to 16 and 80 to 83 are, exactly, and the few flags
   the scripts test but never set (51, 53, 85): set by code not found.
-- Which flagstone each of variable 15's numbers is, and whether its
-  third try can land on one taken away.
+- Whether variable 15's numbers 1, 3 and 4 are picture objects 24, 26
+  and 27 as 0 and 2 are 23 and 25, and whether its third try can land on
+  a flagstone taken away.

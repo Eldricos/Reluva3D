@@ -669,6 +669,68 @@ these, each played *(confirmed)* unless marked:
   once more, after the save was written; quitting in the pizzeria and
   at *Sign In* was clean.
 
+### At *Spooktacular*
+
+A third game, at the hardest level, played to the end the same way. It
+went as at *Spookier*, but for these, each played *(confirmed)* unless
+marked:
+
+- **Choosing it:** *Spooktacular* is at about 510, 435 on the
+  difficulty screen. The save made then gave the Turnbuckles as the
+  culprit, picked at random; the luggage tag, the fish hook, the
+  T-shirt, the tour group's torn tag and an Egyptian figure for its
+  clues (variables 9 to 13: 14, 9, 27, 26, 7); four Snacks for the
+  pyramid and four for the Sphinx; and no flagstones taken away
+  (variables 16 and 17 both 5).
+- **The mini computer** gave eight more landmarks in feet: the
+  Washington Monument (558), the Great Pyramid of Giza (482), the Bent
+  Pyramid (322), the Statue of Liberty (305), the Taj Mahal (240), the
+  Leshan Giant Buddha Statue (233), the Pyramid at Meidum (228) and the
+  Pyramid of the Sun (217). Solved, it gave the luggage tag.
+- **The fruit stall** has crows on its awning at this level, one of
+  them flying over; what they do wasn't seen. Three runs of the game
+  brought the Snacks from 0 to 11, the first only to 3.
+- **The pyramid's entrance** took four Snacks, given to Shaggy, Scooby,
+  Shaggy and Scooby.
+- **Helmut** gave the fish hook for the statue.
+- **Joseph's rug game** has twenty rugs, four rows of five, at 127,
+  220, 317, 413 and 505 across and 62, 160, 258 and 358 down. Won, it
+  gave the T-shirt, reading "We're not in Kansas anymore".
+- **The pulley puzzle** hangs five barrels, shown 3, 7½, 2¾, 3 and 5¼
+  pounds from the left: `bpBucketsSpooktacular01` reversed, with two
+  fish of each of a quarter and a half pound, six of 1 and seven of 2
+  (`bpFishCountSpooktacular01`). All were used: 2 and 1; 2, 2, 2, 1 and
+  ½; 2, ½ and ¼; 1, 1 and 1; 2, 2, 1 and ¼. Ishmael gave the tour
+  group's tag.
+- **The map** marked the flagstone at the front right this time, with
+  variable 15 at 2: picture object 25, at 412, 257. Daphne stood over
+  it; the digging hand showed beside her, at 490, 265, and a click
+  there dug up the stone ([formats/sav.md](../formats/sav.md#the-variables)).
+- **The Sphinx's door** has five groups of symbols. The stone's order
+  was the wall's second, first, fourth, fifth and third, at 207, 87,
+  440, 553 and 320 across and about 150 down.
+- **The bottle game** played the script's third tune, nine notes:
+  bottles 5, 4, 3, 2, 1, 2, 3, 1 and 4 from the left, clicked back from
+  the script, gave the Egyptian figure.
+- **The prize machine's light** runs anticlockwise again, as at
+  *Spooky*, but about 0.045 seconds a bulb and 2 seconds round. Before
+  the coins go in, its bulbs flash in alternate sets. *Stop* pressed
+  0.04 seconds after the top row's leftmost bulb lit, as the light came
+  to the top left corner, gave the scarab's half on the first play.
+- **The Sphinx's door** took four Snacks, given to Shaggy, Scooby,
+  Shaggy and Scooby.
+- **The finale:** the golden camel was the final clue again. Three
+  clues pointed to the Turnbuckles (the luggage tag, the T-shirt and the
+  torn tag), one to Ishmael (the fish hook) and one to Helmut (the
+  figure), by the clues' second numbers. The Turnbuckles (235, 90) were
+  right: Mr. Turnbuckle was the mummy. The credits and the *Sign In*
+  screen followed, the save was gone, and the game quit cleanly.
+- **Quitting** at the souvenir stall, after the flashlight, wrote the
+  save and then left the *Quit?* screen up: the picture stopped
+  changing, *Yes* did nothing, and nothing more came from the program
+  until it was stopped. Reloaded, the save came back at the stall.
+  Quitting in the pizzeria was clean.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Scooby.exe`'s code at the addresses
@@ -680,8 +742,6 @@ these, each played *(confirmed)* unless marked:
 
 ## Open questions
 
-- The hardest level, *Spooktacular*: *Spooky* and *Spookier* have been
-  played to the end, not it.
 - What the cheeseburger, the sandburger and the sand statue do, and
   whether a coin can be lost on one.
 - Why the pulley puzzle at *Spookier* once stopped taking clicks, and
@@ -690,7 +750,9 @@ these, each played *(confirmed)* unless marked:
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.
 - Why quitting at the Sphinx, in the market and at the souvenir stall
-  has ended in *R6025*: a call through an object already gone, perhaps,
-  at a moment the timing of a run decides.
+  has ended in *R6025*, and once at the stall in a program that stopped
+  on its *Quit?* screen: a call through an object already gone,
+  perhaps, at a moment the timing of a run decides.
+- What the fruit stall's crows do at *Spooktacular*.
 - What a few of the save file's flags hold
   ([formats/sav.md](../formats/sav.md#open-questions)).

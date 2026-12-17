@@ -27,7 +27,8 @@ None yet.
   ([systems/scripts.md](systems/scripts.md#animations)).
 - **How many of a mystery's five clues point to its culprit depends
   on the level.** Three games at *Spooky* gave four for the culprit and
-  one for another suspect; one at *Spookier* gave three and two, and the
+  one for another suspect; one each at *Spookier* and *Spooktacular*
+  gave three and two, and the
   culprit is chosen at random by the code, but the clues' choosing isn't
   traced. Settled by the code after 0x401557 that picks them
   ([formats/sav.md](formats/sav.md#the-variables)).
