@@ -32,6 +32,9 @@
 #   arcade2   the second mission, "All Ahead Full", from the officer the
 #             first left (its route played again first, unrecorded): its
 #             20 rafts rescued, through its exit, to its results
+#   arcade3   the third mission, "Splashdown", from the officer the
+#             second left (the first two played again, unrecorded): its
+#             three zeppelins shot down, through its exit, to its results
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -254,7 +257,7 @@ function(course var frame)
     set(${var} ${${var}} -sail ${frame}@${path} PARENT_SCOPE)
 endfunction()
 
-if(STEP STREQUAL "arcade" OR STEP STREQUAL "arcade2")
+if(STEP MATCHES "^arcade[23]?$")
     # Arcade Battleship from the main menu; a new officer, "eld", typed and
     # accepted; mission select's OK and the first mission's briefing; the
     # objective's box closed.
@@ -291,7 +294,7 @@ endif()
 # The second mission, "All Ahead Full", from the officer the first left:
 # its 20 rafts rescued and through its exit, to its results. The places
 # are the game's (x, z); running.md says what is there.
-if(STEP STREQUAL "arcade2")
+if(STEP MATCHES "^arcade[23]$")
     set(dir "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${dir}/save")
     file(MAKE_DIRECTORY "${dir}/save")
@@ -350,8 +353,48 @@ if(STEP STREQUAL "arcade2")
     endforeach()
     course(input 7410 -103,25/-105.8,21/-106,17/-105.3,14/-104.75,11/-104.75,9)
     fire_around(input 7410 7700)
+endif()
+
+if(STEP STREQUAL "arcade2")
     set(keep_save TRUE)
     record_game(arcade2 8100 2 -every 200 ${input})
+endif()
+
+# The third mission, "Splashdown", from the officer the second left (its
+# route played again first, unrecorded): its three zeppelins shot down
+# with air rockets and through its exit, to its results.
+if(STEP STREQUAL "arcade3")
+    run_tool(second surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 8100 -save "${dir}/save"
+             ${input})
+    # Arcade Battleship, the officer chosen, mission select's OK and the
+    # briefing; the objective's box closed.
+    set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
+              -click 560@578,433 -key 860@return,3)
+    # Ahead down the channel and over the first crate of air rockets,
+    # which shows the others; slowed, the power-up chosen.
+    list(APPEND input -key 900@up,8 -key 1290@down,8 -key 1300@q,2)
+    course(input 905 14,-26/20,-30/22,-34/27,-40/26,-46/29.2,-51.4)
+    # The rockets fly straight ahead: fired as the zeppelins come up the
+    # bay, two fall ahead of the bow; then south, round, and back at the
+    # third as it hangs behind. The exit's gate opens as it falls.
+    course(input 1522 29.5,-62)
+    course(input 1640 36,-57/40,-54)
+    foreach(frame RANGE 1430 1526 8)
+        list(APPEND input -key ${frame}@e,2)
+    endforeach()
+    foreach(frame RANGE 1672 1730 8)
+        list(APPEND input -key ${frame}@e,2)
+    endforeach()
+    # Ahead, firing every way, round the bay, up the east side of the
+    # port's pier, west to the gate and into the whirlpool; the steering
+    # let go there, so that the results can show.
+    list(APPEND input -key 1702@up,8)
+    course(input 1700 32.1,-60.1/30,-66/22,-74/14,-74/10,-82/6,-90/2,-98/-6,-102/-14,-102/-22,-102/-30,-102
+           /-34,-94/-34,-86/-38,-78/-42,-70/-45,-60/-43.5,-52/-42.5,-45/-43,-40/-47,-37/-52,-36/-54,-33/-54.2,-29.2)
+    fire_around(input 1740 3550)
+    list(APPEND input -sail 3600@)
+    set(keep_save TRUE)
+    record_game(arcade3 4000 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")

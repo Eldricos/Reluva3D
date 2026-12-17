@@ -389,6 +389,61 @@ behaved ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
 - The game-files test's `arcade2` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's third mission
+
+"Splashdown" (`Msn02-00`, objective "Destroy all three enemy
+zeppelins to exit") was played to its exit on the run command, from
+the main menu with the save the second left, its route found as the
+first two's were. What follows was seen in those runs, and what the
+objects are read from how they behaved
+([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- From the main menu, Arcade, the officer's name, OK, mission select's
+  OK (the third mission chosen) and the briefing's: the ship is in the
+  mission by frame 900. Started so, not by CONTINUE from the second's
+  results, the score starts again at 0.
+- The player's ship is not the table's first object here but its 14th
+  (counting from 0), at (8.2, -26.5) with 30000 health; the game keeps
+  which it is at 0xbb41e8, and the run command's `-sail` follows that.
+- The three zeppelins are objects 22 to 24 (kind 5, class 6, flying at
+  height 3, 1000 health each), running the script `WptloopChase`: they
+  go round their waypoints and come after the ship, dropping bombs on
+  it. Each downed is 2500 points.
+- The ship's guns don't reach them. The air rockets do: picked up from
+  a `CrateAirRockets` (the one used at (29.21, -51.42)), Q chooses them
+  among the power-ups and E fires one. `ShipData.ini` gives them 20
+  rounds, 500 damage and 250 ms between shots, so two hits down a
+  zeppelin *(inferred)*. A rocket goes straight ahead of the bow: it hit a zeppelin
+  the bow pointed at from about 4 to 10 away, and missed one closer
+  than about 3 or off to the side *(inferred)*. Fired with nothing
+  ahead, the 20 run out.
+- The crates are in the second table (from 0xc3f4e8, as in the second
+  mission): ten `CrateAirRockets` and a `CrateHalfHealth`, hidden at
+  the start (flag 2) and shown by the trigger boxes `showgroup187`,
+  `showgroup201`, `showgroup204` and `showgroup989` as the ship comes
+  near them.
+- The power-ups held are in 16 slots of 0x1c bytes at 0xbf2b28
+  (0x4264d0); the rounds left weren't seen changing there.
+- The exit's gate (object 15, kind 307, group 129) is at (-54, -34),
+  the whirlpool (object 18) behind it at (-54.17, -29.21), north of a
+  port and pier (kind 311, at (-50, -46)). The gate's script,
+  `GateObject`, opens it once `ANYMSN` finds no mission objects left:
+  its flag 0x8000000 was set the frame the last zeppelin fell. The
+  ship stuck on the pier's west side; the way in is up its east side,
+  by (-45, -60), (-43.5, -52), (-42.5, -45), (-43, -40), (-47, -37)
+  and (-52, -36).
+- On the route played, the ship takes the rocket crate, turns to the
+  zeppelins coming after it and downs two by about frame 1525, turns
+  back for the third, down by about 1700, then sails south and west
+  round to the pier and through the gate at about 3524.
+- Sailing into the whirlpool takes the ship, and the results follow:
+  "SUCCESSFUL MISSION", the mission's time (1:35), ships 0, air units
+  6, turrets 0, structures 0, life rafts "0 out of 4". The score was
+  7500, the zeppelins' alone; why three zeppelins count as six air
+  units isn't known (below).
+- The game-files test's `arcade3` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -425,7 +480,8 @@ failure the last stand-ins called and where the program was.
   the store and the registers: how a value was found to be what it is.
 - `-sail <frame>@<x>,<z>/<x>,<z>...`: from that frame, the player's
   ship steered with Left and Right through those places in turn, read
-  from its object (above); each reached within 2.5 is printed. The
+  from its object (above), the one 0xbb41e8 points at; each reached
+  within 2.5 is printed. The
   speed is left to `-key`'s Up and Down. A later one takes over at its
   frame, and one with no places lets the turning key go: until then a
   ship that stops short of its last place, as in the mission's exit,
@@ -505,3 +561,6 @@ sound hasn't been listened to.
 
 - What `DisplaySettings.ini`'s renderer types and IDs are, read in the
   code; and what the four test scenes at start decide.
+- Why the third mission's results count six air units for three
+  zeppelins downed: each zeppelin counted twice, or something else
+  shot down with them, such as their bombs.

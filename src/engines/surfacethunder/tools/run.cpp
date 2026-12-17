@@ -329,11 +329,17 @@ int cmdRun(int argc, char **argv) {
     };
     // The player's object in the game's table (0xc104e8): x at +0x1c, z at
     // +0x20, heading in degrees at +0x34, 0 along +x and growing to the left.
+    // Which entry it is the game keeps at 0xbb41e8: the first in the first
+    // two missions, not in the third.
     auto sail = [&] {
-        constexpr uint32_t kPlayer = 0xc104e8;
-        const float x = std::bit_cast<float>(cpu.read32(kPlayer + 0x1c));
-        const float z = std::bit_cast<float>(cpu.read32(kPlayer + 0x20));
-        const float heading = std::bit_cast<float>(cpu.read32(kPlayer + 0x34));
+        constexpr uint32_t kTable = 0xc104e8;
+        constexpr uint32_t kEntry = 0x2f0;
+        uint32_t player = cpu.read32(0xbb41e8);
+        if (player < kTable || (player - kTable) % kEntry != 0 || player - kTable >= 256 * kEntry)
+            player = kTable;
+        const float x = std::bit_cast<float>(cpu.read32(player + 0x1c));
+        const float z = std::bit_cast<float>(cpu.read32(player + 0x20));
+        const float heading = std::bit_cast<float>(cpu.read32(player + 0x34));
         const std::vector<Point> &course = legs[legAt].points;
         while (sailNext < course.size() && std::hypot(course[sailNext].x - x, course[sailNext].z - z) < 2.5f) {
             std::printf("[sail] at %.1f,%.1f, frame %llu\n", course[sailNext].x, course[sailNext].z,

@@ -62,6 +62,13 @@ None yet.
   and what happened near them; the fires as the mission file's
   "floaty napalm", by their life and spread. The code that runs each
   kind would settle them.
+- Arcade's third mission's air rockets
+  ([running.md](systems/running.md#arcades-third-mission)): that a
+  rocket flies straight ahead and hits only what the bow points at, by
+  which shots downed a zeppelin and which missed; two hits to down one,
+  by the rockets' damage and the zeppelins' health. Where the power-ups'
+  rounds left are kept wasn't found: the slots at 0xbf2b28 weren't seen
+  changing. The code that fires a power-up would settle both.
 - The mission scripts' node layout ([gle.md](formats/gle.md)): which
   of each node's numbers is its argument and which its next nodes, by
   the second mission's gate scripts against what the gates did and
