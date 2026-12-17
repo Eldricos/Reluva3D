@@ -56,6 +56,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool scoobydoo mmp-check <file>...` | Every picture in the files drawn, and any that couldn't be |
 | `reluva-tool scoobydoo mma-sound <game folder> <file> <entry> <file.wav>` | One sound as a WAVE file, and its lips |
 | `reluva-tool scoobydoo mma-check <game folder> <file>...` | Every sound in the files decoded, and any that couldn't be |
+| `reluva-tool scoobydoo mmf-film <game folder> <file> <entry> <folder> [frames a second]` | One film as PNG frames at a steady rate, and its sound as `sound.wav` |
+| `reluva-tool scoobydoo mmf-check <game folder> <file>...` | Every film in the files played through, and any that couldn't be |
 | `reluva-tool scoobydoo mms-dump <file> [entry...]` | The script file's entries, by name or number, and their records, with references written as the entries they name |
 
 ## Working files not included
@@ -72,3 +74,10 @@ prototype of the decoder, checked stage by stage against it. The angr
 decompiler, run on our own copy, gave the functions' first reading.
 `reluva-tool scoobydoo mma-check` and the decoder's unit tests take
 their place.
+
+The films ([formats/mmfw.md](formats/mmfw.md#the-films-entries)) were
+worked out with scratch scripts, not kept: a prototype of the frames'
+decoding, and counts of every film's chunks and of its sound's runs
+against its frames' times. The angr decompiler, run on our own copy,
+gave the player's functions' first reading. `reluva-tool scoobydoo
+mmf-check`, `mmf-film` and `scoobydoo.unit.films` take their place.

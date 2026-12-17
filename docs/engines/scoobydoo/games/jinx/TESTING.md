@@ -13,6 +13,7 @@ files):
 | `scoobydoo.unit.detection` | Recognising the game in a folder it runs from, by its files' names; not the program alone, nor the CD's root |
 | `scoobydoo.unit.mmfw` | MMFW resource files built in the test: the header, the names and times, an entry's bytes, the checksum (and its value for `123456789`), and files that are refused |
 | `scoobydoo.unit.epac` | EPAC blocks built in the test, with made-up tables: long blocks against the transform written out the long way, the next block's overlap, an empty block's silence, mid and side, and blocks and tables that are refused |
+| `scoobydoo.unit.films` | A film of two pixels built in the test: its whole frame, a change of one colour, its times shown and a time alone, and a track's sound placed at its frame's time; chunks, changes and tracks that are refused |
 | `scoobydoo.unit.import` | Importing from a copy of the CD, an install with the CD added, and the CD's image: which files go where, and what the notes say |
 
 ### The basic engine test

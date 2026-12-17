@@ -23,7 +23,8 @@ Each phase ends with something that runs, is tested and is committed.
 3. **Readers and the data viewer** (in progress: the resource files'
    header and tables, the pictures unpacked and drawn, the scripts'
    classes, entries and animations, the sounds' entries and lips, their
-   SoundBytes and EPAC samples ([formats/epac.md](formats/epac.md)), and a scene
+   SoundBytes and EPAC samples ([formats/epac.md](formats/epac.md)), the
+   films' frames and sound, and a scene
    drawn and played from them with its sequences,
    [formats/mmfw.md](formats/mmfw.md),
    [systems/scripts.md](systems/scripts.md#running-a-sequence)): one reader for the MMFW resource

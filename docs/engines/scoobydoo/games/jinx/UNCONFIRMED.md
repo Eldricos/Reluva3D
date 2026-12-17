@@ -50,7 +50,18 @@ None yet.
   by a game with another culprit, or by the code that reads it
   ([systems/scripts.md](systems/scripts.md#clues-and-the-finale)).
 
+- **A film's sound is 22,050 samples a second, and its kind 8 chunks
+  leave the frame shown as it is.** The rate code is 1 in every track,
+  and the chunks' sizes fit the frames' times at that rate; kind 8 sets
+  the film's clock but not the flag kind 6 sets. Settled by a run of a
+  film in the game, its sound and frames recorded
+  ([formats/mmfw.md](formats/mmfw.md#the-films-entries)).
+
 ## Guessed
+
+- **Each run of a film's SoundBytes track starts from 0.** Settled by
+  the code that starts a track's player again after it stops
+  ([formats/mmfw.md](formats/mmfw.md#the-films-sound)).
 
 - **A speaker standing plays part 6 while their line plays, and
   stands again when it ends, their mouth going with it.** Parts 6, 7

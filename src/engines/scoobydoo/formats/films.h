@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "audio/sound.h"
+#include "common/types.h"
+#include "engines/scoobydoo/formats/mmfw.h"
+#include "engines/scoobydoo/formats/sounds.h"
+#include "image/image.h"
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <vector>
+
+namespace reluva::scoobydoo {
+
+/** A film's sound track's bits, as the films' table gives them (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The films' table). */
+///@{
+constexpr uint8_t kFilmTrackRate = 0x03;       // a code for its rate: 1 in every track, 22,050 a second
+constexpr uint8_t kFilmTrack16Bit = 0x04;      // 16-bit samples, or SoundBytes ones decoded to them
+constexpr uint8_t kFilmTrackStereo = 0x08;     // two channels
+constexpr uint8_t kFilmTrackSoundBytes = 0x10; // a byte a sample, looked up as the SoundBytes sounds are
+constexpr uint8_t kFilmTrackUsed = 0x40;       // the track is there: the tracks are those up to the first without it
+///@}
+
+/** What the films' table says of one film. */
+struct FilmInfo {
+    uint8_t kind = 0;   // 0 or 4; its meaning isn't known
+    uint8_t field2 = 0; // 0 in every film
+    int top = 0;        // its frame: 0, 0, 480, 640 in every film
+    int left = 0;
+    int bottom = 0;
+    int right = 0;
+    /** Not known: at least as big as its first frame's packed bytes, and at most 1,543,466. */
+    uint32_t field5 = 0;
+    std::array<uint8_t, 4> tracks{}; // each sound track's kFilmTrack* bits
+    uint16_t field7 = 0;             // 1500 in every film
+    uint32_t field8 = 0;             // not known: in the hundreds of thousands to millions
+    uint16_t field9 = 0;             // 500 in every film
+
+    int width() const { return right - left; }
+    int height() const { return bottom - top; }
+    /** How many sound tracks it has: those up to the first without kFilmTrackUsed. */
+    size_t trackCount() const;
+};
+
+/** `Mummy_HD.MMF`, or one of the CD's `Mummy*.MMF`: its films' table and entries. */
+class FilmFile {
+public:
+    /** Opens the file and reads its table. */
+    Error open(const std::filesystem::path &path);
+
+    const ResourceFile &resources() const { return _file; }
+    const std::vector<FilmInfo> &films() const { return _films; }
+    /** The number the header holds at 0x18, as the scripts name the file by: 0, 1000, 2000 or 3000. */
+    uint16_t fileNumber() const { return _file.field18(); }
+
+private:
+    ResourceFile _file;
+    std::vector<FilmInfo> _films;
+};
+
+/**
+ * Shows a film's frames one after another, from its entry's bytes: a
+ * whole first frame, then the changes from each frame to the next
+ * (docs/engines/scoobydoo/games/jinx/formats/mmfw.md, The films' entries).
+ */
+class FilmDecoder {
+public:
+    /** Starts on film `info`'s bytes; next() then reads its first frame. */
+    Error open(const FilmInfo &info, std::vector<uint8_t> bytes);
+    /**
+     * Reads on to the next frame shown.
+     * @param shown Set to false, with no error, at the film's end.
+     */
+    Error next(bool &shown);
+    /** When the frame read last is shown, in milliseconds from the film's start. */
+    uint32_t time() const { return _time; }
+    /** The frame read last, as RGBA. */
+    void picture(image::Image &out) const;
+
+private:
+    // Applies a frame's changes: runs of bytes copied in, or of a colour.
+    Error change(const std::vector<uint8_t> &changes);
+
+    std::vector<uint8_t> _bytes;
+    size_t _at = 0;
+    int _width = 0;
+    int _height = 0;
+    std::vector<uint8_t> _frame; // 4 bytes a pixel, as the pictures' are
+    uint32_t _time = 0;
+};
+
+/**
+ * Decodes a film's sound: its tracks mixed, from its start, in two
+ * channels at 22,050 samples a second. `table` is for the SoundBytes
+ * tracks.
+ */
+Error decodeFilmSound(const FilmInfo &info, const std::vector<uint8_t> &bytes, const SoundBytesTable &table,
+                      audio::Sound &out);
+
+} // namespace reluva::scoobydoo
