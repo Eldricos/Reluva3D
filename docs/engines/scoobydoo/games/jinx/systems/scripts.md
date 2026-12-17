@@ -334,8 +334,11 @@ tested:
   Sphinx: 2, 3 or 4 by the level.
 - **Flag 84:** the prize machine's scarab has been won; going back into
   the pizzeria then gives item 1, the whole scarab.
-- **Variables 7 and 8:** at the finale, the suspect named and the one
-  who did it, numbered as the clues number them (below).
+- **Variables 7 and 8:** at the finale, the one who did it and the
+  suspect named, numbered as the clues number them (below). Variable 7
+  is the culprit: `Scooby.ini`'s `Culprit` sets it
+  ([formats/sav.md](../formats/sav.md#the-variables)). Variable 8 is 5
+  in a new game, no one, and is the one named *(guessed)*.
 
 ### Clues and the finale
 
@@ -350,8 +353,10 @@ a game gave, which matched it: the patch (`nasaPatchClue`), the UFO
 model (`flyingSaucerClue`), the star chart and the bumper sticker all
 point to Starry, and the luggage tag to the Turnbuckles. Named at the
 finale, Starry was the one who did it *(confirmed)*. Each suspect has
-five or six clues, more than a game gives, so a game probably picks the
-clues and the culprit, and the culprit is variable 8 *(guessed)*.
+five or six clues, more than a game gives. A game picks the culprit at
+random and keeps it in variable 7, and its five clues in variables 9 to
+13: in three games, four pointed to the culprit and one to another
+suspect ([formats/sav.md](../formats/sav.md#the-variables)).
 
 ### The prize machine and the bottle game
 

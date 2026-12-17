@@ -14,12 +14,14 @@ reluva_add_engine(scoobydoo
         formats/scripts.cpp
         formats/epac.cpp
         formats/films.cpp
+        formats/saves.cpp
         formats/sounds.cpp
         game/animation_player.cpp
         game/game_data.cpp
         game/scene_player.cpp
         host/game_process.cpp
-        host/player.cpp)
+        host/player.cpp
+        host/preferences.cpp)
 
 # Its reluva-tool commands (reluva-tool help scoobydoo lists them).
 reluva_add_engine_tools(scoobydoo
@@ -31,6 +33,7 @@ reluva_add_engine_tools(scoobydoo
         tools/pictures.cpp
         tools/play.cpp
         tools/run.cpp
+        tools/saves.cpp
         tools/sounds.cpp)
 
 # Its data viewer, in reluva-viewer (pages/viewer.cpp).
@@ -58,10 +61,11 @@ reluva_add_engine_tests(scoobydoo
         ${tests}/unit/import.cpp
         ${tests}/unit/mmfw.cpp
         ${tests}/unit/pictures.cpp
+        ${tests}/unit/saves.cpp
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.animation unit.detection unit.epac unit.films unit.import unit.mmfw unit.pictures unit.scripts engine)
+        unit.animation unit.detection unit.epac unit.films unit.import unit.mmfw unit.pictures unit.saves unit.scripts engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

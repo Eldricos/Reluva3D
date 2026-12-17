@@ -25,11 +25,11 @@ None yet.
   as the prize machine's, weren't compared. Settled by the code that
   plays an animation
   ([systems/scripts.md](systems/scripts.md#animations)).
-- **The mystery is chosen at random when a game starts.** The save's
-  fields set when the difficulty is picked differed between two new
-  games for the same name. Settled by finding the call that picks them
-  in `Scooby.exe`, or by two games' suspects and clues compared
-  ([systems/running.md](systems/running.md#the-first-scene-and-a-game-saved-and-loaded)).
+- **A mystery's five clues are four for its culprit and one for another
+  suspect.** So it was in three games, and the culprit is chosen at
+  random by the code, but the clues' choosing isn't traced. Settled by
+  the code after 0x401557 that picks them
+  ([formats/sav.md](formats/sav.md#the-variables)).
 - **What the scripts' records mean** is read from their names and
   numbers, and has held at each step played, but few fields are traced
   in `Scooby.exe`'s code yet: an `Avatar`'s lips records are. Settled by finding the code that reads them

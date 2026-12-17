@@ -132,8 +132,20 @@ before the scene is ready does nothing, so give each step room.
 23. At the finale, Starry Skies (65,95): the unmasking, the credits, and
     the *Sign In* screen; quit from there.
 
+Settings and saves, each from a save folder of its own:
+
+24. `-ini Culprit=SUSPECT_JOSEPH`, then a new game (steps 2 and 3):
+    `save-dump` on the save says the culprit is 3, `SUSPECT_JOSEPH`.
+25. `-ini StartingScene=SCENE_SIGN_IN`: the Sign In screen by 10 s,
+    with no logos.
+26. From a loaded game, the van (55,445), Main Menu (45,435) and Sound
+    (320,272); the Dialog slider dragged (`-drag 112 518 435 400
+    435`); the jar (612,30) back to the Main Menu, then Quit and Yes
+    (60,310 and 75,220). `save-dump` gives a dialog volume below 1,024.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | The checklist above, by screenshots; the sound by a speech-to-text program |
+| December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 24 to 26, and `save-dump` on 140 saves made in runs |

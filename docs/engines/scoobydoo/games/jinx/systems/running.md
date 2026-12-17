@@ -169,6 +169,10 @@ on a thread of its own, as its message loop never hands back control.
   the program sets one. The player keeps the cursor `SetCursor` was
   last given, as the resource number `LoadCursorA` was given, and
   passes moves on with the `WM_SETCURSOR` Windows sends first.
+- **Settings.** The launcher's *Culprit* is given to the program as
+  `Scooby.ini`'s, and in developer builds *Developer: start at* as its
+  starting scene ([below](#scoobyini-and-the-sound-screen)). The
+  volumes are the game's own Sound screen's, kept with each player.
 - **Colours.** The program asks for 640 by 480 at 32 bits
   (`ChangeDisplaySettingsA`, 0x428930, with smaller ones after it,
   0x4288b6 to 0x428958), and draws with a palette only when the desktop
@@ -182,7 +186,8 @@ on a thread of its own, as its message loop never hands back control.
 `reluva-tool scoobydoo play <game folder>` plays it the same way with no
 window: `-move`, `-click`, `-drag`, `-type` and `-key` give input at the
 seconds given, `-shot` saves the picture, and it says how loud the sound
-got; `-wav` writes the sound to a file; `-log` writes the files the
+got; `-wav` writes the sound to a file; `-ini Key=VALUE` gives a
+`Scooby.ini` preference (with `-save`); `-log` writes the files the
 program opens and the stand-ins it calls. `-commands` names a file whose
 lines, each of the same options, are taken as they are written to it,
 their seconds counted from then: for a puzzle laid out differently in
@@ -206,6 +211,45 @@ comes from `SHGetFolderPathA` for My Documents, made if it isn't there
 `SHFOLDER.DLL` with `LoadLibraryA` and `GetProcAddress` (0x42a550)
 rather than importing it *(confirmed)*. Reluva stands in for both; My
 Documents is `C:\My Documents`, among the game's saves.
+
+### Scooby.ini and the Sound screen
+
+**`Scooby.ini`** is a file of the developers' choices, which the retail
+game doesn't come with. The program looks for it beside itself (its
+path from `GetModuleFileNameA`, 0x445690), and reads three keys of its
+`[Preferences]` section with `GetPrivateProfileStringA` (0x445730),
+each value one of the program's own names, matched in a table
+(0x445760) *(from the code)*:
+
+- **`Culprit`**, as a new mystery is set up (0x4014da): `SUSPECT_HELMUT`,
+  `SUSPECT_STARRY`, `SUSPECT_ISHMAEL`, `SUSPECT_JOSEPH` or
+  `SUSPECT_TURNBUCKLES` (0x4a2128). Without it, the culprit is chosen at
+  random. With `SUSPECT_JOSEPH`, two new games both had Joseph as their
+  culprit *(confirmed)*.
+- **`StartingScene`**, as the program starts (0x40261a): one of the
+  scenes' names ([formats/sav.md](../formats/sav.md#the-scenes-numbers)),
+  where it starts instead of its logos. With `SCENE_SOUND_OPTIONS` it
+  started on the Sound screen, and with `SCENE_SIGN_IN` on the Sign In
+  screen within 10 s *(confirmed)*.
+- **`StartingLevel`**, as the program starts (0x4026ce):
+  `LEVEL_SPOOKY`, `LEVEL_SPOOKIER` or `LEVEL_SPOOKTACULAR` (0x4a2590),
+  the level before one is chosen *(from the code)*.
+
+A missing key reads as `INVALID` (0x4a2274) and sets nothing. The
+engine writes the file into the save folder's `C:\` when a setting
+asks for one, and takes it away when none does.
+
+**The Sound screen**, from the Main Menu's *Sound*, has three sliders:
+Music, Sound Effects and Dialog, from 1 to 10. They set the player's
+variables 4, 6 and 5, from 0 to 1,024, kept in the player's save
+([formats/sav.md](../formats/sav.md#the-variables)); a new player starts
+with Music at 921 and the others at 1,024. The sound channels take them:
+the first two Dialog, the third Sound Effects, the rest Music (0x434f40,
+0x440ffe) *(from the code)*. They reach DirectSound as `SetVolume`, in
+hundredths of a decibel: Music's 921 as -152, and Dialog at 419 as
+-1,289, which both fit about 3,333 × log₁₀(*v* / 1,024) *(inferred)*.
+Its jar at the top right goes back to the Main Menu; Escape does
+nothing there *(confirmed)*.
 
 ### The first scene, and a game saved and loaded
 
@@ -250,8 +294,9 @@ in the code yet.
 - **The save** is made, 311 bytes, when the difficulty is chosen. It is
   written again when the game is quit, 315 bytes after picking up the
   statue. Between two new games, the fields set when the difficulty was
-  chosen differ, so the mystery may be chosen at random then
-  *(inferred)*. What each field holds isn't known yet.
+  chosen differ: the culprit and the clues are chosen at random then
+  ([Scooby.ini](#scoobyini-and-the-sound-screen)). The fields are in
+  [formats/sav.md](../formats/sav.md).
 - **Loading a game.** When started again, the Sign In screen lists the
   saved player. Picking the name and pressing Play goes straight to the
   camp, with no film. The statue isn't on the ground any more, and the
@@ -292,7 +337,7 @@ from `Scooby.exe`'s code, at the addresses given *(confirmed)*.
   (0x43fa70) takes only characters 1 and 4, Scooby and Shaggy by the
   runs. It calls 0x438120 on the one clicked, with 0xc7, then the
   scene's own handler for the Snack (the camp's, 0x44dec0), which sets
-  game flag 5 (0x401cf0) and takes one Snack off the count (0x438260).
+  game flag 5 (0x44dece, the game's state from 0x401cf0) and takes one Snack off the count (0x438260).
   After that it looks for a rule of the scene's for the event (0x437510
   with 4 and 3), and goes back to the toolbar's state (0x43fb91). The
   camp has one rule, for its statue *(inferred)*, so nothing more
@@ -325,8 +370,8 @@ From the runs and their sound *(confirmed)*:
   nothing here. Let's keep moving. We've got to find Velma's cousin."
 - **The save** made at the Sphinx brings the game back there. Between
   that save and the one made in the camp, byte 115 went from 1 to 0 and
-  byte 123 from 12 to 34: the Snacks and the place, by when they changed
-  *(guessed)*.
+  byte 123 from 12 to 34: the Snacks and the scene, variables 0 and 2
+  ([formats/sav.md](../formats/sav.md#the-variables)).
 - **Quitting at the Sphinx** once stopped the program with the C
   runtime's message *R6025 – pure virtual function call* (from 0x469d55),
   after the save was written. Six more runs of the same inputs quit
@@ -438,9 +483,8 @@ from there *(confirmed)*:
   times") and nothing more yet.
 - **Saves** made in the market, the corridor (before and after the
   chase), the King's Chamber, at the souvenir stall and in the pizzeria
-  each come back where they were made. Byte 123 was 21, 16 and 20 in
-  them, then 13 at the stall and 24 in the pizzeria, which fits it
-  holding the place *(guessed)*. With the statue
+  each come back where they were made. Byte 123, the scene, was 21, 16
+  and 20 in them, then 13 at the stall and 24 in the pizzeria. With the statue
   given, the save is 311 bytes again.
 - **Clicks** in these scenes are sometimes ignored, while the gang is
   idle and talking. The same click a few seconds later works. Whether
@@ -571,4 +615,5 @@ clicked *(confirmed)*:
   ends.
 - Why quitting at the Sphinx once ended in *R6025*: a call through an
   object already gone, perhaps, at a moment the timing of a run decides.
-- What the save file's fields hold.
+- What the save file's flags and most of its variables hold
+  ([formats/sav.md](../formats/sav.md#open-questions)).

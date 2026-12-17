@@ -66,7 +66,13 @@ Each phase ends with something that runs, is tested and is committed.
    the save folder (My Documents, from `SHGetFolderPathA`), and a game
    saved at its quit and loaded back
    ([systems/running.md](systems/running.md#the-first-scene-and-a-game-saved-and-loaded)).
-   Left: `Scooby.ini`, the Sound choices, and the saves' fields.
+   Then `Scooby.ini`, a file of the developers' choices, read and given
+   from the launcher's settings (the culprit; where to start, in
+   developer builds); the Sound screen's volumes found to be kept in
+   each player's save and to reach DirectSound; and the saves' layout
+   read, with what most of their fields hold
+   ([formats/sav.md](formats/sav.md)). Left: the saves' flags and the
+   rest of their variables.
 7. **A full playthrough** (done at *Spooky*; the harder levels left),
    by a checklist in [TESTING.md](TESTING.md),
    checked against recordings of the original. A game-files test runs

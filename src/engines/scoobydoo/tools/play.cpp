@@ -10,6 +10,7 @@
 #include "devtools/tool.h"
 #include "engines/scoobydoo/host/game_process.h"
 #include "engines/scoobydoo/host/player.h"
+#include "engines/scoobydoo/host/preferences.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -161,7 +162,7 @@ int cmdPlay(int argc, char **argv) {
             stderr,
             "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-wav file] [-for seconds] "
             "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] "
-            "[-key seconds return|escape|backspace] [-commands file]\n");
+            "[-key seconds return|escape|backspace] [-commands file] [-ini Key=VALUE]\n");
         return 2;
     }
     std::string saveDir;
@@ -169,6 +170,7 @@ int cmdPlay(int argc, char **argv) {
     std::string wavFile;
     double seconds = 120;
     std::string commandsFile;
+    Preferences preferences;
     std::vector<Step> steps;
     const std::vector<std::string> args(argv, argv + argc);
     for (int a = 3; a < argc; ++a) {
@@ -183,6 +185,10 @@ int cmdPlay(int argc, char **argv) {
             seconds = std::atof(argv[++a]);
         } else if (arg == "-commands" && a + 1 < argc) {
             commandsFile = argv[++a];
+        } else if (const std::string next = a + 1 < argc ? argv[a + 1] : "";
+                   arg == "-ini" && next.find('=') != std::string::npos) {
+            preferences[next.substr(0, next.find('='))] = next.substr(next.find('=') + 1);
+            ++a;
         } else if (size_t i = size_t(a); parseStep(args, i, 0, steps)) {
             a = int(i);
         } else {
@@ -190,6 +196,18 @@ int cmdPlay(int argc, char **argv) {
             return 2;
         }
     }
+
+    // Scooby.ini goes in the save folder, so only with one; without -ini,
+    // any it has is taken away.
+    if (saveDir.empty() && !preferences.empty()) {
+        std::fprintf(stderr, "-ini needs -save\n");
+        return 2;
+    }
+    if (!saveDir.empty())
+        if (Error e = writePreferences(saveDir, preferences)) {
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+            return 1;
+        }
 
     // The sound is mixed as a device would take it, at its rate, to say
     // how loud it got.
@@ -346,9 +364,9 @@ const reluva::tool::Commands kCommands(
         {"play",
          "<game folder> [-save folder] [-log file] [-wav file] [-for seconds] [-shot seconds file.tga] [-move seconds x y] "
          "[-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] [-key seconds return|escape|backspace] "
-         "[-commands file]",
+         "[-commands file] [-ini Key=VALUE]",
          "play the game as the engine does, with no window: input at the times given, the picture saved "
-         "when asked",
+         "when asked, and Scooby.ini's preferences given",
          cmdPlay},
     });
 

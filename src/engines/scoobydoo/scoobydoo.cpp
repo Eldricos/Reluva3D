@@ -6,10 +6,12 @@
 // game's own program (host/player.h).
 
 #include "audio/mixer.h"
+#include "common/developer.h"
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/scoobydoo/detection.h"
 #include "engines/scoobydoo/host/player.h"
+#include "engines/scoobydoo/host/preferences.h"
 
 #include <memory>
 #include <string>
@@ -18,6 +20,16 @@
 namespace reluva::scoobydoo {
 
 namespace {
+
+// The launcher's settings, given to the program as Scooby.ini's
+// (running.md); empty is the game's own way.
+constexpr const char *kCulprit = "culprit";
+constexpr const char *kStartingScene = "starting_scene"; // developer builds only
+
+std::string setting(const GameTarget &target, const char *key) {
+    const auto it = target.settings.find(key);
+    return it == target.settings.end() ? std::string() : it->second;
+}
 
 /**
  * The game running: its program played (Player), its picture shown and
@@ -40,6 +52,15 @@ public:
                     sys.stopAudio();
             }
         } audioStop{_sys, _audioOut};
+        // With no save folder, what the program writes goes to the game's
+        // own, and so would this; nothing is set then.
+        if (!_target.savePath.empty()) {
+            Preferences preferences = {{"Culprit", setting(_target, kCulprit)}};
+            if (kDeveloperKeys)
+                preferences["StartingScene"] = setting(_target, kStartingScene);
+            if (Error err = writePreferences(_target.savePath, preferences))
+                return err;
+        }
         if (Error err = _sys.initGraphics(Player::kWidth, Player::kHeight, PixelFormat::kRGBA32))
             return err;
         _sys.setWindowTitle("Reluva - " + _target.description);
@@ -129,6 +150,32 @@ public:
 
     bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
         return scoobydoo::addToImport(plan, source, message);
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        std::vector<GameOption> options = {
+            {kCulprit,
+             "Culprit",
+             "Who the mummy turns out to be, in each new mystery",
+             true,
+             {{"", "Chosen at random, as the game does"},
+              {"SUSPECT_HELMUT", "Helmut"},
+              {"SUSPECT_STARRY", "Starry"},
+              {"SUSPECT_ISHMAEL", "Ishmael"},
+              {"SUSPECT_JOSEPH", "Joseph"},
+              {"SUSPECT_TURNBUCKLES", "The Turnbuckles"}}},
+        };
+        // Developer settings: not part of the game, for studying it; not
+        // in release builds.
+        if (kDeveloperKeys)
+            options.push_back({kStartingScene,
+                               "Developer: start at",
+                               "Where the game starts, past its logos",
+                               true,
+                               {{"", "The logos, as the game does"},
+                                {"SCENE_SIGN_IN", "The Sign In screen"},
+                                {"SCENE_SOUND_OPTIONS", "The Sound screen"}}});
+        return options;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

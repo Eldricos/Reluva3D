@@ -49,7 +49,9 @@ finds the Poinsettia Stone at the dig site, which opens a door in the
 Sphinx. The prize machine at the pizzeria gives the scarab's other
 half, the bottle game the fifth clue, and inside the Sphinx the whole
 scarab opens the hidden chamber; Starry Skies, named at the finale, is
-unmasked, and the credits end the game. The game's scripts have been
+unmasked, and the credits end the game. Its saves are read
+([formats/sav.md](formats/sav.md)), and its `Scooby.ini` choices given
+from the launcher's settings. The game's scripts have been
 read far enough to find what each place needs, and its pictures to draw
 any place from them and play it, the gang standing and fidgeting, and
 its sequences run in it, the gang acting and speaking in turn, though
@@ -64,6 +66,15 @@ Played to the end at the easiest level, *Spooky*. To import it, choose
 with its image, or the folder the game was installed to. An install
 needs its CD added too, with **Add CD or installed game...**: the game
 reads most of its pictures, sounds and films from the CD.
+
+Its settings in the launcher: **Culprit** picks who the mummy turns
+out to be in each new mystery, chosen at random by default, as the
+game does; developer builds add **Developer: start at**, to start past
+the logos. Both are the game's own `Scooby.ini` choices
+([systems/running.md](systems/running.md#scoobyini-and-the-sound-screen)).
+The volumes are the game's Sound screen's, kept with each player.
+`reluva-tool scoobydoo save-dump <file.sav>` shows a player's save
+([formats/sav.md](formats/sav.md)).
 
 A viewer of the game's data opens in `reluva-viewer`, not in the game:
 from its list, or as `reluva-viewer <name>` (a game added in the
@@ -103,7 +114,7 @@ draws a page after the keys given, without a window.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md), [pictures](formats/mmp.md), [sounds](formats/mma.md), [films](formats/mmf.md), [scripts](formats/mms.md), [EPAC, the sounds' codec](formats/epac.md) |
+| [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md), [pictures](formats/mmp.md), [sounds](formats/mma.md), [films](formats/mmf.md), [scripts](formats/mms.md), [EPAC, the sounds' codec](formats/epac.md), [saved games](formats/sav.md) |
 | [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
