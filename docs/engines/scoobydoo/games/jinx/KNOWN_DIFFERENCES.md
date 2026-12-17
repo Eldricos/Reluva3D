@@ -21,11 +21,7 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-- **No pointer over the toolbar.** The game uses a Windows cursor
-  there, which isn't drawn yet
-  ([systems/running.md](systems/running.md#where-the-camp-leads-and-the-scooby-snack)).
-- **The carried Scooby Snack isn't drawn** under the pointer, for the
-  same reason (same page).
+None yet.
 
 ## Additions outside the game
 

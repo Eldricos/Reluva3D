@@ -55,11 +55,11 @@ Each phase ends with something that runs, is tested and is committed.
    [msvideo1.md](../../../../common/video/msvideo1.md)). Mouse and keys.
    Done: the program's windows shown, the mouse and keys passed on, its
    sound and films played through the mixer. The game draws its own
-   pointer into its pictures, as seen in a run; whether it hides
-   Windows' one hasn't been looked at. The speech plays clearly enough
-   for a speech-to-text program to write it down. Left: palettes, the
-   Windows cursor over the toolbar, and a person listening to the
-   sound.
+   pointer into its pictures, over the toolbar too, and sets no Windows
+   cursor, so the host's pointer is hidden while it plays. Palettes
+   aren't needed: it asks for 32 bits, and uses one only below 16. The
+   speech plays clearly enough for a speech-to-text program to write it
+   down. Left: a person listening to the sound.
 6. **The CD check, settings and saves** (in progress): the CD check met
    by the imported files, `Scooby.ini`, the save folder, and the game's
    choices as the engine's settings. Done: the CD found by its label,

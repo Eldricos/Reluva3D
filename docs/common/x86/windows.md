@@ -138,7 +138,13 @@ C++ library have pages of their own ([directx.md](directx.md),
   - no menu bar (`GetMenu`, `SetMenu`, `DrawMenuBar`); painting (`RedrawWindow`)
     and the window's being at the front (`SetForegroundWindow`) need
     nothing;
-  - `DefWindowProcA` destroys a window it's asked to close;
+  - `DefWindowProcA` destroys a window it's asked to close, and answers
+    `WM_SETCURSOR` as Windows documents it: a child's parent is asked
+    first, and over the client area the class's cursor is set;
+  - `SetCursor` keeps the cursor it's given (`cursor()`, and
+    `cursorResource()` for the number `LoadCursorA` was given), starting
+    from the arrow; nothing draws it, so an engine shows or hides the
+    host's pointer by it;
   - frames and captions are Windows 98's sizes;
   - the mouse pointer, and the desktop's size and colour depth, which the
     engine sets;
@@ -274,6 +280,10 @@ C++ library have pages of their own ([directx.md](directx.md),
     `WM_KEYDOWN`/`WM_KEYUP` with the scan code in lParam).
   - They also update the pointer (within `ClipCursor`'s rectangle) and
     what `GetKeyState` and `GetAsyncKeyState` report.
+  - With `setCursorMessages`, a move first posts `WM_SETCURSOR` to the
+    window under the pointer, unless it holds the capture, as Windows
+    sends it before `WM_MOUSEMOVE`. It's off unless asked for, as the
+    programs hosted before didn't need it.
   - `rawInput` listeners (DirectInput) hear the same movements, buttons
     and keys.
 - Threads (`_beginthread`) take turns with the main thread, so no two
@@ -391,6 +401,8 @@ executable's entry point on the main thread until it ends the process.
   taken and released and a named mutex found again; a file read, moved
   through and written with the 16-bit functions; `VirtualQuery` in a
   block and beyond memory.
+- `testCursors` checks `SetCursor`, the `WM_SETCURSOR` a move posts,
+  and `DefWindowProcA`'s answer to it, from a window and from a child.
 - `testInput` checks the messages input becomes, double clicks, key
   states and `ClipCursor`. It also checks DirectInput's mouse (its state,
   its movement since the last read, its buffer) and keyboard.

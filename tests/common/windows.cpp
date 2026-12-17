@@ -3300,6 +3300,56 @@ static void testJoysticks() {
 // A game windowed: an 8-bit DIB blitted into a window's device context
 // reaches the engine as the window's client area's pixels; and again
 // after the window grows.
+// The cursor: SetCursor's, and WM_SETCURSOR as a move of the pointer sends
+// it and DefWindowProcA answers it.
+static void testCursors() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    process.setCursorMessages = true;
+    uint32_t r = 0;
+    auto call = [&](const char *dll, const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided(dll, name), args, r));
+        return r;
+    };
+    bool parentTakes = false;
+    const uint32_t proc = cpu.addNative("test!CursorProc", [&](x86::Cpu &c) {
+        c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 || (c.arg(1) == 0x20 && parentTakes) ? 1 : 0;
+        return 16u;
+    });
+    const uint32_t ibeam = call("USER32.dll", "LoadCursorA", {0, 32513});
+    CHECK(x86::Win32Process::cursorResource(ibeam) == 32513);
+    const uint32_t wc = process.memory().alloc(40);
+    const uint32_t name = process.memory().alloc(8);
+    cpu.writeString(name, "Game", 8);
+    cpu.write32(wc + 4, proc);
+    cpu.write32(wc + 24, ibeam);
+    cpu.write32(wc + 36, name);
+    call("USER32.dll", "RegisterClassA", {wc});
+    const uint32_t hwnd = call("USER32.dll", "CreateWindowExA", {0, name, name, 0x80000000, 0, 0, 64, 64, 0, 0, 0, 0});
+    // The desktop starts with the arrow.
+    CHECK(x86::Win32Process::cursorResource(process.cursor()) == 32512);
+    // A move asks the window first: WM_SETCURSOR over its client area, then WM_MOUSEMOVE.
+    process.mouseMoveTo(5, 6);
+    const uint32_t msg = process.memory().alloc(28);
+    CHECK(call("USER32.dll", "PeekMessageA", {msg, 0, 0, 0, 1}) == 1 && cpu.read32(msg + 4) == 0x20 &&
+          cpu.read32(msg + 8) == hwnd && cpu.read32(msg + 12) == (1u | 0x200u << 16));
+    CHECK(call("USER32.dll", "PeekMessageA", {msg, 0, 0, 0, 1}) == 1 && cpu.read32(msg + 4) == 0x200);
+    // Left to DefWindowProcA, the class's cursor is set.
+    call("USER32.dll", "DefWindowProcA", {hwnd, 0x20, hwnd, 1u | 0x200u << 16});
+    CHECK(process.cursor() == ibeam);
+    // SetCursor gives back the one before; none is 0.
+    CHECK(call("USER32.dll", "SetCursor", {0}) == ibeam && process.cursor() == 0 &&
+          x86::Win32Process::cursorResource(0) == 0);
+    // A child asks its parent first, and a TRUE from it ends it there.
+    const uint32_t child =
+        call("USER32.dll", "CreateWindowExA", {0, name, name, 0x40000000, 0, 0, 8, 8, hwnd, 0, 0, 0});
+    parentTakes = true;
+    CHECK(call("USER32.dll", "DefWindowProcA", {child, 0x20, child, 1u | 0x200u << 16}) == 1 && process.cursor() == 0);
+    parentTakes = false;
+    call("USER32.dll", "DefWindowProcA", {child, 0x20, child, 1u | 0x200u << 16});
+    CHECK(process.cursor() == ibeam);
+}
+
 static void testWindowDrawing() {
     x86::Cpu cpu(16u << 20);
     x86::Win32Process process(cpu);
@@ -3743,6 +3793,7 @@ static const test::Suite
                {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                {"window drawing", [](const std::filesystem::path &) { testWindowDrawing(); }},
+               {"cursors", [](const std::filesystem::path &) { testCursors(); }},
                {"odds and ends", [](const std::filesystem::path &) { testOddsAndEnds(); }},
                {"cd audio", [](const std::filesystem::path &tmp) { testCdAudio(tmp / "cdaudio"); }},
                {"directsound", [](const std::filesystem::path &) { testDirectSound(); }},

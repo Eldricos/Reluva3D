@@ -79,6 +79,22 @@ void writeShot(const std::vector<uint32_t> &pixels, const std::string &file) {
         std::fprintf(stderr, "can't write %s\n", file.c_str());
 }
 
+// A Windows cursor by its resource number (Player::cursor()).
+std::string cursorName(uint32_t cursor) {
+    switch (cursor) {
+    case 0:
+        return "none";
+    case 32512:
+        return "the arrow";
+    case 32513:
+        return "the text beam";
+    case 32514:
+        return "the hourglass";
+    default:
+        return std::to_string(cursor);
+    }
+}
+
 void press(Player &player, uint32_t key, bool down) {
     Event ev;
     ev.type = down ? EventType::kKeyDown : EventType::kKeyUp;
@@ -182,7 +198,8 @@ int cmdPlay(int argc, char **argv) {
     std::vector<int16_t> mixed;
     int64_t mixedFrames = 0;
     int loudest = 0; // in all
-    int lately = 0;  // since the last step
+    uint32_t cursor = 0;
+    int lately = 0; // since the last step
     Player player(argv[2], saveDir, &mixer);
     // -wav: the sound as mixed, its header written again with the length
     // at the end.
@@ -262,6 +279,10 @@ int cmdPlay(int argc, char **argv) {
         }
         if (player.frame(pixels))
             ++frames;
+        if (const uint32_t c = player.cursor(); c != cursor) {
+            cursor = c;
+            std::printf("%.1f s: the cursor %s\n", now, cursorName(c).c_str());
+        }
         for (Step &s : steps) {
             if (s.done || now < s.at)
                 continue;

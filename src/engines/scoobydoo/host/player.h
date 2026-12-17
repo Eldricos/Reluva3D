@@ -61,6 +61,12 @@ public:
      */
     bool frame(std::vector<uint32_t> &pixels);
     /**
+     * The Windows cursor the program shows over the picture, as its
+     * resource number (IDC_ARROW is 32512), or 0 for none: where the game
+     * draws its own pointer, it sets none.
+     */
+    uint32_t cursor();
+    /**
      * Whether the program has stopped.
      * @param ended Set to whether it stopped by itself, exiting.
      * @param error Set to why it stopped otherwise, or, if it exited, what
@@ -97,6 +103,7 @@ private:
     std::deque<Event> _events;
     std::vector<uint32_t> _frame;
     bool _fresh = false;
+    uint32_t _cursor = 32512; // IDC_ARROW, until the program has had its say
     bool _stopping = false;
     bool _finished = false;
     bool _ended = false;

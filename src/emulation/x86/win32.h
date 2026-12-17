@@ -586,6 +586,11 @@ public:
     bool windowPaintPending() const;
     // Schedule the first paint when the host draws the window through GDI.
     bool paintOnShow = false;
+    /**
+     * Whether a move of the pointer sends WM_SETCURSOR first, as Windows
+     * does, for a program that picks its cursor there.
+     */
+    bool setCursorMessages = false;
     // Draws a standard window when its default procedure receives WM_PAINT.
     std::function<void(uint32_t)> paintStockWindow;
     // Reveals the area behind a window before it is hidden or destroyed.
@@ -609,6 +614,10 @@ public:
     int cursorY = 0;
     /** Whether the program shows the mouse pointer (ShowCursor's count isn't below 0). */
     bool cursorShown() const { return _cursorShown >= 0; }
+    /** The cursor SetCursor last set: 0 for none, else as LoadCursorA handed it out. */
+    uint32_t cursor() const { return _cursor; }
+    /** The cursor's resource number, as LoadCursorA was given it (IDC_ARROW is 32512); 0 for none. */
+    static uint32_t cursorResource(uint32_t cursor);
     // Called when the program looks for a message and none is queued.
     std::function<void()> idle;
     // Input, as the engine passes it on.
@@ -900,6 +909,7 @@ private:
     }
     bool _paintingWindow = false;
     int _cursorShown = 0;
+    uint32_t _cursor = 0x20000 + 32512; // IDC_ARROW as LoadCursorA hands it out: the desktop's to start with
     struct RegistryKey {
         std::string path; // as first given
         std::vector<std::pair<std::string, std::pair<uint32_t, std::vector<uint8_t>>>> values;

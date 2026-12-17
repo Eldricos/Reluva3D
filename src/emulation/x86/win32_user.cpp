@@ -392,6 +392,8 @@ bool windowsKey(uint32_t k, uint32_t &vk, uint32_t &scan) {
 }
 
 namespace {
+constexpr uint32_t kWmSetCursor = 0x20;
+constexpr uint32_t kHtClient = 1;
 constexpr uint32_t kWmMouseMove = 0x200;
 constexpr uint32_t kWmLButtonDown = 0x201;
 constexpr uint32_t kWmLButtonUp = 0x202;
@@ -410,6 +412,10 @@ uint32_t point(int x, int y) {
     return uint32_t(uint16_t(int16_t(x))) | uint32_t(uint16_t(int16_t(y))) << 16;
 }
 } // namespace
+
+uint32_t Win32Process::cursorResource(uint32_t cursor) {
+    return cursor >= kResourceHandles && cursor < kStockObjects ? cursor - kResourceHandles : 0;
+}
 
 uint32_t Win32Process::pointerWindow() const {
     if (!paintOnShow)
@@ -454,8 +460,12 @@ void Win32Process::movePointerTo(int x, int y, bool physical) {
     if (physical && (dx || dy))
         notify({RawInput::Kind::kMotion, dx, dy});
     if (const uint32_t w = pointerWindow())
-        if (auto area = clientArea(w))
+        if (auto area = clientArea(w)) {
+            // Windows doesn't ask a window that holds the capture.
+            if (setCursorMessages && w != _captureWindow)
+                postMessage(w, kWmSetCursor, w, kHtClient | kWmMouseMove << 16);
             postMessage(w, kWmMouseMove, _buttons, point(cursorX - (*area)[0], cursorY - (*area)[1]));
+        }
 }
 
 void Win32Process::mouseButton(int button, bool down) {
@@ -1910,6 +1920,19 @@ void Win32Process::addUserStandIns() {
         }
         if (message == kWmNcCreate)
             return 1u;
+        // WM_SETCURSOR: a child's parent is asked first, and a TRUE from it
+        // ends it; else, over the client area, the class's cursor is set.
+        if (message == kWmSetCursor) {
+            const Window *win = window(handle);
+            if (!win)
+                return 0u;
+            if ((win->style & kWsChild) && win->parent && sendMessage(win->parent, kWmSetCursor, wParam, c.arg(3)))
+                return 1u;
+            if ((c.arg(3) & 0xffff) == kHtClient)
+                if (auto cls = _classes.find(lower(win->className)); cls != _classes.end() && cls->second.fields[6])
+                    _cursor = cls->second.fields[6];
+            return 0u;
+        }
         if (message == kWmSysCommand && (wParam & 0xfff0) == kScClose)
             return sendMessage(handle, kWmClose, 0, 0);
         if (message == kWmPaint) {
@@ -2344,7 +2367,11 @@ void Win32Process::addUserStandIns() {
     // Icons, cursors and the mouse pointer.
     stdcall(u, "LoadIconA", 2, [](Cpu &c) { return kResourceHandles + (c.arg(1) & 0xffff); });
     stdcall(u, "LoadCursorA", 2, [](Cpu &c) { return kResourceHandles + (c.arg(1) & 0xffff); });
-    stdcall(u, "SetCursor", 1, [](Cpu &) { return 0u; });
+    stdcall(u, "SetCursor", 1, [this](Cpu &c) {
+        const uint32_t was = _cursor;
+        _cursor = c.arg(0);
+        return was;
+    });
     stdcall(u, "GetCursorPos", 1, [this](Cpu &c) {
         if (!c.valid(c.arg(0), 8))
             return 0u;

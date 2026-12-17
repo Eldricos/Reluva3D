@@ -34,6 +34,8 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     // It draws its view in WM_PAINT and waits for the first one, which
     // Windows sends when a window is first shown.
     _process->paintOnShow = true;
+    // Its stage picks the cursor on WM_SETCURSOR (0x421539).
+    _process->setCursorMessages = true;
     // It asks for 640 by 480 (running.md), and its frame window fills that.
     _process->screenWidth = 640;
     _process->screenHeight = 480;

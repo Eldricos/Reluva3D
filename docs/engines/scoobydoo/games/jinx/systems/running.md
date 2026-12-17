@@ -163,6 +163,17 @@ on a thread of its own, as its message loop never hands back control.
   for a message and finds none, and after each drawing.
 - **Sound.** DirectSound's output and MCIWnd's films go to the engine's
   mixer.
+- **The pointer.** The program draws its own, and sets no Windows
+  cursor while it does (the toolbar, below). So the engine hides the
+  host's pointer while the program's cursor is none, and shows it when
+  the program sets one. The player keeps the cursor `SetCursor` was
+  last given, as the resource number `LoadCursorA` was given, and
+  passes moves on with the `WM_SETCURSOR` Windows sends first.
+- **Colours.** The program asks for 640 by 480 at 32 bits
+  (`ChangeDisplaySettingsA`, 0x428930, with smaller ones after it,
+  0x4288b6 to 0x428958), and draws with a palette only when the desktop
+  has fewer than 16 bits (`GetDeviceCaps` with `BITSPIXEL`, 0x422419).
+  Reluva gives it 32 bits, so no palette is needed *(from the code)*.
 - **Its end.** The program's exit code tells nothing: `WinMain` (0x401000)
   returns 1 however it ends (0x401077), and 0 only when another copy is
   running already. What stops it is shown in a message box first, so the
@@ -291,10 +302,13 @@ from `Scooby.exe`'s code, at the addresses given *(confirmed)*.
   while a button is down and lets it go when none is (0x4214b9,
   0x4214ac), and every half second asks which window the pointer is
   over (0x421440).
-- **The pointer over the toolbar** isn't drawn. The program sets a
-  Windows cursor there (`SetCursor` on `WM_SETCURSOR`, 0x421539),
-  where the scene draws its own, and the player doesn't draw Windows'
-  cursors *(inferred)*. The carried Snack doesn't show either.
+- **The pointer** is the game's own, over the toolbar as over the
+  scene: a hand there, and the carried Snack (pointer 0x96, the 32 by 32
+  picture `ToolbarSSsnack_0001.PICT` in `HD.MMP`) once the Snacks box
+  is clicked *(confirmed)*. The stage answers `WM_SETCURSOR` with
+  `SetCursor` of the cursor it keeps (0x421539), and in the runs that is
+  always none, from there and from 0x42132b, so Windows' pointer is
+  hidden wherever the game's is *(confirmed)*.
 
 ### The Sphinx
 

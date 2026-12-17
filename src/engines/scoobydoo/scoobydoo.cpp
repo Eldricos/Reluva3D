@@ -54,7 +54,14 @@ private:
         screen.create(Player::kWidth, Player::kHeight, PixelFormat::kRGBA32);
         _sys.updateScreen(screen); // black while it loads
         std::vector<uint32_t> pixels;
+        // The game draws its own pointer, and sets no Windows cursor while
+        // it does (running.md).
+        bool pointerShown = true;
         while (true) {
+            if (const bool shown = player.cursor() != 0; shown != pointerShown) {
+                pointerShown = shown;
+                _sys.setMouseCursorVisible(shown);
+            }
             Event ev;
             while (_sys.pollEvent(ev)) {
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {

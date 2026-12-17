@@ -45,6 +45,11 @@ bool Player::frame(std::vector<uint32_t> &pixels) {
     return true;
 }
 
+uint32_t Player::cursor() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _cursor;
+}
+
 bool Player::finished(bool &ended, std::string &error) {
     std::lock_guard<std::mutex> lock(_mutex);
     ended = _ended;
@@ -151,6 +156,11 @@ void Player::drain() {
     {
         std::lock_guard<std::mutex> lock(_mutex);
         events.swap(_events);
+        // The cursor the last input's WM_SETCURSOR chose, now it's been handled.
+        if (_game) {
+            const x86::Win32Process &p = _game->process();
+            _cursor = p.cursorShown() ? x86::Win32Process::cursorResource(p.cursor()) : 0;
+        }
     }
     if (!_game || events.empty())
         return;
