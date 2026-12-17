@@ -552,7 +552,21 @@ fields, and there was no saved game of the program's to check one on.
   ([computer player](computer-player.md)) the saves part from 476.5,
   only in the Ferengi's numbers, and the player keeps every unit to
   1331.6, where the run before had lost the mining station by 1089.2,
-  as the program's is lost by 1070 *(confirmed)*.
+  as the program's is lost by 1070 *(confirmed)*. The Ferengi come one
+  or two at a time from the west along the base's south side, hunting
+  as they reach it. In the program the Cardassian raids have by then
+  destroyed both turrets (the one by the mining station, at (5388,
+  6050), between 742 and 797), the cruiser by 797 and the freighter's
+  crew by 906; from 960 a Ferengi and a Cardassian destroyer, on order
+  7, stand east of the mining station, out of the base's reach, and
+  wear it down, the only enemy their survey finds there. Reluva's
+  Cardassians don't come south, so its player keeps the turrets and
+  cruisers; the survey sends the Ferengi at those, a turret and the
+  cruisers in reach and the turret by the station first met in the
+  grid's rows, and they die by the base. The run before had held a
+  Ferengi on the mining station from 749, the turret beside it alive,
+  which the program's survey doesn't. The station is lost or kept by
+  the Cardassian raids, whose start is open (above) *(confirmed)*.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The
