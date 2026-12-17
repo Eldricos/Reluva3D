@@ -325,7 +325,7 @@ src/
                      OpenGL stand-in's context (opengl/)
   image/             pictures (TGA, JPEG, PNG, BMP)
   emulation/x86/     an x86 emulator (with a JIT on x86-64) and stand-ins for Windows,
-                     DirectX, A3D and Glide, for games' native code
+                     DirectX, A3D, Glide and OpenGL, for games' native code
   backends/          the only code that touches SDL or the system: platform/sdl3/ (window,
                      input, audio), graphics/sdl3/ (2D and 3D on SDL's GPU API),
                      networking/sockets/

@@ -47,6 +47,9 @@ add_library(reluva_emulation STATIC
     x86/directx/surface.cpp
     x86/glide/glide2_x86.cpp
     x86/glide/glide3_x86.cpp
-    x86/glide/glide_x86.cpp)
-# graphics: the Glide stand-in's pipeline (src/graphics/glide/), which x86/glide/ serves to programs.
+    x86/glide/glide_x86.cpp
+    x86/opengl/opengl_x86.cpp)
+# graphics: the Glide stand-in's pipeline (src/graphics/glide/) and the OpenGL
+# stand-in's context (src/graphics/opengl/), which x86/glide/ and x86/opengl/
+# serve to programs.
 target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics PRIVATE reluva_warnings)

@@ -587,6 +587,8 @@ public:
     const Window *window(uint32_t handle) const;
     /** Whether the guest control has keyboard focus. */
     bool hasFocus(uint32_t handle) const { return handle != 0 && handle == _focusWindow; }
+    /** The window GetDC's device context `dc` draws in; 0 if it's no window's. */
+    uint32_t windowOfDc(uint32_t dc) const;
     /** A window's client area on the screen: left, top, width, height; nothing if there's no such window. */
     std::optional<std::array<int, 4>> clientArea(uint32_t handle) const;
     /** Moves and sizes a window (as SetWindowPos does). */

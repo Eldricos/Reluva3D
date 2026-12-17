@@ -342,6 +342,13 @@ Win32Process::GdiBitmapObject Win32Process::makeBitmap(int width, int height, in
     return o;
 }
 
+uint32_t Win32Process::windowOfDc(uint32_t dc) const {
+    if (dc <= kWindowDeviceContexts || dc > kWindowDeviceContexts + 0xffff)
+        return 0;
+    const uint32_t handle = 0x10000 | (dc & 0xffff);
+    return window(handle) ? handle : 0;
+}
+
 Win32Process::DeviceContext &Win32Process::deviceContext(uint32_t dc) {
     DeviceContext &d = _deviceContexts[dc];
     // A window's: a surface the size of its client area, made anew when
