@@ -1572,25 +1572,57 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
       0x37, whose handler (0x4187b3) sets +0xa8c on the ship. Speed is
       then multiplied by 101.
     - The script's type 4 handler (0x10001e30, slot +0x10) switches on
-      the ally's state (0x1001f5c0): 100 to 102 before its dilithium,
-      200 to 202 after. On 200 to 202 (0x10001ebd) it adds one to the
-      escapes (+0x104c4) and says line 0x1e ("One of the repaired
-      cruisers has just warped safely out"), or 0x16 when all are out.
+      the ship's tag (+0x190 of the script's record of it, read by
+      0x1001f5c0), set when the record is made and not changed after.
+      The allies are 200 to 202 from the start, made at 0x10003f70;
+      100 to 102 are the player's side *(from the code)*. On 200 to
+      202 (0x10001ebd) it adds one to the escapes (+0x104c4) and says
+      line 0x1e ("One of the repaired cruisers has just warped safely
+      out"), or 0x16 when no other ally is left *(from the code)*.
     - Ally Ship #3 reached an edge tile near 35,900, at about x 1,480:
-      state 202, line 0x1e said. It was counted out there; where it
+      tag 202, line 0x1e said. It was counted out there; where it
       stopped later, (5,146, -146), doesn't matter to the script.
-  - What lost it *(confirmed)*: the type 1 handler (0x10001bd0, slot
-    +8) sets a failure flag (+0x104d7, at 0x10001c4a) when an ally in
-    state 100 to 102 is lost. The pulse took Ally Ship #1, never
-    supplied, so the end (0x10001b5f) gave outcome 4 and line 0xa,
-    whatever the escapes. Otherwise the escapes decide it: three
-    outcome 0, two 1, one 2, none 4 *(from the code)*.
-  - The Mirak's was won because all three allies were supplied, by
-    43,480, and its pulse came at about 48,570: two escaped (states
-    202 and 201, at about 41,611 and 47,500) and the third was caught
-    already repaired *(confirmed)*. Here #3 was supplied at about
-    28,800 and #2 at 34,000, and the pulse came at 16:28, frame about
-    40,800, before #2 was out and with #1 still waiting.
+  - What loses it *(from the code)*: the type 1 handler (0x10001bd0,
+    slot +8), on a loss tagged 100 to 102, counts the ships left on
+    that side (0x1001dc00); with none, it sets a failure flag
+    (+0x104d7, at 0x10001c4a), and the end (0x10001b5f) gives outcome
+    4 and line 0xa, whatever the escapes. Otherwise the escapes decide
+    it: three outcome 0, two 1, one 2, none 4. An ally's loss (200 to
+    202) only adds to the losses (+0x104c0); all three lost ends the
+    battle (message 0x1000). So an ally never supplied doesn't lose it.
+  - Watched at the pulse with `-watch` on the loss handler, it took
+    four ships one after another: Ally Ship #1 (tag 200) third, and
+    last a record tagged 100, when nothing of its side was left; the
+    flag was set then *(confirmed)*. That record is HMS Hurtle's, the
+    only ship on the player's side *(inferred)*. So the pulse loses it
+    whenever it catches the player.
+  - The Mirak's was won with all three allies supplied, by 43,480,
+    and its pulse at about 48,570: two escaped (tags 202 and 201, at
+    about 41,611 and 47,500), and the pulse caught Talon and the third
+    *(confirmed)*. Why Talon's loss didn't set the flag there wasn't
+    traced *(seen, not traced)*. Here #3 was supplied at about 28,800
+    and #2 at 34,000, and the pulse came at 16:28, frame about 40,800,
+    before #2 was out.
+- Tried a third time from the save after Dance, from a new chain of
+  snapshots: three boxes taken first, then the allies *(confirmed)*:
+  - Boxes 1030, 1033 and 1032 were aboard by 27,500, each flown to,
+    held with A pressed, and targeted after the stop, since the
+    pilot's T cycles the target. A box beamed in after a delivery
+    wasn't taken, three times, so all go aboard first. Each ENERGIZE
+    gives one box: pressed twice, it gave Ally Ship #3 two.
+  - Each ally flown to and held a little out with A twenty times, #3
+    was supplied at 30,600, #2 at 34,310 and #1 at 38,040. ENERGIZE
+    needn't wait for the stop: once it worked from range 4 as the
+    Hurtle passed #2 at speed 17.
+  - #3 warped out near 37,970 and #2 near 39,350 (the escape handler
+    watched). The pulse came between 39,400 and 39,600 and took #1 and
+    the Hurtle: "Your forces were destroyed" at 16:28, -75.
+  - So the Hurtle has to be off the map before the pulse, and after
+    two escapes for a win *(inferred)*. From where #2 was supplied, at
+    its best the Hurtle reached the north edge at about 38,600, before
+    #2 was out. Escorting #2 (`-escort '#1026'`), it was still 29 behind
+    at the pulse. Holding the pilot left the helm circling its target,
+    and `-via 300 2500` and the helm's follow of #2 circled too. Not won.
 - **After Dance:** DONE, the first move offered Deep Space Encounter
   and Convoy Escort, then blank buttons: MISSIONS was clicked 900 frames
   after the move, and the match had ended (the race above). Eight more
@@ -2000,6 +2032,22 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
     - So the Hydran's can be won only if Zenith beams nothing before the
       Admiral: the allies board the flagship while Zenith only brings
       its shields down *(inferred)*.
+- Won that way, a third time from the same save *(confirmed)*:
+  - Zenith's pilot, set to board (`-board "Mirak Admiral's Flagship"
+    -unshield 8`), was held from 24,150 with A pressed thirty times,
+    before its marines could go across (at 24,327 the time before).
+    Zenith beamed nothing, and the allies took the flagship between
+    34,000 and 35,500.
+  - The helm's follow of the planetoid from 35,700 (`-follow 35700
+    '#1029'`) left Zenith at speed 1, so S was pressed thirty times from
+    35,720. With A forty times from 40,380 it stopped at (1,300, 55),
+    20.5 from the planetoid's middle, by 42,000; without them it struck
+    the planetoid near 41,600.
+  - The planetoid targeted at 42,950, N at 43,000, the figure under
+    BEAM OUT (52, 430) and ENERGIZE (62, 380) twice: "The Mirak Admiral
+    has been transported to the planet", then the ground team's lines.
+    "Astounding Victory!" at 14:25, 300 prestige, "The Mirak are
+    defeated!", no losses.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
