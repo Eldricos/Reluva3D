@@ -197,6 +197,8 @@ The software drawer's cube, the one the game draws with:
 | 0x448950 to 0x449110 | `Add`, `Sub`, `Mul`, `Div`, `And`, `Or` (whole numbers, by 0x45fa10), `Not` |
 | 0x412c40 | `SH_Goto_Warp`: the name to 0x48bf38 and event 3 (0x40ce00), unless the SH list has it (0x40c430, nothing if it's the warp the player is in); the lines go on |
 | 0x438af0 | Goes to a warp: found by name (+0xa11c, 32 bytes each), its picture and hot spots loaded, the warp before kept (ten, +0xa1d8), a still's view put straight, the clip let go (0x438a30), test -1's `[in]` or its unmarked lines run |
+| 0x438d1f, 0x438d3e | A still: the view's yaw (+0x48) 0 and pitch (+0x4c) π/2, the pointer's angles (+0x94ac, +0x94b0) moved by as much; the zoom (+0x50) left |
+| 0x43e94a | Mode 1's pointer angles by the renderer's +0x38: 0x44b320 in each renderer's table (0x476494, 0x47656c, 0x476720) |
 | 0x43be43, 0x43beb1, 0x43bf1f | The script's reader marking a test's `[CLIC]`, `[IN]`, `[OUT]` (a test: id, unmarked lines, then the three, 0x24 bytes) |
 | 0x4497a0 | Each frame: the hot spots the pointer is over (0x44a690), the `[OUT]`s of those left, the `[IN]`s of those come over, and a click's tests |
 

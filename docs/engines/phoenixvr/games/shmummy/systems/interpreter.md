@@ -211,10 +211,5 @@ main menu and the five levels in turn ([menus.md](menus.md#how-the-game-runs)),
   a list of the game's own (+0x1d0 of 0x48e9ac) and, there, goes by its
   number (0x40c430) rather than by the event. Both are taken to come to
   the same *(inferred)*.
-- How a still's hot spots are measured: Reluva tests them with the
-  pointer's angles, as a panorama's, under the 85° view. The inventory's
-  close spot falls on the round button its picture has so, and a click
-  there closes it, but the code that tests them for a still hasn't been
-  read.
 - The game steps as fast as it draws; Reluva's 30 steps a second is
   what the turning looks right at *(guessed)*.

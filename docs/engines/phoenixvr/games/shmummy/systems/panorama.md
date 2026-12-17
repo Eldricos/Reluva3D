@@ -123,7 +123,11 @@ puts the pointer in the middle, looking where the view does.
   `Cursor_Mode(_CURSOR_BOUND)`. The constants (0x480bc8) are
   `_CURSOR_STATIC` 1, `_CURSOR_BOUND` 2 and `_CURSOR_FOLLOW` 3.
 - **1, static** (0x43e881): the pointer moves 0.005 a count (0x47644c),
-  kept to −1..1, its angles found as above; the view stays.
+  kept to −1..1, its angles found as above (the renderer's +0x38,
+  0x44b320 in all three renderers' tables); the view stays. A still's
+  hot spots are so tested as a panorama's: going to a still puts the
+  view at yaw 0 and pitch π/2 and moves the pointer's angles with it
+  (0x438d1f to 0x438d45), the zoom kept.
 - **2, bound** (0x43e56f): the same, then the edges. Past −0.98 or 0.98
   (0x476444, 0x476438) the turning speed that way (+0x54 for the yaw,
   +0x58 for the pitch, in sixteenths of a degree, 0x476468) grows by 4
