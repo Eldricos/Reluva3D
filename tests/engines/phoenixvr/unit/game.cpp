@@ -309,7 +309,7 @@ const char *const kMenus = "[var]:A = 0\r\n"
                            "[test]:-1\r\n"
                            "[warp]:Options_Menu.vr\r\n"
                            "[test]:-1\r\n"
-                           "[warp]:letter_inventory.vr\r\n"
+                           "[warp]:letter_inventory.vr, letter_inventory.tst\r\n"
                            "[test]:-1\r\n"
                            "[test]:0\r\n"
                            "\tDisplay(0)\r\n";
@@ -332,6 +332,9 @@ void testMenus(const std::filesystem::path &tmp) {
     write(game / "level1" / "script.lst", kMenus, std::strlen(kMenus));
     const char msgs[] = "one\r\n\r\nthree";
     write(game / "level1" / "data" / "EN" / "msgs.txt", msgs, std::strlen(msgs));
+    // The letters' way back, at the bottom left as the game's: under the frame's bag.
+    const float back[] = {5.58f, 5.79f, 1.29f, 1.05f};
+    write(game / "level1" / "letter_inventory.tst", back, sizeof(back));
     Game g;
     CHECK(!g.start(game, "level1"));
     CHECK(g.notebook().entries().size() == 1 && g.notebook().entries()[0].message == 0);
@@ -378,9 +381,19 @@ void testMenus(const std::filesystem::path &tmp) {
     // A panel's warp opens the panel.
     g.step(false);
     CHECK(g.panels().current() == Panels::kLetters && g.warp()->picture == "letter_inventory.vr");
-    g.interpreter().event(*g.warp(), 0, 2);
+    // Closed by a press over the frame's bag, let go there once the room is back: the press was before the
+    // room's warp was loaded, so the bag doesn't take it. A press after it does.
+    pointTo(g, 388, 326, 65, 425);
+    g.setButtons(true, false);
+    g.step(true);
+    CHECK(g.warp()->picture == "room.vr");
+    g.step(false);
+    g.setButtons(false, false);
     g.step(false);
     CHECK(g.panels().current() == Panels::kFrame && g.warp()->picture == "room.vr");
+    click(g);
+    CHECK(g.panels().current() == Panels::kInventory);
+    CHECK(g.display(Panels::kInventory, false) && g.panels().current() == Panels::kFrame);
     g.interpreter().event(*g.warp(), 6, 2);
     bool cut = false;
     for (const std::string &r : g.takeReports())

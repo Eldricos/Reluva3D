@@ -1436,7 +1436,9 @@ void Game::carryHeld() {
 bool Game::clickPanel(bool clicked) {
     // The panels' mouse is the buttons held each frame, either of them; let go is held at the frame before
     // and not now (0x437dc0, 0x40b240).
-    const bool held = _left || _right;
+    if (_pressLost && !_left && !_right)
+        _pressLost = false;
+    const bool held = (_left || _right) && !_pressLost;
     const bool letGo = _heldBefore && !held;
     _heldBefore = held;
     const auto place = pointerPlace(_look, kWidth, kHeight);
@@ -1545,6 +1547,11 @@ bool Game::goTo(const std::string &picture) {
             _history.pop_back();
     }
     _warp = to;
+    // The game loads the picture within a frame, the window's messages waiting: a click let go meanwhile
+    // reaches the panels before their next frame, so the frame's buttons don't take a press from before.
+    // Taken as every click's: in the recordings, players close the letters over the frame's inventory button
+    // and it doesn't open.
+    _pressLost = _left || _right;
     _picture = {};
     _vr = {};
     _animations.clear();

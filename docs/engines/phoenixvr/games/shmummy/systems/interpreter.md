@@ -143,7 +143,8 @@ Each frame (0x4497a0), with the pointer's angles:
    (0x43f917, 0x43e230). So the press is the click, seen by the next
    frame, and letting go makes none; a press let go before the frame
    comes is lost. A press over a panel's button doesn't reach it
-   (0x437dc0, 0x40b3d0). For each hot spot the
+   (0x437dc0, 0x40b3d0); one that goes to another warp isn't the
+   buttons' there ([menus.md](menus.md#the-buttons)). For each hot spot the
    pointer is over, the test's `[clic]` if it's marked; if not, its lines
    before any mark, but only if it has neither `[in]` nor `[out]` (so
    `[test]:1` with only `sh_goto_warp (warpae.vr)` goes there, and a test

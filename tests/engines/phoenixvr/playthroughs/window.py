@@ -29,6 +29,8 @@ import time
 
 # The main menu's New Game, on the 640 x 480 screen.
 NEW_GAME = (262, 118)
+# The frame's buttons, the bag and the notebook: their middles and half sizes, as the game has them.
+FRAME_BUTTONS = ((65, 425, 31, 34), (155, 429, 22, 24))
 
 _x11 = ctypes.CDLL("libX11.so.6")
 _xtest = ctypes.CDLL("libXtst.so.6")
@@ -278,14 +280,20 @@ def turn(win, st, tyaw, tpitch, warp):
     return win.wait_warp(warp)
 
 
+def on_frame_button(st, x, y):
+    """Whether (x, y) is on one of the frame's buttons, with it shown: a press there is the button's."""
+    return st["panel"] == 2 and any(abs(x - bx) <= hw + 4 and abs(y - by) <= hh + 4 for bx, by, hw, hh in FRAME_BUTTONS)
+
+
 def aim_world(win, st, tyaw, tpitch, spot, warp):
     # The trace's direction, not its screen point: the window's view is turned its own way.
     for _ in range(60):
-        if spot >= 0 and st["spot"] == spot and 15 < st["px"] < 625 and 15 < st["py"] < 465:
+        if (spot >= 0 and st["spot"] == spot and 15 < st["px"] < 625 and 15 < st["py"] < 465 and
+                not on_frame_button(st, st["px"], st["py"])):
             return st
         at = screen_point(st["vyaw"], st["vpitch"], tyaw, tpitch)
-        # Kept from the edges, where the pointer would turn the view.
-        if at and 25 < at[0] < 615 and 25 < at[1] < 455:
+        # Kept from the edges, where the pointer would turn the view, and from the frame's buttons.
+        if at and 25 < at[0] < 615 and 25 < at[1] < 455 and not on_frame_button(st, *at):
             if spot < 0 and abs(at[0] - st["px"]) <= 1.5 and abs(at[1] - st["py"]) <= 1.5:
                 return st
             move(*win.units(at[0] - st["px"], at[1] - st["py"]))

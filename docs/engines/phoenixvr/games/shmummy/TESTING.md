@@ -130,8 +130,8 @@ and each drag its two points. A program sending the mouse and keys can
 then play the same clicks in the window, asking with Shift+F12 where
 the player is: in a panorama it turns the view by pushing at the edges
 until the click's direction is on the screen (the screen point found as
-the game finds it), and moves the pointer there until the same hot spot
-is under it; elsewhere it moves to the screen point. It waits for the
+the game finds it), off the frame's two buttons, and moves the pointer
+there until the same hot spot is under it; elsewhere it moves to the screen point. It waits for the
 click's warp before each, and skips the movies with the space bar.
 [`tests/engines/phoenixvr/playthroughs/window.py`](../../../../../tests/engines/phoenixvr/playthroughs/window.py)
 does that, through XTest (Xvfb will do), with the game started at its
@@ -210,6 +210,8 @@ do: the notebook and the gauge's end, which the recordings don't show.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English, Windows CD | Linux | The whole game in the window under Xvfb, by `window.py` from a new game: all 1230 moves of the five levels, the end's movies and the credits, the window closed by `Exit_Game`; the same lines reported as by `play` |
+| December 2026 | English, Windows CD | Linux | The letters closed over the frame's bag (`phoenixvr.unit.game`): let go there once the room is back, the inventory not opened, as in the recordings, where 25 of 26 closings leave it shut; a press after it opening it |
 | December 2026 | English, Windows CD | Linux | A movie's sound track (`common.unit.fourxm`, `phoenixvr.unit.game`): a movie of two, the second heard by its place, its chunks by its number, none past the last; `SH_Play_Movie`'s track passed to the player |
 | December 2026 | English, Windows CD | Linux | The gauge with no panel at all (`phoenixvr.unit.game`): going on under the frame, waiting once the frame is taken away |
 | December 2026 | English, Windows CD | Linux | The items' messages (`phoenixvr.unit.messages`): one put up while a message's time goes on goes with it; with none going, it stays |
