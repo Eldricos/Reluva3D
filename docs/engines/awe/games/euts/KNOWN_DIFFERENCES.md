@@ -39,8 +39,8 @@ None yet.
 
 - **Saved names** are written in lower case and in the order of their
   names, where the game keeps them as written, in the order they were
-  set ([systems/saves.md](systems/saves.md)). Reluva reads either; whether
-  the game reads Reluva's wasn't tried.
+  set ([systems/saves.md](systems/saves.md)). Both read either: the game
+  loaded a save of Reluva's and played on from it.
 
 ## Additions outside the game
 

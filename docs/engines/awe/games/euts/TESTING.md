@@ -162,6 +162,10 @@ checked by `awe save-check` and loaded by `awe page-shot
 start:save:slot0`, on Linux: read and written back byte for byte, the
 scene as its picture ([systems/saves.md](systems/saves.md)).
 
+17 December 2026: a save made by Reluva in act 3 (the route's first 701
+actions) loaded by the original on Windows, and played from place to
+place: no problems seen.
+
 16 December 2026: `awe.engine` with this game's part added, on Linux:
 the same record on each of three runs.
 

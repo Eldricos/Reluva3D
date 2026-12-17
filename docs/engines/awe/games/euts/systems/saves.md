@@ -125,6 +125,11 @@ lists' names in lower case and in their names' order
   then wrote the same records, the same size; only the names' case and
   order differ. Before, Reluva's visits held `01a`, so `beenthere` failed
   in a loaded game.
+- **A save made by Reluva, loaded by the game:** the route's first 701
+  actions played (`awe game-run -play <route> -savegame`, to act 3 in the
+  hotel's upstairs hallway), then saved again from Reluva's save screen
+  for its picture. The game showed it on its load screen, loaded it, and
+  went from place to place with no trouble seen.
 
 - **Ctrl:** `awe page-shot` in act 3: `ctrl+s` and `ctrl+p` leave the
   game as it was, `s` opens the save screen and `esc` the in-game menu;
