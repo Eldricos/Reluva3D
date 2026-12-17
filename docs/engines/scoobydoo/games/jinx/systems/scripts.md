@@ -233,10 +233,13 @@ Every animation of the gang has the same parts 1 to 8:
 Now and then one of the gang fidgets while the rest stand: in the thirty
 seconds captured at the dig site, Fred played parts 3 and 4 (matched by
 their pictures), and Scooby and Daphne one each, about five seconds
-apart, one at a time; Velma and Shaggy didn't *(confirmed)*. Which of them,
-which part and when are the game's own choices, and not known: Reluva
-picks one of the gang standing, at random, every five seconds, to play
-part 3, 4 or 5 *(guessed)*. Every `Avatar` of the gang has the same
+apart, one at a time; Velma and Shaggy didn't *(confirmed)*. A
+recording of the original at the same place showed the same beat: one
+at a time, 5 seconds apart, all five of the gang in turn, and none while
+a line played ([running the game](running.md#compared-with-a-recording))
+*(confirmed)*. Which of them and which part are the game's own choices,
+and not known: Reluva picks one of the gang standing, at random, every
+five seconds, to play part 3, 4 or 5 *(guessed)*. Every `Avatar` of the gang has the same
 records 2 to 5 (`2 2`, `3 8`, `4 80`, `5 1`): 3 and 4 are for their
 lips ([Lips](#lips)), and 2 and 5 may name the parts standing and
 the mouths, as their numbers are those marks *(guessed)*.
@@ -261,7 +264,8 @@ a step waits:
   Its sound is the film's own ([the films' sound](../formats/mmf.md#the-sound)).
 - **A whole-screen animation** (5) is drawn over everything, its layers
   at their own points, and goes when it ends.
-- **The gang don't fidget** while a sequence runs *(guessed)*.
+- **The gang don't fidget** while a sequence runs, as a recording of the
+  original showed through its lines and sequences *(confirmed)*.
 
 So the dig site's first arrival from the boat has Fred turn (part 27),
 then Daphne, Velma, Shaggy and Fred speak in turn, and the town's fright
@@ -383,10 +387,14 @@ each a place on the board, a number, a point and its animation:
 | `rgScarab` | 3 | 250, 118 | `RGprizeScarab` |
 
 The scarab's point is the board's top left, where the light stopped
-when it was won *(confirmed)*. The two in place 2 are probably one
-prize or the other by the game *(guessed)*. Its lights run by one of
-three animations, `RGlightsSpooky`, `RGlightsSpookier` and
-`RGlightsSpooktacular`, one for each level *(inferred)*.
+when it was won *(confirmed)*. The two in place 2 take turns: a
+recording at *Spookier* showed the sand statue there on two visits and
+the sandburger on a later one, in one game *(confirmed)*. Its lights run
+by one of three animations, `RGlightsSpooky`, `RGlightsSpookier` and
+`RGlightsSpooktacular`, one for each level *(inferred)*. Each has a
+part going round clockwise from the top left (mark 179) and one going
+back the other way (mark 180), 125, 83 and 71 ms a bulb: the light was
+seen going each way at *Spookier* *(confirmed)*.
 
 `thePizzeriaFountainScene` names its levels (`pfLevels`), each a set of
 six bottles, a tune and the whole tune's sound:
@@ -498,7 +506,7 @@ asked, not when a click or a timeout would start it.
 ## Open questions
 
 - The animations' third record, and their kinds 8 and 10.
-- How the game picks who fidgets, with which part, and when; and what
+- How the game picks who fidgets, and with which part; and what
   moves a frame that waits on.
 - A picture object's second picture, and a clickable's third number.
 - The rest of most classes' fields.

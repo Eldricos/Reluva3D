@@ -415,9 +415,11 @@ From the runs, their sound and the script's names *(confirmed)*:
   (32), the Great Temple of Tenochtitlan (30), the Pyramid of Kukulkan
   (24), "Abut Simbel" (21, so spelled), the Great Sphinx (20),
   Stonehenge (18), an obelisk (12), the Moai of Easter Island (10) and
-  the Great Wall of China (8). Whether the difficulty changes them, as
-  the script's `MiniComputerGameLevel` suggests, hasn't been seen
-  *(guessed)*.
+  the Great Wall of China (8). The script has ten for each level
+  (`landmarkPictureSpooky01` to `10`, and the same for *Spookier* and
+  *Spooktacular*), and a game shows eight of its level's ten: two games
+  at *Spookier*, ours and a recording's, showed eight each, the ten
+  between them ([below](#compared-with-a-recording)) *(confirmed)*.
 - **Solved,** Starry says "That's it! You did it!" and gives a clue
   found in the bazaar, a patch: "This patch makes a lovely accessory.
   Who could have dropped it?" The *Suspects and Clues* board comes up,
@@ -658,13 +660,17 @@ these, each played *(confirmed)* unless marked:
   baskets and barrels; the jar still worked. Ishmael gave the fourth
   clue, the hat feather.
 - **The map** marked the same flagstone as at *Spooky*, left of the
-  obelisk at the back (variable 15 was 0 in both).
+  obelisk at the back (variable 15 was 0 in both); a recording's game at
+  this level had another.
 - **The Sphinx's door** has four groups of symbols. The stone's order
   was the wall's third, fourth, first and second, pressed at 413, 533,
   180 and 320 across and about 150 down.
-- **The prize machine's light** runs clockwise at this level: up the
+- **The prize machine's light** ran clockwise in this game: up the
   left side, along the top, down the right side and back along the
-  bottom, about 0.09 seconds a bulb and 2.3 seconds round. *Stop*
+  bottom, about 0.09 seconds a bulb and 2.3 seconds round. In a
+  recording at this level it ran anticlockwise, at the same speed: each
+  level's lights animation has a part each way
+  ([the scripts](scripts.md#the-prize-machine-and-the-bottle-game)). *Stop*
   pressed as the top bulb of the left side lit gave the scarab's half on
   the first play, and the coins were gone after it. By the code, the
   Scooby Snacks prize adds six Snacks, at most 99 (0x457d1e)
@@ -728,8 +734,9 @@ marked:
 - **The bottle game** played the script's third tune, nine notes:
   bottles 5, 4, 3, 2, 1, 2, 3, 1 and 4 from the left, clicked back from
   the script, gave the Egyptian figure.
-- **The prize machine's light** runs anticlockwise again, as at
-  *Spooky*, but about 0.045 seconds a bulb and 2 seconds round. Before
+- **The prize machine's light** ran anticlockwise, as at *Spooky*,
+  but about 0.045 seconds a bulb and 2 seconds round, quicker than the
+  script's 71 ms a bulb for this level. Before
   the coins go in, its bulbs flash in alternate sets. *Stop* pressed
   0.04 seconds after the top row's leftmost bulb lit, as the light came
   to the top left corner, gave the scarab's half on the first play.
@@ -756,6 +763,61 @@ marked:
 - **How it was checked:** each step in a run. The time stamp table was
   checked against the headers of all eight resource files.
 
+### Compared with a recording
+
+A walkthrough of the original on Windows, published on YouTube in 19
+parts (about 78 minutes, played at *Spookier*), was compared with the
+runs above: its frames against Reluva's, and its lines by the same
+speech-to-text program. What it shows is *(confirmed)* unless marked.
+
+- **The same:** the camp's picture, the gang's places and the toolbar
+  matched Reluva's frame for frame; the lines heard matched those
+  above. *Spookier*'s counts were as in [our game](#at-spookier): three
+  Snacks for the pyramid ("Would you do it for three Scooby Snacks?"),
+  sixteen rugs, four barrels (`bpBucketsSpookier01`, 5½, 8, 7½ and 4
+  pounds, shown reversed), four groups of symbols at the Sphinx's door,
+  and the bottles' tune 0, 1, 2, 4, 1, 2, 0.
+- **Another game's mystery:** the Turnbuckles were the culprits. Three
+  of the five clues pointed to them (the torn tour-group name tag, the
+  Topeka phone book, `topekaPhoneClue`, and the luggage tag), one to
+  Starry (the star chart) and one to Helmut (the Egyptian figure), as
+  three had in our game at this level. Both Turnbuckles were unmasked
+  in bandages, and a sheriff came for them. The map marked the
+  flagstone at the back, right of the obelisk. Scooby, sent to dig at
+  other flagstones, turned up a bone and a tin can ("Try again. You'll
+  get it."). The door's stones were the wall's fourth, second, third
+  and first.
+- **The mini computer** showed the Pyramid of King Zoser (197 feet),
+  Aya Sofya, the Leaning Tower of Pisa, the Meenakshi Temple, the
+  Colosseum, a castle at 151, the Pyramid of the Magician (128) and
+  Borobudur: with our game's eight, the level's ten. A wrong *Test
+  Data* gives "Sorry. That's not it. Try again." and empties the boxes.
+- **The fruit stall** begins with Shaggy and Scooby knocked into the
+  fruit, and the crows on the tents' ropes at the right fly over the
+  stall, dropping fruit as they go; Scooby catches it in the basket.
+- **The prize machine** shows four prizes: the scarab's half (top
+  left), the cheeseburger, the Scooby Snacks, and in the fourth window
+  the sand statue on the first two visits and the sandburger on the
+  third, in the same game. Before the coins its bulbs flash in alternate
+  sets, and the light then ran anticlockwise, the other way from our
+  game's. *Stop* at the top left corner gave the scarab's half.
+- **The order is the player's, within limits.** Joseph was at the
+  souvenir stall before the gang went into the pyramid, and lent the
+  flashlight then. The first visit inside had neither the torch going
+  out nor Helmut: they came on a later visit, after the mini computer.
+  What they wait for isn't known *(inferred)*. The journal was given to
+  Velma in the King's Chamber and read aloud there.
+- **A wrong item** used, or a puzzle failed, gets "That's not it.
+  Let's try again."
+- **The Sphinx's front** has a fright of its own: the mummy comes in
+  from the right and the gang runs back to the camp
+  (`theSphinxFrontSequenceGhostScared`).
+- **Fidgets:** one of the gang at a time, all five in turn, 5 seconds
+  apart while nobody speaks; none starts during a line or a sequence,
+  and they begin again a few seconds after. Who fidgets, and with which
+  part, couldn't be told at the video's size for every one.
+- **Not seen:** the credits after the finale, which the video cuts.
+
 ## Open questions
 
 - What the cheeseburger, the sandburger and the sand statue do, and
@@ -769,6 +831,12 @@ marked:
   has ended in *R6025*, and once at the stall in a program that stopped
   on its *Quit?* screen: a call through an object already gone,
   perhaps, at a moment the timing of a run decides.
-- What the fruit stall's crows do at *Spooktacular*.
+- Whether the fruit stall's crows at *Spooktacular* do as at
+  *Spookier*, flying over and dropping fruit
+  ([above](#compared-with-a-recording)).
+- Why the prize machine's light ran faster at *Spooktacular* than its
+  animation's 71 ms a bulb.
+- What brings Joseph to the souvenir stall, and what the pyramid's torch
+  and Helmut wait for.
 - What a few of the save file's flags hold
   ([formats/sav.md](../formats/sav.md#open-questions)).

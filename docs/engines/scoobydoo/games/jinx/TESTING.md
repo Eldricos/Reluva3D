@@ -185,8 +185,8 @@ these ([systems/running.md](systems/running.md#at-spookier)):
     of the script's set; every fish placed, Ishmael climbs out.
 31. The Sphinx's door: four groups of symbols, pressed in the stone's
     order.
-32. The prize machine: the light runs clockwise; *Stop* as it reaches
-    the top left corner gives the scarab's half.
+32. The prize machine: the light runs one way or the other; *Stop* as
+    it reaches the top left corner gives the scarab's half.
 33. The bottles: 0, 1, 2, 4, 1, 2, 0 from the left gives the fifth
     clue.
 34. Three Snacks at the Sphinx's rear, then steps 22 and 23 with the
@@ -217,3 +217,4 @@ At *Spooktacular*, the same way
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 24 to 26, and `save-dump` on 140 saves made in runs |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 27 to 34: a game at *Spookier* to the end, by screenshots |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 35 to 40: a game at *Spooktacular* to the end, by screenshots |
+| December 2026 | English | A published recording of the original at *Spookier* | The camp against Reluva's frame; the lines, by speech-to-text; steps 27 to 34's counts ([systems/running.md](systems/running.md#compared-with-a-recording)) |

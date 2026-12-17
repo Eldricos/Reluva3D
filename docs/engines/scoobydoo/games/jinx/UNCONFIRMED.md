@@ -27,8 +27,9 @@ None yet.
   ([systems/scripts.md](systems/scripts.md#animations)).
 - **How many of a mystery's five clues point to its culprit depends
   on the level.** Three games at *Spooky* gave four for the culprit and
-  one for another suspect; one each at *Spookier* and *Spooktacular*
-  gave three and two, and the
+  one for another suspect; one each at *Spookier* and *Spooktacular*,
+  and a recording's at *Spookier*, gave three for the culprit and two
+  for others, and the
   culprit is chosen at random by the code, but the clues' choosing isn't
   traced. Settled by the code after 0x401557 that picks them
   ([formats/sav.md](formats/sav.md#the-variables)).
@@ -61,24 +62,27 @@ None yet.
   capture of a speaker's parts through a line
   ([systems/scripts.md](systems/scripts.md#lips)).
 
-- **The gang don't fidget while a sequence runs.** Settled by a capture
-  of a long sequence
-  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
-- **One of the gang standing fidgets every five seconds, picked at
-  random, with part 3, 4 or 5.** The game was seen to fidget one of
-  them at a time, about five seconds apart, but who, which part and
-  when are its own. Settled by the code that starts a fidget, or by
-  longer captures of the gang standing
-  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
 - **The culprit is picked with the clues,** and kept in variable 8: each
   suspect has more clues than a game gives. Settled with the mystery's
   choice above
   ([systems/scripts.md](systems/scripts.md#clues-and-the-finale)).
+- **One of the gang standing fidgets, picked at random, with part 3, 4
+  or 5.** A recording of the original showed one at a time, every five
+  seconds, all five in turn, and none during a line; who and which part
+  are the game's own. Settled by the code that starts a fidget
+  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **The gang fidget one at a time, five seconds apart, and not while a
+  sequence runs** (December 2026). A recording of the original at
+  *Spookier* showed both
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
+- **The prize machine's place 2 holds the sand statue or the
+  sandburger** (December 2026): a recording showed each, in one game
+  ([systems/scripts.md](systems/scripts.md#the-prize-machine-and-the-bottle-game)).
 - **Every sound is 22,050 samples a second** (December 2026). The
   sounds' flags give each sound's rate by a code, read at `0x41dc80`
   and turned into 11,025, 22,050 or 44,100 at `0x41dd00`, and every
