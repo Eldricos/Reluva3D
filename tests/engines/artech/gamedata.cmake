@@ -99,29 +99,40 @@ elseif(STEP STREQUAL "start")
     record_game(start -seconds 40)
 elseif(STEP STREQUAL "match")
     # Normal Game, one player, the 5-round game (twice left of Standard),
-    # "tom", Hawaii. Round 1 (Regular.bin's 43): a spin, $500, N typed;
-    # BUY A VOWEL, A; a spin, Lose a Turn; solved on Tom's next turn.
-    # Rounds 2 to 4 (2186, 1472, 951) solved on Tom's first turn. The
-    # puzzles and the landings follow from every call to rand() before
-    # them (play.md): round 4's answer given before the turn's second pick
-    # puts round 5 on a Next line please puzzle (576). There Tom spins
-    # $600 (Y), $500 (C), then, held past the clock, Bankrupt; on his next
-    # turn $600 (T), then, held to the next pick, the Prize (F), and
-    # solves by the missing letters: the Bonus Question, A clicked. Then
-    # the Bonus Round (Bonus.bin's 95, WINNERS): G, B, M and A picked, W
-    # and I typed. Back at the main menu, its records kept, by 1310 s.
-    record_game(match -seconds 1325 -every 10
+    # "tom", Hawaii. The puzzles and the landings follow from every call
+    # to rand() before them (play.md); a spin clicked after a pick or the
+    # clock waits for the next pick, which moves it one call or two.
+    # Round 1 (Regular.bin's 43): $500, N; BUY A VOWEL, A; $500, S; then
+    # Free Spin, L. His clock runs out, YES takes the free spin, and he
+    # solves by the missing letters. Round 2 (207): $300 F, $800 R, $300
+    # Y; an O bought; solved once the clock and a pick have gone, so
+    # round 3 is a Fill in the number puzzle (530). There Tom spins after
+    # the turn's first pick, onto the Jackpot, N, and solves: the Bonus
+    # Question, B clicked. Round 4 (2289): after the first pick, the top
+    # value, $5,000, T; an O bought; the Prize, P; solved. Round 5 (198):
+    # a computer player on Bankrupt; on Tom's second turn $400, M, and
+    # solved, which keeps the Bonus Round's prize off the 11th, whose
+    # movie the program has no name for. Then the Bonus Round (Bonus.bin's
+    # 212, JUNKYARD): G, B, M and A picked, the rest typed. Back at the
+    # main menu, its records kept, by 1305 s.
+    # 1,315 seconds of the game's clock take longer than run_tool's half
+    # hour on a slow machine.
+    set(TOOL_TIMEOUT 3600)
+    record_game(match -seconds 1315 -every 10
                 -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 38 250 275 -click 41 400 430
                 -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
-                -click 135 395 342 -key 150 n -click 157 250 380 -key 161.5 a -click 170 400 337
-                -click 354 557 382 -type 355.5 "banana split pea soup" -key 364 enter
-                -click 549 557 382 -type 550.5 "fiji islands" -key 556 enter
-                -click 663 557 382 -type 664.5 "washing cash machine" -key 673 enter
-                -click 752 557 382 -type 753.5 "for external use only" -key 761 enter
-                -click 902.5 400 337 -key 917 y -click 923.5 400 337 -key 938 c -click 951.5 400 337
-                -click 1063.8 400 337 -key 1078.3 t -click 1091.8 400 337 -key 1106.3 f
-                -click 1115.8 557 382 -type 1117.3 hddddddhdhdd -key 1123.5 enter -click 1142.5 400 378
-                -key 1245 g -key 1246.5 b -key 1248 m -key 1249.5 a -type 1254 wi -key 1256.5 enter)
+                -click 135 395 342 -key 150 n -click 157 250 380 -key 161.5 a -click 175.5 400 337
+                -key 192 s -click 205.5 400 337 -key 220 l -click 254 245 325
+                -click 256 557 382 -type 257.5 bpitpeoup -key 262 enter
+                -click 412.2 400 337 -key 426.7 f -click 433.2 400 337 -key 447.7 r -click 454.2 400 337
+                -key 468.7 y -click 475.7 250 380 -key 480.2 o
+                -click 494.6 557 382 -type 495.8 tthaitae -key 499.2 enter
+                -click 621 400 337 -key 635.5 n -click 648.5 557 382 -type 650 fatasia -key 654 enter
+                -click 674 400 453
+                -click 757.4 400 337 -key 774.4 t -click 780.7 250 380 -key 785.2 o -click 791.8 400 337
+                -key 806.5 p -click 816 557 382 -type 817.5 rykeeanenmind -key 822.4 enter
+                -click 1103.5 400 337 -key 1118 m -click 1124.5 557 382 -type 1125.75 thfifthtfrpri -key 1130.9 enter
+                -key 1231 g -key 1232.5 b -key 1234 m -key 1235.5 a -type 1240 jukyd -key 1243.5 enter)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

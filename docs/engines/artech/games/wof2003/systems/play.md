@@ -46,11 +46,19 @@ $1,000. BUY A VOWEL shows the five vowels about 3 seconds after the
 click; one typed costs $250, and a vowel typed before they show isn't
 taken. Called letters are taken off the strip. LOSE A TURN passes the
 turn on, Vanna shown over the wheel. BANKRUPT takes the round's money
-and passes the turn: Tom, on it with $1,100 in round 5, was left with
-$0, the money of rounds already won kept. PRIZE pays nothing for the
-letter (Tom's F on it left his $1,800 as it was), but the PRIZE tag
+and passes the turn: Tom, on it with $1,100 in round 5 of an earlier
+match, was left with $0, the money of rounds already won kept; in
+Reluva's match a computer player lands on it. PRIZE pays nothing for
+the letter (Tom's P on it left his $9,750 as it was), but the PRIZE tag
 flies to the player's score and stays there; it's taken off the wheel
-($350 again) for the rest of the round.
+($350 again) for the rest of the round. FREE SPIN, in rounds 1 and 2,
+pays nothing for the letter either (Tom's L left his $1,750), and its
+FREE tag flies to the score. When that player's turn is lost (Tom's
+clock ran out), a Spin FREE disc asks first, YES at about (245, 325),
+NO at (547, 310): YES gave Tom the turn back, and the tag was gone.
+JACKPOT, in the Jackpot round, pays nothing for the letter (Tom's N),
+and the puzzle solved on the same turn pays the jackpot shown over the
+board, $5,550, money flying to the score, with the round's money.
 
 The first round starts with the person; after that the turn order moves
 on. A round's money is kept only by the one who solves it, and no less
@@ -58,9 +66,9 @@ than $500 for it: rounds solved by the person with $0 in them paid $500;
 one with $750 in it ($1,000 from the Ns, less $250 for an A) paid $750.
 Before some rounds a prize is shown: a trip ($4,600), a sailing trip
 ($8,655), skiing ($4,150). It's won by landing on PRIZE and then solving
-the puzzle: Tom did both in round 5 and was paid skiing's $4,150 with
-the round's money; rounds solved without the PRIZE tag didn't pay their
-prize. The third round was a Jackpot round, a movie of the jackpot
+the puzzle: Tom did both in round 4 and was paid the boat's $5,600
+with the round's money (and in an earlier match, skiing's $4,150);
+rounds solved without the PRIZE tag didn't pay their prize. The third round was a Jackpot round, a movie of the jackpot
 before it.
 
 ### Solving
@@ -85,12 +93,11 @@ answers, the puzzle's own three from `Regular.bin`
 (400, 378), (400, 453) and (400, 528). The pointer over one lights it;
 a click on it gives that answer and the panel goes. The recordings'
 player clicked theirs, C (COCKTAIL, after "? PARTY ? LOUNGE ?
-WIENERS"). In Reluva's match, Tom solved HEY DIDDLE DIDDLE THE CAT AND
-THE FIDDLE, Next line please, and clicked A, THE COW JUMPED OVER THE
-MOON, the right one: Vanna spoke to it, and Tom's total went from
-$2,250 to $11,200 with the round's $1,800 and skiing's $4,150, so the
-answer paid $3,000 *(inferred)*, as it did in an earlier match where
-the round paid $500. A wrong answer isn't run yet.
+WIENERS"). In Reluva's match, Tom solved FANTASIA ####, Fill in the
+number (the #s shown from the start, passed over when typing), and
+clicked B, 2000, the right one: Tom's total went from $2,900 to $11,950
+with the round's $500 and the jackpot's $5,550, so the answer paid
+$3,000 *(inferred)*, as it did in two earlier matches. A wrong answer isn't run yet.
 
 ### After the last round
 
@@ -100,13 +107,25 @@ then a puzzle with R, S, T, L, N and E shown. Three consonants and a
 vowel are typed (G, B, M, A here; keys 0.35 seconds apart lost the M,
 typed while the B was still going in *(inferred)*, and 1.5 seconds apart
 lost none), shown where they are, then the rest is typed as in a round,
-Enter to give it (WINNERS here, People, with none of G, B, M and A: W
-and I typed; TOKYO in an earlier match). Enter before then gives up:
-the answer is shown, the prize lost. Won, the prize's movie plays (a
-hang-gliding trip here, $15,400; a cruise, $80,000, in the earlier
-match), its value added to the winnings; then WINNER with the total,
-and the main menu. `wheel.ini` kept Tom's $26,600: the $11,200 of the
-rounds and the prize.
+Enter to give it (JUNKYARD here, Place, with N and R shown and A
+picked: J, U, K, Y and D typed; WINNERS and TOKYO in earlier matches).
+Enter before then gives up: the answer is shown, the prize lost. Won,
+the prize's movie plays (a tour over a map of the United States,
+$15,000; a hang-gliding trip, $15,400, and a cruise, $80,000, in the
+earlier matches), its value added to the winnings; then WINNER with the
+total, and the main menu. `wheel.ini` kept Tom's $42,700: $27,700 from
+the rounds, and the prize.
+
+*(from the code)* The Bonus Round's prize is drawn when the puzzle is
+solved, `rand()` modulo 11 (0x41e512), from a table of 11 values
+($15,500, $22,000, $20,000, $32,000, $18,000, $15,400, $15,750,
+$19,000, $80,000, $15,000 and $28,300; the earlier matches' $15,400
+and $80,000 are the 6th and the 9th, and this one's $15,000 the 10th)
+and one of 11 movie names; the 11th name is left null, so drawing 10
+hands the null name to the routine that makes a file's path (0x40d130, from 0x41e57f), which reads address
+0. Reluva's interpreter stopped there on a match whose count drew 10;
+the original program would fail the same way *(inferred: the same
+code)*. The match is aimed away from it.
 
 ### The wheel
 
@@ -116,11 +135,11 @@ each of its 24 wedges, in a table of 16-bit entries (from 0x4a61d8;
 in tens of dollars ($500 is 50); the others are marked by a kind in the
 top bits: 0x0800 Lose a Turn, 0x1800 Bankrupt, 0x2000 the Prize (seen:
 PRIZE shown when landed on, and it turns back into its dollar value
-once won), 0x4000 the Jackpot *(inferred)*, only in the Jackpot round,
-0x6000 $10,000 *(inferred)*; and 0x8000, added over a dollar value, not
-yet landed on (Free Spin, perhaps). Landed on in Reluva's match: dollar
-values, Lose a Turn and Bankrupt (Tom's), the Prize (Tom's, and a
-computer player's); not yet the Jackpot, $10,000 or 0x8000.
+once won), 0x4000 the Jackpot (seen: JACKPOT where Tom landed),
+0x6000 $10,000 *(inferred)*; and 0x8000, added over a dollar value,
+landed on in round 1, FREE SPIN. Landed on in Reluva's match: dollar
+values and the top value, Lose a Turn, Bankrupt (a computer player's),
+the Prize, Free Spin and the Jackpot (Tom's); not yet $10,000.
 
 Each round's wheel is made from one base wheel by a level from 1 to 4
 (0x425090, the round number at most 4, from 0x4a53ac): the top value

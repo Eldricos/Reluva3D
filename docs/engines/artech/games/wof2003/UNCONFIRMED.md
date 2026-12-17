@@ -34,12 +34,15 @@ What Reluva does that hasn't been checked against the running original.
 - **A puzzle's rows hold whole words:** where two rows run edge to edge
   they are read as two words ([puzzles.md](formats/puzzles.md#records)).
 - **A right Bonus Question answer pays $3,000:** Tom's total went up by
-  that more than the round's money, in two matches (once with a prize
-  as well); the amount isn't shown, and only one answer has been given
+  that more than the round's money, in three matches (with a prize or
+  the jackpot as well in two); the amount isn't shown, and only one answer has been given
   ([play.md](systems/play.md#the-bonus-question)).
-- **What the wheel's other kinds are:** 0x4000 as the Jackpot, 0x6000
-  as $10,000 and 0x8000 as Free Spin are read from where each round's
-  wheel puts them, not from landing on them
+- **The original stops on the Bonus Round's 11th prize:** its movie
+  name is null in the code, and Reluva's interpreter stopped reading it;
+  the original isn't run to that point
+  ([play.md](systems/play.md#after-the-last-round)).
+- **0x6000 is the $10,000 wedge:** read from where round 2's wheel puts
+  it, between two thirds of Bankrupt; not landed on yet
   ([play.md](systems/play.md#the-wheel)).
 
 ## Guessed

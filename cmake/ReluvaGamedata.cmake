@@ -176,12 +176,16 @@ function(find_cd_beside var install program folder extension)
     set(${var} "" PARENT_SCOPE)
 endfunction()
 
-# Runs reluva-tool with the arguments given; fails the step if it fails.
+# Runs reluva-tool with the arguments given; fails the step if it fails,
+# or runs past TOOL_TIMEOUT seconds (1800 unless a step sets more).
 # The output, with the game's folder, the build's output folder and timings
 # taken out, in <var>.
 function(run_tool var)
+    if(NOT DEFINED TOOL_TIMEOUT)
+        set(TOOL_TIMEOUT 1800)
+    endif()
     execute_process(COMMAND "${TOOL}" ${ARGN}
-        OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT 1800)
+        OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT ${TOOL_TIMEOUT})
     string(REPLACE "${game_dir}" "<game>" out "${out}")
     if(NOT "${OUTPUT}" STREQUAL "")
         string(REPLACE "${OUTPUT}" "<output>" out "${out}")
