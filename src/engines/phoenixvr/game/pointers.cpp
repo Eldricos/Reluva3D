@@ -31,6 +31,25 @@ constexpr std::array<CursorFile, 5> kCursorFiles{{
     {"cursor_tool.tga", 1, 7},
 }};
 
+// A picture over the screen as the software drawer blends it (0x442c80):
+// alpha 0 left, 255 copied, else each channel's two parts each cut by >> 8,
+// so a part-clear pixel comes out a little darker.
+void blend(Surface &out, const image::Image &picture, int x, int y) {
+    for (int row = std::max(0, -y); row < picture.h && y + row < out.h; ++row) {
+        uint8_t *to = out.row(y + row);
+        for (int col = std::max(0, -x); col < picture.w && x + col < out.w; ++col) {
+            const uint8_t *from = picture.pixel(col, row);
+            const int a = from[3];
+            uint8_t *d = to + size_t(x + col) * 4;
+            if (a == 0)
+                continue;
+            for (int c = 0; c < 3; ++c)
+                d[c] = a == 255 ? from[c] : uint8_t(((from[c] * a) >> 8) + ((d[c] * (255 - a)) >> 8));
+            d[3] = 255;
+        }
+    }
+}
+
 } // namespace
 
 void drawPicture(Surface &out, const image::Image &from, int hotX, int hotY, float x, float y) {
@@ -46,7 +65,7 @@ void drawPicture(Surface &out, const image::Image &from, int hotX, int hotY, flo
             std::copy_n(from.pixel(col * from.w / width, row * from.h / height), 4, sized.pixel(col, row));
     const float sizedHotX = float(hotX) * float(width) / float(from.w);
     const float sizedHotY = float(hotY) * float(height) / float(from.h);
-    image::blit(out, sized, int(std::lround(x - sizedHotX)), int(std::lround(y - sizedHotY)));
+    blend(out, sized, int(std::lround(x - sizedHotX)), int(std::lround(y - sizedHotY)));
 }
 
 void Pointers::load(int n, image::Image picture) {

@@ -112,10 +112,14 @@ void testDraw() {
     s.create(1280, 960, PixelFormat::kRGBA32);
     drawPointer(s, pointer, 20, 20);
     CHECK(s.row(18)[18 * 4] == 200 && s.row(21)[21 * 4] == 200 && s.row(22)[22 * 4] == 0);
-    // Half see-through, half blended.
+    // Half see-through, each part cut by >> 8 as the game's are: over its
+    // own colour a little darker.
     s.create(640, 480, PixelFormat::kRGBA32);
     drawPointer(s, Pointer{solid(1, 1, 200, 128), 0, 0}, 5, 5);
-    CHECK(s.row(5)[5 * 4] > 90 && s.row(5)[5 * 4] < 110);
+    CHECK(s.row(5)[5 * 4] == 100);
+    s.row(6)[6 * 4] = 200;
+    drawPointer(s, Pointer{solid(1, 1, 200, 128), 0, 0}, 6, 6);
+    CHECK(s.row(6)[6 * 4] == 199);
     // A carried sprite's middle at the pointer and its offset; the offset
     // isn't sized with the window.
     s.create(1280, 960, PixelFormat::kRGBA32);

@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the pointers
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code; the five pictures with their hot points, drawn in the viewer over level 1's hall · **Confidence:** confirmed for the pictures, their hot points and the choice; the drawing's blend and the files' folder inferred
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code; the five pictures with their hot points, drawn in the viewer over level 1's hall · **Confidence:** confirmed for the pictures, their hot points, the choice and the drawing's blend, read from the code; the files' folder inferred
 
 ## Overview
 
@@ -97,8 +97,17 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   lands where the pointer is in the window; in mode 3, one placed in the
   window, at (320, 240), the middle (+0x94, +0x98); in mode 0 none.
 - **Drawn last**, over everything else (0x44c003), the hot point at the
-  place: the picture sized by the window's width over 640 and height
-  over 480 (0x4767fc, 0x4767f8), and its hot point with it (0x44c040).
+  place: the hot point sized by the window's width over 640 and height
+  over 480 (0x4767fc, 0x4767f8; 0x44c040). The software drawer draws the
+  picture itself at its own size (0x442640, 0x442ab0); the window is 640
+  x 480, so neither is changed.
+- **Blended** as the sprites and the messages are, by the slot's blend,
+  0 for all as no script changes it (0x44bb80, 0x44aef8): where the
+  alpha is 0 the screen is left, where it's 255 the picture's colour
+  copied, else each 5-6-5 channel is the picture's times the alpha,
+  over 256, plus the screen's times 255 less it, over 256 (0x442c80).
+  Cut down twice, a part-clear pixel comes out a little darker than
+  either: half clear over its own colour, a step less.
 
 ## In Reluva
 
@@ -107,7 +116,8 @@ the two chosen, picks the one shown (`Cursor_Item`'s choice too,
 given the item's state), and the sprite carried; `loadCursors` is
 `Load_Cursors` and `loadCursor` `Cursor_Load`; `pointerPlace`,
 `drawPointer` and `drawCarried` place and draw them, blended by their
-alpha, with `drawPicture`, which draws the sprites too
+alpha as the game's software drawer does, on 8-bit channels where the
+game's are 5-6-5, with `drawPicture`, which draws the sprites too
 ([sprites.md](sprites.md)); a sprite under the pointer shows the
 hot-spot pointer as a hot spot does. `Look::setFollowSensitivity` is `Cursor_Set_Speed`. The data viewer draws it looking round a panorama,
 the idle one over nothing and the hand over a hot spot.
@@ -125,13 +135,13 @@ the idle one over nothing and the hand over a hot spot.
   five with their hot points, a level's own and their numbers' range,
   `Cursor_Item`'s three outcomes, carrying and dropping a sprite, the
   drawing's place, size and blend, the carried sprite's offset, and the
-  place by mode. Level 5's two pictures drawn large: their tips at
+  place by mode, and the blend, a half-clear pixel over its own colour
+  a step darker. In Reluva's window, level 1's hall with the pipe over
+  it. Level 5's two pictures drawn large: their tips at
   (3, 3).
 
 ## Open questions
 
-- How the pointer's alpha is blended by OpenGL (0x444850 builds the
-  picture to draw); Reluva blends it as alpha usually is.
 - Why an item had in the state asked by `Cursor_Item` changes the idle
   pointer, not the test's.
 - Whether a sprite's hot point is ever anything but its middle, and how

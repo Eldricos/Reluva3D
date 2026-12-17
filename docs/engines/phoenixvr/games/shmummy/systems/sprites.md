@@ -78,9 +78,11 @@ frame drawn is the rounded one *(inferred)*.
 Over the view (0x44bf90): the warp's sprites, from the last slot to the
 first, each where its angles are seen less its hot point; then the
 screen's, the same way round; then the pointer (which is the warp's
-slot before the scripts' first, +0x18c8) and what it carries. The
-sizes go with the window's, by its width over 640 and its height over
-480, as the pointers' do. The game keeps 17 screen slots before the
+slot before the scripts' first, +0x18c8) and what it carries. The hot
+points go with the window's size, by its width over 640 and its height
+over 480, as the pointers' do; the software drawer draws the pictures
+at their own size, each blended by its alpha as the pointer is
+([pointers.md](pointers.md#where-its-drawn)). The game keeps 17 screen slots before the
 scripts' (slot *n* is its 17 + *n*: the first 17 drawn before the
 others) *(inferred)*: they're none the scripts can reach. A sprite's
 own scale (+0x18d4, +0xd4) is set only by renderer calls no command

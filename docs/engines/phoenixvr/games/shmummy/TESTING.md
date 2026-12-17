@@ -210,6 +210,7 @@ do: the notebook and the gauge's end, which the recordings don't show.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English, Windows CD | Linux | The pointer in the window over level 1's hall, blended as the software drawer blends pictures (0x442c80): its edges as before, no fringe ([pointers.md](systems/pointers.md#where-its-drawn)) |
 | December 2026 | English, Windows CD | Linux | The panorama against game.exe's software drawer run under emulation: level 1's `warpab.vr` and a strip of numbered texels, at the first view and at random yaws, pitches and zooms, the same texel at every pixel; with the filter, within a step of 5-6-5 but for the last row. Against the recordings, each level's first view now at the game's 85°, correlated 0.93 to 0.996 with the filter on ([panorama.md](systems/panorama.md#sources-and-checks)) |
 | December 2026 | English, Windows CD | Linux | Esc in the window: in the main menu and in level 1's hall it leaves nothing, the game going on; a movie still skipped by it ([menus.md](systems/menus.md#how-the-game-runs)) |
 | December 2026 | English, Windows CD | Linux | The options' filter slider in the window: its knob on the middle step at first, "Filtering" and the hand over the track, pressed near its left end to the first step, the knob there ([menus.md](systems/menus.md#the-options-panel-4)) |

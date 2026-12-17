@@ -169,7 +169,10 @@ The software drawer's cube, the one the game draws with:
 | 0x44bb00, 0x44bb20 | A picture placed by angles: which, and where (yaw, pitch) |
 | 0x44bcc0, 0x44bce0 | A picture placed in the window: which, and where |
 | 0x44bf90 | Draws the pictures: those placed in the window, then the pointer placed by angles, last |
-| 0x44c040, 0x44c150 | Draws one, sized by the window over 640 x 480 (0x4767fc, 0x4767f8), its hot point at the place |
+| 0x44c040, 0x44c150 | Draws one, its hot point sized by the window over 640 x 480 (0x4767fc, 0x4767f8) and put at the place, rounded half away from 0; to the drawer's vtable +0xc0 |
+| 0x44bb80 | A slot's blend (vtable +0x88): 0 for every slot at first (0x44aef8); only `Sprite_Warp_Mode`, `Sprite_Screen_Mode` and `Sprite_Cursor_Mode` change it, and no script calls them |
+| 0x442640 | The software drawer's picture (vtable +0xc0): the frame's colours and alpha, clipped to the window (0x442ab0 with alpha, 0x442980 without) at the picture's own size, then by the blend: 0 by alpha (0x442c80) or copied (0x442c10); 1 halved with the screen (0x442eb0, 0x442e00); 2 another (0x4430f0, 0x443020) |
+| 0x442c80 | Blend 0: alpha 0 left, 255 copied, else each 5-6-5 channel (picture × alpha >> 8) + (screen × (255 − alpha) >> 8) |
 
 ## The scripts' runner
 
