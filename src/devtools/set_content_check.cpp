@@ -14,10 +14,11 @@ namespace reluva::tool {
 namespace {
 
 // A System that presses the keys given and closes the window at the end,
-// its clock moved only by the game's waits; the checksum of every screen.
+// its clock moved by the game's waits and each screen by `frame`; the
+// checksum of every screen.
 class RunSystem : public HeadlessSystem {
 public:
-    RunSystem(const std::vector<std::pair<uint64_t, uint32_t>> &keys, uint64_t until) {
+    RunSystem(const std::vector<std::pair<uint64_t, uint32_t>> &keys, uint64_t until, uint32_t frame) : _frame(frame) {
         for (const auto &[at, code] : keys) {
             Event e;
             e.type = EventType::kKeyDown;
@@ -34,6 +35,7 @@ public:
         HeadlessSystem::updateScreen(s);
         _screens.update(s.pixels.data(), s.pixels.size());
         ++_shown;
+        delayMillis(_frame);
     }
     bool pollEvent(Event &ev) override {
         if (_next < _events.size() && _events[_next].first <= getMillis()) {
@@ -49,12 +51,13 @@ private:
     size_t _next = 0;
     Md5 _screens;
     int _shown = 0;
+    uint32_t _frame;
 };
 
 // Runs the game for `target` as the launcher would; its screens, and 1 if
 // it failed.
 int runGame(const SetContentGame &game, const GameTarget &target, std::string *screens = nullptr) {
-    RunSystem sys(game.keys, game.runMillis);
+    RunSystem sys(game.keys, game.runMillis, game.frameMillis);
     const Error err = game.meta->create(sys, target)->run();
     const std::string shown = sys.screens();
     std::printf("  %s; screens: %s, %.1f s\n", err ? ("error: " + err.message).c_str() : "ok", shown.c_str(),

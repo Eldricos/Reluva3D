@@ -40,6 +40,11 @@ struct SetContentGame {
     /** How long each run of the game lasts, in its own time (ms), and the keys pressed, by when. */
     uint64_t runMillis = 20000;
     std::vector<std::pair<uint64_t, uint32_t>> keys;
+    /**
+     * How far each screen shown moves the game's clock (ms), for a game
+     * paced by its screen rather than by waiting; 0 for none.
+     */
+    uint32_t frameMillis = 0;
 };
 
 /**
