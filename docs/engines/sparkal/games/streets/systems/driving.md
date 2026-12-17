@@ -1,6 +1,6 @@
 # Streets of SimCity: driving a city
 
-> **Status:** done · **Code:** none of its own; the game's program, run as [hosting.md](hosting.md) describes, with what the shared emulator gained for it · **Checked against:** the English CD's `Streets.exe` run in Reluva's x86 emulator with scripted input, its frames looked at, its help file, and its code where marked · **Confidence:** seen, not traced unless marked
+> **Status:** done · **Code:** none of its own; the game's program, run as [hosting.md](hosting.md) describes, with what the shared emulator gained for it · **Checked against:** the English CD's `Streets.exe` run in Reluva's x86 emulator with scripted input, its frames looked at, its help file, its code where marked, and recordings of the original · **Confidence:** seen, not traced unless marked
 
 ## Overview
 
@@ -22,7 +22,37 @@ real time.
 A drive starts when the garage's Exit is clicked: the city from the
 driver's seat, the dashboard, the map and a clock; a career's mission
 and its timer. The car drives with the arrows. Driving into something
-in the street picks it up, as the help says *(published)*.
+in the street picks it up, as the help says *(published)*. It opens
+with the city's name in red letters across the view ("APOCALYPSE"),
+then a white-out that fades back to the street, in the original as in
+Reluva *(confirmed)*.
+
+### Day and night
+
+The game draws its cities by day or by night as the computer's clock
+says: 0x44c570 takes the hour from the local time (`localtime`, by
+0x54ce10 and 0x54cf80) and calls it day from 6 to 18, and the start of
+a drive (0x4ddb8a) sets a flag of night (0x5e7820) when it isn't
+*(from the code)*. By night the sky is dark and the windows lit; by
+day the sky is pale and the windows dark. Recordings of the original
+made by day show the day; Reluva gives the program the machine's own
+local time, so a drive at midnight is drawn by night, and with the
+clock at noon by day, as the recordings *(confirmed)*.
+
+### The rear-view mirror
+
+M toggles the rear-view mirror ("Toggle Rearview Mirror" among the
+Controls page's commands), in the driver's seat: the street behind,
+drawn in a picture of its own every other frame, under `mirror.bmp`,
+at the top right (0x456630, called from 0x453df6 when the view's
+field 4 is set) *(from the code)*. Nothing in the program sets that
+field before M does: the view's constructor (0x451060) leaves it as
+the memory was, it isn't in `streets.cfg` or the career's file, and in
+Reluva, whose memory starts as zeros, the mirror starts off. In every
+recording of the original it is on from a drive's first frame
+*(confirmed)*: whether because the player had pressed M before, or
+because Windows' memory wasn't zero there, isn't known
+([UNCONFIRMED.md](../UNCONFIRMED.md#seen-running-not-traced-in-the-code)).
 
 ### Keys
 
@@ -36,6 +66,7 @@ From the game's help *(published)*, those marked tried in Reluva's runs:
 | F3 | The scenario's progress (tried) |
 | F4 | The dashboard off and on: the Front view (tried) |
 | C | The Chase views, one after another (tried) |
+| M | The rear-view mirror on and off: from the Controls page, not the help (tried) |
 | T, Shift-T | Target another driver, or the nearest: "Target Selected: Rogue" on the screen (tried) |
 | F10 | Destroy the car, to come back mended somewhere in the city (tried) |
 | - and = | Zoom the city map out and in (tried) |
@@ -137,14 +168,17 @@ gained, for the drive and its panel:
   career), their frames written out with `-shots` and looked at, and
   `-files` and `-calls` for what the program opened and called; the
   game's help file (`help\ENGLISH\STREETS.HLP`) for the keys and the
-  drivers; the program's code at the addresses given.
+  drivers; the program's code at the addresses given; recordings of
+  the original, a player's career in eight parts published on
+  YouTube, by day.
 - **How it was checked:** each key in the table marked tried was
   pressed in a drive and its effect seen; the settings panel's pages
   and Leave City's Yes; the main menu's Exit, `streets.cfg` written and
   read at the next start; a career written by New Game, chosen in Load
   Game's dialog in the next run and read back, and written again by
   Leave City; the mission's clock against this machine's over 40
-  seconds. The program's file
+  seconds; the drives of the recordings' first part against Reluva's
+  of the same career, frame by frame. The program's file
   calls were followed with `-files`, and where each was made from by
   the return addresses on its stack. `sparkal.unit.host` checks the
   careers' folder and a career written in it, `common.unit.windows`
@@ -153,6 +187,8 @@ gained, for the drive and its panel:
 ## Open questions
 
 - What a career's `.str` holds.
-- An episode won, and the career saved then: not reached in a run, as
-  that takes playing one through.
+- The career saved when an episode is won: not reached in a run, as
+  that takes playing one through. The recordings show the end: "YOU
+  WON!" in the game's box, then a movie in a box on black, a car
+  arriving at a city hall to a crowd *(confirmed)*.
 - What frame rates the original had on the hardware it was made for.

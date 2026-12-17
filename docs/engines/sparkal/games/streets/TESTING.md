@@ -116,11 +116,14 @@ the English CD, imported (`english-1.0`).
     a drive in the same city with the other's car. A city the joiner
     hasn't, offered for download and sent.
 
-No recordings of the original were to be had, so the screens were
-looked at against the game's own pictures and help, not against
-Windows. In the runs of 2026-12-16 every item was reached with
+In the runs of 2026-12-16 every item was reached with
 `reluva-tool sparkal host -input` but item 8's episode finished, which
-takes playing a career's tasks through, more than scripted input does.
+takes playing a career's tasks through, more than scripted input does;
+the recordings of the original show its end. Compared against them,
+keep in mind that the game draws its cities by day or night by the
+machine's clock ([systems/driving.md](systems/driving.md#day-and-night)):
+run with `TZ` set to a daytime zone to compare with recordings made by
+day.
 
 ## Last checked
 
@@ -144,3 +147,4 @@ takes playing a career's tasks through, more than scripted input does.
 | 2026-12-16 | English 1.0 | Linux | `reluva-tool sparkal host -net -input`, two copies on one machine: New Game with `Arena.sc2` hosted, Join Game finding it; the city found by the joiner, and in another run downloaded from the host byte for byte; both driving in Arena with the other's car on the road. Their DirectPlay calls and frames looked at |
 | 2026-12-16 | English 1.0 | Linux | The game-files test, all eleven steps against their records, run twice |
 | 2026-12-16 | English 1.0 | Linux | The checklist above with `reluva-tool sparkal host -input`, but for an episode finished: the Car Factory's parts bought, Save refused without an engine and then writing the car, read back by `reluva-tool sparkal miff`, and Exit; the window closed in a drive (`close`), the game asking, Yes writing `streets.cfg`; the parts' text in Windows-1252, its right quote drawn; network play again, both driving in Arena. Frames written out and looked at |
+| 2026-12-17 | English 1.0 | Linux | Against recordings of the original, a player's Apocalypse career in eight parts on YouTube: the careers' list, the garage, the drive's start (the city's name, the white-out), the settings panel's pages, the views from behind and the dashboard, frame by frame; the same buildings in the same places. The sky and windows by night where the recordings' were by day, from the clock, and by day with `TZ` at noon; the mirror off where the recordings' was on, M turning it on; the episode's end seen only in the recordings. The game-files test passed with the clock by day too |

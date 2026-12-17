@@ -113,8 +113,10 @@ Each phase ends with something that runs, is tested and is committed.
 9. **A full playthrough** (done), by the checklist in
    [TESTING.md](TESTING.md#a-playthrough-by-hand), and a game-files
    test of eleven steps. Closing the window lets the game ask whether
-   to quit, and text past ASCII is drawn as Windows-1252. No recordings
-   of the original were to be had to compare against, and no episode
+   to quit, and text past ASCII is drawn as Windows-1252. Compared
+   against recordings of the original, a career played on Windows:
+   the screens and drives alike, day and night by the clock as in the
+   original, and the rear-view mirror's start left open. No episode
    was finished by scripted input
    ([TESTING.md](TESTING.md#last-checked)).
 
