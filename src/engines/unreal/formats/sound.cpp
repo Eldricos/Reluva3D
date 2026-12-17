@@ -77,8 +77,7 @@ Error decodeEmbeddedSound(const EmbeddedFile &file, audio::Sound &out) {
 std::optional<std::filesystem::path> streamedFile(const PackageSet &packages, const Package &package, int index) {
     if (packages.gameDir().empty() || index < 0 || size_t(index) >= package.exports().size())
         return std::nullopt;
-    return fs::findFile(packages.gameDir(),
-                        "mp3/" + package.name(package.exports()[size_t(index)].objectName) + ".mp3");
+    return packages.files().find("mp3/" + package.name(package.exports()[size_t(index)].objectName) + ".mp3");
 }
 
 Error loadSound(const PackageSet &packages, const Package &package, int index, audio::Sound &out, std::string *from) {

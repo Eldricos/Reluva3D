@@ -24,6 +24,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <string_view>
 
 namespace reluva::unreal {
 
@@ -199,6 +200,17 @@ std::vector<ScriptLevel::SaveInfo> ScriptLevel::savedGames() const {
     return out;
 }
 
+std::string savedGameBase(std::string_view title) {
+    std::string base(title.substr(0, 64));
+    // A mod's map can title itself anything: what a file's name can't
+    // hold, or would lead out of the folder, is an underscore too.
+    for (char &c : base)
+        if (c == ' ' || static_cast<unsigned char>(c) < 0x20 ||
+            std::string_view("/\\:<>\"|?*").find(c) != std::string_view::npos)
+            c = '_';
+    return base;
+}
+
 // The level saved, in Reluva's own format: "QuickSave" to QuickSave.dsa,
 // anything else as the game names its saves.
 Error ScriptLevel::saveGame(const std::string &slot) {
@@ -219,8 +231,7 @@ Error ScriptLevel::saveGame(const std::string &slot) {
             description = title->s;
         else
             description = _map.name();
-        std::string base = description.substr(0, 64);
-        std::replace(base.begin(), base.end(), ' ', '_');
+        const std::string base = savedGameBase(description);
         const Value *played = _player ? prop(_player, "GamePlayedTime") : nullptr;
         int n = played ? int(played->asFloat()) : 0;
         while (std::filesystem::exists(_saveFolder / (base + "-" + std::to_string(n) + ".dsa"), ec))

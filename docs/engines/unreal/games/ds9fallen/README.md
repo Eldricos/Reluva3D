@@ -125,6 +125,13 @@ for speed is in [systems/playing.md](systems/playing.md#in-reluva).
   V lets the camera loose and gives it back, P turns the scripts off to
   show the level as saved), Meshes, Textures, Sounds, Movies and
   Packages.
+- **Mods** play through a mod profile, their folders read over the
+  game's ([content system, P7.7](../../../../common/content-system.md)):
+  a mod's file replaces the game's of the same name from the game's top
+  (`Textures/Walls.utx`, `Maps/M01.dsm`, `int/M01.int`,
+  `mp3/song.mp3`), and its new packages are found where the search path
+  looks. A mod may have a script, once agreed to. A profile keeps its
+  own saves and settings, its first start taking the game's.
 
 ## This folder
 

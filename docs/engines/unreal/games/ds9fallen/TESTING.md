@@ -20,6 +20,7 @@ files). `reluva-tests unreal` runs them, and `ctest` with the rest.
 | `unreal.unit.levels` | The BSP model, actors, zone visibility, collision |
 | `unreal.unit.meshes` | Meshes, the imported-model block, animation sets and poses, class defaults and mesh actors |
 | `unreal.unit.script` | Compiled script read and written as text, the VM, and settings written to the `.ini` files |
+| `unreal.unit.content` | Mod profiles: a mod's folders over the game's packages, settings, text and music, choices, the layout, the start and its settings, scripts, config and save names a package can't lead out of their folders |
 
 ### The basic engine test
 

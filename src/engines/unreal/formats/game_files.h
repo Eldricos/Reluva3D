@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// The files a game reads, by their names from its folder's top
+// ("System/DS9.ini", "Maps/Title.dsm"): its own, with a mod profile's
+// folders over them (P7.7), the highest that has a name giving it.
+
+#include "common/content_folder_layer.h"
+
+#include <filesystem>
+#include <optional>
+#include <string_view>
+#include <vector>
+
+namespace reluva::unreal {
+
+/** A game folder, and the folders read over it (see the top of this file). */
+class GameFiles {
+public:
+    GameFiles() = default;
+    /** `game`'s files, under `layers` (lowest first). */
+    explicit GameFiles(std::filesystem::path game, std::vector<ContentFolderLayer> layers = {});
+
+    const std::filesystem::path &game() const { return _game; }
+    const std::vector<ContentFolderLayer> &layers() const { return _layers; }
+
+    /**
+     * Where a file is read from: the highest layer's of that name (any
+     * case, '/' or '\\' between folders), unless it hides it, else the
+     * game's. A layer's Reluva manifest and staging files aren't the
+     * game's to find.
+     */
+    std::optional<std::filesystem::path> find(std::string_view name) const;
+    /**
+     * The files directly in a folder (from the top, any case; empty for
+     * the top), with an extension (lower case, with the dot; empty for
+     * any): each name once, from where find() reads it, sorted by name in
+     * lower case.
+     */
+    std::vector<std::filesystem::path> list(std::string_view folder, std::string_view extension = {}) const;
+    /** Whether the game or a layer has the folder (from the top, any case). */
+    bool hasFolder(std::string_view folder) const;
+
+private:
+    std::filesystem::path _game;
+    std::vector<ContentFolderLayer> _layers;
+};
+
+} // namespace reluva::unreal

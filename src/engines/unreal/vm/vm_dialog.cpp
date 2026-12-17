@@ -67,7 +67,7 @@ void ScriptLevel::loadDialog() {
     if (own.size() > 4 && own.substr(own.size() - 4) == ".TXT")
         own.resize(own.size() - 4);
     std::vector<DialogLine> all;
-    if (readDialogTables(intFolder(), all))
+    if (readDialogTables(_vm.packages().files(), intFolder(), all))
         all.clear();
     for (const std::string &table : {std::string("GEN_DIALOGUE"), own}) {
         if (table.empty())
@@ -76,11 +76,10 @@ void ScriptLevel::loadDialog() {
             if (upper(l.table) == table)
                 _dialogLines.push_back(l);
         // Its header rows.
-        std::error_code ec;
-        for (const auto &entry : std::filesystem::directory_iterator(intFolder(), ec)) {
-            if (upper(entry.path().stem().string()) != table)
+        for (const std::filesystem::path &file : _vm.packages().files().list(intFolder())) {
+            if (upper(file.stem().string()) != table)
                 continue;
-            std::ifstream in(entry.path(), std::ios::binary);
+            std::ifstream in(file, std::ios::binary);
             for (std::string row; std::getline(in, row);) {
                 std::vector<std::string> cells;
                 std::stringstream cs(row);

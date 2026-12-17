@@ -5,6 +5,7 @@
 
 #include "engines/unreal/vm/script.h"
 
+#include "common/content_names.h"
 #include "common/fs.h"
 
 #include <algorithm>
@@ -518,9 +519,12 @@ void Vm::setConfig(const std::string &section, const std::string &key, const std
 
 // A class's config file, as the engine names them: "System" is the game's
 // own .ini (DS9.ini), anything else that name's (User.ini). Written in the
-// config folder, so the game's install is left as it is.
+// config folder, so the game's install is left as it is; none for a name
+// that isn't one file's (a mod's package can name any), which would lead
+// out of it.
 std::filesystem::path Vm::configFile(const std::string &configName) const {
-    if (_configFolder.empty())
+    if (_configFolder.empty() || (!configName.empty() && (!validContentName(configName) ||
+                                                          configName.find_first_of("/\\") != std::string::npos)))
         return {};
     if ((configName.empty() || lower(configName) == "system") && !_packages.iniFile().empty())
         return _configFolder / _packages.iniFile().filename();
@@ -687,12 +691,13 @@ const std::string *Vm::configSetting(const std::string &section, const std::stri
         if (auto value = sec->second.find(lower(key)); value != sec->second.end())
             return &value->second;
     // Those written (SaveConfig) before the game's own.
-    const std::filesystem::path system = _packages.iniFile().parent_path();
     std::vector<std::filesystem::path> files;
     if (!_configFolder.empty())
         files = {configFile("User"), configFile("System")};
-    for (const std::filesystem::path &f : {system / "User.ini", system / "DefUser.ini", _packages.iniFile()})
-        files.push_back(f);
+    for (const char *name : {"System/User.ini", "System/DefUser.ini"})
+        if (auto found = _packages.files().find(name))
+            files.push_back(*found);
+    files.push_back(_packages.iniFile());
     for (const std::filesystem::path &file : files) {
         const IniFile &ini = iniFileAt(file);
         auto sec = ini.find(lower(section));
@@ -711,14 +716,15 @@ const std::string *Vm::configSetting(const std::string &section, const std::stri
 // SoftDrv.int). Surrounding quotes are dropped. Null if it's nowhere.
 std::optional<std::string> Vm::localized(const std::string &package, const std::string &section, const std::string &key,
                                          bool classesToo) {
-    const std::filesystem::path system = _packages.iniFile().parent_path();
     std::vector<std::string> files{package + ".int"};
     if (classesToo)
         files.push_back("Classes.int");
     for (const std::string &file : files)
-        for (const std::filesystem::path &folder :
-             {system.parent_path() / "int", system.parent_path() / "Int", system}) {
-            const IniFile &ini = iniFileAt(folder / file);
+        for (const char *folder : {"int/", "System/"}) {
+            const auto found = _packages.files().find(folder + file);
+            if (!found)
+                continue;
+            const IniFile &ini = iniFileAt(*found);
             auto sec = ini.find(lower(section));
             if (sec == ini.end())
                 continue;

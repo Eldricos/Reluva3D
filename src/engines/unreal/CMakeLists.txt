@@ -8,6 +8,7 @@ reluva_add_engine(unreal
     ACCESSOR unrealMetaEngine
     SOURCES
         audio/level_audio.cpp
+        content.cpp
         formats/actors.cpp
         formats/class_defaults.cpp
         formats/dialog_table.cpp
@@ -17,6 +18,7 @@ reluva_add_engine(unreal
         formats/mesh.cpp
         formats/model.cpp
         formats/package.cpp
+        formats/game_files.cpp
         formats/package_set.cpp
         formats/package_writer.cpp
         formats/properties.cpp
@@ -82,9 +84,10 @@ reluva_add_engine_tests(unreal
         ${tests}/unit/levels.cpp
         ${tests}/unit/meshes.cpp
         ${tests}/unit/script.cpp
+        ${tests}/unit/content.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.packages unit.textures unit.sounds unit.levels unit.meshes unit.script engine)
+        unit.packages unit.textures unit.sounds unit.levels unit.meshes unit.script unit.content engine)
 
 # Its engine test with the game's own files (tests/engines/unreal/gamedata.cmake):
 # RELUVA_DS9FALLEN=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md

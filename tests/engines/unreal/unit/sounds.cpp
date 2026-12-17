@@ -93,6 +93,18 @@ void testStreamedSounds(const std::filesystem::path &dir) {
         const Error err = loadSound(set, *p, 1, s, &from);
         CHECK(err && err.message.find("no mp3/Missing.mp3") != std::string::npos);
     }
+    // A mod's MP3 of the name, by other cases, over the game's.
+    std::filesystem::create_directories(dir / "mod" / "MP3");
+    std::ofstream(dir / "mod" / "MP3" / "ORB_THME.MP3", std::ios::binary)
+        .write(reinterpret_cast<const char *>(kTone440Mp3), sizeof kTone440Mp3);
+    PackageSet modded;
+    CHECK(!modded.open(GameFiles(tmp, {{dir / "mod", {}}}), ""));
+    if (const Package *m = modded.get("Trks")) {
+        audio::Sound s;
+        std::string from;
+        CHECK(!loadSound(modded, *m, 0, s, &from));
+        CHECK(std::filesystem::path(from).parent_path() == dir / "mod" / "MP3");
+    }
 }
 
 } // namespace

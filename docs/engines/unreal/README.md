@@ -57,8 +57,9 @@ In `src/engines/unreal/`:
 | Path | What |
 |---|---|
 | `unreal.cpp` | The `MetaEngine` (name, detection, making an `Engine`) and the `Engine` |
+| `content.*` | Mod profiles: the start under one, the layout, scripts' limits |
 | `games.cpp` | The detection table and what each game changes |
-| `formats/` | The file formats: packages and their search path, properties, textures, sounds, BSP models, meshes, fonts, actors and class defaults, the dialogue tables, saved games (read and written) |
+| `formats/` | The game's files with a mod profile's over them (`game_files.*`); the file formats: packages and their search path, properties, textures, sounds, BSP models, meshes, fonts, actors and class defaults, the dialogue tables, saved games (read and written) |
 | `vm/` | The UnrealScript VM: the compiled script read and written out as text, the interpreter, and the natives (Core's, the level's, physics, climbing, paths, dialogue, canvas, console, sound, effects, splines, animation, attachment, travel, saves, documents) |
 | `game/` | A level being played (`LevelPlay`), its zones, and collision against its BSP |
 | `render/` | Drawing a level (`LevelView`, `render/level_view.h`) through its view (`ViewContext`, `render/view.h`), its lighting, meshes and procedural textures |
@@ -71,9 +72,10 @@ In `src/engines/unreal/`:
 
 - `reluva-tests unreal` runs its unit tests (`unreal.unit.packages`,
   `unreal.unit.textures`, `unreal.unit.sounds`, `unreal.unit.levels`,
-  `unreal.unit.meshes`, `unreal.unit.script`) and its engine test
-  (`unreal.engine`), in `tests/engines/unreal/`.
-- No game-files test yet: see
+  `unreal.unit.meshes`, `unreal.unit.script`, `unreal.unit.content`)
+  and its engine test (`unreal.engine`), in `tests/engines/unreal/`.
+- The game-files test (`unreal.gamedata.<step>`) runs on your own copy
+  of The Fallen: see
   [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand:
   [games/ds9fallen/TESTING.md](games/ds9fallen/TESTING.md).

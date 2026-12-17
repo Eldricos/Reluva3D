@@ -2401,7 +2401,7 @@ where it is owned.
 | P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | done |
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter; in parts below | done |
 | P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter; in parts below | done |
-| P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter | to do |
+| P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter; in parts below | in progress |
 | P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game | to do |
 | P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | to do |
 
@@ -3066,6 +3066,83 @@ Reluva's import holds it:
 - Not done: the game played on with a mod's file changing what is
   shown; the runs stop at the first screens, which none of the
   replaced files change.
+
+P7.7, Deep Space Nine: The Fallen, audited as P7.1 audited the others.
+Reluva is its program: `DS9.exe` and its DLLs never load, and the
+compiled UnrealScript in its packages runs in Reluva's VM, whose
+natives are Reluva's. It is played alone: the game has no network
+play. Until P7.7 the engine (`src/engines/unreal/`) gave no content
+support, and it read its files straight from its folder: its packages
+by the search path its `.ini` gives (`System/DS9.ini`, its
+`[Core.System]` `Paths=` lines), the `.ini` files beside it, its text
+and dialogue tables in `int/`, the music in `mp3/` and the movies in
+`Movies/`.
+
+| Feature | Deep Space Nine: The Fallen |
+|---|---|
+| Choices, safe mode, packages, provenance, signatures, shared profiles | needs: content support, which these come with |
+| Mods over the game's files | needs: layers over its folder, through every read: packages, `.ini` and `.int` files, dialogue tables, music, movies |
+| Rebuilt archives | no: a package is one file, which a mod replaces whole |
+| Package layout | needs: the folders its search paths name, and `int`, `mp3`, `Movies` |
+| Code patches | no: no program of the game's runs |
+| Scripts | needs: limits of their own, run at the start over the layers, as Jedi Knight's |
+| Fingerprints | no: no network play |
+| Captured mods | needs: the release's files (`officialFiles`), made from the game |
+
+A mod's packages bring UnrealScript, which the VM runs as it runs the
+game's. Its natives write only the saved games and the settings, in
+the profile's `Saves` and `Config`, but two of those names come from a
+package: a class's config file (`Config=`) and a saved game's level
+title. Either could lead out of its folder, so both are held to it.
+Unreal's own mod installers (`.umod`) were not looked at for The
+Fallen.
+
+So P7.7's parts:
+
+| Part | What | State |
+|---|---|---|
+| P7.7a | Mods over its files, choices, the layout, the settings a profile starts with, scripts; what a mod's package names can't make the engine write | done |
+| P7.7b | The release's files for captured mods, and a content check held with the real game | to do: needs the game |
+
+P7.7a, in `src/engines/unreal/`:
+
+- **The game's files** (`GameFiles`, `formats/game_files.*`): the game's
+  folder with the profile's folders over it, a name from the game's top
+  (`Textures/Walls.utx`, any case, either slash) read from the highest
+  that has it and doesn't leave it out for a choice, a layer's manifest
+  and staging names never. `PackageSet::open` takes it: the `.ini` is
+  found through it (a mod's own `System/DS9.ini` is read, its search
+  paths too), and each search path's folder is listed through it, the
+  highest's package of a name winning; a path out of the game's folder
+  is read as before, no mod reaching it. Everything else the engine
+  reads goes through the set's files: the `.ini` settings
+  (`configSetting`, `iniSetting`), localized text (`localized`), the
+  `int` folder's sections and dialogue tables (`intSection`,
+  `readDialogTables`), the MP3s (`streamedFile`), the movies and the
+  start map.
+- **The start** (`startContent`, `content.cpp`): the session's folders
+  (`contentFolderLayers`), its scripts run over them
+  (`runContentFolderScripts`, their files kept in the profile's
+  `.reluva-cache`); the profile's `Config` started as the game's, each
+  file copied where the profile has none. A choice of the release's
+  file is met by it; one the release hasn't got is told in the log.
+- **The layout** (`contentLayout`): `System`, the top folders of the
+  `.ini`'s search paths (`Maps`, `Textures`...), and `int`, `mp3`,
+  `Movies`, as the game's folder spells them.
+- **Names a mod's package gives**: a config file that isn't one file's
+  name is never written (`Vm::configFile`); a saved game's title loses
+  what a file's name can't hold (`savedGameBase`).
+- No native mods: the engine says it has none, so a profile with one
+  doesn't start.
+- Tests: `unreal.unit.content` (`GameFiles`: cases, slashes, the order
+  of layers, choices, RMS's own names, a folder's files; a mod's own
+  `.ini`; packages, text, settings and dialogue tables with and without
+  a profile; choices met and told; native mods; an empty profile the
+  same as none; the layout; the start and the settings; scripts; config
+  and save names) and `unreal.unit.sounds` (a mod's MP3). Each check
+  was shown to fail with the code it guards broken. Not tested apart
+  from a run: the `int` folder a running level reads, the dialogue
+  tables' header rows, the movies and the start map from `Default.ini`.
 
 ### Later phases
 

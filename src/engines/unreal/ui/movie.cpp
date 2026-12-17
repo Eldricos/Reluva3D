@@ -28,26 +28,9 @@ std::string lower(std::string s) {
     return s;
 }
 
-// The game folder's "movies" (in any case), and the AVI files in it.
-std::vector<std::filesystem::path> findMovies(const std::filesystem::path &game) {
-    std::vector<std::filesystem::path> out;
-    std::error_code ec;
-    if (game.empty() || !std::filesystem::is_directory(game, ec))
-        return out;
-    for (const auto &dir : std::filesystem::directory_iterator(game, ec)) {
-        if (!dir.is_directory(ec) || lower(dir.path().filename().string()) != "movies")
-            continue;
-        for (const auto &f : std::filesystem::directory_iterator(dir.path(), ec))
-            if (f.is_regular_file(ec) && lower(f.path().extension().string()) == ".avi")
-                out.push_back(f.path());
-    }
-    std::sort(out.begin(), out.end());
-    return out;
-}
-
 } // namespace
 
-MoviePlayer::MoviePlayer(ViewContext &ctx) : Page(ctx), _files(findMovies(ctx.gameFolder)) {
+MoviePlayer::MoviePlayer(ViewContext &ctx) : Page(ctx), _files(ctx.packages.files().list("Movies", ".avi")) {
 }
 
 MoviePlayer::~MoviePlayer() {

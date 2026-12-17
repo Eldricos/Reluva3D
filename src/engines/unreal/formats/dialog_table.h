@@ -10,9 +10,11 @@
 // in the matching .uax. See docs/engines/unreal/games/ds9fallen/formats/dialogue-tables.md.
 
 #include "common/types.h"
+#include "engines/unreal/formats/game_files.h"
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::unreal {
@@ -51,10 +53,11 @@ struct DialogLine {
 };
 
 /**
- * Every line of every *_Dialogue.txt in `folder`, in file then row order;
+ * Every line of every *_Dialogue.txt in `folder` of `files` (from the
+ * game's top), in file then row order;
  * fails if there's none.
  */
-Error readDialogTables(const std::filesystem::path &folder, std::vector<DialogLine> &out);
+Error readDialogTables(const GameFiles &files, std::string_view folder, std::vector<DialogLine> &out);
 /** One table's rows (`table` its name), added to `out`. */
 void parseDialogTable(const std::string &text, const std::string &table, std::vector<DialogLine> &out);
 

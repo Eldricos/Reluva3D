@@ -9,8 +9,11 @@
 // with every level and the game's files, is in pages/viewer.cpp.
 
 #include "audio/mixer.h"
+#include "common/content_script.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "engines/engine.h"
+#include "engines/unreal/content.h"
 #include "engines/unreal/formats/package_set.h"
 #include "engines/unreal/games.h"
 #include "engines/unreal/render/level_view.h"
@@ -32,7 +35,10 @@ constexpr int kScreenH = 480;
 // The level the game starts in: its own .ini's LocalMap, else the one the
 // install shipped with (Default.ini, which the original copies to make it).
 std::string startMap(const PackageSet &packages) {
-    for (const std::filesystem::path &file : {packages.iniFile(), packages.iniFile().parent_path() / "Default.ini"}) {
+    std::vector<std::filesystem::path> files{packages.iniFile()};
+    if (auto defaults = packages.files().find("System/Default.ini"))
+        files.push_back(*defaults);
+    for (const std::filesystem::path &file : files) {
         std::ifstream in(file, std::ios::binary);
         if (!in)
             continue;
@@ -51,8 +57,18 @@ public:
         : _sys(system), _target(std::move(target)), _game(game) {}
 
     Error run() override {
+        // A mod profile's folders over the game's, its scripts run first.
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error err = startContent(_target, _game, layers, &unmet, &printed))
+            return err;
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
         std::vector<std::string> warnings;
-        if (Error err = _packages.open(_target.path, _game.iniName, &warnings))
+        if (Error err = _packages.open(GameFiles(_target.path, std::move(layers)), _game.iniName, &warnings))
             return err;
         const std::string map = startMap(_packages);
         if (map.empty())
@@ -75,7 +91,6 @@ public:
             ctx.saveFolder = _target.savePath / "Saves";
             ctx.configFolder = _target.savePath / "Config";
         }
-        ctx.gameFolder = _target.path;
 
         // The intro first, while there's one; Esc, Space or Enter skip it.
         MoviePlayer movies(ctx);
@@ -133,11 +148,35 @@ public:
         return unreal::detect(id(), dir);
     }
 
+    // Mods are folders of files read over the game's: it has no mods of its
+    // own to switch between, and no program of its own runs.
+    ContentSupport contentSupport() const override { return {true, false}; }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        return unreal::contentLayout(gameOf(target), target.path);
+    }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
+
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<UnrealEngine>(system, target, gameOf(target));
+    }
+
+private:
+    static const GameInfo &gameOf(const GameTarget &target) {
         const GameInfo *game = findGame(target.gameId);
-        if (!game)
-            game = &games().back(); // the unidentified game
-        return std::make_unique<UnrealEngine>(system, target, *game);
+        return game ? *game : games().back(); // the unidentified game
     }
 };
 

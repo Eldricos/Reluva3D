@@ -48,6 +48,30 @@ std::optional<std::filesystem::path> resolveFolder(const std::filesystem::path &
 
 } // namespace
 
+std::optional<std::string> searchFolderFromTop(std::string folder) {
+    std::replace(folder.begin(), folder.end(), '\\', '/');
+    std::vector<std::string> parts{"System"};
+    size_t start = 0;
+    while (start <= folder.size()) {
+        size_t slash = folder.find('/', start);
+        if (slash == std::string::npos)
+            slash = folder.size();
+        const std::string part = folder.substr(start, slash - start);
+        if (part == "..") {
+            if (parts.empty())
+                return std::nullopt;
+            parts.pop_back();
+        } else if (!part.empty() && part != ".") {
+            parts.push_back(part);
+        }
+        start = slash + 1;
+    }
+    std::string out;
+    for (const std::string &part : parts)
+        out += (out.empty() ? "" : "/") + part;
+    return out;
+}
+
 std::vector<std::string> defaultSearchPaths() {
     return {"*.u", "../Maps/*.unr", "../Textures/*.utx", "../Sounds/*.uax", "../Music/*.umx"};
 }
@@ -103,14 +127,18 @@ std::string iniValue(std::string_view ini, std::string_view section, std::string
 
 Error PackageSet::open(const std::filesystem::path &gameDir, std::string_view iniName,
                        std::vector<std::string> *warnings) {
+    return open(GameFiles(gameDir), iniName, warnings);
+}
+
+Error PackageSet::open(const GameFiles &files, std::string_view iniName, std::vector<std::string> *warnings) {
     _entries.clear();
     _paths.clear();
     _mapExtensions = {".unr"};
     _ini.clear();
-    _gameDir = gameDir;
-    const auto systemDir = fs::findDirectory(gameDir, "System");
+    _files = files;
+    const auto systemDir = fs::findDirectory(files.game(), "System");
     if (!systemDir)
-        return Error::fail("No System folder in " + gameDir.string());
+        return Error::fail("No System folder in " + files.game().string());
 
     auto readIni = [&](const std::filesystem::path &file) {
         std::ifstream in(file, std::ios::binary);
@@ -124,21 +152,14 @@ Error PackageSet::open(const std::filesystem::path &gameDir, std::string_view in
     // The game's own settings, else the defaults it makes them from.
     for (std::string_view name : {iniName, std::string_view("Default.ini")})
         if (_paths.empty() && !name.empty())
-            if (auto file = fs::findFile(*systemDir, name))
+            if (auto file = files.find("System/" + std::string(name)))
                 readIni(*file);
-    if (_paths.empty()) {
-        std::error_code ec;
-        std::vector<std::filesystem::path> inis;
-        for (std::filesystem::directory_iterator it(*systemDir, ec), end; !ec && it != end; it.increment(ec))
-            if (fs::toLower(it->path().extension().string()) == ".ini")
-                inis.push_back(it->path());
-        std::sort(inis.begin(), inis.end());
-        for (const auto &f : inis) {
+    if (_paths.empty())
+        for (const auto &f : files.list("System", ".ini")) {
             readIni(f);
             if (!_paths.empty())
                 break;
         }
-    }
     if (_paths.empty())
         _paths = defaultSearchPaths();
 
@@ -159,19 +180,29 @@ Error PackageSet::open(const std::filesystem::path &gameDir, std::string_view in
         if (lastFolder == "maps" &&
             std::find(_mapExtensions.begin(), _mapExtensions.end(), ext) == _mapExtensions.end())
             _mapExtensions.push_back(ext);
-        const auto dir = resolveFolder(*systemDir, folder);
-        if (!dir) {
-            if (warnings)
-                warnings->push_back("Search path " + p + ": no such folder");
-            continue;
+        std::vector<std::filesystem::path> found;
+        if (const auto top = searchFolderFromTop(folder)) {
+            if (!files.hasFolder(*top)) {
+                if (warnings)
+                    warnings->push_back("Search path " + p + ": no such folder");
+                continue;
+            }
+            found = files.list(*top, ext);
+        } else {
+            // Outside the game's folder, where no mod reaches.
+            const auto dir = resolveFolder(*systemDir, folder);
+            if (!dir) {
+                if (warnings)
+                    warnings->push_back("Search path " + p + ": no such folder");
+                continue;
+            }
+            std::error_code ec;
+            for (std::filesystem::directory_iterator it(*dir, ec), end; !ec && it != end; it.increment(ec))
+                if (it->is_regular_file(ec) && fs::toLower(it->path().extension().string()) == ext)
+                    found.push_back(it->path());
+            std::sort(found.begin(), found.end());
         }
-        std::vector<std::filesystem::path> files;
-        std::error_code ec;
-        for (std::filesystem::directory_iterator it(*dir, ec), end; !ec && it != end; it.increment(ec))
-            if (it->is_regular_file(ec) && fs::toLower(it->path().extension().string()) == ext)
-                files.push_back(it->path());
-        std::sort(files.begin(), files.end());
-        for (const auto &f : files)
+        for (const auto &f : found)
             addFile(f);
     }
     if (_entries.empty())

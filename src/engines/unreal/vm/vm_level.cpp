@@ -983,7 +983,8 @@ std::string iniSetting(const PackageSet &packages, std::string_view section, std
 
 std::string iniSetting(const PackageSet &packages, std::string_view file, std::string_view section,
                        std::string_view key) {
-    return iniSettingIn(packages.iniFile().parent_path() / std::string(file), section, key);
+    const auto found = packages.files().find("System/" + std::string(file));
+    return found ? iniSettingIn(*found, section, key) : std::string();
 }
 
 std::string defaultGameType(const PackageSet &packages) {

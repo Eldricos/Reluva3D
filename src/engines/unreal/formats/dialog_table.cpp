@@ -127,25 +127,18 @@ void parseDialogTable(const std::string &text, const std::string &table, std::ve
     }
 }
 
-Error readDialogTables(const std::filesystem::path &folder, std::vector<DialogLine> &out) {
+Error readDialogTables(const GameFiles &game, std::string_view folder, std::vector<DialogLine> &out) {
     out.clear();
-    std::error_code ec;
     std::vector<std::filesystem::path> files;
-    for (const auto &entry : std::filesystem::directory_iterator(folder, ec)) {
-        const std::string name = entry.path().filename().string();
-        const std::string lower = fs::toLower(name);
-        if (lower.size() > 13 && lower.substr(lower.size() - 13) == "_dialogue.txt")
-            files.push_back(entry.path());
-    }
-    if (ec)
-        return Error::fail(folder.string() + ": " + ec.message());
-    std::sort(files.begin(), files.end());
+    for (const std::filesystem::path &file : game.list(folder, ".txt"))
+        if (fs::toLower(file.filename().string()).ends_with("_dialogue.txt"))
+            files.push_back(file);
     for (const auto &file : files) {
         std::ifstream in(file, std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         parseDialogTable(text, file.stem().string(), out);
     }
-    return files.empty() ? Error::fail(folder.string() + ": no dialogue tables") : Error::success();
+    return files.empty() ? Error::fail(std::string(folder) + ": no dialogue tables") : Error::success();
 }
 
 bool dialogKeyMatches(const std::string &pattern, const std::string &key) {

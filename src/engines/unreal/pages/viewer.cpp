@@ -58,7 +58,6 @@ public:
             ctx.saveFolder = _target.savePath / "Saves";
             ctx.configFolder = _target.savePath / "Config";
         }
-        ctx.gameFolder = _target.path;
         std::vector<std::unique_ptr<Page>> pages;
         pages.push_back(std::make_unique<LevelView>(ctx));
         pages.push_back(std::make_unique<MeshViewer>(ctx));

@@ -8,11 +8,13 @@
 // ("../Textures/*.utx"), opened when first asked for. Objects one package
 // imports are looked up in the package they come from.
 
+#include "engines/unreal/formats/game_files.h"
 #include "engines/unreal/formats/package.h"
 
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,6 +26,12 @@ namespace reluva::unreal {
  * it gives none.
  */
 std::vector<std::string> defaultSearchPaths();
+/**
+ * A search path's folder, relative to System, as a name from the game's
+ * top ("..\\Textures" is "Textures", "" is "System"); none if it leads
+ * out of the game's folder.
+ */
+std::optional<std::string> searchFolderFromTop(std::string folder);
 /** The Paths= lines of an .ini's [Core.System] section, in order. */
 std::vector<std::string> parseSearchPaths(std::string_view ini);
 /** A key's value in an .ini's section (both in any case); empty if it has none. */
@@ -52,6 +60,12 @@ public:
      */
     Error open(const std::filesystem::path &gameDir, std::string_view iniName,
                std::vector<std::string> *warnings = nullptr);
+    /**
+     * The same over a mod profile's folders: every file found through
+     * `files` (GameFiles::find, GameFiles::list), but in a search path
+     * that leads out of the game's folder.
+     */
+    Error open(const GameFiles &files, std::string_view iniName, std::vector<std::string> *warnings = nullptr);
     /**
      * Adds one package, from disk or from memory (tests); the first of a
      * name wins, as with the search path.
@@ -102,7 +116,9 @@ public:
     /** The .ini they came from; empty if from none. */
     std::filesystem::path iniFile() const { return _ini; }
     /** The game folder open() was given (empty for sets built by hand). */
-    const std::filesystem::path &gameDir() const { return _gameDir; }
+    const std::filesystem::path &gameDir() const { return _files.game(); }
+    /** The game's files open() was given, its mods' over them (empty for sets built by hand). */
+    const GameFiles &files() const { return _files; }
 
 private:
     struct Entry {
@@ -118,7 +134,7 @@ private:
     std::vector<std::string> _paths;
     std::vector<std::string> _mapExtensions{".unr"};
     std::filesystem::path _ini;
-    std::filesystem::path _gameDir;
+    GameFiles _files;
 };
 
 } // namespace reluva::unreal

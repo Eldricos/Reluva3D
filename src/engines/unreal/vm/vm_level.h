@@ -435,7 +435,7 @@ public:
      * (none if there's no such file or section).
      */
     ///@{
-    std::filesystem::path intFolder() const;
+    std::string intFolder() const;
     const std::vector<std::pair<std::string, std::string>> *intSection(const std::string &file,
                                                                        const std::string &section);
     ///@}
@@ -1558,6 +1558,13 @@ private:
     bool _killSounds = false;
     float _masterVolume = -1;
 };
+
+/**
+ * A named saved game's file name before its seconds played: its level's
+ * title, at most 64 characters, spaces and what a file's name can't hold
+ * as underscores.
+ */
+std::string savedGameBase(std::string_view title);
 
 /**
  * A setting from a game's .ini ("Engine.Engine", "DefaultGame"); empty if

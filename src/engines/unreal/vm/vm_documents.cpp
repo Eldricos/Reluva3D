@@ -31,16 +31,10 @@ std::string trimmed(std::string s) {
 
 } // namespace
 
-// The game's int folder: beside System (its text files: dialogue tables,
-// documents, the maps' strings), else System itself.
-std::filesystem::path ScriptLevel::intFolder() const {
-    const std::filesystem::path system = _vm.packages().iniFile().parent_path();
-    for (const std::filesystem::path &folder : {system.parent_path() / "int", system.parent_path() / "Int"}) {
-        std::error_code ec;
-        if (std::filesystem::is_directory(folder, ec))
-            return folder;
-    }
-    return system;
+// The game's int folder, from its top: beside System (its text files:
+// dialogue tables, documents, the maps' strings), else System itself.
+std::string ScriptLevel::intFolder() const {
+    return _vm.packages().files().hasFolder("int") ? "int" : "System";
 }
 
 // A section of an .int file (found ignoring case): its keys and values in
@@ -53,11 +47,8 @@ const std::vector<std::pair<std::string, std::string>> *ScriptLevel::intSection(
     auto it = _intFiles.find(fileKey);
     if (it == _intFiles.end()) {
         IntFile parsed;
-        std::error_code ec;
-        for (const auto &entry : std::filesystem::directory_iterator(intFolder(), ec)) {
-            if (fs::toLower(entry.path().filename().string()) != fileKey)
-                continue;
-            std::ifstream in(entry.path(), std::ios::binary);
+        if (const auto found = _vm.packages().files().find(intFolder() + "/" + file)) {
+            std::ifstream in(*found, std::ios::binary);
             const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
             std::vector<std::pair<std::string, std::string>> *current = nullptr;
             size_t at = 0;
@@ -75,7 +66,6 @@ const std::vector<std::pair<std::string, std::string>> *ScriptLevel::intSection(
                 if (current && eq != std::string::npos)
                     current->push_back({trimmed(line.substr(0, eq)), trimmed(line.substr(eq + 1))});
             }
-            break;
         }
         it = _intFiles.emplace(fileKey, std::move(parsed)).first;
     }
