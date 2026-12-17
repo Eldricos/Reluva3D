@@ -155,15 +155,22 @@ int cmdVrCheck(int argc, char **argv) {
 
 // A panorama seen as the game draws it, from a yaw, pitch and zoom in
 // degrees, as a 640x480 PNG; with --spots, the hot spots of the .tst
-// beside it tinted.
+// beside it tinted; with --filter, through the options' filter.
 int cmdVrView(int argc, char **argv) {
     bool spots = false;
-    if (argc > 2 && std::string(argv[argc - 1]) == "--spots") {
-        spots = true;
-        argc--;
+    bool filter = false;
+    for (; argc > 2; argc--) {
+        const std::string flag = argv[argc - 1];
+        if (flag == "--spots")
+            spots = true;
+        else if (flag == "--filter")
+            filter = true;
+        else
+            break;
     }
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool phoenixvr vr-view <file.vr> <out.png> [yaw pitch fov] [--spots]\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool phoenixvr vr-view <file.vr> <out.png> [yaw pitch fov] [--spots] [--filter]\n");
         return 2;
     }
     VrFile vr;
@@ -188,7 +195,7 @@ int cmdVrView(int argc, char **argv) {
         view.fov = std::strtof(argv[6], nullptr) * kDegree;
     Surface screen;
     screen.create(kStillWidth, kStillHeight, PixelFormat::kRGBA32);
-    drawPanorama(strip, view, screen);
+    drawPanorama(strip, view, screen, filter);
     if (spots) {
         std::filesystem::path tst = argv[2];
         tst.replace_extension(".tst");
@@ -226,8 +233,9 @@ const Commands kCommands(
         {"vr-info", "<file.vr>", "say what a picture holds: still or panorama, its animations", cmdVrInfo},
         {"vr-decode", "<file.vr> <output dir> [animation]",
          "write a picture as PNG (a panorama's six faces), and an animation's frames", cmdVrDecode},
-        {"vr-view", "<file.vr> <out.png> [yaw pitch fov] [--spots]",
-         "draw a panorama as the game shows it, angles in degrees (pitch 90 level), and its hot spots", cmdVrView},
+        {"vr-view", "<file.vr> <out.png> [yaw pitch fov] [--spots] [--filter]",
+         "draw a panorama as the game shows it, angles in degrees (pitch 90 level), its hot spots, its filter",
+         cmdVrView},
         {"vr-check", "<game folder> [-v]",
          "decode every picture and animation frame in a folder; -v lists each with a checksum", cmdVrCheck},
     });

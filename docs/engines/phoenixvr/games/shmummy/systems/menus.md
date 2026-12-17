@@ -160,14 +160,16 @@ and below its left end, 12 x 12; Reluva leaves them out. The options'
 refresh (0x42a460) puts the knob on the filter's mode.
 
 The filter's modes are none, once the view is still and always: in mode
-1 the filter is on when more than 0.025 seconds (0x476548) have gone by
-since the view last moved (renderer +0x88, 0x438a66). The renderer hands
-it to its drawer (vtable +0x4c). The game makes the drawer of type 0
-(0x427419, 0x440a10), which draws with no OpenGL: a still is copied row
-by row whatever the filter, and with the filter on a panorama is drawn
-twice as wide and high (0x44b180) and halved, the 5-6-5 pixels of each
-2 x 2 summed by their parts and divided by 4 (0x44d6a0). The OpenGL
-drawer, type 1 (0x443290), passes the filter over (0x443e00). No script
+1 the filter is on when more than 0.025 seconds (0x47642c) have gone by
+since the view last moved (renderer +0x88, 0x438a66), and never on a
+still (its warp's +8). The renderer hands it to its drawer (vtable
++0x4c). The game makes the drawer of type 0 (0x427419, 0x440a10), which
+draws with no OpenGL: a still is copied row by row whatever the filter,
+and with the filter on a panorama is drawn twice as wide and high
+(0x44b180) and halved, each pixel four of the big one's summed with a
+remainder carried and divided by 4 (0x44d6a0;
+[panorama.md](panorama.md#the-filter)). The OpenGL drawer, type 1
+(0x443290), passes the filter over (0x443e00). No script
 sets the filter (`Set_Filter_Mode`, `Set_Filter_Key`).
 
 Sliders for the music's and the sounds' volumes are made (0x47cdf4,
@@ -204,11 +206,10 @@ their warps, and draws them; `src/engines/phoenixvr/game/game.cpp` gives
 button does; `Button::track` is a button's frame of the mouse, and
 `Panels` the boxes that ask, drawn over the panel *(inferred)*;
 `Slider::trackMouse` is the filter's slider's frame of the mouse, its
-mode kept by `Game` and in its saves. Esc is kept as a key and does
-nothing else. Not as the original:
+mode kept by `Game` and in its saves, and the filter drawn as the game
+draws it ([panorama.md](panorama.md#in-reluva)). Esc is kept as a key
+and does nothing else. Not as the original:
 
-- the panorama is drawn the same whatever the filter
-  ([panorama.md](panorama.md#in-reluva));
 - `Call` is cut short past 64 deep, where the original's would run out
   of stack.
 

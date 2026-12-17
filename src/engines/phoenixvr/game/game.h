@@ -212,11 +212,13 @@ public:
 
     /**
      * The filter's mode, as the options' slider sets it (0x47cdfc): 0 none,
-     * 1 once the view is still, 2 always; 1 at first. With it on, the
-     * game's drawer draws a panorama twice as big and halves it (0x4410b0);
-     * Reluva's panorama is drawn the same whatever it is.
+     * 1 once the view is still, 2 always; 1 at first. With it on, a
+     * panorama is drawn twice as big and halved (0x4410b0).
      */
     int filter() const { return _filter; }
+
+    /** Whether this frame's panorama is drawn through the filter (0x438a40). */
+    bool filtering() const;
 
     /**
      * `Display(on, panel)` (0x40c430): a panel shown, or the one shown taken
@@ -341,6 +343,9 @@ private:
     size_t _notebookEnd = 0;    // where it ends
     bool _messagesOn = true;
     int _filter = 1;
+    float _stillFor = 0;             // seconds since the view last moved (the look's +0x88)
+    ViewAngles _lastView;            // the view the last step had
+    const Warp *_lastWarp = nullptr; // and its warp
     bool _quit = false;
     bool _toMenu = false;
     int _levelNumber = -1;

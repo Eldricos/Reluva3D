@@ -107,8 +107,8 @@ decoders).
 | 0x443bf9 | Uploads a panorama: the strip's 24 tiles of 0x20000 bytes as 256 x 256 5-6-5 textures, linear, `GL_CLAMP` |
 | 0x443cf0 | The camera (vtable +0x30): `gluPerspective(zoom × 48.128, width / height, 0.1, 512)`, then `glRotatef` by the roll about z, 90° − pitch about x, yaw about y, −90° about x |
 | 0x443e00 | Draws (vtable +0x4c): a still as six 256 x 256 tiles under `gluOrtho2D`; a panorama as its 24 quads, texture coordinates (0, 1), (1, 1), (1, 0), (0, 0) |
-| 0x44b320 | A point of the window (−1..1) to angles (vtable +0x38): through the matrix at +0x6c, normalised; yaw −atan2(y, x) + π/2, pitch acos(−z) |
-| 0x44b3d0 | The other way: angles to a point of the window |
+| 0x44b320 | A point of the window (−1..1) to angles (vtable +0x38): (x, y) in pixels from the middle, up positive, at the screen's depth (+0x9c), through the matrix at +0x6c, normalised; yaw −atan2(y, x) + π/2, pitch acos(−z) |
+| 0x44b3d0 | The other way: the angles' point 1000 out, through the camera (+0x3c), seen only 1 or more deep |
 | 0x43a938 | A warp's view at first: yaw 0, pitch π/2, zoom 1.4835 (85°) |
 | 0x43eb88 | The zoom in and out by 5° (0x476478), kept to 45°..100° |
 | 0x43e340 | The pointer each step, by its mode (+0x94c8): 1 the pointer alone (0x43e881), 2 turning at the edges (0x43e56f), 3 following the mouse with a speed that dies away (0x43e3ca); a still forces 1 |
@@ -124,7 +124,25 @@ decoders).
 | 0x43ea53 | Esc in states 1 and 2: with +0x14 set, it's cleared (0x44a290); else the run flag +8 cleared, ending the script's run (0x43a9b5) |
 | 0x438660 | The engine's set-up (vtable +0): the window; its second argument set, state 1 and +0x2c cleared, else state 0; the drawer by the third, 0 for 0x440a10, 1 for 0x443290 |
 | 0x427419 | The game sets the engine up with 0 and 0: state 0, the drawer of type 0 |
-| 0x44d6a0 | Halves a 5-6-5 picture: each 2 x 2's red and blue and its green summed apart, divided by 4 |
+| 0x44d6a0 | The filter's halving of a 5-6-5 picture twice the size: each pixel four of the big one's round (2x + 1, 2y + 1), its corners where x + y is even, its sides' middles where odd, each channel summed with the last pixel's remainder and divided by 4; it reads a row past the picture at the bottom |
+
+The software drawer's cube, the one the game draws with:
+
+| Address | What |
+|---|---|
+| 0x481d50 | The software drawer's 26 points: the OpenGL drawer's, three int32s each |
+| 0x481e88 | Its 24 quads, four point numbers each, the OpenGL drawer's taken first to last |
+| 0x440bb0 | Sets the cube up (vtable +0): the points and quads; quad *n*'s texture the strip's tile *n* (+0xc0 + *n* × 0x20000); its corners' (u, v) (128, 128), (65152, 128), (65152, 65152), (128, 65152) in 8.8 (0x47655c, 0x476558) |
+| 0x441000 | The size (via 0x44b080, 0x44b180) and the buffers: the picture (+0x5740, w × h × 2), the filter's twice as big (+0x5744), the rows' edges (+0x5738, 32 bytes a row) |
+| 0x44b180 | The view's size: half the width and height (+0x24 to +0x30), the clip's bounds (+0xc to +0x18) |
+| 0x44b0b0 | The camera (vtable +0x30): t = tan(zoom / 2); x scaled by 1 / t, y by w / (t × h), so the zoom is the angle across, the pixels square; the turn (0x457a50) by the yaw less π/2 (0x476430), the pitch and the roll, kept (+0x6c, transposed) and times the scales (0x457880, +0x3c); the screen's depth w / 2 / t (+0x9c) |
+| 0x4410b0 | Draws (vtable +0x4c): each point turned (0x44ee20, into +0x53f8, 32 bytes a point), then each quad (0x4413d0) |
+| 0x44ee20 | A point turned, and its codes: 1 if z ≥ 1, 2 if x ≥ −z, 4 if x ≤ z, 8 if y ≤ z, 0x10 if y ≥ −z |
+| 0x4412f0 | A quad's codes, all of its corners' and any's; drawn only if every bit is in one |
+| 0x4413d0 | A quad: all in front, each point projected once a frame (0x4417d0, 1 / z, x and y by half the size), u and v times 1 / z; else clipped by z = 1 (0x44d920) and projected (0x441d10). Then clipped by the right (0x44dd90), left (0x44e110), bottom (0x44e490) and top (0x44e780) where a corner is out, dropped under three corners |
+| 0x44d920, 0x44dd90, 0x44e110, 0x44e490, 0x44e780 | The clips, Sutherland-Hodgman from the first corner to the second; a crossing's factors rounded to floats for z and x, not for y |
+| 0x44ea10 | Fills a polygon: from the top corner down, the right edges in the corners' order, the left back; x in 16.16 from each corner, the row its y truncated; a row drawn where its left end is left of its right |
+| 0x458ae0 | A span: u and v found exactly every 32 pixels (1 / w, rounded by 1.5 × 2^52, 0x484e40), stepped in 8.8 between, the place a pixel ahead, so each 32 after the first starts with the last step's; an odd first pixel drawn on its own (0x459040); the texel the tile's (v >> 8, u >> 8) |
 
 ## The pointers
 
@@ -266,7 +284,7 @@ decoders).
 | 0x403b30 | A slider's frame of the mouse: on the track (x ± (half width − 10), y ± half height) and pressed, held (+9) and the step under the pointer, (x − (x − hw) − 10) × N / (2hw − 20), kept to N − 1; a change to the callback |
 | 0x403db0 | Draws a slider: `Slider` by its middle, `SliderBall` (`_down` held) at x − hw + 10 + (hw − 10) × 2 × step / (N − 1), y + 3 |
 | 0x42a380 | The filter's slider's callback: twice the value, rounded, to the renderer (vtable +0x3c) and 0x47cdfc |
-| 0x438a40 | The renderer's frame: in filter mode 1 (+0x30) the filter on after 0.025 s (0x476548) without the view moving (+0x88); handed to the drawer (vtable +0x4c) |
+| 0x438a40 | The renderer's frame: in filter mode 1 (+0x30) the filter on after 0.025 s (0x47642c) without the view moving (+0x88); handed to the drawer (vtable +0x4c) |
 | 0x440a10, 0x4410b0 | The software drawer (type 0, vtable 0x476494), the one the game makes; no OpenGL. Its draw: a still copied row by row; a panorama's 24 quads (0x4413d0), with the filter on twice as big (0x44b180) and halved (0x44d6a0) |
 | 0x443290 | Makes the OpenGL drawer (type 1, vtable 0x47656c); its draw (0x443e00) passes the filter over |
 | 0x42a5f0, 0x42a710 | The letters (panel 8): no buttons; the pointers 0 and 1 |

@@ -1590,6 +1590,14 @@ void Game::step(bool clicked, float seconds) {
     if (!_warp)
         return;
     _look.step(still(), kWidth, kHeight);
+    // The view taken to have moved when any of its angles has, or the warp (0x43ecb0, 0x43f0c0).
+    const ViewAngles view = _look.view();
+    if (_warp != _lastWarp || view.yaw != _lastView.yaw || view.pitch != _lastView.pitch || view.fov != _lastView.fov)
+        _stillFor = 0;
+    else
+        _stillFor += seconds;
+    _lastView = view;
+    _lastWarp = _warp;
     jumpKeys();
     std::vector<bool> inside(_spots.size());
     for (size_t n = 0; n < _spots.size(); n++)
@@ -1660,13 +1668,18 @@ void Game::stepAnimations(float seconds) {
     }
 }
 
+bool Game::filtering() const {
+    // Mode 1 waits more than 0.025 s (0x47642c) from the view's last move.
+    return _filter == 2 || (_filter == 1 && _stillFor > 0.025f);
+}
+
 void Game::draw(Surface &out) const {
     if (_picture.rgba.empty()) {
         std::fill(out.pixels.begin(), out.pixels.end(), uint8_t(0));
     } else if (still()) {
         image::blit(out, _picture, 0, 0);
     } else {
-        drawPanorama(_picture, _look.view(), out);
+        drawPanorama(_picture, _look.view(), out, filtering());
     }
     // The message is a screen sprite of the game's own, under the scripts' (0x44bf90).
     _sprites.drawWarp(out, _look.view());

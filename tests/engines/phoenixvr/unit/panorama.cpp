@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Phoenix VR's unit tests: drawing a panorama as game.exe's cube.
+// Phoenix VR's unit tests: drawing a panorama as game.exe's software drawer.
 
 #include "engines/phoenixvr/formats/vr.h"
 #include "engines/phoenixvr/render/panorama.h"
@@ -17,14 +17,14 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-// A strip whose 24 tiles are each one colour, red holding the tile's number.
-image::Image numberedStrip() {
+// A strip whose 24 tiles are each one colour, red holding the tile's number times `scale`.
+image::Image numberedStrip(int scale = 1) {
     image::Image strip{kPanoramaWidth, kPanoramaHeight,
                        std::vector<uint8_t>(size_t(kPanoramaWidth) * kPanoramaHeight * 4)};
     for (int y = 0; y < strip.h; ++y)
         for (int x = 0; x < strip.w; ++x) {
             uint8_t *p = strip.pixel(x, y);
-            p[0] = uint8_t(y / 256);
+            p[0] = uint8_t(y / 256 * scale);
             p[3] = 255;
         }
     return strip;
@@ -59,10 +59,47 @@ void testFaces() {
     drawPanorama(strip, view, s);
     CHECK(tileAt(s, 32, 24) >= 20 && tileAt(s, 32, 24) <= 23);
 
+    // The zoom is the angle across: at 90° the first face reaches the
+    // window's sides, at 100° the third face (8-11) shows at the left.
+    view = {};
+    view.fov = kPi / 2 - 0.01f;
+    drawPanorama(strip, view, s);
+    CHECK(tileAt(s, 0, 24) == 0 || tileAt(s, 0, 24) == 3);
+    view.fov = 100 * kPi / 180;
+    drawPanorama(strip, view, s);
+    CHECK(tileAt(s, 0, 24) >= 8 && tileAt(s, 0, 24) <= 11);
+
     // A strip of another size draws nothing.
     s.pixels.assign(s.pixels.size(), 7);
     drawPanorama(image::Image{8, 8, std::vector<uint8_t>(256)}, ViewAngles{}, s);
     CHECK(s.pixels[0] == 7);
+}
+
+void testFilter() {
+    Surface s;
+    s.create(64, 48, PixelFormat::kRGBA32);
+    // One colour all over stays that colour.
+    image::Image plain{kPanoramaWidth, kPanoramaHeight,
+                       std::vector<uint8_t>(size_t(kPanoramaWidth) * kPanoramaHeight * 4)};
+    for (size_t i = 0; i < plain.rgba.size(); i += 4) {
+        plain.rgba[i] = 100;
+        plain.rgba[i + 1] = 50;
+        plain.rgba[i + 2] = 200;
+        plain.rgba[i + 3] = 255;
+    }
+    drawPanorama(plain, ViewAngles{}, s, true);
+    CHECK(s.row(10)[40] == 100 && s.row(10)[41] == 50 && s.row(10)[42] == 200);
+    // Where two tiles meet, a pixel takes from both: neither tile's 0 or 40.
+    drawPanorama(numberedStrip(40), ViewAngles{}, s, true);
+    bool between = false;
+    for (int x = 0; x < s.w; ++x)
+        between |= tileAt(s, x, 12) % 40 != 0;
+    CHECK(between);
+    drawPanorama(numberedStrip(40), ViewAngles{}, s, false);
+    between = false;
+    for (int x = 0; x < s.w; ++x)
+        between |= tileAt(s, x, 12) % 40 != 0;
+    CHECK(!between);
 }
 
 void testDirection() {
@@ -100,5 +137,6 @@ void testDirection() {
 static const reluva::test::Suite kSuite("phoenixvr.unit.panorama",
                                         {
                                             {"faces", [](const std::filesystem::path &) { testFaces(); }},
+                                            {"filter", [](const std::filesystem::path &) { testFilter(); }},
                                             {"direction", [](const std::filesystem::path &) { testDirection(); }},
                                         });

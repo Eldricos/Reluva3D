@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the panorama view
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/render/panorama.cpp`, `src/engines/phoenixvr/game/look.cpp` · **Checked against:** game.exe's code; level 1's hall drawn and its hot spots laid over it · **Confidence:** confirmed for the drawing; the pointer's modes read from the code and run in the viewer, not yet against the original
+> **Status:** partial · **Code:** `src/engines/phoenixvr/render/panorama.cpp`, `src/engines/phoenixvr/game/look.cpp` · **Checked against:** game.exe's code; its software drawer run under emulation, pixel for pixel; recordings of the original's first views; level 1's hall drawn and its hot spots laid over it · **Confidence:** confirmed for the drawing; the pointer's modes read from the code and run in the viewer, not yet against the original
 
 ## Overview
 
@@ -14,44 +14,93 @@ looks is three angles and a zoom; the same angles place the hot spots
 
 ### The cube
 
+The game draws with its software drawer (type 0, 0x440a10;
+[menus.md](menus.md#how-the-game-runs)); the OpenGL drawer (type 1,
+0x443290) is in the program but never made.
+
 - **Its corners** run from −255 to 255 on each axis, 26 points in a
-  table (0x482008): the corners, and the middles of the edges and faces.
-- **Its quads** are four of those points each (0x482140), 24 in all,
-  read last to first (0x443417) and drawn with the texture's (0, 1),
-  (1, 1), (1, 0) and (0, 0) (0x443f97). Quad *n* shows the strip's tile
-  *n* (0x443bf9), so a face's four tiles are its top left, top right,
+  table (0x481d50): the corners, and the middles of the edges and faces.
+- **Its quads** are four of those points each (0x481e88), 24 in all,
+  their corners given the texture's (0.5, 0.5), (254.5, 0.5), (254.5,
+  254.5) and (0.5, 254.5) texels, in 8.8 (0x440bb0). Quad *n* shows the
+  strip's tile *n*, so a face's four tiles are its top left, top right,
   bottom right and bottom left.
 - **The faces**, as the strip holds them: y = +255, x = +255, x = −255,
   y = −255, then z = +255 (the ceiling) and z = −255 (the floor). Turning
   right from the first face comes to the second, then the fourth, then
   the third.
-- **The tiles' textures** are 5-6-5, filtered linearly, their edges
-  clamped (`GL_CLAMP`, 0x443c3e): each tile is filtered on its own, with
-  nothing from the next one. This is the OpenGL drawer's; the game
-  makes the software one ([menus.md](menus.md#the-options-panel-4)).
+- **The OpenGL drawer's** tables (0x482008, 0x482140) are the same, its
+  quads read the other way, each tile filtered linearly with its edges
+  clamped.
 
 ### The camera
 
-`0x443cf0` sets it from four floats: yaw, pitch, roll and zoom.
+`0x44b0b0` sets it from four floats: yaw, pitch, roll and zoom.
 
-- **The projection:** `gluPerspective` with a vertical angle of the
-  zoom times 48.128 (0x476638), that is 0.84 of the zoom in degrees; the
-  window's width over its height; near 0.1, far 512.
-- **The turns** (`glRotatef`, in this order): the roll about z; 90° less
-  the pitch about x; the yaw about y; −90° about x.
+- **The zoom** is the angle across the view: x is scaled by 1 / tan(zoom
+  / 2), y by the width over the height as much again, so the pixels are
+  square. The screen is half the width over tan(zoom / 2) pixels away
+  (+0x9c).
+- **The turn** (0x457a50) is by the yaw less π/2, the pitch and the
+  roll, kept as floats; its rows are times the scales for the drawing
+  (+0x3c), and it is kept the other way for the pointer (+0x6c).
 - **So:** yaw 0 at pitch π/2 faces the first face, level, upright and
   not mirrored; yaw grows turning right; pitch 0 looks straight down,
   π straight up.
 - **At first** (0x43a94e): yaw 0, pitch π/2, zoom 85° (1.4835 rad).
   The zoom moves by 5° (0x476478), from 45° to 100° (0x43eb88).
+- **The OpenGL drawer's** (0x443cf0) is `gluPerspective` with a vertical
+  angle of 0.84 of the zoom (48.128 to degrees, 0x476638), 4% wider at
+  85° than the software drawer's.
+
+### The drawing
+
+Each frame (0x4410b0), the 26 points are turned into the camera's space
+(0x44ee20), each with a code of the sides it is inside: in front (z ≥
+1), and within x = ±z and y = ±z. A quad (0x4413d0) is passed over if one
+side has all its corners out. If all are in front, each corner is
+projected: 1 / z, the screen's x as x / z times half the width plus half
+the width, y as half the height less y / z times it, and u and v times 1
+/ z. Else the quad is first clipped by z = 1, then projected. It is then
+clipped by the screen's right, left, bottom and top edges, each only
+where a corner is out of it. The clips are Sutherland–Hodgman, edge by
+edge from the first corner to the second (0x44d920, 0x44dd90, 0x44e110,
+0x44e490, 0x44e780); a polygon left with under three corners is dropped.
+
+The polygon is filled a row at a time (0x44ea10): from its top corner,
+the right ends follow the corners in order and the left ends go back;
+each edge starts at its corner's x in 16.16 with no step to the row's
+middle, a row being its y cut to a whole number. A row is drawn from its
+left end to its right where the left is less (0x458ae0): u and v are
+found exactly every 32 pixels, by 1 / z, and stepped in 8.8 between;
+the step of the last 32 serves for what's left. The texel's place is
+taken a pixel ahead, before the step, so each 32 after the first starts
+with the pixel the last step reached; a row starting on an odd pixel has
+that pixel first, on its own. Each pixel is its texel's, with no
+filtering: the tile's (v >> 8, u >> 8).
+
+The arithmetic is the x87's at 53 bits, as Windows sets it: what the
+code keeps on the FPU's stack is a double, what it stores a float.
+
+### The filter
+
+With the filter on ([menus.md](menus.md#the-options-panel-4)), the
+panorama is drawn twice as wide and high, the camera's turn and scale
+the same (0x44b180), and halved (0x44d6a0). Each pixel of the half
+is four of the big one's round its (2x + 1, 2y + 1): its corners where x
++ y is even, the middles of its sides where it's odd. Each 5-6-5 channel
+is summed with what the last pixel's division by 4 left over, from 0 at
+each row's start, and divided by 4. A row's last pixel takes the next
+row's first, and the last row reads a row past the big picture.
 
 ### The pointer and the hot spots
 
 - **Where the pointer points** (0x44b320): its place in the window,
-  −1 to 1 each way (right and down positive), through the camera turned
-  back, to a ray; its yaw is π/2 less atan2(y, x), its pitch the acos of
-  −z. The hot spots are tested in those terms. 0x44b3d0 goes the other
-  way, angles to a place in the window.
+  −1 to 1 each way (right and down positive), in pixels from the middle
+  at the screen's depth, through the camera turned back, to a ray; its
+  yaw is π/2 less atan2(y, x), its pitch the acos of −z. The hot spots
+  are tested in those terms. 0x44b3d0 goes the other way: the angles'
+  point 1000 out, through the camera, is seen if it's 1 or more deep.
 - **The mouse** (0x43f862): each `WM_MOUSEMOVE` gives the move since
   the last; with the pointer hidden, the game puts the cursor back in
   the window's middle (`SetCursorPos`), which makes a move of its own
@@ -124,15 +173,17 @@ virtual key):
 
 ## In Reluva
 
-`src/engines/phoenixvr/render/panorama.cpp` draws a strip as the cube
-(`drawPanorama`), a ray a pixel through the game's table of quads, each
-tile filtered as OpenGL would, the same whatever the filter; the game's
-own drawer draws in software and, with the filter on, draws a panorama
-twice as big and halves it ([menus.md](menus.md#the-options-panel-4)).
-`viewDirection` gives the yaw and pitch
-under a point, as the game tests hot spots, and `screenPoint` the other
-way. `reluva-tool phoenixvr vr-view <file.vr> <out.png> [yaw pitch fov]
-[--spots]` draws a view, its hot spots tinted.
+`src/engines/phoenixvr/render/panorama.cpp` draws a strip as the
+software drawer does (`drawPanorama`), its filter too: the same texel
+at each pixel, in the same order of operations, from the strip's RGBA.
+The halving sums 8-bit channels where the game's sums 5-6-5, so a
+filtered pixel can differ by one step of 5-6-5; under the last row,
+where the game reads past its picture, Reluva takes the last row again.
+`Game` turns the filter on as the game's renderer does.
+`viewDirection` gives the yaw and pitch under a point, as the game tests
+hot spots, and `screenPoint` the other way. `reluva-tool phoenixvr
+vr-view <file.vr> <out.png> [yaw pitch fov] [--spots] [--filter]` draws a
+view, its hot spots tinted.
 
 `src/engines/phoenixvr/game/look.cpp` (`Look`) is the pointer's modes,
 the clip and the keys, a step at a time, as the game has them. It adds
@@ -148,7 +199,14 @@ the hot spot under the pointer, the game's own pointer drawn there
 - **Where the facts come from:** `game.exe`'s code, read with objdump,
   at the addresses given ([research/game-exe.md](../research/game-exe.md#the-panorama-view));
   the tables of points and quads are its data *(confirmed)*.
-- **How it was checked:** level 1's hall (`warpaf.vr`) drawn every 45°
+- **How it was checked:** the software drawer run under emulation
+  (unicorn, the game's own code from 0x440bb0 to 0x4410b0, with
+  `_ftol` and the allocator stood in for), on level 1's `warpab.vr` and
+  on a strip whose every texel is its own place: at the first view and
+  at random views, zooms and pitches, Reluva's picture takes the same
+  texel at every pixel; with the filter, every pixel within one step of
+  5-6-5 but for the last row, and the game's halving of its own big
+  picture as described, to the pixel. Level 1's hall (`warpaf.vr`) drawn every 45°
   and looking up and down: the faces meet with no seam, the floor and
   ceiling join the walls, nothing is upside down or mirrored; its hot
   spots, drawn over it, lie on the sphinx, the cabinet, the doorway and
@@ -162,22 +220,13 @@ the hot spot under the pointer, the game's own pointer drawn there
   longplay, 640 x 480): the first view of each level's first warp
   (level 1's `warpaa.vr`, 2's `warpa.vr`, 3's `warp3wa.vr`, 4's
   `warpCCD.vr`, 5's `warpAj.vr`), its picture's middle matched to
-  `vr-view`'s by correlation over the yaw, pitch and zoom: yaw 0 and
-  pitch 90° each time, as Reluva starts, but the zoom 82° to 82.5°, not
-  85°. The frame and its buttons lie on Reluva's to the pixel, so the
-  recording isn't cut or scaled; the panorama is 4% larger each way.
+  `vr-view`'s by correlation over the yaw, pitch and zoom: yaw 0, pitch
+  90° and zoom 85° each time, as Reluva starts, the correlation 0.93 to
+  0.996 with the filter on, as mode 1 has it with the view still (level
+  1's hall 0.991, 0.960 without it). The OpenGL drawer's projection
+  matches only at 82.5°: 4% too wide.
 
 ## Open questions
-
-- Why the recordings' view is narrower than the code's: the zoom is
-  85° at first (0x43a94e), only the keys change it (0x43eb88) and no
-  script sets it (`Set_View_Clip` is the only view command they use);
-  the viewport is the window's client, its width and height
-  (0x443cdb). The recordings are of another release: its logos are
-  Wanadoo's and 4X Technologies', its credits another movie, where this
-  release's logos end with The Adventure Company's. So its `game.exe`
-  may start at another zoom *(guessed)*. Reluva keeps this release's
-  85°.
 
 - How fast the game stepped: once a frame, unlimited, so its look ran
   faster on a faster machine. Reluva steps 30 times a second, a guess
@@ -185,9 +234,3 @@ the hot spot under the pointer, the game's own pointer drawn there
 - The pointer's modes against the original: their feel, and the sign of
   the mouse's move, which comes from the order of Windows' messages.
 - What the game's state 2 (+0xc), the only one with the arrow keys, is.
-- How the software drawer (type 0, the one the game makes) draws the
-  quads (0x4413d0, 0x44ea10): whether its picture is the OpenGL drawer's
-  as this page has it *(inferred)*, and how it samples a tile.
-- Whether `GL_CLAMP` showed a dark line at the tiles' edges on the
-  cards of the time, as the OpenGL standard has it; Reluva clamps to the
-  edge, as most drivers then did.

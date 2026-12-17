@@ -42,13 +42,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-- **The panorama's zoom.** The recordings of the original show every
-  level's first view at a zoom of about 82.5°, where game.exe's code
-  starts at 85° and nothing found changes it; Reluva keeps 85°
-  ([panorama.md](systems/panorama.md#open-questions)). The recordings
-  are of another release (Wanadoo's, by its logos and credits). Settled
-  by the original run on this release, its first view captured.
-
 - **A panorama's faces: four sides, the ceiling, the floor.** Seen in the
   decoded pictures; which side faces which way, and how the ceiling and
   floor are turned, is settled when the panorama is drawn
