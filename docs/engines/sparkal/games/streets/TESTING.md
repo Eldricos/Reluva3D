@@ -15,7 +15,7 @@ files):
 | `sparkal.unit.max` | The models, from a file built in the test: its palette, each model's names, number, points and faces, a face's fields; damaged files refused (a wrong header or length, a face on point 0 or past the model's points, a face of the wrong length, a model past the end) |
 | `sparkal.unit.miff` | The scenarios and cars, from ones built in the test: a MIFF file's tags, numbers and texts (in Windows-1252); a scenario's title, city, start, checkpoints and events, an event's area with its corners ordered; a car's plate, worth, fuel and weapons; damaged ones refused (not MIFF, a wrong length, a chunk too short or past the end, an event of an unknown kind or too short for its kind, its texts' length wrong, its sound cut off, a checkpoint of the wrong size), and each kind refused as the other |
 | `sparkal.unit.textures` | The texture files, from ones built in the test: each picture's size and pixels, rows in order and stored bottom first; damaged files refused (a wrong length, counts that differ, a size that isn't the list's, a row past its pixels, a picture cut short, bytes after the last) |
-| `sparkal.unit.host` | The hosted program's set-up, without the game's files: `acmMetrics` and Glide's board count as it answers them, with the software renderer and with the 3dfx one (a board found, Glide's screen opened and closed), the 8-bit display modes, DirectPlay's TCP/IP offered only with a network and the scheduler's turn for a starved thread set, and the error when the program isn't there; the player's thread ending with it, saying why; the drive's rear-view mirror turned on once its view is made, only once and only in a view of this release's class; F1's help offered to the engine once, the game's thread waiting until it's closed |
+| `sparkal.unit.host` | The hosted program's set-up, without the game's files: `acmMetrics` and Glide's board count as it answers them, with the software renderer, with the 3dfx one (a board found, Glide's screen opened and closed) and with the OpenGL one (`-o2` first on the command line, OpenGL and its pixel formats served), the 8-bit display modes, DirectPlay's TCP/IP offered only with a network and the scheduler's turn for a starved thread set, and the error when the program isn't there; the player's thread ending with it, saying why; the drive's rear-view mirror turned on once its view is made, only once and only in a view of this release's class; F1's help offered to the engine once, the game's thread waiting until it's closed |
 | `sparkal.unit.chooser` | Reluva's box for the game's file dialogs: choosing with the arrows, a letter, the mouse and its wheel; Esc and Cancel; nothing to open; a name typed to save under, without what Windows won't have in one; drawn over a frame |
 | `sparkal.unit.font` | The bitmap fonts, from one built in the test: its keys, in any case and with a section twice, each character's rectangle and a line's width, its bitmap found beside it; damaged ones refused (no `[Detail 1]`, a number short, an empty rectangle, a key not a number, characters past 255, a character past the bitmap's edge) |
 | `sparkal.unit.tiles` | SCURK's tile set, from one built in the test: each tile's number, size and pixels, with either end mark and an empty row; damaged ones refused (bytes after the last tile, tables past the end, a row wider than its tile, a row or run of an unknown kind, a tile without its end mark or past the file's end); the palette from a program built in the test, by its bitmap's number |
@@ -56,6 +56,7 @@ commands on the game, one step each:
 | `drive` | Player's Choice in `Arena.sc2`, its garage and a drive (50 seconds): the files opened up to the drive's money gauge (`moneygge.def`), as a checksum |
 | `career` | New Game, a name, a career, its garage, a drive, Leave City and Yes (80 seconds): the files opened up to the drive, as a checksum, and the career written |
 | `glide` | The drive of `drive` with the 3dfx renderer (`-glide`): its files, and the Glide functions it called, as a checksum and a count |
+| `opengl` | The drive of `drive` with the OpenGL renderer (`-opengl`): its files, and the OpenGL, GLU and pixel-format functions it called, as a checksum and a count |
 
 The game runs on the machine's clock, so the hosted steps keep only what
 the run decides itself: each file opened once, in the order first
@@ -84,11 +85,14 @@ the English CD, imported (`english-1.0`).
   joining, run by hand with `reluva-tool sparkal host -net`
   ([systems/network.md](systems/network.md#sources-and-checks)).
 - The engine in a window, with a person's keyboard, mouse and
-  controller, and the sound heard; and with the 3dfx renderer, Glide's
-  frames shown in a drive and the software renderer's in its menus.
+  controller, and the sound heard; and with the 3dfx and OpenGL
+  renderers, their frames shown in a drive and the software renderer's
+  in its menus.
 - The Glide stand-in's frame buffer writes are checked by
   `common.unit.glide_more`, and on a GPU by `common.unit.glide_gpu`
   ([common/graphics/glide.md](../../../../common/graphics/glide.md#tests)).
+- The OpenGL stand-in is checked by `common.unit.opengl`
+  ([common/graphics/opengl.md](../../../../common/graphics/opengl.md#sources-and-checks)).
 
 ## A playthrough by hand
 
@@ -113,6 +117,9 @@ the English CD, imported (`english-1.0`).
 10. With the Renderer setting on 3dfx: a drive in Glide, fogged, with
     the dashboard and the roof's edge drawn; Esc's panel in software,
     and Continue back in Glide.
+    With it on OpenGL: a drive drawn with OpenGL, without fog, the
+    dashboard and the mirror drawn; Esc's panel in software, and
+    Continue back in OpenGL.
 11. Network play, two copies: one's Network, New Game, a city, OK, the
     garage and Exit; the other's Network, Join Game, a name, TCP/IP and
     the host's game, "Connecting To Server" until the host drives, then
@@ -155,3 +162,4 @@ day.
 | 2026-12-17 | English 1.0 | Linux | F1 at the main menu and in a career's drive, the whole engine run on a scripted window and its screens written out: `STREETS.HLP`'s 137 topics read where 5 were, its Contents, a topic with its picture, Esc back and Esc to close; the game going on at the menu and in the drive, whose clock stood still while the help was open. `reluva-tool sparkal host -input` saying the help asked for, `C:\help\English\streets.hlp` with `HELP_INDEX`. SCURK's `SCURK.HLP` read too: 126 topics where 5 were |
 | 2026-12-17 | English 1.0 | Linux | The text in `Hatten.ttf` and Liberation Sans for Arial, against part 1 of the recordings: the careers' list and the garage's lists, plates and headings at the same sizes, the same widths to a pixel or two, "FULL SERVICE" on one line and `$` with its stroke; the main menu in Haettenschweiler, the name box, and Player's Choice, "City File: Arena.sc2" clear of the box's edge. Frames written out and looked at. The game-files test passed |
 | 2026-12-17 | English 1.0 | Linux | The game's pointer: its cursor 104 read from `Streets.exe`, the engine run headless on the import giving the window that picture (32 by 32, hotspot 11, 7), once, shown, through the menus; `reluva-tool sparkal host` saying it shown through New Game, a career, the garage, a drive and Esc's panel. Its picture against the recordings' arrow over the radio in a drive: the same. The game-files test passed |
+| 2026-12-17 | English 1.0 | Linux | `reluva-tool sparkal host -opengl -input`: a drive in Player's Choice with `Arena.sc2` on the OpenGL stand-in, its frames written out and looked at against the Glide renderer's (the city, cars, mirror and dashboard drawn; no fog, the text on black, the map screen without its map); its OpenGL calls counted; Esc and Continue deleting the context and making another. The game-files test passed, twelve steps with `opengl` |

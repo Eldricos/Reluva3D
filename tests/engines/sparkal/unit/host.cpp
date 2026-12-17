@@ -61,7 +61,7 @@ void testStandIns(const std::filesystem::path &tmp) {
 // opened and closed as the game's drives do.
 void testGlide(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp / "game");
-    sparkal::GameProcess game(tmp / "game", tmp / "save", {}, true);
+    sparkal::GameProcess game(tmp / "game", tmp / "save", {}, sparkal::Renderer::kGlide);
     CHECK(game.glide());
     if (!game.glide())
         return;
@@ -80,6 +80,23 @@ void testGlide(const std::filesystem::path &tmp) {
     CHECK(game.glide()->core().pipeline().isOpen());
     call("_grSstWinClose@0", {});
     CHECK(!game.glide()->core().pipeline().isOpen());
+}
+
+// With the OpenGL renderer: the program's own -o2 first on its command
+// line, OpenGL served, and no 3dfx board.
+void testOpenGl(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "game");
+    sparkal::GameProcess game(tmp / "game", tmp / "save", "-w", sparkal::Renderer::kOpenGl);
+    CHECK(game.openGl() && !game.glide());
+    x86::Cpu &cpu = game.cpu();
+    std::string line;
+    for (uint32_t a = game.process().commandLineAddress(); cpu.read8(a) != 0; ++a)
+        line += char(cpu.read8(a));
+    CHECK(line.size() > 7 && line.substr(line.size() - 7) == " -o2 -w");
+    CHECK(game.process().provided("OPENGL32.dll", "wglCreateContext") != 0);
+    CHECK(game.process().provided("GDI32.dll", "ChoosePixelFormat") != 0);
+    sparkal::GameProcess software(tmp / "game", tmp / "save");
+    CHECK(!software.openGl());
 }
 
 void testNoProgram(const std::filesystem::path &tmp) {
@@ -191,6 +208,7 @@ void testMirror(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("sparkal.unit.host", {
                                                                  {"stand-ins", testStandIns},
                                                                  {"glide", testGlide},
+                                                                 {"opengl", testOpenGl},
                                                                  {"network", testNetwork},
                                                                  {"mirror", testMirror},
                                                                  {"help", testHelp},

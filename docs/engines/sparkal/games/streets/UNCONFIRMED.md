@@ -7,6 +7,13 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
+- **The OpenGL renderer on Windows:** its calls are read from the code
+  and run on Reluva's stand-in, never on a period card's driver. The
+  fog left at its defaults, the text's black backgrounds and the
+  signed line colours follow from the specification, but a driver may
+  have drawn them otherwise
+  ([systems/opengl.md](systems/opengl.md#what-the-games-calls-draw)).
+
 - **The open dialog's filter is cut short:** the program copies only
   the filter's first string, so it rests on Windows listing what the
   name `cities\*.sc2` matches, as Reluva's emulator does. Settled by
@@ -20,6 +27,11 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   Windows ([systems/radio.md](systems/radio.md#on-and-off)).
 
 ## Seen running, not traced in the code
+
+- **The OpenGL frames' faces unshaded** where the Glide frames' are
+  darker, seen in a drive's frames; not followed into what the Glide
+  renderer does with its colours
+  ([systems/opengl.md](systems/opengl.md#what-the-games-calls-draw)).
 
 - **Network play as seen between two copies of Reluva,** on one
   machine: the menus, DirectPlay's calls in turn, the city's download;
@@ -74,6 +86,12 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   ([systems/game-files.md](systems/game-files.md#where-the-game-looks)).
 
 ## Inferred
+
+- **The dashboard's map screen without its map in OpenGL:** its texture
+  is uploaded with one level and never given a filter of its own, so
+  it keeps the default, which wants mipmaps, and isn't complete. Read
+  from the code's calls; the texture's state wasn't dumped
+  ([systems/opengl.md](systems/opengl.md#what-the-games-calls-draw)).
 
 - **The size Windows gives a font of a positive height:** the largest
   em whose cell is no taller, the cell measured as VDMX would hold it.

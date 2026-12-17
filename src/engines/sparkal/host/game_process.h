@@ -11,6 +11,7 @@
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/glide/glide2_x86.h"
 #include "emulation/x86/joystick.h"
+#include "emulation/x86/opengl/opengl_x86.h"
 #include "emulation/x86/win32.h"
 
 #include <atomic>
@@ -20,6 +21,19 @@
 #include <string>
 
 namespace reluva::sparkal {
+
+/** Which of its renderers the game draws its drives with. */
+enum class Renderer {
+    /** Its own software renderer: the game finds no 3dfx board. */
+    kSoftware,
+    /** Glide, on a Voodoo Graphics board Reluva's glide2x.dll serves. */
+    kGlide,
+    /**
+     * OpenGL, which its -o2 switch asks for, on Reluva's opengl32.dll
+     * (docs/engines/sparkal/games/streets/systems/opengl.md).
+     */
+    kOpenGl,
+};
 
 /**
  * Streets of SimCity's own program, Streets.exe, with SMACKW32.DLL, run in
@@ -34,12 +48,9 @@ public:
      * The game folder the program is in, an import's; what it writes goes
      * to `saveFolder`, made if it isn't there, with the careers' folder the
      * installer makes.
-     * @param glide Whether the program finds a 3dfx board, served by
-     *        Reluva's glide2x.dll, and drives with its Glide renderer;
-     *        else it finds none and draws everything in software.
      */
     GameProcess(const std::filesystem::path &gameDir, const std::filesystem::path &saveFolder,
-                const std::string &commandLine = {}, bool glide = false);
+                const std::string &commandLine = {}, Renderer renderer = Renderer::kSoftware);
     ~GameProcess();
 
     /** Loads SMACKW32.DLL and Streets.exe, and runs the DLL's start-up. */
@@ -61,6 +72,8 @@ public:
     x86::DirectPlay &directPlay() { return *_directPlay; }
     /** The Glide stand-in, or null when there's no board. */
     glide::Glide2Dll *glide() { return _glide.get(); }
+    /** The OpenGL stand-in, or null unless the game draws with OpenGL. */
+    gl::OpenGLDll *openGl() { return _openGl.get(); }
     ///@}
     /**
      * Whether Windows shows the game's pointer: the game hasn't hidden it,
@@ -82,6 +95,7 @@ private:
     std::atomic<int64_t> _networkAt{0};  // when the network was last answered, in steady milliseconds
     std::atomic<bool> _mirrorSet{false}; // the drive's view made, its mirror on
     std::unique_ptr<glide::Glide2Dll> _glide;
+    std::unique_ptr<gl::OpenGLDll> _openGl;
     const x86::Win32Process::Module *_exe = nullptr;
 };
 

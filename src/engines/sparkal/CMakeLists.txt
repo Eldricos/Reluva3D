@@ -70,4 +70,4 @@ reluva_add_gamedata_test(sparkal
     GAME streets
     ENV RELUVA_STREETS
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release cities models textures fonts tiles scenarios start drive career glide)
+    STEPS release cities models textures fonts tiles scenarios start drive career glide opengl)

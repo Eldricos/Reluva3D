@@ -15,9 +15,9 @@
 
 namespace reluva::sparkal {
 
-Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer, bool glide,
+Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer, Renderer renderer,
                x86::DirectPlay::Network network)
-    : _gameDir(std::move(gameDir)), _saveFolder(std::move(saveFolder)), _mixer(mixer), _glide(glide),
+    : _gameDir(std::move(gameDir)), _saveFolder(std::move(saveFolder)), _mixer(mixer), _renderer(renderer),
       _network(std::move(network)) {
 }
 
@@ -157,7 +157,7 @@ void Player::showHelp(std::filesystem::path file) {
 }
 
 void Player::work() {
-    GameProcess game(_gameDir, _saveFolder, {}, _glide);
+    GameProcess game(_gameDir, _saveFolder, {}, _renderer);
     offerPads(game); // it looks for joysticks as it starts
     game.directPlay().network = _network;
     x86::Win32Process &process = game.process();
@@ -167,30 +167,43 @@ void Player::work() {
             _output += text + (text.empty() || text.back() != '\n' ? "\n" : "");
     };
     glide::Glide2Dll *glide = game.glide();
-    game.directX().presented = [this, glide](const x86::DirectX::Frame &f) {
+    gl::OpenGLDll *openGl = game.openGl();
+    game.directX().presented = [this, glide, openGl](const x86::DirectX::Frame &f) {
         // While Glide's window is open the monitor shows the Voodoo board's
-        // output, passed through its cable, not the Windows card's.
-        if (glide && glide->core().pipeline().isOpen()) {
+        // output, passed through its cable, not the Windows card's; while
+        // OpenGL draws in the game's window, the window shows its frames.
+        if ((glide && glide->core().pipeline().isOpen()) || (openGl && openGl->drawing())) {
             drain();
             return;
         }
         show(f.pixels, f.width, f.height, f.x, f.y);
     };
+    // A 3D renderer's frame, kRGBA32, shown over the whole screen.
+    auto showSurface = [this](const Surface &frame) {
+        if (frame.w <= 0 || frame.h <= 0)
+            return;
+        // kRGBA32's bytes, R, G, B, A, to 0xAARRGGBB, opaque.
+        std::vector<uint32_t> pixels(size_t(frame.w) * size_t(frame.h));
+        for (int y = 0; y < frame.h; ++y) {
+            const uint8_t *row = frame.pixels.data() + size_t(y) * size_t(frame.pitch);
+            for (int x = 0; x < frame.w; ++x, row += 4)
+                pixels[size_t(y) * size_t(frame.w) + size_t(x)] =
+                    0xff000000u | uint32_t(row[0]) << 16 | uint32_t(row[1]) << 8 | row[2];
+        }
+        show(std::move(pixels), frame.w, frame.h, 0, 0);
+    };
     if (glide) {
-        glide->core().onSwap = [this, glide] {
+        glide->core().onSwap = [glide, showSurface] {
             Surface frame;
             glide->core().pipeline().present(frame);
-            if (frame.w <= 0 || frame.h <= 0)
-                return;
-            // kRGBA32's bytes, R, G, B, A, to 0xAARRGGBB, opaque.
-            std::vector<uint32_t> pixels(size_t(frame.w) * size_t(frame.h));
-            for (int y = 0; y < frame.h; ++y) {
-                const uint8_t *row = frame.pixels.data() + size_t(y) * size_t(frame.pitch);
-                for (int x = 0; x < frame.w; ++x, row += 4)
-                    pixels[size_t(y) * size_t(frame.w) + size_t(x)] =
-                        0xff000000u | uint32_t(row[0]) << 16 | uint32_t(row[1]) << 8 | row[2];
-            }
-            show(std::move(pixels), frame.w, frame.h, 0, 0); // full screen
+            showSurface(frame);
+        };
+    }
+    if (openGl) {
+        openGl->onSwap = [showSurface](const gl::Framebuffer &buffers) {
+            Surface frame;
+            buffers.present(frame);
+            showSurface(frame);
         };
     }
     // Windows' file dialog, modal: the game waits for the engine's answer,

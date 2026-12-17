@@ -31,12 +31,13 @@ Of the 145 functions nothing stood in for at first, 45 are now the
 shared emulator's or the host's, nearly all because a run called them
 ([In Reluva](#in-reluva)): among them DirectPlay's two and WSOCK32's
 `htonl` and `ntohl`, for the network game ([network.md](network.md)),
-and `WinHelpA`, for F1. The other 100 weren't called in the menus, in a
-drive or in a network game: OpenGL's 35 and GLU's one, with GDI's five
-for OpenGL's pixel formats; Glide's but one, which Reluva's
-`glide2x.dll` serves when the game is given a board
-([glide.md](glide.md)); WSOCK32's other 15; and WINMM's eight `waveOut`
-functions, for Smacker without DirectSound.
+and `WinHelpA`, for F1. Another 41 are the OpenGL stand-in's, served
+when the game is run with its OpenGL renderer: OpenGL's 35 and GLU's
+one, with GDI's five for OpenGL's pixel formats ([opengl.md](opengl.md)).
+The other 59 weren't called in the menus, in a drive or in a network
+game: Glide's but one, which Reluva's `glide2x.dll` serves when the game
+is given a board ([glide.md](glide.md)); WSOCK32's other 15; and WINMM's
+eight `waveOut` functions, for Smacker without DirectSound.
 
 ### Its start-up, as run
 
@@ -56,7 +57,9 @@ functions, for Smacker without DirectSound.
 5. It reads `streets.cfg`, `input.cfg` and `tweak\sim3d.twk`; on a first
    run none is there. `streets.cfg` is written when it exits.
 6. It asks Glide how many 3dfx boards there are (`grSstQueryBoards`).
-   With none it goes on with its software renderer.
+   With none it goes on with its software renderer. `-o` and a digit
+   on its command line choose instead: 0 software, 1 Glide, 2 OpenGL
+   ([opengl.md](opengl.md#choosing-it)).
 7. It reads its own version (`GetFileVersionInfoA`, `VerQueryValueA`,
    0x470f90) and sets it in a line of text with the memory it finds
    (`GlobalMemoryStatus`).
@@ -130,7 +133,8 @@ seconds), by its header *(confirmed)*.
     bytes, as the largest) and Glide's `grSstQueryBoards`, which finds
     no board, so the software renderer is used; with the Renderer
     setting on 3dfx, Glide on a Voodoo Graphics instead
-    ([glide.md](glide.md)).
+    ([glide.md](glide.md)); on OpenGL, `-o2` on the command line and
+    the OpenGL stand-in ([opengl.md](opengl.md)).
   - The shared DirectPlay, its network given by the engine, and the
     scheduler's turn for a starved thread, for the game's network
     thread ([network.md](network.md)).
@@ -184,6 +188,3 @@ Playing it in Reluva's window, with input and sound, is
   go when closed).
 - Which of the program's values `GetPrivateProfileIntA` and
   `GetPrivateProfileStringA` read at start-up, and from which file.
-- How the program chooses between its software renderer, Glide and
-  OpenGL when a board is found (with one, Glide: [glide.md](glide.md)),
-  and what it draws with OpenGL.

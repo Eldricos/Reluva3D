@@ -29,6 +29,7 @@
 #   career     the same into New Game, a career, its garage and a drive,
 #              then Leave City: the files opened, and the career written
 #   glide      the drive of `drive` with the 3dfx renderer (-glide)
+#   opengl     the drive of `drive` with the OpenGL renderer (-opengl)
 # The game runs on the machine's clock, so the host steps record the files
 # it opens only up to a point it reaches on any machine fast enough to play
 # it, and the input comes at set seconds.
@@ -245,6 +246,21 @@ elseif(STEP STREQUAL "glide")
     set(record "${record}glide.functions: ${sum} | ${count} called\n")
     if(NOT names MATCHES "(^| )grSstWinOpen( |$)")
         message(FATAL_ERROR "The drive didn't open Glide's screen")
+    endif()
+elseif(STEP STREQUAL "opengl")
+    record_host(opengl 50 "${driving}" -opengl -choose Arena.sc2 -input "${choice}")
+    # Which of OpenGL's functions the drive called, as for glide.
+    string(REGEX MATCHALL "\\[opengl calls\\] [A-Za-z0-9_]+" called "${host_log}")
+    list(TRANSFORM called REPLACE "^\\[opengl calls\\] " "")
+    list(REMOVE_DUPLICATES called)
+    list(SORT called)
+    list(LENGTH called count)
+    list(JOIN called " " names)
+    string(SHA256 sum "${names}")
+    string(SUBSTRING "${sum}" 0 16 sum)
+    set(record "${record}opengl.functions: ${sum} | ${count} called\n")
+    if(NOT names MATCHES "(^| )SwapBuffers( |$)")
+        message(FATAL_ERROR "The drive didn't show an OpenGL frame")
     endif()
 else()
     message(FATAL_ERROR "Unknown step: ${STEP}")

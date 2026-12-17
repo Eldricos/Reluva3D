@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/events.h"
+#include "engines/sparkal/host/game_process.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/win32.h"
@@ -27,8 +28,6 @@ class Mixer;
 
 namespace reluva::sparkal {
 
-class GameProcess;
-
 /**
  * Streets of SimCity played: Streets.exe (GameProcess) run on a thread of
  * its own, since it never hands back control. The engine's thread passes
@@ -40,13 +39,13 @@ public:
     /**
      * The game in `gameDir`, an import's; what it writes goes to
      * `saveFolder`. Its DirectSound plays through `mixer` if there's one,
-     * which must outlive the player. With `glide` the game finds a Voodoo
-     * Graphics board and draws its drives with Glide; its frames are shown
-     * while Glide's window is open, DirectDraw's otherwise. Network play
-     * goes over `network`, if it has one.
+     * which must outlive the player. `renderer` is what it draws its
+     * drives with: Glide's frames are shown while Glide's window is open,
+     * OpenGL's while it has a context current, DirectDraw's otherwise.
+     * Network play goes over `network`, if it has one.
      */
     Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer = nullptr,
-           bool glide = false, x86::DirectPlay::Network network = {});
+           Renderer renderer = Renderer::kSoftware, x86::DirectPlay::Network network = {});
     /**
      * Closes the game's window, as Windows would when the player closes it,
      * and waits for its thread; stops it if it hasn't ended in a few seconds.
@@ -132,7 +131,7 @@ private:
     std::filesystem::path _gameDir;
     std::filesystem::path _saveFolder;
     audio::Mixer *_mixer;
-    bool _glide;
+    Renderer _renderer;
     x86::DirectPlay::Network _network;
     std::thread _thread;
     std::mutex _mutex;            // what follows, but for what says it's the game thread's

@@ -152,7 +152,7 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool sparkal host <game folder> [-seconds N] [-args \"...\"] [-files] "
-            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide] [-net] [-join host[:port]]\n");
+            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide | -opengl] [-net] [-join host[:port]]\n");
         return 2;
     }
     const std::filesystem::path dir = argv[2];
@@ -160,6 +160,7 @@ int cmdHost(int argc, char **argv) {
     std::string args;
     bool files = false;
     bool glide = false;
+    bool openGl = false;
     bool network = false;
     std::string join;
     bool calls = false;
@@ -210,8 +211,13 @@ int cmdHost(int argc, char **argv) {
             join = argv[++a], network = true;
         else if (arg == "-glide")
             glide = true;
+        else if (arg == "-opengl")
+            openGl = true;
     }
-    GameProcess game(dir, save, args, glide);
+    GameProcess game(dir, save, args,
+                     glide    ? sparkal::Renderer::kGlide
+                     : openGl ? sparkal::Renderer::kOpenGl
+                              : sparkal::Renderer::kSoftware);
     if (network) {
         // Network play over this machine's network: sessions looked for on
         // the local networks, on this machine and at -join's address.
@@ -314,6 +320,24 @@ int cmdHost(int argc, char **argv) {
             char name[32];
             std::snprintf(name, sizeof name, "glide_%05llu.png", static_cast<unsigned long long>(n));
             writeFrame(glideFrame, shots / name);
+        };
+    }
+    // With -opengl, the frames SwapBuffers shows.
+    std::atomic<uint64_t> openGlFrames{0};
+    Surface openGlFrame;
+    if (gl::OpenGLDll *g = game.openGl()) {
+        g->log = [](const std::string &line) { std::printf("[opengl] %s\n", line.c_str()); };
+        g->onSwap = [&](const gl::Framebuffer &buffers) {
+            const uint64_t n = ++openGlFrames;
+            if (n == 1)
+                std::printf("[opengl frame] the first, %dx%d, after %llu instructions\n", buffers.width(),
+                            buffers.height(), static_cast<unsigned long long>(cpu.executed()));
+            if (shots.empty() || (n - 1) % every != 0)
+                return;
+            buffers.present(openGlFrame);
+            char name[32];
+            std::snprintf(name, sizeof name, "opengl_%05llu.png", static_cast<unsigned long long>(n));
+            writeFrame(openGlFrame, shots / name);
         };
     }
     std::deque<std::string> recentCalls;
@@ -480,6 +504,8 @@ int cmdHost(int argc, char **argv) {
     }
     if (glide)
         std::printf("; %llu Glide frames", static_cast<unsigned long long>(glideFrames.load()));
+    if (openGl)
+        std::printf("; %llu OpenGL frames", static_cast<unsigned long long>(openGlFrames.load()));
     std::printf("; %llu frames shown, %llu instructions, %.1f million a second\n",
                 static_cast<unsigned long long>(frames.load()), static_cast<unsigned long long>(cpu.executed()),
                 double(cpu.executed()) / 1e6 / std::max(took, 1e-6));
@@ -496,6 +522,10 @@ int cmdHost(int argc, char **argv) {
             std::printf("\n");
         }
     }
+    // With -opengl, how many times each function was called.
+    if (gl::OpenGLDll *g = game.openGl())
+        for (const auto &[name, count] : g->calls())
+            std::printf("[opengl calls] %s %llu\n", name.c_str(), static_cast<unsigned long long>(count));
     return e && !timedOut ? 1 : 0;
 }
 
@@ -504,7 +534,7 @@ const Commands kCommands("sparkal",
                              {"host",
                               "<game folder> [-seconds N] [-args \"...\"] [-files] [-calls] [-trace count] "
                               "[-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] "
-                              "[-choose name]... [-wav file] [-glide] [-net] [-join host[:port]]",
+                              "[-choose name]... [-wav file] [-glide | -opengl] [-net] [-join host[:port]]",
                               "runs Streets.exe in the x86 emulator, and says how far it gets", cmdHost},
                          });
 

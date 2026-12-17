@@ -26,7 +26,8 @@ Streets of SimCity is recognised and imported from its CD, and its own
 program runs in the emulator and is played from the launcher: its
 menus, careers, garage, car lot, a city of SimCity 2000's, and driving,
 with its sound and its radio, drawn by its software renderer or by its
-3dfx one on Reluva's Glide stand-in, and network games between copies
+3dfx one on Reluva's Glide stand-in or its OpenGL one on Reluva's
+OpenGL stand-in, and network games between copies
 of Reluva. See
 [games/streets/](games/streets/README.md#where-it-stands).
 

@@ -51,10 +51,14 @@ public:
             }
         } audioStop{_sys, audioOut};
         // renderer=3dfx: a Voodoo Graphics board for the game to find, its
-        // drives drawn by the Glide stand-in.
+        // drives drawn by the Glide stand-in; renderer=opengl: its OpenGL
+        // renderer, on the OpenGL stand-in.
         const auto rendererSetting = _target.settings.find("renderer");
-        const bool glide = rendererSetting != _target.settings.end() && rendererSetting->second == "3dfx";
-        Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr, glide, network());
+        const std::string rendererName = rendererSetting != _target.settings.end() ? rendererSetting->second : "";
+        const Renderer renderer = rendererName == "3dfx"     ? Renderer::kGlide
+                                  : rendererName == "opengl" ? Renderer::kOpenGl
+                                                             : Renderer::kSoftware;
+        Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr, renderer, network());
         const auto joystickSetting = _target.settings.find("joystick");
         const bool joystick = joystickSetting == _target.settings.end() || joystickSetting->second != "off";
         GamepadState pad;
@@ -343,10 +347,11 @@ public:
         GameOption renderer;
         renderer.key = "renderer";
         renderer.label = "Renderer";
-        renderer.tooltip = "The game's own software renderer, or its 3dfx one on a Voodoo Graphics board, drawn by "
-                           "Reluva's Glide stand-in (slower here). The menus are "
-                           "drawn in software either way.";
-        renderer.choices = {{"software", "Software"}, {"3dfx", "3dfx (Glide)"}};
+        renderer.tooltip = "The game's own software renderer; its 3dfx one on a Voodoo Graphics board, drawn by "
+                           "Reluva's Glide stand-in; or its OpenGL one, drawn by Reluva's OpenGL stand-in, "
+                           "without fog and with the dashboard's map blank, as the game's OpenGL code draws. "
+                           "Both are slower here. The menus are drawn in software whichever is chosen.";
+        renderer.choices = {{"software", "Software"}, {"3dfx", "3dfx (Glide)"}, {"opengl", "OpenGL"}};
         return {joystick, renderer};
     }
 

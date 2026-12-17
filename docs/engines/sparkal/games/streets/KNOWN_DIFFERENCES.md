@@ -38,15 +38,23 @@ None yet.
   shape. With neither, the text is in Reluva's built-in font, wider,
   and runs into what's beside it in places
   ([systems/playing.md](systems/playing.md#the-games-text)).
-- **A 3dfx board only when asked for, and no OpenGL:** with the
+- **A 3dfx board only when asked for:** with the
   Renderer setting on Software, the default, the game is told there's
   no board, so it draws with its software renderer; on 3dfx it finds a
   Voodoo Graphics and draws its drives with Glide
-  ([systems/glide.md](systems/glide.md)). Its OpenGL renderer isn't run
-  ([systems/hosting.md](systems/hosting.md#in-reluva)).
+  ([systems/glide.md](systems/glide.md)). On OpenGL it's run with its
+  own `-o2`, and draws its drives with OpenGL
+  ([systems/opengl.md](systems/opengl.md)).
 - **Glide in software, slower:** the Glide stand-in draws its frames on
   the processor, about 15 a second in a drive, where the board drew
   them itself ([systems/glide.md](systems/glide.md#in-reluva)).
+- **OpenGL in software, slower:** the OpenGL stand-in draws on the
+  processor, about 13 frames a second in a drive, where a card's driver
+  drew them on the card. Its frames are drawn as the OpenGL
+  specification takes the game's calls, so without fog, the text on
+  black and the dashboard's map screen without its map; how a period
+  driver drew them isn't known
+  ([systems/opengl.md](systems/opengl.md#what-the-games-calls-draw)).
 - **No Ctrl-F9:** 3dfx's driver's hot key out of a 3dfx mode that
   seems frozen, which the readme gives, does nothing; Esc's panel
   leaves Glide as on the board

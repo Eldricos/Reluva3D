@@ -39,7 +39,7 @@ void addStandIns(x86::Win32Process &process, bool glide) {
 } // namespace
 
 GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesystem::path &saveFolder,
-                         const std::string &commandLine, bool glide)
+                         const std::string &commandLine, Renderer renderer)
     : _dir(gameDir), _cpu(std::make_unique<x86::Cpu>(256u << 20)) {
     // The careers' folder, which the installer makes empty (setup\SETUP.INS)
     // and an import has no file in: a career is written there as New Game
@@ -49,8 +49,13 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
     x86::Win32Process &p = *_process;
     p.setProgram(kProgram, "C:\\");
+    // -o2 is the program's own switch for its OpenGL renderer (0x470b46);
+    // nothing else chooses it.
+    std::string args = renderer == Renderer::kOpenGl ? "-o2" : "";
     if (!commandLine.empty())
-        p.setCommandLine(std::string(kProgram) + " " + commandLine);
+        args += (args.empty() ? "" : " ") + commandLine;
+    if (!args.empty())
+        p.setCommandLine(std::string(kProgram) + " " + args);
     // An import is an install with the CD's data folders beside it, so
     // the one folder is both the install and the disc.
     p.addDrive({'C', gameDir, saveFolder, 3, "", 0x12345678});
@@ -67,6 +72,7 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
     _directX = std::make_unique<x86::DirectX>(p);
     // The intro, the menus and the software renderer are 8-bit colour.
     _directX->modes.insert(_directX->modes.begin(), {{640, 480, 8}, {800, 600, 8}, {1024, 768, 8}});
+    const bool glide = renderer == Renderer::kGlide;
     _directSound = std::make_unique<x86::DirectSound>(p);
     _directInput = std::make_unique<x86::DirectInput>(p);
     _joysticks = std::make_unique<x86::Joysticks>(p);
@@ -92,6 +98,11 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
         };
         _glide->provideTo(p);
     }
+    // A window of 5:6:5 colour and 16-bit depth, double-buffered, as the
+    // program asks for one in the 16-bit display mode it sets (0x539c40,
+    // 0x53a764).
+    if (renderer == Renderer::kOpenGl)
+        _openGl = std::make_unique<gl::OpenGLDll>(p);
 }
 
 GameProcess::~GameProcess() = default;

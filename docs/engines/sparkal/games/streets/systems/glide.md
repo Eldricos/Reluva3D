@@ -144,4 +144,3 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 - A career's drive, the rear-view mirror and the other views, in Glide.
 - The stand-in's GPU backend for the drives, made on the game's thread
   or handed to it.
-- What the game draws with OpenGL, which it also imports.

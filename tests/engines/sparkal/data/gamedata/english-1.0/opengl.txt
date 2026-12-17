@@ -1,0 +1,2 @@
+opengl: 4eaf5cd35a433bfc | 287 files opened, to moneygge.def
+opengl.functions: cbc85617a4a50d1e | 38 called

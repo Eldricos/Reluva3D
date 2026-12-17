@@ -17,8 +17,8 @@ network play between copies of Reluva.
 - **What it calls:** KERNEL32, USER32, GDI32, WINMM (joystick, `mmio`,
   timers), ADVAPI32 (the registry), VERSION, comdlg32, MSACM32,
   `smackw32.DLL` (Smacker movies), `glide2x.dll` (3dfx, 36 of Glide 2's
-  calls), OPENGL32 and GLU32 (about 40 of OpenGL 1.1's calls and
-  `wgl`), DDRAW (`DirectDrawCreate`), DSOUND, DPLAYX and WSOCK32.
+  calls), OPENGL32 and GLU32 (32 of OpenGL 1.1's calls, three of
+  `wgl`'s and `gluOrtho2D`), DDRAW (`DirectDrawCreate`), DSOUND, DPLAYX and WSOCK32.
 - **The CD** holds most of the game's data as loose files:
   `Cities\*.sc2` (SimCity 2000 cities), `GEO\SIM3D1.MAX` to
   `SIM3D3.MAX` (the 3D models), `BMP\` (the dashboard, the steering
@@ -47,7 +47,7 @@ stood in for already:
 | Glide 2 | `src/emulation/x86/glide/glide2_x86.cpp` |
 | Smacker | the game's own `SMACKW32.DLL`, run as `sith` runs Jedi Knight's |
 | WinSock | `src/engines/nfs/host/winsock.cpp`, to be moved to shared code if the game needs it |
-| OpenGL 1.1 and GLU | not yet: see [Decisions](#decisions) |
+| OpenGL 1.1 and GLU | `src/emulation/x86/opengl/opengl_x86.cpp`, over `src/graphics/opengl/` |
 
 ## Phases
 
@@ -103,7 +103,10 @@ Each phase ends with something that runs, is tested and is committed.
    Renderer setting. A drive is drawn with Glide, its dashboard written
    through the pixel pipeline; Esc's panel and the menus in software,
    Glide's frames shown while its screen is open. In software, about 15
-   frames a second ([systems/glide.md](systems/glide.md)).
+   frames a second ([systems/glide.md](systems/glide.md)). Its OpenGL
+   renderer too, after the plan's phases: chosen by the same setting,
+   run with the program's own `-o2` on a clean-room OpenGL 1.1 stand-in,
+   about 13 frames a second ([systems/opengl.md](systems/opengl.md)).
 8. **Network play** (done): DirectPlay 2 between copies of Reluva,
    through the shared stand-in. A game hosted in a city and joined, the
    city found by the joiner or downloaded from the host, and both
@@ -112,7 +115,7 @@ Each phase ends with something that runs, is tested and is committed.
    ([systems/network.md](systems/network.md)).
 9. **A full playthrough** (done), by the checklist in
    [TESTING.md](TESTING.md#a-playthrough-by-hand), and a game-files
-   test of eleven steps. Closing the window lets the game ask whether
+   test of eleven steps (twelve, with `opengl`). Closing the window lets the game ask whether
    to quit, and text past ASCII is drawn as Windows-1252. Compared
    against recordings of the original, a career played on Windows:
    the screens and drives alike, day and night by the clock as in the
@@ -134,6 +137,8 @@ Each phase ends with something that runs, is tested and is committed.
 | 2026-12-16 | The careers' folder made in the save folder by the engine as the game starts, not by the import | The installer makes `games\careers\` empty and the game writes a career there at New Game; an import holds files, not empty folders, and making the folder at the start also mends games imported before |
 | 2026-12-16 | The 3dfx renderer on a Voodoo Graphics board, chosen in the launcher, the software renderer the default | The Voodoo Graphics was the 3dfx card of 1997, which the game was made for; Glide in software draws a drive at about 15 frames a second where the game's own renderer draws 30 to 60 |
 | 2026-12-16 | Glide's frames shown while its screen is open, DirectDraw's otherwise | So the Voodoo Graphics did, its output passed through from the Windows card's while Glide's screen was closed; the game keeps presenting DirectDraw's frames, black, during a drive |
+| 2026-12-17 | The OpenGL renderer on a stand-in of Reluva's own, written from the OpenGL 1.1 specification, offered as a third Renderer choice | The program imports it and runs it with `-o2`; a clean-room context keeps to what may be used, and serves any later program's OpenGL 1.1 too. In software, as the game's Glide frames are here |
+| 2026-12-17 | The game's OpenGL frames drawn as the specification takes its calls: no fog, the text on black, the map screen without its map | Each follows from what the game asks of OpenGL; drawing them as its Glide frames are would be guessing at what a driver did. The Glide renderer is there for the game as it was meant to look |
 | 2026-12-16 | On an 8-bit screen in DirectDraw's fullscreen, a window's GDI drawing lands on the primary surface, in the palette last realized | So it is on the hardware: the game draws its television with DirectDraw and the movie into it with Smacker and GDI, and shows its movies' colours only by realizing GDI palettes |
 | 2026-12-16 | DirectPlay 2's two functions (`DirectPlayEnumerate`, `DirectPlayCreate`) and WSOCK32's byte order in the shared emulator; the game's own socket driver left out | They're DirectPlay's and Winsock's, for any program; the game plays over DirectPlay, and its socket driver isn't reached from its menus' TCP/IP |
 | 2026-12-16 | A thread kept from running gets a turn after a time the engine sets, in the shared scheduler, off unless set | Windows does this for every program, but only Streets is known to need it, and other games' runs were checked with priority alone; 20 ms for Streets, a guess, since how often Windows 95 did it isn't published |
