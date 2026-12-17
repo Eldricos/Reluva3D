@@ -1509,12 +1509,12 @@ void SpaceCombat::drawImage(Canvas &screen, const CombatImage *img, int x, int y
     }
 }
 
-void SpaceCombat::drawText(Canvas &screen, const std::string &text, int x, int y, bool small) {
+void SpaceCombat::drawText(Canvas &screen, const std::string &text, int x, int y, bool smallText) {
     // FONTSCAN for messages, FONTLIT (capitals and digits) for the readouts.
-    const CombatImage *strip = image(small ? "A-Z_0-9.RAS" : "SCANNER.RAS");
+    const CombatImage *strip = image(smallText ? "A-Z_0-9.RAS" : "SCANNER.RAS");
     if (!strip)
         return;
-    const MetFont &font = small ? _smallFont : _font;
+    const MetFont &font = smallText ? _smallFont : _font;
     for (char ch : text) {
         int c = (uint8_t)ch;
         if (c < 32 || c > 127)
@@ -1535,7 +1535,7 @@ void SpaceCombat::drawText(Canvas &screen, const std::string &text, int x, int y
             }
         }
         // FONTLIT's cells hold their own spacing.
-        x += small ? cell.w : std::max(cell.w, 3) + 1;
+        x += smallText ? cell.w : std::max(cell.w, 3) + 1;
         if (x > screen.w)
             break;
     }

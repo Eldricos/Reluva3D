@@ -173,7 +173,7 @@ private:
     void drawView(Canvas &screen);
     void drawConsole(Canvas &screen);
     void drawImage(Canvas &screen, const CombatImage *image, int x, int y, const Rect *clip = nullptr);
-    void drawText(Canvas &screen, const std::string &text, int x, int y, bool small = false);
+    void drawText(Canvas &screen, const std::string &text, int x, int y, bool smallText = false);
     void drawBars(Canvas &screen, const Ship &ship, int x, int y);
     // How a system's part of a schematic looks: 0 working, 1 damaged, 2 destroyed.
     int systemLook(const Ship &ship, int system) const;
