@@ -22,6 +22,10 @@
 #include <thread>
 #include <vector>
 
+namespace reluva::ttf {
+class Font;
+}
+
 namespace reluva::x86 {
 
 /**
@@ -768,6 +772,14 @@ public:
     std::function<std::optional<GdiBitmap>()> screenSurface;
     std::function<void()> screenDrawn;
     ///@}
+    /**
+     * Text in TrueType faces: a font the program adds (AddFontResourceA),
+     * else this computer's of the face, else its Arial, sized and drawn in
+     * black and white as Windows' GDI does. Off, the default, all text is
+     * in Reluva's built-in font, as the engines checked against it have
+     * it. A font with no face named is the built-in one either way.
+     */
+    bool trueTypeText = false;
 
     // COM (ole32).
 
@@ -877,10 +889,20 @@ private:
         bool dibSection = false;
     };
     struct GdiFont {
-        int height = 16; // its cell's, in pixels
+        int height = 16;    // its cell's, in pixels, for the built-in font
+        int requested = 16; // CreateFontA's height: the cell's, or the em's if negative
         int weight = 400;
         std::string face;
+        std::shared_ptr<ttf::Font> outline; // its TrueType face; null for the built-in font
+        bool emboldened = false;            // bold asked of a face that has none: drawn twice, a pixel apart
     };
+    // The TrueType face for a font: one AddFontResourceA added, else this
+    // computer's; emboldened if bold was asked and there's no bold face.
+    std::shared_ptr<ttf::Font> trueTypeFace(const std::string &face, bool bold, bool &emboldened);
+    // TrueType faces by family in lower case, " bold" after a bold one's.
+    std::map<std::string, std::shared_ptr<ttf::Font>> _trueTypeFaces;
+    std::map<std::string, std::shared_ptr<ttf::Font>> _systemFontFiles; // by path; null where none loads
+    std::mutex _textMutex; // the faces' glyphs, kept as they're drawn, on any thread
     std::map<uint32_t, DeviceContext> _deviceContexts;
     std::map<uint32_t, GdiFont> _fonts;
     std::map<uint32_t, GdiBitmapObject> _bitmaps;

@@ -173,21 +173,33 @@ C++ library have pages of their own ([directx.md](directx.md),
   window's size changes; after each blit into it (`BitBlt`, `StretchBlt`,
   `StretchDIBits`) the engine is given the client area's pixels
   (`Win32Process::windowDrawn`): a game windowed shows its frames so. The
-  desktop's (`GetDC(0)`) draws nowhere and reads as black. Fonts
-  (`CreateFontA`) keep their height; `TextOutA` draws in Reluva's built-in
-  bitmap font scaled to it, the program's text taken as Windows-1252, in the text colour, over the background colour
-  unless the mode is transparent, as does `ExtTextOutA`, with its opaque
-  and clipping rectangle; `GetTextExtentPoint32A` and
-  `GetTextExtentPointA` measure in the same font, `GetTextMetricsA` gives
-  its sizes (its lower two rows taken as the descent), and `DrawTextA`
-  sets lines in a rectangle (broken at line breaks, and with
-  DT_WORDBREAK at the last space that fits, a word too wide kept whole;
-  DT_CENTER, DT_RIGHT, DT_VCENTER, DT_BOTTOM, DT_NOCLIP, DT_CALCRECT).
+  desktop's (`GetDC(0)`) draws nowhere and reads as black. Text, the
+  program's taken as Windows-1252, is drawn by `TextOutA` in the text
+  colour, over the background colour unless the mode is transparent, as
+  by `ExtTextOutA`, with its opaque and clipping rectangle;
+  `GetTextExtentPoint32A` and `GetTextExtentPointA` measure it,
+  `GetTextMetricsA` gives the font's sizes, and `DrawTextA` sets lines
+  in a rectangle (broken at line breaks, and with DT_WORDBREAK at the
+  last space that fits, a word too wide kept whole; DT_CENTER,
+  DT_RIGHT, DT_VCENTER, DT_BOTTOM, DT_NOCLIP, DT_CALCRECT). Its font:
+  - **TrueType**, where the engine turns it on
+    (`Win32Process::trueTypeText`): the face `CreateFontA` names, in
+    any case, from a font file the program added (`AddFontResourceA`)
+    by its family, else this computer's (`graphics/system_fonts.cpp`:
+    Arial, or Liberation Sans for it; Times New Roman, Courier New),
+    else Arial for a face Windows wouldn't have *(guessed)*. Bold asked
+    of a face with no bold is drawn twice a pixel apart, a pixel wider
+    a character, as Windows emboldens it. It's sized as GDI sizes it
+    and drawn in black and white, as on a screen of 256 colours
+    ([../truetype.md](../truetype.md#for-windows-gdi)); a character's
+    advance is whole pixels.
+  - **Reluva's built-in bitmap font**, scaled to the height asked,
+    otherwise, and for a font with no face named, as Windows gave a
+    raster font then: `GetTextMetricsA` takes its lower two rows as the
+    descent. The engines checked against it keep it.
+
   `EnumFontFamiliesA` tells of no font, so a program takes the face it
-  asks for to be missing. The letters'
-  shapes aren't the font's: no font of Windows is at hand, and a font
-  file a program brings (`AddFontResourceA`) is counted if it's there,
-  not read. Besides:
+  asks for to be missing. Besides:
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
   - bitmaps are of 8, 16, 24 or 32 bits: `CreateDIBSection` (BI_RGB, or
@@ -464,6 +476,13 @@ executable's entry point on the main thread until it ends the process.
   breaks, a word too wide and the flags without them; scroll bars'
   ranges and places; and `WinHelpA`, given to the host but for
   `HELP_QUIT`.
+- `testTrueTypeText` adds a font file made by the test
+  (`tests/support/truetype_writer.h`) from its drive, and checks a
+  missing one refused; fonts of it by its family in either case, their
+  metrics, a cell of 18 giving an em of 16 by its tallest glyph, a
+  negative height the em's; widths, a stem drawn in its pixels at the
+  cell's ascent, words wrapped by their widths; and bold emboldened,
+  a pixel wider a character with an overhang of 1.
 
 ## Used by
 

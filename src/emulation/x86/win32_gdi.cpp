@@ -9,8 +9,12 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/fs.h"
+#include "common/stream.h"
 #include "common/text.h"
 #include "graphics/font.h"
+#include "graphics/system_fonts.h"
+#include "graphics/truetype.h"
 
 #include <algorithm>
 #include <array>
@@ -50,6 +54,38 @@ constexpr uint32_t kDefaultBitmap = 0x2ff00;
 // The built-in font's scale for a font whose cell is `height` pixels high.
 int scaleFor(int height) {
     return std::max(1, (height + font::kLineHeight / 2) / font::kLineHeight);
+}
+
+// How a device context's text is set: in a TrueType face, or in the
+// built-in font scaled.
+struct TextLook {
+    ttf::Font *font = nullptr;
+    float pixels = 0; // the face's size, as ttf::Font takes it
+    ttf::Font::CellMetrics cell;
+    bool emboldened = false;
+    int scale = 1; // the built-in font's
+    int weight = 400;
+    int height() const { return font ? cell.ascent + cell.descent : font::kLineHeight * scale; }
+};
+
+// The program's text, in its ANSI code page, as code points.
+std::vector<uint32_t> codePoints(std::string_view ansi) {
+    const std::string utf8 = reluva::text::windows1252ToUtf8(ansi);
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < utf8.size();)
+        out.push_back(reluva::text::nextUtf8(utf8, i));
+    return out;
+}
+
+// How wide the text is set, in pixels: each character's advance, whole
+// pixels as GDI keeps them, a pixel more each when emboldened.
+int widthOf(const TextLook &look, std::string_view ansi) {
+    if (!look.font)
+        return int(ansi.size()) * font::kAdvance * look.scale;
+    int width = 0;
+    for (const uint32_t cp : codePoints(ansi))
+        width += look.font->advance(cp, look.pixels) + (look.emboldened ? 1 : 0);
+    return width;
 }
 
 // The bytes of a row of a DIB: whole DWORDs.
@@ -370,6 +406,58 @@ std::vector<uint32_t> Win32Process::screenPalette() const {
     return _screenPalette;
 }
 
+std::shared_ptr<ttf::Font> Win32Process::trueTypeFace(const std::string &face, bool bold, bool &emboldened) {
+    emboldened = false;
+    const std::string family = fs::toLower(face);
+    // No face named: the built-in font, for the raster font Windows' font
+    // mapper gives then.
+    if (!trueTypeText || family.empty())
+        return nullptr;
+    auto added = [&](const std::string &key) {
+        auto it = _trueTypeFaces.find(key);
+        return it == _trueTypeFaces.end() ? nullptr : it->second;
+    };
+    auto fromComputer = [&](const std::string &name, bool boldFace) -> std::shared_ptr<ttf::Font> {
+        for (const auto &path : ttf::systemFontFiles(name, boldFace)) {
+            auto [it, inserted] = _systemFontFiles.try_emplace(path.string());
+            if (inserted) {
+                std::vector<uint8_t> bytes;
+                auto f = std::make_shared<ttf::Font>();
+                std::error_code ec;
+                if (std::filesystem::is_regular_file(path, ec) && readFile(path, bytes) && !f->load(std::move(bytes))) {
+                    f->setSmoothing(false);
+                    it->second = std::move(f);
+                }
+            }
+            if (it->second)
+                return it->second;
+        }
+        return nullptr;
+    };
+    auto find = [&](const std::string &name) -> std::shared_ptr<ttf::Font> {
+        if (bold)
+            if (auto f = added(name + " bold"))
+                return f;
+        if (auto f = added(name)) {
+            emboldened = bold;
+            return f;
+        }
+        if (bold)
+            if (auto f = fromComputer(name, true))
+                return f;
+        if (auto f = fromComputer(name, false)) {
+            emboldened = bold;
+            return f;
+        }
+        return nullptr;
+    };
+    if (auto f = find(family))
+        return f;
+    // A face Windows doesn't have: its font mapper gives another; taken to
+    // be Arial for the ANSI character set and the default pitch.
+    return find("arial");
+}
+
 void Win32Process::addGdiStandIns() {
     const char *g = "GDI32.dll";
 
@@ -377,12 +465,20 @@ void Win32Process::addGdiStandIns() {
     // underline, strike out, charset, precision, clip precision, quality,
     // pitch and family, face): a negative height is the characters', a
     // positive one the cell's; 0 is a default.
+    // With trueTypeText, its face is drawn from a TrueType file
+    // (trueTypeFace), black and white as on a 256-colour screen; else, or
+    // with none found, in the built-in font.
     stdcall(g, "CreateFontA", 14, [this](Cpu &c) {
         const int32_t h = int32_t(c.arg(0));
         GdiFont f;
+        f.requested = h == 0 ? 16 : h;
         f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
         f.weight = int(c.arg(4));
         f.face = c.arg(13) ? c.string(c.arg(13)) : std::string();
+        {
+            const std::lock_guard<std::mutex> lock(_textMutex);
+            f.outline = trueTypeFace(f.face, f.weight >= 600, f.emboldened);
+        }
         const uint32_t handle = _nextGdiObject++;
         _fonts[handle] = f;
         return handle;
@@ -545,48 +641,85 @@ void Win32Process::addGdiStandIns() {
         drawnOn(c.arg(0));
         return 1u;
     });
-    // A font file the program brings: counted as one font if it's there.
-    // Text is drawn in the one font of our own whatever the face asked.
+    // A font file the program brings: a TrueType one is drawn by its
+    // family's name from then on. One font added if it's there.
     stdcall(g, "AddFontResourceA", 1, [this](Cpu &c) {
         std::error_code ec;
         const std::filesystem::path p = hostPath(c.string(c.arg(0)), false);
-        return !p.empty() && std::filesystem::is_regular_file(p, ec) ? 1u : 0u;
+        if (p.empty() || !std::filesystem::is_regular_file(p, ec))
+            return 0u;
+        std::vector<uint8_t> bytes;
+        auto f = std::make_shared<ttf::Font>();
+        if (readFile(p, bytes) && !f->load(std::move(bytes)) && !f->family().empty()) {
+            f->setSmoothing(false);
+            const std::lock_guard<std::mutex> lock(_textMutex);
+            _trueTypeFaces[fs::toLower(f->family()) + (f->bold() ? " bold" : "")] = std::move(f);
+        }
+        return 1u;
     });
     stdcall(g, "RemoveFontResourceA", 1, [](Cpu &) { return 1u; });
 
-    auto fontScale = [this](const DeviceContext &dc) {
+    // Call with _textMutex held while the look is used: its face's glyphs
+    // are kept as they're drawn.
+    auto lookOf = [this](const DeviceContext &dc) {
+        TextLook look;
         auto it = _fonts.find(dc.font);
-        return scaleFor(it == _fonts.end() ? 16 : it->second.height);
+        look.scale = scaleFor(it == _fonts.end() ? 16 : it->second.height);
+        if (it == _fonts.end())
+            return look;
+        look.weight = it->second.weight;
+        if (const auto &outline = it->second.outline) {
+            look.font = outline.get();
+            look.cell = outline->cellMetrics(it->second.requested);
+            look.pixels = outline->emPixels(look.cell.ppem);
+            look.emboldened = it->second.emboldened;
+        }
+        return look;
     };
     // GetTextExtentPoint32A and GetTextExtentPointA(dc, text, count, SIZE*)
-    auto extent = [this, fontScale](Cpu &c) {
-        const int scale = fontScale(deviceContext(c.arg(0)));
-        if (!c.valid(c.arg(3), 8))
+    auto extent = [this, lookOf](Cpu &c) {
+        if (!c.valid(c.arg(3), 8) || !c.valid(c.arg(1), c.arg(2)))
             return 0u;
-        c.write32(c.arg(3), c.arg(2) * uint32_t(font::kAdvance * scale));
-        c.write32(c.arg(3) + 4, uint32_t(font::kLineHeight * scale));
+        const std::lock_guard<std::mutex> lock(_textMutex);
+        const TextLook look = lookOf(deviceContext(c.arg(0)));
+        const std::string text = c.string(c.arg(1), c.arg(2));
+        c.write32(c.arg(3), uint32_t(widthOf(look, text)));
+        c.write32(c.arg(3) + 4, uint32_t(look.height()));
         return 1u;
     };
     stdcall(g, "GetTextExtentPoint32A", 4, extent);
     stdcall(g, "GetTextExtentPointA", 4, extent);
-    // GetTextMetricsA(dc, TEXTMETRICA*): the built-in font's, as scaled for
-    // the font selected; a line's lower two rows are taken as its descent.
-    stdcall(g, "GetTextMetricsA", 2, [this, fontScale](Cpu &c) {
+    // GetTextMetricsA(dc, TEXTMETRICA*): a TrueType face's as GDI sizes it;
+    // else the built-in font's, as scaled for the font selected, a line's
+    // lower two rows taken as its descent.
+    stdcall(g, "GetTextMetricsA", 2, [this, lookOf](Cpu &c) {
         const uint32_t out = c.arg(1);
         if (!c.valid(out, 56))
             return 0u;
-        const DeviceContext &dc = deviceContext(c.arg(0));
-        const int scale = fontScale(dc);
-        auto font = _fonts.find(dc.font);
+        const std::lock_guard<std::mutex> lock(_textMutex);
+        const TextLook look = lookOf(deviceContext(c.arg(0)));
         std::memset(c.memory().data() + out, 0, 56);
-        const int height = font::kLineHeight * scale;
-        const int descent = 2 * scale;
-        c.write32(out, uint32_t(height));
-        c.write32(out + 4, uint32_t(height - descent));
-        c.write32(out + 8, uint32_t(descent));
-        c.write32(out + 20, uint32_t(font::kAdvance * scale)); // average and widest: fixed
-        c.write32(out + 24, uint32_t(font::kAdvance * scale));
-        c.write32(out + 28, uint32_t(font == _fonts.end() ? 400 : font->second.weight));
+        if (look.font) {
+            const int bold = look.emboldened ? 1 : 0;
+            c.write32(out, uint32_t(look.height()));
+            c.write32(out + 4, uint32_t(look.cell.ascent));
+            c.write32(out + 8, uint32_t(look.cell.descent));
+            c.write32(out + 12, uint32_t(std::max(0, look.height() - look.cell.ppem))); // internal leading
+            c.write32(out + 16, uint32_t(look.cell.externalLeading));
+            c.write32(out + 20, uint32_t(look.cell.averageWidth + bold));
+            c.write32(out + 24, uint32_t(look.cell.maxWidth + bold));
+            c.write32(out + 32, uint32_t(bold)); // the overhang
+            c.write8(out + 51, 0x07);            // variable pitch, vector, TrueType
+        } else {
+            const int height = font::kLineHeight * look.scale;
+            const int descent = 2 * look.scale;
+            c.write32(out, uint32_t(height));
+            c.write32(out + 4, uint32_t(height - descent));
+            c.write32(out + 8, uint32_t(descent));
+            c.write32(out + 20, uint32_t(font::kAdvance * look.scale)); // average and widest: fixed
+            c.write32(out + 24, uint32_t(font::kAdvance * look.scale));
+        }
+        c.write32(out + 28, uint32_t(look.weight));
         c.write32(out + 36, 96); // the digitized aspect
         c.write32(out + 40, 96);
         c.write8(out + 44, ' ');
@@ -595,29 +728,43 @@ void Win32Process::addGdiStandIns() {
         c.write8(out + 47, ' ');
         return 1u;
     });
-    // EnumFontFamiliesA(dc, family, proc, param): no font is told of, as
-    // text is drawn in the built-in one whatever the face; a program then
-    // takes its font to be missing. The result is what the last call to
+    // EnumFontFamiliesA(dc, family, proc, param): no font is told of; a
+    // program then takes its font to be missing. The result is what the last call to
     // `proc` gave, 1 with none.
     stdcall(g, "EnumFontFamiliesA", 4, [](Cpu &) { return 1u; });
     // Text at (x, y) on a device context, within `clip` (left, top, right,
     // bottom): with the opaque background mode, on the background colour.
-    auto drawText = [this, fontScale](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
-                                      std::array<int, 4> clip) {
+    auto drawText = [this, lookOf](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
+                                   std::array<int, 4> clip) {
         count = std::min(count, 4096u);
         if (!dc.target || !c.valid(text, count))
             return;
         const GdiBitmap &b = *dc.target;
         clip = {std::max(clip[0], 0), std::max(clip[1], 0), std::min(clip[2], b.width), std::min(clip[3], b.height)};
-        const int scale = fontScale(dc);
-        // The program's text is in its ANSI code page, the font's UTF-8:
-        // still a cell for each character.
-        const std::string chars = reluva::text::windows1252ToUtf8(
-            std::string_view(reinterpret_cast<const char *>(c.memory().data() + text), count));
+        const std::string_view ansi(reinterpret_cast<const char *>(c.memory().data() + text), count);
+        const std::lock_guard<std::mutex> lock(_textMutex);
+        const TextLook look = lookOf(dc);
+        // Which pixels are the text's: its cell, the characters set in it.
         Surface glyphs;
-        glyphs.create(std::max(1, int(count) * font::kAdvance * scale), font::kLineHeight * scale,
-                      PixelFormat::kRGBA32);
-        font::drawText(glyphs, 0, 0, chars, {255, 255, 255}, scale);
+        glyphs.create(std::max(1, widthOf(look, ansi) + 1), look.height(), PixelFormat::kRGBA32);
+        if (look.font) {
+            // The baseline at the cell's ascent.
+            const int top = look.cell.ascent - look.font->ascent(look.pixels);
+            int pen = 0;
+            for (const char ch : ansi) {
+                const std::string one = reluva::text::windows1252ToUtf8(std::string_view(&ch, 1));
+                size_t at = 0;
+                const uint32_t cp = reluva::text::nextUtf8(one, at);
+                look.font->draw(glyphs, pen, top, one, look.pixels, {255, 255, 255});
+                if (look.emboldened)
+                    look.font->draw(glyphs, pen + 1, top, one, look.pixels, {255, 255, 255});
+                pen += look.font->advance(cp, look.pixels) + (look.emboldened ? 1 : 0);
+            }
+        } else {
+            // The program's text is in its ANSI code page, the font's UTF-8:
+            // still a cell for each character.
+            font::drawText(glyphs, 0, 0, reluva::text::windows1252ToUtf8(ansi), {255, 255, 255}, look.scale);
+        }
         const uint32_t ink = b.pixelOf(dc.textColor);
         const uint32_t paper = b.pixelOf(dc.backColor);
         const int bytes = b.bits / 8;
@@ -675,7 +822,7 @@ void Win32Process::addGdiStandIns() {
     // whole); set in the rectangle by DT_CENTER, DT_RIGHT, DT_VCENTER and
     // DT_BOTTOM, clipped to it unless DT_NOCLIP; DT_CALCRECT only measures.
     // The height drawn is returned.
-    stdcall("USER32.dll", "DrawTextA", 5, [this, drawText, fontScale, kAnywhere](Cpu &c) {
+    stdcall("USER32.dll", "DrawTextA", 5, [this, drawText, lookOf, kAnywhere](Cpu &c) {
         const uint32_t rect = c.arg(3);
         const uint32_t flags = c.arg(4);
         if (!c.arg(1) || !c.valid(rect, 16))
@@ -696,30 +843,46 @@ void Win32Process::addGdiStandIns() {
                 break;
             at = stop + 1;
         }
-        const int scale = fontScale(dc);
-        const int lineHeight = font::kLineHeight * scale;
+        // Each line's width, in the face it's set in.
+        auto widthAt = [&](uint32_t at, uint32_t length) {
+            const std::lock_guard<std::mutex> lock(_textMutex);
+            return widthOf(lookOf(dc), std::string_view(text).substr(at, length));
+        };
+        int lineHeight = 0;
+        {
+            const std::lock_guard<std::mutex> lock(_textMutex);
+            lineHeight = lookOf(dc).height();
+        }
         std::array<int, 4> area{};
         for (uint32_t i = 0; i < 4; ++i)
             area[i] = int32_t(c.read32(rect + 4 * i));
         if ((flags & 0x10) && !single) {
-            const uint32_t fits = uint32_t(std::max(1, (area[2] - area[0]) / (font::kAdvance * scale)));
+            const int fits = area[2] - area[0];
+            // The text before `cut`, without the spaces it ends with.
+            auto kept = [&](uint32_t at, uint32_t cut) {
+                while (cut > 0 && text[at + cut - 1] == ' ')
+                    --cut;
+                return cut;
+            };
             std::vector<std::pair<uint32_t, uint32_t>> wrapped;
             for (auto [at, length] : lines) {
-                while (length > fits) {
-                    uint32_t cut = fits;
-                    while (cut > 0 && text[at + cut] != ' ')
-                        --cut;
+                while (widthAt(at, length) > fits) {
+                    // The last space whose line before it fits.
+                    uint32_t cut = 0;
+                    for (uint32_t k = 1; k < length; ++k)
+                        if (text[at + k] == ' ' && text[at + k - 1] != ' ') {
+                            if (widthAt(at, kept(at, k)) > fits)
+                                break;
+                            cut = k;
+                        }
                     if (cut == 0) { // one word too wide: to the space after it
-                        cut = fits;
+                        cut = 1;
                         while (cut < length && text[at + cut] != ' ')
                             ++cut;
                         if (cut == length)
                             break;
                     }
-                    uint32_t kept = cut;
-                    while (kept > 0 && text[at + kept - 1] == ' ')
-                        --kept;
-                    wrapped.emplace_back(at, kept);
+                    wrapped.emplace_back(at, kept(at, cut));
                     while (cut < length && text[at + cut] == ' ')
                         ++cut;
                     at += cut;
@@ -731,10 +894,10 @@ void Win32Process::addGdiStandIns() {
         }
         const int height = int(lines.size()) * lineHeight;
         if (flags & 0x400) { // DT_CALCRECT
-            uint32_t widest = 0;
-            for (const auto &line : lines)
-                widest = std::max(widest, line.second);
-            c.write32(rect + 8, uint32_t(area[0] + int(widest) * font::kAdvance * scale));
+            int widest = 0;
+            for (const auto &[at, length] : lines)
+                widest = std::max(widest, widthAt(at, length));
+            c.write32(rect + 8, uint32_t(area[0] + widest));
             c.write32(rect + 12, uint32_t(area[1] + height));
             return uint32_t(height);
         }
@@ -745,7 +908,7 @@ void Win32Process::addGdiStandIns() {
             y = area[3] - height;
         const std::array<int, 4> clip = flags & 0x100 ? kAnywhere : area; // DT_NOCLIP
         for (const auto &[at, length] : lines) {
-            const int width = int(length) * font::kAdvance * scale;
+            const int width = widthAt(at, length);
             int x = area[0];
             if (flags & 0x1) // DT_CENTER
                 x += (area[2] - area[0] - width) / 2;

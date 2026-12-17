@@ -34,6 +34,7 @@
 #include "tests/common/data/tone440_flac.h"
 #include "tests/common/data/tone440_ogg.h"
 #include "tests/support/test.h"
+#include "tests/support/truetype_writer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -3722,6 +3723,93 @@ static void testGdi() {
 // What a settings panel draws with: pens and lines, rectangles filled with
 // each kind of brush, the font's metrics, text wrapped to a box, and scroll
 // bars that are only kept.
+// A program's own TrueType font, as Streets of SimCity adds Hatten.ttf:
+// AddFontResourceA, then CreateFontA by its family, sized and drawn as GDI
+// does in black and white. Its 'A' reaches 14 pixels up and 4 down at 16
+// to the em, so a cell of 18 is an em of 16.
+static void testTrueTypeText(const std::filesystem::path &tmp) {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    std::filesystem::create_directories(tmp / "fonts");
+    test::FontSpec spec;
+    spec.family = "Cells";
+    spec.glyphs = {
+        {'I', {test::fontBox(128, 0, 256, 640)}, 384}, {'A', {test::fontBox(64, -256, 320, 896)}, 448}, {' ', {}, 256}};
+    const std::vector<uint8_t> file = test::makeTrueTypeFont(spec);
+    std::ofstream(tmp / "fonts" / "Cells.ttf", std::ios::binary)
+        .write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
+    process.addDrive({'C', tmp, {}, 3, "", 1});
+    process.trueTypeText = true;
+    uint32_t r = 0;
+    auto call = [&](const char *dll, const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided(dll, name), args, r));
+        return r;
+    };
+    auto gdi = [&](const char *name, const std::vector<uint32_t> &args) { return call("GDI32.dll", name, args); };
+    auto user = [&](const char *name, const std::vector<uint32_t> &args) { return call("USER32.dll", name, args); };
+    auto text = [&](const std::string &s) {
+        const uint32_t a = process.memory().alloc(uint32_t(s.size() + 1));
+        cpu.writeString(a, s, uint32_t(s.size() + 1));
+        return a;
+    };
+    CHECK(gdi("AddFontResourceA", {text("C:\\fonts\\Cells.ttf")}) == 1);
+    CHECK(gdi("AddFontResourceA", {text("C:\\fonts\\None.ttf")}) == 0);
+
+    const uint32_t info = process.memory().alloc(40);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 32);
+    cpu.write32(info + 8, uint32_t(-24));
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 32);
+    const uint32_t bitsOut = process.memory().alloc(4);
+    const uint32_t dc = gdi("CreateCompatibleDC", {0});
+    CHECK(gdi("SelectObject", {dc, gdi("CreateDIBSection", {dc, info, 0, bitsOut, 0, 0})}) != 0);
+    const uint32_t pixels = cpu.read32(bitsOut);
+    auto at = [&](int x, int y) { return cpu.read32(pixels + uint32_t(y * 32 + x) * 4) & 0xffffff; };
+
+    // The family's name in any case.
+    const uint32_t font = gdi("CreateFontA", {18, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, text("cells")});
+    gdi("SelectObject", {dc, font});
+    const uint32_t metrics = process.memory().alloc(56);
+    CHECK(gdi("GetTextMetricsA", {dc, metrics}) == 1);
+    CHECK(cpu.read32(metrics) == 18 && cpu.read32(metrics + 4) == 14 && cpu.read32(metrics + 8) == 4);
+    CHECK(cpu.read32(metrics + 12) == 2 && cpu.read32(metrics + 20) == 6 && cpu.read32(metrics + 32) == 0); // em 16
+    CHECK(cpu.read8(metrics + 51) == 0x07);
+    const uint32_t size = process.memory().alloc(8);
+    CHECK(gdi("GetTextExtentPoint32A", {dc, text("IA"), 2, size}) == 1 && cpu.read32(size) == 13 &&
+          cpu.read32(size + 4) == 18);
+
+    // White on what's there: the stem's two columns, 10 rows up from the
+    // baseline at the cell's ascent.
+    gdi("SetBkMode", {dc, 1});
+    gdi("SetTextColor", {dc, 0x00ffffff});
+    const uint32_t rect = process.memory().alloc(16);
+    auto setRect = [&](int left, int top, int right, int bottom) {
+        cpu.write32(rect, uint32_t(left));
+        cpu.write32(rect + 4, uint32_t(top));
+        cpu.write32(rect + 8, uint32_t(right));
+        cpu.write32(rect + 12, uint32_t(bottom));
+    };
+    setRect(0, 0, 32, 24);
+    CHECK(user("DrawTextA", {dc, text("I"), 1, rect, 0}) == 18);
+    CHECK(at(2, 4) == 0xffffff && at(3, 13) == 0xffffff && at(2, 3) == 0 && at(2, 14) == 0 && at(1, 8) == 0 &&
+          at(4, 8) == 0);
+    // Words wrapped by their widths: "II II" is 28 wide.
+    setRect(0, 0, 20, 100);
+    CHECK(user("DrawTextA", {dc, text("II II"), uint32_t(-1), rect, 0x410}) == 36 && cpu.read32(rect + 8) == 12);
+
+    // Bold with no bold face: drawn twice a pixel apart, a pixel wider a
+    // character.
+    const uint32_t bold = gdi("CreateFontA", {18, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, text("Cells")});
+    gdi("SelectObject", {dc, bold});
+    CHECK(gdi("GetTextExtentPoint32A", {dc, text("IA"), 2, size}) == 1 && cpu.read32(size) == 15);
+    CHECK(gdi("GetTextMetricsA", {dc, metrics}) == 1 && cpu.read32(metrics + 32) == 1 &&
+          cpu.read32(metrics + 28) == 700);
+    // A negative height is the em's.
+    gdi("SelectObject", {dc, gdi("CreateFontA", {uint32_t(-16), 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, text("Cells")})});
+    CHECK(gdi("GetTextMetricsA", {dc, metrics}) == 1 && cpu.read32(metrics) == 18);
+}
+
 static void testPanelDrawing() {
     x86::Cpu cpu(16u << 20);
     x86::Win32Process process(cpu);
@@ -4155,6 +4243,7 @@ static const test::Suite
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                {"window drawing", [](const std::filesystem::path &) { testWindowDrawing(); }},
                {"panel drawing", [](const std::filesystem::path &) { testPanelDrawing(); }},
+               {"truetype text", [](const std::filesystem::path &tmp) { testTrueTypeText(tmp / "truetype"); }},
                {"odds and ends", [](const std::filesystem::path &) { testOddsAndEnds(); }},
                {"cd audio", [](const std::filesystem::path &tmp) { testCdAudio(tmp / "cdaudio"); }},
                {"directsound", [](const std::filesystem::path &) { testDirectSound(); }},
