@@ -34,12 +34,13 @@ None yet.
 - **The system's mouse pointer:** the game's pointer is Windows' own;
   Reluva shows its own system's instead, while the game shows one
   ([systems/playing.md](systems/playing.md#in-reluva)).
-- **Its text is in Reluva's own font:** the game adds `Hatten.ttf` and
-  writes its menus in it; Reluva draws GDI's text in its built-in bitmap
-  font, scaled, as it has no TrueType renderer for GDI. Being wider,
-  it runs into what's beside it in places (Player's Choice's "City
-  File:")
-  ([common/x86/windows.md](../../../../common/x86/windows.md#what-reluva-supports)).
+- **Its Arial is this computer's:** the game's own Haettenschweiler is
+  drawn from its `Hatten.ttf`, but Arial is Windows', so Reluva uses
+  this computer's Arial, or Liberation Sans, made to Arial's widths,
+  which Linux has where Arial isn't; their letters differ a little in
+  shape. With neither, the text is in Reluva's built-in font, wider,
+  and runs into what's beside it in places
+  ([systems/playing.md](systems/playing.md#the-games-text)).
 - **A 3dfx board only when asked for, and no OpenGL:** with the
   Renderer setting on Software, the default, the game is told there's
   no board, so it draws with its software renderer; on 3dfx it finds a

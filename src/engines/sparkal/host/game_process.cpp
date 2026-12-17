@@ -55,6 +55,9 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
     // the one folder is both the install and the disc.
     p.addDrive({'C', gameDir, saveFolder, 3, "", 0x12345678});
     p.addDrive({'D', gameDir, {}, 5, "STREETS", 0x2f3e4d5c});
+    // Its text in its own Haettenschweiler and in Arial, as the recordings
+    // show it.
+    p.trueTypeText = true;
     // Smacker's and the program's threads each on a thread of this machine.
     p.useHostThreads();
     // The network thread runs below normal priority and never waits

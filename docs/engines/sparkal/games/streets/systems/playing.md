@@ -76,6 +76,45 @@ as `PALETTERGB`. On Windows a surface's device context has the
 display's palette, so the text comes out in the colours asked: green
 for the menu, orange for OK and Cancel.
 
+### The game's text
+
+All the menus' and the garage's words are Windows' TrueType text:
+
+- **Its fonts.** The game adds its own `fonts\Hatten.ttf`
+  (`AddFontResourceA`, 0x538de6), whose family is Haettenschweiler, and
+  makes its fonts with `CreateFontA` (0x538d4a) by a cell's height:
+  Haettenschweiler at 36 (the main menu's items) and 12, Arial from 12
+  to 20, some bold *(from the code)*. All ask for the
+  default quality, character set and pitch.
+- **The two with no name.** Two fonts, of 18, are made with a face that
+  is a few bytes of no name, regular and bold ("Enter Player Name",
+  "Please Stand By"). Windows' font mapper gives another face for
+  them; the recordings show Arial *(seen, not traced)*.
+- **How it's drawn.** The text is all `DrawTextA`: with
+  `DT_WORDBREAK` to draw, and `DT_CALCRECT` with `DT_NOPREFIX` to
+  measure. `GetTextMetricsA` is asked only for a debug window's font
+  (0x5068ff); `EnumFontFamiliesA` (0x511d8f) only on a path for Swiss
+  German (locale 0x807, a font `Bariel.ttf`) that runs don't reach
+  *(from the code)*.
+- **Its sizes** are Windows': a height is a cell's, and the em is the
+  largest whose cell fits in it. In part 1 of the recordings, at the
+  careers (15 s) and the garage (30 s), Arial of 14, 16 and 18 (bold)
+  is drawn at 11, 13 and 15 pixels to the em: capitals 7 to 8, 9.3 and
+  10 pixels tall, "Death at the MALL" 88 pixels wide, "FULL SERVICE" 91.
+  Arial's Windows ascent and descent scaled would make them 12, 14 and
+  16, and at 14 to the em "FULL SERVICE" is 97 pixels wide, more than
+  its plate's 95, so it would break onto a second line, cut off
+  *(seen, not traced)*.
+- **Black and white:** each pixel set or not, not smoothed, as the
+  recordings show it on the game's screen of 256 colours *(seen, not
+  traced)*.
+
+In Reluva the emulator draws it so, in `Hatten.ttf` and in this
+computer's Arial, or Liberation Sans, which has Arial's widths, where
+there's no Arial
+([truetype.md](../../../../../common/truetype.md#for-windows-gdi)).
+Without either, the text is in Reluva's built-in font.
+
 ### The open dialog
 
 The program calls `GetOpenFileNameA` (0x5137a0) with flags

@@ -75,6 +75,18 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Inferred
 
+- **The size Windows gives a font of a positive height:** the largest
+  em whose cell is no taller, the cell measured as VDMX would hold it.
+  The rule isn't published; it gives the sizes of the recordings'
+  Arial, of 14, 16 and 18, and Hatten.ttf's VDMX; and Liberation Sans'
+  glyphs stand in for Arial's in measuring. Settled by `GetTextMetricsA`
+  on Windows for Arial at each height the game asks for
+  ([systems/playing.md](systems/playing.md#the-games-text)).
+- **The fonts with no name** are mapped to Arial: the recordings' "Enter
+  Player Name" looks it, but what Windows' font mapper chose for a face
+  of stray bytes, and why the program passes one, isn't traced. Settled
+  by following the face's pointer back from 0x538d4a
+  ([systems/playing.md](systems/playing.md#the-games-text)).
 - **Windows 95's Open dialog wrote the file's title** into a buffer the
   program gave a size of 0: the game sends the title to the players
   joining as the city's name, so a joiner could find no city

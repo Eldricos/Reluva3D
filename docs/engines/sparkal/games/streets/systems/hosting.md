@@ -51,7 +51,8 @@ functions, for Smacker without DirectSound.
    no prefix and a number of 0, so one is made, 0x531ce3)
    *(from the code)*, which it opens. What it keeps there isn't known.
 4. It adds the font `fonts\Hatten.ttf` (`AddFontResourceA`) and makes
-   fonts of it (`CreateFontA`).
+   fonts of it (`CreateFontA`), and of Arial
+   ([playing.md](playing.md#the-games-text)).
 5. It reads `streets.cfg`, `input.cfg` and `tweak\sim3d.twk`; on a first
    run none is there. `streets.cfg` is written when it exits.
 6. It asks Glide how many 3dfx boards there are (`grSstQueryBoards`).
@@ -156,8 +157,8 @@ seconds), by its header *(confirmed)*.
   it was tried on; the movie shows about 13 of its 15 frames a second,
   and the menu about 75 frames a second.
 - **Done differently** ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)):
-  the menu's text is in Reluva's own bitmap font, not Hatten; colours are
-  realized entry for entry, Windows' twenty kept colours not put back.
+  Arial is this computer's, or Liberation Sans; colours are realized
+  entry for entry, Windows' twenty kept colours not put back.
 
 Playing it in Reluva's window, with input and sound, is
 [playing.md](playing.md).
