@@ -157,7 +157,8 @@ puts the pointer in the middle, looking where the view does.
   the other bound.
 - **The speeds are a step's**, and a step is a frame: the main loop
   (0x43a9b5) draws, tests the hot spots and steps the look (0x43ecb0)
-  as fast as it can, with no limit on the frame rate.
+  as fast as it can, with no limit on the frame rate. How fast that
+  was is [below](#how-fast-it-steps).
 
 ### The keys
 
@@ -174,6 +175,24 @@ virtual key):
 - **M** cycles the default mode from 0 to 3 and logs "Cursor mode
   changed [%d]" (0x481aa8): likely a debugging key, as the filter's
   beside it ("Filter mode changed").
+
+### How fast it steps
+
+Since nothing in the game limits its steps, their rate was measured in
+recordings of the original (a longplay, 640 x 480 at 29.71 frames a
+second): in mode 2 the turning dies away by nine tenths a step, so the
+rate is in how fast a turn slows once the pointer leaves the edge. The
+picture's middle band was followed frame to frame by phase
+correlation, and the frame-to-frame ratio of 602 slowing turns found:
+its median is 0.8125, 0.9 to the power 1.97, so two steps a recorded
+frame, 58.6 a second (the middle half 55.8 to 61.2). The turns
+speeding up at an edge agree: two steps a frame give 4.4, 9.4, 13.4,
+16.6 and 19.3 pixels in the first five frames, against 4.7, 9.8, 13.7,
+17.0 and 19.7 seen; and the fastest, about 28 pixels a frame, is
+2.5° a step at 60 steps a second (6.1 pixels a degree). So the game
+stepped 60 times a second, once a refresh of a 60 Hz display it waited
+on *(inferred)*: a machine able to draw faster still would have stepped
+no faster than that, and one slower would have turned slower.
 
 ## In Reluva
 
@@ -192,8 +211,12 @@ view, its hot spots tinted.
 `src/engines/phoenixvr/game/look.cpp` (`Look`) is the pointer's modes,
 the clip and the keys, a step at a time, as the game has them. It adds
 up the mouse's moves between steps rather than keeping the last, which
-is what the game's comes to. The data viewer's Pictures tab looks round
-a panorama with it, 30 steps a second, in mode 2 at first: a click
+is what the game's comes to. It steps 60 times a second, as the game
+was recorded at; the launcher's Frames setting can draw as often as the
+display refreshes, the view and the pointer drawn between the last
+step's start and end, the steps still 60 a second (`Game::draw`). The
+data viewer's Pictures tab looks round a panorama with it, 60 steps a
+second, in mode 2 at first: a click
 holds the mouse, M changes the mode, + and − zoom, and the details name
 the hot spot under the pointer, the game's own pointer drawn there
 ([pointers.md](pointers.md)).
@@ -232,9 +255,9 @@ the hot spot under the pointer, the game's own pointer drawn there
 
 ## Open questions
 
-- How fast the game stepped: once a frame, unlimited, so its look ran
-  faster on a faster machine. Reluva steps 30 times a second, a guess
-  until the original is timed on the hardware of its day.
+- Whether every machine of its day stepped at 60: one on a display at
+  another refresh rate, or with the wait for it off, would have turned
+  at another speed.
 - The pointer's modes against the original: their feel, and the sign of
   the mouse's move, which comes from the order of Windows' messages.
 - What the game's state 2 (+0xc), the only one with the arrow keys, is.

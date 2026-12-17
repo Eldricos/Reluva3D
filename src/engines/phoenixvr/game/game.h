@@ -49,8 +49,8 @@ public:
     /** The game's view, as game.exe's window: what the pointer's moves and the pictures are sized for. */
     static constexpr int kWidth = 640;
     static constexpr int kHeight = 480;
-    /** How long a step is, in seconds: the engine steps 30 times a second. */
-    static constexpr float kStepSeconds = 1.0f / 30.0f;
+    /** How long a step is, in seconds: the engine steps 60 times a second (systems/panorama.md). */
+    static constexpr float kStepSeconds = 1.0f / 60.0f;
     /** Level1 to Level5 (0x409100). */
     static constexpr int kLevels = 5;
     /** A saved game's picture: the screen's, made smaller (0x40b910). */
@@ -174,8 +174,13 @@ public:
     /** The sprite the pointer carries (`SH_Sprite_Cursor`), or "". */
     const std::string &carried() const { return _carried; }
 
-    /** Draws the view and the pointer, filling an RGBA32 surface. */
-    void draw(Surface &out) const;
+    /**
+     * Draws the view and the pointer, filling an RGBA32 surface.
+     * @param between how far through the last step to draw the view and the
+     *     pointer, 0 as it began to 1 as it ended, for drawing more often than
+     *     the game steps; 1 draws as the game does, once a step.
+     */
+    void draw(Surface &out, float between = 1) const;
 
     /**
      * Goes to a warp by its picture's name, as `Goto_Warp` does (0x438af0):
@@ -185,7 +190,11 @@ public:
     bool goTo(const std::string &picture);
 
     /** Puts the pointer on a direction at once, as Look::pointAt() does; for tools and tests. */
-    bool pointAt(float yaw, float pitch) { return _look.pointAt(yaw, pitch, kWidth, kHeight); }
+    bool pointAt(float yaw, float pitch) {
+        const bool done = _look.pointAt(yaw, pitch, kWidth, kHeight);
+        _lookBefore = _look; // a jump, not a turn to draw between
+        return done;
+    }
 
     /** The warp's hot spots, its `[test]:n` the nth. */
     const std::vector<HotSpot> &spots() const { return _spots; }
@@ -363,11 +372,13 @@ private:
     size_t _notebookEnd = 0;                     // where it ends
     bool _messagesOn = true;
     int _filter = 1;
-    float _musicVolume = 1;          // the options' music volume (0x47cdf4), only a loaded game changing it
-    float _soundVolume = 1;          // and the sounds', the voices' too (0x47cdf8)
-    float _stillFor = 0;             // seconds since the view last moved (the look's +0x88)
-    ViewAngles _lastView;            // the view the last step had
-    const Warp *_lastWarp = nullptr; // and its warp
+    float _musicVolume = 1;            // the options' music volume (0x47cdf4), only a loaded game changing it
+    float _soundVolume = 1;            // and the sounds', the voices' too (0x47cdf8)
+    float _stillFor = 0;               // seconds since the view last moved (the look's +0x88)
+    ViewAngles _lastView;              // the view the last step had
+    const Warp *_lastWarp = nullptr;   // and its warp
+    Look _lookBefore;                  // the look as the last step began, to draw between steps from
+    const Warp *_warpBefore = nullptr; // and its warp
     bool _quit = false;
     bool _toMenu = false;
     int _levelNumber = -1;

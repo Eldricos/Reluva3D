@@ -7,6 +7,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **Saved games in Reluva's folder for the game**, as for its other
   games, not `C:\TMOTM\data\` ([saves.md](systems/saves.md#in-reluva)).
+- **60 steps a second, on any display**, the rate the original was
+  recorded at, where its steps were as fast as it drew, and so as fast
+  as the display refreshed ([panorama.md](systems/panorama.md#how-fast-it-steps)).
 
 ## Bugs fixed
 
@@ -31,12 +34,13 @@ None yet.
 - **A press let go within a step still clicks a hot spot**, where the
   original's, let go before its next frame, is lost
   ([interpreter.md](systems/interpreter.md#when-a-test-runs)).
-- **The game steps 30 times a second**, where the original steps as fast
-  as it draws, its turning a step's
-  ([interpreter.md](systems/interpreter.md#open-questions)).
 
 ## Additions outside the game
 
 - **24-bit colour**, by the launcher's Colours setting: the pictures'
   own colours, with no dither's grain, where the game's are 16-bit
   ([colour.md](systems/colour.md#in-reluva)).
+- **Drawing as often as the display refreshes**, by the launcher's
+  Frames setting: the turning and the pointer drawn between steps, the
+  game still stepping 60 times a second
+  ([panorama.md](systems/panorama.md#in-reluva)).

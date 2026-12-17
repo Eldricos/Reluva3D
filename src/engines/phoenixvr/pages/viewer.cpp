@@ -58,9 +58,9 @@ constexpr int kTextRows = (kPreview.bottom - kPreview.top) / 12;
 // Most Play_Animbloc calls end in 30, likely frames a second; not yet
 // read in game.exe (formats/vr.md, Open questions).
 constexpr uint64_t kAnimationFrameMs = 33;
-// The game steps its look once a frame, however fast it draws; 30 a second
-// here, the rate it's slowed to being open (systems/panorama.md).
-constexpr uint64_t kLookStepMs = 33;
+// The game steps its look once a frame, however fast it draws; 60 a second
+// here, the rate it was recorded at (systems/panorama.md).
+constexpr uint64_t kLookStepsASecond = 60;
 // Looking round: 4:3 like the game's 640 x 480, as large as the preview takes.
 constexpr int kLookHeight = kPreview.bottom - kPreview.top;
 constexpr int kLookWidth = kLookHeight * 4 / 3;
@@ -535,14 +535,18 @@ private:
             return;
         }
         const uint64_t time = _sys.getMillis();
-        if (!_lookTime)
+        if (!_lookTime) {
             _lookTime = time;
-        int steps = int((time - *_lookTime) / kLookStepMs);
+            _lookSteps = 0;
+        }
+        const auto due = int64_t((time - *_lookTime) * kLookStepsASecond / 1000);
+        // Ahead after a step at once, it waits for the time to come up.
+        int steps = int(std::max<int64_t>(due - _lookSteps, 0));
         if (now)
             steps = std::max(steps, 1);
         if (steps == 0)
             return;
-        *_lookTime += uint64_t(steps) * kLookStepMs;
+        _lookSteps += steps;
         const ViewAngles before = _look.view();
         const float x = _look.pointerX();
         const float y = _look.pointerY();
@@ -751,8 +755,9 @@ private:
     bool _dirty = true;
     Look _look;
     Pointers _pointers;
-    std::vector<HotSpot> _spots; // the panorama's, from its .tst
-    std::optional<uint64_t> _lookTime;
+    std::vector<HotSpot> _spots;       // the panorama's, from its .tst
+    std::optional<uint64_t> _lookTime; // when the look began stepping
+    int64_t _lookSteps = 0;            // and its steps since
     Surface _lookView;
     bool _held = false; // the mouse held for looking
     float _moveX = 0;   // motion short of a whole unit

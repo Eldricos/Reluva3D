@@ -27,6 +27,14 @@ namespace {
 // Go_Back's history holds ten warps (+0xa1d8).
 constexpr size_t kHistory = 10;
 
+// An angle `t` of the way from one to another, the short way round, within 0 to 2π.
+float turnBetween(float from, float to, float t) {
+    constexpr float kTwoPi = 6.2831855f;
+    const float d = std::remainder(to - from, kTwoPi);
+    const float a = std::fmod(from + d * t, kTwoPi);
+    return a < 0 ? a + kTwoPi : a;
+}
+
 // A chain of Sh_Goto_Warp longer than this is taken for a loop.
 constexpr int kMostGotos = 16;
 
@@ -1603,8 +1611,10 @@ void Game::goPending() {
             const std::string to = std::exchange(_contextWarp, {});
             if (!_warp || fs::toLower(to) != fs::toLower(_warp->picture))
                 goTo(to);
-            if (_viewAfter)
+            if (_viewAfter) {
                 _look.setView(*std::exchange(_viewAfter, std::nullopt));
+                _lookBefore = _look;
+            }
             continue;
         }
         if (_pending.empty())
@@ -1625,6 +1635,8 @@ int Game::spotUnderPointer() const {
 }
 
 void Game::step(bool clicked, float seconds) {
+    _lookBefore = _look;
+    _warpBefore = _warp;
     if (!_warp)
         return;
     _look.step(still(), kWidth, kHeight);
@@ -1711,20 +1723,32 @@ bool Game::filtering() const {
     return _filter == 2 || (_filter == 1 && _stillFor > 0.025f);
 }
 
-void Game::draw(Surface &out) const {
+void Game::draw(Surface &out, float between) const {
+    ViewAngles view = _look.view();
+    std::optional<std::pair<float, float>> place = pointerPlace(_look, out.w, out.h);
+    // Not between two warps, nor two ways of pointing, which draw nothing alike.
+    if (between < 1 && _warpBefore == _warp && _lookBefore.mode() == _look.mode()) {
+        const ViewAngles &from = _lookBefore.view();
+        view.yaw = turnBetween(from.yaw, view.yaw, between);
+        view.pitch = turnBetween(from.pitch, view.pitch, between);
+        view.fov = from.fov + (view.fov - from.fov) * between;
+        if (const auto fromPlace = pointerPlace(_lookBefore, out.w, out.h); place && fromPlace) {
+            place->first = fromPlace->first + (place->first - fromPlace->first) * between;
+            place->second = fromPlace->second + (place->second - fromPlace->second) * between;
+        }
+    }
     if (_picture.rgba.empty()) {
         std::fill(out.pixels.begin(), out.pixels.end(), uint8_t(0));
     } else if (still()) {
         image::blit(out, _picture, 0, 0);
     } else {
-        drawPanorama(_picture, _look.view(), out, filtering(), _colour);
+        drawPanorama(_picture, view, out, filtering(), _colour);
     }
     // The message is a screen sprite of the game's own, under the scripts' (0x44bf90).
-    _sprites.drawWarp(out, _look.view());
+    _sprites.drawWarp(out, view);
     _panels.draw(out, PanelView{_inventory, _sprites, _notebookPage, _messagesOn, _slotPictures});
     _messages.draw(out);
     _sprites.drawScreen(out);
-    const auto place = pointerPlace(_look, out.w, out.h);
     if (!place)
         return;
     if (const Pointer *pointer = _pointers.shown(_over))

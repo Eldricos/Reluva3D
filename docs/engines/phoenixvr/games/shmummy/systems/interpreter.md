@@ -187,7 +187,8 @@ gauge's and the timers', run each step after the hot spots ([timers.md](timers.m
 any other is reported once and passed over. The
 engine plays the game with it as the original does, the logos, the
 main menu and the five levels in turn ([menus.md](menus.md#how-the-game-runs)),
-30 steps a second, until `Exit_Game` or the window is closed.
+60 steps a second ([panorama.md](panorama.md#how-fast-it-steps)), until
+`Exit_Game` or the window is closed.
 
 ## Sources and checks
 
@@ -211,5 +212,3 @@ main menu and the five levels in turn ([menus.md](menus.md#how-the-game-runs)),
   a list of the game's own (+0x1d0 of 0x48e9ac) and, there, goes by its
   number (0x40c430) rather than by the event. Both are taken to come to
   the same *(inferred)*.
-- The game steps as fast as it draws; Reluva's 30 steps a second is
-  what the turning looks right at *(guessed)*.

@@ -13,6 +13,7 @@
 #include "engines/phoenixvr/game/game.h"
 #include "engines/phoenixvr/game/movie.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -21,14 +22,20 @@ namespace reluva::phoenixvr {
 namespace {
 
 // The game steps as fast as it draws (0x43a9b5), and its turning speeds are
-// a step's; 30 steps a second is what it was made to look right at *(guessed)*.
-constexpr uint64_t kStepMs = 33;
+// a step's; it was recorded stepping 60 times a second, a display's refresh
+// (systems/panorama.md) *(inferred)*.
+constexpr uint64_t kStepsASecond = 60;
 
 constexpr float kDegree = 0.017453292f;
 
 // The colours the game is drawn in: "16", as game.exe on a 16-bit display (the
 // first, so the default), or "24", the pictures' own.
 constexpr const char *kColour = "colour";
+
+// How often the screen is drawn: "step", once a step as the game (the first,
+// so the default), or "display", as often as the display takes, the view and
+// pointer drawn between their steps.
+constexpr const char *kFrames = "frames";
 
 // A developer setting, not the game's: the scripts' reports on the console at 1 and over.
 constexpr const char *kDebugLevel = "debug_level";
@@ -111,6 +118,8 @@ public:
         const auto colour = _target.settings.find(kColour);
         _game.setColour(colour != _target.settings.end() && colour->second == "24" ? ColourDepth::kTrue
                                                                                    : ColourDepth::kHigh);
+        const auto frames = _target.settings.find(kFrames);
+        _everyRefresh = frames != _target.settings.end() && frames->second == "display";
         _sys.setRelativeMouse(true);
         if (kDeveloperKeys) {
             const auto level = _target.settings.find(kDebugLevel);
@@ -171,8 +180,9 @@ private:
         logReports();
         Surface screen;
         screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
-        uint64_t next = _sys.getMillis();
-        uint64_t last = next;
+        const uint64_t start = _sys.getMillis();
+        uint64_t last = start;
+        uint64_t steps = 0; // since the start
         bool clicked = false;
         bool left = false;
         bool right = false;
@@ -213,7 +223,8 @@ private:
                 }
             }
             const uint64_t now = _sys.getMillis();
-            if (now >= next) {
+            const uint64_t due = (now - start) * kStepsASecond / 1000;
+            if (due > steps) {
                 _game.setButtons(left || pressedLeft, right || pressedRight);
                 // The gauge goes by the clock, not by the steps (0x41c64d), so a slow machine doesn't slow it;
                 // a movie the step played counts too, as nothing sets the clock's mark again after one.
@@ -223,8 +234,16 @@ private:
                 pressedRight = false;
                 clicked = false;
                 logReports();
-                next = std::max(next + kStepMs, now);
-                _game.draw(screen);
+                // Behind, the game steps slower rather than catching up, as it steps once a frame.
+                steps = due;
+                if (!_everyRefresh) {
+                    _game.draw(screen);
+                    _sys.updateScreen(screen);
+                }
+            }
+            if (_everyRefresh) {
+                const float into = float(_sys.getMillis() - start) * float(kStepsASecond) / 1000 - float(steps);
+                _game.draw(screen, std::clamp(into, 0.0f, 1.0f));
                 _sys.updateScreen(screen);
             }
             _sys.delayMillis(1);
@@ -284,6 +303,7 @@ private:
     GameTarget _target;
     Game _game;
     bool _quit = false;
+    bool _everyRefresh = false; // the frames setting's "display": drawn every pass, between steps
 };
 
 /**
@@ -308,7 +328,13 @@ public:
              "16-bit as the game draws them, its pictures dithered to 65,536 colours; or the pictures' own 24-bit "
              "colour, without the dither's grain",
              true,
-             {{"16", "16-bit, as the game"}, {"24", "24-bit"}}}};
+             {{"16", "16-bit, as the game"}, {"24", "24-bit"}}},
+            {kFrames,
+             "Frames",
+             "Drawn once a step, 60 times a second, as the game; or as often as the display refreshes, the turning "
+             "and the pointer drawn between steps, the game still stepping 60 times a second",
+             true,
+             {{"step", "Once a step, as the game"}, {"display", "As the display refreshes"}}}};
         if (kDeveloperKeys)
             options.push_back({kDebugLevel,
                                "Developer: console output",

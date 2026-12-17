@@ -78,6 +78,9 @@ void testWalk(const std::filesystem::path &tmp) {
     out.pixels[0] = 9;
     g.draw(out);
     CHECK(out.pixels[0] == 0);
+    out.pixels[0] = 9;
+    g.draw(out, 0.5f); // between steps, as the display refreshes
+    CHECK(out.pixels[0] == 0);
 
     CHECK(g.start(tmp / "none", "level1"));
 }
@@ -667,9 +670,10 @@ void testPuzzlesAndGauge(const std::filesystem::path &tmp) {
     CHECK(!g.start(game, "level1"));
     CHECK(g.interpreter().variable("DONE") == 1.0f && g.puzzles().saved().size() == 1);
     CHECK(g.gauge().shown() && g.timers().timers().size() == 1);
-    // The timer's second: its frame event each frame, then its end.
+    // The timer's second: its frame event each frame, then its end; steps of a 30th of a second.
+    constexpr float kStep = 1.0f / 30;
     for (int n = 0; n < 31; n++)
-        g.step(false);
+        g.step(false, kStep);
     CHECK(g.interpreter().variable("T") == 1.0f && g.interpreter().variable("ENDED") == 1.0f);
     CHECK(g.timers().timers().empty() && g.interpreter().variable("TICKS").value_or(0) >= 29);
     const float bomb = g.interpreter().variable("BOMB").value_or(0);
@@ -677,7 +681,7 @@ void testPuzzlesAndGauge(const std::filesystem::path &tmp) {
     CHECK(!g.save(0));
     // Full: its event 1000, which hides it; its slot then emptied.
     for (int n = 0; n < 40; n++)
-        g.step(false);
+        g.step(false, kStep);
     CHECK(g.interpreter().variable("DEAD") == 1.0f && !g.gauge().shown());
     CHECK(g.sprites().slot(false, Gauge::kSlot)->sprite < 0);
     // Loaded in the level: the gauge again, where it was.
