@@ -27,7 +27,7 @@ struct SavedGame {
     std::vector<uint32_t> items;
     /** One a scene, by its number (sceneName): 1 once it has been seen. */
     std::vector<uint8_t> scenesSeen;
-    /** At most 5; none seen filled. */
+    /** At most 5; nothing in the program fills it. */
     std::vector<uint32_t> others;
     /** The Sphinx door's hieroglyphs placed, as script entries, -1 for none: at most 5. */
     std::vector<int32_t> hieroglyphs;
@@ -41,10 +41,21 @@ enum SavedVariable : int {
     kMusicVolume = 4, ///< 0 to 1024, as the Sound screen sets them
     kDialogVolume = 5,
     kEffectsVolume = 6,
-    kCulprit = 7,       ///< a suspectName
-    kFirstClue = 9,     ///< and the four after it: the clues the mystery gives
-    kFinalClue = 14,    ///< the treasure's clue
+    kCulprit = 7,          ///< a suspectName
+    kFirstClue = 9,        ///< and the four after it: the clues the mystery gives
+    kFinalClue = 14,       ///< the treasure's clue
+    kMarkedFlagstone = 15, ///< 0 to 4, where the stone is
+    kPyramidSnacksNeeded = 18,
     kSnacksNeeded = 20, ///< to go into the Sphinx
+};
+
+/** The flags a save's fields have been matched with. */
+enum SavedFlag : int {
+    kDoorOpen = 63,        ///< the Sphinx's
+    kNewClue = 66,         ///< a clue found and not yet looked at
+    kFirstClueFound = 67,  ///< and the five after it, the clues in the order found
+    kFirstSuspectMet = 73, ///< and the four after it, by suspectName's numbers
+    kDaphneLost = 78,
 };
 
 /** Reads a saved game, checking that its counts and ends are the program's. */

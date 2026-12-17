@@ -59,7 +59,20 @@ int cmdSaveDump(int argc, char **argv) {
     for (int i = kFirstClue; i < kFirstClue + 5; ++i)
         clues += std::to_string(variable(i)) + " ";
     std::printf("clues: %sand %d for the treasure\n", clues.c_str(), variable(kFinalClue));
-    std::printf("Scooby Snacks: %d, %d needed for the Sphinx\n", variable(kSnacks), variable(kSnacksNeeded));
+    std::printf("Scooby Snacks: %d, %d needed for the pyramid and %d for the Sphinx\n", variable(kSnacks),
+                variable(kPyramidSnacksNeeded), variable(kSnacksNeeded));
+    auto flag = [&](int i) { return size_t(i) < save.flags.size() && save.flags[size_t(i)]; };
+    int found = 0;
+    while (found < 6 && flag(kFirstClueFound + found))
+        ++found;
+    std::string met;
+    for (int i = 0; i < 5; ++i)
+        if (flag(kFirstSuspectMet + i))
+            met += std::string(met.empty() ? "" : " ") + suspectName(i);
+    std::printf("clues found: %d%s; suspects met: %s\n", found, flag(kNewClue) ? ", one not looked at" : "",
+                met.empty() ? "none" : met.c_str());
+    std::printf("Sphinx's door %s; marked flagstone %d\n", flag(kDoorOpen) ? "open" : "closed",
+                variable(kMarkedFlagstone));
     std::printf("volumes of 1024: music %d, sound effects %d, dialog %d\n", variable(kMusicVolume),
                 variable(kEffectsVolume), variable(kDialogVolume));
     std::printf("variables: %s\n", listed(save.variables).c_str());

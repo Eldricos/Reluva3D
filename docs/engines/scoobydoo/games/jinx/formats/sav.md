@@ -26,7 +26,7 @@ wrong, so Reluva refuses one.
 | 4 + 4 × *n* | The variables, 26 of them ([The variables](#the-variables)) |
 | 4 + 4 × *n* | The toolbar's items, at most 4, by their numbers in the scripts |
 | 4 + *n* | The scenes seen, 52 bytes, one a scene ([The scenes seen](#the-scenes-seen)) |
-| 4 + 4 × *n* | At most 5 values; none seen filled |
+| 4 + 4 × *n* | At most 5 values: nothing but the reader adds to this list (0x4311a8), so it is always empty *(from the code)* |
 | 4 | `0xdeaddead`, or the program refuses the file (0x4311c9) |
 | 4 + 4 × *n* | The Sphinx door's hieroglyphs, at most 5 ([The hieroglyphs](#the-hieroglyphs)) |
 
@@ -42,13 +42,44 @@ the Sign In screen's letters: *a* to *z* are 6 to 31, *0* to *9* 32 to
 ### The flags
 
 Bytes of 0 or 1, set by number through 0x430e00 and read through
-0x430e40. The camp's handler for the Scooby Snack sets flag 5
-(0x44dece), and `Scooby.ini`'s `StartingScene` flag 79 (0x40267c)
-*(from the code)*; the saves made after the Snack was given have flag 5
-set, and the new games' don't. Whether these are the scripts' flags, numbered the same, isn't
-settled: the save made with the Sphinx's door open doesn't have flag 71
-set, which the scripts test for it
-([scripts.md](../systems/scripts.md#items-flags-and-variables)).
+0x430e40. They are the scripts' flags, numbered the same: a sequence's
+step 31 and 32 sets the flag by its number through that call (0x440d4d),
+and a rule's 10 and 12 tests it (0x437b49) *(from the code)*. Some are
+set by the program's own code instead. Each was named from the scripts'
+sequences and rules that set and test it, or from the code. The saves
+fit those checked: flags 2, 3, 5, 62, 63, 67 to 71, 73 to 77 and 87
+are set in the saves made after it happened, and not in those before
+*(confirmed)*.
+
+| Flags | What they hold | Set by |
+|---|---|---|
+| 1 | The map traced in the servants' chamber | Its sequence |
+| 2 | The Poinsettia Stone found | `theDigSiteSequenceFindPoinsettiaStone` |
+| 3 | The charcoal picked up | `theDigSiteSequencePickUpCharcoal` |
+| 4 | Not known: tested by the servants' chamber's rules for Daphne and the journal | The scenes' shared code (`MummyInteractionScene`, 0x4021ae) |
+| 5 | The Scooby Snack given in the camp | The camp's handler, 0x44dece |
+| 12, 14, 16 | In the King's Chamber: the statue given to Helmut, and how he is met *(inferred)* | Its sequences |
+| 24 | The pyramid entered, its Snacks paid | Its sequences, one a level |
+| 36, 37 | Daphne clicked in the servants' chamber, once and twice | Its sequences |
+| 40, 86 | The flashlight just given, and taken | The souvenir stall's sequences |
+| 41, 42, 47, 48 | Which of two lines comes next, for a hieroglyph clicked without the stone, the Sphinx tried without Snacks, and the half scarab tried at the hidden chamber *(inferred)* | Their sequences, one setting and one clearing |
+| 50 | The Sphinx's inside lit by the flashlight | `theSphinxInteriorSequenceUseFlashlight` |
+| 62 | The large map looked at | `theDigSiteSequenceViewLargeMap` |
+| 63 | The Sphinx's door opened | The door puzzle's hieroglyphs (0x45c6ae); the rear's rules test it, `...Closed` for 0 and `...Open` for 1 |
+| 66 | A clue found and not yet looked at | The code, 0x401a60; the Suspects and Clues screen clears it (0x45ddff) |
+| 67 to 72 | The first to sixth clues found, the sixth the treasure's | The code that gives the next clue, 0x401a60 |
+| 73 to 77 | The suspects met: Helmut, Starry, Ishmael, Joseph, the Turnbuckles | Their first meetings' sequences; the Suspects and Clues screen reads them (0x45d6ed) |
+| 78 | Daphne lost in the pyramid | Set as she disappears, cleared at the chase's end |
+| 79 | Started at a scene of `Scooby.ini`'s | The code, 0x40267c *(from the code)* |
+| 80 to 83 | Prizes won at the prize machine; with all four, it plays no more *(inferred)* | The code, by the prize (0x457d02) |
+| 84 | The scarab won and not yet given | The prize machine (0x457d4c); the pizzeria's sequence clears it |
+| 87 | The statue picked up in the camp | `theGameCenterSequenceClickJadeUshabti` |
+| 88 | The napkin taken | `thePizzeriaSequencePickUpNapkin` |
+| 89 | A coin put in the prize machine | The code, 0x457972, which takes the coin (item 3) away |
+
+The scripts test flag 71, the fifth clue, before the gang can go into
+the Sphinx: the save made just after the door opened, with four clues,
+doesn't have it.
 
 ### The variables
 
@@ -64,11 +95,17 @@ Those matched so far:
 | 5 | The Dialog volume | 1,024 to start with (0x430d8f); dragging the Dialog slider made it 419 *(confirmed)* |
 | 6 | The Sound Effects volume | 1,024 to start with (0x430d95) |
 | 7 | The culprit: 0 Helmut, 1 Starry, 2 Ishmael, 3 Joseph, 4 the Turnbuckles | `Scooby.ini`'s `Culprit` sets it (0x401547), and two games made with Joseph named had 3 *(confirmed)* |
-| 8 | 5 in a new game (0x401552) | The finale's suspect named, perhaps *(guessed)* |
+| 1 | Not used: nothing in the code or the scripts reads or sets it | Always 0 *(from the code)* |
+| 8 | The suspect named at the finale, 5 for none | 5 in a new game (0x401552); set on the Suspects and Clues screen (0x45d43a), and the finale's rules compare it with variable 7 *(from the code)* |
 | 9 to 13 | The five clues the mystery gives, by the clues' numbers | They matched the five clues a game gave *(confirmed)*. In three games, four pointed to the culprit and one to another suspect *(seen, not traced)* |
 | 14 | 8, the treasure's clue (`finalTreasureClue`) | In every save *(seen, not traced)* |
-| 16, 17 | 3 and 4 at *Spooky*, 4 and 5 at *Spookier*, 5 and 5 at *Spooktacular* | Set with the mystery by the level (0x401419, 0x401423) *(from the code)*; what for isn't known |
-| 20 | The Scooby Snacks still needed to go into the Sphinx | [scripts.md](../systems/scripts.md#items-flags-and-variables) |
+| 15 | The flagstone marked on the map, 0 to 4 | Chosen at random, tried again up to twice when it is 16 or 17, the third kept (0x401428); read at 0x44a346 to choose one of five *(from the code)*; which flagstone it is, by number, isn't settled |
+| 16, 17 | Flagstones the level takes away, 5 for none: 3 and 4 at *Spooky*, 4 at *Spookier*, none at *Spooktacular* | Set by the level (0x401419, 0x401423); the dig site's state (0x44a830, 0x44a8b2) does something to picture object 23 + each, its flagstones: takes it away, by the name *(inferred)* |
+| 18 | The Scooby Snacks still needed to go into the pyramid: 2, 3 or 4 by the level | Set by the level (0x401835); the pyramid's entrance takes them (0x4558e5), and its rules test it *(from the code)* |
+| 19 | The Sphinx's tracks clicked, 0 to 2 | The Sphinx front's sequences *(from the code)* |
+| 20 | The Scooby Snacks still needed to go into the Sphinx: 2, 3 or 4 by the level | Set by the level (0x40185e); the Sphinx's rear takes them (0x45d285) *(from the code)* |
+| 21 to 24 | The bottle game, the mini computer, the boat's pulley puzzle and the rug game: 0 not won, 1 won, 2 its clue given | Each game sets 1 (0x454efb, 0x452de1, 0x448ba9, 0x459b08), and its scene's sequence 2 as the clue is given *(from the code)*. The saves have 2 for each game played *(confirmed)* |
+| 25 | Where the camp's talk about the Scooby Snack has got to | The camp's sequences set 1 and 2 (0x44dcea reads it) *(inferred)* |
 
 The culprit is chosen at random, 0 to 4, by the program's random
 numbers (0x401531, 0x42b950), unless `Scooby.ini`
@@ -124,6 +161,7 @@ takes (the table at 0x4a23f0), by number:
 
 ## Open questions
 
-- What the flags are, and whether they are the scripts'.
-- What variables 1, 8, 15 to 19 and 21 to 25 hold, and the list of at
-  most 5 that is never filled.
+- What flags 4, 12 to 16 and 80 to 83 are, exactly, and the few flags
+  the scripts test but never set (51, 53, 85): set by code not found.
+- Which flagstone each of variable 15's numbers is, and whether its
+  third try can land on one taken away.

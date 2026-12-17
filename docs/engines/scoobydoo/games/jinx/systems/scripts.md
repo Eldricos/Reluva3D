@@ -128,7 +128,7 @@ three `DSresolveIncorrect` films; the pizzeria's first visit is `4 5
 *(confirmed)*.
 
 Picking up the charcoal, for one, is three lines, the charcoal's picture
-hidden, item 2 given, and flag 3 cleared; finding the stone turns the
+hidden, item 2 given, and flag 3 set; finding the stone turns the
 five flagstones' pictures over, takes the map (item 10) away and gives the stone
 (item 11).
 
@@ -323,12 +323,14 @@ whole scarab, the charcoal, the coin, the flashlight, the papyrus (the
 napkin), the charcoal and papyrus together, the statue, two
 sarcophagus pictures, the map and the Poinsettia Stone.
 
-Of the flags and variables, these were read from where they are set and
-tested:
+The flags and variables are the save's, numbered the same
+([formats/sav.md](../formats/sav.md#the-flags), which lists all those
+known). These were read from where they are set and tested:
 
-- **Flag 3:** the charcoal is still at the dig site.
+- **Flag 3:** the charcoal has been picked up.
 - **Flag 62:** the large map has been looked at.
-- **Flag 71:** the Sphinx's door is open.
+- **Flag 63:** the Sphinx's door is open; **flag 71:** the fifth
+  clue has been found, which going into the Sphinx needs.
 - **Flag 88:** the napkin has been taken.
 - **Variable 20:** the Scooby Snacks still needed to go into the
   Sphinx: 2, 3 or 4 by the level.

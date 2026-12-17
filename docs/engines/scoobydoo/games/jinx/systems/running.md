@@ -615,5 +615,5 @@ clicked *(confirmed)*:
   ends.
 - Why quitting at the Sphinx once ended in *R6025*: a call through an
   object already gone, perhaps, at a moment the timing of a run decides.
-- What the save file's flags and most of its variables hold
+- What a few of the save file's flags hold
   ([formats/sav.md](../formats/sav.md#open-questions)).
