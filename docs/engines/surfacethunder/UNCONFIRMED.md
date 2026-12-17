@@ -62,6 +62,14 @@ None yet.
   and what happened near them; the fires as the mission file's
   "floaty napalm", by their life and spread. The code that runs each
   kind would settle them.
+- Arcade's sixth mission
+  ([running.md](systems/running.md#arcades-sixth-mission)): the bar
+  under the health as the sub's air and +0x1cc as its value, by its
+  falling 3 a second to the battleship's return; only one power-up of
+  a kind held at once, by the crate the battleship passed and left
+  while it held one; the sub passing the mines, by none going off
+  under it. The code that runs the sub and picks up crates would
+  settle them.
 - Arcade's fifth mission
   ([running.md](systems/running.md#arcades-fifth-mission)): the exit's
   timer as the 90 seconds, by when its gate shut with no input; how

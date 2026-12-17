@@ -43,6 +43,10 @@
 #             fourth left (the first four played again, unrecorded): nine
 #             rafts rescued and out through the exit in its 90 seconds,
 #             to its results
+#   arcade6   the sixth mission, "Dive, Dive, Dive", from the officer
+#             the fifth left (the first five played again, unrecorded):
+#             under the minefields in a chain of subs, the oil rig
+#             torpedoed, through its exit, to its results
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -265,7 +269,7 @@ function(course var frame)
     set(${var} ${${var}} -sail ${frame}@${path} PARENT_SCOPE)
 endfunction()
 
-if(STEP MATCHES "^arcade[2-5]?$")
+if(STEP MATCHES "^arcade[2-6]?$")
     # Arcade Battleship from the main menu; a new officer, "eld", typed and
     # accepted; mission select's OK and the first mission's briefing; the
     # objective's box closed.
@@ -302,7 +306,7 @@ endif()
 # The second mission, "All Ahead Full", from the officer the first left:
 # its 20 rafts rescued and through its exit, to its results. The places
 # are the game's (x, z); running.md says what is there.
-if(STEP MATCHES "^arcade[2-5]$")
+if(STEP MATCHES "^arcade[2-6]$")
     set(dir "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${dir}/save")
     file(MAKE_DIRECTORY "${dir}/save")
@@ -371,7 +375,7 @@ endif()
 # The third mission, "Splashdown", from the officer the second left (its
 # route played again first, unrecorded): its three zeppelins shot down
 # with air rockets and through its exit, to its results.
-if(STEP MATCHES "^arcade[3-5]$")
+if(STEP MATCHES "^arcade[3-6]$")
     run_tool(second surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 8100 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -411,7 +415,7 @@ endif()
 # The fourth mission, "Be Mine", from the officer the third left (the
 # first three played again, unrecorded): the destroyer and the radar
 # station destroyed and through the exit, to its results.
-if(STEP MATCHES "^arcade[45]$")
+if(STEP MATCHES "^arcade[4-6]$")
     run_tool(third surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -459,7 +463,7 @@ endif()
 # The fifth mission, "No Time to Spare", from the officer the fourth left
 # (the first four played again, unrecorded): nine rafts rescued and out
 # through the exit before its time runs out, to its results.
-if(STEP STREQUAL "arcade5")
+if(STEP MATCHES "^arcade[56]$")
     run_tool(fourth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4800 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -488,8 +492,79 @@ if(STEP STREQUAL "arcade5")
            /29.25,-26.12/25.75,-24.75/23.25,-22.5/22,-18/21,-12/18.5,-6/14,-1.5/8,-1.5/3,1/2,6/2.5,12/5.5,18
            /7.38,21/10,25.5/18,26/26,26/30.2,26/26,30/26,38/26,42/26,46/26,58/26,66/26,74/26.38,82.12)
     fire_around(input 1000 4490)
+endif()
+
+if(STEP STREQUAL "arcade5")
     set(keep_save TRUE)
     record_game(arcade5 4000 2 -every 200 ${input})
+endif()
+
+# The sixth mission, "Dive, Dive, Dive", from the officer the fifth left
+# (the first five played again, unrecorded): the oil rig destroyed and out
+# through the exit, to its results. The minefields and the turrets on the
+# way are passed as a submarine: a sub-call crate, used (Q, then E), puts
+# the player in a sub that runs about 1015 frames on its air, then hands
+# back to the battleship where it stops. Only the battleship picks crates
+# up, and it holds one, so each sub stops on the next crate and waits out
+# its air for the battleship to take it.
+if(STEP STREQUAL "arcade6")
+    run_tool(fifth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
+             ${input})
+    set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
+              -click 560@578,433 -key 860@return,3)
+    # Over the crate by the start and into the first sub, east past the
+    # ranging turrets to (13,-102); Up again every 150 frames.
+    list(APPEND input -key 900@up,4)
+    course(input 905 -85.6,-107/-80,-107)
+    list(APPEND input -key 1000@q,2 -key 1010@e,2)
+    foreach(frame RANGE 1100 2000 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 1100 -78.0,-106.0/-70.0,-106.0/-62.0,-106.0/-54.0,-106.0/-46.0,-106.0/-38.0,-106.0/-34.0,-110.0
+           /-26.0,-112.0/-18.0,-110.0/-10.0,-106.0/-2.0,-102.0/6.0,-102.0/14.0,-102.0)
+    # The battleship north to the crate at (30,-80.8); the second sub west
+    # past the flame turrets and the dock to the crate at (-7.4,-21.1),
+    # firing torpedoes (W) as it goes, and stopped there.
+    course(input 1990 22,-102/26,-98/30,-90/30,-80.8)
+    list(APPEND input -key 2045@up,8 -key 2200@up,8 -key 2350@up,8 -key 2450@q,2 -key 2460@e,2 -key 2470@up,8)
+    course(input 2470 26,-71/18,-70/10,-70/2,-70/-2,-66/-6,-62/-14,-62/-18,-54/-18,-50/-14,-42/-12,-34/-10,-30
+           /-7.4,-21.1)
+    foreach(frame RANGE 2470 3300 10)
+        list(APPEND input -key ${frame}@w,2)
+    endforeach()
+    list(APPEND input -key 3303@down,6)
+    # The third sub east and north, under both minefields, to the crate at
+    # (33,15.25).
+    list(APPEND input -key 3505@q,2 -key 3515@e,2 -key 3525@up,8)
+    course(input 3525 -2,-26/6,-26/14,-26/22,-26/26,-28/30,-30/34,-26/34,-18/34,-10/34,-2/34,6/34,14/33,15.25)
+    foreach(frame RANGE 3530 4400 10)
+        list(APPEND input -key ${frame}@w,2)
+    endforeach()
+    list(APPEND input -key 4409@down,6)
+    # The fourth sub west to the crate at (-57,27.2), short of the oil
+    # rig's basin.
+    list(APPEND input -key 4560@q,2 -key 4570@e,2 -key 4580@up,8)
+    course(input 4580 26,18/10,17/-6,10/-22,7/-34,14/-46,18/-54,21/-57,27.2)
+    foreach(frame RANGE 4590 5480 10)
+        list(APPEND input -key ${frame}@w,2)
+    endforeach()
+    list(APPEND input -key 5482@down,6)
+    # The fifth sub into the basin, stopped about 5 from the rig facing it,
+    # torpedoes every 5 frames until it falls (3000 a hit, under the
+    # destroyers' depth charges); then round it to the exit's gate, opened
+    # by its fall, where the air runs out; the battleship on through the
+    # gate, the steering let go before the whirlpool.
+    list(APPEND input -key 5600@q,2 -key 5610@e,2 -key 5620@up,8)
+    course(input 5620 -58,34/-58,40/-61,45/-66,50.5)
+    list(APPEND input -key 5855@down,6)
+    foreach(frame RANGE 5640 6230 5)
+        list(APPEND input -key ${frame}@w,2)
+    endforeach()
+    list(APPEND input -key 6235@up,8)
+    course(input 6235 -62.0,50.0/-62.0,58.0/-66.0,62.0/-74.0,62.0/-82.0,66.0/-82.0,72.0/-82.0,74.0/-82.0,84.0/-82,86)
+    list(APPEND input -key 6650@up,8 -sail 6800@)
+    set(keep_save TRUE)
+    record_game(arcade6 7400 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")

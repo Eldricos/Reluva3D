@@ -575,6 +575,73 @@ runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
 - The game-files test's `arcade5` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's sixth mission
+
+"Dive, Dive, Dive" (`msn05-00`, objective "Destroy the enemy oil rig
+near the exit gate.", hint "The sub can sneak by obstacles.") was
+played to its exit on the run command, from the main menu with the
+save the fifth left, the ship passing the minefields and most of the
+guns as a submarine. What follows was seen in those runs
+([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- The ship is the table's second object (`Battleship0`, 30000
+  health), at (-91.17, -109.21), at the south-west; the oil rig
+  (object 8, kind 53, 50000 health) is at (-70.15, 54.8) in a basin at
+  the north-west, and the exit's gate (object 10, kind 307,
+  `GateObject`) at (-82, 78) north of it, the whirlpool at (-83.92,
+  95.33) behind that. The gate opened once the rig fell, its open flag
+  (0x8000000) set by the time the ship reached it.
+- Fourteen `CrateSubCall`s (second table, kind 0x75) lie about the
+  map, one beside the start at (-85.58, -107). Taken, one is kept as a
+  power-up (kind 7 in the power-ups' slots *(inferred)*); Q and E use
+  it. The
+  player's object pointer (0xbb41e8) then moves to a new object (kind
+  201, the 29th), a submarine, where the battleship was, which goes
+  under at once: +0x24 of it, its height *(inferred)*, falls to -0.5. Its health is the battleship's, carried over and back.
+  A float at +0x1cc of it, the bar under the health on screen, falls
+  from 100 by about 0.1 a frame, 3 a second, as `SubAirUseRate = 3`
+  *(inferred)*. When it reaches 0, about 1015 frames after E, the
+  battleship takes over where the sub stopped, its throttle at 0. Page
+  Up and Page Down (Sub Surface and Sub Submerge in `ultimate.kef`)
+  changed nothing on the air in one run.
+- The sub took no crates when it passed or stopped on them; the
+  battleship did, and while one was held it passed another (at (30,
+  -80.8)) and left it. So the route is a chain of subs, each stopped on
+  the next crate to wait out its air: from the start's crate to (13,
+  -102); the battleship to (30, -80.8); the sub to (-7.38, -21.12), by
+  the dock; to (33, 15.25); to (-57, 27.21), before the basin; and
+  the last into it.
+- Two bands of 22 to 23 mines each cross the channel at x 30 to 38,
+  at z about -17 and 9.5, with a third at (40 to 45, 18 to 22). The
+  sub sailed through both bands, its health unchanged. The battleship
+  drifting through them, in an earlier run, sank at the second.
+- The sub's torpedoes (W) took 3000 from a PT boat a hit. Stopped about
+  5 from the rig and facing it, with W every 5 frames, the sub took it
+  from 50000 to 0 between frames 5840 and 6240, two hits at a time at
+  first. Its destroyers (`Destroyer1`, 12000) dropped depth charges on
+  the sub there: it lost 12000 health in those 400 frames, and sank in
+  the run where it stayed on after.
+- The battleship alone fared badly: along the start's channel, past
+  nine `RangingTurret`s, two regular turrets and two PT boats, it went
+  from 30000 to 2000 by x -11; and along z -26 from x -3 to 22, past
+  turrets at (2 to 15, -21 to -31), it lost 24000 in 300 frames.
+  Four regular turrets at x -23.7 guard the crate at (-28.5, -1.25),
+  which the sub, circling, never reached.
+- Twenty regular turrets round the basin, hidden (flag 2), were shown
+  once the sub came near `Reveal1000`'s box at (-62.75, 47.42);
+  nineteen more line the minefields' channel, for `Reveal1001` and
+  `Reveal1002` at (34, -5). Each runs `SEARCH`, then `SHOWGRP` with
+  1000, 1001 or 1002. Ships not there at the start were about the
+  shipyard at (30, -58) later, out of it *(inferred)*.
+- On the route played the rig fell at about frame 6240, the sub came
+  round it to the gate at (-82, 74) as its air ran out (6635), and the
+  battleship went on through the gate into the whirlpool by 6900. The
+  results: "SUCCESSFUL MISSION", time 3:24, ships 0, air units 0,
+  turrets 0, structures 1, life rafts "0 out of 0"; the score was
+  2000, and no ship was lost.
+- The game-files test's `arcade6` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -707,3 +774,7 @@ sound hasn't been listened to.
   and why the results give 1:34 for a mission won inside its 90
   seconds; what its battleships do, never fought; and whether its
   `CrateHalfHealth`s, of the mines' kind, take half the ship's health.
+- Whether the sixth mission's sub surfaces, and its air comes back
+  (`SubAirResupplyRate = 4`), on a key other than Page Up; why the
+  battleship took no crate while it held one; and whether the sub, met
+  by its mines, sets them off.
