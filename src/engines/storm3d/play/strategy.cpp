@@ -7,6 +7,7 @@
 #include <cmath>
 #include <deque>
 #include <limits>
+#include <numeric>
 #include <set>
 
 namespace reluva::storm3d {
@@ -242,36 +243,88 @@ void Strategy::plan(Scheduler &s, const std::vector<Goal> &goals, const std::vec
     auto sendable = [&](size_t q) {
         return std::any_of(s.squads[q].begin(), s.squads[q].end(), [&](size_t u) { return !byUnit[u]->refused; });
     };
-    for (const Goal &goal : goals) {
-        const bool bare =
-            std::none_of(s.paired.begin(), s.paired.end(), [&](const auto &pair) { return pair.second.same(goal); });
-        for (size_t q = 0; q < s.squads.size(); ++q)
-            if ((bare || fresh.count(s.squadIds[q])) && !paired(s.squadIds[q], goal) && sendable(q))
-                s.paired.emplace_back(s.squadIds[q], goal);
-    }
-    for (size_t q = 0; q < s.squads.size(); ++q)
-        for (size_t g = 0; g < goals.size(); ++g) {
-            if (!paired(s.squadIds[q], goals[g]))
-                continue;
-            Bid bid{q, g, 0, {}};
-            int64_t sum = 0;
-            for (size_t unit : s.squads[q]) {
-                const Ship &ship = *byUnit[unit];
-                if (ship.refused)
-                    continue;
-                const double far = std::abs(goals[g].px - ship.x) + std::abs(goals[g].pz - ship.z);
-                const int64_t utility = int64_t(goals[g].priority) + int64_t(std::trunc(far * p.distanceFromGoal)) + 1;
-                bid.ships.emplace_back(utility, unit);
-                sum += utility;
-            }
-            if (bid.ships.empty())
-                continue;
-            bid.utility = sum / int64_t(bid.ships.size());
-            std::stable_sort(bid.ships.begin(), bid.ships.end(),
-                             [](const auto &a, const auto &b) { return a.first > b.first; });
-            s.bids.push_back(std::move(bid));
+    // The pairings are the program's one list of bids, kept in its order
+    // from plan to plan: each new one goes to the front (0x414546), the
+    // new squads' first, a squad's goals as its kinds' lists hold them
+    // (0x4146d0), then the bare goals', each goal's squads in their order
+    // (0x414620); a stable sort by utility after (0x413a30, 0x414da0)
+    // leaves those tied as they were.
+    auto list = [](Kind kind) {
+        switch (kind) {
+        case Kind::kAttackBase:
+        case Kind::kAttack:
+            return 0;
+        case Kind::kEscort:
+        case Kind::kDefend:
+            return 1;
+        case Kind::kResource:
+            return 2;
+        case Kind::kExplore:
+            break;
         }
+        return 3;
+    };
+    std::vector<size_t> byList(goals.size());
+    std::iota(byList.begin(), byList.end(), size_t(0));
+    std::stable_sort(byList.begin(), byList.end(),
+                     [&](size_t a, size_t b) { return list(goals[a].kind) < list(goals[b].kind); });
+    std::vector<bool> bare(goals.size());
+    for (size_t g = 0; g < goals.size(); ++g)
+        bare[g] = std::none_of(s.paired.begin(), s.paired.end(),
+                               [&](const auto &pair) { return pair.second.same(goals[g]); });
+    std::vector<std::pair<uint32_t, Goal>> made;
+    auto pair = [&](size_t q, size_t g) {
+        if (!paired(s.squadIds[q], goals[g]) && sendable(q))
+            made.emplace_back(s.squadIds[q], goals[g]);
+    };
+    for (size_t q = 0; q < s.squads.size(); ++q)
+        if (fresh.count(s.squadIds[q]))
+            for (size_t g : byList)
+                if (!bare[g])
+                    pair(q, g);
+    for (size_t g = 0; g < goals.size(); ++g)
+        if (bare[g])
+            for (size_t q = 0; q < s.squads.size(); ++q)
+                pair(q, g);
+    s.paired.insert(s.paired.begin(), made.rbegin(), made.rend());
+    std::map<uint32_t, size_t> squadOf;
+    for (size_t q = 0; q < s.squads.size(); ++q)
+        squadOf[s.squadIds[q]] = q;
+    std::vector<size_t> unbid; // pairings with no ship to bid, last
+    for (size_t k = 0; k < s.paired.size(); ++k) {
+        const size_t q = squadOf.at(s.paired[k].first);
+        const size_t g = size_t(
+            std::find_if(goals.begin(), goals.end(), [&](const Goal &goal) { return goal.same(s.paired[k].second); }) -
+            goals.begin());
+        Bid bid{q, g, 0, {}, k};
+        int64_t sum = 0;
+        for (size_t unit : s.squads[q]) {
+            const Ship &ship = *byUnit[unit];
+            if (ship.refused)
+                continue;
+            const double far = std::abs(goals[g].px - ship.x) + std::abs(goals[g].pz - ship.z);
+            const int64_t utility = int64_t(goals[g].priority) + int64_t(std::trunc(far * p.distanceFromGoal)) + 1;
+            bid.ships.emplace_back(utility, unit);
+            sum += utility;
+        }
+        if (bid.ships.empty()) {
+            unbid.push_back(k);
+            continue;
+        }
+        bid.utility = sum / int64_t(bid.ships.size());
+        std::stable_sort(bid.ships.begin(), bid.ships.end(),
+                         [](const auto &a, const auto &b) { return a.first > b.first; });
+        s.bids.push_back(std::move(bid));
+    }
     std::stable_sort(s.bids.begin(), s.bids.end(), [](const Bid &a, const Bid &b) { return a.utility > b.utility; });
+    std::vector<std::pair<uint32_t, Goal>> sorted;
+    for (const Bid &bid : s.bids)
+        sorted.push_back(s.paired[bid.pairing]);
+    for (size_t k : unbid)
+        sorted.push_back(s.paired[k]);
+    s.paired = std::move(sorted);
+    for (size_t k = 0; k < s.bids.size(); ++k)
+        s.bids[k].pairing = k;
 }
 
 bool Strategy::met(const Scheduler &s, const std::vector<Ship> &ships, size_t goal) {

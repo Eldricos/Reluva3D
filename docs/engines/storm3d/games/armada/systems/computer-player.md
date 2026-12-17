@@ -363,6 +363,20 @@ all (0x4142e0).
 - **A plan** lets every commitment go and makes each squad's bid for
   each goal it is paired with: its utility the whole average of its
   ships' (0x413a30, 0x412150); the bids sorted best first.
+- **The bids' order** *(confirmed)*: the bids are one
+  list kept from plan to plan, a bid for each pairing, each new one put
+  at its front (0x414546): first a new squad's, its goals as its kind's
+  lists of goals hold them, attacks and bases, then escorts and
+  defences, then resources (0x4146d0, the lists linked at 0x430ba0);
+  then a bare goal's, its squads in their list's order (0x414620). Each
+  plan sorts the list by utility with a stable merge sort (0x414da0),
+  so bids tied keep the order they had. Read in the program's memory in
+  Unholy Alliances at 107.5 seconds, the attack on the player's start
+  at (1000, 200) had the special ship's bid first at 7297, the cruiser
+  `kcruise10`'s at 7296, then `kcruise28`'s and the destroyer
+  `kdestroy6`'s tied at 7294, `kcruise28`'s first: the three are sent,
+  as their 108, 202.5 and 225 meet its 428. Sorted by squad, Reluva put
+  the destroyer before the cruiser, and sent the cruiser elsewhere.
 - **A walk** (0x413a90), on each of the five updates after: down the
   bids while ships are free, a goal not yet met takes every free ship
   of the squad, not stopping at enough; one met is ordered, and one

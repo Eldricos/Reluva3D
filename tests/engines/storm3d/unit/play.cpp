@@ -979,6 +979,15 @@ void testStrategy() {
     for (const Strategy::Bid &bid : late.bids)
         onNew += late.goals[bid.goal].kind == Strategy::Kind::kAttack && late.goals[bid.goal].x == 1;
     CHECK(onNew == 3);
+    // Bids tied keep the list's order, each new one put at its front: the
+    // later squad's first, then and at the next plan.
+    const std::vector<Strategy::Ship> twins = {{20, 1000, 200, 50}, {21, 1000, 200, 50}};
+    Strategy::Scheduler tied;
+    Strategy::plan(tied, goals, twins, p);
+    CHECK(tied.bids.size() >= 2 && tied.bids[0].utility == tied.bids[1].utility &&
+          tied.squads[tied.bids[0].squad][0] == 21);
+    Strategy::plan(tied, goals, twins, p);
+    CHECK(tied.squads[tied.bids[0].squad][0] == 21);
     // MAX_EVAL keeps the cheapest goals of a kind; 0, none.
     p.maxEval[size_t(Strategy::Kind::kDefend)] = 0;
     const auto kept = Strategy::capped(goals, p);

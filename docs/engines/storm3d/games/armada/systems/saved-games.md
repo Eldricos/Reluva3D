@@ -589,12 +589,21 @@ fields, and there was no saved game of the program's to check one on.
   at (1000, 200) as the opening ends, while Reluva's went for the Borg
   base and died there by 185.6: in the program the Klingons' walks
   find every attack on a base done, by the grid the Borg's plan left
-  ([computer player](computer-player.md)) *(confirmed)*. With the same
-  test Reluva's go for the start too, by 40 seconds, but there Sela
-  takes the hits and the special ship is destroyed by 185.6, where the
-  program's cruiser `rcruise1257` is down to 11 shields and 103 crew by
-  181.9 and the special ship lasts past 291.1; the mission is lost by
-  about 520 in both. Why they fight on different ships isn't followed
+  ([computer player](computer-player.md)) *(confirmed)*. The three
+  are the program's because of the bids' order: `kcruise28`'s bid tied
+  with a destroyer's, and its list keeps ties as they were
+  ([computer player](computer-player.md)). And the two cruisers, behind
+  the special ship as they set off, close on it at their own speed, 80,
+  as the program's do, so `kcruise28`'s bid stays ahead of a third
+  cruiser's ([movement](movement.md)) *(confirmed)*. With both, in
+  Reluva the three go for the start together, at 45, as in the program,
+  where before `kcruise28` went alone and was lost. There, Reluva's
+  three fire on Sela, who loses 771 shields by 225.9 of the scripts'
+  clock. They lose `kcruise28` by 195.9 and the special ship by 210.9,
+  where the program's cruiser `rcruise1257` is down to 11 shields and
+  103 crew by 181.9 and its special ship leaves at 50 with 88 crew and
+  lasts past 291.1. Sela is destroyed by 520.9 and the mission lost,
+  as in the program. Why they fire on different ships isn't followed
   here.
 - **Resurrection (`borg1`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 898.8, where

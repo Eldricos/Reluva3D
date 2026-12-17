@@ -165,6 +165,7 @@ public:
         size_t goal = 0;
         int64_t utility = 0;
         std::vector<std::pair<int64_t, size_t>> ships; // utility, unit
+        size_t pairing = 0;                            // its place in the scheduler's pairings
     };
     /**
      * A computer player's scheduler between its plans (0x413300): its
@@ -176,7 +177,7 @@ public:
         std::vector<uint32_t> squadIds;          // each squad's number, for as long as it lasts
         uint32_t nextSquad = 0;
         std::vector<Goal> goals;
-        std::vector<std::pair<uint32_t, Goal>> paired; // squad number, goal: those it may bid for
+        std::vector<std::pair<uint32_t, Goal>> paired; // squad number, goal: those it may bid for, as last sorted
         std::vector<Bid> bids;
         std::map<size_t, size_t> committed;         // unit, goal
         std::set<std::pair<size_t, size_t>> barred; // unit, goal: taken back, not offered it again till the next plan
@@ -191,7 +192,8 @@ public:
      * both last; and each paired squad's bid for its goal, its
      * ships' utility the goal's priority and their distance to its point,
      * x and z added, times distance_from_goal_match_modifier, whole, and 1
-     * (0x410640); the squad's their whole average, the bids best first.
+     * (0x410640); the squad's their whole average, the bids best first,
+     * those tied in the order they last had, a new one before them.
      */
     static void plan(Scheduler &s, const std::vector<Goal> &goals, const std::vector<Ship> &ships,
                      const Personality &p);

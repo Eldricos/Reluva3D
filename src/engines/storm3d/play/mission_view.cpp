@@ -321,8 +321,14 @@ void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<M
         for (const auto &[i, place] : slots) {
             const gfx::Vec3 off{place[0] - slots[lead].second[0], 0, place[2] - slots[lead].second[2]};
             ships[i].waiting = Movement::kSetOff;
-            ships[i].most = formation && leader < warpSpeeds.size() ? 0.9f * warpSpeeds[leader] : 0;
+            ships[i].most = formation && i == leader && leader < warpSpeeds.size() ? 0.9f * warpSpeeds[leader] : 0;
             ships[i].goal = gfx::Vec3{goal[0] + off[0], ships[i].at[1], goal[2] + off[2]};
+            ships[i].leader.reset();
+            ships[i].ledTo.reset();
+            if (formation && i != leader) {
+                ships[i].leader = leader;
+                ships[i].ledTo = ships[i].goal;
+            }
             ships[i].route.clear();
             for (const gfx::Vec3 &p : route)
                 ships[i].route.push_back({p[0] + off[0], p[1], p[2] + off[2]});
@@ -5166,6 +5172,26 @@ void MissionView::draw(uint64_t millis) {
                 _ships[i].goal.reset();
                 _ships[i].route.clear();
             }
+        }
+        // In a formation, it keeps to its leader's speed now unless it's
+        // further from its end than the leader is from its own: one left
+        // behind flies at its own speed (0x427628). Not while the
+        // Director's Cut steers it, at its own throttle.
+        Movement::Ship &self = _ships[i];
+        if (self.leader && (self.goal != self.ledTo || *self.leader >= _ships.size() || _dead[*self.leader])) {
+            self.leader.reset();
+            self.ledTo.reset();
+        }
+        if (self.leader && self.goal && fightWay == _fightWays.end()) {
+            const Movement::Ship &lead = _ships[*self.leader];
+            auto left = [](const Movement::Ship &s) {
+                if (!s.goal)
+                    return 0.0f;
+                const gfx::Vec3 &end = *s.goal;
+                return std::sqrt((end[0] - s.at[0]) * (end[0] - s.at[0]) + (end[1] - s.at[1]) * (end[1] - s.at[1]) +
+                                 (end[2] - s.at[2]) * (end[2] - s.at[2]));
+            };
+            self.most = left(self) <= left(lead) ? std::max(0.001f, std::abs(lead.speed)) : 0;
         }
         for (int s = 0; s < steps; ++s)
             Movement::step(_ships[i], physics, seconds / steps, &steer);

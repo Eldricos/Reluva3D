@@ -170,6 +170,14 @@ program's group move below has it.
   0.9, the others keeping to its speed) are the scripts' and computer
   players' moves, and the player's with Ctrl held (0x63fa80, a copy of
   `Input.map`'s `control`); `DEFAULT_TO_FORMATION_MOVE` is 0.
+- **Keeping to the leader** (0x427628): each update a ship in a
+  formation is held to its leader's speed then (+0x138) only while it's
+  no further from its place than the leader is from its own, both in a
+  straight line; one further behind flies at its own speed. Read in the
+  program's memory in Unholy Alliances *(confirmed)*: the Klingons'
+  special ship led two cruisers to the player's start at 45, 0.9 of its
+  50, while `kcruise28` closed on it at 80 and `kcruise10` at 80, then
+  48 once it had caught up.
 
 ### Keeping clear
 
@@ -490,7 +498,8 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   `MapScene::moveUnit` turns and moves its model, ring and box.
 - **Steering** by the code: warp within 45 degrees, no turning near
   the end and no backing, the group's grid and leader, Ctrl for a
-  formation (all at 0.9 of the leader's top speed), the speed's
+  formation (the leader at 0.9 of its top speed, the others at its
+  speed unless behind), the speed's
   approach `fastphys.odf`'s; but the turn and the braking as fitted to
   the flights, and no turning circle; `yawRotationRate` for turning in
   place, as a freighter off its dock. In a fight a ship closes at

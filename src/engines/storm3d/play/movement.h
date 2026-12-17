@@ -48,6 +48,8 @@ public:
         float waiting = 0;               // seconds before it sets off
         gfx::Vec3 avoiding{};            // the way avoid() chose for it last frame
         float most = 0;                  // a cap on its speed: impulse closing to fight, a formation's leader's; 0 none
+        std::optional<size_t> leader;    // in a formation, the ship whose speed it keeps to
+        std::optional<gfx::Vec3> ledTo;  // the goal it was sent to with it, for as long as it keeps that
         std::optional<gfx::Vec3> facing; // stopped, what it turns to face: its target
         bool undocking = false;          // leaving a dock: it turns in place to its way first
     };
