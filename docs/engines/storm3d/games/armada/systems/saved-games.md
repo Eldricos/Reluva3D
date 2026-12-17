@@ -414,6 +414,12 @@ fields, and there was no saved game of the program's to check one on.
   wave fires on the base, as the program's does: 6,000 down to 5,298 at
   597.6, 958 at 728.1 and 163 at 748.1. The base is destroyed soon
   after, and the mission is lost at about 760, before the Avenger falls
+  *(confirmed)*. With explore goals tested at the plan
+  ([computer player](computer-player.md)) the saves part by 115.3,
+  and the player keeps the base, the Avenger and both
+  construction ships to 828.3, as the program does to 838.3; there
+  the rebels have nine battleships, eight cruisers, two of the other
+  cruisers and five destroyers, the program's nine, six, two and four
   *(confirmed)*.
 - **A Good Day to Die, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1116.0 and each 30
@@ -547,7 +553,8 @@ fields, and there was no saved game of the program's to check one on.
   360.25, a battleship and two destroyers took the mining station's
   cell; loaded from 251.1, its battleships built after weren't paired
   with the base's goals either, and nothing was sent by about 460
-  *(confirmed)*. What sends the program's raid in its own run is open.
+  *(confirmed)*. What sends it in its own run is a battleship's explore
+  goal found done at a plan ([computer player](computer-player.md)).
   With a hunt picking its target by the program's survey
   ([computer player](computer-player.md)) the saves part from 476.5,
   only in the Ferengi's numbers, and the player keeps every unit to
@@ -566,7 +573,19 @@ fields, and there was no saved game of the program's to check one on.
   grid's rows, and they die by the base. The run before had held a
   Ferengi on the mining station from 749, the turret beside it alive,
   which the program's survey doesn't. The station is lost or kept by
-  the Cardassian raids, whose start is open (above) *(confirmed)*.
+  the Cardassian raids *(confirmed)*. With explore goals tested at the
+  plan as the program does, Reluva's Cardassians raid from about 448,
+  where the program's go at about 440: the first three die at the
+  base by about 531, and the raids after take a cannon by 607.0, the
+  mining station by 657.2, the other cannon by 808.0, the Vor'cha by
+  858.2 and the Suqqa by 888.2, where the program's take the Suqqa by
+  579, the cannons by 742, the Vor'cha by 797 and the station by 1070.
+  Reluva's four scouts live *(confirmed)*. In the 20 missions' reruns
+  with it the saves change in eleven: here, Enemy Within, Unholy
+  Alliances, Assimilation and A Line in the Sand (each above or
+  below), and a little in To the Gates of Sto'Vo'Kor, A Good Day to
+  Die, Resurrection, Dark Omens, Federation 2 and Once and Again
+  *(confirmed)*.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The
@@ -637,6 +656,12 @@ fields, and there was no saved game of the program's to check one on.
   lasts past 291.1, where Reluva's turns for home at 157 and goes
   back to its hunt, which isn't followed here. Sela is destroyed by
   522.9 and the mission lost, as in the program by 520.9.
+  With explore goals tested at the plan
+  ([computer player](computer-player.md)) the saves part by 132.7, in
+  the Klingons' and Borg's numbers away from the start; the fight
+  there comes out a little otherwise, and `rcruise1257` and a scout
+  are lost by 185.6, where the program's cruiser, with 101 crew,
+  lives past 236.5 *(confirmed)*.
 - **Resurrection (`borg1`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 898.8, where
   its run's time ran out, and each 30 in Reluva to 1308.3. The
@@ -719,6 +744,16 @@ fields, and there was no saved game of the program's to check one on.
   From that save Reluva's home ships at first went round the end of
   their wall off the map, until the planner was made to shut such
   cells as the program's graph does ([movement](movement.md#the-path-planner)).
+  With explore goals tested at the plan
+  ([computer player](computer-player.md)) a Raptor of the second wave
+  lives: at the fleet by 587.7, hunting a Borg cruiser, it stops about
+  400 from it, inside its artillery's 1000 and out of the Borg's reach,
+  and stays there unhurt, where the program's Raptor closes to about
+  150, is worn to 29 shields and draws off to (9049, 2526) by 667.6.
+  With it still there, the third wave's special ship takes Locutus's
+  crew from 1,494 at 889.1 to 741 at 919.1 and 67 at 997.7; Locutus
+  is destroyed at about 1037 and the mission lost, where the
+  program's has 1,456 at 1104.5 *(confirmed)*.
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
@@ -838,6 +873,12 @@ fields, and there was no saved game of the program's to check one on.
   only in these three, Unholy Alliances (above) and, for a few saves,
   Dark Omens (two of the captured ships lasting longer, 1020 to 1050
   seconds) and Assimilation (256 to 969) *(confirmed)*.
+  With explore goals tested at the plan
+  ([computer player](computer-player.md)) the saves part by 126.2, a
+  Borg special ship lost early, and the Borg take neither the mining
+  station nor `fyard2`: at 1120.6 the player has the program's three
+  mining stations and its warships, and keeps `fyard2`, which the
+  program's lose by 805 *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
