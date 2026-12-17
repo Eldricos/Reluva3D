@@ -287,7 +287,8 @@ bool Strategy::met(const Scheduler &s, const std::vector<Ship> &ships, size_t go
     return count >= s.goals[goal].ships && strength >= s.goals[goal].needed;
 }
 
-std::vector<size_t> Strategy::walk(Scheduler &s, const std::vector<Ship> &ships) {
+std::vector<size_t> Strategy::walk(Scheduler &s, const std::vector<Ship> &ships,
+                                   const std::function<bool(const Goal &)> &done) {
     size_t total = 0;
     for (const std::vector<size_t> &squad : s.squads)
         total += squad.size();
@@ -300,6 +301,8 @@ std::vector<size_t> Strategy::walk(Scheduler &s, const std::vector<Ship> &ships)
         if (s.committed.size() >= total)
             break;
         const Goal &goal = s.goals[bid.goal];
+        if (done && done(goal))
+            continue;
         // The whole squad goes, not stopping once the goal has enough.
         if (!met(s, ships, bid.goal))
             for (const auto &[utility, unit] : bid.ships)

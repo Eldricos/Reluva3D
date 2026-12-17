@@ -310,8 +310,9 @@ all (0x4142e0).
   or its own orders), starts as a squad of one, kept from plan to plan.
   Those of a goal a walk orders and finds done then go on as one new
   squad (0x4107e0 returning 2, 0x414ac0), paired at the next plan. Only
-  an explore or escort goal can be found done there: the others' tests
-  read the map made at the plan (0x40eba0), by which they weren't, while
+  an explore or escort goal can be found done there: the attacks' and
+  the defences' tests read the map made at the plan (0x40eba0), by which
+  they weren't, an attack on a base's is skipped before it's sent (below), while
   an escort's reads whether its ship lasts (0x40f2d0), and an explore
   goal's whether its cell is still 1 step from the cells seen (0x40f590,
   0x41ec50). That last is a grid the program keeps one of for all the
@@ -365,7 +366,22 @@ all (0x4142e0).
 - **A walk** (0x413a90), on each of the five updates after: down the
   bids while ships are free, a goal not yet met takes every free ship
   of the squad, not stopping at enough; one met is ordered, and one
-  defending or escorting whatever it has. Then the least of the goals
+  defending or escorting whatever it has. A goal met or done takes no
+  ships (0x412300). An attack on a base is done where a grid kept for
+  all the computers has no station: the enemy stations by cell of the
+  last computer to make its map, its own or another's (0x617c54, filled
+  at 0x41d53b, read by 0x41ea30 from 0x40e5d0) *(from the code)*. As
+  the plans go by slot and each one's walks come five times its slot
+  later, that is the highest slot's map, and only its computer attacks
+  bases where its enemies' stations aren't another's too. In Unholy
+  Alliances, read in the program's memory at 111.5 seconds, just after
+  the opening: the Klingons (slot 2) have the same goals as Reluva's,
+  the Borg base at 9000 and their other bases' cells, each with its
+  bids, but every attack on a base is done and has no ships, the grid
+  holding the Klingons' own stations, the Borg's enemies; so their
+  special ship and two cruisers go for the attack on the player's start
+  at 7350, and five more for the Borg guards at (5000, 1400)
+  *(confirmed)*. Reluva tests the same grid, made at each plan. Then the least of the goals
   started and short is let go, its ships barred from it till the next
   plan (0x414780). Ships at goals left short get no new order.
 - **Orders** (0x4107e0): no goal names a target. Those further from

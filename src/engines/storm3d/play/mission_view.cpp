@@ -1088,6 +1088,9 @@ void MissionView::plan(Computer &c) {
         if (cell.explored)
             c.stationsMost = std::max(c.stationsMost, cell.enemyStations);
     std::erase_if(c.escortFrom, [this](const auto &e) { return _dead[e.first]; });
+    _enemyStations.assign(cells.size(), 0);
+    for (size_t k = 0; k < cells.size(); ++k)
+        _enemyStations[k] = cells[k].enemyStations;
     const std::vector<Strategy::Goal> goals =
         Strategy::capped(Strategy::goalsOf(cells, across, down, c.personality, escorted), c.personality);
     std::erase_if(_launching, [this](const auto &l) { return _dead[l.first] || !leaving(l.first); });
@@ -1137,9 +1140,17 @@ std::vector<Strategy::Ship> MissionView::shipsOf(const Computer &c) const {
 
 void MissionView::walk(Computer &c) {
     const std::vector<Strategy::Ship> ships = shipsOf(c);
-    const std::vector<size_t> ordered = Strategy::walk(c.scheduler, ships);
-    const std::vector<MapScene::Unit> &units = _scene.units();
+    // An attack on a base is done where the last computer to plan has no
+    // enemy station, whose ever its map: so in Unholy Alliances the
+    // Klingons, planning before the Borg, never go for the Borg's base.
     const BznMap &map = _scene.map();
+    const int across = std::max(1, int(std::ceil((map.area[1] - map.area[0]) / Strategy::kCell)));
+    auto done = [&](const Strategy::Goal &goal) {
+        const size_t cell = size_t(goal.z * across + goal.x);
+        return goal.kind == Strategy::Kind::kAttackBase && cell < _enemyStations.size() && _enemyStations[cell] == 0;
+    };
+    const std::vector<size_t> ordered = Strategy::walk(c.scheduler, ships, done);
+    const std::vector<MapScene::Unit> &units = _scene.units();
     for (size_t g : ordered) {
         const Strategy::Goal &goal = c.scheduler.goals[g];
         std::vector<size_t> sent;
@@ -1209,7 +1220,6 @@ void MissionView::walk(Computer &c) {
     // the cells seen aren't 1, as the last computer to plan left them,
     // whose they are or not (0x40f590, 0x41ec50); escorting's, if the ship
     // escorted is lost (0x40f2d0).
-    const int across = std::max(1, int(std::ceil((map.area[1] - map.area[0]) / Strategy::kCell)));
     for (size_t g : ordered) {
         const Strategy::Goal &goal = c.scheduler.goals[g];
         const size_t cell = size_t(goal.z * across + goal.x);

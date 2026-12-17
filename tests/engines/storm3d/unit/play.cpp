@@ -924,6 +924,15 @@ void testStrategy() {
     const auto ordered = Strategy::walk(both, two);
     CHECK(ordered.size() == 1 && both.goals[ordered[0]].kind == Strategy::Kind::kAttack);
     CHECK(both.committed.size() == 2 && both.committed[10] == both.committed[11]);
+    // The same with the attack found done: it gets no ships.
+    Strategy::Scheduler skipped;
+    Strategy::plan(skipped, goals, two, p);
+    const auto other =
+        Strategy::walk(skipped, two, [](const Strategy::Goal &g) { return g.kind == Strategy::Kind::kAttack; });
+    CHECK(std::none_of(other.begin(), other.end(),
+                       [&](size_t g) { return skipped.goals[g].kind == Strategy::Kind::kAttack; }));
+    CHECK(std::none_of(skipped.committed.begin(), skipped.committed.end(),
+                       [&](const auto &c) { return skipped.goals[c.second].kind == Strategy::Kind::kAttack; }));
     const std::vector<Strategy::Ship> one = {{10, 1000, 200, 500}};
     Strategy::Scheduler alone;
     Strategy::plan(alone, goals, one, p);

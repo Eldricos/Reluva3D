@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <set>
 #include <optional>
@@ -199,10 +200,12 @@ public:
      * goal not yet met takes every free ship of the bidding squad; a goal
      * met, or defending or escorting whatever it has, is ordered. Then the
      * least of the goals started but short is let go, its ships barred
-     * from it (0x414780).
+     * from it (0x414780). A goal `done` says is done gets no ships
+     * (0x412300).
      * @return the goals whose committed ships are given their orders
      */
-    static std::vector<size_t> walk(Scheduler &s, const std::vector<Ship> &ships);
+    static std::vector<size_t> walk(Scheduler &s, const std::vector<Ship> &ships,
+                                    const std::function<bool(const Goal &)> &done = {});
     /**
      * A goal a walk ordered and found done then (0x4107e0 returning 2):
      * its committed ships leave their squads and their commitments, one

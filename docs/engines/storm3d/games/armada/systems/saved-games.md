@@ -584,7 +584,18 @@ fields, and there was no saved game of the program's to check one on.
   shields at 1,218 at 492.4 in the program and 1,006 at 496.0 in
   Reluva, none at 520.4, and the mission is lost before the next save
   *(confirmed)*. A run whose last save is at 470 of the mission's
-  clock, as the reruns' are, ends before they reach it.
+  clock, as the reruns' are, ends before they reach it. The program's
+  Klingon special ship goes with two cruisers for the player's start
+  at (1000, 200) as the opening ends, while Reluva's went for the Borg
+  base and died there by 185.6: in the program the Klingons' walks
+  find every attack on a base done, by the grid the Borg's plan left
+  ([computer player](computer-player.md)) *(confirmed)*. With the same
+  test Reluva's go for the start too, by 40 seconds, but there Sela
+  takes the hits and the special ship is destroyed by 185.6, where the
+  program's cruiser `rcruise1257` is down to 11 shields and 103 crew by
+  181.9 and the special ship lasts past 291.1; the mission is lost by
+  about 520 in both. Why they fight on different ships isn't followed
+  here.
 - **Resurrection (`borg1`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 898.8, where
   its run's time ran out, and each 30 in Reluva to 1308.3. The

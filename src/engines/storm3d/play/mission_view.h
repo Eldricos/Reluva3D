@@ -1257,6 +1257,10 @@ private:
     // all of them, which every walk's explore goals are tested against
     // (0x617c5c, 0x41d470, 0x40f590).
     std::vector<int> _seenSteps;
+    // And the enemy stations by cell of the last computer to plan, which
+    // every walk's attacks on bases are tested against: none there, the
+    // goal is done (0x617c54, 0x41ea30, 0x40e5d0).
+    std::vector<int> _enemyStations;
     void engage(); // armed units take the nearest enemy in reach
     /// The enemy nearest unit @p i in its weapons' reach that its alert
     /// would take (0x42e540), -1 for none; @p sees says what its player sees.
