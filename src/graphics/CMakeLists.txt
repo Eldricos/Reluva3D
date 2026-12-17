@@ -3,7 +3,8 @@
 
 # reluva_graphics: 2D drawing, palettes, fonts, cursors, and the 3D
 # renderer interface (gfx3d.h) with the software one (soft3d/), GPU compute
-# (gpu_compute.h), and the Glide stand-in's pipeline (glide/).
+# (gpu_compute.h), the Glide stand-in's pipeline (glide/), and the OpenGL
+# stand-in's context (opengl/).
 add_library(reluva_graphics STATIC
     cursor.cpp
     draw.cpp
@@ -24,7 +25,9 @@ add_library(reluva_graphics STATIC
     glide/pixel.cpp
     glide/raster_setup.cpp
     glide/software_renderer.cpp
-    glide/textures.cpp)
+    glide/textures.cpp
+    opengl/context.cpp
+    opengl/raster.cpp)
 target_link_libraries(reluva_graphics PUBLIC reluva_common PRIVATE reluva_warnings)
 # stb_truetype (third_party/, see its README) as a system include.
 target_include_directories(reluva_graphics SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party/stb)

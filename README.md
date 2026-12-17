@@ -321,7 +321,8 @@ src/
   video/             video decoders: Bink, Smacker, Cinepak and Indeo 5 in AVI
   graphics/          surfaces and 8-bit drawing, palettes, fonts (built-in and TrueType),
                      cursors, the 3D rendering interface (gfx3d.h) and software 3D (soft3d/),
-                     GPU compute, and the Glide stand-in's pipeline (glide/)
+                     GPU compute, the Glide stand-in's pipeline (glide/) and the
+                     OpenGL stand-in's context (opengl/)
   image/             pictures (TGA, JPEG, PNG, BMP)
   emulation/x86/     an x86 emulator (with a JIT on x86-64) and stand-ins for Windows,
                      DirectX, A3D and Glide, for games' native code
