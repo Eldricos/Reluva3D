@@ -62,6 +62,13 @@ None yet.
   and what happened near them; the fires as the mission file's
   "floaty napalm", by their life and spread. The code that runs each
   kind would settle them.
+- Arcade's fifth mission
+  ([running.md](systems/running.md#arcades-fifth-mission)): the exit's
+  timer as the 90 seconds, by when its gate shut with no input; how
+  near a switch the ship must come, from the distances at which one
+  flipped and one didn't; the speed crates as 2500 more top speed, by
+  the throttle reading 15000. The code that runs `GTLESS`, `ENCOUNTER`
+  and the speed power-up would settle them.
 - Arcade's fourth mission
   ([running.md](systems/running.md#arcades-fourth-mission)): the
   mines going off only within about 1, by which ones the ship passed

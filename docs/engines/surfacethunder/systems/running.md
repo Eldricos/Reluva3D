@@ -510,6 +510,71 @@ counted part water). What follows was seen in those runs
 - The game-files test's `arcade4` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's fifth mission
+
+"No Time to Spare" (`Msn04-00`, objective "Rescue 6 life rafts and exit
+within 90 seconds. Otherwise, battle your way out.", hint "If the exit
+is closed - destroy the enemy battleships.") was played to its exit on
+the run command, from the main menu with the save the fourth left, the
+timed way: out before the exit shut. What follows was seen in those
+runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- The ship is the table's 12th object (counting from 0), at (86,
+  -110.25), at the south-east of a canyon of channels; the exit, its
+  gate (object 8, kind 309) at (26, 70) and the whirlpool behind it,
+  are at the far north-west.
+- The exit's gate runs `TimeGatelimit1`: it opens the gate at once,
+  and later shuts it (`GATE CLOSE`, after a `GTLESS` test, setting
+  1000), which with no input came between frames 3500 and 3600, about
+  2650 frames, the 90 seconds, after the ship could first move (900).
+  Then it shows groups 1000 and 1010, the two hidden enemy battleships
+  (`Battleship1`, 16000 health, `StickWptFire`, at (13.25, 54.38) and
+  (38.38, 54.62)), and opens the gate again once `ANYMSN` finds no
+  mission targets: the "battle your way out" of the objective.
+- Between them, the gate at (26, 42) (object 32) runs `LRgoodies`: it
+  opens once more than 5 rafts are delivered (`MAX RESCUE 5`), and
+  shows groups 1001 and 1002, crates beyond it (health, armour, air
+  rockets, turrets), at more than 8 and more than 9. The port, at
+  (30.2, 29.6), is just south of it. A box beyond, at (25.88, 47.62)
+  (`SpecialGateclose`), shuts it again once it finds the ship, then
+  takes itself out. Twelve delivered in one run gave the ship 37100
+  health from those crates.
+- The other gates open from switches (kind 760, `switchtoggle`): the
+  ship meeting a switch (`ENCOUNTER`) flips its group's gates, open or
+  shut, each time it comes up to it again. One met from about 3 to 5
+  away; passed 10 away, nothing. The switch at (83.75, -77.4) opens
+  the gate at (82, -70), the one at (50, -45.9) the gate at (50, -34),
+  and the one at (38.12, -56.88), at the end of a channel about 4
+  wide, the gates at (42, -26) and (22, -18) that lead west; the gate
+  at (74, -2) leads only to a dead end. Turning in that channel at
+  full speed failed; slowed, it worked.
+- Fourteen rafts lie along the way; the route took nine, at (86, -99),
+  (82.25, -75.38), (64.75, -61.25), (49.88, -41.62), (50.75, -20), four
+  of the five in the western reach about (23 to 34, -22 to -26), and
+  (2, 6) and (7.38, 21); and delivered them at 2900 to 3000.
+- The ship's throttle is a float at +0x19c of its object, from -10000
+  (full astern) to 10000 (full ahead), moved 2000 for each frame Up or
+  Down is held: `-key <frame>@down,2` from full ahead leaves 6000. It
+  read 15000 after the two `CrateSpeed`s on the start's channel,
+  `ShipData.ini`'s `SpeedPower = 2500` each *(inferred)*.
+- `RangingTurret`s (kind 0x77, 8000 health) line the way: four round
+  the gate at (82, -70) took 16000 of the ship's health between frames
+  1200 and 1530. Firing every way hardly touches them, as their shells
+  fall where the guns' radii put them (the fourth mission, above).
+  Two `MimicTurret`s (8000) stand beyond the gate at (26, 42), where
+  the ship was sunk once and came back. The second table's
+  `CrateHalfHealth`s are kind 0x406, the kind of the second mission's
+  mines; the route kept off them.
+- On the route played the ship came through the exit's gate at about
+  frame 3490, its open flag gone by 3600, and the whirlpool took it at
+  3691. The results: "SUCCESSFUL MISSION", time 1:34, ships 0, air
+  units 0, turrets 0, structures 0, life rafts "9 out of 14"; the
+  score was 45000, and two ships were left of three. Routes 50 to 400
+  frames slower reached the gate shut, where the battleships, shown
+  then, sank the ship three times.
+- The game-files test's `arcade5` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -638,3 +703,7 @@ sound hasn't been listened to.
   ship, slows to about a frame a minute rather than waiting as after
   the first three: nearly every call it makes then is the C library's
   per-thread data (0x468c39), as `rand()` (0x46644d) uses.
+- What the fifth mission's exit timer (`GTLESS`, setting 1000) counts,
+  and why the results give 1:34 for a mission won inside its 90
+  seconds; what its battleships do, never fought; and whether its
+  `CrateHalfHealth`s, of the mines' kind, take half the ship's health.

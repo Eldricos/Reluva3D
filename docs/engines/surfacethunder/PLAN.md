@@ -62,14 +62,15 @@ Each phase ends with something that runs, is tested and is committed.
    into the second; the second, "All Ahead Full", played to its end
    with all its rafts; the third, "Splashdown", its three zeppelins
    downed with the air rockets; the fourth, "Be Mine", its destroyer
-   and radar station destroyed. Still to do: the rest of the missions
+   and radar station destroyed; the fifth, "No Time to Spare", out
+   through its exit in time. Still to do: the rest of the missions
    ([systems/running.md](systems/running.md#how-far-it-gets)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
    the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md)).
 9. **The game-files test** and a playthrough checklist in
    [TESTING.md](TESTING.md) (started, December 2026): the release, the
    archives, the menus in both renderers, a game won against the
-   computer, one in Hotseat, and Arcade's first four missions to their
+   computer, one in Hotseat, and Arcade's first five missions to their
    ends, each run repeating to the frame. Still to do: steps for what's added
    later (the other missions, network play).
 

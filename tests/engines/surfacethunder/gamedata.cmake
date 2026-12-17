@@ -39,6 +39,10 @@
 #             left (the first three played again, unrecorded): the
 #             destroyer sunk and the radar station destroyed, through its
 #             exit, to its results
+#   arcade5   the fifth mission, "No Time to Spare", from the officer the
+#             fourth left (the first four played again, unrecorded): nine
+#             rafts rescued and out through the exit in its 90 seconds,
+#             to its results
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -261,7 +265,7 @@ function(course var frame)
     set(${var} ${${var}} -sail ${frame}@${path} PARENT_SCOPE)
 endfunction()
 
-if(STEP MATCHES "^arcade[234]?$")
+if(STEP MATCHES "^arcade[2-5]?$")
     # Arcade Battleship from the main menu; a new officer, "eld", typed and
     # accepted; mission select's OK and the first mission's briefing; the
     # objective's box closed.
@@ -298,7 +302,7 @@ endif()
 # The second mission, "All Ahead Full", from the officer the first left:
 # its 20 rafts rescued and through its exit, to its results. The places
 # are the game's (x, z); running.md says what is there.
-if(STEP MATCHES "^arcade[234]$")
+if(STEP MATCHES "^arcade[2-5]$")
     set(dir "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${dir}/save")
     file(MAKE_DIRECTORY "${dir}/save")
@@ -367,7 +371,7 @@ endif()
 # The third mission, "Splashdown", from the officer the second left (its
 # route played again first, unrecorded): its three zeppelins shot down
 # with air rockets and through its exit, to its results.
-if(STEP MATCHES "^arcade[34]$")
+if(STEP MATCHES "^arcade[3-5]$")
     run_tool(second surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 8100 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -407,7 +411,7 @@ endif()
 # The fourth mission, "Be Mine", from the officer the third left (the
 # first three played again, unrecorded): the destroyer and the radar
 # station destroyed and through the exit, to its results.
-if(STEP STREQUAL "arcade4")
+if(STEP MATCHES "^arcade[45]$")
     run_tool(third surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -445,8 +449,47 @@ if(STEP STREQUAL "arcade4")
     endforeach()
     course(input 4160 72,68/70.3,71/70,75/69.9,78.75)
     list(APPEND input -sail 4250@)
+endif()
+
+if(STEP STREQUAL "arcade4")
     set(keep_save TRUE)
     record_game(arcade4 4800 2 -every 200 ${input})
+endif()
+
+# The fifth mission, "No Time to Spare", from the officer the fourth left
+# (the first four played again, unrecorded): nine rafts rescued and out
+# through the exit before its time runs out, to its results.
+if(STEP STREQUAL "arcade5")
+    run_tool(fourth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4800 -save "${dir}/save"
+             ${input})
+    # Arcade Battleship, the officer chosen, mission select's OK and the
+    # briefing; the objective's box closed.
+    set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
+              -click 560@578,433 -key 860@return,3)
+    # Full ahead, firing every way, Up again every 150 frames so that the
+    # ship goes on after it sinks: north over two rafts and the switch
+    # that opens the gate before them, west over the third; slowed to turn
+    # in the narrow channel at the switch for the two gates west (a
+    # switch flips its gates each time the ship comes up to it), north
+    # over two more, west over four, north over two, and round to the
+    # port to deliver them, which opens the gate north of it; through the
+    # exit's gate as it shuts, about 2600 frames (90 seconds) on, and into
+    # the whirlpool.
+    list(APPEND input -key 900@up,8 -key 1925@down,2 -key 2062@down,2 -key 2200@up,8)
+    foreach(frame RANGE 1050 1850 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    foreach(frame RANGE 2300 4400 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 905 86.0,-106.0/86.0,-99.0/82.0,-94.0/82.0,-86.0/83.8,-77.4/82.0,-74.0/82.0,-66.0/78.0,-62.0
+           /70.0,-62.0/64.8,-61.2/62.0,-62.0/58.0,-54.0/54.0,-50.0/50.0,-46.0/46.0,-46.0/40.0,-48.0/39,-51/38.2,-55
+           /38.2,-58.5/38,-52/39,-48/44,-46/50,-41.6/50.3,-34/50,-26/50.75,-20/46,-24/42,-26/37,-26/33.62,-26
+           /29.25,-26.12/25.75,-24.75/23.25,-22.5/22,-18/21,-12/18.5,-6/14,-1.5/8,-1.5/3,1/2,6/2.5,12/5.5,18
+           /7.38,21/10,25.5/18,26/26,26/30.2,26/26,30/26,38/26,42/26,46/26,58/26,66/26,74/26.38,82.12)
+    fire_around(input 1000 4490)
+    set(keep_save TRUE)
+    record_game(arcade5 4000 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")
