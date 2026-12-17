@@ -108,8 +108,36 @@ Panels::Panels() {
     // 0x42bd90.
     _buttons[kNotebook] = {button("arrow2", 165, 30, 12, 20), button("arrow", 165, 452, 12, 20),
                            button("b_back3", 476, 455, 19, 17)};
+    // Of three steps, the filter's mode; the volumes' two are made but never shown.
+    _filter.x = 357;
+    _filter.y = 161;
+    _filter.halfWidth = 77;
+    _filter.halfHeight = 6;
+    _filter.steps = 3;
+    _filter.step = 1;
+    _filter.tip = "Filtering";
     // 0x42b680: each box's OK and Cancel.
     _boxButtons = {button("b_active", 286, 267, 17, 13, "OK"), button("b_cancel", 354, 267, 17, 13, "Cancel")};
+}
+
+bool Slider::trackMouse(int px, int py, bool pressed) {
+    const int before = step;
+    if (!contains(px, py)) {
+        held = false;
+        return false;
+    }
+    held = pressed;
+    if (pressed) {
+        const float at = float(px - (x - halfWidth) - 10) * float(steps) / float(2 * halfWidth - 20);
+        step = int(std::min(at, float(steps - 1)));
+    }
+    step = std::clamp(step, 0, steps - 1);
+    return step != before;
+}
+
+std::pair<int, int> Slider::knobMiddle() const {
+    const int along = steps > 1 ? int(float((halfWidth - 10) * step * 2) / float(steps - 1)) : 0;
+    return {x - halfWidth + along + 10, y + 3};
 }
 
 bool Button::track(int px, int py, bool pressed) {
@@ -155,6 +183,10 @@ Error Panels::load(const std::filesystem::path &game, const std::filesystem::pat
                 b.tipPicture = tipPicture(_font, b.tip);
     for (Button &b : _boxButtons)
         b.tipPicture = tipPicture(_font, b.tip);
+    keep(readPicture(game, "data/Slider.tga", _filter.track));
+    keep(readPicture(game, "data/SliderBall.tga", _filter.knob));
+    keep(readPicture(game, "data/SliderBall_down.tga", _filter.knobDown));
+    _filter.tipPicture = tipPicture(_font, _filter.tip);
     keep(readPicture(game, "data/Notes_Paper.tga", _paper));
     // The level's own, taken to come first: each level and the game's folder have one.
     if (readPicture(level, "inter.tga", _frame))
@@ -276,9 +308,15 @@ const Button *Panels::track(int x, int y, bool pressed) {
     _pointerX = x;
     _pointerY = y;
     _tipPanel = -1;
+    _tipOnSlider = false;
     std::vector<Button> *list = tracked();
     if (!list)
         return nullptr;
+    // Its tip whenever the pointer is on the track (0x403c35).
+    if (_asking == Ask::kNone && _current == kOptions) {
+        _filter.trackMouse(x, y, pressed);
+        _tipOnSlider = _filter.contains(x, y);
+    }
     const Button *clicked = nullptr;
     for (size_t n = 0; n < list->size(); n++) {
         Button &b = (*list)[n];
@@ -304,6 +342,10 @@ const Button *Panels::tipShown() const {
     else if (_tipPanel >= 0 && _tipPanel == _current && _asking == Ask::kNone)
         list = &_buttons[size_t(_current)];
     return list && _tipButton < list->size() ? &(*list)[_tipButton] : nullptr;
+}
+
+bool Panels::onSlider(int x, int y) const {
+    return _asking == Ask::kNone && _current == kOptions && _filter.contains(x, y);
 }
 
 const Button *Panels::buttonAt(int x, int y) const {
@@ -349,6 +391,11 @@ void Panels::draw(Surface &out, const PanelView &view) const {
         drawCentred(out, _paper, 320, 240);
         drawCentred(out, view.notebookPage, 320, 240);
     }
+    if (_current == kOptions) {
+        drawCentred(out, _filter.track, _filter.x, _filter.y);
+        const auto [kx, ky] = _filter.knobMiddle();
+        drawCentred(out, _filter.held && !_filter.knobDown.rgba.empty() ? _filter.knobDown : _filter.knob, kx, ky);
+    }
     for (const Button &b : _buttons[size_t(_current)])
         if (b.shown)
             drawButton(out, b, b.check && view.messagesOn);
@@ -373,6 +420,8 @@ void Panels::draw(Surface &out, const PanelView &view) const {
     // By its middle, over the pointer's place by the font's height and two (0x40432e).
     if (const Button *b = tipShown())
         drawCentred(out, b->tipPicture, _pointerX, _pointerY - _font.cellHeight - 2);
+    else if (_tipOnSlider && _current == kOptions && _asking == Ask::kNone)
+        drawCentred(out, _filter.tipPicture, _pointerX, _pointerY - _font.cellHeight - 2);
 }
 
 void Panels::drawButton(Surface &out, const Button &b, bool on) const {

@@ -58,6 +58,44 @@ struct Button {
     bool track(int px, int py, bool pressed);
 };
 
+/**
+ * A slider of a few steps (0x4035c0): its track, `Slider`, by its middle,
+ * and its knob, `SliderBall` (`_down` while held), on the step it's at.
+ */
+struct Slider {
+    int x = 0; // the track's middle, on the 640 x 480 screen
+    int y = 0;
+    int halfWidth = 0;
+    int halfHeight = 0;
+    int steps = 1;
+    int step = 0;
+    bool held = false; // pressed with the pointer on the track (+9)
+    std::string tip;
+    image::Image track;
+    image::Image knob;
+    image::Image knobDown;
+    image::Image tipPicture;
+
+    /** Whether a point is on the track: 10 short of each end (0x403b7b). */
+    bool contains(int px, int py) const {
+        return px >= x - halfWidth + 10 && px <= x + halfWidth - 10 && py >= y - halfHeight && py <= y + halfHeight;
+    }
+
+    /**
+     * A frame's mouse (0x403b30): pressed on the track, the step under the
+     * pointer, the track cut in `steps` equal parts; it moves while held,
+     * not when let go.
+     * @return Whether the step changed.
+     */
+    bool trackMouse(int px, int py, bool pressed);
+
+    /**
+     * The knob's middle (0x403dc1): 10 in from the track's left end on the
+     * first step, as far from its right on the last, and 3 down.
+     */
+    std::pair<int, int> knobMiddle() const;
+};
+
 /** The loading and saving menus' six slots (0x4312e8): 134 x 120 each, by their middles. */
 constexpr int kSaveSlots = 6;
 
@@ -146,6 +184,15 @@ public:
      */
     const Button *track(int x, int y, bool pressed);
 
+    /** The options' slider for the filter (0x429550): its step, 0 to 2, the filter's mode. */
+    ///@{
+    int filterStep() const { return _filter.step; }
+    void setFilterStep(int step) { _filter.step = step; }
+    ///@}
+
+    /** Whether a point is on a slider of the current panel, with no box shown. */
+    bool onSlider(int x, int y) const;
+
     /** The box's button, or with no box the current panel's, under a point of the screen, or nullptr. */
     const Button *buttonAt(int x, int y) const;
 
@@ -176,6 +223,8 @@ private:
 
     std::array<std::vector<Button>, kCount> _buttons;
     std::vector<Button> _boxButtons;
+    Slider _filter;
+    bool _tipOnSlider = false;
     std::array<image::Image, 3> _boxes; // `window1` with each question written in
     Ask _asking = Ask::kNone;
     int _tipPanel = -1; // whose tip is shown, by the pointer: a panel, kCount the box, -1 none

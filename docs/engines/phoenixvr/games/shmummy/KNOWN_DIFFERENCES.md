@@ -27,14 +27,14 @@ None yet.
   would take as a menu; in a level the frame is always shown
   ([timers.md](systems/timers.md#in-reluva)).
 - **Saving and loading are partly there** ([saves.md](systems/saves.md#in-reluva)):
-  a save writes the volumes and the filter as a game starts; a sound's
+  a save writes the volumes as a game starts; a sound's
   path is written from the game's folder; the games are kept in Reluva's
   folder for the game, not `C:\TMOTM\data\`.
 - **The inventory is partly there**
   ([inventory.md](systems/inventory.md#in-reluva)): putting one item to
   another does nothing, as the special items' callbacks aren't there.
 - **The menus are partly there** ([menus.md](systems/menus.md#in-reluva)):
-  the options have no filter's slider; Esc leaves the game.
+  Esc leaves the game.
 - **`Call` goes at most 64 deep**, where the original's would run out
   of stack; past it the call is reported and passed over.
 - **A movie's sound track isn't chosen**: `SH_Play_Movie`'s second

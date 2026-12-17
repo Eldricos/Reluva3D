@@ -136,6 +136,31 @@ The panel at 0x429550:
 | `check`, `check_down` when on | (359, 250), 18 x 18 | "Show Notes": the messages shown and heard, 1 at first (0x47cdf0, 0x42a3d0) |
 | `b_back2` | (319, 373), 32 x 26 | closes it |
 
+A slider (0x4035c0) takes the mouse each frame (0x403b30). Pressed on
+its track, 10 short of each end and as high as the slider (+0x38), it is
+held (+9) and its step is the one under the pointer: the track's inside,
+2 × 77 − 20 = 134 wide, cut in equal parts, the last step at the right
+end. It moves while held and stays when let go; off the
+track it is let go. A step changed gives the slider's value, step /
+(N − 1), to its callback; the filter's (0x42a380) takes twice it,
+rounded, as the filter's mode (0x47cdfc) and the renderer's. The tip
+shows while the pointer is on the track, the hand with it. `Slider` is
+drawn by its middle and `SliderBall` (`SliderBall_down` while held) 3
+below it, from 10 in from the track's left end on the first step to as
+far from its right on the last (0x403db0): at x 290, 357 and 424. Two
+buttons with no picture or click are made beside it (0x4035c0), above
+and below its left end, 12 x 12; Reluva leaves them out. The options'
+refresh (0x42a460) puts the knob on the filter's mode.
+
+The filter's modes are none, once the view is still and always: in mode
+1 the filter is on when more than 0.025 seconds (0x476548) have gone by
+since the view last moved (renderer +0x88, 0x438a66). The renderer hands
+it to its drawer (vtable +0x4c). The OpenGL drawer's (0x443e00), the one
+the game makes, passes it over and its textures are always filtered
+linearly (0x443bf9), so the slider changes nothing seen; the software
+drawer's (0x4410b0) draws the picture twice as big with it on. No script
+sets the filter (`Set_Filter_Mode`, `Set_Filter_Key`).
+
 Sliders for the music's and the sounds' volumes are made (0x47cdf4,
 0x47cdf8, at (357, 106) and (357, 161)) but never shown. The options
 are kept with the game's context and its saves, not in `sh.ini`, which
@@ -168,10 +193,11 @@ other until a letter had is found.
 their warps, and draws them; `src/engines/phoenixvr/game/game.cpp` gives
 `Load_Letters`, `Call`, `Main_Menu` and `Exit_Game` and does what each
 button does; `Button::track` is a button's frame of the mouse, and
-`Panels` the boxes that ask, drawn over the panel *(inferred)*. Not here
-yet:
+`Panels` the boxes that ask, drawn over the panel *(inferred)*;
+`Slider::trackMouse` is the filter's slider's frame of the mouse, its
+mode kept by `Game` and in its saves, and drawn as the OpenGL drawer
+draws whatever the mode. Not as the original:
 
-- the filter's slider, as Reluva draws without the filter;
 - `Call` is cut short past 64 deep, where the original's would run out
   of stack.
 
@@ -190,12 +216,15 @@ yet:
   warp opening the panel, `Call` and its depth, `Main_Menu`, a new game,
   a script of the game's folder; a button over, held, clicked when let
   go, let go off it, and held from the frame it was left; the box to
-  leave, the menu under it taking no click, Cancel and OK. In Reluva's
+  leave, the menu under it taking no click, Cancel and OK; the slider's
+  steps, knob, dragging and track, and the options' slider setting the
+  filter, written in a save. In Reluva's
   window: the main menu's options over, with its tip; the box to leave,
-  Cancel, and OK closing the window. Against recordings of the original:
+  Cancel, and OK closing the window; the filter's slider pressed to its
+  first step, the knob there, the hand and "Filtering" over it. Against recordings of the original:
   the main menu, the general menu and the options laid out the same, to
-  the pixel, the pointer starting in the middle; the options without
-  their slider in Reluva (above); Elisabeth's letter, line for line; a
+  the pixel but for the options' slider, which Reluva didn't draw then,
+  the pointer starting in the middle; Elisabeth's letter, line for line; a
   tip, "Back" on the general menu's way back: 34 x 16, by the pointer,
   the box's inside bluer and less red than the button around it, as cyan
   makes it, and its letters red-brown, as red is through the recording's
@@ -203,7 +232,6 @@ yet:
 
 ## Open questions
 
-- Where the slider's knob is for each step, and how it is dragged.
 - Where a box that asks is among the screen's sprites: made after the
   panels, it would be under their buttons by its number (0x44bf90);
   Reluva draws it over them, as it has to be seen.

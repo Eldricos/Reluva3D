@@ -1101,11 +1101,10 @@ void Game::saveContext() {
     for (SavedVariable &v : _levelVariables[size_t(_levelNumber)])
         v.value = _interpreter.variable(v.name).value_or(-1.0f);
     _contextMessagesOn = _messagesOn;
-    // The volumes and the filter as the game starts with them (0x47cdf4 to 0x47cdfc): Reluva has no
-    // sliders for them.
+    // The volumes as the game starts with them (0x47cdf4, 0x47cdf8): their sliders are never shown.
     _context.musicVolume = 1;
     _context.soundVolume = 1;
-    _context.filter = 1;
+    _context.filter = uint32_t(_filter);
     if (!_menuWarp.empty())
         _context.warp = _menuWarp;
     _context.yaw = _look.view().yaw;
@@ -1120,6 +1119,8 @@ void Game::loadContext() {
             _interpreter.setVariable(v.name, v.value);
     _messagesOn = _contextMessagesOn;
     _interpreter.setVariable("MUSIC", _context.musicVolume * 100);
+    // As the slider would set it, a mode past the last taken as the last (0x403cb5).
+    _filter = int(std::min<uint32_t>(_context.filter, 2));
     _shIdle = int(_context.onIdle);
     _shTest = int(_context.onTest);
     _pointers.choose(Pointers::kOnIdle, _shIdle);
@@ -1395,6 +1396,8 @@ void Game::clickButton(const Button &button) {
 }
 
 void Game::refreshPanels() {
+    // The options' refresh puts the slider on the filter's mode (0x42a460).
+    _panels.setFilterStep(_filter);
     // Each panel's refresh shows the arrows that have somewhere to go (0x421f90, 0x42c6c0).
     _panels.setShown(Panels::kInventory, "arrow2", _inventory.canScrollUp());
     _panels.setShown(Panels::kInventory, "arrow", _inventory.canScrollDown());
@@ -1449,14 +1452,16 @@ bool Game::clickPanel(bool clicked) {
         // The menus' idle pointer is the pipe, the hand over a button but the options' boxes for tips
         // (0x403a00, 0x429430).
         const Button *b = _panels.buttonAt(x, y);
-        _pointers.choose(Pointers::kOnIdle, b && b->name != "fake" ? 1 : 0);
+        _pointers.choose(Pointers::kOnIdle, (b && b->name != "fake") || _panels.onSlider(x, y) ? 1 : 0);
     }
     // The buttons take a click when the mouse is let go over them, the frame after it was pressed at
     // the earliest; the press is theirs (0x404240).
     const bool asking = _panels.asking() != Ask::kNone;
-    const bool overButton = _panels.buttonAt(x, y) != nullptr;
+    const bool overButton = _panels.buttonAt(x, y) != nullptr || _panels.onSlider(x, y);
     if (const Button *b = _panels.track(x, y, clicked || _left || _right))
         clickButton(*b);
+    // The slider's step is the filter's mode (0x42a380: twice its value, rounded).
+    _filter = _panels.filterStep();
     if (!clicked)
         return false;
     if (overButton)

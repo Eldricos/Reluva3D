@@ -27,7 +27,8 @@ looks is three angles and a zoom; the same angles place the hot spots
   the third.
 - **The tiles' textures** are 5-6-5, filtered linearly, their edges
   clamped (`GL_CLAMP`, 0x443c3e): each tile is filtered on its own, with
-  nothing from the next one.
+  nothing from the next one. The options' filter changes none of this
+  ([menus.md](menus.md#the-options-panel-4)).
 
 ### The camera
 

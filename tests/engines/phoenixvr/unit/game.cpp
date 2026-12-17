@@ -349,7 +349,12 @@ void testMenus(const std::filesystem::path &tmp) {
     pointTo(g, 257, 327, 359, 250); // its check box: the messages off
     click(g);
     CHECK(!g.messagesOn());
-    pointTo(g, 359, 250, 319, 373);
+    // The filter's slider: 1 at first, its last step at the track's right end.
+    CHECK(g.filter() == 1);
+    pointTo(g, 359, 250, 420, 161);
+    click(g);
+    CHECK(g.filter() == 2 && g.panels().filterStep() == 2);
+    pointTo(g, 420, 161, 319, 373);
     click(g);
     // Quitting asks first; while the box is shown the menu under it takes no click.
     pointTo(g, 319, 373, 317, 396);
@@ -409,6 +414,26 @@ void testButtons() {
     b.check = true;
     CHECK(!b.track(100, 100, true) && !b.hovered && b.held);
     CHECK(b.track(100, 100, false) && !b.hovered);
+}
+
+void testSlider() {
+    Slider s;
+    s.x = 357;
+    s.y = 161;
+    s.halfWidth = 77;
+    s.halfHeight = 6;
+    s.steps = 3;
+    s.step = 1;
+    CHECK(s.knobMiddle() == std::make_pair(357, 164));
+    // Only over it, nothing; pressed, the step under the pointer.
+    CHECK(!s.trackMouse(295, 161, false) && !s.held && s.step == 1);
+    CHECK(s.trackMouse(295, 161, true) && s.held && s.step == 0 && s.knobMiddle().first == 290);
+    // Dragged while held; the right end is the last step.
+    CHECK(s.trackMouse(424, 165, true) && s.step == 2 && s.knobMiddle().first == 424);
+    CHECK(!s.trackMouse(424, 165, false) && !s.held);
+    // Off the track, by the ends' 10 or by height, it takes nothing.
+    CHECK(!s.contains(284, 161) && !s.contains(357, 168) && s.contains(290, 155));
+    CHECK(!s.trackMouse(284, 161, true) && !s.held && s.step == 2);
 }
 
 void testQuit(const std::filesystem::path &tmp) {
@@ -500,7 +525,8 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(saved.level == 0 && saved.warp == "hall.vr" && saved.variables.size() == 5 &&
           saved.variables[3].name == "A" && saved.variables[3].value == 5.0f && saved.variables[4].value == 0.0f);
     CHECK(saved.shown.size() == 2 && saved.notebook.size() == 1 && (saved.timesLeft == std::vector<int32_t>{1, -1}));
-    CHECK(saved.music.size() == 1 && saved.music[0].path == "level1\\tune.wav" && saved.onIdle == 1);
+    CHECK(saved.music.size() == 1 && saved.music[0].path == "level1\\tune.wav" && saved.onIdle == 1 &&
+          saved.filter == 1);
     std::vector<uint8_t> picture;
     image::Image shot;
     CHECK(readFile(tmp / "saves" / "Slot1.tga", picture) && !image::decode(picture, shot) &&
@@ -870,6 +896,7 @@ static const reluva::test::Suite
                {"movies", [](const std::filesystem::path &tmp) { testMovies(tmp); }},
                {"menus", [](const std::filesystem::path &tmp) { testMenus(tmp); }},
                {"buttons", [](const std::filesystem::path &) { testButtons(); }},
+               {"slider", [](const std::filesystem::path &) { testSlider(); }},
                {"quit", [](const std::filesystem::path &tmp) { testQuit(tmp); }},
                {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
                {"puzzles and gauge", [](const std::filesystem::path &tmp) { testPuzzlesAndGauge(tmp); }},

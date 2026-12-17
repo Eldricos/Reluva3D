@@ -259,6 +259,12 @@ decoders).
 | 0x4283c0, 0x429430 | The general menu (panel 3): its seven buttons; their clicks 0x429300 (8), 0x429320 (9), 0x429360 (5), 0x429340 (6), 0x4293a0 (asking to leave), 0x429380 (4), 0x4292d0 (closing) |
 | 0x429550, 0x42a460 | The options (panel 4): the filter's slider (0x42a380), the check box for the messages (0x42a3d0), the hidden volumes' sliders (0x42a310, 0x42a360) |
 | 0x4035c0, 0x4045a0 | A slider of N steps, its value step / (N − 1) (0x403aa0); a check box, a button with a state (+0x578) |
+| 0x403b30 | A slider's frame of the mouse: on the track (x ± (half width − 10), y ± half height) and pressed, held (+9) and the step under the pointer, (x − (x − hw) − 10) × N / (2hw − 20), kept to N − 1; a change to the callback |
+| 0x403db0 | Draws a slider: `Slider` by its middle, `SliderBall` (`_down` held) at x − hw + 10 + (hw − 10) × 2 × step / (N − 1), y + 3 |
+| 0x42a380 | The filter's slider's callback: twice the value, rounded, to the renderer (vtable +0x3c) and 0x47cdfc |
+| 0x438a40 | The renderer's frame: in filter mode 1 (+0x30) the filter on after 0.025 s (0x476548) without the view moving (+0x88); handed to the drawer (vtable +0x4c) |
+| 0x440a10, 0x4410b0 | The software drawer (type 0): its draw twice as big with the filter on |
+| 0x443290 | Makes the OpenGL drawer (type 1, vtable 0x47656c), the one the game uses; its draw (0x443e00) passes the filter over |
 | 0x42a5f0, 0x42a710 | The letters (panel 8): no buttons; the pointers 0 and 1 |
 | 0x412650 | `Load_Letters`: the 36 letters of the table at 0x47b950 (a file, a sprite's name, a value), `Sprites\Letters\%s.tga` (0x47dd84) in the language's folder (0x40ab80) |
 | 0x42a780, 0x42b570 | The main menu (panel 0): its six buttons; new game 0x42b470 (`LoadBack.vr`), credits 0x42b400 |

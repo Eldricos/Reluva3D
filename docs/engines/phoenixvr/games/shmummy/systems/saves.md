@@ -146,8 +146,8 @@ two menus' buttons and slots. The files go in the folder Reluva keeps for
 the game (its `savePath`). Files from the original game can be copied
 there, and Reluva's can be copied to it. Not as the original:
 
-- the volumes and the filter are written as the game starts with them
-  (1, 1 and 1), as Reluva has no sliders for them;
+- the volumes are written as the game starts with them (1 and 1), as
+  their sliders are never shown;
 - the second kind's items, which this game never makes, are read as
   plain items;
 - a sound's path is written from the game's folder, `level1\<file>`.

@@ -211,6 +211,13 @@ public:
     bool messagesOn() const { return _messagesOn; }
 
     /**
+     * The filter's mode, as the options' slider sets it (0x47cdfc): 0 none,
+     * 1 once the view is still, 2 always; 1 at first. The game's OpenGL
+     * drawer passes it over (0x443e00), so it changes nothing drawn.
+     */
+    int filter() const { return _filter; }
+
+    /**
      * `Display(on, panel)` (0x40c430): a panel shown, or the one shown taken
      * away; the inventory's goes to its warp, `inventory.vr`, and back.
      * False if nothing changed.
@@ -332,6 +339,7 @@ private:
     image::Image _notebookPage; // the page shown, written
     size_t _notebookEnd = 0;    // where it ends
     bool _messagesOn = true;
+    int _filter = 1;
     bool _quit = false;
     bool _toMenu = false;
     int _levelNumber = -1;
