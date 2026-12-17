@@ -497,7 +497,11 @@ fields, and there was no saved game of the program's to check one on.
   from 40 crew to 16.5 by 342.4, and played on, destroyed by 348.9,
   both raiders gone as in Reluva *(confirmed)*. So whether one is left
   crewless, and the moon kept, is down to the rolls in the program too;
-  one run of two left one.
+  one run of two left one. With a hunt picking its target by the program's survey
+  ([computer player](computer-player.md)), in a run saved each 30
+  seconds to 1249.7, the rebels' late ships go for the lone sensor
+  array, gone by 953.1, and leave the yard, the moon's stations and the
+  freighter, which the player keeps to the end *(confirmed)*.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
@@ -544,6 +548,11 @@ fields, and there was no saved game of the program's to check one on.
   cell; loaded from 251.1, its battleships built after weren't paired
   with the base's goals either, and nothing was sent by about 460
   *(confirmed)*. What sends the program's raid in its own run is open.
+  With a hunt picking its target by the program's survey
+  ([computer player](computer-player.md)) the saves part from 476.5,
+  only in the Ferengi's numbers, and the player keeps every unit to
+  1331.6, where the run before had lost the mining station by 1089.2,
+  as the program's is lost by 1070 *(confirmed)*.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The
@@ -805,6 +814,16 @@ fields, and there was no saved game of the program's to check one on.
   the player's warships at 1120.6 are the program's at 1078.2 (one
   `fbattle`, two `fcruise1`, two `fdestroy`), with 16 turrets against
   12. The other 18 missions' saves don't change with it *(confirmed)*.
+  With a hunt picking its target by the program's survey
+  ([computer player](computer-player.md)) the saves part from 457.7:
+  the Borg take a mining station and `fyard2` by 479.5, where the
+  program's take the yard by 805, and leave `fresear2` and a
+  freighter, which the program keeps too. At 1120.6 the player has the
+  program's warships, its three freighters and 14 turrets against 12
+  *(confirmed)*. In the 20 missions' reruns with it the saves change
+  only in these three, Unholy Alliances (above) and, for a few saves,
+  Dark Omens (two of the captured ships lasting longer, 1020 to 1050
+  seconds) and Assimilation (256 to 969) *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
