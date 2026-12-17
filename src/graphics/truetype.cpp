@@ -13,6 +13,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 namespace reluva::ttf {
 
@@ -55,6 +58,7 @@ Font::~Font() = default;
 Error Font::load(std::vector<uint8_t> data) {
     _data.clear();
     _glyphs.clear();
+    _inkExtents.clear();
     _info = std::make_unique<Info>();
     const int offset = stbtt_GetFontOffsetForIndex(data.data(), 0);
     if (data.size() < 12 || offset < 0 || !stbtt_InitFont(&_info->font, data.data(), offset)) {
@@ -65,10 +69,232 @@ Error Font::load(std::vector<uint8_t> data) {
     // stbtt keeps a pointer to the data: point it at our copy.
     stbtt_InitFont(&_info->font, _data.data(), offset);
     stbtt_GetFontVMetrics(&_info->font, &_ascent, &_descent, &_lineGap);
+    readWindowsMetrics();
     _hinter = std::make_unique<Hinter>();
     if (!_hinter->load(_data) || !_hinter->hasPrograms())
         _hinter.reset();
     return Error::success();
+}
+
+void Font::readWindowsMetrics() {
+    uint8_t *d = _data.data(); // stb_truetype's lookup takes it so
+    const auto font = uint32_t(_info->font.fontstart);
+    const size_t size = _data.size();
+    auto u16 = [&](size_t at) { return at + 2 <= size ? uint32_t(d[at] << 8 | d[at + 1]) : 0u; };
+    auto s16 = [&](size_t at) { return int(int16_t(u16(at))); };
+    _family.clear();
+    _vdmx.clear();
+    if (const uint32_t head = stbtt__find_table(d, font, "head"))
+        _unitsPerEm = std::max(1u, u16(head + 18));
+    if (const uint32_t hhea = stbtt__find_table(d, font, "hhea"))
+        _maxAdvance = int(u16(hhea + 10));
+    _winAscent = _ascent;
+    _winDescent = -_descent;
+    if (const uint32_t os2 = stbtt__find_table(d, font, "OS/2"); os2 && os2 + 78 <= size) {
+        _averageWidth = s16(os2 + 2);
+        _weightClass = int(u16(os2 + 4));
+        _winAscent = int(u16(os2 + 74));
+        _winDescent = int(u16(os2 + 76));
+    }
+    // The family: Windows' record (platform 3) in US English, else any.
+    if (const uint32_t name = stbtt__find_table(d, font, "name")) {
+        const uint32_t count = u16(name + 2);
+        const uint32_t strings = name + u16(name + 4);
+        int best = -1;
+        for (uint32_t i = 0; i < count; ++i) {
+            const size_t r = name + 6 + 12 * size_t(i);
+            if (u16(r) != 3 || u16(r + 6) != 1)
+                continue;
+            const int rank = u16(r + 4) == 0x409 ? 2 : 1;
+            if (rank <= best)
+                continue;
+            const size_t at = strings + u16(r + 10);
+            const size_t length = u16(r + 8);
+            if (at + length > size)
+                continue;
+            std::string family;
+            for (size_t k = 0; k + 1 < length; k += 2) {
+                const uint32_t ch = u16(at + k);
+                family += ch < 0x80 ? char(ch) : '?';
+            }
+            _family = std::move(family);
+            best = rank;
+        }
+    }
+    // VDMX: its group for a 1:1 screen, or the default one (0:0:0), the
+    // first that matches.
+    if (const uint32_t vdmx = stbtt__find_table(d, font, "VDMX")) {
+        const uint32_t ratios = u16(vdmx + 4);
+        for (uint32_t i = 0; i < ratios; ++i) {
+            const size_t r = vdmx + 6 + 4 * size_t(i);
+            if (r + 4 > size)
+                break;
+            const uint8_t x = d[r + 1];
+            const uint8_t y0 = d[r + 2];
+            const uint8_t y1 = d[r + 3];
+            if (!(x == 0 && y0 == 0 && y1 == 0) && !(x == 1 && y0 <= 1 && y1 >= 1))
+                continue;
+            const size_t group = vdmx + u16(vdmx + 6 + 4 * size_t(ratios) + 2 * size_t(i));
+            const uint32_t records = u16(group);
+            for (uint32_t k = 0; k < records && group + 4 + 6 * size_t(k) + 6 <= size; ++k) {
+                const size_t e = group + 4 + 6 * size_t(k);
+                _vdmx[int(u16(e))] = {s16(e + 2), s16(e + 4)};
+            }
+            break;
+        }
+    }
+}
+
+Font::CellMetrics Font::cellMetrics(int height) {
+    CellMetrics m;
+    if (!_info)
+        return m;
+    // An em's ascent and descent. Without VDMX, measuring the glyphs gives
+    // the recordings' sizes for Arial's stand-in where its Windows metrics
+    // scaled give an em a pixel larger; and on Hatten.ttf they give VDMX's
+    // own figures.
+    auto extent = [this](int ppem) {
+        if (auto it = _vdmx.find(ppem); it != _vdmx.end())
+            return std::pair<int, int>{it->second.first, -it->second.second};
+        return inkExtent(ppem);
+    };
+    if (height < 0) {
+        m.ppem = -height;
+    } else {
+        const int wanted = std::max(1, height);
+        m.ppem = 1;
+        for (int ppem = 2; ppem <= wanted * 2; ++ppem) {
+            const auto [a, d] = extent(ppem);
+            if (a + d > wanted)
+                break;
+            m.ppem = ppem;
+        }
+    }
+    std::tie(m.ascent, m.descent) = extent(m.ppem);
+    const auto scaled = [&](int units) { return int((int64_t(units) * m.ppem + _unitsPerEm / 2) / _unitsPerEm); };
+    // The line gap beyond what the Windows cell holds already of it.
+    const int hheaHeight = _ascent - _descent;
+    m.externalLeading = std::max(0, scaled(_lineGap - ((_winAscent + _winDescent) - hheaHeight)));
+    m.averageWidth = scaled(_averageWidth);
+    m.maxWidth = scaled(_maxAdvance);
+    return m;
+}
+
+float Font::emPixels(int ppem) const {
+    return float(ppem) * float(_ascent - _descent) / float(_unitsPerEm);
+}
+
+void Font::setSmoothing(bool on) {
+    if (on != _smooth)
+        _glyphs.clear();
+    _smooth = on;
+}
+
+int Font::advance(uint32_t codepoint, float pixels) {
+    return int(std::lround(glyph(codepoint, pixels).advance));
+}
+
+void Font::fillCentres(const void *vertices, int count, float s, Glyph &g) {
+    // The contours flattened into lines, in pixels with y down.
+    struct Line {
+        float x0;
+        float y0;
+        float x1;
+        float y1;
+    };
+    std::vector<Line> lines;
+    const auto *v = static_cast<const stbtt_vertex *>(vertices);
+    float px = 0;
+    float py = 0;
+    for (int i = 0; i < count; ++i) {
+        const float x = float(v[i].x) * s;
+        const float y = -float(v[i].y) * s;
+        if (v[i].type == STBTT_vline) {
+            lines.push_back({px, py, x, y});
+        } else if (v[i].type == STBTT_vcurve) {
+            const float cx = float(v[i].cx) * s;
+            const float cy = -float(v[i].cy) * s;
+            constexpr int kSteps = 16;
+            float lx = px;
+            float ly = py;
+            for (int k = 1; k <= kSteps; ++k) {
+                const float t = float(k) / kSteps;
+                const float u = 1 - t;
+                const float nx = u * u * px + 2 * u * t * cx + t * t * x;
+                const float ny = u * u * py + 2 * u * t * cy + t * t * y;
+                lines.push_back({lx, ly, nx, ny});
+                lx = nx;
+                ly = ny;
+            }
+        }
+        px = x;
+        py = y;
+    }
+    g.coverage.assign(size_t(g.width) * size_t(g.height), 0);
+    auto at = [&g](int column, int row) -> uint8_t & {
+        return g.coverage[size_t(row) * size_t(g.width) + size_t(column)];
+    };
+    // Along each row (or column) of pixel centres, where the outline is
+    // inside: from each crossing to the next, a nonzero winding apart.
+    std::vector<std::pair<float, int>> crossings;
+    auto spans = [&](bool rows, int line, auto &&span) {
+        const float c = rows ? float(g.yoff + line) + 0.5f : float(g.xoff + line) + 0.5f;
+        crossings.clear();
+        for (const Line &l : lines) {
+            const float a0 = rows ? l.y0 : l.x0;
+            const float a1 = rows ? l.y1 : l.x1;
+            const float b0 = rows ? l.x0 : l.y0;
+            const float b1 = rows ? l.x1 : l.y1;
+            if ((a0 <= c && c < a1) || (a1 <= c && c < a0))
+                crossings.emplace_back(b0 + (c - a0) * (b1 - b0) / (a1 - a0), a0 < a1 ? 1 : -1);
+        }
+        std::sort(crossings.begin(), crossings.end());
+        int winding = 0;
+        for (size_t k = 0; k + 1 < crossings.size(); ++k) {
+            winding += crossings[k].second;
+            if (winding)
+                span(crossings[k].first, crossings[k + 1].first);
+        }
+    };
+    for (int r = 0; r < g.height; ++r) {
+        spans(true, r, [&](float from, float to) {
+            const int first = std::max(0, int(std::ceil(from - 0.5f)) - g.xoff);
+            const int last = std::min(g.width, int(std::ceil(to - 0.5f)) - g.xoff);
+            for (int c = first; c < last; ++c)
+                at(c, r) = 255;
+        });
+    }
+    // Dropout control, the TrueType spec's rule 3: a span with no pixel's
+    // centre in it, where neither pixel beside it is set, sets the one
+    // nearer its middle; so thin stems and the ends of strokes, such as
+    // '$''s above and below its 'S', aren't lost.
+    for (const bool rows : {true, false}) {
+        const int lineCount = rows ? g.height : g.width;
+        const int across = rows ? g.width : g.height;
+        const int offset = rows ? g.xoff : g.yoff;
+        for (int line = 0; line < lineCount; ++line) {
+            spans(rows, line, [&](float from, float to) {
+                const int before = int(std::floor(from - 0.5f)) - offset; // the centre before `from`
+                if (int(std::ceil(from - 0.5f)) < int(std::ceil(to - 0.5f)))
+                    return; // a centre is inside
+                auto pixel = [&](int i) -> uint8_t * {
+                    if (i < 0 || i >= across)
+                        return nullptr;
+                    return rows ? &at(i, line) : &at(line, i);
+                };
+                uint8_t *left = pixel(before);
+                uint8_t *right = pixel(before + 1);
+                if ((left && *left) || (right && *right))
+                    return;
+                const float middle = (from + to) / 2 - float(offset);
+                uint8_t *nearer = middle - float(before) - 0.5f < 0.5f ? left : right;
+                if (!nearer)
+                    nearer = left ? left : right;
+                if (nearer)
+                    *nearer = 255;
+            });
+        }
+    }
 }
 
 float Font::scale(float pixels) const {
@@ -96,10 +322,15 @@ const Font::Glyph &Font::glyph(uint32_t cp, float pixels) {
     if (it != _glyphs.end())
         return it->second;
     Glyph &g = _glyphs[key];
+    render(cp, pixels, g);
+    return g;
+}
+
+void Font::render(uint32_t cp, float pixels, Glyph &g) {
     if (!_info)
-        return g;
+        return;
     if (_hinter && hintedGlyph(cp, pixels, g))
-        return g;
+        return;
     const float s = scale(pixels);
     int advance = 0;
     int bearing = 0;
@@ -114,13 +345,42 @@ const Font::Glyph &Font::glyph(uint32_t cp, float pixels) {
     g.height = std::max(0, y1 - y0);
     g.xoff = x0;
     g.yoff = y0;
-    if (g.width && g.height) {
+    if (g.width && g.height && !_smooth) {
+        stbtt_vertex *shape = nullptr;
+        const int n = stbtt_GetCodepointShape(&_info->font, int(cp), &shape);
+        fillCentres(shape, n, s, g);
+        stbtt_FreeShape(&_info->font, shape);
+    } else if (g.width && g.height) {
         g.coverage.resize(size_t(g.width) * size_t(g.height));
         stbtt_MakeCodepointBitmap(&_info->font, g.coverage.data(), g.width, g.height, g.width, s, s, int(cp));
         for (uint8_t &c : g.coverage)
             c = smoothed(c);
     }
-    return g;
+}
+
+std::pair<int, int> Font::inkExtent(int ppem) {
+    if (auto it = _inkExtents.find(ppem); it != _inkExtents.end())
+        return it->second;
+    const bool smooth = _smooth;
+    _smooth = false;
+    const float pixels = emPixels(ppem);
+    int above = 0;
+    int below = 0;
+    for (uint32_t cp = 0x20; cp <= 0xff; ++cp) {
+        if (cp == 0x7f)
+            cp = 0xa0;
+        Glyph g;
+        render(cp, pixels, g);
+        for (int y = 0; y < g.height; ++y) {
+            const auto row = g.coverage.begin() + ptrdiff_t(y) * g.width;
+            if (std::any_of(row, row + g.width, [](uint8_t c) { return c != 0; })) {
+                above = std::max(above, -(g.yoff + y));
+                below = std::max(below, g.yoff + y + 1);
+            }
+        }
+    }
+    _smooth = smooth;
+    return _inkExtents[ppem] = {above, below};
 }
 
 bool Font::hintedGlyph(uint32_t cp, float pixels, Glyph &g) {
@@ -209,7 +469,9 @@ bool Font::hintedGlyph(uint32_t cp, float pixels, Glyph &g) {
     g.height = std::max(0, y1 - y0);
     g.xoff = x0;
     g.yoff = y0;
-    if (g.width && g.height) {
+    if (g.width && g.height && !_smooth) {
+        fillCentres(v.data(), int(v.size()), 1.0f / 64, g);
+    } else if (g.width && g.height) {
         g.coverage.assign(size_t(g.width) * size_t(g.height), 0);
         stbtt__bitmap bitmap{g.width, g.height, g.width, g.coverage.data()};
         stbtt_Rasterize(&bitmap, 0.35f, v.data(), int(v.size()), 1.0f / 64, 1.0f / 64, 0, 0, x0, y0, 1, nullptr);

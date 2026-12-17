@@ -3,8 +3,8 @@
 ## What it is
 
 The games' own `.ttf` files (And Then There Were None's `innswfte.ttf`,
-`rulyrrg_.ttf`, `arial.ttf` and `arialn.ttf`; Orient Express's) as Windows
-draws them. A TrueType font carries programs as well as outlines: a font
+`rulyrrg_.ttf`, `arial.ttf` and `arialn.ttf`; Orient Express's; Streets
+of SimCity's `Hatten.ttf`) as Windows draws them. A TrueType font carries programs as well as outlines: a font
 program (`fpgm`) that defines functions, a control value program (`prep`)
 run at each size, and each glyph's own instructions. Windows runs them to
 fit the outline to the pixel grid before it fills it ("hinting"), so a
@@ -51,6 +51,37 @@ sizes, are single-precision `+ - * /`, square roots and floors, which
 IEEE 754 fixes to the bit (fused multiply-adds are off,
 `CMakeLists.txt`).
 
+### For Windows' GDI
+
+A Windows program's text through GDI (`CreateFontA`, `DrawTextA`) is
+drawn by the same font as Windows' GDI draws it on a screen of 256
+colours ([x86/windows.md](x86/windows.md#what-reluva-supports)):
+
+- **Black and white** (`setSmoothing(false)`): a pixel is set where its
+  centre is inside the outline, by the nonzero winding rule, the curves
+  flattened into 16 lines each. Then **dropout control**, the
+  specification's rule 3: along each row and each column of pixels'
+  centres, a stretch inside the outline that holds no centre, with
+  neither pixel beside it set, sets the one nearer its middle; so a
+  stem or a stroke's end thinner than a pixel isn't lost (Liberation
+  Sans' `$` at 13 and 14 pixels loses its stroke above and below the
+  `S` without it). The font's own dropout settings (SCANCTRL,
+  SCANTYPE) aren't asked: it's on at every size, stubs included.
+- **The size** (`cellMetrics`): a negative height is the em's; a
+  positive one a cell's, the largest em whose cell is no taller. The
+  cell is the font's VDMX record for the size (its group for a 1:1
+  screen, or the default), as the specification says VDMX supersedes
+  the Windows ascent and descent *(published)*. Without VDMX it is
+  what VDMX would hold: how far above and below the baseline the
+  glyphs of Latin-1 (U+0020 to U+007E, U+00A0 to U+00FF) reach, hinted
+  in black and white *(inferred)*: below.
+- **The metrics** `GetTextMetricsA` gives: the cell's ascent and
+  descent; internal leading, the cell less the em; external leading,
+  `hhea`'s line gap less what the Windows ascent and descent hold of it
+  beyond `hhea`'s; the average and widest advances, OS/2's and
+  `hhea`'s, scaled. The family is the `name` table's (ID 1, Windows'
+  record, US English first); bold is OS/2's weight class of 600 or more.
+
 ## Sources and checks
 
 - **Against FreeType**, as a black box: a program using the system's
@@ -78,17 +109,39 @@ IEEE 754 fixes to the bit (fused multiply-adds are off,
   powers from 1/1.8 to 1/3.0 (1/2.0 to 1/2.4 all within 0.1 of it). Drawn
   black and white instead (no smoothing) it was 9.3. The dialogue's lines
   (Arial Narrow) against gameplay footage: the same widths, to a pixel.
+- **The sizes for GDI,** against Streets of SimCity's recordings and
+  its font: measured as above, Hatten.ttf's glyphs give its own VDMX
+  table's top and bottom at every size from 8 to 36 pixels to the em
+  but one (12, its bottom a pixel lower). Liberation Sans measured so
+  gives Arial the sizes the recordings show: of 14, 16 and 18 (bold),
+  11, 13 and 15 pixels to the em, by the capitals' heights and the
+  lines' widths; Arial's Windows ascent and descent scaled give 12, 14
+  and 16 ([Streets' text](../engines/sparkal/games/streets/systems/playing.md#the-games-text)).
+  How Windows sizes a font without VDMX isn't published; this rule is
+  inferred from the two.
 - **The unit tests** (`common.unit.truetype`) build a font of their own:
   a stem rounded to the grid by MDAP and MIRP and the rest moved with it by
   IUP, control values changed by the control value program through a
   function, IF and ELSE on the size, and LOOPCALL; a DELTAP at one size;
   and a point shifted along a vector set to (3, 4), its 2.14 values.
+  Then a font of boxes (`tests/support/truetype_writer.h`), with a
+  character map, Windows' metrics and name: its cell measured from its
+  tallest glyph where the Windows metrics would say otherwise, and from
+  VDMX where it has one; its family and bold; whole-pixel advances; a
+  stem drawn in black and white, its pixels those whose centres are in
+  it; and a bar thinner than a pixel kept by dropout control.
 
 - **Confidence:** published (the specification) for the instructions,
   confirmed against FreeType's interpreter and the original's screen;
-  the smoothing's 1/2.2 seen, not traced.
+  the smoothing's 1/2.2 seen, not traced; GDI's sizes without VDMX
+  inferred.
 
 ## Used by
 
 - **`awe`**: both games' text: the dialogue, the interface, the menus
   ([../engines/awe/games/attwn/systems/interface.md](../engines/awe/games/attwn/systems/interface.md)).
+- **The x86 emulator's GDI** (`src/emulation/x86/win32_gdi.cpp`), where an
+  engine turns it on: **`sparkal`**, Streets of SimCity's menus and garage
+  ([../engines/sparkal/games/streets/systems/playing.md](../engines/sparkal/games/streets/systems/playing.md#the-games-text)).
+  The computer's own font files for a face a program names are found by
+  `graphics/system_fonts.cpp`, which `awe` uses too.

@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reluva::ttf {
@@ -38,6 +39,38 @@ public:
     Error load(std::vector<uint8_t> data);
     /** Whether a font was loaded. */
     bool loaded() const { return !_data.empty(); }
+    /** Its family's name, as Windows lists it ('name' table, ID 1); empty if it has none. */
+    const std::string &family() const { return _family; }
+    /** Whether it's a bold face (OS/2's weight class 600 or more). */
+    bool bold() const { return _weightClass >= 600; }
+
+    /** The font as Windows' GDI makes it for a height, in pixels (see cellMetrics()). */
+    struct CellMetrics {
+        int ppem = 0;    // pixels to the em
+        int ascent = 0;  // from the cell's top to the baseline
+        int descent = 0; // from the baseline to the cell's bottom
+        int externalLeading = 0;
+        int averageWidth = 0; // OS/2's average advance, scaled
+        int maxWidth = 0;     // the widest advance, scaled
+    };
+    /**
+     * The size GDI gives a font of `height`, as CreateFont takes it: when
+     * negative, an em of -height pixels; when positive, the largest em
+     * whose cell is no taller. The cell is the VDMX table's extent for the
+     * size, or where the font has none, how far its Latin-1 glyphs reach
+     * hinted in black and white, which is what VDMX records.
+     */
+    CellMetrics cellMetrics(int height);
+    /** The size, as draw() and width() take it, of an em of `ppem` pixels. */
+    float emPixels(int ppem) const;
+    /**
+     * Smoothed text (the default), or black and white: a pixel set where
+     * its centre is inside the outline, as Windows draws text on a
+     * 256-colour screen.
+     */
+    void setSmoothing(bool on);
+    /** How far a character moves the pen, rounded to whole pixels as GDI keeps it. */
+    int advance(uint32_t codepoint, float pixels);
 
     /** From one line to the next, the font's line gap included: whole pixels, rounded up. */
     int lineHeight(float pixels) const;
@@ -78,9 +111,17 @@ private:
         std::vector<uint8_t> coverage;
     };
     const Glyph &glyph(uint32_t codepoint, float pixels);
+    void render(uint32_t codepoint, float pixels, Glyph &out);
+    // How far above and below the baseline the Latin-1 glyphs reach at an
+    // em of `ppem` pixels, in black and white.
+    std::pair<int, int> inkExtent(int ppem);
     // The glyph hinted, if the hinter can: false to draw it as scaled.
     bool hintedGlyph(uint32_t codepoint, float pixels, Glyph &out);
     float scale(float pixels) const;
+    // In black and white: the outline (stb_truetype's vertices, scaled by
+    // `s` to pixels, y up) set where pixels' centres are inside it.
+    static void fillCentres(const void *vertices, int count, float s, Glyph &g);
+    void readWindowsMetrics();
 
     std::vector<uint8_t> _data;
     struct Info;
@@ -89,6 +130,18 @@ private:
     int _ascent = 0;
     int _descent = 0;
     int _lineGap = 0;
+    bool _smooth = true;
+    std::string _family;
+    int _unitsPerEm = 2048;
+    int _weightClass = 400;
+    int _winAscent = 0;
+    int _winDescent = 0;
+    int _averageWidth = 0;
+    int _maxAdvance = 0;
+    // VDMX's records for a 1:1 screen: by pixels to the em, the extent's
+    // top and bottom (y up).
+    std::map<int, std::pair<int, int>> _vdmx;
+    std::map<int, std::pair<int, int>> _inkExtents;    // inkExtent()'s, by pixels to the em
     std::map<std::pair<uint32_t, int>, Glyph> _glyphs; // (code point, size in 1/16 pixel)
 };
 

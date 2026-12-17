@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The TrueType hinting interpreter (graphics/truetype_hinting.h), on a font
-// made here: at 1024 units to the em and 16 pixels to the em a font unit is
-// a 64th of a pixel, the interpreter's own unit, so what's expected can be
+// The TrueType hinting interpreter (graphics/truetype_hinting.h), and the
+// sizes and black-and-white glyphs of graphics/truetype.h, on fonts made
+// here: at 1024 units to the em and 16 pixels to the em a font unit is a
+// 64th of a pixel, the interpreter's own unit, so what's expected can be
 // read straight off the outline.
 //
 //   reluva-tests common.unit.truetype
 
+#include "graphics/truetype.h"
 #include "graphics/truetype_hinting.h"
 #include "tests/support/test.h"
+#include "tests/support/truetype_writer.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -206,9 +209,75 @@ void testHinting() {
     CHECK(!none.load(std::vector<uint8_t>(64, 0)));
 }
 
+// 'I' a stem 2 pixels wide and 10 high at 16 pixels to the em; 'A' from 4
+// pixels below the baseline to 14 above, the tallest; '-' a bar too thin
+// to hold a row of pixels' centres.
+test::FontSpec cellFont() {
+    test::FontSpec spec;
+    spec.family = "Cells";
+    spec.glyphs = {{'I', {test::fontBox(128, 0, 256, 640)}, 384},
+                   {'A', {test::fontBox(64, -256, 320, 896)}, 448},
+                   {'-', {test::fontBox(64, 517, 448, 540)}, 512},
+                   {' ', {}, 256}};
+    return spec;
+}
+
+void testCellMetrics() {
+    ttf::Font font;
+    CHECK(!font.load(test::makeTrueTypeFont(cellFont())));
+    CHECK(font.family() == "Cells" && !font.bold());
+    // With no VDMX, the cell is how far the glyphs reach: 'A''s 14 and 4
+    // at 16 pixels to the em, where the Windows metrics scaled say 13 and 3.
+    ttf::Font::CellMetrics m = font.cellMetrics(-16);
+    CHECK(m.ppem == 16 && m.ascent == 14 && m.descent == 4 && m.externalLeading == 0);
+    CHECK(font.cellMetrics(18).ppem == 16 && font.cellMetrics(19).ppem == 17);
+    // Widths are whole pixels.
+    const float pixels = font.emPixels(16);
+    CHECK(font.advance('I', pixels) == 6 && font.advance('A', pixels) == 7 && font.width("I A", pixels) == 17);
+
+    // VDMX's records instead, where the font has them.
+    test::FontSpec withVdmx = cellFont();
+    for (int ppem = 10; ppem <= 20; ++ppem)
+        withVdmx.vdmx.push_back({ppem, ppem, -(ppem / 4)});
+    withVdmx.weight = 700;
+    ttf::Font vdmx;
+    CHECK(!vdmx.load(test::makeTrueTypeFont(withVdmx)) && vdmx.bold());
+    m = vdmx.cellMetrics(-16);
+    CHECK(m.ascent == 16 && m.descent == 4);
+    CHECK(vdmx.cellMetrics(20).ppem == 16 && vdmx.cellMetrics(21).ppem == 17);
+}
+
+void testBlackAndWhite() {
+    ttf::Font font;
+    CHECK(!font.load(test::makeTrueTypeFont(cellFont())));
+    font.setSmoothing(false);
+    const float pixels = font.emPixels(16);
+    // Drawn with the top of its line at 0, its baseline the font's ascent down.
+    Surface surface;
+    surface.create(16, 20, PixelFormat::kRGBA32);
+    font.draw(surface, 0, 0, "I", pixels, Color{255, 255, 255});
+    auto value = [&](int x, int y) { return surface.row(y)[x * 4]; };
+    auto set = [&](int x, int y) { return value(x, y) != 0; };
+    const int baseline = font.ascent(pixels);
+    // The stem's pixels are those whose centres are inside it, all at full
+    // strength.
+    CHECK(set(2, baseline - 1) && set(3, baseline - 10) && !set(4, baseline - 1) && !set(1, baseline - 1));
+    CHECK(!set(2, baseline - 11) && !set(2, baseline) && value(2, baseline - 1) == 255);
+    // The bar holds no row of pixels' centres: dropout control keeps one.
+    surface.create(16, 20, PixelFormat::kRGBA32);
+    font.draw(surface, 0, 0, "-", pixels, Color{255, 255, 255});
+    int lit = 0;
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 16; ++x)
+            lit += set(x, y);
+    CHECK(lit == 6 && set(1, baseline - 9) && set(6, baseline - 9));
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.truetype",
-                                        {
-                                            {"hinting", [](const std::filesystem::path &) { testHinting(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.truetype", {
+                                       {"hinting", [](const std::filesystem::path &) { testHinting(); }},
+                                       {"cell metrics", [](const std::filesystem::path &) { testCellMetrics(); }},
+                                       {"black and white", [](const std::filesystem::path &) { testBlackAndWhite(); }},
+                                   });

@@ -12,6 +12,7 @@ add_library(reluva_graphics STATIC
     gpu_compute.cpp
     help_viewer.cpp
     palette.cpp
+    system_fonts.cpp
     truetype.cpp
     truetype_hinting.cpp
     glide/antialias.cpp
