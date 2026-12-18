@@ -64,14 +64,16 @@ Each phase ends with something that runs, is tested and is committed.
    downed with the air rockets; the fourth, "Be Mine", its destroyer
    and radar station destroyed; the fifth, "No Time to Spare", out
    through its exit in time; the sixth, "Dive, Dive, Dive", its oil
-   rig torpedoed from a chain of submarines. Still to do: the rest of the missions
+   rig torpedoed from a chain of submarines; the seventh, "Flying Buzz
+   Saw", its gate towers destroyed and
+   three carriers sunk. Still to do: the rest of the missions
    ([systems/running.md](systems/running.md#how-far-it-gets)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
    the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md)).
 9. **The game-files test** and a playthrough checklist in
    [TESTING.md](TESTING.md) (started, December 2026): the release, the
    archives, the menus in both renderers, a game won against the
-   computer, one in Hotseat, and Arcade's first six missions to their
+   computer, one in Hotseat, and Arcade's first seven missions to their
    ends, each run repeating to the frame. Still to do: steps for what's added
    later (the other missions, network play).
 

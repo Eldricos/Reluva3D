@@ -62,6 +62,17 @@ None yet.
   and what happened near them; the fires as the mission file's
   "floaty napalm", by their life and spread. The code that runs each
   kind would settle them.
+- Arcade's seventh mission
+  ([running.md](systems/running.md#arcades-seventh-mission)): where a
+  gate tower must lie for shells to hit it, from which positions held
+  cost it health; the enemy sub unharmed by shells while under, by
+  shells falling by it with its health unchanged; the sub's loss
+  counted as a ship's and its kind-10 power-up as invincibility, by the
+  count under the score and the health unchanged under fire; the
+  invincibility crate's 310 frames as 100 at 10 a second; the basin's
+  crates shown by the exit gate's script, by the ship taking one once the
+  carriers had sunk. The code that moves a shell, runs the sub and the
+  power-ups, and reads `SHOWGRP` would settle them.
 - Arcade's sixth mission
   ([running.md](systems/running.md#arcades-sixth-mission)): the bar
   under the health as the sub's air and +0x1cc as its value, by its

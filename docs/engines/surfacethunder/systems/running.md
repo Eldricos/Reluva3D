@@ -642,6 +642,81 @@ guns as a submarine. What follows was seen in those runs
 - The game-files test's `arcade6` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's seventh mission
+
+"Flying Buzz Saw" (`msn06-00`, objective "Eliminate the 3 enemy
+carriers guarding the exit.", no hint) was played to its exit on the
+run command, from the main menu with the save the sixth left. What
+follows was seen in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+The places are (x, z).
+
+- The ship (`Battleship0`, the table's second object) starts at
+  (-71.6, -114.7), at the south-west. Ports are at (-86, -110),
+  (-42, -54), (2, -10), (54, -62) and (2, 70).
+- A chain of gates stands between it and the carriers, each opened by
+  what lies behind the one before: the gate at (50, -46)
+  (`RPopengate5LR`) by five rafts delivered; the one at (70, 34) by the
+  enemy dock at (74, 18) (object 95, 20000 health) sinking; the one at
+  (54, 30) by the oil rig at (79.79, 46.62) (object 7, 50000); the one
+  at (34, 54) by the prison at (-23.07, -22.27) (object 2, 16000); and
+  the one at (-54, 22) (`RPOpenGate300`) by group 300, the two
+  `GateTower`s (second table, 116 and 117, at (-60.83, 27.32) and
+  (-47.62, 27.32), 35000 each, radius 1.1). That gate's trigger box at
+  (-55.92, 12.33) shuts it behind the ship and shows groups 177, 109
+  and 113. The exit's gate (object 69, at (-94, -14),
+  `RPShowGrp194PU`) waits on group 199, the three carriers (objects
+  141 to 143, `Carrier2`, 32000 each, radius 6.27); its open flag
+  (0x8000000) was set as the last sank. The whirlpool (object 72) is at
+  (-105, -13.88).
+- The towers stand on the cliffs either side of a narrow inlet. Shells
+  hit one only when it lay 7.2 to 7.6 off the ship's side and 1.5 to 3
+  ahead of its middle *(inferred)*: in the inlet's middle, 6.6 from
+  each, the broadsides fell past them, and with a tower abeam or behind
+  they missed. Held there, a tower lost 110 to 190 health a frame. The
+  western was fought from the north, the ship going west along z 34.5;
+  the eastern from the inlet, the ship heading south at x -55.2 and
+  stopped at z 29.6 by 500 ahead and now and then 1500 astern.
+- An enemy sub there (`Submarine2`, object 119, 2500 health) closes to
+  about 5 and torpedoes the ship, 7500 to 8000 a hit; shells landing by
+  it did it no harm while it was under *(inferred)*. The ship's own sub,
+  called with E from the sub-call crate at (4.5, -1.92), torpedoed it,
+  and the two sank each other. The loss of the sub counted as a ship
+  lost; the battleship came back where it had been, at 30000 health,
+  with a power-up of kind 10 (power 100) in the slots, and took no harm
+  for about 310 frames. Depth charges from the crate at (-44, 54.5)
+  (kind 2, 20 rounds, used with E) were spent without reaching it.
+- The `CrateInvincible` at (-77.4, 47.8) acted at once: taken, it put
+  a power-up of kind 10 with 100 in the slots, the ship's health
+  stayed put under fire, and the slot emptied about 310 frames on, as
+  `InvinciblePower = 100` used at 10 a second *(inferred)*.
+- Carriers 141 and 142 go round the same triangle, (-59.5, 1) to
+  (-79.5, -11.5) to (-71, 7.5), about 800 frames a lap and 120 apart;
+  143 round a narrow loop at x -88 to -79, z 1.5 to 22.5, about 650.
+  Held about 4 off their first side, at (-59.8, -7.3), the ship sank
+  each of 141 and 142 as it passed, 142 from 32000 in 90 frames; 143
+  fell to two passes beside it, about 4.5 east of it, as it went north.
+- Bombers, biplanes, attack planes and zeppelins fill the carriers'
+  basin. The ship there lost about 70 health a frame held still, and a
+  few a frame under way. Its health crates (`CrateHealth`,
+  `CrateXtraLife`, four `CrateHalfHealth`) were hidden (flag 2) while
+  the carriers sailed; once they had sunk, the ship took one on its way
+  out, to 40000.
+- Health crates took the ship to 40000 earlier too, at about frames
+  5890 and 8150. Fires burn 28 health a frame; on the route played,
+  flame turrets at (48.6, 76.2) and (59, 72.5), along the passage the
+  land forces round the north, set the ship alight.
+- The ships left are shown under the score, 3 at the start, one less
+  for each lost: on the route played, at about frame 9890 by (-20, 60),
+  the sub at 10880, and at 12380 in the basin. With none left, the next
+  loss ends the mission, "FAILED MISSION", "Try Mission Again?".
+- On the route played the towers fell by frame 11900 and the carriers
+  by 14340, and the ship went through the exit into the whirlpool by
+  14770. The results: "SUCCESSFUL MISSION", time 7:46, ships 14, air
+  units 9, turrets 2, structures 6, life rafts "16 out of 41"; the
+  score was 176500.
+- The game-files test's `arcade7` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -762,10 +837,8 @@ sound hasn't been listened to.
 - Why the third mission's results count six air units for three
   zeppelins downed: each zeppelin counted twice, or something else
   shot down with them, such as their bombs.
-- Whether the fourth mission's `CrateInvincible` makes the ship
-  invincible at once or is kept as a power-up for E (`ShipData.ini`
-  gives it `InvinciblePower` and `InvincibleUseRate`, as for one kept);
-  and what the results' eight ships are.
+- Whether the fourth mission's `CrateInvincible`, too, acts at once,
+  as the seventh's did; and what the results' eight ships are.
 - Why the game, with the steering held after the whirlpool takes the
   ship, slows to about a frame a minute rather than waiting as after
   the first three: nearly every call it makes then is the C library's
@@ -778,3 +851,8 @@ sound hasn't been listened to.
   (`SubAirResupplyRate = 4`), on a key other than Page Up; why the
   battleship took no crate while it held one; and whether the sub, met
   by its mines, sets them off.
+- Why the seventh mission's shells hit a gate tower only with it a
+  little ahead of the ship's middle: where the guns sit, or the
+  shells' flight; whether an enemy sub under water can be hit by
+  anything but torpedoes and depth charges; and why the ship held still
+  in the carriers' basin is hit so much more than under way.
