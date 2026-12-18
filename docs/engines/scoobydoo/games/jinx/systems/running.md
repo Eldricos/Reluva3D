@@ -335,7 +335,8 @@ in the code yet.
     The Scooby Snacks count shows on a sign on the left, and it went
     up by one in a run. The jar with a "?" at the top right left the
     game, back to the market. Left alone for a minute, the game was
-    still going; how it ends hasn't been seen.
+    still going; it lasts longer than that
+    ([the fruit stall's game](#the-fruit-stalls-game)).
 - **Main Menu** in the toolbar brings a scroll with *New Mystery* and
   *Sound*, and jars for Quit and Play. Quit there brings the *Quit?*
   screen.
@@ -686,6 +687,46 @@ spent, flag 89 set), on the fixed clock *(confirmed)*:
 So a coin can't be wasted: one pays for every play until all four
 prizes are won ([formats/sav.md](../formats/sav.md#the-prizes)).
 
+### The fruit stall's game
+
+`theFoodFightScene` (place 19) and its code, `SceneFoodFight` and its
+fruit (`FruitPhysicsAnimation`, 0x44b000 to 0x44dc00), were read, and
+the game was played at each level from `StartingScene=SCENE_FOOD_FIGHT`
+with Scooby left standing, a picture a second:
+
+- **What scores:** a fruit caught in the basket. Each 20 ms (field 14,
+  a `PhysicsThread`) the fruit fall, pulled down by field 13 (1000), and
+  one that meets the basket's box (field 15: 5, 10, 60 by 30, from
+  Scooby's point) is caught (0x44d33f). Each catch adds one Scooby
+  Snack, at most 99, shows the count on the sign (`theCounterPictures`,
+  pictures 1166 to 1175), and plays the next of the catch lines, "Well
+  done!", "Groovy!", "Very good!", "Grand!", "Great!" and
+  "Congratulations!", and of the fruit-in-basket sounds (0x44d450)
+  *(from the code)*.
+- **What is lost:** nothing. A fruit missed falls and is gone; the
+  scene's code sets the Snacks nowhere else, and no line or sound is
+  played for a miss *(from the code)*. Shaggy's lines played now and
+  then, "Zoinks!", "Look out!", "Go left!", "Go right!", "Oh no!", are
+  `theRandomSounds`, chosen by time, not by what happens.
+- **Who throws:** the crows that fly over the stall
+  (`birdLeftAnimationInstance` and `birdRightAnimationInstance`,
+  `FFbirds`), one at a time, their flights at least 4, 3 or 2 seconds
+  apart by the level (field 18, 0x44c982, 0x44d3d0) *(from the code)*.
+  At *Spooktacular*, as at *Spooky* and *Spookier*, they flew over from
+  the first seconds and threw fruit over the awning *(confirmed)*.
+- **How it ends:** five crows sit on the tents' ropes at the right
+  (`theTimerBirds`, at 526 to 606 across, about 122 down). A timer,
+  every 10, 7.5 or 5 seconds by the level (field 12, a `TimerThread`),
+  sets the first still sitting flying off and, on its next tick, takes
+  it from the list; with none left, the gang go back to the market,
+  place 21 (field 3) (0x44baec) *(from the code)*: two ticks a crow,
+  about 100, 75 or 50 seconds a game. Measured, the crows left at 25, 45, 65, 85 and
+  105 s of the program's at *Spooky*, 22, 37, 52, 67 and 82 at
+  *Spookier*, and 20, 30, 40, 50 and 60 at *Spooktacular*, and the
+  market followed about 14, 12 and 9 seconds after the last
+  *(confirmed)*. The jar at the top right leaves sooner; each Snack is
+  added as it is caught, so those are kept *(from the code)*.
+
 ### At *Spookier*
 
 A second game, played to the end at the middle level, the same way: the
@@ -790,7 +831,8 @@ marked:
   Leshan Giant Buddha Statue (233), the Pyramid at Meidum (228) and the
   Pyramid of the Sun (217). Solved, it gave the luggage tag.
 - **The fruit stall** has crows on its awning at this level, one of
-  them flying over; what they do wasn't seen. Three runs of the game
+  them flying over: they throw the fruit, as at every level
+  ([the fruit stall's game](#the-fruit-stalls-game)). Three runs of the game
   brought the Snacks from 0 to 11, the first only to 3.
 - **The pyramid's entrance** took four Snacks, given to Shaggy, Scooby,
   Shaggy and Scooby.
@@ -945,11 +987,6 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 
 ## Open questions
 
-- The fruit stall game's rules: what scores, what is lost, and how it
-  ends.
-- Whether the fruit stall's crows at *Spooktacular* do as at
-  *Spookier*, flying over and dropping fruit
-  ([above](#compared-with-a-recording)).
 - What brings Joseph to the souvenir stall, and what the pyramid's torch
   and Helmut wait for.
 - What a few of the save file's flags hold

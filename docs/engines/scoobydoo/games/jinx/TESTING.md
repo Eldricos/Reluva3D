@@ -121,7 +121,9 @@ before the scene is ready does nothing, so give each step room.
     a box at 98 + 61 × its place from 0, 420), and press *Test Data*
     (80,355). Starry gives the patch, and the *Suspects and Clues* board
     shows it; its jar (605,445) goes back to the rear.
-13. The fruit stall, played to its end, raises the Snacks. Then from the
+13. The fruit stall, played to its end, raises the Snacks, one for each
+    fruit caught; it ends once the five crows on the ropes at the right
+    have flown, about 100 s at *Spooky*. Then from the
     camp, the hut (328,175), the pyramid's doorway (520,300) and its
     entrance (210,280): two Snacks given to Shaggy and Scooby let the
     gang in.
