@@ -3114,6 +3114,24 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     24,000 and the near platform with it (Devastating Defeat at 4:17).
     The turned ships don't stop the others and stay hostile (relation 5)
     *(seen, not traced)*. Not won.
+    - The same four orders again, the fleet then left alone: Blade
+      left by 20,800, Broadsword sat at (-556,-248) with its engines
+      gone, War Sword took the southern platform by 21,300, and
+      Ivanov, Sergei and Grochenko the northern one by 21,800
+      *(confirmed)*. The lines fail the mission only when both
+      platforms are down *(seen, not traced)*.
+    - Circling a platform (`-orbit DefSat`) didn't move the ship: a
+      DefSat is smaller than a body, so the helm's orbit isn't used, and
+      the pilot's line named the platform itself as its target
+      *(confirmed)*.
+    - Sent at War Sword first, then the others, the fleet destroyed it
+      by 21,000, but Ivanov and Sergei took the southern platform by
+      22,000, and the three ships were lost by 24,500. The northern
+      platform held until then; Devastating Defeat at 4:29, -75
+      prestige and 25 bonus *(confirmed)*. Sent at Grochenko first, the
+      fleet destroyed him, but both platforms were down by 22,000
+      *(confirmed)*. Ivanov's order given too, at 19,500 (either row),
+      made it no better *(confirmed)*. Not won.
   - **Diplomatic Immunity** (`ISC_6Immunity`): a starbase at
     (-400,300), three ships about it (GCS Final Strike, HMS Juxirr,
     Wolverine), the fleet at (800,-700). Sent to board it alone
