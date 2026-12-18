@@ -2402,7 +2402,7 @@ where it is owned.
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter; in parts below | done |
 | P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter; in parts below | done |
 | P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter; in parts below | done |
-| P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game | to do |
+| P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game; then adapters, in parts below | in progress |
 | P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | to do |
 
 P7.1, the audit, from each engine's `MetaEngine` (which of
@@ -2719,7 +2719,7 @@ profile, and what of it NFS and Elite Force had made their own.
 | Elite Force (single player's DLLs) | its own file system (`SearchSet`); the DLLs alone on the host | the game's own | paks and folders, patches to the DLLs |
 | Jedi Knight, Mysteries of the Sith | drives: C: the install, D: the CD in the drive | C:'s copied to the save folder | none: P7.5 |
 | Ultimate Yahtzee | drives: C: the game, D: the disc, `mapPath` over them | C:'s copied to the save folder | none: P7.8 |
-| LEGO Island, LEGO Alpha Team | a `mapPath` of their own: the install folder's path and the CD's drive are the game folder | the save folder, read back first | none: P7.8 |
+| LEGO Island, LEGO Alpha Team | a `mapPath` of their own: the install folder's path is the game folder, and for LEGO Island the CD's drive too | the save folder, read back first | none: P7.8 |
 
 So the host has what a profile's files need: a drive's layers
 (`Drive::layers`), read over its files as a mod's folders, with the
@@ -3182,6 +3182,74 @@ its CD, never run, so with no `DS9.ini` of a player's):
 - Not done: the game played on with a mod's file changing what is
   shown; `Default.ini`'s line more changes nothing the first screens
   show.
+
+P7.8, the rest, audited as P7.1 audited the others, from each engine's
+code: none gave content support, so none of the features applied.
+
+- **LEGO Island** (`legoisland`) and **LEGO Alpha Team** (`netimmerse`)
+  play their own programs on the x86 host, each through a `mapPath` of
+  its own: the install's Windows path (and for LEGO Island the CD's
+  drive) is the game folder, read after the save folder, which every
+  write goes to. The programs and the DLLs they import are loaded from
+  the game folder directly, not through it. LEGO Island reads its
+  `.si` files, whose objects' data is interleaved by play time
+  ([si.md](../engines/legoisland/formats/si.md)), and `WORLD.WDB`;
+  Alpha Team its eight `.pac` archives, through its own
+  `DDPackedDirFileLib.dll`, which also loads `Bhvr.pac`'s 74 DLLs
+  itself ([pac.md](../engines/netimmerse/games/legoalphateam/formats/pac.md)).
+- **Ultimate Yahtzee** (`yahtzee`) plays its program on the host's
+  drives, C: the game with the save folder for its writes, D: the disc,
+  each given no layers. Its DLLs, its help files and its CD music are
+  read from the folders directly. Its files are loose; `SCRIPTS/*.RWX`
+  are RenderWare's scripts, which its own DLL runs.
+- **Murder on the Orient Express** (`awe`, with And Then There Were
+  None, the engine's other game) is a native port: Reluva is the
+  program, the game's files one archive (a folder, or And Then There
+  Were None's own names over it), its saves and options in the save
+  folder. Its scenes' scripts are the game's data, run by Reluva's
+  interpreter (`game/script.cpp`), so a mod's run as the game's do. The
+  game's DLLs on the host are only the tools'.
+- **Clue** (`clue`) is a native port: its files found by name in the
+  game's folders (`GameData`), the DDRV archives among them read by
+  Reluva, its preferences and saves in the save folder. Its network
+  play is Reluva's own protocol over UDP, each datagram with its
+  version (`game/netplay.cpp`), a mismatch dropped.
+- **Birth of the Federation** and **New Worlds** don't start a game yet,
+  so, as the round says, they aren't audited: Birth of the Federation
+  plays its menus and a new game's setup, which returns to the menu;
+  New Worlds is played only in the viewer, its engine turned off. When
+  Birth of the Federation is, one thing it does now stands against the
+  obligations: it writes the options and setup to the install's
+  `Stbof.ini`, as the game did (`writeStbofIni`), which a profile must
+  keep in its own folder.
+
+| Feature | LEGO Island | LEGO Alpha Team | Ultimate Yahtzee | Orient Express | Clue |
+|---|---|---|---|---|---|
+| Choices, safe mode, packages, provenance, signatures, shared profiles | needs: content support, which these come with | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island |
+| Mods over the game's files | needs: the layers in its `mapPath`, under the save folder, the CD's drive too, and the programs loaded through them | needs: as LEGO Island, with no CD | needs: the layers on C: and D:, and the DLLs, help and CD music read through them | needs: the layers over its archive, as Generations' (P7.6) | needs: the layers in `GameData`'s folders |
+| Rebuilt archives | no: a `.si`'s members are interleaved by time, so a mod gives a whole `.si` | needs, unless the game finds a loose file before a member, which isn't known: the game's own DLL reads the `.pac`s, as NFS's programs read their `.viv`s | no: its files are loose | no: its files are loose | no: Reluva reads the archives, so a mod gives a whole one |
+| Package layout | needs: `lego/data`, `lego/Scripts` | needs: the game's top, where its `.pac`s are | needs: its folders (`SCRIPTS`, `TEXTURES`, `WAVES`, `DLLS`...) and the disc's | needs: its folders (`Text`...) | needs: `Data` and its folders |
+| Code patches | needs: `ISLE.EXE` and `LEGO1.DLL`, as each loads | needs: the program and the DLLs it imports; `Bhvr.pac`'s DLLs, loaded by the game's own loader, are out of the patcher's reach | needs: the program and its DLLs | no: no program of the game's runs | no: no program of the game's runs |
+| Scripts | needs: limits of their own and the start running them | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island |
+| Fingerprints | no: no network play | no: no network play | no: no network play | no: no network play | needs: its protocol is Reluva's own, so, as Midtown Madness 2's, the fingerprint goes in its connect |
+| Captured mods | needs: the release's files (`officialFiles`), made from the game | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island |
+
+None keeps a CD key or a file of the machine's in its install that a
+capture must leave out (`secretFiles`): their settings and progress are
+in the save folder, or in a registry the host keeps in memory. Clue's
+`Prefs.ini` is read once, into its preferences, and stays in the
+release. A mod that replaces a hosted game's program brings code of its
+own, held as code is in the other hosted games.
+
+So P7.8's parts, an engine each, then the real games:
+
+| Part | What | State |
+|---|---|---|
+| P7.8a | Ultimate Yahtzee: the layers on its drives, choices, the layout, patches, scripts | to do |
+| P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | to do |
+| P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | to do |
+| P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | to do |
+| P7.8e | The releases' files for captured mods, and a content check held with each real game | to do: needs the games |
 
 ### Later phases
 
