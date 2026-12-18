@@ -1215,9 +1215,10 @@ void Game::scanSlots() {
 }
 
 void Game::takeShot() {
-    // The screen as Windows has it (0x40b910), made 135 x 120 (0x435ce0): each pixel the average of a block
-    // 640 / 135 by 480 / 120 pixels, both rounded down, from the top left, so the screen's last 100
-    // columns are left out. Its alpha is a sum begun at 255 and, the screen having none, not divided:
+    // The screen as Windows has it (0x40b910), its 5-6-5 widened by repeating the top bits as the screen's
+    // is here (so the recordings show; systems/saves.md), made 135 x 120 (0x435ce0): each pixel the average
+    // of a block 640 / 135 by 480 / 120 pixels, both rounded down, from the top left, so the screen's last
+    // 100 columns are left out. Its alpha is a sum begun at 255 and, the screen having none, not divided:
     // 255 + 16 x 255 kept in a byte.
     constexpr int kBlockWidth = kWidth / kShotWidth;
     constexpr int kBlockHeight = kHeight / kShotHeight;

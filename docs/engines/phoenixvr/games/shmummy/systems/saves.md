@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: saving, loading, and what goes from level to level
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/game/panels.cpp`, `src/engines/phoenixvr/formats/save.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; a game saved in level 1 and loaded in Reluva, from the general menu and from a new run's main menu · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/game/panels.cpp`, `src/engines/phoenixvr/formats/save.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; a game saved in level 1 and loaded in Reluva, from the general menu and from a new run's main menu; the recordings' saving menu, its thumbnails against their scenes · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -99,6 +99,22 @@ divided for one without: it starts at 255 and adds 255 for each of the
 16 pixels, 4335, kept in a byte as 239. The slots' pictures being drawn
 by their alpha as the game's sprites are, the menu shows a little
 through the screen's part.
+
+On a 16-bit display, Windows' copy widens each 5-6-5 channel to 8 bits
+by repeating its top bits after it (red 5 bits *r* as *r* << 3 | *r* >>
+2), as the game's own colours are shown, not with zeros. That was
+measured in the recordings of the original, on the machine they were
+made on: five saves' thumbnails, in the saving menu, against the frame
+each was taken from, the one before the general menu opened (the
+sixth's slot holds a save not recorded). The recording's colours were
+first set against the menu's own picture, decoded as the game decodes
+it: 0.99 to 0.995 times the game's, within a level. Each scene was then
+put through the game's whole way, the 4 x 4 averages, the TGA's dither
+back to 5-6-5 (0x458630) and the slot's drawing at alpha 239 (0x442c80),
+once each way. In the two bright scenes red came to 91.5 and 86.2 by
+repeating, 89.0 and 83.9 with zeros, and 91.5 and 86.1 were seen; every
+channel of the five was as near or nearer the repeated. Drawn without
+the alpha, every channel came 3 to 11 levels too bright.
 
 The saving menu (panel 6, 0x432300) and the loading menu (panel 5,
 0x432ea0) share a base (0x431120) and `Load_Menu.vr`:
@@ -212,15 +228,16 @@ sounds' paths begin with, for the next save to begin them the same. Not as the o
   the game's own ([above](#the-sounds-paths)). Reluva writes the English release's, as its
   installer puts it, or the one a game loaded had. Read, only its file
   name is used, the level being the one loaded;
-- the screen's picture is Reluva's drawing of the frame, as Windows'
-  copy of the display, in 5-6-5 on a 16-bit one, would come back to
-  24-bit; how Windows widens 5-6-5 wasn't looked at.
+- the screen's picture is Reluva's drawing of the frame, not a copy of
+  the display; in 16-bit colour that's the same, its 5-6-5 widened as
+  Windows' was.
 
 ## Sources and checks
 
 - **Where the facts come from:** `game.exe`'s code, read with objdump,
   at the addresses given ([research/game-exe.md](../research/game-exe.md#saving-and-loading)),
   its imports named from its import table; the levels' scripts; the
+recordings of the original, for the save's picture; the
   release's `Setup\shremove.hst`, its uninstaller's list of what it
   made.
 - **How it was checked:** in Reluva: a new game to level 1's hall, the
@@ -240,8 +257,7 @@ sounds' paths begin with, for the next save to begin them the same. Not as the o
 - Whether the view kept is the game's or the menu's: `Save_Context` reads
   the renderer's view while a menu's warp is current (0x40f041). Reluva
   takes the view as it is then, as the code does.
-- How Windows' `GetDIBits` widens a 16-bit display's 5-6-5 to 8 bits a
-  channel for the picture: by repeating the top bits, as Reluva's
-  colours do, or with zeros.
+- Whether other machines' Windows widened 5-6-5 as the recordings' did:
+  it's the display driver's and Windows' doing, not the game's.
 - What an empty slot and the frame round a slot looked like, their
   pictures missing from the release.
