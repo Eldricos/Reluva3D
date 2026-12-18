@@ -3040,7 +3040,21 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     the whole fleet was lost: Defeat at 3:35, 0 prestige and 75
     bonus, "Your inability to capture the base". The capture alone
     didn't count *(seen, not traced)*: the base may have to be held,
-    or the fleet live. Not won.
+    or the fleet live.
+    The base taken by about 19,300, the pilot went on to the disabled
+    ships, and the Joinder went from 0.93 of its health to lost in 30
+    frames at range 10 from GCS Final Strike *(seen, not traced)*,
+    while the three cruisers (WolfPack, 1711 Potemkin and Alpha) came
+    from about (-1,100, -900). Sent off the map after the capture
+    (`-via -2500 700`), the pilot turned south-west into them. Not won those ways.
+  - Won that way: the base boarded as before (`-via -300 200 -board
+    Starbase`), then from 19,300 the pilot held by the captured base,
+    A pressed seven times to stop, till the cruisers came near
+    (21,600), and let go to fight only them (`-attack` each): all
+    three gone by 23,000 and the Final Strike by 23,500, and it ended:
+    "Astounding Victory!", 3:35, 300 prestige and 150 bonus, "You
+    successfully captured the starbase", none of the three ships
+    lost.
   - **Battle At The Grave Of Thoughts** (`ISC_7BattleGrave`): three
     Reeducation Camps by (500,-100) with the CC-4 Harmony, four enemy
     ships (Feast Life, War-Joy Seeker, 1731 Valiant, 1726 Krieger) by
