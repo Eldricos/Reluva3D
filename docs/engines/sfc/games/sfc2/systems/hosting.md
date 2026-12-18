@@ -2923,6 +2923,20 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   weapons will nolonger function"): "The enemy were able to get to
   Organia", -75 prestige. The debriefing goes on to an alien race
   invading the Organian system. Not won.
+  - Sent straight at the freighter with S presses, the Joinder flew
+    into Organia itself by frame 17,500, and command passed to the
+    Salic *(confirmed)*. Sent round it first (`-via -300 0`), it
+    reached the freighter at 33 by 17,850, with nine hostiles about
+    *(confirmed)*.
+  - The Organians step in once the freighter is about 30 from the
+    planet, near frame 18,350 (1:19), so the kill has to come first
+    *(seen, not traced)*. No weapons were ready by then: with red
+    alert (R) from 16,865, the plasma torpedoes were still 0 at
+    17,800 and the PPDs 2 of 12; the plasma S began arming only
+    about 18,300 *(confirmed)*. The freighter stayed at full health.
+  - Towed instead (`-capture`), the ship was 17 off at 18,577 and
+    hadn't tractored it; it flew into the planet again, and the
+    freighter arrived *(confirmed)*. Not won.
 - **Temple In The Sky** (`ISC_X3M1BTemple`), named in another copy,
   the Federation's mission from the other side: the three ships at
   (-400,-1000), "Dr. Sevrin" (slot 1, relation 3) at (0,944), the
