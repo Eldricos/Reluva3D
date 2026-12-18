@@ -1618,11 +1618,36 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
     watched). The pulse came between 39,400 and 39,600 and took #1 and
     the Hurtle: "Your forces were destroyed" at 16:28, -75.
   - So the Hurtle has to be off the map before the pulse, and after
-    two escapes for a win *(inferred)*. From where #2 was supplied, at
+    two escapes for a win *(inferred)*: the briefing's "When all ships
+    have safely escaped the system, warp out immediately." From where #2 was supplied, at
     its best the Hurtle reached the north edge at about 38,600, before
     #2 was out. Escorting #2 (`-escort '#1026'`), it was still 29 behind
     at the pulse. Holding the pilot left the helm circling its target,
     and `-via 300 2500` and the helm's follow of #2 circled too. Not won.
+- Won from the start, with a new chain of snapshots run tighter, from
+  the same save *(confirmed)*:
+  - Each leg was probed first: the pilot's hail run on to read the
+    frame at each range. The box legs were held where the stop ends
+    within about 2 (from range 5.4 at speed 18, or 6.1 at 15), with A
+    twenty or thirty times, and targeted 50 frames on. The box was
+    named "Dilithium" by the deep scanners within 300 frames, so N,
+    BEAM IN (150, 435) and ENERGIZE (62, 380) followed 50 apart. Boxes
+    1030, 1033 and 1032 were aboard at 18,850, 22,150 and 24,200.
+  - Ally Ship #3 was held from range 11 at speed 20 and supplied at
+    26,650, range 4.2. #2 and #1 weren't stopped for: the pilot held
+    at range 6, the ship ran on at speed 22 to 25, and the target, N,
+    the BEAM OUT icon (50, 430) and ENERGIZE 40 to 60 frames apart
+    supplied #2 at 29,470 and #1 at 31,520, from about range 2.
+  - #3 warped out at about 34,100 on the east edge; #1 and #2 ran
+    north and warped out near 36,100. With the pilot escorting #2
+    (`-escort '#1026'`), the Hurtle reached the north edge just after
+    it: the type 4 handler took it as tag 100 (0x10001e9b), and the
+    battle ended. "Astounding Victory!" at 14:43, 300 prestige, "You
+    saved all the crippled ships. Well done!", no player losses.
+  - Escorting #1 instead, the Hurtle left just after #1, before #2:
+    "Victory!" at 14:32, 225 prestige, "You saved two of the crippled
+    ships". So leaving ends the battle at once, and an ally still in
+    the system counts as lost.
 - **After Dance:** DONE, the first move offered Deep Space Encounter
   and Convoy Escort, then blank buttons: MISSIONS was clicked 900 frames
   after the move, and the match had ended (the race above). Eight more
