@@ -392,7 +392,9 @@ From the runs and their sound *(confirmed)*:
   runtime's message *R6025 – pure virtual function call* (from 0x469d55),
   after the save was written. Six more runs of the same inputs quit
   cleanly. It came once more on quitting in the market, again after the
-  save; why isn't known.
+  save. The fault was the host's, in how it passed a message between
+  the program's threads
+  ([below](#quitting-and-the-stages-thread)) *(inferred)*.
 
 ### The Sphinx's rear, and the mini computer
 
@@ -689,7 +691,8 @@ these, each played *(confirmed)* unless marked:
   ([formats/sav.md](../formats/sav.md#overview)).
 - **Quitting** at the souvenir stall stopped the program with *R6025*
   once more, after the save was written; quitting in the pizzeria and
-  at *Sign In* was clean.
+  at *Sign In* was clean. That was the host's fault too
+  ([below](#quitting-and-the-stages-thread)).
 
 ### At *Spooktacular*
 
@@ -755,7 +758,47 @@ marked:
   save and then left the *Quit?* screen up: the picture stopped
   changing, *Yes* did nothing, and nothing more came from the program
   until it was stopped. Reloaded, the save came back at the stall.
-  Quitting in the pizzeria was clean.
+  Quitting in the pizzeria was clean. The host was at fault here as well
+  ([below](#quitting-and-the-stages-thread)).
+
+### Quitting, and the stage's thread
+
+The scene's stage runs on a thread of its own, and quitting stops it
+*(from the code)*:
+
+- **The thread:** made at 0x41f649 with the stage (vtable 0x4774d0) and
+  started at 0x41fba0. It runs the stage's slot at 0x420110, a loop that
+  polls its window's messages (`PeekMessageA` at 0x420e82).
+- **The stop:** when the stage's window goes (0x422060, 0x4220b0), 0x41fbb0
+  sends that window message 0x8007 until the answer isn't 0. The window
+  procedure gives 0x8007 to 0x41fc00, which marks the stage to stop
+  (byte +0x20), or answers 0 while it's busy (byte +0x3c). Then 0x405e30
+  waits for the thread to end: `MsgWaitForMultipleObjects` on its handle
+  for sent messages only (`QS_SENDMESSAGE`), and `PeekMessageA` with
+  `PM_NOREMOVE` each time it reports a message.
+- **On Windows** a message sent to another thread's window is handled
+  by that thread, in its own `PeekMessageA`. So the stage tears itself
+  down on its own thread, at a point of its loop's choosing, while the
+  main thread waits.
+
+The host differed in two ways, and the runs show what each did:
+
+- **The send:** it ran the window procedure on the sender, the main
+  thread. In one run's last calls, the main thread freed the stage's
+  objects and its display (`HeapFree`, `ChangeDisplaySettingsA`,
+  `DeleteDC`) right after the send. Meanwhile the stage's thread was
+  still in its loop, and then failed reading address 4 at 0x40d502. A
+  call through an object already torn down gives *R6025* the same way
+  *(inferred)*.
+- **The wait:** `MsgWaitForMultipleObjects` woke for any queued message,
+  even one `PeekMessageA` had already seen and left. So 0x405e30 could
+  go round without seeing the thread end.
+- **Measured:** 20 quits at the souvenir stall on the real clock, with
+  *Yes* at 102 s, gave 3 runs left on the *Quit?* screen and the fault
+  at 0x40d502 once. With sends handled on the window's own thread, and
+  waits woken only by new messages of the kinds asked for
+  ([the host's Windows](../../../../../common/x86/windows.md)), 28 such
+  quits all ended cleanly, about 1.7 s after *Yes* *(confirmed)*.
 
 ## Sources and checks
 
@@ -830,10 +873,6 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 - Why some clicks are ignored while the gang is idle.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.
-- Why quitting at the Sphinx, in the market and at the souvenir stall
-  has ended in *R6025*, and once at the stall in a program that stopped
-  on its *Quit?* screen: a call through an object already gone,
-  perhaps, at a moment the timing of a run decides.
 - Whether the fruit stall's crows at *Spooktacular* do as at
   *Spookier*, flying over and dropping fruit
   ([above](#compared-with-a-recording)).
