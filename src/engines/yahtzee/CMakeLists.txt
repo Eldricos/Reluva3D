@@ -9,6 +9,7 @@ reluva_add_engine(yahtzee
         yahtzee.cpp
         host.cpp
         cd_audio.cpp
+        content.cpp
         gdi.cpp)
 
 # Its reluva-tool commands (reluva-tool help yahtzee lists them).
@@ -32,9 +33,10 @@ reluva_add_engine_tests(yahtzee
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/rle.cpp
+        ${tests}/unit/content.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.rle engine)
+        unit.detection unit.rle unit.content engine)
 
 reluva_add_gamedata_test(yahtzee
     GAME yahtzee

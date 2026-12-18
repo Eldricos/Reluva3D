@@ -8,6 +8,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "emulation/x86/win32.h"
+#include "engines/yahtzee/host.h"
 
 #include <algorithm>
 #include <array>
@@ -51,9 +52,8 @@ std::shared_ptr<audio::Sound> readTrack(const std::filesystem::path &path) {
 
 class CdAudio {
 public:
-    CdAudio(audio::Mixer *mixer, std::filesystem::path game, std::filesystem::path disc,
-            std::function<void(const std::string &)> log)
-        : _mixer(mixer), _game(std::move(game)), _disc(std::move(disc)), _log(std::move(log)) {}
+    CdAudio(audio::Mixer *mixer, const x86::Win32Process &process, std::function<void(const std::string &)> log)
+        : _mixer(mixer), _process(process), _log(std::move(log)) {}
     ~CdAudio() {
         if (_handle)
             _mixer->stop(_handle);
@@ -118,8 +118,11 @@ private:
             Track &track = _tracks[number];
             track.start = _duration;
             std::shared_ptr<audio::Sound> sound;
-            for (const auto &folder : {_game, _disc}) {
-                for (const auto &path : cdTrackFiles(folder, number)) {
+            for (const char drive : {'C', 'D'}) {
+                for (const std::string &name : cdTrackNames(number)) {
+                    const auto path = retailFile(_process, name, std::string_view(&drive, 1));
+                    if (path.empty())
+                        continue;
                     sound = readTrack(path);
                     if (sound) {
                         track.file = path;
@@ -214,8 +217,7 @@ private:
     }
 
     audio::Mixer *_mixer;
-    std::filesystem::path _game;
-    std::filesystem::path _disc;
+    const x86::Win32Process &_process;
     std::function<void(const std::string &)> _log;
     std::array<Track, 100> _tracks;
     std::set<uint32_t> _open;
@@ -236,27 +238,32 @@ std::string cdTrackStem(unsigned number) {
     return (number < 10 ? "track0" : "track") + std::to_string(number);
 }
 
-std::vector<std::filesystem::path> cdTrackFiles(const std::filesystem::path &folder, unsigned number) {
-    std::vector<std::filesystem::path> found;
-    if (folder.empty())
-        return found;
+std::vector<std::string> cdTrackNames(unsigned number) {
+    std::vector<std::string> names;
     const std::string padded = cdTrackStem(number);
     const std::string unpadded = "track" + std::to_string(number);
     for (std::string_view subdir : {"", "MUSIC/"}) {
         for (std::string_view extension : {".wav", ".mp3"}) {
-            if (const auto path = fs::findFile(folder, std::string(subdir) + padded + std::string(extension)))
-                found.push_back(*path);
+            names.push_back(std::string(subdir) + padded + std::string(extension));
             if (padded != unpadded)
-                if (const auto path = fs::findFile(folder, std::string(subdir) + unpadded + std::string(extension)))
-                    found.push_back(*path);
+                names.push_back(std::string(subdir) + unpadded + std::string(extension));
         }
     }
+    return names;
+}
+
+std::vector<std::filesystem::path> cdTrackFiles(const std::filesystem::path &folder, unsigned number) {
+    std::vector<std::filesystem::path> found;
+    if (folder.empty())
+        return found;
+    for (const std::string &name : cdTrackNames(number))
+        if (const auto path = fs::findFile(folder, name))
+            found.push_back(*path);
     return found;
 }
 
-void addCdAudio(x86::Win32Process &process, audio::Mixer *mixer, const std::filesystem::path &game,
-                const std::filesystem::path &disc) {
-    const auto cd = std::make_shared<CdAudio>(mixer, game, disc, process.output);
+void addCdAudio(x86::Win32Process &process, audio::Mixer *mixer) {
+    const auto cd = std::make_shared<CdAudio>(mixer, process, process.output);
     process.provideStdcall("WINMM.dll", "mciSendCommandA", 4, [cd](x86::Cpu &cpu) { return cd->command(cpu); });
 }
 

@@ -55,6 +55,15 @@ name to choose a human or computer player, or click the name to type one.
 From a table, choose **Help → Yahtzee Rules** or press **F1** to open the
 retail help topics. [Windows Help](systems/help.md)
 
+Mods play through a mod profile, their folders read over the game's
+([content system, P7.8a](../../common/content-system.md)), laid out
+as an import is: the game's files in `YAHTZEE/`
+(`YAHTZEE/SCRIPTS/PAINTED2.RWX`, `YAHTZEE/MUSIC/track02.wav`), the
+disc's movies at the top. A mod's program or DLL is never run, but a
+mod may patch the edition's program, `MSS32.DLL` and `SMACKW32.DLL`,
+and have a script, once agreed to. A profile keeps its own saves and
+settings, its first start taking the game's.
+
 To inspect a copy of the game's files, run `reluva-tool yahtzee files <game folder>`.
 See [TESTING.md](TESTING.md) for the retail startup trace command.
 
@@ -93,11 +102,12 @@ frames and Space for media playback. [RLE artwork](formats/rle.md)
 |---|---|
 | `yahtzee.cpp` | Launcher detection and game startup |
 | `host.cpp` | Retail executable and DLL loading, drive mappings and startup diagnostics |
+| `content.*` | Mod profiles: the layers on the drives, patches, scripts' limits, the layout, the start under one |
 | `gdi.cpp` | Windows drawing contexts, bitmaps, palettes, dialogs and frame capture |
 | `tools/` | Game file inventory and retail host commands |
 
 ## Tests
 
-`reluva-tests yahtzee` runs the registration, detection and engine tests
+`reluva-tests yahtzee` runs the registration, detection, content and engine tests
 in `tests/engines/yahtzee/`. See [TESTING.md](TESTING.md) for what they
 cover.

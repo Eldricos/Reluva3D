@@ -10,6 +10,7 @@
 #include "common/stream.h"
 #include "common/system.h"
 #include "common/text.h"
+#include "emulation/x86/content_patch.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/wave_out.h"
 #include "graphics/help_viewer.h"
@@ -276,6 +277,53 @@ std::string printableName(std::string_view title, int topic) {
 
 } // namespace
 
+void addRetailDrives(x86::Win32Process &process, const HostOptions &options) {
+    process.addDrive({'C', options.game, options.saves, 3, "YAHTZEE", 0x12345678, options.gameLayers});
+    if (!options.disc.empty())
+        process.addDrive({'D', options.disc, {}, 5, "YAHTZEE", 0x12345678, options.discLayers});
+    process.mapPath = [&process, game = options.game](const std::string &path,
+                                                      bool forWriting) -> std::optional<std::filesystem::path> {
+        const std::string full = fs::toLower(process.fullPath(path));
+        if (forWriting && !full.starts_with("c:\\"))
+            return std::nullopt;
+        if (!forWriting && (full == "c:\\rwdx8d20.dll" || full == "c:\\rwdx6d20.dll"))
+            return fs::findFile(game, "DLLS/RWWIN/" + full.substr(3));
+        const bool code = full.ends_with(".dll") || full.ends_with(".exe");
+        const auto host = forWriting || !code ? process.hostPath(path, forWriting) : process.ownPath(path);
+        return host.empty() ? std::nullopt : std::optional(host);
+    };
+}
+
+std::filesystem::path retailFile(const x86::Win32Process &process, const std::string &relative,
+                                 std::string_view drives) {
+    std::string name = relative;
+    std::replace(name.begin(), name.end(), '/', '\\');
+    for (const char drive : drives) {
+        const auto path = process.hostPath(std::string(1, drive) + ":\\" + name, false);
+        std::error_code ec;
+        if (!path.empty() && std::filesystem::is_regular_file(path, ec))
+            return path;
+    }
+    return {};
+}
+
+Error loadRetailImage(x86::Cpu &cpu, x86::Win32Process &process, const HostOptions &options, const char *relative,
+                      const x86::Win32Process::Module *&module) {
+    const auto file = fs::findFile(options.game, relative);
+    std::vector<uint8_t> bytes;
+    if (!file || !readFile(*file, bytes))
+        return Error::fail(std::string("Couldn't read ") + relative);
+    const std::string name = std::filesystem::path(relative).filename().string();
+    if (Error error = process.load(name, bytes, module))
+        return error;
+    // Agreed to with the release's bytes; before the program runs.
+    return x86::applyContentPatches(cpu, *module, fs::toLower(name), bytes, options.patches,
+                                    [&process](const std::string &line) {
+                                        if (process.output)
+                                            process.output(line);
+                                    });
+}
+
 Error runRetail(const HostOptions &options) {
     if (options.displayBits == 16 && !fs::findFile(options.game, "DLLS/RWWIN/RWDX6D20.DLL"))
         return Error::fail("High Color requires DLLS/RWWIN/RWDX6D20.DLL from the game disc");
@@ -467,20 +515,7 @@ Error runRetail(const HostOptions &options) {
         std::fill_n(thread.memory().data() + address, kTimeZoneInformationSize, uint8_t(0));
         return 0u;
     });
-    process.addDrive({'C', options.game, options.saves, 3, "YAHTZEE", 0x12345678, {}});
-    if (!options.disc.empty())
-        process.addDrive({'D', options.disc, {}, 5, "YAHTZEE", 0x12345678, {}});
-
-    process.mapPath = [&process, &options](const std::string &path,
-                                           bool forWriting) -> std::optional<std::filesystem::path> {
-        const std::string full = fs::toLower(process.fullPath(path));
-        if (forWriting && !full.starts_with("c:\\"))
-            return std::nullopt;
-        if (!forWriting && (full == "c:\\rwdx8d20.dll" || full == "c:\\rwdx6d20.dll"))
-            return fs::findFile(options.game, "DLLS/RWWIN/" + full.substr(3));
-        const auto host = process.hostPath(path, forWriting);
-        return host.empty() ? std::nullopt : std::optional(host);
-    };
+    addRetailDrives(process, options);
     HelpViewer help;
     process.provideStdcall("USER32.dll", "WinHelpA", 4, [&](x86::Cpu &thread) {
         constexpr uint32_t kHelpQuit = 2;
@@ -490,20 +525,14 @@ Error runRetail(const HostOptions &options) {
         if (thread.arg(2) != kHelpFinder || !thread.arg(1) || !options.system || std::this_thread::get_id() != owner)
             return 0u;
         if (!help.loaded()) {
-            const auto readHelp = [&](const std::filesystem::path &folder, std::vector<uint8_t> &file) {
-                const auto path = fs::findFile(folder, options.help);
-                return path && readFile(*path, file);
+            const auto readHelp = [&](const char *name, std::vector<uint8_t> &file) {
+                const auto path = retailFile(process, name);
+                return !path.empty() && readFile(path, file);
             };
             std::vector<uint8_t> file;
-            const bool hasHelp =
-                readHelp(options.game, file) || (!options.disc.empty() && readHelp(options.disc, file));
+            const bool hasHelp = readHelp(options.help, file);
             std::vector<uint8_t> contents;
-            const auto readContents = [&](const std::filesystem::path &folder) {
-                const auto toc = fs::findFile(folder, options.contents);
-                return toc && readFile(*toc, contents);
-            };
-            if (!readContents(options.game) && !options.disc.empty())
-                readContents(options.disc);
+            readHelp(options.contents, contents);
             const std::string_view toc(contents.empty() ? "" : reinterpret_cast<const char *>(contents.data()),
                                        contents.size());
             const auto labels = helpText(options.language);
@@ -672,7 +701,7 @@ Error runRetail(const HostOptions &options) {
         return error ? 0u : 1u;
     });
 
-    addCdAudio(process, options.mixer, options.game, options.disc);
+    addCdAudio(process, options.mixer);
 
     showNotice = addGdiSupport(
         process,
@@ -689,12 +718,8 @@ Error runRetail(const HostOptions &options) {
     directX.modes = {{640, 480, 8}, {640, 480, 16}};
     static constexpr std::array kLibraries = {"DLLS/WIN95/MSVCRT40.DLL", "DLLS/WIN95/MFC40.DLL", "DLLS/RWWIN/RWX20.DLL",
                                               "MSS32.DLL", "SMACKW32.DLL"};
-    const auto loadImage = [&](const char *relative, const x86::Win32Process::Module *&module) -> Error {
-        const auto file = fs::findFile(options.game, relative);
-        std::vector<uint8_t> bytes;
-        if (!file || !readFile(*file, bytes))
-            return Error::fail(std::string("Couldn't read ") + relative);
-        return process.load(std::filesystem::path(relative).filename().string(), bytes, module);
+    const auto loadImage = [&](const char *relative, const x86::Win32Process::Module *&module) {
+        return loadRetailImage(cpu, process, options, relative, module);
     };
     std::array<const x86::Win32Process::Module *, kLibraries.size()> modules{};
     for (size_t index = 0; index < modules.size(); ++index) {

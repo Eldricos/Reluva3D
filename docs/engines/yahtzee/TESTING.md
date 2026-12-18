@@ -7,6 +7,7 @@
 | Suite | What it checks |
 |---|---|
 | `yahtzee.unit.detection` | Engine registration and rejection of an empty folder |
+| `yahtzee.unit.content` | Mod profiles: layers on C: and D: as an import lays them out, a mod's program never loaded, writes to C:'s copy only, an empty profile the same as none, patches agreed to and applied as the program loads, scripts, the start and its settings, the layout |
 | `yahtzee.unit.rle` | Viewer registration, extended runs, delta frames, overlay transparency, and malformed records |
 | `common.unit.windows` | Guest cursor moves, window timers, popup menu commands, and PCM buffer completion and reset |
 | `common.unit.windows_resources` | Extended Windows dialogs, combo selection and cancellation, WinHelp title fallback, and embedded DIB and WMF pictures |

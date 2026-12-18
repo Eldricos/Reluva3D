@@ -3,13 +3,18 @@
 
 #pragma once
 
+#include "common/content_folder_layer.h"
+#include "common/content_session.h"
 #include "common/types.h"
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/win32.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace reluva {
 class System;
@@ -26,6 +31,11 @@ struct HostOptions {
     std::filesystem::path game;
     std::filesystem::path disc;
     std::filesystem::path saves;
+    /** A mod profile's folders over `game` (drive C) and `disc` (drive D), lowest first (driveLayers). */
+    std::vector<ContentFolderLayer> gameLayers;
+    std::vector<ContentFolderLayer> discLayers;
+    /** The patches to the programs the player agreed to (P6.7), applied as each loads. */
+    std::vector<ContentApprovedPatch> patches;
     uint64_t instructionLimit = 0;
     int displayBits = 8;
     std::function<void(const std::string &)> log;
@@ -42,6 +52,29 @@ struct HostOptions {
 
 /** Selects the executable and Help files for a supported retail language code. */
 bool selectRetailEdition(HostOptions &options, std::string_view language);
+
+/**
+ * The game's drives: C: `options.game` with its layers, its writes kept
+ * in `options.saves`; D: `options.disc` with its layers, never written.
+ * A program or DLL is read from the drives' own files alone, never a
+ * layer's or a copy the game wrote, so no code runs but the release's.
+ */
+void addRetailDrives(x86::Win32Process &process, const HostOptions &options);
+
+/**
+ * A file as the game finds it on its drives, by its name from a drive's
+ * top: on the first of `drives` (letters) that has it; or empty.
+ */
+std::filesystem::path retailFile(const x86::Win32Process &process, const std::string &relative,
+                                 std::string_view drives = "CD");
+
+/**
+ * Loads a program or DLL of the game (`relative` to `options.game`) from
+ * the release, and applies the patches to it the player agreed to.
+ * @return The first that can't be applied, or why it couldn't be loaded.
+ */
+Error loadRetailImage(x86::Cpu &cpu, x86::Win32Process &process, const HostOptions &options, const char *relative,
+                      const x86::Win32Process::Module *&module);
 
 /** Runs the retail executable using the original DLLs from the player's copy. */
 Error runRetail(const HostOptions &options);

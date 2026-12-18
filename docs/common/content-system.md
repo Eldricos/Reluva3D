@@ -3245,11 +3245,50 @@ So P7.8's parts, an engine each, then the real games:
 
 | Part | What | State |
 |---|---|---|
-| P7.8a | Ultimate Yahtzee: the layers on its drives, choices, the layout, patches, scripts | to do |
+| P7.8a | Ultimate Yahtzee: the layers on its drives, choices, the layout, patches, scripts | done |
 | P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | to do |
 | P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | to do |
 | P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | to do |
 | P7.8e | The releases' files for captured mods, and a content check held with each real game | to do: needs the games |
+
+P7.8a, in `src/engines/yahtzee/`:
+
+- **Mods over its drives** (`content.*`, `host.cpp`): the session's
+  folders over the target's (`contentFolderLayers`), laid out as an
+  import is, the disc's files at the top and the game's in `YAHTZEE`.
+  Each drive reads them from where its root is (`driveLayers`): D:, the
+  top, as they are; C:, the game's folder, each one's `YAHTZEE`, with
+  the names it hides there. A choice of the release's file is met by
+  the target's. The help files and the CD music are read through the
+  drives too (`retailFile`), a mod's track played as the game's.
+- **Code from the release alone**: a program or DLL the game asks for is
+  read from the drives' own files, never a layer's or a copy the game
+  wrote (`Win32Process::ownPath`); before, a DLL the game had written in
+  its save folder would have been loaded. The host loads the programs
+  from the game's folder, as before.
+- **Patches** (P6.7): to the edition's program, `MSS32.DLL` and
+  `SMACKW32.DLL`, at the game folder's top, reviewed against them
+  (`reviewFolderPatches`) and applied as each loads (`loadRetailImage`).
+  RenderWare's DLLs and the C runtime's, in `DLLS`, aren't at the top,
+  where patches are reviewed, so aren't patched.
+- **Scripts** (P6.8): limits of their own (never a program, a patch or a
+  script), run at the start over the layers, their files kept in the
+  profile's `.reluva-cache`, which C:'s writable copy keeps from the
+  game.
+- **The start** (`startContent`): the profile's settings started as the
+  game's, each file of the `WINDOWS` folder (an edition's `.INI`)
+  copied where the profile has none.
+- **The layout** (`contentLayout`): an import's `YAHTZEE` folder and
+  its movies (`*.smk`); a game folder alone, its folders, help and music.
+- Tests: `yahtzee.unit.content` (layers on each drive, cases and hidden
+  names; reads with a profile, a mod's DLL refused; writes to C:'s copy
+  only, a DLL the game wrote never read as code; an empty profile the
+  same as none, a disabled mod's files unread; a patch agreed to and
+  applied, refused when made for other bytes; scripts; the start and the
+  settings; the layout). Each check was shown to fail with the code it
+  guards broken. Not tested apart from a run: the help and the CD music
+  read through the drives, and the engine's start giving the host the
+  layers and patches.
 
 ### Later phases
 

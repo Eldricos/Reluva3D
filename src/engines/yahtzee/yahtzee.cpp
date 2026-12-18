@@ -4,9 +4,13 @@
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/md5.h"
+#include "common/content_patch.h"
+#include "common/content_script.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/yahtzee/cd_audio.h"
+#include "engines/yahtzee/content.h"
 #include "engines/yahtzee/host.h"
 
 #include <algorithm>
@@ -79,6 +83,8 @@ const std::vector<GameVariant> kVariants = [] {
     return variants;
 }();
 
+} // namespace
+
 std::filesystem::path gameFolder(const std::filesystem::path &dir) {
     if (const auto subdir = fs::findDirectory(dir, "YAHTZEE"))
         if (std::any_of(kEditions.begin(), kEditions.end(),
@@ -93,6 +99,14 @@ std::filesystem::path discFolder(const std::filesystem::path &game) {
         return parent;
     return fs::findFile(game, "YAHTZEE.ID") ? game : std::filesystem::path{};
 }
+
+bool isProgram(std::string_view name) {
+    return name == "mss32.dll" || name == "smackw32.dll" ||
+           std::any_of(kEditions.begin(), kEditions.end(),
+                       [&](const Edition &edition) { return name == fs::toLower(edition.executable.name); });
+}
+
+namespace {
 
 std::array<const char *, 6> gameFiles(const Edition &edition) {
     return {
@@ -411,6 +425,20 @@ public:
             depth != _target.settings.end() && depth->second == "16")
             options.displayBits = 16;
         options.disc = discFolder(options.game);
+        // A mod profile's folders, over the game as drive C and the disc as D.
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error e = startContent(_target, layers, &unmet, &printed))
+            return e;
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+        options.gameLayers = driveLayers(layers, _target.path, options.game);
+        options.discLayers = driveLayers(layers, _target.path, options.disc);
+        if (_target.content)
+            options.patches = _target.content->approvedPatches();
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         const bool audioOut = !audio::startMixerOutput(_sys, mixer);
@@ -449,6 +477,31 @@ public:
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return planInstall(source);
+    }
+
+    // Mods are folders read over the game and the disc; it has none of its
+    // own to switch between.
+    ContentSupport contentSupport() const override { return {true, false}; }
+    // A mod may patch the programs (P6.7) and have a script (P6.8), once
+    // the player has agreed.
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentPatchCapability);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget &target, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewPatches(session, gameFolder(target.path), review);
+            e || (e = reviewContentScripts(session, scriptLimits().scriptBytes, review)))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        return yahtzee::contentLayout(target.path);
     }
 
     std::vector<GameOption> engineOptions() const override {
