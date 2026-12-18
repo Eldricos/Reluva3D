@@ -20,9 +20,12 @@ None yet.
 - **Level 5's picture grid needs the game's `game.exe`**, its picture
   read from there, and a cell's last row is clear past its piece
   ([puzzles.md](systems/puzzles.md#in-reluva)).
-- **Saving and loading are partly there** ([saves.md](systems/saves.md#in-reluva)):
-  a sound's path is written without the game's root, as
-  `Level<n>\<file>`.
+- **A saved sound's path starts with the release's own folder**, in
+  Windows' short names, `C:\PROGRA~1\DREAMC~1\THEMYS~1\`, or the one a
+  game loaded had; the original's starts with wherever its `game.exe`
+  was. Copied to an original installed elsewhere, a save from Reluva
+  plays its sounds again only once the scripts start them, and starts
+  them twice ([saves.md](systems/saves.md#in-reluva)).
 - **The filter's last row** takes the row above, where the game's reads
   past its picture ([panorama.md](systems/panorama.md#in-reluva)).
 - **The messages' and tips' text and boxes aren't put together in

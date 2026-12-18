@@ -101,6 +101,15 @@ std::string fileOf(const std::string &path) {
     return cut == std::string::npos ? path : path.substr(cut + 1);
 }
 
+// The folder a saved sound's path starts with, all before its `\Level<n>\` (0x47dc8c), if it has one.
+std::optional<std::string> rootOf(const std::string &path) {
+    const std::string lower = fs::toLower(path);
+    for (size_t at = lower.find("\\level"); at != std::string::npos; at = lower.find("\\level", at + 1))
+        if (at + 8 < lower.size() && lower[at + 6] >= '1' && lower[at + 6] <= '5' && lower[at + 7] == '\\')
+            return path.substr(0, at);
+    return std::nullopt;
+}
+
 SavedNote noteOf(const Notebook::Entry &entry) {
     SavedNote note;
     const std::tm &t = entry.time;
@@ -562,7 +571,7 @@ void Game::defineSoundCommands() {
         if (_looping.count(name))
             return Flow::kGoOn;
         if (loops == 0)
-            _looping.insert(name);
+            _looping.emplace(name, st.args[0]);
         if (Error err = _sounds.play(st.args[0], loops, audio::SoundType::kEffects, soundLevel()))
             i.report(st.line, err.message);
         return Flow::kGoOn;
@@ -590,9 +599,9 @@ void Game::defineSoundCommands() {
     // Sh_Play_Music(file[, volume[, loops]]): `loops` 0 if not given; the music it played last
     // isn't started again, even once it's over, until Sh_Stop_Music (0x413530, 0x413620).
     in.define("sh_play_music", [this](Interpreter &i, const Statement &st) {
-        if (st.args.empty() || _music == fs::toLower(st.args[0]))
+        if (st.args.empty() || fs::toLower(_music) == fs::toLower(st.args[0]))
             return Flow::kGoOn;
-        _music = fs::toLower(st.args[0]);
+        _music = st.args[0];
         _musicLoops = atoiArg(st, 2, 0);
         if (Error err = _sounds.playMusic(st.args[0], _musicLoops, musicLevel()))
             i.report(st.line, err.message);
@@ -1155,12 +1164,12 @@ void Game::loadContext() {
         for (size_t n = 0; n < _messageList.size(); n++)
             if (_messageList[n].counted)
                 _messageList[n].timesLeft = _context.timesLeft[n];
-    for (const std::string &name : _looping)
-        _sounds.stop(name);
+    for (const auto &looping : _looping)
+        _sounds.stop(looping.second);
     _looping.clear();
     for (const SavedSound &sound : _context.sounds) {
         const std::string file = fileOf(sound.path);
-        _looping.insert(fs::toLower(file));
+        _looping.emplace(fs::toLower(file), file);
         if (Error err = _sounds.play(file, 0, audio::SoundType::kEffects, soundLevel()))
             _reports.push_back(err.message);
     }
@@ -1168,7 +1177,7 @@ void Game::loadContext() {
     _music.clear();
     for (const SavedSound &music : _context.music) {
         const std::string file = fileOf(music.path);
-        _music = fs::toLower(file);
+        _music = file;
         _musicLoops = int(music.loops);
         if (Error err = _sounds.playMusic(file, _musicLoops, musicLevel()))
             _reports.push_back(err.message);
@@ -1231,11 +1240,12 @@ SaveGame Game::saved() {
     save.carriedY = uint32_t(_carriedY);
     save.carriedFrame = uint32_t(_carriedFrame);
     // The game keys its sounds by their path, its folder's, the level's name in its table and the file's
-    // (0x413270, 0x47dc8c; 0x47dae8); Reluva can't give a folder of Windows', so writes from the level's.
-    const std::string folder = "Level" + std::to_string(_levelNumber + 1) + "\\";
+    // (0x413270, 0x47dc8c; 0x47dae8), and finds one by all of it (_stricmp, 0x411a9d): so its folder's as
+    // the game would have it, for a save it loads to stop and not start twice what's playing.
+    const std::string folder = _soundRoot + "\\Level" + std::to_string(_levelNumber + 1) + "\\";
     save.sounds.clear();
-    for (const std::string &name : _looping)
-        save.sounds.push_back({folder + name, _soundVolume, 0});
+    for (const auto &looping : _looping)
+        save.sounds.push_back({folder + looping.second, _soundVolume, 0});
     save.music.clear();
     if (!_music.empty())
         save.music.push_back({folder + _music, _musicVolume, uint32_t(_musicLoops)});
@@ -1323,6 +1333,14 @@ Error Game::load(int n) {
     _puzzles.restore(save.puzzles);
     _torches = save.torches;
     _levelVariables[save.level] = save.variables;
+    // Its game.exe's folder kept for the saves after it, so that copy of the game knows their sounds.
+    std::vector<SavedSound> played = save.sounds;
+    played.insert(played.end(), save.music.begin(), save.music.end());
+    for (const SavedSound &sound : played)
+        if (std::optional<std::string> root = rootOf(sound.path)) {
+            _soundRoot = *root;
+            break;
+        }
     _context = std::move(save);
     // The loading menu and the one under it closed (0x41141d).
     display(_panels.current(), false);

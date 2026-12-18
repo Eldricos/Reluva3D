@@ -332,7 +332,9 @@ The software drawer's cube, the one the game draws with:
 | 0x40f176, 0x40f186 | `Load_Context` sets the music volume (0x47cdf4) and the sound volume (0x47cdf8) from the context's +0x200 and +0x204, for the sounds played after it; the filter from +0x208 |
 | 0x47dc8c, 0x47dae8 | A sound's path as kept, `%s\%s\%s`: the root (0x48b9d4, `""` when none), the level's name from the table of `Level1` to `Level5` (the records at +0x510), the file |
 | 0x408b05, 0x408b18 | With sh.ini's `install=2` (0x48c164) the root is a copy of 0x48bc2c |
-| 0x4082ab, 0x4082fd | 0x48bc2c: the program's folder, from `GetModuleFileNameA`, cut after its last `\` and a `\` added (0x47dbac), then `GetShortPathNameA`: so it ends in `\` *(inferred)* |
+| 0x4082ab, 0x4082fd | 0x48bc2c: the program's folder, from `GetModuleFileNameA` (0x977810), cut after its last `\` by `strrchr` and a `\` put there (0x47dbac), then `GetShortPathNameA` (0x977818): so it ends in `\` |
+| 0x411a9d | `Sh_Play_Sound`'s test for one in the list: `_stricmp` (0x465e70) on the whole path |
+| 0x40e29b to 0x40e2d3 | A load's sounds (event 10): each in the list played over and over (+0x20 0) played by its path as saved (+0x10), by the renderer's +0xc0 |
 | 0x406280 | A level's `[VAR]`s read once, from 0x409100, into the level's record (+0x30c): 0x84 bytes each, the name at +0x40, the value at +0x80, −1 when none is given |
 | 0x412400, 0x40ef50 | `Save_Context`, passed over while 0x48c03e is set: the level (+0x310), each declared variable by vtable +0xf4 (−1 when not known), the options (+0x1f0 to +0x208), the menu's warp (+0x3f8 to +0x20c), the view (vtable +0x54: the renderer's +0x48, +0x4c, +0x50) |
 | 0x412440, 0x40f0c0 | `Load_Context`, only if +0x310 = +0x51c and 0x48c03e is set: the variables at 0 or more, the options, `MUSIC` the volume × 100, the filter (vtable +0x3c), the pointers (0x40e030), events 3 and 4 to the warp and view, the messages' times (0x42e270), events 10 and 11 for the sounds and music, the gauge; 0x48c03e cleared, 0x47b6ff set, `MUSIC_TYPE` and `LOADMODE` 1 |

@@ -125,6 +125,32 @@ the slot kept for its OK (0x432e60). The save (0x432a80):
 
 The menu stays open.
 
+### The sounds' paths
+
+A sound played over and over and the music are kept by their path,
+`%s\%s\%s` (0x47dc8c): the game's root (0x48b9d4), the level's name
+(`Level1` to `Level5`, 0x47dae8) and the file as the script names it
+(0x413270, 0x413530). That path is what's opened, what's saved, and
+how a sound is found again: `Sh_Play_Sound` doesn't start one already
+in the list, comparing all of its path with `_stricmp` (0x411a9d), and
+a load plays each saved one by its path as written (0x40e29b to
+0x40e2d3).
+
+The root, with sh.ini's `install=2` as the English release has it
+(0x408b05, 0x408b18), is `game.exe`'s own folder: its path from
+`GetModuleFileNameA`, cut after its last `\` (0x4082ab to 0x4082e4),
+then made short by `GetShortPathNameA` (0x4082fd). It ends in `\`, so the
+path has `\\` before the level. The release's installer puts the game
+in `C:\Program Files\Dreamcatcher\The Mystery of the Mummy\` (its
+`Setup\shremove.hst` lists every folder it made there), which in short
+names is `C:\PROGRA~1\DREAMC~1\THEMYS~1\` where nothing else there
+begins the same *(inferred)*: so a sound is saved as
+`C:\PROGRA~1\DREAMC~1\THEMYS~1\\Level1\<file>`.
+
+A save so holds the folder of the game that wrote it. Loaded by a game
+in another folder, its sounds aren't found to play, and the scripts'
+starting them again doesn't find them in the list, so adds them anew.
+
 ### Loading
 
 A click on a slot with a game in the loading menu asks "Load game?";
@@ -156,24 +182,25 @@ the game (its `savePath`), by choice, as for Reluva's other games; the
 original keeps them in `C:\TMOTM\data\` on Windows NT, else in the
 program's `data\` (0x408380). Files from the original game can be copied
 there, and Reluva's can be copied to it. A loaded game's volumes are
-kept, for the sounds to come and the next save. Not as the original:
+kept, for the sounds to come and the next save, and so is the folder its
+sounds' paths begin with, for the next save to begin them the same. Not as the original:
 
 - the second kind's items, which this game never makes, are read as
   plain items;
-- a sound's path is written as `Level<n>\<file>`, the level's name
-  from the game's table (0x47dae8). The game puts its root before it,
-  which with sh.ini's `install=2` (0x408b05, 0x408b18) is the program's
-  folder, its short name, ending in `\` (0x4082ab, 0x4082fd): so
-  `<folder>\\Level<n>\<file>` *(inferred)*. Reluva has no Windows folder
-  to give. Read, only its file name is used;
+- a sound's path starts with a Windows folder Reluva doesn't have:
+  the game's own ([above](#the-sounds-paths)). Reluva writes the English release's, as its
+  installer puts it, or the one a game loaded had. Read, only its file
+  name is used, the level being the one loaded;
 - the screen's picture is a pixel taken for each, the pointer on it, as
   how 0x40b910 makes it smaller wasn't read *(guessed)*.
 
 ## Sources and checks
 
 - **Where the facts come from:** `game.exe`'s code, read with objdump,
-  at the addresses given ([research/game-exe.md](../research/game-exe.md#saving-and-loading));
-  the levels' scripts.
+  at the addresses given ([research/game-exe.md](../research/game-exe.md#saving-and-loading)),
+  its imports named from its import table; the levels' scripts; the
+  release's `Setup\shremove.hst`, its uninstaller's list of what it
+  made.
 - **How it was checked:** in Reluva: a new game to level 1's hall, the
   general menu's save menu, a game saved in the first slot, its picture
   the hall in the slot's hole with "Level 1", the date and the time on it.

@@ -544,8 +544,8 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(saved.level == 0 && saved.warp == "hall.vr" && saved.variables.size() == 5 &&
           saved.variables[3].name == "A" && saved.variables[3].value == 5.0f && saved.variables[4].value == 0.0f);
     CHECK(saved.shown.size() == 2 && saved.notebook.size() == 1 && (saved.timesLeft == std::vector<int32_t>{1, -1}));
-    CHECK(saved.music.size() == 1 && saved.music[0].path == "Level1\\tune.wav" && saved.music[0].volume == 1.0f &&
-          saved.onIdle == 1 && saved.filter == 1);
+    CHECK(saved.music.size() == 1 && saved.music[0].path == "C:\\PROGRA~1\\DREAMC~1\\THEMYS~1\\\\Level1\\tune.wav" &&
+          saved.music[0].volume == 1.0f && saved.onIdle == 1 && saved.filter == 1);
     std::vector<uint8_t> picture;
     image::Image shot;
     CHECK(readFile(tmp / "saves" / "Slot1.tga", picture) && !image::decode(picture, shot) &&
@@ -616,10 +616,12 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(g.inventory().shown().size() == 2);
     CHECK(!g.start(game, "level1") && g.warp()->picture == "hall.vr" && g.interpreter().variable("A") == 5.0f);
 
-    // A game's volumes, which only a load changes, kept for the next save (0x40f176).
+    // A game's volumes, which only a load changes, kept for the next save (0x40f176); and its game.exe's
+    // folder, for the sounds' paths.
     CHECK(readFile(tmp / "saves" / "Slot1.sav", data) && !readSave(data, saved));
     saved.musicVolume = 0.5f;
     saved.soundVolume = 0.25f;
+    saved.music[0].path = "D:\\GAMES\\MUMMY\\\\level1\\Tune.wav";
     const std::vector<uint8_t> louder = writeSave(saved);
     write(tmp / "saves" / "Slot1.sav", louder.data(), louder.size());
 
@@ -638,7 +640,8 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(!g.start(game, "level1") && !g.loadPending() && g.warp()->picture == "hall.vr");
     CHECK(g.interpreter().variable("MUSIC") == 50.0f && !g.save(2));
     CHECK(readFile(tmp / "saves" / "Slot2.sav", data) && !readSave(data, saved) && saved.musicVolume == 0.5f &&
-          saved.soundVolume == 0.25f && saved.music.size() == 1 && saved.music[0].volume == 0.5f);
+          saved.soundVolume == 0.25f && saved.music.size() == 1 && saved.music[0].volume == 0.5f &&
+          saved.music[0].path == "D:\\GAMES\\MUMMY\\\\Level1\\Tune.wav");
 }
 
 const char *const kPuzzles = "[var]:DONE = 0\r\n"

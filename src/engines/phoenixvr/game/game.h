@@ -32,6 +32,7 @@
 #include <array>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -341,9 +342,18 @@ private:
     audio::Mixer *_mixer = nullptr;
     MoviePlayer _moviePlayer;
     Sounds _sounds;
-    std::set<std::string> _looping; // the sounds Sh_Play_Sound plays over and over (0x48b750), in lower case
-    std::string _music;             // what Sh_Play_Music played last (0x48b990), in lower case
-    std::string _voice;             // the message's voice playing (0x48c174)
+    // The sounds Sh_Play_Sound plays over and over (0x48b750): by their names in lower case, each as the script
+    // named it.
+    std::map<std::string, std::string> _looping;
+    std::string _music; // what Sh_Play_Music played last (0x48b990), as the script named it
+    std::string _voice; // the message's voice playing (0x48c174)
+    // Where the English release installs to, C:\Program Files\Dreamcatcher\The Mystery of the Mummy\ by
+    // its Setup\shremove.hst, as game.exe takes its folder: by GetModuleFileNameA, cut after the last \,
+    // then GetShortPathNameA (0x4082ab, 0x4082fd); the short names Windows' first for them *(inferred)*.
+    static constexpr const char *kInstalledRoot = "C:\\PROGRA~1\\DREAMC~1\\THEMYS~1\\";
+    // What a saved sound's path starts with, game.exe's folder (0x48b9d4): the install's, or the one a game
+    // loaded had.
+    std::string _soundRoot = kInstalledRoot;
     Inventory _inventory;
     Panels _panels;
     Notebook _notebook;
