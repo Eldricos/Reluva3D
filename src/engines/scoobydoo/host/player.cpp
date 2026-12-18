@@ -15,6 +15,14 @@ namespace reluva::scoobydoo {
 
 namespace {
 
+// The program's first thread, which makes the frame and waits on the second.
+constexpr uint32_t kMainThread = 0x104;
+// The program's milliseconds kept between a button or key change taken and
+// the next: more than a frame of its animations, 83 ms most often
+// (scripts.md), as its idle handler reads the input only between them
+// (0x4110e9).
+constexpr uint32_t kChangeGapMs = 100;
+
 // The date and time a fixed clock's runs all see: noon on Monday the 1st
 // of October 2001, UTC, with no time zone.
 void fixDate(x86::Win32Process &process) {
@@ -97,11 +105,11 @@ void Player::work() {
     process.windowDrawn = [this](uint32_t window, const uint32_t *pixels, int width, int height) {
         _windows[window] = {pixels, width, height};
         compose();
-        drain();
+        drain(false);
     };
     // Its message loop never waits: when it finds no message, it moves the
     // game on (running.md).
-    process.idle = [this] { drain(); };
+    process.idle = [this] { drain(true); };
     std::atomic<uint64_t> idleMs{0};
     if (_instructionsPerMs) {
         process.milliseconds = [&game, &idleMs, ipm = _instructionsPerMs] {
@@ -187,21 +195,47 @@ void Player::compose() {
     _fresh = true;
 }
 
-void Player::drain() {
+void Player::drain(bool idle) {
     if (_onTurn && _game && !_onTurn(_game->process().milliseconds(), _picture)) {
         std::lock_guard<std::mutex> lock(_mutex);
         _stopping = true;
         _game->cpu().requestStop();
     }
+    // A press and its release given together, while the game was busy,
+    // would leave it only the release to see: so one button or key change
+    // at a time, the next once it can have polled.
+    const auto isChange = [](EventType type) {
+        return type == EventType::kMouseDown || type == EventType::kMouseUp || type == EventType::kKeyDown ||
+               type == EventType::kKeyUp;
+    };
     std::deque<Event> events;
+    bool tookChange = false;
+    const uint32_t now = _game ? _game->process().milliseconds() : 0;
+    const bool changeDue = !_changeNotPolled && now - _changeTakenAt >= kChangeGapMs;
     {
         std::lock_guard<std::mutex> lock(_mutex);
-        events.swap(_events);
+        while (!_events.empty()) {
+            const bool change = isChange(_events.front().type);
+            if (change && (!changeDue || tookChange))
+                break;
+            tookChange |= change;
+            events.push_back(_events.front());
+            _events.pop_front();
+        }
         // The cursor the last input's WM_SETCURSOR chose, now it's been handled.
         if (_game) {
             const x86::Win32Process &p = _game->process();
             _cursor = p.cursorShown() ? x86::Win32Process::cursorResource(p.cursor()) : 0;
         }
+    }
+    // The input goes to the stage, whose loop is the second thread's; the
+    // main thread finding no message says nothing of it (running.md).
+    const x86::Win32Process::Thread *thread = _game ? _game->process().currentThread() : nullptr;
+    if (tookChange) {
+        _changeNotPolled = true;
+    } else if (_changeNotPolled && idle && events.empty() && thread && thread->id != kMainThread) {
+        _changeNotPolled = false; // it has taken the change, and polls from now
+        _changeTakenAt = now;
     }
     if (!_game || events.empty())
         return;

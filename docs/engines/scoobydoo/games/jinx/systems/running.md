@@ -160,7 +160,11 @@ on a thread of its own, as its message loop never hands back control.
   screen the program asks for.
 - **Input.** The engine queues the mouse and keys; the player hands them
   to the program (`mouseMoveTo`, `mouseButton`, `key`) when it next looks
-  for a message and finds none, and after each drawing.
+  for a message and finds none, and after each drawing. It hands over one
+  press or release at a time. The next waits until the stage's thread
+  has found no message, and then 100 of the program's milliseconds more,
+  so that the game has read the last one
+  ([below](#how-the-game-reads-the-mouse)).
 - **Sound.** DirectSound's output and MCIWnd's films go to the engine's
   mixer.
 - **The pointer.** The program draws its own, and sets no Windows
@@ -195,7 +199,8 @@ each game, the next move can be chosen from the last shot. A name typed
 shows on the Sign In screen, and a letter clicked adds itself. Quit
 brings the *Quit?* screen, with Scooby; Yes there ends the game. A click
 there has to hold the button a moment: one let go at once does nothing
-*(confirmed)*.
+*(confirmed)*, as the game reads the button only between its frames
+([below](#how-the-game-reads-the-mouse)).
 
 `-fixed-clock <instructions per ms>` runs it so that a run repeats
 exactly: the program's clock (`timeGetTime`, and the time DirectSound,
@@ -227,6 +232,33 @@ comes from `SHGetFolderPathA` for My Documents, made if it isn't there
 `SHFOLDER.DLL` with `LoadLibraryA` and `GetProcAddress` (0x42a550)
 rather than importing it *(confirmed)*. Reluva stands in for both; My
 Documents is `C:\My Documents`, among the game's saves.
+
+### How the game reads the mouse
+
+The stage keeps the mouse's state rather than its messages
+*(from the code)*:
+
+- **The messages:** the stage's window procedure gives the mouse's
+  messages to `LazyPollInputStrategy` (0x431610). That keeps which
+  buttons are down, a double click counting as a press (its table at
+  0x431690). Its base (0x411240) turns each into a record of the time,
+  the place and the buttons, and keeps only the latest (0x411348).
+- **The poll:** the idle handler (0x4110e0), run when the loop finds no
+  message, reads that record. It does so only while the stage has no
+  moment of work waiting (+0x170 is 0x7fffffff) and isn't busy
+  (+0x28, +0x38).
+- **So** a press and its release taken between two polls leave only
+  the release, and the click is lost. On the original's PCs a frame
+  took less than a hand holds a button *(inferred)*. Run here, the game can be busy
+  for longer than a click. In one run the press and release both
+  reached it 0.4 s late, in the same millisecond, and the click was
+  lost *(confirmed)*. So the player holds each change back until the
+  game can have read the one before ([above](#playing-it)).
+- **Scenes** pass clicks on by their state. The normal state takes them
+  (0x43e3f0, 0x43e5b0 and 0x43e6b0 in its table at 0x4786a0), and
+  `SequencePlayState` (0x4786f0), which plays a sequence, has nothing
+  there (0x4043f0). A sequence playing, the gang's idle lines included,
+  takes no click *(from the code)*.
 
 ### Scooby.ini and the Sound screen
 
@@ -507,8 +539,16 @@ from there *(confirmed)*:
   and 20 in them, then 13 at the stall and 24 in the pizzeria. With the statue
   given, the save is 311 bytes again.
 - **Clicks** in these scenes are sometimes ignored, while the gang is
-  idle and talking. The same click a few seconds later works. Whether
-  the original does the same isn't known.
+  idle and talking. The same click a few seconds later works. That's
+  the game's way: the idle lines are a sequence, which takes no click
+  ([above](#how-the-game-reads-the-mouse)). In the market, 25.3 s after
+  the scene's normal state began, it played `theGangGenericTimeoutSequence17`.
+  That's two lines, of 4.92 and 6.36 s (414 and 415 in `Mummy.MMA`),
+  which held the scene 12.9 s, from 111.7 s to 124.6 s. A click on the
+  tent at each second from 112 to 124 s did nothing, even held 3 s;
+  at 111 s and 125 s it worked *(confirmed)*. Each line's sound played for its length; the rest was
+  the program making each ready, which takes longer on the emulated
+  processor than it would have on the original's PCs *(inferred)*.
 
 ### The third and fourth clues, and the Sphinx's door
 
@@ -660,7 +700,13 @@ these, each played *(confirmed)* unless marked:
   fish, so as it empties the click has to find one. In the first set,
   with fish put in quickly, the puzzle stopped taking clicks on the
   baskets and barrels; the jar still worked. Ishmael gave the fourth
-  clue, the hat feather.
+  clue, the hat feather. Placements had been lost before that. Clicks
+  lost to a busy moment, a press and its release seen as one
+  ([above](#how-the-game-reads-the-mouse)), would do both *(inferred)*.
+  Since the player gives the game one change at a time, fifteen
+  placements started in the puzzle (`StartingScene`) all went in, with
+  7, 3.5, 2 and 1.5 s between them. Without it, the first was lost in
+  each of the three runs tried, at 7, 2 and 1.5 s *(confirmed)*.
 - **The map** marked the same flagstone as at *Spooky*, left of the
   obelisk at the back (variable 15 was 0 in both); a recording's game at
   this level had another.
@@ -868,9 +914,6 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 
 - What the cheeseburger, the sandburger and the sand statue do, and
   whether a coin can be lost on one.
-- Why the pulley puzzle at *Spookier* once stopped taking clicks, and
-  whether the original does the same.
-- Why some clicks are ignored while the gang is idle.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.
 - Whether the fruit stall's crows at *Spooktacular* do as at

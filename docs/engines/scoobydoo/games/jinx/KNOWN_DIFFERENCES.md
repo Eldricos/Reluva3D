@@ -11,7 +11,9 @@ the original's way. -->
 
 <!-- Deliberate: conveniences, and what the original can't do on today's
 systems (a CD check, a mode the hardware no longer has). -->
-None yet.
+| The original | Reluva | Why |
+|---|---|---|
+| Loses a click whose press and release both come while it's busy, as it reads the buttons' latest state between frames | Gives the game one press or release at a time, the next once it can have read the last | Emulated, it is busy for longer than a click; no setting gives the original's way. [systems/running.md](systems/running.md#how-the-game-reads-the-mouse) |
 
 ## Bugs fixed
 

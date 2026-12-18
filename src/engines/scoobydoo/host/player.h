@@ -104,8 +104,9 @@ private:
     // On the game's thread: the picture made again from every window
     // shown, parents under their children.
     void compose();
-    // On the game's thread: the queued input given to the program.
-    void drain();
+    // On the game's thread: the queued input given to the program, `idle`
+    // when it has found no message.
+    void drain(bool idle);
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
@@ -116,6 +117,11 @@ private:
     GameProcess *_game = nullptr;       // the game thread's, while it runs
     std::map<uint32_t, Drawn> _windows; // the game thread's
     std::vector<uint32_t> _picture;     // the game thread's
+    // The game thread's: a button or key was given that the game hasn't
+    // polled for yet (it keeps only the latest state, LazyPollInputStrategy
+    // at 0x431610, and polls when it finds no message).
+    bool _changeNotPolled = false;
+    uint32_t _changeTakenAt = 0; // the program's milliseconds when it had
     std::thread _thread;
 
     std::mutex _mutex; // guards what follows
