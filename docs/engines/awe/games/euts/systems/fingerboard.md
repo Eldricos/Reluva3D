@@ -120,6 +120,11 @@ places.
 - **It touches neither.** The card goes back to its pile, at speed 7.
 - Each case plays `card2`.
 
+No card can be picked up during `com_flatfinger`'s line: while a talk is
+on, a click goes to the conversation alone (`0x418eeb` → `0x419cc0`,
+before the scene and its puzzle), so a second card never reaches the
+dish before `action spin`.
+
 A card slides in a straight line: position = t × start + (1 − t) × end,
 with t going from 1 to 0 at 10 a second unless said otherwise. When it
 arrives (`0x40f8d0`), it goes on its pile or in the dish.
@@ -248,7 +253,3 @@ Drawing is after the scene (`0x40e3b0`), in this order:
 ## Open questions
 
 None.
-- **A card dropped during Poirot's line.** A second card dropped into the
-  dish before `action spin` runs would take the first one's place, and
-  the first would be lost from the piles. Whether clicks reach the board
-  during a talk wasn't checked.

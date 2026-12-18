@@ -74,7 +74,10 @@ All three wait for OK.
 **The boxes** are ticked with `check.jpg` drawn at x 938, y 386, 446,
 506, 566, 626 and 686. The labels are painted into the background
 picture: the draw measures them in font 7 but doesn't draw them.
-- Text Captions waits for OK.
+- Text Captions waits for OK. Off (`Captions`, `[0x491528]`, read at
+  `0x42d764`), the dialogue box still shows while choosing, with the
+  choices (`0x43e339`, `0x43e388`); only a spoken line is left out
+  (`0x43e5a0`).
 - 3D Shadows, Animated Effects, Fog, Haze and Clouds, Particle Effects
   and Anti-Aliasing change at once. Anti-Aliasing resets the device
   (`0x401cc0`).
@@ -132,5 +135,4 @@ That is 56 videos in 31 scenes: bushes, grass, the pub's sign.
 
 ## Open questions
 
-- **Captions while choosing a reply:** whether they stay on with Text
-  Captions off wasn't traced.
+None.

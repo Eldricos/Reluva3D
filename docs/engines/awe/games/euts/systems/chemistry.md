@@ -128,7 +128,10 @@ taken out of the scene is back on the rack next time.
 ## Sources and checks
 
 - **Code read:** `euts.exe` at the addresses above; the chapters' table
-  read from the exe's data.
+  read from the exe's data. The sound call (`0x427530`, five words,
+  `ret 0x14`) takes the name, looped, a word it never reads, a `sound`
+  event when it ends, and lip sync; the bench's (0, −1, 0, 0) plays once,
+  with neither.
 - **Data:** `Leather.Chemist_Set.ac3` and `Leather.Chemist_Chemist.ac3`,
   read with `awe ac2-dump`; `gen_poirot.txt`'s `gen_tests`; `acts.txt`.
 - **Pictures:** the bench in act 5, with tubes 3 and 7 filled, drawn with
@@ -145,5 +148,4 @@ taken out of the scene is back on the rack next time.
 
 ## Open questions
 
-- **The sound's other arguments.** `0x427530` is called with
-  (0, −1, 0, 0). The 0 is taken as not looped; the −1 isn't known.
+None.

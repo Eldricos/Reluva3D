@@ -187,6 +187,11 @@ angles.
 - **Code read:** `euts.exe` at the addresses above.
 - **Data:** the scenes, read with `awe ac2-dump`; `Act08.txt`'s
   `8AHPF`; `gen_comments.txt`'s `com_tractor`.
+- **The longplay:** act 2's rides, found by the tractor's films
+  (`seatractor01` at 40:32 and `seatractor04` at 41:08; `seatractor03`
+  and `seatractor02` at 64:03 and 64:42). After the first film the
+  tractor's scene fades in, Will speaks about a second later, and the
+  arrival's film starts only after his last line: the queue's order.
 - **Pictures:** drawn with `awe page-shot`.
   - Act 8, the phone: a 4 turned the dial. A 1 brought "you have dialed
     the wrong number". 4 3 6 4 8 7 brought `talk 8ahpf d`.
@@ -203,7 +208,3 @@ angles.
 ## Open questions
 
 None.
-
-- **The ride's order.** That Will's talk holds up the arrival queued
-  after it, and that the scene's own `fade in` runs first, comes from the
-  queue's order, not from play.

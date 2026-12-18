@@ -81,7 +81,10 @@ before act 5. Otherwise:
 A key's hotspot works only while its condition holds.
 
 **The verb `action <word>`** (`0x426750`) for `prev` or `next`:
-1. Lets that key's Bink play.
+1. Lets that key's Bink play. A scene's video goes on only when Bink's
+   own wait says its next frame is due (`0x406502`, for scene videos
+   from `0x4066c1`), so the key turns at its 15 frames a second: about
+   15 of its 30 in the second's winding.
 2. Sets the time being wound to: one back, or one on.
 3. Starts a one-second timer.
 4. Plays `winding`.
@@ -114,7 +117,9 @@ A key's hotspot works only while its condition holds.
 way (scale ± 2 a second). The puzzle draws them after the scene
 (`0x426520`):
 - centred on the pin's middle (pin + 16);
-- scaled from the top-left at (middle − size × scale / 2);
+- scaled from the top-left at (middle − size × scale / 2): the sprite's
+  matrix is made with no scaling centre (`0x439314`, D3DX's
+  transformation's seven arguments), so it scales about its origin;
 - later rows on top.
 
 **The portrait** (`0x426fe0`, from the cursor's drawing) is the pin's
@@ -155,7 +160,4 @@ mouse is over a pin and no winding is going on.
 
 ## Open questions
 
-- **The keys' turning.** Bink's own timing while a key plays, about half
-  its 30 frames at 15 a second, isn't confirmed.
-- **The card's scaling.** That the sprite scales from its top-left comes
-  from how the puzzle centres it.
+None.
