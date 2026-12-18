@@ -2857,6 +2857,41 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   *(inferred)*. Bought in another order (an I-CA leading an I-BTSF+
   and an I-DDL), the same move offered Starbase Construction instead
   *(seen, not traced)*. Not won.
+
+  Named in the save the other ISC missions were played from, with
+  Joinder, Prosecutor and Salic, it starts with the fleet at
+  (-1100,0), FLPh-202 at (575,14), the three attackers near
+  (1000,0) and object 1031, unnamed and hostile, at (900,-500)
+  *(confirmed)*.
+  - The pilot sent at each attacker in turn (GCS Chamelicon, then IKV
+    Widowmaker, then HMS Commando) destroyed all three by frame 20,500
+    with no ship lost. The transport made off north-west, to about
+    (-950,950) *(confirmed)*. Escorting it instead (`-escort`), the
+    Joinder followed it off the map by 20,500 *(confirmed)*.
+  - The fight bombarded the planet: "We have devastated a huge area
+    of the planet's surface... but I haven't done a deep scan". A deep
+    scan (I) at 20,510 found "a hidden enemy base deep beneath the
+    planet's surface. They probably hid the fleet on the blind spot on
+    the planet's magnetic pole" *(confirmed)*. Attacked, object 1031
+    fell from 0.94 to 0.78 of its health in 4,000 frames, while the
+    Science Officer said "They've put up a shield around their
+    installation. Our weapons won't be able to blast through it"
+    *(confirmed)*.
+  - About the planet the ship stays at its top speed (31), and the
+    view's clicks didn't turn it, with or without the helm's
+    maneuver key (keypad /) first. The emergency turn (keypad +) did
+    turn it. Each time it went on to fly into the planet or off the
+    map's east edge, and the Joinder was lost *(confirmed)*. Reached
+    with the Salic, the transport didn't answer its hails *(confirmed)*.
+  - The script's handler at 0x10002680 takes two objects and an
+    event number. For event 0x12 it asks each object's kind
+    (0x1000a130). With the first of kind 200 and the second of kind
+    100 to 102, it plays line 61; the other way round, it plays line
+    41, "Beaming over the diplomatic team", counts, and at three plays
+    line 43 rather than 42 *(from the code)*. So the diplomats
+    probably go across in three transports. Which objects have those
+    kinds, and which transporter use sends event 0x12, isn't known
+    *(inferred)*. Not won.
 - **Homeworld Bound, Part I** (`ISC_9B1Homeworld`), named in a copy of
   the save: the same purchases and move offered it. Its orders: carry a
   diplomat to the Romulan homeworld and engage no one. The planet,
