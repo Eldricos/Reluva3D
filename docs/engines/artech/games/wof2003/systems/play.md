@@ -108,7 +108,9 @@ $3,000 *(inferred)*, as it did in two earlier matches. In the second
 match Tom solved SHE CREATED THE AMERICAN FLAG, Who is it?, in round 4
 and clicked A, ROSA PARKS, a wrong one (BETSY ROSS, C, is right): the
 panel went as it does for a right one, and his total went from $11,500
-to $12,000, the round's $500 alone.
+to $12,000, the round's $500 alone. Round 5's puzzle there, a Slogan,
+solved, brought no question: the game had asked one already, so it
+asks one a game at most *(inferred)*.
 
 ### After the last round
 
@@ -125,7 +127,11 @@ the prize's movie plays (a tour over a map of the United States,
 $15,000; a hang-gliding trip, $15,400, and a cruise, $80,000, in the
 earlier matches), its value added to the winnings; then WINNER with the
 total, and the main menu. `wheel.ini` kept Tom's $42,700: $27,700 from
-the rounds, and the prize.
+the rounds, and the prize. Lost, in the second match (HE WON'T BUDGE,
+Phrase: C, D, M and A picked, the D shown, then JUDGE typed and given):
+Vanna, the right answer shown on the board, the movie's frame open for
+about 4 seconds but dark, then WINNER with the rounds' $12,500, and the
+main menu; `wheel.ini` kept that.
 
 *(from the code)* The Bonus Round's prize is drawn when the puzzle is
 solved, `rand()` modulo 11 (0x41e512), from a table of 11 values

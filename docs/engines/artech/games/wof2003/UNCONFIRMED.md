@@ -22,6 +22,9 @@ What Reluva does that hasn't been checked against the running original.
 - **Indeo's message 0x5001 can be ignored:** the movies come out right
   without its options being applied; what its fields ask for isn't
   known ([hosting.md](systems/hosting.md#what-it-uses-of-windows)).
+- **The lost Bonus Round's movie is dark:** its frame opens for about 4
+  seconds with nothing in it in Reluva; what the original shows there
+  isn't known ([play.md](systems/play.md#after-the-last-round)).
 
 ## Inferred
 
@@ -37,6 +40,10 @@ What Reluva does that hasn't been checked against the running original.
   that more than the round's money, in three matches (with a prize or
   the jackpot as well in two), and a wrong answer added nothing; the
   amount isn't shown ([play.md](systems/play.md#the-bonus-question)).
+- **A game asks one Bonus Question at most:** a second puzzle of its
+  categories, solved in round 5 after round 4's question, brought none;
+  the code deciding it isn't traced
+  ([play.md](systems/play.md#the-bonus-question)).
 - **The original stops on the Bonus Round's 11th prize:** its movie
   name is null in the code, and Reluva's interpreter stopped reading it;
   the original isn't run to that point

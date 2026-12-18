@@ -39,7 +39,7 @@ frames a run keeps, against a record
 | `movies` | `movies`: the 225 movies decoded |
 | `start` | `run -fixed-clock 80000` for 40 seconds: the copyright screen, the intro movies and the main menu, a frame a second |
 | `match` | `run -fixed-clock 80000` for 1,315 seconds, a frame each 10: a 5-round Normal Game against two computer players. Round 1: Tom spins $500 (N), buys an A, $500 (S), then Free Spin (L); his clock runs out, YES takes the free spin, and he solves. Round 2: three spins and letters, an O bought, solved, aimed at a Fill in the number puzzle for round 3. Round 3, the Jackpot round: the Jackpot wedge (N), solved, the jackpot paid; the Bonus Question, answered right. Round 4: the top value, $5,000 (T), an O bought, the Prize (P), solved, the prize paid. Round 5: a computer player on Bankrupt; Tom spins $400 (M) and solves. The Bonus Round won (JUNKYARD), back at the main menu; and the records it keeps in `wheel.ini` ([play.md](systems/play.md)) |
-| `ten-thousand` | `run -fixed-clock 80000` for 722 seconds, a frame each 10: the same game's set-up; Tom solves round 1 at once, which brings round 2 on early enough that his first spin lands on $10,000 (T), and he solves it; the score screen with his $11,000. Round 3, the Jackpot round: $300 (R), $300 (T), an A bought, then Bankrupt, his $650 lost; on his next turn he solves, and the score screen shows $11,500, the first two rounds' money kept. Round 4, a Who is it? puzzle: Tom solves at once, and answers the Bonus Question wrong (A); the score screen shows $12,000, the round's $500 and nothing for the answer |
+| `ten-thousand` | `run -fixed-clock 80000` for 960 seconds, a frame each 10: the same game's set-up; Tom solves round 1 at once, which brings round 2 on early enough that his first spin lands on $10,000 (T), and he solves it; the score screen with his $11,000. Round 3, the Jackpot round: $300 (R), $300 (T), an A bought, then Bankrupt, his $650 lost; on his next turn he solves, and the score screen shows $11,500, the first two rounds' money kept. Round 4, a Who is it? puzzle: Tom solves at once, and answers the Bonus Question wrong (A); the score screen shows $12,000, the round's $500 and nothing for the answer. Round 5, a Slogan: solved at once, no Bonus Question. The Bonus Round lost (HE WON'T BUDGE, JUDGE given), back at the main menu; `wheel.ini` |
 
 The runs are on the fixed clock
 ([hosting.md](systems/hosting.md#in-reluva)), so each repeats exactly;
@@ -55,9 +55,8 @@ Without the game's files, the game itself: the engine test starts it on
 an install whose program can't run, and records that it says why. With
 them, two matches go one way each through the game: Tom spins 14
 times, landing on dollar values and the top value, Free Spin, the
-Jackpot, the Prize, $10,000 and Bankrupt;
-a lost Bonus Round, Solo play,
-tournaments and the other menus aren't run; and its frames are compared
+Jackpot, the Prize, $10,000 and Bankrupt; Solo play, tournaments and
+the other menus aren't run; and their frames are compared
 with the original only by hand (below). The shared
 stand-ins it needed have their own tests (`common.unit.windows_media`,
 `common.unit.gsm610`, `common.unit.windows`, `common.unit.indeo`). The readers on the game's own files, which the
@@ -138,7 +137,8 @@ compared on so far:
   pointer lighting one, a click giving it, as in the recording; the
   right answer paid; in the second match a wrong one, paid nothing.
 - [ ] The Bonus Round, won and lost, and the prize's movie. Won, with
-  its prize's movie, matches; lost isn't run yet.
+  its prize's movie, matches; lost, in the second match, isn't in the
+  recordings.
 - [ ] Solo play, and a tournament. Not in the recordings.
 - [ ] Vanna's voice, the sound effects and the music. Not compared yet.
 - [ ] The high scores kept after quitting and starting again. Kept in
@@ -161,3 +161,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | A second match added, `ten-thousand`, and recorded, then passed: round 1 solved at once, so that Tom's first spin of round 2 is the call to `rand()` that lands on the $10,000 wedge; T, solved, $10,500 for the round. Its frames looked at |
 | December 2026 | English CD, imported | Linux | `ten-thousand` extended into round 3 and recorded again, then passed: Tom's fourth spin, held past the clock to the next pick, lands on Bankrupt with $650; he solves on his next turn, and the score screen shows $11,500, rounds 1 and 2 kept. Its frames looked at |
 | December 2026 | English CD, imported | Linux | `ten-thousand` extended into round 4 and recorded again, then passed: round 4's puzzle, drawn after 128 calls to `rand()`, is a Who is it? one; Tom solves it at once and answers the Bonus Question wrong, A; $12,000 on the score screen, nothing paid for the answer. Its frames looked at |
+| December 2026 | English CD, imported | Linux | `ten-thousand` played to the game's end and recorded again, then passed: round 5, a Slogan, solved without a Bonus Question; the Bonus Round (HE WON'T BUDGE) lost with JUDGE, the answer shown, WINNER with $12,500, the main menu; $12,500 in `wheel.ini`. Its frames looked at |
