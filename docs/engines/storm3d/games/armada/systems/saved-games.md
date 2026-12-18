@@ -692,13 +692,20 @@ fields, and there was no saved game of the program's to check one on.
   program's Sela crossed too, to (1230, 414) by 181.9, with its
   raiders still on order 7 by the start then: whether its plan let
   the attack go is not known, the attack at (5000, 1400) being 4550 or
-  6450 from plan to plan as the Borg fight there. A second run of the
-  program, read in its memory each 3 seconds from 132 to 180 of the
-  mission's clock, was no help: its raid came 50 seconds later
-  (the special ship at (923, 1767) at 180.4, at (970, 1508) by 127.3
-  in the first), Sela not yet moved, the attack on the start held at
-  7350 throughout *(confirmed)*. The program's runs differ so, from
-  one to the next.
+  6450 from plan to plan as the Borg fight there. Played again in
+  the host as it is now, four runs, the program comes out the same
+  in each, but not as the saves above, made with an earlier build of
+  the host: its special ship is at (922, 1697) at 181.9, not
+  (970, 1508) by 127.3, and reaches the start some 60 seconds after
+  Reluva's. Read in its memory each 2 or 3 seconds from 127 to 264
+  of the mission's clock, the special ship stops at (943, 428) by
+  211, 240 from `rcruise1257`, and is lost by 243.6; Sela, moving
+  from 206.9 as it closes, stops at (1169, 397) by 209, 3 short of the
+  cell's edge, and the attack on the start keeps 7350 throughout, the
+  attack at (5000, 1400) at 4550 or 6450 *(confirmed)*. Reluva's Sela
+  stops at (1181, 400), its target further north as it set off, and
+  so crosses. The rule is the program's; which side of the edge Sela
+  ends on is a matter of a few units.
 - **Resurrection (`borg1`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 898.8, where
   its run's time ran out, and each 30 in Reluva to 1308.3. The
