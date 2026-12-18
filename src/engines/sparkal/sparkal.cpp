@@ -58,7 +58,11 @@ public:
         const Renderer renderer = rendererName == "3dfx"     ? Renderer::kGlide
                                   : rendererName == "opengl" ? Renderer::kOpenGl
                                                              : Renderer::kSoftware;
-        Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr, renderer, network());
+        // glide=software: the 3dfx renderer's pixels drawn in software even
+        // where there's a GPU, as NFS's setting of the name.
+        const auto glideSetting = _target.settings.find("glide");
+        const bool glideOnGpu = glideSetting == _target.settings.end() || glideSetting->second != "software";
+        Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr, renderer, network(), glideOnGpu);
         const auto joystickSetting = _target.settings.find("joystick");
         const bool joystick = joystickSetting == _target.settings.end() || joystickSetting->second != "off";
         GamepadState pad;
@@ -352,7 +356,13 @@ public:
                            "without fog and with the dashboard's map blank, as the game's OpenGL code draws. "
                            "Both are slower here. The menus are drawn in software whichever is chosen.";
         renderer.choices = {{"software", "Software"}, {"3dfx", "3dfx (Glide)"}, {"opengl", "OpenGL"}};
-        return {joystick, renderer};
+        GameOption glide;
+        glide.key = "glide";
+        glide.label = "3dfx drawn";
+        glide.tooltip = "With the 3dfx renderer: the Glide stand-in's pixels drawn on the GPU where there's one "
+                        "that can, else on the processor; or always on the processor.";
+        glide.choices = {{"gpu", "On the GPU"}, {"software", "On the processor"}};
+        return {joystick, renderer, glide};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

@@ -65,6 +65,13 @@ void testGlide(const std::filesystem::path &tmp) {
     CHECK(game.glide());
     if (!game.glide())
         return;
+    // Whether the test has a GPU varies: either way it's said, and the
+    // window below works the same.
+    std::string error;
+    if (game.drawGlideOnGpu(error))
+        CHECK(game.glideDrawnBy().rfind("the GPU (", 0) == 0);
+    else
+        CHECK(!error.empty() && game.glideDrawnBy() == "the processor");
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     uint32_t r = 0;
@@ -95,6 +102,8 @@ void testOpenGl(const std::filesystem::path &tmp) {
     CHECK(line.size() > 7 && line.substr(line.size() - 7) == " -o2 -w");
     CHECK(game.process().provided("OPENGL32.dll", "wglCreateContext") != 0);
     CHECK(game.process().provided("GDI32.dll", "ChoosePixelFormat") != 0);
+    std::string error;
+    CHECK(!game.drawGlideOnGpu(error) && error == "no 3dfx board" && game.glideDrawnBy() == "the processor");
     sparkal::GameProcess software(tmp / "game", tmp / "save");
     CHECK(!software.openGl());
 }

@@ -7,12 +7,14 @@
 
 #include "audio/mixer.h"
 #include "audio/wav.h"
+#include "backends/graphics/sdl3/sdl_compute.h"
 #include "backends/networking/sockets/socket_net.h"
 #include "common/types.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/sparkal/host/game_process.h"
+#include "graphics/gpu_compute.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -25,6 +27,7 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -148,11 +151,13 @@ bool parseInput(const std::string &text, std::vector<Action> &out) {
 // opened, what nothing stands in for, the frames it showed, and where it
 // stopped.
 int cmdHost(int argc, char **argv) {
+    // GPU work, if asked for (-glidegpu): a device of its own, without a window.
+    gfx::setComputeFactory(makeSdlCompute);
     if (argc < 3) {
         std::fprintf(
             stderr,
             "usage: reluva-tool sparkal host <game folder> [-seconds N] [-args \"...\"] [-files] "
-            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide | -opengl] [-net] [-join host[:port]]\n");
+            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] | -opengl] [-net] [-join host[:port]]\n");
         return 2;
     }
     const std::filesystem::path dir = argv[2];
@@ -160,6 +165,8 @@ int cmdHost(int argc, char **argv) {
     std::string args;
     bool files = false;
     bool glide = false;
+    bool glideGpu = false;
+    std::filesystem::path glideCompareFile; // each Glide frame on the GPU against the software one, as CSV
     bool openGl = false;
     bool network = false;
     std::string join;
@@ -211,6 +218,10 @@ int cmdHost(int argc, char **argv) {
             join = argv[++a], network = true;
         else if (arg == "-glide")
             glide = true;
+        else if (arg == "-glidegpu") // ... its pixels drawn on the GPU
+            glide = glideGpu = true;
+        else if (arg == "-glidegpucompare" && a + 1 < argc) // ... and in software beside it, compared
+            glide = glideGpu = true, glideCompareFile = argv[++a];
         else if (arg == "-opengl")
             openGl = true;
     }
@@ -218,6 +229,29 @@ int cmdHost(int argc, char **argv) {
                      glide    ? sparkal::Renderer::kGlide
                      : openGl ? sparkal::Renderer::kOpenGl
                               : sparkal::Renderer::kSoftware);
+    // -glidegpucompare: per buffer swap, the GPU frame against the software
+    // reference's.
+    std::string compareCsv = "swap,mean,differing,over24,max\n";
+    double compareSum = 0;
+    uint64_t compared = 0;
+    if (glideGpu) {
+        std::function<void(const glide::FrameComparison &)> onComparison;
+        if (!glideCompareFile.empty())
+            onComparison = [&](const glide::FrameComparison &f) {
+                char row[160];
+                std::snprintf(row, sizeof row, "%llu,%.4f,%llu,%llu,%d\n", (unsigned long long)f.swap, f.meanDifference,
+                              (unsigned long long)f.pixelsDiffering, (unsigned long long)f.pixelsOver24,
+                              f.maxDifference);
+                compareCsv += row;
+                compareSum += f.meanDifference;
+                ++compared;
+            };
+        std::string error;
+        if (!game.drawGlideOnGpu(error, onComparison))
+            std::printf("[glide] drawn in software: %s\n", error.c_str());
+    }
+    if (glide)
+        std::printf("[glide] drawn by %s\n", game.glideDrawnBy().c_str());
     if (network) {
         // Network play over this machine's network: sessions looked for on
         // the local networks, on this machine and at -join's address.
@@ -522,6 +556,11 @@ int cmdHost(int argc, char **argv) {
             std::printf("\n");
         }
     }
+    if (!glideCompareFile.empty()) {
+        writeFile(glideCompareFile, std::vector<uint8_t>(compareCsv.begin(), compareCsv.end()));
+        std::printf("glide on the GPU against the software reference: %llu frames, mean difference %.4f of 255\n",
+                    (unsigned long long)compared, compared ? compareSum / double(compared) : 0.0);
+    }
     // With -opengl, how many times each function was called.
     if (gl::OpenGLDll *g = game.openGl())
         for (const auto &[name, count] : g->calls())
@@ -529,13 +568,14 @@ int cmdHost(int argc, char **argv) {
     return e && !timedOut ? 1 : 0;
 }
 
-const Commands kCommands("sparkal",
-                         {
-                             {"host",
-                              "<game folder> [-seconds N] [-args \"...\"] [-files] [-calls] [-trace count] "
-                              "[-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] "
-                              "[-choose name]... [-wav file] [-glide | -opengl] [-net] [-join host[:port]]",
-                              "runs Streets.exe in the x86 emulator, and says how far it gets", cmdHost},
-                         });
+const Commands kCommands(
+    "sparkal",
+    {
+        {"host",
+         "<game folder> [-seconds N] [-args \"...\"] [-files] [-calls] [-trace count] "
+         "[-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] "
+         "[-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] | -opengl] [-net] [-join host[:port]]",
+         "runs Streets.exe in the x86 emulator, and says how far it gets", cmdHost},
+    });
 
 } // namespace

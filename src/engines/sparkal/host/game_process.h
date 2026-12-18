@@ -13,10 +13,12 @@
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/opengl/opengl_x86.h"
 #include "emulation/x86/win32.h"
+#include "graphics/glide/gpu_renderer.h"
 
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -72,6 +74,17 @@ public:
     x86::DirectPlay &directPlay() { return *_directPlay; }
     /** The Glide stand-in, or null when there's no board. */
     glide::Glide2Dll *glide() { return _glide.get(); }
+    /**
+     * With the 3dfx renderer, Glide's pixels drawn by the Glide stand-in's
+     * GPU backend (graphics/glide/gpu_renderer.h) in place of its software
+     * one; with `onComparison`, by both, each frame compared at its buffer
+     * swap. Made on the thread the game will run on, before it starts.
+     * @return False, with `error` saying why, when there's no Glide or no
+     *         GPU that can: drawn in software then.
+     */
+    bool drawGlideOnGpu(std::string &error, std::function<void(const glide::FrameComparison &)> onComparison = {});
+    /** What draws Glide's pixels: "the processor", or the GPU and its name. */
+    const std::string &glideDrawnBy() const { return _glideDrawnBy; }
     /** The OpenGL stand-in, or null unless the game draws with OpenGL. */
     gl::OpenGLDll *openGl() { return _openGl.get(); }
     ///@}
@@ -95,6 +108,7 @@ private:
     std::atomic<int64_t> _networkAt{0};  // when the network was last answered, in steady milliseconds
     std::atomic<bool> _mirrorSet{false}; // the drive's view made, its mirror on
     std::unique_ptr<glide::Glide2Dll> _glide;
+    std::string _glideDrawnBy = "the processor";
     std::unique_ptr<gl::OpenGLDll> _openGl;
     const x86::Win32Process::Module *_exe = nullptr;
 };

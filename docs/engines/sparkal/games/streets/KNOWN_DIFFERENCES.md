@@ -45,9 +45,11 @@ None yet.
   ([systems/glide.md](systems/glide.md)). On OpenGL it's run with its
   own `-o2`, and draws its drives with OpenGL
   ([systems/opengl.md](systems/opengl.md)).
-- **Glide in software, slower:** the Glide stand-in draws its frames on
-  the processor, about 15 a second in a drive, where the board drew
-  them itself ([systems/glide.md](systems/glide.md#in-reluva)).
+- **Glide drawn by the computer, perhaps slower:** the Glide stand-in
+  draws its frames on the GPU where there's one that can, else on the
+  processor, about 15 a second in a drive, where the board drew them
+  itself. Either way the game waits while a frame is drawn
+  ([systems/glide.md](systems/glide.md#in-reluva)).
 - **OpenGL in software, slower:** the OpenGL stand-in draws on the
   processor, about 13 frames a second in a drive, where a card's driver
   drew them on the card. Its frames are drawn as the OpenGL

@@ -32,8 +32,10 @@ reluva_add_engine_viewers(sparkal
         pages/tile_viewer.cpp
         pages/viewer.cpp)
 
-# Its reluva-tool commands (reluva-tool help sparkal lists them).
-reluva_add_engine_tools(sparkal
+# Its reluva-tool commands (reluva-tool help sparkal lists them). WITH_SDL:
+# the host command's GPU work (the Glide stand-in on the GPU) goes through
+# the SDL backend, on a device of its own.
+reluva_add_engine_tools(sparkal WITH_SDL
     SOURCES
         tools/cities.cpp
         tools/files.cpp

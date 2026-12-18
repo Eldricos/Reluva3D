@@ -16,9 +16,9 @@
 namespace reluva::sparkal {
 
 Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer, Renderer renderer,
-               x86::DirectPlay::Network network)
+               x86::DirectPlay::Network network, bool glideOnGpu)
     : _gameDir(std::move(gameDir)), _saveFolder(std::move(saveFolder)), _mixer(mixer), _renderer(renderer),
-      _network(std::move(network)) {
+      _network(std::move(network)), _glideOnGpu(glideOnGpu) {
 }
 
 Player::~Player() {
@@ -167,6 +167,12 @@ void Player::work() {
             _output += text + (text.empty() || text.back() != '\n' ? "\n" : "");
     };
     glide::Glide2Dll *glide = game.glide();
+    if (glide && _glideOnGpu) {
+        // On this thread, which the game's Glide calls come from.
+        std::string error;
+        if (!game.drawGlideOnGpu(error))
+            process.output("Glide drawn in software: " + error);
+    }
     gl::OpenGLDll *openGl = game.openGl();
     game.directX().presented = [this, glide, openGl](const x86::DirectX::Frame &f) {
         // While Glide's window is open the monitor shows the Voodoo board's

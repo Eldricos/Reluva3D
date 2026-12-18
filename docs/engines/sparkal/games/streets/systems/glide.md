@@ -108,13 +108,28 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   are left out while Glide's screen is open.
 - **The launcher's Renderer setting** (`renderer`: `software` or
   `3dfx`), read by `SparkalEngine::run()`.
+- **The launcher's 3dfx drawn setting** (`glide`: `gpu`, the default,
+  or `software`): with the 3dfx renderer, `Player` has
+  `GameProcess::drawGlideOnGpu` hand the stand-in's pipeline its GPU
+  backend (`glide::makeGpuRenderer`), made on the game's thread before
+  the program starts, so Glide's calls draw there as before. With no
+  GPU that can, it says why in the game's output and draws on the
+  processor, as with `glide=software`.
 - **`reluva-tool sparkal host -glide`**: the same board; `-shots`
   writes each `-every` Glide frame as `glide_NNNNN.png` too, and the run
   ends by counting each Glide function called and the modes asked for.
-- **The speed:** about 15 Glide frames a second, on the machine it was
-  first tried on, against 30 to 60 in software. The Glide stand-in draws
-  in software here, on the game's thread, so the program waits while a
-  frame is drawn. The stand-in's GPU backend isn't used yet.
+  `-glidegpu` draws on the GPU; `-glidegpucompare out.csv` draws on
+  both and writes a row per buffer swap (`swap,mean,differing,over24,max`:
+  the mean difference of a channel out of 255, the pixels differing, those
+  by more than 24, the largest), as NFS's tool does. The run says what
+  drew, and with a comparison ends with its mean.
+- **The speed:** about 15 Glide frames a second on the processor, on
+  the machine it was first tried on, against 30 to 60 in software. The
+  stand-in draws on the game's thread, so the program waits while a
+  frame is drawn. On a GPU it hasn't been timed: it was only run on
+  lavapipe, Mesa's Vulkan on the processor, which says nothing of a
+  card's speed (118 frames in the 70-second run, against 244 drawn by
+  the stand-in itself).
   - **Where a frame's time goes,** timed in a 70-second run on a later
     machine: the polygons about 40 ms; the dashboard's five locks, at
     first about 30 ms, now about 10
@@ -139,7 +154,12 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   one `grSstWinClose`, a second `grSstWinOpen`.
   `common.unit.glide_more` checks the frame buffer writes' alpha and the
   lock's size; `sparkal.unit.host` the board found and Glide's screen
-  opened and closed.
+  opened and closed, what draws said, and no GPU backend without a
+  board.
+- **The GPU backend, checked on lavapipe:** the drive above with
+  `-glidegpucompare`, 149 frames each drawn on both: a mean difference
+  of 0.0004 of 255 a channel, 43 to 61 pixels of a frame differing, by
+  at most 9; its frames looked at *(confirmed)*.
 
 ## Open questions
 
@@ -148,5 +168,4 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   (High/Low resolution, the ground and object textures) are greyed in
   the panel.
 - A career's drive, the rear-view mirror and the other views, in Glide.
-- The stand-in's GPU backend for the drives, made on the game's thread
-  or handed to it.
+- How fast a drive is with the GPU backend on a real card.

@@ -3,6 +3,8 @@
 
 #include "engines/sparkal/host/game_process.h"
 
+#include "graphics/gpu_compute.h"
+
 #include "common/fs.h"
 #include "common/stream.h"
 
@@ -103,6 +105,27 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
     // 0x53a764).
     if (renderer == Renderer::kOpenGl)
         _openGl = std::make_unique<gl::OpenGLDll>(p);
+}
+
+bool GameProcess::drawGlideOnGpu(std::string &error, std::function<void(const glide::FrameComparison &)> onComparison) {
+    if (!_glide) {
+        error = "no 3dfx board";
+        return false;
+    }
+    std::unique_ptr<gfx::Compute> gpu = gfx::createCompute(error);
+    if (!gpu)
+        return false;
+    const std::string device = gpu->deviceName();
+    std::unique_ptr<glide::Renderer> renderer = glide::makeGpuRenderer(std::move(gpu), error);
+    if (!renderer)
+        return false;
+    _glideDrawnBy = "the GPU (" + device + ")";
+    if (onComparison) {
+        renderer = glide::makeComparingRenderer(std::move(renderer), std::move(onComparison));
+        _glideDrawnBy += ", compared with software";
+    }
+    _glide->core().pipeline().setRenderer(std::move(renderer));
+    return true;
 }
 
 GameProcess::~GameProcess() = default;

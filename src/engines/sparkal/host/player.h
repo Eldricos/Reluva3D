@@ -42,10 +42,12 @@ public:
      * which must outlive the player. `renderer` is what it draws its
      * drives with: Glide's frames are shown while Glide's window is open,
      * OpenGL's while it has a context current, DirectDraw's otherwise.
-     * Network play goes over `network`, if it has one.
+     * Network play goes over `network`, if it has one. With `glideOnGpu`,
+     * Glide's pixels are drawn on the GPU when there's one that can
+     * (GameProcess::drawGlideOnGpu), else in software, saying why.
      */
     Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer = nullptr,
-           Renderer renderer = Renderer::kSoftware, x86::DirectPlay::Network network = {});
+           Renderer renderer = Renderer::kSoftware, x86::DirectPlay::Network network = {}, bool glideOnGpu = false);
     /**
      * Closes the game's window, as Windows would when the player closes it,
      * and waits for its thread; stops it if it hasn't ended in a few seconds.
@@ -133,6 +135,7 @@ private:
     audio::Mixer *_mixer;
     Renderer _renderer;
     x86::DirectPlay::Network _network;
+    bool _glideOnGpu = false;
     std::thread _thread;
     std::mutex _mutex;            // what follows, but for what says it's the game thread's
     GameProcess *_game = nullptr; // while it runs

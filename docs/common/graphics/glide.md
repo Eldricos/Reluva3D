@@ -1126,7 +1126,8 @@ bytes, its Metal text the same.
 ## Used by
 
 - **`sparkal`**: Streets of SimCity's 3dfx renderer, with
-  `renderer=3dfx`, on a Voodoo Graphics board
+  `renderer=3dfx`, on a Voodoo Graphics board, drawn by the GPU
+  backend unless `glide=software`
   ([the game on the Glide stand-in](../../engines/sparkal/games/streets/systems/glide.md)).
 
 - **`nfs`**: Need for Speed III's own Voodoo renderers (`voodoo2a.dll`,

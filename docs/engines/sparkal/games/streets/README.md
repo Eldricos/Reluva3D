@@ -56,8 +56,10 @@ controller* setting leaves them out). Where the game opens Windows'
 file dialog, for Player's Choice's city, Reluva shows a list of the
 files instead: the arrows or the mouse choose, Enter opens, Esc
 cancels. The launcher's *Renderer* setting gives the game a 3dfx
-board: its drives are drawn with Glide, more slowly here than in
-software, and its menus in software, as on the board. Its OpenGL
+board: its drives are drawn with Glide, and its menus in software, as
+on the board. Glide's pixels are drawn on the GPU, or with *3dfx drawn*
+on *On the processor*, or with no GPU that can, on the processor, more
+slowly than in software. Its OpenGL
 choice runs the game's OpenGL renderer, which draws its drives without
 fog. What the game writes (`streets.cfg`, careers, cars) goes to
 the save folder.
