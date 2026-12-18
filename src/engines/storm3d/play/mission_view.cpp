@@ -2039,6 +2039,7 @@ void MissionView::addFighter(const std::string &odf) {
     _effects.emplace_back();
     _dead.push_back(false);
     _scans.push_back(read ? float(def.number("rangeScan", 500)) : 500.0f);
+    _aimsAtPlaces.push_back(read && Combat::aimsAtPlaces(def, loader));
     _damagedScans.push_back(read ? float(def.number("damagedScan", 100)) : 100.0f);
     _avoidanceClasses.push_back(read ? int(def.number("avoidanceClass", 5)) : 5);
     _avoidMe.push_back(!read || def.number("avoidMe", 1) != 0);
@@ -3905,6 +3906,7 @@ void MissionView::stop() {
     _vitals.clear();
     _classes.clear();
     _scans.clear();
+    _aimsAtPlaces.clear();
     _damagedScans.clear();
     _avoidanceClasses.clear();
     _avoidMe.clear();
@@ -4384,6 +4386,19 @@ void MissionView::pursue() {
         const bool ordered = (order != _scriptOrders.end() && (order->second.kind == ScriptOrder::Kind::kAttack ||
                                                                order->second.kind == ScriptOrder::Kind::kHunt)) ||
                              picked == _picked.end() || picked->second != t;
+        // A computer's hunt keeps the move it had (0x46aae0) until it has a
+        // target: then it goes after it and fights it, the fight's movement
+        // taking over, unless a weapon of its is aimed at places, when it
+        // only takes the target (0x428133). A Line in the Sand's Borg
+        // battleship, hunting a turret, stayed by it in the program, and
+        // went on to the mining station in Reluva.
+        const bool hunting =
+            order != _scriptOrders.end() && order->second.byComputer && order->second.kind == ScriptOrder::Kind::kHunt;
+        if (hunting && !_chasing[i] && ship.goal && !(i < _aimsAtPlaces.size() && _aimsAtPlaces[i]) &&
+            !_boundFor.count(i) && !inWormholeQueue(i)) {
+            ship.goal.reset();
+            ship.route.clear();
+        }
         if (i < _cloaked.size() && _cloaked[i] && ordered)
             decloakToAttack(i, units[size_t(t)].middle(), reach);
         auto point = chasePointOf(units[i].middle(), units[size_t(t)].middle(), reach, ship.at[1]);

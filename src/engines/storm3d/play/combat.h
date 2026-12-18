@@ -135,6 +135,11 @@ public:
     static float hitChanceOf(const Weapon &w, Pace shooter, Pace target);
     /** A weapon's definition's six modifiers into `w`. */
     static void readModifiers(const Odf &weapon, Weapon &w);
+    /**
+     * Whether any of a unit's weapons, its specials too, has `targetLocation`:
+     * aimed at places, as artillery is (the weapon record's +0x34, 0x46a705).
+     */
+    static bool aimsAtPlaces(const Odf &unit, const Odf::Loader &loader);
     /** A unit's weapons from weapon1 on, their ordnance read through `loader`; those with `special` left out. */
     static std::vector<Weapon> weaponsOf(const Odf &unit, const Odf::Loader &loader);
 

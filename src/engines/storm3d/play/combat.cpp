@@ -57,6 +57,17 @@ float Combat::hitChanceOf(const Weapon &w, Pace shooter, Pace target) {
     return chance;
 }
 
+bool Combat::aimsAtPlaces(const Odf &unit, const Odf::Loader &loader) {
+    for (int i = 1;; ++i) {
+        const std::string name = unit.string("weapon" + std::to_string(i));
+        if (name.empty())
+            return false;
+        Odf weapon;
+        if (!weapon.load(name + ".odf", loader) && weapon.number("targetLocation") != 0)
+            return true;
+    }
+}
+
 std::vector<Combat::Weapon> Combat::weaponsOf(const Odf &unit, const Odf::Loader &loader) {
     std::vector<Weapon> weapons;
     for (int i = 1;; ++i) {

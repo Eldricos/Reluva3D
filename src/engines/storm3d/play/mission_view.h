@@ -1271,6 +1271,7 @@ private:
     float reachOf(size_t i) const;         // its longest weapon's range less 25, hull to hull
     float apart(size_t i, size_t j) const; // between two units' hulls
     std::vector<float> _scans;             // by unit: how far it sees (rangeScan)
+    std::vector<bool> _aimsAtPlaces;       // by unit: a weapon of its has targetLocation
     std::vector<float> _damagedScans;      // and with its sensors out (damagedScan)
     std::vector<int> _avoidanceClasses;    // by unit: its avoidanceClass, which smaller ships give way to
     std::vector<bool> _avoidMe;            // by unit: whether ships steer round it

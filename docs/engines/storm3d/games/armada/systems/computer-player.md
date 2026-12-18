@@ -417,9 +417,17 @@ all (0x4142e0).
   not already fighting, go there together in formation; nearer, each
   is given order 7 with no target (0x4108da), as AI_Attack without one
   gives, a hunt (below). The order sets only its own fields (0x46aae0),
-  so a ship keeps the move it had: in Assimilation the program's Raptor
-  of the second wave, ordered so about 450 from the cell's middle, flew
-  on at the same speed into the Borg fleet *(confirmed)*. One still on
+  so a ship keeps the move it had. The hunt heads for its alert's
+  target or, with none, its path's end (0x42e160): further than its
+  reach less 50 it moves there (0x42caa0); nearer, a ship with a weapon
+  aimed at places (`targetLocation`, the weapon record's +0x34) only
+  takes the target and keeps its move, and any other attacks it, the
+  fight's movement taking over (0x428133) *(from the code)*. In
+  Assimilation the program's Raptor of the second wave, artillery,
+  ordered so about 450 from the cell's middle, flew on at the same
+  speed into the Borg fleet; in A Line in the Sand a Borg battleship
+  hunting by the player's turrets keeps no goal of its own, only the
+  turret it's after *(confirmed)*. One still on
   order 7 within twice its `rangeScan` is left to it
   (0x4108ce). In Assimilation the Romulan raiders sent at the player's
   Borg fleet flew in among it and died *(confirmed)*. Escorts follow
