@@ -40,7 +40,7 @@ frames a run keeps, against a record
 | `start` | `run -fixed-clock 80000` for 40 seconds: the copyright screen, the intro movies and the main menu, a frame a second |
 | `match` | `run -fixed-clock 80000` for 1,315 seconds, a frame each 10: a 5-round Normal Game against two computer players. Round 1: Tom spins $500 (N), buys an A, $500 (S), then Free Spin (L); his clock runs out, YES takes the free spin, and he solves. Round 2: three spins and letters, an O bought, solved, aimed at a Fill in the number puzzle for round 3. Round 3, the Jackpot round: the Jackpot wedge (N), solved, the jackpot paid; the Bonus Question, answered right. Round 4: the top value, $5,000 (T), an O bought, the Prize (P), solved, the prize paid. Round 5: a computer player on Bankrupt; Tom spins $400 (M) and solves. The Bonus Round won (JUNKYARD), back at the main menu; and the records it keeps in `wheel.ini` ([play.md](systems/play.md)) |
 | `solo` | `run -fixed-clock 80000` for 232 seconds, a frame each 6: a Solo Game, the 5-round game; Tom solves round 1 and round 2 (Next line please) at once, answers the Bonus Question right (B), and the score screen shows $4,000 |
-| `tournament` | `run -fixed-clock 80000` for 340 seconds, a frame each 5, from a `wheel.ini` written with three past winners of $60,000 (ann, bob and cal): Tournament, the three picked, Hawaii; its movie; ann solves round 1, bob round 2 and cal round 3, each at once, and the score screens show $500 each |
+| `tournament` | `run -fixed-clock 80000` for 1,470 seconds, a frame each 6, from a `wheel.ini` written with three past winners of $60,000 (ann, bob and cal): Tournament, the three picked, Hawaii; its movie; ann, bob, cal and ann solve rounds 1 to 4 at once, and the score screens show $500 each after round 3; in round 5 bob's and cal's clocks run out and ann solves. Round 6 goes round until the game's timer sounds; in the Hurry-up Round ($300) ann's R pays $600 and she solves. Her Bonus Round (WARDROBE) won, $15,000, its movie the train; WINNER with $17,100; `wheel.ini` with the three's games in the second length |
 | `ten-thousand` | `run -fixed-clock 80000` for 960 seconds, a frame each 10: the same game's set-up; Tom solves round 1 at once, which brings round 2 on early enough that his first spin lands on $10,000 (T), and he solves it; the score screen with his $11,000. Round 3, the Jackpot round: $300 (R), $300 (T), an A bought, then Bankrupt, his $650 lost; on his next turn he solves, and the score screen shows $11,500, the first two rounds' money kept. Round 4, a Who is it? puzzle: Tom solves at once, and answers the Bonus Question wrong (A); the score screen shows $12,000, the round's $500 and nothing for the answer. Round 5, a Slogan: solved at once, no Bonus Question. The Bonus Round lost (HE WON'T BUDGE, JUDGE given), back at the main menu; `wheel.ini` |
 
 The runs are on the fixed clock
@@ -58,8 +58,8 @@ an install whose program can't run, and records that it says why. With
 them, two matches go one way each through the game: Tom spins 14
 times, landing on dollar values and the top value, Free Spin, the
 Jackpot, the Prize, $10,000 and Bankrupt; a Solo Game's first two
-rounds are played, but not its spins or its end; a tournament's first
-three rounds, one solved by each player, but not its end; the other
+rounds are played, but not its spins or its end; a tournament is played
+to its end, through the timer's Hurry-up Round; the other
 menus aren't run; and their frames are compared
 with the original only by hand (below). The shared
 stand-ins it needed have their own tests (`common.unit.windows_media`,
@@ -146,8 +146,8 @@ compared on so far:
 - [ ] Solo play, and a tournament. Not in the recordings. In Reluva: a
   Solo Game's set-up, its movie, two rounds solved and a Bonus Question;
   its spins and its end aren't run yet. A tournament's set-up from three
-  past winners, its movie, and three rounds, one solved by each; its
-  end isn't run yet.
+  past winners, its movie, six rounds, the Hurry-up Round when its
+  timer runs out, and the Bonus Round won.
 - [ ] Vanna's voice, the sound effects and the music. Not compared yet.
 - [ ] The high scores kept after quitting and starting again. Kept in
   `wheel.ini`; not yet read back by a second run.
@@ -172,3 +172,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | `ten-thousand` played to the game's end and recorded again, then passed: round 5, a Slogan, solved without a Bonus Question; the Bonus Round (HE WON'T BUDGE) lost with JUDGE, the answer shown, WINNER with $12,500, the main menu; $12,500 in `wheel.ini`. Its frames looked at |
 | December 2026 | English CD, imported | Linux | A `solo` step added and recorded, then passed: a Solo Game set up (no count of people asked), its movie, Tom alone; rounds 1 and 2 drawn as in a Normal Game and solved, the Bonus Question answered right, $4,000 on the score screen. Its frames looked at |
 | December 2026 | English CD, imported | Linux | A `tournament` step added and recorded, then passed: three past winners written into `wheel.ini` (the list takes more than 5 games or $50,000, from the code), picked, and their tournament played for three rounds, each player solving one; $500 each on the score screen. Its frames looked at |
+| December 2026 | English CD, imported | Linux | `tournament` played to its end and recorded again, then passed: rounds 4 and 5 solved by ann, the timer's alarm in round 6 about 1,155 s after round 1 (12,000 counts of 96 ms, from the code), the Hurry-up Round solved, the Bonus Round won ($15,000, the train's movie), WINNER; `wheel.ini` with each player's game in the second length. Its frames looked at |

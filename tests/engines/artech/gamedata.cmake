@@ -28,8 +28,9 @@
 #             Round lost; a frame kept each 10 seconds
 #   solo      a Solo Game's first two rounds, a frame kept each 6 seconds
 #   tournament
-#             a tournament of three past winners, each solving a round; a
-#             frame kept each 5 seconds
+#             a tournament of three past winners played to its end: the
+#             timer's Hurry-up Round and the Bonus Round won; a frame
+#             kept each 6 seconds
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept: tests/engines/artech/data/gamedata/<release>/
@@ -196,10 +197,19 @@ elseif(STEP STREQUAL "tournament")
     # with more than 5 games or $50,000 won (0x4108a0), so the save starts
     # with three of $60,000. Each pick leaves the list, so its first row
     # is clicked three times; then Hawaii and Done. The three are people,
-    # in turn: ann solves round 1 (1232) at once, bob round 2 (1057) and
-    # cal round 3 (2340), each paid the round's $500. The score screens
-    # show for about 4 seconds; a frame each 5 seconds catches the third,
-    # all at $500, at 336 s.
+    # in turn, and the game is the 15-minute one (0x412b20): ann solves
+    # round 1 (1232) at once, bob round 2 (1057), cal round 3 (2340), ann
+    # round 4 (2434); in round 5 (2469) bob's and cal's clocks run out and
+    # ann solves, so no two tie. Round 6 (2094) is left to go round until
+    # the game's timer, 12,000 counts of 96 ms from round 1, sounds at
+    # about 1,250 s. In the Hurry-up Round Vanna spins $300 and ann types
+    # R, two of them, $600; the solve starts by itself and she types the
+    # rest. She wins, $2,100, and her Bonus Round (WARDROBE, Bonus.bin 6:
+    # W, D, B and A, then O) pays $15,000. WINNER with $17,100 is the last
+    # frame, and wheel.ini keeps all three in the second game length. The
+    # score screens show for about 4 seconds; a frame each 6 seconds
+    # catches those after rounds 1, 2, 3 and 5.
+    set(TOOL_TIMEOUT 3600)
     set(winners "")
     set(slot 0)
     foreach(winner ann bob cal)
@@ -207,12 +217,16 @@ elseif(STEP STREQUAL "tournament")
         string(APPEND winners "[Player ${slot}]\nName=${winner}\n"
                "Winnings By Format=0 0 0 0 0 60000\nGames Completed By Format=0 0 0 0 0 1\n")
     endforeach()
-    record_game(tournament SAVE "${winners}" -seconds 340 -every 5
+    record_game(tournament SAVE "${winners}" -seconds 1470 -every 6
                 -click 25 395 312 -click 33 380 274 -click 42 380 274 -click 51 380 274
                 -click 62 400 432
                 -click 112.5 557 382 -type 115 modelannanicolesmith -key 123.5 enter
                 -click 199.5 557 382 -type 202 nowshowingintheaterseverywhere -key 214 enter
-                -click 301 557 382 -type 303.5 jeeperscreepers -key 311 enter)
+                -click 301 557 382 -type 303.5 jeeperscreepers -key 311 enter
+                -click 391 557 382 -type 393.5 lemonlimesoranges -key 401 enter
+                -click 500.5 557 382 -type 503 minorityreport -key 509.5 enter
+                -key 1280 r -type 1285.5 chaliebown -key 1292 enter
+                -key 1400 w -key 1401.5 d -key 1403 b -key 1404.5 a -type 1409 o -key 1412.5 enter)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

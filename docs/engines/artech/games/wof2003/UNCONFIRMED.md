@@ -48,10 +48,18 @@ What Reluva does that hasn't been checked against the running original.
   categories, solved in round 5 after round 4's question, brought none;
   the code deciding it isn't traced
   ([play.md](systems/play.md#the-bonus-question)).
+- **The original plays the train for the $15,000 prize:** the 10th
+  movie name runs `fpSky.avi` and `fpRail.avi` together, and its path
+  is made from the last part; seen so in Reluva, not in the original
+  ([play.md](systems/play.md#the-bonus-rounds-prizes)).
+- **The 15-minute game runs 19.2 minutes:** 12,000 counts of 96 ms,
+  and in Reluva the alarm came when the counts say; the original's
+  timer may run or pause differently
+  ([play.md](systems/play.md#a-timed-game)).
 - **The original stops on the Bonus Round's 11th prize:** its movie
   name is null in the code, and Reluva's interpreter stopped reading it;
   the original isn't run to that point
-  ([play.md](systems/play.md#after-the-last-round)).
+  ([play.md](systems/play.md#the-bonus-rounds-prizes)).
 
 ## Guessed
 

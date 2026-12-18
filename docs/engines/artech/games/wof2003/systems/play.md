@@ -55,16 +55,52 @@ each, nothing either; with three of $60,000 it opened (*seen*).
 A screen for each pick, PLAYER 1, PLAYER 2 and PLAYER 3, shows the
 names left, the first at about (380, 274): a name picked leaves the
 list, so the first row three times picks all three. Then the place,
-Hawaii first, and Done (about (400, 432)); no game length was asked. A
-TOURNAMENT movie with Vanna, then the rounds, TOURNAMENT in the wheel's
-corner. The three are all people, in turn, in the order picked (red,
-yellow, blue), and the turn order moves on each round: ann had round 1,
-bob round 2, cal round 3. Each solved at once (MODEL ANNA NICOLE SMITH,
-NOW SHOWING IN THEATERS EVERYWHERE, JEEPERS CREEPERS) and was paid the
-round's $500; the score screens show all three. Prizes were shown
-before rounds 2, 3 and 4 (a trip, $4,600; a winter trip, $4,650;
-skiing, $4,150). How many rounds a tournament has, and how it ends, not
-yet seen.
+Hawaii first, and Done (about (400, 432)); no game length is asked:
+*(from the code)* the click (0x412b20) sets the second length, the
+15-minute game, and three people. A TOURNAMENT movie with Vanna, then
+the rounds, TOURNAMENT in the wheel's corner. The three are all people,
+in turn, in the order picked (red, yellow, blue), and the turn order
+moves on each round: ann had rounds 1 and 4, bob 2 and 5, cal 3. Each
+solve with $0 in the round paid $500 (MODEL ANNA NICOLE SMITH, NOW SHOWING IN
+THEATERS EVERYWHERE, JEEPERS CREEPERS, LEMON LIMES & ORANGES, MINORITY
+REPORT); in round 5 bob's and cal's clocks ran out, Vanna's movie each
+time, before ann solved. Prizes were shown before rounds 2, 3 and 4 (a
+trip, $4,600; a winter trip, $4,650; skiing, $4,150). Round 6 (CHARLIE
+BROWN), left alone, went from player to player as each clock ran out
+until the game's timer ended it, and the Hurry-up Round followed
+([below](#the-hurry-up-round)). Ann, ahead with $2,100 to bob's and
+cal's $500, played the Bonus Round: WARDROBE, won, $15,000; WINNER with
+$17,100, and the main menu. `wheel.ini` then had each of the three's
+game in the second length, with what each won there: ann $17,100, bob
+and cal $500 ([What it keeps](#what-it-keeps)).
+
+### A timed game
+
+*(from the code)* The game's length is one of six (0x47b4dc, the
+second by default): by the help text, 10, 15 or 20 minutes, or 3, 4 or
+5 rounds. In a game of rounds, the last round solved turns the next
+draw to `Bonus.bin` (0x41b64b). A timed game sets one of eight timers
+(0x4186b1): 6,000, 12,000 or 15,000 counts for the three. The timers
+are run by a multimedia timer every 16 ms (0x4379a9), each count six of
+its ticks (0x437780), so 96 ms: 9.6, 19.2 and 24 minutes. The
+tournament's 12,000 ran out about 1,155 seconds after round 1's board
+came up, as the counts say (*seen*, in Reluva, whose timer runs on the fixed
+clock). Its label says 15 minutes; why the counts give more isn't
+known.
+
+#### The Hurry-up Round
+
+The help text: an alarm sounds as time runs out; Vanna spins the wheel,
+and what it lands on is paid for every consonant; vowels earn and cost
+nothing; each player calls a letter in turn, and can solve after each
+right one. Seen: when the timer ran out in round 6, Vanna came on
+beside the board, spun the wheel, and its
+value, $300, stayed in a tag on the right. No SPIN or SOLVE; the vowels
+red on the strip. Ann's R, typed on her turn, showed two and paid $600,
+and the solve started by itself, DONE shown: she typed the missing
+letters and Enter, and it was solved. Left alone, the DONE went after
+about 20 seconds and the turn moved on. The help says a tie goes to the
+first player in the start order.
 
 ### A round
 
@@ -165,9 +201,10 @@ lost none), shown where they are, then the rest is typed as in a round,
 Enter to give it (JUNKYARD here, Place, with N and R shown and A
 picked: J, U, K, Y and D typed; WINNERS and TOKYO in earlier matches).
 Enter before then gives up: the answer is shown, the prize lost. Won,
-the prize's movie plays (a tour over a map of the United States,
-$15,000; a hang-gliding trip, $15,400, and a cruise, $80,000, in the
-earlier matches), its value added to the winnings; then WINNER with the
+the prize's movie plays (a train trip, its movie ending on $28,300,
+though $15,000 is paid, [below](#the-bonus-rounds-prizes); a
+hang-gliding trip, $15,400, and a cruise, $80,000, in the earlier
+matches), its value added to the winnings; then WINNER with the
 total, and the main menu. `wheel.ini` kept Tom's $42,700: $27,700 from
 the rounds, and the prize. Lost, in the second match (HE WON'T BUDGE,
 Phrase: C, D, M and A picked, the D shown, then JUDGE typed and given):
@@ -175,16 +212,24 @@ Vanna, the right answer shown on the board, the movie's frame open for
 about 4 seconds but dark, then WINNER with the rounds' $12,500, and the
 main menu; `wheel.ini` kept that.
 
+#### The Bonus Round's prizes
+
 *(from the code)* The Bonus Round's prize is drawn when the puzzle is
 solved, `rand()` modulo 11 (0x41e512), from a table of 11 values
 ($15,500, $22,000, $20,000, $32,000, $18,000, $15,400, $15,750,
 $19,000, $80,000, $15,000 and $28,300; the earlier matches' $15,400
-and $80,000 are the 6th and the 9th, and this one's $15,000 the 10th)
-and one of 11 movie names; the 11th name is left null, so drawing 10
-hands the null name to the routine that makes a file's path (0x40d130, from 0x41e57f), which reads address
-0. Reluva's interpreter stopped there on a match whose count drew 10;
-the original program would fail the same way *(inferred: the same
-code)*. The match is aimed away from it.
+and $80,000 are the 6th and the 9th, and the $15,000 the 10th) and one
+of 11 movie names, `video\fpJrasic.avi` to `video\fpSail.avi` for the
+first nine. The 10th name has no end between `video\fpSky.avi` and
+`video\fpRail.avi`, as though a comma were missing between the two, and
+the 11th is left null. The routine that makes a file's path (0x40d130,
+from 0x41e57f) keeps the name's last part, so drawing 9 pays $15,000
+and plays `fpRail.avi`, the train trip that ends on $28,300; `fpSky.avi`,
+skydiving, is never played (*seen*, in the tournament: the train, then
+$17,100 for ann's $2,100). Drawing 10 hands the null name to the same
+routine, which reads address 0. Reluva's interpreter stopped there on
+a match whose count drew 10; the original program would fail the same
+way, by the same code *(inferred)*. The match is aimed away from it.
 
 ### The wheel
 
@@ -267,8 +312,11 @@ Games Completed By Format=0 0 0 0 0 1
 Themes Played=0 0 0 0 0 0 1 0 0 0
 ```
 
-A number for each of six game lengths, and for each of ten places
-*(inferred)*; which is which isn't known yet.
+A number for each of the six game lengths, in the order of
+[A timed game](#a-timed-game) (*seen*: the 5-round game's in the sixth,
+the tournament's, the 15-minute game, in the second), and for each of
+ten places *(inferred)*; which place is which isn't known yet. Every
+player of the game is kept, the losers too.
 
 ## In Reluva
 
@@ -303,6 +351,8 @@ the game-files test's `match` step.
   perhaps.
 - What a right Bonus Question answer is worth in other rounds.
 - How long the solve's clock runs, if it has one of its own.
-- Which of `wheel.ini`'s six numbers is which game length (the 5-round
-  game's went in the sixth), and which place each of the ten is.
-- How many rounds a tournament has, how it ends, and what it keeps.
+- Which place each of `wheel.ini`'s ten is.
+- Why the 15-minute game's timer runs for 19.2 minutes, and whether
+  the original pauses it anywhere.
+- A tie at the end, and the Hurry-up Round played by more than one
+  player.
