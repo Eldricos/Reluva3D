@@ -26,6 +26,7 @@
 #             the same game played another way: onto $10,000 and
 #             Bankrupt, a Bonus Question answered wrong, and the Bonus
 #             Round lost; a frame kept each 10 seconds
+#   solo      a Solo Game's first two rounds, a frame kept each 6 seconds
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept: tests/engines/artech/data/gamedata/<release>/
@@ -167,6 +168,20 @@ elseif(STEP STREQUAL "ten-thousand")
                 -click 696 400 378
                 -click 792.7 557 382 -type 795.2 adifferentkindofcar -key 803.5 enter
                 -key 905 c -key 906.5 d -key 908 m -key 909.5 a -type 914 hwojug -key 917.5 enter)
+elseif(STEP STREQUAL "solo")
+    # Solo Game, the 5-round game, "tom", Hawaii: no count of people to
+    # ask, so the set-up is quicker. Tom plays alone, and the puzzles are
+    # drawn as in a Normal Game: round 1 (43) solved at once; round 2
+    # (588), Next line please, solved once Vanna's picture has gone from
+    # the board (SOLVE isn't taken before), and its Bonus Question
+    # answered right, B. The score screen, $4,000, shows for about 3
+    # seconds; a frame each 6 seconds catches it, at 230 s.
+    record_game(solo -seconds 232 -every 6
+                -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
+                -key 42 t -key 43 o -key 44 m -key 46 enter -click 52 400 430
+                -click 93.5 557 382 -type 96 bananasplitpeasoup -key 102.5 enter
+                -click 178.6 557 382 -type 181 thelandofthefree -key 187 enter
+                -click 207 400 453)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

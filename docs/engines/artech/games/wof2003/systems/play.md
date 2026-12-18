@@ -24,6 +24,22 @@ Standard 15 Minute Game goes Short 10 Minute Game, 5 Round Game, then
 then the place (Hawaii), Done. With one person, two computer players
 make up the three.
 
+### Solo Game
+
+Solo Game, below Normal Game on the main menu (about (400, 272)), asks
+no count of people: the game's length comes straight up, then the name
+and the place as in a Normal Game. A SOLO GAME movie with Vanna, then
+the rounds with one player: one score, red; SOLO GAME in the board's
+corner; a row of FREE tokens along the bottom of the wheel, not traced.
+The turn comes back to the person when its clock runs out. The puzzles
+were the Normal Game's draws (BANANA SPLIT PEA SOUP first; THE LAND OF
+THE FREE, Next line please, second), with a round's prize shown before
+round 2 (rafting, $3,800) and the Jackpot round third. SOLVE wasn't
+taken while Vanna's picture was on the board at the turn's start.
+Solved with $0, a round paid $500; the Bonus Question came as in a
+Normal Game, and Tom's right answer (B, THE HOME OF THE BRAVE) took
+the score screen to $4,000: two rounds' $500 and $3,000.
+
 ### A round
 
 The board, its category above it, is shown blank; the letter strip

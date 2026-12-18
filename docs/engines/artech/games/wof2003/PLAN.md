@@ -81,14 +81,14 @@ Each phase ends with something that runs, is tested and is committed.
    their turns, a Bonus Question answered, and the Bonus Round won, the
    game's records kept in `wheel.ini`; and a second, short match that
    lands on $10,000 and Bankrupt, answers a Bonus Question wrong and
-   loses the Bonus Round
+   loses the Bonus Round; and a Solo Game's first two rounds
    ([TESTING.md](TESTING.md#the-game-files-test),
    [systems/play.md](systems/play.md)). Compared with four recordings of
    the original: what the match shows matches, now that Indeo 5's
    transparency masks are decoded for Vanna's movies
    ([indeo5.md](../../../../common/video/indeo5.md#transparency)). Not
-   yet: the checklist's other items (TESTING.md); Solo play and a
-   tournament. The puzzle draw is worked out from the code, so a
+   yet: the checklist's other items (TESTING.md); a Solo Game past its
+   second round, and a tournament. The puzzle draw is worked out from the code, so a
    script can be aimed at the puzzles it needs
    ([systems/play.md](systems/play.md#how-the-puzzles-are-drawn)).
 
