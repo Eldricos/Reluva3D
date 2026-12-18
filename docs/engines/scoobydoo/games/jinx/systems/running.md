@@ -735,11 +735,14 @@ marked:
   bottles 5, 4, 3, 2, 1, 2, 3, 1 and 4 from the left, clicked back from
   the script, gave the Egyptian figure.
 - **The prize machine's light** ran anticlockwise, as at *Spooky*,
-  but about 0.045 seconds a bulb and 2 seconds round, quicker than the
-  script's 71 ms a bulb for this level. Before
-  the coins go in, its bulbs flash in alternate sets. *Stop* pressed
-  0.04 seconds after the top row's leftmost bulb lit, as the light came
-  to the top left corner, gave the scarab's half on the first play.
+  but faster: a bulb about every 0.07 seconds and 2 seconds round, as
+  its animation's 71 ms a bulb for the 28 bulbs gives. Shots every 20 ms
+  of the program's time on a fixed clock showed it go round in 1.98
+  seconds, twice. Before the coins go in, its bulbs flash in alternate
+  sets, and then the light goes round as it does after them. *Stop*
+  pressed 0.04 seconds after the top row's leftmost bulb lit, as the
+  light came to the top left corner, gave the scarab's half on the
+  first play.
 - **The Sphinx's door** took four Snacks, given to Shaggy, Scooby,
   Shaggy and Scooby.
 - **The finale:** the golden camel was the final clue again. Three
@@ -834,8 +837,6 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 - Whether the fruit stall's crows at *Spooktacular* do as at
   *Spookier*, flying over and dropping fruit
   ([above](#compared-with-a-recording)).
-- Why the prize machine's light ran faster at *Spooktacular* than its
-  animation's 71 ms a bulb.
 - What brings Joseph to the souvenir stall, and what the pyramid's torch
   and Helmut wait for.
 - What a few of the save file's flags hold
