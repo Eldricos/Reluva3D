@@ -755,9 +755,14 @@ fields, and there was no saved game of the program's to check one on.
   ([computer player](computer-player.md)), Reluva's Raptor flies in,
   is worn to 38 shields by 587.7 and is destroyed by 617.6; Locutus
   has 1,492 crew at 868.9 and lives to the run's end at 1069.8. The
-  third wave's special ship still takes his crew to 369 at 919.1 and
-  351 at 1069.8 with two Psychonic Blasts, where the program's has
-  1,456 at 1104.5 *(confirmed)*.
+  third wave's special ship took his crew to 369 at 919.1 with two
+  Psychonic Blasts while its cruiser's Positron Jammer outbid its Holo
+  Emitter on the way; with the jammer's score as the program's
+  ([combat](combat.md)) it spends its 1000 on the Holo Emitter by
+  919.1, as the program's by 940.7, and Locutus has 1,476 crew at
+  919.1 and 1,451 at 1069.8, the program's 1,469 at 940.7 and 1,456 at
+  1104.5. The program loses a Borg cruiser in that fight, Reluva none
+  *(confirmed)*.
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the

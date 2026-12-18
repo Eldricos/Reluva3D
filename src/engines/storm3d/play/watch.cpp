@@ -92,13 +92,13 @@ void MissionView::logWatched() {
             goal = text::format("%.0f,%.0f", (*ship.goal)[0], (*ship.goal)[2]);
         std::fprintf(stderr,
                      "watch %.2f (scripts %.2f) %zu %s slot %d%s at %.0f,%.0f,%.0f heading %.2f speed %.1f goal %s "
-                     "route %zu target %d%s order %s alert %d shields %.0f/%.0f crew %.0f/%.0f%s%s%s%s%s\n",
+                     "route %zu target %d%s order %s alert %d shields %.0f/%.0f crew %.0f/%.0f energy %.0f%s%s%s%s%s\n",
                      double(_last) / 1000, clock, i, units[i].odf.c_str(), units[i].slot,
                      i < _dead.size() && _dead[i] ? " dead" : "", ship.at[0], ship.at[1], ship.at[2],
                      double(ship.heading), double(ship.speed), goal.c_str(), ship.route.size(),
                      i < _targets.size() ? _targets[i] : -1, i < _chasing.size() && _chasing[i] ? " chasing" : "",
                      order.c_str(), alertOf(i), double(v.shields), double(v.maxShields), double(v.crew),
-                     double(v.maxCrew), _boundFor.count(i) ? " bound-for-wormhole" : "",
+                     double(v.maxCrew), double(v.energy), _boundFor.count(i) ? " bound-for-wormhole" : "",
                      inWormholeQueue(i) ? " in-wormhole" : "", i < _veiled.size() && _veiled[i] ? " hidden" : "",
                      i < _cloaked.size() && _cloaked[i] ? " cloaked" : "", screen.c_str());
     }

@@ -1282,8 +1282,6 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
     float allyShields = me.shields;
     float enemyAttack = 0;
     float allyAttack = 0;
-    int enemiesArmed = 0;
-    int enemiesSeeing = 0;
     std::vector<size_t> foes;
     std::vector<size_t> friends;
     // Over the square of its rangeScan about it, not a circle: the map's
@@ -1301,9 +1299,6 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
             ++enemies;
             enemyShields += _vitals[j].shields;
             enemyAttack += power(j);
-            enemiesArmed +=
-                j < _weapons.size() && !_weapons[j].empty() && _vitals[j].systems[Combat::kWeapons].working();
-            enemiesSeeing += _vitals[j].systems[Combat::kSensors].working();
             if (far(j) <= special.range)
                 foes.push_back(j);
         } else if (units[j].slot == units[unit].slot || allied(units[unit].slot, units[j].slot)) {
@@ -1314,6 +1309,38 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
                 friends.push_back(j);
         }
     }
+    // The enemies its shots take: the most attack to its shields, the most
+    // shields, the nearest (the survey's +0x10, +0x14, +0x18).
+    std::vector<size_t> foesPicked;
+    if (!foes.empty()) {
+        size_t danger = foes.front();
+        size_t most = foes.front();
+        size_t nearest = foes.front();
+        auto ratio = [&](size_t x) { return power(x) / std::max(1.0f, _vitals[x].shields); };
+        for (size_t j : foes) {
+            if (ratio(j) > ratio(danger))
+                danger = j;
+            if (_vitals[j].shields > _vitals[most].shields)
+                most = j;
+            if (far(j) < far(nearest))
+                nearest = j;
+        }
+        foesPicked = {danger, most, nearest};
+    }
+    // The share of those three the program counts by a system (0x424480):
+    // the first if the system works, the other two if it's out, a derelict
+    // taken as out. All working, a third.
+    auto share = [&](size_t system) {
+        if (foesPicked.empty())
+            return 0.0f;
+        int counted = 0;
+        for (size_t n = 0; n < foesPicked.size(); ++n) {
+            const Combat::Vitals &v = _vitals[foesPicked[n]];
+            const bool working = v.systems[system].working() && !v.derelict();
+            counted += n == 0 ? working : !working;
+        }
+        return float(counted) / float(foesPicked.size());
+    };
     const float cost = std::max(1.0f, special.energy);
     const std::string &o = special.ordnance;
     const std::string &k = special.kind;
@@ -1345,10 +1372,12 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
         return allies >= 4 ? 0.25f * enemyAttack : 0.0f;
     if (o == "holoemitter" || o == "micro" || o == "utribeam")
         return enemies >= 3 ? 0.2f * enemyAttack : 0.0f;
+    // The Myotron by the weapons, the Positron Jammer by the sensors
+    // (0x4d9e00, 0x4dc180).
     if (o == "myotron")
-        return enemies > 0 ? 0.2f * float(enemies) * float(enemiesArmed) / float(enemies) : 0.0f;
+        return 0.2f * float(enemies) * share(Combat::kWeapons);
     if (o == "posijammer")
-        return enemies > 0 ? 0.2f * float(enemies) * float(enemiesSeeing) / float(enemies) : 0.0f;
+        return 0.2f * float(enemies) * share(Combat::kSensors);
     if (o == "shieldh")
         return enemies >= 2 || enemyShields >= 3000 ? enemyShields * 0.00025f : 0.0f;
     if (o == "repulsionwave")
@@ -1494,22 +1523,7 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
         if (any)
             candidates = {weakest, strongest};
     } else {
-        size_t danger = 0;
-        size_t most = 0;
-        size_t nearest = 0;
-        bool any = false;
-        for (size_t j : foes) {
-            auto ratio = [&](size_t x) { return power(x) / std::max(1.0f, _vitals[x].shields); };
-            if (!any || ratio(j) > ratio(danger))
-                danger = j;
-            if (!any || _vitals[j].shields > _vitals[most].shields)
-                most = j;
-            if (!any || far(j) < far(nearest))
-                nearest = j;
-            any = true;
-        }
-        if (any)
-            candidates = {danger, most, nearest};
+        candidates = foesPicked;
     }
     if (!special.wantsTarget()) {
         // Fired with no target: scored as at the first candidate, if any.

@@ -787,7 +787,19 @@ From the same run's frames and draws:
   displacement, the warp core overload, the wormhole generator and the
   poleron as above, the map's record kept at each plan, the sight of a
   unit taken as one of the side's within its sensors' reach, and the
-  black holes the map's own (not those a weapon makes). A ship bids
+  black holes the map's own (not those a weapon makes). The Holo
+  Emitter scores a fifth of the enemies' attack with three enemies or
+  more surveyed (0x4d7420). The Myotron and the Positron Jammer score a
+  fifth of the enemies surveyed times a share of the three targets
+  above by the system they put out, weapons or sensors (0x4d9e00,
+  0x4dc180): the program's helper (0x424480) counts the first if that
+  system works and the other two if it's out (a derelict counting as
+  out), so with all working the share is a third *(from the code)*.
+  In Assimilation the third wave's Holo Emitter so outbids its
+  cruiser's jammer (0.5 to 0.2, three Borg surveyed); counted as the
+  enemies whose sensors work, the jammer took that bid, and the
+  special ship's next went to a Psychonic Blast on Locutus
+  *(confirmed)*. A ship bids
   when it's hunting (`AI_Attack`), fighting where it is, or standing
   with no order *(inferred: the idle routine 0x42f9a0, which looks for
   its alert's target, runs the same pass for a computer's ships)*.
