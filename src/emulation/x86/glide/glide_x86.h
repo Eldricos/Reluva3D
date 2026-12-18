@@ -131,6 +131,7 @@ private:
         std::vector<uint8_t> snapshot;
     };
     std::map<uint32_t, Mirror> _mirrors; // by (buffer, write mode, origin)
+    std::vector<LfbPixel> _lfbPixels;    // flushMirror's, kept for their memory
     void fillMirror(Mirror &m);
     void flushMirror(Mirror &m);
 };

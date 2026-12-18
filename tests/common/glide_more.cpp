@@ -202,6 +202,122 @@ void testLfbPipelineAlpha() {
     CHECK(g.lfbRead(kBufferBack, 105, 105, false) == 0);
 }
 
+// A frame buffer write keeps its own alpha, so the texture is sampled only
+// when the colour reads it, and the alpha test drops a pixel before the
+// chroma key only when there's no chroma key.
+void testLfbTextureUse() {
+    Glide2 g = openGlide2();
+    g.disableAllEffects();
+    const std::vector<uint16_t> texels(64, 0x8000); // 4444: alpha 0x88, black
+    const Glide2TexInfo info{5, 5, 3, kTexArgb4444};
+    g.texDownloadMipMap(0, 0, kLevelsBoth, info, reinterpret_cast<const uint8_t *>(texels.data()));
+    g.texSource(0, 0, kLevelsBoth, info);
+    Glide2LfbLock lock;
+    // The colour the pixel's own, the alpha unit's texture left unread.
+    g.colorCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherConstant, false);
+    g.alphaCombine(kFuncScaleOther, kFactorOne, kLocalConstant, kOtherTexture, false);
+    CHECK(g.lfbLock(1, kBufferBack, kLfb1555, 0, true, lock));
+    g.lfbWrite(lock, 1, 1, 0xffff);
+    CHECK(g.lfbRead(kBufferBack, 1, 1, false) == 0xffff);
+    // The colour scaled by the alpha unit's other input, the texture's
+    // alpha: 0x88 of white.
+    g.colorCombine(kFuncScaleOther, kFactorOtherAlpha, kLocalIterated, kOtherIterated, false);
+    g.lfbWrite(lock, 2, 1, 0xffff);
+    CHECK(g.lfbRead(kBufferBack, 2, 1, false) >> 11 == scaleBy(255, 0x88) >> 3);
+    // Its colour the texture's: black.
+    g.colorCombine(kFuncScaleOther, kFactorOne, kLocalIterated, kOtherTexture, false);
+    g.lfbWrite(lock, 3, 1, 0xffff);
+    CHECK(g.lfbRead(kBufferBack, 3, 1, false) == 0);
+    // Alpha 0 fails the chroma key first when there is one, else the alpha test.
+    g.colorCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherIterated, false);
+    g.alphaTestFunction(kCmpGreater);
+    g.alphaTestReferenceValue(0);
+    const PixelStats before = g.pipeline().stats;
+    g.lfbWrite(lock, 4, 1, 0x03ff);
+    CHECK(g.pipeline().stats.alphaFail == before.alphaFail + 1);
+    g.chromakeyMode(1);
+    g.chromakeyValue(0x0000ffff);
+    g.lfbWrite(lock, 5, 1, 0x03ff);
+    CHECK(g.pipeline().stats.chromaFail == before.chromaFail + 1 &&
+          g.pipeline().stats.alphaFail == before.alphaFail + 1);
+    g.lfbUnlock(1, kBufferBack);
+}
+
+// A lock's pixels written together (Glide2::lfbWritePixels, at an unlock)
+// leave the buffers and counts as written one at a time: through the pixel
+// pipeline with depth, fog, alpha testing, blending and a clip window, with
+// and without a chroma key, from a lower-left origin, in each mode with
+// colour; and straight in.
+void testLfbPixelsTogether() {
+    auto setUp = [](Glide2 &g) {
+        g.colorCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherIterated, false);
+        g.alphaCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherIterated, false);
+        g.alphaTestFunction(kCmpGreater);
+        g.alphaTestReferenceValue(0);
+        g.alphaBlendFunction(kBlendSrcAlpha, kBlendOneMinusSrcAlpha, kBlendOne, kBlendZero);
+        g.depthBufferMode(kDepthZBuffer);
+        g.depthBufferFunction(kCmpLess);
+        g.depthMask(true);
+        g.lfbConstantDepth(0x8000);
+        uint8_t fog[64];
+        for (int i = 0; i < 64; ++i)
+            fog[i] = uint8_t(i * 4);
+        g.fogTable(fog);
+        g.fogColorValue(0x00336699);
+        g.fogMode(kFogWithIteratedZ);
+        g.clipWindow(20, 30, 600, 450);
+        uint16_t *back = g.pipeline().buffer(kBufferBack);
+        uint16_t *aux = g.pipeline().buffer(kBufferAux);
+        for (int i = 0; i < 640 * 480; ++i) {
+            back[i] = uint16_t(i * 2654435761u >> 16);
+            aux[i] = uint16_t(i * 40503u);
+        }
+    };
+    // Every third pixel of a band crossing the clip window's edges, with
+    // values of every kind: alpha 0 and 1, depths above and below.
+    std::vector<LfbPixel> pixels;
+    uint32_t seed = 12345;
+    for (int y = 0; y < 480; y += 7)
+        for (int x = (y / 7) % 3; x < 640; x += 3) {
+            seed = seed * 1664525u + 1013904223u;
+            // Every fourth cyan, the chroma key's colour, with alpha 0 or 1.
+            pixels.push_back({x, y, x % 4 == 0 ? (seed & 0x8000) | 0x03ff : seed});
+        }
+    for (int mode : {kLfb565, kLfb1555, kLfb8888, kLfb565Depth, kLfb1555Depth}) {
+        for (int pass = 0; pass < 3; ++pass) {
+            const bool pipeline = pass < 2;
+            const bool chroma = pass == 1;
+            Glide2 one = openGlide2();
+            Glide2 together = openGlide2();
+            for (Glide2 *g : {&one, &together}) {
+                setUp(*g);
+                g->chromakeyMode(chroma ? 1 : 0);
+                g->chromakeyValue(0x0000ffff);
+            }
+            Glide2LfbLock lock;
+            CHECK(one.lfbLock(1, kBufferBack, mode, 1, pipeline, lock));
+            for (const LfbPixel &px : pixels)
+                one.lfbWrite(lock, px.x, px.y, px.value);
+            one.lfbUnlock(1, kBufferBack);
+            CHECK(together.lfbLock(1, kBufferBack, mode, 1, pipeline, lock));
+            std::vector<LfbPixel> copy = pixels;
+            together.lfbWritePixels(lock, copy);
+            together.lfbUnlock(1, kBufferBack);
+            const size_t bytes = size_t(640) * 480 * 2;
+            CHECK(std::memcmp(one.pipeline().buffer(kBufferBack), together.pipeline().buffer(kBufferBack), bytes) == 0);
+            CHECK(std::memcmp(one.pipeline().buffer(kBufferAux), together.pipeline().buffer(kBufferAux), bytes) == 0);
+            const PixelStats &a = one.pipeline().stats;
+            const PixelStats &b = together.pipeline().stats;
+            CHECK(a.pixelsIn == b.pixelsIn && a.chromaFail == b.chromaFail && a.alphaFail == b.alphaFail &&
+                  a.depthFail == b.depthFail && a.pixelsOut == b.pixelsOut);
+            // Some drawn and some left out, so the comparison means something.
+            CHECK(!pipeline ||
+                  (one.pipeline().stats.pixelsOut > 0 && one.pipeline().stats.pixelsOut < uint64_t(pixels.size())));
+            CHECK(!chroma || mode != kLfb1555 || a.chromaFail > 0);
+        }
+    }
+}
+
 // Anti-aliasing.
 
 Glide2Vertex vtx(float x, float y, float r = 255, float g = 255, float b = 255, float a = 255) {
@@ -646,6 +762,8 @@ static const reluva::test::Suite
                {"lfb formats", [](const std::filesystem::path &) { testLfbFormats(); }},
                {"lfb swizzle", [](const std::filesystem::path &) { testLfbSwizzle(); }},
                {"lfb pipeline alpha", [](const std::filesystem::path &) { testLfbPipelineAlpha(); }},
+               {"lfb texture use", [](const std::filesystem::path &) { testLfbTextureUse(); }},
+               {"lfb pixels together", [](const std::filesystem::path &) { testLfbPixelsTogether(); }},
                {"antialiasing", [](const std::filesystem::path &) { testAntialiasing(); }},
                {"texture manager", [](const std::filesystem::path &) { testTextureManager(); }},
                {"utilities", [](const std::filesystem::path &) { testUtilities(); }},

@@ -507,6 +507,12 @@ public:
      */
     void lfbWrite(const Glide2LfbLock &lock, int x, int y, uint32_t value);
     /**
+     * lfbWrite for many pixels of one lock, each at a different place,
+     * drawn together (Pipeline::lfbWritePixels). The pixels are changed to
+     * the pipeline's: rows from the top, values in the canonical order.
+     */
+    void lfbWritePixels(const Glide2LfbLock &lock, std::vector<LfbPixel> &pixels);
+    /**
      * A pixel as a lock reads it: 5:6:5 (or the auxiliary buffer's 16 bits);
      * 0 outside the screen or with no such buffer.
      */

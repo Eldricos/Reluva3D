@@ -612,6 +612,22 @@ pipeline if it asked). Read and write locks of one buffer share the copy,
 as NFS III takes both at once (`THRASH_lockwindow`, `0x60002ef0`: a write
 lock, then a read lock of the same buffer, keeping the write pointer).
 
+A lock costs the whole buffer each time, so both halves are kept short.
+The copy is filled a row at a time in the 16-bit modes. The changed
+pixels go to the pipeline together (`Pipeline::lfbWritePixels`) rather
+than one by one. Through the pixel pipeline, each is clipped and given
+its values as its own point would be, and the renderer shades them as
+one list of fragments, which both renderers draw as they would the
+points. Since a write keeps its own alpha, the alpha test is known before
+anything else, so with no chroma key to fail first the pixels it drops
+are counted and left out there. The software renderer, for its part,
+samples a texture for a write only when the colour reads it.
+
+Streets of SimCity's dashboard is five locks a frame of about 44,000
+changed pixels each, half of them see-through. At first its locks and
+unlocks took about 30 ms a frame; now they take about 10, the copy
+under 1 ms.
+
 A host uses `exports()` to answer `LoadLibraryA("glide2x.dll")` and
 `GetProcAddress`, or `provideTo()` a `Win32Process` for programs that
 import it directly.
@@ -1055,7 +1071,12 @@ and `grLfbWriteColorSwizzle` (directly and through a guest lock), alpha
 into the alpha buffer, a lock whose `GrLfbInfo_t` size is 17; 1555
 writes through the pixel pipeline tested and blended by their own alpha
 bit with the alpha combine giving 255, and a triangle afterwards taking
-the combine's again; anti-aliased triangles (with every, no and one
+the combine's again; a lock's pixels written together leaving the buffers
+and counts as written one at a time, in each mode, through the pipeline
+with depth, fog, blending, a clip window and with and without a chroma
+key, and straight in; a write's texture read only when its colour reads
+it (directly, by a factor, or by OTHER_ALPHA through the alpha unit), and
+the chroma key failing before the alpha test; anti-aliased triangles (with every, no and one
 edge, either winding), points on a centre and a corner, lines through and
 between pixel centres, a polygon's outside edges, Glide 3's
 `GR_AA_ORDERED`; the texture manager (placement, attributes on

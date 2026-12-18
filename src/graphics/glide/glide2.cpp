@@ -1104,6 +1104,15 @@ void Glide2::lfbWrite(const Glide2LfbLock &lock, int x, int y, uint32_t value) {
     _frontChanged |= lock.buffer == kBufferFront;
 }
 
+void Glide2::lfbWritePixels(const Glide2LfbLock &lock, std::vector<LfbPixel> &pixels) {
+    for (LfbPixel &px : pixels) {
+        px.y = lock.originLowerLeft ? _pipeline.height() - 1 - px.y : px.y;
+        px.value = lfbCanonical(lock.writeMode, px.value);
+    }
+    _pipeline.lfbWritePixels(lock.buffer, lock.writeMode, pixels, lock.pixelPipeline);
+    _frontChanged |= lock.buffer == kBufferFront && !pixels.empty();
+}
+
 uint16_t Glide2::lfbRead(int buffer, int x, int y, bool originLowerLeft) const {
     const uint16_t *b = _pipeline.buffer(buffer);
     if (!b || x < 0 || y < 0 || x >= _pipeline.width() || y >= _pipeline.height())

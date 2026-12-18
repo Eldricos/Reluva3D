@@ -293,6 +293,13 @@ struct PixelStats {
     uint64_t trianglesOut = 0;
 };
 
+/** A pixel for Pipeline::lfbWritePixels: (x, y) from the top left, `value` as lfbWrite takes it. */
+struct LfbPixel {
+    int x = 0;
+    int y = 0;
+    uint32_t value = 0;
+};
+
 class Pipeline;
 namespace raster {
 struct Fragments; // raster_setup.h
@@ -556,6 +563,12 @@ public:
      */
     void lfbWrite(int buffer, int x, int y, int mode, uint32_t value, bool pipeline);
     /**
+     * lfbWrite for many pixels of one buffer and mode, each at a different
+     * place: what writing them in turn would leave, the pipeline's drawn by
+     * the renderer together (a lock's pixels, at its unlock).
+     */
+    void lfbWritePixels(int buffer, int mode, const std::vector<LfbPixel> &pixels, bool pipeline);
+    /**
      * Makes sure what the renderer drew is in the buffers (a GPU backend's
      * frames copied back), before they are read or written directly.
      */
@@ -589,6 +602,12 @@ public:
     PixelStats stats;
 
 private:
+    // A linear frame buffer pixel's colour, alpha and depth, as `mode`
+    // carries them; false for a mode there's no such pixel in.
+    bool lfbDecode(int mode, uint32_t value, Rgba &c, int &depth, bool &hasColor) const;
+    // The point a pixel written through the pipeline is drawn as.
+    Vertex lfbVertex(int x, int y, const Rgba &c, int depth) const;
+
     Board _board;
     std::unique_ptr<Renderer> _renderer;
     State _state;

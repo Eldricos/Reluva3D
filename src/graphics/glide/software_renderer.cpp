@@ -150,6 +150,16 @@ bool SoftwareRenderer::prepare(Pipeline &p, Setup &su) {
     su.texture = s.color.other == kOtherTexture || s.alpha.other == kOtherTexture ||
                  factorUsesTexture(s.color.settings.factor) || factorUsesTexture(s.alpha.settings.factor) ||
                  s.alphaControlsLighting;
+    if (s.lfbWrite && su.texture) {
+        // A linear frame buffer write keeps its own alpha (shade), so the
+        // texture matters only if the colour reads it: as its other input,
+        // through a factor, through the alpha unit's other input by
+        // OTHER_ALPHA, or for lighting.
+        const int f = s.color.settings.factor;
+        const bool otherAlpha = f == kFactorOtherAlpha || f == kFactorOneMinusOtherAlpha;
+        su.texture = s.color.other == kOtherTexture || factorUsesTexture(f) ||
+                     (otherAlpha && s.alpha.other == kOtherTexture) || s.alphaControlsLighting;
+    }
     // TMU0 always, the next ones while the one below reads its "other".
     su.tmusUsed = 0;
     if (su.texture) {
@@ -301,6 +311,13 @@ void SoftwareRenderer::shade(Setup &su, int x, int row, const Values &v) {
     ++stats.pixelsIn;
     const Rgba iterated{std::clamp(int(v.v[kR]), 0, 255), std::clamp(int(v.v[kG]), 0, 255),
                         std::clamp(int(v.v[kB]), 0, 255), std::clamp(int(v.v[kA]), 0, 255)};
+    // A linear frame buffer write's alpha is its own (below): with no
+    // chroma key to fail first, the alpha test drops it before anything's
+    // sampled (Pipeline::lfbWritePixels drops a lock's so before this).
+    if (s.lfbWrite && !s.chromakey && !compare(s.alphaTest, iterated.a, s.alphaRef)) {
+        ++stats.alphaFail;
+        return;
+    }
     const int z = std::clamp(int(v.v[kZ]), 0, 0xffff);
     Rgba texture{255, 255, 255, 255};
     if (su.decal0) {

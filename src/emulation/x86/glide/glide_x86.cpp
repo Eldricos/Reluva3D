@@ -166,19 +166,25 @@ void GlideDll::fillMirror(Mirror &m) {
     const int w = p.width();
     const int h = p.height();
     uint8_t *g = _cpu.memory().data() + m.address;
-    for (int y = 0; y < h; ++y)
+    const uint16_t *source = p.buffer(m.lock.buffer);
+    const uint16_t *aux = p.buffer(kBufferAux);
+    for (int y = 0; y < h; ++y) {
+        uint8_t *line = g + size_t(y) * size_t(m.lock.strideBytes);
+        const int row = m.lock.originLowerLeft ? h - 1 - y : y;
+        const uint16_t *from = source ? source + size_t(row) * size_t(w) : nullptr;
+        // 16-bit modes read the buffer as it is (Glide2::lfbRead), a row at a time.
+        if (m.lock.bytesPerPixel == 2) {
+            if (from)
+                std::memcpy(line, from, size_t(w) * 2);
+            else
+                std::memset(line, 0, size_t(w) * 2);
+            continue;
+        }
         for (int x = 0; x < w; ++x) {
-            const uint16_t v = _core->lfbRead(m.lock.buffer, x, y, m.lock.originLowerLeft);
-            uint8_t *at = g + size_t(y) * size_t(m.lock.strideBytes) + size_t(x) * size_t(m.lock.bytesPerPixel);
-            if (m.lock.bytesPerPixel == 2) {
-                std::memcpy(at, &v, 2);
-                continue;
-            }
             // 32-bit modes: the pixel as that mode would write it.
+            const uint16_t v = from ? from[x] : 0;
             uint32_t out = 0;
             const Rgba c = from565(v);
-            const int row = m.lock.originLowerLeft ? h - 1 - y : y;
-            const uint16_t *aux = p.buffer(kBufferAux);
             const uint32_t depth = aux ? aux[size_t(row) * size_t(w) + size_t(x)] : 0;
             switch (m.lock.writeMode) {
             case kLfb888:
@@ -194,8 +200,9 @@ void GlideDll::fillMirror(Mirror &m) {
                 break;
             }
             }
-            std::memcpy(at, &out, 4);
+            std::memcpy(line + size_t(x) * 4, &out, 4);
         }
+    }
     m.snapshot.assign(g, g + m.size);
 }
 
@@ -205,6 +212,10 @@ void GlideDll::flushMirror(Mirror &m) {
     const int h = p.height();
     const uint8_t *g = _cpu.memory().data() + m.address;
     const int bpp = m.lock.bytesPerPixel;
+    // The pixels the program changed, written together: through the pixel
+    // pipeline one at a time, each would be set up as a primitive of its own.
+    std::vector<LfbPixel> &changed = _lfbPixels;
+    changed.clear();
     // grLfbWriteColorSwizzle works on the 32-bit words written: for the
     // 16-bit modes, two pixels at a time.
     const bool swizzle = _core->lfbSwizzleBytes() || _core->lfbSwapWords();
@@ -222,11 +233,11 @@ void GlideDll::flushMirror(Mirror &m) {
                 std::memcpy(&word, g + at, 4);
                 word = _core->lfbSwizzle(m.lock.writeMode, word);
                 if (bpp == 4) {
-                    _core->lfbWrite(m.lock, x, y, word);
+                    changed.push_back({x, y, word});
                 } else {
-                    _core->lfbWrite(m.lock, x, y, word & 0xffff);
+                    changed.push_back({x, y, word & 0xffff});
                     if (x + 1 < w)
-                        _core->lfbWrite(m.lock, x + 1, y, word >> 16);
+                        changed.push_back({x + 1, y, word >> 16});
                 }
             }
             continue;
@@ -237,9 +248,10 @@ void GlideDll::flushMirror(Mirror &m) {
                 continue;
             uint32_t v = 0;
             std::memcpy(&v, g + at, size_t(bpp));
-            _core->lfbWrite(m.lock, x, y, v);
+            changed.push_back({x, y, v});
         }
     }
+    _core->lfbWritePixels(m.lock, changed);
 }
 
 uint32_t GlideDll::lfbLock(uint32_t type, uint32_t buffer, uint32_t writeMode, uint32_t origin, bool pipeline,

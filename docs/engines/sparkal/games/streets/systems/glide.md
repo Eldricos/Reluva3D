@@ -112,10 +112,16 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   writes each `-every` Glide frame as `glide_NNNNN.png` too, and the run
   ends by counting each Glide function called and the modes asked for.
 - **The speed:** about 15 Glide frames a second, on the machine it was
-  tried on, against 30 to 60 in software. The Glide stand-in draws in
-  software here, about 65 ms a frame at 640 by 480 with bilinear
-  textures and fog; only about 15 million of the program's instructions
-  a second ran in that drive. The stand-in's GPU backend isn't used yet.
+  first tried on, against 30 to 60 in software. The Glide stand-in draws
+  in software here, on the game's thread, so the program waits while a
+  frame is drawn. The stand-in's GPU backend isn't used yet.
+  - **Where a frame's time goes,** timed in a 70-second run on a later
+    machine: the polygons about 40 ms; the dashboard's five locks, at
+    first about 30 ms, now about 10
+    ([common/graphics/glide.md](../../../../../common/graphics/glide.md#the-x86-bindings));
+    the program's own work the rest.
+  - **The same run** drew 199 Glide frames before the locks were made
+    shorter, and 244 after.
 
 ## Sources and checks
 

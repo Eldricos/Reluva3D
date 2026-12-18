@@ -521,13 +521,10 @@ uint32_t Pipeline::levelAddress(int tmu, int lod) const {
     return t.multibaseAddress[3] + offset;
 }
 
-void Pipeline::lfbWrite(int bufferId, int x, int y, int mode, uint32_t value, bool pipeline) {
-    if (!_open || x < 0 || y < 0 || x >= _width || y >= _height)
-        return;
-    // The pixel's colour, alpha and depth, as the mode carries them.
-    Rgba c{0, 0, 0, _state.lfbConstantAlpha};
-    int depth = _state.lfbConstantDepth;
-    bool hasColor = true;
+bool Pipeline::lfbDecode(int mode, uint32_t value, Rgba &c, int &depth, bool &hasColor) const {
+    c = Rgba{0, 0, 0, _state.lfbConstantAlpha};
+    depth = _state.lfbConstantDepth;
+    hasColor = true;
     auto from555 = [](uint32_t v) {
         const int r = int(v >> 10 & 31);
         const int g = int(v >> 5 & 31);
@@ -574,8 +571,19 @@ void Pipeline::lfbWrite(int bufferId, int x, int y, int mode, uint32_t value, bo
         depth = int(value & 0xffff);
         break;
     default:
-        return;
+        return false;
     }
+    return true;
+}
+
+void Pipeline::lfbWrite(int bufferId, int x, int y, int mode, uint32_t value, bool pipeline) {
+    if (!_open || x < 0 || y < 0 || x >= _width || y >= _height)
+        return;
+    Rgba c;
+    int depth = 0;
+    bool hasColor = true;
+    if (!lfbDecode(mode, value, c, depth, hasColor))
+        return;
     const size_t at = size_t(y) * size_t(_width) + size_t(x);
     if (!pipeline)
         _renderer->sync(*this); // what's drawn is in the buffers before they're written
@@ -615,6 +623,15 @@ void Pipeline::lfbWrite(int bufferId, int x, int y, int mode, uint32_t value, bo
         }
         return;
     }
+    const int savedBuffer = _state.renderBuffer;
+    _state.renderBuffer = bufferId;
+    _state.lfbWrite = true;
+    _renderer->point(*this, lfbVertex(x, y, c, depth));
+    _state.lfbWrite = false;
+    _state.renderBuffer = savedBuffer;
+}
+
+Vertex Pipeline::lfbVertex(int x, int y, const Rgba &c, int depth) const {
     // Through the pipeline: drawn as a point of this colour and depth, the
     // colour as the iterated colour.
     Vertex v;
@@ -625,10 +642,56 @@ void Pipeline::lfbWrite(int bufferId, int x, int y, int mode, uint32_t value, bo
     v.b = float(c.b);
     v.a = float(c.a);
     v.ooz = float(depth);
+    return v;
+}
+
+void Pipeline::lfbWritePixels(int bufferId, int mode, const std::vector<LfbPixel> &pixels, bool pipeline) {
+    // Straight in, or depth alone, each pixel is cheap and goes as lfbWrite
+    // takes it.
+    if (!pipeline || mode == kLfbZA16) {
+        for (const LfbPixel &px : pixels)
+            lfbWrite(bufferId, px.x, px.y, mode, px.value, pipeline);
+        return;
+    }
+    if (!_open || !buffer(bufferId))
+        return;
+    // Each pixel as lfbWrite's point would be: clipped and its values
+    // loaded the same way, then shaded by the renderer as fragments, which
+    // both renderers draw as they would the points. The pixels are all at
+    // different places, so drawing them together leaves what drawing them
+    // in turn does.
     const int savedBuffer = _state.renderBuffer;
     _state.renderBuffer = bufferId;
     _state.lfbWrite = true;
-    _renderer->point(*this, v);
+    raster::Fragments f;
+    f.list.reserve(pixels.size());
+    for (const LfbPixel &px : pixels) {
+        if (px.x < 0 || px.y < 0 || px.x >= _width || px.y >= _height)
+            continue;
+        Rgba c;
+        int depth = 0;
+        bool hasColor = true;
+        if (!lfbDecode(mode, px.value, c, depth, hasColor))
+            continue;
+        const Vertex v = lfbVertex(px.x, px.y, c, depth);
+        raster::Fragment frag;
+        if (!raster::pointPixel(_state, _width, _height, v, frag.x, frag.y))
+            continue;
+        // The pixel's alpha is its own whatever the combine gives, so with
+        // no chroma key to fail first the alpha test is known here, and
+        // the renderers needn't be handed the pixels it drops: half of
+        // Streets of SimCity's dashboard. Counted as the software
+        // renderer's shading counts them.
+        if (!_state.chromakey && !compare(_state.alphaTest, c.a, _state.alphaRef)) {
+            ++stats.pixelsIn;
+            ++stats.alphaFail;
+            continue;
+        }
+        raster::load(_state, v, frag.v);
+        f.list.push_back(frag);
+    }
+    if (!f.list.empty())
+        _renderer->fragments(*this, f);
     _state.lfbWrite = false;
     _state.renderBuffer = savedBuffer;
 }
