@@ -586,6 +586,18 @@ fields, and there was no saved game of the program's to check one on.
   below), and a little in To the Gates of Sto'Vo'Kor, A Good Day to
   Die, Resurrection, Dark Omens, Federation 2 and Once and Again
   *(confirmed)*.
+  With a hunt keeping a ship's move and the jammer's and Myotron's
+  scores as the program's ([computer player](computer-player.md),
+  [combat](combat.md)), the saves part here at 528.3, a Cardassian
+  destroyer lost sooner, and the player keeps its two cruisers and a
+  turret to 1331.6. In the 20 missions' reruns with them the saves
+  change in seven: here, To the Gates of Sto'Vo'Kor, A Good Day to Die,
+  Resurrection, Unholy Alliances, Assimilation and A Line in the Sand.
+  Counted against the program's saves, the units the two games differ
+  by go from 32 to 22 in To the Gates of Sto'Vo'Kor, 117 to 96 in
+  Unholy Alliances and 1 to 0 in Resurrection, and from 73 to 88 here,
+  254 to 277 in A Line in the Sand and 277 to 286 in Assimilation,
+  whose Locutus lives *(confirmed)*.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The
@@ -888,6 +900,10 @@ fields, and there was no saved game of the program's to check one on.
   station nor `fyard2`: at 1120.6 the player has the program's three
   mining stations and its warships, and keeps `fyard2`, which the
   program's lose by 805 *(confirmed)*.
+  With a hunt keeping a ship's move the saves part by 457.7, where the
+  Borg take a mining station again; at 1120.6 the player has lost
+  `fyard2`, its sensor arrays and two of its `fturret2` as well
+  *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
