@@ -8,7 +8,7 @@ Jinx at the Sphinx. Its id is `scoobydoo`, in `src/engines/scoobydoo/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Scooby-Doo! Jinx at the Sphinx](games/jinx/README.md) | `jinx` | The Learning Company, 2001 | Windows | English (by `Scooby.exe` and `Mummy.mms`); others by file names, as "unknown release" | Recognised and imported; not yet playable |
+| [Scooby-Doo! Jinx at the Sphinx](games/jinx/README.md) | `jinx` | The Learning Company, 2001 | Windows | English (by `Scooby.exe` and `Mummy.mms`); others by file names, as "unknown release" | Recognised and imported; playable to the end at each of its three levels |
 | Scooby-Doo! Phantom of the Knight | | The Learning Company | Windows | | Not yet recognised; whether it shares the engine isn't known |
 | Scooby-Doo! Showdown in Ghost Town | | The Learning Company | Windows | | Not yet recognised; whether it shares the engine isn't known |
 
@@ -20,8 +20,10 @@ an engine of its own.
 
 ## Where it stands
 
-Jinx at the Sphinx is recognised and imported, but not yet playable:
-see [games/jinx/](games/jinx/README.md#where-it-stands). The plan is in
+Jinx at the Sphinx is recognised, imported and playable: its own
+program runs in the x86 interpreter, from the logos to the credits, at
+each of its three levels. Left of the plan are a person listening to
+its sound and a few of its saves' flags; see [games/jinx/](games/jinx/README.md#where-it-stands). The plan is in
 [games/jinx/PLAN.md](games/jinx/PLAN.md).
 
 ## Using it

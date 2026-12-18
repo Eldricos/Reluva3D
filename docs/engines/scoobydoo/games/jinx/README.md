@@ -10,7 +10,7 @@ the [Scooby-Doo engine](../../README.md). Its code is in
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows, GSP CD (`Scooby.exe` linked 19 September 2001) | `Scooby.exe` (MD5 `2df7a8e242d525e589abbd2372a80824`, 847,872 bytes) with `Mummy.mms` (`17d996eb0ed078a90ce9ab76357e81b9`, 887,171 bytes) | Recognised and imported; not yet playable |
+| English, Windows, GSP CD (`Scooby.exe` linked 19 September 2001) | `Scooby.exe` (MD5 `2df7a8e242d525e589abbd2372a80824`, 847,872 bytes) with `Mummy.mms` (`17d996eb0ed078a90ce9ab76357e81b9`, 887,171 bytes) | Recognised, imported and playable |
 | Any other | `Scooby.exe` and `Mummy.mms` by name | Shown as "unknown release"; not checked |
 
 The CD keeps the program and a smaller copy of the art, sound and films
@@ -49,13 +49,19 @@ finds the Poinsettia Stone at the dig site, which opens a door in the
 Sphinx. The prize machine at the pizzeria gives the scarab's other
 half, the bottle game the fifth clue, and inside the Sphinx the whole
 scarab opens the hidden chamber; Starry Skies, named at the finale, is
-unmasked, and the credits end the game. Its saves are read
+unmasked, and the credits end the game. That game was at *Spooky*;
+games at *Spookier* and *Spooktacular* were played to the end too, and
+a published recording of the original matched what it showed
+([systems/running.md](systems/running.md#compared-with-a-recording)).
+A game-files test plays a new game and its load on a fixed clock, so
+that a run repeats ([TESTING.md](TESTING.md#the-game-files-test)). Its
+saves are read
 ([formats/sav.md](formats/sav.md)), and its `Scooby.ini` choices given
 from the launcher's settings. The game's scripts have been
 read far enough to find what each place needs, and its pictures to draw
 any place from them and play it, the gang standing and fidgeting, and
-its sequences run in it, the gang acting and speaking in turn, though
-not heard yet
+its sequences run in it, the gang acting and speaking in turn, their
+lines and films' sound written out
 ([systems/scripts.md](systems/scripts.md#running-a-sequence)). The plan is in
 [PLAN.md](PLAN.md).
 

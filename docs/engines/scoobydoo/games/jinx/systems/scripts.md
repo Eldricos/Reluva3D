@@ -515,6 +515,6 @@ asked, not when a click or a timeout would start it.
 - Which of parts 6 to 8 the game has a speaker play, what it does with
   the mouth when the line ends, and what an `Avatar`'s records 2 and 5
   are for.
-- Whether the culprit and the clues change between games, and how they
-  are chosen.
+- How the code chooses a game's five clues, and whether the level
+  decides how many point to the culprit.
 - The prizes' second number, and what the other prizes do.

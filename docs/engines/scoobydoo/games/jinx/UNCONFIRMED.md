@@ -62,10 +62,6 @@ None yet.
   capture of a speaker's parts through a line
   ([systems/scripts.md](systems/scripts.md#lips)).
 
-- **The culprit is picked with the clues,** and kept in variable 8: each
-  suspect has more clues than a game gives. Settled with the mystery's
-  choice above
-  ([systems/scripts.md](systems/scripts.md#clues-and-the-finale)).
 - **One of the gang standing fidgets, picked at random, with part 3, 4
   or 5.** A recording of the original showed one at a time, every five
   seconds, all five in turn, and none during a line; who and which part
@@ -76,6 +72,11 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **The culprit is chosen at random, and kept in variable 7**
+  (December 2026), not with the clues: the program picks it from its
+  random numbers at 0x401531, unless `Scooby.ini` names one, as the
+  save's variables showed
+  ([formats/sav.md](formats/sav.md#the-variables)).
 - **The gang fidget one at a time, five seconds apart, and not while a
   sequence runs** (December 2026). A recording of the original at
   *Spookier* showed both
