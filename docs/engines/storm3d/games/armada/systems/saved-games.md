@@ -598,6 +598,13 @@ fields, and there was no saved game of the program's to check one on.
   Unholy Alliances and 1 to 0 in Resurrection, and from 73 to 88 here,
   254 to 277 in A Line in the Sand and 277 to 286 in Assimilation,
   whose Locutus lives *(confirmed)*.
+  With a hunter that has a target dropping its move, unless a weapon
+  of its is aimed at places ([computer player](computer-player.md)),
+  the saves change again in four: the units off go from 22 to 33 in To
+  the Gates of Sto'Vo'Kor, 88 to 84 here, 96 to 117 in Unholy Alliances
+  and 277 to 278 in A Line in the Sand, where the player now keeps its
+  mining stations (below). Assimilation keeps its Raptor's flight and
+  Locutus's crew, 1,457 at 1069.8 *(confirmed)*.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The
