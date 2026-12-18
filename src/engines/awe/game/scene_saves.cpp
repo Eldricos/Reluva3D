@@ -638,7 +638,9 @@ void ScenePage::drawSlots() {
         if (m.save && on) {
             main = m.name;
             colour = picked;
-        } else if (!row.exists) {
+        } else if (!row.exists && m.page + r >= m.count) {
+            // Past the saves (euts.exe 0x435de8, motoe.exe 0x434cf4); a
+            // save among them that can't be read shows no name.
             main = l.empty ? l.empty : interfaceText("empty");
         } else {
             main = row.description;

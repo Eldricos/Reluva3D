@@ -82,6 +82,12 @@ Yes runs `action save confirmed`.
 **The thumbnail** is the screen as it was when the menu was opened from
 the game (Escape, P, S or L), shrunk to 256 × 192 (`0x4363e0`).
 
+**A row's words.** The load screen reads each slot's first three records
+as they come, without testing their tags (`0x414fd0`), into strings that
+start empty. EMPTY is written only on a row past the saves, counted by
+their files (`0x435de8`, Orient Express's `0x434cf4`). So a slot among
+them that can't be read shows no name, date or time.
+
 **Loading** with no saves: OK is off. The screens play no sounds of their
 own, only their buttons', and set no tags. Each save or load also writes
 the settings to the registry ([menus.md](menus.md)).
@@ -118,6 +124,10 @@ lists' names in lower case and in their names' order
 
 ## Sources and checks
 
+- **A slot that can't be read:** `awe page-shot`'s load screen with slot 0
+  a save of the game's, slot 1 four bytes of junk and nothing after: slot
+  1 blank, the row after it EMPTY. Reluva had written EMPTY on slot 1.
+
 - **A save made by the game** (`slot0.ac3`, "START", act 1 in Poirot's
   flat, with its picture): `awe save-check` read it and wrote it back
   byte for byte (18,046 bytes). `awe page-shot ... savedir:<folder>
@@ -146,8 +156,9 @@ lists' names in lower case and in their names' order
 
 ## Open questions
 
-- **The thumbnail's filter.** The game shrinks the screen with D3DX's
-  default filter; whether that matches Reluva's box average wasn't
-  compared.
-- **A slot that can't be read** shows an empty name and date in the game,
-  "EMPTY" in Reluva. No such slot was tried.
+- **The thumbnail's rounding.** The filter is D3DX's default
+  (`0x43642e` passes −1), which Microsoft documents as the triangle
+  filter with dithering: each source pixel counts equally, so a shrink
+  by 4 is the box average Reluva takes. Reluva's average drops the
+  fraction; whether D3DX rounds it, at most one level apart, needs a
+  full-size screen from the game to compare.
