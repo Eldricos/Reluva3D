@@ -26,7 +26,10 @@
 #             the same game played another way: onto $10,000 and
 #             Bankrupt, a Bonus Question answered wrong, and the Bonus
 #             Round lost; a frame kept each 10 seconds
-#   solo      a Solo Game's first two rounds, a frame kept each 6 seconds
+#   solo      a Solo Game played through, with spins, and its Bonus Round
+#             won; a frame kept each 6 seconds
+#   solo-out  a Solo Game left alone until its free spins run out; a
+#             frame kept each 5 seconds
 #   tournament
 #             a tournament of three past winners played to its end: the
 #             timer's Hurry-up Round and the Bonus Round won; a frame
@@ -184,14 +187,34 @@ elseif(STEP STREQUAL "solo")
     # drawn as in a Normal Game: round 1 (43) solved at once; round 2
     # (588), Next line please, solved once Vanna's picture has gone from
     # the board (SOLVE isn't taken before), and its Bonus Question
-    # answered right, B. The score screen, $4,000, shows for about 3
-    # seconds; a frame each 6 seconds catches it, at 230 s.
-    record_game(solo -seconds 232 -every 6
+    # answered right, B, $4,000. Round 3 (1095), the Jackpot round: a
+    # spin lands on $600, D shows twice, and he solves, $5,200. Round 4
+    # (1678): $300, G twice, solved, $5,800. Round 5 (137) solved at once,
+    # $6,300. The Bonus Round, ISLAND (Bonus.bin 210): D, C, M and A, then
+    # I; its prize, the riverboat, $15,750. WINNER with $22,050, the main
+    # menu by 613 s, and wheel.ini. A frame each 6 seconds catches the
+    # score screens, about 3 seconds each.
+    set(TOOL_TIMEOUT 3600)
+    record_game(solo -seconds 620 -every 6
                 -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
                 -key 42 t -key 43 o -key 44 m -key 46 enter -click 52 400 430
                 -click 93.5 557 382 -type 96 bananasplitpeasoup -key 102.5 enter
                 -click 178.6 557 382 -type 181 thelandofthefree -key 187 enter
-                -click 207 400 453)
+                -click 207 400 453
+                -click 283.5 400 337 -key 298.7 d
+                -click 303 557 382 -type 305.5 theamageisone -key 311.5 enter
+                -click 381.5 400 337 -key 396.5 g
+                -click 400.5 557 382 -type 403 housewarminift -key 409.5 enter
+                -click 458.3 557 382 -type 460.8 misspiggybank -key 466.5 enter
+                -key 552 d -key 553.5 c -key 555 m -key 556.5 a -type 561 i -key 564.5 enter)
+elseif(STEP STREQUAL "solo-out")
+    # The same Solo Game set up, then nothing: each turn's clock runs out
+    # and takes one of the 11 FREE tokens, and the turn lost with none
+    # left ends the game, in round 1, at about 356 s. WINNER with $0, the
+    # main menu, and wheel.ini with tom's game.
+    record_game(solo-out -seconds 376 -every 5
+                -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
+                -key 42 t -key 43 o -key 44 m -key 46 enter -click 52 400 430)
 elseif(STEP STREQUAL "tournament")
     # A tournament takes three past winners, and a player counts as one
     # with more than 5 games or $50,000 won (0x4108a0), so the save starts

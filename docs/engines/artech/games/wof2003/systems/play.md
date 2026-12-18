@@ -30,15 +30,35 @@ Solo Game, below Normal Game on the main menu (about (400, 272)), asks
 no count of people: the game's length comes straight up, then the name
 and the place as in a Normal Game. A SOLO GAME movie with Vanna, then
 the rounds with one player: one score, red; SOLO GAME in the board's
-corner; a row of FREE tokens along the bottom of the wheel, not traced.
-The turn comes back to the person when its clock runs out. The puzzles
+corner; a row of FREE tokens along the bottom of the wheel. The puzzles
 were the Normal Game's draws (BANANA SPLIT PEA SOUP first; THE LAND OF
 THE FREE, Next line please, second), with a round's prize shown before
-round 2 (rafting, $3,800) and the Jackpot round third. SOLVE wasn't
-taken while Vanna's picture was on the board at the turn's start.
-Solved with $0, a round paid $500; the Bonus Question came as in a
-Normal Game, and Tom's right answer (B, THE HOME OF THE BRAVE) took
-the score screen to $4,000: two rounds' $500 and $3,000.
+rounds 2 to 4 (rafting, $3,800; skiing, $4,150; horse racing, $4,760)
+and the Jackpot round third. SOLVE wasn't taken while Vanna's picture
+was on the board at the turn's start. Solved with $0, a round paid
+$500; the Bonus Question came as in a Normal Game, and Tom's right
+answer (B, THE HOME OF THE BRAVE) took the score screen to $4,000: two
+rounds' $500 and $3,000.
+
+The wheel and the letters work as in a Normal Game: in round 3 Tom's
+spin landed on $600 and his D showed twice, $1,200, and solving it paid
+that, $5,200 in all; in round
+4, $300 and two Gs, $5,800. Round 5 solved at once paid $500, $6,300.
+After the fifth round the Bonus Round, as in a Normal Game (ISLAND,
+Place; D, C, M and A picked, I typed), won: the riverboat's movie,
+$15,750, WINNER with $22,050, the main menu; `wheel.ini` kept it in the
+5-round game's number.
+
+The FREE tokens are the free spins: 11 in a 5-round game. *(from the
+code)* A Solo Game (0x4a5390 2) is given 7, 9 or 11 by its length
+(0x417c8d): 7 for 3 rounds or 10 minutes, 9 for 4 rounds or 15
+minutes, 11 for 5 rounds or 20 minutes. Each turn whose clock ran out
+took one away, and the turn came back; the help says each lost turn
+takes one, and that when they're used up the game is over and the
+puzzle's answer shown. Left alone from round 1, the eleventh lost turn,
+about 356 seconds in, ended it: the board stayed blank, the answer not
+shown, then WINNER with $0 and the main menu. `wheel.ini` counted the
+game, with nothing won.
 
 ### Tournament
 

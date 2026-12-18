@@ -26,6 +26,10 @@ What Reluva does that hasn't been checked against the running original.
 - **Indeo's message 0x5001 can be ignored:** the movies come out right
   without its options being applied; what its fields ask for isn't
   known ([hosting.md](systems/hosting.md#what-it-uses-of-windows)).
+- **A Solo Game out of free spins shows no answer:** the help says the
+  puzzle's answer is shown when they're used up; in Reluva the board
+  stayed blank before WINNER. The original isn't run to that point
+  ([play.md](systems/play.md#solo-game)).
 - **The lost Bonus Round's movie is dark:** its frame opens for about 4
   seconds with nothing in it in Reluva; what the original shows there
   isn't known ([play.md](systems/play.md#after-the-last-round)).
