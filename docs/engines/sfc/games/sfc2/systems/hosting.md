@@ -3205,6 +3205,53 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       fleet destroyed him, but both platforms were down by 22,000
       *(confirmed)*. Ivanov's order given too, at 19,500 (either row),
       made it no better *(confirmed)*. Not won.
+    - The script's rules *(from the code)*. Its handlers for a ship
+      destroyed (0x10001ba0), captured (0x10001d90) and gone from the
+      system (0x10001ec0) count the attackers, kinds 200 to 202 and
+      300 to 302. At six, line 42 ("The enemy fleet has been
+      stopped") plays and the battle ends in a win (0x1000e150 with
+      8). The platforms are kinds 500 and 501: each lost plays
+      line 44, and with both down line 43 plays and the battle ends
+      in a defeat (0x1000e150 with 0x1000). The agent's orders come
+      from a jump table at 0x10003414:
+      - CREATE DISSENSION changes the ship's team (0x1000d260) and
+        sets a five-second timer, after which line 48 says the enemy
+        has realised who caused it.
+      - DROP SHIELDS, CRIPPLE WEAPONS and SABOTAGE ENGINES each call
+        0x1000ddc0, with -3, -2 and -4.
+    - The orders wear off. Blade, crippled at 18,300, still took the
+      northern platform, and War Sword, sabotaged at 18,000, was moving
+      again by about 21,000. The effect seems to last about 3,000
+      frames *(inferred)*. Orders given later instead found most ships
+      offering nothing or only HAIL until they were near Organia
+      *(seen, not traced)*. Two examples:
+      - Broadsword's engines sabotaged at 18,600 left it sitting at
+        (120,-93), by the northern platform, where it kept firing.
+        Both platforms were down by 21,700 without the fleet doing any
+        damage (Devastating Defeat at 2:54) *(confirmed)*.
+      - Blade sabotaged again at 20,500 made no difference.
+    - The southern platform fell between 20,500 and 20,800 in every
+      later run, to Blade, Ivanov and Grochenko arriving together
+      *(confirmed)*. The order of attack decides the rest:
+      - Sent from 20,070 at Broadsword first, the fleet destroyed
+        Ivanov and Broadsword, but Sergei took the northern platform by
+        21,400 *(confirmed)*.
+      - Sent through (60,-160) first to meet them, then at Sergei,
+        Broadsword, Ivanov, Blade, Grochenko and War Sword, the fleet
+        destroyed four of the six: Ivanov by 20,800, Sergei by 21,200,
+        War Sword by 22,400 and Blade by 22,600. The northern platform
+        held, but Broadsword and Grochenko together destroyed the three
+        ships one after another by 24,400: Devastating Defeat at 4:29,
+        -75 prestige and 100 bonus *(confirmed)*. At 22,600 both
+        offered only HAIL.
+      - From 22,600, sent at Grochenko first, the flagship was lost
+        within 500 frames, and the fleet by 25,000 *(confirmed)*.
+      - From 22,600, sent away to (300,250), the ships turned back to
+        fight anyway and were lost by 26,000, and Grochenko then took
+        the northern platform *(confirmed)*.
+
+      Not won: the three ships can't survive the last two attackers
+      together.
   - **Diplomatic Immunity** (`ISC_6Immunity`): a starbase at
     (-400,300), three ships about it (GCS Final Strike, HMS Juxirr,
     Wolverine), the fleet at (800,-700). Sent to board it alone
