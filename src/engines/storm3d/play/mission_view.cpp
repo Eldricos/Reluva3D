@@ -1194,7 +1194,7 @@ void MissionView::walk(Computer &c) {
         }
         // To the cell's middle: those further than twice their sensors'
         // reach, or than it and not fighting, together; nearer, each fights
-        // where it is, on the computer's attack order with no target, the
+        // on the way, on the computer's attack order with no target, the
         // hunt a script's AI_Attack gives (0x4107e0, 0x4108da): Assimilation's
         // Romulan raiders, sent at the Borg fleet, flew in among it.
         const gfx::Vec3 point{map.area[0] + goal.px, Movement::kPlane, map.area[4] + goal.pz};
@@ -1223,9 +1223,10 @@ void MissionView::walk(Computer &c) {
                     continue;
                 group.push_back(int(unit));
             } else if (d <= reach && !c.fighting.count(unit)) {
+                // Its move kept: the order sets only the process's own
+                // fields (0x46aae0). The original's Raptor in Assimilation
+                // flew on in among the Borg on its hunt, in formation.
                 c.fighting.insert(unit);
-                _ships[unit].goal.reset();
-                _ships[unit].route.clear();
                 ScriptOrder hunt;
                 hunt.kind = ScriptOrder::Kind::kHunt;
                 hunt.byComputer = true;

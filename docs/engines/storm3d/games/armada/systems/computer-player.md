@@ -415,9 +415,12 @@ all (0x4142e0).
 - **Orders** (0x4107e0): no goal names a target. Those further from
   the cell's middle than twice their `rangeScan`, or than once it and
   not already fighting, go there together in formation; nearer, each
-  fights where it is: order 7 with no target (0x4108da), as AI_Attack
-  without one gives, a hunt (below). One still on order 7 within
-  twice its `rangeScan` is left to it
+  is given order 7 with no target (0x4108da), as AI_Attack without one
+  gives, a hunt (below). The order sets only its own fields (0x46aae0),
+  so a ship keeps the move it had: in Assimilation the program's Raptor
+  of the second wave, ordered so about 450 from the cell's middle, flew
+  on at the same speed into the Borg fleet *(confirmed)*. One still on
+  order 7 within twice its `rangeScan` is left to it
   (0x4108ce). In Assimilation the Romulan raiders sent at the player's
   Borg fleet flew in among it and died *(confirmed)*. Escorts follow
   their ship (0x40f1b0). A ship sent where the planner finds no way is

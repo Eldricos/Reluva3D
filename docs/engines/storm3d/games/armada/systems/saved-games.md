@@ -746,14 +746,18 @@ fields, and there was no saved game of the program's to check one on.
   cells as the program's graph does ([movement](movement.md#the-path-planner)).
   With explore goals tested at the plan
   ([computer player](computer-player.md)) a Raptor of the second wave
-  lives: at the fleet by 587.7, hunting a Borg cruiser, it stops about
-  400 from it, inside its artillery's 1000 and out of the Borg's reach,
-  and stays there unhurt, where the program's Raptor closes to about
+  lived while its hunt stopped its move: it stood about 400 from a
+  Borg cruiser, inside its artillery's 1000 and out of the Borg's
+  reach, and stayed there unhurt, where the program's closes to about
   150, is worn to 29 shields and draws off to (9049, 2526) by 667.6.
-  With it still there, the third wave's special ship takes Locutus's
-  crew from 1,494 at 889.1 to 741 at 919.1 and 67 at 997.7; Locutus
-  is destroyed at about 1037 and the mission lost, where the
-  program's has 1,456 at 1104.5 *(confirmed)*.
+  With it there, Locutus's crew went to 67 by 997.7 and Locutus was
+  destroyed at about 1037. With the move kept on the hunt
+  ([computer player](computer-player.md)), Reluva's Raptor flies in,
+  is worn to 38 shields by 587.7 and is destroyed by 617.6; Locutus
+  has 1,492 crew at 868.9 and lives to the run's end at 1069.8. The
+  third wave's special ship still takes his crew to 369 at 919.1 and
+  351 at 1069.8 with two Psychonic Blasts, where the program's has
+  1,456 at 1104.5 *(confirmed)*.
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
