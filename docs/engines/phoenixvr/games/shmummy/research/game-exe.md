@@ -341,6 +341,8 @@ The software drawer's cube, the one the game draws with:
 | 0x40b6ad | A level's end, if 0x47b6ff: the letters' values (0x47b9d0, stride 0x84) −1, then each from the level's record by name; the items not kept (0x41eb40), the notebook (0x42cb60), the gauge and the puzzles (0x401ad7, 0x401b40) reset; 0x47b6ff set; the sounds over and over and the music stopped |
 | 0x40e030 | The pointers from 0x47ce04 (`_ON_IDDLE`, kind 0) and 0x47ce00 (`_ON_TEST`, kind 1), and the sprite carried, 0x47ce08 to 0x47ce14 |
 | 0x427d00, 0x40b910 | The frame's notebook button: the warp kept (+0x3f8), the screen made 135 x 120 (+0x164) |
+| 0x40b910 | The screen's picture: `GetDC(0)`, `GetDeviceCaps` 8 and 10 (its width and height), `CreateCompatibleDC`, `CreateCompatibleBitmap`, `BitBlt` (`SRCCOPY`), `GetDIBits` into a 24-bit header (0x407ee0); a picture made of it, top row first (0x435710); one of 135 x 120 with alpha (0x435580), filled from it (0x435ce0) |
+| 0x435ce0 | A picture made smaller: blocks of the width over the new width by the height over the new height, both by integer division, from the top left; each channel the block's sum over its count, rounded down; alpha a sum begun at 255, over the count only if the first has alpha, else over 1, kept in a byte |
 | 0x431120 | The loading and saving menus' base: `Load_Menu.vr`; the font `Courier9_17`, 9 x 17; `close` (320, 300), 20 x 20; six slots of 67 x 60 each way (0x4312e8); `BoxEmpty%d`, `SlotEmpty`, `LoadMenuClear` (0x4315fc, 0x43166c) |
 | 0x431bf0 | The slots read: `Slot%d.sav` with a good header, its slot, its picture `<file>.tga` |
 | 0x432300, 0x432e60 | The saving menu (panel 6): `b_back2` (561, 415), 32 x 26; a click on a slot saves, or asks first (box 2) if it has a game |

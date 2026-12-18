@@ -79,6 +79,27 @@ notebook button opens in a level. That button keeps the warp the player is
 in and a picture of the screen, made 135 x 120 (0x427d00, 0x40b910).
 The main menu's save button does nothing.
 
+### The screen's picture
+
+0x40b910 takes the picture from Windows, not from the game's own
+drawing: the whole display's (`GetDC(0)`, its size by `GetDeviceCaps`)
+copied by `BitBlt` and read back by `GetDIBits` as 24-bit, bottom row
+first (0x407ee0), then turned top row first (0x435710). The engine's
+screen is 640 x 480 (0x43843a), and the recordings of the original are
+of the whole display at that size, so the display is the frame last
+shown, its pointer on it *(inferred)*.
+
+0x435ce0 makes it 135 x 120 by averaging blocks. A block is the
+display's width over 135 by its height over 120, each rounded down:
+4 x 4, from the top left. So each pixel is the average of 16, rounded
+down, and the display's last 100 columns (540 to 639) are in no block:
+the picture is the left 540 x 480 of the screen, squeezed. The new
+picture has alpha, the display's picture none, and the alpha sum isn't
+divided for one without: it starts at 255 and adds 255 for each of the
+16 pixels, 4335, kept in a byte as 239. The slots' pictures being drawn
+by their alpha as the game's sprites are, the menu shows a little
+through the screen's part.
+
 The saving menu (panel 6, 0x432300) and the loading menu (panel 5,
 0x432ea0) share a base (0x431120) and `Load_Menu.vr`:
 
@@ -191,8 +212,9 @@ sounds' paths begin with, for the next save to begin them the same. Not as the o
   the game's own ([above](#the-sounds-paths)). Reluva writes the English release's, as its
   installer puts it, or the one a game loaded had. Read, only its file
   name is used, the level being the one loaded;
-- the screen's picture is a pixel taken for each, the pointer on it, as
-  how 0x40b910 makes it smaller wasn't read *(guessed)*.
+- the screen's picture is Reluva's drawing of the frame, as Windows'
+  copy of the display, in 5-6-5 on a 16-bit one, would come back to
+  24-bit; how Windows widens 5-6-5 wasn't looked at.
 
 ## Sources and checks
 
@@ -218,7 +240,8 @@ sounds' paths begin with, for the next save to begin them the same. Not as the o
 - Whether the view kept is the game's or the menu's: `Save_Context` reads
   the renderer's view while a menu's warp is current (0x40f041). Reluva
   takes the view as it is then, as the code does.
-- How the screen's picture is made smaller (0x40b910), and whether it has
-  the pointer on it.
+- How Windows' `GetDIBits` widens a 16-bit display's 5-6-5 to 8 bits a
+  channel for the picture: by repeating the top bits, as Reluva's
+  colours do, or with zeros.
 - What an empty slot and the frame round a slot looked like, their
   pictures missing from the release.

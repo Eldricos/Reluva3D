@@ -550,6 +550,8 @@ void testSaves(const std::filesystem::path &tmp) {
     image::Image shot;
     CHECK(readFile(tmp / "saves" / "Slot1.tga", picture) && !image::decode(picture, shot) &&
           shot.w == Game::kShotWidth && shot.h == Game::kShotHeight);
+    // No menu's picture to put round it: the screen's own, its alpha the game's 255 + 16 x 255 in a byte.
+    CHECK(shot.rgba[3] == 239 && shot.rgba[shot.rgba.size() - 1] == 239);
     // Pressed on a slot and let go off it, it takes nothing (0x432110).
     pointTo(g, 418, 85, 222, 85);
     g.setButtons(true, false);
