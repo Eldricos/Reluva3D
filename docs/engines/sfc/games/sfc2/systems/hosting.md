@@ -2948,6 +2948,38 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   - Not won. The Federation team beamed over as the ISC arrived, so
     stopping it would mean reaching Sevrin or the Federation ships
     sooner *(inferred)*.
+  - Reached sooner: with 25 presses of S from frame 17,000, the
+    pilot's hail came at 18,052, and its second click took DEMAND
+    SURRENDER ("Of course we surrender, you idiot!"). The secret came
+    through before the Federation ships were near. Boarded then
+    (`-board 'Dr. Sevrin'`), the transport was taken by 18,797, but
+    the Federation ships still fled north *(confirmed)*. Destroyed
+    instead (`-attack 'Dr. Sevrin'` from 18,171) once the secret had
+    come, it was gone by 18,800: "Transport destroyed. The Federation
+    should learn to be more careful" *(confirmed)*. The two
+    Federation ships then made west and south-west, counted as
+    neutral (no hostiles in the pilot's count) *(confirmed)*.
+  - Hailed while the Federation ships were still about, with the
+    transport destroyed or left alone, the pulsar gave only the failed
+    answers ("A crunching sound, followed by what sounds like a pop",
+    the moan, "Let's do this again"), 31 hails over the two runs
+    *(confirmed)*. USS Clark was
+    destroyed by 23,160, and USS Ryan left by the west edge *(confirmed)*.
+    Hailed after that, the pulsar answered on the second hail: "I can
+    hardly believe it, but we just received a communication from a
+    star. Primary mission objective accomplished" *(confirmed)*. So
+    the contact seems to wait on the Federation ships being gone
+    *(inferred)*. The battle then ended at 4:50 on "Given the mixed
+    outcome, it's hard to say where we stand", 75 prestige and 75
+    bonus *(confirmed)*.
+  - The pilot's hail of the pulsar from 170 out didn't steer. The
+    pulsar is smaller than a body, so the pilot waits until it has
+    the pulsar targeted, and T never reached it from there. Flown
+    near it first (`-via 450 30`), it was targeted at 13
+    *(confirmed)*.
+  - Sent at USS Ryan first, the pilot hardly marked it (health 0.98)
+    before it left by the west edge, and the Joinder went after it
+    and off the map *(confirmed)*. Not won outright.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
