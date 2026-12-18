@@ -3033,7 +3033,15 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     came through (no allied losses), but the four Federation ships
     that came then destroyed all three: Devastating Defeat at 2:51.
     Circling a spacedock instead (`-orbit Spacedock`), the bomb
-    reached the yards again. Not won.
+    reached the yards again.
+    - Won that way: the scanners on (I) at frame 16,870 and the pilot
+      sent at FSPh-124 (`-attack`). It was gone by 17,750, with the
+      Salic's fighters about it. From there the pilot circled a
+      spacedock (`-orbit Spacedock`). The Federation ships came in
+      from the west and were fought at the yards; they were gone by
+      24,000, with one spacedock lost and all three ships kept. Victory
+      at 5:52: "We lost some of our ship tenders in the assault, but
+      it's a loss we can live with", 225 prestige *(confirmed)*.
   - **J'Accuse** (`ISC_5Accuse`): six enemy ships (Blade, Broadsword,
     War Sword, 1559 Ivanov, 1543 Sergei, 1558 Grochenko) come for Organia, at (200,-400), guarded by two DefSats. Circling
     Organia (`-orbit`), the attackers ignored the ship and took both
