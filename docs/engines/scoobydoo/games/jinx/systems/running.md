@@ -658,6 +658,34 @@ clicked *(confirmed)*:
   hidden chamber came back where they were made, and the game quit
   from its *Sign In* screen after the credits without an error.
 
+### The prizes after the scarab
+
+Played on from the save made just after the scarab (*Spooky*, the coin
+spent, flag 89 set), on the fixed clock *(confirmed)*:
+
+- **No coin is needed again.** The machine came up with its bulbs
+  flashing; *Stop* (310, 318) set the light going, and *Stop* again
+  stopped it. 28 presses an eighth of a second apart, a lap of the
+  light, won three times, each with the light on a corner bulb; the
+  others missed, and the machine went on. The scarab's window stayed
+  empty, and so did each prize's once won.
+- **The Scooby Snacks** drop into the tray, and the toolbar's count
+  went from 00 to 06.
+- **The cheeseburger** drops into the tray, then the picture cuts to
+  the pizzeria, where Shaggy eats it.
+- **The sand statue** drops into the tray and crumbles into sand; the
+  sandburger's animation does the same (`RGsand`). Neither gives an
+  item.
+- **All four won** (the Snacks at 105.25 s, the statue at 115.375 s and
+  the burger at 125.25 s of the program's, *Stop* first pressed at 100
+  s), the empty machine lit every bulb and showed *Coins left* on its
+  sign, then the gang were back in the pizzeria, where the machine
+  wears an *Out of Order* sign. The save made on quitting had flags 80
+  to 83 and 85 set, six Snacks, and the items as before.
+
+So a coin can't be wasted: one pays for every play until all four
+prizes are won ([formats/sav.md](../formats/sav.md#the-prizes)).
+
 ### At *Spookier*
 
 A second game, played to the end at the middle level, the same way: the
@@ -917,8 +945,6 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 
 ## Open questions
 
-- What the cheeseburger, the sandburger and the sand statue do, and
-  whether a coin can be lost on one.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.
 - Whether the fruit stall's crows at *Spooktacular* do as at

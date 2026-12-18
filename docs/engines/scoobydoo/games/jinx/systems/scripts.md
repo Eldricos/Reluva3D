@@ -378,15 +378,20 @@ many point to the culprit isn't known.
 ### The prize machine and the bottle game
 
 `theRedemptionGameScene` names its five prizes (`RedemptionGamePrize`),
-each a place on the board, a number, a point and its animation:
+each a place on the board, the picture shown in its window (in
+`Mummy.MMP`), a point and the animation played as it is won:
 
-| Prize | Place | Point | Animation |
-|---|---|---|---|
-| `rgScoobySnacks` | 0 | 250, 206 | `RGprizeSSnacks` |
-| `rgCheeseburger` | 1 | 368, 118 | `RGprizeBurger` |
-| `rgSandStatue` | 2 | 368, 206 | `RGprizeSarcophagus` |
-| `rgSandburger` | 2 | 368, 206 | `RGprizeSandBurger` |
-| `rgScarab` | 3 | 250, 118 | `RGprizeScarab` |
+| Prize | Place | Picture | Point | Animation |
+|---|---|---|---|---|
+| `rgScoobySnacks` | 0 | 1190, `RGprizeSnack` | 250, 206 | `RGprizeSSnacks` |
+| `rgCheeseburger` | 1 | 1186, `RGprizeBurger` | 368, 118 | `RGprizeBurger` |
+| `rgSandStatue` | 2 | 1192, `RGprizeStatue` | 368, 206 | `RGprizeSarcophagus` |
+| `rgSandburger` | 2 | 1188, `RGprizeSandBurger` | 368, 206 | `RGprizeSandBurger` |
+| `rgScarab` | 3 | 1189, `RGprizeScarab` | 250, 118 | `RGprizeScarab` |
+
+The pictures are those the windows showed *(confirmed)*. Two more,
+`RGprizeCoins` and `RGprizeSouvenir`, are in the file beside them, and
+no prize names them *(from the code)*.
 
 The scarab's point is the board's top left, where the light stopped
 when it was won *(confirmed)*. Of the two in place 2, the machine
@@ -522,4 +527,3 @@ asked, not when a click or a timeout would start it.
   are for.
 - How the code chooses a game's five clues, and whether the level
   decides how many point to the culprit.
-- The prizes' second number, and what the other prizes do.

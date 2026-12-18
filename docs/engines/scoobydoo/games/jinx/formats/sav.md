@@ -98,7 +98,7 @@ the code ([below](#flag-53)) *(from the code)*.
 | 79 | Started at a scene of `Scooby.ini`'s | The code, 0x40267c *(from the code)* |
 | 80 to 83 | The prizes won at the prize machine: 80 the scarab, 81 the cheeseburger, 82 the sandburger or the sand statue, 83 the Scooby Snacks ([The prizes](#the-prizes)) | The prize machine, by the prize (0x457d02) |
 | 84 | The scarab won and not yet given | The prize machine (0x457d4c); the pizzeria's sequence clears it |
-| 85 | All four prizes won: the pizzeria's rule `thePPStartupIfNotFinishedRedemptionGameLogic` plays its sequence 115 only while it is 0 | The prize machine's last state (0x457e9d) |
+| 85 | All four prizes won: while it is 0, the pizzeria's rule `thePPStartupIfNotFinishedRedemptionGameLogic` plays sequence 115, which hides picture object 12, the machine's *Out of Order* sign (`PZredemptionClosed`); with it set, the sign shows *(confirmed)* | The prize machine's last state (0x457e9d) |
 | 87 | The statue picked up in the camp | `theGameCenterSequenceClickJadeUshabti` |
 | 88 | The napkin taken | `thePizzeriaSequencePickUpNapkin` |
 | 89 | A coin put in the prize machine | The code, 0x457972, which takes the coin (item 3) away |
@@ -118,8 +118,14 @@ Snacks, adds six Snacks, at most 99; one whose place is 3, the scarab,
 sets flag 84
 (0x457d07 to 0x457d4c). With 80 to 83 all set, the machine goes to its
 last state, which sets 85 (0x457da8, 0x457e70) *(from the code)*. The
-saves made after the scarab was won have 80 set, and none has 81 to
-83: no other prize was won in our runs *(confirmed)*.
+saves made after the scarab was won have 80 set. Played on from one of
+them, the other three won in turn gave 81 to 83 and 85, and six Snacks
+*(confirmed)* ([what the prizes do](../systems/running.md#the-prizes-after-the-scarab)).
+
+Flag 89 isn't cleared: the machine starts ready to play when it is set,
+waiting for a coin when the gang has one, and idle otherwise (0x4574ed
+to 0x457525). A miss and every prize but the scarab lead back to
+playing again, so the one coin pays for every play *(from the code)*.
 
 #### Flag 53
 
