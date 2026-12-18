@@ -27,6 +27,9 @@
 #             Bankrupt, a Bonus Question answered wrong, and the Bonus
 #             Round lost; a frame kept each 10 seconds
 #   solo      a Solo Game's first two rounds, a frame kept each 6 seconds
+#   tournament
+#             a tournament of three past winners, each solving a round; a
+#             frame kept each 5 seconds
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept: tests/engines/artech/data/gamedata/<release>/
@@ -62,13 +65,19 @@ if(release MATCHES "\\(en, windows\\)")
 endif()
 
 # A run of Wheel3.exe on the fixed clock from a new save folder, with
-# `args`: the record has its output and each frame kept.
+# `args`: the record has its output and each frame kept. SAVE <text>
+# starts the folder with that `wheel.ini`, for a game that needs past
+# winners.
 function(record_game name)
+    cmake_parse_arguments(PARSE_ARGV 1 game "" "SAVE" "")
     set(dir "${OUTPUT}/${STEP}/${name}")
     file(REMOVE_RECURSE "${dir}")
     file(MAKE_DIRECTORY "${dir}/save" "${dir}/frames")
+    if(DEFINED game_SAVE)
+        file(WRITE "${dir}/save/wheel.ini" "${game_SAVE}")
+    endif()
     record_run(${name} "instructions" artech run "${game_dir}" "${dir}/save" -fixed-clock 80000
-               -frames "${dir}/frames" ${ARGN})
+               -frames "${dir}/frames" ${game_UNPARSED_ARGUMENTS})
     file(GLOB frames "${dir}/frames/*.png")
     list(SORT frames)
     foreach(frame IN LISTS frames)
@@ -182,6 +191,28 @@ elseif(STEP STREQUAL "solo")
                 -click 93.5 557 382 -type 96 bananasplitpeasoup -key 102.5 enter
                 -click 178.6 557 382 -type 181 thelandofthefree -key 187 enter
                 -click 207 400 453)
+elseif(STEP STREQUAL "tournament")
+    # A tournament takes three past winners, and a player counts as one
+    # with more than 5 games or $50,000 won (0x4108a0), so the save starts
+    # with three of $60,000. Each pick leaves the list, so its first row
+    # is clicked three times; then Hawaii and Done. The three are people,
+    # in turn: ann solves round 1 (1232) at once, bob round 2 (1057) and
+    # cal round 3 (2340), each paid the round's $500. The score screens
+    # show for about 4 seconds; a frame each 5 seconds catches the third,
+    # all at $500, at 336 s.
+    set(winners "")
+    set(slot 0)
+    foreach(winner ann bob cal)
+        math(EXPR slot "${slot} + 1")
+        string(APPEND winners "[Player ${slot}]\nName=${winner}\n"
+               "Winnings By Format=0 0 0 0 0 60000\nGames Completed By Format=0 0 0 0 0 1\n")
+    endforeach()
+    record_game(tournament SAVE "${winners}" -seconds 340 -every 5
+                -click 25 395 312 -click 33 380 274 -click 42 380 274 -click 51 380 274
+                -click 62 400 432
+                -click 112.5 557 382 -type 115 modelannanicolesmith -key 123.5 enter
+                -click 199.5 557 382 -type 202 nowshowingintheaterseverywhere -key 214 enter
+                -click 301 557 382 -type 303.5 jeeperscreepers -key 311 enter)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

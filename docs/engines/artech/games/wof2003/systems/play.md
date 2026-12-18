@@ -40,6 +40,32 @@ Solved with $0, a round paid $500; the Bonus Question came as in a
 Normal Game, and Tom's right answer (B, THE HOME OF THE BRAVE) took
 the score screen to $4,000: two rounds' $500 and $3,000.
 
+### Tournament
+
+Tournament, on the main menu at about (395, 312), plays three past
+winners against each other. The game's help says any winner of any
+game is put on the list, up to 20, and three are picked. *(from the
+code)* A player is on it (0x4108a0) when their games completed, summed
+over the six lengths, are more than 5, or their winnings, summed
+(0x410710), are $50,000 or more (0xc350); the players are `wheel.ini`'s
+sections, read into records of 0x44 bytes from 0x498918. With no one on
+the list the click did nothing; with three players of about $8,000
+each, nothing either; with three of $60,000 it opened (*seen*).
+
+A screen for each pick, PLAYER 1, PLAYER 2 and PLAYER 3, shows the
+names left, the first at about (380, 274): a name picked leaves the
+list, so the first row three times picks all three. Then the place,
+Hawaii first, and Done (about (400, 432)); no game length was asked. A
+TOURNAMENT movie with Vanna, then the rounds, TOURNAMENT in the wheel's
+corner. The three are all people, in turn, in the order picked (red,
+yellow, blue), and the turn order moves on each round: ann had round 1,
+bob round 2, cal round 3. Each solved at once (MODEL ANNA NICOLE SMITH,
+NOW SHOWING IN THEATERS EVERYWHERE, JEEPERS CREEPERS) and was paid the
+round's $500; the score screens show all three. Prizes were shown
+before rounds 2, 3 and 4 (a trip, $4,600; a winter trip, $4,650;
+skiing, $4,150). How many rounds a tournament has, and how it ends, not
+yet seen.
+
 ### A round
 
 The board, its category above it, is shown blank; the letter strip
@@ -264,6 +290,8 @@ the game-files test's `match` step.
   61.
 - The Bonus Question: the Hawaii recording (the panel, the answers, the
   click), and the match's run.
+- The tournament's list: `Wheel3.exe`'s code at the addresses given,
+  its help text, and runs from a `wheel.ini` written for them.
 - Nothing else here is from the program's code yet, nor checked against
   the original running on Windows.
 
@@ -273,8 +301,8 @@ the game-files test's `match` step.
   landing is worked out (both from `rand()`).
 - What the list picked from on the person's turn holds: Vanna's lines,
   perhaps.
-- What a wrong Bonus Question answer does, and what the answer is worth
-  in other rounds.
+- What a right Bonus Question answer is worth in other rounds.
 - How long the solve's clock runs, if it has one of its own.
 - Which of `wheel.ini`'s six numbers is which game length (the 5-round
   game's went in the sixth), and which place each of the ten is.
+- How many rounds a tournament has, how it ends, and what it keeps.

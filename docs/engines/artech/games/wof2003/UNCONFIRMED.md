@@ -8,6 +8,10 @@ What Reluva does that hasn't been checked against the running original.
   the categories it gives fit their puzzles throughout, but the code
   reading the byte isn't found yet
   ([puzzles.md](formats/puzzles.md#categories)).
+- **More than 5 games puts a player on the tournament's list:** the
+  code (0x4108a0) takes more than 5 games completed, or $50,000 won;
+  only the winnings were tried, $60,000 each
+  ([play.md](systems/play.md#tournament)).
 
 ## Seen running, not traced in the code
 
