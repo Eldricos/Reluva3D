@@ -13,6 +13,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 
 namespace reluva::netimmerse::alphateam {
 
@@ -39,6 +40,17 @@ std::map<std::string, std::string> releaseArchives(const stdfs::path &release) {
 }
 
 } // namespace
+
+std::set<std::string> releaseMembers(const stdfs::path &release) {
+    std::set<std::string> out;
+    for (const auto &[key, name] : releaseArchives(release)) {
+        PacArchive pac;
+        if (!pac.open(release / name))
+            for (const PacArchive::Entry &entry : pac.entries())
+                out.insert(normalizeArchiveName(entry.name));
+    }
+    return out;
+}
 
 bool isCode(std::string_view name) {
     return name.ends_with(".exe") || name.ends_with(".dll") || name == "bhvr.pac";
@@ -71,6 +83,7 @@ Error generatedLayers(const stdfs::path &release, const std::vector<ContentFolde
                                         kGeneratedPacBytes};
         request.sources.push_back({"release", released, {}});
         bool changed = false;
+        std::error_code ec;
         for (size_t i = 0; i < layers.size(); ++i) {
             const ContentFolderLayer &layer = layers[i];
             const std::string origin = "layer " + std::to_string(i) + " " + layer.folder.generic_string();
@@ -83,16 +96,35 @@ Error generatedLayers(const stdfs::path &release, const std::vector<ContentFolde
                     // A whole archive above every member folder needs no rebuilding.
                     changed = false;
                 }
-            const auto folder = fs::findDirectory(layer.folder, name);
-            if (!folder)
+            if (const auto folder = fs::findDirectory(layer.folder, name)) {
+                auto members = std::make_shared<ModDirectoryArchive>();
+                if (Error e = members->open(*folder, kGeneratedPacBytes))
+                    return Error::fail(layer.folder.generic_string() + ": " + e.message);
+                ContentContainerSource source{origin, std::move(members), {}};
+                for (const std::string &hidden : layer.hidden)
+                    if (hidden.size() > key.size() + 1 && hidden.starts_with(key + "/"))
+                        source.hidden.insert(hidden.substr(key.size() + 1));
+                request.sources.push_back(std::move(source));
+                changed = true;
+            }
+            // Loose at the layer's top, the game would read one before
+            // any archive's, whatever the layers' order (GameProcess):
+            // here it takes its layer's place, above the folder of members.
+            std::set<std::string> loose;
+            for (stdfs::directory_iterator it(layer.folder, ec), end; !ec && it != end; it.increment(ec)) {
+                const std::string member = normalizeArchiveName(it->path().filename().string());
+                if (it->is_regular_file(ec) && released->has(member) && !layer.hidden.contains(member))
+                    loose.insert(member);
+            }
+            if (loose.empty())
                 continue;
-            auto members = std::make_shared<ModDirectoryArchive>();
-            if (Error e = members->open(*folder, kGeneratedPacBytes))
+            auto top = std::make_shared<ModDirectoryArchive>();
+            if (Error e = top->open(layer.folder, kGeneratedPacBytes))
                 return Error::fail(layer.folder.generic_string() + ": " + e.message);
-            ContentContainerSource source{origin, std::move(members), {}};
-            for (const std::string &hidden : layer.hidden)
-                if (hidden.size() > key.size() + 1 && hidden.starts_with(key + "/"))
-                    source.hidden.insert(hidden.substr(key.size() + 1));
+            ContentContainerSource source{origin + " loose", top, {}};
+            for (const std::string &listed : top->list())
+                if (!loose.contains(normalizeArchiveName(listed)))
+                    source.hidden.insert(normalizeArchiveName(listed));
             request.sources.push_back(std::move(source));
             changed = true;
         }
@@ -143,10 +175,19 @@ ContentScriptLimits scriptLimits() {
 ContentLayout contentLayout(const stdfs::path &release) {
     ContentLayout layout;
     layout.game = "LEGO Alpha Team";
+    std::vector<std::string> members;
+    std::set<std::string> seen;
     for (const auto &[key, name] : releaseArchives(release)) {
         layout.folders.push_back(name);
         layout.files.push_back(name);
+        // The game opens each member loose at its top before the archives.
+        PacArchive pac;
+        if (!pac.open(release / name))
+            for (const PacArchive::Entry &entry : pac.entries())
+                if (seen.insert(normalizeArchiveName(entry.name)).second)
+                    members.push_back(entry.name);
     }
+    layout.files.insert(layout.files.end(), members.begin(), members.end());
     return layout;
 }
 

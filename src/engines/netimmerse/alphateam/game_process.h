@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -49,9 +50,11 @@ public:
     /**
      * A mod profile's folders, read over the game folder below the save
      * folder (findLayeredPath), lowest first. Code (isCode) is the game
-     * folder's alone. Before load().
+     * folder's alone, and so is a loose file named as an archive's member
+     * (releaseMembers): a layer's goes in the archive rebuilt over them
+     * (generatedLayers). Before load().
      */
-    void setLayers(std::vector<ContentFolderLayer> layers) { _layers = std::move(layers); }
+    void setLayers(std::vector<ContentFolderLayer> layers);
     /** The patches the player agreed to (P6.7), applied to each module as it loads. Before load(). */
     void setPatches(std::vector<ContentApprovedPatch> patches) { _patches = std::move(patches); }
 
@@ -84,6 +87,7 @@ private:
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     std::vector<ContentFolderLayer> _layers;
+    std::set<std::string> _members; // releaseMembers, while there are layers
     std::vector<ContentApprovedPatch> _patches;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;

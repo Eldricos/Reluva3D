@@ -78,6 +78,8 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
         if (!_saveDir.empty() && !reluvas)
             if (auto file = fs::findFile(_saveDir, rest))
                 return file;
+        if (_members.contains(key))
+            return fs::findFile(_dir, rest);
         return findLayeredPath(_dir, _layers, rest);
     };
     _process->cdLabel = "LEGOATEN";
@@ -85,6 +87,11 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
     _directX = std::make_unique<x86::DirectX>(*_process);
     _directInput = std::make_unique<x86::DirectInput>(*_process);
     _a3d = std::make_unique<x86::A3d>(*_process);
+}
+
+void GameProcess::setLayers(std::vector<ContentFolderLayer> layers) {
+    _layers = std::move(layers);
+    _members = _layers.empty() ? std::set<std::string>{} : releaseMembers(_dir);
 }
 
 Error GameProcess::load() {

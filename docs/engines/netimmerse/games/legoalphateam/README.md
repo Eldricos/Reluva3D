@@ -87,9 +87,12 @@ the program is missing.
 
 **Mods** play through a mod profile, their folders read over the game's
 ([content system, P7.8b](../../../../common/content-system.md)). A mod
-gives an archive whole (`Map.pac`), or some of its members in a folder
-named as it (`Etc.pac/M0020.PUZ`), from which Reluva rebuilds the
-archive at the start, as the game reads only whole archives. A mod's
+gives an archive whole (`Map.pac`), or some of its members, in a folder
+named as the archive (`Etc.pac/M0020.PUZ`) or loose at its top
+(`M0020.PUZ`), from which Reluva rebuilds the archive at the start, in
+the profile's order. The game itself opens each member's name loose in
+its folder before its archives, so a mod's loose member would otherwise
+win whatever the order. A mod's
 programs, DLLs and behaviours (`Bhvr.pac`) are never run, but a mod may
 patch `LEGOATeam.exe` and the DLLs beside it, and have a script, once
 agreed to. A profile keeps its own settings and progress (`Game.txt`), a

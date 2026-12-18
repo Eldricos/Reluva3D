@@ -12,6 +12,7 @@
 //       runs many missions at once (an at-run each), solved or not
 
 #include "common/fs.h"
+#include "engines/netimmerse/alphateam/content.h"
 #include "engines/netimmerse/alphateam/game_process.h"
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "devtools/tool.h"
@@ -351,7 +352,7 @@ int cmdAtRun(int argc, char **argv) {
             "usage: reluva-tool netimmerse at-run <game folder> [-v] [-limit instructions] [-trace count] "
             "[-memory MB] [-log] [-files] [-save folder] [-from frame] [-profile from-to] [-profile-addresses] [-present-late] [-shots folder] [-every frames] [-click frame[@x,y]]... [-move frame@dx,dy]... "
             "[-key frame@vk]... [-quit frame] [-fixed-clock] [-clock-rate frame@n] [-watch dll!export]... [-point frame@x,y]... "
-            "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance]\n");
+            "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance] [-layer folder]...\n");
         return 2;
     }
     bool verbose = false;
@@ -365,6 +366,9 @@ int cmdAtRun(int argc, char **argv) {
     uint64_t clockRate = 40000;
     bool files = false;  // -files: each path the program asks for, and where it was found
     std::string saveDir; // -save: where what the program writes goes (else it may write nothing)
+    // -layer: a mod's folder over the game folder, lowest first, as a
+    // profile gives it; the archives it changes rebuilt over them.
+    std::vector<reluva::ContentFolderLayer> layers;
     // -solved <space>: the game reads <space>_SOLVED.PUZ (the puzzle with
     // its parts where they solve it) in place of <space>.PUZ.
     std::string solvedSpace;
@@ -475,6 +479,8 @@ int cmdAtRun(int argc, char **argv) {
             files = true;
         else if (arg == "-save" && a + 1 < argc)
             saveDir = argv[++a];
+        else if (arg == "-layer" && a + 1 < argc)
+            layers.push_back({argv[++a], {}});
         else if (arg == "-from" && a + 1 < argc)
             traceFrom = std::strtoull(argv[++a], nullptr, 0);
         else if (arg == "-shots" && a + 1 < argc)
@@ -587,6 +593,22 @@ int cmdAtRun(int argc, char **argv) {
     Cpu &cpu = game.cpu();
     if (!saveDir.empty())
         game.setSaveFolder(saveDir);
+    if (!layers.empty()) {
+        if (saveDir.empty()) {
+            std::fprintf(stderr, "-layer needs -save, which keeps the rebuilt archives\n");
+            return 1;
+        }
+        std::vector<reluva::ContentFolderLayer> rebuilt;
+        if (reluva::Error err = reluva::netimmerse::alphateam::generatedLayers(
+                argv[2], layers, std::filesystem::path(saveDir) / ".reluva-cache", rebuilt)) {
+            std::fprintf(stderr, "-layer: %s\n", err.message.c_str());
+            return 1;
+        }
+        for (const reluva::ContentFolderLayer &layer : rebuilt)
+            std::printf("rebuilt: %s\n", layer.folder.filename().string().c_str());
+        layers.insert(layers.end(), rebuilt.begin(), rebuilt.end());
+        game.setLayers(layers);
+    }
     cpu.setInstructionLimit(limit);
     game.process().output = [](const std::string &text) { std::printf("[program] %s\n", text.c_str()); };
     const std::string startSpace = saveDir.empty() ? "" : savedSpace(std::filesystem::path(saveDir) / "Game.txt");
@@ -1185,7 +1207,8 @@ const reluva::tool::Commands kCommands(
         {"at-run", "<game folder> [options]",
          "run LEGO Alpha Team's own code in the x86 emulator, headless: with -fixed-clock and scripted input "
          "(-click, -point, -key) a run repeats exactly; -shots saves frames, -watch, -calls, -trace, -log, -files "
-         "and -dump show what the game does. Run it without arguments for every option.",
+         "and -dump show what the game does; -layer plays a mod's folder over it. Run it without arguments for every "
+         "option.",
          cmdAtRun},
         {"at-sweep", "<game folder> <out folder> [-jobs n] [-quit frame] [-shots] [-solved] [mission...]",
          "run every mission (or those named) past Go, several at once (an at-run each), and report which ran to "

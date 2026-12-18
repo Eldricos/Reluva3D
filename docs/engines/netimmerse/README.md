@@ -49,8 +49,10 @@ for the game.
   the game's own files, and NIF as this game uses it), with how each was
   worked out, as CONTRIBUTING.md asks.
 - Mod profiles for the game in `alphateam/content.*`: the layers, the
-  archives rebuilt from a mod's members (with the `.pac` writer in
-  `formats/pac_archive.*`), patches, scripts, the layout.
+  archives rebuilt from a mod's members, in a folder named as the archive
+  or loose (with the `.pac` writer in `formats/pac_archive.*`), patches,
+  scripts, the layout. `at-run -layer <folder>` plays a mod's folder over
+  the game.
 - Tests in `tests/engines/netimmerse/unit/` (`netimmerse.unit.formats`,
   `netimmerse.unit.content`), on small files built by the tests
   themselves (no game data in the repository).

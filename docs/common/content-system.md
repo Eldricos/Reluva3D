@@ -3227,7 +3227,7 @@ code: none gave content support, so none of the features applied.
 |---|---|---|---|---|---|
 | Choices, safe mode, packages, provenance, signatures, shared profiles | needs: content support, which these come with | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island |
 | Mods over the game's files | needs: the layers in its `mapPath`, under the save folder, the CD's drive too, and the programs loaded through them | needs: as LEGO Island, with no CD | needs: the layers on C: and D:, and the DLLs, help and CD music read through them | needs: the layers over its archive, as Generations' (P7.6) | needs: the layers in `GameData`'s folders |
-| Rebuilt archives | no: a `.si`'s members are interleaved by time, so a mod gives a whole `.si` | needs, unless the game finds a loose file before a member, which isn't known: the game's own DLL reads the `.pac`s, as NFS's programs read their `.viv`s | no: its files are loose | no: its files are loose | no: Reluva reads the archives, so a mod gives a whole one |
+| Rebuilt archives | no: a `.si`'s members are interleaved by time, so a mod gives a whole `.si` | needs: the game's own DLL reads the `.pac`s, as NFS's programs read their `.viv`s; it opens a member's name loose first, so a loose member would win over the profile's order | no: its files are loose | no: its files are loose | no: Reluva reads the archives, so a mod gives a whole one |
 | Package layout | needs: `lego/data`, `lego/Scripts` | needs: the game's top, where its `.pac`s are | needs: its folders (`SCRIPTS`, `TEXTURES`, `WAVES`, `DLLS`...) and the disc's | needs: its folders (`Text`...) | needs: `Data` and its folders |
 | Code patches | needs: `ISLE.EXE` and `LEGO1.DLL`, as each loads | needs: the program and the DLLs it imports; `Bhvr.pac`'s DLLs, loaded by the game's own loader, are out of the patcher's reach | needs: the program and its DLLs | no: no program of the game's runs | no: no program of the game's runs |
 | Scripts | needs: limits of their own and the start running them | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island |
@@ -3358,15 +3358,20 @@ P7.8b, in `src/engines/legoisland/` and `src/engines/netimmerse/`:
   engine's options, which every profile shares; the saved games are the
   profile's own, a new one starting with none.
 - **LEGO Alpha Team** (`alphateam/content.*`, `alphateam/game_process.cpp`):
-  the layers over the install folder. Whether the game's
-  `DDPackedDirFileLib.dll` would open a loose file before an archive's
-  member isn't known without the game, so its archives are rebuilt
-  (E5), which is right either way: a layer's folder at the top named as
-  one of the release's archives (`Etc.pac/`) holds members that replace
-  or join its own, and the archive is built from the highest whole one
-  and the member folders above it (`generatedLayers`, over
-  `generateContentContainer`, as NFS's `.viv`s are), each member keeping
-  the release's date, by a writer of the game's layout (`writePac`).
+  the layers over the install folder. The game opens each archive
+  member's name loose in its install folder before the archives, and
+  reads the loose file when there is one (seen with the game, in
+  [pac.md](../engines/netimmerse/games/legoalphateam/formats/pac.md)).
+  Read straight from the layers, a lower mod's loose member would then
+  beat a higher mod's archive, so the archives are rebuilt (E5) and a
+  member's name read loose comes from the install alone: a layer's
+  folder at the top named as one of the release's archives (`Etc.pac/`)
+  holds members that replace or join its own, a file at a layer's top
+  named as a member replaces it, and the archive is built from the
+  highest whole one and the member folders and loose members above it,
+  in order (`generatedLayers`, over `generateContentContainer`, as NFS's
+  `.viv`s are), each member keeping the release's date, by a writer of
+  the game's layout (`writePac`), which the game reads as its own.
   Only the release's archives are: the game is given its own eight. A
   choice may name a member (`etc.pac/<member>`). `Bhvr.pac` is code,
   its 74 DLLs run by the game's own loader, so it is the game folder's
@@ -3374,7 +3379,8 @@ P7.8b, in `src/engines/legoisland/` and `src/engines/netimmerse/`:
   `LEGOATeam.exe` and the DLLs at the game's top, applied as each loads
   (the `Bhvr.pac` DLLs are out of the patcher's reach). Scripts (P6.8)
   with limits of their own (an archive whole: `Ambient.pac` is 127 MB).
-  The layout: the archives, whole or as folders of members. The
+  The layout: the archives, whole or as folders of members, and their
+  members loose. The
   settings and progress (`Game.txt`) are the profile's own.
 - Tests: `common.unit.content_folders` (*layered paths*: the highest
   layer's in any case, by `\` or `/`, a choice hiding a layer's file by
@@ -3390,13 +3396,16 @@ P7.8b, in `src/engines/legoisland/` and `src/engines/netimmerse/`:
   archive rebuilt from a mod's members with the release's dates, a whole
   one read as it is; a mod's DLL and `Bhvr.pac` never read; a choice of
   the release's member kept; a whole archive above member folders, and
-  one a choice leaves out; writes to the save folder only; an empty
-  profile the same as none; patches; scripts, a member among their
-  files; the start; the layout). Each check was shown to fail with the
+  one a choice leaves out; a loose member in the rebuilt archive in the
+  layers' order, never read loose from a layer; writes to the save
+  folder only; an empty profile the same as none; patches; scripts, a
+  member among their files; the start; the layout). Each check was shown to fail with the
   code it guards broken, but the writer's refusal of an archive of 4 GB
   or more, which would need one. Not tested apart from a run: the
-  engines' starts giving the players the layers and patches; nor has
-  either game been run with a mod, which P7.8e needs the games for.
+  engines' starts giving the players the layers and patches. With the
+  game, Alpha Team played a mod's member, given loose and in an
+  `Etc.pac/` folder, from the rebuilt `Etc.pac` (`at-run -layer`); LEGO
+  Island hasn't been run with a mod.
 
 ### Later phases
 

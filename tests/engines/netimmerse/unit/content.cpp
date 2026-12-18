@@ -224,6 +224,43 @@ void testRebuilds(const stdfs::path &tmp) {
     CHECK(rebuilt({}).empty());
 }
 
+// A member loose at a layer's top, which the game opens before any
+// archive's: put in the rebuilt archive at its layer's place, never read
+// loose from a layer; another loose file is.
+void testLooseMembers(const stdfs::path &tmp) {
+    const stdfs::path release = tmp / "release";
+    writeFile(release / "LEGOATeam.exe", tinyProgram());
+    writePacFile(release / "Etc.pac", {{"A.TGA", bytes("base a"), kDate}, {"B.PUZ", bytes("base b"), kDate}});
+    writeFile(release / "B.PUZ", "release loose b");
+    writeFile(tmp / "loose" / "a.tga", "loose a");
+    writeFile(tmp / "loose" / "Notes.txt", "loose notes");
+    writeFile(tmp / "member" / "Etc.pac" / "A.TGA", "member a");
+    const auto etcA = [&](const std::vector<ContentFolderLayer> &layers) {
+        std::vector<ContentFolderLayer> out;
+        CHECK(succeeded(alphateam::generatedLayers(release, layers, tmp / "cache", out)));
+        return out.size() == 1 ? member(out[0].folder / "Etc.pac", "A.TGA") : std::to_string(out.size());
+    };
+    CHECK(etcA({{tmp / "loose", {}}, {tmp / "member", {}}}) == "member a");
+    CHECK(etcA({{tmp / "member", {}}, {tmp / "loose", {}}}) == "loose a");
+    CHECK(etcA({{tmp / "member", {}}, {tmp / "loose", {"a.tga"}}}) == "member a");
+    CHECK(etcA({{tmp / "loose", {"a.tga"}}}) == "0");
+    // In one layer the loose one, as the game would read it first.
+    writeFile(tmp / "loose" / "Etc.pac" / "A.TGA", "member a");
+    CHECK(etcA({{tmp / "loose", {}}}) == "loose a");
+
+    std::vector<ContentFolderLayer> layers{{tmp / "loose", {}}};
+    std::vector<ContentFolderLayer> generated;
+    CHECK(succeeded(alphateam::generatedLayers(release, layers, tmp / "cache", generated)));
+    layers.insert(layers.end(), generated.begin(), generated.end());
+    Guest guest(release, layers, tmp / "saves");
+    CHECK(guest.read("A.TGA") == "(missing)" && guest.read("b.puz") == "release loose b");
+    CHECK(guest.read("notes.txt") == "loose notes" && member(guest.path("Etc.pac"), "A.TGA") == "loose a");
+    CHECK(member(guest.path("Etc.pac"), "NOTES.TXT") == "(missing)");
+    // Without layers the game folder's own files alone, as ever.
+    Guest plain(release, {}, tmp / "saves");
+    CHECK(plain.read("A.TGA") == "(missing)" && plain.read("B.PUZ") == "release loose b");
+}
+
 // Writes go to the profile's folder, read first; nor is a DLL the game wrote run.
 void testWrites(const stdfs::path &tmp) {
     ContentFixture fixture = makeFixture(tmp);
@@ -399,13 +436,20 @@ void testContentStart(const stdfs::path &tmp) {
     CHECK(succeeded(alphateam::startContent(plain, layers)) && layers.empty());
 }
 
-// Where a package's files go: the archives, whole or as members, never Bhvr.pac.
+// Where a package's files go: the archives, whole or as members, or the
+// members loose; never Bhvr.pac's.
 void testLayout(const stdfs::path &tmp) {
     ContentFixture fixture = makeFixture(tmp);
     makeRelease(fixture);
+    writePacFile(fixture.game / "Map.pac", {{"M.TGA", bytes("base m"), kDate}, {"a.tga", bytes("again"), kDate}});
     const auto layout = alphateam::contentLayout(fixture.game);
     CHECK(layout.game == "LEGO Alpha Team");
-    CHECK(layout.folders == (std::vector<std::string>{"Etc.pac", "Map.pac"}) && layout.files == layout.folders);
+    CHECK(layout.folders == (std::vector<std::string>{"Etc.pac", "Map.pac"}));
+    CHECK(layout.files == (std::vector<std::string>{"Etc.pac", "Map.pac", "A.TGA", "B.PUZ", "M.TGA"}));
+    auto check = checkContentLayout(layout, {"a.tga", "B.PUZ", "readme.txt"});
+    CHECK(check.verdict == ContentLayoutVerdict::kAsIs && check.readmes == (std::vector<std::string>{"readme.txt"}));
+    CHECK(checkContentLayout(layout, {"Etc.pac/A.TGA", "M.TGA"}).verdict == ContentLayoutVerdict::kAsIs);
+    CHECK(checkContentLayout(layout, {"T0001.DLL"}).verdict == ContentLayoutVerdict::kManual);
     const MetaEngine *meta = findEngine("netimmerse");
     CHECK(meta && meta->contentLayout(makeTarget(fixture)) &&
           meta->contentLayout(makeTarget(fixture))->folders == layout.folders);
@@ -418,6 +462,7 @@ static const reluva::test::Suite kSuite("netimmerse.unit.content", {
                                                                        {"reads", testReads},
                                                                        {"choices", testChoices},
                                                                        {"rebuilds", testRebuilds},
+                                                                       {"loose members", testLooseMembers},
                                                                        {"writes", testWrites},
                                                                        {"obligations", testObligations},
                                                                        {"patches", testPatches},

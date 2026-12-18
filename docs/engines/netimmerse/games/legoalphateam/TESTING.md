@@ -22,7 +22,9 @@ Run by `ctest` (and CI) with everything else, or alone with
   from a mod's members, keeping the release's dates, a whole one read as
   it is, loose files; a mod's DLL and `Bhvr.pac` never read; a choice of
   the release's member kept in the rebuilt archive; the rebuilds alone (a
-  whole archive above member folders, one a choice leaves out); writes to
+  whole archive above member folders, one a choice leaves out); a member
+  loose at a layer's top put in the rebuilt archive in the layers' order,
+  never read loose from a layer, beside other loose files that are; writes to
   the save folder only, read back first, Reluva's own files there never
   the game's; an empty profile the same as none, a disabled mod's members
   unread; a patch agreed to and applied as `LEGOATeam.exe` loads, refused
@@ -95,7 +97,11 @@ frame kept. A step passes when its record is the one committed.
 - **On Windows and macOS** the records may differ with nothing broken:
   the game's code calls the x87's `sin`, `cos` and the like, which Reluva
   works out with the system's maths library, and the last bit of those
-  can differ between systems. The committed records were made on Linux.
+  can differ between systems. The committed records were made on Linux,
+  and differ on another Linux machine too: there `start`, `mission-one`
+  and `mission-one-1024` took other instruction counts, each repeating
+  exactly, and `start` differed from its record at the record's own
+  commit as well.
   Keep a baseline of your own before making changes:
 
   ```sh
@@ -235,6 +241,7 @@ before M3010, M0040 before M3060.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | November 2026 | English retail CD, installed | Windows (Visual Studio 2022) | `reluva-tests` all pass; the game-files test passes against a baseline of its own (`RELUVA_GAMEDATA_RECORDS`) |
+| 2026-12-18 | English retail CD, installed | Linux (GCC), another machine | `release`, `archives` and `models` as recorded; `start` and the two Mission One runs not (above); mod profiles: a member given loose or in an `Etc.pac/` folder (`at-run -layer`) seen on the title screen from the rebuilt `Etc.pac` |
 | 2026-11-07 | English retail CD, installed | Linux (GCC) | All tests pass; the game-files test's records made, and its six steps repeat exactly; M1010, M1020, M2010 and M3010 solved by `at-sweep -solved` |
 | Not recorded | English retail CD, installed | Windows | Mission One played through by hand ([The missions](#the-missions)) |
 | Not recorded | English retail CD, installed | Linux | Every mission run past Go, and every Adventure mission solved by its solved layout, by `at-sweep` |

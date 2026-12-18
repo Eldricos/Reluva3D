@@ -110,9 +110,19 @@ archive (offset, size, date, name), and `reluva-tool netimmerse pac-extract <fil
 `writePac` writes one, for a mod profile's archives rebuilt from a mod's
 members (P7.8b): laid out as the game's are, the header's size and data
 start filled in, the second field 0, names in upper case as in every
-archive, each file's data after the last, with no subdirectories. Not
-yet seen read by the game: the `at-run -solved` check plays an `Etc.pac`
-whose directory was changed in place.
+archive, each file's data after the last, with no subdirectories. The
+game reads it as its own: with a mod giving `LEGO LOGO.TGA` with its
+colours inverted (`at-run -layer`), the title screen showed the inverted
+logo, and its frames were the same, byte for byte, as with that file
+loose in the game's folder.
+
+Before an archive's member, the game opens a loose file of the member's
+name in its install folder (`at-run -files`: `GUI.tga`, `KBD_EN.TXT`,
+the behaviours' `PE0300.dll`, and so on, each not found in an install),
+and reads that one when it's there: a loose `LEGO Logo.tga` with
+inverted colours showed on the title screen, and a loose `GUI.tga`
+changed every frame after the first (three runs without it were the
+same). The archives are read only for names not found loose.
 
 ## Sources and checks
 

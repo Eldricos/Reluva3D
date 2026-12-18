@@ -17,6 +17,7 @@
 #include "engines/engine.h"
 
 #include <filesystem>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +32,12 @@ namespace reluva::netimmerse::alphateam {
 bool isCode(std::string_view name);
 
 /**
+ * The members of the release's archives at its top (never `Bhvr.pac`'s),
+ * normalized: names the game opens loose at its top before the archives.
+ */
+std::set<std::string> releaseMembers(const std::filesystem::path &release);
+
+/**
  * The folders `session`'s mods are read as, over `release` (the game
  * folder), lowest first (contentFolderLayers). A choice may name an
  * archive's member, `etc.pac/<member>`.
@@ -41,10 +48,12 @@ Error contentLayers(const ContentSession &session, const std::filesystem::path &
 /**
  * The release's archives the layers change members of, rebuilt: a
  * layer's folder at the top named as one of the release's archives
- * (`Etc.pac/`) holds files that replace or join its members. Each is
+ * (`Etc.pac/`) holds files that replace or join its members, and a file
+ * at a layer's top named as one of its members replaces it. Each is
  * built from the highest whole one (a layer's, else the release's) and
- * the member folders above it, in order (generateContentContainer), a
- * member keeping the release's date, and kept under `cache`. Never
+ * the member folders and loose members above it, in order
+ * (generateContentContainer), a member keeping the release's date, and
+ * kept under `cache`. Never
  * `Bhvr.pac` (isCode). `out` gets one folder per archive, to read over
  * every layer; unchanged on failure.
  */
@@ -62,8 +71,8 @@ ContentScriptLimits scriptLimits();
 
 /**
  * Where the game's mods put their files (P6.9d): its archives at the top,
- * whole or as folders of members, spelled as `release` has them; never
- * `Bhvr.pac`.
+ * whole or as folders of members, spelled as `release` has them, or their
+ * members loose at the top, which the game reads first; never `Bhvr.pac`.
  */
 ContentLayout contentLayout(const std::filesystem::path &release);
 
