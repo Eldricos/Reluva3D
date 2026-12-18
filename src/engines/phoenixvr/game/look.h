@@ -9,6 +9,7 @@
 #include "engines/phoenixvr/render/panorama.h"
 
 #include <cstdint>
+#include <utility>
 
 namespace reluva::phoenixvr {
 
@@ -83,6 +84,15 @@ public:
     float pointerYaw() const { return _pointerYaw; }
 
     float pointerPitch() const { return _pointerPitch; }
+
+    /**
+     * Where the pointer will be once the mouse's motion since the last step
+     * is taken, as the next step moves it in kStatic and kBound (0x43e881,
+     * 0x43e56f), before kBound's edges; in the other modes, where it is.
+     * For drawing between steps, so the pointer doesn't wait for one.
+     * @return x and y, -1 to 1 as pointerX() and pointerY()
+     */
+    std::pair<float, float> pointerAhead() const;
 
 private:
     void setMode(PointerMode mode);

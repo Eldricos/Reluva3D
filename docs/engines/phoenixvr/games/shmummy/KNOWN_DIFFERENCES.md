@@ -10,6 +10,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **60 steps a second, on any display**, the rate the original was
   recorded at, where its steps were as fast as it drew, and so as fast
   as the display refreshed ([panorama.md](systems/panorama.md#how-fast-it-steps)).
+- **Drawn as often as the display refreshes**, the game still stepping
+  60 times a second: the turning drawn between steps, a step behind,
+  and the pointer where the mouse is, not waiting for a step. The
+  launcher's Frames setting draws once a step, as the game
+  ([panorama.md](systems/panorama.md#in-reluva)).
 
 ## Bugs fixed
 
@@ -43,7 +48,3 @@ None yet.
 - **24-bit colour**, by the launcher's Colours setting: the pictures'
   own colours, with no dither's grain, where the game's are 16-bit
   ([colour.md](systems/colour.md#in-reluva)).
-- **Drawing as often as the display refreshes**, by the launcher's
-  Frames setting: the turning and the pointer drawn between steps, the
-  game still stepping 60 times a second
-  ([panorama.md](systems/panorama.md#in-reluva)).

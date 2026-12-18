@@ -178,6 +178,13 @@ bool Look::pointAt(float yaw, float pitch, int width, int height) {
     return true;
 }
 
+std::pair<float, float> Look::pointerAhead() const {
+    if (_mode != PointerMode::kStatic && _mode != PointerMode::kBound)
+        return {_pointerX, _pointerY};
+    return {std::clamp(_pointerX + float(_dx) * kPointerStep, -1.0f, 1.0f),
+            std::clamp(_pointerY + float(_dy) * kPointerStep, -1.0f, 1.0f)};
+}
+
 void Look::movePointer(int width, int height) {
     _pointerX = std::clamp(_pointerX, -1.0f, 1.0f);
     _pointerY = std::clamp(_pointerY, -1.0f, 1.0f);

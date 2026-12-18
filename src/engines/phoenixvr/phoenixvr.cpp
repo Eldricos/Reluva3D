@@ -32,9 +32,9 @@ constexpr float kDegree = 0.017453292f;
 // first, so the default), or "24", the pictures' own.
 constexpr const char *kColour = "colour";
 
-// How often the screen is drawn: "step", once a step as the game (the first,
-// so the default), or "display", as often as the display takes, the view and
-// pointer drawn between their steps.
+// How often the screen is drawn: "display", as often as the display takes, the
+// view drawn between its steps and the pointer where the mouse is (the first,
+// so the default); or "step", once a step, as the game.
 constexpr const char *kFrames = "frames";
 
 // A developer setting, not the game's: the scripts' reports on the console at 1 and over.
@@ -119,7 +119,7 @@ public:
         _game.setColour(colour != _target.settings.end() && colour->second == "24" ? ColourDepth::kTrue
                                                                                    : ColourDepth::kHigh);
         const auto frames = _target.settings.find(kFrames);
-        _everyRefresh = frames != _target.settings.end() && frames->second == "display";
+        _everyRefresh = frames == _target.settings.end() || frames->second != "step";
         _sys.setRelativeMouse(true);
         if (kDeveloperKeys) {
             const auto level = _target.settings.find(kDebugLevel);
@@ -331,10 +331,10 @@ public:
              {{"16", "16-bit, as the game"}, {"24", "24-bit"}}},
             {kFrames,
              "Frames",
-             "Drawn once a step, 60 times a second, as the game; or as often as the display refreshes, the turning "
-             "and the pointer drawn between steps, the game still stepping 60 times a second",
+             "As often as the display refreshes, the turning drawn between steps and the pointer where the mouse is, "
+             "the game still stepping 60 times a second; or once a step, 60 times a second, as the game",
              true,
-             {{"step", "Once a step, as the game"}, {"display", "As the display refreshes"}}}};
+             {{"display", "As the display refreshes"}, {"step", "Once a step, as the game"}}}};
         if (kDeveloperKeys)
             options.push_back({kDebugLevel,
                                "Developer: console output",

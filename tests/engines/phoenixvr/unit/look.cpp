@@ -51,6 +51,15 @@ void testStatic() {
     CHECK(look.view().yaw == 0 && near(look.view().pitch, kPi / 2));
     CHECK(look.pointerYaw() > 0 && look.pointerYaw() < kPi / 2);
     CHECK(look.pointerPitch() > kPi / 2);
+    // Ahead of the step, for drawing between steps: where the next step puts it, the pointer itself waiting.
+    look.moveMouse(-100, 40);
+    const auto [aheadX, aheadY] = look.pointerAhead();
+    CHECK(near(aheadX, 0) && near(aheadY, 0) && near(look.pointerX(), 0.5f));
+    look.step(false, kWidth, kHeight);
+    CHECK(near(look.pointerX(), aheadX) && near(look.pointerY(), aheadY));
+    look.moveMouse(-1000, 0);
+    CHECK(look.pointerAhead().first == -1);
+    look.step(false, kWidth, kHeight);
     // It stops at the view's edges.
     look.moveMouse(1000, 1000);
     look.step(false, kWidth, kHeight);
@@ -108,6 +117,9 @@ void testFollow() {
     look.moveMouse(-16, 16);
     look.step(false, kWidth, kHeight);
     CHECK(look.view().yaw > 6.0f && look.view().pitch < kPi / 2);
+    // Following, the pointer is the view's middle, the mouse turning the view: nothing to draw ahead.
+    look.moveMouse(50, 0);
+    CHECK((look.pointerAhead() == std::pair{look.pointerX(), look.pointerY()}));
 }
 
 void testClip() {

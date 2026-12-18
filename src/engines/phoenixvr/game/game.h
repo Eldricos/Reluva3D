@@ -177,9 +177,10 @@ public:
 
     /**
      * Draws the view and the pointer, filling an RGBA32 surface.
-     * @param between how far through the last step to draw the view and the
-     *     pointer, 0 as it began to 1 as it ended, for drawing more often than
-     *     the game steps; 1 draws as the game does, once a step.
+     * @param between how far through the last step to draw the view, 0 as it
+     *     began to 1 as it ended, for drawing more often than the game steps;
+     *     under 1 the pointer is drawn where the mouse has put it since
+     *     (Look::pointerAhead()). 1 draws as the game does, once a step.
      */
     void draw(Surface &out, float between = 1) const;
 

@@ -1761,15 +1761,18 @@ bool Game::filtering() const {
 void Game::draw(Surface &out, float between) const {
     ViewAngles view = _look.view();
     std::optional<std::pair<float, float>> place = pointerPlace(_look, out.w, out.h);
-    // Not between two warps, nor two ways of pointing, which draw nothing alike.
-    if (between < 1 && _warpBefore == _warp && _lookBefore.mode() == _look.mode()) {
-        const ViewAngles &from = _lookBefore.view();
-        view.yaw = turnBetween(from.yaw, view.yaw, between);
-        view.pitch = turnBetween(from.pitch, view.pitch, between);
-        view.fov = from.fov + (view.fov - from.fov) * between;
-        if (const auto fromPlace = pointerPlace(_lookBefore, out.w, out.h); place && fromPlace) {
-            place->first = fromPlace->first + (place->first - fromPlace->first) * between;
-            place->second = fromPlace->second + (place->second - fromPlace->second) * between;
+    // Between steps: the view drawn part of the way through the last one, not between two warps nor two ways
+    // of pointing, which draw nothing alike; the pointer drawn where the mouse has put it since, not waiting.
+    if (between < 1) {
+        if (_warpBefore == _warp && _lookBefore.mode() == _look.mode()) {
+            const ViewAngles &from = _lookBefore.view();
+            view.yaw = turnBetween(from.yaw, view.yaw, between);
+            view.pitch = turnBetween(from.pitch, view.pitch, between);
+            view.fov = from.fov + (view.fov - from.fov) * between;
+        }
+        if (place && _look.mode() != PointerMode::kFollow) {
+            const auto [x, y] = _look.pointerAhead();
+            place = std::pair{(x + 1) * float(out.w) / 2, (y + 1) * float(out.h) / 2};
         }
     }
     if (_picture.rgba.empty()) {

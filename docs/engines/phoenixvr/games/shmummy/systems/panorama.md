@@ -212,9 +212,14 @@ view, its hot spots tinted.
 the clip and the keys, a step at a time, as the game has them. It adds
 up the mouse's moves between steps rather than keeping the last, which
 is what the game's comes to. It steps 60 times a second, as the game
-was recorded at; the launcher's Frames setting can draw as often as the
-display refreshes, the view and the pointer drawn between the last
-step's start and end, the steps still 60 a second (`Game::draw`). The
+was recorded at, and by default draws as often as the display
+refreshes, the steps still 60 a second (`Game::draw`): the view part of
+the way between the last step's start and end, so a step behind, and
+the pointer where the mouse has put it since the step, as the next step
+will (`Look::pointerAhead`), so not waiting for it. In mode 2, turning
+at an edge, the pointer so runs up to a step ahead of the view it's
+over. The launcher's Frames setting draws once a step instead, as the
+game. The
 data viewer's Pictures tab looks round a panorama with it, 60 steps a
 second, in mode 2 at first: a click
 holds the mouse, M changes the mode, + and − zoom, and the details name
