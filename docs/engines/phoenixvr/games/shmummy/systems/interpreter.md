@@ -171,7 +171,10 @@ nothing is cut into words as the game runs.
 script read, its first warp entered, each step the look, the hot spots
 and the warp to go to, and the view and pointer drawn. A press is a
 hot spot's click, as the game's is; one let go within a step still
-counts, where the game's let go before its frame is lost. Of the commands
+counts, where the game's let go before its frame is lost, by choice:
+at 60 steps a second only a press under about 17 ms is, and a
+touchpad's tap, its press and letting go come together, always would
+be. Of the commands
 it knows the warps' (`Sh_Goto_Warp`, `Goto_Warp`, `Go_Back`, `Set_Jump_Key`), the look's
 (`Set_View_Clip`, `Cursor_Mode`, `Cursor_Set_Speed`) and the pointers'
 (`Load_Cursors`, `Cursor_Load`, `Cursor_Close`, `Cursor_Set`,

@@ -181,8 +181,11 @@ each step, after the timers. Where it isn't as the game:
   0x47df14, the first time the grid is opened; without it the grid
   can't be solved, and that's reported. Reluva holds no copy of it.
 - **Past the piece, a cell's last row is clear** where the game shows
-  whatever follows the piece in its memory; that is taken to be little
-  seen, between the grid's lines *(guessed)*.
+  whatever follows the piece in its memory. What it reads past the
+  piece, a cell's tenth row and its ninth row's tenth pixel, falls on
+  the warp's picture's grid lines, which are dark; in the recordings of
+  the original they're as dark as the lines, so what the game draws
+  there is clear or dark, and Reluva's clear shows the same lines.
 - **The picture isn't written to a file**: it's made in memory.
 - **`rand()` is Reluva's own**, made as MSVCRT's, from 1, and counts
   only the cheat's calls, as `game.exe` makes no others; the libraries
@@ -223,7 +226,11 @@ no copy of them.
   the grid's clues the same, the bowls empty before the squares and
   filled after, as in Reluva; level 1's safe, level 2's slider and
   cabinet, level 3's sliding stones, riddles, chessboard and bowl, and
-  level 4's letters' board and mirror drawn the same. The letters' board
+  level 4's letters' board and mirror drawn the same; the solved grid's
+  cells, averaged over its 447 filled and 452 marked ones, the pencil's
+  and the chalk's pixels as the game steps through them, and the pixels
+  past the piece 5 to 12 (filled) and 5 to 33 (marked), the picture's
+  lines under them 6 to 13. The letters' board
   (`phoenixvr.unit.letterboard`): the boxes and the sentence read from a
   `game.exe` made by the test, a letter put, taken out and the sentence
   made, the board emptied; and in level 4, played through, the sentence
@@ -234,4 +241,6 @@ no copy of them.
 
 - Whether a puzzle made afresh keeps its old values when done: Reluva
   sets them back to 1, as a new one has.
-- What the game shows in a cell's last row, past the piece.
+- What the game reads past a piece: the heap after the piece's pixels,
+  which only matters if it isn't clear or dark, and in the recordings
+  it wasn't.
