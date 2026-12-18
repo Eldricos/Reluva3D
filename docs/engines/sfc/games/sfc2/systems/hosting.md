@@ -3054,6 +3054,30 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     that doesn't move, kept on past it and over the edge: "We have
     left the system", Devastating Defeat at 8:21, -75 prestige, "You
     abandoned the battle before its conclusion". Not won.
+    The waves come by the clock *(seen, not traced)*: four ships
+    ("Four enemy ships have entered the system") by the Transponder
+    at about 21,600, 26,600 and on, each heading east for the camps;
+    parked by the camps, the fleet and the camps' guns took the first
+    four and each wave, losing a camp to most.
+  - Won that way: parked by the camps (the pilot sent at the
+    Transponder by `-bombard`, which didn't move it) to frame 22,000,
+    the first four gone; then sent at the Transponder (`-attack
+    Transponder`), held once on course (22,340) and S pressed 24
+    times, 15 frames apart, past the wave coming east, which turned
+    and followed; at 23,250, 1,000 short, A every 6 frames to 23,700,
+    stopped at about 21 off; the pilot let go at 23,800 destroyed it
+    by 24,500, from beside it. Held again at 24,470, the keypad's +
+    (the turn back) at 24,475 and S 24 times took the fleet home ahead
+    of the wave, A 27 times from 25,625 stopping it by camp 1029 at
+    (500,-600), and the pilot let go at 26,425 fought the four there.
+    No more came, and at 30,350, two of the four still standing in
+    the survey before, it ended: "Victory!", 7:51, 225 prestige and
+    200 bonus, "You managed to save at least one of the stations",
+    two of the three camps standing and none of the player's ships
+    lost. Left held instead, firing with Z every 40 frames, the fleet
+    drifted off the map: Devastating Defeat. The S presses take the
+    ship past its top speed shown, to some 1.8 a frame, and run it off
+    the map if not taken back *(seen, not traced)*.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
