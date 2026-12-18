@@ -3,6 +3,7 @@
 
 #include "engines/netimmerse/formats/pac_archive.h"
 
+#include <cctype>
 #include <cstring>
 #include <fstream>
 
@@ -10,6 +11,7 @@ namespace reluva::netimmerse {
 
 namespace {
 
+// The header's 16 bytes and the files' count.
 constexpr size_t kHeaderSize = 20;
 // After an entry's name and its terminating zero, the game's DDFileAttr:
 // the data's offset's high and low halves (MapViewOfFile's), its size and
@@ -23,6 +25,11 @@ uint32_t le32(const uint8_t *p) {
 }
 uint64_t le64(const uint8_t *p) {
     return uint64_t(le32(p)) | uint64_t(le32(p + 4)) << 32;
+}
+
+void put32(std::vector<uint8_t> &out, size_t at, uint32_t v) {
+    for (int i = 0; i < 4; ++i)
+        out[at + size_t(i)] = uint8_t(v >> (8 * i));
 }
 
 } // namespace
@@ -137,6 +144,44 @@ Error PacArchive::read(const Entry &e, std::vector<uint8_t> &out) const {
     in.seekg(std::streamoff(e.offset));
     if (!in || (e.size && !in.read(reinterpret_cast<char *>(out.data()), std::streamsize(e.size))))
         return Error::fail("Cannot read " + where);
+    return Error::success();
+}
+
+Error writePac(const std::vector<PacMember> &files, std::vector<uint8_t> &out) {
+    // The game reads a name as at most 64 bytes, its zero among them.
+    constexpr size_t kMaxName = 63;
+    uint64_t directory = kHeaderSize + 4; // and the subdirectories' count, after the files
+    uint64_t data = 0;
+    for (const PacMember &file : files) {
+        if (file.name.empty() || file.name.size() > kMaxName ||
+            file.name.find_first_of(std::string_view("/\\\0", 3)) != std::string::npos)
+            return Error::fail("A .pac can't hold a file named \"" + file.name + "\"");
+        directory += file.name.size() + 1 + kEntryFields;
+        data += file.bytes.size();
+    }
+    if (directory + data > UINT32_MAX)
+        return Error::fail("A .pac can't be 4 GB or more");
+    std::vector<uint8_t> pac(size_t(directory + data), 0);
+    std::memcpy(pac.data(), "PACK", 4);
+    put32(pac, 4, uint32_t(pac.size()));
+    put32(pac, 12, uint32_t(directory));
+    put32(pac, 16, uint32_t(files.size()));
+    size_t at = kHeaderSize;
+    size_t offset = size_t(directory);
+    for (const PacMember &file : files) {
+        for (const char c : file.name)
+            pac[at++] = uint8_t(std::toupper(static_cast<unsigned char>(c)));
+        at += 1 + 4; // its zero, and the offset's high half
+        put32(pac, at, uint32_t(offset));
+        put32(pac, at + 4, uint32_t(file.bytes.size()));
+        put32(pac, at + 8, uint32_t(file.modified));
+        put32(pac, at + 12, uint32_t(file.modified >> 32));
+        at += 16;
+        if (!file.bytes.empty())
+            std::memcpy(pac.data() + offset, file.bytes.data(), file.bytes.size());
+        offset += file.bytes.size();
+    }
+    out = std::move(pac);
     return Error::success();
 }
 

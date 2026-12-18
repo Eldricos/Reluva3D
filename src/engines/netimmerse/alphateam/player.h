@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/content_folder_layer.h"
+#include "common/content_session.h"
 #include "common/events.h"
 
 #include <chrono>
@@ -12,6 +14,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace reluva::audio {
@@ -38,6 +41,11 @@ public:
     /** Stops the game and waits for its thread. */
     ~Player();
 
+    /** A mod profile's folders and the patches agreed to (GameProcess::setLayers, setPatches); before start. */
+    void setContent(std::vector<ContentFolderLayer> layers, std::vector<ContentApprovedPatch> patches) {
+        _layers = std::move(layers);
+        _patches = std::move(patches);
+    }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /**
@@ -69,6 +77,8 @@ private:
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
+    std::vector<ContentFolderLayer> _layers;
+    std::vector<ContentApprovedPatch> _patches;
     GameProcess *_game = nullptr; // the game thread's, while it runs
     std::thread _thread;
     std::mutex _mutex;

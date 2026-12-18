@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/content_folder_layer.h"
+#include "common/content_session.h"
 #include "common/types.h"
 #include "emulation/x86/a3d.h"
 #include "emulation/x86/cpu.h"
@@ -44,10 +46,19 @@ public:
      * isn't allowed.
      */
     void setSaveFolder(std::filesystem::path dir) { _saveDir = std::move(dir); }
+    /**
+     * A mod profile's folders, read over the game folder below the save
+     * folder (findLayeredPath), lowest first. Code (isCode) is the game
+     * folder's alone. Before load().
+     */
+    void setLayers(std::vector<ContentFolderLayer> layers) { _layers = std::move(layers); }
+    /** The patches the player agreed to (P6.7), applied to each module as it loads. Before load(). */
+    void setPatches(std::vector<ContentApprovedPatch> patches) { _patches = std::move(patches); }
 
     /**
      * Reads and loads LEGOATeam.exe and every DLL it needs from the game
-     * folder, in an order where each comes after those it imports from.
+     * folder, in an order where each comes after those it imports from,
+     * each patched as it loads.
      * Our stand-in for Visual C++ 6's C++ library is loaded before them.
      */
     Error load();
@@ -72,6 +83,8 @@ public:
 private:
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
+    std::vector<ContentFolderLayer> _layers;
+    std::vector<ContentApprovedPatch> _patches;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::DirectX> _directX;

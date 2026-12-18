@@ -48,7 +48,11 @@ for the game.
   [games/legoalphateam/formats/](games/legoalphateam/formats/) (`.pac`,
   the game's own files, and NIF as this game uses it), with how each was
   worked out, as CONTRIBUTING.md asks.
-- Tests in `tests/engines/netimmerse/unit/formats.cpp` (`netimmerse.unit.formats`), on small files built by the tests
+- Mod profiles for the game in `alphateam/content.*`: the layers, the
+  archives rebuilt from a mod's members (with the `.pac` writer in
+  `formats/pac_archive.*`), patches, scripts, the layout.
+- Tests in `tests/engines/netimmerse/unit/` (`netimmerse.unit.formats`,
+  `netimmerse.unit.content`), on small files built by the tests
   themselves (no game data in the repository).
 
 If later LEGO games turn out to use NetImmerse too, they join this
@@ -61,7 +65,8 @@ As every engine's ([../../DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)),
 in `tests/engines/netimmerse/`:
 
 - **Unit tests** (`reluva-tests netimmerse.unit.formats`): the `.pac`,
-  `.DDS`, text, `.FIN` and `.DDF` readers, on files built in the test.
+  `.DDS`, text, `.FIN` and `.DDF` readers, on files built in the test;
+  `netimmerse.unit.content`, mod profiles.
 - **The basic engine test** (`reluva-tests netimmerse.engine`), without the
   game's files: a small install of its own, recognised, refused by the
   game for want of its program, and shown page by page in the data viewer

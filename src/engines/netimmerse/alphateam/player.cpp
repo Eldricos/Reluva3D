@@ -66,6 +66,8 @@ std::string Player::takeOutput() {
 void Player::work() {
     GameProcess game(_dir);
     game.setSaveFolder(_saveDir);
+    game.setLayers(_layers);
+    game.setPatches(_patches);
     game.a3d().mixer = _mixer;
     x86::Win32Process &process = game.process();
     process.output = [this](const std::string &text) {

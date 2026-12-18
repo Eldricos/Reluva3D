@@ -68,4 +68,21 @@ private:
     uint32_t _dataStart = 0;
 };
 
+/** A file to write into a .pac archive (writePac). */
+struct PacMember {
+    /** Its name, with no folders, at most 63 bytes; written in upper case, as every archive has them. */
+    std::string name;
+    std::vector<uint8_t> bytes;
+    /** Its date, a Windows FILETIME. */
+    uint64_t modified = 0;
+};
+
+/**
+ * A .pac archive holding `files`, in their order, laid out as the game's
+ * are: the header, the directory with no subdirectories, the data one
+ * file after another. Fails on a name the directory can't hold, or an
+ * archive of 4 GB or more.
+ */
+Error writePac(const std::vector<PacMember> &files, std::vector<uint8_t> &out);
+
 } // namespace reluva::netimmerse

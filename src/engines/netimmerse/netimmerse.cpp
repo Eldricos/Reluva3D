@@ -12,9 +12,13 @@
 // reluva-viewer.
 
 #include "engines/engine.h"
+#include "engines/netimmerse/alphateam/content.h"
 #include "engines/netimmerse/alphateam/player.h"
 #include "audio/mixer.h"
+#include "common/content_patch.h"
+#include "common/content_script.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "video/movie.h"
 
@@ -89,7 +93,19 @@ private:
     // The game, until it ends or the player leaves. The mouse is held by
     // the window (the game reads its movement and draws its own pointer).
     Error play() {
+        // A mod profile's folders, over the game folder.
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error e = netimmerse::alphateam::startContent(_target, layers, &unmet, &printed))
+            return e;
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
         netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        player.setContent(std::move(layers),
+                          _target.content ? _target.content->approvedPatches() : std::vector<ContentApprovedPatch>{});
         player.start();
         int width = 640;
         int height = 480;
@@ -181,6 +197,33 @@ public:
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), kVariants, dir);
         return found.empty() ? detectFromTable(id(), kFallback, dir) : found;
+    }
+
+    // LEGO Alpha Team's mods are folders read over the game's, its archives
+    // rebuilt from their members; it has none of its own to switch between.
+    ContentSupport contentSupport() const override { return {true, false}; }
+    // A mod may patch the program and its DLLs (P6.7) and have a script
+    // (P6.8), once the player has agreed.
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentPatchCapability);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget &target, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = netimmerse::alphateam::reviewPatches(session, target.path, review);
+            e || (e = reviewContentScripts(session, netimmerse::alphateam::scriptLimits().scriptBytes, review)))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override {
+        return netimmerse::alphateam::scriptLimits();
+    }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        return netimmerse::alphateam::contentLayout(target.path);
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

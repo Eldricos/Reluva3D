@@ -85,6 +85,16 @@ While playing:
 Without `LEGOATeam.exe` in the folder, the game doesn't start: it says
 the program is missing.
 
+**Mods** play through a mod profile, their folders read over the game's
+([content system, P7.8b](../../../../common/content-system.md)). A mod
+gives an archive whole (`Map.pac`), or some of its members in a folder
+named as it (`Etc.pac/M0020.PUZ`), from which Reluva rebuilds the
+archive at the start, as the game reads only whole archives. A mod's
+programs, DLLs and behaviours (`Bhvr.pac`) are never run, but a mod may
+patch `LEGOATeam.exe` and the DLLs beside it, and have a script, once
+agreed to. A profile keeps its own settings and progress (`Game.txt`), a
+new one starting with none.
+
 **The data viewer** is opened with `reluva-viewer`: from its list of the
 launcher's games, or directly with `reluva-viewer <name>` (the game's name
 in the launcher) or `reluva-viewer <folder>`. It doesn't need

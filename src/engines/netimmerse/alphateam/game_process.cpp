@@ -3,8 +3,12 @@
 
 #include "engines/netimmerse/alphateam/game_process.h"
 
+#include "common/archive.h"
+#include "common/content_folders.h"
 #include "common/fs.h"
 #include "common/pe.h"
+#include "emulation/x86/content_patch.h"
+#include "engines/netimmerse/alphateam/content.h"
 #include "emulation/x86/msvcp60.h"
 #include "emulation/x86/msvcrt.h"
 
@@ -36,10 +40,13 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true, true);
     _process->setProgram(kProgram, kInstallFolder);
     _process->timeStampFromClock();
-    // Its files: the install folder is the game folder; the CD's label is
-    // the retail CD's, so its check passes. What the program writes there
-    // (Game.txt: its settings and progress) goes to the save folder, and
-    // is read back from there first. Nothing else may be written.
+    // Its files: the install folder is the game folder, a mod profile's
+    // layers over it; the CD's label is the retail CD's, so its check
+    // passes. What the program writes there (Game.txt: its settings and
+    // progress) goes to the save folder, and is read back from there
+    // first; names at its top starting ".reluva-" are Reluva's. Nothing
+    // else may be written. Code is the game folder's alone: LoadLibraryA
+    // finds DLLs here, and the game's own loader runs Bhvr.pac's.
     _process->mapPath = [this](const std::string &windowsPath,
                                bool forWriting) -> std::optional<std::filesystem::path> {
         const std::string folder = fs::toLower(kInstallFolder);
@@ -50,8 +57,10 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
         std::replace(rest.begin(), rest.end(), '\\', '/');
         while (!rest.empty() && rest.back() == '/')
             rest.pop_back();
+        const std::string key = normalizeArchiveName(rest);
+        const bool reluvas = fs::toLower(rest.substr(0, rest.find('/'))).starts_with(".reluva-");
         if (forWriting) {
-            if (_saveDir.empty() || rest.empty())
+            if (_saveDir.empty() || rest.empty() || reluvas)
                 return std::nullopt;
             if (auto file = fs::findFile(_saveDir, rest))
                 return file;
@@ -64,12 +73,12 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
         }
         if (rest.empty())
             return _dir;
-        if (!_saveDir.empty())
+        if (isCode(key))
+            return fs::findFile(_dir, rest);
+        if (!_saveDir.empty() && !reluvas)
             if (auto file = fs::findFile(_saveDir, rest))
                 return file;
-        if (auto file = fs::findFile(_dir, rest))
-            return file;
-        return fs::findDirectory(_dir, rest);
+        return findLayeredPath(_dir, _layers, rest);
     };
     _process->cdLabel = "LEGOATEN";
     x86::addMsvcrt(*_process);
@@ -137,6 +146,13 @@ Error GameProcess::load() {
         done.insert(key);
         const x86::Win32Process::Module *m = nullptr;
         if (Error e = _process->load(p.name, p.file, m))
+            return e;
+        // Agreed to with the release's bytes; before its start-up runs.
+        if (Error e = x86::applyContentPatches(*_cpu, *m, normalizeArchiveName(p.name), p.file, _patches,
+                                               [this](const std::string &line) {
+                                                   if (_process->output)
+                                                       _process->output(line);
+                                               }))
             return e;
         _order.push_back(p.name);
         _modules.push_back(m);

@@ -8,6 +8,7 @@ reluva_add_engine(netimmerse
     ACCESSOR netImmerseMetaEngine
     SOURCES
         netimmerse.cpp
+        alphateam/content.cpp
         alphateam/game_process.cpp
         alphateam/player.cpp
         formats/data.cpp
@@ -37,10 +38,11 @@ reluva_add_engine_tools(netimmerse
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/netimmerse)
 reluva_add_engine_tests(netimmerse
     SOURCES
+        ${tests}/unit/content.cpp
         ${tests}/unit/formats.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.formats engine)
+        unit.content unit.formats engine)
 
 # Its engine test with the game's own files (tests/engines/netimmerse/
 # gamedata.cmake): RELUVA_ALPHATEAM=<the game's folder> ctest -L gamedata.

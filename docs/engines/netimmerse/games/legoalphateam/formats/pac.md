@@ -1,6 +1,6 @@
 # LEGO Alpha Team: `.pac` archives
 
-> **Status:** decoded · **Code:** `src/engines/netimmerse/pac_archive.{h,cpp}` · **Checked on:** the eight archives of the English retail install (2,462 files) · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/netimmerse/formats/pac_archive.{h,cpp}` · **Checked on:** the eight archives of the English retail install (2,462 files) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -99,13 +99,20 @@ while writing it. They're read as empty files.
 
 ## In Reluva
 
-`src/engines/netimmerse/pac_archive.{h,cpp}` reads them as an `Archive`.
+`src/engines/netimmerse/formats/pac_archive.{h,cpp}` reads them as an `Archive`.
 Names are looked up ignoring case. It checks the header's size against the
 file's, and checks that every entry's name and fields lie inside the
 directory and its data inside the archive.
 An archive with subdirectories is refused, as none has any. `reluva-tool netimmerse pac-list <file.pac>` lists an
 archive (offset, size, date, name), and `reluva-tool netimmerse pac-extract <file.pac>
 <dir> [filter]` writes its files out.
+
+`writePac` writes one, for a mod profile's archives rebuilt from a mod's
+members (P7.8b): laid out as the game's are, the header's size and data
+start filled in, the second field 0, names in upper case as in every
+archive, each file's data after the last, with no subdirectories. Not
+yet seen read by the game: the `at-run -solved` check plays an `Etc.pac`
+whose directory was changed in place.
 
 ## Sources and checks
 

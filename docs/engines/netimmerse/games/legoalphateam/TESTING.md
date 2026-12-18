@@ -16,6 +16,18 @@ Run by `ctest` (and CI) with everything else, or alone with
   the `.pac`, `.DDS`, text, `.FIN` and `.DDF` readers, on files the test
   builds as the format documents describe them
   (`tests/engines/netimmerse/fixtures.h`).
+- **`netimmerse.unit.content`** (`tests/engines/netimmerse/unit/content.cpp`):
+  mod profiles. The `.pac` writer read back by the reader (names in upper
+  case, dates, offsets; names it can't hold refused); an archive rebuilt
+  from a mod's members, keeping the release's dates, a whole one read as
+  it is, loose files; a mod's DLL and `Bhvr.pac` never read; a choice of
+  the release's member kept in the rebuilt archive; the rebuilds alone (a
+  whole archive above member folders, one a choice leaves out); writes to
+  the save folder only, read back first, Reluva's own files there never
+  the game's; an empty profile the same as none, a disabled mod's members
+  unread; a patch agreed to and applied as `LEGOATeam.exe` loads, refused
+  when made for other bytes; scripts, a member among their files; the
+  start; the layout.
 - What the game runs on is tested with the shared code:
   `common.unit.jit` (the x86 instructions with the decoded-instruction
   cache and the JIT on and off, 3000 random instruction sequences compared

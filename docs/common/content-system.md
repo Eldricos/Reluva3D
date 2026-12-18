@@ -3246,7 +3246,7 @@ So P7.8's parts, an engine each, then the real games:
 | Part | What | State |
 |---|---|---|
 | P7.8a | Ultimate Yahtzee: the layers on its drives, choices, the layout, patches, scripts | done |
-| P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | in progress: LEGO Island done |
+| P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | done |
 | P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | to do |
 | P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | to do |
 | P7.8e | The releases' files for captured mods, and a content check held with each real game | Ultimate Yahtzee done; the others need the games |
@@ -3357,6 +3357,25 @@ P7.8b, in `src/engines/legoisland/` and `src/engines/netimmerse/`:
   layout (`contentLayout`): its `lego` folder. The settings are the
   engine's options, which every profile shares; the saved games are the
   profile's own, a new one starting with none.
+- **LEGO Alpha Team** (`alphateam/content.*`, `alphateam/game_process.cpp`):
+  the layers over the install folder. Whether the game's
+  `DDPackedDirFileLib.dll` would open a loose file before an archive's
+  member isn't known without the game, so its archives are rebuilt
+  (E5), which is right either way: a layer's folder at the top named as
+  one of the release's archives (`Etc.pac/`) holds members that replace
+  or join its own, and the archive is built from the highest whole one
+  and the member folders above it (`generatedLayers`, over
+  `generateContentContainer`, as NFS's `.viv`s are), each member keeping
+  the release's date, by a writer of the game's layout (`writePac`).
+  Only the release's archives are: the game is given its own eight. A
+  choice may name a member (`etc.pac/<member>`). `Bhvr.pac` is code,
+  its 74 DLLs run by the game's own loader, so it is the game folder's
+  alone, never rebuilt, and no script writes it. Patches (P6.7) to
+  `LEGOATeam.exe` and the DLLs at the game's top, applied as each loads
+  (the `Bhvr.pac` DLLs are out of the patcher's reach). Scripts (P6.8)
+  with limits of their own (an archive whole: `Ambient.pac` is 127 MB).
+  The layout: the archives, whole or as folders of members. The
+  settings and progress (`Game.txt`) are the profile's own.
 - Tests: `common.unit.content_folders` (*layered paths*: the highest
   layer's in any case, by `\` or `/`, a choice hiding a layer's file by
   name and by a folder whole, the manifest and staging names unseen, a
@@ -3366,9 +3385,18 @@ P7.8b, in `src/engines/legoisland/` and `src/engines/netimmerse/`:
   the game wrote never read as code, the cache unseen and unwritable;
   an empty profile the same as none, a disabled mod's files unread; a
   patch agreed to and applied to `ISLE.EXE` alone, refused when made
-  for other bytes; scripts; the start; the layout). Each check was
-  shown to fail with the code it guards broken. Not tested apart from
-  a run: the engine's start giving the player the layers and patches.
+  for other bytes; scripts; the start; the layout);
+  `netimmerse.unit.content` (the writer read back by the reader; an
+  archive rebuilt from a mod's members with the release's dates, a whole
+  one read as it is; a mod's DLL and `Bhvr.pac` never read; a choice of
+  the release's member kept; a whole archive above member folders, and
+  one a choice leaves out; writes to the save folder only; an empty
+  profile the same as none; patches; scripts, a member among their
+  files; the start; the layout). Each check was shown to fail with the
+  code it guards broken, but the writer's refusal of an archive of 4 GB
+  or more, which would need one. Not tested apart from a run: the
+  engines' starts giving the players the layers and patches; nor has
+  either game been run with a mod, which P7.8e needs the games for.
 
 ### Later phases
 
