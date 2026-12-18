@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -338,6 +339,40 @@ void testLayout(const stdfs::path &tmp) {
     CHECK(meta && meta->contentLayout(target) && meta->contentLayout(target)->folders == imported.folders);
 }
 
+// The release's files: every edition's import, named once in lower case,
+// detection's signatures among them.
+void testOfficialFiles(const stdfs::path &) {
+    const auto files = yahtzee::officialFiles("yahtzee");
+    CHECK(yahtzee::officialFiles("other").empty());
+    std::set<std::string> names;
+    size_t game = 0;
+    for (const FileSignature &file : files) {
+        CHECK(names.insert(file.name).second && file.name == normalizeArchiveName(file.name));
+        CHECK(file.md5.size() == 32 && file.size > 0);
+        game += file.name.starts_with("yahtzee/") ? 1 : 0;
+    }
+    CHECK(files.size() == 371 + game && game == 368);
+    const auto has = [&](const std::string &name, const std::string &md5, int64_t size) {
+        return std::any_of(files.begin(), files.end(), [&](const FileSignature &file) {
+            return file.name == name && file.md5 == md5 && file.size == size;
+        });
+    };
+    CHECK(has("yahtzee/yahtzee.exe", "c4cab322e8dacd2d8acb72b669fb1fd2", 317952));
+    CHECK(has("yahtzee/fyahtzee.exe", "dd0b0aece35b591e9187af5050e4ea44", 319488));
+    CHECK(has("yahtzee/dyahtzee.exe", "730d9ea3cf6a27666bddba27cf3538cc", 320512));
+    CHECK(has("yahtzee/mss16.dll", "13334de1c4e3cb162405ec2b9d023b38", 94208));
+    for (const char *name : {"yahtzee.id", "yahtzee.smk", "credits.smk", "yahtzee/dlls/rwwin/rwx20.dll",
+                             "yahtzee/dlls/winnt/msvcrt40.dll", "yahtzee/lisezmoi.txt"})
+        CHECK(names.count(name) == 1);
+    // Each of the game's files again as an install names it.
+    for (const FileSignature &file : files)
+        if (file.name.starts_with("yahtzee/"))
+            CHECK(has(file.name.substr(8), file.md5, file.size));
+    CHECK(names.count("yahtzee.exe") == 1 && names.count("dlls/win31/mfc40.dll") == 1);
+    const MetaEngine *meta = findEngine("yahtzee");
+    CHECK(meta && meta->officialFiles("yahtzee").size() == files.size());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("yahtzee.unit.content", {
@@ -349,4 +384,5 @@ static const reluva::test::Suite kSuite("yahtzee.unit.content", {
                                                                     {"scripts", testScripts},
                                                                     {"content start", testContentStart},
                                                                     {"layout", testLayout},
+                                                                    {"official files", testOfficialFiles},
                                                                 });

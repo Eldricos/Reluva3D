@@ -103,8 +103,9 @@ frames and Space for media playback. [RLE artwork](formats/rle.md)
 | `yahtzee.cpp` | Launcher detection and game startup |
 | `host.cpp` | Retail executable and DLL loading, drive mappings and startup diagnostics |
 | `content.*` | Mod profiles: the layers on the drives, patches, scripts' limits, the layout, the start under one |
+| `release_files.cpp` | The release's files, for telling a captured mod's from the game's |
 | `gdi.cpp` | Windows drawing contexts, bitmaps, palettes, dialogs and frame capture |
-| `tools/` | Game file inventory and retail host commands |
+| `tools/` | Game file inventory, retail host commands, and the content and capture checks |
 
 ## Tests
 

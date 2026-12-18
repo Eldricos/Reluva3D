@@ -3249,7 +3249,7 @@ So P7.8's parts, an engine each, then the real games:
 | P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | to do |
 | P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | to do |
 | P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | to do |
-| P7.8e | The releases' files for captured mods, and a content check held with each real game | to do: needs the games |
+| P7.8e | The releases' files for captured mods, and a content check held with each real game | Ultimate Yahtzee done; the others need the games |
 
 P7.8a, in `src/engines/yahtzee/`:
 
@@ -3289,6 +3289,47 @@ P7.8a, in `src/engines/yahtzee/`:
   guards broken. Not tested apart from a run: the help and the CD music
   read through the drives, and the engine's start giving the host the
   layers and patches.
+
+P7.8e, with Ultimate Yahtzee (the multilingual disc, extracted, and
+the English edition installed from it):
+
+- **Release files** (`officialFiles`,
+  `src/engines/yahtzee/release_files.cpp`): every file of the disc's
+  `YAHTZEE` folder, all three editions' games, 368, and the movies and
+  marker an import keeps at the top, 371 in all, made from the disc and
+  checked against each edition's import (no name holds other bytes in
+  another edition). A capture is named from the folder captured, and
+  an install is the game's folder alone, so each of the game's files is
+  listed again without `yahtzee/`. The install's files are the disc's
+  `YAHTZEE` folder's, but for `LISEZMOI.TXT`, which it lacks. The CD's
+  music, which an import of the disc's image rips, isn't listed: its
+  WAV files are Reluva's, not the release's. Test:
+  `yahtzee.unit.content` (*official files*: the count, names once in
+  lower case and signed, the three programs' signatures, each of the
+  game's files under an install's name too). With the real game
+  (`capture-check`), on the disc's root: a copy with
+  `YAHTZEE/SCRIPTS/BATCUP.RWX` changed, a file added and
+  `YAHTZEE/YAHTZEE.EXE` changed, against a release with
+  `YAHTZEE/README.DEU` taken away: the changed and added kept as a mod,
+  the program left out, the file taken away named as official and
+  still missing, both folders unchanged, 0 problems. On the install
+  the same, with `README.TXT` and `DLLS/WINNT/MFC40.DLL` taken away,
+  both named as official.
+- **The content check** (`content-check`,
+  `src/engines/yahtzee/tools/retail_check.cpp`; the game-files test's
+  `content` step): the files the game's Windows finds on C: and D:
+  with no profile, 883 on the disc (486 on the install, D: its own
+  folder, as it holds `YAHTZEE.ID`); 33 data files read as Classic
+  opens and rolls; the test mod's copy of `ENGLISH/ECONES1.RLE`, a
+  patch to `YAHTZEE.EXE`, a script, and a rival's
+  `ENGLISH/EPNTCON1.RLE` chosen against; the same files with an
+  empty profile, the test mod's added with it; the program patched as
+  it loads; Classic reaching the table and rolling, reading the test
+  mod's copy; nothing written outside the profile; safe mode; the
+  content system, mods and game unchanged: 0 problems, the same record
+  twice, and on the install too.
+- Not done: a mod's file seen changing what the table shows; the copy
+  is the same picture.
 
 ### Later phases
 

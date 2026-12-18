@@ -612,6 +612,14 @@ Error runRetail(const HostOptions &options) {
             options.log(std::string(found ? "opened " : "missing ") + path + "\n");
         };
     }
+    if (options.fileOpened) {
+        process.fileOpened = [&process, &options, traced = process.fileOpened](const std::string &path, bool found) {
+            if (traced)
+                traced(path, found);
+            const auto file = found ? process.mapPath(path, false) : std::nullopt;
+            options.fileOpened(path, file.value_or(std::filesystem::path()));
+        };
+    }
 
     const auto profilePath = [](const std::string &file) {
         return file.find_first_of(":/\\") == std::string::npos ? "C:\\WINDOWS\\" + file : file;

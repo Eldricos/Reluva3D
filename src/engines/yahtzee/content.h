@@ -28,6 +28,13 @@ std::filesystem::path gameFolder(const std::filesystem::path &dir);
 std::filesystem::path discFolder(const std::filesystem::path &game);
 
 /**
+ * A release's files (MetaEngine::officialFiles), every edition's, as all
+ * three are one game: named as an import of the disc holds them, and
+ * the game's folder's again as an install holds them.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
+
+/**
  * The folders `session`'s mods are read as, over `release` (a target's
  * folder: the disc's files and the game's YAHTZEE folder, or the game's
  * alone), lowest first (contentFolderLayers).

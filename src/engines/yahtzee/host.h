@@ -42,6 +42,8 @@ struct HostOptions {
     std::function<void(const Surface &)> present;
     bool traceCalls = false;
     std::function<void(std::string_view)> renderWareTrace;
+    /** Each file the program opens: its Windows path, and the file read (empty if it wasn't found). */
+    std::function<void(const std::string &, const std::filesystem::path &)> fileOpened;
     System *system = nullptr;
     audio::Mixer *mixer = nullptr;
     std::string executable = "YAHTZEE.EXE";

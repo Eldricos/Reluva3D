@@ -7,7 +7,9 @@
 #include "common/headless_system.h"
 #include "common/md5.h"
 #include "common/stream.h"
+#include "devtools/content_check.h"
 #include "devtools/tool.h"
+#include "engines/yahtzee/content.h"
 #include "engines/yahtzee/host.h"
 #include "engines/yahtzee/ui_fonts.h"
 #include "engines/registry.h"
@@ -22,8 +24,11 @@
 #include <cstdio>
 #include <deque>
 #include <fstream>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <set>
 #include <span>
 #include <thread>
 
@@ -1899,10 +1904,366 @@ int cmdRenderWareTrace(int argc, char **argv) {
     return 0;
 }
 
+int fail(const Error &err) {
+    std::fprintf(stderr, "%s\n", err.message.c_str());
+    return 1;
+}
+
+// The game's folders under `target` and its profile's layers, as the
+// engine's start gives them to the host.
+yahtzee::HostOptions profileOptions(const yahtzee::HostOptions &edition, const GameTarget &target,
+                                    const std::vector<ContentFolderLayer> &layers) {
+    yahtzee::HostOptions options = edition;
+    options.game = yahtzee::gameFolder(target.path);
+    options.disc = yahtzee::discFolder(options.game);
+    options.saves = target.savePath;
+    options.gameLayers = yahtzee::driveLayers(layers, target.path, options.game);
+    options.discLayers = yahtzee::driveLayers(layers, target.path, options.disc);
+    if (target.content)
+        options.patches = target.content->approvedPatches();
+    return options;
+}
+
+// What the game finds on its drives without running it, as its Windows
+// functions do: each file by its drive and path, lower case
+// ("c:/scripts/table.rwx"), with its bytes' SHA-256. A name listed twice,
+// or listed and not read, is counted in `problems`.
+tool::FileDigests driveFiles(const yahtzee::HostOptions &options, int &problems) {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu, options.executable, true);
+    yahtzee::addRetailDrives(process, options);
+    tool::FileDigests out;
+    std::function<void(const std::string &, const std::string &)> walk = [&](const std::string &folder,
+                                                                             const std::string &below) {
+        for (const auto &entry : process.folderEntries(folder)) {
+            if (entry.name == "." || entry.name == "..")
+                continue;
+            const std::string windows = folder.ends_with('\\') ? folder + entry.name : folder + "\\" + entry.name;
+            const std::string path = below + "/" + fs::toLower(entry.name);
+            std::error_code ec;
+            if (std::filesystem::is_directory(entry.host, ec)) {
+                walk(windows, path);
+                continue;
+            }
+            const auto file = process.mapPath(windows, false);
+            std::vector<uint8_t> bytes;
+            if (!file || !readFile(*file, bytes)) {
+                std::printf("  listed, not read: %s\n", path.c_str());
+                ++problems;
+            } else if (!out.emplace(path, tool::digestBytes(std::string(bytes.begin(), bytes.end()))).second) {
+                std::printf("  listed twice: %s\n", path.c_str());
+                ++problems;
+            }
+        }
+    };
+    walk("C:\\", "c:");
+    if (!options.disc.empty())
+        walk("D:\\", "d:");
+    return out;
+}
+
+// A name of the release's (from its top) as each drive has it.
+std::vector<std::string> driveNames(const std::filesystem::path &release, const yahtzee::HostOptions &options,
+                                    const std::string &name) {
+    std::vector<std::string> out;
+    for (const auto &[letter, root] : {std::pair{"c:", options.game}, std::pair{"d:", options.disc}}) {
+        if (root.empty())
+            continue;
+        const auto within = root.lexically_normal().lexically_relative(release.lexically_normal());
+        if (within.empty() || *within.begin() == "..")
+            continue;
+        const std::string prefix = within == "." ? "" : fs::toLower(within.generic_string()) + "/";
+        if (name.starts_with(prefix))
+            out.push_back(std::string(letter) + "/" + name.substr(prefix.size()));
+    }
+    return out;
+}
+
+bool within(const std::filesystem::path &file, const std::filesystem::path &folder) {
+    const auto rest = file.lexically_relative(folder);
+    return !file.empty() && !rest.empty() && *rest.begin() != "..";
+}
+
+// A run of the program to the classic table and its first roll, as the
+// game-files test's classic step plays: the data files it read (not its
+// programs or settings), by their names from `release`'s top, in order;
+// and those it read from `mod` and `rival`.
+struct Run {
+    bool passed = false;
+    std::vector<std::string> read;
+    std::set<std::string> fromMod;
+    std::set<std::string> fromRival;
+};
+
+Run runTable(const yahtzee::HostOptions &options, const std::filesystem::path &release,
+             const std::filesystem::path &work, const std::filesystem::path &mod = {},
+             const std::filesystem::path &rival = {}) {
+    Run out;
+    std::mutex mutex;
+    yahtzee::HostOptions run = options;
+    run.log = [](const std::string &) {};
+    run.fileOpened = [&](const std::string &, const std::filesystem::path &file) {
+        const std::lock_guard lock(mutex);
+        const std::string ext = fs::toLower(file.extension().string());
+        if (file.empty() || ext == ".dll" || ext == ".exe" || ext == ".ini")
+            return;
+        if (within(file, release)) {
+            const std::string name = fs::toLower(file.lexically_relative(release).generic_string());
+            if (std::find(out.read.begin(), out.read.end(), name) == out.read.end())
+                out.read.push_back(name);
+        }
+        if (within(file, mod))
+            out.fromMod.insert(fs::toLower(file.lexically_relative(mod).generic_string()));
+        if (within(file, rival))
+            out.fromRival.insert(fs::toLower(file.lexically_relative(rival).generic_string()));
+    };
+    RetailTestSystem system;
+    const Table classic = localizedTable(kClassic, options.language);
+    openTable(system, classic);
+    roll(system, classic);
+    out.passed = ::run(system, run, work / "failure.png");
+    return out;
+}
+
+int cmdContentCheck(int argc, char **argv) {
+    if (argc != 3 && argc != 4) {
+        std::fputs("usage: reluva-tool yahtzee content-check <game folder> [scratch folder]\n", stderr);
+        return 2;
+    }
+    const std::filesystem::path release = argv[2];
+    const std::filesystem::path scratch =
+        argc == 4 ? std::filesystem::path(argv[3]) : std::filesystem::temp_directory_path() / "reluva-yahtzee-content";
+    const MetaEngine *meta = findEngine("yahtzee");
+    const auto found = meta ? meta->detect(release) : std::vector<DetectedGame>{};
+    yahtzee::HostOptions edition;
+    if (found.empty() || !yahtzee::selectRetailEdition(edition, found[0].language)) {
+        std::fprintf(stderr, "No Ultimate Yahtzee in %s\n", argv[2]);
+        return 1;
+    }
+    std::printf("the game: %s\n", found[0].description.c_str());
+    const GameTarget base{
+        "Ultimate Yahtzee (content check)", "yahtzee", found[0].gameId, found[0].description, release, {}, {}, {}};
+    GameTarget plain = base;
+    plain.savePath = scratch / "plain";
+    const yahtzee::HostOptions vanillaOptions = profileOptions(edition, plain, {});
+    std::printf("the disc: %s\n", vanillaOptions.disc.empty() ? "not found" : "found");
+    const tool::FileDigests installBefore = tool::digestFiles(release);
+    int problems = 0;
+
+    const tool::FileDigests vanilla = driveFiles(vanillaOptions, problems);
+    std::printf("the game's files without a profile: %zu\n", vanilla.size());
+    // The data files it reads to its first roll: the test mod has a copy,
+    // byte for byte, of the first, the rival mod a marker for the second,
+    // which the profile takes from the release.
+    const Run probe = runTable(vanillaOptions, release, scratch / "probe");
+    std::printf("the game run without a profile: %s, %zu data files read\n", probe.passed ? "ok" : "failed",
+                probe.read.size());
+    // Two of C:'s, the game's folder's, which the mods' copies sit under.
+    std::vector<std::string> fromGame;
+    for (const std::string &name : probe.read) {
+        const auto names = driveNames(release, vanillaOptions, name);
+        if (std::any_of(names.begin(), names.end(), [](const std::string &n) { return n.starts_with("c:/"); }))
+            fromGame.push_back(name);
+    }
+    if (!probe.passed || fromGame.size() < 2)
+        return fail(Error::fail("The game didn't start as expected"));
+    const std::string copied = fromGame[0];
+    const std::string rivalled = fromGame[1];
+    std::printf("the test mod's copy of a file it reads: %s\n", copied.c_str());
+    std::printf("a rival mod above it changes readme.txt and %s, taken from the release\n", rivalled.c_str());
+    std::map<std::string, std::string> testFiles{{"readme.txt", "changed by the test mod\r\n"},
+                                                 {"reluva-check.txt", "added by the test mod\r\n"}};
+    {
+        std::vector<uint8_t> bytes;
+        const auto file = fs::findFile(release, copied);
+        if (!file || !readFile(*file, bytes))
+            return fail(Error::fail("Can't read " + copied));
+        testFiles[copied].assign(bytes.begin(), bytes.end());
+    }
+    // And a patch to the program (P6.7), its time stamp's.
+    const std::string program = fs::toLower(edition.executable);
+    uint32_t patchedAt = 0;
+    uint8_t patchedTo = 0;
+    const auto programFile = fs::findFile(vanillaOptions.game, program);
+    const std::string patch = programFile ? tool::stampPatch(*programFile, patchedAt, patchedTo) : std::string();
+    std::printf("a patch to %s in the test mod: %s\n", program.c_str(), patch.empty() ? "no, none made" : "yes");
+    if (!patch.empty())
+        testFiles[program + ".rpatch"] = patch;
+    // And a script (P6.8): it adds a file made from the mod's readme.
+    // Code runs only from a mod with a version.
+    testFiles["reluva.mod.ini"] = "[mod]\nschema=1\nname=Test\nversion=1\n";
+    testFiles["reluva.mod.lua"] =
+        "-- reluva-script 1\n-- level content\n"
+        "function build()\n"
+        "    local readme = reluva.read('readme.txt')\n"
+        "    reluva.write('reluva-script.txt', 'written by the test mod\\'s script from ' ..\n"
+        "        #readme .. ' bytes of readme.txt\\r\\n')\n"
+        "end\n";
+    const std::string marker = "RELUVA-UNUSED-MOD-MARKER";
+    const std::map<std::string, std::string> rivalFiles{
+        {"readme.txt", marker}, {"reluva-rival.txt", "the rival's own\r\n"}, {rivalled, marker}};
+    tool::ContentCheck check;
+    check.runCode = true;
+    if (Error err = check.open(scratch, base);
+        err || (err = check.addMod("test", testFiles, true)) || (err = check.addMod("rival", rivalFiles, true)) ||
+        (err = check.choose("readme.txt", "test")) || (err = check.choose(rivalled, "")) ||
+        (err = check.addMod("unused", {{"readme.txt", marker}, {copied, marker}}, false)))
+        return fail(err);
+    const tool::FileDigests modsBefore = tool::digestFiles(scratch / "mods");
+    for (const bool withMod : {false, true}) {
+        GameTarget target;
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> log;
+        if (Error err = check.launch(*meta, withMod, target);
+            err || (err = yahtzee::startContent(target, layers, nullptr, &log)))
+            return fail(err);
+        for (const std::string &line : log)
+            std::printf("  script: %s\n", line.c_str());
+        const yahtzee::HostOptions options = profileOptions(edition, target, layers);
+        const size_t patches = withMod && !patch.empty() ? 1 : 0;
+        if (options.patches.size() != patches) {
+            std::printf("  %zu patch(es) agreed to\n", options.patches.size());
+            ++problems;
+        }
+        if (target.content->approvedScripts().size() != (withMod ? 1u : 0u)) {
+            std::printf("  %zu script(s) agreed to\n", target.content->approvedScripts().size());
+            ++problems;
+        }
+        const tool::FileDigests seen = driveFiles(options, problems);
+        if (!withMod) {
+            problems += tool::compareDigests(vanilla, seen, "the game's files with an empty profile, against none");
+            continue;
+        }
+        std::set<std::string> changed;
+        for (const std::string &name :
+             {std::string("readme.txt"), std::string("reluva-check.txt"), program + ".rpatch",
+              std::string("reluva.mod.lua"), std::string("reluva-script.txt"), std::string("reluva-rival.txt"), copied})
+            for (const std::string &onDrive : driveNames(release, options, name))
+                changed.insert(onDrive);
+        problems += tool::compareDigests(vanilla, seen, "the game's files with the test mod, against none", changed);
+        const auto has = [&](const std::string &name, const std::string &bytes) {
+            const auto names = driveNames(release, options, name);
+            return !names.empty() && std::all_of(names.begin(), names.end(), [&](const std::string &onDrive) {
+                return seen.count(onDrive) && (bytes.empty() || seen.at(onDrive) == tool::digestBytes(bytes));
+            });
+        };
+        if (!has("readme.txt", testFiles["readme.txt"]) || !has("reluva-check.txt", "") || !has(copied, "")) {
+            std::printf("  the test mod's files aren't the game's\n");
+            ++problems;
+        }
+        if (!has("reluva-rival.txt", "") || has(rivalled, marker)) {
+            std::printf("  the rival mod's files aren't as the profile chose\n");
+            ++problems;
+        }
+        const std::string scriptFile = "written by the test mod's script from " +
+                                       std::to_string(testFiles["readme.txt"].size()) + " bytes of readme.txt\r\n";
+        if (!has("reluva-script.txt", scriptFile)) {
+            std::printf("  the test mod's script's file isn't the game's\n");
+            ++problems;
+        }
+        // The program as loaded, patched.
+        if (!patch.empty()) {
+            x86::Cpu cpu(64u << 20);
+            x86::Win32Process process(cpu, options.executable, true);
+            yahtzee::addRetailDrives(process, options);
+            process.output = [](const std::string &) {};
+            const x86::Win32Process::Module *exe = nullptr;
+            const Error e = yahtzee::loadRetailImage(cpu, process, options, options.executable.c_str(), exe);
+            const bool patched = !e && cpu.read8(patchedAt) == patchedTo;
+            std::printf("%s as loaded: %s\n", program.c_str(),
+                        e         ? e.message.c_str()
+                        : patched ? "patched by the test mod"
+                                  : "not patched");
+            problems += patched ? 0 : 1;
+        }
+        // The program itself under the profile, to its first roll: which of
+        // the files it read came from the mods.
+        const Run run = runTable(options, release, scratch / "run", check.modFolder("test"), check.modFolder("rival"));
+        std::printf("the game run with the test mod: %s\n", run.passed ? "reached the table and rolled" : "failed");
+        problems += run.passed ? 0 : 1;
+        for (const std::string &name : run.fromMod)
+            std::printf("  from the test mod: %s\n", name.c_str());
+        for (const std::string &name : run.fromRival)
+            std::printf("  from the rival mod: %s\n", name.c_str());
+        if (run.fromMod.count(copied) == 0) {
+            std::printf("  the test mod's %s wasn't read\n", copied.c_str());
+            ++problems;
+        }
+        if (run.fromRival.count(rivalled) != 0) {
+            std::printf("  the rival's %s was read\n", rivalled.c_str());
+            ++problems;
+        }
+        for (const auto &[name, digest] : tool::digestFiles(scratch / "saves"))
+            if (!within(scratch / "saves" / name, target.savePath)) {
+                std::printf("  written outside the profile's folder: %s\n", name.c_str());
+                ++problems;
+            }
+    }
+    // Safe mode, the modded profile selected: what the game finds without a
+    // profile, the game's own save folder, no mod's code, and the profile
+    // left as it was (P6.2).
+    {
+        if (Error err = check.select(true))
+            return fail(err);
+        const tool::FileDigests dataBefore = tool::digestFiles(check.dataFolder());
+        GameTarget target;
+        if (Error err = check.launchSafe(*meta, target))
+            return fail(err);
+        std::vector<ContentFolderLayer> layers;
+        if (Error err = yahtzee::startContent(target, layers))
+            return fail(err);
+        const yahtzee::HostOptions options = profileOptions(edition, target, layers);
+        problems +=
+            tool::compareDigests(vanilla, driveFiles(options, problems), "the game's files in safe mode, against none");
+        if (target.content || target.savePath != sharedSavePath(target) || !options.patches.empty()) {
+            std::printf("  safe mode isn't the game without a profile\n");
+            ++problems;
+        }
+        problems += tool::compareDigests(dataBefore, tool::digestFiles(check.dataFolder()),
+                                         "the content system after safe mode");
+    }
+    problems += tool::compareDigests(modsBefore, tool::digestFiles(scratch / "mods"), "the mods after");
+    problems += tool::compareDigests(installBefore, tool::digestFiles(release), "the game's folder after");
+    std::printf("content check: %d problem(s)\n", problems);
+    return problems ? 1 : 0;
+}
+
+int cmdCaptureCheck(int argc, char **argv) {
+    if (argc != 4 && argc != 5) {
+        std::fputs("usage: reluva-tool yahtzee capture-check <release folder> <changed copy> [scratch folder]\n",
+                   stderr);
+        return 2;
+    }
+    const std::filesystem::path scratch =
+        argc == 5 ? std::filesystem::path(argv[4]) : std::filesystem::temp_directory_path() / "reluva-yahtzee-capture";
+    const MetaEngine *meta = findEngine("yahtzee");
+    const auto found = meta ? meta->detect(argv[2]) : std::vector<DetectedGame>{};
+    if (found.empty()) {
+        std::fprintf(stderr, "No Ultimate Yahtzee in %s\n", argv[2]);
+        return 1;
+    }
+    std::printf("the game: %s\n", found[0].description.c_str());
+    const GameTarget base{
+        "Ultimate Yahtzee (capture check)", "yahtzee", found[0].gameId, found[0].description, argv[2], {}, {}, {}};
+    return tool::captureCheck(*meta, base, argv[3], scratch);
+}
+
 const tool::Commands
     kCommands("yahtzee", {{"retail-check", "<game> <disc or -> <work folder> <scenario>",
                            "exercise the English retail game with scripted headless input", cmdRetailCheck},
                           {"renderware-trace", "<game> <disc or -> <work folder> <mode> [--high-color]",
-                           "record guest RenderWare calls from startup through orderly exit", cmdRenderWareTrace}});
+                           "record guest RenderWare calls from startup through orderly exit", cmdRenderWareTrace},
+                          {"content-check", "<game folder> [scratch folder]",
+                           "the game under mod profiles of a scratch content system, started as the launcher starts "
+                           "them: the files it finds on its drives with an empty profile and a test mod (a copy of "
+                           "a file it reads, a patch to its program and a script) against none, a rival's file "
+                           "taken from the release, its program run to the classic table's first roll, safe mode, "
+                           "and the game's folder and mods unchanged after",
+                           cmdContentCheck},
+                          {"capture-check", "<release folder> <changed copy> [scratch folder]",
+                           "a copy of the game changed outside Reluva against a release: what is the same, what is "
+                           "kept as a mod, the official files still missing and the programs left out; the mod "
+                           "kept, and both folders unchanged after",
+                           cmdCaptureCheck}});
 
 } // namespace

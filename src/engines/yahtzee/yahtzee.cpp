@@ -500,6 +500,9 @@ public:
         return Error::success();
     }
     std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return yahtzee::officialFiles(gameId);
+    }
     std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
         return yahtzee::contentLayout(target.path);
     }

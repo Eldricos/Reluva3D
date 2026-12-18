@@ -7,7 +7,7 @@
 | Suite | What it checks |
 |---|---|
 | `yahtzee.unit.detection` | Engine registration and rejection of an empty folder |
-| `yahtzee.unit.content` | Mod profiles: layers on C: and D: as an import lays them out, a mod's program never loaded, writes to C:'s copy only, an empty profile the same as none, patches agreed to and applied as the program loads, scripts, the start and its settings, the layout |
+| `yahtzee.unit.content` | Mod profiles: layers on C: and D: as an import lays them out, a mod's program never loaded, writes to C:'s copy only, an empty profile the same as none, patches agreed to and applied as the program loads, scripts, the start and its settings, the layout, the release's files under an import's names and an install's |
 | `yahtzee.unit.rle` | Viewer registration, extended runs, delta frames, overlay transparency, and malformed records |
 | `common.unit.windows` | Guest cursor moves, window timers, popup menu commands, and PCM buffer completion and reset |
 | `common.unit.windows_resources` | Extended Windows dialogs, combo selection and cancellation, WinHelp title fallback, and embedded DIB and WMF pictures |
@@ -156,7 +156,13 @@ reluva-tool yahtzee retail-check /path/to/french-import/YAHTZEE - /tmp/yahtzee-f
 | `computer`, `battle-computer` | Choose Mr. Dumb. Classic checks that he completes his turn and play returns to the human. Battle checks that he rolls the red dice after the human plays green. |
 | `audio` | Sample the mixer during a Classic roll with effects enabled and with both effects and music off, then check the Short Loop Music output at an idle table |
 | `movie-audio` | Sample the retail intro and credits PCM through the mixer with game music and effects disabled |
+| `content` | Mod profiles over the game (`yahtzee content-check`): the files the game's Windows finds on C: and D: with no profile, an empty one and a test mod (a copy of a file Classic reads, a patch to `YAHTZEE.EXE` applied as it loads, a script), a rival's file chosen against, Classic played to a roll reading the mod's copy, safe mode, the content system, mods and game unchanged |
 | `help` | F1 opens the retail Contents, the keyboard expands and collapses groups, and the scrollbar reaches the end of Classic rules. Export saves all nine Classic illustrations and keeps the scroll position. Index opens Load help, replacing a Find query opens Pyramid rules, and a failed export stays in Help. Closing Help resumes play. |
+
+`yahtzee capture-check <release> <copy> [scratch]` checks a captured
+mod against your own two copies of the game, a disc's root or an
+install: the files changed or added in the copy kept as a mod, a
+changed program left out, a file the release lacks named as official.
 
 The test runner skips the CD mode and movie checks for a standalone
 game folder and the Help check when the retail `YAHTZEE.HLP` is
