@@ -680,7 +680,25 @@ fields, and there was no saved game of the program's to check one on.
   the Klingons' and Borg's numbers away from the start; the fight
   there comes out a little otherwise, and `rcruise1257` and a scout
   are lost by 185.6, where the program's cruiser, with 101 crew,
-  lives past 236.5 *(confirmed)*.
+  lives past 236.5 *(confirmed)*. With hunters dropping their move
+  on a target the cruiser and both scouts are lost by 185.6, by
+  plain weapons, the special ship firing no special. In Reluva Sela
+  chases the special ship from 148.6 and crosses z 400 into the next
+  cell a second on: the Klingons' attack on the player's start, by
+  the cell's ships and threat, drops from 7350 to 5350 (needing 300,
+  not 428), and the three, bidding 6450 for the attack at
+  (5000, 1400), turn for home, then back to hunts when the goals
+  shift again; on those hunts, standing, they kill all three. The
+  program's Sela crossed too, to (1230, 414) by 181.9, with its
+  raiders still on order 7 by the start then: whether its plan let
+  the attack go is not known, the attack at (5000, 1400) being 4550 or
+  6450 from plan to plan as the Borg fight there. A second run of the
+  program, read in its memory each 3 seconds from 132 to 180 of the
+  mission's clock, was no help: its raid came 50 seconds later
+  (the special ship at (923, 1767) at 180.4, at (970, 1508) by 127.3
+  in the first), Sela not yet moved, the attack on the start held at
+  7350 throughout *(confirmed)*. The program's runs differ so, from
+  one to the next.
 - **Resurrection (`borg1`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 898.8, where
   its run's time ran out, and each 30 in Reluva to 1308.3. The
