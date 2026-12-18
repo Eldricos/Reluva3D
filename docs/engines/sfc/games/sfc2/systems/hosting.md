@@ -2839,8 +2839,9 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   The transport's comms offer DROP SHIELDS (85,188) above HAIL.
   Clicked: "Drop your shields so that we can transport the diplomats
   over to our ship", and "Freighter Captain: Of course, Lieutenant."
-  The transporters (N) then showed one icon under BEAM IN (150,428).
-  It and ENERGIZE (62,380) were clicked every 60 frames for 2,200
+  The transporters (N) then showed one icon under BEAM IN. (150,428),
+  just right of the icon (it spans x 128 to 148), and ENERGIZE
+  (62,380) were clicked every 60 frames for 2,200
   frames, at ranges from 2.8 to 8, and nothing came across; nothing
   ended by frame 35,547. The script's own "We're now within transporter
   range of the transport. The transport needs to lower its shields"
@@ -2888,10 +2889,47 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     (0x1000a130). With the first of kind 200 and the second of kind
     100 to 102, it plays line 61; the other way round, it plays line
     41, "Beaming over the diplomatic team", counts, and at three plays
-    line 43 rather than 42 *(from the code)*. So the diplomats
-    probably go across in three transports. Which objects have those
-    kinds, and which transporter use sends event 0x12, isn't known
-    *(inferred)*. Not won.
+    line 43 rather than 42 *(from the code)*.
+  - The event number is the kind of what was beamed. The script's
+    message router passes the game's transport notice (message
+    0x10000, at 0x10008fd1) to the handler (slot +0x44) with its two
+    ships and the item's kind. So 0x12 is the diplomats, the figure
+    under BEAM IN, taken off the transport (kind 200) onto a player's
+    ship *(from the code)*. Line 61, the other way, is "There is no
+    reason to take the diplomats off of our vessel yet".
+  - Why ENERGIZE beamed nothing, watched with `-watch` *(confirmed)*:
+    - The game's ENERGIZE (from 0x44f06b) counts the transporters
+      whose charge is 1.0 and state 1 (0x44ea61). That count was 4,
+      so the "0" in the panel's circle isn't it.
+    - The figure is a beam in (mode 5, the transporters' +0xb0) of
+      kind 0x12 (+0xc0). Its check (0x44fa65, from the transport to
+      the ship) gives -1 when the transport's shield facing the ship
+      is up (0x414c87), and the two aren't on one team (+0x60), so
+      nothing went.
+    - DROP SHIELDS clicked 500 frames before ENERGIZE still found the
+      shield up; clicked 20 frames before, the check passed. So the
+      transport lowers its shields only for a short while
+      *(inferred)*.
+- Won that way *(confirmed)*, from the run that destroyed the
+  attackers by 20,500:
+  - Keypad + at 20,502, the deep scan (I) at 20,510, and the pilot
+    flying to the transport from 20,620 (`-via -650 700 -hail
+    FLPh-202 -reach 4`). Joinder was lost on the way, and the pilot
+    flew Salic on, reaching range 7 of the transport at 22,950.
+  - From there the pilot escorted the transport (`-escort FLPh-202`)
+    until 23,030, then was held. A was pressed 35 times, every 15
+    frames, to speed 0. At speed 31 all 40 of the ship's power went to
+    moving; it was stopped only in case the transporters needed it,
+    which isn't known *(inferred)*.
+  - The transport circled the ship at range 2 to 5. The transport was
+    targeted, comms (183,114) opened at 23,100 and N pressed at
+    23,250. Then at 23,600 DROP SHIELDS (85,188), at 23,620 the
+    figure under BEAM IN (138,427) and at 23,640 ENERGIZE (62,380).
+  - "Science Officer: Beaming over the diplomatic team", then "First
+    Officer: All enemy ships have been dealt with. All mission
+    objectives accomplished": Astounding Victory at 4:05, 300
+    prestige. One transport was enough. The script's count was
+    already at 2 or more before it, from something not traced.
 - **Homeworld Bound, Part I** (`ISC_9B1Homeworld`), named in a copy of
   the save: the same purchases and move offered it. Its orders: carry a
   diplomat to the Romulan homeworld and engage no one. The planet,
