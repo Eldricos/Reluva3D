@@ -80,7 +80,7 @@ Each phase ends with something that runs, is tested and is committed.
    and the Prize, and solving each puzzle, the computer players taking
    their turns, a Bonus Question answered, and the Bonus Round won, the
    game's records kept in `wheel.ini`; and a second, short match that
-   lands on $10,000 and on Bankrupt
+   lands on $10,000 and Bankrupt and answers a Bonus Question wrong
    ([TESTING.md](TESTING.md#the-game-files-test),
    [systems/play.md](systems/play.md)). Compared with four recordings of
    the original: what the match shows matches, now that Indeo 5's

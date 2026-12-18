@@ -104,7 +104,11 @@ WIENERS"). In Reluva's match, Tom solved FANTASIA ####, Fill in the
 number (the #s shown from the start, passed over when typing), and
 clicked B, 2000, the right one: Tom's total went from $2,900 to $11,950
 with the round's $500 and the jackpot's $5,550, so the answer paid
-$3,000 *(inferred)*, as it did in two earlier matches. A wrong answer isn't run yet.
+$3,000 *(inferred)*, as it did in two earlier matches. In the second
+match Tom solved SHE CREATED THE AMERICAN FLAG, Who is it?, in round 4
+and clicked A, ROSA PARKS, a wrong one (BETSY ROSS, C, is right): the
+panel went as it does for a right one, and his total went from $11,500
+to $12,000, the round's $500 alone.
 
 ### After the last round
 

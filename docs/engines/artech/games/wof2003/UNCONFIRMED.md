@@ -35,8 +35,8 @@ What Reluva does that hasn't been checked against the running original.
   they are read as two words ([puzzles.md](formats/puzzles.md#records)).
 - **A right Bonus Question answer pays $3,000:** Tom's total went up by
   that more than the round's money, in three matches (with a prize or
-  the jackpot as well in two); the amount isn't shown, and only one answer has been given
-  ([play.md](systems/play.md#the-bonus-question)).
+  the jackpot as well in two), and a wrong answer added nothing; the
+  amount isn't shown ([play.md](systems/play.md#the-bonus-question)).
 - **The original stops on the Bonus Round's 11th prize:** its movie
   name is null in the code, and Reluva's interpreter stopped reading it;
   the original isn't run to that point

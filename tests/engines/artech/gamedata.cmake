@@ -23,8 +23,9 @@
 #   match     a 5-round Normal Game played through by clicks and keys at
 #             set times, a frame kept each 10 seconds (run -fixed-clock)
 #   ten-thousand
-#             the same game's first three rounds played another way, onto
-#             $10,000 and Bankrupt, a frame kept each 10 seconds
+#             the same game's first four rounds played another way: onto
+#             $10,000 and Bankrupt, and a Bonus Question answered wrong; a
+#             frame kept each 10 seconds
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept: tests/engines/artech/data/gamedata/<release>/
@@ -146,9 +147,11 @@ elseif(STEP STREQUAL "ten-thousand")
     # $300 T, an A bought; the fourth spin clicked after the clock, so
     # held to the next pick and the 89th call, onto Bankrupt with $650.
     # On his next turn he solves, and the score screen shows the $11,000
-    # of rounds 1 and 2 kept, by 616 s; the match is already long, so
-    # this one stops there.
-    record_game(ten-thousand -seconds 625 -every 10
+    # of rounds 1 and 2 kept. Round 4 (1991), a Who is it? puzzle, starts
+    # with Tom: solved at once, and the Bonus Question answered wrong, A
+    # (C is right). The score screen, $12,000, by 718 s; the match is
+    # already long, so this one stops there.
+    record_game(ten-thousand -seconds 722 -every 10
                 -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 38 250 275 -click 41 400 430
                 -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
                 -click 135 557 382 -type 137.5 bananasplitpeasoup -key 143.6 enter
@@ -156,7 +159,9 @@ elseif(STEP STREQUAL "ten-thousand")
                 -click 302.5 557 382 -type 304.5 auhorroberlouissevenson -key 314 enter
                 -click 423.5 400 337 -key 439 r -click 445.6 400 337 -key 461.1 t
                 -click 467.6 250 380 -key 472.1 a -click 486 400 337
-                -click 583.5 557 382 -type 586 eepde -key 589.5 enter)
+                -click 583.5 557 382 -type 586 eepde -key 589.5 enter
+                -click 662.5 557 382 -type 665 shecreatedtheamericanflag -key 675 enter
+                -click 696 400 378)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()
