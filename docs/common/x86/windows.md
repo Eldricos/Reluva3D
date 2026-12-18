@@ -115,11 +115,22 @@ C++ library have pages of their own ([directx.md](directx.md),
     message (calling `idle`, and letting other threads run), and gives up
     when the process is ending; `WaitMessage` waits for one, or for the
     shortest timer's period; `MsgWaitForMultipleObjects` waits for its
-    objects or a message, whatever kind the mask asks for;
+    objects or a message of a kind the mask asks for that no
+    `GetMessageA` or `PeekMessageA` has seen yet (`QS_SENDMESSAGE`: one
+    sent from another thread), as Windows does. Waking for a message
+    already seen would leave a loop of `MsgWaitForMultipleObjects` and
+    `PeekMessageA` with `PM_NOREMOVE` never seeing its objects signalled;
+  - `SendMessageA` to a window of the running thread calls its procedure
+    at once. To one of another running thread, the sender waits, while
+    still answering messages sent to it. The window's own thread runs
+    the procedure in its next `GetMessageA`, `PeekMessageA` or
+    `WaitMessage`. Run on the sender instead, it would race the window's
+    own thread: Jinx at the Sphinx tears its stage down that way when
+    quitting;
   - `SendNotifyMessageA` sends at once to a window of the running thread,
-    and posts to another's; `ReplyMessage` finds nothing waiting, as no
-    thread sends to another's window; `AttachThreadInput` needs nothing,
-    the input being the engine's;
+    and posts to another's; `ReplyMessage` doesn't answer a send early
+    (the sender has its answer when the procedure returns);
+    `AttachThreadInput` needs nothing, the input being the engine's;
   - `EnumThreadWindows` lists a thread's top-level windows, in the order
     they were made, and `GetWindowThreadProcessId` gives a window's
     thread;

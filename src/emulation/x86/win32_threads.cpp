@@ -682,18 +682,21 @@ void Win32Process::addThreadStandIns() {
             [waitMany](Cpu &c) { return waitMany(c, c.arg(0), c.arg(1), c.arg(2) != 0, c.arg(3)); });
     // MsgWaitForMultipleObjects(count, handles, all, timeout, wake mask):
     // as WaitForMultipleObjects, or WAIT_OBJECT_0 + count once a message
-    // is in the thread's queue (whatever the mask: messages aren't told
-    // apart by kind). With `all`, the objects must all be signalled.
+    // of a kind in the mask comes that no Get or PeekMessage has seen: a
+    // PeekMessage that leaves it queued must not wake the next wait at
+    // once. With `all`, the objects must all be signalled.
     stdcall("USER32.dll", "MsgWaitForMultipleObjects", 5, [this, isSignaled, take, endIfEnding](Cpu &c) {
         const uint32_t count = std::min(c.arg(0), 64u);
         std::vector<uint32_t> hs;
         for (uint32_t i = 0; i < count; ++i)
             hs.push_back(c.read32(c.arg(1) + 4 * i));
         const bool all = c.arg(2) != 0;
+        const uint32_t wakeMask = c.arg(4);
+        const uint32_t self = runningThreadId();
         bool message = false;
         int which = -1;
         auto ready = [&] {
-            message = messageQueued();
+            message = newMessageQueued(self, wakeMask);
             if (message)
                 return true;
             if (hs.empty())

@@ -896,14 +896,39 @@ private:
         uint32_t message;
         uint32_t wParam;
         uint32_t lParam;
-        uint32_t thread; // whose queue it's in: its window's thread, or the one it was posted to
+        uint32_t thread;   // whose queue it's in: its window's thread, or the one it was posted to
+        bool seen = false; // looked at by a GetMessage or PeekMessage since it came
     };
     // Every thread's queue, each message marked with its thread's.
     std::vector<Message> _messages;
     // The running thread's id: the main thread's (0x104) when none runs on a host thread.
     uint32_t runningThreadId() const { return _running ? _running->id : 0x104u; }
-    // Whether the running thread has a message queued.
-    bool messageQueued() const;
+    // Whether the running thread (or the one named: a wait's condition is
+    // also checked while another runs) has a message queued.
+    bool messageQueued() const { return messageQueued(runningThreadId()); }
+    bool messageQueued(uint32_t thread) const;
+    // Whether a thread has a message of a kind in the wake mask (QS_* bits)
+    // that no GetMessage or PeekMessage has seen yet.
+    bool newMessageQueued(uint32_t thread, uint32_t wakeMask) const;
+    // A message one thread sent to a window of another's, waiting for that
+    // thread to take it in a GetMessage, PeekMessage or WaitMessage.
+    struct SentMessage {
+        uint32_t window;
+        uint32_t message;
+        uint32_t wParam;
+        uint32_t lParam;
+        uint32_t thread; // the window's
+        uint32_t result = 0;
+        bool done = false;
+    };
+    std::vector<std::shared_ptr<SentMessage>> _sent;
+    // SendMessageA from the program: on the window's own thread, the sender
+    // waiting, when that's another thread that's still running.
+    uint32_t sendAcrossThreads(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    // Whether a message sent from another thread waits for this one.
+    bool sentMessageWaiting(uint32_t thread) const;
+    // Runs the window procedures of the messages sent to the running thread.
+    void takeSentMessages();
     void postThreadMessage(uint32_t thread, uint32_t message, uint32_t wParam, uint32_t lParam) {
         _messages.push_back({0, message, wParam, lParam, thread});
     }

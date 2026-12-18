@@ -133,7 +133,11 @@ void testUser() {
     CHECK(h.call(u, "PeekMessageA", {msg, 0, 0, 0, 1}) == 0);
     CHECK(h.call(u, "MsgWaitForMultipleObjects", {0, 0, 0, 0, 0xff}) == 0x102); // WAIT_TIMEOUT
     h.call(u, "PostThreadMessageA", {0x104, 0x402, 2, 0});
+    CHECK(h.call(u, "MsgWaitForMultipleObjects", {0, 0, 0, 0, 0x40}) == 0x102); // QS_SENDMESSAGE: not posted ones
     CHECK(h.call(u, "MsgWaitForMultipleObjects", {0, 0, 0, 0, 0xff}) == 0);
+    // Once a PeekMessage has seen it, even left queued, it wakes no wait.
+    CHECK(h.call(u, "PeekMessageA", {msg, 0, 0, 0, 0}) == 1);
+    CHECK(h.call(u, "MsgWaitForMultipleObjects", {0, 0, 0, 0, 0xff}) == 0x102);
     CHECK(h.call(u, "PeekMessageA", {msg, 0, 0, 0, 1}) == 1 && cpu.read32(msg) == 0 && cpu.read32(msg + 4) == 0x402);
     CHECK(h.call(u, "PeekMessageA", {msg, 0, 0, 0, 1}) == 0);
 

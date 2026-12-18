@@ -164,6 +164,65 @@ static void testMessageWaitPumpsIdle() {
     CHECK(!process.run(exe, exitCode) && polls == 2);
 }
 
+// A message sent to another thread's window runs on that thread, at its
+// PeekMessageA, the sender waiting for the answer.
+static void testSendAcrossThreads() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided("USER32.dll", name), args, result));
+        return result;
+    };
+    uint32_t ranOn = 0;
+    const uint32_t proc = cpu.addNative("test!SentProc", [&](x86::Cpu &c) {
+        if (c.arg(1) == 0x8007) {
+            ranOn = process.currentThread()->id;
+            c.reg[x86::Cpu::EAX] = 42;
+        } else {
+            c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 ? 1 : 0; // WM_NCCREATE
+        }
+        return 16u;
+    });
+    const uint32_t name = process.memory().alloc(8);
+    cpu.writeString(name, "Stage", 8);
+    const uint32_t wc = process.memory().alloc(40);
+    cpu.write32(wc + 4, proc);
+    cpu.write32(wc + 36, name);
+    const uint32_t msg = process.memory().alloc(28);
+    uint32_t stage = 0;
+    uint32_t stageThread = 0;
+    bool woke = false;
+    bool stop = false;
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        call("RegisterClassA", {wc});
+        process.createThread(
+            [&] {
+                stageThread = process.currentThread()->id;
+                stage = call("CreateWindowExA", {0, name, 0, 0, 0, 0, 32, 24, 0, 0, 0, 0});
+                // QS_SENDMESSAGE: woken by the send, which PeekMessageA takes.
+                woke = call("MsgWaitForMultipleObjects", {0, 0, 0, 0xffffffffu, 0x40}) == 0;
+                // Host code, not the program's: it must give up its turn itself.
+                while (!stop) {
+                    call("PeekMessageA", {msg, 0, 0, 0, 0});
+                    process.yield();
+                }
+                return 0u;
+            },
+            false, "stage");
+        CHECK(process.wait([&] { return stage != 0; }, 1000));
+        CHECK(call("SendMessageA", {stage, 0x8007, 0, 0}) == 42);
+        stop = true;
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
+    CHECK(woke && ranOn == stageThread && stageThread != 0 && stageThread != 0x104);
+}
+
 static void testThreads() {
     x86::Cpu cpu(64u << 20);
     x86::Win32Process process(cpu);
@@ -3778,6 +3837,7 @@ static const test::Suite
                {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
                {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
                {"message wait pumps idle", [](const std::filesystem::path &) { testMessageWaitPumpsIdle(); }},
+               {"send across threads", [](const std::filesystem::path &) { testSendAcrossThreads(); }},
                {"directx", [](const std::filesystem::path &) { testDirectX(); }},
                {"input", [](const std::filesystem::path &) { testInput(); }},
                {"a3d", [](const std::filesystem::path &) { testA3d(); }},

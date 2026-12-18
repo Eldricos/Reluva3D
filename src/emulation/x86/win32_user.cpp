@@ -540,9 +540,31 @@ void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wPara
     _messages.push_back({window, message, wParam, lParam, win ? win->thread : runningThreadId()});
 }
 
-bool Win32Process::messageQueued() const {
-    const uint32_t self = runningThreadId();
-    return std::any_of(_messages.begin(), _messages.end(), [self](const Message &m) { return m.thread == self; });
+bool Win32Process::messageQueued(uint32_t thread) const {
+    return std::any_of(_messages.begin(), _messages.end(), [thread](const Message &m) { return m.thread == thread; });
+}
+
+bool Win32Process::newMessageQueued(uint32_t thread, uint32_t wakeMask) const {
+    // QS_KEY, QS_MOUSEMOVE, QS_MOUSEBUTTON, QS_POSTMESSAGE, QS_TIMER, QS_PAINT,
+    // QS_ALLPOSTMESSAGE; QS_SENDMESSAGE for one sent from another thread.
+    if ((wakeMask & 0x40) && sentMessageWaiting(thread))
+        return true;
+    const auto kind = [](uint32_t message) -> uint32_t {
+        if (message == kWmTimer)
+            return 0x10;
+        if (message == kWmPaint)
+            return 0x20;
+        if (message >= 0x100 && message <= 0x109)
+            return 0x01;
+        if (message == 0x200)
+            return 0x02;
+        if (message >= 0x201 && message <= 0x20e)
+            return 0x04;
+        return 0x08 | 0x100;
+    };
+    return std::any_of(_messages.begin(), _messages.end(), [&](const Message &m) {
+        return m.thread == thread && !m.seen && (kind(m.message) & wakeMask) != 0;
+    });
 }
 
 bool Win32Process::windowPaintPending() const {
@@ -596,6 +618,52 @@ uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t w
         return 0;
     }
     return result;
+}
+
+uint32_t Win32Process::sendAcrossThreads(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
+    const auto it = _windows.find(window);
+    const uint32_t self = runningThreadId();
+    const auto alive = [this](uint32_t id) {
+        return std::any_of(_threads.begin(), _threads.end(),
+                           [id](const auto &t) { return t->id == id && !t->finished; });
+    };
+    if (!_hostThreads || !_running || it == _windows.end() || it->second.thread == self || !alive(it->second.thread))
+        return sendMessage(window, message, wParam, lParam);
+    const uint32_t target = it->second.thread;
+    const auto sent = std::make_shared<SentMessage>(SentMessage{window, message, wParam, lParam, target});
+    _sent.push_back(sent);
+    while (!sent->done) {
+        // While it waits, the sender still answers what's sent to it, as on
+        // Windows: two threads sending to each other don't lock up.
+        takeSentMessages();
+        if (sent->done)
+            break;
+        const bool ready =
+            wait([&] { return sent->done || sentMessageWaiting(self) || !alive(target); }, 0xffffffffu); // INFINITE
+        if (!ready || (!sent->done && !alive(target)))
+            break;
+    }
+    _sent.erase(std::remove(_sent.begin(), _sent.end(), sent), _sent.end());
+    return sent->result;
+}
+
+bool Win32Process::sentMessageWaiting(uint32_t thread) const {
+    return std::any_of(_sent.begin(), _sent.end(), [thread](const auto &s) { return s->thread == thread && !s->done; });
+}
+
+void Win32Process::takeSentMessages() {
+    const uint32_t self = runningThreadId();
+    while (true) {
+        const auto it =
+            std::find_if(_sent.begin(), _sent.end(), [self](const auto &s) { return s->thread == self && !s->done; });
+        if (it == _sent.end())
+            return;
+        // Out of the list first: the procedure may send in turn.
+        const std::shared_ptr<SentMessage> sent = *it;
+        _sent.erase(it);
+        sent->result = sendMessage(sent->window, sent->message, sent->wParam, sent->lParam);
+        sent->done = true;
+    }
 }
 
 void Win32Process::addUserStandIns() {
@@ -1663,7 +1731,7 @@ void Win32Process::addUserStandIns() {
         postMessage(c.arg(0), c.arg(1), c.arg(2), c.arg(3));
         return 1u;
     });
-    stdcall(u, "SendMessageA", 4, [this](Cpu &c) { return sendMessage(c.arg(0), c.arg(1), c.arg(2), c.arg(3)); });
+    stdcall(u, "SendMessageA", 4, [this](Cpu &c) { return sendAcrossThreads(c.arg(0), c.arg(1), c.arg(2), c.arg(3)); });
     // SendNotifyMessageA: sent at once to a window of the calling thread,
     // else posted, without waiting for it to be handled.
     stdcall(u, "SendNotifyMessageA", 4, [this, threadId](Cpu &c) {
@@ -1780,6 +1848,7 @@ void Win32Process::addUserStandIns() {
             return false;
         };
         runThreads();
+        takeSentMessages();
         if (findMessage() == _messages.end() && idle)
             idle();
         if (block) {
@@ -1789,12 +1858,17 @@ void Win32Process::addUserStandIns() {
                     return 0u;
                 if (!_running)
                     return 0xffffffffu;
-                if (!wait(ready, kUserTimerMinimum) && idle && !ending())
+                if (!wait([&] { return sentMessageWaiting(self) || ready(); }, kUserTimerMinimum) && idle && !ending())
                     idle();
+                takeSentMessages();
             }
         } else {
             ready();
         }
+        // Seen messages no longer wake MsgWaitForMultipleObjects, as on Windows.
+        for (Message &m : _messages)
+            if (m.thread == self)
+                m.seen = true;
         const auto it = findMessage();
         if (it == _messages.end())
             return 0u;
@@ -1817,10 +1891,13 @@ void Win32Process::addUserStandIns() {
     // being made as it looks).
     stdcall(u, "WaitMessage", 0, [this](Cpu &) {
         runThreads();
+        takeSentMessages();
         if (!messageQueued() && idle)
             idle();
+        const uint32_t self = runningThreadId();
         if (!messageQueued() && _running)
-            wait([this] { return messageQueued(); }, kUserTimerMinimum);
+            wait([this, self] { return messageQueued(self) || sentMessageWaiting(self); }, kUserTimerMinimum);
+        takeSentMessages();
         return 1u;
     });
     stdcall(u, "DispatchMessageA", 1, [this](Cpu &c) {
