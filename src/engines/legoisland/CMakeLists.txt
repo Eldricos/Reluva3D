@@ -6,6 +6,7 @@
 reluva_add_engine(legoisland
     ACCESSOR legoislandMetaEngine
     SOURCES
+        content.cpp
         detection.cpp
         formats/characters.cpp
         formats/dta.cpp
@@ -49,6 +50,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/legoisland)
 reluva_add_engine_tests(legoisland
     SOURCES
         ${tests}/unit/characters.cpp
+        ${tests}/unit/content.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/dta.cpp
         ${tests}/unit/import.cpp
@@ -59,7 +61,7 @@ reluva_add_engine_tests(legoisland
         ${tests}/unit/wdb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.characters unit.detection unit.dta unit.import unit.obj unit.scene unit.si unit.turning unit.wdb engine)
+        unit.characters unit.content unit.detection unit.dta unit.import unit.obj unit.scene unit.si unit.turning unit.wdb engine)
 
 # Its engine test with the game's own files (tests/engines/legoisland/
 # gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).

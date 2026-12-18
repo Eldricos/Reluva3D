@@ -3246,7 +3246,7 @@ So P7.8's parts, an engine each, then the real games:
 | Part | What | State |
 |---|---|---|
 | P7.8a | Ultimate Yahtzee: the layers on its drives, choices, the layout, patches, scripts | done |
-| P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | to do |
+| P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | in progress: LEGO Island done |
 | P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | to do |
 | P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | to do |
 | P7.8e | The releases' files for captured mods, and a content check held with each real game | Ultimate Yahtzee done; the others need the games |
@@ -3330,6 +3330,45 @@ the English edition installed from it):
   twice, and on the install too.
 - Not done: a mod's file seen changing what the table shows; the copy
   is the same picture.
+
+P7.8b, in `src/engines/legoisland/` and `src/engines/netimmerse/`:
+
+- **Their own `mapPath`s, not drives:** each program is told it was
+  installed under `C:\Program Files\`, so C:'s root isn't the game
+  folder as it is Jedi Knight's, and the drives' writable copy would
+  change where its saves go. Each `mapPath` reads instead the save
+  folder, then the layers, then the game folder: a shared lookup
+  (`findLayeredPath`, `common/content_folders.*`) gives the highest
+  layer's file or folder of a name, never a layer's manifest, staging
+  names or the names a choice hides there. A folder is the first that
+  has one, its listing not merged. Programs and DLLs are read from the
+  game folder alone, whatever asks (`LoadLibraryA` finds DLLs by
+  `mapPath`), and names at the save folder's top starting `.reluva-`
+  (a script's cache) are never the program's, read or written.
+- **LEGO Island** (`content.*`, `host/game_process.cpp`): the layers
+  over the game folder, laid out as an import is (`lego/data`,
+  `lego/Scripts`), seen by each name the program has for it: the
+  install folder by its long and short names, and the CD's drive. A
+  mod gives a whole `.si`. Patches (P6.7) to `ISLE.EXE` and
+  `LEGO1.DLL`, applied as each loads, before Reluva's turning by time
+  looks for the code it replaces (a patch to that code leaves the
+  original's turning). Scripts (P6.8) with limits of their own: a `.si` whole
+  (the CD's 27 hold 570 MB), never a program, a patch or a script. The
+  layout (`contentLayout`): its `lego` folder. The settings are the
+  engine's options, which every profile shares; the saved games are the
+  profile's own, a new one starting with none.
+- Tests: `common.unit.content_folders` (*layered paths*: the highest
+  layer's in any case, by `\` or `/`, a choice hiding a layer's file by
+  name and by a folder whole, the manifest and staging names unseen, a
+  folder the highest's, the top the release's, never out of a folder by
+  `..`); `legoisland.unit.content` (reads by each name, a mod's DLL
+  never loaded; writes to the save folder only, read back first, a DLL
+  the game wrote never read as code, the cache unseen and unwritable;
+  an empty profile the same as none, a disabled mod's files unread; a
+  patch agreed to and applied to `ISLE.EXE` alone, refused when made
+  for other bytes; scripts; the start; the layout). Each check was
+  shown to fail with the code it guards broken. Not tested apart from
+  a run: the engine's start giving the player the layers and patches.
 
 ### Later phases
 

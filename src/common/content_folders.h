@@ -11,6 +11,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -45,6 +46,18 @@ using ContentFolderSupplies = std::function<bool(const std::filesystem::path &fo
 Error contentFolderLayers(const ContentSession &session, const ContentRelease &release, const std::string &game,
                           const ContentFolderSupplies &supplies, std::vector<ContentFolderLayer> &out,
                           std::vector<std::string> *unmet = nullptr);
+
+/**
+ * Where a program whose own `mapPath` finds its files (not drives) reads
+ * `relative` ('/' or '\\' between names, any case) with `layers` over
+ * `release`: the highest layer's file or folder of that name, then the
+ * release's. A layer's manifest and staging names, and the names it
+ * hides, are never a layer's; nothing if none has it. A folder is the
+ * first that has one: its listing isn't merged.
+ */
+std::optional<std::filesystem::path> findLayeredPath(const std::filesystem::path &release,
+                                                     const std::vector<ContentFolderLayer> &layers,
+                                                     std::string_view relative);
 
 /**
  * The patches to the game's programs (`<program>.rpatch` at a mod's top,

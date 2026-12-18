@@ -51,6 +51,14 @@ the game hasn't saved would be lost. Its saved games (`History.gsi`,
 `Players.gsi`) go to the game's own folder in Reluva's
 (`games/<name>/`).
 
+**Mods** play through a mod profile, their folders read over the game's
+([content system, P7.8b](../../common/content-system.md)), laid out as
+an import is: `lego/data/WORLD.WDB`, `lego/Scripts/ISLE.SI`. A mod gives
+a whole `.si`, whose objects' data is interleaved by play time. Its
+programs or DLLs are never run, but a mod may patch `ISLE.EXE` and
+`LEGO1.DLL`, and have a script, once agreed to. A profile keeps its own
+saved games, a new one starting with none.
+
 **The data viewer:** `reluva-viewer` with the game; Tab goes from page to
 page.
 
@@ -94,11 +102,12 @@ page.
 | Path | What |
 |---|---|
 | `legoisland.cpp` | The `MetaEngine` (name, making an `Engine`, importing) and the `Engine` |
+| `content.cpp` | Mod profiles: the layers, patches, scripts' limits, the layout, the start under one |
 | `detection.cpp` | The releases it recognises, and finding and copying the game's parts for an import |
 | `formats/dta.cpp` | The worlds' `*INF.DTA` files: their animations and the models each uses |
 | `formats/gph.cpp` | The SI files' paths: the ground characters and vehicles move on |
 | `formats/si.cpp` | The SI archives: their objects, their chunks, and their media as standard files |
-| `host/game_process.cpp` | `ISLE.EXE` and `LEGO1.DLL` loaded and run in the x86 interpreter |
+| `host/game_process.cpp` | `ISLE.EXE` and `LEGO1.DLL` loaded and run in the x86 interpreter, and the files they find, a mod profile's over the game's |
 | `formats/wdb.cpp` | The world database: its worlds, parts, models and textures; and the SI files' animations, models and textures, laid out as its |
 | `pages/` | The data viewer (`reluva-viewer` only): `si_viewer.cpp`, the SI files' page; `wdb_viewer.cpp`, the world database's textures and models; `si_scene_viewer.cpp`, the SI files' models and animations; `scene.cpp`, drawing and placing models for both; `dta_viewer.cpp`, the worlds' animation lists |
 | `tools/` | `reluva-tool legoisland` commands (`reluva-tool help legoisland` lists them) |

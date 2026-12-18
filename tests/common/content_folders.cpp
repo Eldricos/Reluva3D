@@ -217,10 +217,43 @@ void testScripts(const stdfs::path &tmp) {
     CHECK(missing && missing.message == "Alpha's script: its mod isn't in the profile" && others.size() == 1);
 }
 
+void testLayeredPaths(const stdfs::path &tmp) {
+    const stdfs::path release = tmp / "release";
+    const stdfs::path low = tmp / "low";
+    const stdfs::path high = tmp / "high";
+    writeFile(release / "Data" / "Both.txt", "release");
+    writeFile(release / "Data" / "Only.txt", "release");
+    writeFile(release / "Hidden.txt", "release");
+    writeFile(low / "data" / "both.txt", "low");
+    writeFile(low / "Hidden.txt", "low");
+    writeFile(high / "Hidden.txt", "high");
+    writeFile(high / "Gone" / "x.txt", "high");
+    writeFile(high / "DATA" / "BOTH.TXT", "high");
+    writeFile(high / "reluva.mod.ini", "[mod]");
+    writeFile(high / ".rms-stage-1" / "a.txt", "staged");
+    // A choice of what's below the high layer leaves its file out, by name
+    // or by a folder whole.
+    const std::vector<ContentFolderLayer> layers = {{low, {}}, {high, {"hidden.txt", "gone/"}}};
+    const auto at = [&](std::string_view name) {
+        const auto found = findLayeredPath(release, layers, name);
+        return found ? *found : stdfs::path();
+    };
+    CHECK(same(at("data\\both.txt"), high / "DATA" / "BOTH.TXT"));
+    CHECK(same(at("DATA/ONLY.TXT"), release / "Data" / "Only.txt"));
+    CHECK(same(at("hidden.txt"), low / "Hidden.txt"));
+    CHECK(at("gone/x.txt").empty() && at("missing.txt").empty());
+    CHECK(at("reluva.mod.ini").empty() && at(".rms-stage-1/a.txt").empty());
+    // A folder is the highest's that has one; the top is the release.
+    CHECK(same(at("Data"), high / "DATA") && same(at(""), release));
+    // Never out of a folder: a listing has no "..".
+    CHECK(at("..\\release\\Hidden.txt").empty() && at("../release/Hidden.txt").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_folders", {
                                                                            {"layers", testLayers},
                                                                            {"patches", testPatches},
                                                                            {"scripts", testScripts},
+                                                                           {"layered paths", testLayeredPaths},
                                                                        });

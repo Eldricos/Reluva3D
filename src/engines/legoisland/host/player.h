@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/content_folder_layer.h"
+#include "common/content_session.h"
 #include "common/events.h"
 #include "emulation/x86/joystick.h"
 
@@ -67,6 +69,11 @@ public:
     void setJoystick(bool present) { _joystick = present; }
     /** Whether the 3D is drawn on the GPU (DirectX::DrawThreads::kGpu); before start. */
     void setGpu(bool on) { _gpu = on; }
+    /** A mod profile's folders and the patches agreed to (GameProcess::setLayers, setPatches); before start. */
+    void setContent(std::vector<ContentFolderLayer> layers, std::vector<ContentApprovedPatch> patches) {
+        _layers = std::move(layers);
+        _patches = std::move(patches);
+    }
     /** At most so many frames a second (0: as many as it draws); before start. */
     void setFrameRate(int framesPerSecond) { _pacer.setRate(framesPerSecond); }
     /** Starts the game's thread, which loads and runs the program; call once. */
@@ -105,6 +112,8 @@ private:
     bool _gpu = false;
     bool _turningByTime = true;
     std::vector<std::pair<std::string, std::string>> _settings;
+    std::vector<ContentFolderLayer> _layers;
+    std::vector<ContentApprovedPatch> _patches;
     FramePacer _pacer;            // the game thread's
     GameProcess *_game = nullptr; // the game thread's, while it runs
     std::thread _thread;

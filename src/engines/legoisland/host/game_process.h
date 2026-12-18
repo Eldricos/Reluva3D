@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/content_folder_layer.h"
+#include "common/content_session.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/d3drm.h"
@@ -52,6 +54,13 @@ public:
      */
     void setSaveFolder(std::filesystem::path dir) { _saveDir = std::move(dir); }
     /**
+     * A mod profile's folders, read over the game folder below the save
+     * folder (findLayeredPath), lowest first. Before load().
+     */
+    void setLayers(std::vector<ContentFolderLayer> layers) { _layers = std::move(layers); }
+    /** The patches the player agreed to (P6.7), applied to each program as it loads. Before load(). */
+    void setPatches(std::vector<ContentApprovedPatch> patches) { _patches = std::move(patches); }
+    /**
      * One of the settings the program reads from the registry, as
      * `CONFIG.EXE` writes them (systems/running.md): "YES" or "NO" for a
      * yes or no, a number as text. Before load().
@@ -67,7 +76,10 @@ public:
     /** Whether the player turns by time: asked for, and LEGO1.DLL as expected. After load(). */
     bool turningByTime() const { return _turnedByTime; }
 
-    /** Reads and loads LEGO1.DLL, then ISLE.EXE, from the game folder. */
+    /**
+     * Reads and loads LEGO1.DLL, then ISLE.EXE, from the game folder (never
+     * a mod's), each patched as it loads.
+     */
     Error load();
     /** Runs LEGO1.DLL's start-up. */
     Error attach();
@@ -95,6 +107,8 @@ private:
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
+    std::vector<ContentFolderLayer> _layers;
+    std::vector<ContentApprovedPatch> _patches;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::DirectX> _directX;

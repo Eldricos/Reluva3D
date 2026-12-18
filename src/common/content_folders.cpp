@@ -19,6 +19,23 @@ namespace reluva {
 
 namespace stdfs = std::filesystem;
 
+std::optional<stdfs::path> findLayeredPath(const stdfs::path &release, const std::vector<ContentFolderLayer> &layers,
+                                           std::string_view relative) {
+    std::string name(relative);
+    std::replace(name.begin(), name.end(), '\\', '/');
+    const auto find = [&](const stdfs::path &folder) {
+        auto found = fs::findFile(folder, name);
+        return found ? found : fs::findDirectory(folder, name);
+    };
+    const std::string key = normalizeArchiveName(name);
+    if (!key.empty() && !isContentManagementName(key))
+        for (auto layer = layers.rbegin(); layer != layers.rend(); ++layer)
+            if (!contentDeletionHides(layer->hidden, key))
+                if (auto found = find(layer->folder))
+                    return found;
+    return find(release);
+}
+
 Error contentFolderLayers(const ContentSession &session, const ContentRelease &release, const std::string &game,
                           const ContentFolderSupplies &supplies, std::vector<ContentFolderLayer> &out,
                           std::vector<std::string> *unmet) {

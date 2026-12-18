@@ -6,8 +6,11 @@
 #include "engines/legoisland/host/turning.h"
 #include "engines/legoisland/play_settings.h"
 
+#include "common/archive.h"
+#include "common/content_folders.h"
 #include "common/fs.h"
 #include "common/stream.h"
+#include "emulation/x86/content_patch.h"
 
 #include <algorithm>
 #include <utility>
@@ -59,6 +62,18 @@ std::optional<std::string> under(const std::string &path, const std::string &pre
     return rest;
 }
 
+// Whether a name is code (LoadLibraryA finds its DLLs by mapPath), which
+// is the game folder's alone: never a mod's, nor one the program wrote.
+bool isCode(const std::string &rest) {
+    const std::string name = fs::toLower(rest);
+    return name.ends_with(".dll") || name.ends_with(".exe");
+}
+
+// Whether a name in the save folder is Reluva's (a mod script's cache), never the program's.
+bool isReluvaOwn(const std::string &rest) {
+    return fs::toLower(rest.substr(0, rest.find('/'))).starts_with(".reluva-");
+}
+
 } // namespace
 
 GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _dir(std::move(gameDir)) {
@@ -101,7 +116,7 @@ std::optional<std::filesystem::path> GameProcess::mapPath(const std::string &pat
     if (!rest)
         return std::nullopt;
     if (forWriting) {
-        if (_saveDir.empty() || rest->empty())
+        if (_saveDir.empty() || rest->empty() || isReluvaOwn(*rest))
             return std::nullopt;
         if (auto file = fs::findFile(_saveDir, *rest))
             return file;
@@ -112,12 +127,12 @@ std::optional<std::filesystem::path> GameProcess::mapPath(const std::string &pat
     }
     if (rest->empty())
         return _dir;
-    if (!_saveDir.empty())
+    if (isCode(*rest))
+        return fs::findFile(_dir, *rest);
+    if (!_saveDir.empty() && !isReluvaOwn(*rest))
         if (auto file = fs::findFile(_saveDir, *rest))
             return file;
-    if (auto file = fs::findFile(_dir, *rest))
-        return file;
-    return fs::findDirectory(_dir, *rest);
+    return findLayeredPath(_dir, _layers, *rest);
 }
 
 void GameProcess::setSetting(const std::string &name, const std::string &value) {
@@ -136,6 +151,13 @@ Error GameProcess::load() {
         const x86::Win32Process::Module *m = nullptr;
         if (Error e = _process->load(name, file, m))
             return Error::fail(std::string(name) + ": " + e.message);
+        // Agreed to with the release's bytes; before its start-up runs.
+        if (Error e = x86::applyContentPatches(*_cpu, *m, normalizeArchiveName(name), file, _patches,
+                                               [this](const std::string &line) {
+                                                   if (_process->output)
+                                                       _process->output(line);
+                                               }))
+            return e;
         (name == kLibrary ? _dll : _exe) = m;
     }
     if (_turningByTime)

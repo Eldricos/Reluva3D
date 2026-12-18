@@ -79,6 +79,8 @@ void Player::work() {
     game.setTurningByTime(_turningByTime);
     if (!_saveDir.empty())
         game.setSaveFolder(_saveDir);
+    game.setLayers(_layers);
+    game.setPatches(_patches);
     game.setJoystick(_joystick);
     // A frame is shown once the next is given, its drawing done meanwhile.
     game.directX().presentLate = true;

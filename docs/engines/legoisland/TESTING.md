@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `legoisland.unit.content` | Mod profiles: a mod's files found by the install folder's names and the CD's drive, a mod's DLL never loaded, writes to the save folder only, read back first, Reluva's own files there never the game's, an empty profile the same as none, a disabled mod's files unread, a patch agreed to and applied as `ISLE.EXE` loads, refused when made for other bytes, scripts, the start, the layout |
 | `legoisland.unit.detection` | Recognising the game's releases: an unknown release by its files' names, in any case; `LEGO1.DLL` without the world database isn't the game |
 | `legoisland.unit.obj` | The SI files' 3D objects, built in the test: an animation with and without the camera, textures with old bytes after a name, a model taking a part's LODs, a path of two faces with a trigger; an object's data without its last 0 |
 | `legoisland.unit.scene` | The data viewer placing an animation's nodes: keys between and outside their times, a turn the short way round, a child moved and turned with its parent, a showing key hiding a node |
