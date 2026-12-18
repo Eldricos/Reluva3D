@@ -1,4 +1,4 @@
-ten-thousand: b51dfda4ed87cd6b | ran 345.0 s, 27600020028 instructions, 6501 frames shown
+ten-thousand: ac67da9e645d6ec5 | ran 625.0 s, 50000020028 instructions, 11714 frames shown
 ten-thousand.0000: 90b49b9d634cd0eb
 ten-thousand.0010: 320c865599f230d5
 ten-thousand.0020: 0aad289bb6e8d370
@@ -33,4 +33,32 @@ ten-thousand.0311: effcb705c5d88943
 ten-thousand.0321: 8c0255879f30e1de
 ten-thousand.0331: 433619d5e1a7d3bf
 ten-thousand.0341: bcb6a4102a948c0e
+ten-thousand.0351: a9e8c97ff12ea01e
+ten-thousand.0361: 27a0f5ca2146b34b
+ten-thousand.0371: bf1b4b3ad157aac5
+ten-thousand.0381: d21781c4a59fb675
+ten-thousand.0391: 30b303ccf895f9e8
+ten-thousand.0401: fd74cb4e72c93bad
+ten-thousand.0411: f52e8425a6b7c353
+ten-thousand.0421: 40d31252e8fb0582
+ten-thousand.0432: acc0ad2af1419939
+ten-thousand.0442: b7bfd6a215b645b2
+ten-thousand.0452: bfa944dbe1bca68b
+ten-thousand.0462: 3e095202268595de
+ten-thousand.0472: ba6abb66c841fba4
+ten-thousand.0482: 2d9f5840034f4e78
+ten-thousand.0492: cfc1a71f9a280498
+ten-thousand.0502: 7629be72a7c6c2ae
+ten-thousand.0512: 3133a9af24c7ce98
+ten-thousand.0523: 88c31beffa31e1eb
+ten-thousand.0533: ac3bde8d15772085
+ten-thousand.0543: 79c3c01a7673ac3c
+ten-thousand.0553: 61f0a0cd4aa35aa7
+ten-thousand.0563: c65a3a662ffab355
+ten-thousand.0573: 29049b027461b375
+ten-thousand.0583: b03799992f78a6ac
+ten-thousand.0593: 5ab69b3d9509fa3a
+ten-thousand.0603: 3f78c0dd47a42031
+ten-thousand.0613: 3f3e82ba2c6843aa
+ten-thousand.0623: 73817d9b4ef8c331
 ten-thousand.wheel.ini: 80060d677f9b54d9

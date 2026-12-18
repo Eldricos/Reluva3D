@@ -40,15 +40,18 @@ A spin takes about 11 seconds to land. A dollar wedge then waits for a
 consonant, typed: a click on the letter strip below the board wasn't
 taken, and the recordings' player typed theirs too, the pointer still.
 A key pressed while the wedge's tag is still coming in is lost (one a
-second after it landed was; one 4 seconds after was taken). Each of the letter's squares
+second after it landed was; one 4 seconds after was taken). In the
+Jackpot round the tag comes in later: a key 14.3 seconds after the
+spin began was lost there, one at 15.2 taken. Each of the letter's squares
 is turned by Vanna and pays the wedge's value: two Ns on $500 paid
 $1,000. BUY A VOWEL shows the five vowels about 3 seconds after the
 click; one typed costs $250, and a vowel typed before they show isn't
 taken. Called letters are taken off the strip. LOSE A TURN passes the
 turn on, Vanna shown over the wheel. BANKRUPT takes the round's money
-and passes the turn: Tom, on it with $1,100 in round 5 of an earlier
-match, was left with $0, the money of rounds already won kept; in
-Reluva's match a computer player lands on it. PRIZE pays nothing for
+and passes the turn: Tom, on it with $650 in round 3 of the second
+match, was left with $0, and the $11,000 of the rounds he'd won before
+was kept: solving round 3 on his next turn took him to $11,500, its
+$500 least. (An earlier match's Bankrupt took $1,100 in round 5.) PRIZE pays nothing for
 the letter (Tom's P on it left his $9,750 as it was), but the PRIZE tag
 flies to the player's score and stays there; it's taken off the wheel
 ($350 again) for the rest of the round. FREE SPIN, in rounds 1 and 2,
@@ -142,9 +145,8 @@ PRIZE shown when landed on, and it turns back into its dollar value
 once won), 0x4000 the Jackpot (seen: JACKPOT where Tom landed),
 0x6000 $10,000 (seen: $10,000 where Tom landed); and 0x8000, added over
 a dollar value, landed on in round 1, FREE SPIN. Landed on in Reluva's
-matches: dollar values and the top value, Lose a Turn, Bankrupt (a
-computer player's), the Prize, Free Spin, the Jackpot and $10,000
-(Tom's).
+matches: dollar values and the top value, Lose a Turn, Bankrupt, the
+Prize, Free Spin, the Jackpot and $10,000.
 
 Each round's wheel is made from one base wheel by a level from 1 to 4
 (0x425090, the round number at most 4, from 0x4a53ac): the top value
