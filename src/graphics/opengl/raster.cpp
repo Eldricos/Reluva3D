@@ -231,7 +231,10 @@ void Context::triangle(const WindowVertex &a, const WindowVertex &b, const Windo
     // Values at a point, the barycentric weights from the edge functions,
     // each value over w interpolated and divided by 1/w's.
     struct At {
-        float b0, b1, b2, invW;
+        float b0;
+        float b1;
+        float b2;
+        float invW;
     };
     auto weights = [&](float px, float py) {
         At w{edge(v1->x, v1->y, v2->x, v2->y, px, py) * inv, edge(v2->x, v2->y, v0->x, v0->y, px, py) * inv,
