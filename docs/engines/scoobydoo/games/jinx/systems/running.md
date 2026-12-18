@@ -595,8 +595,11 @@ what they mean was inferred from them; what happened was played
   one of five flagstones with a cross: the one left of the obelisk, at
   the back. Clicked there: "Okay Scooby, dig up by the rock wall", and
   Scooby digs up the Poinsettia Stone. Which flagstone is marked is one
-  of five (`theMapScene` has five large maps; the dig site's picture
-  objects 23 to 27 are the stones) *(inferred)*.
+  of four, drawn as the mystery is set up: `theMapScene` has five large
+  maps and the dig site five flagstones, picture objects 23 to 27, but
+  the fifth is never marked
+  ([formats/sav.md](../formats/sav.md#the-marked-flagstone)) *(from the
+  code)*.
 - **At the Sphinx's rear,** the stone used on the wall shows a close-up:
   three groups of symbols on the wall above, and the stone below with
   the same three in another order. Pressed in the stone's order, left to
@@ -875,7 +878,9 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
   Starry (the star chart) and one to Helmut (the Egyptian figure), as
   three had in our game at this level. Both Turnbuckles were unmasked
   in bandages, and a sheriff came for them. The map marked the
-  flagstone at the back, right of the obelisk. Scooby, sent to dig at
+  flagstone at the back, right of the obelisk: `MapTrace_03`, variable
+  15 at 3, picture object 26
+  ([formats/sav.md](../formats/sav.md#the-marked-flagstone)). Scooby, sent to dig at
   other flagstones, turned up a bone and a tin can ("Try again. You'll
   get it."). The door's stones were the wall's fourth, second, third
   and first.

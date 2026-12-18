@@ -60,7 +60,7 @@ Each phase ends with something that runs, is tested and is committed.
    aren't needed: it asks for 32 bits, and uses one only below 16. The
    speech plays clearly enough for a speech-to-text program to write it
    down. Left: a person listening to the sound.
-6. **The CD check, settings and saves** (in progress): the CD check met
+6. **The CD check, settings and saves** (done): the CD check met
    by the imported files, `Scooby.ini`, the save folder, and the game's
    choices as the engine's settings. Done: the CD found by its label,
    the save folder (My Documents, from `SHGetFolderPathA`), and a game
@@ -71,8 +71,9 @@ Each phase ends with something that runs, is tested and is committed.
    developer builds); the Sound screen's volumes found to be kept in
    each player's save and to reach DirectSound; and the saves' layout
    read, with what their flags and variables hold: the flags are the
-   scripts', numbered the same ([formats/sav.md](formats/sav.md)).
-   Left: a few flags set by code not yet found.
+   scripts', numbered the same ([formats/sav.md](formats/sav.md)), each
+   traced to what sets it (one, 53, set by nothing), and the marked
+   flagstone's numbers matched with the maps and flagstones.
 7. **A full playthrough** (done at all three levels, and the game-files
    test's runs),
    by a checklist in [TESTING.md](TESTING.md),

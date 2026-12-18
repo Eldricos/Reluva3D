@@ -49,26 +49,46 @@ the Sign In screen's letters: *a* to *z* are 6 to 31, *0* to *9* 32 to
 Bytes of 0 or 1, set by number through 0x430e00 and read through
 0x430e40. They are the scripts' flags, numbered the same: a sequence's
 step 31 and 32 sets the flag by its number through that call (0x440d4d),
-and a rule's 10 and 12 tests it (0x437b49) *(from the code)*. Some are
+and a rule's 10 and 12 tests it (0x437853) *(from the code)*. Some are
 set by the program's own code instead. Each was named from the scripts'
 sequences and rules that set and test it, or from the code. The saves
-fit those checked: flags 2, 3, 5, 62, 63, 67 to 71, 73 to 77 and 87
-are set in the saves made after it happened, and not in those before
-*(confirmed)*.
+fit those checked: flags 2, 3, 4, 5, 12, 13, 62, 63, 67 to 71, 73 to
+77, 80 and 87 are set in the saves made after it happened, and not in
+those before *(confirmed)*.
+
+Many are first visits. A scene's script lists, as `SceneAndGameState`
+records, the places it can be entered from or left for the first time,
+each with a flag; on entering or leaving, the code (0x437af0, called at
+0x43733d and 0x437ad0) sets that place's flag if it is clear, and
+tells the code that picks the sequence to play (0x437bb0) whether it
+was *(from the code)*; the scenes' first-arrival sequences are those
+picked so *(inferred)*. Flags 6 to 11, 15 to 23, 25 to 27, 29 to 35, 39, 43 to 46, 49,
+51, 52, 54 to 58, 60, 61 and 64 are these; the table names those the
+rules test for more.
+
+Every flag but 0, 28, 53 and 90 is set somewhere. 0, 28 and 90 are
+neither set nor tested. 53 is tested and never set, by the scripts or
+the code ([below](#flag-53)) *(from the code)*.
 
 | Flags | What they hold | Set by |
 |---|---|---|
 | 1 | The map traced in the servants' chamber | Its sequence |
 | 2 | The Poinsettia Stone found | `theDigSiteSequenceFindPoinsettiaStone` |
 | 3 | The charcoal picked up | `theDigSiteSequencePickUpCharcoal` |
-| 4 | Not known: tested by the servants' chamber's rules for Daphne and the journal | The scenes' shared code (`MummyInteractionScene`, 0x4021ae) |
+| 4 | Daphne's diary read: the servants' chamber's diary film (`SCdiaryWithDaphne` or `SCdiaryWithoutDaphne`) seen; the chamber's rules for Daphne and the diary test it | A sequence's step 12, which both of the diary's sequences end with: it calls the scene's method at 0x402140, which sets it the first time (0x4021ae) |
 | 5 | The Scooby Snack given in the camp | The camp's handler, 0x44dece |
-| 12, 14, 16 | In the King's Chamber: the statue given to Helmut, and how he is met *(inferred)* | Its sequences |
+| 12 | The statue given to Helmut in the King's Chamber | `theKingsChamberSequenceDaphneLostHelmutGetsGreenStatue` |
+| 13 | Helmut's clue sequence played: on entering the King's Chamber with Daphne lost and flag 12 set, the code plays `...DaphneLostHelmutGivesClue` (sequence 96) once | `SceneKingsChamber`'s code (0x44e170) |
+| 14 | Set with 12 as the statue is given, cleared by `...DaphneLostEnterFromSuspectClues`; the chamber's three entry rules choose by 12 and it *(inferred)* | Those two sequences |
+| 15 | The dig site left for the boat trip the first time | Its first-exit list |
+| 16 | The King's Chamber entered from the pyramid with Daphne lost, the first time; all three entry rules want it | Its first-entrance list |
 | 24 | The pyramid entered, its Snacks paid | Its sequences, one a level |
 | 36, 37 | Daphne clicked in the servants' chamber, once and twice | Its sequences |
 | 40, 86 | The flashlight just given, and taken | The souvenir stall's sequences |
 | 41, 42, 47, 48 | Which of two lines comes next, for a hieroglyph clicked without the stone, the Sphinx tried without Snacks, and the half scarab tried at the hidden chamber *(inferred)* | Their sequences, one setting and one clearing |
 | 50 | The Sphinx's inside lit by the flashlight | `theSphinxInteriorSequenceUseFlashlight` |
+| 51 | The Sphinx's inside entered from its rear the first time; `theSIOnEnterInDarkness` wants it | Its first-entrance list |
+| 53 | Tested by the Sphinx's inside, in the dark, to choose the first or second lines for the hidden chamber's exit; never set | Nothing ([below](#flag-53)) |
 | 62 | The large map looked at | `theDigSiteSequenceViewLargeMap` |
 | 63 | The Sphinx's door opened | The door puzzle's hieroglyphs (0x45c6ae); the rear's rules test it, `...Closed` for 0 and `...Open` for 1 |
 | 66 | A clue found and not yet looked at | The code, 0x401a60; the Suspects and Clues screen clears it (0x45ddff) |
@@ -76,8 +96,9 @@ are set in the saves made after it happened, and not in those before
 | 73 to 77 | The suspects met: Helmut, Starry, Ishmael, Joseph, the Turnbuckles | Their first meetings' sequences; the Suspects and Clues screen reads them (0x45d6ed) |
 | 78 | Daphne lost in the pyramid | Set as she disappears, cleared at the chase's end |
 | 79 | Started at a scene of `Scooby.ini`'s | The code, 0x40267c *(from the code)* |
-| 80 to 83 | Prizes won at the prize machine; with all four, it plays no more *(inferred)* | The code, by the prize (0x457d02) |
+| 80 to 83 | The prizes won at the prize machine: 80 the scarab, 81 the cheeseburger, 82 the sandburger or the sand statue, 83 the Scooby Snacks ([The prizes](#the-prizes)) | The prize machine, by the prize (0x457d02) |
 | 84 | The scarab won and not yet given | The prize machine (0x457d4c); the pizzeria's sequence clears it |
+| 85 | All four prizes won: the pizzeria's rule `thePPStartupIfNotFinishedRedemptionGameLogic` plays its sequence 115 only while it is 0 | The prize machine's last state (0x457e9d) |
 | 87 | The statue picked up in the camp | `theGameCenterSequenceClickJadeUshabti` |
 | 88 | The napkin taken | `thePizzeriaSequencePickUpNapkin` |
 | 89 | A coin put in the prize machine | The code, 0x457972, which takes the coin (item 3) away |
@@ -85,6 +106,32 @@ are set in the saves made after it happened, and not in those before
 The scripts test flag 71, the fifth clue, before the gang can go into
 the Sphinx: the save made just after the door opened, with four clues,
 doesn't have it.
+
+#### The prizes
+
+The prize machine builds its prizes from `theRedemptionGameScene`'s
+record ([the scripts](../systems/scripts.md#the-prize-machine-and-the-bottle-game)), each with its flag, and leaves out one whose flag is set, so a
+prize can be won once (0x4562b8 to 0x456745). The third place's prize is
+the sandburger or the sand statue, by a random number each time the
+machine is set up (0x4565dd). A prize whose place is 0, the Scooby
+Snacks, adds six Snacks, at most 99; one whose place is 3, the scarab,
+sets flag 84
+(0x457d07 to 0x457d4c). With 80 to 83 all set, the machine goes to its
+last state, which sets 85 (0x457da8, 0x457e70) *(from the code)*. The
+saves made after the scarab was won have 80 set, and none has 81 to
+83: no other prize was won in our runs *(confirmed)*.
+
+#### Flag 53
+
+`theSIOnClickOnHiddenChamberExitInDarknessFirst` wants it 0 and plays
+the hidden chamber exit's first lines in the dark (sequence 303),
+`...Second` wants it 1 and plays the others (304). Neither sequence sets
+it, no other sequence does, no first-visit list holds it, and the
+program's code never passes 53 to the call that sets flags
+(0x430e00), whose callers all give a number of their own or one from
+the scripts. So the first lines play each time and 304 never does
+*(from the code)*. Flag 52, the Sphinx's inside left for its rear the
+first time, may have been meant *(guessed)*.
 
 ### The variables
 
@@ -104,7 +151,7 @@ Those matched so far:
 | 8 | The suspect named at the finale, 5 for none | 5 in a new game (0x401552); set on the Suspects and Clues screen (0x45d43a), and the finale's rules compare it with variable 7 *(from the code)* |
 | 9 to 13 | The five clues the mystery gives, by the clues' numbers | They matched the five clues a game gave *(confirmed)*. In three games at *Spooky*, four pointed to the culprit and one to another suspect; in one each at *Spookier* and *Spooktacular*, and a recording's at *Spookier*, three to the culprit and two to others *(seen, not traced)* |
 | 14 | 8, the treasure's clue (`finalTreasureClue`) | In every save *(seen, not traced)* |
-| 15 | The flagstone marked on the map, 0 to 4 | Chosen at random, tried again up to twice when it is 16 or 17, the third kept (0x401428); read at 0x44a346 to choose one of five *(from the code)*. It is picture object 23 + its number at the dig site: 0 was the one at 128, 218 in two games, and 2 the one at 412, 257 in a third, each dug up there *(confirmed)*; 1, 3 and 4 haven't been seen |
+| 15 | The flagstone marked on the map, 0 to 3 ([The marked flagstone](#the-marked-flagstone)) | Drawn from 0 to 3 when the mystery is set up (0x401428) *(from the code)* |
 | 16, 17 | Flagstones the level takes away, 5 for none: 3 and 4 at *Spooky*, 4 at *Spookier*, none at *Spooktacular* | Set by the level (0x401419, 0x401423); the dig site's state (0x44a830, 0x44a8b2) does something to picture object 23 + each, its flagstones: takes it away, by the name *(inferred)* |
 | 18 | The Scooby Snacks still needed to go into the pyramid: 2, 3 or 4 by the level | Set by the level (0x401835); the pyramid's entrance takes them (0x4558e5), and its rules test it *(from the code)* |
 | 19 | The Sphinx's tracks clicked, 0 to 2 | The Sphinx front's sequences *(from the code)* |
@@ -115,6 +162,35 @@ Those matched so far:
 The culprit is chosen at random, 0 to 4, by the program's random
 numbers (0x401531, 0x42b950), unless `Scooby.ini`
 names one *(from the code)*.
+
+#### The marked flagstone
+
+Variable 15 is drawn from a shuffled bag (0x42ba60, 0x42bab0) that the
+call at 0x401428 fills with 0, 1, 2 and 3: four numbers, not five
+(0x42bb80). A number equal to variable 16 or 17, a flagstone the level
+takes away, is drawn again, up to twice; a bag gives no number twice
+until it is empty, so the second draw is always kept *(from the code)*.
+
+The Map screen shows one of `theMapScene`'s five large maps by it
+(0x44a346), and at the dig site a click on picture object 23 + *n*
+finds the stone when variable 15 is *n* (sequence 38), and misses
+otherwise (39 to 41, at random) (0x44a96f) *(from the code)*:
+
+| Number | Map | The cross | Picture object |
+|---|---|---|---|
+| 0 | `MapTrace_02` | At the back, left of the obelisk | 23, at 128, 218 |
+| 1 | `MapTrace_04` | At the front, on the left | 24, at 107, 268 |
+| 2 | `MapTrace_01` | At the front, on the right | 25, at 412, 257 |
+| 3 | `MapTrace_03` | At the back, right of the obelisk | 26, at 277, 233 |
+| 4 | `MapTrace_05` | At the back, on the right | 27, at 417, 221 |
+
+The crosses are as the maps are drawn *(confirmed)*. 0 and 2 were dug
+up where the table says, in our games *(confirmed)*; 1 was drawn in
+three games that didn't reach the dig site; 3 was the map a recording's
+game at *Spookier* showed *(confirmed)*. 4 is never drawn, and its map
+and flagstone never marked: at *Spooky* 3 is drawn again, so only 0, 1
+and 2 are marked, which the saves bear out: those made at *Spooky* in
+our runs hold 0, 1 and 2, and never 3 or 4 *(confirmed)*.
 
 ### The scenes seen
 
@@ -163,15 +239,14 @@ takes (the table at 0x4a23f0), by number:
 - **Where the facts come from:** `Scooby.exe`'s writer and reader of the
   state, the code that sets up a new mystery (0x4013e0) and reads
   `Scooby.ini`, at the addresses given, read with `reluva-tool
-  pe-disasm`; saves made in runs, compared before and after a change
-  made in the game.
+  pe-disasm`; every call that sets a flag, and every sequence step and
+  first-visit list in the scripts that does, from `mms-dump`; the five
+  maps drawn by `mmp-picture`; saves made in runs, compared before and
+  after a change made in the game.
 - **How it was checked:** every save made in runs read by `save-dump`;
   `scoobydoo.unit.saves` on bytes built in the test.
 
 ## Open questions
 
-- What flags 4, 12 to 16 and 80 to 83 are, exactly, and the few flags
-  the scripts test but never set (51, 53, 85): set by code not found.
-- Whether variable 15's numbers 1, 3 and 4 are picture objects 24, 26
-  and 27 as 0 and 2 are 23 and 25, and whether its third try can land on
-  a flagstone taken away.
+- What flag 14 marks, beyond the King's Chamber's entry rules choosing
+  by it.

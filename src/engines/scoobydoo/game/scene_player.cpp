@@ -35,6 +35,9 @@ enum Step : uint16_t {
     kGive = 7,
     kTake = 8,
     kGoTo = 9,
+    kSnacksShown = 10, // the toolbar's Scooby Snacks count drawn again (0x402270)
+    kClueGiven = 11,   // the mystery's next clue (0x438230, 0x401a60)
+    kDiaryShown = 12,  // flag 4 set, the first time, and the toolbar drawn again (0x402140)
     kToggle = 14,
     kVariable = 29,
     kVariableValue = 30,
@@ -225,6 +228,15 @@ void ScenePlayer::step() {
             break;
         case kGoTo:
             note("goes to place " + std::to_string(s.value));
+            break;
+        case kSnacksShown:
+            note("shows the Scooby Snacks again");
+            break;
+        case kClueGiven:
+            note("gives the next clue");
+            break;
+        case kDiaryShown:
+            note("flag 4 = 1");
             break;
         case kToggle:
             for (size_t i = 0; i < _layout.actors.size(); ++i)

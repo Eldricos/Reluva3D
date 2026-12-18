@@ -82,7 +82,8 @@ it belongs to says so, an item can go. -->
   *Spookier* showed both
   ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
 - **The prize machine's place 2 holds the sand statue or the
-  sandburger** (December 2026): a recording showed each, in one game
+  sandburger** (December 2026): a recording showed each, in one game,
+  and the code chooses one at random each time the machine is set up
   ([systems/scripts.md](systems/scripts.md#the-prize-machine-and-the-bottle-game)).
 - **Every sound is 22,050 samples a second** (December 2026). The
   sounds' flags give each sound's rate by a code, read at `0x41dc80`

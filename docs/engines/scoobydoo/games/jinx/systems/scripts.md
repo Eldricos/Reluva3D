@@ -108,7 +108,9 @@ A `Sequence` is a list of steps, an operation and its numbers:
 | 6, 13 | A number, 34 in all six; not known |
 | 7, 8 | An item given, or taken away |
 | 9 | Going to a place |
-| 10, 11, 12 | Not known; always 0 |
+| 10 | The toolbar's Scooby Snacks count drawn again, after Snacks are given or taken; its number always 0 (0x44078d, the scene's 0x402270): the digits it redraws are the count's *(inferred)* |
+| 11 | The mystery's next clue given, its number always 0: every sequence that hands over a clue has it (0x440799, 0x438230, then 0x401a60) *(from the code)* |
+| 12 | Flag 4 set the first time and the toolbar drawn again, its number always 0: only the servants' chamber's two diary sequences have it (0x4407a5, 0x402140) ([formats/sav.md](../formats/sav.md#the-flags)) *(from the code)* |
 | 14 | A picture object, by its number, shown, or hidden if it is shown |
 | 15, 16 | Not known; always 0. 16 comes before films and the gang's frights, and 15 after them |
 | 17 | A number, 229 to 236 in the servants' chamber; not known |
@@ -387,9 +389,12 @@ each a place on the board, a number, a point and its animation:
 | `rgScarab` | 3 | 250, 118 | `RGprizeScarab` |
 
 The scarab's point is the board's top left, where the light stopped
-when it was won *(confirmed)*. The two in place 2 take turns: a
-recording at *Spookier* showed the sand statue there on two visits and
-the sandburger on a later one, in one game *(confirmed)*. Its lights run
+when it was won *(confirmed)*. Of the two in place 2, the machine
+shows one, chosen by a random number each time it is set up (0x4565dd)
+*(from the code)*: a recording at *Spookier* showed the sand statue
+there on two visits and the sandburger on a later one, in one game
+*(confirmed)*. A prize won is shown no more: each has a flag, 80 to 83
+([formats/sav.md](../formats/sav.md#the-prizes)) *(from the code)*. Its lights run
 by one of three animations, `RGlightsSpooky`, `RGlightsSpookier` and
 `RGlightsSpooktacular`, one for each level *(inferred)*. Each has a
 part going round clockwise from the top left (mark 179) and one going
@@ -510,7 +515,7 @@ asked, not when a click or a timeout would start it.
   moves a frame that waits on.
 - A picture object's second picture, and a clickable's third number.
 - The rest of most classes' fields.
-- The steps not known (6, 10 to 13, 15 to 17, 19) and the kinds not
+- The steps not known (6, 13, 15 to 17, 19) and the kinds not
   listed, such as kind 13.
 - Which of parts 6 to 8 the game has a speaker play, what it does with
   the mouth when the line ends, and what an `Avatar`'s records 2 and 5

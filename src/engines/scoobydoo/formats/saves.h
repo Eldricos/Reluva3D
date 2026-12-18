@@ -44,7 +44,7 @@ enum SavedVariable : int {
     kCulprit = 7,          ///< a suspectName
     kFirstClue = 9,        ///< and the four after it: the clues the mystery gives
     kFinalClue = 14,       ///< the treasure's clue
-    kMarkedFlagstone = 15, ///< 0 to 4, where the stone is
+    kMarkedFlagstone = 15, ///< 0 to 3: the map marking it, and picture object 23 + it
     kPyramidSnacksNeeded = 18,
     kSnacksNeeded = 20, ///< to go into the Sphinx
 };
