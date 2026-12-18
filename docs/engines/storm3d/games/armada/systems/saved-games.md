@@ -900,10 +900,15 @@ fields, and there was no saved game of the program's to check one on.
   station nor `fyard2`: at 1120.6 the player has the program's three
   mining stations and its warships, and keeps `fyard2`, which the
   program's lose by 805 *(confirmed)*.
-  With a hunt keeping a ship's move the saves part by 457.7, where the
-  Borg take a mining station again; at 1120.6 the player has lost
-  `fyard2`, its sensor arrays and two of its `fturret2` as well
-  *(confirmed)*.
+  With every hunt keeping its ship's move the saves part by 457.7: a
+  Borg battleship hunting a turret by the mining station at (1132,
+  5387) flew on to its goal by the station and took it with its
+  holding beam, where the program's, its save at 422.8 shows, has no
+  goal of its own, only the turret, and dies there with its group by
+  477.4. A hunter with a target dropping its move, as the program's
+  ([computer player](computer-player.md)), the player keeps its three
+  mining stations and `fyard2` to 1120.6, which the program's lose by
+  805 *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
