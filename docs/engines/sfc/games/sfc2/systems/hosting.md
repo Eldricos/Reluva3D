@@ -2993,6 +2993,17 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     19,650, about 2:00, as on the first run; the same end
     *(confirmed)*. The lines speak of a scan from within 10,000 km
     *(seen, not traced)*. Not won.
+  - Followed again with 25 presses of S from frame 17,000, the ship
+    ran past at 1.8 units a frame and was 22 from Vidkun at 18,100,
+    then swung wide and was 10 off when he left at 19,450
+    *(confirmed)*. Sent from there with `-attack`, the Joinder was
+    gone by 18,250, heading for object 3, at the system's centre
+    (0,0), which is likely the star *(inferred)*. Command passed to
+    the Salic, which stayed within 15 of Vidkun from 19,000. He was
+    still there at 19,700, so a ship in a fight seems to keep him
+    *(seen, not traced)*. His health fell only to 0.73 before he left
+    at about 19,900. Boarding (`-board Vidkun`) didn't get close.
+    Not won.
 - The ISC's own story from its start, each named in a copy of the same
   save and played with the same three ships *(confirmed)*:
   - **Promises to keep** (`ISC_2Promises`): two Mirak cruisers (Skin
