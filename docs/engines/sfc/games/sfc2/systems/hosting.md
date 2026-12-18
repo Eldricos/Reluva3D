@@ -3029,6 +3029,26 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     platforms: Devastating Defeat at 3:50. Gone out to meet them
     (`-attack` each), the three ships were lost: Devastating Defeat
     at 3:08. Not won.
+    The ISC have an agent aboard the attackers *(seen, not traced)*:
+    with an enemy targeted, the
+    communications panel offers two of SABOTAGE ENGINES, CRIPPLE
+    WEAPONS, DROP SHIELDS and CREATE DISSENSION, a different two each
+    time it opens, and none for a ship beyond about range 100 or
+    within about 300 frames of the last order. A click on the second
+    row ran the first ("Our agent is sabotaging that ship's engines")
+    until the pointer was moved there first (`-move`): the menu answers with the row last pointed at, and the
+    click's own move comes too late. Each ship takes one order ("Our
+    agent is crippling that ship's weapons", "We're sending the data
+    now. That ship is starting to turn on its own"). Given from 18,000,
+    300 frames apart, the targets picked by name (`-target`): Blade and
+    War Sword crippled, Broadsword's engines sabotaged, 1543 Sergei and
+    1559 Ivanov turned; 1558 Grochenko offered nothing. Blade left by
+    20,500 without a shot. Held by Organia, the fleet watched both
+    platforms fall by 21,500 (Devastating Defeat at 2:52); sent at
+    Broadsword and Grochenko, it destroyed three ships but was lost
+    by 24,000 and the near platform with it (Devastating Defeat at
+    4:17). The turned ships don't stop the others and stay hostile
+    (relation 5) *(seen, not traced)*. Not won.
   - **Diplomatic Immunity** (`ISC_6Immunity`): a starbase at
     (-400,300), three ships about it (GCS Final Strike, HMS Juxirr,
     Wolverine), the fleet at (800,-700). Sent to board it alone
@@ -3395,7 +3415,8 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   only its code. Input is given at
   the frames the program shows, a step a frame: `-type <frame> <text>`
   types (Shift held for capitals, `\n` for Enter), `-click <frame> <x>
-  <y>` clicks with the left button, `-shot <frame> <out.png>` saves that
+  <y>` clicks with the left button, `-move <frame> <x> <y>` moves the
+  pointer alone, `-shot <frame> <out.png>` saves that
   frame; `-sound <folder>` writes what each Miles sample played, one WAV
   a sample; `-writes <address>` shows each change to a word of memory
   and the instruction that made it; `-newcode <from> <to>` lists the

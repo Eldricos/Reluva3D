@@ -126,7 +126,7 @@ int cmdHost(int argc, char **argv) {
             stderr,
             "usage: reluva-tool sfc host <game folder> [-limit instructions] [-until frame|debriefing] [-snapshot frame folder] [-trace count] "
             "[-frame out.png] [-quiet] [-modules] [-save folder] [-calls address] [-watch address]... "
-            "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
+            "[-type frame text] [-click frame x y] [-move frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
             "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
@@ -380,6 +380,16 @@ int cmdHost(int argc, char **argv) {
                 steps.push_back(s);
                 s.down = false;
                 ++s.frame;
+                steps.push_back(s);
+                a += 3;
+            } else if (arg == "-move" && a + 3 < n) {
+                // The pointer alone: a script's menu in the communications
+                // panel answers a click with the row last pointed at, not
+                // the row clicked.
+                Step s;
+                s.frame = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                s.kind = Step::Kind::kMove;
+                s.x = std::atoi(args[a + 2].c_str()), s.y = std::atoi(args[a + 3].c_str());
                 steps.push_back(s);
                 a += 3;
             } else if (arg == "-shot" && a + 2 < n) {
@@ -1155,7 +1165,7 @@ const Commands kCommands(
     {
         {"host",
          "<game folder> [-limit n] [-until frame|debriefing] [-snapshot frame folder] [-trace n] [-frame out.png] [-quiet] [-modules] [-save folder] [-calls address] "
-         "[-watch address]... [-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] "
+         "[-watch address]... [-type frame text] [-click frame x y] [-move frame x y] [-shot frame out.png]... [-sound folder] "
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
