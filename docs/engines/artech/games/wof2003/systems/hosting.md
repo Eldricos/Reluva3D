@@ -83,6 +83,16 @@ GSM 6.10 voice.
    Infogrames', had the menu's set up by 5.4 seconds rather than 17;
    Escape 11 seconds in, in Artech's, by 12.4.
 
+Its end: the game's loop (0x40e170) runs until a screen's handler
+returns 0, as the closing's does when its credits are over; it then
+stops the sound and the timers (0x40e110) and posts the window its own
+message 0x1500 with an exit code, 0. The window keeps the code, posts
+itself `WM_CLOSE` (0x44f316), is destroyed, and on `WM_DESTROY` calls
+`PostQuitMessage` with it (0x44f10d); the message loop ends, `WinMain`
+returns, and the C runtime calls `ExitProcess(0)` (0x42ba0d) *(from the
+code)*. Run, it ends so, exit code 0, `run` saying it ended
+([play.md](play.md#exit)).
+
 ### The mouse and the keyboard
 
 The input thread waits on the event DirectInput's mouse sets when it

@@ -75,7 +75,8 @@ Each phase ends with something that runs, is tested and is committed.
    going through its menus and a match. So far: the game-files test
    (`artech.gamedata.*`), its runs on a fixed clock that repeats exactly
    (`run -fixed-clock`, the date stood in for too), the intro movies
-   skipped, the Options set and a game played with them, Help's pages turned, and a 5-round Normal
+   skipped, the Options set and a game played with them, Help's pages turned, Exit
+   answered and the program closed by its credits, and a 5-round Normal
    Game played through by `run`'s clicks and typing: Tom spinning,
    calling consonants, buying vowels, landing on Free Spin, the Jackpot
    and the Prize, and solving each puzzle, the computer players taking

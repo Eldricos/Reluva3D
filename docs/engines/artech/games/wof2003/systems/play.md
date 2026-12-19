@@ -76,6 +76,36 @@ about 18, 24 and 34 seconds from the board; with the sound off the game
 was silent from its opening on, while the menu's music before it played
 as before.
 
+### Exit
+
+Exit, below Help at the main menu's top left (about (68, 78)), dims the
+menu and asks ARE YOU SURE YOU WANT TO QUIT GAME?, with YES (about
+(342, 339)) and NO (about (467, 339)). NO goes back to the menu. YES
+goes on to the closing: the board, Vanna walking on and waving goodbye,
+a monitor and a camera, then the credits rising over a control room,
+from Infogrames Interactive down, to music. Then the screen fades and
+the program ends by itself, exit code 0, at about 207.7 seconds into a
+run that clicked YES at 38.
+
+The question is a screen of its own, 7 of the program's table of
+screens (0x481f58), pushed over the menu by Exit's button (0x417260);
+its YES and NO pop it with an answer of 1 or 0 (0x40cd3d, 0x40cce4),
+and on a 1 the menu's handler goes to screen 8, the closing (0x4172b4)
+*(from the code)*. The closing plays `Video\pa_part1.avi`, then one of
+`vfb084.avi` to `vfb087.avi` picked by `rand()`, then `pa_part2.avi`,
+waiting on each (0x403fc0, 0x40409d); then the credits, 174 lines with a
+style each, from 0x474740, the style giving the type size (0x4045c2)
+and the last line's, 1, marking the end *(from the code)*. When they
+have gone by, or on input, the credits' handler fades the screen
+(0x424bf0) and returns 0, which ends the game's loop (0x40e170): it
+posts the window a message of its own, 0x1500, the window closes and
+quits with the code it carries, 0 (0x40e1d8, 0x44f316, 0x44f10d) *(from the code)*.
+
+Seen: a click, Escape, Enter or Space during the credits ended them,
+the program gone about 4.6 seconds later. Escape during Vanna's goodbye
+didn't stop the movies, but the credits ended as soon as they came up,
+at about 52 seconds, and the program at 57.0.
+
 ### Solo Game
 
 Solo Game, below Normal Game on the main menu (about (400, 272)), asks
@@ -480,6 +510,9 @@ the game-files test's `match` step.
 - The Contestant Exam's pass mark, clock and introduction: the code at
   the addresses given, and runs with 12 and 11 right, with its time run
   out, and with its sound kept, matched against the archive's entry.
+- Exit's question and the closing: the code at the addresses given,
+  and runs answering NO and YES, and with input during the movies and
+  the credits.
 - Nothing else here is from the program's code yet, nor checked against
   the original running on Windows.
 
@@ -498,3 +531,6 @@ the game-files test's `match` step.
   player.
 - How long the Contestant Exam's timer's tick is, and what its
   introduction says.
+- Which of Vanna's four goodbyes a run gets, and what the credits'
+  handler's other input does: one code sets their speed to 20 from 2
+  while it lasts (0x4042dc, 0x404399).

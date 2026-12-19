@@ -35,6 +35,11 @@
 #             played kept too, a frame kept each 2 seconds from 20 s
 #   help      the Help screen's 13 pages, round, back, and opened again;
 #             a frame kept each 1.5 seconds from 30 s
+#   exit      Exit answered NO, then YES: the closing movies and credits,
+#             to the program's own end, with what it played; a frame kept
+#             each 2 seconds from 24 s
+#   exit-key  YES, and a key during the closing movies, which ends the
+#             credits as they start; a frame kept each second from 34 s
 #   match     a 5-round Normal Game played through by clicks and keys at
 #             set times, a frame kept each 10 seconds (run -fixed-clock)
 #   ten-thousand
@@ -409,6 +414,22 @@ elseif(STEP STREQUAL "help")
     record_game(help -seconds 100 -every 1.5 -from 30
                 -click 25 68 57 ${next} -click 73 110 275 -click 76 110 275 -click 79 400 530
                 -click 84 68 57 -click 93 690 275 -click 96 400 530)
+elseif(STEP STREQUAL "exit")
+    # Exit, below Help: its question over the main menu (screen 7,
+    # 0x40cc30). NO goes back to the menu; YES goes on to the closing
+    # (screen 8, 0x4172b4): pa_part1, one of Vanna's four goodbyes and
+    # pa_part2 (0x403fc0), then the credits over the control room. Their
+    # end closes the program (0x4042b4), at about 207.7 s, before the
+    # run's time is up, which prints that it ended, exit code 0.
+    record_game(exit SOUND -seconds 215 -every 2 -from 24
+                -click 25 68 78 -click 30 467 339 -click 34 68 78 -click 38 342 339)
+elseif(STEP STREQUAL "exit-key")
+    # The same YES, and Escape at 42 s during Vanna's goodbye: the
+    # movies play on (0x435770 waits on them alone), but the credits,
+    # from about 52 s, end on it at once and fade, the program closing
+    # at about 57 s.
+    record_game(exit-key -seconds 70 -every 1 -from 34
+                -click 34 68 78 -click 38 342 339 -key 42 escape)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()
