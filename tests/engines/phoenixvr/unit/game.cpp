@@ -546,8 +546,9 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(saved.level == 0 && saved.warp == "hall.vr" && saved.variables.size() == 5 &&
           saved.variables[3].name == "A" && saved.variables[3].value == 5.0f && saved.variables[4].value == 0.0f);
     CHECK(saved.shown.size() == 2 && saved.notebook.size() == 1 && (saved.timesLeft == std::vector<int32_t>{1, -1}));
+    // The pointers as the general menu chose them when shown (0x429430).
     CHECK(saved.music.size() == 1 && saved.music[0].path == "C:\\PROGRA~1\\DREAMC~1\\THEMYS~1\\\\Level1\\tune.wav" &&
-          saved.music[0].volume == 1.0f && saved.onIdle == 1 && saved.filter == 1);
+          saved.music[0].volume == 1.0f && saved.onIdle == 0 && saved.onTest == 1 && saved.filter == 1);
     std::vector<uint8_t> picture;
     image::Image shot;
     CHECK(readFile(tmp / "saves" / "Slot1.tga", picture) && !image::decode(picture, shot) &&

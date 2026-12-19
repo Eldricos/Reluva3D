@@ -68,6 +68,11 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   `Cursor_Item(<item>,0,2)`: the taking hand while the item's still to
   take. The lists and the states are the inventory's
   ([inventory.md](inventory.md#an-item)).
+- **What a save keeps** is the pointers last chosen (0x47ce04 idle,
+  0x47ce00 test), set by `SH_Cursor_Set` and `Cursor_Item` and by
+  showing a menu, which chooses idle 0 then test 1 (0x4277b0, as
+  [menus.md](menus.md#one-panel-over-another) lists): a save made by the
+  notebook keeps 0 and 1. Seen in a save of the original's.
 - **The scripts** change the test's pointer as the pointer comes over a
   hot spot and leaves it: its `[in]` sets 2, 3 or 4, or 0 when there's
   nothing to do there, its `[out]` 1 again. Of the 1,007 calls with

@@ -91,16 +91,15 @@ void Pointers::close(int n) {
         _pointers[size_t(n)].reset();
 }
 
-void Pointers::chooseByItem(std::optional<int> itemState, int state, int n) {
+std::optional<std::pair<int, int>> Pointers::chooseByItem(std::optional<int> itemState, int state, int n) {
     static constexpr std::array kStates{0, 1, 3, 5};
     if (state < 0 || state >= int(kStates.size()))
-        return;
-    if (!itemState)
-        choose(kOnTest, n);
-    else if (*itemState == kStates[size_t(state)])
-        choose(kOnIdle, n);
-    else
-        choose(kOnTest, 0);
+        return std::nullopt;
+    std::pair<int, int> chosen{kOnTest, n};
+    if (itemState)
+        chosen = *itemState == kStates[size_t(state)] ? std::pair{kOnIdle, n} : std::pair{kOnTest, 0};
+    choose(chosen.first, chosen.second);
+    return chosen;
 }
 
 void Pointers::carry(image::Image sprite, int dx, int dy) {

@@ -74,6 +74,22 @@ of `Display(0)` on one hot spot, which takes the panel away.
 Over a menu's button the idle pointer is the hand (0x403a00); elsewhere
 the pipe (0x429430).
 
+### One panel over another
+
+`Display` (0x40c430) shows a panel by taking away the one shown, by its
+event 5 (0x40c4f4), and then posting the new one's event 3. So the Save
+or Load button in the general menu goes back to the room first, whose
+test −1 runs, and then to `Load_Menu.vr`: what the room's test resets
+is saved reset (level 3's `puzzle_divan_open`). Taking a panel away
+sends its event 5 and puts back the panel under it (0x40e850), shown
+again by its event 3 (0x40c626). Seen running the original
+([research/running.md](../research/running.md#what-was-seen)).
+
+Showing the main menu, the general menu, the options, the inventory, the
+letters or the box that asks (0x42b570, 0x429430, 0x42a460, 0x421f90,
+0x42a710, 0x42bc00) chooses the scripts' pointers, idle 0 and test 1,
+which a save keeps ([pointers.md](pointers.md#which-is-shown)).
+
 ### The buttons
 
 Each frame a button takes the mouse (0x404240): over it, it is *over*;

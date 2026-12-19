@@ -46,6 +46,13 @@ float argOr(Interpreter &in, const Statement &st, size_t i, float otherwise) {
     return in.evaluate(st.args[i]).value_or(otherwise);
 }
 
+// The panels whose showing chooses the menus' pointers: the main menu, the general menu, the options, the
+// inventory and the letters (0x42b570, 0x429430, 0x42a460, 0x421f90, 0x42a710).
+bool setsPointers(int panel) {
+    return panel == Panels::kMainMenu || panel == Panels::kGeneralMenu || panel == Panels::kOptions ||
+           panel == Panels::kInventory || panel == Panels::kLetters;
+}
+
 // The letters, each by its file in data/EN/Sprites/Letters and its sprite's name, which is
 // also its variable's (the table at 0x47b950); four show a file under another's name.
 constexpr std::array<std::pair<const char *, const char *>, 36> kLetters{{
@@ -310,7 +317,7 @@ void Game::defineCommands() {
         return Flow::kGoOn;
     });
     in.define("go_back", [this](Interpreter &, const Statement &) {
-        _goBacks++;
+        _panelEvents.emplace_back();
         return Flow::kStop;
     });
     in.define("set_view_clip", [this](Interpreter &i, const Statement &st) {
@@ -347,9 +354,7 @@ void Game::defineCommands() {
         if (!checkArgs(i, st, 2))
             return Flow::kGoOn;
         if (const std::optional<int> n = wholeArg(i, st, 1)) {
-            const bool test = st.args[0] == "_ON_TEST";
-            _pointers.choose(test ? Pointers::kOnTest : Pointers::kOnIdle, *n);
-            (test ? _shTest : _shIdle) = *n;
+            choosePointer(st.args[0] == "_ON_TEST" ? Pointers::kOnTest : Pointers::kOnIdle, *n);
         }
         return Flow::kGoOn;
     });
@@ -702,8 +707,9 @@ void Game::defineItemCommands() {
         if (st.args.size() < 3)
             return Flow::kGoOn;
         const Item *item = _inventory.find(st.args[0]);
-        _pointers.chooseByItem(item ? std::optional<int>(item->state) : std::nullopt, atoiArg(st, 1, -1),
-                               atoiArg(st, 2, 0));
+        if (const auto chosen = _pointers.chooseByItem(item ? std::optional<int>(item->state) : std::nullopt,
+                                                       atoiArg(st, 1, -1), atoiArg(st, 2, 0)))
+            (chosen->first == Pointers::kOnTest ? _shTest : _shIdle) = chosen->second;
         return Flow::kGoOn;
     });
     // Animate_Items(item, animation[, item, animation...][, used]): each animation played if
@@ -743,29 +749,47 @@ void Game::defineItemCommands() {
     });
 }
 
+void Game::choosePointer(int kind, int n) {
+    _pointers.choose(kind, n);
+    (kind == Pointers::kOnTest ? _shTest : _shIdle) = n;
+}
+
+void Game::menuPointers() {
+    choosePointer(Pointers::kOnIdle, 0);
+    choosePointer(Pointers::kOnTest, 1);
+}
+
 bool Game::display(int panel, bool on) {
+    const int was = _panels.current();
     if (on) {
         // While locked no panel is shown; taking one away still is (0x40c487).
         if (_inventory.locked() || !_panels.show(panel))
             return false;
         _sprites.hideScreen();
         _messages.hide();
-        // A panel with a warp of its own goes to it, by the game's event 3 (0x4277b0).
+        if (setsPointers(panel))
+            menuPointers();
+        // The panel shown before is taken away first, by its event 5, so a menu shown from another goes back
+        // to the room on the way, its first lines run again; then a panel with a warp of its own goes to it, by
+        // event 3 (0x40c4f4, 0x4277b0).
+        if (was >= 0 && !Panels::warpOf(was).empty())
+            _panelEvents.emplace_back();
         if (!Panels::warpOf(panel).empty())
-            _pending = std::string(Panels::warpOf(panel));
+            _panelEvents.emplace_back(Panels::warpOf(panel));
         return true;
     }
     // Taking a panel away forgets the panels' press until the next (0x40c5d1): the letters closed with the
     // hand over the frame's bag don't open the inventory.
     _pressLost = _left || _right;
-    const int was = _panels.current();
     if (!_panels.hide())
         return false;
     _sprites.hideScreen();
     _messages.hide();
-    // And back, by its event 5.
+    // And back, by its event 5; the panel under it shown again, by its event 3 (0x40c58d, 0x40c626).
     if (!Panels::warpOf(was).empty())
-        _goBacks++;
+        _panelEvents.emplace_back();
+    if (const int under = _panels.current(); under >= 0 && !Panels::warpOf(under).empty())
+        _panelEvents.emplace_back(Panels::warpOf(under));
     return true;
 }
 
@@ -1430,6 +1454,7 @@ void Game::clickButton(const Button &button) {
         playMovie(_interpreter, 0, _game, "credits.4xm", 0); // track 0 (0x42b438)
     } else if (name == "b_quit" || name == "b_quit2") {
         _panels.ask(Ask::kQuit); // 0x4293a0
+        menuPointers();          // 0x42bc00
     } else if (name == "b_active") {
         // Each box's OK takes the box away first; leaving closes the window (0x40ac90, 0x40ac10, 0x40ac50).
         const Ask box = _panels.asking();
@@ -1558,9 +1583,10 @@ void Game::clickSlots(int x, int y, bool held) {
         if (panel == Panels::kLoad && !_slots[size_t(n)])
             return;
         _askedSlot = n;
-        if (_slots[size_t(n)])
+        if (_slots[size_t(n)]) {
             _panels.ask(panel == Panels::kSave ? Ask::kSave : Ask::kLoad);
-        else if (Error err = save(n))
+            menuPointers();
+        } else if (Error err = save(n))
             _reports.push_back(err.message);
         return;
     }
@@ -1629,8 +1655,13 @@ bool Game::goTo(const std::string &picture) {
 
 void Game::goPending() {
     for (int n = 0; n < kMostGotos; n++) {
-        if (_goBacks > 0) {
-            _goBacks--;
+        if (!_panelEvents.empty()) {
+            const std::string to = _panelEvents.front();
+            _panelEvents.erase(_panelEvents.begin());
+            if (!to.empty()) {
+                goTo(to);
+                continue;
+            }
             if (_history.empty())
                 return;
             const Warp *back = _history.front();
@@ -1718,7 +1749,7 @@ void Game::jumpKeys() {
         _keys[k] = false;
         const std::string to = _jumpKeys[k];
         if (to == "_BACK")
-            _goBacks++;
+            _panelEvents.emplace_back();
         else if (_warp && to != _warp->picture)
             goTo(to);
     }

@@ -77,8 +77,10 @@ public:
      * state if the inventory has it. Not there, the test's pointer is `n`;
      * there in `state` (0 to 3, the item's 0, 1, 3 or 5), the idle one is
      * `n`; there in another, the test's is 0. A `state` past 3 does nothing.
+     * @return The kind and the pointer chosen, which the game also keeps as
+     *         the scripts' (0x47ce00, 0x47ce04); none for a `state` past 3.
      */
-    void chooseByItem(std::optional<int> itemState, int state, int n);
+    std::optional<std::pair<int, int>> chooseByItem(std::optional<int> itemState, int state, int n);
 
     /** `SH_Sprite_Cursor(sprite, dx, dy, ...)` (0x412fa0): carries a sprite beside the pointer. */
     void carry(image::Image sprite, int dx, int dy);

@@ -245,6 +245,10 @@ public:
      * away; the inventory's goes to its warp, `inventory.vr`, and back.
      * False if nothing changed.
      */
+    /** Chooses a scripts' pointer and keeps it as the game's (0x47ce00, 0x47ce04), for a save. */
+    void choosePointer(int kind, int n);
+    /** The pointers a menu or a box chooses when shown: idle the pipe, over a hot spot 1 (0x429430). */
+    void menuPointers();
     bool display(int panel, bool on);
     const Sounds &sounds() const { return _sounds; }
     Sounds &sounds() { return _sounds; }
@@ -338,7 +342,8 @@ private:
     std::string _pending; // where Sh_Goto_Warp goes once its lines are done
     std::array<bool, kKeys> _keys{};
     std::array<std::string, kKeys> _jumpKeys; // Set_Jump_Key's warps (+0xa1ec), "" for none
-    int _goBacks = 0;                         // Go_Back's and the panels' events 5 waiting
+    // Go_Back's and the panels' events waiting, in order: a panel's warp (3), or "" for going back (5).
+    std::vector<std::string> _panelEvents;
     bool _over = false;
     audio::Mixer *_mixer = nullptr;
     MoviePlayer _moviePlayer;
@@ -410,7 +415,7 @@ private:
     std::array<image::Image, kSaveSlots> _slotPictures;
     std::string _menuWarp; // the warp the general menu was opened from (+0x3f8)
     image::Image _shot;    // the screen then
-    int _shIdle = 1;       // what SH_Cursor_Set chose last (0x47ce04, 0x47ce00), which a save keeps
+    int _shIdle = 1;       // the scripts' pointers chosen last (0x47ce04, 0x47ce00), which a save keeps
     int _shTest = 0;
     std::string _carried; // SH_Sprite_Cursor's sprite, its place and frame (0x47ce08)
     int _carriedX = 0;
