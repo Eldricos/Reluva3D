@@ -22,6 +22,7 @@ struct ScenePiece {
     /** Its depth, as the scene's record gives it: the deeper, the further in front *(inferred)*. */
     uint16_t depth = 0;
     std::string from; // the entry that puts it there: a picture object, a clickable's animation, a character
+    int actor = -1;   // the layout's actor it is part of, or -1
 };
 
 /** A scene as it stands before anything moves: its background, and the pictures over it. */
@@ -51,6 +52,7 @@ struct SceneActor {
     uint16_t person = 0;    // a character's number: 1 Scooby, 2 Fred, 3 Daphne, 4 Shaggy, 5 Velma, ...
     uint32_t number = 0;    // a picture's or an animating object's number, as a sequence names it
     bool numbered = false;  // whether it is one of those, which sequences can show, hide and play
+    bool clickable = false; // what can be clicked (kind 8), its number in `number`
     /** A character's mouths while they speak, quietest first; the last for any value past them. */
     std::vector<LipShape> lips;
     int lipsLayer = -1;     // the layer of their animation the mouth is shown in
@@ -68,6 +70,17 @@ struct IdleLine {
 struct NumberedSequence {
     uint32_t number = 0;
     int entry = -1; // the Sequence's entry
+};
+
+/** One of a scene's exits: the place it leads to, and the box that is clicked. */
+struct SceneExit {
+    uint32_t place = 0;
+    int left = 0; // the box, right and bottom outside it
+    int top = 0;
+    int right = 0;
+    int bottom = 0;
+    uint16_t depth = 0; // as the actors' *(inferred)*
+    uint32_t cursor = 0;
 };
 
 /** A sequence a scene plays on coming in from a place, or going out to one. */
@@ -98,6 +111,7 @@ struct LogicStatement {
 struct SceneLayout {
     ResourceRef background;
     std::vector<SceneActor> actors;          // in the order the scene lists them
+    std::vector<SceneExit> exits;            // kind 2
     std::vector<IdleLine> idleLines;         // the scene's own (kind 16)
     std::vector<IdleLine> gangIdleLines;     // the gang's, shared with other places (kind 14)
     std::vector<uint32_t> idleSequences;     // the scene's own, by number (kind 17)

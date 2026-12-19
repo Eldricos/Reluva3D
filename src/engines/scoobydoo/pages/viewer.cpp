@@ -55,6 +55,11 @@ public:
                     pages[current]->deactivate();
                     return Error::success();
                 }
+                if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
+                    pages[current]->handleClick(ev.mouseX, ev.mouseY, _sys.getMillis());
+                    _sys.setWindowTitle(pages[current]->title());
+                    continue;
+                }
                 if (ev.type != EventType::kKeyDown)
                     continue;
                 if (ev.key == key::kEscape) {

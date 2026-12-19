@@ -16,6 +16,7 @@ namespace {
 // A CommonInteractionScene's records: a kind, then a number or an entry.
 enum SceneRecord : uint16_t {
     kBackground = 0,
+    kExits = 2,
     kCharacters = 3,
     kEntrances = 4,
     kDepartures = 5,
@@ -172,7 +173,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
         if (kind != kCharacters && kind != kClickables && kind != kPictureObjects && kind != kAnimatingObjects &&
             kind != kGangIdleLines && kind != kGangIdleSequences && kind != kIdleLines && kind != kIdleSequences &&
             kind != kSequenceSet && kind != kEntrances && kind != kDepartures && kind != kFirstEntrances &&
-            kind != kFirstDepartures && kind != kLogic && kind != kStartup)
+            kind != kFirstDepartures && kind != kLogic && kind != kStartup && kind != kExits)
             continue;
         const int list = scripts.entryNamed(le32(scene, at + 2));
         if (list < 0)
@@ -193,6 +194,14 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             std::vector<uint32_t> &numbers = kind == kIdleSequences ? out.idleSequences : out.gangIdleSequences;
             for (size_t r = 0; r + size <= bytes.size(); r += size)
                 numbers.push_back(le32(bytes, r));
+        } else if (kind == kExits) {
+            // Its place, its box, its depth, a picture and the cursor over it (0x435701).
+            if (Error e = records(scripts, size_t(list), "ExitMolecule", bytes, size))
+                return e;
+            for (size_t r = 0; r + size <= bytes.size(); r += size)
+                out.exits.push_back({le32(bytes, r), int16_t(le16(bytes, r + 4)), int16_t(le16(bytes, r + 6)),
+                                     int16_t(le16(bytes, r + 8)), int16_t(le16(bytes, r + 10)), le16(bytes, r + 12),
+                                     le32(bytes, r + 18)});
         } else if (kind == kLogic || kind == kStartup) {
             if (Error e = records(scripts, size_t(list), "LogicStatementPool", bytes, size))
                 return e;
@@ -268,6 +277,8 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 a.animation = scripts.entryNamed(le32(bytes, r + 8));
                 if (a.animation < 0)
                     continue;
+                a.number = le32(bytes, r);
+                a.clickable = true;
                 a.depth = le16(bytes, r + 4);
                 a.from = scripts.entries()[size_t(a.animation)].name;
                 out.actors.push_back(a);

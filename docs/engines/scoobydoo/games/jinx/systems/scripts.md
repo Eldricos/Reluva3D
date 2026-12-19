@@ -60,7 +60,12 @@ nine levels, are `BoatPuzzleCounterweightList` and
 ### Places
 
 An exit's record is the place it leads to, then the rectangle that is
-clicked, left, top, right and bottom, then the cursor shown over it.
+clicked, left, top, right and bottom, then its depth, a picture and the
+cursor shown over it (0x435701, 0x4316f0) *(from the code)*: the dig
+site's way to the boat is 27, from 180, 363 to 640, 480, at depth 100,
+with picture 405 in `HD.MMA` and cursor 153. That the 100 is a depth,
+as the other records' are, is *(inferred)*; what the picture is for
+isn't known.
 The places' numbers are those byte 123 of a save holds
 ([saves](running.md#the-way-to-the-stone)), which fits it holding the
 place:
@@ -121,6 +126,29 @@ the first arrival plays in its place.
 
 The game's draws include both ends (0x42b950): one from 0 to 100 for a
 fright, so a chance of 5 is 5 in 101.
+
+### What a click is on
+
+Everything a scene shows is a visual, and an exit is an unseen box
+(`MM2DBoxVisual`, 0x424f60) *(from the code)*. A click goes to the
+frontmost visual the point is on, and to what that one does with a
+click, or to nothing if it does nothing with one (0x424b10, 0x412a00,
+0x412a40) *(from the code)*:
+
+- **A box**, as an exit, is under the point inside it, the right and
+  bottom edges outside (0x424e80).
+- **A picture**, as the scene's pictures and the layers of its
+  animations, is under the point inside its box where the pixel's
+  transparency is at most a level the game sets to 254 at start
+  (0x425040, 0x412e70, 0x43c87a): anywhere not wholly clear.
+
+The characters, what can be clicked, the picture objects and the
+animating objects each have something done with a click: an
+`OnClickMouseInterpreter` (0x434240) for the last three *(from the code)*,
+and the characters' for the rules that test the person clicked
+*(inferred)*. Which visual is in front goes by depth, as for drawing;
+that the visuals are tried front to back, and that an exit is behind
+what is drawn at its own depth, is *(inferred)*.
 
 ### Logic statements
 
@@ -635,7 +663,7 @@ theDigSiteScene: background 42 in file 0
 `src/engines/scoobydoo/game/animation_player.cpp` (`AnimationPlayer`)
 plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
-`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n>] [flag-<n> | item-<n> | variable-<n>-<value>...]`
+`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
 draws the speakers' mouths moving with their lines and the films in
 place of the scene, writes the sequence's lines and films' sound,
@@ -674,9 +702,16 @@ at the dig site with `item-11`, `to-27` plays
 `theDigSiteSequenceExitToBoatDeckWithStone` in place of its exit
 sequences.
 
-Clicks are only those asked for: what is under the pointer isn't
-worked out, and a click or item no rule takes plays nothing, where the
-game would have the gang say they can't use it.
+`at-590-345` clicks at a point, on what is there as
+[above](#what-a-click-is-on), and `use-11-at-300-470` uses item 11
+there; an exit clicked rolls for the fright at variable 3's level and is
+then taken. At the dig site, 590, 345 is the charcoal, picture object 7,
+which plays `theDigSiteSequencePickUpCharcoal`; 300, 470 is the way to
+the boat. A click while a sequence runs does nothing *(inferred)*. On
+the viewer's Scenes page, a click does the same.
+
+An item no rule takes plays nothing, where the game would have the gang
+say they can't use it.
 
 ## Sources and checks
 

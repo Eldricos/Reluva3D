@@ -273,7 +273,7 @@ uint32_t ref(uint32_t entry) {
 // level and always at the second. From place 27 it comes in with the
 // tent's or the film's; to 27 it goes out with the objects' the first
 // time, as flag 15 says, and with the tent's later; to 5,
-// with the film's. Its logic statements: a click on object 9 picks up the
+// with the film's; its exit to 27 is a box along the bottom. Its logic statements: a click on object 9 picks up the
 // charcoal, and going to 27 with item 2 plays the film; with flag 3 set,
 // the objects' sequence runs on entering.
 std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
@@ -283,7 +283,7 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
         {"PictureObject", 22},         {"Sequence", 10},        {"LipsPicture", 6},
         {"CharacterWithSound", 8},     {"AnimationObject", 14}, {"SequenceSet", 8},
         {"CommonApplicationData", 20}, {"ExitSequenceSet", 8},  {"SceneAndGameState", 8},
-        {"LogicStatementPool", 4},     {"LogicStatement", 10}};
+        {"LogicStatementPool", 4},     {"LogicStatement", 10},  {"ExitMolecule", 22}};
     std::vector<std::vector<uint16_t>> daphne = {{0},
                                                  {1, 2},
                                                  {2, 1},
@@ -310,12 +310,13 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
     std::vector<Entry> entries = {
         {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
-        {"theDigSiteCommonInfo", 2, uint16_t(object ? 14 : 5),
+        {"theDigSiteCommonInfo", 2, uint16_t(object ? 15 : 5),
          fields({{16, 0}, {16, 42}, {16, 0},       {32, 0}, {16, 3},  {32, ref(3)},  {32, 0}, {16, 8},  {32, ref(5)},
                  {32, 0}, {16, 10}, {32, ref(7)},  {32, 0}, {16, 16}, {32, ref(13)}, {32, 0}, {16, 11}, {32, ref(15)},
                  {32, 0}, {16, 23}, {32, ref(17)}, {32, 0}, {16, 6},  {32, 1},       {32, 0}, {16, 7},  {32, 2},
                  {32, 0}, {16, 4},  {32, ref(19)}, {32, 0}, {16, 5},  {32, ref(20)}, {32, 0}, {16, 22}, {32, ref(21)},
-                 {32, 0}, {16, 19}, {32, ref(22)}, {32, 0}, {16, 20}, {32, ref(23)}, {32, 0}})},
+                 {32, 0}, {16, 19}, {32, ref(22)}, {32, 0}, {16, 20}, {32, ref(23)}, {32, 0}, {16, 2},  {32, ref(27)},
+                 {32, 0}})},
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
         // Her mouth moves every 80 ms, in layer 1.
         {"daphneAAvatar", 4, 7,
@@ -408,6 +409,17 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                    {16, 14},
                                    {32, 3},
                                    {32, 0}})});
+        // The way to 27 along the bottom, at depth 100.
+        entries.push_back({"theDigSiteExits", 17, 1,
+                           fields({{32, 27},
+                                   {16, 180},
+                                   {16, 363},
+                                   {16, 640},
+                                   {16, 480},
+                                   {16, 100},
+                                   {16, 405},
+                                   {16, 10000},
+                                   {32, 153}})});
     }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -675,6 +687,59 @@ void testLogic(const stdfs::path &tmp) {
     CHECK(scene.evaluate({"none", {{0, 0}}}, {}) == -1);
 }
 
+// A click is on the frontmost of what's drawn there, where its picture
+// isn't clear, or an exit's box.
+void testClicks(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    CHECK(scene.layout().exits.size() == 1 && scene.layout().exits[0].depth == 100);
+    CHECK(scene.layout().exits[0].right == 640 && scene.layout().exits[0].cursor == 153);
+    // Every picture 20 by 20, its left column clear.
+    image::Image square;
+    square.w = square.h = 20;
+    square.rgba.assign(20 * 20 * 4, 255);
+    for (int y = 0; y < 20; ++y)
+        square.pixel(0, y)[3] = 0;
+    const ScenePlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const auto at = [&scene](const std::string &from) {
+        for (const ScenePiece &p : scene.pieces())
+            if (p.from == from)
+                return p;
+        return ScenePiece{};
+    };
+    const ScenePiece charcoal = at("theDigSitePictureObjects 7");
+    SceneEvent e = scene.hit(charcoal.x + 5, charcoal.y + 5, pictureOf);
+    CHECK(e.target == SceneEvent::kObject && e.object == 7);
+    CHECK(scene.hit(charcoal.x, charcoal.y + 5, pictureOf).target == SceneEvent::kNothing);
+    // The tent is clickable 1, and animating object 9 at 250 in front of it.
+    const ScenePiece tent = at("DSclickTent");
+    e = scene.hit(tent.x + 5, tent.y + 5, pictureOf);
+    CHECK(e.target == SceneEvent::kObject && e.object == 9);
+    const ScenePiece daphne = at("daphneAAvatar");
+    e = scene.hit(daphne.x + 5, daphne.y + 5, pictureOf);
+    CHECK(e.target == SceneEvent::kPerson && e.person == 3);
+    e = scene.hit(200, 470, pictureOf);
+    CHECK(e.target == SceneEvent::kExit && e.place == 27);
+    CHECK(scene.hit(200, 362, pictureOf).target == SceneEvent::kNothing);
+    CHECK(scene.hit(200, 470, {}).target == SceneEvent::kExit);
+
+    // Clicking the exit takes it; while that plays, a click does nothing.
+    CHECK(scene.clickAt(200, 470, pictureOf));
+    std::vector<std::string> notes = scene.takeNotes();
+    CHECK(notes.size() >= 2 && notes[0] == "0.0 s: clicks the exit to place 27" && scene.flag(15));
+    CHECK(!scene.open(file, 0) && !scene.clickAt(5, 5, pictureOf));
+    CHECK(scene.takeNotes() == std::vector<std::string>{"0.0 s: clicks nothing"});
+    scene.setSounds([](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; }, {});
+    CHECK(scene.clickAt(tent.x + 5, tent.y + 5, pictureOf) &&
+          ran(scene.takeNotes(), "theDigSiteSequencePickUpCharcoal"));
+    CHECK(scene.running() && !scene.clickAt(5, 5, pictureOf) && scene.takeNotes().empty());
+    CHECK(!scene.open(file, 0) && !scene.clickAt(200, 470, pictureOf, 5));
+    CHECK(scene.takeNotes() == std::vector<std::string>{"0.0 s: uses item 5 on the exit to place 27"});
+}
+
 void testScoobyWaits(const stdfs::path &tmp) {
     CHECK(writeFile(tmp / "Mummy.mms", digSite(1)));
     ScriptFile file;
@@ -860,5 +925,6 @@ static const reluva::test::Suite
                {"objects", [](const stdfs::path &tmp) { testObjects(tmp); }},
                {"arrivals and exits", [](const stdfs::path &tmp) { testArrivalsAndExits(tmp); }},
                {"logic", [](const stdfs::path &tmp) { testLogic(tmp); }},
+               {"clicks", [](const stdfs::path &tmp) { testClicks(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

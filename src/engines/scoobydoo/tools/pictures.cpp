@@ -160,7 +160,7 @@ bool setState(ScenePlayer &scene, const std::string &what) {
 
 // Starts what mms-scene-play is asked to: a sequence by its name or
 // number, the first arrival, coming in from a place, an exit taken, a
-// click or an item used.
+// click or an item used, on a thing or at a point.
 bool start(GameData &game, ScenePlayer &scene, const std::string &what, const ScenePlayer::LineInfo &lineInfo,
            const ScenePlayer::FilmLength &filmLength) {
     unsigned place = 0;
@@ -169,7 +169,14 @@ bool start(GameData &game, ScenePlayer &scene, const std::string &what, const Sc
     unsigned number = 0;
     char target[8] = {};
     char end = 0;
-    if (what == "arrival") {
+    int x = 0;
+    int y = 0;
+    const ScenePlayer::PictureOf pictureOf = [&game](const ResourceRef &p) { return game.picture(p); };
+    if (std::sscanf(what.c_str(), "at-%d-%d%c", &x, &y, &end) == 2 ||
+        std::sscanf(what.c_str(), "use-%u-at-%d-%d%c", &item, &x, &y, &end) == 3) {
+        if (!scene.clickAt(x, y, pictureOf, what[0] == 'u' ? std::optional<uint32_t>(item) : std::nullopt))
+            std::printf("nothing plays\n");
+    } else if (what == "arrival") {
         if (!scene.arrive(std::nullopt, true)) {
             std::fprintf(stderr, "the scene has no first arrival\n");
             return false;
@@ -223,7 +230,7 @@ int cmdScenePlay(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
-            "[seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n>] [flag-<n> | item-<n> | variable-<n>-<value>...]\n");
+            "[seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]\n");
         return 2;
     }
     GameData game;
@@ -313,11 +320,11 @@ const Commands kCommands(
         {"mms-scene", "<game folder> <scene> <file.png>",
          "a scene, named or numbered, drawn from the scripts as it stands before anything moves", cmdScene},
         {"mms-scene-play",
-         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n>] [flag-<n> | item-<n> | variable-<n>-<value>...]",
+         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]",
          "a scene, named or numbered, played for a time (5 s at 12 a second unless asked) as PNG frames, with a "
          "sequence run in it, its first arrival, its entrance from a place, an exit taken to one at level 0 to 2 "
          "(0 unless asked), which may play its fright, or a click or an item used on an object, a person or an exit, "
-         "as its logic statements pick, with the flags, items and variables given; its films shown, and its lines "
+         "or at a point, as its logic statements pick, with the flags, items and variables given; its films shown, and its lines "
          "and films' sound in sound.wav",
          cmdScenePlay},
     });

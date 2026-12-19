@@ -41,7 +41,7 @@ int cmdPage(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo page <game folder> <page> <out.png> [key...]\n"
                              "  pages: scenes films pictures sounds scripts\n"
                              "  keys: left right up down pgup pgdn home end enter space back, or a letter;\n"
-                             "  wait<ms> plays the page on for that long\n");
+                             "  wait<ms> plays the page on for that long, at<x>,<y> clicks there\n");
         return 2;
     }
     GameData data;
@@ -70,6 +70,14 @@ int cmdPage(int argc, char **argv) {
                 now = std::min(until, now + kTick);
                 page->update(now);
             }
+            continue;
+        }
+        int x = 0;
+        int y = 0;
+        char end = 0;
+        if (std::sscanf(arg.c_str(), "at%d,%d%c", &x, &y, &end) == 2) {
+            page->handleClick(x, y, now);
+            page->update(now);
             continue;
         }
         const uint32_t k = keyNamed(arg);

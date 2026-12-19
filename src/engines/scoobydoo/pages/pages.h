@@ -52,6 +52,12 @@ public:
     virtual void deactivate() {}
     /** A key pressed on the page. */
     virtual void handleKey(uint32_t key, uint64_t nowMs) = 0;
+    /** The left button pressed at (x, y) on the page. */
+    virtual void handleClick(int x, int y, uint64_t nowMs) {
+        (void)x;
+        (void)y;
+        (void)nowMs;
+    }
     /** Plays on to `nowMs`, drawing the page again if it changes. */
     virtual void update(uint64_t nowMs) { (void)nowMs; }
     /** What the window's title says. */

@@ -7,6 +7,7 @@
 #include "engines/scoobydoo/formats/scenes.h"
 #include "engines/scoobydoo/formats/scripts.h"
 #include "engines/scoobydoo/game/animation_player.h"
+#include "image/image.h"
 
 #include <cstdint>
 #include <deque>
@@ -121,6 +122,24 @@ public:
      * @return Whether a sequence played.
      */
     bool happen(const SceneEvent &event);
+    /** A picture's pixels, by the picture and its file, or null if it can't be had. */
+    using PictureOf = std::function<const image::Image *(const ResourceRef &picture)>;
+    /**
+     * What a click at (x, y) on the 640 by 480 screen is on: the frontmost
+     * of what's drawn there, at a pixel not wholly clear, and the exits'
+     * boxes (0x424b10, 0x425040, 0x424e80). Its target is kNothing for the
+     * background, or what's drawn that no click is for, such as a whole-screen
+     * animation, which takes the click all the same.
+     */
+    SceneEvent hit(int x, int y, const PictureOf &pictureOf) const;
+    /**
+     * Clicks at (x, y), or uses `item` there, as hit() finds what's there:
+     * an exit clicked rolls for the fright at variable 3's level, then is
+     * taken as leave() takes it; anything else plays what happen() picks.
+     * While a sequence runs, a click does nothing.
+     * @return Whether a sequence played.
+     */
+    bool clickAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt);
     /**
      * The sequence number statement `statement` picks for `event`, or -1
      * if one of its conditions doesn't hold (0x437550).

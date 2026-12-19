@@ -620,6 +620,76 @@ bool ScenePlayer::happen(const SceneEvent &event) {
     return true;
 }
 
+SceneEvent ScenePlayer::hit(int x, int y, const PictureOf &pictureOf) const {
+    // What's drawn and the exits, back to front; an exit is behind what's
+    // drawn at its own depth, as the scene makes its exits first (0x435701).
+    struct Under {
+        uint16_t depth;
+        const SceneExit *exit;
+        const ScenePiece *piece;
+    };
+    const std::vector<ScenePiece> drawn = pieces();
+    std::vector<Under> under;
+    for (const SceneExit &e : _layout.exits)
+        under.push_back({e.depth, &e, nullptr});
+    for (const ScenePiece &p : drawn)
+        under.push_back({p.depth, nullptr, &p});
+    std::stable_sort(under.begin(), under.end(), [](const Under &a, const Under &b) { return a.depth < b.depth; });
+    SceneEvent event;
+    // The game's pictures take a click where their transparency is at most
+    // 254 (0x43c87a): anywhere not wholly clear.
+    for (auto u = under.rbegin(); u != under.rend(); ++u) {
+        if (u->exit) {
+            const SceneExit &e = *u->exit;
+            if (x < e.left || x >= e.right || y < e.top || y >= e.bottom)
+                continue;
+            event.target = SceneEvent::kExit;
+            event.place = e.place;
+            return event;
+        }
+        const ScenePiece &p = *u->piece;
+        const image::Image *picture = pictureOf ? pictureOf(p.picture) : nullptr;
+        if (!picture || x < p.x || y < p.y || x >= p.x + picture->w || y >= p.y + picture->h ||
+            picture->pixel(x - p.x, y - p.y)[3] == 0)
+            continue;
+        if (p.actor < 0)
+            return event;
+        const SceneActor &a = _layout.actors[size_t(p.actor)];
+        if (a.character) {
+            event.target = SceneEvent::kPerson;
+            event.person = a.person;
+        } else if (a.clickable || a.numbered) {
+            event.target = SceneEvent::kObject;
+            event.object = a.number;
+        }
+        return event;
+    }
+    return event;
+}
+
+bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item) {
+    if (running())
+        return false;
+    SceneEvent event = hit(x, y, pictureOf);
+    static const char *const kOn[] = {"the exit to place ", "object ", "person ", "nothing"};
+    const uint32_t number = event.target == SceneEvent::kExit     ? event.place
+                            : event.target == SceneEvent::kObject ? event.object
+                                                                  : event.person;
+    std::string on = kOn[std::min<uint32_t>(event.target, SceneEvent::kNothing)];
+    if (event.target != SceneEvent::kNothing)
+        on += std::to_string(number);
+    if (item) {
+        event.what = SceneEvent::kItemUsed;
+        event.item = *item;
+        note("uses item " + std::to_string(*item) + " on " + on);
+        return happen(event);
+    }
+    note("clicks " + on);
+    if (event.target == SceneEvent::kExit)
+        return tryFright(uint8_t(std::clamp(variable(3), 0, 2))) || leave(event.place);
+    return event.target != SceneEvent::kNothing && happen(event);
+}
+
 int64_t ScenePlayer::firstHolding(const std::vector<LogicStatement> &statements, const SceneEvent &event) const {
     for (const LogicStatement &l : statements)
         if (const int64_t number = evaluate(l, event); number >= 0)
@@ -843,7 +913,7 @@ std::vector<ScenePiece> ScenePlayer::pieces() const {
         const SceneActor &a = _layout.actors[i];
         if (a.animation < 0) {
             if (!_hidden[i])
-                out.push_back({a.picture, a.x, a.y, a.depth, a.from});
+                out.push_back({a.picture, a.x, a.y, a.depth, a.from, int(i)});
             continue;
         }
         // The speaker's mouth is shown in its layer, where their part puts it (0x441cdb).
@@ -853,7 +923,8 @@ std::vector<ScenePiece> ScenePlayer::pieces() const {
             continue;
         for (const ShownLayer &l : player.shown()) {
             const bool mouth = speaking && l.layer == a.lipsLayer;
-            out.push_back({mouth ? a.lips[_lipShape].picture : l.picture, l.x + a.x, l.y + a.y, a.depth, a.from});
+            out.push_back(
+                {mouth ? a.lips[_lipShape].picture : l.picture, l.x + a.x, l.y + a.y, a.depth, a.from, int(i)});
         }
     }
     if (_overlayPlayer)

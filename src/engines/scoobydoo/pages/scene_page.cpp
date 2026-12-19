@@ -9,6 +9,7 @@
 //   Space: pause or go on   R: the scene from its start
 //   A: the scene's first arrival   E: its entrance from each place in turn
 //   X: its exit to each place in turn   F: its fright
+//   A click: on what's there, as the game takes it
 
 #include "engines/scoobydoo/pages/pages.h"
 
@@ -63,6 +64,18 @@ public:
     }
 
     void deactivate() override { setPaused(true); }
+
+    void handleClick(int x, int y, uint64_t nowMs) override {
+        if (!_error.empty() || y >= kPictureH)
+            return;
+        _paused = false;
+        _last = nowMs;
+        const bool played = _player.clickAt(x, y, [this](const ResourceRef &p) { return _data.picture(p); });
+        if (played)
+            stopSounds();
+        takeWhatStarted();
+        draw(nowMs);
+    }
 
     void handleKey(uint32_t key, uint64_t nowMs) override {
         const int scenes = int(_scenes.size());

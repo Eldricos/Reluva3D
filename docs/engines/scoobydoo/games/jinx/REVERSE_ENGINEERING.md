@@ -51,14 +51,14 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool scoobydoo mms-classes <file>` | The script file's classes, their record sizes, and how many entries each has |
 | `reluva-tool scoobydoo mms-animation <file> <entry>...` | The script file's animations as frames: layers, pictures, sounds and events |
 | `reluva-tool scoobydoo mms-scene <game folder> <scene> <file.png>` | A scene's still, drawn from the scripts and the pictures, and what it drew |
-| `reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence \| arrival \| from-<place> \| to-<place>[-<level>] \| click-<what>-<n> \| use-<item>-<what>-<n>] [flag-<n> \| item-<n> \| variable-<n>-<value>...]` | A scene played for a time from the scripts, as PNG frames, with a sequence run in it (or its first arrival, its entrance from a place, an exit taken to one, which may play its fright, or a click or an item used, as its logic statements pick), the speakers' mouths moving, its films shown, its lines' and films' sound in `sound.wav`, and what the sequence did |
+| `reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence \| arrival \| from-<place> \| to-<place>[-<level>] \| click-<what>-<n> \| use-<item>-<what>-<n> \| at-<x>-<y> \| use-<item>-at-<x>-<y>] [flag-<n> \| item-<n> \| variable-<n>-<value>...]` | A scene played for a time from the scripts, as PNG frames, with a sequence run in it (or its first arrival, its entrance from a place, an exit taken to one, which may play its fright, or a click or an item used, on a thing or at a point, as its logic statements pick), the speakers' mouths moving, its films shown, its lines' and films' sound in `sound.wav`, and what the sequence did |
 | `reluva-tool scoobydoo mmp-picture <file> <entry> <file.png>` | One picture from `HD.MMP` or `Mummy.MMP`, unpacked and drawn |
 | `reluva-tool scoobydoo mmp-check <file>...` | Every picture in the files drawn, and any that couldn't be |
 | `reluva-tool scoobydoo mma-sound <game folder> <file> <entry> <file.wav>` | One sound as a WAVE file, and its lips |
 | `reluva-tool scoobydoo mma-check <game folder> <file>...` | Every sound in the files decoded, and any that couldn't be |
 | `reluva-tool scoobydoo mmf-film <game folder> <file> <entry> <folder> [frames a second]` | One film as PNG frames at a steady rate, and its sound as `sound.wav` |
 | `reluva-tool scoobydoo mmf-check <game folder> <file>...` | Every film in the files played through, and any that couldn't be |
-| `reluva-tool scoobydoo page <game folder> <page> <out.png> [key...]` | One of the data viewer's pages drawn after the keys given, as `reluva-viewer` shows it |
+| `reluva-tool scoobydoo page <game folder> <page> <out.png> [key...]` | One of the data viewer's pages drawn after the keys given, as `reluva-viewer` shows it; `at590,345` clicks there |
 | `reluva-tool scoobydoo mms-dump <file> [entry...]` | The script file's entries, by name or number, and their records, with references written as the entries they name |
 
 ## Working files not included

@@ -93,7 +93,11 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   their lines and films heard: **Left/Right** the previous or next
   scene, **Up/Down** the previous or next sequence (**PageUp/PageDown**
   ten at a time), starting at the one named most like the scene,
-  **Enter** runs it, **Space** pauses, **R** opens the scene again. The
+  **Enter** runs it, **Space** pauses, **R** opens the scene again.
+  **A** plays the scene's first arrival, **E** its entrance from each
+  of its places in turn, **X** its exit to each, and **F** its fright;
+  a click clicks what is under the pointer, as the game takes it
+  ([systems/scripts.md](systems/scripts.md#what-a-click-is-on)). The
   info line names the scene and the sequence, and what the sequence did
   last.
 - **Films**, with their sound: **Left/Right** the previous or next,
@@ -113,7 +117,8 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   entries they name, and goes back.
 
 `reluva-tool scoobydoo page <game folder> <page> <out.png> [key...]`
-draws a page after the keys given, without a window.
+draws a page after the keys given, without a window; `at590,345`
+clicks there.
 
 ## This folder
 
