@@ -45,6 +45,15 @@ namespace reluva::phoenixvr {
  * A level being played. It knows the commands that move between warps,
  * look and point; the others are reported once each and passed over.
  */
+/**
+ * A Windows folder as `game.exe` takes its own (0x4082fd, `GetShortPathNameA`):
+ * in short names, each ending in `\`. A name already short is kept as
+ * written; a longer one is made as Windows makes the first short name for it,
+ * its spaces and other dots left out, six characters and `~1`, and three of its
+ * extension *(inferred)*. A trailing `game.exe` is dropped.
+ */
+std::string shortWindowsFolder(const std::string &folder);
+
 class Game {
 public:
     /** The game's view, as game.exe's window: what the pointer's moves and the pictures are sized for. */
@@ -89,6 +98,15 @@ public:
 
     /** The folder the saved games are kept in, `Slot<n>.sav` and its picture `Slot<n>.tga`. */
     void setSaveFolder(const std::filesystem::path &folder);
+
+    /**
+     * Where the player's original game is on Windows, for the saves' sounds:
+     * the original finds a saved sound only by a path in its own folder.
+     * Kept over a loaded game's folder; empty, the install's or a loaded game's.
+     *
+     * @param windowsFolder `game.exe`'s folder, or `game.exe` itself, in long or short names
+     */
+    void setOriginalFolder(const std::string &windowsFolder);
 
     /** The colours everything is read and drawn in, kHigh at first; set before start(). */
     void setColour(ColourDepth colour) {
@@ -367,6 +385,7 @@ private:
     // What a saved sound's path starts with, game.exe's folder (0x48b9d4): the install's, or the one a game
     // loaded had.
     std::string _soundRoot = kInstalledRoot;
+    bool _originalFolderSet = false; // _soundRoot the player's, not to be taken from a load
     Inventory _inventory;
     Panels _panels;
     Notebook _notebook;

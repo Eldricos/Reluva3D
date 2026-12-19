@@ -355,6 +355,11 @@ bool move(Game &g, Seen &seen, const std::string &line) {
             std::printf("  step %d: view %.6f %.6f pointer %.6f %.6f\n", i + 1, double(g.look().view().yaw),
                         double(g.look().view().pitch), double(g.look().pointerX()), double(g.look().pointerY()));
         }
+    } else if (verb == "original") {
+        // The original's Windows folder, for the saves' sounds (the launcher's Original game's folder).
+        std::string folder;
+        std::getline(in >> std::ws, folder);
+        g.setOriginalFolder(folder);
     } else if (verb == "trace") {
         seen.tracing = true;
     } else if (verb == "sounds") {
@@ -526,7 +531,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play", "<game folder> <level> [moves file...]",
          "play a level without a window, and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
-         "screen <x> <y> [click], face <n>, where <n>, pointer, trace, sounds, drag <x0> <y0> <x1> <y1>, nudge <dx> <dy> <n> [more], wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
+         "screen <x> <y> [click], face <n>, where <n>, pointer, trace, sounds, drag <x0> <y0> <x1> <y1>, nudge <dx> <dy> <n> [more], original <windows folder>, wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
          "<n>), saying what each changed",
          cmdPlay},
     });

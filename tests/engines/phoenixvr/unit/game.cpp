@@ -518,6 +518,15 @@ const char *const kMenuScript = "[warp]:Main_Menu.vr\r\n"
                                 "[test]:-1\r\n"
                                 "\tEnd_Script()\r\n";
 
+void testShortFolder() {
+    // As game.exe takes its folder: short names, as Windows makes the first for each long one.
+    CHECK(shortWindowsFolder("C:\\Program Files\\Dreamcatcher\\The Mystery of the Mummy") ==
+          "C:\\PROGRA~1\\DREAMC~1\\THEMYS~1\\");
+    CHECK(shortWindowsFolder("C:\\PROGRA~1\\DREAMC~1\\THEMYS~1\\") == "C:\\PROGRA~1\\DREAMC~1\\THEMYS~1\\");
+    CHECK(shortWindowsFolder("e:/games/Mummy/GAME.EXE") == "e:\\games\\Mummy\\");
+    CHECK(shortWindowsFolder("C:\\Sherlock.Holmes\\a+b\\x.y.z") == "C:\\SHERLO~1.HOL\\A_B~1\\XY~1.Z\\");
+}
+
 void testSaves(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
     write(game / "level1" / "script.lst", kSaves, std::strlen(kSaves));
@@ -596,6 +605,18 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(g.interpreter().variable("A") == 5.0f && g.interpreter().variable("LOADMODE") == 1.0f &&
           g.interpreter().variable("MUSIC") == 100.0f && !g.loadPending());
     CHECK(g.panels().current() == Panels::kFrame && g.warp()->picture == "hall.vr");
+    // The original's folder set: the sounds saved in it, in short names, a game loaded not changing it.
+    g.setOriginalFolder("D:/Old Games/Mummy/game.exe");
+    CHECK(!g.save(2) && readFile(tmp / "saves" / "Slot2.sav", data) && !readSave(data, saved) &&
+          saved.music.size() == 1 && saved.music[0].path == "D:\\OLDGAM~1\\Mummy\\\\Level1\\tune.wav");
+    CHECK(!g.load(1));
+    for (int i = 0; i < 10 && g.loadPending(); i++)
+        g.step(false);
+    CHECK(!g.save(3) && readFile(tmp / "saves" / "Slot3.sav", data) && !readSave(data, saved) &&
+          saved.music.size() == 1 && saved.music[0].path.starts_with("D:\\OLDGAM~1\\Mummy\\"));
+    g.setOriginalFolder("");
+    CHECK(!g.save(3) && readFile(tmp / "saves" / "Slot3.sav", data) && !readSave(data, saved) &&
+          saved.music[0].path.starts_with("C:\\PROGRA~1\\DREAMC~1\\THEMYS~1\\"));
 
     // A level's end keeps its letters for Load_Letters, and only the three items.
     CHECK(g.goTo("room.vr"));
@@ -969,6 +990,7 @@ static const reluva::test::Suite
                {"slider", [](const std::filesystem::path &) { testSlider(); }},
                {"quit", [](const std::filesystem::path &tmp) { testQuit(tmp); }},
                {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
+               {"short folder", [](const std::filesystem::path &) { testShortFolder(); }},
                {"puzzles and gauge", [](const std::filesystem::path &tmp) { testPuzzlesAndGauge(tmp); }},
                {"item callbacks", [](const std::filesystem::path &tmp) { testCallbacks(tmp); }},
                {"jump keys", [](const std::filesystem::path &tmp) { testJumpKeys(tmp); }},

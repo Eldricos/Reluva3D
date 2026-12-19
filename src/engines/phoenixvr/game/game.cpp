@@ -14,7 +14,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cctype>
 #include <cstddef>
+#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <optional>
@@ -115,6 +117,19 @@ std::optional<std::string> rootOf(const std::string &path) {
         if (at + 8 < lower.size() && lower[at + 6] >= '1' && lower[at + 6] <= '5' && lower[at + 7] == '\\')
             return path.substr(0, at);
     return std::nullopt;
+}
+
+// Whether a name is a short one already: up to eight characters, a dot and up to three, none that a short
+// name can't hold.
+bool isShortName(const std::string &name) {
+    const size_t dot = name.find('.');
+    if (name.empty() || dot == 0 || name.find('.', dot == std::string::npos ? dot : dot + 1) != std::string::npos)
+        return false;
+    const size_t base = dot == std::string::npos ? name.size() : dot;
+    const size_t extension = dot == std::string::npos ? 0 : name.size() - dot - 1;
+    if (base > 8 || extension > 3 || (dot != std::string::npos && !extension))
+        return false;
+    return name.find_first_of(" +,;=[]") == std::string::npos;
 }
 
 SavedNote noteOf(const Notebook::Entry &entry) {
@@ -1230,6 +1245,49 @@ void Game::restoreSounds() {
     }
 }
 
+std::string shortWindowsFolder(const std::string &folder) {
+    std::string path = folder;
+    std::replace(path.begin(), path.end(), '/', '\\');
+    if (fs::toLower(path).ends_with("game.exe"))
+        path.resize(path.size() - 8);
+    std::string out;
+    size_t at = 0;
+    while (at < path.size()) {
+        size_t end = path.find('\\', at);
+        if (end == std::string::npos)
+            end = path.size();
+        const std::string name = path.substr(at, end - at);
+        at = end + 1;
+        if (name.empty())
+            continue;
+        if ((out.empty() && name.size() == 2 && name[1] == ':') || isShortName(name)) {
+            out += name + "\\";
+            continue;
+        }
+        const size_t dot = name.rfind('.');
+        std::string base;
+        std::string extension;
+        for (size_t i = 0; i < name.size(); i++) {
+            const char c = name[i];
+            if (c == ' ' || (c == '.' && i != dot))
+                continue;
+            std::string &to = dot != std::string::npos && i > dot ? extension : base;
+            if (c != '.')
+                to += std::strchr("+,;=[]", c) ? '_' : char(std::toupper(static_cast<unsigned char>(c)));
+        }
+        out += base.substr(0, 6) + "~1";
+        if (!extension.empty())
+            out += "." + extension.substr(0, 3);
+        out += "\\";
+    }
+    return out;
+}
+
+void Game::setOriginalFolder(const std::string &windowsFolder) {
+    _originalFolderSet = !windowsFolder.empty();
+    _soundRoot = _originalFolderSet ? shortWindowsFolder(windowsFolder) : kInstalledRoot;
+}
+
 void Game::setSaveFolder(const std::filesystem::path &folder) {
     _saveFolder = folder;
     scanSlots();
@@ -1393,7 +1451,7 @@ Error Game::load(int n) {
     std::vector<SavedSound> played = save.sounds;
     played.insert(played.end(), save.music.begin(), save.music.end());
     for (const SavedSound &sound : played)
-        if (std::optional<std::string> root = rootOf(sound.path)) {
+        if (std::optional<std::string> root = rootOf(sound.path); root && !_originalFolderSet) {
             _soundRoot = *root;
             break;
         }

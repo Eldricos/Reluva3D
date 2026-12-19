@@ -37,6 +37,10 @@ constexpr const char *kColour = "colour";
 // so the default); or "step", once a step, as the game.
 constexpr const char *kFrames = "frames";
 
+// Where the player's original game.exe is on Windows, typed in, for the saves' sounds' paths
+// (docs/engines/phoenixvr/games/shmummy/systems/saves.md#the-original-games-folder).
+constexpr const char *kOriginalFolder = "original_folder";
+
 // A developer setting, not the game's: the scripts' reports on the console at 1 and over.
 constexpr const char *kDebugLevel = "debug_level";
 
@@ -115,6 +119,8 @@ public:
             playMovie(file, track, heard ? &mixer : nullptr);
         });
         _game.setSaveFolder(_target.savePath);
+        if (const auto folder = _target.settings.find(kOriginalFolder); folder != _target.settings.end())
+            _game.setOriginalFolder(folder->second);
         const auto colour = _target.settings.find(kColour);
         _game.setColour(colour != _target.settings.end() && colour->second == "24" ? ColourDepth::kTrue
                                                                                    : ColourDepth::kHigh);
@@ -335,6 +341,16 @@ public:
              "the game still stepping 60 times a second; or once a step, 60 times a second, as the game",
              true,
              {{"display", "As the display refreshes"}, {"step", "Once a step, as the game"}}}};
+        GameOption folder{kOriginalFolder,
+                          "Original game's folder",
+                          "Where the original game is on Windows, as C:\\Games\\Mummy or its game.exe, for saves "
+                          "copied to it: it plays a saved game's sounds only from its own folder. Left empty, "
+                          "the folder its installer uses, or the one a loaded game had. If the original is moved, "
+                          "set its new folder here, then load and save again each game that's to go to it",
+                          true,
+                          {}};
+        folder.text = true;
+        options.push_back(folder);
         if (kDeveloperKeys)
             options.push_back({kDebugLevel,
                                "Developer: console output",

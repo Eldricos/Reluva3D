@@ -47,9 +47,15 @@ The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not playable yet. To add the game: *Add Game...* on its installed folder,
-or *Import Game...* on its CD (or a copy of it, or its image), which
-copies the game's folder to where it will run from.
+Playable from a new game to the credits. To add the game: *Add Game...*
+on its installed folder, or *Import Game...* on its CD (or a copy of it,
+or its image), which copies the game's folder to where it will run from.
+
+Its settings, with the game in the launcher or under *Settings...*:
+**Colours** (16-bit as the game, or 24-bit), **Frames** (as often as the
+display refreshes, or once a step as the game), and **Original game's
+folder**, for saved games copied to the original on Windows
+([saves.md](systems/saves.md#the-original-games-folder)).
 
 `reluva-viewer` shows what its files hold, a tab for each kind: the
 pictures (stills, a panorama looked round as in the game or its six

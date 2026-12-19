@@ -38,12 +38,13 @@ None yet.
 
 ## Not yet as the original
 
-- **A saved sound's path starts with the release's own folder**, in
-  Windows' short names, `C:\PROGRA~1\DREAMC~1\THEMYS~1\`, or the one a
-  game loaded had; the original's starts with wherever its `game.exe`
-  was. Copied to an original installed elsewhere, a save from Reluva
-  plays its sounds again only once the scripts start them, and starts
-  them twice ([saves.md](systems/saves.md#in-reluva)).
+- **A saved sound's path starts with a Windows folder Reluva has to be
+  told**: the setting *Original game's folder*, else the release's own,
+  `C:\PROGRA~1\DREAMC~1\THEMYS~1\`, or the one a game loaded had; the
+  original's starts with wherever its `game.exe` is. Copied to an
+  original in another folder, a save from Reluva plays its sounds again
+  only once the scripts start them; with the setting given, as the
+  original's own ([saves.md](systems/saves.md#the-original-games-folder)).
 - **The filter's last row** takes the row above, where the game's reads
   past its picture ([panorama.md](systems/panorama.md#in-reluva)).
 - **A 15-bit display's colours aren't followed**, only a 5-6-5 one's

@@ -183,6 +183,13 @@ Each against Reluva's run of the same, compared in 5-6-5.
   space bar at frame 200 did, the general menu drawn at the next frame;
   played to their end, their last frame was followed by the menu.
 
+- **A save's sounds in another folder.** Reluva's save in level 4's
+  cellar, with `scorpion.wav` and the music `level4tr.wav` playing,
+  loaded in the original at `C:\Install\`: written with the installer's
+  folder, both missing, the scorpion opened only as the warp's script
+  started it again and the music silent; written with *Original game's
+  folder* `C:\Install` (the play tool's `original`), both opened.
+
 ## Not done yet
 
 The listeners taken one a frame ([UNCONFIRMED.md](../UNCONFIRMED.md)).

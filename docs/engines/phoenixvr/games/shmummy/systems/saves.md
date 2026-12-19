@@ -245,12 +245,57 @@ original:
 - the second kind's items, which this game never makes, are read as
   plain items;
 - a sound's path starts with a Windows folder Reluva doesn't have:
-  the game's own ([above](#the-sounds-paths)). Reluva writes the English release's, as its
-  installer puts it, or the one a game loaded had. Read, only its file
-  name is used, the level being the one loaded;
+  the game's own ([above](#the-sounds-paths)). Reluva writes the one
+  the player gives ([below](#the-original-games-folder)); else the
+  English release's, as its installer puts it, or the one a game loaded
+  had. Read, only its file name is used, the level being the one loaded;
 - the screen's picture is Reluva's drawing of the frame, not a copy of
   the display; in 16-bit colour that's the same, its 5-6-5 widened as
   Windows' was.
+
+### The original game's folder
+
+The setting **Original game's folder** (`original_folder`, one of the
+game's settings in the launcher) is where the player's own copy of the
+original is on Windows: its folder, as `D:\Games\Mummy`, or its
+`game.exe`. Set, every save Reluva writes starts its sounds' paths with
+it, so that copy finds them when the save is copied to its `data\`
+folder (`C:\TMOTM\data\` on Windows NT) and loaded: it plays the sounds
+playing when the game was saved, and the scripts' starting and stopping
+them find them. A game loaded in Reluva doesn't change it. Left empty,
+the paths start as above, with the installer's folder or a loaded game's.
+
+The folder is written as `game.exe` takes its own, in short names
+(`Game::setOriginalFolder`, `shortWindowsFolder`): a name that's
+already short (eight characters at most, a dot and three) is kept as
+typed, and a longer one is made as Windows makes the first short name
+for it, `Program Files` as `PROGRA~1` *(inferred)*. Where two names in
+one folder begin the same, Windows numbers them `~1`, `~2`, by the order
+they were made, which Reluva can't know: typed in short names, as
+`dir /x` on Windows lists them, the folder is kept exactly.
+
+**If the original is moved,** to another folder or another drive:
+
+- the setting is changed to its new folder, and the saves Reluva writes
+  from then on are for it;
+- saves already written, by Reluva or by the original, still name the
+  old folder: in the moved original they load, but their sounds are
+  silent until the scripts start them again, and the old entries stay
+  in the list. Each is made right by loading it in Reluva, with the new
+  folder set, and saving it again (Reluva reads only the file names);
+- saves the moved original makes itself name its new folder; loaded in
+  Reluva they work as any other, and with the setting left empty Reluva
+  takes their folder up for its next saves.
+
+Nothing needs changing if only Reluva's copy of the game is moved: the
+paths are the original's, not Reluva's.
+
+Seen running, the original in Reluva's x86 emulator installed at
+`C:\Install\`: a save of Reluva's in level 4's cellar, the scorpion's
+sound and the music playing, loaded there. Saved with the installer's
+folder, both paths were missing and the music stayed silent; saved
+with the setting `C:\Install`, both were found and played
+([research/running.md](../research/running.md#what-was-seen)).
 
 ## Sources and checks
 
