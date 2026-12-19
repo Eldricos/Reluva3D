@@ -122,7 +122,11 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   both and writes a row per buffer swap (`swap,mean,differing,over24,max`:
   the mean difference of a channel out of 255, the pixels differing, those
   by more than 24, the largest), as NFS's tool does. The run says what
-  drew, and with a comparison ends with its mean.
+  drew, and with a comparison ends with its mean. `-glidetimes` ends
+  with where a frame's time went, from the first buffer swap to the
+  last: in each Glide function, in the renderer within them, and
+  outside Glide
+  ([common/graphics/glide.md](../../../../../common/graphics/glide.md#timing-a-frame)).
 - **The speed:** about 15 Glide frames a second on the processor, on
   the machine it was first tried on, against 30 to 60 in software. The
   stand-in draws on the game's thread, so the program waits while a
@@ -136,6 +140,26 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     them, so the polygons drawn faster leave the rest *(inferred)*.
   - **On lavapipe,** Mesa's Vulkan on the processor, the drive drew
     118, which says nothing of a card's speed.
+  - **Timed with `-glidetimes`** on this machine (Linux), the same drive:
+
+    | | On the processor | On lavapipe |
+    |---|---|---|
+    | A frame | 78.0 ms | 126.5 ms |
+    | Outside Glide (the program) | 28.8 ms | 36.6 ms |
+    | `grDrawPolygon`, 1,150 to 1,400 a frame | 36.7 ms | 1.3 ms |
+    | `grLfbLock`, 3.6 to 4.5 a frame | 0.7 ms | 49.7 ms |
+    | `grLfbUnlock` | 9.6 ms | 31.7 ms |
+    | `grLfbWriteRegion`, about 2 a frame | 1.2 ms | 2.6 ms |
+    | `grBufferSwap` | 0.6 ms | 3.7 ms |
+    | The renderer's syncs | 0.2 ms | 50.6 ms |
+
+    On the processor the polygons are most of Glide's time. On the GPU
+    the polygons are only gathered, and drawn at the next sync, so a
+    lock's sync is the GPU's drawing, waited for and read back; an
+    unlock's pixels are drawn there too. The renderer is synced 4,700 to
+    5,800 times a frame, most with nothing new to read: a pixel written
+    straight into a buffer syncs first (`Pipeline::lfbWrite`), and
+    `grLfbWriteRegion` writes so *(from the code)*.
   - **Where a frame's time goes,** timed in a 70-second run on a later
     machine: the polygons about 40 ms; the dashboard's five locks, at
     first about 30 ms, now about 10
@@ -176,5 +200,4 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   (High/Low resolution, the ground and object textures) are greyed in
   the panel.
 - A career's drive, the rear-view mirror and the other views, in Glide.
-- Where a drive's time goes on a GPU: the locks' read-backs, or the
-  program's own work.
+- Where a drive's time goes on a real GPU: `-glidetimes` on one.

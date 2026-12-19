@@ -83,7 +83,12 @@ void testGlide(const std::filesystem::path &tmp) {
     CHECK(call("_grSstQueryBoards@4", {out}) == 1 && cpu.read32(out) == 1);
     call("_grGlideInit@0", {});
     call("_grSstSelect@4", {0});
+    // Timed only once asked: grGlideInit before, grSstWinOpen after.
+    game.glide()->timeCalls(true);
     CHECK(call("_grSstWinOpen@28", {0, 7, 0, 0, 0, 2, 1}) == 1); // 640x480, 60 Hz
+    CHECK(game.glide()->callTimes().count("grSstWinOpen") == 1 && game.glide()->callTimes().count("grGlideInit") == 0);
+    game.glide()->clearCallTimes();
+    CHECK(game.glide()->callTimes().empty());
     CHECK(game.glide()->core().pipeline().isOpen());
     call("_grSstWinClose@0", {});
     CHECK(!game.glide()->core().pipeline().isOpen());

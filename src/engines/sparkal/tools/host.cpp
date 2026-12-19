@@ -14,6 +14,7 @@
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/sparkal/host/game_process.h"
+#include "graphics/glide/timed_renderer.h"
 #include "graphics/gpu_compute.h"
 #include "image/image.h"
 
@@ -147,6 +148,52 @@ bool parseInput(const std::string &text, std::vector<Action> &out) {
     return true;
 }
 
+// -glidetimes: what Glide's functions and the renderer have taken, at a
+// buffer swap.
+struct GlideTimes {
+    std::chrono::steady_clock::time_point at;
+    std::map<std::string, uint64_t> calls; // nanoseconds in each function
+    std::map<std::string, uint64_t> counts;
+    glide::RendererTimes renderer;
+};
+
+// Between two swaps, `frames` apart: a frame's time, how much of it was in
+// Glide's functions and in which, and the renderer's part. Each swap is taken
+// inside grBufferSwap, so a frame's swap is part in one span and part in the
+// next; over many frames that evens out.
+void printGlideTimes(const GlideTimes &from, const GlideTimes &to, uint64_t frames) {
+    const double n = double(frames);
+    auto ms = [n](uint64_t ns) { return double(ns) / 1e6 / n; };
+    const double total = std::chrono::duration<double, std::milli>(to.at - from.at).count() / n;
+    std::vector<std::pair<uint64_t, std::string>> byTime;
+    uint64_t inGlide = 0;
+    for (const auto &[name, ns] : to.calls) {
+        const auto before = from.calls.find(name);
+        const uint64_t spent = ns - (before != from.calls.end() ? before->second : 0);
+        inGlide += spent;
+        byTime.emplace_back(spent, name);
+    }
+    std::sort(byTime.rbegin(), byTime.rend());
+    std::printf("[glide times] %llu frames, %.1f ms a frame: %.1f in Glide's functions, %.1f in the rest "
+                "(the program and the other stand-ins)\n",
+                static_cast<unsigned long long>(frames), total, ms(inGlide), total - ms(inGlide));
+    for (const auto &[spent, name] : byTime) {
+        if (ms(spent) < 0.05)
+            break;
+        const auto c = to.counts.find(name);
+        const auto b = from.counts.find(name);
+        const uint64_t calls = (c != to.counts.end() ? c->second : 0) - (b != from.counts.end() ? b->second : 0);
+        std::printf("[glide times]   %s %.2f ms, %.1f calls\n", name.c_str(), ms(spent), double(calls) / n);
+    }
+    const glide::RendererTimes &r = to.renderer;
+    const glide::RendererTimes &f = from.renderer;
+    std::printf("[glide times]   the renderer: drawing %.2f ms; syncs %.2f ms (%.1f); the frame shown %.2f ms (%.1f); "
+                "pixels written %.2f ms; textures %.2f ms; swaps %.2f ms\n",
+                ms(r.drawing - f.drawing), ms(r.sync - f.sync), double(r.syncs - f.syncs) / n,
+                ms(r.syncBuffer - f.syncBuffer), double(r.syncBuffers - f.syncBuffers) / n,
+                ms(r.hostWrote - f.hostWrote), ms(r.textures - f.textures), ms(r.swapped - f.swapped));
+}
+
 // Loads the program and runs it for up to the seconds given, saying what it
 // opened, what nothing stands in for, the frames it showed, and where it
 // stopped.
@@ -157,7 +204,7 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool sparkal host <game folder> [-seconds N] [-args \"...\"] [-files] "
-            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] | -opengl] [-net] [-join host[:port]]\n");
+            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] [-glidetimes] | -opengl] [-net] [-join host[:port]]\n");
         return 2;
     }
     const std::filesystem::path dir = argv[2];
@@ -167,6 +214,7 @@ int cmdHost(int argc, char **argv) {
     bool glide = false;
     bool glideGpu = false;
     std::filesystem::path glideCompareFile; // each Glide frame on the GPU against the software one, as CSV
+    bool glideTimes = false;                // where a Glide frame's time goes
     bool openGl = false;
     bool network = false;
     std::string join;
@@ -222,6 +270,8 @@ int cmdHost(int argc, char **argv) {
             glide = glideGpu = true;
         else if (arg == "-glidegpucompare" && a + 1 < argc) // ... and in software beside it, compared
             glide = glideGpu = true, glideCompareFile = argv[++a];
+        else if (arg == "-glidetimes")
+            glide = glideTimes = true;
         else if (arg == "-opengl")
             openGl = true;
     }
@@ -252,6 +302,18 @@ int cmdHost(int argc, char **argv) {
     }
     if (glide)
         std::printf("[glide] drawn by %s\n", game.glideDrawnBy().c_str());
+    // -glidetimes: each Glide function's time, and the renderer's within
+    // them, from the first buffer swap to the last.
+    glide::RendererTimes rendererTimes;
+    GlideTimes firstSwap;
+    GlideTimes lastSwap;
+    if (glideTimes && game.glide()) {
+        game.glide()->timeCalls(true);
+        glide::Pipeline &p = game.glide()->core().pipeline();
+        // Before the game starts, so the renderer inside has drawn nothing yet.
+        std::unique_ptr<glide::Renderer> drawing = p.setRenderer(glide::makeSoftwareRenderer());
+        p.setRenderer(glide::makeTimedRenderer(std::move(drawing), rendererTimes));
+    }
     if (network) {
         // Network play over this machine's network: sessions looked for on
         // the local networks, on this machine and at -join's address.
@@ -354,6 +416,10 @@ int cmdHost(int argc, char **argv) {
             if (n == 1)
                 std::printf("[glide frame] the first, after %llu instructions\n",
                             static_cast<unsigned long long>(cpu.executed()));
+            if (glideTimes) {
+                GlideTimes &t = n == 1 ? firstSwap : lastSwap;
+                t = {std::chrono::steady_clock::now(), g->callTimes(), g->calls(), rendererTimes};
+            }
             g->core().pipeline().present(glideFrame);
             if (shots.empty() || (n - 1) % every != 0 || glideFrame.w <= 0)
                 return;
@@ -562,6 +628,8 @@ int cmdHost(int argc, char **argv) {
             std::printf("\n");
         }
     }
+    if (glideTimes && glideFrames > 1)
+        printGlideTimes(firstSwap, lastSwap, glideFrames - 1);
     if (!glideCompareFile.empty()) {
         writeFile(glideCompareFile, std::vector<uint8_t>(compareCsv.begin(), compareCsv.end()));
         std::printf("glide on the GPU against the software reference: %llu frames, mean difference %.4f of 255\n",
@@ -580,7 +648,7 @@ const Commands kCommands(
         {"host",
          "<game folder> [-seconds N] [-args \"...\"] [-files] [-calls] [-trace count] "
          "[-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] "
-         "[-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] | -opengl] [-net] [-join host[:port]]",
+         "[-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] [-glidetimes] | -opengl] [-net] [-join host[:port]]",
          "runs Streets.exe in the x86 emulator, and says how far it gets", cmdHost},
     });
 

@@ -5,7 +5,7 @@
 // linear frame buffer's write formats, colour formats and swizzles; the
 // anti-aliased primitives; the utility library (texture manager, .3df
 // files, RLE16, endian swaps); the board generations; Glide 3's clipping
-// against the view volume.
+// against the view volume; a renderer timed.
 
 #include "graphics/glide/glide2.h"
 #include "emulation/x86/glide/glide2_x86.h"
@@ -13,6 +13,7 @@
 #include "emulation/x86/glide/glide3_x86.h"
 #include "graphics/glide/glide_utils.h"
 #include "graphics/glide/pipeline.h"
+#include "graphics/glide/timed_renderer.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -752,6 +754,27 @@ void testClipCoordinates() {
     CHECK(litPixels() == 0);
 }
 
+// A renderer timed draws the same, and counts what it was asked to do.
+void testTimedRenderer() {
+    Glide2 plain = openGlide2();
+    Glide2 timed = openGlide2();
+    RendererTimes times;
+    std::unique_ptr<Renderer> drawing = timed.pipeline().setRenderer(makeSoftwareRenderer());
+    CHECK(drawing != nullptr);
+    timed.pipeline().setRenderer(makeTimedRenderer(std::move(drawing), times));
+    for (Glide2 *g : {&plain, &timed}) {
+        aaSetup(*g);
+        g->drawTriangle(vtx(0, 0, 255, 0, 0), vtx(639, 10, 0, 255, 0), vtx(20, 479, 0, 0, 255));
+        Glide2LfbLock lock;
+        CHECK(g->lfbLock(1, kBufferBack, kLfb565, 1, false, lock));
+        g->lfbWrite(lock, 5, 400, 0xffff);
+        g->lfbUnlock(1, kBufferBack);
+    }
+    const size_t bytes = size_t(640) * 480 * 2;
+    CHECK(std::memcmp(plain.pipeline().buffer(kBufferBack), timed.pipeline().buffer(kBufferBack), bytes) == 0);
+    CHECK(times.drawing > 0 && times.syncs > 0 && times.syncBuffers == 0);
+}
+
 } // namespace
 
 } // namespace
@@ -769,4 +792,5 @@ static const reluva::test::Suite
                {"utilities", [](const std::filesystem::path &) { testUtilities(); }},
                {"boards", [](const std::filesystem::path &) { testBoards(); }},
                {"clip coordinates", [](const std::filesystem::path &) { testClipCoordinates(); }},
+               {"timed renderer", [](const std::filesystem::path &) { testTimedRenderer(); }},
            });

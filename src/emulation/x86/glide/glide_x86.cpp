@@ -6,6 +6,7 @@
 #include "graphics/glide/glide_utils.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -132,7 +133,7 @@ void GlideDll::add(const std::string &name, int argBytes, Fn fn) {
         ++_calls[name];
         if (mode)
             ++_modes[name][c.arg(modeArg)];
-        c.reg[Cpu::EAX] = fn(c);
+        call(name, fn, c);
         return pop;
     };
     _natives[decorated] = native;
@@ -144,9 +145,20 @@ uint32_t GlideDll::addProc(const std::string &name, int argBytes, Fn fn) {
     return _cpu.addNative(_dllName.substr(0, _dllName.find('.')) + " " + name,
                           [this, name, fn = std::move(fn), pop](Cpu &c) {
                               ++_calls[name];
-                              c.reg[Cpu::EAX] = fn(c);
+                              call(name, fn, c);
                               return pop;
                           });
+}
+
+void GlideDll::call(const std::string &name, const Fn &fn, Cpu &c) {
+    if (!_timing) {
+        c.reg[Cpu::EAX] = fn(c);
+        return;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    c.reg[Cpu::EAX] = fn(c);
+    _times[name] += uint64_t(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
 }
 
 void GlideDll::stub(const std::string &name, int argBytes, uint32_t result) {

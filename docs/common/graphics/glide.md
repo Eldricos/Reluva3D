@@ -979,6 +979,31 @@ or polygon that had to be clipped keeps its fringe: each piece of an edge
 asked for has it, and so does each edge the clipping made (Anti-aliasing,
 above).
 
+### Timing a frame
+
+To see where a frame's time goes, two timers, off unless asked for:
+
+- **Each export's calls:** `GlideDll::timeCalls(true)` adds each call's
+  time to `callTimes()`, by function, in nanoseconds. Reading the clock
+  twice a call costs a little in a drive of 1,400 polygons a frame, so
+  it's off otherwise.
+- **The renderer's work:** `makeTimedRenderer(inner, times)`
+  (`timed_renderer.h`) wraps any renderer, adding the time of what it
+  was asked to do to a `RendererTimes`: drawing (triangles, lines,
+  points, fragments and clears), syncs (all the buffers made current,
+  as for a lock) and how many, one buffer synced for a presented frame,
+  pixels written straight in, texture changes and swaps.
+  `Pipeline::setRenderer` returns the renderer it replaces, so the one
+  drawing can be wrapped; done before anything is drawn, it draws on as
+  before.
+
+The renderer's work is within the export that asked for it, so the
+second splits the first: a lock's time, for one, is mostly its sync, the
+GPU's frame waited for and read back. What's left of a frame outside
+the exports is the program's and the other stand-ins'. Streets of
+SimCity's host tool prints both per frame with `-glidetimes`
+([the game on the Glide stand-in](../../engines/sparkal/games/streets/systems/glide.md#in-reluva)).
+
 ### Compared with the native THRASH and softtria
 
 See [thrash.md](../../engines/nfs/games/nfs3/systems/thrash.md), The Glide stand-in, for runs,
@@ -1088,7 +1113,8 @@ interpreter with a host file reader; the boards (sizes and resolutions,
 `GR_RESOLUTION_NONE` on the Rush, no palette, the Voodoo3's unified
 memory and its grGet answers, `grLoadGammaTable`, `boardByName`); clip
 coordinates clipped (behind the eye, beyond the far plane, half through
-it, a line through w = 0, a point outside).
+it, a line through w = 0, a point outside); a renderer timed drawing the
+same as the one inside, its drawing and syncs counted.
 
 `tests/common/glide_boards.cpp` (`common.unit.glide_boards`): the Rush's
 desktop memory against the SST-96 specification's table totals, the

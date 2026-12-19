@@ -46,6 +46,15 @@ public:
      * times each mode was asked for (the TMU functions' second argument).
      */
     const std::map<std::string, std::map<uint32_t, uint64_t>> &modes() const { return _modes; }
+    /**
+     * Whether each export's calls are timed, into callTimes(); off unless
+     * asked for, as reading the clock twice a call costs a drive's frames.
+     */
+    void timeCalls(bool on) { _timing = on; }
+    /** Each timed export's time spent in it, in nanoseconds. */
+    const std::map<std::string, uint64_t> &callTimes() const { return _times; }
+    /** Starts the times again from nothing (a drive's first frame). */
+    void clearCallTimes() { _times.clear(); }
     /** The names this stands in for only as stubs. */
     std::vector<std::string> stubs() const { return _stubs; }
     /** The Glide 2 front end the calls end in (Glide 3's core()). */
@@ -111,12 +120,16 @@ protected:
     x86::Arena &_memory;
 
 private:
+    void call(const std::string &name, const Fn &fn, x86::Cpu &c); // fn's result in EAX, timed if asked
+
     Glide2 *_core = nullptr;
     std::string _dllName;
     std::map<std::string, uint32_t> _exports;
     std::map<std::string, x86::Cpu::Native> _natives;
     std::map<std::string, uint64_t> _calls;
     std::map<std::string, std::map<uint32_t, uint64_t>> _modes;
+    bool _timing = false;
+    std::map<std::string, uint64_t> _times;
     std::vector<std::string> _stubs;
 
     // A linear frame buffer lock's guest copy: filled from the buffer when

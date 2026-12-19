@@ -21,6 +21,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::glide {
@@ -371,8 +372,12 @@ public:
     /**
      * The renderer from now on. Call it before drawing (with the buffers
      * and texture memory as they are, a GPU backend copies them over).
+     * @return The renderer it replaces, so it can be wrapped in another.
      */
-    void setRenderer(std::unique_ptr<Renderer> renderer) { _renderer = std::move(renderer); }
+    std::unique_ptr<Renderer> setRenderer(std::unique_ptr<Renderer> renderer) {
+        std::swap(_renderer, renderer);
+        return renderer;
+    }
     /** The renderer drawing now. */
     Renderer &renderer() { return *_renderer; }
 
