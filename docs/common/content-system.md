@@ -46,8 +46,9 @@ writes apart from its read-only sources.
 All of the following is the shared layer, tested with synthetic data
 (`tests/common/content_*.cpp`, `tests/common/mod_*.cpp`). An engine
 claims RMS support only once its adapter passes the acceptance checks
-in [Adapter obligations](#adapter-obligations), as Elite Force's,
-Midtown Madness 2's and Need for Speed III's do.
+in [Adapter obligations](#adapter-obligations), as those of the games
+in [Phase 6 status](#phase-6-status) (P6.10) and
+[Phase 7 status](#phase-7-status) (P7.9) do.
 
 - **Storage:** platform roots, separate save, settings, redirected,
   cache and session folders per target, profile and engine-defined
@@ -95,9 +96,8 @@ Midtown Madness 2's and Need for Speed III's do.
   enabled mods supply. See [Phase 2 status](#phase-2-status) and
   [Phase 4 status](#phase-4-status).
 
-Not done: what Phase 6's acceptance carried forward
-([Phase 6 status](#phase-6-status)), and Phase 7
-([Phase 7 status](#phase-7-status)).
+Not done: what Phase 7's acceptance carried forward
+([Phase 7 status](#phase-7-status), P7.9).
 
 ## How it works
 
@@ -2402,8 +2402,8 @@ where it is owned.
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter; in parts below | done |
 | P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter; in parts below | done |
 | P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter; in parts below | done |
-| P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game; then adapters, in parts below | in progress |
-| P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | to do |
+| P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game; then adapters, in parts below | done; Birth of the Federation and New Worlds left until they start a game |
+| P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | done |
 
 P7.1, the audit, from each engine's `MetaEngine` (which of
 `contentGame`, `contentLayout`, `contentScriptLimits`,
@@ -2548,8 +2548,8 @@ P7.2b, Need for Speed III, in `src/engines/nfs/`:
   TCP link, datagrams and a serial link, cut by either side). Each check
   was shown to fail with the code it guards broken. The host's checks
   need two addresses of the machine's own, which macOS doesn't give, so
-  they don't run there. Not done: two copies of the real game haven't
-  been run against each other (P7.9).
+  they don't run there. Two copies of NFS II SE's real program, with
+  other files, are run against each other in P7.9.
 
 P7.2c, Elite Force, in `src/engines/idtech3/`:
 
@@ -2901,7 +2901,7 @@ Join (P7.2a):
   guards broken. Not done: the engine's passing of the profile's
   fingerprint and the setting to DirectPlay is not tested apart from a
   run, and two copies of the real game haven't been run against each
-  other with other files (P7.9).
+  other with other files (carried forward in P7.9).
 
 P7.6, Star Trek: Generations and Deep Space Nine: Harbinger, audited
 as P7.1 audited the others. Both are native ports: Reluva is their
@@ -3618,7 +3618,97 @@ P7.8d, in `src/engines/clue/`:
   let in and told, or refused; none compared without a fingerprint on
   both sides). Each check was shown to fail with the code it guards
   broken. Not tested apart from a run: the engine giving the front end
-  the layers and the option. Clue hasn't been run with a mod.
+  the layers and the option. Clue is run with a mod in P7.8e.
+
+P7.9, acceptance: each Phase 7 feature held to the obligations in
+[Adapter obligations](#adapter-obligations), in each engine that took
+it up, beside the rounds' own checks, which are on synthetic data; and
+with the real games, all of them owned: those of P6.10, Need for Speed
+II SE, Jedi Knight, Mysteries of the Sith, Star Trek: Generations, Deep
+Space Nine: Harbinger and The Fallen, Ultimate Yahtzee, LEGO Island,
+LEGO Alpha Team, Murder on the Orient Express and Clue. And Then There
+Were None, which shares Orient Express's engine, isn't owned.
+
+| Feature | Taken up in Phase 7 by | How the obligations hold | Checks |
+|---|---|---|---|
+| Content support: choices, safe mode, packages, provenance, signatures, shared profiles | NFS II SE (NFS III's), Jedi Knight, Mysteries of the Sith, Generations, Harbinger, The Fallen, Ultimate Yahtzee, LEGO Island, LEGO Alpha Team, Orient Express and And Then There Were None, Clue | The release only read; an empty profile plays as none, a disabled mod's files are never seen, safe mode plays what no profile plays; every write in the profile's save folder | each engine's `unit.content`; `common.unit.content_*` |
+| Mods over the game's files | The hosted games on the host's drives (`Drive::layers`) or their own `mapPath` (the LEGO games); the native ones over their search set (Generations, Harbinger, Orient Express), their packages' paths (The Fallen) or their folders (Clue) | Each read the game makes goes through the layers, the later mod above; a choice is met by the release, whose files only a choice hides; what the game writes is copied into the save folder first (`Drive::writable`), so its folders stay as they are | `common.unit.content_folders`, `common.unit.windows`, each engine's `unit.content` |
+| Package layouts (P6.9d) | Midtown Madness 2, Elite Force, NFS II SE, and every engine above | A layout only places a package's files in the mod it makes; a package it can't place is left to the player | `common.unit.content_layout`, each engine's `unit.content` |
+| Rebuilt archives (P6.6) | NFS II SE (the CD's archives), LEGO Alpha Team (its `.pac`s, as its own DLL reads them) | A derived file of the session's layers in the profile's cache, the release's own unchanged; code (`Bhvr.pac`) never rebuilt | `nfs.unit.content`, `netimmerse.unit.content` |
+| Code patches (P6.7) | Elite Force's single player DLLs, NFS II SE's CD program, Jedi Knight, Mysteries of the Sith, Ultimate Yahtzee, the LEGO games; shared as `x86::applyContentPatches` | Applied only once agreed to, to the bytes named, in memory, inside the module's image; a program or DLL is loaded from the release alone, never a mod's or one the game wrote | `common.unit.content_patch`, each hosted engine's `unit.content` |
+| Scripts (P6.8) | Midtown Madness 2, Elite Force, NFS II SE and every engine above; shared as `runContentFolderScripts` and `runContentSetScripts` | Run only once agreed to, within each engine's limits, never writing code; their files in the profile's cache, just above their mod | `common.unit.content_script`, `common.unit.content_folders`, each engine's `unit.content` |
+| Fingerprints (P6.3) | Midtown Madness 2 and Clue (in their joins), NFS III and II SE (an exchange beside the game's protocol), Jedi Knight and Mysteries of the Sith (in DirectPlay's join) | Read-only; other files let a player in and are told of, unless the player plays only with the same files; a side without one is never compared | `age.unit.network`, `nfs.unit.network`, `common.unit.windows`, `clue.unit.network` |
+| Captured mods (P6.9g) | Every engine above, Midtown Madness 2 and NFS III: the releases' files (`officialFiles`), and the player's own (`secretFiles`) for Clue and the LEGO games | The copy and the release only read; official files, changed programs and the player's own never kept; a file signed as official is kept when an original of its name is signed the same, as that original changed | `common.unit.content_capture`, each engine's `unit.content` |
+
+With the real games:
+
+- **The content checks**, each game's game-files test's `content` step
+  (LEGO Island's, Alpha Team's, Orient Express's and Clue's new,
+  above), run again with the build that ends Phase 7, each against the
+  record its round made: 0 problems for all eighteen, every record the
+  same. Midtown Madness 2, NFS III, NFS II SE, Elite Force's 1.0, 1.2
+  and 1.2 + Expansion Pack, Jedi Knight, Mysteries of the Sith,
+  Generations as Reluva's import, Harbinger's two CDs, The Fallen,
+  Ultimate Yahtzee's disc, LEGO Island's import, Alpha Team's install, Orient
+  Express's install (three runs of 20 s, the same screens each time),
+  and Clue's install, CD and install with the 2.2 patch.
+- **The capture checks** of release against release, which need no copy
+  made by hand, again: Elite Force's 1.2 against 1.0 (2 files kept),
+  its Expansion Pack against 1.2 (47), Midtown Madness 2's install
+  against its CD (17) and NFS III's (17), each as its round found, both
+  folders unchanged. P7.8e's change to how a capture tells an official
+  file changed from another release's file left them as they were.
+- **Two copies of the real game with other files.** Two runs of NFS II
+  SE's own program on the host, on one machine (127.0.0.2 and
+  127.0.0.3), linked by the game's serial link (a TCP link,
+  `-serial`), each with a fingerprint of its own (`-content`), driven
+  through its menus to *connect*. Both sides told of the other's files
+  once the link was made, in the log the player's notice comes from,
+  and the game went on to its lobby. With the second copy playing only
+  with the same files (`-samefiles`), it told of them and cut the link,
+  and none of the game's messages went over. With the same fingerprint
+  on both and `-samefiles`, neither told of anything, and the lobby was
+  reached. The exchange is NFS III's host's, which NFS II SE plays
+  through; NFS III's own program wasn't run this way.
+
+Found by this round: nothing in the code. The first reruns of Jedi
+Knight's and Mysteries of the Sith's checks were refused (*Unsafe
+linked mod file*): copies made by an earlier round's capture check were
+hard links of the install's files, which the content system refuses, as
+it refuses any file with other names; with the copies gone, both
+passed. The rounds' own checks with the real games had found and fixed
+what they found, each in its round: the scripts' cache seen by a hosted
+game as its own folder (P7.5b), a damaged member of Generations' `GALORN1.DAT` taken
+as the file a mod replaces (P7.6d),
+an archive's placeholder member named after it (P7.8e), and a capture
+missing a change past a file's first bytes (P7.8e).
+
+Not done, carried forward:
+
+- What Phase 6's acceptance carried forward: the launcher's windows for
+  these features not drawn in a test; shared identical files on a disk
+  that clones, with the real stores; a real mod's installer or signed
+  package.
+- Between two machines, or two copies with other files: Midtown
+  Madness 2's join, Elite Force's warning, Jedi Knight's and Mysteries
+  of the Sith's DirectPlay join, and Clue's connect. Each was tested
+  with two sides in one process; NFS II SE's alone with two real
+  copies.
+- The games played on with a mod's file changing what is shown
+  (Generations, Harbinger, The Fallen, Ultimate Yahtzee); their checks
+  stop at the first screens, which the files replaced don't change.
+- An engine's own start giving the session its layers, patches,
+  scripts and fingerprint is tested through the content checks, which
+  take the same steps, not apart.
+- Code a patch can't reach: Alpha Team's `Bhvr.pac` DLLs, which its own
+  loader loads, and Ultimate Yahtzee's RenderWare DLLs, below the top.
+- Windows' `Thumbs.db` is kept in a capture; Clue's saved games aren't
+  named as the player's; Orient Express's Patch 1 isn't imported by
+  Reluva (its files were read from its installer by hand); And Then
+  There Were None not run under a profile.
+- Birth of the Federation and New Worlds not audited, as they don't
+  start a game yet; Birth of the Federation writes `Stbof.ini` into the
+  install, which a profile will need kept in its own folder.
 
 ### Later phases
 
