@@ -36,6 +36,14 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Inferred
 
+- **The Options aren't kept:** `wheel.ini` has no key for them and the
+  program sets them once as it starts; a run's save had nothing new
+  after they were changed. Whether a second start has them back at 15
+  and on isn't run ([play.md](systems/play.md#options)).
+- **Place 6 is Hawaii:** the place chosen starts at index 6, on Hawaii,
+  and Hawaii's games count in `Themes Played`' seventh number; the
+  other places' numbers aren't known ([play.md](systems/play.md#what-it-keeps)).
+
 - **The Contestant Exam's introduction is Charlie's:** a voice line,
   `menus.dat`'s entry 1862, played over its title; a man's voice by its
   pitch, and the help says Charlie introduces it. Not heard against the

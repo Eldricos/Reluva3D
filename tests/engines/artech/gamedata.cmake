@@ -27,6 +27,12 @@
 #   opening   a game's opening movie and its place's, a click and Escape
 #             during them doing nothing; a frame kept each second from
 #             60 s
+#   options   the Options screen: each response time, sound off and on,
+#             and its defaults; a frame kept each second from 20 s
+#   options-game
+#             a response time of 10 seconds and the sound off, then a
+#             Solo Game left alone: silent, its turns shorter; what it
+#             played kept too, a frame kept each 2 seconds from 20 s
 #   match     a 5-round Normal Game played through by clicks and keys at
 #             set times, a frame kept each 10 seconds (run -fixed-clock)
 #   ten-thousand
@@ -366,6 +372,28 @@ elseif(STEP STREQUAL "opening")
                 -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 38 250 275 -click 41 400 430
                 -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
                 -click 66 100 550 -key 80 escape)
+elseif(STEP STREQUAL "options")
+    # Options, at the main menu's top left. RESPONSE TIME's value goes
+    # 15, 20, 25, 10 and back to 15 seconds; SOUND's ON, OFF, ON, OFF;
+    # RESET TO DEFAULTS puts back 15 and ON; Done, and the main menu.
+    # Nothing is written to the save: the options aren't kept.
+    record_game(options -seconds 54 -every 1 -from 20
+                -click 25 68 32
+                -click 33 570 232 -click 35 570 232 -click 37 570 232 -click 39 570 232
+                -click 41 580 280 -click 43 580 280 -click 44.5 580 280
+                -click 46 400 402 -click 48 400 532)
+elseif(STEP STREQUAL "options-game")
+    # A response time of 10 seconds and the sound off, then solo-out's
+    # Solo Game, 14 seconds later. A game takes both as it starts
+    # (0x411169): the sound's volume goes to silence (0x447280), from the
+    # opening at about 69 s on, and the turn, at 150 tenths a second by
+    # default, gets 100, so the first is lost at about 124 s, not 130.
+    record_game(options-game SOUND -seconds 150 -every 2 -from 20
+                -click 21 68 32
+                -click 26 570 232 -click 27.5 570 232 -click 29 570 232
+                -click 30 580 280 -click 31.5 400 532
+                -click 36 400 272 -click 42 250 275 -click 44 250 275 -click 47 400 430
+                -key 56 t -key 57 o -key 58 m -key 60 enter -click 66 400 430)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

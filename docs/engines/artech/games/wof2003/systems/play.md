@@ -27,6 +27,34 @@ program waits for each to end (0x40ad7f; a Solo Game's at 0x40ac2d;
 0x435770 looks at no input) *(from the code)*, and a click and Escape
 during them changed nothing.
 
+### Options
+
+Options, at the main menu's top left (about (68, 32), above Help and
+Exit), sets two things. RESPONSE TIME, its value at about (570, 232),
+goes 15, 20, 25, 10 seconds and round, one a click; SOUND, at about
+(580, 280), ON and OFF; RESET TO DEFAULTS (about (400, 402)) puts back
+15 and ON, and Done (about (400, 532)) goes back to the main menu. The
+help says the response time is the time a turn gives; the sound, sounds
+on and off.
+
+The screen keeps an index, 0 to 3, for the response time and a flag for
+the sound (0x4a1f7c, 0x4a1f80), and copies each to the game's own
+(0x49fb00, 0x49fb04) as it's clicked (0x4174e6, 0x4173d7); the game's
+held 1 and 1 before any click, and the program sets the sound and the
+turn's time once, as it starts (0x4170d1). A game takes them as it
+starts (0x411169): the index as 100, 150, 200 or 250 for the turn's time
+(0x4a544c, 0x4a5450; tenths of a second *(inferred)*), and the flag into
+0x4a543c, which with the sound off has the game set the DirectSound
+buffer's volume to its level 0, -10,000, silence (0x417b57, 0x447280)
+*(from the code)*. Nothing is written to `wheel.ini` or anywhere else,
+so they are back to 15 and on each time the game starts *(inferred)*.
+
+Seen: set before a Solo Game left alone, 10 seconds lost its first turn
+about 6 seconds sooner than 15, and 25 about 10 seconds later, the turns
+about 18, 24 and 34 seconds from the board; with the sound off the game
+was silent from its opening on, while the menu's music before it played
+as before.
+
 ### Solo Game
 
 Solo Game, below Normal Game on the main menu (about (400, 272)), asks
@@ -194,8 +222,8 @@ and blue. The wheel's pointer takes the colour of the player whose turn
 it is. On the person's turn SPIN and SOLVE are offered (about (400, 337)
 and (557, 382)), and BUY A VOWEL (250, 380) too once the player has money
 in the round. A clock shows after about 10 seconds without a choice, and
-the turn is lost when it runs out, about 16 seconds in, with a movie of
-Vanna. The computer players spin, call letters, buy vowels and solve on
+the turn is lost when it runs out, about 16 seconds in at the default
+response time ([Options](#options)), with a movie of Vanna. The computer players spin, call letters, buy vowels and solve on
 their own, by the same buttons.
 
 A spin takes about 11 seconds to land. A dollar wedge then waits for a
@@ -400,7 +428,10 @@ A number for each of the six game lengths, in the order of
 [A timed game](#a-timed-game) (*seen*: the 5-round game's in the sixth,
 the tournament's, the 15-minute game, in the second, and Career
 Statistics' lists in that order, [above](#career-statistics)), and for each of
-ten places *(inferred)*; which place is which isn't known yet. Every
+ten places *(inferred)*. The seventh is Hawaii: the place chosen is an
+index, 0 to 9 and round, at 0x47b4d8 (0x411550), which starts at 6, on
+Hawaii, and Hawaii's games count in the seventh number *(inferred)*;
+which the others are isn't known yet. Every
 player of the game is kept, the losers too.
 
 ## In Reluva
