@@ -29,7 +29,7 @@ wrong, so Reluva refuses one.
 | 4 + 2 × *n* | The name, at most 10 letters ([The name](#the-name)) |
 | 4 + *n* | The flags, 91 of them, a byte each ([The flags](#the-flags)) |
 | 4 + 4 × *n* | The variables, 26 of them ([The variables](#the-variables)) |
-| 4 + 4 × *n* | The toolbar's items, at most 4, by their numbers in the scripts |
+| 4 + 4 × *n* | The toolbar's items, at most 4, by their numbers in the scripts, in the order given: the first is in the toolbar's first slot, the rightmost (0x401d20) *(from the code)* |
 | 4 + *n* | The scenes seen, 52 bytes, one a scene ([The scenes seen](#the-scenes-seen)) |
 | 4 + 4 × *n* | At most 5 values: nothing but the reader adds to this list (0x4311a8), so it is always empty *(from the code)* |
 | 4 | `0xdeaddead`, or the program refuses the file (0x4311c9) |

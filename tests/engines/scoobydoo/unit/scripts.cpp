@@ -299,7 +299,14 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                                                    {"RawPicture", 4},
                                                                    {"Cursor", 20},
                                                                    {"CursorSet", 4},
-                                                                   {"Sound", 4}};
+                                                                   {"Sound", 4},
+                                                                   {"ToolbarScene", 10},
+                                                                   {"ToolbarData", 20},
+                                                                   {"InventorySlots", 28},
+                                                                   {"AnimationInstance", 10},
+                                                                   {"RawPictureList", 10},
+                                                                   {"PictureWithoutLayer", 8},
+                                                                   {"InventoryData", 8}};
     std::vector<std::vector<uint16_t>> daphne = {{0},
                                                  {1, 2},
                                                  {2, 1},
@@ -326,13 +333,13 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
     std::vector<Entry> entries = {
         {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
-        {"theDigSiteCommonInfo", 2, uint16_t(object ? 16 : 5),
+        {"theDigSiteCommonInfo", 2, uint16_t(object ? 17 : 5),
          fields({{16, 0}, {16, 42}, {16, 0},       {32, 0}, {16, 3},  {32, ref(3)},  {32, 0}, {16, 8},  {32, ref(5)},
                  {32, 0}, {16, 10}, {32, ref(7)},  {32, 0}, {16, 16}, {32, ref(13)}, {32, 0}, {16, 11}, {32, ref(15)},
                  {32, 0}, {16, 23}, {32, ref(17)}, {32, 0}, {16, 6},  {32, 1},       {32, 0}, {16, 7},  {32, 2},
                  {32, 0}, {16, 4},  {32, ref(19)}, {32, 0}, {16, 5},  {32, ref(20)}, {32, 0}, {16, 22}, {32, ref(21)},
                  {32, 0}, {16, 19}, {32, ref(22)}, {32, 0}, {16, 20}, {32, ref(23)}, {32, 0}, {16, 2},  {32, ref(27)},
-                 {32, 0}, {16, 12}, {32, ref(28)}, {32, 0}})},
+                 {32, 0}, {16, 12}, {32, ref(28)}, {32, 0}, {16, 9},  {32, ref(34)}, {32, 0}})},
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
         // Her mouth moves every 80 ms, in layer 1.
         // Her help line is 464.
@@ -466,10 +473,80 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
         // What Scrappy says with no Snacks.
         entries.push_back(
             {"theScrappyNoScoobySnackSoundPool", 21, 2, fields({{16, 478}, {16, 10000}, {16, 479}, {16, 10000}})});
+        // The toolbar, its points from its box's corner at (0, 410): its
+        // slots, the Snack box, the count's digits, Scrappy, the diary, and
+        // two items' pictures.
+        entries.push_back(
+            {"theToolbarInfo", 22, 9,
+             fields({{16, 0}, {32, ref(35)}, {32, 0},       {16, 3}, {32, ref(36)}, {32, 0},  {16, 5},  {32, ref(37)},
+                     {32, 0}, {16, 6},       {32, ref(39)}, {32, 0}, {16, 7},       {16, 35}, {16, 42}, {32, 0},
+                     {16, 8}, {32, ref(40)}, {32, 0},       {16, 9}, {32, ref(42)}, {32, 0},  {16, 10}, {32, ref(43)},
+                     {32, 0}, {16, 10},      {32, ref(44)}, {32, 0}})});
+        entries.push_back(
+            {"toolbarInfo", 23, 1, fields({{16, 0}, {16, 410}, {16, 640}, {16, 480}, {32, 0}, {32, 30}, {32, 15}})});
+        entries.push_back({"theSlots", 24, 1,
+                           fields({{16, 1538},
+                                   {16, 10000},
+                                   {16, 1539},
+                                   {16, 10000},
+                                   {16, 476},
+                                   {16, 5},
+                                   {16, 430},
+                                   {16, 5},
+                                   {16, 380},
+                                   {16, 5},
+                                   {16, 330},
+                                   {16, 5},
+                                   {16, 201},
+                                   {16, 301}})});
+        entries.push_back({"snackBoxInstance", 25, 1, fields({{32, ref(38)}, {16, 10}, {16, 2}, {16, 201}})});
+        entries.push_back(animation("TOOLBAR_SS", {{0},
+                                                   {1, 1},
+                                                   {2, 1},
+                                                   {3},
+                                                   {5, 1, 100},
+                                                   {6, 0, 1, 0, 0},
+                                                   {7, 1602, 10000},
+                                                   {5, 231, 100},
+                                                   {6, 0, 1, 0, 0},
+                                                   {7, 1611, 10000},
+                                                   {5, 32767, 65535}}));
+        Writer digits;
+        for (uint16_t d = 0; d < 10; ++d)
+            for (uint16_t v : {d, uint16_t(d == 0 ? 1601 : 1591 + d), uint16_t(10000), uint16_t(0), uint16_t(0)})
+                digits.u16(v);
+        entries.push_back({"boxNumbers", 26, 10, digits.out});
+        entries.push_back(
+            {"theToolbarAvatarInstance", 3, 1, fields({{32, ref(41)}, {16, 90}, {16, 0}, {16, 201}, {32, 0}})});
+        // Scrappy, with Daphne's animation and mouths.
+        entries.push_back({"scrappyAvatar", 4, 6,
+                           fields({{16, 0},
+                                   {32, 0},
+                                   {32, 0},
+                                   {16, 1},
+                                   {32, ref(1)},
+                                   {32, 0},
+                                   {16, 3},
+                                   {32, 1},
+                                   {32, 0},
+                                   {16, 6},
+                                   {32, ref(9)},
+                                   {32, 0},
+                                   {16, 6},
+                                   {32, ref(10)},
+                                   {32, 0},
+                                   {16, 6},
+                                   {32, ref(11)},
+                                   {32, 0}})});
+        entries.push_back({"diaryPicture", 27, 1, fields({{16, 1525}, {16, 10000}, {16, 280}, {16, 5}})});
+        entries.push_back({"scarabLeftHalf", 28, 1, fields({{32, 0}, {16, 1529}, {16, 10000}})});
+        entries.push_back({"papyrus", 28, 1, fields({{32, 5}, {16, 1520}, {16, 10000}})});
     }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
     typed[6].cls = 1;
+    if (object)
+        typed[38].cls = 1;
     return makeScripts(classes, typed);
 }
 
@@ -898,6 +975,81 @@ void testSnack(const stdfs::path &tmp) {
     CHECK(!notes.empty() && notes[0] == "2.0 s: gives a Scooby Snack to person 4");
 }
 
+// The toolbar: read from its records, its points from its box's corner;
+// the items in the slots in the order given; the Snack count; the diary
+// once flag 4 is set; and clicks on it.
+void testToolbar(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    CHECK(scene.layout().toolbar.has_value());
+    const Toolbar &t = *scene.layout().toolbar;
+    CHECK(t.corner.y == 410 && t.slots[0].x == 476 && t.slots[0].y == 415 && t.slots[3].x == 330);
+    CHECK(t.count.x == 35 && t.count.y == 42 && t.digits.size() == 10 && t.digits[0].index == 1601);
+    CHECK(t.items.size() == 2 && t.items.at(0).index == 1529 && t.snackBox == 0 && t.animations.size() == 2);
+    CHECK(t.animations[1].character && t.animations[1].person == 0 && t.animations[1].x == 90);
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScenePlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const auto find = [&](uint16_t picture, int x, int y) {
+        for (const ScenePiece &p : scene.pieces(pictureOf))
+            if (p.picture.index == picture && p.x == x && p.y == y)
+                return true;
+        return false;
+    };
+
+    // Empty slots, the box at its count's part, the count's digits side by side, and no diary.
+    CHECK(find(1538, 476, 415) && find(1538, 330, 415) && !find(1539, 476, 415));
+    CHECK(find(1611, 10, 412));
+    scene.setVariable(0, 12);
+    CHECK(find(1592, 35, 454) && find(1593, 45, 454));
+    CHECK(!find(1525, 280, 415));
+    scene.setFlag(4, true);
+    CHECK(find(1525, 280, 415));
+
+    // An item given fills the first slot; with it taken, the slot empties.
+    scene.setItem(5, true);
+    scene.setItem(0, true);
+    CHECK(scene.items().size() == 2 && scene.items()[0] == 5);
+    CHECK(find(1539, 476, 415) && find(1520, 476, 415) && find(1529, 430, 415));
+    scene.setItem(5, false);
+    CHECK(find(1529, 476, 415) && find(1538, 430, 415));
+
+    // The toolbar's pieces come after the scene's, and the scene's hit test passes over them.
+    CHECK(scene.pieces(pictureOf).back().picture.index == 1529);
+    CHECK(scene.hit(95, 415, pictureOf).target == SceneEvent::kNothing);
+    ToolbarHit hit = scene.toolbarAt(480, 420, pictureOf);
+    CHECK(hit.part == ToolbarHit::kSlot && hit.slot == 0 && hit.item == 0u);
+    CHECK(scene.toolbarAt(5, 420, pictureOf).part == ToolbarHit::kNone);
+    CHECK(scene.cursorAt(480, 420, pictureOf) == kPawCursor);
+
+    // A slot's item is held; then any click on the toolbar puts it back. Scrappy starts help mode,
+    // and the Snack box takes a Snack.
+    std::optional<uint32_t> held = scene.clickToolbar(hit, std::nullopt);
+    CHECK(held == 0u);
+    held = scene.clickToolbar(scene.toolbarAt(15, 415, pictureOf), held);
+    CHECK(!held && !scene.snackHeld());
+    CHECK(scene.toolbarAt(95, 415, pictureOf).part == ToolbarHit::kScrappy);
+    (void)scene.clickToolbar(scene.toolbarAt(95, 415, pictureOf), std::nullopt);
+    CHECK(scene.helping());
+    (void)scene.clickToolbar(scene.toolbarAt(15, 415, pictureOf), std::nullopt);
+    CHECK(!scene.helping());
+    (void)scene.clickToolbar(scene.toolbarAt(15, 415, pictureOf), std::nullopt);
+    CHECK(scene.snackHeld());
+
+    // Scrappy says his lines on the toolbar, his mouth moving.
+    scene.dropSnack();
+    scene.setVariable(0, 0);
+    scene.setSounds([](const ResourceRef &) { return ScenePlayer::LineSound{1000, {0, 9, 9, 9, 9}}; }, {});
+    CHECK(!scene.takeSnack());
+    CHECK(find(480, 90 + 17, 410));
+    scene.advance(80);
+    CHECK(find(482, 90 + 17, 410));
+}
+
 // An item no rule takes has the gang say the next of the scene's lines
 // for it, in turn, once any line being said has ended.
 void testWrongItem(const stdfs::path &tmp) {
@@ -1135,5 +1287,6 @@ static const reluva::test::Suite
                {"wrong item", [](const stdfs::path &tmp) { testWrongItem(tmp); }},
                {"help", [](const stdfs::path &tmp) { testHelp(tmp); }},
                {"snack", [](const stdfs::path &tmp) { testSnack(tmp); }},
+               {"toolbar", [](const stdfs::path &tmp) { testToolbar(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

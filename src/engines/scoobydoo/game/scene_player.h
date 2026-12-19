@@ -9,6 +9,7 @@
 #include "engines/scoobydoo/game/animation_player.h"
 #include "image/image.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -48,6 +49,14 @@ struct SceneEvent {
     bool helps = false;             // whether it shows the help cursor in help mode (0x434272)
 };
 
+/** What on a scene's toolbar a point is on. */
+struct ToolbarHit {
+    enum Part { kNone, kMainMenu, kSuspectsAndClues, kSlot, kMysteryMachine, kSnackBox, kScrappy, kDiary };
+    Part part = kNone;
+    size_t slot = 0;              // for a slot: 0 the first
+    std::optional<uint32_t> item; // a slot's item, if it holds one
+};
+
 /**
  * Plays a scene: its pictures where they stand, what can be clicked
  * playing its first part, and the characters standing, each animation
@@ -70,7 +79,7 @@ public:
     using FilmLength = std::function<uint32_t(const ResourceRef &film)>;
 
     ScenePlayer() = default;
-    // The players point into _animations.
+    // The players point into _animations, and _playing into _layout.
     ScenePlayer(const ScenePlayer &) = delete;
     ScenePlayer &operator=(const ScenePlayer &) = delete;
 
@@ -155,10 +164,27 @@ public:
      * The cursor shown with the pointer at (x, y), by number: none while
      * a sequence runs (0x43ef90); in help mode, the help cursor over what
      * has help and the other elsewhere (0x434370); an item's while it is held, wherever the
-     * pointer is (0x43eea4, 0x434370); or else that of what hit() finds
-     * there, the background's arrow under all.
+     * pointer is (0x43eea4, 0x434370); or else the paw over the toolbar's
+     * buttons, or that of what hit() finds there, the background's arrow
+     * under all.
      */
     uint32_t cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt) const;
+    /**
+     * What on the toolbar (x, y) is on: the frontmost of its pieces drawn
+     * there, at a pixel not wholly clear. Elsewhere in its strip, a click
+     * is the scene's.
+     */
+    ToolbarHit toolbarAt(int x, int y, const PictureOf &pictureOf) const;
+    /**
+     * Clicks the toolbar where toolbarAt() found `hit`, with `item` held.
+     * In help mode, or with a Snack or an item held, any click on it ends
+     * that and does nothing more (0x43e310). Otherwise Scrappy starts help
+     * mode, the Snack box takes a Snack as takeSnack() does, and a slot
+     * with an item has it held (0x43e820, 0x43ee20). While a sequence
+     * runs, it does nothing.
+     * @return The item held after.
+     */
+    std::optional<uint32_t> clickToolbar(const ToolbarHit &hit, std::optional<uint32_t> item);
     /**
      * Clicks the toolbar's Snack box: with a Snack or more (variable 0),
      * one is held for the next click; with none, Scrappy says the next of
@@ -193,8 +219,11 @@ public:
     bool flag(uint32_t flag) const { return flag < _flags.size() && _flags[flag]; }
     void setFlag(uint32_t flag, bool on);
     /** Whether the gang has item `item`, as the sequences give and take them. */
-    bool hasItem(uint32_t item) const { return item < _items.size() && _items[item]; }
+    bool hasItem(uint32_t item) const { return std::find(_items.begin(), _items.end(), item) != _items.end(); }
+    /** Gives or takes item `item`; one given goes after those held, as the toolbar's slots show them (0x430e60). */
     void setItem(uint32_t item, bool has);
+    /** The items held, in the order they were given. */
+    const std::vector<uint32_t> &items() const { return _items; }
     /** Game variable `variable`, as the sequences set it; 3 is the level. */
     int32_t variable(uint32_t variable) const;
     void setVariable(uint32_t variable, int32_t value);
@@ -217,8 +246,14 @@ public:
     const ResourceRef &background() const { return _layout.background; }
     /** The scene as its records set it up, with the idle sequences its sequences have changed since. */
     const SceneLayout &layout() const { return _layout; }
-    /** What's over the background now, in the order it's drawn: by depth, then as the scene lists it. */
-    std::vector<ScenePiece> pieces() const;
+    /**
+     * What's over the background now, in the order it's drawn: by depth,
+     * then as the scene lists it; then the toolbar, over the scene, and
+     * then a sequence's animation over the whole screen, if one plays.
+     * The Snack count's digits are placed by their widths, as `pictureOf`
+     * gives them; without it, as if they had none.
+     */
+    std::vector<ScenePiece> pieces(const PictureOf &pictureOf = {}) const;
 
 private:
     // Runs the sequence's steps until one waits.
@@ -235,6 +270,12 @@ private:
     // camp flag 5 is set (0x44dec0), and the scene's rules are tried for a
     // Snack given (0x43fa92, 0x438260).
     void giveSnack(uint16_t person);
+    // The scene's pieces, without the toolbar or a sequence's animation over the whole screen.
+    std::vector<ScenePiece> scenePieces() const;
+    // The pieces of a sequence's animation over the whole screen, if one plays.
+    std::vector<ScenePiece> overlayPieces() const;
+    // The toolbar's pieces in the order they're drawn, and what each is of; none without a toolbar.
+    std::vector<ScenePiece> toolbarPieces(const PictureOf &pictureOf, std::vector<ToolbarHit> *parts = nullptr) const;
     // Has Scrappy say the help line of what `event` is on, as help mode's click handlers do.
     void helpOn(const SceneEvent &event);
     // Has an idle line said, by its speaker if they're here.
@@ -290,13 +331,14 @@ private:
     const ScriptFile *_scripts = nullptr;
     SceneLayout _layout;
     std::deque<ScriptAnimation> _animations;  // a deque, so the players' pointers into it stay good
-    std::vector<AnimationPlayer> _players;    // one for each of the layout's animations, in its order
+    std::vector<AnimationPlayer> _players;    // the layout's animations, in its order, then the toolbar's
+    size_t _scenePlayers = 0;                 // of them, the layout's
     std::vector<const SceneActor *> _playing; // the actor each player plays
     std::vector<bool> _hidden;                // for each of the layout's actors
     std::mt19937 _random;
     std::optional<FrightChances> _frightChances; // none if the scripts don't give them
     std::vector<bool> _flags;                    // by number; open() keeps them, and the items and variables
-    std::vector<bool> _items;
+    std::vector<uint32_t> _items;                // in the order given
     std::map<uint32_t, int32_t> _variables;
     bool _firstVisit = false;     // whether arrive() came in for the first time, as kind 13 asks
     size_t _nextWrongItem = 0;    // in the layout's wrong-item lines

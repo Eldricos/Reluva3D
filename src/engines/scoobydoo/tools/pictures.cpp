@@ -296,7 +296,9 @@ int cmdScenePlay(int argc, char **argv) {
             if (fails(film.seek(scene.filmTime())))
                 return 1;
             out = film.frame();
-        } else if (fails(game.drawScene(scene.background(), scene.pieces(), out))) {
+        } else if (fails(game.drawScene(scene.background(),
+                                        scene.pieces([&game](const ResourceRef &p) { return game.picture(p); }),
+                                        out))) {
             return 1;
         }
         char name[32];

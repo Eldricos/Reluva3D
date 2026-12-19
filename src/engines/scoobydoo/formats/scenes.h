@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -122,6 +123,35 @@ struct LogicStatement {
     std::vector<LogicTerm> terms;
 };
 
+/** A point on the 640 by 480 screen. */
+struct ScreenPoint {
+    int x = 0;
+    int y = 0;
+};
+
+/**
+ * The toolbar along the bottom of a scene (`ToolbarScene`), its points
+ * on the screen: its buttons, its four item slots, the Scooby Snacks
+ * count, the diary, and its animations
+ * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, The toolbar).
+ */
+struct Toolbar {
+    ScreenPoint corner;                 // the top left corner its records' points are from (kind 0)
+    std::optional<ScenePiece> mainMenu; // the button's picture
+    std::optional<ScenePiece> suspectsAndClues;
+    ResourceRef emptySlot;              // a slot's picture with no item in it
+    ResourceRef fullSlot;               // and with one, under the item's
+    std::array<ScreenPoint, 4> slots{}; // the first item held goes in the first
+    uint16_t slotDepth = 0;
+    uint16_t itemDepth = 0;
+    std::map<uint32_t, ResourceRef> items; // each item's picture, by its number
+    std::vector<ResourceRef> digits;       // 0 to 9
+    ScreenPoint count;                     // the count's middle and top, from the Snack box's point
+    std::optional<ScenePiece> diary;       // shown once flag 4 is set
+    std::vector<SceneActor> animations;    // the Mystery Machine, the Snack box, then Scrappy, a character
+    int snackBox = -1;                     // of the animations, or -1
+};
+
 /** What a scene's records put on the screen, before anything moves, and what it plays while it waits. */
 struct SceneLayout {
     ResourceRef background;
@@ -141,6 +171,7 @@ struct SceneLayout {
     std::vector<LogicStatement> startup;     // all tried on entering (kind 20)
     std::optional<uint32_t> firstArrival;    // the sequence played on the first visit ever, by number (kind 6)
     std::optional<uint32_t> fright;          // the sequence that may play in place of an exit, by number (kind 7)
+    std::optional<Toolbar> toolbar;          // kind 9; the activity screens have none
 };
 
 /**
@@ -189,8 +220,8 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
  * its idle lines and sequences (kinds 14 to 17), its wrong-item lines (kind 12), its sequences' numbers
  * (kind 23), its entrance and exit sequences by place and the places
  * first come from and gone to (kinds 4, 5, 21 and 22), its
- * first-arrival and fright sequences (kinds 6 and 7), and its logic
- * statements (kinds 19 and 20).
+ * first-arrival and fright sequences (kinds 6 and 7), its logic
+ * statements (kinds 19 and 20), and its toolbar (kind 9).
  */
 Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out);
 /**

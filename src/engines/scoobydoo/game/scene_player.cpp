@@ -110,16 +110,23 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     if (!readFrightChances(scripts, chances))
         _frightChances = chances;
     _hidden.assign(_layout.actors.size(), false);
-    for (const SceneActor &a : _layout.actors) {
-        if (a.animation < 0)
-            continue;
+    const auto start = [&](const SceneActor &a) -> Error {
         ScriptAnimation &animation = _animations.emplace_back();
         if (Error e = scripts.readAnimation(size_t(a.animation), animation))
             return e;
         _playing.push_back(&a);
-        if (Error e = _players.emplace_back(animation).play(a.mark))
-            return e;
-    }
+        return _players.emplace_back(animation).play(a.mark);
+    };
+    for (const SceneActor &a : _layout.actors)
+        if (a.animation >= 0)
+            if (Error e = start(a))
+                return e;
+    _scenePlayers = _players.size();
+    // Scrappy, among them, says his lines there as the gang say theirs (0x440000).
+    if (_layout.toolbar)
+        for (const SceneActor &a : _layout.toolbar->animations)
+            if (Error e = start(a))
+                return e;
     // Each character's first fidget is part 3 (0x42edf8).
     _nextIdle.assign(_players.size(), kFirstIdleMark);
     return {};
@@ -676,7 +683,9 @@ SceneEvent ScenePlayer::hit(int x, int y, const PictureOf &pictureOf) const {
         const SceneExit *exit;
         const ScenePiece *piece;
     };
-    const std::vector<ScenePiece> drawn = pieces();
+    std::vector<ScenePiece> drawn = scenePieces();
+    for (ScenePiece &p : overlayPieces())
+        drawn.push_back(std::move(p));
     std::vector<Under> under;
     for (const SceneExit &e : _layout.exits)
         under.push_back({e.depth, &e, nullptr});
@@ -768,11 +777,15 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
 uint32_t ScenePlayer::cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item) const {
     if (running())
         return kNoCursor;
+    // The toolbar's buttons have no help, and show the paw (seen in the game).
+    const bool onToolbar = toolbarAt(x, y, pictureOf).part != ToolbarHit::kNone;
     if (_helping)
-        return hit(x, y, pictureOf).helps ? kHelpCursor : kNoHelpCursor;
+        return !onToolbar && hit(x, y, pictureOf).helps ? kHelpCursor : kNoHelpCursor;
     if (_snackHeld)
         return kSnackCursor;
-    return item ? kFirstItemCursor + *item : hit(x, y, pictureOf).cursor;
+    if (item)
+        return kFirstItemCursor + *item;
+    return onToolbar ? kPawCursor : hit(x, y, pictureOf).cursor;
 }
 
 bool ScenePlayer::takeSnack() {
@@ -960,9 +973,11 @@ int32_t ScenePlayer::operand(const LogicTerm &term) const {
 }
 
 void ScenePlayer::setItem(uint32_t item, bool has) {
-    if (item >= _items.size())
-        _items.resize(size_t(item) + 1, false);
-    _items[item] = has;
+    const auto at = std::find(_items.begin(), _items.end(), item);
+    if (has && at == _items.end())
+        _items.push_back(item);
+    else if (!has && at != _items.end())
+        _items.erase(at);
 }
 
 int32_t ScenePlayer::variable(uint32_t variable) const {
@@ -1039,8 +1054,9 @@ bool ScenePlayer::busy(size_t player) const {
 }
 
 void ScenePlayer::fidget() {
+    // The scene's characters only: Scrappy on the toolbar has no idle parts.
     std::vector<size_t> characters;
-    for (size_t i = 0; i < _players.size(); ++i)
+    for (size_t i = 0; i < _scenePlayers; ++i)
         if (_playing[i]->character)
             characters.push_back(i);
     if (characters.empty())
@@ -1061,7 +1077,14 @@ void ScenePlayer::fidget() {
         (void)_players[who].play(kStandingMark);
 }
 
-std::vector<ScenePiece> ScenePlayer::pieces() const {
+std::vector<ScenePiece> ScenePlayer::pieces(const PictureOf &pictureOf) const {
+    std::vector<ScenePiece> out = scenePieces();
+    for (std::vector<ScenePiece> more : {toolbarPieces(pictureOf), overlayPieces()})
+        out.insert(out.end(), more.begin(), more.end());
+    return out;
+}
+
+std::vector<ScenePiece> ScenePlayer::scenePieces() const {
     std::vector<ScenePiece> out;
     auto next = _players.begin();
     for (size_t i = 0; i < _layout.actors.size(); ++i) {
@@ -1082,12 +1105,134 @@ std::vector<ScenePiece> ScenePlayer::pieces() const {
                 {mouth ? a.lips[_lipShape].picture : l.picture, l.x + a.x, l.y + a.y, a.depth, a.from, int(i)});
         }
     }
-    if (_overlayPlayer)
-        for (const ShownLayer &l : _overlayPlayer->shown())
-            out.push_back({l.picture, l.x, l.y, kOverlayDepth, _overlay->name});
     std::stable_sort(out.begin(), out.end(),
                      [](const ScenePiece &a, const ScenePiece &b) { return a.depth < b.depth; });
     return out;
+}
+
+std::vector<ScenePiece> ScenePlayer::overlayPieces() const {
+    std::vector<ScenePiece> out;
+    if (_overlayPlayer)
+        for (const ShownLayer &l : _overlayPlayer->shown())
+            out.push_back({l.picture, l.x, l.y, kOverlayDepth, _overlay->name});
+    return out;
+}
+
+std::vector<ScenePiece> ScenePlayer::toolbarPieces(const PictureOf &pictureOf, std::vector<ToolbarHit> *parts) const {
+    if (!_layout.toolbar)
+        return {};
+    const Toolbar &t = *_layout.toolbar;
+    std::vector<ScenePiece> out;
+    std::vector<ToolbarHit> of;
+    const auto add = [&](ScenePiece piece, ToolbarHit hit) {
+        out.push_back(std::move(piece));
+        of.push_back(hit);
+    };
+    if (t.mainMenu)
+        add(*t.mainMenu, {ToolbarHit::kMainMenu, 0, std::nullopt});
+    if (t.suspectsAndClues)
+        add(*t.suspectsAndClues, {ToolbarHit::kSuspectsAndClues, 0, std::nullopt});
+    // A slot holds the item given first of those still held, the next the next (0x401d20); an empty
+    // slot shows the one picture, a full one the other under the item's (0x443e50).
+    for (size_t i = 0; i < t.slots.size(); ++i) {
+        const auto item = i < _items.size() ? t.items.find(_items[i]) : t.items.end();
+        const bool full = item != t.items.end();
+        ToolbarHit slot{ToolbarHit::kSlot, i, std::nullopt};
+        if (full)
+            slot.item = item->first;
+        add({full ? t.fullSlot : t.emptySlot, t.slots[i].x, t.slots[i].y, t.slotDepth, "slot"}, slot);
+        if (full)
+            add({item->second, t.slots[i].x, t.slots[i].y, t.itemDepth, "item " + std::to_string(item->first)}, slot);
+    }
+    auto next = _players.begin() + std::ptrdiff_t(_scenePlayers);
+    for (size_t i = 0; i < t.animations.size(); ++i) {
+        const SceneActor &a = t.animations[i];
+        const AnimationPlayer &player = *next++;
+        const ToolbarHit hit{int(i) == t.snackBox ? ToolbarHit::kSnackBox
+                             : a.character        ? ToolbarHit::kScrappy
+                                                  : ToolbarHit::kMysteryMachine,
+                             0, std::nullopt};
+        const bool speaking = _lipsPlayer >= 0 && _playing[size_t(_lipsPlayer)] == &a;
+        for (const ShownLayer &l : player.shown()) {
+            const bool mouth = speaking && l.layer == a.lipsLayer;
+            add({mouth ? a.lips[_lipShape].picture : l.picture, l.x + a.x, l.y + a.y, a.depth, a.from}, hit);
+        }
+        // The Snack box shows the count, two digits, the tens even if 0, side by side and centred on the
+        // count's point from the box's (0x442940).
+        if (int(i) == t.snackBox && t.digits.size() == 10) {
+            const auto snacks = uint32_t(std::max(0, variable(0)));
+            const ResourceRef tens = t.digits[snacks / 10 % 10];
+            const ResourceRef ones = t.digits[snacks % 10];
+            const auto width = [&pictureOf](const ResourceRef &digit) {
+                const image::Image *picture = pictureOf ? pictureOf(digit) : nullptr;
+                return picture ? picture->w : 0;
+            };
+            const int x = a.x + t.count.x - (width(tens) + width(ones)) / 2;
+            add({tens, x, a.y + t.count.y, a.depth, "count"}, hit);
+            add({ones, x + width(tens), a.y + t.count.y, a.depth, "count"}, hit);
+        }
+    }
+    // Once the gang have found it, the diary (0x401e93, 0x444380).
+    if (t.diary && flag(4))
+        add(*t.diary, {ToolbarHit::kDiary, 0, std::nullopt});
+    std::vector<size_t> order(out.size());
+    for (size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&out](size_t a, size_t b) { return out[a].depth < out[b].depth; });
+    std::vector<ScenePiece> sorted;
+    for (size_t i : order) {
+        sorted.push_back(out[i]);
+        if (parts)
+            parts->push_back(of[i]);
+    }
+    return sorted;
+}
+
+ToolbarHit ScenePlayer::toolbarAt(int x, int y, const PictureOf &pictureOf) const {
+    std::vector<ToolbarHit> parts;
+    const std::vector<ScenePiece> drawn = toolbarPieces(pictureOf, &parts);
+    for (size_t i = drawn.size(); i-- > 0;) {
+        const ScenePiece &p = drawn[i];
+        const image::Image *picture = pictureOf ? pictureOf(p.picture) : nullptr;
+        if (picture && x >= p.x && y >= p.y && x < p.x + picture->w && y < p.y + picture->h &&
+            picture->pixel(x - p.x, y - p.y)[3] != 0)
+            return parts[i];
+    }
+    return {};
+}
+
+std::optional<uint32_t> ScenePlayer::clickToolbar(const ToolbarHit &hit, std::optional<uint32_t> item) {
+    if (running() || hit.part == ToolbarHit::kNone)
+        return item;
+    if (_helping || _snackHeld || item) {
+        _helping = _snackHeld = false;
+        return std::nullopt;
+    }
+    switch (hit.part) {
+    case ToolbarHit::kScrappy:
+        _helping = true;
+        break;
+    case ToolbarHit::kSnackBox:
+        (void)takeSnack();
+        break;
+    case ToolbarHit::kSlot:
+        return hit.item;
+    case ToolbarHit::kMainMenu:
+        note("clicks the main menu button");
+        break;
+    case ToolbarHit::kSuspectsAndClues:
+        note("clicks the suspects and clues button");
+        break;
+    case ToolbarHit::kMysteryMachine:
+        note("clicks the Mystery Machine");
+        break;
+    case ToolbarHit::kDiary:
+        note("clicks the diary");
+        break;
+    case ToolbarHit::kNone:
+        break;
+    }
+    return std::nullopt;
 }
 
 } // namespace reluva::scoobydoo

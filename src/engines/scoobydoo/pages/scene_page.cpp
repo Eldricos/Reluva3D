@@ -81,9 +81,18 @@ public:
             return;
         _paused = false;
         _last = nowMs;
-        const bool played = _player.clickAt(
-            x, y, [this](const ResourceRef &p) { return _data.picture(p); },
-            _held ? std::optional<uint32_t>(*_held) : std::nullopt);
+        const auto pictureOf = [this](const ResourceRef &p) { return _data.picture(p); };
+        if (const ToolbarHit hit = _player.toolbarAt(x, y, pictureOf); hit.part != ToolbarHit::kNone) {
+            _held = _player.clickToolbar(hit, _held);
+            _note = _player.helping()     ? std::string("help: click what Scrappy is to say")
+                    : _player.snackHeld() ? "holds a Scooby Snack, of " + std::to_string(_player.variable(0))
+                    : _held               ? "holds item " + std::to_string(*_held)
+                                          : std::string();
+            takeWhatStarted();
+            draw(nowMs);
+            return;
+        }
+        const bool played = _player.clickAt(x, y, pictureOf, _held ? std::optional<uint32_t>(*_held) : std::nullopt);
         if (played)
             stopSounds();
         takeWhatStarted();
@@ -379,7 +388,9 @@ private:
                     image::blit(_screen, _film.frame(), 0, 0);
             } else {
                 image::Image picture;
-                if (Error e = _data.drawScene(_player.background(), _player.pieces(), picture))
+                if (Error e = _data.drawScene(_player.background(),
+                                              _player.pieces([this](const ResourceRef &p) { return _data.picture(p); }),
+                                              picture))
                     state = e.message;
                 else
                     image::blit(_screen, picture, 0, 0);

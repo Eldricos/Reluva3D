@@ -38,7 +38,7 @@ Its records are pairs: a kind, and a number or an entry.
 | 6 | The sequence played on the first visit ever, as the dig site's 27, `theDigSiteSequenceEnterFromBoatDeckFirstArrival`: played on entering while the save's [scenes seen](../formats/sav.md#the-scenes-seen) don't hold the scene (0x435e37, 0x437230, 0x430f50) *(from the code)*; 11 scenes have one |
 | 7 | Its fright, as the town's `theTownCenterSequenceGhostScared`: on taking an exit, a roll of 0 to 100 below the level's chance plays it in place of the exit (0x436937, 0x43e6b0, 0x43e701). The chances are `theCommonApplicationData`'s 5, 10 and 20, for *Spooky*, *Spookier* and *Spooktacular* (0x43c830, 0x43cfe0) *(from the code)* |
 | 8 | What can be clicked (`Clickable`), each with its animation |
-| 9 | The toolbar |
+| 9 | The toolbar (`ToolbarScene`), as `theToolbarInfo` ([the toolbar](#the-toolbar)); the activity screens have none |
 | 10 | Its pictures that come and go (`PictureObject`), each numbered and at a point |
 | 11 | Its animating objects (`AnimationObject`): a number, a depth, an animation, played from its first frame, and [a cursor](#the-cursor), as the market's mummy, object 34, `GSmummy_TC`, unseen until a fright plays its part 20, and the camp's sparkle on the jade ushabti, 35 (0x4362a8, 0x436407) *(from the code)* |
 | 12 | What the gang says when an item is dropped where it does nothing (`CharacterWithSound`), as `theGangInvalidInventoryResponse`: the next in turn from a random start, or, during an idle line, once it ends (0x436565, 0x437fd0, 0x43fc80) *(from the code)*; 25 scenes have it |
@@ -254,6 +254,83 @@ A click with the Snack held (0x43fa70) *(from the code)*:
 - **On anything else**, another character, an exit or the background:
   the gang say their wrong-item line, as for [an item](#using-an-item)
   (0x43f8c0), and the game goes back.
+
+### The toolbar
+
+Each scene's kind 9 names the toolbar, `theToolbarInfo`, whose records
+are a kind and an entry, or for kind 7 two numbers. The points they
+give are from the corner of kind 0's box, 0, 410, so the toolbar lies
+along the bottom 70 rows of the screen, over the scene, with no picture
+of its own behind it; the scene shows through between its buttons
+*(confirmed)*:
+
+| Kind | What it is |
+|---|---|
+| 0 | `toolbarInfo` (`ToolbarData`): its box, 0, 410 to 640, 480, then a sequence, `theTownCenterSequenceLeaveToGameCenter`, and 30 and 15, not known |
+| 1 | The main menu's button (`Picture`): picture 1570 at 12, 0, depth 201 |
+| 2 | The suspects and clues' button (`Picture`), the *Wanted* poster: 1591 at 215, 5 |
+| 3 | The item slots (`InventorySlots`): an empty slot's picture, 1538, and a full one's, 1539; the four slots' points, 476, 430, 380 and 330 across, 5 down; the slots' depth, 201, and the items', 301 |
+| 4 | The Mystery Machine (`AnimationInstance`): `TOOLBAR_MM` at 530, 8 |
+| 5 | The Snack box (`AnimationInstance`): `TOOLBAR_SS` at 150, 2 |
+| 6 | The count's digits (`RawPictureList`): a number, a picture and its file, and two numbers, 0 to 9 in turn; 0 is 1601, 1 to 9 are 1592 to 1600 |
+| 7 | The count's point from the Snack box's, 35, 42 |
+| 8 | Scrappy (`AvatarInstance`): `scrappyAvatar` at 90, 0, person 0, with `TOOLBAR_HELP` and mouths of his own |
+| 9 | The diary (`PictureWithoutLayer`): 1525 at 280, 5 |
+| 10 | Each item's picture (`InventoryData`): its number, then the picture, as `scarabLeftHalf`, item 0, 1529 |
+
+What it shows *(from the code)*:
+
+- **The slots.** The game keeps the items held as a list, each one
+  given added at its end (0x430e60, 0x42b1a0), and the save keeps them
+  in that order. The toolbar empties the four slots, then fills them
+  from the list's head: the first item given is in the first slot, the
+  rightmost (0x401d20). An empty slot shows 1538; a full one 1539, the
+  fingerprint drawn bolder, with the item's picture over it (0x443e50).
+- **The Snack count.** As the toolbar is filled, the Snack box plays its
+  part 231, the box alone, and the count is drawn over it: two digits,
+  the tens even when 0, side by side and centred on the count's point
+  (0x442940). The digit 0 is drawn as a round purple eye, so with no
+  Snacks the box looks back at the player. Its part 232 shakes it, with
+  sound 506, and hides the digits (0x442910); a sequence's step 10 has
+  it, or the count drawn again, as the toolbar's timers say
+  (0x402270), which is not traced further.
+- **The diary**, once flag 4 is set, the first time the gang finds it
+  (0x401e93, 0x444380).
+- **The Mystery Machine** stands at its part 226 (0x444d53); clicking
+  it plays 227, with sound 505 (0x4452f0). In the game, the van hides
+  the toolbar and shows it again, and the toolbar comes up by itself
+  when something is picked up
+  ([running.md](running.md#the-first-scene-and-a-game-saved-and-loaded))
+  *(confirmed)*;
+  how it moves is not traced, and Reluva draws it always up.
+- **Scrappy** says help mode's lines and the no-Snack lines there,
+  as the gang's speak theirs, his mouth moving
+  ([Lips](#lips)) *(inferred)*.
+
+A click on the toolbar is on one of its pictures, at a pixel not wholly
+clear; elsewhere in its strip, it is the scene's, so the dig site's way
+to the boat, along the bottom, can be clicked between the buttons
+*(confirmed)*. The pointer over a button is the paw, 159 *(confirmed)*.
+In the normal state its buttons are numbered (0x43e820, its table at
+0x43ec04) *(from the code)*:
+
+| Button | What it does |
+|---|---|
+| 0 | The main menu *(inferred)* |
+| 1 | Scrappy: [help mode](#help-mode) |
+| 2 | The Snack box: [a Snack](#scooby-snacks) |
+| 4 to 7 | Slots 0 to 3: the slot's item is held, and the game is in its `InventoryState` (0x43ee20) |
+| 9 | The Mystery Machine (0x4452f0) |
+
+Buttons 3 and 8 have no case of their own. In help mode, and with a
+Snack or an item held, a click on the toolbar does nothing but go back
+to the state the game came from (0x43e310, each state's slot 13)
+*(from the code)*.
+
+Drawn in Reluva over the dig site with the same items held, 0, 4 and
+2, given in that order, flag 4 set and no Snacks, the strip matches a
+screenshot of the game's but for its pointer, and Scooby's foot above
+the poster, his part a frame apart *(confirmed)*.
 
 ### Using an item
 
@@ -851,6 +928,13 @@ Scooby eats it; with none, Scrappy says line 478. On the viewer's
 Scenes page, S takes a Snack, or puts it back, from the one a new game
 has.
 
+The player and the frames draw [the toolbar](#the-toolbar) over the
+scene: the items given in their slots, as `item-0 item-4` gives them,
+the Snack count, `variable-0-3`, the diary with `flag-4`, and Scrappy
+speaking. On the viewer's Scenes page, a click on it works its buttons:
+Scrappy starts help mode, the Snack box takes a Snack, a full slot holds
+its item; with any of those, a click on the toolbar ends it.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Mummy.mms` from the GSP CD, its
@@ -898,5 +982,12 @@ has.
 - The rest of most classes' fields.
 - An animating object's last number.
 - What the help cursor's sound is for.
+- `ToolbarData`'s sequence and its 30 and 15, and the digits' last two
+  numbers.
+- Which toolbar buttons 3 and 8 are, and the suspects and clues
+  button's and the diary's numbers.
+- When step 10 shakes the Snack box and when it only redraws the count.
+- How the toolbar hides and comes up, and whether a scene starts with
+  it up.
 - `theCommonApplicationData`'s last number, 961.
 - What the threads an `Avatar`'s record 5 counts are for.

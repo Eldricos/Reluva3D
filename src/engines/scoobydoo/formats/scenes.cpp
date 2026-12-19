@@ -23,6 +23,7 @@ enum SceneRecord : uint16_t {
     kFirstArrival = 6,
     kFright = 7,
     kClickables = 8,
+    kToolbar = 9,
     kPictureObjects = 10,
     kAnimatingObjects = 11,
     kWrongItemLines = 12,
@@ -108,6 +109,148 @@ Error character(const ScriptFile &scripts, int avatar, SceneActor &out) {
     return {};
 }
 
+// A ToolbarScene's records: a kind, then an entry, or for kind 7 two numbers.
+enum ToolbarRecord : uint16_t {
+    kToolbarBox = 0,
+    kMainMenu = 1,
+    kSuspectsAndClues = 2,
+    kSlots = 3,
+    kMysteryMachine = 4,
+    kSnackBox = 5,
+    kDigits = 6,
+    kCount = 7,
+    kScrappy = 8,
+    kDiary = 9,
+    kItem = 10,
+};
+// The part the Snack box shows the count at (0x442a97, 0x401e5c), and the Mystery Machine stands at (0x444d53).
+constexpr uint16_t kCountMark = 231;
+constexpr uint16_t kVanMark = 226;
+
+// An AnimationInstance: its animation, at a point and a depth, from its first frame.
+Error toolbarAnimation(const ScriptFile &scripts, int entry, ScreenPoint corner, SceneActor &out) {
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(entry), "AnimationInstance", bytes, size))
+        return e;
+    if (bytes.size() < 10)
+        return Error::fail(scripts.entries()[size_t(entry)].name + " has no record");
+    out.animation = scripts.entryNamed(le32(bytes, 0));
+    if (out.animation < 0)
+        return Error::fail(scripts.entries()[size_t(entry)].name + " names no animation");
+    out.x = corner.x + int16_t(le16(bytes, 4));
+    out.y = corner.y + int16_t(le16(bytes, 6));
+    out.depth = le16(bytes, 8);
+    out.from = scripts.entries()[size_t(out.animation)].name;
+    return {};
+}
+
+// The toolbar entry `index` names. Its records' points are from its box's top left corner, which kind 0 gives
+// first.
+Error readToolbar(const ScriptFile &scripts, size_t index, Toolbar &out) {
+    std::vector<uint8_t> toolbar;
+    size_t toolbarSize = 0;
+    if (Error e = records(scripts, index, "ToolbarScene", toolbar, toolbarSize))
+        return e;
+    SceneActor snackBox;
+    SceneActor scrappy;
+    SceneActor mysteryMachine;
+    for (size_t at = 0; at + toolbarSize <= toolbar.size(); at += toolbarSize) {
+        const uint16_t kind = le16(toolbar, at);
+        if (kind == kCount) {
+            out.count = {int16_t(le16(toolbar, at + 2)), int16_t(le16(toolbar, at + 4))};
+            continue;
+        }
+        const int entry = scripts.entryNamed(le32(toolbar, at + 2));
+        if (entry < 0)
+            continue;
+        const std::string &name = scripts.entries()[size_t(entry)].name;
+        std::vector<uint8_t> bytes;
+        size_t size = 0;
+        if (kind == kToolbarBox) {
+            // Its box, then a sequence and two numbers not known.
+            if (Error e = records(scripts, size_t(entry), "ToolbarData", bytes, size))
+                return e;
+            if (bytes.size() >= 4)
+                out.corner = {int16_t(le16(bytes, 0)), int16_t(le16(bytes, 2))};
+        } else if (kind == kMainMenu || kind == kSuspectsAndClues) {
+            // A picture, its file, its point and its depth.
+            if (Error e = records(scripts, size_t(entry), "Picture", bytes, size))
+                return e;
+            if (bytes.size() >= 10)
+                (kind == kMainMenu ? out.mainMenu : out.suspectsAndClues) =
+                    ScenePiece{{le16(bytes, 0), le16(bytes, 2)},
+                               out.corner.x + int16_t(le16(bytes, 4)),
+                               out.corner.y + int16_t(le16(bytes, 6)),
+                               le16(bytes, 8),
+                               name};
+        } else if (kind == kSlots) {
+            // The empty and full slots' pictures, the four slots' points, the slots' depth and the items'.
+            if (Error e = records(scripts, size_t(entry), "InventorySlots", bytes, size))
+                return e;
+            if (bytes.size() < 28)
+                return Error::fail(name + " has no record");
+            out.emptySlot = {le16(bytes, 0), le16(bytes, 2)};
+            out.fullSlot = {le16(bytes, 4), le16(bytes, 6)};
+            for (size_t i = 0; i < out.slots.size(); ++i)
+                out.slots[i] = {out.corner.x + int16_t(le16(bytes, 8 + i * 4)),
+                                out.corner.y + int16_t(le16(bytes, 10 + i * 4))};
+            out.slotDepth = le16(bytes, 24);
+            out.itemDepth = le16(bytes, 26);
+        } else if (kind == kMysteryMachine || kind == kSnackBox) {
+            if (Error e = toolbarAnimation(scripts, entry, out.corner, kind == kSnackBox ? snackBox : mysteryMachine))
+                return e;
+        } else if (kind == kDigits) {
+            // Each a number, a picture and its file, and two numbers not known, 0 to 9 in turn.
+            if (Error e = records(scripts, size_t(entry), "RawPictureList", bytes, size))
+                return e;
+            for (size_t r = 0; r + size <= bytes.size(); r += size)
+                out.digits.push_back({le16(bytes, r + 2), le16(bytes, r + 4)});
+        } else if (kind == kScrappy) {
+            // As a scene's characters: the Avatar, a point and a depth.
+            if (Error e = records(scripts, size_t(entry), "AvatarInstance", bytes, size))
+                return e;
+            const int avatar = bytes.size() >= 10 ? scripts.entryNamed(le32(bytes, 0)) : -1;
+            if (avatar < 0)
+                return Error::fail(name + " names no Avatar");
+            if (Error e = character(scripts, avatar, scrappy))
+                return e;
+            scrappy.mark = kStandingMark;
+            scrappy.character = true;
+            scrappy.x = out.corner.x + int16_t(le16(bytes, 4));
+            scrappy.y = out.corner.y + int16_t(le16(bytes, 6));
+            scrappy.depth = le16(bytes, 8);
+            scrappy.from = scripts.entries()[size_t(avatar)].name;
+        } else if (kind == kDiary) {
+            // A picture, its file and its point, with no depth: drawn at the slots' depth.
+            if (Error e = records(scripts, size_t(entry), "PictureWithoutLayer", bytes, size))
+                return e;
+            if (bytes.size() >= 8)
+                out.diary = ScenePiece{{le16(bytes, 0), le16(bytes, 2)},
+                                       out.corner.x + int16_t(le16(bytes, 4)),
+                                       out.corner.y + int16_t(le16(bytes, 6)),
+                                       out.slotDepth,
+                                       name};
+        } else if (kind == kItem) {
+            // The item's number, then its picture and the picture's file.
+            if (Error e = records(scripts, size_t(entry), "InventoryData", bytes, size))
+                return e;
+            if (bytes.size() >= 8)
+                out.items[le32(bytes, 0)] = {le16(bytes, 4), le16(bytes, 6)};
+        }
+    }
+    snackBox.mark = kCountMark;
+    mysteryMachine.mark = kVanMark;
+    for (SceneActor *a : {&mysteryMachine, &snackBox, &scrappy}) {
+        if (a->animation < 0)
+            continue;
+        if (a == &snackBox)
+            out.snackBox = int(out.animations.size());
+        out.animations.push_back(*a);
+    }
+    return {};
+}
+
 } // namespace
 
 Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vector<ScenePiece> &out) {
@@ -172,6 +315,14 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
         if (kind == kBackground) {
             out.background = {le16(scene, at + 2), le16(scene, at + 4)};
             hasBackground = true;
+            continue;
+        }
+        if (kind == kToolbar) {
+            const int toolbar = scripts.entryNamed(le32(scene, at + 2));
+            if (toolbar < 0)
+                continue;
+            if (Error e = readToolbar(scripts, size_t(toolbar), out.toolbar.emplace()))
+                return e;
             continue;
         }
         if (kind == kFirstArrival || kind == kFright) {
