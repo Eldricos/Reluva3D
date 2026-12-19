@@ -231,7 +231,8 @@ other until a letter had is found.
 their warps, and draws them; `src/engines/phoenixvr/game/game.cpp` gives
 `Load_Letters`, `Call`, `Main_Menu` and `Exit_Game` and does what each
 button does; `Button::track` is a button's frame of the mouse, and
-`Panels` the boxes that ask, drawn over the panel *(inferred)*;
+`Panels` the boxes that ask, drawn over the panel, as their slots put
+them ([sprites.md](sprites.md#drawing));
 `Slider::trackMouse` is the filter's slider's frame of the mouse, its
 mode kept by `Game` and in its saves, and the filter drawn as the game
 draws it ([panorama.md](panorama.md#in-reluva)). Esc is kept as a key
@@ -274,6 +275,3 @@ and does nothing else. Not as the original:
 
 ## Open questions
 
-- Where a box that asks is among the screen's sprites: made after the
-  panels, it would be under their buttons by its number (0x44bf90);
-  Reluva draws it over them, as it has to be seen.

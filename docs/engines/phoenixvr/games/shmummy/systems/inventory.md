@@ -70,7 +70,8 @@ from one level to the next (+0x8, 0x41eb40 at the level's end,
 ### The panels
 
 The panels are a list of eleven (engine +0x1d0); the one shown is
-0x47ce18, -1 at first. Of them:
+0x47ce18, -1 at first; the box that asks shown over it is 0x47ce1c, of
+the three (engine +0x1e0, 0x40c750), or -1. Of them:
 
 | Panel | What it is |
 |---|---|
@@ -168,6 +169,5 @@ A cell takes its click as the button is let go, as the game's does.
 
 ## Open questions
 
-- What the second of a panel's two numbers (0x47ce1c) is for.
 - Whether the item in the hand's sprite is drawn by its hot point, as
   the cells' are, or by its corner.

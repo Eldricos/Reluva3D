@@ -233,6 +233,8 @@ The software drawer's cube, the one the game draws with:
 | 0x434500 | `Sprite_LoadV`: loads as `Sprite_Load`, numbers the name in the list at 0x48ee38 (0x48ee3c of them), the variable of that name set to it |
 | 0x434820, 0x434a40 | `Sprite_WarpV`, `Sprite_ScreenV`: the name the list's at the value; none, `""` |
 | 0x44be50 | A record's frame: on by time × rate; rounded past `last`, back to `loop`; with `loop` < 0, still |
+| 0x47ce20, 0x40c4f9, 0x40c510 | The game's screen slots' count, 40 at first: the frame's text 40 to 42 (0x408d04), the boxes' after at set-up (0x42b939); a panel's from it when shown (0x4277fd), put back by `Display` (+0x3bc) |
+| 0x40c750 | A box that asks shown (0x47ce1c, engine +0x1e0, its vtable +4) or taken away (−1) |
 | 0x44bf90 | Draws the records: warp 127 to 1, screen 15 to 0, screen 127 to 16, the pointer (warp 0), the carried sprite; sized by the window over 640 and 480 |
 | 0x44bbf0 | Whether a point is within a record's picture, at its point less its hot point, not sized |
 | 0x43d650 | The sprites' hover, after the hot spots' (0x43a9f1): warp slot *n* is test *n* + 0x2000; out, in, click as the hot spots', a click not stopping the others; any under the pointer sets +0xa5a8 |

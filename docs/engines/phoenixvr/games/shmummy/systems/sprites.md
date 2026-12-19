@@ -84,7 +84,21 @@ over 480, as the pointers' do; the software drawer draws the pictures
 at their own size, each blended by its alpha as the pointer is
 ([pointers.md](pointers.md#where-its-drawn)). The game keeps 17 screen slots before the
 scripts' (slot *n* is its 17 + *n*: the first 17 drawn before the
-others) *(inferred)*: they're none the scripts can reach. A sprite's
+others) *(inferred)*: they're none the scripts can reach.
+
+The game's own screen sprites, its panels' and its boxes', take their
+slots from a count (0x47ce20) that starts at 40: under the scripts'
+slots 0 to 22, and each lower one over a higher one.
+As it sets up, the frame's text takes 40 to 42 (0x408d04) and the three
+boxes that ask theirs after (each button three or more, then the box's
+picture, 0x4034a0, 0x42b939), kept for good. A panel takes its slots
+from where the count is when it's shown (0x4277fd, its buttons by
+0x4034a0), and gives them back when it's taken away: `Display` puts the
+count back as it was before the panel before, then keeps it (0x40c4f9,
+0x40c510; the list at +0x3bc). So every panel's slots are above the
+boxes', and a box that asks is drawn over any panel *(inferred: from
+the count's path, the order not seen)*. Panel 10 counts from 0 while
+it's shown (0x42bd18). A sprite's
 own scale (+0x18d4, +0xd4) is set only by renderer calls no command
 makes, so is taken as 1 *(inferred)*.
 

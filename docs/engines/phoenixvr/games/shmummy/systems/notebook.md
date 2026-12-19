@@ -38,6 +38,10 @@ their middles at (320, 240) (0x42c6c0):
 - **the page**, a picture of 200 x 400 made for each page
   (`notespage<n>`, 0x405710), so from (220, 40) to (420, 440).
 
+The page has the panel's first slot and the paper the next (0x42c711,
+0x42cdec), so the page is drawn over the paper, the lower slot last
+([sprites.md](sprites.md#drawing)).
+
 A page (0x42cc20) is written in the game's font, `data\Courier8_14.tga`
 (0x42cbe0): 25 cells across and 28 lines (+0x138, 400 / 14). Its
 entries are the newest first, each starting on the line after the one
@@ -89,7 +93,5 @@ original's is. A saved game keeps the entries
 
 ## Open questions
 
-- Which of the two sprites is drawn over the other: Reluva puts the
-  page over the paper, as it must be to be read.
 - Whether the paper's painted arrows are meant to show when the buttons
   are hidden, or the buttons' pictures cover them.
