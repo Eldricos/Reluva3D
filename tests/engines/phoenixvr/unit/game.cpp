@@ -31,7 +31,9 @@ const char *const kScript = "[var]:N = 0\r\n"
                             "[warp]:b.vr, b.tst\r\n"
                             "[test]:-1\r\n"
                             "\tadd(N, N, 10)\r\n"
-                            "\tsh_goto_warp(b.vr)\r\n" // where it is: nothing
+                            "\t[ifand]:N<20\r\n"
+                            "\tsh_goto_warp(b.vr)\r\n" // where it is: loaded again
+                            "\t[endif]\r\n"
                             "\tno_such_command(x)\r\n"
                             "\tno_such_command(y)\r\n"
                             "[test]:0\r\n"
@@ -59,7 +61,7 @@ void testWalk(const std::filesystem::path &tmp) {
     if (err)
         return;
     CHECK(g.warp() && g.warp()->picture == "b.vr");
-    CHECK(g.interpreter().variable("N") == 11.0f);
+    CHECK(g.interpreter().variable("N") == 21.0f);
     const std::vector<std::string> reports = g.takeReports();
     CHECK(!reports.empty() && reports[0] == "no picture start.vr");
     int unknown = 0;
@@ -70,7 +72,7 @@ void testWalk(const std::filesystem::path &tmp) {
     g.step(false);
     CHECK(g.look().mode() == PointerMode::kStatic && g.spotUnderPointer() == 0);
     g.step(true); // to c, which goes back
-    CHECK(g.warp() && g.warp()->picture == "b.vr" && g.interpreter().variable("N") == 21.0f);
+    CHECK(g.warp() && g.warp()->picture == "b.vr" && g.interpreter().variable("N") == 31.0f);
     CHECK(!g.goTo("nowhere.vr") && g.warp()->picture == "b.vr");
 
     Surface out;

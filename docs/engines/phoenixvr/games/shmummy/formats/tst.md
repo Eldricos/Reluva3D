@@ -28,6 +28,12 @@ lesser past 2π (0x44a690). Which comes first doesn't matter. Level 5's
 one inside the turn the other way would cover; most that go past 0 give
 the greater first, as 352° to 31°.
 
+A still picture's records are angles too, tested as a panorama's: going
+to a still puts the view at yaw 0 and pitch π/2, the zoom kept, and the
+pointer's angles are found as for a panorama's view
+([panorama.md](../systems/panorama.md#the-pointers-modes), 0x438d1f to
+0x438d45).
+
 ## In Reluva
 
 `src/engines/phoenixvr/formats/hotspots.cpp` reads the records
@@ -48,7 +54,3 @@ them in degrees.
   the doorway and the way on down the hall. The unit tests
   (`phoenixvr.unit.script`); level 5's `warpAi.vr` played, its small
   hot spot clicked.
-
-## Open questions
-
-- What a still picture's `.tst` measures: its records hold angles too.

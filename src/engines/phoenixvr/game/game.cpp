@@ -248,13 +248,14 @@ void Game::endLevel() {
 void Game::defineCommands() {
     Interpreter &in = _interpreter;
     // Sh_Goto_Warp waits for its lines to end, which go on (0x412c40, by its event 3).
+    // The last name wins: the event reads one shared buffer when it is handled (0x40d344).
     // A panel's warp shows the panel instead (0x412c40), as the letters are opened.
     in.define("sh_goto_warp", [this](Interpreter &i, const Statement &st) {
         if (!checkArgs(i, st, 1))
             return Flow::kGoOn;
         if (const int panel = Panels::panelOn(st.args[0]); panel >= 0)
             display(panel, true);
-        else if (_pending.empty())
+        else
             _pending = st.args[0];
         return Flow::kGoOn;
     });
@@ -1654,9 +1655,8 @@ void Game::goPending() {
         }
         if (_pending.empty())
             return;
-        const std::string to = std::exchange(_pending, {});
-        if (!_warp || fs::toLower(to) != fs::toLower(_warp->picture))
-            goTo(to);
+        // The warp the player is in is loaded again, its first lines run again (0x438af0).
+        goTo(std::exchange(_pending, {}));
     }
     _reports.push_back("warps going on to others without end; the last is kept");
     _pending.clear();

@@ -34,6 +34,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **`Call` goes at most 64 deep**, where the original's would run out
   of stack and end; past it the call is reported and passed over. No
   script goes so deep.
+- **`Sh_Goto_Warp` finds a panel by its name in any case**, where the
+  original matches it as written and would look for a warp of that name
+  ([interpreter.md](systems/interpreter.md)). The scripts always write
+  the panels' names as the game does.
 
 ## Bugs fixed
 

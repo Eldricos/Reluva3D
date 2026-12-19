@@ -110,10 +110,19 @@ use it. Reluva reports it as a script's line.
   level 4 `S` to `warpCAG.vr`.
 - **`Sh_Goto_Warp(picture)`** (0x412c40), the levels' way, doesn't: it
   leaves the picture's name (0x48bf38) and an event (3, 0x40ce00) for the
-  game's loop, so the lines after it run first; to the warp the player
-  is in, it does nothing (0x40c430). Level 1's first warp loads the
-  level's sprites and pointers and then goes on with `sh_goto_warp
-  (warpaa.vr)`.
+  game's loop, so the lines after it run first. The event holds only a
+  pointer to that one buffer, read when the loop handles it (0x40d344),
+  so of two calls in one run the last name wins, for both events. The
+  loop then goes by `Goto_Warp`'s own worker, through the engine's table
+  (0x438af0, its slot at 0x476410), which doesn't ask whether it's the
+  warp the player is in: that warp is loaded again, and its `[test]:-1`
+  run again. Fourteen lines in the levels go to the warp they're in,
+  after a change in it, such as level 1's second seal taken in
+  `warpbb.vr` and level 3's mirrors turned. A picture that is one of the
+  panels (+0x1d0 of the engine; `letter_inventory.vr`, the menus) isn't
+  a warp: the panel is shown at once (0x40c430), by its name as written
+  (strcmp). Level 1's first warp loads the level's sprites and pointers
+  and then goes on with `sh_goto_warp (warpaa.vr)`.
 
 ### Going to a warp
 
@@ -206,12 +215,5 @@ main menu and the five levels in turn ([menus.md](menus.md#how-the-game-runs)),
   `phoenixvr.unit.game`): values and constants, assignments, nested
   conditions with each comparison, the counting commands, the ends, the
   parts each way round, the hover's order, and a level walked: a
-  deferred goto, one to where it is, a click's goto and `Go_Back`; the jump keys set, cleared and
+  deferred goto, one to where it is loading it again, a click's goto and `Go_Back`; the jump keys set, cleared and
   pressed. In level 2's slider, `A` went to `warp2enigma1.vr`.
-
-## Open questions
-
-- What `Sh_Goto_Warp`'s other path is: it first looks for the picture in
-  a list of the game's own (+0x1d0 of 0x48e9ac) and, there, goes by its
-  number (0x40c430) rather than by the event. Both are taken to come to
-  the same *(inferred)*.
