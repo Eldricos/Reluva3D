@@ -266,7 +266,8 @@ a host folder:
 - a CD drive is read-only, with its label and serial;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
-  drives, volume labels, free space and read-only file mappings;
+  drives, volume labels, free space and file mappings, a view mapped
+  for writing put back into its file when flushed or let go;
 - handles are kernel objects (`addHandle`, `object<T>`), from 0x10000000;
 - `COM1` to `COM9` are devices the engine provides (`openSerialPort`, a
   `DeviceObject`), read plainly or overlapped: an overlapped read with
