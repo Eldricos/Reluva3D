@@ -122,6 +122,13 @@ show is in [Last checked](#last-checked).
       effects volumes, brightness, captions, shadows, animated water,
       fog, rain and lightning, anti-aliasing.
 
+### Game Controls
+
+- [ ] In the launcher's Game Controls, move Toggle Inventory, Quick Save
+      and Quick Load to other keys and to a controller's buttons: each
+      does its job from the new input, and I, F2 and F3 do nothing.
+      Escape still opens the menu, and P, S and L do nothing either way.
+
 ### Saving and loading
 
 - [ ] Save in each chapter, in a close-up, and mid-conversation, then

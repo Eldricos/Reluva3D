@@ -389,10 +389,11 @@ void testNativeControlsGroups(const fs::path &) {
         {"sith", "mots", Group::kSynced},
         {"nfs", "nfs2se", Group::kLimited},
         {"nfs", "nfs3", Group::kSynced},
-        // No Game Controls yet, so nothing to say of the game's own.
+        // No key settings, and no Game Controls: the game's controls are fixed.
+        {"legoisland", "legoisland", Group::kLauncherOnly},
+        {"yahtzee", "yahtzee", Group::kLauncherOnly},
+        // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
-        {"legoisland", "legoisland", Group::kUnreviewed},
-        {"yahtzee", "yahtzee", Group::kUnreviewed},
         {"testbed", "testbed", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())
@@ -407,6 +408,23 @@ void testNativeControlsGroups(const fs::path &) {
         CHECK(caps.nativeControls == title.group);
         CHECK(caps.nativeControlsNotice.empty() == (title.group != Group::kLimited));
     }
+}
+
+// The Agatha Christie games' controls are their own shortcuts: And Then
+// There Were None opens its menus with Escape alone, so it has no P, S and L.
+void testAdventureActions(const fs::path &) {
+    const auto *awe = builtEngine("awe");
+    if (!awe)
+        return;
+    const auto ids = [&](const char *game) {
+        std::vector<std::string> out;
+        for (const auto &action : awe->inputActions(game))
+            out.push_back(action.id);
+        return out;
+    };
+    CHECK(ids("motoe") == std::vector<std::string>({"inventory", "menu", "save", "load", "quick_save", "quick_load"}));
+    CHECK(ids("attwn") == std::vector<std::string>({"inventory", "quick_save", "quick_load"}));
+    CHECK(awe->gameplayCapabilities("attwn").actionBindings);
 }
 
 // Every game offers Continue Game, manual pause and the frame cap, or says
@@ -1567,6 +1585,7 @@ static const reluva::test::Suite
                {"frame pacing sweep", testPacingSweep},
                {"compiled game metadata", testMetadata},
                {"native controls groups", testNativeControlsGroups},
+               {"adventure actions", testAdventureActions},
                {"capability reasons", testCapabilityReasons},
                {"verify an empty folder", testVerifyEmpty},
                {"list titles", testListTitles},

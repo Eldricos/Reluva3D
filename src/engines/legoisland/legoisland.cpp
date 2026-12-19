@@ -174,6 +174,9 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
+        // It reads the arrows and the mouse as they are; its setup only turns
+        // the joystick on or off (an engine option here).
+        caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction = "The game keeps its own saved games (History.gsi, Players.gsi) and loads them itself.";
         caps.pauseRestriction = "Pausing the game's own program, run in Reluva's x86 interpreter, hasn't been tested.";
         caps.fpsRestriction = "Use the engine's own Frame rate setting: with turning by frame, the frame rate sets "

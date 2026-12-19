@@ -45,8 +45,7 @@ public:
                 std::vector<std::unique_ptr<awe::Page>> pages;
                 auto page = std::make_unique<awe::ScenePage>(ctx, title);
                 page->setResumeSave(_target.resumeSave);
-                if (_target.gameId == "motoe")
-                    page->configureInput(_target.settings);
+                page->configureInput(_target.settings);
                 pages.push_back(std::move(page));
                 return pages;
             },
@@ -95,7 +94,7 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
-        caps.actionBindings = gameId == "motoe";
+        caps.actionBindings = gameId == "motoe" || gameId == "attwn";
         // Both games' registry settings hold no keys; their shortcuts are fixed.
         if (gameId == "motoe" || gameId == "attwn")
             caps.nativeControls = NativeControls::kLauncherOnly;
@@ -118,8 +117,9 @@ public:
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameplayCapabilities(gameId).actionBindings ? awe::ScenePage::inputActions()
-                                                           : std::vector<InputAction>{};
+        const awe::GameInfo *game = awe::findGame(gameId);
+        return game && gameplayCapabilities(gameId).actionBindings ? awe::ScenePage::inputActions(game->flow.letterKeys)
+                                                                   : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

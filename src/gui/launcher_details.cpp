@@ -190,8 +190,10 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
             field("Manual Pause", caps.manualPause ? "Available in eligible modes" : "Not available");
             because(caps.manualPause, caps.pauseRestriction);
             field("Action Remapping", caps.actionBindings ? "Integrated" : "Not integrated");
+            // Without Reluva's bindings either, the game's controls are as it made them.
+            const char *none = caps.actionBindings ? "None: set controls in Reluva" : "None: its controls are fixed";
             const char *own = caps.nativeControls == NativeControls::kSynced         ? "Kept in step when sync is on"
-                              : caps.nativeControls == NativeControls::kLauncherOnly ? "None: set controls in Reluva"
+                              : caps.nativeControls == NativeControls::kLauncherOnly ? none
                               : caps.nativeControls == NativeControls::kLimited      ? "Limited"
                                                                                      : "Not reviewed";
             field("Game's Own Controls Menu", own);

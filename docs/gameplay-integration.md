@@ -1332,12 +1332,18 @@ The titles, and why each is where it is:
 | Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
 | NFS II SE (hosted) | Limited | its `config.dat` layout isn't recorded |
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
-| Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed |
+| Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
 | LEGO Alpha Team | Launcher only | Options sets mouse speed only |
 | Harbinger | Launcher only | mouse-driven; M is its one key |
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
+| LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
+| Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 
 New Worlds is viewer-only and the testbed diagnostic: neither has a group.
+
+A *Launcher only* game without Game Controls (LEGO Island, Ultimate
+Yahtzee) shows "None: its controls are fixed" in the details panel, not
+"None: set controls in Reluva".
 
 **The rules every synced title keeps.** Launcher edits reach the game's
 own menu at launch, and the game's edits return to the launcher after a
@@ -2001,8 +2007,10 @@ applied to them, and were brought in line in December 2026:
 - **Capabilities:** none offered, each with its reason: both run the
   game's own program in the x86 interpreter, which keeps its own saves,
   and pausing it or capping its frames hasn't been tested. LEGO Island
-  has its own frame rate setting. Neither has launcher action bindings,
-  so their native-controls group stays unreviewed.
+  has its own frame rate setting. Neither has launcher action bindings.
+  Both are *Launcher only*, as neither has key settings of its own
+  (Stage 4 native controls), and the details panel says their controls
+  are fixed.
 - **Documents:** Ultimate Yahtzee's readme and rules for each edition;
   the rules are read from the game's Help menu. LEGO Island has none
   recorded.
@@ -2223,8 +2231,10 @@ drive.
 
 - A game says how many people at one computer have their own controls
   (`GameplayCapabilities::localPlayers`, default 1). A game that takes
-  turns on one set, as Clue does, has 1. No game has 2 yet; the testbed
-  does, to check two controllers.
+  turns on one set, as Clue does, has 1: its hot seat of up to six
+  players passes one keyboard and mouse round, so there's no second set
+  to offer. No game has 2 yet; the testbed does, to check two
+  controllers.
 - A game says whether it uses pedals, a shifter and a transmission
   (`drivingControls`): NFS II SE, NFS III and Midtown Madness 2 do, and
   the testbed, which shows them.

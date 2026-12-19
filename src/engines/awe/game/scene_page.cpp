@@ -3770,19 +3770,23 @@ void ScenePage::line(int x0, int y0, int x1, int y1, Color c) {
     }
 }
 
-std::vector<input::Action> ScenePage::inputActions() {
-    return {
-        {"inventory", "Toggle Inventory", "adventure", {"key:I"}, false},
-        {"menu", "Game Menu", "adventure", {"key:P"}, false},
-        {"save", "Save Menu", "adventure", {"key:S"}, false},
-        {"load", "Load Menu", "adventure", {"key:L"}, false},
-        {"quick_save", "Quick Save", "adventure", {"key:F2"}, false},
-        {"quick_load", "Quick Load", "adventure", {"key:F3"}, false},
-    };
+// And Then There Were None opens its menu with Escape alone (0x416f0c), so
+// it has no P, S and L.
+std::vector<input::Action> ScenePage::inputActions(bool letterKeys) {
+    std::vector<input::Action> actions = {{"inventory", "Toggle Inventory", "adventure", {"key:I"}, false}};
+    if (letterKeys)
+        actions.insert(actions.end(), {{"menu", "Game Menu", "adventure", {"key:P"}, false},
+                                       {"save", "Save Menu", "adventure", {"key:S"}, false},
+                                       {"load", "Load Menu", "adventure", {"key:L"}, false}});
+    actions.push_back({"quick_save", "Quick Save", "adventure", {"key:F2"}, false});
+    actions.push_back({"quick_load", "Quick Load", "adventure", {"key:F3"}, false});
+    return actions;
 }
 
 void ScenePage::configureInput(const std::map<std::string, std::string> &settings) {
-    auto actions = inputActions();
+    _adventureLetterKeys = !_ctx.game || _ctx.game->flow.letterKeys;
+    _adventureActions = inputActions(_adventureLetterKeys);
+    auto actions = _adventureActions;
     for (auto &action : actions)
         action.exclusive = true;
     _adventureEvents.configure(actions, settings);
@@ -3846,7 +3850,7 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
             _adventurePadEdges.disarm();
             _adventurePads.clear();
         }
-        pressed = _adventureEventEdges.observe(_adventureHeldEvents, inputActions());
+        pressed = _adventureEventEdges.observe(_adventureHeldEvents, _adventureActions);
     }
     if (!adventureInputActive()) {
         _adventureEventEdges.disarm();
@@ -3875,7 +3879,7 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
     if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseWheel ||
         ev.type == EventType::kMouseMove || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyAxis ||
         ev.type == EventType::kJoyHat) {
-        for (const auto &action : inputActions()) {
+        for (const auto &action : _adventureActions) {
             if (_adventureEvents.value(action.id) != 0) {
                 _adventureEvents.clear();
                 if (!ev.repeat && (!joystickEvent || (_adventurePadEdges.armed() && pressed.count(action.id)))) {
@@ -3897,12 +3901,13 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
     if (ev.type == EventType::kKeyDown) {
         switch (ev.key) {
         case 'i':
-        case 'p':
-        case 's':
-        case 'l':
         case key::kF1 + 1:
         case key::kF1 + 2:
             return true;
+        case 'p':
+        case 's':
+        case 'l':
+            return _adventureLetterKeys;
         default:
             break;
         }
@@ -3922,12 +3927,12 @@ void ScenePage::updateAdventureInput() {
         GamepadState pad;
         _adventurePads.controller(player, _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
     }
-    const auto pressed = _adventurePadEdges.observe(_adventurePads, inputActions());
+    const auto pressed = _adventurePadEdges.observe(_adventurePads, _adventureActions);
     const bool armed = _adventureEventEdges.armed() && _adventurePadEdges.armed();
     _adventureEventEdges.rearmTogether(_adventurePadEdges);
     if (!armed)
         return;
-    for (const auto &action : inputActions())
+    for (const auto &action : _adventureActions)
         if (pressed.count(action.id)) {
             dispatchAdventureAction(action.id);
             _adventureEventEdges.markHeld(action.id);
