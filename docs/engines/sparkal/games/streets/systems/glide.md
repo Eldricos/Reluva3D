@@ -152,9 +152,15 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 
     On the processor the polygons are most of Glide's time. On the
     RTX 2080 they take 2.4 ms, but the unlocks take 34: the renderer's
-    drawing there is the locks' pixels, 44,000 a lock written through
-    the pixel pipeline, each a primitive of its own (52 words) to the
-    GPU backend, sent in batches of 32,768 *(from the code)*. A lock is
+    drawing there is the locks' pixels, about 22,000 a lock reaching the
+    renderer through the pixel pipeline, each a primitive of its own
+    (52 words) to the GPU backend *(from the code)*. They're now sent a
+    tile at a time
+    ([common/graphics/glide.md](../../../../../common/graphics/glide.md#the-gpu-backend)):
+    on lavapipe the unlocks went from 31.7 ms a frame to 11.5, and the
+    renderer's drawing from 27.3 to 6.5; the locks took the drawing's
+    place, as lavapipe draws on the processor at each sync. Not yet
+    timed on a card. A lock is
     its sync: what the GPU drew waited for and read back, about 2.5 ms
     each. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
@@ -203,6 +209,5 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   (High/Low resolution, the ground and object textures) are greyed in
   the panel.
 - A career's drive, the rear-view mirror and the other views, in Glide.
-- How much faster the locks' pixels would be on the GPU as one
-  primitive a lock, and the read-backs as only the rows the program
-  reads.
+- How much faster the locks' pixels are on a card a tile at a time,
+  and the read-backs would be as only the rows the program reads.

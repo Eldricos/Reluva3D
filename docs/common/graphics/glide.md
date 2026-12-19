@@ -305,6 +305,21 @@ per-pixel work on the GPU (`gpu_renderer.cpp`, `shaders/rasterize.comp`).
   primitives in order. So each pixel sees the writes of those drawn before
   it, as on the board, whatever the GPU's own blending or depth units
   would do.
+- **Single pixels together.** A list of pixels with one state and no
+  gradients (a linear frame buffer lock's, written through the pipeline:
+  `Pipeline::lfbWritePixels`) becomes a record for each tile they're in,
+  not a primitive each: a table of the tile's 256 pixels giving each
+  pixel's place in a block of their values, and in the block only the
+  values that differ between the pixels (a lock's colour and depth), the
+  rest once in the record. A pixel the list has twice starts a second
+  record for its tile, after the first, so the two are drawn in order.
+  Streets of SimCity's dashboard hands the renderer about 22,000 pixels
+  a lock (the see-through half dropped first), three or four locks a
+  frame, with three values of their own each. As primitives of 52 words
+  that was about 1.2 million words a lock to send and bin; as tiles it's
+  about 100,000, in about 107 records. Its unlocks took 34 ms a frame on
+  a GeForce RTX 2080 that way, and 31.7 on lavapipe, Mesa's Vulkan on
+  the processor, where they now take 11.5.
 - **The pixel pipeline in the kernel**, ported from `pixel.h`,
   `textures.cpp` and `software_renderer.cpp` with integer arithmetic:
   texel fetch from raw TMU memory (every format, palette and NCC lookups),
@@ -376,7 +391,10 @@ texel's colour), 7 in the second (a smooth gradient, a dither step), and
 1,298 auxiliary buffer values (w-buffer depths one step apart); a third
 frame on a Voodoo3 (a P_8 texture through the 6666 palette, point and
 bilinear) differs in 140 pixels, again single texels at the boundaries
-of a high-frequency index texture. Without a GPU device the suite says so
+of a high-frequency index texture. A lock's pixels written together over
+two flat triangles, in every write mode, with and without a chroma key,
+from the top and the bottom, a pixel twice among them, are the same on
+both to the bit. Without a GPU device the suite says so
 and passes.
 
 ### The Glide 2 front end

@@ -7,8 +7,9 @@
 // textures (point, bilinear, mipmapped, palette, NCC, two TMUs), blending,
 // chroma-key, alpha test, z and w buffering, table fog, clears in a clip
 // window, lines, points, a lower-left origin, and linear frame buffer
-// writes between draws; Glide 3's extensions where the board has them
-// (mirrored textures, chroma range, the 6666 palette on a Voodoo3).
+// writes between draws, and a lock's pixels written together; Glide 3's
+// extensions where the board has them (mirrored textures, chroma range,
+// the 6666 palette on a Voodoo3).
 // Without a GPU (none in the build, or no device) the suite says so and
 // passes.
 
@@ -299,7 +300,96 @@ int differing(const std::vector<uint16_t> &a, const std::vector<uint16_t> &b, in
     return n;
 }
 
+// A lock's pixels written together through the pixel pipeline, over two
+// triangles drawn first: blended, depth tested, fogged, clipped, with and
+// without a chroma key, each write mode, a pixel written twice, and a
+// lower-left origin. The buffers after, from `renderer` (taken back to be
+// used again) or the software reference if it's null.
+std::vector<uint16_t> lockPixels(std::unique_ptr<Renderer> &renderer, int mode, bool chroma, bool lowerLeft) {
+    Glide2 g(voodoo2Board());
+    if (renderer)
+        g.pipeline().setRenderer(std::move(renderer));
+    g.sstWinOpen(0, 7, lowerLeft ? 1 : 0, kColorArgb, 0, 2, 1);
+    g.colorCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherIterated, false);
+    g.alphaCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherIterated, false);
+    g.depthBufferMode(kDepthZBuffer);
+    g.depthBufferFunction(kCmpLess);
+    g.depthMask(true);
+    g.bufferClear(0x00203040, 0, 0xffff);
+    // Flat, so both draw them alike: one nearer than the pixels' depth,
+    // one further, so the depth test passes and fails.
+    g.drawTriangle(vtx(0, 0, 200, 40, 40, 255, 30000), vtx(639, 0, 200, 40, 40, 255, 30000),
+                   vtx(0, 479, 200, 40, 40, 255, 30000));
+    g.drawTriangle(vtx(639, 0, 40, 200, 90, 255, 50000), vtx(639, 479, 40, 200, 90, 255, 50000),
+                   vtx(0, 479, 40, 200, 90, 255, 50000));
+    g.alphaTestFunction(kCmpGreater);
+    g.alphaTestReferenceValue(0);
+    g.alphaBlendFunction(kBlendSrcAlpha, kBlendOneMinusSrcAlpha, kBlendOne, kBlendZero);
+    g.lfbConstantDepth(0x9000);
+    uint8_t fog[64];
+    for (int i = 0; i < 64; ++i)
+        fog[i] = uint8_t(i * 4);
+    g.fogTable(fog);
+    g.fogColorValue(0x00336699);
+    g.fogMode(kFogWithIteratedZ);
+    g.clipWindow(20, 30, 600, 450);
+    g.chromakeyMode(chroma ? 1 : 0);
+    g.chromakeyValue(0x0000ffff);
+    std::vector<LfbPixel> pixels;
+    uint32_t seed = 777;
+    for (int y = 0; y < 480; y += 3)
+        for (int x = y % 5; x < 640; x += 2) {
+            seed = seed * 1664525u + 1013904223u;
+            pixels.push_back({x, y, x % 4 == 0 ? (seed & 0x8000) | 0x03ff : seed});
+        }
+    // A pixel twice, over the further triangle: the first passes the depth
+    // test and takes its depth, so the second, as deep, fails, and only
+    // drawing them in order leaves the first.
+    pixels.push_back({500, 400, 0xffffffffu});
+    pixels.push_back({500, 400, 0x0000801fu});
+    Glide2LfbLock lock;
+    CHECK(g.lfbLock(1, kBufferBack, mode, lowerLeft ? 1 : 0, true, lock));
+    g.lfbWritePixels(lock, pixels);
+    g.lfbUnlock(1, kBufferBack);
+    g.pipeline().sync();
+    const size_t n = 640 * 480;
+    std::vector<uint16_t> out(g.pipeline().buffer(kBufferBack), g.pipeline().buffer(kBufferBack) + n);
+    out.insert(out.end(), g.pipeline().buffer(kBufferAux), g.pipeline().buffer(kBufferAux) + n);
+    if (renderer == nullptr)
+        renderer = g.pipeline().setRenderer(makeSoftwareRenderer());
+    return out;
+}
+
 } // namespace
+
+// The GPU draws a lock's pixels as the software reference does, to the
+// bit: they're single pixels, with no plane to evaluate, over flat
+// triangles.
+static void runLockPixels() {
+    std::string error;
+    auto gpu = reluva::makeSdlCompute(error);
+    std::unique_ptr<Renderer> renderer = gpu ? makeGpuRenderer(std::move(gpu), error) : nullptr;
+    if (!renderer) {
+        std::printf("glide_gpu: no GPU here (%s); skipped\n", error.c_str());
+        return;
+    }
+    int configurations = 0;
+    for (int mode : {kLfb565, kLfb1555, kLfb8888, kLfb565Depth, kLfb1555Depth})
+        for (bool chroma : {false, true})
+            for (bool lowerLeft : {false, true}) {
+                std::unique_ptr<Renderer> none;
+                const std::vector<uint16_t> sw = lockPixels(none, mode, chroma, lowerLeft);
+                const std::vector<uint16_t> hw = lockPixels(renderer, mode, chroma, lowerLeft);
+                int maxChannel = 0;
+                const int diff = differing(sw, hw, maxChannel);
+                if (diff != 0)
+                    std::printf("glide_gpu: lock pixels, mode %d%s%s: %d differing\n", mode, chroma ? ", chroma" : "",
+                                lowerLeft ? ", lower left" : "", diff);
+                CHECK(diff == 0);
+                ++configurations;
+            }
+    std::printf("glide_gpu: a lock's pixels the same in %d configurations\n", configurations);
+}
 
 static void runAll() {
     std::string error;
@@ -381,4 +471,5 @@ static void runAll() {
 static const reluva::test::Suite kSuite("common.unit.glide_gpu",
                                         {
                                             {"all", [](const std::filesystem::path &) { runAll(); }},
+                                            {"lock pixels", [](const std::filesystem::path &) { runLockPixels(); }},
                                         });

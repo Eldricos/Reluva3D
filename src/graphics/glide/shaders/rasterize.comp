@@ -18,7 +18,8 @@
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
 // The batch: state records, texture tables, primitives, their row spans,
-// the tiles' lists (gpu_renderer.cpp lays it out).
+// the tiles' lists, and a lock's pixels' tables and values
+// (gpu_renderer.cpp lays it out).
 layout(std430, set = 0, binding = 0) readonly buffer Batch { uint batch[]; };
 // Every TMU's texture memory, one after the other, as bytes in words.
 layout(std430, set = 0, binding = 1) readonly buffer TexMem { uint texmem[]; };
@@ -480,6 +481,23 @@ void main() {
         const uint flags = batch[primAt + 4u];
         if ((flags & 4u) != 0u) {
             clearPixel(x, row);
+            continue;
+        }
+        if ((flags & 32u) != 0u) {
+            // Single pixels (a lock's): the tile's table says which, and
+            // where each one's values are; the rest are the record's base.
+            const uint entry = batch[spansBase + batch[primAt + 23u] + uint((row - rowFirst) * 16 + (x & 15))];
+            if (entry == 0xffffffffu)
+                continue;
+            const uint own = batch[primAt + 22u];
+            uint at = spansBase + batch[primAt + 24u] + entry * batch[primAt + 25u];
+            derivatives = false;
+            for (int i = 0; i < kParams; ++i) {
+                gradX[i] = 0.0;
+                gradY[i] = 0.0;
+                values[i] = uintBitsToFloat((own >> uint(i) & 1u) != 0u ? batch[at++] : batch[primAt + 7u + uint(i)]);
+            }
+            shade(x, row);
             continue;
         }
         // The values at the pixel's centre, from the plane over the

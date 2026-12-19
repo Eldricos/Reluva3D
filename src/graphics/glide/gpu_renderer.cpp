@@ -28,6 +28,7 @@
 #include <array>
 #include <bit>
 #include <climits>
+#include <cstdint>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -119,7 +120,13 @@ constexpr uint32_t kPrimWords = 52;
 // A TMU's tables in the batch: the palette, then NCC tables 0 and 1 (y[16],
 // i[4][3], q[4][3] as words).
 constexpr uint32_t kTableWords = 256 + 40 * 2;
-enum PrimFlag : uint32_t { kFlip = 1, kDerivatives = 2, kClear = 4, kClearColor = 8, kClearAux = 16 };
+enum PrimFlag : uint32_t { kFlip = 1, kDerivatives = 2, kClear = 4, kClearColor = 8, kClearAux = 16, kPixels = 32 };
+// A kPixels record's words, after its values' base: which values each
+// pixel has of its own (a bit a value), where in the spans its tile's
+// table is (a pixel's index, row by row, or kNoPixel) and its pixels'
+// values, and how many words a pixel's are.
+enum PixelsWord : uint32_t { kPxVarying = 22, kPxTable = 23, kPxValues = 24, kPxStride = 25 };
+constexpr uint32_t kNoPixel = 0xffffffffu;
 constexpr int kTile = 16;
 
 // The uniform block (std140: 12 words).
@@ -204,6 +211,9 @@ private:
     size_t addPrim(Pipeline &p, uint32_t flags, int rowFirst, int rows, uint32_t spanAt, int x0, int x1, float fx0,
                    float fy0, const Values &base, const float *dx, const float *dy, bool writesAux);
     void addPixel(Pipeline &p, int x, int y, const Values &v);
+    // Single pixels, all with the same state: a kPixels record for each
+    // tile they're in, not a primitive each.
+    void addPixels(Pipeline &p, const std::vector<raster::Fragment> &list);
     void flush();
     void flushIfFull();
 
@@ -244,6 +254,7 @@ private:
     std::array<int, kMaxTmus> _tableAt{-1, -1, -1};
     std::array<bool, Pipeline::kSlots> _touched{};
     std::vector<uint32_t> _scratch;
+    std::vector<size_t> _tileRecord; // addPixels: each tile's record being filled, in _prims
 };
 
 bool GpuRenderer::ready(Pipeline &p) {
@@ -545,6 +556,63 @@ void GpuRenderer::addPixel(Pipeline &p, int x, int y, const Values &v) {
     flushIfFull();
 }
 
+void GpuRenderer::addPixels(Pipeline &p, const std::vector<raster::Fragment> &list) {
+    if (list.empty())
+        return;
+    const State &s = p.state();
+    const bool aux = s.depthMode != kDepthDisable || blendUsesDstAlpha(s);
+    // A linear frame buffer lock's pixels differ in little but colour (and
+    // depth): only the values that differ are kept a pixel, the rest once,
+    // in the record's base.
+    const Values &first = list.front().v;
+    uint32_t varying = 0;
+    for (const raster::Fragment &f : list)
+        for (int k = 0; k < kParams; ++k)
+            if (floatBits(f.v.v[k]) != floatBits(first.v[k]))
+                varying |= 1u << k;
+    const uint32_t stride = uint32_t(std::popcount(varying));
+    const uint32_t tilesX = uint32_t((_width + kTile - 1) / kTile);
+    const uint32_t tiles = tilesX * uint32_t((_height + kTile - 1) / kTile);
+    // All of it in one batch: its pixels' values are one block the
+    // records point into.
+    const size_t most = list.size() * stride + size_t(tiles) * (kTile + kTile * kTile);
+    if (_spans.size() + most >= (4u << 20) || _prims.size() / kPrimWords + tiles >= 32768)
+        flush();
+    const uint32_t valuesAt = uint32_t(_spans.size());
+    for (const raster::Fragment &f : list)
+        for (int k = 0; k < kParams; ++k)
+            if (varying >> k & 1u)
+                _spans.push_back(floatBits(f.v.v[k]));
+    constexpr size_t kNone = SIZE_MAX;
+    _tileRecord.assign(tiles, kNone);
+    for (size_t i = 0; i < list.size(); ++i) {
+        const int x = list[i].x;
+        const int row = s.originLowerLeft ? _height - 1 - list[i].y : list[i].y;
+        const uint32_t tile = uint32_t(row / kTile) * tilesX + uint32_t(x / kTile);
+        const uint32_t local = uint32_t(row % kTile * kTile + x % kTile);
+        size_t &record = _tileRecord[tile];
+        // A pixel twice is drawn twice, in order: the second in a record
+        // of its own after the first.
+        if (record == kNone || _spans[_prims[record + kPxTable] + local] != kNoPixel) {
+            const int x0 = x / kTile * kTile;
+            const int x1 = std::min(x0 + kTile, _width) - 1;
+            const int rowFirst = row / kTile * kTile;
+            const int rows = std::min(kTile, _height - rowFirst);
+            const uint32_t spanAt = uint32_t(_spans.size());
+            _spans.insert(_spans.end(), size_t(rows), uint32_t(x0) | uint32_t(x1) << 16);
+            const uint32_t tableAt = uint32_t(_spans.size());
+            _spans.insert(_spans.end(), size_t(kTile * kTile), kNoPixel);
+            record = addPrim(p, kPixels, rowFirst, rows, spanAt, x0, x1, 0, 0, first, nullptr, nullptr, aux);
+            _prims[record + kPxVarying] = varying;
+            _prims[record + kPxTable] = tableAt;
+            _prims[record + kPxValues] = valuesAt;
+            _prims[record + kPxStride] = stride;
+        }
+        _spans[_prims[record + kPxTable] + local] = uint32_t(i);
+    }
+    flushIfFull();
+}
+
 void GpuRenderer::triangle(Pipeline &p, const Vertex &a, const Vertex &b, const Vertex &c) {
     if (!ready(p)) {
         ++p.stats.trianglesIn;
@@ -614,11 +682,11 @@ void GpuRenderer::fragments(Pipeline &p, const Fragments &f) {
         return;
     const State &s = p.state();
     const bool aux = s.depthMode != kDepthDisable || blendUsesDstAlpha(s);
+    if (!f.derivatives) {
+        addPixels(p, f.list);
+        return;
+    }
     for (const Fragment &frag : f.list) {
-        if (!f.derivatives) {
-            addPixel(p, frag.x, frag.y, frag.v);
-            continue;
-        }
         // A one-pixel primitive whose plane is based at the pixel's centre,
         // with the primitive's gradients for the LOD.
         const int row = s.originLowerLeft ? _height - 1 - frag.y : frag.y;
