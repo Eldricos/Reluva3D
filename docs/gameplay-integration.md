@@ -2106,6 +2106,43 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
   an install and the import passing, and the plan incomplete until it has
   both discs. Neither has been tried in the popup with real discs.
 
+## Missing content: what a game plays without
+
+Some games can be played without part of what's on their CD, but play
+silent or with less: Discs Needed would lock them out, and two of them
+have no import to add the part with. The launcher says what's missing
+instead, and adds the game.
+
+- **The rule** is the engine's (`MetaEngine::missingContent`):
+  - **Birth of the Federation:** a minimum install leaves `music.snd` and
+    the movies on the CD ([game-files.md](engines/botf/systems/game-files.md)).
+    Missing when the game's own search (`GameFiles`: the folder, its
+    language folder, `Stbof.ini`'s `CDPATH` and its language folder)
+    finds no `music.snd`, or no `open.avi`. It says which, and to copy
+    them in.
+  - **Clue:** the music is the CD's audio tracks, which no file on the
+    disc holds ([KNOWN_DIFFERENCES.md](engines/clue/KNOWN_DIFFERENCES.md)).
+    Missing when none of `track02` to `track05` (`.wav` or `.mp3`) is
+    among the game's files, run from the CD or an install. It names
+    `reluva-tool cue-rip`.
+  - **Ultimate Yahtzee:** the movies and every mode but Classic read the
+    CD's files, found beside the game (`YAHTZEE.ID` above or in its
+    folder). Missing when they aren't, as after an import from the SETUP
+    archives alone. It says to import again from the CD or an image.
+- **Shown** under Installation in the details panel, as *Missing
+  Content*, in the Partial colour, for a game whose files are found. It's
+  asked again with the other checks the library makes every ten seconds,
+  so it goes once the content is added. Add Game's status line adds
+  "Some of its content is missing: see Installation in its details."
+- **Not shown** in the list, nor at Scan or Import: an import's own notes
+  say what it lacks.
+- **Tested** by botf.unit.archives' "missing content" (both missing,
+  then the music alone, then found through `CDPATH`), clue.unit.detection's
+  "missing music" (missing, then a ripped track), and
+  yahtzee.unit.detection's "missing content" (an install alone, then
+  with `YAHTZEE.ID` beside it). The panel was checked rendered, with a
+  made-up minimum install of Birth of the Federation.
+
 ## Settings For: engines with several games
 
 Settings' *Settings For* list had *All <engine> Games* for every engine,

@@ -542,6 +542,26 @@ public:
         return {{"tutor1.pdf", "Tutorial (PDF)", ""}, {"readme.doc", "Readme", ""}};
     }
 
+    // The installer leaves music.snd and the movies on the CD, found where
+    // Stbof.ini's CDPATH points or copied beside the game
+    // (docs/engines/botf/systems/game-files.md); without them it's silent.
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "botf")
+            return {};
+        const GameFiles files(dir);
+        const bool music = files.find("music.snd").has_value();
+        const bool movies = files.find("open.avi").has_value();
+        if (music && movies)
+            return {};
+        const std::string what = !music && !movies ? "Its music and movies are"
+                                 : !music          ? "Its music is"
+                                                   : "Its movies are";
+        return what +
+               " on the game's CD, and Reluva doesn't find them here or where Stbof.ini's CDPATH says. Copy "
+               "music.snd and the CD's " +
+               files.language() + " folder into the game's folder to have them.";
+    }
+
     // The release's files, and stbof.res, the zip the game's screens come from.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         auto checks = releaseChecks(kVariants, kFallback, gameId, dir);

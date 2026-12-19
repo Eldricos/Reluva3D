@@ -43,6 +43,19 @@ void testVerify(const std::filesystem::path &tmp) {
     CHECK(err.message.find("SMACKW32.DLL") == std::string::npos);
 }
 
+// Every mode but Classic, and the movies, need the CD's files beside the
+// game, as an import from the CD puts them (YAHTZEE.ID at the top).
+void testMissingContent(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("yahtzee");
+    if (!engine)
+        return test::fail("yahtzee isn't registered");
+    std::filesystem::create_directories(tmp / "game" / "YAHTZEE");
+    std::ofstream(tmp / "game" / "YAHTZEE" / "YAHTZEE.EXE", std::ios::binary) << "made up";
+    CHECK(engine->missingContent("yahtzee", tmp / "game").find("only Classic") != std::string::npos);
+    std::ofstream(tmp / "game" / "YAHTZEE.ID", std::ios::binary) << "made up";
+    CHECK(engine->missingContent("yahtzee", tmp / "game").empty());
+}
+
 void testLauncherDetails() {
     const MetaEngine *engine = findEngine("yahtzee");
     if (!engine)
@@ -63,4 +76,5 @@ static const reluva::test::Suite
                {"empty folder", [](const std::filesystem::path &tmp) { testEmptyFolder(tmp); }},
                {"verify game files", testVerify},
                {"launcher details", [](const std::filesystem::path &) { testLauncherDetails(); }},
+               {"missing content", testMissingContent},
            });

@@ -25,6 +25,7 @@ say why in the game's docs where the launcher doesn't say it already.
 | [Name and window title](#name-and-window-title) | `titleInfo` | The detection description | Always |
 | [Settings For](#several-games) | `runsSeveralGames` | One game | Engines made for several games |
 | [Discs Needed](#discs-needed) | `missingParts` | Playable from anywhere | Games that read from their CDs |
+| [Missing content](#missing-content) | `missingContent` | Nothing missing | Games that play without some of their CD's content |
 | [Import, patches and expansions](#import-patches-and-expansions) | `planImport`, `addToImport`, `addons` | Unsupported | Games with installers or add-ons |
 | [Options](#options) | `options`, `engineOptions` | None | Where the game or engine has choices |
 | [Documents](#documents) | `documents` | None | Where a manual or readme is known |
@@ -104,6 +105,22 @@ starts, and where the library entry's settings say it looks.
 - Star Trek: Generations is the example; LEGO Island and Harbinger have
   it too. The rules are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
+
+### Missing content
+
+`missingContent(gameId, dir)`: what the game in `dir` plays without,
+though it can be played (music or movies left on the CD, modes only the
+CD has), and how to add it, as a sentence or two for the player; empty
+when nothing is missing.
+
+- The game is still added. The details panel shows it under
+  Installation, as *Missing Content*, and Add Game's status line says to
+  look there.
+- Use it, not Discs Needed, for a game that can be played without what's
+  missing, or that has no import to add it with.
+- Birth of the Federation, Clue and Ultimate Yahtzee have it. The rules
+  are in
+  [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).
 
 ### Import, patches and expansions
 

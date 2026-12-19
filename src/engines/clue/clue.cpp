@@ -137,6 +137,23 @@ public:
                 exe.empty() ? "" : exe[0].description, ""};
     }
 
+    // The music is the CD's audio tracks, which no file on the disc holds:
+    // it plays only once they're ripped into the game's files
+    // (KNOWN_DIFFERENCES.md), and the game is silent without them.
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "clue" && gameId != "clue-uk")
+            return {};
+        clue::GameData data;
+        if (data.open(dir, gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS))
+            return {};
+        for (int track = 2; track <= 5; track++)
+            for (const char *ext : {".wav", ".mp3"})
+                if (data.find("track0" + std::to_string(track) + ext))
+                    return {};
+        return "Its music is the CD's audio tracks, and they aren't here. Rip them into the game's folder from an "
+               "image of the CD: reluva-tool cue-rip <the image's .cue> <the game's folder>.";
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "clue" || gameId == "clue-uk";

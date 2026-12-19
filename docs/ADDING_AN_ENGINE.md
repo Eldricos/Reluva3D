@@ -87,6 +87,7 @@ hook, its default, when to opt in and how it's tested:
 - [ ] [Name and window title](launcher-integration.md#name-and-window-title): `titleInfo`
 - [ ] [Several games](launcher-integration.md#several-games): `runsSeveralGames`, for an engine made for more than one
 - [ ] [Discs Needed](launcher-integration.md#discs-needed): `missingParts`, for a game that reads from its CDs
+- [ ] [Missing content](launcher-integration.md#missing-content): `missingContent`, for a game that plays without some of its CD's content
 - [ ] [Import, patches and expansions](launcher-integration.md#import-patches-and-expansions): `planImport`, `addToImport`, `addons`
 - [ ] [Options](launcher-integration.md#options) and [documents](launcher-integration.md#documents)
 - [ ] [Verify Game Files](launcher-integration.md#verify-game-files), tested on the made-up install

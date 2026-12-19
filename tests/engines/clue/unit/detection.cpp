@@ -50,9 +50,24 @@ void testDetection(const std::filesystem::path &tmp) {
     CHECK(found(none).empty());
 }
 
+// The music is the CD's tracks: missing until they're ripped into the game's
+// folder, as wav or mp3.
+void testMissingMusic(const std::filesystem::path &tmp) {
+    const MetaEngine *clue = findEngine("clue");
+    if (!clue)
+        return test::fail("clue isn't registered");
+    const auto game = tmp / "game";
+    test::writeFile(game / "Clue.exe", {'M', 'Z'});
+    test::writeFile(game / "Data" / "Classic" / "Sounds" / "turn_MS.wav", {'R', 'I', 'F', 'F'});
+    CHECK(clue->missingContent("clue", game).find("cue-rip") != std::string::npos);
+    test::writeFile(game / "Track03.MP3", {'I', 'D', '3'});
+    CHECK(clue->missingContent("clue", game).empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("clue.unit.detection",
                                         {
                                             {"detection", [](const std::filesystem::path &tmp) { testDetection(tmp); }},
+                                            {"missing music", testMissingMusic},
                                         });

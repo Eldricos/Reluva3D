@@ -452,6 +452,15 @@ public:
                 "YAHTZEE.EXE",         "FYAHTZEE.EXE",         "DYAHTZEE.EXE"};
     }
 
+    // The movies and every mode but Classic read the CD's files, found
+    // beside the game (discFolder); an import from SETUP alone hasn't them.
+    std::string missingContent(const std::string & /*gameId*/, const std::filesystem::path &dir) const override {
+        if (!discFolder(gameFolder(dir)).empty())
+            return {};
+        return "Without the CD's files, only Classic Yahtzee is played, with no movies. Import the game again "
+               "from its CD (or an image of it) for all five game modes.";
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return detectFromTable(id(), kVariants, gameFolder(dir));
     }

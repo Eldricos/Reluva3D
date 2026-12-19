@@ -155,6 +155,8 @@ made.
   names and its language folder, each ignoring case. So a minimum install
   finds `music.snd` on the CD, or beside the install if it's been copied
   there. Without `Stbof.ini`, the language is English and there's no CD.
+  When it finds no `music.snd` or no `open.avi`, the launcher's details
+  show it under *Missing Content* (`missingContent`).
 - **Missing files:** `stbof.res` is needed; the game runs without
   `alt.res`, the sound archives and the movies, and the viewer shows what
   it finds.
