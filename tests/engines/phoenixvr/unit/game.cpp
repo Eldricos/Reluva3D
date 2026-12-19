@@ -386,8 +386,8 @@ void testMenus(const std::filesystem::path &tmp) {
     // A panel's warp opens the panel.
     g.step(false);
     CHECK(g.panels().current() == Panels::kLetters && g.warp()->picture == "letter_inventory.vr");
-    // Closed by a press over the frame's bag, let go there once the room is back: the press was before the
-    // room's warp was loaded, so the bag doesn't take it. A press after it does.
+    // Closed by a press over the frame's bag, let go there once the room is back: taking the letters away
+    // forgot the press, so the bag doesn't take it. A press after it does.
     pointTo(g, 388, 326, 65, 425);
     g.setButtons(true, false);
     g.step(true);

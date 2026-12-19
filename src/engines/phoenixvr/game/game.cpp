@@ -755,6 +755,9 @@ bool Game::display(int panel, bool on) {
             _pending = std::string(Panels::warpOf(panel));
         return true;
     }
+    // Taking a panel away forgets the panels' press until the next (0x40c5d1): the letters closed with the
+    // hand over the frame's bag don't open the inventory.
+    _pressLost = _left || _right;
     const int was = _panels.current();
     if (!_panels.hide())
         return false;
@@ -1592,11 +1595,6 @@ bool Game::goTo(const std::string &picture) {
             _history.pop_back();
     }
     _warp = to;
-    // The game loads the picture within a frame, the window's messages waiting: a click let go meanwhile
-    // reaches the panels before their next frame, so the frame's buttons don't take a press from before.
-    // Taken as every click's: in the recordings, players close the letters over the frame's inventory button
-    // and it doesn't open.
-    _pressLost = _left || _right;
     _picture = {};
     _vr = {};
     _animations.clear();

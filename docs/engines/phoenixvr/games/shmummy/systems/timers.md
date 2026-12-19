@@ -5,7 +5,11 @@
 ## Overview
 
 Two things move a script's variables with time, every frame, in the
-frame's hook (0x427210, after the hot spots):
+frame's hook (0x427210), which starts each frame before the hot spots
+are tested (0x43a9b5). It runs whenever it is set (0x43fb93), a menu
+shown or not, and calls the gauge (0x41c580) and the timers
+(0x41ccf0) after the panels' buttons and the events (0x40b240), so the
+timers go on under a menu, as in Reluva:
 
 - **the gauge**, a capsule on the right of the screen that fills while a
   bomb or a torch burns; full, the player dies;
@@ -156,8 +160,3 @@ callback is in `src/engines/phoenixvr/game/items.cpp`.
   loaded from the main menu: the capsule on the right edge, emptying as
   the seconds went. In the window: level 4's gauge run out in real time
   to `LoadBack`, and level 5's bomb of 15 seconds beaten by the door.
-
-## Open questions
-
-- Whether the frame's hook runs while a menu is shown: the timers don't
-  stop for one, which Reluva follows.

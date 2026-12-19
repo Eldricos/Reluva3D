@@ -25,12 +25,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   press under about 17 ms, which a mouse button seldom is, but a
   touchpad's tap, and tools that send a press and its letting go at
   once, always are ([interpreter.md](systems/interpreter.md#in-reluva)).
-- **A press held as a warp loads stays let go for the panels** until
-  it's let go, where the original's is only if it's let go while the
-  picture loads: so how long a machine took to load it isn't copied.
-  Closing the letters with the hand over the frame's bag so never opens
-  the inventory, as it did once in 26 times in the recordings
-  ([menus.md](systems/menus.md)).
 - **`Call` goes at most 64 deep**, where the original's would run out
   of stack and end; past it the call is reported and passed over. No
   script goes so deep.

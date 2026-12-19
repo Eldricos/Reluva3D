@@ -166,6 +166,25 @@ Each frame (0x4497a0), with the pointer's angles:
 `Event(n[, kind])` runs a test's part from another script
 ([sprites.md](sprites.md#eventn-kind)).
 
+### A frame's order
+
+The script's loop (0x43a9b5 to 0x43aa06) runs, each frame:
+
+1. **The frame** (0x43fb80): the game's hook (0x427210): the panels'
+   and the box's buttons with the mouse (0x40b294, 0x40b2b8), then the
+   events waiting (0x40d230), so a warp `Sh_Goto_Warp` asked for loads
+   here, in the frame after its click; then the timers and the rest of
+   the hook; the animations (0x43c550); the drawing, the hook after it
+   (0x43fc02) and the sounds (0x43fc15).
+2. **The hot spots and the sprites' tests** (0x4497a0, 0x43d650), above.
+3. **The view and the keys** (0x43ecb0).
+4. **The window's messages** (0x43fad0): the mouse's moves and buttons
+   come in only here, so a frame sees them as they were when the frame
+   before ended.
+
+So the panels' buttons see the mouse before the hot spots do, in the
+same frame.
+
 ## In Reluva
 
 `src/engines/phoenixvr/game/interpreter.cpp`: `Interpreter` holds the

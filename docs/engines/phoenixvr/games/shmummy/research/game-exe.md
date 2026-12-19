@@ -242,6 +242,8 @@ The software drawer's cube, the one the game draws with:
 | 0x43bcbc | The script's reader keeping `[STEST]:n` as test *n* + 0x2000 |
 | 0x44a690 | Whether a direction is in a hot spot: each pair of bounds, the lesser to the greater, or, more than π apart, the greater to the lesser + 2π; in it as it is or + 2π |
 | 0x43f917, 0x43e230 | The engine's window, each button message: the buttons held (wParam) kept at +0x94a0 when they change; so a press is a hot spot's click, letting go none |
+| 0x43a9b5 | The script's loop, each frame: 0x43fb80 (the hook 0x427210: the panels' buttons, then the events; the animations, the drawing, the after-hook, the sounds), the hot spots 0x4497a0 and the sprites 0x43d650, the view 0x43ecb0, the window's messages 0x43fad0 |
+| 0x40c5d1 | `Display` taking a panel away: the panels' mouse (0x48c158) let go |
 | 0x437dc0 | The panels' window: a button down or up sets the panels' mouse held (0x48c158) for either button; one over a panel's button (0x40b3d0) is kept from the engine's window |
 | 0x40b240 | The panels' frame: let go (0x48c040) is held at the last frame and not now, read only by the inventory's click (0x421a2e) |
 | 0x432110 | The save menus' frame: each slot pressed while held over it, clicked let go over it while pressed (vtable +0x10: 0x432e60 saving, 0x433630 loading), the press lost held off it |
@@ -373,7 +375,7 @@ The software drawer's cube, the one the game draws with:
 
 | Address | What |
 |---|---|
-| 0x427210 | The frame's hook, after the hot spots: 0x40b240, the gauge (0x41c580), the timers (0x41ccf0), 0x402a70, the griddlers' drag (0x41df90) |
+| 0x427210 | The frame's hook, first in the frame (0x43fb96), menu or not: 0x40b240, the gauge (0x41c580), the timers (0x41ccf0), 0x402a70, the griddlers' drag (0x41df90) |
 | 0x404d90 | A word's value for these commands: the variable of that name, else `atof` |
 | 0x42ff40 | `Create_Puzzle(status, mode, steps...)`, at least three words: 0x24 bytes each at 0x48ee0c (count 0x48ee08): the name, the mode (+0x10), the steps (+0x18), their values when done (+0x20), all 1; one of the same name made afresh |
 | 0x430480 | `Set_Puzzle(step[, value])` and `Item_Puzzle(step, item)`, told apart by `_stricmp` with `item_puzzle`: the first puzzle with the step; the item had and in the hand (3), its value the step's when done; mode 1 at 0x4305e7, mode 0 at 0x4306db, done at 0x430687 (status 1, or one more once 1 or over) |

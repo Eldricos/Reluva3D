@@ -376,7 +376,7 @@ private:
     bool _left = false;
     bool _right = false;
     bool _heldBefore = false;                    // a button held at the last step, for the panels' let-go (0x48c03f)
-    bool _pressLost = false;                     // held as a warp was loaded: let go, for the panels, until it is
+    bool _pressLost = false;                     // held as a panel was taken away: let go, for the panels, until it is
     std::array<bool, kSaveSlots> _slotPressed{}; // each slot pressed on and not yet let go off it (0x432110)
     uint32_t _seed = 1;                          // rand()'s, unseeded
     image::Image _notebookPage;                  // the page shown, written

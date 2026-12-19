@@ -83,15 +83,15 @@ it's pressed. Taken off it while still pressed, it lets go without a
 click; let go in the very frame it was left, it stays held, and clicks
 when the pointer next comes over it.
 
-A press that a hot spot takes to another warp isn't the buttons' there:
-the letters' way back is under the frame's bag, and in the recordings
-the players close the letters with the hand there, the room coming back
-with the bag under it, and the inventory doesn't open (25 times of 26;
-the one that opened is taken to have been held). The game loads the
-warp's picture within a frame, the window's messages waiting, so a
-click let go meanwhile is let go before the frame's buttons next look
-*(inferred)*: the order of the hot spots and the frame's hook in a frame
-isn't read.
+The buttons' mouse is the game's own: a press of either button sets it
+held and letting go clears it, from the window's messages (0x48c158,
+0x437dc0), and taking a panel away clears it too (0x40c5d1). So a press
+that takes a panel away isn't the buttons' after it: the letters' way
+back is under the frame's bag, and in the recordings the players close
+the letters with the hand there, the room coming back with the bag
+under it, and the inventory doesn't open (25 times of 26; the one that
+opened is taken to have been a second press). A press that only goes to
+another warp is still held there.
 
 A button is drawn held as its `<name>_down.tga`, over (or held, without
 a `_down`) as its `<name>_over.tga`, else as itself (0x404420); a file
@@ -239,10 +239,7 @@ draws it ([panorama.md](panorama.md#in-reluva)). Esc is kept as a key
 and does nothing else. Not as the original:
 
 - `Call` is cut short past 64 deep, where the original's would run out
-  of stack;
-- a press held as a warp is loaded is let go for the panels until it's
-  let go, however long it's held, where the original's is only if it's
-  let go while the picture loads.
+  of stack.
 
 ## Sources and checks
 
