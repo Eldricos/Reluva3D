@@ -1400,6 +1400,29 @@ lines (each script carries every empire's) give the orders:
     to the starbase's middle. Z pressed every 30 frames there brought
     the starbase only to 0.99 in 2,300 frames after its shields were
     lowered, while Wallace fell to 0.77. Not won.
+- With three ships *(confirmed)*: an F-DNG, USS Powell (3,952), bought
+  after the two F-BBs (it is on the list's eighth row once they are
+  gone). The fleet was Wallace, Mac Arthur and Powell, 21,274 prestige
+  left. The map didn't recentre after SUPPLY, so the mission came only
+  after moves to the planet's hex and back, with MISSIONS clicked
+  3,000 frames after the second.
+  - All four ISC warships leave the base to meet the fleet: DN-3 and
+    BB-3 from the north, then DN-1 and BB-2 from the base. The
+    starbase and the DefSats stay where they are.
+  - The fleet was held at its start until frame 55,000, about 13,400
+    frames in, then the pilot fought them there, far from the base.
+    DN-3 Doomgiver was destroyed by 73,000, but Wallace was lost by
+    71,000. BB-2, BB-3 and DN-1 were still at 0.94 to 0.99. The pilot
+    runs at full speed, and Wallace's phasers stayed empty. Not won.
+  - Released at 57,000 instead, the game stopped at frame 57,380 with
+    0xC0000005 in the script, the same in three runs. The fault was
+    at 0x1000b244 *(confirmed)*. It is the lookup of a team by number,
+    from 0x1000ebe0, the handler behind the script's sixth entry
+    point (0x10006c80). That handler checks the event's team number
+    (+0xc) only as less than 20, as a signed number, and the team
+    table it indexes comes from the mission state's +0x14c
+    *(from the code)*. The event's team number was probably not a
+    real one *(inferred)*.
 - **Insurrection** (`Uni_X1M1FInsurrection`), Smuggler's Blues' other
   branch: Smuggler's end reads the outcome and names `Uni_X1M2Trial` for
   0 or 1, `Uni_X1M1FInsurrection` for anything else (0x10002f30 in
