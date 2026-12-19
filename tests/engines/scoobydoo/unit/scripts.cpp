@@ -340,6 +340,9 @@ std::vector<uint8_t> digSite(uint16_t person = 3) {
          fields({{16, 4}, {16, 5}, {16, 1000}, {32, 0}, {16, 31}, {32, 3}, {32, 0}, {16, 32}, {32, 1}, {32, 0}})},
         // Her one idle line: line 331.
         {"theDigSiteTimeoutStatements", 9, 1, fields({{16, person}, {16, 0}, {16, 331}, {16, 0}})},
+        // The tent over the whole screen, then flag 3 is set.
+        {"theDigSiteSequenceTent", 7, 3,
+         fields({{16, 5}, {32, ref(6)}, {32, 0}, {16, 31}, {32, 3}, {32, 0}, {16, 32}, {32, 1}, {32, 0}})},
     };
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -388,10 +391,10 @@ void testScene(const stdfs::path &tmp) {
     CHECK(layout.actors[0].lips.size() == 3 && layout.actors[0].lipsEvery == 80);
     CHECK(layout.actors[0].lipsLayer == 1 && layout.actors[0].lips[1].below == 6);
 
-    // The line takes a second: the charcoal goes when it has ended, and
-    // Daphne's part has come to the frame she stands on. She talks while
-    // it plays, her mouth opening a shape a tick to the loudest, and
-    // stands again when it ends.
+    // The line takes a second, and the place of Daphne's part: the
+    // charcoal goes when it has ended. She talks while it plays, her
+    // mouth opening a shape a tick to the loudest, and stands again when
+    // it ends.
     CHECK(scene.run(3));
     CHECK(!scene.run(8, [](const ResourceRef &line) {
         return ScenePlayer::LineSound{line.index == 330 ? 1000u : 0u, {0, 0, 9, 9, 9, 9, 9, 9}};
@@ -445,6 +448,18 @@ void testScene(const stdfs::path &tmp) {
     // Without a length it takes no time.
     CHECK(!scene.run(12));
     CHECK(!scene.film() && !scene.running());
+
+    // The flag waits for the whole-screen animation, a frame of 100 ms.
+    (void)scene.takeNotes();
+    CHECK(!scene.run(14));
+    scene.advance(60);
+    CHECK(scene.running());
+    scene.advance(60);
+    CHECK(!scene.running());
+    const std::vector<std::string> tentNotes = scene.takeNotes();
+    CHECK(tentNotes.size() == 3);
+    if (tentNotes.size() == 3)
+        CHECK(tentNotes[1] == "11.5 s: plays DSclickTent" && tentNotes[2] == "11.6 s: flag 3 = 1");
 
     ScriptAnimation anim;
     std::vector<ScenePiece> layers;

@@ -15,24 +15,11 @@ None yet.
 
 ## Inferred
 
-- **A sequence's wait (step 33) takes a part at a frame that waits as
-  ended,** as Fred's, Daphne's, Velma's and Shaggy's standing parts end
-  on one. Settled by the code that runs a sequence's wait, or a capture
-  of a sequence that waits on one of them standing
-  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
 - **An animation's kind 11 is a jump to the frame with its mark.** It
   played Scooby's standing loop as the game does, but other jumps, such
   as the prize machine's, weren't compared. Settled by the code that
   plays an animation
   ([systems/scripts.md](systems/scripts.md#animations)).
-- **How many of a mystery's five clues point to its culprit depends
-  on the level.** Three games at *Spooky* gave four for the culprit and
-  one for another suspect; one each at *Spookier* and *Spooktacular*,
-  and a recording's at *Spookier*, gave three for the culprit and two
-  for others, and the
-  culprit is chosen at random by the code, but the clues' choosing isn't
-  traced. Settled by the code after 0x401557 that picks them
-  ([formats/sav.md](formats/sav.md#the-variables)).
 - **What the scripts' records mean** is read from their names and
   numbers, and has held at each step played, but few fields are traced
   in `Scooby.exe`'s code yet: an `Avatar`'s lips records are. Settled by finding the code that reads them
@@ -43,27 +30,12 @@ None yet.
   the film's clock but not the flag kind 6 sets. Settled by a run of a
   film in the game, its sound and frames recorded
   ([formats/mmf.md](formats/mmf.md#the-entries)).
-- **A sequence's steps wait for its film to end.** In every sequence
-  with a film, what follows it, a place or a fright's chase, reads as
-  coming after it. Settled by the code that runs step 4, or a run of a
-  sequence with a film in the game
-  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
 
 ## Guessed
 
 - **Each run of a film's SoundBytes track starts from 0.** Settled by
   the code that starts a track's player again after it stops
   ([formats/mmf.md](formats/mmf.md#the-sound)).
-
-- **A speaker stands again when their line ends, their mouth going
-  with it.** What the game does at the line's end isn't traced. Settled
-  by the code after 0x441930, or a capture of a speaker through the end
-  of a line ([systems/scripts.md](systems/scripts.md#lips)).
-
-- **Scooby's line or part starts at once if the part he is in has
-  ended or waits on a frame,** so that he can't wait for ever. Settled
-  by the code that moves a frame that waits on
-  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
 
 ## Settled
 
@@ -86,6 +58,27 @@ it belongs to says so, an item can go. -->
   ticks, the stall's own first, the timer going on through them, and
   Velma's parts 3 and 4 in turn
   ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
+- **How a sequence's wait ends** (December 2026): each line and part
+  is done with when its character calls back, a part at its cue 0 or 2,
+  a line at its sound's end, and every part a sequence asks for has one;
+  Reluva had taken a part at a frame that waits as ended
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
+- **The steps after a film or a whole-screen animation wait for it**
+  (December 2026), each by a flag the runner checks (0x440f3b,
+  0x4406f7); Reluva had run on past the animation
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
+- **A speaker stands again when their line ends** (December 2026), at
+  the sound's end, and a line always plays part 6, whatever the speaker
+  was playing (0x441b00, 0x441728)
+  ([systems/scripts.md](systems/scripts.md#lips)).
+- **Scooby always waits for his cue** (December 2026): none of his
+  parts waits on a frame, so he always comes back to standing; the way
+  out Reluva had added is gone
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
+- **The level decides how many clues point to the culprit** (December
+  2026): four at *Spooky*, three above it, the rest drawn from the
+  other suspects', at 0x401700 and 0x40171e
+  ([systems/scripts.md](systems/scripts.md#clues-and-the-finale)).
 - **Who is busy, to the idle timer** (December 2026): Scooby while
   something waits in his queue, the others while their animation's
   thread runs; Reluva had taken anyone not standing as busy

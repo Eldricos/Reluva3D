@@ -106,7 +106,7 @@ A `Sequence` is a list of steps, an operation and its numbers:
 | 0, 1 | Who speaks (the person's number, as an `Avatar`'s first record gives it), then the line they say: a sound and its file, 10000 for `HD.MMA`, else `Mummy.MMA` |
 | 2, 3 | A person, then the part of their animation they play, by its mark: `2 1`, `3 19` is Scooby playing part 19 |
 | 4 | A film, and its file, as the films' files number themselves at `0x18`: 3000 `Mummy.MMF`, 1000 `Mummy_01.MMF`, 2000 `Mummy_02.MMF`, 0 `Mummy_HD.MMF` |
-| 5 | An `Animation` played over the whole screen, named as an entry: `Intro_01d`, `GStownCenter` |
+| 5 | An `Animation` played over the whole screen, named as an entry: `Intro_01d`, `GStownCenter`; the steps after it wait for it to end |
 | 6, 13 | A number, 34 in all six; not known |
 | 7, 8 | An item given, or taken away |
 | 9 | Going to a place |
@@ -120,7 +120,7 @@ A `Sequence` is a list of steps, an operation and its numbers:
 | 28 | A picture object, named as an entry: the boat dock's hook and rope |
 | 29, 30 | A variable set, and its value |
 | 31, 32 | A flag set, and its value |
-| 33 | Waiting for the line, the parts and the animation started before it to end |
+| 33 | Waiting for the lines and the parts asked before it to end |
 | 34 | A wait, in milliseconds: 400 to 1300 |
 
 Step 4 is a film because each number fits the film of that number in
@@ -155,7 +155,7 @@ over:
 | 7 | A picture, and its file | The picture the layer before it shows now; without it, a layer keeps its picture and moves |
 | 8 | Two numbers | Before a sound, mostly `1 1` |
 | 9 | A sound, and its file | A sound played at the frame |
-| 10 | A cue, 0 to 5 | Told, as the frame shows, to whatever waits on the animation for that number (0x406ef1, 0x4072e0) *(from the code)*. 0 ends a part: the character stands again, and a sequence waiting on the part goes on (0x4418a0). 2 lets a sequence go on while the part plays (0x441820). 1, only in Scooby's standing part, is where he may start a line or a part ([below](#running-a-sequence)). What waits on 3 to 5 isn't known |
+| 10 | A cue, 0 to 5 | Told, as the frame shows, to whatever waits on the animation for that number (0x406ef1, 0x4072e0) *(from the code)*. 0 ends a part: the character stands again, and a sequence waiting on the part goes on, unless the character's line is still playing (0x4418a0, 0x4418b9). 2 lets a sequence go on while the part plays (0x441820). 1, only in Scooby's standing part, is where he may start a line or a part ([below](#running-a-sequence)). What waits on 3 to 5 isn't known |
 | 11 | A mark | The frame after this one is the frame with that mark, not the next: a loop, or a jump *(inferred)*. Mostly 1 to 8, and 178, 179, 180 and 228 in the prize machine's lights and coin and the toolbar's main menu |
 
 Pictures and sounds are named as in the rest of the script, by their
@@ -321,14 +321,27 @@ Every `Avatar` of the gang has the same records 2 to 5 (`2 2`, `3 8`,
 A sequence is run a step at a time, as the table above reads it, until
 a step waits:
 
+Each line and part the sequence asks for is counted, and handed to the
+character with a call back that takes one off the count (0x44053f,
+0x4405cc, 0x440320). A character keeps one such call back: what is asked
+of them next takes its place, and calls the one before
+(0x4416e9, 0x441a3c) *(from the code)*.
+
 - **A line** takes as long as its sound plays: the sounds' table gives
   each sound's length ([the sounds' table](../formats/mma.md#the-table)).
-  The speaker plays part 6 while it does, whoever they are: the step
-  asks for that mark, through the same call as a part (0x440575,
-  0x42eee0, 0x4064f0) *(from the code)*. Their mouth moves with it
-  ([Lips](#lips)).
-- **A part** (2, 3) is started, and the steps go on while it plays.
-  The character stands again once it ends.
+  The speaker plays part 6 while it does, whoever they are and whatever
+  they were playing: the step asks for that mark, through the same
+  call as a part (0x440575, 0x42eee0, 0x4064f0, 0x441728). Their mouth
+  moves with it ([Lips](#lips)). When the sound ends the speaker plays
+  their standing part again, even a part asked of them since the line
+  began, and the sequence is told (0x441930, 0x441b00) *(from the
+  code)*.
+- **A part** (2, 3) is started, and the steps go on while it plays. It
+  is done with at its cue 0, where the character stands again, or at
+  its cue 2, where it plays on (0x4418a0, 0x441820) *(from the code)*.
+  Every part a sequence asks for has one or the other, in every
+  animation of the person it is asked of *(from the code)*: nothing in
+  the game ends a part at a frame that waits.
 - **Scooby waits for his cue.** The game makes him a character of his
   own, the only one (person 1, 0x4359be). A line or a part asked of
   him is kept, and started only when his animation comes to cue 1
@@ -338,19 +351,21 @@ a step waits:
   until he stands again. Parts 26 to 29, 32, 33, 65 to 67, 72 to 75,
   234, 236, 238 and 240 start at once (0x42f6ef). He keeps one request,
   so a second before the first starts takes its place; no sequence
-  asks for two so close *(from the code)*. Reluva does the same, but
-  starts at once if the part he is in has ended or waits on a frame, so
-  that he can't wait for ever *(guessed)*.
-- **Waiting** (33) is for the line, every part started, and the
-  whole-screen animation to end. A part that comes to a frame that waits
-  is taken as ended, as a part that ends standing does, or the sequence
-  would never go on *(inferred)*.
+  asks for two so close *(from the code)*. None of his parts waits on
+  a frame, and the parts that loop without a cue, 6 to 8, end with a
+  line, so he always comes back to standing *(from the code)*.
+- **Waiting** (33) is for the count to come to 0: every line and part
+  asked before it done with (0x440612, 0x440320) *(from the code)*.
 - **A film** (4) plays over the whole screen, in place of the scene,
-  and the steps after it wait until it ends: in the sequences, a place
-  or a fright's chase comes after a film, not over it *(inferred)*.
-  Its sound is the film's own ([the films' sound](../formats/mmf.md#the-sound)).
+  and the steps after it wait until it ends (0x440f3b, cleared at
+  0x440370) *(from the code)*. Its sound is the film's own
+  ([the films' sound](../formats/mmf.md#the-sound)).
 - **A whole-screen animation** (5) is drawn over everything, its layers
-  at their own points, and goes when it ends.
+  at their own points, and goes when it ends. The steps after it wait
+  for that too (0x4406f7, cleared at 0x440400) *(from the code)*.
+- **A sequence ends** when its last step is run and nothing it waits on
+  is left: a film, an animation or a wait in time. Lines and parts still
+  playing don't hold it unless a step 33 waits for them (0x440db5).
 - **The gang don't fidget** while a sequence runs, as a recording of the
   original showed through its lines and sequences *(confirmed)*.
 
@@ -400,12 +415,10 @@ tick read thresholds 1, 3, 6, 8, 9, 10 and Fred's six pictures, every
 22, 0. Daphne's was at 440, 200, her point plus 17, 0, matched in the
 game's frames against her mouths' pictures *(confirmed)*.
 
-A speaker plays part 6 while the line plays
-([running a sequence](#running-a-sequence)). What the game does when
-the line ends isn't known, and parts 7 and 8 aren't asked for by any
-step. Reluva has the speaker stand again when the line ends, the mouth
-going with it *(guessed)*. A speaker the sequence has playing another
-part keeps it, and shows the mouth only if the part shows layer 8.
+A speaker plays part 6 while the line plays, and stands again when it
+ends ([running a sequence](#running-a-sequence)); the mouth, in part
+6's layer, goes with it *(from the code)*. Parts 7 and 8 aren't asked
+for by any step.
 
 ### Items, flags and variables
 
@@ -440,7 +453,8 @@ The 29 clues are `ClueInformation` entries, from `alienKeyChainClue` to
 own, from 0 to 28, and its second the suspect it points to: 0 Helmut,
 1 Starry, 2 Ishmael, 3 Joseph, 4 the Turnbuckles, and 5 for
 `finalTreasureClue` alone. Then come its picture on the board, three times, in `Mummy.MMP`
-(`SCssAlienKeyChain` for the first), and its text.
+(`SCssAlienKeyChain` for the first), its text, and last the levels it
+may be given at (below).
 That the second number is the suspect was inferred from the clues three
 games gave, with three culprits, which matched it. In the first, the patch (`nasaPatchClue`), the UFO
 model (`flyingSaucerClue`), the star chart and the bumper sticker all
@@ -457,8 +471,25 @@ finale, Joseph was the one *(confirmed)*. At *Spooktacular*, three
 pointed to the Turnbuckles, the culprit (the luggage tag, the T-shirt
 and the torn tag), one to Ishmael (the fish hook) and one to Helmut (the
 Egyptian figure, `egyptArtifactClue`); named at the finale, the
-Turnbuckles were the ones *(confirmed)*. Whether the level decides how
-many point to the culprit isn't known.
+Turnbuckles were the ones *(confirmed)*.
+
+The code that sets up the mystery chooses them so (0x401557 to
+0x40183e) *(from the code)*:
+
+- **The clues are sorted by their suspect:** the culprit's, the other
+  suspects', and the treasure's, the one for suspect 5.
+- **A clue's last number keeps it to a level:** 0 any level, 1 only
+  *Spooky* and 2 only above it, against variable 3 (0x4015f1). Four
+  clues have one: the archaeologist's brush (Helmut, 1), the invitation
+  (Helmut, 2), the sextant (Ishmael, 2) and the photo (the Turnbuckles,
+  1). So each culprit has four to six to draw from.
+- **One of the five places, or two, goes to another suspect:** one at
+  *Spooky*, two at *Spookier* and *Spooktacular*, the places drawn at
+  random (0x40171e, 0x401700). The others get the culprit's clues. Each
+  kind is drawn from a shuffled bag, so none comes twice (0x42ba60,
+  0x42bab0, 0x401738).
+- **Variables 9 to 13 get the five in that order,** and variable 14
+  the treasure's clue, 8 (0x4017a8 to 0x401814).
 
 ### The prize machine and the bottle game
 
@@ -607,7 +638,4 @@ asked, or as an idle sequence, not when a click would start it.
 - The rest of most classes' fields.
 - The steps not known (6, 13, 15 to 17, 19) and the kinds not
   listed, such as kind 13.
-- What the game does with a speaker when their line ends, and what the
-  threads an `Avatar`'s record 5 counts are for.
-- How the code chooses a game's five clues, and whether the level
-  decides how many point to the culprit.
+- What the threads an `Avatar`'s record 5 counts are for.
