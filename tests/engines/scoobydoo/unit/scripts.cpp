@@ -265,12 +265,17 @@ uint32_t ref(uint32_t entry) {
 // background is picture 42, with Daphne standing (her animation is entry
 // 1, named as -1), the tent to click, and the charcoal. As `person` 1,
 // she is Scooby to the game, and her standing part loops through his
-// ready cue. With `object`, the tent is an animating object too, 9.
+// ready cue. With `object`, the tent is an animating object too, 9, and
+// the scene has sequences by number: its first arrival is the tent's
+// sequence and its fright the film's, which never plays at the first
+// level and always at the second.
 std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
     const std::vector<std::pair<std::string, uint16_t>> classes = {
-        {"GenericScene", 4}, {"Animation", 10},         {"CommonInteractionScene", 10}, {"AvatarInstance", 14},
-        {"Avatar", 10},      {"Clickable", 12},         {"PictureObject", 22},          {"Sequence", 10},
-        {"LipsPicture", 6},  {"CharacterWithSound", 8}, {"AnimationObject", 14}};
+        {"GenericScene", 4},          {"Animation", 10},       {"CommonInteractionScene", 10},
+        {"AvatarInstance", 14},       {"Avatar", 10},          {"Clickable", 12},
+        {"PictureObject", 22},        {"Sequence", 10},        {"LipsPicture", 6},
+        {"CharacterWithSound", 8},    {"AnimationObject", 14}, {"SequenceSet", 8},
+        {"CommonApplicationData", 20}};
     std::vector<std::vector<uint16_t>> daphne = {{0},
                                                  {1, 2},
                                                  {2, 1},
@@ -294,29 +299,14 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
         daphne[11] = {5, 0, 83};
         daphne.insert(daphne.begin() + 12, {{10, 1}, {11, 2}});
     }
-    const std::vector<Entry> entries = {
+    std::vector<Entry> entries = {
         {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
-        {"theDigSiteCommonInfo", 2, uint16_t(object ? 6 : 5),
-         fields({{16, 0},
-                 {16, 42},
-                 {16, 0},
-                 {32, 0},
-                 {16, 3},
-                 {32, ref(3)},
-                 {32, 0},
-                 {16, 8},
-                 {32, ref(5)},
-                 {32, 0},
-                 {16, 10},
-                 {32, ref(7)},
-                 {32, 0},
-                 {16, 16},
-                 {32, ref(13)},
-                 {32, 0},
-                 {16, 11},
-                 {32, ref(15)},
-                 {32, 0}})},
+        {"theDigSiteCommonInfo", 2, uint16_t(object ? 9 : 5),
+         fields({{16, 0},       {16, 42},     {16, 0},  {32, 0},       {16, 3},      {32, ref(3)}, {32, 0},
+                 {16, 8},       {32, ref(5)}, {32, 0},  {16, 10},      {32, ref(7)}, {32, 0},      {16, 16},
+                 {32, ref(13)}, {32, 0},      {16, 11}, {32, ref(15)}, {32, 0},      {16, 23},     {32, ref(17)},
+                 {32, 0},       {16, 6},      {32, 1},  {32, 0},       {16, 7},      {32, 2},      {32, 0}})},
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
         // Her mouth moves every 80 ms, in layer 1.
         {"daphneAAvatar", 4, 7,
@@ -369,6 +359,11 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                  {32, 5},
                  {32, 0}})},
     };
+    if (object) {
+        entries.push_back({"theDigSiteSequenceSet", 11, 2, fields({{32, 1}, {32, ref(14)}, {32, 2}, {32, ref(12)}})});
+        entries.push_back(
+            {"theCommonApplicationData", 12, 1, fields({{32, 0}, {32, 0}, {32, 100}, {32, 100}, {32, 961}})});
+    }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
     typed[6].cls = 1;
@@ -518,6 +513,31 @@ void testObjects(const stdfs::path &tmp) {
     CHECK(!file.open(tmp / "Mummy.mms") && !scene.open(file, 0) && !scene.run(16));
     const std::vector<std::string> notes = scene.takeNotes();
     CHECK(notes.size() == 4 && notes[1] == "0.0 s: no object 9" && notes[3] == "0.0 s: object 9 has no part 1");
+}
+
+// The first arrival plays only on the first visit, and the fright in
+// place of an exit as the level's chance has it.
+void testArrivalAndFright(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    CHECK(scene.layout().firstArrival == 1u && scene.layout().fright == 2u);
+    CHECK(!scene.arrive(false) && !scene.running());
+    CHECK(scene.arrive(true));
+    std::vector<std::string> notes = scene.takeNotes();
+    CHECK(!notes.empty() && notes[0] == "0.0 s: runs theDigSiteSequenceTent");
+    CHECK(!scene.open(file, 0));
+    for (int i = 0; i < 20; ++i)
+        CHECK(!scene.leave(0));
+    CHECK(scene.leave(1));
+    notes = scene.takeNotes();
+    CHECK(!notes.empty() && notes[0] == "0.0 s: runs theDigSiteSequenceFilm");
+    // A scene without them plays neither.
+    CHECK(writeFile(tmp / "Mummy.mms", digSite()));
+    CHECK(!file.open(tmp / "Mummy.mms") && !scene.open(file, 0));
+    CHECK(!scene.arrive(true) && !scene.leave(2) && !scene.running());
 }
 
 void testScoobyWaits(const stdfs::path &tmp) {
@@ -693,14 +713,16 @@ void testPages(const stdfs::path &tmp) {
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("scoobydoo.unit.scripts", {
-                                         {"table", [](const stdfs::path &tmp) { testTable(tmp); }},
-                                         {"references", [](const stdfs::path &tmp) { testReferences(tmp); }},
-                                         {"broken", [](const stdfs::path &tmp) { testBroken(tmp); }},
-                                         {"animation", [](const stdfs::path &tmp) { testAnimation(tmp); }},
-                                         {"broken animation", [](const stdfs::path &tmp) { testBrokenAnimation(tmp); }},
-                                         {"scene", [](const stdfs::path &tmp) { testScene(tmp); }},
-                                         {"scooby waits", [](const stdfs::path &tmp) { testScoobyWaits(tmp); }},
-                                         {"objects", [](const stdfs::path &tmp) { testObjects(tmp); }},
-                                         {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
-                                     });
+    kSuite("scoobydoo.unit.scripts",
+           {
+               {"table", [](const stdfs::path &tmp) { testTable(tmp); }},
+               {"references", [](const stdfs::path &tmp) { testReferences(tmp); }},
+               {"broken", [](const stdfs::path &tmp) { testBroken(tmp); }},
+               {"animation", [](const stdfs::path &tmp) { testAnimation(tmp); }},
+               {"broken animation", [](const stdfs::path &tmp) { testBrokenAnimation(tmp); }},
+               {"scene", [](const stdfs::path &tmp) { testScene(tmp); }},
+               {"scooby waits", [](const stdfs::path &tmp) { testScoobyWaits(tmp); }},
+               {"objects", [](const stdfs::path &tmp) { testObjects(tmp); }},
+               {"arrival and fright", [](const stdfs::path &tmp) { testArrivalAndFright(tmp); }},
+               {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
+           });

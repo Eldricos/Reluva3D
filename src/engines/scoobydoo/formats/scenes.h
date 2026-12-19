@@ -6,7 +6,9 @@
 #include "common/types.h"
 #include "engines/scoobydoo/formats/scripts.h"
 
+#include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -77,7 +79,12 @@ struct SceneLayout {
     std::vector<uint32_t> idleSequences;     // the scene's own, by number (kind 17)
     std::vector<uint32_t> gangIdleSequences; // the gang's (kind 15)
     std::vector<NumberedSequence> sequences; // from all its sets (kind 23)
+    std::optional<uint32_t> firstArrival;    // the sequence played on the first visit ever, by number (kind 6)
+    std::optional<uint32_t> fright;          // the sequence that may play in place of an exit, by number (kind 7)
 };
+
+/** How likely a fright is to play when an exit is taken, in percent, at *Spooky*, *Spookier* and *Spooktacular*. */
+using FrightChances = std::array<uint32_t, 3>;
 
 /** The part of a character's animation that has them standing still. */
 constexpr uint16_t kStandingMark = 2;
@@ -107,10 +114,12 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
  * part (kind 8), and the characters standing (kind 3), all of them,
  * whether or not the game would show them at that moment
  * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Drawing a scene);
- * its idle lines and sequences (kinds 14 to 17), and its sequences' numbers
- * (kind 23).
+ * its idle lines and sequences (kinds 14 to 17), its sequences' numbers
+ * (kind 23), and its first-arrival and fright sequences (kinds 6 and 7).
  */
 Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out);
+/** Reads the frights' chances from `theCommonApplicationData`, its second to fourth numbers (0x43c830). */
+Error readFrightChances(const ScriptFile &scripts, FrightChances &out);
 
 /** One step of a `Sequence`: an operation and its numbers (systems/scripts.md, Sequences). */
 struct SequenceStep {

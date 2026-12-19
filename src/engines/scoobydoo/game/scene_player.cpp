@@ -92,6 +92,10 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _clock = 0;
     if (Error e = readSceneLayout(scripts, index, _layout))
         return e;
+    FrightChances chances{};
+    _frightChances.reset();
+    if (!readFrightChances(scripts, chances))
+        _frightChances = chances;
     _hidden.assign(_layout.actors.size(), false);
     for (const SceneActor &a : _layout.actors) {
         if (a.animation < 0)
@@ -524,7 +528,7 @@ void ScenePlayer::idleTick() {
         const size_t all = own + _layout.gangIdleSequences.size();
         if (all > 0) {
             const size_t pick = _random() % all;
-            runIdle(pick < own ? _layout.idleSequences[pick] : _layout.gangIdleSequences[pick - own]);
+            runNumber(pick < own ? _layout.idleSequences[pick] : _layout.gangIdleSequences[pick - own]);
         }
     }
 }
@@ -545,7 +549,29 @@ void ScenePlayer::sayIdle(const IdleLine &line) {
         startLine(step, line.person, false);
 }
 
-void ScenePlayer::runIdle(uint32_t number) {
+bool ScenePlayer::arrive(bool firstVisit) {
+    if (!firstVisit || !_layout.firstArrival)
+        return false;
+    runNumber(*_layout.firstArrival);
+    return true;
+}
+
+bool ScenePlayer::leave(uint8_t level) {
+    // The game rolls whether or not the scene has a fright (0x43e701).
+    const uint32_t roll = _random() % 100;
+    if (!_layout.fright)
+        return false;
+    if (!_frightChances) {
+        note("no fright chances in the scripts");
+        return false;
+    }
+    if (roll >= (*_frightChances)[std::min<size_t>(level, 2)])
+        return false;
+    runNumber(*_layout.fright);
+    return true;
+}
+
+void ScenePlayer::runNumber(uint32_t number) {
     for (const NumberedSequence &s : _layout.sequences)
         if (s.number == number && s.entry >= 0) {
             if (Error e = run(size_t(s.entry), _sceneLineInfo, _sceneFilmLength))

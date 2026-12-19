@@ -583,7 +583,7 @@ theDigSiteScene: background 42 in file 0
 `src/engines/scoobydoo/game/animation_player.cpp` (`AnimationPlayer`)
 plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
-`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence]`
+`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | exit-<level>]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
 draws the speakers' mouths moving with their lines and the films in
 place of the scene, writes the sequence's lines and films' sound,
@@ -599,8 +599,15 @@ frames, and lists what the sequence did that isn't drawn:
 5.8 s: flag 3 = 1
 ```
 
+In place of a sequence, `arrival` plays the scene's first arrival
+(kind 6), as on a first visit, and `exit-0` to `exit-2` take an exit at
+*Spooky*, *Spookier* or *Spooktacular*, which plays the scene's fright
+(kind 7) at the level's chance, or says the exit is taken. On the
+viewer's Scenes page, A plays the first arrival and F the fright.
+
 No logic statement is run from the scripts yet: a sequence runs when
-asked, or as an idle sequence, not when a click would start it.
+asked, as an idle sequence, a first arrival or a fright, not when a
+click would start it.
 
 ## Sources and checks
 

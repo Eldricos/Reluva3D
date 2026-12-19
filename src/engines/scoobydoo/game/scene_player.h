@@ -77,6 +77,19 @@ public:
         _sceneLineInfo = std::move(lineInfo);
         _sceneFilmLength = std::move(filmLength);
     }
+    /**
+     * Comes into the scene: on the first visit ever, as the save's scenes
+     * seen tell, plays its first-arrival sequence, if it has one (0x437230).
+     * @return Whether it played.
+     */
+    bool arrive(bool firstVisit);
+    /**
+     * Takes one of the scene's exits at `level` (0 *Spooky*, 1 *Spookier*,
+     * 2 or more *Spooktacular*): a roll of 0 to 99 below the level's chance
+     * plays the scene's fright in its place, if it has one (0x43e6b0).
+     * @return Whether the fright played; if not, the exit is taken.
+     */
+    bool leave(uint8_t level);
     /** Moves every animation, and the sequence, on by `ms` milliseconds. */
     void advance(uint32_t ms);
 
@@ -108,8 +121,8 @@ private:
     void fidget();
     // Has an idle line said, by its speaker if they're here.
     void sayIdle(const IdleLine &line);
-    // Runs the scene's sequence numbered `number` as an idle sequence.
-    void runIdle(uint32_t number);
+    // Runs the scene's sequence numbered `number`, its lines and films as setSounds() says.
+    void runNumber(uint32_t number);
     // Whether player `player`'s animation has a part at `mark`.
     bool hasPart(size_t player, uint16_t mark) const;
     // Whether player `player` is busy, as the idle timer asks before it
@@ -151,12 +164,13 @@ private:
     std::vector<const SceneActor *> _playing; // the actor each player plays
     std::vector<bool> _hidden;                // for each of the layout's actors
     std::mt19937 _random;
-    uint32_t _sinceFidget = 0;             // in milliseconds
-    uint32_t _idleTicks = 0;               // since the timer started, or the last idle line
-    uint32_t _idlesPlayed = 0;             // the fifth ticks since the scene opened
-    std::vector<uint16_t> _nextIdle;       // for each player, the idle part it plays next
-    std::optional<SequenceStep> _heldIdle; // Scooby's idle part or line, until his cue
-    LineInfo _sceneLineInfo;               // for the idle lines and sequences
+    std::optional<FrightChances> _frightChances; // none if the scripts don't give them
+    uint32_t _sinceFidget = 0;                   // in milliseconds
+    uint32_t _idleTicks = 0;                     // since the timer started, or the last idle line
+    uint32_t _idlesPlayed = 0;                   // the fifth ticks since the scene opened
+    std::vector<uint16_t> _nextIdle;             // for each player, the idle part it plays next
+    std::optional<SequenceStep> _heldIdle;       // Scooby's idle part or line, until his cue
+    LineInfo _sceneLineInfo;                     // for the idle lines and sequences
     FilmLength _sceneFilmLength;
     uint32_t _clock = 0; // since open(), in milliseconds
 

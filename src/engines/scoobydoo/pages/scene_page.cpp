@@ -7,6 +7,7 @@
 //   Left/Right: previous/next scene   Up/Down: previous/next sequence
 //   PageUp/PageDown: ten sequences at a time   Enter: run the sequence
 //   Space: pause or go on   R: the scene from its start
+//   A: the scene's first arrival   F: its fright
 
 #include "engines/scoobydoo/pages/pages.h"
 
@@ -93,6 +94,12 @@ public:
         case 'r':
             openScene(nowMs);
             break;
+        case 'a':
+            runNumbered(_player.layout().firstArrival, "first arrival");
+            break;
+        case 'f':
+            runNumbered(_player.layout().fright, "fright");
+            break;
         default:
             return;
         }
@@ -151,14 +158,35 @@ private:
     void runSequence() {
         if (_sequences.empty() || !_error.empty())
             return;
+        runEntry(_sequences[size_t(_sequence)]);
+    }
+
+    void runEntry(size_t entry) {
         stopSounds();
         _paused = false;
         const Error e = _player.run(
-            _sequences[size_t(_sequence)], [this](const ResourceRef &line) { return _data.lineSound(line); },
+            entry, [this](const ResourceRef &line) { return _data.lineSound(line); },
             [this](const ResourceRef &film) { return _data.filmLength(film); });
         if (e)
             _note = e.message;
         takeWhatStarted();
+    }
+
+    // Runs the scene's sequence numbered `number`, as its first arrival
+    // or fright names it, whatever the save or the roll would say.
+    void runNumbered(const std::optional<uint32_t> &number, const char *what) {
+        if (!_error.empty())
+            return;
+        if (!number) {
+            _note = std::string("this scene has no ") + what;
+            return;
+        }
+        for (const NumberedSequence &s : _player.layout().sequences)
+            if (s.number == *number && s.entry >= 0) {
+                runEntry(size_t(s.entry));
+                return;
+            }
+        _note = "no sequence " + std::to_string(*number);
     }
 
     // Plays the lines and films the sequence has started, and keeps its last note.
@@ -228,7 +256,7 @@ private:
                     image::blit(_screen, picture, 0, 0);
             }
             if (state.empty())
-                state = _note.empty() ? std::string("Enter: run the sequence") : _note;
+                state = _note.empty() ? std::string("Enter: run the sequence   A: first arrival   F: fright") : _note;
         }
         if (_paused)
             state += "   [paused]";

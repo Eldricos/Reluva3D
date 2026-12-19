@@ -17,6 +17,8 @@ namespace {
 enum SceneRecord : uint16_t {
     kBackground = 0,
     kCharacters = 3,
+    kFirstArrival = 6,
+    kFright = 7,
     kClickables = 8,
     kPictureObjects = 10,
     kAnimatingObjects = 11,
@@ -154,6 +156,13 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             hasBackground = true;
             continue;
         }
+        if (kind == kFirstArrival || kind == kFright) {
+            // The game keeps -1 for none (0x437278, 0x43e728).
+            const uint32_t number = le32(scene, at + 2);
+            if (number != 0xffffffffu)
+                (kind == kFirstArrival ? out.firstArrival : out.fright) = number;
+            continue;
+        }
         if (kind != kCharacters && kind != kClickables && kind != kPictureObjects && kind != kAnimatingObjects &&
             kind != kGangIdleLines && kind != kGangIdleSequences && kind != kIdleLines && kind != kIdleSequences &&
             kind != kSequenceSet)
@@ -286,6 +295,20 @@ Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out) {
     }
     std::stable_sort(out.pieces.begin(), out.pieces.end(),
                      [](const ScenePiece &a, const ScenePiece &b) { return a.depth < b.depth; });
+    return {};
+}
+
+Error readFrightChances(const ScriptFile &scripts, FrightChances &out) {
+    const int index = scripts.find("theCommonApplicationData");
+    if (index < 0)
+        return Error::fail("no theCommonApplicationData");
+    std::vector<uint8_t> bytes;
+    if (Error e = scripts.read(size_t(index), bytes))
+        return e;
+    if (bytes.size() < 16)
+        return Error::fail("theCommonApplicationData is too short");
+    for (size_t level = 0; level < out.size(); ++level)
+        out[level] = le32(bytes, 4 + level * 4);
     return {};
 }
 
