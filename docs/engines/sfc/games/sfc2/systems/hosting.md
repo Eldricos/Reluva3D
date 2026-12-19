@@ -1366,6 +1366,40 @@ lines (each script carries every empire's) give the orders:
   75 prestige lost. Sent round by the south (`-approach Starbase -via
   -900 -800`), it reached 27 speed, but DN-4 and BB-2 kept pace and it
   was destroyed within 6,000 frames, the starbase not reached. Not won.
+- The starbase's shields, from its script *(from the code)*:
+  - The communications handler (0x100031f0) answers code 0x18 to
+    the starbase (id 600). The first time, it lowers the starbase's
+    shields (0x1000ac10 with −3 and 50), says "Their shields are down"
+    and starts timer 0x7d0. After that it says "They've changed the
+    prefix code. No effect".
+  - The "We'd need to know their prefix codes" line is for a flag
+    that's clear. The mission's own state sets it when it's built
+    (0x10004760), so it is always set.
+  - The timer (0x100032c0) counts its runs. It passes 100 to the same
+    call on each of the first eleven and 0 after, and it is restarted
+    until the count passes 10.
+- Tried again, from a copy of All Doors Must Open's won save with the
+  mission named and prestige set to 40,000 *(confirmed)*:
+  - The Federation planet's hex below the ship's, at (350, 372) on
+    the map, has an open SHIPYARD. Two F-BBs bought (7,387 each) left
+    the fleet as USS Wallace (F-SCS) and the battleship USS Mac Arthur.
+    SUPPLY showed only one F-BB, though two were charged.
+  - The mission was offered on the next move, to (375, 245).
+- The battle *(seen, not traced)*:
+  - It is in a nebula, where T and Y find nothing until the targets
+    are close. The starbase could be targeted from the pilot's range
+    27.
+  - With the starbase targeted, the communications panel offers HAIL
+    and LOWER SHIELDS. HAIL got only "I do not understand the suicidal
+    impulses of the primitive mind, but no matter". LOWER SHIELDS got
+    "Their shields are down".
+  - Wallace's photons showed no charge at full speed. Slowed to 19 with
+    A and set to overload (9), it had power to spare.
+  - Attacking with the pilot, Wallace circled the starbase at the
+    pilot's range 14 without firing: its weapons' reach is measured
+    to the starbase's middle. Z pressed every 30 frames there brought
+    the starbase only to 0.99 in 2,300 frames after its shields were
+    lowered, while Wallace fell to 0.77. Not won.
 - **Insurrection** (`Uni_X1M1FInsurrection`), Smuggler's Blues' other
   branch: Smuggler's end reads the outcome and names `Uni_X1M2Trial` for
   0 or 1, `Uni_X1M1FInsurrection` for anything else (0x10002f30 in
