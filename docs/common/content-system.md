@@ -97,7 +97,8 @@ in [Phase 6 status](#phase-6-status) (P6.10) and
   [Phase 4 status](#phase-4-status).
 
 Not done: what Phase 7's acceptance carried forward
-([Phase 7 status](#phase-7-status), P7.9).
+([Phase 7 status](#phase-7-status), P7.9), which Phase 8 takes up in
+part ([Phase 8 status](#phase-8-status)).
 
 ## How it works
 
@@ -3712,6 +3713,30 @@ Not done, carried forward:
 
 Phase 7 was accepted as it stands on 2026-12-19, with the items above
 carried forward.
+
+### Phase 8 status
+
+Phase 8 makes what Phases 6 and 7 built usable and proven: the
+launcher's windows for the content system used and tested, the network
+checks between two real copies of each game that has them, a capture's
+rules for files no game owns, and each engine's start held to its
+session apart from the content checks. Reluva stays offline, as in
+Phase 7. As the owner chose it, the games' own play (Birth of the
+Federation, And Then There Were None, New Worlds) waits for a later
+phase.
+
+| Round | What | State |
+|---|---|---|
+| P8.1 | Audit: every window and question the launcher shows for the content system (the Mods window, profiles, choices, packages and their layouts, sources and signers, the code and script questions, captures, safe mode), what each does through `ContentManager`, and how a test can draw and drive the launcher without a display; and what each engine's start hands the session (layers, patches, scripts, fingerprint) that only the content checks cover | to do |
+| P8.2 | The launcher's content windows under test, headless: each window drawn, driven by its controls, and its result checked in the content system's files | to do |
+| P8.3 | The launcher used with real games, a hosted one (Need for Speed III), a native one (Midtown Madness 2) and one of folders (Clue): mods added from a folder and a package, profiles made, shared and chosen, a conflict chosen, code agreed to, a capture kept, safe mode; what is awkward or wrong fixed | to do |
+| P8.4 | Each engine's start held to its session apart from the content checks: the layers, patches, scripts, fingerprint and same-files setting it gives the game | to do |
+| P8.5 | Two real copies of the game with other files, on one machine (127.0.0.x), as NFS II SE's were in P7.9: Need for Speed III's own program, Midtown Madness 2's join, Jedi Knight's and Mysteries of the Sith's DirectPlay join, Clue's connect and Elite Force's warning | to do |
+| P8.6 | Captures: files no game owns (Windows' `Thumbs.db` and `desktop.ini`) left out by name in any folder; Clue's saved games named as the player's own | to do |
+| P8.7 | Acceptance: each round held to the obligations, with the real games | to do |
+
+Two machines, and macOS, need the owner's hardware: P8.5's copies
+share one machine, and whether a second is tried is the owner's call.
 
 ### Later phases
 
