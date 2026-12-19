@@ -22,6 +22,12 @@ line once it's over or the player has skipped it.
   named, track 0. No script uses it.
 
 Both call the renderer's +0xd8 (0x43c650) with the file, the track and 0.
+The third is how many times more the movie plays: it goes into the
+settings 4X's player is opened with (+8, kept at the player's +0x90,
+0x460370), and when the frames run out the player counts it down and
+opens the file again from its start instead of ending (0x461b8a,
+0x460560). With 0, as every caller gives, a movie plays once; Reluva
+has no such count.
 
 ### Playing one
 
@@ -97,4 +103,4 @@ its last frame, 0.04 to 1.07 seconds before, so none plays longer for it.
 
 ## Open questions
 
-- What the third number given to +0xd8 is for (always 0).
+None.

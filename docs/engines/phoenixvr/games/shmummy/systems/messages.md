@@ -34,6 +34,9 @@ values, so a variable is 0; no script gives more than the time.
 
 At start-up the frame, `data\AnimFrame\Frame0010TranspSmall.tga`, 327 x
 122, is read (0x409024), as a picture and as the sprite `FrameNotes`.
+Its name is made from `Frame%04dTranspSmall.tga` with 10, the pattern's
+only use, so the folder's frames 1 to 9 are never read: what they were
+made for is not known.
 A message (0x40c7e0) is the frame with the text written in it
 (0x405610), made a sprite of its own and shown on the screen in one of
 the game's own slots (below the scripts' 127): placed by its middle at
@@ -77,7 +80,9 @@ it reaches the 640 x 480 window's right edge. Empty text takes it away.
 - **The colour** (`colour`, 0 when not given, 0x40c830): 0 white, 1
   black, 2 blue, 4 red, 5 grey, 6 cyan, 7 magenta, 8 yellow, and 3 or
   any other green; its bytes are added blue first as the file stores a
-  pixel, so 0x0000ff is blue *(inferred)*.
+  pixel, so 0x0000ff is blue: a button's tip is written by the same
+  code in 0xff0000 (0x413b5c, through 0x4057e0), and run, the original drew it red, the
+  same as Reluva's at every pixel ([menus.md](menus.md#the-buttons)).
 
 ## In Reluva
 
@@ -114,7 +119,4 @@ taken as not given; no script gives them.
 
 ## Open questions
 
-- Whether the colour's bytes are red first or blue first: only white,
-  which is the same both ways, is used.
-- What the other frames of `data\AnimFrame` (1 to 9) are for: a frame
-  opening, perhaps for the notebook *(guessed)*.
+None.

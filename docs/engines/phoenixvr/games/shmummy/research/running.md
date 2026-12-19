@@ -201,6 +201,14 @@ Each against Reluva's run of the same, compared in 5-6-5.
   row so mixes in the screen's top; Windows NT's pages past a block that
   big are zeros.
 
+- **The notebook's arrows.** A new game's notebook, opened from the
+  frame and the general menu with its one entry: the arrows painted on
+  the paper showing, their buttons hidden, the same as Reluva's.
+
+- **Where the scripts' pictures are read from.** Level 1's
+  `Sprite_Load`s, given bare names, opened `C:\Install\Level1\i_bandage.tga`
+  and the rest: the level's folder, the working folder at its start.
+
 - **A tip.** The main menu's "Options" under the pointer: the box, its
   edge and its letters the same as Reluva's at every pixel, in 5-6-5,
   once drawn at the same place. The original's panels had the pointer

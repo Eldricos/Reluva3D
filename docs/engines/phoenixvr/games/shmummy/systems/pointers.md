@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the pointers
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code; the five pictures with their hot points, drawn in the viewer over level 1's hall · **Confidence:** confirmed for the pictures, their hot points, the choice and the drawing's blend, read from the code; the files' folder inferred
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code; the five pictures with their hot points, drawn in the viewer over level 1's hall · **Confidence:** confirmed for the pictures, their hot points, the choice and the drawing's blend, read from the code; the files' folder read from the code, and seen running for `Sprite_Load`
 
 ## Overview
 
@@ -35,7 +35,10 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   level's own: `n` from 0 to 63, or the script's error "not a cursor
   number (0 - 63)"; the hot point the middle when it isn't given (three
   arguments, not five). Its files are the level's, beside its script, as
-  `Sprite_Load`'s are, by where the files are *(inferred)*. Level 5
+  `Sprite_Load`'s are: both give the name as written to the renderer
+  (+0x70, 0x44b760), which opens it with `CreateFileA` as it is
+  (0x44a970), so in the working folder, which a level's start makes the
+  game's folder and the level's (`%s\%s\`, 0x40b639). Level 5
   loads two for its grid puzzle: 5, `cursor_precise0.tga`, a hand with a
   white chalk, and 6, `cursor_precise1.tga`, one with a black pencil,
   hot points (3, 3), their tips; `cursor_set(_ON_TEST,DRAW_MODE)` shows
@@ -63,10 +66,13 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   is the item's state 0, 1, 3 or 5 (0x411e5c's table); past 3 nothing
   happens. The inventory is searched for the item, in two lists
   (+0x17c, +0x18c): not there, the test's pointer becomes `n`; there in
-  that state, the idle one does; there in another, the test's becomes 0,
-  the pipe. Level 3 uses it in its `[in]` blocks, almost always as
+  that state, the idle one does (0x4217f6); there in another, the test's
+  becomes 0, the pipe. Level 3 uses it in its `[in]` blocks, almost always as
   `Cursor_Item(<item>,0,2)`: the taking hand while the item's still to
-  take. The lists and the states are the inventory's
+  take. Every call asks for state 0, and an item in either list is
+  never in it (had, 1, 3, 5 or 9), so the idle pointer is never changed
+  this way in the game: the given pointer over an item not taken, the
+  pipe over one taken. The lists and the states are the inventory's
   ([inventory.md](inventory.md#an-item)).
 - **What a save keeps** is the pointers last chosen (0x47ce04 idle,
   0x47ce00 test), set by `SH_Cursor_Set` and `Cursor_Item` and by
@@ -87,7 +93,12 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   ones. Of the rest only `b` is read, as the first frame (0x44be10, with
   0 for the last, 0 and 25 frames a second); `a`, `c` and the script's
   rate are read and dropped. Level 3 carries the chair, `(20,-50)`, and
-  the sphinxes' heads `sh1` to `sh4`, `(60,60)`, `b` always 0.
+  the sphinxes' heads `sh1` to `sh4`, `(60,60)`, `b` always 0. So a
+  carried sprite with frames would run on from `b` and, past frame 0,
+  go back to 0: it shows frame 0. Every sprite the scripts carry has one
+  frame (the torches alone are loaded with more), and none is given a
+  hot point (`Sprite_Load` takes one only with five arguments; the
+  scripts give two or three), so each is drawn by its middle.
 - **`SH_Sprite_Cursor()`**, with nothing, drops it: no sprite, and its
   record, the sprite, place and frame a save keeps (0x47ce08 to
   0x47ce14), all 0 (0x4130b3).
@@ -164,9 +175,4 @@ the idle one over nothing and the hand over a hot spot.
 
 ## Open questions
 
-- Why an item had in the state asked by `Cursor_Item` changes the idle
-  pointer, not the test's.
-- Whether a sprite's hot point is ever anything but its middle, and how
-  a carried sprite with frames is played.
-- Where `Cursor_Load` and `Sprite_Load` look for their files: the
-  level's folder, by where the files are, not yet by the code.
+None.

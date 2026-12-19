@@ -19,7 +19,9 @@ own too ([vr.md](../formats/vr.md)), played by `Play_Animbloc`. And
 ### Loading
 
 - **`Sprite_Load(name, file[, frame[, hotX, hotY]])`** (0x447500,
-  0x43d8b0) loads the level's picture `file` as the sprite's frame
+  0x43d8b0) loads the level's picture `file` (the name opened in the
+  working folder, the level's: [pointers.md](pointers.md#the-pictures))
+  as the sprite's frame
   `frame`. The sprites are a table of 256 (+0xa5b4, 0x44 bytes each: the
   name in upper case, 64 letters, then its pictures); one not there is
   added. With no frame given (−1) the sprite is loaded afresh, its one
@@ -179,5 +181,4 @@ runs the `[stest]`s after the hot spots (`Interpreter::hover` with
 
 ## Open questions
 
-- Whether `Sprite_Load`'s files are always the level's: those the
-  scripts name are all in their level's folder *(inferred)*.
+None.

@@ -34,7 +34,7 @@ Over the black `Notes_Menu.vr` the panel puts two screen sprites, by
 their middles at (320, 240) (0x42c6c0):
 
 - **the paper**, `data\Notes_Paper.tga`, 368 x 480, its arrows and its
-  way back painted on it;
+  way back painted on it, so the arrows show with their buttons hidden;
 - **the page**, a picture of 200 x 400 made for each page
   (`notespage<n>`, 0x405710), so from (220, 40) to (420, 440).
 
@@ -89,9 +89,12 @@ original's is. A saved game keeps the entries
   day and the time, in black. The unit tests (`phoenixvr.unit.notebook`,
   `phoenixvr.unit.game`): an entry once, its line, a page's break, the
   newest first, the pages' starts kept; a message noted with the
-  messages off, one without text not.
+  messages off, one without text not. `game.exe` run in Reluva's x86
+  emulator ([research/running.md](../research/running.md)): a new game's
+  notebook, its one entry, both arrow buttons hidden and the arrows
+  painted on the paper showing, its top and bottom the same as Reluva's
+  at every pixel, in 5-6-5.
 
 ## Open questions
 
-- Whether the paper's painted arrows are meant to show when the buttons
-  are hidden, or the buttons' pictures cover them.
+None.

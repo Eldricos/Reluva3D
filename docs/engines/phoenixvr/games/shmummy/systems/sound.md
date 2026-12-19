@@ -56,7 +56,9 @@ own (0x43d020): a new one stops the one before.
 - **`SH_Stop_Music(...)`** (0x413870) stops it, whatever its argument.
 - **A message's voice** ([messages.md](messages.md)) is played once on a
   sound channel, the one before stopped by name, at the sound volume
-  (0x412ae7), as is the noise of an item taken (0x4119df).
+  (0x412ae7), as is the noise of an item taken (0x4119df): the same call
+  as `SH_Play_Sound`'s (0x401a9b, with 0x47cdf8; 0x4132fa), so a voice
+  is as loud against the sounds as its file is.
 
 `Play_Sound`, `Stop_Sound`, `Play_Music` and `Stop_Music`, the engine's
 own (0x4491f0 to 0x449610), take their volume in hundredths and the file
@@ -126,5 +128,4 @@ system's sound at start, and plays on silent without it.
 
 ## Open questions
 
-- What the voices' volume is against the sounds': the same, in the
-  game.
+None.
