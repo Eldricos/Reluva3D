@@ -3286,6 +3286,14 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       the escorts destroyed it by 29,400; the I-DN after it brought
       the freighter only to 0.98 before Organia. Not won
       *(confirmed)*.
+    - That run again, each write to Joinder's capacitor logged. Of
+      the 11.5 spent by range 13, 8 went on shots its own defence
+      fired at the escorts' drones within range 6, and 3.5 on two of
+      the pilot's volleys at an escort alongside
+      ([battle.md](battle.md#where-the-phasers-charge-goes)). At full
+      speed only 0.5 power was over, so the capacitor refilled at
+      0.0005 a frame against 0.01 slow. Damage then cut the power
+      from 44 to 23 *(confirmed)*.
 - **Temple In The Sky** (`ISC_X3M1BTemple`), named in another copy,
   the Federation's mission from the other side: the three ships at
   (-400,-1000), "Dr. Sevrin" (slot 1, relation 3) at (0,944), the

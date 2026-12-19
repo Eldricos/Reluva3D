@@ -47,8 +47,21 @@ battle is kept and how the pilot plays it.
   |---|---|---|
   | +0x6fc | `fPhaserCapacitor` | The phasers' charge, a float: emptied by a volley, filling again over seconds |
   | +0x700 | `fMaxPhaserCapacity` | The most it holds: 4 on a frigate, 3 on a raider |
+  | +0x6d8 | `fDesiredPhaserRate` | A record: the share of the phasers' charging that is powered, 0 to 1, at +0x18 |
   | +0x754 | `fCurrentSpeed` | A record: the speed at +0x18, the most the ship makes at +0x1c (31 on a frigate) |
+  | +0x778 | `fDesiredSpeed` | A record, its value at +0x18 like those below |
+  | +0x79c, +0x7c0 | `fPowerUsedForSpeed`, `fDesiredPowerForSpeed` | The power the speed takes: 1 a step on an I-BCH, 1.5 on an I-DN |
+  | +0x7e4, +0x808 | `fPowerUsedForShields`, `fDesiredPowerForShields` | |
+  | +0x850 | `fExcessPower` | What's left once all is paid for |
+  | +0x874, +0x898 | `fTotalDesiredPower`, `fTotalPowerUsed` | |
   | +0x8bc | `fHealth` | A record: how whole the ship is at +0x18, 1 undamaged, 0.6 near a frigate's loss |
+  | +0x904 | `fEnginePowerRatio` | The power the engines still make, a share of what they made whole |
+
+  The record at +0x928, its value at +0x940, is the power the ship has:
+  44 on an I-BCH, 56 on an I-DN, falling with damage, and
+  `fEnginePowerRatio` is it over what it was whole *(seen, not traced)*.
+  The offsets are from the serializer's own order (0x443bec); their
+  meanings, from how the values move in battle.
 
   The hull's boxes (`fForwardHull`, `fCenterHull`, `fAftHull`, 0x408ca1)
   belong to the ship's specification, not its state; the shields'
@@ -65,6 +78,39 @@ battle is kept and how the pilot plays it.
   to itself (0x424fbf) *(from the code)*. The values seen: 1 the
   player's, 2 allied (a convoy), 5 neutral (the peace conference's
   delegates in Peace In Our Times), 6 enemy (raiders, the ISC).
+
+### Where the phasers' charge goes
+
+The capacitor changes only through three of the systems' methods: an
+add held to the most it holds (0x446f6d), a subtraction held to 0
+(0x446f95) and a set (0x446fbb) *(from the code)*. It doesn't leak.
+Every fall seen in battle was a shot, its cost taken at once: 0.5 or
+1 for each phaser mount that fires *(confirmed: each write to it
+logged, with the instruction that made it)*. They came by two paths:
+
+- **The player's order:** Z goes to the ship as a message, through the
+  objects' dispatch (0x450552, the table at 0x83fed0), and on to the
+  mounts' firing (0x4cd8a4) *(from the code; that this is Z, inferred
+  from its frames)*.
+- **The ship's own defence:** each frame the ship's systems update
+  every weapon (0x44553a, then the weapon's own update, 0x44cf2e). A
+  phaser mount goes through the seekers near the ship, skips those of
+  slots standing 2, 3, 4 or 7 to it (allied and the like), and fires
+  at the first within 60 of the world's units, range 6 (0x4ce12e, the
+  60 kept in the data at 0x7c5690); each shot is taken off the
+  seeker's strength, and at 0 the seeker is gone (0x4ce0b3)
+  *(from the code)*. Nothing the player does starts it: in The War
+  Criminals it fired at drones (`tEntity_DriftingSeeker`) with the
+  pilot holding fire *(confirmed)*.
+
+Filling it takes power, and the speed is paid for first. An I-BCH has
+44: 31 for full speed, 2 for its shields, 10.5 elsewhere, 0.5 over
+(`fExcessPower`). Slow, its phasers filled at about 0.01 a frame,
+0 to 11 in 1,170 frames; at full speed, after a shot, at 0.0005. An
+I-DN has 56, and a step of speed costs it 1.5: at 24 the game cut its
+`fDesiredPhaserRate` to 0.14. Damage takes power away (the I-BCH's 44
+fell to 23 by range 10), and the game then lowers the speed it holds
+(31 to 18) *(seen, not traced)*.
 
 ### The pilot
 
