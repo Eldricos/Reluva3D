@@ -312,12 +312,15 @@ Error decodeFilmSound(const FilmInfo &info, const std::vector<uint8_t> &bytes, c
     }
 
     std::vector<int32_t> mix;
+    // A track's decoder is made once, as the film opens, so each run goes
+    // on from the last run's samples (0x40a938, 0x40bd38).
+    std::vector<SoundBytesLast> last(count);
     for (const Run &r : runs) {
         const uint8_t bits = info.tracks[r.track];
         const size_t channels = bits & kFilmTrackStereo ? 2 : 1;
         std::vector<int16_t> samples;
         if (bits & kFilmTrackSoundBytes) {
-            samples = decodeSoundBytes(table, r.bytes, int(channels));
+            samples = decodeSoundBytes(table, r.bytes, int(channels), last[r.track]);
         } else {
             // 16-bit, big-endian.
             samples.resize(r.bytes.size() / 2);

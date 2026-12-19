@@ -70,6 +70,17 @@ Error readSoundBytesTable(const std::filesystem::path &exe, SoundBytesTable &out
  */
 std::vector<int16_t> decodeSoundBytes(const SoundBytesTable &table, const std::vector<uint8_t> &bytes, int channels);
 
+/** Each channel's last SoundBytes sample, which the next step is from. */
+using SoundBytesLast = std::array<int16_t, 2>;
+
+/**
+ * Decodes SoundBytes samples as above, from the channels' last samples
+ * given, which are left at the last decoded: a film's track goes on from
+ * its last run's (0x407f20, 0x42c550).
+ */
+std::vector<int16_t> decodeSoundBytes(const SoundBytesTable &table, const std::vector<uint8_t> &bytes, int channels,
+                                      SoundBytesLast &last);
+
 /** What decoding the sounds takes from `Scooby.exe`. */
 struct SoundTables {
     SoundBytesTable bytes{};

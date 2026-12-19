@@ -15,32 +15,34 @@ None yet.
 
 ## Inferred
 
-- **An animation's kind 11 is a jump to the frame with its mark.** It
-  played Scooby's standing loop as the game does, but other jumps, such
-  as the prize machine's, weren't compared. Settled by the code that
-  plays an animation
-  ([systems/scripts.md](systems/scripts.md#animations)).
 - **What the scripts' records mean** is read from their names and
   numbers, and has held at each step played, but few fields are traced
   in `Scooby.exe`'s code yet: an `Avatar`'s lips records are. Settled by finding the code that reads them
   ([systems/scripts.md](systems/scripts.md)).
-- **A film's sound is 22,050 samples a second, and its kind 8 chunks
-  leave the frame shown as it is.** The rate code is 1 in every track,
-  and the chunks' sizes fit the frames' times at that rate; kind 8 sets
-  the film's clock but not the flag kind 6 sets. Settled by a run of a
-  film in the game, its sound and frames recorded
-  ([formats/mmf.md](formats/mmf.md#the-entries)).
 
 ## Guessed
 
-- **Each run of a film's SoundBytes track starts from 0.** Settled by
-  the code that starts a track's player again after it stops
-  ([formats/mmf.md](formats/mmf.md#the-sound)).
+None yet.
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **An animation's kind 11 is a jump to the first frame with its mark**
+  (December 2026), by the code that runs an animation's records, the
+  same that starts a part at its mark (0x406f62, 0x406c00)
+  ([systems/scripts.md](systems/scripts.md#animations)).
+- **A film's sound is 22,050 samples a second, and its kind 8 chunks
+  leave the frame shown as it is** (December 2026): the game, run to
+  its opening film, made its tracks' buffers at that rate; kind 8 sets
+  the film's clock but counts no frame, and no film's frame changes
+  after one before the next time
+  ([formats/mmf.md](formats/mmf.md#the-entries)).
+- **A film's SoundBytes runs go on from the track's last sample**
+  (December 2026), corrected: they were guessed to start from 0. Each
+  track's decoder is made once, as the film opens (0x40a938); the
+  game's 76 films sound the same either way
+  ([formats/mmf.md](formats/mmf.md#the-sound)).
 - **The culprit is chosen at random, and kept in variable 7**
   (December 2026), not with the clues: the program picks it from its
   random numbers at 0x401531, unless `Scooby.ini` names one, as the

@@ -503,7 +503,7 @@ over:
 | 8 | Two numbers | Before a sound, mostly `1 1` |
 | 9 | A sound, and its file | A sound played at the frame |
 | 10 | A cue, 0 to 5 | Told, as the frame shows, to whatever waits on the animation for that number (0x406ef1, 0x4072e0) *(from the code)*. 0 ends a part: the character stands again, and a sequence waiting on the part goes on, unless the character's line is still playing (0x4418a0, 0x4418b9). 2 lets a sequence go on while the part plays (0x441820). 1, only in Scooby's standing part, is where he may start a line or a part ([below](#running-a-sequence)). What waits on 3 to 5 isn't known |
-| 11 | A mark | The frame after this one is the frame with that mark, not the next: a loop, or a jump *(inferred)*. Mostly 1 to 8, and 178, 179, 180 and 228 in the prize machine's lights and coin and the toolbar's main menu |
+| 11 | A mark | The frame after this one is the first frame with that mark, not the next: a loop, or a jump. With no frame of that mark, the animation is at its end (0x406f62, 0x406c00) *(from the code)*. Mostly 1 to 8, and 178, 179, 180 and 228 in the prize machine's lights and coin and the toolbar's main menu |
 
 Pictures and sounds are named as in the rest of the script, by their
 number and the file's: `DSclickTent`'s first picture is 67 in
@@ -522,6 +522,14 @@ plays Scooby's standing part so: its frames show pictures 813 to 825,
 and frame 21, at 824, has `11 2`. Thirty seconds of the dig site
 captured from the game, ten frames a second, showed 813 to 824 over and
 over, once a second, and never 825 *(confirmed)*.
+
+The animation's thread runs a frame's records, by a switch on their
+kind (0x406da0, its table at 0x4070cc), up to the next frame's kind 5
+(0x406cb0), then waits the frame's time; a time of 0 or below, as 65535
+is, waits until it is let go (0x407100). Kind 11 goes on to its mark as
+a part does when it starts (0x406c00): it looks from the first record
+for a kind 5 with that mark and goes there, so the frame jumped to is
+the next one shown *(from the code)*.
 
 ### Drawing a scene
 

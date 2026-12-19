@@ -88,8 +88,8 @@ turn and acts on each by its kind (the switch at `0x40b0ac`):
 |---|---|---|
 | 10 | 76 | A whole frame, the first chunk of every film: its size packed and its size (4 bytes each, 640 × 480 × 4), then its pixels packed as a picture's are ([pictures](mmp.md#the-pixels)), padded to 4 bytes (`0x40b2c0`) |
 | 11 | 11,325 | The changes from the frame before: its size packed and its size, ten rectangles (top, left, bottom, right), then the changes packed the same way, padded to 4 bytes (`0x40b850`) |
-| 6 | 18,048 | A time, in milliseconds from the film's start: the frame as it stands is shown then (`0x40c250`) |
-| 8 | 29 | A time alone: it sets the film's clock, as kind 6 does, but not the flag kind 6 sets, and the frame shown stays (`0x40c360`) *(inferred)* |
+| 6 | 18,048 | A time, in milliseconds from the film's start: the frame as it stands is shown then, and counted (`0x40c250`): the count is what starts a track's run of sound (`0x40aec0`) |
+| 8 | 29 | A time alone: it sets the film's clock, as kind 6 does, so the player reads no further until then, but counts no frame shown (`0x40c360`) *(from the code)*. No film changes its frame after one before the next time, so the frame shown stays *(confirmed)* |
 | 2 | 31,048 | Some of a track's sound ([The sound](#the-sound)) |
 | 3 | 443 | A track's number: its sound stops there (`0x40be90`) |
 | 7 | 76 | The end, the last chunk of every film |
@@ -115,7 +115,7 @@ turned into a player at `0x407f20`):
 
 | Bits | What they mean |
 |---|---|
-| 0 and 1 | Its rate, by a code: 1 in every track. The player turns 0, 1 and else into 1, 2 and 4 (`0x407f20`), as a sound's codes are 11,025, 22,050 and 44,100 a second ([sounds](mma.md#the-flags)); 22,050 fits the chunks' sizes to the frames' times *(inferred)* |
+| 0 and 1 | Its rate, by a code: 1 in every track. The player turns 0, 1 and else into 1, 2 and 4 (`0x407f20`), as a sound's codes are 11,025, 22,050 and 44,100 a second ([sounds](mma.md#the-flags)). The game, run to its opening film, made the film's tracks' sound buffers at 22,050 a second, which fits the chunks' sizes to the frames' times *(confirmed)* |
 | 2 | 16-bit samples, set in every track |
 | 3 | Two channels |
 | 4 | A byte a sample, decoded as the SoundBytes sounds are ([sounds](mma.md#the-entries)); else 16-bit samples, big-endian |
@@ -136,8 +136,14 @@ from where the last ended, most with the number -1, until kind 3 stops
 the track (`0x40bbb0`). In every film each of the 443 runs starts with
 a number and ends with a kind 3, and each later chunk's number is the
 frame its sound reaches, to the millisecond, counting kind 6's frames
-and not kind 8's *(confirmed)*. Reluva starts each run of a SoundBytes
-track from 0, as a sound of its own *(guessed)*.
+and not kind 8's *(confirmed)*.
+
+Each track's decoder is made once, as the film opens (`0x40a938`), and
+a run's first chunk only gives it bytes (`0x40bd38`, `0x407a90`): a
+SoundBytes run's steps go on from the last sample of the track's run
+before, 0 only at the film's start (`0x42c550`, `0x42c570`)
+*(from the code)*. Reluva does the same; for the game's 76 films it
+makes the same sound as starting each run from 0.
 
 The chunks come about 1.5 seconds of sound ahead of the frames they go
 with: in the rug seller's film the first frame comes after 19 chunks of
@@ -172,7 +178,8 @@ with: in the rug seller's film the first frame comes after 19 chunks of
   written out by `mmf-film` and looked at by eye, frame by frame: the
   bazaar's rug seller, the pizzeria, the van crossing the desert.
   `scoobydoo.unit.films` on a film built in the test. The game itself
-  wasn't run to a film to compare its frames.
+  wasn't run to a film to compare its frames; it was run to its opening
+  film to see the sound buffers it made for it.
 
 ## Open questions
 

@@ -76,8 +76,13 @@ Error readSoundTables(const std::filesystem::path &exe, SoundTables &out) {
 }
 
 std::vector<int16_t> decodeSoundBytes(const SoundBytesTable &table, const std::vector<uint8_t> &bytes, int channels) {
+    SoundBytesLast last{};
+    return decodeSoundBytes(table, bytes, channels, last);
+}
+
+std::vector<int16_t> decodeSoundBytes(const SoundBytesTable &table, const std::vector<uint8_t> &bytes, int channels,
+                                      SoundBytesLast &last) {
     std::vector<int16_t> out(bytes.size());
-    int16_t last[2] = {0, 0};
     const size_t n = channels == 2 ? 2 : 1;
     for (size_t i = 0; i < bytes.size(); ++i) {
         const uint8_t code = bytes[i];

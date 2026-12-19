@@ -177,6 +177,10 @@ void testSoundBytes(const stdfs::path &tmp) {
     // Each channel steps from its own last sample.
     const std::vector<int16_t> stereo = decodeSoundBytes(t, {1, 2, 112, 113}, 2);
     CHECK(stereo == std::vector<int16_t>({100, 200, 108, 209}));
+    // A film's track goes on from its last run's sample.
+    SoundBytesLast last{};
+    CHECK(decodeSoundBytes(t, {10}, 1, last) == std::vector<int16_t>({1000}) && last[0] == 1000);
+    CHECK(decodeSoundBytes(t, {112}, 1, last) == std::vector<int16_t>({1008}) && last[0] == 1008);
     SoundBytesTable read;
     CHECK(readSoundBytesTable(tmp / "none.exe", read));
 
