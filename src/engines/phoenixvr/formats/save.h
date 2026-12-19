@@ -81,7 +81,7 @@ struct SavedGauge {
     float duration = 0;                 // seconds to fill
     float elapsed = 0;                  // seconds since shown
     uint32_t lastTick = 0;              // the time of the last frame counted, not read back
-    std::array<uint8_t, 16> callback{}; // the torches'; none is all 0
+    std::array<uint8_t, 16> callback{}; // the torches'; none is 0, 0, 0, -1 (0x41c9ec), all 0 if never shown
     std::string warp;                   // where it goes when full, "" for none
 };
 

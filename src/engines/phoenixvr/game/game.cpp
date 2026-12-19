@@ -485,8 +485,10 @@ void Game::defineSpriteCommands() {
     // SH_Sprite_Cursor(sprite, dx, dy, a, first, c, rate), or with nothing, none (0x412fa0).
     in.define("sh_sprite_cursor", [this](Interpreter &i, const Statement &st) {
         if (st.args.empty()) {
+            // Its place and frame too (0x4130c2).
             _pointers.drop();
             _carried.clear();
+            _carriedX = _carriedY = _carriedFrame = 0;
             return Flow::kGoOn;
         }
         const Sprite *sprite = _sprites.find(st.args[0]);
@@ -776,6 +778,7 @@ bool Game::display(int panel, bool on) {
             _panelEvents.emplace_back();
         if (!Panels::warpOf(panel).empty())
             _panelEvents.emplace_back(Panels::warpOf(panel));
+        carryForPanel();
         return true;
     }
     // Taking a panel away forgets the panels' press until the next (0x40c5d1): the letters closed with the
@@ -790,6 +793,7 @@ bool Game::display(int panel, bool on) {
         _panelEvents.emplace_back();
     if (const int under = _panels.current(); under >= 0 && !Panels::warpOf(under).empty())
         _panelEvents.emplace_back(Panels::warpOf(under));
+    carryForPanel();
     return true;
 }
 
@@ -1193,6 +1197,19 @@ void Game::loadContext() {
         for (size_t n = 0; n < _messageList.size(); n++)
             if (_messageList[n].counted)
                 _messageList[n].timesLeft = _context.timesLeft[n];
+    // The sounds and the music by events 10 and 11, after the warp's and the panels' (0x40f2af, 0x40f2be).
+    _soundsPending = true;
+    if (_context.gauge.shown)
+        loadGauge();
+    _gauge.restore(_context.gauge);
+    _loadPending = false;
+    _resetAtEnd = true;
+    _interpreter.setVariable("MUSIC_TYPE", 1);
+    _interpreter.setVariable("LOADMODE", 1);
+}
+
+void Game::restoreSounds() {
+    // What plays over and over now stopped, the room gone back to on the way included: only the save's plays.
     for (const auto &looping : _looping)
         _sounds.stop(looping.second);
     _looping.clear();
@@ -1211,13 +1228,6 @@ void Game::loadContext() {
         if (Error err = _sounds.playMusic(file, _musicLoops, musicLevel()))
             _reports.push_back(err.message);
     }
-    if (_context.gauge.shown)
-        loadGauge();
-    _gauge.restore(_context.gauge);
-    _loadPending = false;
-    _resetAtEnd = true;
-    _interpreter.setVariable("MUSIC_TYPE", 1);
-    _interpreter.setVariable("LOADMODE", 1);
 }
 
 void Game::setSaveFolder(const std::filesystem::path &folder) {
@@ -1495,10 +1505,30 @@ void Game::apply(const std::optional<Inventory::Change> &change) {
     carryHeld();
 }
 
+void Game::carryForPanel() {
+    // The menus, the letters and the notebook let go of what the pointer carries, a save made there keeping
+    // none (0x40c51c, 0x40c62e); the others carry the item in the hand.
+    const int panel = _panels.current();
+    if (panel == Panels::kGeneralMenu || panel == Panels::kLoad || panel == Panels::kSave ||
+        panel == Panels::kLetters || panel == Panels::kNotebook) {
+        _pointers.drop();
+        _carried.clear();
+        _carriedX = _carriedY = _carriedFrame = 0;
+        return;
+    }
+    carryHeld();
+}
+
 void Game::carryHeld() {
-    // The item in the hand is the sprite carried, 50 right of the pointer and 50 down (0x422180).
+    // The item in the hand is the sprite carried, 50 right of the pointer and 50 down, as a save keeps it;
+    // with none, what was carried is taken off but kept for a save (0x422180, 0x4221f3).
     const Item *held = _inventory.held();
     const Sprite *sprite = held ? _sprites.find(held->name) : nullptr;
+    if (held) {
+        _carried = held->name;
+        _carriedX = _carriedY = 50;
+        _carriedFrame = held->frame;
+    }
     if (sprite && size_t(held->frame) < sprite->frames.size())
         _pointers.carry(sprite->frames[size_t(held->frame)], 50, 50);
     else if (sprite && !sprite->frames.empty())
@@ -1507,9 +1537,23 @@ void Game::carryHeld() {
         _pointers.drop();
 }
 
+void Game::recordedPointers() {
+    _pointers.choose(Pointers::kOnIdle, _shIdle);
+    _pointers.choose(Pointers::kOnTest, _shTest);
+    const Sprite *sprite = _carried.empty() ? nullptr : _sprites.find(_carried);
+    if (sprite && size_t(_carriedFrame) < sprite->frames.size())
+        _pointers.carry(sprite->frames[size_t(_carriedFrame)], _carriedX, _carriedY);
+    else
+        _pointers.drop();
+}
+
 bool Game::clickPanel(bool clicked) {
     // The panels' mouse is the buttons held each frame, either of them; let go is held at the frame before
     // and not now (0x437dc0, 0x40b240).
+    // In the room, the frame and its button first put back the scripts' pointers and what they carry, so
+    // the inventory's hand doesn't stay (0x427f0c, 0x42835c).
+    if (_panels.current() == Panels::kFrame || _panels.current() == Panels::kButton)
+        recordedPointers();
     if (_pressLost && !_left && !_right)
         _pressLost = false;
     const bool held = (_left || _right) && !_pressLost;
@@ -1682,6 +1726,11 @@ void Game::goPending() {
                 _look.setView(*std::exchange(_viewAfter, std::nullopt));
                 _lookBefore = _look;
             }
+            continue;
+        }
+        if (_soundsPending) {
+            _soundsPending = false;
+            restoreSounds();
             continue;
         }
         if (_pending.empty())

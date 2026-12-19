@@ -88,7 +88,22 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   0 for the last, 0 and 25 frames a second); `a`, `c` and the script's
   rate are read and dropped. Level 3 carries the chair, `(20,-50)`, and
   the sphinxes' heads `sh1` to `sh4`, `(60,60)`, `b` always 0.
-- **`SH_Sprite_Cursor()`**, with nothing, drops it: no sprite (0x4130b3).
+- **`SH_Sprite_Cursor()`**, with nothing, drops it: no sprite, and its
+  record, the sprite, place and frame a save keeps (0x47ce08 to
+  0x47ce14), all 0 (0x4130b3).
+- **A panel shown, or the one left when one is taken away**, lets it go
+  the same way if it's the general menu, loading, saving, the letters
+  or the notebook (3, 5, 6, 8, 9; 0x40c51c, 0x40c62e); any other carries
+  the item in the hand, its record that item's sprite at 50, 50 and its
+  frame, or with none takes the sprite off and keeps the record
+  (0x422180). So a save made from the menus keeps none carried; seen in
+  level 4's saves of the original's.
+- **In the room, every frame**, the frame (panel 2) and its button alone
+  (panel 1) put back the scripts' pointers and the sprite carried from
+  that record (0x427f0c, 0x42835c, by 0x40e030), before their buttons:
+  so the inventory's idle hand, chosen there with an item in the hand,
+  is the scripts' again once the inventory is closed. Seen running:
+  after level 4's letters' board the original showed the pipe.
 - **It's drawn last**, after the pointer, at the pointer's angles turned
   into the window, plus its offset, less its middle sized as the pointer
   is (0x44c230); the offset isn't sized with the window.

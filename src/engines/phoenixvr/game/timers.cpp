@@ -19,10 +19,12 @@ void Gauge::show(const std::string &progress, float seconds, const std::string &
     _state.frames = kFrames;
     _state.duration = seconds;
     _state.elapsed = 0;
+    // None is 0, 0, 0, -1 (0x41c9ec); the torches' the function's jump, 0x401640, and 0, 0, 0 (0x41f942).
     _state.callback = {};
-    // The function's jump, 0x401640, then its this 0 (0x41f9b5).
     if (torches)
         _state.callback = {0x40, 0x16, 0x40, 0x00};
+    else
+        std::fill(_state.callback.begin() + 12, _state.callback.end(), uint8_t(0xff));
     _sinceLast = 0;
 }
 

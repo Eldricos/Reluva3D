@@ -678,6 +678,9 @@ void testPuzzlesAndGauge(const std::filesystem::path &tmp) {
     CHECK(!g.start(game, "level1"));
     CHECK(g.interpreter().variable("DONE") == 1.0f && g.puzzles().saved().size() == 1);
     CHECK(g.gauge().shown() && g.timers().timers().size() == 1);
+    // Gauge_Show's callback none: 0, 0, 0, -1 (0x41c9ec).
+    const std::array<uint8_t, 16> &none = g.gauge().saved().callback;
+    CHECK(none[0] == 0 && none[11] == 0 && none[12] == 0xff && none[15] == 0xff && !g.gauge().torches());
     // The timer's second: its frame event each frame, then its end; steps of a 30th of a second.
     constexpr float kStep = 1.0f / 30;
     for (int n = 0; n < 31; n++)

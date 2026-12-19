@@ -249,6 +249,8 @@ public:
     void choosePointer(int kind, int n);
     /** The pointers a menu or a box chooses when shown: idle the pipe, over a hot spot 1 (0x429430). */
     void menuPointers();
+    /** A load's sounds and music, as Load_Context's events 10 and 11 start them. */
+    void restoreSounds();
     bool display(int panel, bool on);
     const Sounds &sounds() const { return _sounds; }
     Sounds &sounds() { return _sounds; }
@@ -304,6 +306,10 @@ private:
     void refreshPanels();
     void playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file, int track);
     void apply(const std::optional<Inventory::Change> &change);
+    /** The pointers and the sprite carried as the scripts last chose them (0x40e030). */
+    void recordedPointers();
+    /** What the pointer carries as the panel now shown has it. */
+    void carryForPanel();
     void carryHeld();
     bool clickPanel(bool clicked);
     void clickSlots(int x, int y, bool held);
@@ -351,8 +357,9 @@ private:
     // The sounds Sh_Play_Sound plays over and over (0x48b750): by their names in lower case, each as the script
     // named it.
     std::map<std::string, std::string> _looping;
-    std::string _music; // what Sh_Play_Music played last (0x48b990), as the script named it
-    std::string _voice; // the message's voice playing (0x48c174)
+    bool _soundsPending = false; // a load's sounds and music, to come after its warp
+    std::string _music;          // what Sh_Play_Music played last (0x48b990), as the script named it
+    std::string _voice;          // the message's voice playing (0x48c174)
     // Where the English release installs to, C:\Program Files\Dreamcatcher\The Mystery of the Mummy\ by
     // its Setup\shremove.hst, as game.exe takes its folder: by GetModuleFileNameA, cut after the last \,
     // then GetShortPathNameA (0x4082ab, 0x4082fd); the short names Windows' first for them *(inferred)*.

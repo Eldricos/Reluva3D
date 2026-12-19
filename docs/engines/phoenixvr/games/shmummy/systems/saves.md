@@ -50,7 +50,12 @@ game was loaded for, while the load waits. In this order it:
 4. goes to the warp kept, and looks the way kept (events 3 and 4);
 5. gives the level's messages their times left, if the level has as many
    messages as were saved;
-6. plays the sounds and music that were playing (events 10 and 11);
+6. plays the sounds and music that were playing (events 10 and 11),
+   after the events waiting: a load from the general menu goes back to
+   the room under it first, and what that room's test −1 plays over and
+   over is stopped by them. Run, level 4's `warpccd` started
+   `scorpion.wav` on the way and the save after had only the saved
+   music ([research/running.md](../research/running.md#what-was-seen));
 7. sets the gauge back, its time counted from then ([timers.md](timers.md#the-gauge));
 8. ends the wait, and sets `MUSIC_TYPE` and `LOADMODE` to 1.
 

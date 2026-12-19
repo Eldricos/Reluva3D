@@ -169,7 +169,7 @@ The software drawer's cube, the one the game draws with:
 | 0x448000 | `Cursor_Mode(n)`, by 0x43ee50 |
 | 0x411de0 | `Cursor_Item(item, state, n)`: state 0 to 3 as 0, 1, 3, 5 (0x411e5c), to 0x421700 |
 | 0x421700 | Finds the item in the inventory's lists (+0x17c, +0x18c): not there, the test's pointer n; in that state, the idle one n; else the test's 0; each chosen kept at 0x47ce04 (idle) or 0x47ce00 (test), which a save keeps |
-| 0x412fa0 | `SH_Sprite_Cursor(sprite, dx, dy, a, b, c, rate)`: to 0x43df80 with (dx, dy, 0, b, 0, 25); none, with nothing |
+| 0x412fa0 | `SH_Sprite_Cursor(sprite, dx, dy, a, b, c, rate)`: to 0x43df80 with (dx, dy, 0, b, 0, 25); none, with nothing, its record 0x47ce08 to 0x47ce14 all 0 (0x4130c2) |
 | 0x43df80 | Finds the sprite by name, upper case, among 256 (+0xa5b4, 0x44 bytes each), and gives it to the renderer (+0xa8, +0xac, +0xb8) |
 | 0x44bdb0, 0x44bdc0, 0x44be10 | The renderer's carried sprite (+0x30c8): which, its offset, its frames and rate |
 | 0x44c230 | Draws it: at the pointer's angles in the window, plus its offset, less its middle |
@@ -274,7 +274,7 @@ The software drawer's cube, the one the game draws with:
 | 0x421370 | `Name_Item(old, new)`: the item in the hand renamed |
 | 0x421ed0 | `Animate_Items`: `Play_Animbloc(animation, _, 1, 25)` for each item had, or used up with the last word |
 | 0x412240, 0x412280 | `Lock`, `Unlock`: +0x128 |
-| 0x412080, 0x40c430 | `Display(on[, panel[, 0, button, x, y]])`: a panel shown, the one before taken away first by its event 5 (0x40c4f4) and kept (+0x3a8, 0x40e600) or taken away (event 5), the one under it put back (0x40e850) and shown again (event 3, 0x40c626); the screen sprites 0 to 100 cleared both ways (0x40c4aa, 0x40c59c), not when the panel's shown already (0x40c46d); none shown while locked (0x40c487); a button moved (0x4120fb) |
+| 0x412080, 0x40c430 | `Display(on[, panel[, 0, button, x, y]])`: a panel shown, the one before taken away first by its event 5 (0x40c4f4); the carried sprite let go, its record 0, for panels 3, 5, 6, 8 and 9 shown or left showing, else 0x422180 (0x40c51c, 0x40c62e) and kept (+0x3a8, 0x40e600) or taken away (event 5), the one under it put back (0x40e850) and shown again (event 3, 0x40c626); the screen sprites 0 to 100 cleared both ways (0x40c4aa, 0x40c59c), not when the panel's shown already (0x40c46d); none shown while locked (0x40c487); a button moved (0x4120fb) |
 | 0x40b5ea | Panel 2 shown at a level's load |
 | 0x41eb40, 0x40b778 | At a level's load, the items not kept (+0x8) taken out; `I_BANDAGE`, `I_RIBBON`, `I_CORR_CLOTH` kept (0x41f3ee); every hidden one let go (+0x188, +0x18c; 0x41ecf2) |
 | 0x427720 | Panel 10: plain, shown empty |
@@ -290,7 +290,7 @@ The software drawer's cube, the one the game draws with:
 | 0x4034f0, 0x413a40 | A button's tip (flag 8): a picture of the text's length × 8 + 2 by 16, its edge black, inside bytes ff ff 00 3c (cyan a quarter seen through), the text in 0xff0000 at (1, 1) in `Courier8_14` (0x48b590, 0x40331b); drawn by its middle at the pointer's x, the font's height and 2 above its y (0x40432e) |
 | 0x47cbe0 | The tips' texts, 19 entries of six languages; English: Letters, Notes, Load, Save, Options, Quit, Back, Filtering, Show Notes, Start New Game, Credits, OK, Cancel, Music volume, Sound volume, Level, and three of the CD and the title |
 | 0x427ce0, 0x427d00 | The inventory's button (`Display(1, 7)`) and the notebook's |
-| 0x422180 | The item in the hand's sprite on the pointer, 50 and 50 from it |
+| 0x422180 | The item in the hand's sprite on the pointer, 50 and 50 from it, the record 0x47ce08 to 0x47ce14 its sprite, 50, 50 and its frame (+0x24); none, the sprite taken off, the record kept (0x4221f3) |
 
 ## The movies
 
@@ -357,7 +357,7 @@ The software drawer's cube, the one the game draws with:
 | 0x412400, 0x40ef50 | `Save_Context`, passed over while 0x48c03e is set: the level (+0x310), each declared variable by vtable +0xf4 (−1 when not known), the options (+0x1f0 to +0x208), the menu's warp (+0x3f8 to +0x20c), the view (vtable +0x54: the renderer's +0x48, +0x4c, +0x50) |
 | 0x412440, 0x40f0c0 | `Load_Context`, only if +0x310 = +0x51c and 0x48c03e is set: the variables at 0 or more, the options, `MUSIC` the volume × 100, the filter (vtable +0x3c), the pointers (0x40e030), events 3 and 4 to the warp and view, the messages' times (0x42e270), events 10 and 11 for the sounds and music, the gauge; 0x48c03e cleared, 0x47b6ff set, `MUSIC_TYPE` and `LOADMODE` 1 |
 | 0x40b6ad | A level's end, if 0x47b6ff: the letters' values (0x47b9d0, stride 0x84) −1, then each from the level's record by name; the items not kept (0x41eb40), the notebook (0x42cb60), the gauge and the puzzles (0x401ad7, 0x401b40) reset; 0x47b6ff set; the sounds over and over and the music stopped |
-| 0x40e030 | The pointers from 0x47ce04 (`_ON_IDDLE`, kind 0) and 0x47ce00 (`_ON_TEST`, kind 1), and the sprite carried, 0x47ce08 to 0x47ce14 |
+| 0x40e030 | The pointers from 0x47ce04 (`_ON_IDDLE`, kind 0) and 0x47ce00 (`_ON_TEST`, kind 1), and the sprite carried, 0x47ce08 to 0x47ce14, or none; each frame at the start of the frame's and the button's mouse (vtable +8: 0x427f00, the frame's class 0x476114; 0x428350, the button's 0x476128), by `Load_Context` and the menus' |
 | 0x427d00, 0x40b910 | The frame's notebook button: the warp kept (+0x3f8), the screen made 135 x 120 (+0x164) |
 | 0x40b910 | The screen's picture: `GetDC(0)`, `GetDeviceCaps` 8 and 10 (its width and height), `CreateCompatibleDC`, `CreateCompatibleBitmap`, `BitBlt` (`SRCCOPY`), `GetDIBits` into a 24-bit header (0x407ee0); a picture made of it, top row first (0x435710); one of 135 x 120 with alpha (0x435580), filled from it (0x435ce0) |
 | 0x435ce0 | A picture made smaller: blocks of the width over the new width by the height over the new height, both by integer division, from the top left; each channel the block's sum over its count, rounded down; alpha a sum begun at 255, over the count only if the first has alpha, else over 1, kept in a byte |
@@ -382,7 +382,7 @@ The software drawer's cube, the one the game draws with:
 | 0x42ff40 | `Create_Puzzle(status, mode, steps...)`, at least three words: 0x24 bytes each at 0x48ee0c (count 0x48ee08): the name, the mode (+0x10), the steps (+0x18), their values when done (+0x20), all 1; one of the same name made afresh |
 | 0x430480 | `Set_Puzzle(step[, value])` and `Item_Puzzle(step, item)`, told apart by `_stricmp` with `item_puzzle`: the first puzzle with the step; the item had and in the hand (3), its value the step's when done; mode 1 at 0x4305e7, mode 0 at 0x4306db, done at 0x430687 (status 1, or one more once 1 or over) |
 | 0x42f9d0, 0x42fa40 | The puzzles let go; written to a save |
-| 0x41c940 | `Gauge_Show(progress, seconds[, warp])`: shown (0x48c4c0), the variable (0x48c4c4), the warp (0x48c4d4), event 1000 (0x48c4e4), slot 100, 11 pictures, the seconds (0x48c4f0), 0 since shown (0x48c4f4), the time now (0x48c4f8), no callback (0x48c500); `gaugeappear` frames 0 to 0, then 10 |
+| 0x41c940 | `Gauge_Show(progress, seconds[, warp])`: shown (0x48c4c0), the variable (0x48c4c4), the warp (0x48c4d4), event 1000 (0x48c4e4), slot 100, 11 pictures, the seconds (0x48c4f0), 0 since shown (0x48c4f4), the time now (0x48c4f8), no callback, {0, 0, 0, −1} (0x41c9ec to 0x41ca24); `gaugeappear` frames 0 to 0, then 10 |
 | 0x41c870 | Its pictures, `data\timer\timerdown\gauge%.2d.tga` (0x47dee4) as `gauge` and `data\timer\timerappear\CapsuleRotateCrop%.4d.tga` (0x47dea4) as `gaugeappear`, in screen slot 100 at (626, 160) |
 | 0x41cca0 | `Gauge_Hide`, its words not read: not shown |
 | 0x41c580 | The gauge each frame: its slot emptied if not shown, or while a panel but 1, 2 and 10 is, or none, −1 (0x47ce18, 0x41c5cb), the time then not counted (the clock's mark, 0x48c4f8, set to now); full, nothing; the time since the mark by the renderer's clock (vtable +0x14 now, +0x18 a difference in seconds, 0x41c64d), the mark set again only here, where the gauge is started (0x41ca31; 0x41f958 and 0x41fdd8, which set the torches' callback too) and at a load (0x40f466); the times added to the seconds since shown until 3 (0x41c650); the variable moved, `gauge`'s frame 10 × it; the callback; full or 2, `Event(event, 2)` with no warp and the event −1 or over, else the warp |

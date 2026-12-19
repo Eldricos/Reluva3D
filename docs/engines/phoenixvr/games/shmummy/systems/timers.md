@@ -34,7 +34,7 @@ It keeps, at 0x48c4c0:
 | 0x48c4f0 | the seconds it takes to fill (the second word's value) |
 | 0x48c4f4 | the seconds since it was shown, as it counts them |
 | 0x48c4f8 | the time it last moved |
-| 0x48c500 | the torches' callback, or none |
+| 0x48c500 | the torches' callback {0x401640, 0, 0, 0} (0x41f942), or none, {0, 0, 0, −1} (0x41c9ec), 16 bytes |
 
 The variable isn't set: the scripts set it to 0 first (`BOMB_SALON=0`,
 `Gauge_Show(BOMB_SALON,300)`). Its pictures are the game's, loaded the
@@ -63,7 +63,9 @@ Each frame (0x41c580):
    original's torches' gauge was at its seconds since shown over 1200
    exactly, Reluva's 2.85 seconds short of it: the original's first
    frame there was over 3 seconds of its clock, Reluva's a sixtieth
-   *(inferred)* ([research/running.md](../research/running.md#what-was-seen)).
+   *(inferred)*. Run at 1,000 MHz, its frames shorter, the
+   original's salon gauge was behind by 2.58 seconds, Reluva's by 2.85
+   ([research/running.md](../research/running.md#what-was-seen)).
 5. The variable goes up by the time since it last moved over the seconds
    it takes, to 1 at most.
 6. `gauge`'s frame is 10 times the variable, cut to a whole number: 10
