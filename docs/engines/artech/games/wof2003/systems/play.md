@@ -113,6 +113,34 @@ time, down to the last and no further. The games themselves, and the
 places played, aren't shown. BACK, at the top right (about (720, 37)),
 goes back to the main menu; `wheel.ini` was left as it was.
 
+### Contestant Exam
+
+The game's help: Charlie introduces an exam of 16 partly filled
+puzzles, to be solved in 5 minutes, 12 of them to pass, the letters
+typed into the blanks, a click moving between puzzles and "next" and
+"back" between pages; Vanna then says whether it was passed, and the
+answers aren't given.
+
+On the main menu at about (400, 392), it showed a title, "CONTESTANT
+EXAM, Solve 12 puzzles correctly to pass!", from about 6 seconds after
+the click, and no Charlie; then a 5:00 clock and four puzzles a page, a
+category to each page: THING, PHRASE, TITLE, PROPER NAME. Each time it
+was the same 16, their answers stored in `Wheel3.exe` in reverse order,
+TIGER WOODS at 0x474600 to MODEL AIRPLANE at 0x474708 *(from the code)*.
+A typed letter fills the next blank, drawn underlined, and once a puzzle
+is full the next one takes the letters. "next" is at about (470, 540),
+"back" left of it from page 2, and Done, on page 4 at about (665, 532),
+ends it and stops the clock.
+
+Each typed answer is compared with its own, and 12 or more right passes
+(0x402480: `cmp $0xc` at 0x4025f9) *(from the code)*. With exactly 12,
+Vanna stood beside a panel with the show's address to write to and its
+web site, `VFB090.avi` (0x402439); with 11, the twelfth puzzle's last
+letter wrong, and with none typed, she stood alone, `VFB091.avi`
+(0x402467); the first for about 13 seconds, the second about 6, then the
+main menu. Nothing is written to `wheel.ini`, and the answers aren't
+shown.
+
 ### A timed game
 
 *(from the code)* The game's length is one of six (0x47b4dc, the
@@ -380,6 +408,8 @@ the game-files test's `match` step.
   click), and the match's run.
 - The tournament's list: `Wheel3.exe`'s code at the addresses given,
   its help text, and runs from a `wheel.ini` written for them.
+- The Contestant Exam's pass mark: the code at the addresses given, and
+  runs with 12 and 11 right.
 - Nothing else here is from the program's code yet, nor checked against
   the original running on Windows.
 
@@ -396,3 +426,5 @@ the game-files test's `match` step.
   the original pauses it anywhere.
 - A tie at the end, and the Hurry-up Round played by more than one
   player.
+- Where the Contestant Exam's introduction by Charlie is, and what the
+  exam does when its 5 minutes run out.

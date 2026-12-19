@@ -37,6 +37,10 @@
 #             a tournament of three past winners played to its end: the
 #             timer's Hurry-up Round and the Bonus Round won; a frame
 #             kept each 6 seconds
+#   exam      the Contestant Exam passed with 12 of its 16 puzzles, the
+#             fewest that pass; a frame kept each 2 seconds from 24 s
+#   exam-fail the Contestant Exam failed with 11; a frame kept each 2
+#             seconds from 24 s
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept: tests/engines/artech/data/gamedata/<release>/
@@ -288,6 +292,28 @@ elseif(STEP STREQUAL "career")
                 -click 44 746 525 -click 46.5 746 525 -click 49 746 525 -click 51.5 746 525
                 -click 54 746 130
                 -click 57 555 77 -click 60 555 77 -click 63 720 37)
+elseif(STEP STREQUAL "exam" OR STEP STREQUAL "exam-fail")
+    # The Contestant Exam: its title from about 31 s, the 5:00 clock from
+    # about 42 s, four puzzles a page. Typing fills the blanks in order,
+    # going on to the next puzzle by itself, so each page is typed in one
+    # go: the missing letters of pages 1 to 3 (THING, PHRASE, TITLE), and
+    # next to the next. Page 4 is left blank and Done ends it at about
+    # 4:09. Twelve right passes (0x4025f9): Vanna with the address to
+    # write to, then the main menu. In exam-fail the last letter of
+    # BETTER HOMES AND GARDENS is wrong, and with eleven she is alone.
+    if(STEP STREQUAL "exam")
+        set(last n)
+        set(seconds 110)
+    else()
+        set(last x)
+        set(seconds 102)
+    endif()
+    record_game(${STEP} -seconds ${seconds} -every 2 -from 24
+                -click 25 400 392
+                -type 44 oeipnemerifgmeiaaiehonlt -click 56 470 540
+                -type 58 agierebaisoiclu -type 64 omoeowaeeheee -click 70 470 540
+                -type 72 moydkoodwllhunn -type 78 akeeddedadbeehoeangae${last}
+                -click 87 470 540 -click 90 665 532)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

@@ -42,6 +42,8 @@ frames a run keeps, against a record
 | `solo` | `run -fixed-clock 80000` for 620 seconds, a frame each 6: a Solo Game, the 5-round game; Tom solves round 1 and round 2 (Next line please) at once and answers the Bonus Question right (B), $4,000; in round 3, the Jackpot round, he spins $600 (D) and solves, $5,200; in round 4, $300 (G), solved, $5,800; round 5 solved at once, $6,300. The Bonus Round (ISLAND) won, the riverboat's $15,750; WINNER with $22,050, the main menu, `wheel.ini` |
 | `solo-out` | `run -fixed-clock 80000` for 376 seconds, a frame each 5: the same Solo Game set up and then left alone; each turn's clock runs out and takes a FREE token, and with the eleventh the game ends in round 1: WINNER with $0, the main menu, `wheel.ini` |
 | `career` | `run -fixed-clock 80000` for 68 seconds, a frame each 1.5 from 24 s, from a `wheel.ini` written with twelve players: Career Statistics, opening on the 15-minute game's list; the right arrow through the other five lengths, each list its players by winnings; in the 5-round game's twelve, the scroll bar down to the last row and up one; round to Short 10 and the 15-minute game, and BACK to the main menu |
+| `exam` | `run -fixed-clock 80000` for 110 seconds, a frame each 2 from 24 s: the Contestant Exam, its title and 5:00 clock; pages 1 to 3 typed in, page 4 left blank, Done at 4:09; 12 right, the fewest that pass: Vanna beside the address panel, then the main menu |
+| `exam-fail` | `run -fixed-clock 80000` for 102 seconds, a frame each 2 from 24 s: the same, with BETTER HOMES AND GARDENS' last letter wrong (GARDEXS); 11 right, failed: Vanna alone, then the main menu |
 | `tournament` | `run -fixed-clock 80000` for 1,470 seconds, a frame each 6, from a `wheel.ini` written with three past winners of $60,000 (ann, bob and cal): Tournament, the three picked, Hawaii; its movie; ann, bob, cal and ann solve rounds 1 to 4 at once, and the score screens show $500 each after round 3; in round 5 bob's and cal's clocks run out and ann solves. Round 6 goes round until the game's timer sounds; in the Hurry-up Round ($300) ann's R pays $600 and she solves. Her Bonus Round (WARDROBE) won, $15,000, its movie the train; WINNER with $17,100; `wheel.ini` with the three's games in the second length |
 | `ten-thousand` | `run -fixed-clock 80000` for 960 seconds, a frame each 10: the same game's set-up; Tom solves round 1 at once, which brings round 2 on early enough that his first spin lands on $10,000 (T), and he solves it; the score screen with his $11,000. Round 3, the Jackpot round: $300 (R), $300 (T), an A bought, then Bankrupt, his $650 lost; on his next turn he solves, and the score screen shows $11,500, the first two rounds' money kept. Round 4, a Who is it? puzzle: Tom solves at once, and answers the Bonus Question wrong (A); the score screen shows $12,000, the round's $500 and nothing for the answer. Round 5, a Slogan: solved at once, no Bonus Question. The Bonus Round lost (HE WON'T BUDGE, JUDGE given), back at the main menu; `wheel.ini` |
 
@@ -62,7 +64,8 @@ times, landing on dollar values and the top value, Free Spin, the
 Jackpot, the Prize, $10,000 and Bankrupt; a Solo Game is played
 through, and another left until its free spins run out; a tournament is played
 to its end, through the timer's Hurry-up Round; Career
-Statistics is shown, but the Contestant Exam isn't run; and their frames are compared
+Statistics is shown, and the Contestant Exam passed with 12 right and
+failed with 11; and their frames are compared
 with the original only by hand (below). The shared
 stand-ins it needed have their own tests (`common.unit.windows_media`,
 `common.unit.gsm610`, `common.unit.windows`, `common.unit.indeo`). The readers on the game's own files, which the
@@ -124,7 +127,8 @@ compared on so far:
   recordings.
 - [ ] The main menu and its screens; the high scores. The main menu
   matches; its other screens and the high scores aren't compared yet.
-  In Reluva: Career Statistics, each length's list and its scroll bar.
+  In Reluva: Career Statistics, each length's list and its scroll bar;
+  the Contestant Exam, passed and failed.
 - [ ] Setting up players: people and computer players. Not compared yet;
   after it, Vanna White's introduction over the set, a silhouette first,
   matches.
@@ -181,3 +185,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | `tournament` played to its end and recorded again, then passed: rounds 4 and 5 solved by ann, the timer's alarm in round 6 about 1,155 s after round 1 (12,000 counts of 96 ms, from the code), the Hurry-up Round solved, the Bonus Round won ($15,000, the train's movie), WINNER; `wheel.ini` with each player's game in the second length. Its frames looked at |
 | December 2026 | English CD, imported | Linux | `solo` played to the game's end and recorded again, then passed: spins in rounds 3 and 4 ($600, $300), five rounds solved, the Bonus Round won, $22,050 in `wheel.ini`. A `solo-out` step added and recorded, then passed: the FREE tokens, 11, taken one a lost turn, and the game over with the last. Its frames looked at |
 | December 2026 | English CD, imported | Linux | A `career` step added and recorded, then passed: Career Statistics from twelve players written into `wheel.ini`; the six lengths' lists in the file's order, each sorted by winnings and showing only those with a game of that length; the 5-round list scrolled. Its frames looked at |
+| December 2026 | English CD, imported | Linux | `exam` and `exam-fail` steps added and recorded, then passed: the Contestant Exam's 16 puzzles typed in, 12 right passing and 11 failing, as the code's mark of 12 (0x4025f9) says; the pass's movie with the address to write to, the fail's without; nothing written to `wheel.ini`. Their frames looked at |

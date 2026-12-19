@@ -30,6 +30,10 @@ What Reluva does that hasn't been checked against the running original.
   puzzle's answer is shown when they're used up; in Reluva the board
   stayed blank before WINNER. The original isn't run to that point
   ([play.md](systems/play.md#solo-game)).
+- **The Contestant Exam has no introduction:** the help says Charlie
+  introduces it; in Reluva its title came up with no movie before it.
+  The original isn't run to that point
+  ([play.md](systems/play.md#contestant-exam)).
 - **The lost Bonus Round's movie is dark:** its frame opens for about 4
   seconds with nothing in it in Reluva; what the original shows there
   isn't known ([play.md](systems/play.md#after-the-last-round)).
