@@ -333,6 +333,40 @@ void testStandOff() {
     CHECK(pressed(passedOver, 't') && !pressed(passedOver, 'z'));
 }
 
+// Facing +x and told to pass a place to the north, or the south, on the
+// way to a ship, it calls up the 2D map (TAB) and clicks it 50 above, or
+// below, the ship's place there, not before the map has had 20 frames to
+// come up; never the view.
+void testMapHelm() {
+    const auto steer = [](float y) {
+        Fixture f;
+        f.cpu.write32(f.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 0xffffffff);
+        const uint32_t neutral = f.cpu.read32(kWorld + 0x30 + 4 * 1025);
+        for (uint32_t i = 0; i < 7; ++i)
+            f.cpu.write8(neutral + 0x13c + i, uint8_t("DefSat"[i]));
+        sfc::Pilot pilot(f.cpu);
+        pilot.approach("DefSat");
+        pilot.via(0.0f, y);
+        uint64_t map = 0;
+        std::vector<std::pair<uint64_t, sfc::Pilot::Action>> clicks;
+        for (uint64_t frame = 1; frame < 200; ++frame)
+            if (auto a = pilot.step(frame)) {
+                if (a->key == key::kTab && map == 0)
+                    map = frame;
+                if (a->key == 0)
+                    clicks.emplace_back(frame, *a);
+            }
+        return std::make_pair(map, clicks);
+    };
+    for (const auto &[y, clickY] : {std::pair{3000.0f, 78}, std::pair{-3000.0f, 178}}) {
+        const auto [map, clicks] = steer(y);
+        CHECK(map > 0 && !clicks.empty());
+        CHECK(clicks.front().first >= map + 20);
+        CHECK(std::all_of(clicks.begin(), clicks.end(),
+                          [&](const auto &c) { return c.second.x == 87 && c.second.y == clickY; }));
+    }
+}
+
 // At 10 of its 31 it speeds up to fight; held to 8 it slows instead, and
 // a hold from a later frame changes nothing before it.
 void testSpeedCap() {
@@ -974,6 +1008,7 @@ static const reluva::test::Suite
                {"astern", [](const std::filesystem::path &) { testAstern(); }},
                {"stand off", [](const std::filesystem::path &) { testStandOff(); }},
                {"speed cap", [](const std::filesystem::path &) { testSpeedCap(); }},
+               {"map helm", [](const std::filesystem::path &) { testMapHelm(); }},
                {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                {"capture", [](const std::filesystem::path &) { testCapture(); }},
                {"tow", [](const std::filesystem::path &) { testTow(); }},

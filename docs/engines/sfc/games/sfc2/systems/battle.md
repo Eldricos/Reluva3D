@@ -156,34 +156,39 @@ frame left the speed at 1):
   clicks the first BEAM OUT icon, ENERGIZE four times, and goes back at
   full speed.
 - Told to approach a ship (`-approach`), it first flies there round the
-  asteroids in the way, steering by clicks on the view, then fights as
-  usual from range 30. With no target the camera sits behind the ship,
-  which shows at (500, 455), and a click turns it toward the point
-  clicked: 100 pixels to its right turned it about 90 degrees right,
-  straight above held it on course, so it clicks 100 pixels off at the
-  angle it wants to turn (at most 90, again every 30 frames, until
-  within 5 degrees). The way it takes is the nearest to the ship's
-  bearing, in steps of 15 degrees, along which no asteroid comes within
-  70 for 250 ahead (the world's units; Nor Iron Bars A Cage's lie 100
-  apart), nor anything else reaching more than 50 (+0x2c) within 70 of
-  its edge: J'Accuse's ship rammed Organia, approaching the planet and
-  following a platform past it, until it went round. With the way dead
-  astern the bearing changes side as the ship yaws, and clicking each
-  way in turn held it on course away from Organia and out of the system;
-  so it keeps turning the side it began until the way is within 90
-  degrees. A target held turns the camera, so it first presses DeSelect
-  (`\`, `bindings.ini`) and clicks once nothing is targeted. Told a place
-  to pass (`-via x y`, in the world's units), it flies there first, to
-  within 30.
-  - At The War Criminals (as the ISC) the clicks didn't steer: the
-    ship held the heading it began with into Organia, the planet filling
-    the view ahead, and "Target out of range!" showed, so the clicks
-    probably fell on the planet or the ships beside it *(seen, not
-    traced)*. Turned away from it first, the clicks steered again.
+  asteroids in the way, steering by clicks on the 2D map, then fights as
+  usual from range 30. TAB shows the map in the panel at the top left,
+  and leaves it shown if it is; the ship shows at its middle, (87, 128),
+  north (the world's +y) up, and a click on it turns the ship toward the
+  place clicked, whatever the view shows: 50 pixels right of the ship
+  turned it to the east, 50 above to the north, and one down and to the
+  left to the south-west *(confirmed)*. So it presses TAB, waits 20
+  frames for the panel (on the helm's panel the click would land on a
+  High Energy Turn), and clicks 50 pixels off in the world's direction
+  it wants; again every 30 frames until within 5 degrees.
+  - Clicks on the view turn the ship toward the point clicked when
+    nothing is under it: with no target the camera sits behind the
+    ship, at (500, 455), and a click 100 pixels to its right turned it
+    about 90 degrees right *(confirmed)*. At The War
+    Criminals (as the ISC) those clicks didn't steer: the ship held the
+    heading it began with into Organia, the planet filling the view
+    ahead, and "Target out of range!" showed, so they probably fell on
+    the planet or the ships beside it *(seen, not traced)*. Sent the
+    same way by the map, it went round the planet.
+  - The way it takes is the nearest to the ship's bearing, in steps of
+    15 degrees, along which no asteroid comes within 70 for 250 ahead
+    (the world's units; Nor Iron Bars A Cage's lie 100 apart), nor
+    anything else reaching more than 50 (+0x2c) within 70 of its edge:
+    J'Accuse's ship rammed Organia, approaching the planet and following
+    a platform past it, until it went round.
+  - A target held is let go first (DeSelect, `\`, `bindings.ini`), so
+    the helm isn't left following it.
   - The helm panel's arrows (left at (50, 85), right at (113, 85)) are
     High Energy Turns: one turned the ship a quarter whatever the view,
     with CHANCE FOR HET 100.0; the next, at 71.2, failed with "Ship hull
     integrity has broken down" and the ship nearly stopped *(confirmed)*.
+  - Told a place to pass (`-via x y`, in the world's units), it flies
+    there first, to within 30.
 - Told to hail an object (`-hail`), it does that before anything
   else, and presses no nearest enemy at the start. It flies to the
   object straight, not round it (the clear way led round the moon it
@@ -203,9 +208,9 @@ frame left the speed at 1):
   nearest cargo, 73 off, was still 53 off after 8,000 frames). Anything
   smaller than a body, a ship or a cargo box, is picked with T and
   followed by the helm instead, closed on as if to 1 inside the reach:
-  steered by clicks after the first box, held targeted, the ship circled
-  the second, the clicks being reckoned from a view still turned toward
-  the first *(confirmed)*. Homeworld Bound's
+  steered by clicks on the view after the first box, held targeted, the
+  ship circled the second, the clicks being reckoned from a view still
+  turned toward the first *(confirmed)*. Homeworld Bound's
   Romulans answer a hail from 47 with "Hail us when you get in
   transporter range", and lower their shields to one from 21
   *(confirmed)*. Given more than one, it hails each in turn: Temple In
@@ -236,9 +241,9 @@ frame left the speed at 1):
   the system ("We have left the system") *(confirmed)*. From beyond
   range 80, by the place to pass if one is given, or with a body over
   50 across the way, it flies to each as an approach does, by clicks on
-  the view: T reaches only what's near (below). Otherwise it picks it
-  with T and the helm follows it. Steered by clicks, Massacre's Talon
-  circled the transport at range 40 to 100 and never closed; followed,
+  the 2D map: T reaches only what's near (below). Otherwise it picks it
+  with T and the helm follows it. Steered by clicks on the view,
+  Massacre's Talon circled the transport at range 40 to 100 and never closed; followed,
   it was picked at range 59 and reached *(confirmed)*. Once none of that
   name is left whole it approaches the ship to approach, if one is
   given (Organia, reached once its jammers are gone), and otherwise
@@ -292,8 +297,7 @@ frame left the speed at 1):
   the marines went about 100 frames after the click, and a target
   changed before then sent none *(confirmed)*. Then it first
   flies by the place to pass, if one is given (`-via`), steering by
-  clicks as an approach does and with nothing targeted, since a target
-  moves the camera the clicks are reckoned from; then it targets
+  clicks as an approach does and with nothing targeted; then it targets
   and follows the first, closes as an escort closes to range 4, and
   sends marines across from the security officer's panel: the officers'
   strip at (183, 75), CAPTURE (45, 43), then ALL MARINES (88, 217),
@@ -533,8 +537,8 @@ Federation, gave a Patrol.
 - `sfc.unit.battle` lays a battle out in memory as the game does and
   checks the reading (the shields and mounts too) and the pilot's
   inputs: its first, the weaker shield, each weapon by its reach, an
-  enemy close astern, a speed cap held from its frame on, the way
-  round an asteroid ahead, red alert
+  enemy close astern, a speed cap held from its frame on, a turn made
+  by a click on the 2D map once it's up, the way round an asteroid ahead, red alert
   pressed again when the phasers don't charge (also later, begun full),
   photons fired once armed, a body orbited and fired on at any charge
   once the enemy fought from the orbit is gone, a tow turned toward the

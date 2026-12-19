@@ -236,8 +236,8 @@ private:
                                  const std::vector<Battle::Object> &asteroids);
     /** What to do now to fire on the ship to bombard from its range. */
     std::vector<Action> bombarding(uint64_t frame, const Battle::Object &player, const Battle::Object &target);
-    /** A click on the view to turn the ship this many degrees, positive to the right. */
-    void head(uint64_t frame, float bearing, std::vector<Action> &out);
+    /** The 2D map shown, then clicked to turn the ship this many degrees, positive to the right. */
+    void head(uint64_t frame, const Battle::Object &player, float bearing, std::vector<Action> &out);
     /** Follow and speed, to come up to this object at this speed. */
     /** The most it may go at by this frame: the ship's most, or speedCap's when that's lower. */
     float most(uint64_t frame, const Battle::Object &player) const;
@@ -265,7 +265,7 @@ private:
     float _alertCharge = 0;   ///< the phasers' lowest charge since the last look
     bool _alertFirst = false; ///< the next look is the first, after the press
     uint64_t _nextHelm = 0;
-    int _helmSide = 0; ///< the side a turn from astern was begun: 1 right, -1 left, 0 none
+    uint64_t _mapFrom = 0; ///< the frame the 2D map, called up, may be clicked from; 0 when not called
     std::string _approach;
     /** An object to hail, from its frame and range. */
     struct Hail {

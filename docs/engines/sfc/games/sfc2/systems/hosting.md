@@ -3278,6 +3278,14 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     - Snapshotted past Organia and sent on to (-950, 450) to come at the
       freighter from behind, Joinder again didn't turn and was lost
       among the escorts. Not won.
+    - With the pilot steering by the 2D map
+      ([battle.md](battle.md)), Joinder went from the start by
+      (-700, -300), west of Organia, and north to the freighter: no
+      High Energy Turn, the planet never near. Its phasers went from
+      11 to 0 between range 49 and 14 with fire held to range 6, and
+      the escorts destroyed it by 29,400; the I-DN after it brought
+      the freighter only to 0.98 before Organia. Not won
+      *(confirmed)*.
 - **Temple In The Sky** (`ISC_X3M1BTemple`), named in another copy,
   the Federation's mission from the other side: the three ships at
   (-400,-1000), "Dr. Sevrin" (slot 1, relation 3) at (0,944), the

@@ -51,17 +51,19 @@ constexpr uint32_t kFollow = key::kKpMultiply;
 // follow flew a battleship into Orion Moon's base (radius 80).
 constexpr uint32_t kOrbit = key::kKpPeriod;
 
-// Steering by the view (Nor Iron Bars A Cage, which begins in a ring of
-// asteroids the helm's follow would cross): with no target, the camera
-// sits behind the ship, which is at kShipX, kShipY on the screen, and a
-// click on the view turns it toward that point, so a click kHelmReach
-// pixels off at an angle from straight up turns it by about that angle:
-// one to its right 90 degrees right. Turns over kHelmArc are made in
-// steps; within kOnCourse it holds on. Seen in play, 4 December 2026.
-constexpr int kShipX = 500;
-constexpr int kShipY = 455;
-constexpr float kHelmReach = 100.0f;
-constexpr float kHelmArc = 90.0f;
+// Steering by the 2D map (TAB, the panel at the top left): a click on it
+// turns the ship toward the place clicked, the ship at kMapX, kMapY and
+// north (the world's +y) up, whatever the view shows. Clicks on the view
+// were reckoned from a camera a target turned, and at The War Criminals
+// fell on Organia or the ships beside it and didn't steer. TAB leaves
+// the map up if it's up; the click waits kMapSettle for it, since on the
+// helm's panel it would land on a High Energy Turn. Within kOnCourse it
+// holds on. Seen in play, 19 December 2026.
+constexpr uint32_t kMap = key::kTab;
+constexpr int kMapX = 87;
+constexpr int kMapY = 128;
+constexpr float kMapReach = 50.0f;
+constexpr uint64_t kMapSettle = 20;
 constexpr float kOnCourse = 5.0f;
 constexpr uint64_t kHelmSettle = 30;
 // A way is clear when no asteroid comes within kClearance of the ship's
@@ -539,29 +541,38 @@ float Pilot::clearCourse(const Battle::Object &player, const std::vector<Battle:
     return bearing;
 }
 
-void Pilot::head(uint64_t frame, float bearing, std::vector<Action> &out) {
-    if (std::fabs(bearing) < kOnCourse || frame < _nextHelm)
+void Pilot::head(uint64_t frame, const Battle::Object &player, float bearing, std::vector<Action> &out) {
+    if (std::fabs(bearing) < kOnCourse) {
+        _mapFrom = 0;
         return;
+    }
+    if (frame < _nextHelm)
+        return;
+    if (_mapFrom == 0) {
+        _mapFrom = frame + kMapSettle;
+        out.push_back(press(kMap));
+        return;
+    }
+    if (frame < _mapFrom)
+        return;
+    _mapFrom = 0;
     _nextHelm = frame + kHelmSettle;
-    // Dead astern the bearing flips side as the ship yaws, and clicks each
-    // way in turn held it on course away from J'Accuse's Organia: it keeps
-    // the side it chose until the way is ahead.
-    if (std::fabs(bearing) <= kHelmArc)
-        _helmSide = 0;
-    else if (_helmSide == 0)
-        _helmSide = bearing > 0 ? 1 : -1;
-    else
-        bearing = float(_helmSide) * std::fabs(bearing);
-    const float a = std::clamp(bearing, -kHelmArc, kHelmArc) / 57.29578f;
-    out.push_back(click(kShipX + int(std::lround(kHelmReach * std::sin(a))),
-                        kShipY - int(std::lround(kHelmReach * std::cos(a)))));
+    // The heading turned by the bearing, clockwise as the bearing is.
+    const float a = bearing / 57.29578f;
+    const float dx = player.headingX * std::cos(a) + player.headingY * std::sin(a);
+    const float dy = player.headingY * std::cos(a) - player.headingX * std::sin(a);
+    const float length = std::hypot(dx, dy);
+    if (length <= 0)
+        return;
+    out.push_back(
+        click(kMapX + int(std::lround(kMapReach * dx / length)), kMapY - int(std::lround(kMapReach * dy / length))));
 }
 
 float Pilot::travel(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
                     float bearing, std::vector<Action> &out, float wanted) {
     wanted = wanted < 0 ? most(frame, player) : std::min(wanted, most(frame, player));
     const float course = clearCourse(player, asteroids, bearing);
-    // A target held turns the camera toward it, and the clicks would be reckoned from the wrong view.
+    // A target held is let go first, so no follow of it is left to turn the ship off the course.
     if (player.target >= 0) {
         if (frame >= _nextSelect) {
             _nextSelect = frame + kSelectSettle;
@@ -569,7 +580,7 @@ float Pilot::travel(uint64_t frame, const Battle::Object &player, const std::vec
         }
         return course;
     }
-    head(frame, course, out);
+    head(frame, player, course, out);
     if (std::fabs(player.speed - wanted) > 0.5f && frame >= _nextSpeed) {
         _nextSpeed = frame + kSpeedSettle;
         out.push_back(press(player.speed < wanted ? kFaster : kSlower));
