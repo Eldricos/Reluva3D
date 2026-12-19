@@ -11,7 +11,9 @@ is below.
   ([systems/fingerboard.md](systems/fingerboard.md)): the game keeps them
   on each condition, so act 6's board deals the same seven cards
   whatever has been done, and never Linda's. The longplay never opens
-  the board. Reluva drops them ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)).
+  the board, in act 6 or any other: each of its frames at two a second
+  was compared with the board as Reluva draws it, and none came closer
+  than 0.73 (a scene that is there scores above 0.8). Reluva drops them ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)).
 
 ## Seen running, not traced in the code
 
