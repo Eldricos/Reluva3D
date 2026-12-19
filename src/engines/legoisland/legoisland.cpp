@@ -178,6 +178,12 @@ public:
         return Error::success();
     }
     std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return legoisland::officialFiles(gameId);
+    }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override {
+        return legoisland::secretFiles(gameId);
+    }
     std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
         return legoisland::contentLayout(target.path);
     }

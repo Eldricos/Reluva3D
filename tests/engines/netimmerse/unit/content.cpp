@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <set>
 #include <map>
 
 using namespace reluva;
@@ -230,7 +231,10 @@ void testRebuilds(const stdfs::path &tmp) {
 void testLooseMembers(const stdfs::path &tmp) {
     const stdfs::path release = tmp / "release";
     writeFile(release / "LEGOATeam.exe", tinyProgram());
-    writePacFile(release / "Etc.pac", {{"A.TGA", bytes("base a"), kDate}, {"B.PUZ", bytes("base b"), kDate}});
+    // With an empty entry named as the archive, as Ambient.pac and LMap.pac
+    // have: the name is still the archive's.
+    writePacFile(release / "Etc.pac",
+                 {{"ETC.PAC", {}, 0}, {"A.TGA", bytes("base a"), kDate}, {"B.PUZ", bytes("base b"), kDate}});
     writeFile(release / "B.PUZ", "release loose b");
     writeFile(tmp / "loose" / "a.tga", "loose a");
     writeFile(tmp / "loose" / "Notes.txt", "loose notes");
@@ -244,6 +248,9 @@ void testLooseMembers(const stdfs::path &tmp) {
     CHECK(etcA({{tmp / "member", {}}, {tmp / "loose", {}}}) == "loose a");
     CHECK(etcA({{tmp / "member", {}}, {tmp / "loose", {"a.tga"}}}) == "member a");
     CHECK(etcA({{tmp / "loose", {"a.tga"}}}) == "0");
+    // A whole archive is no member of its own, whatever it lists.
+    writePacFile(tmp / "whole" / "Etc.pac", {{"A.TGA", bytes("whole a"), 0}});
+    CHECK(etcA({{tmp / "whole", {}}}) == "0");
     // In one layer the loose one, as the game would read it first.
     writeFile(tmp / "loose" / "Etc.pac" / "A.TGA", "member a");
     CHECK(etcA({{tmp / "loose", {}}}) == "loose a");
@@ -441,7 +448,8 @@ void testContentStart(const stdfs::path &tmp) {
 void testLayout(const stdfs::path &tmp) {
     ContentFixture fixture = makeFixture(tmp);
     makeRelease(fixture);
-    writePacFile(fixture.game / "Map.pac", {{"M.TGA", bytes("base m"), kDate}, {"a.tga", bytes("again"), kDate}});
+    writePacFile(fixture.game / "Map.pac",
+                 {{"M.TGA", bytes("base m"), kDate}, {"a.tga", bytes("again"), kDate}, {"MAP.PAC", {}, 0}});
     const auto layout = alphateam::contentLayout(fixture.game);
     CHECK(layout.game == "LEGO Alpha Team");
     CHECK(layout.folders == (std::vector<std::string>{"Etc.pac", "Map.pac"}));
@@ -453,6 +461,37 @@ void testLayout(const stdfs::path &tmp) {
     const MetaEngine *meta = findEngine("netimmerse");
     CHECK(meta && meta->contentLayout(makeTarget(fixture)) &&
           meta->contentLayout(makeTarget(fixture))->folders == layout.folders);
+}
+
+// The release's files: the cabinet's for the game's folder and the CD's
+// movie, in lower case and signed, LMap.pac twice (setup's high or low
+// resolution); the files written for the player's machine named apart.
+void testOfficialFiles(const stdfs::path &) {
+    const auto files = alphateam::officialFiles("legoalphateam");
+    CHECK(alphateam::officialFiles("other").empty() && alphateam::secretFiles("other").empty());
+    std::map<std::string, int> names;
+    for (const FileSignature &file : files) {
+        ++names[file.name];
+        CHECK(file.name == normalizeArchiveName(file.name) && file.md5.size() == 32 && file.size > 0);
+    }
+    CHECK(files.size() == 22 && names.size() == 21 && names["lmap.pac"] == 2);
+    const auto has = [&](const std::string &name, const std::string &md5, int64_t size) {
+        return std::any_of(files.begin(), files.end(), [&](const FileSignature &file) {
+            return file.name == name && file.md5 == md5 && file.size == size;
+        });
+    };
+    CHECK(has("legoateam.exe", "f4e48a14ef43f73ded1536266e16b94b", 61440));
+    CHECK(has("lmap.pac", "c78850aa53e5ff5230ff9818b6738df2", 53475662));
+    CHECK(has("lmap.pac", "78d6cb2943468cd8b866eeca6c5d7a32", 3421132));
+    for (const char *name : {"bhvr.pac", "etc.pac", "nimain.dll", "lmiintro.avi", "launcher.exe"})
+        CHECK(names.count(name) == 1);
+    const auto secret = alphateam::secretFiles("legoalphateam");
+    CHECK((secret == std::vector<std::string>{"config.txt", "game.txt"}));
+    for (const std::string &name : secret)
+        CHECK(names.count(name) == 0);
+    const MetaEngine *meta = findEngine("netimmerse");
+    CHECK(meta && meta->officialFiles("legoalphateam").size() == files.size() &&
+          meta->secretFiles("legoalphateam") == secret);
 }
 
 } // namespace
@@ -469,4 +508,5 @@ static const reluva::test::Suite kSuite("netimmerse.unit.content", {
                                                                        {"scripts", testScripts},
                                                                        {"content start", testContentStart},
                                                                        {"layout", testLayout},
+                                                                       {"official files", testOfficialFiles},
                                                                    });

@@ -10,7 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `legoisland.unit.content` | Mod profiles: a mod's files found by the install folder's names and the CD's drive, a mod's DLL never loaded, writes to the save folder only, read back first, Reluva's own files there never the game's, an empty profile the same as none, a disabled mod's files unread, a patch agreed to and applied as `ISLE.EXE` loads, refused when made for other bytes, scripts, the start, the layout |
+| `legoisland.unit.content` | Mod profiles: a mod's files found by the install folder's names and the CD's drive, a mod's DLL never loaded, writes to the save folder only, read back first, Reluva's own files there never the game's, an empty profile the same as none, a disabled mod's files unread, a patch agreed to and applied as `ISLE.EXE` loads, refused when made for other bytes, scripts, the start, the layout, the release's files and the player's own (`INSTALL.LOG`, the saved games) |
 | `legoisland.unit.detection` | Recognising the game's releases: an unknown release by its files' names, in any case; `LEGO1.DLL` without the world database isn't the game |
 | `legoisland.unit.obj` | The SI files' 3D objects, built in the test: an animation with and without the camera, textures with old bytes after a name, a model taking a part's LODs, a path of two faces with a trigger; an object's data without its last 0 |
 | `legoisland.unit.scene` | The data viewer placing an animation's nodes: keys between and outside their times, a turn the short way round, a child moved and turned with its parent, a showing key hiding a node |
@@ -83,6 +83,18 @@ can make it differ with nothing broken, so keep a baseline of your own
 (`RELUVA_GAMEDATA_RECORDS`, [DEVELOPMENT.md](../../DEVELOPMENT.md)).
 If a change is meant, run again with `RELUVA_GAMEDATA_UPDATE=1` and
 review the records' diff.
+
+### By hand, with `reluva-tool`
+
+- **Mod profiles:** `reluva-tool legoisland content-check <game>
+  [scratch]` plays the game under mod profiles of a content system of
+  its own, as the launcher starts them: a test mod's copy of a world's
+  file, a patch to `ISLE.EXE` and a script, a rival's file chosen
+  against, a run into the first world reading the copy, safe mode, and
+  the game's folder and mods unchanged after. `capture-check <release>
+  <changed copy> [scratch]` makes a mod of a copy changed outside
+  Reluva. Both gave 0 problems on the English 1.0 import and install
+  ([content system, P7.8e](../../common/content-system.md)).
 
 ### What the automated checks don't cover
 

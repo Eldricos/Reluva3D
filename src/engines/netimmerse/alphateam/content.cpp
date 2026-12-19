@@ -42,13 +42,18 @@ std::map<std::string, std::string> releaseArchives(const stdfs::path &release) {
 } // namespace
 
 std::set<std::string> releaseMembers(const stdfs::path &release) {
+    const std::map<std::string, std::string> archives = releaseArchives(release);
     std::set<std::string> out;
-    for (const auto &[key, name] : releaseArchives(release)) {
+    for (const auto &[key, name] : archives) {
         PacArchive pac;
         if (!pac.open(release / name))
             for (const PacArchive::Entry &entry : pac.entries())
                 out.insert(normalizeArchiveName(entry.name));
     }
+    // Ambient.pac and LMap.pac each list an empty entry named as
+    // themselves (docs: formats/pac.md): the name is the archive's.
+    for (const auto &[key, name] : archives)
+        out.erase(key);
     return out;
 }
 
@@ -74,8 +79,9 @@ Error contentLayers(const ContentSession &session, const stdfs::path &release, s
 
 Error generatedLayers(const stdfs::path &release, const std::vector<ContentFolderLayer> &layers,
                       const stdfs::path &cache, std::vector<ContentFolderLayer> &out) {
+    const std::map<std::string, std::string> archives = releaseArchives(release);
     std::vector<ContentFolderLayer> generated;
-    for (const auto &[key, name] : releaseArchives(release)) {
+    for (const auto &[key, name] : archives) {
         auto released = std::make_shared<PacArchive>();
         if (Error e = released->open(release / name))
             return e;
@@ -113,7 +119,8 @@ Error generatedLayers(const stdfs::path &release, const std::vector<ContentFolde
             std::set<std::string> loose;
             for (stdfs::directory_iterator it(layer.folder, ec), end; !ec && it != end; it.increment(ec)) {
                 const std::string member = normalizeArchiveName(it->path().filename().string());
-                if (it->is_regular_file(ec) && released->has(member) && !layer.hidden.contains(member))
+                if (it->is_regular_file(ec) && released->has(member) && !archives.contains(member) &&
+                    !layer.hidden.contains(member))
                     loose.insert(member);
             }
             if (loose.empty())
@@ -175,9 +182,12 @@ ContentScriptLimits scriptLimits() {
 ContentLayout contentLayout(const stdfs::path &release) {
     ContentLayout layout;
     layout.game = "LEGO Alpha Team";
+    const std::map<std::string, std::string> archives = releaseArchives(release);
     std::vector<std::string> members;
     std::set<std::string> seen;
-    for (const auto &[key, name] : releaseArchives(release)) {
+    for (const auto &[key, name] : archives)
+        seen.insert(key);
+    for (const auto &[key, name] : archives) {
         layout.folders.push_back(name);
         layout.files.push_back(name);
         // The game opens each member loose at its top before the archives.

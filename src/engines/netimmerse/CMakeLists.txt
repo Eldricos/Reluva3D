@@ -9,6 +9,7 @@ reluva_add_engine(netimmerse
     SOURCES
         netimmerse.cpp
         alphateam/content.cpp
+        alphateam/release_files.cpp
         alphateam/game_process.cpp
         alphateam/player.cpp
         formats/data.cpp
@@ -29,6 +30,7 @@ reluva_add_engine_viewers(netimmerse
 reluva_add_engine_tools(netimmerse
     SOURCES
         tools/archives.cpp
+        tools/content.cpp
         tools/run.cpp)
 
 # Its tests (tests/engines/netimmerse/), in reluva-tests: the unit tests

@@ -19,6 +19,8 @@
 
 #include <algorithm>
 #include <fstream>
+#include <map>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -299,6 +301,38 @@ void testLayout(const stdfs::path &tmp) {
     CHECK(meta && meta->contentLayout(target) && meta->contentLayout(target)->game == "LEGO Island");
 }
 
+// The release's files: an import's, the CD's, each once in lower case and
+// signed; the installer's beside them; the player's own named apart.
+void testOfficialFiles(const stdfs::path &) {
+    const auto files = legoisland::officialFiles("legoisland");
+    CHECK(legoisland::officialFiles("other").empty() && legoisland::secretFiles("other").empty());
+    std::set<std::string> names;
+    for (const FileSignature &file : files) {
+        CHECK(names.insert(file.name).second && file.name == normalizeArchiveName(file.name));
+        CHECK(file.md5.size() == 32 && file.size > 0);
+    }
+    CHECK(files.size() == 58);
+    const auto has = [&](const std::string &name, const std::string &md5, int64_t size) {
+        return std::any_of(files.begin(), files.end(), [&](const FileSignature &file) {
+            return file.name == name && file.md5 == md5 && file.size == size;
+        });
+    };
+    // As detection signs the game.
+    CHECK(has("lego1.dll", "b7ca2f80366a427797cc3f820c48a0f1", 1134080));
+    CHECK(has("lego/data/world.wdb", "a2de77ebfa5164ec949f19cd5c7bb58c", 9944860));
+    CHECK(has("isle.exe", "3f55861b36a2db58dc77e654a1e30858", 86528));
+    for (const char *name :
+         {"lego/scripts/isle/isle.si", "lego/scripts/nocd.si", "mfc42.dll", "msrun.exe", "uninst.ini"})
+        CHECK(names.count(name) == 1);
+    const auto secret = legoisland::secretFiles("legoisland");
+    CHECK((secret == std::vector<std::string>{"install.log", "players.gsi", "history.gsi"}));
+    for (const std::string &name : secret)
+        CHECK(names.count(name) == 0);
+    const MetaEngine *meta = findEngine("legoisland");
+    CHECK(meta && meta->officialFiles("legoisland").size() == files.size() &&
+          meta->secretFiles("legoisland") == secret);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("legoisland.unit.content", {
@@ -309,4 +343,5 @@ static const reluva::test::Suite kSuite("legoisland.unit.content", {
                                                                        {"scripts", testScripts},
                                                                        {"content start", testContentStart},
                                                                        {"layout", testLayout},
+                                                                       {"official files", testOfficialFiles},
                                                                    });

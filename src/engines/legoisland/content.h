@@ -9,12 +9,14 @@
 // install's files, the CD's scripts in lego/Scripts beside lego/data.
 
 #include "common/content_code.h"
+#include "common/detection.h"
 #include "common/content_folder_layer.h"
 #include "common/content_layout.h"
 #include "common/content_script.h"
 #include "common/content_session.h"
 #include "common/types.h"
 #include "engines/engine.h"
+#include "engines/legoisland/detection.h"
 
 #include <filesystem>
 #include <string>
@@ -41,6 +43,14 @@ ContentScriptLimits scriptLimits();
 
 /** Where the game's mods put their files (P6.9d): its `lego` folder, spelled as `release` has it. */
 ContentLayout contentLayout(const std::filesystem::path &release);
+
+/**
+ * The files of the game's release, by signature, for telling them from a
+ * mod's in a captured copy (MetaEngine::officialFiles); none for another game.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
+/** The player's own files in the game's folder, never kept in a mod (MetaEngine::secretFiles). */
+std::vector<std::string> secretFiles(std::string_view gameId);
 
 /**
  * A start under a mod profile (`target.content`): the folders read over

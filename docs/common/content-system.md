@@ -3234,9 +3234,12 @@ code: none gave content support, so none of the features applied.
 | Fingerprints | no: no network play | no: no network play | no: no network play | no: no network play | needs: its protocol is Reluva's own, so, as Midtown Madness 2's, the fingerprint goes in its connect |
 | Captured mods | needs: the release's files (`officialFiles`), made from the game | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island | needs: as LEGO Island |
 
-None keeps a CD key or a file of the machine's in its install that a
-capture must leave out (`secretFiles`): their settings and progress are
-in the save folder, or in a registry the host keeps in memory. Clue's
+None keeps a CD key in its install. The LEGO games keep files of the
+player's there that a capture must leave out (`secretFiles`, P7.8e):
+LEGO Island's `INSTALL.LOG` (the installer's, with the machine's paths)
+and its saved games, Alpha Team's `Config.txt` and `Game.txt`. The
+others' settings and progress are in the save folder, or in a registry
+the host keeps in memory. Clue's
 `Prefs.ini` is read once, into its preferences, and stays in the
 release. A mod that replaces a hosted game's program brings code of its
 own, held as code is in the other hosted games.
@@ -3249,7 +3252,7 @@ So P7.8's parts, an engine each, then the real games:
 | P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | done |
 | P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | done |
 | P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | done |
-| P7.8e | The releases' files for captured mods, and a content check held with each real game | Ultimate Yahtzee done; the others need the games |
+| P7.8e | The releases' files for captured mods, and a content check held with each real game | done: Ultimate Yahtzee, LEGO Island, LEGO Alpha Team; Orient Express and Clue need the games |
 
 P7.8a, in `src/engines/yahtzee/`:
 
@@ -3330,6 +3333,77 @@ the English edition installed from it):
   twice, and on the install too.
 - Not done: a mod's file seen changing what the table shows; the copy
   is the same picture.
+
+P7.8e, with LEGO Island (the English 1.0 CD, imported, and its
+install) and LEGO Alpha Team (the English CD, installed):
+
+- **Release files** (`officialFiles`,
+  `src/engines/{legoisland,netimmerse/alphateam}/release_files.cpp`):
+  - LEGO Island: an import's 52 files, the CD's `DATA/DISK` programs
+    and its `LEGO` folder; and the 6 the installer adds to the install
+    from the CD's setup (`Msreg.ini`, `Msreg32.dll`, `Msrun.exe`,
+    `README.HLP`, `Uninst.exe`, `UNINST.INI`), 58 in all, each made
+    from the CD and checked against the import and the install.
+  - LEGO Alpha Team: the 21 files the installer's cabinet puts in the
+    game's folder, the CD's intro movie, and the low resolution's
+    `LMap.pac`, which the setup installs if chosen in place of the
+    other: 22 entries, made from the cabinet (unpacked with `unshield`, as
+    Reluva's reader doesn't read its version) and checked against the
+    install.
+- **The player's own** (`secretFiles`): LEGO Island's `INSTALL.LOG`
+  (the date and the machine's paths), `Players.gsi` and `History.gsi`;
+  Alpha Team's `Config.txt` (the CD's drive and the display) and
+  `Game.txt` (the settings and progress), which the cabinet has empty
+  and the install names the machine in.
+- **Each archive's own name** is never one of its members:
+  `Ambient.pac` and `LMap.pac` each list an empty entry named as
+  themselves (`formats/pac.md`). Before, the player took `Ambient.pac`
+  for a loose member, so read the release's even when a profile had
+  rebuilt it, and a whole archive at a layer's top was rebuilt as its
+  own member. The real game's content check found it.
+- **Captures** (`surveyContentCapture`): a file signed as an official
+  file was called "still missing", left to the release, even when an
+  original of its name has the same signature, so a change past its
+  first 5,000 bytes (a member of a `.pac`) was lost. It is now that
+  original changed, kept; another release's file, beside an original
+  that isn't it (the other `LMap.pac`), is still missing.
+- **The content check** (`content-check`, shared by the hosted games
+  whose own program finds their files,
+  `src/devtools/folder_content_check.*`, with
+  `src/engines/legoisland/tools/content.cpp` and
+  `src/engines/netimmerse/tools/content.cpp`): the files the program finds by each name with
+  no profile, an empty one and the test mod; a run with no profile, a
+  test mod's copy of a file it reads, a patch to the program and a
+  script, a rival's file chosen against; the patch applied as the
+  program loads; a run with the mods reading the copy and not the
+  rival's; writes only in the profile's folder; safe mode; the content
+  system, mods and game unchanged.
+  - LEGO Island, on the import: 52 files, 57 with the mod; the copy
+    `lego/data/act1inf.dta`, the rival's `lego/data/imaininf.dta`;
+    run 600 frames into the island: 0 problems.
+  - LEGO Alpha Team, on the install: 23 files, 29 with the mod; the
+    copy `Ambient.pac/E0000.DDS` in a folder of members, the rival's
+    `Ambient.pac/E0010.DDS`; run 300 frames, reading `Ambient.pac`
+    rebuilt in the profile's folder, with the copy and without the
+    rival's marker: 0 problems.
+- **The capture check** (`capture-check`):
+  - LEGO Island: its install, against the import, with a world's
+    `ACT1INF.DTA` changed past its first bytes, a file added, a saved
+    game, and `ISLE.EXE` changed: the two kept, the program and
+    `INSTALL.LOG` and the save left out, the installer's 6 files named
+    official and missing, both folders unchanged, 0 problems.
+  - LEGO Alpha Team: a copy of the install with a member of `Etc.pac`
+    changed, a file added, `LEGOATeam.exe` changed and `Fin.pac` taken
+    away: `Etc.pac` and the file kept, the program, `Config.txt` and
+    `Game.txt` left out, both folders unchanged, 0 problems.
+- Tests: `legoisland.unit.content` and `netimmerse.unit.content`
+  (*official files*: the counts, names once in lower case and signed,
+  the programs' signatures, the player's own named apart);
+  `netimmerse.unit.content` (an archive's own name in its listing, in
+  the loose members, a whole archive and the layout);
+  `common.unit.content_capture` (a file changed past its first bytes,
+  another release's beside an original). Each check was shown to fail
+  with the code it guards broken.
 
 P7.8b, in `src/engines/legoisland/` and `src/engines/netimmerse/`:
 

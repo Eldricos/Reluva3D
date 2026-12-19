@@ -29,7 +29,8 @@ Run by `ctest` (and CI) with everything else, or alone with
   the game's; an empty profile the same as none, a disabled mod's members
   unread; a patch agreed to and applied as `LEGOATeam.exe` loads, refused
   when made for other bytes; scripts, a member among their files; the
-  start; the layout.
+  start; the layout, and an archive listing its own name; the release's
+  files and the player's own (`Config.txt`, `Game.txt`).
 - What the game runs on is tested with the shared code:
   `common.unit.jit` (the x86 instructions with the decoded-instruction
   cache and the JIT on and off, 3000 random instruction sequences compared
@@ -130,6 +131,15 @@ are run by hand:
   missions past Go to frame 3700; with `-solved`, every Adventure mission
   with its solved layout until it moves on (50 of 51 do; the last goes to
   the ending). Each mission's log and save are in `<out>/<mission>/`.
+- **Mod profiles:** `reluva-tool netimmerse content-check <game>
+  [scratch]` plays the game under mod profiles of a content system of
+  its own, as the launcher starts them: a test mod's member of an
+  archive, a patch and a script, a rival's member chosen against, a run
+  reading the archive rebuilt, safe mode, and the game's folder and mods
+  unchanged after. `capture-check <release> <changed copy> [scratch]`
+  makes a mod of a copy changed outside Reluva. Both gave 0 problems on
+  the English install
+  ([content system, P7.8e](../../../../common/content-system.md)).
 - **Recordings of the original** compared by eye
   ([UNCONFIRMED.md](UNCONFIRMED.md)).
 

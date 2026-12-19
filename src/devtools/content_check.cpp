@@ -290,7 +290,7 @@ int captureCheck(const MetaEngine &meta, const GameTarget &base, const std::file
     printList("kept", kept);
     printList("official, still missing", survey.missing);
     printList("the game's own programs, changed, left out", survey.programs);
-    printList("the player's own (a CD key), left out", survey.secret);
+    printList("the player's own (a CD key, their settings), left out", survey.secret);
     printList("the release's, not in the copy", survey.absent);
     int problems = 0;
     if (survey.kept.empty()) {

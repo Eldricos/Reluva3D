@@ -222,6 +222,12 @@ public:
     std::optional<ContentScriptLimits> contentScriptLimits() const override {
         return netimmerse::alphateam::scriptLimits();
     }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return netimmerse::alphateam::officialFiles(gameId);
+    }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override {
+        return netimmerse::alphateam::secretFiles(gameId);
+    }
     std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
         return netimmerse::alphateam::contentLayout(target.path);
     }

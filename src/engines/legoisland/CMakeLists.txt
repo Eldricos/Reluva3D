@@ -7,6 +7,7 @@ reluva_add_engine(legoisland
     ACCESSOR legoislandMetaEngine
     SOURCES
         content.cpp
+        release_files.cpp
         detection.cpp
         formats/characters.cpp
         formats/dta.cpp
@@ -36,6 +37,7 @@ reluva_add_engine_viewers(legoisland
 reluva_add_engine_tools(legoisland WITH_SDL
     SOURCES
         tools/characters.cpp
+        tools/content.cpp
         tools/dta.cpp
         tools/files.cpp
         tools/run.cpp

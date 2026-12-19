@@ -95,7 +95,8 @@ rounded down to the allocation granularity, and reads it from the rest.
 **Placeholders.** `Ambient.pac` and `LMap.pac` each list one entry named after
 the archive itself (`AMBIENT.PAC`, first; `LMAP.PAC`, last) with offset,
 size and date all 0. The packing tool probably listed its own output file
-while writing it. They're read as empty files.
+while writing it. They're read as empty files. A mod profile takes the name as the
+archive's, never a member's (`releaseMembers`).
 
 ## In Reluva
 

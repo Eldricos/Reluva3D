@@ -9,6 +9,7 @@
 // as its own DLL reads only whole archives.
 
 #include "common/content_code.h"
+#include "common/detection.h"
 #include "common/content_folder_layer.h"
 #include "common/content_layout.h"
 #include "common/content_script.h"
@@ -23,6 +24,9 @@
 #include <vector>
 
 namespace reluva::netimmerse::alphateam {
+
+/** The game's ID, as detection gives it. */
+inline constexpr const char *kGameId = "legoalphateam";
 
 /**
  * Whether `name` (normalized) is code the game runs, which only the game
@@ -75,6 +79,14 @@ ContentScriptLimits scriptLimits();
  * members loose at the top, which the game reads first; never `Bhvr.pac`.
  */
 ContentLayout contentLayout(const std::filesystem::path &release);
+
+/**
+ * The files of the game's release, by signature, for telling them from a
+ * mod's in a captured copy (MetaEngine::officialFiles); none for another game.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
+/** The player's own files in the game's folder, never kept in a mod (MetaEngine::secretFiles). */
+std::vector<std::string> secretFiles(std::string_view gameId);
 
 /**
  * A start under a mod profile (`target.content`): the folders read over
