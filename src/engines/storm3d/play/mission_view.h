@@ -494,7 +494,7 @@ private:
     std::vector<std::vector<Combat::Special>> _specials; // each unit's special weapons
     std::set<std::string> _pods;                         // the research keys pods give (Combat::researchKeyOf)
     std::map<int, std::set<std::string>> _researched;    // each player's, by slot
-    std::map<size_t, int> _podsAt;                       // pods fixed to each research station
+    std::map<size_t, std::vector<std::string>> _podsAt;  // each research station's pods, by its podHardpoints
     std::string _arming; // a special weapon's button pressed that wants a target: the next click's
     // A mine dropped: where, whose, and what it does, homing on the nearest
     // enemy ship in its sight.

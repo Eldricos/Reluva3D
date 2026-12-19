@@ -56,7 +56,9 @@ The program's, *(from the code)* with no save there to check it on:
   object is goes by its definition's `classLabel` (ships are `wingman`),
   25 classes in all, each read as written for version 2051. Some counts
   aren't in the file but in the definitions: the weapons, a research
-  station's `podHardpoints`, and whether a shipyard has a
+  station's `podHardpoints` (a pointer each, to the pod on that node, 0
+  for none *(inferred)*; the pod has one to its station), and whether a
+  shipyard has a
   `repairFacility`, which decides whether two of its queues are written:
   on for a shipyard unless its definition says otherwise (the class sets
   it, 0x45409f), off for a starbase *(from the code)*; Vendetta's derelict

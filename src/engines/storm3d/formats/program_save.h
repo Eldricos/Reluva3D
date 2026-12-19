@@ -48,6 +48,10 @@ struct ProgramSave {
         int32_t moon = 0;
         int32_t station = 0;
         std::array<float, 3> site{}; // a construction ship's: where it builds (dropMat's position)
+        // A pod's station's address, and a research station's pods'
+        // addresses by its podHardpoints, 0 where none is.
+        uint32_t podStation = 0;
+        std::vector<uint32_t> pods;
         // Written, not read: what the file holds that Reluva keeps apart.
         uint32_t process = 0; // its AI process's address, 0 for none
         float maxEnergy = 0;

@@ -25,9 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 23;
-// The oldest still read: 23, the first with where yards stop holding ships.
-constexpr uint32_t kOldest = 23;
+constexpr uint32_t kVersion = 24;
+// The oldest still read: 24, the first with research stations' pods by name.
+constexpr uint32_t kOldest = 24;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -413,7 +413,9 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         // A wormhole a script made (Assimilation's) is no craft, but made
         // again all the same.
         const bool wormhole = o.classLabel == "wormhole_obj" && !mapObjects.count(o.head.handle);
-        if (!o.craft && !wormhole)
+        // A pod made in play goes back on its station, below.
+        const bool pod = o.classLabel == "pod" && !byHandle.count(o.head.handle);
+        if ((!o.craft && !wormhole) || pod)
             continue;
         const gfx::Vec3 at{o.head.position[0], o.head.position[1], o.head.position[2]};
         // Its heading from its matrix's front row.
@@ -467,8 +469,29 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
                                 v.systems[s].hitPoints <= 0;
         }
     }
-    // A pod, made again as a unit above, gives its side its research:
-    // without, Assimilation's special ship fired none of its weapons.
+    // Each pod on its station's pod node, the one the station names it at.
+    std::map<uint32_t, const ProgramSave::Object *> podAt;
+    for (const ProgramSave::Object &o : save.objects)
+        if (o.classLabel == "pod")
+            podAt[o.address] = &o;
+    for (const ProgramSave::Object &o : save.objects) {
+        const auto station = byAddress.find(o.address);
+        Odf def;
+        if (o.pods.empty() || station == byAddress.end() ||
+            def.load(_scene.units()[station->second].odf + ".odf", odfLoader()))
+            continue;
+        const std::vector<std::string> nodes = def.strings("podHardpoints");
+        std::vector<std::string> &pods = _podsAt[station->second];
+        for (const uint32_t address : o.pods) {
+            const auto pod = podAt.find(address);
+            if (address == 0 || pod == podAt.end() || pods.size() >= nodes.size() ||
+                !_scene.attachTo(station->second, nodes[pods.size()], pod->second->head.odf))
+                break;
+            pods.push_back(pod->second->head.odf);
+        }
+    }
+    // A pod gives its side its research: without, Assimilation's special
+    // ship fired none of its weapons.
     for (const ProgramSave::Object &o : save.objects) {
         Odf def;
         if (o.classLabel == "pod" && !def.load(o.head.odf + ".odf", odfLoader()))
@@ -744,13 +767,16 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
     std::set<uint32_t> slotsTaken;
     for (const BznMap::Object &o : map.objects)
         slotsTaken.insert(o.handle & kSlots);
+    uint32_t freeSlot = 1;
+    auto newHandle = [&] {
+        while (slotsTaken.count(freeSlot))
+            ++freeSlot;
+        return 0x80400000u | freeSlot++;
+    };
     std::map<size_t, uint32_t> made;
-    for (size_t i = 0, slot = 1; i < _scene.units().size(); ++i)
-        if (const auto object = _scene.units()[i].object; !object || *object >= map.objects.size()) {
-            while (slotsTaken.count(uint32_t(slot)))
-                ++slot;
-            made[i] = 0x80400000u | uint32_t(slot++);
-        }
+    for (size_t i = 0; i < _scene.units().size(); ++i)
+        if (const auto object = _scene.units()[i].object; !object || *object >= map.objects.size())
+            made[i] = newHandle();
     auto handleOf = [&](size_t unit) -> int32_t {
         const auto object = _scene.units()[unit].object;
         return int32_t(object && *object < map.objects.size() ? map.objects[*object].handle : made[unit]);
@@ -965,7 +991,52 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
             o.process = p.address;
             save.processList.push_back(p);
         }
+        // A research station's pods, each an object of its own after it,
+        // standing on its pod node with an idle process, as the program's
+        // are (A Line in the Sand's `bresear41`, five).
+        const auto pods = _podsAt.find(i);
+        Odf station;
+        const bool hasPods =
+            pods != _podsAt.end() && !pods->second.empty() && !station.load(u.odf + ".odf", odfLoader());
+        const std::vector<std::string> nodes = hasPods ? station.strings("podHardpoints") : std::vector<std::string>{};
+        const uint32_t stationAddress = o.address;
+        if (hasPods)
+            for (size_t k = 0; k < pods->second.size(); ++k)
+                o.pods.push_back(o.address + 0x800 * uint32_t(k + 1));
         save.objects.push_back(std::move(o));
+        for (size_t k = 0; hasPods && k < pods->second.size(); ++k) {
+            ProgramSave::Object pod;
+            pod.head.odf = pods->second[k];
+            pod.head.label = pod.head.odf + std::to_string(i) + "_" + std::to_string(k);
+            pod.head.handle = newHandle();
+            pod.head.team = u.slot;
+            const gfx::Vec3 there = k < nodes.size() ? _scene.nodeAt(i, nodes[k]).value_or(at) : at;
+            pod.head.position = {there[0], there[1], there[2]};
+            pod.head.transform = {1, 0, 0, 0, 1, 0, 0, 0, 1, there[0], there[1], there[2]};
+            pod.place = pod.head.position;
+            pod.classLabel = "pod";
+            pod.address = kObjectAddresses + 0x800 * uint32_t(save.objects.size());
+            pod.podStation = stationAddress;
+            pod.craft = true;
+            pod.visible = pod.seen = 1u << std::clamp(u.slot, 0, 31);
+            if (Odf def; !def.load(pod.head.odf + ".odf", odfLoader())) {
+                pod.race = text::toLower(def.string("race"));
+                pod.health = pod.maxHealth = float(def.number("maxHealth"));
+            }
+            ProgramSave::Process p;
+            p.kind = "StarbaseProcess";
+            p.address = kProcessAddresses + 0x100 * uint32_t(save.processList.size());
+            p.owner = pod.address;
+            p.serial = int32_t(save.processList.size());
+            p.at = p.destination = pod.place;
+            p.command = 2; // idle
+            p.route = kPathAddresses + 0x40 * uint32_t(map.paths.size() + save.paths.size());
+            save.paths.push_back({"", {{there[0], there[1], there[2]}}, 0});
+            save.pathAddresses.push_back(p.route);
+            pod.process = p.address;
+            save.processList.push_back(p);
+            save.objects.push_back(std::move(pod));
+        }
     }
     save.processes = int(save.processList.size());
     // The map's paths before the routes.

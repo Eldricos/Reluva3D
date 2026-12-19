@@ -361,7 +361,7 @@ void readObject(Fields &f, ProgramSave::Object &o, const Odf &def, const Odf::Lo
         o.station = f.integer("station");
         readCraft(f, o);
     } else if (c == "pod") {
-        f.address("a pod's station");
+        o.podStation = f.address("a pod's station");
         readCraft(f, o);
     } else if (c == "constructionrig") {
         // Its matrix's last row is where.
@@ -379,7 +379,7 @@ void readObject(Fields &f, ProgramSave::Object &o, const Odf &def, const Odf::Lo
     } else if (c == "research") {
         // A pointer each of its pod hardpoints, which the file doesn't count.
         for (size_t k = 0; k < def.strings("podHardpoints").size() && !f.bad(); ++k)
-            f.address("a pod");
+            o.pods.push_back(f.address("a pod"));
         readProducer(f, o);
         readCraft(f, o);
     } else if (c == "shipyard" || c == "starbase") {
@@ -674,6 +674,9 @@ void valuesOf(const ProgramSave::Object &o, const Odf &def, const Odf::Loader &l
     v.real("dilithium", o.cargo);
     v.integer("moon", o.moon);
     v.integer("station", o.station);
+    v.add("a pod's station", bytesOf(&o.podStation, 4));
+    for (const uint32_t pod : o.pods)
+        v.add("a pod", bytesOf(&pod, 4));
     std::array<float, 12> drop = {1, 0, 0, 0, 1, 0, 0, 0, 1, o.site[0], o.site[1], o.site[2]};
     v.add("dropMat", bytesOf(drop.data(), 48));
     // Its queues' own addresses, which nothing else in the file names

@@ -2884,9 +2884,9 @@ void MissionView::launch(size_t builder, const std::string &item) {
         Odf station;
         if (!station.load(from.odf + ".odf", odfLoader())) {
             const std::vector<std::string> nodes = station.strings("podHardpoints");
-            int &used = _podsAt[builder];
-            if (size_t(used) < nodes.size() && _scene.attachTo(builder, nodes[size_t(used)], item))
-                ++used;
+            std::vector<std::string> &pods = _podsAt[builder];
+            if (pods.size() < nodes.size() && _scene.attachTo(builder, nodes[pods.size()], item))
+                pods.push_back(item);
         }
         return;
     }

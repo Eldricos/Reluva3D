@@ -79,9 +79,15 @@ fields, and there was no saved game of the program's to check one on.
   aren't craft); the map's craft not in the save, gone, the crewless
   turrets and sensors among them (of the `sensor` class): without them,
   A Line in the Sand's 14 turrets at 750.5 came back 39 *(confirmed)*.
-  A research pod,
-  a craft in the save made again so, gives its side its research.
-  Without that, the
+  A research pod goes back on its station's pod node, the one the
+  station's own record names it at (the station keeps a pointer each
+  of its `podHardpoints`, the pod its station's), and gives its side
+  its research; A Line in the Sand's eight Borg pods at 1078.1 came
+  back on their stations and were written again *(confirmed)*.
+  Reluva writes its pods the same way, each an object of its own after
+  its station, with an idle `StarbaseProcess`, as the program's are,
+  so a pod counts as a unit in both games' saves.
+  Without its research, the
   Romulan special ship loaded from the program's Assimilation save at
   886 had only its cloak to fire *(confirmed)*. The players'
   wormhole leave (`EnableWormholeTravel`) isn't among the record's
