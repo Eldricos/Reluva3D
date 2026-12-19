@@ -27,6 +27,27 @@ program waits for each to end (0x40ad7f; a Solo Game's at 0x40ac2d;
 0x435770 looks at no input) *(from the code)*, and a click and Escape
 during them changed nothing.
 
+### Help
+
+Help, below Options at the main menu's top left (about (68, 57)), is the
+game's rules in 13 pages of text in a frame: Rules; Opening Choices and
+three pages of it continued (Solo Game, Contestant Exam, Career Stats
+with Options, Help and Exit); Free Spin; The Game; Hints; Interface;
+Jackpot; Hurry-up Round; The Wheel; The Wheel (continued). Next (about
+(690, 275)) and Back (about (110, 275)) turn them, and Done (about (400,
+530)) goes back to the main menu. What this page quotes as the help is
+from there.
+
+The text is in `Wheel3.exe`, the pages' titles last first from 0x47c05c
+(The Wheel (continued)) to 0x47e3c4 (Rules), and the program draws it a
+line at a time, a case for each page (0x414740, 13 cases at 0x4147a4)
+*(from the code)*. The page is a number at 0x4a1f84: Next adds one and
+goes from the last round to Rules (0x414710), Back takes one and goes
+from Rules to the last (0x4166e0) *(from the code)*. Nothing else sets
+it: Help opens on Rules each time, but the number stays where it was
+left, so after Back twice to The Wheel, Done and Help again, Next went
+to The Wheel (continued), not to Opening Choices.
+
 ### Options
 
 Options, at the main menu's top left (about (68, 32), above Help and

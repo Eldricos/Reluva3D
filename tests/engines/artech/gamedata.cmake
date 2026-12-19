@@ -33,6 +33,8 @@
 #             a response time of 10 seconds and the sound off, then a
 #             Solo Game left alone: silent, its turns shorter; what it
 #             played kept too, a frame kept each 2 seconds from 20 s
+#   help      the Help screen's 13 pages, round, back, and opened again;
+#             a frame kept each 1.5 seconds from 30 s
 #   match     a 5-round Normal Game played through by clicks and keys at
 #             set times, a frame kept each 10 seconds (run -fixed-clock)
 #   ten-thousand
@@ -394,6 +396,19 @@ elseif(STEP STREQUAL "options-game")
                 -click 30 580 280 -click 31.5 400 532
                 -click 36 400 272 -click 42 250 275 -click 44 250 275 -click 47 400 430
                 -key 56 t -key 57 o -key 58 m -key 60 enter -click 66 400 430)
+elseif(STEP STREQUAL "help")
+    # Help, below Options. Next 13 times goes through its pages, Rules to
+    # The Wheel (continued), and round to Rules (0x414710); Back twice
+    # goes round the other way to The Wheel (0x4166e0); Done. Opened again
+    # it shows Rules, but its page number was kept, so Next goes to The
+    # Wheel (continued), not to Opening Choices.
+    set(next "")
+    foreach(at RANGE 34 70 3)
+        list(APPEND next -click ${at} 690 275)
+    endforeach()
+    record_game(help -seconds 100 -every 1.5 -from 30
+                -click 25 68 57 ${next} -click 73 110 275 -click 76 110 275 -click 79 400 530
+                -click 84 68 57 -click 93 690 275 -click 96 400 530)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()
