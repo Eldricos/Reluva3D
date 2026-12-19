@@ -4,29 +4,16 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **Level 3's torches burning out.** Read from game.exe's code; in
-  Reluva, played from a save edited by hand
-  ([timers.md](systems/timers.md#the-torches)). Settled by letting them
-  burn out in the original.
-- **Level 2's parcel and level 3's oil lamp.** Their callbacks read
-  from game.exe's code; in Reluva, the parcel opened and the lamp made
-  ([items.md](systems/items.md)). Settled by doing the same in the
-  original.
-- **Level 5's picture grid.** Read from game.exe's code; in Reluva,
-  solved in level 5 without a window
-  ([puzzles.md](systems/puzzles.md#the-griddlers)). Settled by solving it
-  in the original, and with the cheat's hot spot at its top right.
-- **Level 4's listeners.** Read from game.exe's code; in Reluva, level 4
-  played through without a window
-  ([timers.md](systems/timers.md#the-listeners)). Settled by their
-  animations' events coming one a frame in the original.
+- **The listeners, one a frame.** Read from game.exe's code; in Reluva,
+  level 5's fan slowed to a stop without a window
+  ([timers.md](systems/timers.md#the-listeners)). No script has two
+  listening at once, so the game's own levels can't show that one is
+  taken a frame; level 5's fan, the only one at work, can be seen
+  slowing to a stop in the original.
 
 ## Seen running, not traced in the code
 
-- **A panorama's faces: four sides, the ceiling, the floor.** Seen in the
-  decoded pictures; which side faces which way, and how the ceiling and
-  floor are turned, is settled when the panorama is drawn
-  ([vr.md](formats/vr.md#a-panoramas-faces)).
+None.
 
 ## Inferred
 
@@ -42,9 +29,6 @@ What Reluva does that hasn't been checked against the running original.
   ([research/running.md](research/running.md#what-was-seen)). Settled by
   playing the imported game through without the CD
   ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
-- **Hot spots are yaw and pitch ranges, in radians.** From their values
-  and the scripts' tests; settled once the panorama is drawn with them
-  ([tst.md](formats/tst.md)).
 
 ## Guessed
 
@@ -93,3 +77,22 @@ How each was settled is in [research/running.md](research/running.md):
   sprite carried and the room's pointers put back each frame
   ([pointers.md](systems/pointers.md#which-is-shown)), and the gauge's
   callback none ([timers.md](systems/timers.md#the-gauge)).
+- **Level 3's torches burning out** (2026-12-19). Left to burn from the
+  same save: the warning at 1080 seconds, its box the same at every
+  pixel, and at 1200 the same death and screen
+  ([timers.md](systems/timers.md#the-torches)).
+- **Level 2's parcel and level 3's oil lamp** (2026-12-19). Opened and
+  made in each, the saves the same but for the header and the times
+  ([items.md](systems/items.md)).
+- **A panorama's faces** (2026-12-19). Reluva's rooms drawn from them
+  are the original's at every pixel, but for the floats of a view set by
+  hand, in rooms of every level ([vr.md](formats/vr.md#a-panoramas-faces)).
+- **Hot spots are yaw and pitch ranges, in radians** (2026-12-19). The
+  original tests the pointer's angles against them in radians, either
+  order, the shorter way round by π (0x44a690); every click Reluva aimed
+  by them reached the same test in the original
+  ([tst.md](formats/tst.md)).
+- **Level 5's picture grid** (2026-12-19). Solved by drags in each, the
+  saves the same; the cheat's hot spot, at the grid's top right, set the
+  same 899 cells, and the grid drawn after it is the original's at every
+  pixel ([puzzles.md](systems/puzzles.md#the-griddlers)).

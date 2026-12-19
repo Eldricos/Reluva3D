@@ -130,8 +130,13 @@ listener after the others (20 bytes each at 0x48b584, the count at
 (0x402a70), the first listener whose variable isn't 0 is taken out and
 `Event(event, 2)` run: one a frame. `Stop_Listen_Anim(variable)`
 (0x402cc0) takes out the last of that name. A level's end lets them go
-(0x402a00, from 0x40b81d). Level 4 listens to the animations it plays,
-as `Play_Animbloc` sets their variables at their end.
+(0x402a00, from 0x40b81d). They listen to animations, as `Play_Animbloc`
+sets their variables at their end. Level 5's fan in `warpAl` is the only
+one at work: each turn of it halves `STEAM`, below 0.2 made 0, and plays
+it again while `STEAM` is above 0, so it slows and stops. Level 4's
+scorpion in `warpccb` would listen only from its own event 33, which
+nothing runs. With never more than one listening, the original running
+can't show that they're taken one a frame.
 
 ## In Reluva
 

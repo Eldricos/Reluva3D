@@ -123,6 +123,14 @@ void Griddlers::cheat(const std::function<int()> &random) {
 image::Image Griddlers::draw(const image::Image &marked, const image::Image &filled) const {
     image::Image out{kColumns * kCell, kRows * kCell,
                      std::vector<uint8_t>(size_t(kColumns * kCell) * size_t(kRows * kCell) * 4)};
+    // A cell's last row reads past its piece: past the first, into the
+    // second, made just after it and 16 bytes aligned; past the second,
+    // into clear (pieces.tga, made by game.exe in the emulator).
+    std::vector<uint8_t> heap = marked.rgba;
+    heap.resize((heap.size() + 15) / 16 * 16);
+    const size_t second = heap.size();
+    heap.insert(heap.end(), filled.rgba.begin(), filled.rgba.end());
+    heap.resize(heap.size() + size_t(kCell) * 4);
     for (int y = 0; y < out.h; y++)
         for (int x = 0; x < out.w; x++) {
             const uint8_t v = cell(x / kCell, y / kCell);
@@ -130,9 +138,10 @@ image::Image Griddlers::draw(const image::Image &marked, const image::Image &fil
                 continue;
             const image::Image &piece = v == kMarked ? marked : filled;
             // The game steps a piece's rows by its own width, but its cells by ten (0x41d8f0).
-            const size_t at = (size_t(y % kCell) * size_t(piece.w) + size_t(x % kCell)) * 4;
-            if (at + 4 <= piece.rgba.size())
-                std::memcpy(out.pixel(x, y), piece.rgba.data() + at, 4);
+            const size_t at =
+                (v == kMarked ? 0 : second) + (size_t(y % kCell) * size_t(piece.w) + size_t(x % kCell)) * 4;
+            if (at + 4 <= heap.size())
+                std::memcpy(out.pixel(x, y), heap.data() + at, 4);
         }
     return out;
 }

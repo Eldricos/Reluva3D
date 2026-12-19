@@ -152,11 +152,13 @@ void testDraw() {
     CHECK(out.pixel(8, 0)[0] == 8 && out.pixel(0, 1)[0] == 9);
     // Its tenth column is the next row's first pixel.
     CHECK(out.pixel(9, 0)[0] == 9 && out.pixel(9, 1)[0] == 18);
-    // Its last row runs past the piece: clear there.
+    // Its last row runs past the piece: clear up to 16 bytes, then the second piece.
     CHECK(out.pixel(0, 8)[0] == 72 && out.pixel(8, 8)[0] == 80 && out.pixel(9, 8)[3] == 0);
-    CHECK(out.pixel(0, 9)[3] == 0);
-    // The filled cell's are the second's; an empty cell is clear.
+    CHECK(out.pixel(0, 9)[3] == 0 && out.pixel(2, 9)[3] == 0);
+    CHECK(out.pixel(3, 9)[0] == 0 && out.pixel(3, 9)[1] == 2 && out.pixel(9, 9)[0] == 6);
+    // The filled cell's are the second's, clear past it; an empty cell is clear.
     CHECK(out.pixel(10, 10)[1] == 2 && out.pixel(13, 12)[0] == 21);
+    CHECK(out.pixel(13, 19)[3] == 0 && out.pixel(19, 19)[3] == 0);
     CHECK(out.pixel(10, 0)[3] == 0 && out.pixel(25, 25)[3] == 0);
 }
 

@@ -142,7 +142,30 @@ Each against Reluva's run of the same, compared in 5-6-5.
     after holding the spear through the inventory, the pipe and not the
     inventory's hand ([pointers.md](../systems/pointers.md#which-is-shown)).
 
+- **Level 3's torches burning out.** From the save made just after the
+  torch was lit, left to burn at 100 MHz: at 1080 seconds counted the
+  warning in red, its box the same at every pixel, for 10 seconds; at
+  1200 `warp_c_dead`, `death.4xm` and the failed screen, the same but
+  for the pointer.
+- **Level 2's parcel.** Opened in the inventory with nothing in the
+  hand: the ribbon and the four mosaics in the same cells, the parcel
+  used up, the save the same but for the header and the time.
+- **Level 3's oil lamp.** The bottle put to the lamp: the torches' parts
+  used up, the matches left with one use, the gauge hidden; the save the
+  same but for the header and the times.
+- **Level 5's grid.** Solved by the playthrough's drags, each a press,
+  a move and a release (`both.py`'s `drag`): back at `warpF1.vr`, the
+  save the same but for the header and the times. The cheat's hot spot,
+  5, is at the top right in both, yaw 31.93° to 39.82° though its file
+  gives them the other way round: the original takes a range in either
+  order, the shorter way round, for pitch too (0x44a690).
+- **Level 5's grid after the cheat.** Its 899 cells, peeked at
+  0x48c690, are Reluva's: both start `rand` from the same seed. The
+  grid's picture, `pieces.tga` in the temporary folder, is written by
+  `Griddlers_Draw` through a mapped view of the file and read back as a
+  sprite; with views written back to their files when let go, the grid
+  shown is Reluva's at every pixel, the last rows of the marks included.
+
 ## Not done yet
 
-The torches burning out; level 2's parcel and level 3's oil lamp; level
-5's grid; level 4's listeners ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+The listeners taken one a frame ([UNCONFIRMED.md](../UNCONFIRMED.md)).

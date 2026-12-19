@@ -115,7 +115,11 @@ characters, `#` for a cell filled (0x47df14).
   one the second's. It steps through a piece ten pixels to a cell but
   its own nine to a row, so a cell's tenth column is the piece's next
   row's first pixel, and its last row runs past the piece into what
-  follows it. The picture is written to the temporary folder as
+  follows it. In the emulator that is, past the first piece, 12 bytes
+  clear and then the second piece's first pixels, the second made just
+  after the first and 16 bytes aligned; past the second, clear. Reluva
+  draws it so; on Windows the bytes between depend on its heap
+  *(guessed)*. The picture is written to the temporary folder as
   `pieces.tga` and shown as the sprite `SPRITE_PIECES`, its hot point
   its top left, in screen slot 0 at (190, 93) (0x41daa0).
 - **`Griddlers_Cheat`** sets right each cell for which `rand() % 100`
