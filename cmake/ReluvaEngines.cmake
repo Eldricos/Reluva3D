@@ -186,12 +186,12 @@ function(reluva_add_gamedata_test name)
                 -DRECORDS=${PROJECT_SOURCE_DIR}/tests/engines/${name}/data/gamedata
                 -DOUTPUT=${PROJECT_BINARY_DIR}/gamedata/${G_NAME}
                 -P ${G_SCRIPT})
-        # Two hours: a step that plays a game's earlier parts again first
-        # can run for more than one.
+        # Three hours: a step that plays a game's earlier parts again first
+        # can run for nearly two.
         set_tests_properties(${test} PROPERTIES
             LABELS "gamedata;${name}"
             SKIP_REGULAR_EXPRESSION "SKIPPED:"
-            TIMEOUT 7200)
+            TIMEOUT 10800)
         set_property(GLOBAL APPEND PROPERTY RELUVA_GAMEDATA_TESTS
             "${test}\tgamedata,${name}\t${name}\t${G_GAME}\t${G_ENV}")
     endforeach()
