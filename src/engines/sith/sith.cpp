@@ -397,6 +397,17 @@ public:
     }
     bool runsSeveralGames() const override { return true; }
 
+    // The readmes the games' docs name (README.TXT, and Jedi Knight's
+    // troubleshooting guide); that the installer puts them in the install's
+    // own folder is inferred (UNCONFIRMED.md). The import doesn't copy them.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId == "jk")
+            return {{"README.TXT", "Readme", ""}, {"Jedi.doc", "Troubleshooting Guide", ""}};
+        if (gameId == "mots")
+            return {{"README.TXT", "Readme", ""}};
+        return {};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGames(dir); }
 
     // The table knows only the unpatched US releases, both 1.0.

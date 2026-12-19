@@ -12,7 +12,13 @@ None.
 
 ## Inferred
 
-None.
+- **Where the readmes are.** The readme (`README.TXT`) and the
+  troubleshooting guide (`Jedi.doc`) are named in
+  [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md), and the install's
+  launcher opens the readme, so the launcher offers both from the
+  install's own folder. Neither their place in the install nor on CD 1
+  is recorded, so Reluva's import doesn't copy them. A listing of an
+  install would settle it.
 
 ## Guessed
 

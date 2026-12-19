@@ -2143,6 +2143,40 @@ instead, and adds the game.
   with `YAHTZEE.ID` beside it). The panel was checked rendered, with a
   made-up minimum install of Birth of the Federation.
 
+## Manuals the games ship
+
+The launcher's *Manual and Documents* (`MetaEngine::documents`) offered
+the files of five games. More games ship readmes, but each file has to
+be recorded where an install has it, not guessed.
+
+- **Added:**
+  - **Murder on the Orient Express** and **And Then There Were None:**
+    `readme.txt`, the setup's "Txt Files", beside the program in an
+    install and in Reluva's import ([motoe](engines/awe/games/motoe/README.md),
+    [attwn](engines/awe/games/attwn/README.md)).
+  - **Jedi Knight:** `README.TXT` and the troubleshooting guide,
+    `Jedi.doc`. **Mysteries of the Sith:** `README.TXT`. The names are
+    recorded; that they're in the install's own folder is inferred
+    (each game's UNCONFIRMED.md). The import copies only the game's
+    files, so an imported game shows none.
+- **Not added, and why:**
+  - **Mysteries of the Sith's troubleshooting guide:** its name isn't
+    recorded.
+  - **LEGO Alpha Team:** `readme.txt` and `license.txt` are on the CD
+    only, and the game is played from the install
+    ([install.md](engines/netimmerse/games/legoalphateam/formats/install.md)).
+  - **Need for Speed II SE:** the setup copies a readme and licence per
+    language, but their names aren't recorded.
+  - **Need for Speed III:** `Patch/README.txt` and the Voodoo3 patch's
+    readme are on the CD, not in an install.
+  - **Elite Force's 1.2 patch readme:** an RTF inside the patch's
+    installer, not copied out.
+  - **Clue:** its readme is quoted in the docs, but its name isn't
+    recorded.
+- **Tested** by gui.unit.library_maintenance's "game documents", which
+  now covers the four games, and Readme was seen listed in the details
+  panel for a made-up Orient Express folder.
+
 ## Settings For: engines with several games
 
 Settings' *Settings For* list had *All <engine> Games* for every engine,

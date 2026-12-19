@@ -12,7 +12,13 @@ None yet.
 
 ## Inferred
 
-None yet.
+- **Where the readme is.** The install holds the readme and a
+  troubleshooting guide ([README.md](README.md#the-install-and-the-cd)),
+  and the readme is `README.TXT`
+  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md)), so the launcher
+  offers it from the install's own folder. The guide's name isn't
+  recorded, so it isn't offered, and neither's place on the CD is, so
+  Reluva's import doesn't copy them.
 
 ## Guessed
 

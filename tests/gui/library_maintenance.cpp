@@ -427,7 +427,11 @@ void testCapabilityReasons(const fs::path &) {
 // Reluva shows itself has a reader; a file that isn't there won't open.
 void testDocuments(const fs::path &tmp) {
     for (const auto &[engine, game] : std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
+                                                                                         {"awe", "motoe"},
+                                                                                         {"awe", "attwn"},
                                                                                          {"botf", "botf"},
+                                                                                         {"sith", "jk"},
+                                                                                         {"sith", "mots"},
                                                                                          {"newworlds", "newworlds"},
                                                                                          {"idtech3", "stvef"},
                                                                                          {"yahtzee", "yahtzee"}}) {
@@ -442,8 +446,9 @@ void testDocuments(const fs::path &tmp) {
         const auto help = age->documents("mm2");
         CHECK(help.size() == 1 && !help[0].reader.empty());
     }
-    if (const auto *sith = builtEngine("sith"))
-        CHECK(sith->documents("jk").empty());
+    // A game whose documents aren't recorded names none.
+    if (const auto *generations = builtEngine("stgenerations"))
+        CHECK(generations->documents("stgenerations").empty());
     CHECK(maintenance::openFile(tmp / "missing.pdf"));
     fs::create_directories(tmp / "folder.pdf");
     CHECK(maintenance::openFile(tmp / "folder.pdf"));

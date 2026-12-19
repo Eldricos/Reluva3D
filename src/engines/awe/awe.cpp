@@ -72,6 +72,14 @@ public:
     }
     bool runsSeveralGames() const override { return true; }
 
+    // Both setups' "Txt Files", beside the program, in an install and in
+    // Reluva's import (docs/engines/awe/games/*/README.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "attwn" && gameId != "motoe")
+            return {};
+        return {{"readme.txt", "Readme", ""}};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return awe::detectGames(dir); }
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
         // The detection table's wording; GameInfo::title is the game window's own.
