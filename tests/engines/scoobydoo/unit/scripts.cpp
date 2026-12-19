@@ -268,14 +268,17 @@ uint32_t ref(uint32_t entry) {
 // ready cue. With `object`, the tent is an animating object too, 9, and
 // the scene has sequences by number: its first arrival is the tent's
 // sequence and its fright the film's, which never plays at the first
-// level and always at the second.
+// level and always at the second. From place 27 it comes in with the
+// tent's or the film's; to 27 it goes out with the objects' the first
+// time, as flag 15 says, and with picking up the charcoal later; to 5,
+// with the film's.
 std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
     const std::vector<std::pair<std::string, uint16_t>> classes = {
-        {"GenericScene", 4},          {"Animation", 10},       {"CommonInteractionScene", 10},
-        {"AvatarInstance", 14},       {"Avatar", 10},          {"Clickable", 12},
-        {"PictureObject", 22},        {"Sequence", 10},        {"LipsPicture", 6},
-        {"CharacterWithSound", 8},    {"AnimationObject", 14}, {"SequenceSet", 8},
-        {"CommonApplicationData", 20}};
+        {"GenericScene", 4},           {"Animation", 10},       {"CommonInteractionScene", 10},
+        {"AvatarInstance", 14},        {"Avatar", 10},          {"Clickable", 12},
+        {"PictureObject", 22},         {"Sequence", 10},        {"LipsPicture", 6},
+        {"CharacterWithSound", 8},     {"AnimationObject", 14}, {"SequenceSet", 8},
+        {"CommonApplicationData", 20}, {"ExitSequenceSet", 8},  {"SceneAndGameState", 8}};
     std::vector<std::vector<uint16_t>> daphne = {{0},
                                                  {1, 2},
                                                  {2, 1},
@@ -302,11 +305,12 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
     std::vector<Entry> entries = {
         {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
-        {"theDigSiteCommonInfo", 2, uint16_t(object ? 9 : 5),
-         fields({{16, 0},       {16, 42},     {16, 0},  {32, 0},       {16, 3},      {32, ref(3)}, {32, 0},
-                 {16, 8},       {32, ref(5)}, {32, 0},  {16, 10},      {32, ref(7)}, {32, 0},      {16, 16},
-                 {32, ref(13)}, {32, 0},      {16, 11}, {32, ref(15)}, {32, 0},      {16, 23},     {32, ref(17)},
-                 {32, 0},       {16, 6},      {32, 1},  {32, 0},       {16, 7},      {32, 2},      {32, 0}})},
+        {"theDigSiteCommonInfo", 2, uint16_t(object ? 12 : 5),
+         fields({{16, 0}, {16, 42}, {16, 0},       {32, 0}, {16, 3},  {32, ref(3)},  {32, 0}, {16, 8},  {32, ref(5)},
+                 {32, 0}, {16, 10}, {32, ref(7)},  {32, 0}, {16, 16}, {32, ref(13)}, {32, 0}, {16, 11}, {32, ref(15)},
+                 {32, 0}, {16, 23}, {32, ref(17)}, {32, 0}, {16, 6},  {32, 1},       {32, 0}, {16, 7},  {32, 2},
+                 {32, 0}, {16, 4},  {32, ref(19)}, {32, 0}, {16, 5},  {32, ref(20)}, {32, 0}, {16, 22}, {32, ref(21)},
+                 {32, 0}})},
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
         // Her mouth moves every 80 ms, in layer 1.
         {"daphneAAvatar", 4, 7,
@@ -360,9 +364,15 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                  {32, 0}})},
     };
     if (object) {
-        entries.push_back({"theDigSiteSequenceSet", 11, 2, fields({{32, 1}, {32, ref(14)}, {32, 2}, {32, ref(12)}})});
+        entries.push_back(
+            {"theDigSiteSequenceSet", 11, 4,
+             fields({{32, 1}, {32, ref(14)}, {32, 2}, {32, ref(12)}, {32, 3}, {32, ref(16)}, {32, 4}, {32, ref(8)}})});
         entries.push_back(
             {"theCommonApplicationData", 12, 1, fields({{32, 0}, {32, 0}, {32, 100}, {32, 100}, {32, 961}})});
+        entries.push_back({"theDigSiteEntranceSequences", 13, 2, fields({{32, 27}, {32, 1}, {32, 27}, {32, 2}})});
+        entries.push_back(
+            {"theDigSiteExitSequences", 13, 3, fields({{32, 27}, {32, 3}, {32, 27}, {32, 4}, {32, 5}, {32, 2}})});
+        entries.push_back({"theDigSiteFirstExits", 14, 1, fields({{32, 27}, {32, 15}})});
     }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -516,28 +526,53 @@ void testObjects(const stdfs::path &tmp) {
 }
 
 // The first arrival plays only on the first visit, and the fright in
-// place of an exit as the level's chance has it.
-void testArrivalAndFright(const stdfs::path &tmp) {
+// place of an exit as the level's chance has it. The entrances and exits
+// go by place, and an exit's first time by its flag, which the next
+// scene keeps.
+void testArrivalsAndExits(const stdfs::path &tmp) {
     CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
     ScriptFile file;
     CHECK(!file.open(tmp / "Mummy.mms"));
     ScenePlayer scene;
     CHECK(!scene.open(file, 0));
     CHECK(scene.layout().firstArrival == 1u && scene.layout().fright == 2u);
-    CHECK(!scene.arrive(false) && !scene.running());
-    CHECK(scene.arrive(true));
-    std::vector<std::string> notes = scene.takeNotes();
-    CHECK(!notes.empty() && notes[0] == "0.0 s: runs theDigSiteSequenceTent");
+    CHECK(scene.layout().entrances.size() == 2 && scene.layout().departures.size() == 3);
+    CHECK(scene.layout().firstDepartures.size() == 1 && scene.layout().firstDepartures[0].flag == 15);
+    CHECK(!scene.arrive(std::nullopt, false) && !scene.running());
+    CHECK(scene.arrive(27, true));
+    auto first = [&scene]() {
+        const std::vector<std::string> notes = scene.takeNotes();
+        return notes.empty() ? std::string() : notes[0];
+    };
+    CHECK(first() == "0.0 s: runs theDigSiteSequenceTent");
     CHECK(!scene.open(file, 0));
     for (int i = 0; i < 20; ++i)
-        CHECK(!scene.leave(0));
-    CHECK(scene.leave(1));
+        CHECK(!scene.tryFright(0));
+    CHECK(scene.tryFright(1));
+    CHECK(first() == "0.0 s: runs theDigSiteSequenceFilm");
+
+    CHECK(!scene.open(file, 0) && scene.arrive(27, false));
+    const std::string in = first();
+    CHECK(in == "0.0 s: runs theDigSiteSequenceTent" || in == "0.0 s: runs theDigSiteSequenceFilm");
+    CHECK(!scene.flag(15) && scene.leave(27) && scene.flag(15));
+    std::vector<std::string> notes = scene.takeNotes();
+    CHECK(notes.size() >= 2 && notes[0] == "0.0 s: flag 15 = 1" && notes[1] == "0.0 s: runs theDigSiteSequenceObjects");
+    for (int i = 0; i < 5; ++i) {
+        CHECK(!scene.open(file, 0) && scene.flag(15) && scene.leave(27));
+        CHECK(first() == "0.0 s: runs theDigSiteSequencePickUpCharcoal");
+    }
+    CHECK(scene.leave(5) && first() == "0.0 s: runs theDigSiteSequenceFilm");
+    CHECK(!scene.leave(9) && !scene.arrive(9, false));
+    // Clearing the flag makes the next exit to 27 the first again.
+    scene.setFlag(15, false);
+    CHECK(!scene.open(file, 0) && scene.leave(27));
     notes = scene.takeNotes();
-    CHECK(!notes.empty() && notes[0] == "0.0 s: runs theDigSiteSequenceFilm");
-    // A scene without them plays neither.
+    CHECK(notes.size() >= 2 && notes[1] == "0.0 s: runs theDigSiteSequenceObjects");
+
+    // A scene without them plays none.
     CHECK(writeFile(tmp / "Mummy.mms", digSite()));
     CHECK(!file.open(tmp / "Mummy.mms") && !scene.open(file, 0));
-    CHECK(!scene.arrive(true) && !scene.leave(2) && !scene.running());
+    CHECK(!scene.arrive(27, true) && !scene.tryFright(2) && !scene.leave(27) && !scene.running());
 }
 
 void testScoobyWaits(const stdfs::path &tmp) {
@@ -723,6 +758,6 @@ static const reluva::test::Suite
                {"scene", [](const stdfs::path &tmp) { testScene(tmp); }},
                {"scooby waits", [](const stdfs::path &tmp) { testScoobyWaits(tmp); }},
                {"objects", [](const stdfs::path &tmp) { testObjects(tmp); }},
-               {"arrival and fright", [](const stdfs::path &tmp) { testArrivalAndFright(tmp); }},
+               {"arrivals and exits", [](const stdfs::path &tmp) { testArrivalsAndExits(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

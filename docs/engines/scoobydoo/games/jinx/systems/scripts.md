@@ -34,9 +34,9 @@ Its records are pairs: a kind, and a number or an entry.
 | 1 | Its music: a sound in `Mummy.MMA`, as 1142 is `DigSite.aif` and 1144 `GameCenter.aif` |
 | 2 | Its exits (`ExitMolecule`) |
 | 3 | The gang and others in it (`AvatarInstance`), each at a point |
-| 4, 5 | The sequences played on coming in and going out, by where from or to |
+| 4, 5 | The sequences played on coming in and going out (`ExitSequenceSet`): a place and a sequence's number, as the dig site's `28` coming from the boat, 27, and `43` to `47` going back to it. Which plays is [picked by place](#coming-in-and-going-out) (0x435b75, 0x435d4d, 0x437bb0) *(from the code)* |
 | 6 | The sequence played on the first visit ever, as the dig site's 27, `theDigSiteSequenceEnterFromBoatDeckFirstArrival`: played on entering while the save's [scenes seen](../formats/sav.md#the-scenes-seen) don't hold the scene (0x435e37, 0x437230, 0x430f50) *(from the code)*; 11 scenes have one |
-| 7 | Its fright, as the town's `theTownCenterSequenceGhostScared`: on taking an exit, a roll of 0 to 99 below the level's chance plays it in place of the exit (0x436937, 0x43e6b0, 0x43e701). The chances are `theCommonApplicationData`'s 5, 10 and 20, for *Spooky*, *Spookier* and *Spooktacular* (0x43c830, 0x43cfe0) *(from the code)* |
+| 7 | Its fright, as the town's `theTownCenterSequenceGhostScared`: on taking an exit, a roll of 0 to 100 below the level's chance plays it in place of the exit (0x436937, 0x43e6b0, 0x43e701). The chances are `theCommonApplicationData`'s 5, 10 and 20, for *Spooky*, *Spookier* and *Spooktacular* (0x43c830, 0x43cfe0) *(from the code)* |
 | 8 | What can be clicked (`Clickable`), each with its animation |
 | 9 | The toolbar |
 | 10 | Its pictures that come and go (`PictureObject`), each numbered and at a point |
@@ -81,6 +81,46 @@ place:
 | 33, 34 | The Sphinx's rear, and its front |
 | 35, 36 | The Sphinx's inside, and its hidden chamber |
 | 38 | The large map |
+
+### Coming in and going out
+
+On coming into a scene from a place (0x437230), the game plays, in
+this order, the first it finds *(from the code)*:
+
+1. Its first-arrival sequence (kind 6), if the save's
+   [scenes seen](../formats/sav.md#the-scenes-seen) don't hold the
+   scene yet; the entrance's first-time flags are then left as they are.
+2. A sequence its logic statements (kind 19) pick.
+3. Its entrance sequence from that place (kind 4).
+
+Then it tries its start-up logic (kind 20) in any case.
+
+Clicking an exit first rolls for the scene's fright (kind 7, 0x43e6b0).
+If it doesn't play, taking the exit (0x43e3f0) plays a sequence the
+exit's logic statements pick, or else the exit sequence to its place
+(kind 5), and the game goes there after *(from the code)*; that the
+click leads to the second through the exit's own object (0x431cf0) is
+*(inferred)*.
+
+An entrance or exit sequence is picked by place (0x437af0, 0x437bb0)
+*(from the code)*:
+
+- **A place with no first-time flag** (kinds 21 and 22) plays any of
+  its sequences, at random.
+- **The first time**, with its flag clear, it plays its first sequence
+  and sets the flag. The flag is set even if the place has no sequence.
+- **Later times** play any but the first, at random, or none if it has
+  only one.
+
+The dig site's way to the boat, 27, has flag 15: the first time the
+gang goes, `theDigSiteSequenceExitToBoatDeckFirst` plays, and later one
+of `theDigSiteSequenceExitToBoatDeckNoStone01` to `04`. Coming back from
+the boat there is no flag and one sequence,
+`theDigSiteSequenceEnterFromBoatDeckSubsequent`; on the first visit,
+the first arrival plays in its place.
+
+The game's draws include both ends (0x42b950): one from 0 to 100 for a
+fright, so a chance of 5 is 5 in 101.
 
 ### Logic statements
 
@@ -583,7 +623,7 @@ theDigSiteScene: background 42 in file 0
 `src/engines/scoobydoo/game/animation_player.cpp` (`AnimationPlayer`)
 plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
-`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | exit-<level>]`
+`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>]]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
 draws the speakers' mouths moving with their lines and the films in
 place of the scene, writes the sequence's lines and films' sound,
@@ -600,14 +640,20 @@ frames, and lists what the sequence did that isn't drawn:
 ```
 
 In place of a sequence, `arrival` plays the scene's first arrival
-(kind 6), as on a first visit, and `exit-0` to `exit-2` take an exit at
-*Spooky*, *Spookier* or *Spooktacular*, which plays the scene's fright
-(kind 7) at the level's chance, or says the exit is taken. On the
-viewer's Scenes page, A plays the first arrival and F the fright.
+(kind 6), as on a first visit; `from-27` comes in from place 27, and
+`to-27` takes an exit to it, at *Spooky*, or with `-1` or `-2` at
+*Spookier* or *Spooktacular*, which may play the scene's fright (kind
+7) at the level's chance in its place. The player keeps the game's
+flags from one scene to the next, as its sequences and first visits set
+them, so the first time it goes out to a place plays that place's first
+sequence and later times the others. On the viewer's Scenes page, A
+plays the first arrival, E the entrance from each of the scene's places
+in turn, X the exit to each, and F the fright.
 
 No logic statement is run from the scripts yet: a sequence runs when
-asked, as an idle sequence, a first arrival or a fright, not when a
-click would start it.
+asked, as an idle sequence, a first arrival, an entrance or exit, or a
+fright, not when a click would start it, and the logic statements the
+game tries before an entrance or an exit's sequence are passed over.
 
 ## Sources and checks
 

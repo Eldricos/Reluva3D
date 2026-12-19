@@ -70,6 +70,18 @@ struct NumberedSequence {
     int entry = -1; // the Sequence's entry
 };
 
+/** A sequence a scene plays on coming in from a place, or going out to one. */
+struct PlaceSequence {
+    uint32_t place = 0;  // as an exit and byte 123 of a save number it
+    uint32_t number = 0; // the sequence's, in the scene's sets
+};
+
+/** A place a scene is entered from or left for the first time, and the flag that says it has been. */
+struct PlaceFlag {
+    uint32_t place = 0;
+    uint32_t flag = 0;
+};
+
 /** What a scene's records put on the screen, before anything moves, and what it plays while it waits. */
 struct SceneLayout {
     ResourceRef background;
@@ -79,6 +91,10 @@ struct SceneLayout {
     std::vector<uint32_t> idleSequences;     // the scene's own, by number (kind 17)
     std::vector<uint32_t> gangIdleSequences; // the gang's (kind 15)
     std::vector<NumberedSequence> sequences; // from all its sets (kind 23)
+    std::vector<PlaceSequence> entrances;    // by where from (kind 4)
+    std::vector<PlaceSequence> departures;   // by where to (kind 5)
+    std::vector<PlaceFlag> firstEntrances;   // kind 21
+    std::vector<PlaceFlag> firstDepartures;  // kind 22
     std::optional<uint32_t> firstArrival;    // the sequence played on the first visit ever, by number (kind 6)
     std::optional<uint32_t> fright;          // the sequence that may play in place of an exit, by number (kind 7)
 };
@@ -115,7 +131,9 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
  * whether or not the game would show them at that moment
  * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Drawing a scene);
  * its idle lines and sequences (kinds 14 to 17), its sequences' numbers
- * (kind 23), and its first-arrival and fright sequences (kinds 6 and 7).
+ * (kind 23), its entrance and exit sequences by place and the places
+ * first come from and gone to (kinds 4, 5, 21 and 22), and its
+ * first-arrival and fright sequences (kinds 6 and 7).
  */
 Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out);
 /** Reads the frights' chances from `theCommonApplicationData`, its second to fourth numbers (0x43c830). */

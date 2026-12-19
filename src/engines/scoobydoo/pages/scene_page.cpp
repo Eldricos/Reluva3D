@@ -7,7 +7,8 @@
 //   Left/Right: previous/next scene   Up/Down: previous/next sequence
 //   PageUp/PageDown: ten sequences at a time   Enter: run the sequence
 //   Space: pause or go on   R: the scene from its start
-//   A: the scene's first arrival   F: its fright
+//   A: the scene's first arrival   E: its entrance from each place in turn
+//   X: its exit to each place in turn   F: its fright
 
 #include "engines/scoobydoo/pages/pages.h"
 
@@ -100,6 +101,10 @@ public:
         case 'f':
             runNumbered(_player.layout().fright, "fright");
             break;
+        case 'e':
+        case 'x':
+            byPlace(key == 'e');
+            break;
         default:
             return;
         }
@@ -134,6 +139,7 @@ private:
         _paused = false;
         _note.clear();
         _error.clear();
+        _nextEntrance = _nextDeparture = 0;
         _last = nowMs;
         const size_t index = _scenes[size_t(_scene)];
         if (Error e = _player.open(_data.scripts(), index)) {
@@ -169,6 +175,30 @@ private:
             [this](const ResourceRef &film) { return _data.filmLength(film); });
         if (e)
             _note = e.message;
+        takeWhatStarted();
+    }
+
+    // Comes in from, or goes out to, the next of the places the scene has
+    // sequences for, each in turn; the player picks the sequence, as the
+    // flags it keeps say, as the game would.
+    void byPlace(bool entrance) {
+        if (!_error.empty())
+            return;
+        std::vector<uint32_t> places;
+        for (const PlaceSequence &p : entrance ? _player.layout().entrances : _player.layout().departures)
+            if (std::find(places.begin(), places.end(), p.place) == places.end())
+                places.push_back(p.place);
+        if (places.empty()) {
+            _note = entrance ? "this scene has no entrances" : "this scene has no exits";
+            return;
+        }
+        size_t &next = entrance ? _nextEntrance : _nextDeparture;
+        const uint32_t place = places[next++ % places.size()];
+        stopSounds();
+        _paused = false;
+        const bool played = entrance ? _player.arrive(place, false) : _player.leave(place);
+        if (!played)
+            _note = std::string("no sequence ") + (entrance ? "from" : "to") + " place " + std::to_string(place);
         takeWhatStarted();
     }
 
@@ -256,7 +286,10 @@ private:
                     image::blit(_screen, picture, 0, 0);
             }
             if (state.empty())
-                state = _note.empty() ? std::string("Enter: run the sequence   A: first arrival   F: fright") : _note;
+                state =
+                    _note.empty()
+                        ? std::string("Enter: run the sequence   A: first arrival   E: entrance   X: exit   F: fright")
+                        : _note;
         }
         if (_paused)
             state += "   [paused]";
@@ -278,6 +311,8 @@ private:
     int _sequence = 0;
     bool _opened = false; // a scene has been opened, so showing the page again goes on with it
     ScenePlayer _player;
+    size_t _nextEntrance = 0; // the place E comes in from next, among the scene's
+    size_t _nextDeparture = 0;
     FilmPlayer _film;
     bool _paused = false;
     std::string _note;                       // what the sequence did last

@@ -17,6 +17,8 @@ namespace {
 enum SceneRecord : uint16_t {
     kBackground = 0,
     kCharacters = 3,
+    kEntrances = 4,
+    kDepartures = 5,
     kFirstArrival = 6,
     kFright = 7,
     kClickables = 8,
@@ -26,6 +28,8 @@ enum SceneRecord : uint16_t {
     kGangIdleSequences = 15,
     kIdleLines = 16,
     kIdleSequences = 17,
+    kFirstEntrances = 21,
+    kFirstDepartures = 22,
     kSequenceSet = 23,
 };
 // An Avatar's records: who they are, their animation, and their lips
@@ -165,7 +169,8 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
         }
         if (kind != kCharacters && kind != kClickables && kind != kPictureObjects && kind != kAnimatingObjects &&
             kind != kGangIdleLines && kind != kGangIdleSequences && kind != kIdleLines && kind != kIdleSequences &&
-            kind != kSequenceSet)
+            kind != kSequenceSet && kind != kEntrances && kind != kDepartures && kind != kFirstEntrances &&
+            kind != kFirstDepartures)
             continue;
         const int list = scripts.entryNamed(le32(scene, at + 2));
         if (list < 0)
@@ -186,6 +191,20 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             std::vector<uint32_t> &numbers = kind == kIdleSequences ? out.idleSequences : out.gangIdleSequences;
             for (size_t r = 0; r + size <= bytes.size(); r += size)
                 numbers.push_back(le32(bytes, r));
+        } else if (kind == kEntrances || kind == kDepartures) {
+            // A place, and the sequence's number (0x435b75, 0x435d4d).
+            if (Error e = records(scripts, size_t(list), "ExitSequenceSet", bytes, size))
+                return e;
+            std::vector<PlaceSequence> &by = kind == kEntrances ? out.entrances : out.departures;
+            for (size_t r = 0; r + size <= bytes.size(); r += size)
+                by.push_back({le32(bytes, r), le32(bytes, r + 4)});
+        } else if (kind == kFirstEntrances || kind == kFirstDepartures) {
+            // A place, and its flag (0x435c15, 0x435cb1).
+            if (Error e = records(scripts, size_t(list), "SceneAndGameState", bytes, size))
+                return e;
+            std::vector<PlaceFlag> &by = kind == kFirstEntrances ? out.firstEntrances : out.firstDepartures;
+            for (size_t r = 0; r + size <= bytes.size(); r += size)
+                by.push_back({le32(bytes, r), le32(bytes, r + 4)});
         } else if (kind == kSequenceSet) {
             if (Error e = records(scripts, size_t(list), "SequenceSet", bytes, size))
                 return e;

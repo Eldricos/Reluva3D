@@ -992,8 +992,8 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 - **The Sphinx's front** has a fright of its own: the mummy comes in
   from the right and the gang runs back to the camp
   (`theSphinxFrontSequenceGhostScared`). A scene's fright plays in
-  place of an exit taken, at 5% of exits at *Spooky*, 10% at *Spookier*
-  and 20% at *Spooktacular*
+  place of an exit taken, at 5 exits in 101 at *Spooky*, 10 at *Spookier*
+  and 20 at *Spooktacular*
   ([scripts](scripts.md#the-application-and-its-scenes)) *(from the code)*.
 - **Fidgets:** one of the gang at a time, all five in turn, 5 seconds
   apart while nobody speaks; none starts during a line or a sequence,

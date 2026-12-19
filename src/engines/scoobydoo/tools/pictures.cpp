@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <optional>
 #include <cstdlib>
 #include <filesystem>
 #include <map>
@@ -142,13 +143,15 @@ int cmdScene(int argc, char **argv) {
 
 // A scene played for a time, as frames: frame0000.png on, one for each
 // step at the rate asked, with a sequence run from the start if asked (or
-// the scene's first arrival, or an exit taken), and what it did that isn't drawn. Its films are drawn over the whole
+// the scene's first arrival, its entrance, or an exit taken), and what it
+// did that isn't drawn. Its films are drawn over the whole
 // screen while they play, and its lines and films are heard in
 // sound.wav, as long as the frames.
 int cmdScenePlay(int argc, char **argv) {
     if (argc < 5) {
-        std::fprintf(stderr, "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
-                             "[seconds] [frames a second] [sequence | arrival | exit-<level>]\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
+                     "[seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>]]\n");
         return 2;
     }
     GameData game;
@@ -168,14 +171,23 @@ int cmdScenePlay(int argc, char **argv) {
     const ScenePlayer::FilmLength filmLength = [&game](const ResourceRef &film) { return game.filmLength(film); };
     scene.setSounds(lineInfo, filmLength);
     const std::string what = argc > 7 ? argv[7] : "";
+    unsigned place = 0;
+    unsigned level = 0;
+    char end = 0;
     if (what == "arrival") {
-        if (!scene.arrive(true)) {
+        if (!scene.arrive(std::nullopt, true)) {
             std::fprintf(stderr, "the scene has no first arrival\n");
             return 1;
         }
-    } else if (what.size() == 6 && what.compare(0, 5, "exit-") == 0 && what[5] >= '0' && what[5] <= '2') {
-        if (!scene.leave(uint8_t(what[5] - '0')))
-            std::printf("the exit is taken, with no fright\n");
+    } else if (std::sscanf(what.c_str(), "from-%u%c", &place, &end) == 1) {
+        if (!scene.arrive(place, false))
+            std::printf("no sequence comes in from place %u\n", place);
+    } else if (std::sscanf(what.c_str(), "to-%u-%u%c", &place, &level, &end) == 2 ||
+               std::sscanf(what.c_str(), "to-%u%c", &place, &end) == 1) {
+        if (scene.tryFright(uint8_t(std::min(level, 2u))))
+            std::printf("the fright plays in place of the exit\n");
+        else if (!scene.leave(place))
+            std::printf("no sequence goes out to place %u\n", place);
     } else if (argc > 7) {
         const int sequence = sceneEntry(game, argv[7]);
         if (sequence < 0 || fails(scene.run(size_t(sequence), lineInfo, filmLength)))
@@ -245,10 +257,10 @@ const Commands kCommands(
         {"mms-scene", "<game folder> <scene> <file.png>",
          "a scene, named or numbered, drawn from the scripts as it stands before anything moves", cmdScene},
         {"mms-scene-play",
-         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | exit-<level>]",
+         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>]]",
          "a scene, named or numbered, played for a time (5 s at 12 a second unless asked) as PNG frames, with a "
-         "sequence run in it, its first arrival, or an exit taken at level 0 to 2, which may play its fright; its "
-         "films shown, and its lines and films' sound in sound.wav",
+         "sequence run in it, its first arrival, its entrance from a place, or an exit taken to one at level 0 to 2 "
+         "(0 unless asked), which may play its fright; its films shown, and its lines and films' sound in sound.wav",
          cmdScenePlay},
     });
 

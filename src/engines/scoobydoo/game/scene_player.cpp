@@ -248,6 +248,7 @@ void ScenePlayer::step() {
             note("gives the next clue");
             break;
         case kDiaryShown:
+            setFlag(4, true);
             note("flag 4 = 1");
             break;
         case kShow:
@@ -292,6 +293,8 @@ void ScenePlayer::step() {
                 const SequenceStep &value = _steps[_step++];
                 note(std::string(s.op == kVariable ? "variable " : "flag ") + std::to_string(s.value) + " = " +
                      std::to_string(value.value));
+                if (s.op == kFlag)
+                    setFlag(s.value, value.value != 0);
             }
             break;
         case kWait:
@@ -549,16 +552,24 @@ void ScenePlayer::sayIdle(const IdleLine &line) {
         startLine(step, line.person, false);
 }
 
-bool ScenePlayer::arrive(bool firstVisit) {
-    if (!firstVisit || !_layout.firstArrival)
+bool ScenePlayer::arrive(std::optional<uint32_t> from, bool firstVisit) {
+    if (firstVisit && _layout.firstArrival) {
+        // The entrance's first-time flags are left as they are (0x43729b).
+        runNumber(*_layout.firstArrival);
+        return true;
+    }
+    if (!from)
         return false;
-    runNumber(*_layout.firstArrival);
+    const int64_t number = pickByPlace(_layout.entrances, _layout.firstEntrances, *from);
+    if (number < 0)
+        return false;
+    runNumber(uint32_t(number));
     return true;
 }
 
-bool ScenePlayer::leave(uint8_t level) {
-    // The game rolls whether or not the scene has a fright (0x43e701).
-    const uint32_t roll = _random() % 100;
+bool ScenePlayer::tryFright(uint8_t level) {
+    // The game draws whether or not the scene has a fright (0x43e701).
+    const uint32_t roll = draw(0, 100);
     if (!_layout.fright)
         return false;
     if (!_frightChances) {
@@ -569,6 +580,53 @@ bool ScenePlayer::leave(uint8_t level) {
         return false;
     runNumber(*_layout.fright);
     return true;
+}
+
+bool ScenePlayer::leave(uint32_t to) {
+    const int64_t number = pickByPlace(_layout.departures, _layout.firstDepartures, to);
+    if (number < 0)
+        return false;
+    runNumber(uint32_t(number));
+    return true;
+}
+
+void ScenePlayer::setFlag(uint32_t flag, bool on) {
+    if (flag >= _flags.size())
+        _flags.resize(size_t(flag) + 1, false);
+    _flags[flag] = on;
+}
+
+int64_t ScenePlayer::pickByPlace(const std::vector<PlaceSequence> &sequences, const std::vector<PlaceFlag> &firsts,
+                                 uint32_t place) {
+    enum { kFirst, kLater, kAny } when = kAny;
+    // The flag is set even if no sequence goes with the place.
+    for (const PlaceFlag &f : firsts) {
+        if (f.place != place)
+            continue;
+        if (flag(f.flag)) {
+            when = kLater;
+        } else {
+            when = kFirst;
+            setFlag(f.flag, true);
+            note("flag " + std::to_string(f.flag) + " = 1");
+        }
+    }
+    std::vector<uint32_t> numbers;
+    for (const PlaceSequence &s : sequences)
+        if (s.place == place)
+            numbers.push_back(s.number);
+    if (numbers.empty())
+        return -1;
+    const auto last = uint32_t(numbers.size() - 1);
+    if (when == kFirst)
+        return numbers[0];
+    if (when == kLater)
+        return last == 0 ? -1 : numbers[draw(1, last)];
+    return numbers[draw(0, last)];
+}
+
+uint32_t ScenePlayer::draw(uint32_t low, uint32_t high) {
+    return low + _random() % (high - low + 1);
 }
 
 void ScenePlayer::runNumber(uint32_t number) {

@@ -61,7 +61,9 @@ records, the places it can be entered from or left for the first time,
 each with a flag; on entering or leaving, the code (0x437af0, called at
 0x43733d and 0x437ad0) sets that place's flag if it is clear, and
 tells the code that picks the sequence to play (0x437bb0) whether it
-was *(from the code)*. A scene's first-arrival sequence is not picked
+was, which plays the place's first sequence the first time and one of
+the others later
+([scripts](../systems/scripts.md#coming-in-and-going-out)) *(from the code)*. A scene's first-arrival sequence is not picked
 so: it goes by [the scenes seen](#the-scenes-seen). Flags 6 to 11, 15 to 23, 25 to 27, 29 to 35, 39, 43 to 46, 49,
 51, 52, 54 to 58, 60, 61 and 64 are these; the table names those the
 rules test for more.

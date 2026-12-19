@@ -78,18 +78,32 @@ public:
         _sceneFilmLength = std::move(filmLength);
     }
     /**
-     * Comes into the scene: on the first visit ever, as the save's scenes
-     * seen tell, plays its first-arrival sequence, if it has one (0x437230).
-     * @return Whether it played.
+     * Comes into the scene from place `from`, or from nowhere, as when a
+     * game is loaded (0x437230). On the first visit ever, as the save's
+     * scenes seen tell, it plays the scene's first-arrival sequence, if it
+     * has one; else its entrance sequence from that place, as pickByPlace()
+     * picks it. Its logic statements, which the game tries first, aren't run.
+     * @return Whether a sequence played.
      */
-    bool arrive(bool firstVisit);
+    bool arrive(std::optional<uint32_t> from, bool firstVisit);
     /**
-     * Takes one of the scene's exits at `level` (0 *Spooky*, 1 *Spookier*,
-     * 2 or more *Spooktacular*): a roll of 0 to 99 below the level's chance
-     * plays the scene's fright in its place, if it has one (0x43e6b0).
-     * @return Whether the fright played; if not, the exit is taken.
+     * Rolls for the scene's fright as an exit is clicked, at `level` (0
+     * *Spooky*, 1 *Spookier*, 2 or more *Spooktacular*): a roll of 0 to
+     * 100 below the level's chance plays it, if the scene has one (0x43e6b0).
+     * @return Whether the fright played; if not, the exit is taken, as leave() takes it.
      */
-    bool leave(uint8_t level);
+    bool tryFright(uint8_t level);
+    /**
+     * Takes an exit to place `to`: plays the scene's exit sequence to it,
+     * as pickByPlace() picks it, after which the game goes there (0x43e3f0).
+     * The exit's logic statements, which the game tries first, aren't run.
+     * @return Whether a sequence played.
+     */
+    bool leave(uint32_t to);
+
+    /** Game flag `flag`, as the sequences and first visits set it; they keep from one scene to the next. */
+    bool flag(uint32_t flag) const { return flag < _flags.size() && _flags[flag]; }
+    void setFlag(uint32_t flag, bool on);
     /** Moves every animation, and the sequence, on by `ms` milliseconds. */
     void advance(uint32_t ms);
 
@@ -121,6 +135,14 @@ private:
     void fidget();
     // Has an idle line said, by its speaker if they're here.
     void sayIdle(const IdleLine &line);
+    // The number of the sequence to play coming from or going to `place`
+    // (0x437af0, 0x437bb0): with no first-time flag for the place, any of
+    // its sequences; the first time, its first, setting the flag; later,
+    // any but the first, or none if it has one only. -1 if none.
+    int64_t pickByPlace(const std::vector<PlaceSequence> &sequences, const std::vector<PlaceFlag> &firsts,
+                        uint32_t place);
+    // A number from `low` to `high`, both included, as the game's draws (0x42b950).
+    uint32_t draw(uint32_t low, uint32_t high);
     // Runs the scene's sequence numbered `number`, its lines and films as setSounds() says.
     void runNumber(uint32_t number);
     // Whether player `player`'s animation has a part at `mark`.
@@ -165,6 +187,7 @@ private:
     std::vector<bool> _hidden;                // for each of the layout's actors
     std::mt19937 _random;
     std::optional<FrightChances> _frightChances; // none if the scripts don't give them
+    std::vector<bool> _flags;                    // by number; open() keeps them
     uint32_t _sinceFidget = 0;                   // in milliseconds
     uint32_t _idleTicks = 0;                     // since the timer started, or the last idle line
     uint32_t _idlesPlayed = 0;                   // the fifth ticks since the scene opened
