@@ -269,6 +269,55 @@ void ScenePage::finishRestore() {
     loadDialogue();
 }
 
+namespace {
+
+// A save's thumbnail, as the three games' D3DX shrink with its default
+// filter (euts.exe 0x43642e, motoe.exe 0x43533e, ac.exe 0x42c02e passes
+// -1), fitted to a screen of Evil Under the Sun and the save it made:
+// each pixel weighs 6 by 6 of the frame's, 1 7 8 8 7 1 each way, one past
+// its block of 4 on each side and wrapping round at the edges, then this
+// ordered grid's dither, by the thumbnail's pixel. All but the values
+// exactly on a level's edge come out the same; of those, the game's
+// floats round a third of them down.
+void shrinkForSave(const image::Image &from, image::Image &to) {
+    static constexpr int kGrid[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    static constexpr int kTaps[6] = {1, 7, 8, 8, 7, 1};
+    const bool byFour = from.w == 4 * to.w && from.h == 4 * to.h;
+    for (int y = 0; y < to.h; y++)
+        for (int x = 0; x < to.w; x++) {
+            // Out of 1024 by the taps, or of 1024 by the pixels' mean
+            // otherwise.
+            int sum[3] = {};
+            int weight = 1024;
+            if (byFour) {
+                for (int j = 0; j < 6; j++) {
+                    const int v = (4 * y - 1 + j + from.h) % from.h;
+                    for (int i = 0; i < 6; i++) {
+                        const int u = (4 * x - 1 + i + from.w) % from.w;
+                        for (int c = 0; c < 3; c++)
+                            sum[c] += kTaps[j] * kTaps[i] * from.pixel(u, v)[c];
+                    }
+                }
+            } else {
+                const int x0 = x * from.w / to.w;
+                const int x1 = std::max(x0 + 1, (x + 1) * from.w / to.w);
+                const int y0 = y * from.h / to.h;
+                const int y1 = std::max(y0 + 1, (y + 1) * from.h / to.h);
+                for (int v = y0; v < y1; v++)
+                    for (int u = x0; u < x1; u++)
+                        for (int c = 0; c < 3; c++)
+                            sum[c] += 1024 * from.pixel(u, v)[c];
+                weight *= (x1 - x0) * (y1 - y0);
+            }
+            // The mean plus (15.5 - g) / 16, cut off.
+            const int64_t dither = int64_t(weight) * (31 - 2 * kGrid[y % 4][x % 4]) / 32;
+            for (int c = 0; c < 3; c++)
+                to.pixel(x, y)[c] = uint8_t(std::min<int64_t>(255, (sum[c] + dither) / weight));
+        }
+}
+
+} // namespace
+
 bool ScenePage::inMenuScene() const {
     // Orient Express's menus are "menu.<name>"; And Then There Were None's
     // in Interface/Scenes.
@@ -530,27 +579,7 @@ void ScenePage::slotAction(const std::string &word, const std::string &second) {
             image::Image t;
             t.w = slotLayout().thumbnailSize[0], t.h = slotLayout().thumbnailSize[1];
             t.rgba.resize(size_t(t.w) * t.h * 4);
-            // Each pixel the mean of the frame's pixels it covers (blocks
-            // of 4 by 4 in all three games), dithered as DirectX's default
-            // filter does (euts.exe 0x43642e, motoe.exe 0x43533e, ac.exe
-            // 0x42c02e): this ordered 4 by 4 grid, by the thumbnail's
-            // pixel, fitted to the original's saves and their screens.
-            static constexpr int kDither[4][4] = {{15, 7, 13, 5}, {3, 11, 1, 9}, {12, 4, 14, 6}, {0, 8, 2, 10}};
-            for (int y = 0; y < t.h; y++)
-                for (int x = 0; x < t.w; x++) {
-                    const int x0 = x * _grab.w / t.w;
-                    const int x1 = std::max(x0 + 1, (x + 1) * _grab.w / t.w);
-                    const int y0 = y * _grab.h / t.h;
-                    const int y1 = std::max(y0 + 1, (y + 1) * _grab.h / t.h);
-                    for (int c = 0; c < 3; c++) {
-                        int sum = 0;
-                        for (int v = y0; v < y1; v++)
-                            for (int u = x0; u < x1; u++)
-                                sum += _grab.pixel(u, v)[c];
-                        const int n = (x1 - x0) * (y1 - y0);
-                        t.pixel(x, y)[c] = uint8_t(std::min(255, (16 * sum + n * kDither[y % 4][x % 4]) / (16 * n)));
-                    }
-                }
+            shrinkForSave(_grab, t);
             writeAll(savesFolder() / (slotName(slot) + ".bmp"), encodeBmp24(t.w, t.h, t.rgba));
         }
         logScript("  (saved " + slotName(slot) + ": \"" + m.name + "\")");

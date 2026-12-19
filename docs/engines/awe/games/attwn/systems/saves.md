@@ -119,8 +119,8 @@ The thumbnail is 200 by 150 (`0x42bfff`: a texture of that size, the
 screen copied into it and saved as `slot<N>.bmp`), where Orient
 Express's is 256 by 192: it fills the row's 150 pixels and 200 of its
 clicks' width. `SlotLayout::thumbnailSize`. The copy is D3DX's default
-filter (`0x42c02e` passes −1), as Evil Under the Sun's: each 4 by 4
-block's mean, dithered by an ordered grid
+filter (`0x42c02e` passes −1), as Evil Under the Sun's: a 6 by 6
+weighted mean for each pixel, dithered by an ordered grid
 ([../../euts/systems/saves.md](../../euts/systems/saves.md#the-save-and-load-screens)).
 
 ## In Reluva

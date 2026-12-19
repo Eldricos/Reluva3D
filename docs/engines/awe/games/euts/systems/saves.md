@@ -83,10 +83,12 @@ Yes runs `action save confirmed`.
 the game (Escape, P, S or L), shrunk to 256 × 192 (`0x4363e0`).
 The shrink is D3DX's default filter (`0x43642e` passes −1), which
 Microsoft documents as the triangle filter with dithering. For a shrink
-by 4 each of a block's 16 pixels counts the same, and the sum is
-dithered by an ordered 4 × 4 grid at the thumbnail's pixel: a colour is
-(the block's sum + 15 − g) / 16, cut off, where g is, row by row from
-the top left,
+by 4 a thumbnail pixel weighs 6 × 6 of the screen's: 1, 7, 8, 8, 7, 1
+(out of 32) each way, its block of 4 and one pixel past it on each side.
+At the picture's edges the pixel past it is the one on the far side
+(the filter wraps round). The weighted mean is dithered by an ordered
+4 × 4 grid at the thumbnail's pixel: a colour is the mean + (15.5 − g) /
+16, cut off, where g is, row by row from the top left,
 
 | | x % 4 = 0 | 1 | 2 | 3 |
 |---|---|---|---|---|
@@ -95,15 +97,12 @@ the top left,
 | 2 | 3 | 11 | 1 | 9 |
 | 3 | 15 | 7 | 13 | 5 |
 
-So a block whose mean is a whole level keeps it, and a fraction f comes
-out one level up at f × 16 of the grid's 16 places. This was fitted to
-the game, not read from D3DX's code: a full-size screenshot and the save
-the game made of it (the 1024 × 768 screen came through lossy-compressed,
-so each pixel is only within about a level). Its error by the place in
-the grid fits this grid at 0.98, and the original's first save, measured
-from its own picture alone, at 0.97. Against the screen it beats a
-rounded mean and rules out a mean cut off (that would sit half a level
-low; the save is within 0.1 of the exact mean).
+This was fitted to the game, not read from D3DX's code, against a
+lossless screenshot and the save the game made of it: outside Poirot,
+who moved between the two, 137,451 of 137,493 values come out the same.
+The other 42 are values that land exactly on a level's edge, which the
+game takes one level down; it does the sums in floating point, which
+rounds a third of such values down and the rest not.
 
 **A row's words.** The load screen reads each slot's first three records
 as they come, without testing their tags (`0x414fd0`), into strings that
@@ -164,12 +163,17 @@ lists' names in lower case and in their names' order
   for its picture. The game showed it on its load screen, loaded it, and
   went from place to place with no trouble seen.
 
-- **The thumbnail's dither:** a screenshot of the game in the hotel's
-  upstairs hallway (1024 × 768, sent lossy-compressed) and `slot2.bmp`,
-  saved at once after it. Shrunk by 4 they line up with no shift (each
-  pixel within 1.2 levels on average; one pixel off, 3.8 or more). Each
-  of the grid's 16 places was fitted for the offset that best gives the
-  save; the 16 offsets fit the grid at 0.98.
+- **The thumbnail's filter:** a PNG screenshot of the game in the
+  hotel's upstairs hallway (1024 × 768) and `slot2.bmp`, saved at once
+  after it. A 12 × 12 kernel fitted to them by least squares came out
+  1, 7, 8, 8, 7, 1 by itself each way (within 0.03 of 32nds). With it,
+  each of the grid's 16 places has one offset that gives the save,
+  (15.5 − g) / 16. Wrapping at the edges makes every edge pixel match;
+  holding the edge pixel, mirroring it or leaving it out matches under
+  13%. Then only Poirot, who moved, and the 42 values exactly on a
+  level's edge differ. The original's first save, read alone, shows the
+  same grid. Reluva's `shrinkForSave` was run on the same screenshot:
+  the same 137,451 values, the same 42 one level up.
 
 - **Ctrl:** `awe page-shot` in act 3: `ctrl+s` and `ctrl+p` leave the
   game as it was, `s` opens the save screen and `esc` the in-game menu;
@@ -186,6 +190,6 @@ lists' names in lower case and in their names' order
 
 ## Open questions
 
-- **The thumbnail's dither, exactly.** The grid above is fitted to a
-  lossy screen; a lossless one (a PNG straight from the game) with its
-  save would show whether every pixel comes out as it says.
+- **The thumbnail's values on a level's edge.** Which of them the game
+  takes one level down needs D3DX's floating-point steps, from the code
+  under `0x44509e`; about one value in 10,000 differs.

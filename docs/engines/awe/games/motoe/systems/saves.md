@@ -64,7 +64,8 @@ out a 24-bit BMP: BGR rows, bottom first, no alpha. Reluva writes the
 same (`encodeBmp24`).
 
 The copy is D3DX's default filter (0x43533e passes −1), as Evil Under the
-Sun's: each 4 by 4 block's mean, dithered by an ordered grid
+Sun's: a 6 by 6 weighted mean for each pixel, dithered by an ordered
+grid
 ([../../euts/systems/saves.md](../../euts/systems/saves.md#the-save-and-load-screens)).
 
 ### The save and load screens
