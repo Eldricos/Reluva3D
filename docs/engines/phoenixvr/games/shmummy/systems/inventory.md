@@ -34,8 +34,9 @@ its cell in the grid; its uses left; and its state (+0xc), as bits:
 The inventory (0x41e2d0, made at start-up with the list's name, the
 place 320, 240, five across, three down and cells of 50 x 50) keeps two
 lists: the items shown, each in a cell (+0x17c), and the others, never
-shown or used up (+0x18c). A new item takes the first free cell, row by
-row (0x41ee88); the grid grows by rows as it needs to, with no end
+shown or used up (+0x18c). A new item is given the first free cell, row
+by row (0x41ee88), and takes it only if shown; one never shown, or used
+up, keeps the cell's place as its own, which a save keeps; the grid grows by rows as it needs to, with no end
 (0x420ba0). The item in the hand is a global (0x48e89c). Items are
 found by name, upper and lower case apart (0x420c90, 0x420d30).
 

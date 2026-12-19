@@ -46,8 +46,11 @@ Then: whether it's kept from level to level (a byte); its state, its line
 of `items.txt`, its column and row in the grid, the uses left, a number
 that is 1 when the item is made, and a frame (32 bits each); its name
 (string); and its two callbacks, 16 bytes each, as they were in the game's
-memory (none is 0, 0, 0, −1, 0x41f00c). An item in no cell has column −1
-and row 0, as its making divides −1 by five (0x41efd5) *(inferred)*.
+memory (none is 0, 0, 0, −1, 0x41f00c; one set, its function and 0, 0,
+0, 0x41f24a). The column and row are where its making put it, the first
+free cell, even for an item not shown, which doesn't take the cell
+(0x41ee88, 0x41efd5); used up, it keeps them. Seen in level 3's saves of
+the original's, the torch's items made and used.
 A parcel adds a count and each item in it: a name (string) and a number.
 The second kind adds a number, a count and names, and a count and items
 that each have a name, a number and 16 bytes of a callback.

@@ -102,9 +102,10 @@ std::optional<Inventory::Change> Inventory::add(std::string_view name, int numbe
     item.usesLeft = usesOf(name);
     item.callback = callbackOf(name);
     item.combines = name == "I_BAG" ? 2 : 1;
+    // Made with the first free cell's place, shown or not; one not shown doesn't take it (0x41ee88).
+    item.cell = freeCell();
     if (how == Added::kShown) {
         item.state = Item::kHad;
-        item.cell = freeCell();
         _shown.push_back(std::move(item));
         return Change{std::string(name), 1};
     }
@@ -156,7 +157,6 @@ std::optional<Inventory::Change> Inventory::use(std::string_view given, bool con
     float value = 1;
     if (consume && --item->usesLeft <= 0) {
         item->state |= Item::kUsedUp;
-        item->cell = -1;
         value = 3;
         const auto it = std::find_if(_shown.begin(), _shown.end(), [&](const Item &i) { return i.name == name; });
         _hidden.push_back(std::move(*it));
@@ -176,7 +176,6 @@ std::optional<Inventory::Change> Inventory::useUp(std::string_view given) {
     if (--item->usesLeft > 0)
         return Change{std::string(name), 1};
     item->state |= Item::kUsedUp;
-    item->cell = -1;
     const auto it = std::find_if(_shown.begin(), _shown.end(), [&](const Item &i) { return i.name == name; });
     _hidden.push_back(std::move(*it));
     _shown.erase(it);
@@ -246,21 +245,24 @@ void Inventory::save(std::vector<SavedItem> &shown, std::vector<SavedItem> &hidd
         s.keep = kept(i);
         s.state = uint32_t(i.state);
         s.number = uint32_t(i.number);
-        // As an item's making puts its cell (0x41efd5); one in none is at column -1.
+        // As an item's making puts its cell (0x41efd5), kept when it's used up; -1 only from a save that had it.
         s.column = i.cell < 0 ? -1 : i.cell % kColumns;
         s.row = i.cell < 0 ? 0 : i.cell / kColumns;
         s.usesLeft = uint32_t(i.usesLeft);
         s.combines = uint32_t(i.combines);
         s.frame = uint32_t(i.frame);
         s.name = i.name;
-        // Each callback a function and three words, none's function 0 and its last word -1 (0x41f00c).
+        // Each callback a function and three words: none's function 0 and its last word -1 (0x41f00c); one
+        // set, the three words 0 (0x41f24a).
         for (size_t at : {size_t(12), size_t(28)})
             for (size_t b = 0; b < 4; b++)
                 s.callbacks[at + b] = 0xff;
         for (const auto &[callback, address] : kCallbackAddresses)
             if (callback == i.callback)
-                for (size_t b = 0; b < 4; b++)
+                for (size_t b = 0; b < 4; b++) {
                     s.callbacks[16 + b] = uint8_t(address >> (8 * b));
+                    s.callbacks[28 + b] = 0;
+                }
         if (i.callback == ItemCallback::kPackage) {
             s.tag = 3;
             for (const auto &[name, number] : kPackage)

@@ -46,7 +46,9 @@ struct Item {
     int number = 0; // its line of items.txt, from 1
     int state = 0;
     int usesLeft = 1;
-    int cell = -1; // in the grid, row by row five across; -1 when it isn't in it
+    // In the grid, row by row five across. One not shown names the cell it had, or the first free when it was
+    // made, which it doesn't take; -1 only from a save that had it.
+    int cell = -1;
     int frame = 0; // its sprite's frame, in its cell and in the hand (+0x24)
     ItemCallback callback = ItemCallback::kNone;
     int combines = 1; // +0x20: the callback runs only while it isn't 0; the bag's is 2, which works as 1
