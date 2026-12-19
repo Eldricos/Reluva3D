@@ -2403,7 +2403,7 @@ where it is owned.
 | P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter; in parts below | done |
 | P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter; in parts below | done |
 | P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game; then adapters, in parts below | done; Birth of the Federation and New Worlds left until they start a game |
-| P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | done |
+| P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | done; accepted |
 
 P7.1, the audit, from each engine's `MetaEngine` (which of
 `contentGame`, `contentLayout`, `contentScriptLimits`,
@@ -3709,6 +3709,9 @@ Not done, carried forward:
 - Birth of the Federation and New Worlds not audited, as they don't
   start a game yet; Birth of the Federation writes `Stbof.ini` into the
   install, which a profile will need kept in its own folder.
+
+Phase 7 was accepted as it stands on 2026-12-19, with the items above
+carried forward.
 
 ### Later phases
 
