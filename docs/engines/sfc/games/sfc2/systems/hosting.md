@@ -742,7 +742,8 @@ lines (each script carries every empire's) give the orders:
   did it well", 300 prestige, 15,526 after *(confirmed)*. The steps from
   the boarding on were inputs fixed in advance, the pilot held.
 - **All Doors Must Open** (`Uni_X4M3ADoors`): offered after Cuckoo's
-  Egg's win, after some moves on the map. Not won here. Its goals,
+  Egg's win, after some moves on the map. Lost there; won later from a
+  copy of Operation Tyr's save with it named (below). Its goals,
   from its text: meet a rogue ISC admiral's heavy cruiser, Alcibiades
   (I-CC), at the system's planet, hail it and hear its offer. The game
   runs the script loaded at 0xcc0000 in that run, not where it asks
@@ -780,9 +781,57 @@ lines (each script carries every empire's) give the orders:
   were supposed to reach the ship and hear its offer. You didn't show
   enough patience to do that. Next time, try hailing the ship", no
   prestige lost. The next move offered The Grim Resolve
-  (`Uni_4Resolve`). Whether the real game's cruiser comes within 370
-  on its own, and so whether its circle here is the game's or this
-  host's, isn't known.
+  (`Uni_4Resolve`).
+- Named in a copy of Operation Tyr's save, flown by the Federation's
+  USS Richards (health 0.25), it was won. The script's own checks
+  *(from the code)*:
+  - The player's arrival is decided by the handler at 0x100024e0: one
+    of the player's ships (100 to 102) within 37 of the planet (400).
+    It plays "We've reached the planet" (0x6c) if the cruiser is
+    there, else 0x6b's wait.
+  - The hail is the script's own menu (0x10004b50), nodes of codes
+    and lines. Hail (code 0x18) answers by range: beyond 20, "No
+    response. They want to talk on a secure channel. We'll need to get
+    within 20,000 kilometers" (0x20). Within it, the greeting (0x22,
+    0x23), and a timer of 6 for the cruisers is started (0x100011f0).
+    The menu's second item (code 0x16) is only "No response." (0x21).
+  - Offered, Accept (code 0x14) gives the empire's data (0x2b to 0x31)
+    and sets the deal (state 3). Reject (code 0x15) answers 0x32 to
+    0x38 and starts the war (0x10001440).
+- The runs *(seen, not traced)*:
+  - The cruiser's arrival ("The ISC ship has arrived at the planet")
+    came at about frame 29,950 in each run that looked, with it some
+    390 to 410 from the middle by the survey, so its circle didn't keep
+    it off. Why the earlier run's never came isn't known. It held
+    station about 38.7 from the middle, circling some 2 across.
+  - The planet held with `-follow 29700 '#1026'` and S eight times, the
+    helm flew in at speed 5 and rammed it at 2:45 ("Defeat"). With A
+    five times, 30 frames apart, from 32,890, it stopped at the HUD's
+    17.2 (34.0 from the middle); "We've reached the planet" came at
+    18.8.
+  - The cruiser lay across the planet. Followed, the helm flew through
+    the planet and the ship was destroyed ("Mission failed"). Put in
+    orbit instead (the keypad's . with the planet targeted, S twice),
+    the ship circled 270 to 335 from the middle, spiralling in. It
+    passed within 9.7 of the cruiser at frame 50,000 (within 20 from
+    about 47,800 to 52,300).
+  - The pilot's hail clicks (85, 212) hit Demand Surrender here:
+    "No response." twice. By hand, after targeting the cruiser:
+    communications (183, 114), Hail (85, 188), then each answer's top
+    item (85, 188): Request Details, About the Offer..., Respond to
+    Offer, then Accept Offer or Reject Offer below it (85, 212). Clicked
+    some 130 frames apart; left a few hundred frames, the seven cruisers
+    came ("You took too long").
+  - Accepted, as the Federation: "Devastating Defeat! … You're being
+    held for court martial" at 11:36, -75 prestige.
+  - Rejected: "The Federation does not betray its allies", then the
+    seven cruisers. The ship was lost turning away (the helm's
+    high-energy turn, then S), but at 10:45 the mission was a "Victory!
+    I commend you on refusing the ISC's treacherous offer, but … You
+    should have boarded their vessel and taken the codes by force",
+    225 prestige. After DONE the map showed the Dreadnought USS Wallace
+    at 20,801. The Astounding Victory (0xc) needs the codes too, from
+    the cruiser captured (0x5a, 0x5b); not tried.
 - **The Grim Resolve** (`Uni_4Resolve`): offered after All Doors Must
   Open. Its goals, from its text: drive a captured ISC freighter
   loaded with anti-matter, FSPh-124, into the shipyards and destroy
