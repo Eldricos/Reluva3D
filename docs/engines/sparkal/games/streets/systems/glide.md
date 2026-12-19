@@ -126,10 +126,16 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 - **The speed:** about 15 Glide frames a second on the processor, on
   the machine it was first tried on, against 30 to 60 in software. The
   stand-in draws on the game's thread, so the program waits while a
-  frame is drawn. On a GPU it hasn't been timed: it was only run on
-  lavapipe, Mesa's Vulkan on the processor, which says nothing of a
-  card's speed (118 frames in the 70-second run, against 244 drawn by
-  the stand-in itself).
+  frame is drawn.
+  - **On a GPU,** a GeForce RTX 2080 through Vulkan on Windows, the
+    70-second drive drew 242 Glide frames, against 229 on the processor
+    on the same machine: hardly faster. Each of the dashboard's five
+    locks a frame waits for what the GPU has drawn to be read back
+    ([common/graphics/glide.md](../../../../../common/graphics/glide.md#the-gpu-backend)),
+    and the program itself runs on the emulated processor between
+    them, so the polygons drawn faster leave the rest *(inferred)*.
+  - **On lavapipe,** Mesa's Vulkan on the processor, the drive drew
+    118, which says nothing of a card's speed.
   - **Where a frame's time goes,** timed in a 70-second run on a later
     machine: the polygons about 40 ms; the dashboard's five locks, at
     first about 30 ms, now about 10
@@ -159,7 +165,9 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 - **The GPU backend, checked on lavapipe:** the drive above with
   `-glidegpucompare`, 149 frames each drawn on both: a mean difference
   of 0.0004 of 255 a channel, 43 to 61 pixels of a frame differing, by
-  at most 9; its frames looked at *(confirmed)*.
+  at most 9; its frames looked at *(confirmed)*. On the RTX 2080, 166
+  frames: a mean of 0.0003, 43 to 47 pixels differing, by at most 9,
+  but one frame of 259 *(confirmed)*.
 
 ## Open questions
 
@@ -168,4 +176,5 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   (High/Low resolution, the ground and object textures) are greyed in
   the panel.
 - A career's drive, the rear-view mirror and the other views, in Glide.
-- How fast a drive is with the GPU backend on a real card.
+- Where a drive's time goes on a GPU: the locks' read-backs, or the
+  program's own work.
