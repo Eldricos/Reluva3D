@@ -3567,6 +3567,53 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       From 20,800, Ivanov, Sergei and Grochenko showed relation 6
       instead of 5 in the surveys, Grochenko without an order of his
       own *(seen, not traced)*. Not won.
+    - With bigger ships. The ISC shipyard offers nothing bigger than the
+      I-CC, so the save was changed by hand ([sds.md](../formats/sds.md#changing-it)).
+      The stock records of two I-CAs and the I-CC became copies of a
+      computer captain's I-DN (BPV 280), and the shipyard listed them at
+      4,535 each *(confirmed)*. After a purchase the stock rows left the
+      list within about 1,000 frames, and after a trade-in they weren't
+      listed again. So two were bought 350 frames apart (10,100 and
+      10,450) before anything else *(confirmed)*.
+      - Two I-DNs (Arbitrator, Magistrate), the frigate traded in for an
+        I-CC (Prosecutor), against the same six:
+        - Met far out without orders: the flagship lost by 20,000, two
+          attackers destroyed *(confirmed)*.
+        - With the orders (Blade and War Sword crippled, Broadsword
+          sabotaged, Sergei's shields dropped; Ivanov offered nothing)
+          and sent from 20,070 through (60,-160): Sergei, War Sword and
+          Ivanov destroyed by 22,500, and both I-DNs still fighting.
+          Prosecutor was lost by 23,500, and Blade and Broadsword took
+          the northern platform about 24,000 *(confirmed)*.
+        - Sent at Blade from 22,500 instead, the flagship was lost by
+          23,000. Sent at Broadsword and Blade first from 19,910,
+          Sergei took the northern platform by 21,300 *(confirmed)*.
+      - Three I-DNs, the player's frigate made one too (Stipulation).
+        This battle's attackers had other names in the same places: RIS
+        Vindex, RIS Audacia, RIS Audax, Swordfall, Impaler and Scimitar
+        *(seen, not traced)*.
+        - Orders: Vindex and Swordfall crippled, Impaler's shields
+          dropped. The sabotage was clicked for Audacia, but Audax sat
+          still at (-673,-291) as a sabotaged ship does and Audacia
+          moved, so it seems to have gone to Audax *(inferred)*. Audax
+          (at 18,600 and 18,900) and Scimitar offered nothing
+          *(confirmed)*.
+        - Sent at Impaler first, Stipulation followed it round Organia,
+          flew into the planet and was destroyed at about 21,000.
+          Arbitrator was lost by 21,500 too *(confirmed)*.
+        - Kept west of the planet (through (-60,-300)): Audacia and
+          Vindex destroyed by 22,000, but Arbitrator was lost by 21,000.
+          Scimitar and Impaler took the northern platform about 22,500
+          *(confirmed)*.
+        - Escorting the northern platform (`-escort '#1034'`), the fleet
+          sat by it, and it fell by 21,500 to fire from beyond the
+          escort's 12 *(confirmed)*.
+        - Sent there first, then at Impaler: the pilot went straight for
+          Impaler without the waypoint and destroyed it. Two ships were
+          lost by 21,500 *(confirmed)*.
+
+      Not won: the dreadnoughts kill faster, but whichever attackers are
+      left free still reach the northern platform.
   - **Diplomatic Immunity** (`ISC_6Immunity`): a starbase at
     (-400,300), three ships about it (GCS Final Strike, HMS Juxirr,
     Wolverine), the fleet at (800,-700). Sent to board it alone

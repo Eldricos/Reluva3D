@@ -60,11 +60,40 @@ the 400 databases had one each *(inferred)*. `tCampaignInfo` holds
 `TriggerPrestige` and `TriggerMission` from its `.mct`
 ([settings.md](settings.md)), not the player's state.
 
+### A ship (`tShip`)
+
+Offsets from the record's start (its first word):
+
+| Offset | Size | Meaning |
+|---|---|---|
+| 32 | 4 | the ship's id |
+| 45 | 4 | the id of the character that owns it; 0 for the shipyards' stock |
+| 50 | 4 | the empire, 6 for the ISC *(seen, not traced)* |
+| 54 | 4 | the class type, in `Economy.gf`'s order of `eClassType`: 3 a frigate, 9 a heavy battlecruiser, 11 a dreadnought *(inferred)* |
+| 58 | 4 | the BPV (220 for an I-CC), then the same again |
+| 66 | | the class (`I-CC`) and the ship's name, each a length and its letters |
+
+A word follows the name, 0x32 in every stock ship and 0x31 in every
+owned one *(seen, not traced)*. The rest holds the systems' state
+*(seen, not traced)*.
+
+The ships nobody owns are the shipyards' stock, in runs of ids by
+empire. The ISC's seven were the first seven rows of the ISC shipyard,
+in the same order. The rows after them weren't in the file.
+
 ### Changing it
 
 A longer or shorter mission name moves the rest of the file: both size
 words change by the difference, and nothing else in the file points
 into it. The game loaded every save changed this way.
+
+A ship's record can be replaced by another's of a different length in
+the same way. A copy of a computer captain's I-DN, given a stock ship's
+id and owner, was listed only once the word after its name was 0x32.
+It was listed with its own BPV and price. A copy given the player's
+ship's id and owner joined the fleet as the player's ship. The class
+named in the player's record (`tServCharacter`) was changed to match,
+with its sizes 1 smaller. This was done by a script outside Reluva.
 
 The name is honoured only for scripts in the campaign's `.mct`: the
 Federation's (`ISC-Fed.mct`) lists 22 story missions, `Uni_1Peace` to
@@ -113,3 +142,4 @@ Their specs ask for no particular hex, as no story mission's does
   character's fields.
 - What the number after the mission name does.
 - Why the matcher didn't offer Temple In The Sky or Thief when named.
+- What a ship's word after its name means, and the rest of its fields.
