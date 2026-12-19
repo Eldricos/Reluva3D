@@ -18,6 +18,7 @@
 #include <bit>
 #include <cmath>
 #include <cctype>
+#include <numbers>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -274,6 +275,13 @@ int cmdOriginal(int argc, char **argv) {
                     const uint32_t at = uint32_t(std::strtoul(w.c_str(), nullptr, 16));
                     std::printf("  %08x: %08x\n", at, cpu.read32(at));
                 }
+            } else if (m.verb == "face" && m.words.size() == 2) {
+                // The view's yaw and pitch, the engine's +0x48 and +0x4c (0x438d1f), given in degrees.
+                const uint32_t engine = cpu.read32(0x48c048);
+                for (size_t n = 0; n < 2; n++) {
+                    const float radians = std::strtof(m.words[n].c_str(), nullptr) * float(std::numbers::pi) / 180;
+                    cpu.write32(engine + 0x48 + uint32_t(n) * 4, std::bit_cast<uint32_t>(radians));
+                }
             } else if (m.verb == "end") {
                 process.requestExit();
             }
@@ -306,7 +314,7 @@ const reluva::tool::Commands kCommands(
     {
         {"original", "<game folder> <writes folder> [moves file] [-frames N] [-files] [-calls] [-at hex,...]",
          "run the game's own game.exe in the x86 emulator, writes going to the second folder, doing the moves "
-         "file's lines (<frame> move <x> <y> | click <x> <y> | press | release | key <key> | shot <file.png> | peek <hex>... | "
+         "file's lines (<frame> move <x> <y> | click <x> <y> | press | release | key <key> | shot <file.png> | peek <hex>... | face <yaw> <pitch> | "
          "end) as each frame is shown",
          cmdOriginal},
     });

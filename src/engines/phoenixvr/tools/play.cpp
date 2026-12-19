@@ -143,7 +143,7 @@ void drag(Game &g, Seen &seen, float x0, float y0, float x1, float y1) {
 // Clicks an item's cell in the inventory open, its rows moved by the arrows until it's shown.
 bool clickCell(Game &g, Seen &seen, const std::string &name) {
     const Item *item = g.inventory().find(name);
-    if (!item || item->cell < 0)
+    if (!item || item->cell < 0 || (item->state & (Item::kUsedUp | Item::kInvisible)))
         return false;
     for (;;) {
         const int row = item->cell / Inventory::kColumns - g.inventory().scroll();
@@ -184,11 +184,13 @@ void where(const Game &g, size_t n) {
                 count++;
             }
         }
+    const double yaw = g.look().view().yaw / kDegree;
+    const double pitch = g.look().view().pitch / kDegree;
     if (count)
-        std::printf("  %zu: at (%.0f, %.0f)\n", n, sumX / count, sumY / count);
+        std::printf("  %zu: at (%.0f, %.0f), the view at yaw %.6f, pitch %.6f\n", n, sumX / count, sumY / count, yaw,
+                    pitch);
     else
-        std::printf("  %zu: not on the screen, the view at yaw %.0f, pitch %.0f\n", n,
-                    double(g.look().view().yaw / kDegree), double(g.look().view().pitch / kDegree));
+        std::printf("  %zu: not on the screen, the view at yaw %.6f, pitch %.6f\n", n, yaw, pitch);
 }
 
 // Clicks the frame's notebook button: the general menu, the warp and the screen kept for a save.
@@ -225,7 +227,7 @@ void closePanel(Game &g, Seen &seen) {
 
 bool hold(Game &g, Seen &seen, const std::string &name, const std::string &onto = {}) {
     const Item *item = g.inventory().find(name);
-    if (!item || item->cell < 0)
+    if (!item || item->cell < 0 || (item->state & (Item::kUsedUp | Item::kInvisible)))
         return false;
     const Button *button = g.panels().findButton("inventory");
     if (!button)
