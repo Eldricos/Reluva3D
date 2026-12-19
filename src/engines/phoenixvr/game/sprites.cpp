@@ -158,6 +158,7 @@ std::vector<bool> Sprites::under(const ViewAngles &view, int width, int height, 
         const int top = int(sy) - s.hotY;
         const int x = int(px);
         const int y = int(py);
+        // Both edges taken, so a column past the picture and a row below it count (0x44bc7c).
         out[i] = x >= left && x <= left + pic->w && y >= top && y <= top + pic->h;
     }
     return out;

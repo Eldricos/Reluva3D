@@ -71,7 +71,9 @@ Each frame (0x44be50) a shown sprite's frame goes on by the time
 passed times its rate; once rounded (half away from 0) it's past
 `last`, it goes back to `loop`. With `loop` below 0 nothing runs, so a
 sprite shown with its slot, name and place alone stays on `first`. The
-frame drawn is the rounded one *(inferred)*.
+frame drawn is the rounded one: the drawer rounds it the same way
+before it picks the picture (0x442640, the record's +0x2c, through
+`_ftol`).
 
 ### Drawing
 
@@ -108,7 +110,11 @@ The script's reader keeps `[stest]:n` as test *n* + 0x2000 (0x43bcbc),
 which no hot spot reaches: it is warp slot *n*'s sprite's. Each frame,
 after the hot spots (0x43a9f1, 0x43d650), the pointer is tested
 against each shown warp sprite (0x44bbf0: within its picture, placed
-at its point less its hot point, in pixels not sized to the window),
+at its point less its hot point, in pixels not sized to the window;
+from its left to its left plus its width, both taken, and the same down,
+0x44bc7c to 0x44bc9c, so a column past its right edge and a row past
+its bottom count; the width and height are the TGA's, the hot point
+their halves cut down, 0x44b7e0),
 and the `[out]`s, `[in]`s and a click's lines run as a hot spot's do
 ([interpreter.md](interpreter.md#when-a-test-runs)), but a sprite's
 click that ends its lines doesn't stop the next sprite's. A sprite
@@ -173,8 +179,5 @@ runs the `[stest]`s after the hot spots (`Interpreter::hover` with
 
 ## Open questions
 
-- Whether the frame drawn is the rounded one or the one cut down, and
-  whether a sprite's test takes its picture's right and bottom edges
-  *(inferred)*.
 - Whether `Sprite_Load`'s files are always the level's: those the
   scripts name are all in their level's folder *(inferred)*.

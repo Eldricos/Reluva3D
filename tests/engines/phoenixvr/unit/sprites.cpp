@@ -5,8 +5,11 @@
 // the warp and on the screen, their frames played, drawn and pointed at.
 
 #include "engines/phoenixvr/game/sprites.h"
+#include "engines/phoenixvr/render/panorama.h"
 
 #include "tests/support/test.h"
+
+#include <cmath>
 
 using namespace reluva;
 using namespace reluva::phoenixvr;
@@ -105,6 +108,23 @@ void testDraw() {
     const std::vector<bool> under = s.under(view, 640, 480, 0, 1.5707964f);
     CHECK(under.size() == size_t(Sprites::kSlots) && under[0] && !under[1]);
     CHECK(!s.under(view, 640, 480, 1.0f, 1.5707964f)[0]);
+
+    // A column past the right edge and a row past the bottom count, as the game's test has it (0x44bc7c).
+    float sx = 0;
+    float sy = 0;
+    CHECK(screenPoint(view, 640, 480, 0, 1.5707964f, sx, sy));
+    const auto underAt = [&](float x, float y) {
+        float yaw = 0;
+        float pitch = 0;
+        viewDirection(view, 640, 480, x, y, yaw, pitch);
+        return bool(s.under(view, 640, 480, yaw, pitch)[0]);
+    };
+    const float left = std::floor(sx) - 2;
+    const float top = std::floor(sy) - 2;
+    CHECK(underAt(left + 4.5f, top + 4.5f));
+    CHECK(!underAt(left + 5.5f, top + 1.5f));
+    CHECK(!underAt(left + 1.5f, top + 5.5f));
+    CHECK(underAt(left + 0.5f, top + 0.5f) && !underAt(left - 0.5f, top + 1.5f));
 }
 
 } // namespace

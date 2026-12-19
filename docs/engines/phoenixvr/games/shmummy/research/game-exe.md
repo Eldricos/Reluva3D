@@ -177,13 +177,13 @@ The software drawer's cube, the one the game draws with:
 | 0x43ee20 | A pointer's hot point (vtable +0x7c) |
 | 0x43edf0 | The pointer over nothing (+0xa5a0) or over a hot spot (+0xa5a4) |
 | 0x43d4c0 | Each frame: the pointer shown (+0xa59c), the test's over a hot spot (+0xa5a8) if loaded, else the idle one; placed by the mode |
-| 0x44b760 | The renderer loads a picture: its size, its hot point the middle; 32-bit colours to 16 bits, alpha kept in 8 |
+| 0x44b760 | The renderer loads a picture: its size, the TGA's (+0x8 and +0x10, +0xc and +0x14), its hot point their halves cut down (0x44b7e0); 32-bit colours to 16 bits, alpha kept in 8 |
 | 0x44bb00, 0x44bb20 | A picture placed by angles: which, and where (yaw, pitch) |
 | 0x44bcc0, 0x44bce0 | A picture placed in the window: which, and where |
 | 0x44bf90 | Draws the pictures: those placed in the window, then the pointer placed by angles, last |
 | 0x44c040, 0x44c150 | Draws one, its hot point sized by the window over 640 x 480 (0x4767fc, 0x4767f8) and put at the place, rounded half away from 0; to the drawer's vtable +0xc0 |
 | 0x44bb80 | A slot's blend (vtable +0x88): 0 for every slot at first (0x44aef8); only `Sprite_Warp_Mode`, `Sprite_Screen_Mode` and `Sprite_Cursor_Mode` change it, and no script calls them |
-| 0x442640 | The software drawer's picture (vtable +0xc0): the frame's colours and alpha, clipped to the window (0x442ab0 with alpha, 0x442980 without) at the picture's own size, then by the blend: 0 by alpha (0x442c80) or copied (0x442c10); 1 halved with the screen (0x442eb0, 0x442e00); 2 another (0x4430f0, 0x443020) |
+| 0x442640 | The software drawer's picture (vtable +0xc0): the frame (the record's +0x2c) rounded half away from 0; its colours and alpha, clipped to the window (0x442ab0 with alpha, 0x442980 without) at the picture's own size, then by the blend: 0 by alpha (0x442c80) or copied (0x442c10); 1 halved with the screen (0x442eb0, 0x442e00); 2 another (0x4430f0, 0x443020) |
 | 0x442c80 | Blend 0: alpha 0 left, 255 copied, else each 5-6-5 channel (picture × alpha >> 8) + (screen × (255 − alpha) >> 8) |
 
 ## Colour
@@ -239,7 +239,7 @@ The software drawer's cube, the one the game draws with:
 | 0x47ce20, 0x40c4f9, 0x40c510 | The game's screen slots' count, 40 at first: the frame's text 40 to 42 (0x408d04), the boxes' after at set-up (0x42b939); a panel's from it when shown (0x4277fd), put back by `Display` (+0x3bc) |
 | 0x40c750 | A box that asks shown (0x47ce1c, engine +0x1e0, its vtable +4) or taken away (−1) |
 | 0x44bf90 | Draws the records: warp 127 to 1, screen 15 to 0, screen 127 to 16, the pointer (warp 0), the carried sprite; sized by the window over 640 and 480 |
-| 0x44bbf0 | Whether a point is within a record's picture, at its point less its hot point, not sized |
+| 0x44bbf0 | Whether a point is within a record's picture, at its point less its hot point, not sized: from the left to the left plus the width, both taken, and the same down |
 | 0x43d650 | The sprites' hover, after the hot spots' (0x43a9f1): warp slot *n* is test *n* + 0x2000; out, in, click as the hot spots', a click not stopping the others; any under the pointer sets +0xa5a8 |
 | 0x43bcbc | The script's reader keeping `[STEST]:n` as test *n* + 0x2000 |
 | 0x44a690 | Whether a direction is in a hot spot: each pair of bounds, the lesser to the greater, or, more than π apart, the greater to the lesser + 2π; in it as it is or + 2π |
