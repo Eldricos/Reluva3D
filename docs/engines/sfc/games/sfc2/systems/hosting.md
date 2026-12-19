@@ -830,8 +830,19 @@ lines (each script carries every empire's) give the orders:
     I commend you on refusing the ISC's treacherous offer, but … You
     should have boarded their vessel and taken the codes by force",
     225 prestige. After DONE the map showed the Dreadnought USS Wallace
-    at 20,801. The Astounding Victory (0xc) needs the codes too, from
-    the cruiser captured (0x5a, 0x5b); not tried.
+    at 20,801.
+  - The result function (0x10001840) gives the Astounding Victory
+    (0xc) when the capture handler (0x10001b20) has set its flag and
+    the offer was never accepted, so no hail is needed
+    *(from the code)*.
+  - Tried as the damaged USS Richards, by boarding with the pilot,
+    first alone and then after unshielding *(seen, not traced)*.
+    The first shot starts the war. Cassius stayed at full health,
+    with 12–15 on the shield facing us, until the seven cruisers
+    arrived at about 49,500 and the ship was lost at about 50,400, so
+    no marines crossed. SUPPLY and SHIPYARD did nothing on the map
+    before the mission, so the ship could not be repaired first. Not
+    won.
 - **The Grim Resolve** (`Uni_4Resolve`): offered after All Doors Must
   Open. Its goals, from its text: drive a captured ISC freighter
   loaded with anti-matter, FSPh-124, into the shipyards and destroy
