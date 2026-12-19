@@ -133,33 +133,36 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   frame is drawn.
   - **On a GPU,** a GeForce RTX 2080 through Vulkan on Windows, the
     70-second drive drew 242 Glide frames, against 229 on the processor
-    on the same machine: hardly faster. Each of the dashboard's five
-    locks a frame waits for what the GPU has drawn to be read back
-    ([common/graphics/glide.md](../../../../../common/graphics/glide.md#the-gpu-backend)),
-    and the program itself runs on the emulated processor between
-    them, so the polygons drawn faster leave the rest *(inferred)*.
-  - **On lavapipe,** Mesa's Vulkan on the processor, the drive drew
-    118, which says nothing of a card's speed.
-  - **Timed with `-glidetimes`** on this machine (Linux), the same drive:
+    on the same machine: hardly faster.
+  - **Timed with `-glidetimes`,** the same drive, on that machine and
+    on this one (Linux, where lavapipe is Mesa's Vulkan on the
+    processor and says nothing of a card's speed):
 
-    | | On the processor | On lavapipe |
-    |---|---|---|
-    | A frame | 78.0 ms | 126.5 ms |
-    | Outside Glide (the program) | 28.8 ms | 36.6 ms |
-    | `grDrawPolygon`, 1,150 to 1,400 a frame | 36.7 ms | 1.3 ms |
-    | `grLfbLock`, 3.6 to 4.5 a frame | 0.7 ms | 49.7 ms |
-    | `grLfbUnlock` | 9.6 ms | 31.7 ms |
-    | `grLfbWriteRegion`, about 2 a frame | 1.2 ms | 2.6 ms |
-    | `grBufferSwap` | 0.6 ms | 3.7 ms |
-    | The renderer's syncs | 0.2 ms | 50.6 ms |
+    | A frame's | Processor, Windows | RTX 2080 | Processor, Linux | lavapipe |
+    |---|---|---|---|---|
+    | Time | 96.0 ms | 91.6 ms | 78.0 ms | 126.5 ms |
+    | Outside Glide (the program) | 40.0 ms | 38.7 ms | 28.8 ms | 36.6 ms |
+    | `grDrawPolygon`, 1,150 to 1,400 | 41.2 ms | 2.4 ms | 36.7 ms | 1.3 ms |
+    | `grLfbLock`, 3.6 to 4.5 | 0.6 ms | 10.8 ms | 0.7 ms | 49.7 ms |
+    | `grLfbUnlock` | 12.4 ms | 34.0 ms | 9.6 ms | 31.7 ms |
+    | `grLfbWriteRegion`, about 2 | 0.9 ms | 2.2 ms | 1.2 ms | 2.6 ms |
+    | `grBufferSwap` | 0.6 ms | 2.0 ms | 0.6 ms | 3.7 ms |
+    | The renderer drawing | 42.8 ms | 25.6 ms | 39.2 ms | 27.3 ms |
+    | The renderer's syncs | 0.1 ms | 11.5 ms | 0.2 ms | 50.6 ms |
 
-    On the processor the polygons are most of Glide's time. On the GPU
-    the polygons are only gathered, and drawn at the next sync, so a
-    lock's sync is the GPU's drawing, waited for and read back; an
-    unlock's pixels are drawn there too. The renderer is synced 4,700 to
-    5,800 times a frame, most with nothing new to read: a pixel written
-    straight into a buffer syncs first (`Pipeline::lfbWrite`), and
-    `grLfbWriteRegion` writes so *(from the code)*.
+    On the processor the polygons are most of Glide's time. On the
+    RTX 2080 they take 2.4 ms, but the unlocks take 34: the renderer's
+    drawing there is the locks' pixels, 44,000 a lock written through
+    the pixel pipeline, each a primitive of its own (52 words) to the
+    GPU backend, sent in batches of 32,768 *(from the code)*. A lock is
+    its sync: what the GPU drew waited for and read back, about 2.5 ms
+    each. Outside Glide, the program on the emulated processor takes
+    about 39 ms a frame, which alone would keep a drive under 26 frames
+    a second.
+  - **The renderer is synced** 4,700 to 5,800 times a frame, most with
+    nothing new to read: a pixel written straight into a buffer syncs
+    first (`Pipeline::lfbWrite`), and `grLfbWriteRegion` writes so
+    *(from the code)*. Together they take 0.1 ms on the processor.
   - **Where a frame's time goes,** timed in a 70-second run on a later
     machine: the polygons about 40 ms; the dashboard's five locks, at
     first about 30 ms, now about 10
@@ -200,4 +203,6 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   (High/Low resolution, the ground and object textures) are greyed in
   the panel.
 - A career's drive, the rear-view mirror and the other views, in Glide.
-- Where a drive's time goes on a real GPU: `-glidetimes` on one.
+- How much faster the locks' pixels would be on the GPU as one
+  primitive a lock, and the read-backs as only the rows the program
+  reads.
