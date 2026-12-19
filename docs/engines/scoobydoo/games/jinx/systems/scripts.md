@@ -361,6 +361,18 @@ pixels to the right, then the thread waits 30 ms (0x444bf0,
   226. Then whatever was waiting for it to be up is done. It takes about
   a second.
 
+The published walkthrough
+([running.md](running.md#compared-with-a-recording)) bears this out
+*(confirmed)*. Found frame by frame at its 25 frames a second, the van
+moves 15 or 30 pixels a frame, about four steps of 15 to three frames.
+All 26 slides up it shows take 26 or 27 frames, 1.04 to 1.08 seconds,
+against 35 steps of 30 ms. The last step is short: the van stops at
+530, so the toolbar at 0, once the recording's being about 1% wider
+than twice the game is allowed for. Its eight clean slides down take
+37 to 40 frames, 1.48 to 1.6 seconds, against 51 steps. A new scene
+comes with the toolbar down even when it was up as the gang left the
+last one.
+
 What slides it *(from the code)*:
 
 - **The van**, button 9, either way (0x43eb82).

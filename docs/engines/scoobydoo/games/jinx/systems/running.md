@@ -953,6 +953,8 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
   sixteen rugs, four barrels (`bpBucketsSpookier01`, 5½, 8, 7½ and 4
   pounds, shown reversed), four groups of symbols at the Sphinx's door,
   and the bottles' tune 0, 1, 2, 4, 1, 2, 0.
+- **The toolbar's slides** took as long as the code's steps say, up and
+  down ([scripts](scripts.md#up-and-down)).
 - **Another game's mystery:** the Turnbuckles were the culprits. Three
   of the five clues pointed to them (the torn tour-group name tag, the
   Topeka phone book, `topekaPhoneClue`, and the luggage tag), one to
