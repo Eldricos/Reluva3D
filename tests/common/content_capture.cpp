@@ -106,6 +106,20 @@ void testSurvey(const std::filesystem::path &tmp) {
     const std::vector<FileSignature> big{s.official[0], signatureOf(tmp / "known" / "big.pak", "big.pak")};
     CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {big}, survey)));
     CHECK(survey.missing.empty() && survey.kept.size() == 6);
+    // Another release's file is missing beside an original of its name
+    // that isn't it; one changed past its first bytes, signed as the
+    // original is, is the install's own.
+    put(s.install / "big.pak", std::string(kDetectionHashBytes, 'x') + "1");
+    put(s.release / "big.pak", "another release's big.pak");
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {big}, survey)));
+    CHECK((survey.missing == std::vector<std::string>{"big.pak"}) && survey.kept.size() == 5);
+    put(s.release / "big.pak", std::string(kDetectionHashBytes, 'x') + "22");
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {big}, survey)));
+    CHECK((survey.missing == std::vector<std::string>{"big.pak"}));
+    put(s.release / "big.pak", std::string(kDetectionHashBytes, 'x') + "2");
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, {big}, survey)));
+    CHECK(survey.missing.empty() && survey.kept.size() == 6 && keptNames(survey)[1] == "big.pak*");
+    std::filesystem::remove(s.release / "big.pak");
     std::filesystem::remove(s.install / "big.pak");
     // Any original of its name: here the release's rather than the layer's.
     put(s.install / "readme.txt", "1.0");

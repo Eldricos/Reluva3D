@@ -36,7 +36,8 @@ struct ContentCaptureSurvey {
     /**
      * Files Reluva knows as official (by their size and first 5,000 bytes,
      * detection.h) but has no copy of: the originals still missing, which
-     * importing their release or patch would add. Never kept.
+     * importing their release or patch would add. Never kept. One with the
+     * signature of an original of its name is that original changed: kept.
      */
     std::vector<std::string> missing;
     /**
@@ -45,7 +46,7 @@ struct ContentCaptureSurvey {
      */
     std::vector<std::string> programs;
     /**
-     * The player's own files the engine names (a CD key): never kept,
+     * The player's own files the engine names (a CD key, their settings): never kept,
      * whatever their bytes, so a mod made from an install can't carry them.
      */
     std::vector<std::string> secret;

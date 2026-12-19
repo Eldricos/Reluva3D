@@ -222,9 +222,21 @@ Error surveyContentCapture(const std::filesystem::path &install, const std::vect
         }
         if (const auto it = known.find(key); it != known.end()) {
             const auto md5 = fs::md5File(contentLongPath(file.path), kDetectionHashBytes);
-            if (md5 && std::any_of(it->second.begin(), it->second.end(), [&](const FileSignature *signature) {
-                    return static_cast<uint64_t>(signature->size) == kept.size && signature->md5 == *md5;
-                })) {
+            const auto signedAs =
+                std::find_if(it->second.begin(), it->second.end(), [&](const FileSignature *signature) {
+                    return static_cast<uint64_t>(signature->size) == kept.size && md5 && signature->md5 == *md5;
+                });
+            // Another release's file, unless an original has the same
+            // signature: then it's that file changed past its first bytes.
+            const auto changed = [&] {
+                const auto originals = byName.find(key);
+                return originals != byName.end() &&
+                       std::any_of(originals->second.begin(), originals->second.end(), [&](const Original &original) {
+                           return original.size == kept.size &&
+                                  fs::md5File(contentLongPath(original.path), kDetectionHashBytes) == md5;
+                       });
+            };
+            if (signedAs != it->second.end() && !changed()) {
                 survey.missing.push_back(file.name);
                 continue;
             }
