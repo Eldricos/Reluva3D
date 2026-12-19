@@ -7,12 +7,7 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-- **Who is busy, to the idle timer:** Reluva takes anyone not standing
-  as busy, and lets their fidget or idle line go; the game asks a flag
-  of their animation that wasn't traced. At the souvenir stall the
-  twentieth tick played nothing heard while Velma fidgeted, which fits.
-  Settled by the code that sets the flag (0x404430, 0x404440)
-  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
+None yet.
 
 ## Seen running, not traced in the code
 
@@ -90,6 +85,10 @@ it belongs to says so, an item can go. -->
   at the souvenir stall had lines on the fifth, tenth and fifteenth
   ticks, the stall's own first, the timer going on through them, and
   Velma's parts 3 and 4 in turn
+  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
+- **Who is busy, to the idle timer** (December 2026): Scooby while
+  something waits in his queue, the others while their animation's
+  thread runs; Reluva had taken anyone not standing as busy
   ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
 - **Who fidgets, and with which part** (December 2026): the game's
   idle timer picks a character at random, and each plays their own

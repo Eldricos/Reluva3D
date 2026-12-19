@@ -261,10 +261,21 @@ The game's idle timer does it *(from the code)*:
   scene's and the gang's, or a sequence, picked the same way from
   theirs (0x430042). A line whose speaker is busy is let go, and still
   counts (0x4300a9).
-- **Busy is the character's own say** (vtable slot 3): Scooby is while
-  his queue holds something (0x42fb30), the others by a flag of their
-  animation (0x42ef60, 0x406550). Reluva takes it as playing anything
-  but standing *(inferred)*.
+- **Busy is the character's own say** (vtable slot 3) *(from the
+  code)*:
+  - Scooby is busy while a line or part waits in his queue for his cue
+    (0x42fb30). It is set as one is queued (0x42f682, 0x42f6f2) and
+    cleared at each ready cue (0x42f8ff), so he isn't busy while he
+    talks or fidgets. A fidget picked then waits for the cue, which
+    only his standing part has.
+  - The others are busy while their animation's thread runs (0x42ef60,
+    0x406550). The thread stops, with its flag set (0x423e2d,
+    0x423f8f), on a frame whose time is 0 or less, read as a signed
+    word (0x419d4d, 0x407108), so 65535; or at the animation's end
+    (0x406ad2, 0x424186). So Fred, Daphne, Velma and Shaggy are free
+    once their standing part comes to its last frame, which waits, and
+    busy while they talk or fidget. No frame of any animation has a
+    time of 0.
 
 Which list is which is read from their names and the order the timer
 keeps them in (kinds 14 and 15 first, then 16 and 17) *(inferred)*; a

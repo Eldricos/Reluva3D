@@ -464,11 +464,13 @@ bool ScenePlayer::hasPart(size_t player, uint16_t mark) const {
 }
 
 bool ScenePlayer::busy(size_t player) const {
-    // The game asks the character: for Scooby, whether his queue holds something (0x42fb30); for
-    // the others, a flag of their animation (0x42ef60). Taken here as anything but standing *(inferred)*.
-    if (_playing[player]->person == kScooby && _heldIdle)
-        return true;
-    return _players[player].mark() != kStandingMark;
+    // Scooby is while a line or part waits in his queue for his cue (0x42fb30, set at 0x42f682 and
+    // 0x42f6f2, cleared at 0x42f8ff); the others while their animation's thread runs, not stopped on a
+    // frame that waits or at its end (0x42ef60, 0x406550, 0x407100).
+    if (_playing[player]->person == kScooby)
+        return _heldIdle || _held;
+    const AnimationPlayer &p = _players[player];
+    return !p.finished() && !p.held();
 }
 
 void ScenePlayer::fidget() {
