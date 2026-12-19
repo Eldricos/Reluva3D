@@ -155,6 +155,10 @@ public:
     // Mods are folders of files found before the game's: it has no mods of
     // its own to switch between.
     ContentSupport contentSupport() const override { return {true, false}; }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return clue::officialFiles(gameId);
+    }
+    std::vector<std::string> secretFiles(const std::string &gameId) const override { return clue::secretFiles(gameId); }
     std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
         if (target.gameId != "clue" && target.gameId != "clue-uk")
             return std::nullopt;

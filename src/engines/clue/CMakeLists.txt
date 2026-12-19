@@ -8,6 +8,7 @@ reluva_add_engine(clue
     SOURCES
         clue.cpp
         content.cpp
+        release_files.cpp
         game_data.cpp
         formats/level.cpp
         formats/resi.cpp
@@ -41,6 +42,7 @@ reluva_add_engine_tools(clue
     SOURCES
         tools/files.cpp
         tools/board.cpp
+        tools/content.cpp
         tools/play.cpp)
 
 # Its tests (tests/engines/clue/), in reluva-tests: the unit tests by topic,

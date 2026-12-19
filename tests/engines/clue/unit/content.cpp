@@ -16,6 +16,8 @@
 
 #include <algorithm>
 #include <fstream>
+#include <set>
+#include <utility>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -216,6 +218,32 @@ void testScripts(const stdfs::path &tmp) {
     CHECK(text(data, "made.txt") == "alpha intro");
 }
 
+// The releases' files: the CD's, an install's by the names its setup
+// gives them, and the 2.2 patch's at the top, each once, signed; two
+// clue.exe, the release's and the patch's; the uninstaller's log apart.
+void testOfficialFiles(const std::filesystem::path &) {
+    const auto files = clue::officialFiles("clue");
+    CHECK(clue::officialFiles("other").empty() && clue::secretFiles("other").empty());
+    CHECK(clue::officialFiles("clue-uk").size() == files.size());
+    std::set<std::pair<std::string, std::string>> signatures;
+    for (const FileSignature &file : files) {
+        CHECK(signatures.insert({file.name, file.md5}).second && file.name == normalizeArchiveName(file.name));
+        // The CD's ClueCookie.txt is empty.
+        CHECK(file.md5.size() == 32 && (file.size > 0 || file.name == "cluecookie.txt"));
+    }
+    CHECK(files.size() == 806);
+    const auto count = [&](const std::string &name) {
+        return std::count_if(files.begin(), files.end(), [&](const FileSignature &file) { return file.name == name; });
+    };
+    CHECK(count("clue.exe") == 2 && count("data/classic/levels/clue.lvl") == 1 &&
+          count("data/clueSpecific/levels/clue.lvl") == 0 && count("data/cluespecific/levels/clue.lvl") == 1);
+    CHECK(count("clue.lvl") == 1 && count("data/us/ui/ui.res") == 1 && count("data/classic/ui/ui.res") == 1);
+    const auto secret = clue::secretFiles("clue");
+    CHECK(secret == std::vector<std::string>{"uninst.isu"} && count("uninst.isu") == 0);
+    const MetaEngine *meta = findEngine("clue");
+    CHECK(meta && meta->officialFiles("clue").size() == files.size() && meta->secretFiles("clue-uk") == secret);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("clue.unit.content", {
@@ -226,4 +254,5 @@ static const reluva::test::Suite kSuite("clue.unit.content", {
                                                                  {"layout", testLayout},
                                                                  {"fingerprint", testFingerprint},
                                                                  {"scripts", testScripts},
+                                                                 {"official files", testOfficialFiles},
                                                              });

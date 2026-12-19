@@ -21,7 +21,7 @@ and needing no game files, so they run in CI:
 | `clue.unit.rules` | Dealing, suggestions, disproving, accusations; the notebook; computer players at each level |
 | `clue.unit.saves` | A game saved and read back |
 | `clue.unit.network` | Two machines over the in-memory network: finding a game, joining, the lobby, chat, the start, every action in one order (walks about a room among them), a network losing about a third of its packets, a player gone, each side's files compared as a player joins (let in and told, or refused by a host playing only with its own) |
-| `clue.unit.content` | A mod profile (P7.8d): its mods' folders searched first, as an install's or the CD's, the later first; a choice kept or told; an empty profile the same as none; the preferences taken once; the layout; the fingerprint; scripts |
+| `clue.unit.content` | A mod profile (P7.8d): its mods' folders searched first, as an install's or the CD's, the later first; a choice kept or told; an empty profile the same as none; the preferences taken once; the layout; the fingerprint; scripts; the releases' files (the CD's, an install's, the 2.2 patch's) and the installer's log apart |
 
 ### The basic engine test
 
@@ -110,6 +110,18 @@ per engine, this engine's in `<the window's folder>/clue/`
 (`RELUVA_GAMEDATA_RECORDS_ROOT`). One made from the command line with
 `RELUVA_GAMEDATA_RECORDS` isn't found there: make it again in the window,
 with **Make my baseline**, before making the changes it's to check.
+
+### By hand, with `reluva-tool`
+
+- **Mod profiles:** `reluva-tool clue content-check <game> [scratch]`
+  plays the game under mod profiles of a content system of its own, as
+  the launcher starts them: a test mod's copy of a resource file and a
+  script, a rival's file chosen against, the files the game takes and a
+  run to its menus, safe mode, and the game's folder and mods unchanged
+  after. `capture-check <release> <changed copy> [scratch]` makes a mod
+  of a copy changed outside Reluva. Both gave 0 problems on the 2.0 CD
+  and an install from it
+  ([content system, P7.8e](../../common/content-system.md)).
 
 ### What the automated checks don't cover
 

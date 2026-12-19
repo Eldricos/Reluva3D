@@ -6,11 +6,13 @@
 #include "common/content_folder_layer.h"
 #include "common/content_layout.h"
 #include "common/content_script.h"
+#include "common/detection.h"
 #include "common/types.h"
 #include "engines/engine.h"
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // A mod profile's folders read over Clue's (P7.8d): Reluva is its program,
@@ -47,5 +49,13 @@ ContentScriptLimits scriptLimits();
 
 /** Where the game's mods put their files (P6.9d): the release's folders at its top, as it spells them. */
 ContentLayout contentLayout(const std::string &title, const std::filesystem::path &release);
+
+/**
+ * The files of the game's releases, by signature, for telling them from a
+ * mod's in a captured copy (MetaEngine::officialFiles); none for another game.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
+/** The player's own files in the game's folder, never kept in a mod (MetaEngine::secretFiles). */
+std::vector<std::string> secretFiles(std::string_view gameId);
 
 } // namespace reluva::clue
