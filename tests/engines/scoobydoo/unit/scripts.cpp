@@ -273,7 +273,8 @@ uint32_t ref(uint32_t entry) {
 // level and always at the second. From place 27 it comes in with the
 // tent's or the film's; to 27 it goes out with the objects' the first
 // time, as flag 15 says, and with the tent's later; to 5,
-// with the film's; its exit to 27 is a box along the bottom. Its logic statements: a click on object 9 picks up the
+// with the film's; its exit to 27 is a box along the bottom, and it has
+// three lines for an item that does nothing. Its logic statements: a click on object 9 picks up the
 // charcoal, and going to 27 with item 2 plays the film; with flag 3 set,
 // the objects' sequence runs on entering.
 std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
@@ -310,13 +311,13 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
     std::vector<Entry> entries = {
         {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
-        {"theDigSiteCommonInfo", 2, uint16_t(object ? 15 : 5),
+        {"theDigSiteCommonInfo", 2, uint16_t(object ? 16 : 5),
          fields({{16, 0}, {16, 42}, {16, 0},       {32, 0}, {16, 3},  {32, ref(3)},  {32, 0}, {16, 8},  {32, ref(5)},
                  {32, 0}, {16, 10}, {32, ref(7)},  {32, 0}, {16, 16}, {32, ref(13)}, {32, 0}, {16, 11}, {32, ref(15)},
                  {32, 0}, {16, 23}, {32, ref(17)}, {32, 0}, {16, 6},  {32, 1},       {32, 0}, {16, 7},  {32, 2},
                  {32, 0}, {16, 4},  {32, ref(19)}, {32, 0}, {16, 5},  {32, ref(20)}, {32, 0}, {16, 22}, {32, ref(21)},
                  {32, 0}, {16, 19}, {32, ref(22)}, {32, 0}, {16, 20}, {32, ref(23)}, {32, 0}, {16, 2},  {32, ref(27)},
-                 {32, 0}})},
+                 {32, 0}, {16, 12}, {32, ref(28)}, {32, 0}})},
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
         // Her mouth moves every 80 ms, in layer 1.
         {"daphneAAvatar", 4, 7,
@@ -420,6 +421,21 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                    {16, 405},
                                    {16, 10000},
                                    {32, 153}})});
+        // What's said for an item that does nothing: two of Daphne's lines,
+        // and one by person 9, who isn't here.
+        entries.push_back({"theGangInvalidInventoryResponse", 9, 3,
+                           fields({{16, 3},
+                                   {16, 0},
+                                   {16, 600},
+                                   {16, 0},
+                                   {16, 9},
+                                   {16, 0},
+                                   {16, 601},
+                                   {16, 0},
+                                   {16, 3},
+                                   {16, 0},
+                                   {16, 602},
+                                   {16, 0}})});
     }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -737,7 +753,56 @@ void testClicks(const stdfs::path &tmp) {
           ran(scene.takeNotes(), "theDigSiteSequencePickUpCharcoal"));
     CHECK(scene.running() && !scene.clickAt(5, 5, pictureOf) && scene.takeNotes().empty());
     CHECK(!scene.open(file, 0) && !scene.clickAt(200, 470, pictureOf, 5));
-    CHECK(scene.takeNotes() == std::vector<std::string>{"0.0 s: uses item 5 on the exit to place 27"});
+    notes = scene.takeNotes();
+    CHECK(!notes.empty() && notes[0] == "0.0 s: uses item 5 on the exit to place 27");
+}
+
+// An item no rule takes has the gang say the next of the scene's lines
+// for it, in turn, once any line being said has ended.
+void testWrongItem(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    CHECK(scene.layout().wrongItemLines.size() == 3 && scene.layout().wrongItemLines[1].person == 9);
+    scene.setSounds([](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; }, {});
+    SceneEvent used;
+    used.what = SceneEvent::kItemUsed;
+    used.target = SceneEvent::kObject;
+    used.object = 7;
+    used.item = 5;
+    // Three in a row, each after the one before has ended; person 9's is
+    // passed over, as they aren't here.
+    std::vector<uint16_t> said;
+    for (int i = 0; i < 3; ++i) {
+        CHECK(!scene.happen(used));
+        scene.advance(1100);
+        for (const SceneLine &l : scene.takeLines())
+            said.push_back(l.line.index);
+    }
+    CHECK(said.size() == 2 && said[0] != said[1]);
+    CHECK((said[0] == 600 || said[0] == 602) && (said[1] == 600 || said[1] == 602));
+    // Two more at once: the second waits for the first to end.
+    CHECK(!scene.happen(used) && !scene.happen(used));
+    const size_t now = scene.takeLines().size();
+    scene.advance(1100);
+    const size_t later = scene.takeLines().size();
+    scene.advance(1100);
+    CHECK(now + later + scene.takeLines().size() >= 1 && now <= 1 && later <= 1);
+    // A rule that takes the item says nothing of it.
+    (void)scene.takeNotes();
+    used.object = 9;
+    used.what = SceneEvent::kClick;
+    CHECK(scene.happen(used));
+    for (const std::string &n : scene.takeNotes())
+        CHECK(n.find("says line 60") == std::string::npos);
+    // Used at a point where nothing is.
+    CHECK(!scene.open(file, 0) && !scene.clickAt(5, 5, {}, 5));
+    const std::vector<SceneLine> lines = scene.takeLines();
+    const std::vector<std::string> notes = scene.takeNotes();
+    CHECK(notes.size() == 2 && notes[0] == "0.0 s: uses item 5 on nothing");
+    CHECK((lines.size() == 1 && lines[0].speaker == 3) || notes[1] == "0.0 s: person 9 isn't here to say line 601");
 }
 
 void testScoobyWaits(const stdfs::path &tmp) {
@@ -926,5 +991,6 @@ static const reluva::test::Suite
                {"arrivals and exits", [](const stdfs::path &tmp) { testArrivalsAndExits(tmp); }},
                {"logic", [](const stdfs::path &tmp) { testLogic(tmp); }},
                {"clicks", [](const stdfs::path &tmp) { testClicks(tmp); }},
+               {"wrong item", [](const stdfs::path &tmp) { testWrongItem(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

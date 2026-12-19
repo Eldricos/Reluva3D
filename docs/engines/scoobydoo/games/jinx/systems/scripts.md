@@ -150,6 +150,25 @@ and the characters' for the rules that test the person clicked
 that the visuals are tried front to back, and that an exit is behind
 what is drawn at its own depth, is *(inferred)*.
 
+### Using an item
+
+With an item held, the game is in its `InventoryState` (0x478794). Using
+it on an exit, a person or an object tries the scene's rules for an
+item used on it (0x43f600, 0x43f700, 0x43f7e0), and if none holds, the
+gang says the item does nothing (0x43f8c0) *(from the code)*; its other
+handlers, as for a click on nothing, say so at once (0x43e300,
+0x43e310), which fits their being for the other places a click can land
+*(inferred)*.
+
+What they say is the scene's next wrong-item line (kind 12), in turn
+from one drawn as the scene is read (0x436598, 0x437fd0), by its
+speaker in their talking part (mark 6), as an idle line is said, and
+whether or not they are busy *(from the code)*. While an idle line or
+another of these is said, it waits for that line to end
+(`PlayInvalidInventoryOnDoneTalkingState`, 0x43fc80) *(from the code)*.
+The dig site's first is Velma's line 5 in `HD.MMA` with the seed
+`mms-scene-play` uses.
+
 ### Logic statements
 
 A `LogicStatement` is the rule for one thing that can happen in a scene:
@@ -710,8 +729,10 @@ which plays `theDigSiteSequencePickUpCharcoal`; 300, 470 is the way to
 the boat. A click while a sequence runs does nothing *(inferred)*. On
 the viewer's Scenes page, a click does the same.
 
-An item no rule takes plays nothing, where the game would have the gang
-say they can't use it.
+An item no rule takes has the gang say so, as
+[above](#using-an-item): `use-6-at-50-50` at the dig site has Velma
+say line 5 in `HD.MMA`. On the viewer's Scenes page, I holds the next of
+the items the scene's rules name, or none, for a click to use.
 
 ## Sources and checks
 

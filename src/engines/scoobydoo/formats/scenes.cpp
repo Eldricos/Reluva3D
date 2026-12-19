@@ -25,6 +25,7 @@ enum SceneRecord : uint16_t {
     kClickables = 8,
     kPictureObjects = 10,
     kAnimatingObjects = 11,
+    kWrongItemLines = 12,
     kGangIdleLines = 14,
     kGangIdleSequences = 15,
     kIdleLines = 16,
@@ -172,8 +173,8 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
         }
         if (kind != kCharacters && kind != kClickables && kind != kPictureObjects && kind != kAnimatingObjects &&
             kind != kGangIdleLines && kind != kGangIdleSequences && kind != kIdleLines && kind != kIdleSequences &&
-            kind != kSequenceSet && kind != kEntrances && kind != kDepartures && kind != kFirstEntrances &&
-            kind != kFirstDepartures && kind != kLogic && kind != kStartup && kind != kExits)
+            kind != kWrongItemLines && kind != kSequenceSet && kind != kEntrances && kind != kDepartures &&
+            kind != kFirstEntrances && kind != kFirstDepartures && kind != kLogic && kind != kStartup && kind != kExits)
             continue;
         const int list = scripts.entryNamed(le32(scene, at + 2));
         if (list < 0)
@@ -181,11 +182,13 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
         const std::string &listName = scripts.entries()[size_t(list)].name;
         std::vector<uint8_t> bytes;
         size_t size = 0;
-        if (kind == kIdleLines || kind == kGangIdleLines) {
+        if (kind == kIdleLines || kind == kGangIdleLines || kind == kWrongItemLines) {
             // Who, then the sound and its file.
             if (Error e = records(scripts, size_t(list), "CharacterWithSound", bytes, size))
                 return e;
-            std::vector<IdleLine> &lines = kind == kIdleLines ? out.idleLines : out.gangIdleLines;
+            std::vector<IdleLine> &lines = kind == kIdleLines       ? out.idleLines
+                                           : kind == kGangIdleLines ? out.gangIdleLines
+                                                                    : out.wrongItemLines;
             for (size_t r = 0; r + size <= bytes.size(); r += size)
                 lines.push_back({le16(bytes, r), {le16(bytes, r + 4), le16(bytes, r + 6)}});
         } else if (kind == kIdleSequences || kind == kGangIdleSequences) {

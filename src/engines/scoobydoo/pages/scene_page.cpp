@@ -9,13 +9,15 @@
 //   Space: pause or go on   R: the scene from its start
 //   A: the scene's first arrival   E: its entrance from each place in turn
 //   X: its exit to each place in turn   F: its fright
-//   A click: on what's there, as the game takes it
+//   A click: on what's there, as the game takes it, with the item held
+//   I: the next item the scene's rules name to hold, or none
 
 #include "engines/scoobydoo/pages/pages.h"
 
 #include "common/events.h"
 
 #include <algorithm>
+#include <optional>
 
 namespace reluva::scoobydoo {
 
@@ -70,7 +72,9 @@ public:
             return;
         _paused = false;
         _last = nowMs;
-        const bool played = _player.clickAt(x, y, [this](const ResourceRef &p) { return _data.picture(p); });
+        const bool played = _player.clickAt(
+            x, y, [this](const ResourceRef &p) { return _data.picture(p); },
+            _held ? std::optional<uint32_t>(*_held) : std::nullopt);
         if (played)
             stopSounds();
         takeWhatStarted();
@@ -114,6 +118,9 @@ public:
         case 'f':
             runNumbered(_player.layout().fright, "fright");
             break;
+        case 'i':
+            holdNext();
+            break;
         case 'e':
         case 'x':
             byPlace(key == 'e');
@@ -153,6 +160,7 @@ private:
         _note.clear();
         _error.clear();
         _nextEntrance = _nextDeparture = 0;
+        _held.reset();
         _last = nowMs;
         const size_t index = _scenes[size_t(_scene)];
         if (Error e = _player.open(_data.scripts(), index)) {
@@ -189,6 +197,22 @@ private:
         if (e)
             _note = e.message;
         takeWhatStarted();
+    }
+
+    // Holds the next of the items the scene's rules name, as used or had,
+    // then none, so that a click can use one.
+    void holdNext() {
+        std::vector<uint32_t> items;
+        for (const LogicStatement &l : _player.layout().logic)
+            for (const LogicTerm &t : l.terms)
+                if ((t.kind == 1 || t.kind == 6) && std::find(items.begin(), items.end(), t.value) == items.end())
+                    items.push_back(t.value);
+        std::sort(items.begin(), items.end());
+        auto next = _held ? std::upper_bound(items.begin(), items.end(), *_held) : items.begin();
+        _held.reset();
+        if (next != items.end())
+            _held = *next;
+        _note = _held ? "holds item " + std::to_string(*_held) : std::string("holds nothing");
     }
 
     // Comes in from, or goes out to, the next of the places the scene has
@@ -326,6 +350,7 @@ private:
     ScenePlayer _player;
     size_t _nextEntrance = 0; // the place E comes in from next, among the scene's
     size_t _nextDeparture = 0;
+    std::optional<uint32_t> _held; // the item a click uses
     FilmPlayer _film;
     bool _paused = false;
     std::string _note;                       // what the sequence did last

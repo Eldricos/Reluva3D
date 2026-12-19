@@ -114,6 +114,7 @@ struct SceneLayout {
     std::vector<SceneExit> exits;            // kind 2
     std::vector<IdleLine> idleLines;         // the scene's own (kind 16)
     std::vector<IdleLine> gangIdleLines;     // the gang's, shared with other places (kind 14)
+    std::vector<IdleLine> wrongItemLines;    // said in turn when an item is used where it does nothing (kind 12)
     std::vector<uint32_t> idleSequences;     // the scene's own, by number (kind 17)
     std::vector<uint32_t> gangIdleSequences; // the gang's (kind 15)
     std::vector<NumberedSequence> sequences; // from all its sets (kind 23)
@@ -158,7 +159,7 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
  * part (kind 8), and the characters standing (kind 3), all of them,
  * whether or not the game would show them at that moment
  * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Drawing a scene);
- * its idle lines and sequences (kinds 14 to 17), its sequences' numbers
+ * its idle lines and sequences (kinds 14 to 17), its wrong-item lines (kind 12), its sequences' numbers
  * (kind 23), its entrance and exit sequences by place and the places
  * first come from and gone to (kinds 4, 5, 21 and 22), its
  * first-arrival and fright sequences (kinds 6 and 7), and its logic

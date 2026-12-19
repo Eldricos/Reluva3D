@@ -92,6 +92,9 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _clock = 0;
     if (Error e = readSceneLayout(scripts, index, _layout))
         return e;
+    // The wrong-item lines start at one drawn as the scene is read (0x436598).
+    _nextWrongItem = _layout.wrongItemLines.empty() ? 0 : draw(0, uint32_t(_layout.wrongItemLines.size() - 1));
+    _wrongItemWaits = false;
     FrightChances chances{};
     _frightChances.reset();
     if (!readFrightChances(scripts, chances))
@@ -344,7 +347,8 @@ void ScenePlayer::done(size_t player) {
 }
 
 void ScenePlayer::startLine(const SequenceStep &s, uint16_t speaker, bool waited) {
-    LineSound sound = _lineInfo ? _lineInfo({s.value, s.extra}) : LineSound{};
+    const LineInfo &info = _lineInfo ? _lineInfo : _sceneLineInfo;
+    LineSound sound = info ? info({s.value, s.extra}) : LineSound{};
     _speaking = sound.milliseconds;
     _lips = std::move(sound.lips);
     stopLips();
@@ -464,6 +468,8 @@ void ScenePlayer::advance(uint32_t ms) {
             }
         }
         _waiting -= std::min(_waiting, slice);
+        if (_wrongItemWaits && !sayingIdle())
+            sayWrongItem();
         if (_film) {
             _filmTime += slice;
             _filmLeft -= std::min(_filmLeft, slice);
@@ -537,6 +543,33 @@ void ScenePlayer::idleTick() {
             runNumber(pick < own ? _layout.idleSequences[pick] : _layout.gangIdleSequences[pick - own]);
         }
     }
+}
+
+bool ScenePlayer::sayingIdle() const {
+    return (_talker >= 0 && _speaking > 0) || (_heldIdle && _heldIdle->op == kLine);
+}
+
+void ScenePlayer::sayWrongItem() {
+    if (_layout.wrongItemLines.empty())
+        return;
+    if (sayingIdle()) {
+        _wrongItemWaits = true;
+        return;
+    }
+    _wrongItemWaits = false;
+    const IdleLine &line = _layout.wrongItemLines[_nextWrongItem];
+    _nextWrongItem = (_nextWrongItem + 1) % _layout.wrongItemLines.size();
+    const int who = personPlayer(line.person);
+    if (who < 0) {
+        note("person " + std::to_string(line.person) + " isn't here to say line " + std::to_string(line.line.index));
+        return;
+    }
+    // Said as an idle line is, but whether or not the speaker is busy.
+    const SequenceStep step{kLine, line.line.index, line.line.file, 0};
+    if (waitsForCue(who))
+        _heldIdle = step;
+    else
+        startLine(step, line.person, false);
 }
 
 void ScenePlayer::sayIdle(const IdleLine &line) {
@@ -614,8 +647,11 @@ bool ScenePlayer::leave(uint32_t to) {
 
 bool ScenePlayer::happen(const SceneEvent &event) {
     const int64_t number = firstHolding(_layout.logic, event);
-    if (number < 0)
+    if (number < 0) {
+        if (event.what == SceneEvent::kItemUsed)
+            sayWrongItem();
         return false;
+    }
     runNumber(uint32_t(number));
     return true;
 }
@@ -682,6 +718,11 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
         event.what = SceneEvent::kItemUsed;
         event.item = *item;
         note("uses item " + std::to_string(*item) + " on " + on);
+        // Used on nothing, the game says it without trying the rules (0x43e300, 0x43e310), as far as is known.
+        if (event.target == SceneEvent::kNothing) {
+            sayWrongItem();
+            return false;
+        }
         return happen(event);
     }
     note("clicks " + on);

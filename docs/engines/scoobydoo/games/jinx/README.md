@@ -96,7 +96,8 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   **Enter** runs it, **Space** pauses, **R** opens the scene again.
   **A** plays the scene's first arrival, **E** its entrance from each
   of its places in turn, **X** its exit to each, and **F** its fright;
-  a click clicks what is under the pointer, as the game takes it
+  a click clicks what is under the pointer, as the game takes it, using
+  the item **I** holds, the next of those the scene's rules name
   ([systems/scripts.md](systems/scripts.md#what-a-click-is-on)). The
   info line names the scene and the sequence, and what the sequence did
   last.

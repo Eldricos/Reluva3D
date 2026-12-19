@@ -118,7 +118,8 @@ public:
     /**
      * Clicks person, object or exit `number`, or uses `item` on it when
      * `what` is an item used, and plays what the scene's logic statements
-     * pick, if any.
+     * pick, if any. An item no rule takes has the gang say it does
+     * nothing, as sayWrongItem().
      * @return Whether a sequence played.
      */
     bool happen(const SceneEvent &event);
@@ -140,6 +141,12 @@ public:
      * @return Whether a sequence played.
      */
     bool clickAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt);
+    /**
+     * Has the gang say the scene's next wrong-item line, in turn from where
+     * the scene started (0x437fd0), as when an item is used where no rule
+     * takes it; while a line is said, once it ends (0x43f8c0, 0x43fc80).
+     */
+    void sayWrongItem();
     /**
      * The sequence number statement `statement` picks for `event`, or -1
      * if one of its conditions doesn't hold (0x437550).
@@ -184,6 +191,9 @@ private:
     void idleTick();
     // Has one of the characters, at random, play their next idle part.
     void fidget();
+    // Whether an idle or wrong-item line is said, or waits for Scooby's cue,
+    // as the game counts them (0x437d80).
+    bool sayingIdle() const;
     // Has an idle line said, by its speaker if they're here.
     void sayIdle(const IdleLine &line);
     // The number of the sequence to play coming from or going to `place`
@@ -246,6 +256,8 @@ private:
     std::vector<bool> _items;
     std::map<uint32_t, int32_t> _variables;
     bool _firstVisit = false;              // whether arrive() came in for the first time, as kind 13 asks
+    size_t _nextWrongItem = 0;             // in the layout's wrong-item lines
+    bool _wrongItemWaits = false;          // for the line being said to end
     uint32_t _sinceFidget = 0;             // in milliseconds
     uint32_t _idleTicks = 0;               // since the timer started, or the last idle line
     uint32_t _idlesPlayed = 0;             // the fifth ticks since the scene opened
