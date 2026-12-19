@@ -37,4 +37,4 @@ reluva_add_gamedata_test(surfacethunder
     GAME surfacethunder
     ENV RELUVA_SURFACETHUNDER
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives menus software classic hotseat arcade arcade2 arcade3 arcade4 arcade5 arcade6 arcade7 arcade8)
+    STEPS release archives menus software classic hotseat arcade arcade2 arcade3 arcade4 arcade5 arcade6 arcade7 arcade8 arcade9)

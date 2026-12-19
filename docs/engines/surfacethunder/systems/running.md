@@ -792,6 +792,83 @@ The places are (x, z).
 - The game-files test's `arcade8` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's ninth mission
+
+"Smokescreen" (`msn08-00`, objective "Survive and battle your way to
+the exit gate.", no hint) was played to its exit on the run command,
+from the main menu with the save the eighth left. What follows was seen
+in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are
+(x, z).
+
+- The ship (`Battleship0`, object 36) starts at (-106.4, -59.1), at
+  the south-west. The exit is the whirlpool (object 35) at
+  (-26.2, 88.2), in the middle of the north, behind the gates at
+  (-26, 58) and (-26, 70).
+- Eight gates stand in a chain round the map, each opened by what
+  holds it, found by the object ids (+4) in the gates' scripts:
+  - (-106, 14), object 0, `OpenGate_897`: the oil rig at
+    (-105.7, 2.4) (object 90, id 897, 50000 health), sunk by frame
+    1710 from (-111.4, -3.9), the ship stopped heading north and
+    firing to starboard.
+  - (-74, 14), object 3: the switch at (-74, 20.5) (object 6,
+    `switchtoggle`), passed over at about 2590.
+  - (62, 18), object 7, `OpenGate_787`: the `GateTower` at
+    (53.65, 17.87) (second table 69, id 787, 35000), by 7000.
+  - (74, 58), object 10: the switch at (74.3, 48) (object 13), passed
+    over at 8540; the switch beyond it (object 14,
+    `switchtoggle_lock`) shut it again at 8760 as the ship went over.
+  - (74, 98), object 54, `GateObject`: the enemy base at
+    (92.32, 98.01) (`EnemyBase`, second table 0, 30000), by 9200.
+  - (-6, 38), object 26, `OpenGate_91617`: two `GateTower`s, at
+    (-6, 48.25) and (-6.12, 28.5) (second table 99 and 100, ids 916
+    and 917, 35000 each), by 11380 and 12370.
+  - (-26, 58), object 15, `OpenGate_msn7_2`: the radar station at
+    (-41.08, 52.43) (`EnemyRadar`, second table 72, id 790, 5000), by
+    12890.
+  - (-26, 70), object 18, `nearopen`: open at 13810 as the ship came
+    near.
+- `ANYMSN` (0x406a10), which `GateObject` waits on, goes on only when
+  no mission target is left: none in the first table that is live,
+  has bit 4 of its byte +0xd4 set and isn't marked 0x40000 (one marked
+  0x80000 is asked of 0x427570 too), and none in the second that is
+  live with the bit set and neither 0x40000 nor 0x80000. Here the base
+  was the one object with the bit.
+- `Gate1`s (kind 307) sink, to a height of -2. A `Gate2` (kind 308)
+  turns its whole object 90° about its middle as it swings: its box
+  then stands lengthwise across the middle of the gap. At (62, 18) the
+  ship stuck on it heading for the middle, and went through the west
+  half, at x 60, heading north.
+- Bit 4 aside, this map's objects are as the others': ships that chase
+  (`WptloopChase`), destroyers hidden until a reveal box is passed
+  (`StickWptFire`), regular, ranging, combo (13000) and pop-up turrets,
+  rechargers and oil rigs. The ship's full throttle was 10000, 20000
+  with a turbo crate.
+- An armour crate leaves the health where it is and lifts the most by
+  10000: after the one at (-111.62, -15.62) the health stayed at
+  25000, and a health crate then filled it to 40000; a second armour
+  and health crate took it to 50000. A `CrateHalfHealth` at
+  (-38.21, 26.54) gave 3000, from 6750.
+- The two extra-life crates, at (84.21, -7.96) and (100.38, 34.62)
+  (the second shown, with a health and an armour crate, by the reveal
+  box at (97.1, 40.4)), each put one on the count of ships left.
+- On the route played the ship sank five times: frames 2860, 4900,
+  7150, 11590 and 13420. Each time it came back where it sank, whole,
+  after 100 to 200 frames, the last with none left. Come back in a
+  gate's gap, it stuck there with the throttle at 0. Come back with
+  the run command still holding a turning key, it took no Up until
+  that key was let go *(inferred)*: the game may wait for every key to
+  be let go, as after a mission.
+- Held against the gate at (-6, 38) heading west, at (-3, 35.9), the
+  ship took no damage for 600 frames, where at (1.46, 44.76), by the
+  other tower, it lost about 35 a frame. From there it hit the southern tower, 3.15 ahead
+  and 7.4 to port; the northern it hit from (1.46, 44.76), heading 85.
+- The ship went into the whirlpool at about frame 14070, and the
+  results were up by 14300: "SUCCESSFUL MISSION", time 7:26, ships 20,
+  air units 0, turrets 6, structures 7, life rafts "0 out of 0"; the
+  score was 70500, with no ship left.
+- The game-files test's `arcade9` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -934,3 +1011,7 @@ sound hasn't been listened to.
 - What took the eighth mission's ship to 40000 health twice with no
   crate seen taken; and what its `CrateArmor` does after: raise the
   most for good, or for a while.
+- Why the ninth mission's ship, come back from a sinking, took no Up
+  until every key was let go, and why it stuck when it came back in a
+  gate's gap; what its `CrateHalfHealth` halves; and what sets byte
+  +0xd4's bit 4, which `ANYMSN` counts.

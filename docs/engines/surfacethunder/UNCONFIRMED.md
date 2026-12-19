@@ -82,6 +82,16 @@ None yet.
   near them; the ranging turrets firing together, by their shells. The
   gate scripts and the code that runs the crates and the turrets would
   settle them.
+- Arcade's ninth mission
+  ([running.md](systems/running.md#arcades-ninth-mission)): what opens
+  each gate, by when it was seen open and by the ids in its script;
+  the `Gate2`'s box across its gap, by its heading and where the ship
+  stuck; an armour crate lifting the most and not the health, by the
+  health after it and after a health crate; the ship come back taking
+  no Up until its keys were let go, by the runs where it did and
+  didn't; the shelter by the gate, by its health held there. The code
+  that moves a gate, runs the crates and brings the ship back would
+  settle them.
 - Arcade's sixth mission
   ([running.md](systems/running.md#arcades-sixth-mission)): the bar
   under the health as the sub's air and +0x1cc as its value, by its
