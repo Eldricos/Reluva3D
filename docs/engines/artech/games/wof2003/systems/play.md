@@ -141,6 +141,14 @@ letter wrong, and with none typed, she stood alone, `VFB091.avi`
 main menu. Nothing is written to `wheel.ini`, and the answers aren't
 shown.
 
+The clock is a count of seconds at 0x492518, set to 300 when the exam
+starts (0x4037d5); each tick of the exam's timer takes one off
+(0x40377c), and when the count goes below 0 the exam ends as Done ends
+it, its answers marked (0x403794, 0x4023e0) *(from the code)*. Left
+alone with 12 right, the clock reached 0:00 about 286 seconds after
+5:00 first showed, a little faster than a second a count, and the pass
+followed, the address panel and then the main menu.
+
 ### A timed game
 
 *(from the code)* The game's length is one of six (0x47b4dc, the
@@ -408,8 +416,8 @@ the game-files test's `match` step.
   click), and the match's run.
 - The tournament's list: `Wheel3.exe`'s code at the addresses given,
   its help text, and runs from a `wheel.ini` written for them.
-- The Contestant Exam's pass mark: the code at the addresses given, and
-  runs with 12 and 11 right.
+- The Contestant Exam's pass mark and clock: the code at the addresses
+  given, and runs with 12 and 11 right, and with its time run out.
 - Nothing else here is from the program's code yet, nor checked against
   the original running on Windows.
 
@@ -426,5 +434,5 @@ the game-files test's `match` step.
   the original pauses it anywhere.
 - A tie at the end, and the Hurry-up Round played by more than one
   player.
-- Where the Contestant Exam's introduction by Charlie is, and what the
-  exam does when its 5 minutes run out.
+- Where the Contestant Exam's introduction by Charlie is, and how long
+  its timer's tick is.

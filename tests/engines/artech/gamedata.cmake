@@ -41,6 +41,9 @@
 #             fewest that pass; a frame kept each 2 seconds from 24 s
 #   exam-fail the Contestant Exam failed with 11; a frame kept each 2
 #             seconds from 24 s
+#   exam-timeout
+#             the Contestant Exam left to run out of time with 12 right,
+#             and passed; a frame kept each 4 seconds from 24 s
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept: tests/engines/artech/data/gamedata/<release>/
@@ -292,7 +295,7 @@ elseif(STEP STREQUAL "career")
                 -click 44 746 525 -click 46.5 746 525 -click 49 746 525 -click 51.5 746 525
                 -click 54 746 130
                 -click 57 555 77 -click 60 555 77 -click 63 720 37)
-elseif(STEP STREQUAL "exam" OR STEP STREQUAL "exam-fail")
+elseif(STEP STREQUAL "exam" OR STEP STREQUAL "exam-fail" OR STEP STREQUAL "exam-timeout")
     # The Contestant Exam: its title from about 31 s, the 5:00 clock from
     # about 42 s, four puzzles a page. Typing fills the blanks in order,
     # going on to the next puzzle by itself, so each page is typed in one
@@ -301,19 +304,27 @@ elseif(STEP STREQUAL "exam" OR STEP STREQUAL "exam-fail")
     # 4:09. Twelve right passes (0x4025f9): Vanna with the address to
     # write to, then the main menu. In exam-fail the last letter of
     # BETTER HOMES AND GARDENS is wrong, and with eleven she is alone.
+    # In exam-timeout Done isn't clicked: the clock reaches 0:00 at about
+    # 328 s, and the answers are marked as for Done (0x403794).
+    set(last n)
+    set(every 2)
+    set(done -click 90 665 532)
     if(STEP STREQUAL "exam")
-        set(last n)
         set(seconds 110)
-    else()
+    elseif(STEP STREQUAL "exam-fail")
         set(last x)
         set(seconds 102)
+    else()
+        set(seconds 350)
+        set(every 4)
+        set(done "")
     endif()
-    record_game(${STEP} -seconds ${seconds} -every 2 -from 24
+    record_game(${STEP} -seconds ${seconds} -every ${every} -from 24
                 -click 25 400 392
                 -type 44 oeipnemerifgmeiaaiehonlt -click 56 470 540
                 -type 58 agierebaisoiclu -type 64 omoeowaeeheee -click 70 470 540
                 -type 72 moydkoodwllhunn -type 78 akeeddedadbeehoeangae${last}
-                -click 87 470 540 -click 90 665 532)
+                -click 87 470 540 ${done})
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()
