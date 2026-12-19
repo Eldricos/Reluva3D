@@ -1423,6 +1423,26 @@ lines (each script carries every empire's) give the orders:
     table it indexes comes from the mission state's +0x14c
     *(from the code)*. The event's team number was probably not a
     real one *(inferred)*.
+- With two battleships and a dreadnought *(confirmed)*:
+  - The save was changed outside Reluva ([sds.md](../formats/sds.md#a-ship-tship)):
+    Wallace's F-SCS record replaced by a copy of a computer captain's
+    F-BB, keeping Wallace's id, owner and first word, and the stock
+    F-DNG Argus by another copy, so the shipyard had two F-BBs. Wallace
+    loaded as a battleship; Mac Arthur (F-BB) and Powell (F-DNG) were
+    bought, 21,274 prestige left.
+  - Welcome was offered after one move, to (375, 245), with MISSIONS
+    clicked 3,000 frames later. Moves to the planet's hex and back
+    before it offered nothing on five tries *(seen, not traced)*.
+  - Held at the start for 12,000 frames, then the pilot attacked the
+    four warships as they came. DN-3 Doomgiver was destroyed by
+    frame 86,000 (28,000 into the battle) and Powell lost by then.
+    Wallace was lost by 137,000, with no phaser charge left from
+    112,000, and Mac Arthur was at 0.23 by 140,000. BB-2 stayed at
+    0.92 to 0.96 throughout. Not won.
+  - Sent straight at the starbase (`-approach Starbase`), the three
+    reached it in 10,000 frames, the four warships following. DN-3
+    was destroyed on the way, but Wallace was lost by 72,000 and all
+    three by 76,000, the starbase at 0.96. Not won.
 - **Insurrection** (`Uni_X1M1FInsurrection`), Smuggler's Blues' other
   branch: Smuggler's end reads the outcome and names `Uni_X1M2Trial` for
   0 or 1, `Uni_X1M1FInsurrection` for anything else (0x10002f30 in

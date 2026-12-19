@@ -73,8 +73,11 @@ Offsets from the record's start (its first word):
 | 58 | 4 | the BPV (220 for an I-CC), then the same again |
 | 66 | | the class (`I-CC`) and the ship's name, each a length and its letters |
 
-A word follows the name, 0x32 in every stock ship and 0x31 in every
-owned one *(seen, not traced)*. The rest holds the systems' state
+A word follows the name. In the ISC save it was 0x32 in every stock
+ship and 0x31 in every owned one; in a Federation save it was 0x219 in
+the player's ship and 0x21C in a computer captain's, and it rises
+through the file *(seen, not traced)*. It may be the turn the ship was
+made or last changed *(inferred)*. The rest holds the systems' state
 *(seen, not traced)*.
 
 The ships nobody owns are the shipyards' stock, in runs of ids by
@@ -94,6 +97,13 @@ It was listed with its own BPV and price. A copy given the player's
 ship's id and owner joined the fleet as the player's ship. The class
 named in the player's record (`tServCharacter`) was changed to match,
 with its sizes 1 smaller. This was done by a script outside Reluva.
+
+The record's first word has to be the replaced record's, not the
+copied one's (0x16 in the Federation player's ship, 0x01 in stock
+ships). With the copied one, a Federation save with the player's F-SCS
+replaced by a copy of an F-BB stopped loading with `tOutOfBounds`; with
+the old word kept, it loaded and the player had the battleship
+*(confirmed)*.
 
 The name is honoured only for scripts in the campaign's `.mct`: the
 Federation's (`ISC-Fed.mct`) lists 22 story missions, `Uni_1Peace` to
