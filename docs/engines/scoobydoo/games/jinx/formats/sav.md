@@ -61,8 +61,8 @@ records, the places it can be entered from or left for the first time,
 each with a flag; on entering or leaving, the code (0x437af0, called at
 0x43733d and 0x437ad0) sets that place's flag if it is clear, and
 tells the code that picks the sequence to play (0x437bb0) whether it
-was *(from the code)*; the scenes' first-arrival sequences are those
-picked so *(inferred)*. Flags 6 to 11, 15 to 23, 25 to 27, 29 to 35, 39, 43 to 46, 49,
+was *(from the code)*. A scene's first-arrival sequence is not picked
+so: it goes by [the scenes seen](#the-scenes-seen). Flags 6 to 11, 15 to 23, 25 to 27, 29 to 35, 39, 43 to 46, 49,
 51, 52, 54 to 58, 60, 61 and 64 are these; the table names those the
 rules test for more.
 
@@ -201,7 +201,9 @@ our runs hold 0, 1 and 2, and never 3 or 4 *(confirmed)*.
 ### The scenes seen
 
 A byte a scene, by its number: 1 once the player has been there
-*(inferred)*. A new game's first save has none set; by the market's,
+*(inferred)*. On entering a scene not yet seen, the game plays its
+first-arrival sequence, if it has one ([kind 6](../systems/scripts.md#the-application-and-its-scenes))
+(0x437230, 0x430f50 reads the byte, 0x430f30 sets it) *(from the code)*. A new game's first save has none set; by the market's,
 the camp (12), the town (21), the Sphinx's front (34) and rear (33) and
 the mini computer (37) are. Scenes the game never puts the player in,
 such as the Sign In screen, are never set.

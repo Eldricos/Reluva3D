@@ -35,13 +35,20 @@ Its records are pairs: a kind, and a number or an entry.
 | 2 | Its exits (`ExitMolecule`) |
 | 3 | The gang and others in it (`AvatarInstance`), each at a point |
 | 4, 5 | The sequences played on coming in and going out, by where from or to |
+| 6 | The sequence played on the first visit ever, as the dig site's 27, `theDigSiteSequenceEnterFromBoatDeckFirstArrival`: played on entering while the save's [scenes seen](../formats/sav.md#the-scenes-seen) don't hold the scene (0x435e37, 0x437230, 0x430f50) *(from the code)*; 11 scenes have one |
+| 7 | Its fright, as the town's `theTownCenterSequenceGhostScared`: on taking an exit, a roll of 0 to 99 below the level's chance plays it in place of the exit (0x436937, 0x43e6b0, 0x43e701). The chances are `theCommonApplicationData`'s 5, 10 and 20, for *Spooky*, *Spookier* and *Spooktacular* (0x43c830, 0x43cfe0) *(from the code)* |
 | 8 | What can be clicked (`Clickable`), each with its animation |
 | 9 | The toolbar |
 | 10 | Its pictures that come and go (`PictureObject`), each numbered and at a point |
 | 11 | Its animating objects (`AnimationObject`): a number, a depth and an animation, played from its first frame, as the market's mummy, object 34, `GSmummy_TC`, unseen until a fright plays its part 20, and the camp's sparkle on the jade ushabti, 35 (0x4362a8, 0x436407) *(from the code)* |
+| 12 | What the gang says when an item is dropped where it does nothing (`CharacterWithSound`), as `theGangInvalidInventoryResponse`: the next in turn from a random start, or, during an idle line, once it ends (0x436565, 0x437fd0, 0x43fc80) *(from the code)*; 25 scenes have it |
+| 13 | None: the reader's table of kinds (0x436ce0) has no entry for it, and no scene has it *(from the code)* |
 | 14, 16 | The idle lines the gang may say, and the scene's own (`CharacterWithSound`): who, a 0, and the sound and its file, as `theGangOutsideGenericTimeoutStatements` and `theSouvenirWithJosephTimeoutStatements` |
 | 15, 17 | The idle sequences the gang may play, and the scene's own (`SequenceIDs`), by their numbers in the scene's sets, as `theGangInsideGenericTimeoutSequences` and `theSouvenirTimeoutSequences` |
+| 18 | Items and sequences, in pairs: an item used where no rule takes it plays one of its sequences at random (0x4366ee, 0x43ecb0, 0x437c40) *(from the code)*; no scene has any |
 | 19 | Its logic statements (`LogicStatementPool`) |
+| 20 | Its start-up logic (`LogicStatementPool`), as `theDigSiteStartupSequences`: tried on entering, and a sequence whose rule holds runs at once, as `theDigSiteSetupCharcoalSequence` (0x436861, 0x4373b9, 0x440120) *(from the code)*; 12 scenes have it |
+| 21, 22 | The places it is entered from and left for the first time (`SceneAndGameState`), each with a flag ([saves](../formats/sav.md#the-flags)) (0x435c15, 0x435cb1, 0x437af0) *(from the code)* |
 | 23 | Its sequences (`SequenceSet`), numbered in order |
 
 The puzzles have classes of their own, such as `BoatPuzzleScene`,
@@ -640,6 +647,8 @@ asked, or as an idle sequence, not when a click would start it.
 - What moves a frame that waits on.
 - A picture object's second picture, and a clickable's third number.
 - The rest of most classes' fields.
-- The kinds not listed, such as 6, 7, 12, 13, 21 and 22, and an
-  animating object's last two numbers (the camp's sparkle has 159).
+- An animating object's last two numbers: the first, 100 or 159, goes
+  to an `OnClickMouseInterpreter` (0x434240), so it may be a cursor, as
+  a picture object's 159 is.
+- `theCommonApplicationData`'s last number, 961.
 - What the threads an `Avatar`'s record 5 counts are for.
