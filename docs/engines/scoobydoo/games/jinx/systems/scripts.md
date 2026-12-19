@@ -153,35 +153,51 @@ that an exit is behind what is drawn at its own depth, is *(inferred)*.
 ### The cursor
 
 The game's cursors are `theGameCursors`, a `CursorSet` of 61 `Cursor`s,
-each named by a number from 100 to 160 *(from the code)*. A `Cursor`'s
-one 20-byte record is:
+each named by a number from 100 to 160, which the game makes as it
+starts (0x43d240) *(from the code)*. A `Cursor`'s one 20-byte record is:
 
 | Offset | Size | What |
 | --- | --- | --- |
-| 0 | 4 | Its number, as things name it: 100 the arrow, 151 to 158 the eight arrows of the exits (down and left, down and right, down, left, right, up and left, up and right, up), 159 the open paw, 138 to 149 the items' *(from the code)* |
-| 4 | 2, 2 | The point in its pictures that is the mouse's, as the down arrow's 11, 37 at its tip *(inferred)* |
-| 8 | 4 | How long each of its pictures shows, in milliseconds: 80 for those with four, 0 for those with one *(inferred)* |
+| 0 | 4 | Its number, as things name it: 100 the arrow, 101 and 160 the help cursors, 138 to 149 the items', 150 the Scooby Snack, 151 to 158 the eight arrows of the exits (down and left, down and right, down, left, right, up and left, up and right, up), 159 the open paw *(from the code)* |
+| 4 | 2, 2 | The point in its pictures that is the mouse's: the picture is drawn with it at the pointer (0x43e050, 0x425a56), as the down arrow's 11, 37 at its tip *(from the code)* |
+| 8 | 4 | How long each of its pictures shows, in milliseconds, before the next, the last followed by the first (0x43e080, 0x445a30): 80 for those with four. Only a cursor numbered 151 or more animates; the rest are made still, of their first picture, whatever this says (0x43d2a9, 0x425600) *(from the code)* |
 | 12 | 4 | Its pictures: a `RawPicture`, a picture and its file each, as the paw's four, 1489 to 1492 in `HD.MMA` |
-| 16 | 2, 2 | A sound, or 65535 for none; only the help cursor has one, 504 in `HD.MMA` *(seen, not traced)* |
+| 16 | 2, 2 | A sound, or 65535 for none, given to an animating cursor as it is made (0x43d29c, 0x445cb0); only the help cursor has one, 504 in `HD.MMA`. What it does with it is not traced |
 
-An `OnClickMouseInterpreter` holds the cursor shown over its visual,
-found by its number (0x4341b0, 0x412a80), and an interpreter given none
-has cursor 0's *(from the code)*. The numbers are:
+Beside them the game keeps four of Windows' own, numbered 0 to 3: the
+arrow, the text bar, the hourglass, and none at all (0x4201f8,
+0x42023e, 0x420285, 0x4202da) *(from the code)*. Asked for cursor 0 or 2, the game gives
+the one its field +0x4ec names in their place (0x43cb60): 3, none, as
+it starts (0x43c6e6), and 100 while one of its other screens, as the
+diary, the map or the boat puzzle, is up (0x4460a9, 0x446183)
+*(from the code)*.
 
-- **An exit's** is its record's last (offset 18): the market's way back
+Each visual that takes a click has an `OnClickMouseInterpreter`, which
+holds the cursor its maker names (0x4341b0, 0x412a80) and, asked for
+the cursor to show, goes by what the game is doing (0x434370), as each
+of its states sets it on starting *(from the code)*:
+
+| What the game does | State | Cursor shown over a visual |
+| --- | --- | --- |
+| Waits for a click | `NormalState`, and the other screens' (0x43e394, 0x43ca50) | Its own |
+| Holds an item | `InventoryState` (0x43eea4, 0x43cb00) | The item's, 138 and the item's number, over every visual alike |
+| Holds a Scooby Snack | `ScoobySnackState` (0x43fa5f) | 150, the Scooby Snack, alike |
+| Help | `HelpState` (0x43f0c1, 0x43cac0) | 160 over a visual whose maker says it has help, as the characters (0x42f2fb), else 101 |
+| Plays a sequence, or waits for a menu's sound | `SequencePlayState`, `WaitForMenuSoundToFinishState` (0x43f021, 0x43fee4, 0x43cb30) | None |
+
+A visual's own cursor is:
+
+- **The background's**: 100, the arrow (0x43565c), so the arrow shows
+  wherever nothing else is *(from the code)*.
+- **An exit's**: its record's last (offset 18): the market's way back
   to the camp is 159, the paw, and its way to the souvenir stall 152, the
   arrow down and right *(from the code)*.
-- **A picture object's** is its record's last (offset 18), and an
+- **A picture object's**: its record's last (offset 18), and an
   **animating object's** its fourth (offset 10): 159, or 100, the arrow,
   for what is only to be looked at, as the market's mummy
   *(from the code)*.
-- **What can be clicked** and **the characters** have 159, the paw
+- **What can be clicked** and **the characters**: 159, the paw
   (0x431b83, 0x42f2fd) *(from the code)*.
-- **Over nothing**, the arrow, 100 *(inferred)*.
-- **With an item held**, the item's, 138 and the item's number, set as
-  the item is taken from its slot (0x43eea4, 0x43cb00) *(from the code)*.
-  That it shows wherever the pointer is, whatever is under it, is
-  *(inferred)*.
 
 ### Using an item
 

@@ -16,7 +16,8 @@ namespace reluva::scoobydoo {
 
 /** The cursors things are shown with, by number (`theGameCursors`). */
 ///@{
-constexpr uint32_t kArrowCursor = 100; // over nothing that takes a click *(inferred)*
+constexpr uint32_t kNoCursor = 3;      // none at all: while a sequence plays (0x43ef90, 0x43cb30, 0x4202da)
+constexpr uint32_t kArrowCursor = 100; // over the background (0x43565c)
 constexpr uint32_t kPawCursor = 159;   // over what can be clicked and the characters (0x431b83, 0x42f2fd)
 /** Item 0's, with each item's the next: half a scarab 138 to the stone 149 (0x43eea4). */
 constexpr uint32_t kFirstItemCursor = 138;
@@ -143,9 +144,9 @@ struct SceneLayout {
  */
 struct GameCursor {
     uint32_t number = 0;
-    int hotX = 0; // the point in its pictures that is the mouse's *(inferred)*
+    int hotX = 0; // the point in its pictures put at the mouse's (0x425a56)
     int hotY = 0;
-    uint32_t every = 0; // in milliseconds: how long each picture shows; 0 for one that stays *(inferred)*
+    uint32_t every = 0; // in milliseconds: how long each picture shows; 0 for one that stays
     std::vector<ResourceRef> pictures;
 };
 
@@ -187,7 +188,11 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
  * statements (kinds 19 and 20).
  */
 Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out);
-/** Reads the game's cursors from `theGameCursors`, in the order it lists them. */
+/**
+ * Reads the game's cursors from `theGameCursors`, in the order it lists
+ * them. Those numbered below 151 stay on their first picture, whatever
+ * their records say (0x43d2a9).
+ */
 Error readCursors(const ScriptFile &scripts, std::vector<GameCursor> &out);
 /** Reads the frights' chances from `theCommonApplicationData`, its second to fourth numbers (0x43c830). */
 Error readFrightChances(const ScriptFile &scripts, FrightChances &out);

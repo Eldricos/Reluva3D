@@ -455,7 +455,11 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
         entries.push_back(
             {"downCursor", 19, 1,
              fields({{32, 153}, {16, 11}, {16, 37}, {32, 80}, {32, ref(29)}, {16, 0xffff}, {16, 0xffff}})});
-        entries.push_back({"theGameCursors", 20, 1, fields({{32, ref(30)}})});
+        entries.push_back({"theGameCursors", 20, 2, fields({{32, ref(30)}, {32, ref(32)}})});
+        // A cursor below 151 stays on its first picture, whatever it says.
+        entries.push_back(
+            {"arrowCursor", 19, 1,
+             fields({{32, 100}, {16, 8}, {16, 12}, {32, 80}, {32, ref(29)}, {16, 0xffff}, {16, 0xffff}})});
     }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -769,7 +773,8 @@ void testClicks(const stdfs::path &tmp) {
     CHECK(scene.cursorAt(200, 470, pictureOf) == 153 && scene.cursorAt(200, 362, pictureOf) == kArrowCursor);
     CHECK(scene.cursorAt(200, 470, pictureOf, 5) == 143 && scene.cursorAt(200, 362, pictureOf, 0) == 138);
     std::vector<GameCursor> cursors;
-    CHECK(!readCursors(file, cursors) && cursors.size() == 1);
+    CHECK(!readCursors(file, cursors) && cursors.size() == 2);
+    CHECK(cursors[1].number == 100 && cursors[1].every == 0 && cursors[1].pictures.size() == 2);
     CHECK(cursors[0].number == 153 && cursors[0].hotX == 11 && cursors[0].hotY == 37 && cursors[0].every == 80);
     CHECK(cursors[0].pictures.size() == 2 && cursors[0].pictures[1].index == 1466 &&
           cursors[0].pictures[1].file == 10000);
@@ -784,6 +789,7 @@ void testClicks(const stdfs::path &tmp) {
     CHECK(scene.clickAt(tent.x + 5, tent.y + 5, pictureOf) &&
           ran(scene.takeNotes(), "theDigSiteSequencePickUpCharcoal"));
     CHECK(scene.running() && !scene.clickAt(5, 5, pictureOf) && scene.takeNotes().empty());
+    CHECK(scene.cursorAt(tent.x + 5, tent.y + 5, pictureOf) == kNoCursor);
     CHECK(!scene.open(file, 0) && !scene.clickAt(200, 470, pictureOf, 5));
     notes = scene.takeNotes();
     CHECK(!notes.empty() && notes[0] == "0.0 s: uses item 5 on the exit to place 27");

@@ -734,6 +734,8 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
 }
 
 uint32_t ScenePlayer::cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item) const {
+    if (running())
+        return kNoCursor;
     return item ? kFirstItemCursor + *item : hit(x, y, pictureOf).cursor;
 }
 

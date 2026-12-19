@@ -356,6 +356,8 @@ Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out) {
 }
 
 Error readCursors(const ScriptFile &scripts, std::vector<GameCursor> &out) {
+    // The game makes the rest still cursors, of their first picture (0x43d2a9, 0x425600).
+    constexpr uint32_t kFirstAnimatingCursor = 151;
     out.clear();
     const int set = scripts.find("theGameCursors");
     if (set < 0)
@@ -380,7 +382,8 @@ Error readCursors(const ScriptFile &scripts, std::vector<GameCursor> &out) {
         c.number = le32(bytes, 0);
         c.hotX = le16(bytes, 4);
         c.hotY = le16(bytes, 6);
-        c.every = le32(bytes, 8);
+        if (c.number >= kFirstAnimatingCursor)
+            c.every = le32(bytes, 8);
         const int pictures = scripts.entryNamed(le32(bytes, 12));
         std::vector<uint8_t> refBytes;
         size_t pictureSize = 0;

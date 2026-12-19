@@ -11,7 +11,8 @@
 //   X: its exit to each place in turn   F: its fright
 //   A click: on what's there, as the game takes it, with the item held
 //   I: the next item the scene's rules name to hold, or none
-// The pointer is the game's cursor for what it is over, or for the item held.
+// The pointer is the game's cursor for what it is over, or for the item
+// held, and hidden while a sequence runs.
 
 #include "engines/scoobydoo/pages/pages.h"
 
@@ -96,6 +97,10 @@ public:
         const uint32_t number = _player.cursorAt(
             _mouseX, _mouseY, [this](const ResourceRef &p) { return _data.picture(p); },
             _held ? std::optional<uint32_t>(*_held) : std::nullopt);
+        // The game's own pointer hidden, not the system's shown.
+        static const Cursor kHidden{1, 1, 0, 0, std::vector<uint8_t>(4, 0)};
+        if (number == kNoCursor)
+            return &kHidden;
         const auto found = std::find_if(_cursors.begin(), _cursors.end(),
                                         [number](const GameCursor &c) { return c.number == number; });
         if (found == _cursors.end() || found->pictures.empty())

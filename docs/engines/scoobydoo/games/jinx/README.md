@@ -100,7 +100,7 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   the item **I** holds, the next of those the scene's rules name
   ([systems/scripts.md](systems/scripts.md#what-a-click-is-on)). The
   pointer is the game's cursor for what is under it, or for the item
-  held ([systems/scripts.md](systems/scripts.md#the-cursor)). The
+  held, and hidden while a sequence plays ([systems/scripts.md](systems/scripts.md#the-cursor)). The
   info line names the scene and the sequence, and what the sequence did
   last.
 - **Films**, with their sound: **Left/Right** the previous or next,

@@ -143,9 +143,10 @@ public:
      */
     bool clickAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt);
     /**
-     * The cursor shown with the pointer at (x, y), by number: an item's
-     * while it is held, wherever the pointer is (0x43eea4, 0x43cb00), or
-     * else that of what hit() finds there, and the arrow over nothing.
+     * The cursor shown with the pointer at (x, y), by number: none while
+     * a sequence runs (0x43ef90); an item's while it is held, wherever the
+     * pointer is (0x43eea4, 0x434370); or else that of what hit() finds
+     * there, the background's arrow under all.
      */
     uint32_t cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt) const;
     /**
