@@ -19,6 +19,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -150,9 +151,13 @@ void testModsWindow(const std::filesystem::path &tmp) {
     CHECK(screen.find("Gamma"));
 
     CHECK(test::succeeded(fixture.manager.refresh()));
+    // As the same folder, not the same text: Windows keeps it in its own
+    // spelling.
     bool found = false;
-    for (const RegisteredModObservation &mod : fixture.manager.mods())
-        found = found || mod.record.folder == fixture.mods / "gamma";
+    for (const RegisteredModObservation &mod : fixture.manager.mods()) {
+        std::error_code error;
+        found = found || std::filesystem::equivalent(mod.record.folder, fixture.mods / "gamma", error);
+    }
     CHECK(found);
 }
 
