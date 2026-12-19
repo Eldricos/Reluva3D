@@ -19,6 +19,7 @@ namespace reluva::scoobydoo {
 constexpr uint32_t kNoCursor = 3;       // none at all: while a sequence plays (0x43ef90, 0x43cb30, 0x4202da)
 constexpr uint32_t kArrowCursor = 100;  // over the background (0x43565c)
 constexpr uint32_t kPawCursor = 159;    // over what can be clicked and the characters (0x431b83, 0x42f2fd)
+constexpr uint32_t kSnackCursor = 150;  // while a Scooby Snack is held, over anything (0x43fa5f)
 constexpr uint32_t kHelpCursor = 160;   // in help mode, over what has help (0x4343ac)
 constexpr uint32_t kNoHelpCursor = 101; // in help mode, over the rest
 /** Item 0's, with each item's the next: half a scarab 138 to the stone 149 (0x43eea4). */
@@ -198,6 +199,12 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
  * their records say (0x43d2a9).
  */
 Error readCursors(const ScriptFile &scripts, std::vector<GameCursor> &out);
+/**
+ * Reads what Scrappy says when the Snack box is clicked with no Snacks:
+ * `theScrappyNoScoobySnackSoundPool`, which `theCommonApplicationData`'s
+ * first number names (0x43c7f8).
+ */
+Error readNoSnackLines(const ScriptFile &scripts, std::vector<ResourceRef> &out);
 /** Reads the frights' chances from `theCommonApplicationData`, its second to fourth numbers (0x43c830). */
 Error readFrightChances(const ScriptFile &scripts, FrightChances &out);
 

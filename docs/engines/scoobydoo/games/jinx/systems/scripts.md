@@ -181,7 +181,7 @@ of its states sets it on starting *(from the code)*:
 | --- | --- | --- |
 | Waits for a click | `NormalState`, and the other screens' (0x43e394, 0x43ca50) | Its own |
 | Holds an item | `InventoryState` (0x43eea4, 0x43cb00) | The item's, 138 and the item's number, over every visual alike |
-| Holds a Scooby Snack | `ScoobySnackState` (0x43fa5f) | 150, the Scooby Snack, alike |
+| Holds a [Scooby Snack](#scooby-snacks) | `ScoobySnackState` (0x43fa5f) | 150, the Scooby Snack, alike |
 | Help | `HelpState` (0x43f0c1, 0x43cac0) | 160 over a visual whose maker says it has [help](#help-mode), else 101 |
 | Plays a sequence, or waits for a menu's sound | `SequencePlayState`, `WaitForMenuSoundToFinishState` (0x43f021, 0x43fee4, 0x43cb30) | None |
 
@@ -228,6 +228,33 @@ line is being said (+0x138, 0x437d80); a click on an exit then does
 nothing at all, and help mode stays, but on anything else help mode
 ends all the same *(from the code)*.
 
+### Scooby Snacks
+
+Clicking the toolbar's Snack box, its button 2, with a Snack or more
+(variable 0) puts the game in its `ScoobySnackState`, which keeps the
+state it came from, and the cursor is the Snack, 150, over everything
+(0x43e856, 0x4382e0, 0x43fa10) *(from the code)*. With none, Scrappy
+says the next of `theScrappyNoScoobySnackSoundPool`'s lines, 478 and
+479 in `HD.MMA`, in turn from the first and kept from scene to scene,
+unless a line is being said (0x43e8c1, 0x43ff20); the pool is the one
+`theCommonApplicationData`'s first number names (0x43c7f8)
+*(from the code)*.
+
+A click with the Snack held (0x43fa70) *(from the code)*:
+
+- **On Scooby or Shaggy** (persons 1 and 4), unless they are busy, has
+  them eat it, their part 199, takes one from variable 0 (0x438120,
+  0x438260), and at the camp also sets flag 5 (0x44dec0). It then tries
+  the scene's rules, the same as for a click, for the event "a Snack
+  given" (what 4, target 3) and plays the first that holds; none of the
+  game's rules tests for it. Then the game goes back to the state it
+  came from.
+- **On a picture object, an animating object or what can be clicked**:
+  nothing at all, and the Snack stays held (slot 14 is empty).
+- **On anything else**, another character, an exit or the background:
+  the gang say their wrong-item line, as for [an item](#using-an-item)
+  (0x43f8c0), and the game goes back.
+
 ### Using an item
 
 With an item held, the game is in its `InventoryState` (0x478794). Using
@@ -256,7 +283,7 @@ that fails ends the rule with nothing to play *(from the code)*.
 
 | Kind | Meaning |
 |---|---|
-| 0 | What happened: 0 a click, 1 an item used from the toolbar, 3 the scene entered, 5 its start-up |
+| 0 | What happened: 0 a click, 1 an item used from the toolbar, 3 the scene entered, 4 a [Scooby Snack given](#scooby-snacks), 5 its start-up |
 | 1 | The item used, when one is |
 | 2 | The person clicked, or the item used on |
 | 3 | The picture object or clickable clicked, or the item used on, by its number |
@@ -761,7 +788,7 @@ theDigSiteScene: background 42 in file 0
 `src/engines/scoobydoo/game/animation_player.cpp` (`AnimationPlayer`)
 plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
-`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]`
+`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
 draws the speakers' mouths moving with their lines and the films in
 place of the scene, writes the sequence's lines and films' sound,
@@ -817,6 +844,12 @@ the items the scene's rules name, or none, for a click to use.
 site, on Daphne, Scrappy (person 0) says line 464 in `HD.MMA`, and
 `help-at-300-470` has him say the way to the boat's 405. On the
 viewer's Scenes page, H starts or ends help mode.
+
+`snack-at-200-360` takes a [Scooby Snack](#scooby-snacks) and clicks
+there with it: at the dig site, with `variable-0-2` for two Snacks,
+Scooby eats it; with none, Scrappy says line 478. On the viewer's
+Scenes page, S takes a Snack, or puts it back, from the one a new game
+has.
 
 ## Sources and checks
 

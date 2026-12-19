@@ -101,7 +101,9 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   ([systems/scripts.md](systems/scripts.md#what-a-click-is-on)).
   **H** starts or ends help mode, as Scrappy's button does, in which a
   click has Scrappy say what it is
-  ([systems/scripts.md](systems/scripts.md#help-mode)). The
+  ([systems/scripts.md](systems/scripts.md#help-mode)), and **S** takes
+  a Scooby Snack, or puts it back, for a click to give
+  ([systems/scripts.md](systems/scripts.md#scooby-snacks)). The
   pointer is the game's cursor for what is under it, or for the item
   held, and hidden while a sequence plays ([systems/scripts.md](systems/scripts.md#the-cursor)). The
   info line names the scene and the sequence, and what the sequence did

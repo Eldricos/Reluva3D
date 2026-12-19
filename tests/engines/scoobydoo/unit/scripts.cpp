@@ -298,7 +298,8 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                                                    {"ExitMolecule", 22},
                                                                    {"RawPicture", 4},
                                                                    {"Cursor", 20},
-                                                                   {"CursorSet", 4}};
+                                                                   {"CursorSet", 4},
+                                                                   {"Sound", 4}};
     std::vector<std::vector<uint16_t>> daphne = {{0},
                                                  {1, 2},
                                                  {2, 1},
@@ -391,7 +392,7 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
             {"theDigSiteSequenceSet", 11, 4,
              fields({{32, 1}, {32, ref(14)}, {32, 2}, {32, ref(12)}, {32, 3}, {32, ref(16)}, {32, 4}, {32, ref(8)}})});
         entries.push_back(
-            {"theCommonApplicationData", 12, 1, fields({{32, 0}, {32, 0}, {32, 100}, {32, 100}, {32, 961}})});
+            {"theCommonApplicationData", 12, 1, fields({{32, ref(33)}, {32, 0}, {32, 100}, {32, 100}, {32, 961}})});
         entries.push_back({"theDigSiteEntranceSequences", 13, 2, fields({{32, 27}, {32, 1}, {32, 27}, {32, 2}})});
         entries.push_back(
             {"theDigSiteExitSequences", 13, 3, fields({{32, 27}, {32, 3}, {32, 27}, {32, 1}, {32, 5}, {32, 2}})});
@@ -462,6 +463,9 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
         entries.push_back(
             {"arrowCursor", 19, 1,
              fields({{32, 100}, {16, 8}, {16, 12}, {32, 80}, {32, ref(29)}, {16, 0xffff}, {16, 0xffff}})});
+        // What Scrappy says with no Snacks.
+        entries.push_back(
+            {"theScrappyNoScoobySnackSoundPool", 21, 2, fields({{16, 478}, {16, 10000}, {16, 479}, {16, 10000}})});
     }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -847,6 +851,53 @@ void testHelp(const stdfs::path &tmp) {
     CHECK(!notes.empty() && notes[0] == "2.0 s: clicks object 7");
 }
 
+// A Scooby Snack is given to Scooby or Shaggy; without one, Scrappy says so.
+void testSnack(const stdfs::path &tmp) {
+    // Daphne's place taken by Shaggy, person 4.
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(4, true)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    image::Image square;
+    square.w = square.h = 20;
+    square.rgba.assign(20 * 20 * 4, 255);
+    const ScenePlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    ScenePiece shaggy;
+    ScenePiece charcoal;
+    for (const ScenePiece &p : scene.pieces()) {
+        if (p.from == "daphneAAvatar")
+            shaggy = p;
+        if (p.from == "theDigSitePictureObjects 7")
+            charcoal = p;
+    }
+    scene.setSounds([](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; }, {});
+
+    // No Snacks: Scrappy's lines in turn, and none while one is said.
+    CHECK(!scene.takeSnack() && !scene.snackHeld());
+    std::vector<SceneLine> lines = scene.takeLines();
+    CHECK(lines.size() == 1 && lines[0].speaker == 0 && lines[0].line.index == 478);
+    CHECK(!scene.takeSnack() && scene.takeLines().empty());
+    scene.advance(1000);
+    CHECK(!scene.takeSnack());
+    lines = scene.takeLines();
+    CHECK(lines.size() == 1 && lines[0].line.index == 479);
+    scene.advance(1000);
+
+    // Held, it shows everywhere; a picture keeps it held, an exit puts it back.
+    scene.setVariable(0, 2);
+    CHECK(scene.takeSnack() && scene.snackHeld());
+    CHECK(scene.cursorAt(200, 362, pictureOf) == kSnackCursor && scene.cursorAt(200, 470, pictureOf) == kSnackCursor);
+    CHECK(!scene.clickAt(charcoal.x + 5, charcoal.y + 5, pictureOf) && scene.snackHeld());
+    CHECK(!scene.clickAt(200, 470, pictureOf) && !scene.snackHeld() && scene.variable(0) == 2);
+    (void)scene.takeNotes();
+    CHECK(scene.takeSnack());
+    (void)scene.clickAt(shaggy.x + 5, shaggy.y + 5, pictureOf);
+    const std::vector<std::string> notes = scene.takeNotes();
+    CHECK(!scene.snackHeld() && scene.variable(0) == 1);
+    CHECK(!notes.empty() && notes[0] == "2.0 s: gives a Scooby Snack to person 4");
+}
+
 // An item no rule takes has the gang say the next of the scene's lines
 // for it, in turn, once any line being said has ended.
 void testWrongItem(const stdfs::path &tmp) {
@@ -1083,5 +1134,6 @@ static const reluva::test::Suite
                {"clicks", [](const stdfs::path &tmp) { testClicks(tmp); }},
                {"wrong item", [](const stdfs::path &tmp) { testWrongItem(tmp); }},
                {"help", [](const stdfs::path &tmp) { testHelp(tmp); }},
+               {"snack", [](const stdfs::path &tmp) { testSnack(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

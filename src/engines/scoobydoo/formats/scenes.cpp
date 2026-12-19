@@ -409,6 +409,28 @@ Error readCursors(const ScriptFile &scripts, std::vector<GameCursor> &out) {
     return {};
 }
 
+Error readNoSnackLines(const ScriptFile &scripts, std::vector<ResourceRef> &out) {
+    out.clear();
+    const int index = scripts.find("theCommonApplicationData");
+    if (index < 0)
+        return Error::fail("no theCommonApplicationData");
+    std::vector<uint8_t> bytes;
+    if (Error e = scripts.read(size_t(index), bytes))
+        return e;
+    if (bytes.size() < 4)
+        return Error::fail("theCommonApplicationData is too short");
+    const int pool = scripts.entryNamed(le32(bytes, 0));
+    if (pool < 0)
+        return {};
+    std::vector<uint8_t> lines;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(pool), "Sound", lines, size))
+        return e;
+    for (size_t r = 0; r + size <= lines.size(); r += size)
+        out.push_back({le16(lines, r), le16(lines, r + 2)});
+    return {};
+}
+
 Error readFrightChances(const ScriptFile &scripts, FrightChances &out) {
     const int index = scripts.find("theCommonApplicationData");
     if (index < 0)

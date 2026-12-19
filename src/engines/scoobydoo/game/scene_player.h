@@ -36,7 +36,7 @@ struct SceneFilm {
 
 /** What happened in a scene, as its logic statements test it (0x437550). */
 struct SceneEvent {
-    enum What : uint32_t { kClick = 0, kItemUsed = 1, kEntered = 3, kStartup = 5 };
+    enum What : uint32_t { kClick = 0, kItemUsed = 1, kEntered = 3, kSnackGiven = 4, kStartup = 5 };
     enum Target : uint32_t { kExit = 0, kObject = 1, kPerson = 2, kNothing = 3 };
     uint32_t what = kClick;
     uint32_t target = kNothing;     // what was clicked, or what the item was used on
@@ -143,7 +143,11 @@ public:
      * on a character, an exit or a picture object has Scrappy say its help
      * line, if it has one and no idle or help line is being said, and
      * help mode ends (0x43f120, 0x43f2a0, 0x43f440); but a click on an
-     * exit while a line is said does nothing.
+     * exit while a line is said does nothing. With a Snack held, a click
+     * on Scooby or Shaggy gives it, as giveSnack(); on a picture, an animating
+     * object or what can be clicked does nothing, and the Snack stays held;
+     * on anything else, the gang say the wrong-item line and the Snack is
+     * put back (0x43fa70, 0x43f8c0).
      * @return Whether a sequence played.
      */
     bool clickAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt);
@@ -155,6 +159,17 @@ public:
      * there, the background's arrow under all.
      */
     uint32_t cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt) const;
+    /**
+     * Clicks the toolbar's Snack box: with a Snack or more (variable 0),
+     * one is held for the next click; with none, Scrappy says the next of
+     * his no-Snack lines, in turn across scenes, unless a line is being
+     * said (0x43e856, 0x43ff20).
+     * @return Whether a Snack is now held.
+     */
+    bool takeSnack();
+    /** Puts back a Snack held, as a click on the toolbar does (0x43e300). */
+    void dropSnack() { _snackHeld = false; }
+    bool snackHeld() const { return _snackHeld; }
     /**
      * Starts or ends help mode, as Scrappy's button on the toolbar starts
      * it (0x43ead9) and a click on the toolbar ends it (0x43e300). In it,
@@ -215,6 +230,11 @@ private:
     // Whether an idle or wrong-item line is said, or waits for Scooby's cue,
     // as the game counts them (0x437d80).
     bool sayingIdle() const;
+    // Gives the Snack held to `person`, Scooby or Shaggy, unless they are
+    // busy: they eat it (their part 199), the Snacks go down by one, at the
+    // camp flag 5 is set (0x44dec0), and the scene's rules are tried for a
+    // Snack given (0x43fa92, 0x438260).
+    void giveSnack(uint16_t person);
     // Has Scrappy say the help line of what `event` is on, as help mode's click handlers do.
     void helpOn(const SceneEvent &event);
     // Has an idle line said, by its speaker if they're here.
@@ -282,13 +302,17 @@ private:
     size_t _nextWrongItem = 0;    // in the layout's wrong-item lines
     bool _wrongItemWaits = false; // for the line being said to end
     bool _helping = false;
-    uint16_t _lineSpeaker = 0;             // who says the line being said: the scene's people, or Scrappy
-    uint32_t _sinceFidget = 0;             // in milliseconds
-    uint32_t _idleTicks = 0;               // since the timer started, or the last idle line
-    uint32_t _idlesPlayed = 0;             // the fifth ticks since the scene opened
-    std::vector<uint16_t> _nextIdle;       // for each player, the idle part it plays next
-    std::optional<SequenceStep> _heldIdle; // Scooby's idle part or line, until his cue
-    LineInfo _sceneLineInfo;               // for the idle lines and sequences
+    bool _snackHeld = false;
+    bool _camp = false;                     // the scene is the camp's, which keeps flag 5 for a Snack given
+    std::vector<ResourceRef> _noSnackLines; // Scrappy's, with no Snacks
+    size_t _nextNoSnack = 0;                // kept across scenes, as the game keeps it (0x43ff20)
+    uint16_t _lineSpeaker = 0;              // who says the line being said: the scene's people, or Scrappy
+    uint32_t _sinceFidget = 0;              // in milliseconds
+    uint32_t _idleTicks = 0;                // since the timer started, or the last idle line
+    uint32_t _idlesPlayed = 0;              // the fifth ticks since the scene opened
+    std::vector<uint16_t> _nextIdle;        // for each player, the idle part it plays next
+    std::optional<SequenceStep> _heldIdle;  // Scooby's idle part or line, until his cue
+    LineInfo _sceneLineInfo;                // for the idle lines and sequences
     FilmLength _sceneFilmLength;
     uint32_t _clock = 0; // since open(), in milliseconds
 

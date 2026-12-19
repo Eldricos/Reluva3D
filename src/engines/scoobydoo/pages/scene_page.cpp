@@ -12,6 +12,7 @@
 //   A click: on what's there, as the game takes it, with the item held
 //   I: the next item the scene's rules name to hold, or none
 //   H: help mode, as Scrappy's button starts it, or out of it
+//   S: a Scooby Snack held, as the Snack box gives one, or put back
 // The pointer is the game's cursor for what it is over, or for the item
 // held, and hidden while a sequence runs.
 
@@ -58,6 +59,8 @@ public:
         }
         // Without them, the pointer is the system's.
         (void)readCursors(file, _cursors);
+        // The one Snack a new game starts with (0x430d77).
+        _player.setVariable(0, 1);
     }
 
     const char *name() const override { return "scenes"; }
@@ -158,10 +161,25 @@ public:
         case 'i':
             holdNext();
             break;
+        case 's':
+            if (!_error.empty())
+                break;
+            _held.reset();
+            _player.setHelping(false);
+            if (_player.snackHeld()) {
+                _player.dropSnack();
+                _note = "the Snack put back";
+            } else {
+                _note = _player.takeSnack() ? "holds a Scooby Snack, of " + std::to_string(_player.variable(0))
+                                            : std::string("no Scooby Snacks");
+                takeWhatStarted();
+            }
+            break;
         case 'h':
             if (!_error.empty())
                 break;
             _held.reset();
+            _player.dropSnack();
             _player.setHelping(!_player.helping());
             _note = _player.helping() ? "help: click what Scrappy is to say" : "help ends";
             break;

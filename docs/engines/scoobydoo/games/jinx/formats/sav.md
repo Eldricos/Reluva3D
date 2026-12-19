@@ -78,7 +78,7 @@ the code ([below](#flag-53)) *(from the code)*.
 | 2 | The Poinsettia Stone found | `theDigSiteSequenceFindPoinsettiaStone` |
 | 3 | The charcoal picked up | `theDigSiteSequencePickUpCharcoal` |
 | 4 | Daphne's diary read: the servants' chamber's diary film (`SCdiaryWithDaphne` or `SCdiaryWithoutDaphne`) seen; the chamber's rules for Daphne and the diary test it | A sequence's step 12, which both of the diary's sequences end with: it calls the scene's method at 0x402140, which sets it the first time (0x4021ae) |
-| 5 | The Scooby Snack given in the camp | The camp's handler, 0x44dece |
+| 5 | The Scooby Snack given in the camp | The camp's handler for a Snack given, 0x44dec0 ([the scripts](../systems/scripts.md#scooby-snacks)) |
 | 12 | The statue given to Helmut in the King's Chamber | `theKingsChamberSequenceDaphneLostHelmutGetsGreenStatue` |
 | 13 | Helmut's clue sequence played: on entering the King's Chamber with Daphne lost and flag 12 set, the code plays `...DaphneLostHelmutGivesClue` (sequence 96) once | `SceneKingsChamber`'s code (0x44e170) |
 | 14 | Always as flag 12 once the statue is given: `...HelmutGetsGreenStatue` sets both, and only `...EnterFromSuspectClues` (sequence 87) clears it, which the chamber's rules play only when 14 is clear. So that rule and sequence 87 never play; the first entry after the Suspects and Clues board, where the statue's sequence goes, plays sequence 96 by flag 13 instead *(from the code)* | Those sequences, the three entry rules, and `SceneKingsChamber`'s code (0x44e0c9, 0x44e14a); no code reads it |
@@ -148,7 +148,7 @@ Those matched so far:
 
 | Number | What it holds | How it is known |
 |---|---|---|
-| 0 | The Scooby Snacks | 1 in a new game, as the toolbar shows (0x430d77), and 3 in the save made with three *(confirmed)* |
+| 0 | The Scooby Snacks | 1 in a new game, as the toolbar shows (0x430d77), and 3 in the save made with three *(confirmed)*; one less for each given to Scooby or Shaggy (0x438260) *(from the code)* |
 | 2 | Where it was saved, by the scenes' numbers ([below](#the-scenes-numbers)) | Each save came back in its scene *(confirmed)* |
 | 3 | The level: 0 *Spooky*, 1 *Spookier*, 2 *Spooktacular* | `StartingLevel` sets it (0x402729), and the mystery is set up by it (0x4013f5) *(from the code)* |
 | 4 | The Music volume, 0 to 1,024 | 921 to start with (0x430d85) |

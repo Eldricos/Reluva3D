@@ -28,6 +28,10 @@ constexpr uint16_t kOverlayDepth = 0xffff;
 constexpr uint16_t kScooby = 1;
 // Scrappy, on the toolbar, who says what each thing is in help mode (0x440000).
 constexpr uint16_t kScrappy = 0;
+// Shaggy, who, with Scooby, takes a Scooby Snack (0x43fa7b).
+constexpr uint16_t kShaggy = 4;
+// The part Scooby and Shaggy eat a Snack in (0x43fadf).
+constexpr uint16_t kSnackMark = 199;
 // The cue in Scooby's standing loop where he may start a line or a part (0x42f810).
 constexpr uint16_t kReadyCue = 1;
 // The cue that ends a part (0x4418a0), and the one that lets a sequence go on while it plays (0x441820).
@@ -97,7 +101,10 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     // The wrong-item lines start at one drawn as the scene is read (0x436598).
     _nextWrongItem = _layout.wrongItemLines.empty() ? 0 : draw(0, uint32_t(_layout.wrongItemLines.size() - 1));
     _wrongItemWaits = false;
-    _helping = false;
+    _helping = _snackHeld = false;
+    _camp = scripts.classOf(index).name == "GameCenterScene";
+    if (readNoSnackLines(scripts, _noSnackLines))
+        _noSnackLines.clear();
     FrightChances chances{};
     _frightChances.reset();
     if (!readFrightChances(scripts, chances))
@@ -721,6 +728,19 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
         helpOn(event);
         return false;
     }
+    if (_snackHeld) {
+        if (event.target == SceneEvent::kObject)
+            return false;
+        _snackHeld = false;
+        if (event.target == SceneEvent::kPerson && (event.person == kScooby || event.person == kShaggy)) {
+            note("gives a Scooby Snack to person " + std::to_string(event.person));
+            giveSnack(uint16_t(event.person));
+            return running();
+        }
+        note("gives a Scooby Snack to nothing that takes one");
+        sayWrongItem();
+        return false;
+    }
     static const char *const kOn[] = {"the exit to place ", "object ", "person ", "nothing"};
     const uint32_t number = event.target == SceneEvent::kExit     ? event.place
                             : event.target == SceneEvent::kObject ? event.object
@@ -750,7 +770,43 @@ uint32_t ScenePlayer::cursorAt(int x, int y, const PictureOf &pictureOf, std::op
         return kNoCursor;
     if (_helping)
         return hit(x, y, pictureOf).helps ? kHelpCursor : kNoHelpCursor;
+    if (_snackHeld)
+        return kSnackCursor;
     return item ? kFirstItemCursor + *item : hit(x, y, pictureOf).cursor;
+}
+
+bool ScenePlayer::takeSnack() {
+    if (variable(0) > 0) {
+        _snackHeld = true;
+        return true;
+    }
+    if (_noSnackLines.empty() || sayingIdle())
+        return false;
+    if (_nextNoSnack >= _noSnackLines.size())
+        _nextNoSnack = 0;
+    const ResourceRef line = _noSnackLines[_nextNoSnack++];
+    startLine({kLine, line.index, line.file, 0}, kScrappy, false);
+    return false;
+}
+
+void ScenePlayer::giveSnack(uint16_t person) {
+    const int who = personPlayer(person);
+    if (who < 0 || busy(size_t(who))) {
+        note("person " + std::to_string(person) + " is busy, and keeps from the Snack");
+        return;
+    }
+    if (hasPart(size_t(who), kSnackMark)) {
+        if (waitsForCue(who))
+            _heldIdle = SequenceStep{kPart, kSnackMark, 0, 0};
+        else if (_players[size_t(who)].play(kSnackMark))
+            (void)_players[size_t(who)].play(kStandingMark);
+    }
+    setVariable(0, variable(0) - 1);
+    if (_camp)
+        setFlag(5, true);
+    SceneEvent given;
+    given.what = SceneEvent::kSnackGiven;
+    (void)happen(given);
 }
 
 void ScenePlayer::helpOn(const SceneEvent &event) {
