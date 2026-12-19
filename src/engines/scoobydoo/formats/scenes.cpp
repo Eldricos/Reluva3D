@@ -552,8 +552,12 @@ Error readCursors(const ScriptFile &scripts, std::vector<GameCursor> &out) {
         c.number = le32(bytes, 0);
         c.hotX = le16(bytes, 4);
         c.hotY = le16(bytes, 6);
-        if (c.number >= kFirstAnimatingCursor)
+        // Only an animating cursor is given its sound (0x43d29c).
+        if (c.number >= kFirstAnimatingCursor) {
             c.every = le32(bytes, 8);
+            if (bytes.size() >= 20)
+                c.sound = line(bytes, 16);
+        }
         const int pictures = scripts.entryNamed(le32(bytes, 12));
         std::vector<uint8_t> refBytes;
         size_t pictureSize = 0;

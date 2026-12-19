@@ -462,14 +462,12 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                    {16, 0}})});
         // The exit's cursor: two pictures, 80 milliseconds each.
         entries.push_back({"downPictures", 18, 2, fields({{16, 1465}, {16, 10000}, {16, 1466}, {16, 10000}})});
-        entries.push_back(
-            {"downCursor", 19, 1,
-             fields({{32, 153}, {16, 11}, {16, 37}, {32, 80}, {32, ref(29)}, {16, 0xffff}, {16, 0xffff}})});
+        entries.push_back({"downCursor", 19, 1,
+                           fields({{32, 153}, {16, 11}, {16, 37}, {32, 80}, {32, ref(29)}, {16, 504}, {16, 10000}})});
         entries.push_back({"theGameCursors", 20, 2, fields({{32, ref(30)}, {32, ref(32)}})});
-        // A cursor below 151 stays on its first picture, whatever it says.
-        entries.push_back(
-            {"arrowCursor", 19, 1,
-             fields({{32, 100}, {16, 8}, {16, 12}, {32, 80}, {32, ref(29)}, {16, 0xffff}, {16, 0xffff}})});
+        // A cursor below 151 stays on its first picture, and silent, whatever it says.
+        entries.push_back({"arrowCursor", 19, 1,
+                           fields({{32, 100}, {16, 8}, {16, 12}, {32, 80}, {32, ref(29)}, {16, 505}, {16, 10000}})});
         // What Scrappy says with no Snacks.
         entries.push_back(
             {"theScrappyNoScoobySnackSoundPool", 21, 2, fields({{16, 478}, {16, 10000}, {16, 479}, {16, 10000}})});
@@ -515,6 +513,8 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                                    {5, 232, 100},
                                                    {6, 0, 1, 0, 0},
                                                    {7, 1605, 10000},
+                                                   {5, 0, 100},
+                                                   {10, 0},
                                                    {5, 32767, 65535}}));
         Writer digits;
         for (uint16_t d = 0; d < 10; ++d)
@@ -883,6 +883,7 @@ void testClicks(const stdfs::path &tmp) {
     CHECK(cursors[0].number == 153 && cursors[0].hotX == 11 && cursors[0].hotY == 37 && cursors[0].every == 80);
     CHECK(cursors[0].pictures.size() == 2 && cursors[0].pictures[1].index == 1466 &&
           cursors[0].pictures[1].file == 10000);
+    CHECK(cursors[0].sound && cursors[0].sound->index == 504 && cursors[0].sound->file == 10000 && !cursors[1].sound);
 
     // Clicking the exit takes it; while that plays, a click does nothing.
     CHECK(scene.clickAt(200, 470, pictureOf));
@@ -1055,6 +1056,12 @@ void testToolbar(const stdfs::path &tmp) {
     CHECK(hit.part == ToolbarHit::kSlot && hit.slot == 0 && hit.item == 0u);
     CHECK(scene.toolbarAt(5, 420, pictureOf).part == ToolbarHit::kNone);
     CHECK(scene.toolbarAt(535, 420, pictureOf).part == ToolbarHit::kMysteryMachine);
+    // The diary goes to its place, 11.
+    const ToolbarHit diary = scene.toolbarAt(285, 420, pictureOf);
+    CHECK(diary.part == ToolbarHit::kDiary);
+    (void)scene.takeNotes();
+    (void)scene.clickToolbar(diary, std::nullopt);
+    CHECK(scene.takeNotes() == std::vector<std::string>{"0.0 s: goes to place 11"});
     CHECK(scene.cursorAt(480, 420, pictureOf) == kPawCursor);
 
     // A slot's item is held; then any click on the toolbar puts it back. Scrappy starts help mode,
@@ -1070,6 +1077,9 @@ void testToolbar(const stdfs::path &tmp) {
     CHECK(!scene.helping());
     (void)scene.clickToolbar(scene.toolbarAt(15, 415, pictureOf), std::nullopt);
     CHECK(scene.snackHeld() && !find(1592, 35, 454));
+    // Once the shake's cue 0 comes, the box stands again with its count.
+    scene.advance(100);
+    CHECK(scene.snackHeld() && find(1592, 35, 454));
     scene.dropSnack();
     CHECK(find(1592, 35, 454));
     CHECK(scene.takeSnack());

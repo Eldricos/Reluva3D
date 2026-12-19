@@ -118,6 +118,8 @@ public:
                                         [number](const GameCursor &c) { return c.number == number; });
         if (found == _cursors.end() || found->pictures.empty())
             return nullptr;
+        if (number != _cursorShown)
+            cursorChanged(*found);
         const size_t frame = found->every ? size_t(nowMs / found->every % found->pictures.size()) : 0;
         const auto key = std::make_pair(number, frame);
         auto made = _cursorPictures.find(key);
@@ -368,6 +370,22 @@ private:
                 _mixer->setPaused(h, paused);
     }
 
+    // A cursor's sound plays while it is up (0x445d90, 0x445e80).
+    void cursorChanged(const GameCursor &now) {
+        _cursorShown = now.number;
+        if (_mixer && _cursorSound != audio::kNoSound)
+            _mixer->stop(_cursorSound);
+        _cursorSound = audio::kNoSound;
+        if (!now.sound || !_mixer)
+            return;
+        auto sound = std::make_shared<audio::Sound>();
+        if (Error e = _data.decodeSound(*now.sound, *sound)) {
+            _note = e.message;
+            return;
+        }
+        _cursorSound = _mixer->play(std::move(sound), audio::SoundType::kEffects);
+    }
+
     void stopSounds() {
         if (_mixer)
             for (audio::SoundHandle h : _sounds)
@@ -425,6 +443,8 @@ private:
     size_t _nextDeparture = 0;
     std::optional<uint32_t> _held; // the item a click uses
     std::vector<GameCursor> _cursors;
+    uint32_t _cursorShown = kNoCursor;
+    audio::SoundHandle _cursorSound = audio::kNoSound;
     std::map<std::pair<uint32_t, size_t>, Cursor> _cursorPictures; // by cursor and picture, made when first shown
     int _mouseX = -1;                                              // where the pointer is, or -1 before it has moved
     int _mouseY = -1;

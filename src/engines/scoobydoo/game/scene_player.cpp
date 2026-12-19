@@ -29,6 +29,10 @@ constexpr int kScreenW = 640;
 // The Snack box's parts: the count shown, and a Snack taken out, the count hidden (0x442a97, 0x44292d).
 constexpr uint16_t kCountMark = 231;
 constexpr uint16_t kSnackOutMark = 232;
+// The places the toolbar's poster and diary open: the Suspects and Clues
+// board, and the diary with its map (the stage's 0x40364a, 0x403690).
+constexpr uint32_t kSuspectsAndCluesPlace = 10;
+constexpr uint32_t kDiaryPlace = 11;
 // The van's parts: standing, starting with its horn then driving, and braking (0x444d53, 0x4452c2,
 // 0x444c68).
 constexpr uint16_t kVanStandingMark = 226;
@@ -481,6 +485,15 @@ void ScenePlayer::advance(uint32_t ms) {
             }
             if (std::find(cues.begin(), cues.end(), kGoOnCue) != cues.end())
                 done(i);
+            // The Snack box's cue 0 has it stand at its part 231 again, the
+            // count drawn over it, as after the shake of a Snack taken out
+            // or a step 10 (0x44252f, 0x4428e0).
+            if (_layout.toolbar && _layout.toolbar->snackBox >= 0 &&
+                i == _scenePlayers + size_t(_layout.toolbar->snackBox) &&
+                std::find(cues.begin(), cues.end(), kEndCue) != cues.end()) {
+                _countShown = true;
+                (void)p.play(kCountMark);
+            }
             // Every part a sequence asks for has cue 0 or 2; one run to its
             // end without them is let go, so that a sequence can't wait for
             // ever, where the game's would.
@@ -1391,14 +1404,16 @@ std::optional<uint32_t> ScenePlayer::clickToolbar(const ToolbarHit &hit, std::op
     case ToolbarHit::kMainMenu:
         note("clicks the main menu button");
         break;
+    // The poster and the diary are buttons 3 and 8, which go to the
+    // board's place and the diary's, as an exit does (0x404020, 0x43ca30).
     case ToolbarHit::kSuspectsAndClues:
-        note("clicks the suspects and clues button");
+        note("goes to place " + std::to_string(kSuspectsAndCluesPlace));
         break;
     case ToolbarHit::kMysteryMachine:
         slideToolbar();
         break;
     case ToolbarHit::kDiary:
-        note("clicks the diary");
+        note("goes to place " + std::to_string(kDiaryPlace));
         break;
     case ToolbarHit::kNone:
         break;

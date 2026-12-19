@@ -188,6 +188,8 @@ struct GameCursor {
     int hotY = 0;
     uint32_t every = 0; // in milliseconds: how long each picture shows; 0 for one that stays
     std::vector<ResourceRef> pictures;
+    /// Played as the cursor comes up, stopped as it goes (0x445d90, 0x445e80): only the help cursor has one.
+    std::optional<ResourceRef> sound;
 };
 
 /** How likely a fright is to play when an exit is taken, in percent, at *Spooky*, *Spookier* and *Spooktacular*. */

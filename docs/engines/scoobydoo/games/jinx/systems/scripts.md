@@ -162,7 +162,7 @@ starts (0x43d240) *(from the code)*. A `Cursor`'s one 20-byte record is:
 | 4 | 2, 2 | The point in its pictures that is the mouse's: the picture is drawn with it at the pointer (0x43e050, 0x425a56), as the down arrow's 11, 37 at its tip *(from the code)* |
 | 8 | 4 | How long each of its pictures shows, in milliseconds, before the next, the last followed by the first (0x43e080, 0x445a30): 80 for those with four. Only a cursor numbered 151 or more animates; the rest are made still, of their first picture, whatever this says (0x43d2a9, 0x425600) *(from the code)* |
 | 12 | 4 | Its pictures: a `RawPicture`, a picture and its file each, as the paw's four, 1489 to 1492 in `HD.MMA` |
-| 16 | 2, 2 | A sound, or 65535 for none, given to an animating cursor as it is made (0x43d29c, 0x445cb0); only the help cursor has one, 504 in `HD.MMA`. What it does with it is not traced |
+| 16 | 2, 2 | A sound, or 65535 for none, given to an animating cursor as it is made (0x43d29c, 0x445cb0): played as the cursor comes up, at the Sound Effects volume, variable 6, and stopped as it goes (0x445d90, 0x445e80) *(from the code)*. Only 160, the help cursor over what has help, has one: 504 in `HD.MMA`, `ScrappyHelpWiggle.AIF` |
 
 Beside them the game keeps four of Windows' own, numbered 0 to 3: the
 arrow, the text bar, the hourglass, and none at all (0x4201f8,
@@ -298,7 +298,10 @@ What it shows *(from the code)*:
   Snacks the box looks back at the player. Its part 232 shakes the box
   with sound 506, and the digits are hidden while it plays (0x442910):
   as a Snack is taken out (0x43fa39), and at a sequence's step 10,
-  which first brings the toolbar up if it is down (0x402270).
+  which first brings the toolbar up if it is down (0x402270). At the
+  shake's cue 0, its frame 21, the box goes back to part 231 and the
+  digits show again, as they last were (0x44252f, 0x4428e0)
+  *(from the code)*.
 - **The diary**, once flag 4 is set, the first time the gang finds it
   (0x401e93, 0x444380).
 - **The Mystery Machine** stands at its part 226 (0x444d53). Its part
@@ -317,13 +320,20 @@ In the normal state its buttons are numbered (0x43e820, its table at
 
 | Button | What it does |
 |---|---|
-| 0 | The main menu *(inferred)* |
+| 0 | The main menu, the toolbar's record 1 (0x44447a); what it does is *(inferred)* |
 | 1 | Scrappy: [help mode](#help-mode) |
 | 2 | The Snack box: [a Snack](#scooby-snacks) |
+| 3 | The *Wanted* poster, record 2 (0x4444c6): the Suspects and Clues board, place 10 |
 | 4 to 7 | Slots 0 to 3: the slot's item is held, and the game is in its `InventoryState` (0x43ee20) |
+| 8 | The diary, record 9 (0x443f60, 0x4440e2): the diary, place 11 |
 | 9 | The Mystery Machine (0x4452f0) |
 
-Buttons 3 and 8 have no case of their own. In help mode, and with a
+Buttons 3 and 8 have no case in that table: the game's own normal state
+takes them first (`MummyNormalState`, 0x404020), and sends the game to
+place 10 or 11, which the stage makes as `SceneSuspectsAndClues` and
+`SceneDiary` (0x40364a, 0x403690). It goes there as an exit's place is
+gone to, keeping the place it came from (0x43ca30) *(from the code)*.
+In help mode, and with a
 Snack or an item held, a click on the toolbar does nothing but go back
 to the state the game came from (0x43e310, each state's slot 13)
 *(from the code)*.
@@ -502,7 +512,7 @@ over:
 | 7 | A picture, and its file | The picture the layer before it shows now; without it, a layer keeps its picture and moves |
 | 8 | Two numbers | Before a sound, mostly `1 1` |
 | 9 | A sound, and its file | A sound played at the frame |
-| 10 | A cue, 0 to 5 | Told, as the frame shows, to whatever waits on the animation for that number (0x406ef1, 0x4072e0) *(from the code)*. 0 ends a part: the character stands again, and a sequence waiting on the part goes on, unless the character's line is still playing (0x4418a0, 0x4418b9). 2 lets a sequence go on while the part plays (0x441820). 1, only in Scooby's standing part, is where he may start a line or a part ([below](#running-a-sequence)). What waits on 3 to 5 isn't known |
+| 10 | A cue, 0 to 5 | Told, as the frame shows, to whatever waits on the animation for that number (0x406ef1, 0x4072e0) *(from the code)*. 0 ends a part: the character stands again, and a sequence waiting on the part goes on, unless the character's line is still playing (0x4418a0, 0x4418b9). 2 lets a sequence go on while the part plays (0x441820). 1, only in Scooby's standing part, is where he may start a line or a part ([below](#running-a-sequence)). 1 to 5 are also in the prize machine's lights, where the scene takes them as where the light is ([the prize machine](#the-prize-machine-and-the-bottle-game)), and 5 in each of the rug game's rugs, where it lands on its pile (0x4587c0, 0x458a10) *(from the code)*; no other animation has 3 to 5 |
 | 11 | A mark | The frame after this one is the first frame with that mark, not the next: a loop, or a jump. With no frame of that mark, the animation is at its end (0x406f62, 0x406c00) *(from the code)*. Mostly 1 to 8, and 178, 179, 180 and 228 in the prize machine's lights and coin and the toolbar's main menu |
 
 Pictures and sounds are named as in the rest of the script, by their
@@ -884,7 +894,13 @@ by one of three animations, `RGlightsSpooky`, `RGlightsSpookier` and
 `RGlightsSpooktacular`, one for each level *(inferred)*. Each has a
 part going round clockwise from the top left (mark 179) and one going
 back the other way (mark 180), 125, 83 and 71 ms a bulb: the light was
-seen going each way at *Spookier* *(confirmed)*.
+seen going each way at *Spookier* *(confirmed)*. As the light comes to
+a corner, its cue tells the scene which: 1 the top left, 2 the top
+right, 3 the bottom right and 4 the bottom left; 5, on the bulb after
+each corner, is between them. Each sets the machine's prize to its cue
+less one (0x456a1c, 0x4299e0) *(from the code)*; that *Stop* gives the
+prize at the corner the light is on, and none between, is
+*(inferred)*.
 
 `thePizzeriaFountainScene` names its levels (`pfLevels`), each a set of
 six bottles, a tune and the whole tune's sound:
@@ -1006,7 +1022,10 @@ the Snack count, `variable-0-3`, the diary with `flag-4`, and Scrappy
 speaking; `toolbar-up` starts with it up. On the viewer's Scenes page,
 a click on it works its buttons: the van slides it, Scrappy starts help
 mode, the Snack box takes a Snack, a full slot holds its item; with any
-of those, a click on the toolbar ends it.
+of those, a click on the toolbar ends it. The poster and the diary note
+the place they go to, 10 or 11, which the player doesn't draw. After
+the Snack box's shake, its count shows again. The help cursor plays
+Scrappy's wiggle while it is up.
 
 ## Sources and checks
 
@@ -1048,17 +1067,11 @@ of those, a click on the toolbar ends it.
 
 ## Open questions
 
-- The animations' third record and kind 8, and what waits on cues 3
-  to 5.
+- The animations' third record and kind 8.
 - What moves a frame that waits on.
 - A clickable's third number.
 - The rest of most classes' fields.
 - An animating object's last number.
-- What the help cursor's sound is for.
 - The digits' last two numbers.
-- Which toolbar buttons 3 and 8 are, and the suspects and clues
-  button's and the diary's numbers.
-- Whether anything shows the count again after step 10 before the
-  toolbar is next filled.
 - `theCommonApplicationData`'s last number, 961.
 - What the threads an `Avatar`'s record 5 counts are for.
