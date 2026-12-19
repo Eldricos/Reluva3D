@@ -772,7 +772,8 @@ void testTimedRenderer() {
     }
     const size_t bytes = size_t(640) * 480 * 2;
     CHECK(std::memcmp(plain.pipeline().buffer(kBufferBack), timed.pipeline().buffer(kBufferBack), bytes) == 0);
-    CHECK(times.drawing > 0 && times.syncs > 0 && times.syncBuffers == 0);
+    // The lock syncs its buffer alone, the pixel written straight in all of them.
+    CHECK(times.drawing > 0 && times.syncs == 1 && times.syncBuffers == 1);
 }
 
 } // namespace

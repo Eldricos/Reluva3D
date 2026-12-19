@@ -983,7 +983,6 @@ void Glide2::guTexSource(uint32_t id) {
 bool Glide2::lfbLock(int type, int buffer, int writeMode, int origin, bool pixelPipeline, Glide2LfbLock &out) {
     if (!_pipeline.isOpen() || !_pipeline.buffer(buffer))
         return false;
-    _pipeline.sync();
     const bool aux = buffer == kBufferAux || buffer == kBufferDepth || buffer == kBufferAlpha;
     out.buffer = buffer;
     if ((type & 1) == 0) // reads are always 16-bit (Voodoo2 specification, Linear frame buffer Reads)
@@ -1024,6 +1023,12 @@ bool Glide2::lfbLock(int type, int buffer, int writeMode, int origin, bool pixel
     out.originLowerLeft = origin == 1;
     out.pixelPipeline = pixelPipeline && (type & 1);
     out.strideBytes = _pipeline.lfbStride() * out.bytesPerPixel; // Board::lfbStride
+    // What the lock's copy is made from: its buffer, and the depth too in
+    // the modes with depth. A lock is a few a frame, and a GPU backend
+    // reads back only what's asked for.
+    _pipeline.syncBuffer(buffer);
+    if (writeMode == kLfb565Depth || writeMode == kLfb555Depth || writeMode == kLfb1555Depth)
+        _pipeline.syncBuffer(kBufferAux);
     ++_locks;
     return true;
 }

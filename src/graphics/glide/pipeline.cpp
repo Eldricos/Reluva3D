@@ -379,6 +379,10 @@ void Pipeline::sync() {
     _renderer->sync(*this);
 }
 
+void Pipeline::syncBuffer(int id) {
+    _renderer->syncBuffer(*this, id);
+}
+
 uint16_t *Pipeline::buffer(int id) {
     if (!_open)
         return nullptr;

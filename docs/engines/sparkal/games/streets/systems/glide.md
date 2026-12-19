@@ -172,7 +172,11 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     pixels changed, and each one decoded and set up, about 9 ms outside
     the renderer *(inferred)*. A lock is
     its sync: what the GPU drew waited for and read back, about 2.5 ms
-    each. Outside Glide, the program on the emulated processor takes
+    each. It's now read back only for the locked buffer and in the rows
+    drawn since the last
+    ([common/graphics/glide.md](../../../../../common/graphics/glide.md#the-gpu-backend)):
+    on lavapipe 3.0 MB a Glide frame against 6.7, and 263 Glide frames
+    in the drive against 233; not yet timed on a card. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
     a second.
   - **The renderer is synced** 4,700 to 5,800 times a frame, most with
@@ -219,6 +223,5 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   (High/Low resolution, the ground and object textures) are greyed in
   the panel.
 - A career's drive, the rear-view mirror and the other views, in Glide.
-- How much faster the locks would be with their read-backs only the
-  rows the program reads, and the unlocks with less of the processor's
-  work a pixel.
+- How much faster the locks are on a card, read back by rows, and the
+  unlocks would be with less of the processor's work a pixel.

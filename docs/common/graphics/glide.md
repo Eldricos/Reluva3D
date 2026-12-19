@@ -347,8 +347,15 @@ per-pixel work on the GPU (`gpu_renderer.cpp`, `shaders/rasterize.comp`).
   `System`), and without a wait until the frame's read-back a frame of
   many batches could put as many in flight.
 - **The linear frame buffer.** `sync()` sends the batch and reads back
-  every buffer the GPU drew into since; `syncBuffer()` (a presented frame)
-  only that one. What the host then writes into the pipeline's buffers
+  every buffer the GPU drew into since; `syncBuffer()` (a presented frame,
+  a lock) only that one. Each buffer is read back only in the rows drawn
+  since it last was, from the first to the last; between two locks of a
+  frame that's the rows the first one's pixels were drawn in. A lock
+  syncs only its buffer, and the auxiliary buffer too in a write mode
+  with depth (`Glide2::lfbLock`): a read lock is 16-bit, and a colour
+  lock's copy holds no depth. In a Streets of SimCity drive on lavapipe
+  that halved what was read back, from 6.7 MB a Glide frame to 3.0.
+  What the host then writes into the pipeline's buffers
   (lock write-backs, `grLfbWriteRegion`) is found by comparing them with
   what was read back, row by row, and sent to the GPU before the next
   primitive; a direct write first syncs, so it lands on what was drawn.
@@ -394,7 +401,9 @@ bilinear) differs in 140 pixels, again single texels at the boundaries
 of a high-frequency index texture. A lock's pixels written together over
 two flat triangles, in every write mode, with and without a chroma key,
 from the top and the bottom, a pixel twice among them, are the same on
-both to the bit. Without a GPU device the suite says so
+both to the bit; so are what locks between draws see, read back a few
+rows at a time, with colour and depth locks and a pixel written straight
+in. Without a GPU device the suite says so
 and passes.
 
 ### The Glide 2 front end
@@ -1132,7 +1141,8 @@ interpreter with a host file reader; the boards (sizes and resolutions,
 memory and its grGet answers, `grLoadGammaTable`, `boardByName`); clip
 coordinates clipped (behind the eye, beyond the far plane, half through
 it, a line through w = 0, a point outside); a renderer timed drawing the
-same as the one inside, its drawing and syncs counted.
+same as the one inside, its drawing and syncs counted (a lock syncing
+its buffer alone).
 
 `tests/common/glide_boards.cpp` (`common.unit.glide_boards`): the Rush's
 desktop memory against the SST-96 specification's table totals, the

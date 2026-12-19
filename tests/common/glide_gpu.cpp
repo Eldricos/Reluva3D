@@ -7,7 +7,8 @@
 // textures (point, bilinear, mipmapped, palette, NCC, two TMUs), blending,
 // chroma-key, alpha test, z and w buffering, table fog, clears in a clip
 // window, lines, points, a lower-left origin, and linear frame buffer
-// writes between draws, and a lock's pixels written together; Glide 3's
+// writes between draws, a lock's pixels written together, and locks
+// between draws read back a few rows at a time; Glide 3's
 // extensions where the board has them (mirrored textures, chroma range,
 // the 6666 palette on a Voodoo3).
 // Without a GPU (none in the build, or no device) the suite says so and
@@ -360,7 +361,77 @@ std::vector<uint16_t> lockPixels(std::unique_ptr<Renderer> &renderer, int mode, 
     return out;
 }
 
+// Locks between draws, each reading back only what it needs: a lock's
+// copy is made from its buffer (and the depth in a mode with depth), with
+// the rows drawn since the last. The back and auxiliary buffers as each
+// lock sees them, in turn, from `renderer` (taken back) or the software
+// reference if it's null.
+std::vector<uint16_t> locksBetweenDraws(std::unique_ptr<Renderer> &renderer) {
+    Glide2 g(voodoo2Board());
+    if (renderer)
+        g.pipeline().setRenderer(std::move(renderer));
+    g.sstWinOpen(0, 7, 0, kColorArgb, 0, 2, 1);
+    g.colorCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherIterated, false);
+    g.alphaCombine(kFuncLocal, kFactorZero, kLocalIterated, kOtherIterated, false);
+    g.depthBufferMode(kDepthZBuffer);
+    g.depthBufferFunction(kCmpLess);
+    g.depthMask(true);
+    g.bufferClear(0x00102030, 0, 0xffff);
+    const size_t n = 640 * 480;
+    std::vector<uint16_t> seen;
+    // A read lock is 16-bit, colour alone; a write lock in a mode with
+    // depth is copied with the depth too.
+    auto lock = [&](int mode) {
+        const int type = mode == kLfb565 ? 0 : 1;
+        Glide2LfbLock l;
+        CHECK(g.lfbLock(type, kBufferBack, mode, 0, false, l));
+        const uint16_t *back = g.pipeline().buffer(kBufferBack);
+        seen.insert(seen.end(), back, back + n);
+        if (mode != kLfb565) {
+            const uint16_t *aux = g.pipeline().buffer(kBufferAux);
+            seen.insert(seen.end(), aux, aux + n);
+        }
+        g.lfbUnlock(type, kBufferBack);
+    };
+    auto flat = [&](float x0, float y0, float x1, float y1, float r, float depth) {
+        g.drawTriangle(vtx(x0, y0, r, 90, 40, 255, depth), vtx(x1, y0, r, 90, 40, 255, depth),
+                       vtx(x0, y1, r, 90, 40, 255, depth));
+    };
+    flat(0, 0, 640, 480, 200, 40000);
+    lock(kLfb565);
+    flat(100, 300, 300, 340, 60, 20000); // a few rows
+    lock(kLfb565);
+    flat(400, 20, 600, 60, 120, 10000); // others, higher up
+    lock(kLfb565Depth);
+    g.pipeline().lfbWrite(kBufferBack, 7, 470, kLfb565, 0xf81f, false); // straight in, then drawn near
+    flat(0, 460, 50, 478, 250, 5000);
+    lock(kLfb565Depth);
+    if (renderer == nullptr)
+        renderer = g.pipeline().setRenderer(makeSoftwareRenderer());
+    return seen;
+}
+
 } // namespace
+
+// What locks between draws see is the same on the GPU, read back a few
+// rows at a time, as on the software reference.
+static void runLocksBetweenDraws() {
+    std::string error;
+    auto gpu = reluva::makeSdlCompute(error);
+    std::unique_ptr<Renderer> renderer = gpu ? makeGpuRenderer(std::move(gpu), error) : nullptr;
+    if (!renderer) {
+        std::printf("glide_gpu: no GPU here (%s); skipped\n", error.c_str());
+        return;
+    }
+    std::unique_ptr<Renderer> none;
+    const std::vector<uint16_t> sw = locksBetweenDraws(none);
+    const std::vector<uint16_t> hw = locksBetweenDraws(renderer);
+    CHECK(sw.size() == size_t(640 * 480 * 6) && hw.size() == sw.size());
+    int maxChannel = 0;
+    const int diff = differing(sw, hw, maxChannel);
+    std::printf("glide_gpu: locks between draws: %d values differing\n", diff);
+    CHECK(diff == 0);
+}
 
 // The GPU draws a lock's pixels as the software reference does, to the
 // bit: they're single pixels, with no plane to evaluate, over flat
@@ -468,8 +539,10 @@ static void runAll() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.glide_gpu",
-                                        {
-                                            {"all", [](const std::filesystem::path &) { runAll(); }},
-                                            {"lock pixels", [](const std::filesystem::path &) { runLockPixels(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.glide_gpu",
+           {
+               {"all", [](const std::filesystem::path &) { runAll(); }},
+               {"lock pixels", [](const std::filesystem::path &) { runLockPixels(); }},
+               {"locks between draws", [](const std::filesystem::path &) { runLocksBetweenDraws(); }},
+           });
