@@ -3727,7 +3727,7 @@ phase.
 
 | Round | What | State |
 |---|---|---|
-| P8.1 | Audit: every window and question the launcher shows for the content system (the Mods window, profiles, choices, packages and their layouts, sources and signers, the code and script questions, captures, safe mode), what each does through `ContentManager`, and how a test can draw and drive the launcher without a display; and what each engine's start hands the session (layers, patches, scripts, fingerprint) that only the content checks cover | to do |
+| P8.1 | Audit: every window and question the launcher shows for the content system (the Mods window, profiles, choices, packages and their layouts, sources and signers, the code and script questions, captures, safe mode), what each does through `ContentManager`, and how a test can draw and drive the launcher without a display; and what each engine's start hands the session (layers, patches, scripts, fingerprint) that only the content checks cover | done |
 | P8.2 | The launcher's content windows under test, headless: each window drawn, driven by its controls, and its result checked in the content system's files | to do |
 | P8.3 | The launcher used with real games, a hosted one (Need for Speed III), a native one (Midtown Madness 2) and one of folders (Clue): mods added from a folder and a package, profiles made, shared and chosen, a conflict chosen, code agreed to, a capture kept, safe mode; what is awkward or wrong fixed | to do |
 | P8.4 | Each engine's start held to its session apart from the content checks: the layers, patches, scripts, fingerprint and same-files setting it gives the game | to do |
@@ -3737,6 +3737,90 @@ phase.
 
 Two machines, and macOS, need the owner's hardware: P8.5's copies
 share one machine, and whether a second is tried is the owner's call.
+
+P8.1, the audit: the launcher's windows for the content system, from
+`src/gui/launcher.cpp`, and each engine's start, from its `Engine::run`.
+
+**The launcher's windows.** What each does is done by `ContentManager`
+(the Mods window's `_mods`) or `ContentStart` (a start's `_start`), each
+of which is tested (`common.unit.content_manager`, each engine's
+`unit.content`). No test draws any of the windows, presses a control or
+checks that the control calls what it should with what it shows:
+
+| Window | Opened by | What it does |
+|---|---|---|
+| *Mods: <game>* | **Mods...** | Profiles (select, *Vanilla (no mods)*), the release played (`setOfficial`, `setTargetOfficial`), layers kept as releases (`keepOfficialLayers`), add-ons taken as mods (`takeAddOns`), the mods' list (`setEnabled`, `relocateMod`, `removeMod`, `refresh`), their order (`move`, `applyOrder`), the native mod (`setNative`), conflicts and choices (`chooseResource`, `unchooseResource`), advice, drafts (`openImportDraft`, `discardImportDraft`), sharing identical files |
+| *New profile*, rename, duplicate | **New...**, **Rename...**, **Duplicate...** | `createProfile`, `renameProfile`, `duplicateProfile`, then `select` |
+| Retire | **Retire...** | `retireProfile` |
+| *Use a profile with missing mods?* | selecting such a profile | `select` |
+| *Import profile*, *Leave mods out?* | **Import...** | `readProfileImport`, each slot's copy chosen or located (`rematchImport`), `importProfile`, `saveImportDraft` |
+| Export | **Export...** | `exportProfile`, with or without links |
+| *Where this package's files go*, *This package can't be added as it is* | **Add Mod Package...** | the layout's check, the player's placement, `importPackage` |
+| *Check this mod's signer* | a package whose signer changed | `acceptSigner` |
+| A mod's details | a mod in the list | where it came from (`provenance`, `setProvenanceNote`), its script's level |
+| *Mod settings* | **Settings...** in a mod's details | the script's options and data, in the profile's folder |
+| *Keep a patched copy's changes* | **Keep a Patched Copy's Changes...** | `surveyInstall`, then `captureInstall` under a name |
+| *Start with these mods?* | **Start**, a profile with warnings or add-ons | `acceptWarnings` or `cancel` |
+| *Run these mods' game code?* | **Start**, a profile with code | each script's level (`allowScript`), `runCode(true/false)` |
+| *Start in safe mode?* | **Start** after a start that didn't end | `safe`, `retry`, `cancel` |
+| Safe mode | **Start in Safe Mode** | `beginSafe` |
+
+**How a test can drive them.** The launcher runs without a display on
+SDL's offscreen video driver and software renderer: `reluva` started so
+draws its list until stopped. What a test needs besides:
+
+- A frame at a time: `Launcher::run` owns the loop, polling SDL's events
+  and returning only on a start or quit. A step of one frame, which
+  `run` calls, lets a test give input and look between frames.
+- The controls by their labels: Dear ImGui's own hooks for a test
+  engine (`IMGUI_ENABLE_TEST_ENGINE`, in its MIT-licensed core) report
+  each item's ID, label and rectangle as it's drawn; Reluva's own
+  implementation of them can find a button by its label and click it
+  through ImGui's input queue. Dear ImGui's separate Test Engine, under
+  a license of its own, isn't needed.
+- The file dialogs: thirteen places call SDL's (`SDL_ShowOpenFolderDialog`
+  and the rest), which answer on another thread
+  (`pickFolderCallback`). One function the launcher asks through, which
+  a test replaces with a path, keeps them out of tests.
+- A game with content support and no real files: an engine's test game,
+  as each engine's `unit.content` makes, in a scratch folder with
+  `reluva.ini` and the content system's roots there.
+- `reluva_gui` linked into `reluva-tests`, which it isn't yet.
+
+**Each engine's start.** `ContentStart` gives the engine a target with
+its session, its save folders and the approved patches, and the
+engine's `run` hands them to the game: the layers, the patches, the
+scripts, the fingerprint and *Network play: only players with the same
+files*, and the settings a profile starts with. The steps are tested,
+each helper on its own, but no test runs an engine's `run` with a
+session, and the content checks of Midtown Madness 2, NFS, Jedi Knight,
+Elite Force, Ultimate Yahtzee and the LEGO games take the same steps in
+their own code rather than call `run`:
+
+| Engine | Tested only through a content check that calls `run` | Tested nowhere |
+|---|---|---|
+| Midtown Madness 2 | | `run`'s order (scripts, mount, settings); the fingerprint and *same files* to the network (`age.cpp`) |
+| Need for Speed III, II SE | | the patches to the host; the fingerprint and *same files* to the Play page (`nfs.cpp`) |
+| Jedi Knight, Mysteries of the Sith | | the patches to the host; the fingerprint and *same files* to DirectPlay (`sith.cpp`) |
+| Elite Force | | `Session::run` as a whole: the patches to single player's DLLs, the fingerprint, the settings started |
+| Ultimate Yahtzee, LEGO Island, LEGO Alpha Team | | the patches to the host |
+| Generations, Harbinger, The Fallen, Orient Express | `run` giving the files its layers, and the settings and save folders | |
+| Clue | `run` giving `GameData` its layers | the fingerprint and *same files* to the front end |
+
+Each engine reads *same files* as its own option keeps it: `"1"` for
+Midtown Madness 2's and Clue's, which are checkboxes, `"on"` for the
+others', which are lists. That holds, but no test holds it.
+
+So P8.2's and P8.4's parts:
+
+| Part | What | State |
+|---|---|---|
+| P8.2a | The launcher a frame at a time, its controls found by label (Dear ImGui's test hooks), the file dialogs asked through one function, `reluva_gui` in the tests | to do |
+| P8.2b | The Mods window and the profiles' windows, with a test game: each control, and the content system's files after | to do |
+| P8.2c | Packages and their layouts, the signer, sharing profiles (import, export), captures, a mod's details and its script's settings | to do |
+| P8.2d | A start's questions: the warnings, the code and the scripts' levels, safe mode's | to do |
+| P8.4a | What an engine's start gives its game, made one step each engine's `run` and content check share, tested with a session: the layers, patches, scripts, settings and save folders | to do |
+| P8.4b | The fingerprint and *same files* from each engine's settings to its network code, with each option's own values | to do |
 
 ### Later phases
 
