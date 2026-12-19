@@ -530,8 +530,12 @@ void ScenePage::slotAction(const std::string &word, const std::string &second) {
             image::Image t;
             t.w = slotLayout().thumbnailSize[0], t.h = slotLayout().thumbnailSize[1];
             t.rgba.resize(size_t(t.w) * t.h * 4);
-            // Each pixel the mean of the frame's pixels it covers (whole
-            // blocks of 4 for Orient Express's).
+            // Each pixel the mean of the frame's pixels it covers (blocks
+            // of 4 by 4 in all three games), dithered as DirectX's default
+            // filter does (euts.exe 0x43642e, motoe.exe 0x43533e, ac.exe
+            // 0x42c02e): this ordered 4 by 4 grid, by the thumbnail's
+            // pixel, fitted to the original's saves and their screens.
+            static constexpr int kDither[4][4] = {{15, 7, 13, 5}, {3, 11, 1, 9}, {12, 4, 14, 6}, {0, 8, 2, 10}};
             for (int y = 0; y < t.h; y++)
                 for (int x = 0; x < t.w; x++) {
                     const int x0 = x * _grab.w / t.w;
@@ -543,7 +547,8 @@ void ScenePage::slotAction(const std::string &word, const std::string &second) {
                         for (int v = y0; v < y1; v++)
                             for (int u = x0; u < x1; u++)
                                 sum += _grab.pixel(u, v)[c];
-                        t.pixel(x, y)[c] = uint8_t(sum / ((x1 - x0) * (y1 - y0)));
+                        const int n = (x1 - x0) * (y1 - y0);
+                        t.pixel(x, y)[c] = uint8_t(std::min(255, (16 * sum + n * kDither[y % 4][x % 4]) / (16 * n)));
                     }
                 }
             writeAll(savesFolder() / (slotName(slot) + ".bmp"), encodeBmp24(t.w, t.h, t.rgba));

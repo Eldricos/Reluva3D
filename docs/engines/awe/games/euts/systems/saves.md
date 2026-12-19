@@ -81,6 +81,29 @@ Yes runs `action save confirmed`.
 
 **The thumbnail** is the screen as it was when the menu was opened from
 the game (Escape, P, S or L), shrunk to 256 × 192 (`0x4363e0`).
+The shrink is D3DX's default filter (`0x43642e` passes −1), which
+Microsoft documents as the triangle filter with dithering. For a shrink
+by 4 each of a block's 16 pixels counts the same, and the sum is
+dithered by an ordered 4 × 4 grid at the thumbnail's pixel: a colour is
+(the block's sum + 15 − g) / 16, cut off, where g is, row by row from
+the top left,
+
+| | x % 4 = 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| y % 4 = 0 | 0 | 8 | 2 | 10 |
+| 1 | 12 | 4 | 14 | 6 |
+| 2 | 3 | 11 | 1 | 9 |
+| 3 | 15 | 7 | 13 | 5 |
+
+So a block whose mean is a whole level keeps it, and a fraction f comes
+out one level up at f × 16 of the grid's 16 places. This was fitted to
+the game, not read from D3DX's code: a full-size screenshot and the save
+the game made of it (the 1024 × 768 screen came through lossy-compressed,
+so each pixel is only within about a level). Its error by the place in
+the grid fits this grid at 0.98, and the original's first save, measured
+from its own picture alone, at 0.97. Against the screen it beats a
+rounded mean and rules out a mean cut off (that would sit half a level
+low; the save is within 0.1 of the exact mean).
 
 **A row's words.** The load screen reads each slot's first three records
 as they come, without testing their tags (`0x414fd0`), into strings that
@@ -141,6 +164,13 @@ lists' names in lower case and in their names' order
   for its picture. The game showed it on its load screen, loaded it, and
   went from place to place with no trouble seen.
 
+- **The thumbnail's dither:** a screenshot of the game in the hotel's
+  upstairs hallway (1024 × 768, sent lossy-compressed) and `slot2.bmp`,
+  saved at once after it. Shrunk by 4 they line up with no shift (each
+  pixel within 1.2 levels on average; one pixel off, 3.8 or more). Each
+  of the grid's 16 places was fitted for the offset that best gives the
+  save; the 16 offsets fit the grid at 0.98.
+
 - **Ctrl:** `awe page-shot` in act 3: `ctrl+s` and `ctrl+p` leave the
   game as it was, `s` opens the save screen and `esc` the in-game menu;
   Orient Express's `ctrl+s` opens its save screen.
@@ -156,9 +186,6 @@ lists' names in lower case and in their names' order
 
 ## Open questions
 
-- **The thumbnail's rounding.** The filter is D3DX's default
-  (`0x43642e` passes −1), which Microsoft documents as the triangle
-  filter with dithering: each source pixel counts equally, so a shrink
-  by 4 is the box average Reluva takes. Reluva's average drops the
-  fraction; whether D3DX rounds it, at most one level apart, needs a
-  full-size screen from the game to compare.
+- **The thumbnail's dither, exactly.** The grid above is fitted to a
+  lossy screen; a lossless one (a PNG straight from the game) with its
+  save would show whether every pixel comes out as it says.

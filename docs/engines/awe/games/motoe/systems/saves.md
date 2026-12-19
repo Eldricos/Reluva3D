@@ -63,6 +63,10 @@ writes only R8G8B8, R3G3B2, P8 and L8 surfaces, so the colour one comes
 out a 24-bit BMP: BGR rows, bottom first, no alpha. Reluva writes the
 same (`encodeBmp24`).
 
+The copy is D3DX's default filter (0x43533e passes −1), as Evil Under the
+Sun's: each 4 by 4 block's mean, dithered by an ordered grid
+([../../euts/systems/saves.md](../../euts/systems/saves.md#the-save-and-load-screens)).
+
 ### The save and load screens
 
 The two screens are the scenes `Menu.Save` and `Menu.Load`, opened with
