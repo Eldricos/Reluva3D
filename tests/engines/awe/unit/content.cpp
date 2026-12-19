@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The AWE games' content adapter (P7.8c): a mod profile's folders read
+// over the game's files, And Then There Were None's renamed and scrambled
+// ones as its install's, and the adapter obligations held there.
+//
+//   reluva-tests awe.unit.content
+
+#include "engines/awe/attwn/files.h"
+#include "engines/awe/content.h"
+#include "engines/awe/games.h"
+#include "engines/content_start.h"
+#include "engines/registry.h"
+
+#include "tests/support/content_fixture.h"
+
+#include <algorithm>
+#include <fstream>
+
+using namespace reluva;
+using namespace reluva::test;
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+std::string fileText(const stdfs::path &path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// A file as the game would read it, or "(missing)".
+std::string text(const Archive &files, const std::string &name) {
+    std::vector<uint8_t> out;
+    if (files.read(name, out))
+        return "(missing)";
+    return {out.begin(), out.end()};
+}
+
+// Lines as an .act file holds them: a count, then each line's length and
+// its bytes XORed with 0x30.
+std::string scrambled(const std::vector<std::string> &lines) {
+    std::string out = {char(lines.size()), char(lines.size() >> 8)};
+    for (const std::string &line : lines) {
+        out += {char(line.size()), char(line.size() >> 8)};
+        for (char c : line)
+            out += char(c ^ 0x30);
+    }
+    return out;
+}
+
+ContentFixture makeFixture(const stdfs::path &tmp, const std::string &gameId = "motoe") {
+    return ContentFixture(tmp, "awe", gameId, gameId == "attwn" ? "And Then There Were None" : "Orient Express");
+}
+
+GameTarget makeTarget(const ContentFixture &fixture) {
+    GameTarget target;
+    target.engineId = "awe";
+    target.gameId = fixture.gameId;
+    target.description = fixture.target;
+    target.target = fixture.target;
+    target.path = fixture.game;
+    target.savePath = fixture.game.parent_path() / "saves";
+    return target;
+}
+
+// The files a target with `session` plays with, the lines it told in `log`.
+std::unique_ptr<Archive> open(const ContentFixture &fixture, std::shared_ptr<const ContentSession> session,
+                              std::vector<std::string> *log = nullptr) {
+    GameTarget target = makeTarget(fixture);
+    target.content = std::move(session);
+    std::unique_ptr<Archive> files;
+    CHECK(succeeded(awe::openTargetFiles(awe::findGame(fixture.gameId), target, files, log)) && files);
+    return files;
+}
+
+// The profile's mods over the release, the later above; none without one.
+void testReads(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    const auto session = fixture.start({true, false});
+    CHECK(session != nullptr);
+    if (!session)
+        return;
+    const auto files = open(fixture, session);
+    if (!files)
+        return;
+    CHECK(text(*files, "ASSET") == "beta" && text(*files, "only-base") == "base");
+    CHECK(text(*files, "maps/alpha.map") == "alpha" && text(*files, "secret") == "(missing)");
+    CHECK(files->has("Maps/Alpha.map") && !files->has("secret"));
+    const auto plain = open(fixture, nullptr);
+    CHECK(plain && text(*plain, "asset") == "base" && !plain->has("maps/alpha.map"));
+}
+
+// A choice of the release's file is kept; one it can't meet is told.
+void testChoices(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "asset", "")));
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "maps/alpha.map", "")));
+    const auto session = fixture.start({true, false});
+    CHECK(session != nullptr);
+    if (!session)
+        return;
+    std::vector<std::string> log;
+    const auto files = open(fixture, session, &log);
+    CHECK(files && text(*files, "asset") == "base");
+    CHECK(log.size() == 1 && log[0].starts_with("Mod profile: ") && log[0].find("maps/alpha.map") != std::string::npos);
+}
+
+// And Then There Were None reads a mod's folder as its install: a mod's
+// .act is its .txt, and a mod's plain .txt is above the release's .act.
+void testRenamedFiles(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp, "attwn");
+    writeFile(fixture.game / "Text" / "itemlist.act", scrambled({"base items\r\n"}));
+    writeFile(fixture.game / "Text" / "people.act", scrambled({"base people\r\n"}));
+    writeFile(fixture.game / "Text" / "places.act", scrambled({"base places\r\n"}));
+    writeFile(fixture.mods / "alpha" / "text" / "ITEMLIST.act", scrambled({"alpha items\r\n"}));
+    writeFile(fixture.mods / "beta" / "Text" / "people.txt", "beta people\r\n");
+    const auto session = fixture.start({true, false});
+    CHECK(session != nullptr);
+    if (!session)
+        return;
+    const auto files = open(fixture, session);
+    if (!files)
+        return;
+    CHECK(text(*files, "Text/itemlist.txt") == "alpha items\r\n");
+    CHECK(text(*files, "Text/people.txt") == "beta people\r\n");
+    CHECK(text(*files, "Text/places.txt") == "base places\r\n");
+    std::vector<std::string> names = files->list();
+    std::sort(names.begin(), names.end());
+    // Each once, as the mod above spells it.
+    CHECK((names == std::vector<std::string>{"Asset", "Text/people.txt", "Text/places.txt", "maps/alpha.map",
+                                             "only-base", "text/ITEMLIST.txt"}));
+    // A folder with nothing in it reads nothing.
+    awe::attwn::GameFiles none;
+    std::vector<uint8_t> out;
+    CHECK(none.list().empty() && !none.has("a.txt") && none.read("a.txt", out));
+}
+
+// A profile with no mods plays as none does.
+void testEmptyProfile(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    std::string empty;
+    CHECK(succeeded(fixture.manager.createProfile("Empty", empty)));
+    CHECK(succeeded(fixture.manager.select(empty)));
+    const auto session = fixture.start({true, false});
+    const auto files = open(fixture, session);
+    const auto plain = open(fixture, nullptr);
+    if (!files || !plain)
+        return;
+    std::vector<std::string> names = files->list();
+    std::vector<std::string> plainNames = plain->list();
+    std::sort(names.begin(), names.end());
+    std::sort(plainNames.begin(), plainNames.end());
+    CHECK(names == plainNames && text(*files, "asset") == "base");
+}
+
+// A profile's first start takes the game's options; later ones keep its own.
+void testOptions(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    const auto session = fixture.start({true, false});
+    CHECK(session != nullptr);
+    if (!session)
+        return;
+    GameTarget target = makeTarget(fixture);
+    target.content = session;
+    target.gameSavePath = tmp / "shared";
+    target.savePath = tmp / "profile";
+    writeFile(target.gameSavePath / awe::kOptionsFile, "game's");
+    std::unique_ptr<Archive> files;
+    const awe::GameInfo *game = awe::findGame("motoe");
+    CHECK(succeeded(awe::openTargetFiles(game, target, files)));
+    CHECK(fileText(target.savePath / awe::kOptionsFile) == "game's");
+    writeFile(target.savePath / awe::kOptionsFile, "profile's");
+    writeFile(target.gameSavePath / awe::kOptionsFile, "game's again");
+    CHECK(succeeded(awe::openTargetFiles(game, target, files)));
+    CHECK(fileText(target.savePath / awe::kOptionsFile) == "profile's");
+    // Without a profile the game's own folder is the save folder.
+    target.content = nullptr;
+    target.savePath = tmp / "plain";
+    CHECK(succeeded(awe::openTargetFiles(game, target, files)) && !stdfs::exists(target.savePath / awe::kOptionsFile));
+}
+
+// Where a package's files go: the release's folders, as it spells them.
+void testLayout(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    writeFile(fixture.game / "Text" / "a.txt", "a");
+    writeFile(fixture.game / "FMV" / "intro.bik", "b");
+    for (const char *folder : {"Sound", "Models", "zz", "Data", "Interface"})
+        stdfs::create_directories(fixture.game / folder);
+    const auto layout = awe::contentLayout("Orient Express", fixture.game);
+    CHECK(layout.game == "Orient Express" &&
+          layout.folders == (std::vector<std::string>{"Data", "FMV", "Interface", "Models", "Sound", "Text", "zz"}));
+    const MetaEngine *meta = findEngine("awe");
+    CHECK(meta && meta->contentLayout(makeTarget(fixture)) &&
+          meta->contentLayout(makeTarget(fixture))->folders == layout.folders);
+    GameTarget unknown = makeTarget(fixture);
+    unknown.gameId = "other";
+    CHECK(meta && !meta->contentLayout(unknown));
+}
+
+const std::string kScript = R"(-- reluva-script 1
+-- level content
+function build()
+    reluva.write("made.txt", reluva.read("asset"))
+    print("made")
+end
+)";
+
+// A mod's script: what it may never write, and its files placed above its
+// mod as the start runs it.
+void testScripts(const stdfs::path &tmp) {
+    const auto writable = awe::scriptLimits().writable;
+    CHECK(writable("Text/a.txt") && writable("made.txt"));
+    CHECK(!writable("x.lua") && !writable("a?") && !writable("../a.txt"));
+    ContentFixture fixture = makeFixture(tmp);
+    writeFile(fixture.mods / "alpha" / "reluva.mod.ini", "[mod]\nschema=1\nname=Alpha\nversion=1\n");
+    writeFile(fixture.mods / "alpha" / "reluva.mod.lua", kScript);
+    const MetaEngine *meta = findEngine("awe");
+    CHECK(meta && meta->contentScriptLimits() && (meta->contentSupport() == ContentSupport{true, false}));
+    if (!meta)
+        return;
+    ContentStart start;
+    CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kCode);
+    if (start.step() != ContentStart::Step::kCode)
+        return;
+    CHECK(start.code()->items().size() == 1);
+    start.allowScript(0, ContentScriptLevel::kContent);
+    CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+    const auto launched = start.take();
+    if (!launched || !launched->content)
+        return;
+    std::vector<std::string> log;
+    std::unique_ptr<Archive> files;
+    CHECK(succeeded(awe::openTargetFiles(awe::findGame("motoe"), *launched, files, &log)));
+    CHECK(log == std::vector<std::string>{"Mod script, Alpha: made"});
+    // It read alpha's asset; beta's is above its files.
+    CHECK(files && text(*files, "made.txt") == "alpha" && text(*files, "asset") == "beta");
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("awe.unit.content", {
+                                                                {"reads", testReads},
+                                                                {"choices", testChoices},
+                                                                {"renamed files", testRenamedFiles},
+                                                                {"empty profile", testEmptyProfile},
+                                                                {"options", testOptions},
+                                                                {"layout", testLayout},
+                                                                {"scripts", testScripts},
+                                                            });

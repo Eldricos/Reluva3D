@@ -3,12 +3,14 @@
 
 #include "engines/awe/ui/page.h"
 
+#include "engines/awe/content.h"
 #include "engines/awe/games.h"
 
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "graphics/font.h"
 #include "common/fs.h"
+#include "common/log.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -28,10 +30,14 @@ bool startsWith(const std::string &name, const char *prefix) {
 
 Error runPages(System &sys, const GameTarget &target, const MakePages &make, const std::string &nothing) {
     const GameInfo *game = findGame(target.gameId);
-    // As the game opens them (attwn's renamed and scrambled ones).
+    // As the game opens them (attwn's renamed and scrambled ones), under
+    // the target's mod profile if it has one.
     std::unique_ptr<Archive> archive;
-    if (Error err = openGameFiles(game, target.path, archive))
+    std::vector<std::string> told;
+    if (Error err = openTargetFiles(game, target, archive, &told))
         return err;
+    for (const std::string &line : told)
+        log::warning("%s", line.c_str());
     const Archive &files = *archive;
     Surface screen;
     screen.create(game ? game->width : kScreenW, game ? game->height : kScreenH, PixelFormat::kRGBA32);

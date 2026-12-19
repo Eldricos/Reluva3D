@@ -365,6 +365,8 @@ struct GameInfo {
     bool playable = false;             ///< whether reluva plays it yet (else the data viewer's only)
     /** Its install's files as the game opens them; null: the folder as it is. */
     Error (*openFiles)(const std::filesystem::path &dir, std::unique_ptr<Archive> &out) = nullptr;
+    /** A mod's folder read as `openFiles` reads the install; null: as it is. */
+    std::unique_ptr<Archive> (*layerFiles)(std::unique_ptr<Archive> files) = nullptr;
     /** The file groups its CD's cabinet (data1.hdr) installs to its folder; none: it isn't imported from CD. */
     std::vector<std::string> setupGroups;
     int width = 1024; ///< the game's frame: its window, its scenes' pictures and cameras

@@ -6,6 +6,7 @@
 #include "common/fs.h"
 
 #include <array>
+#include <memory>
 #include <utility>
 
 namespace reluva::awe::attwn {
@@ -67,11 +68,17 @@ std::string plainName(std::string_view name) {
 }
 
 Error GameFiles::open(const std::filesystem::path &dir) {
-    return _dir.open(dir);
+    auto files = std::make_unique<DirectoryArchive>();
+    if (Error err = files->open(dir))
+        return err;
+    _files = std::move(files);
+    return Error::success();
 }
 
 std::vector<std::string> GameFiles::list() const {
-    std::vector<std::string> names = _dir.list();
+    if (!_files)
+        return {};
+    std::vector<std::string> names = _files->list();
     for (std::string &n : names)
         if (std::string plain = plainName(n); !plain.empty())
             n = std::move(plain);
@@ -80,16 +87,18 @@ std::vector<std::string> GameFiles::list() const {
 
 bool GameFiles::has(std::string_view name) const {
     const std::string ac = acName(name);
-    return (!ac.empty() && _dir.has(ac)) || _dir.has(name);
+    return _files && ((!ac.empty() && _files->has(ac)) || _files->has(name));
 }
 
 Error GameFiles::read(std::string_view name, std::vector<uint8_t> &out) const {
     // The "ac" file first, as the game tries it (0x403c20), else the name
     // as it is.
+    if (!_files)
+        return Error::fail("No files to read " + std::string(name) + " from");
     const std::string ac = acName(name);
-    if (ac.empty() || !_dir.has(ac))
-        return _dir.read(name, out);
-    if (Error err = _dir.read(ac, out))
+    if (ac.empty() || !_files->has(ac))
+        return _files->read(name, out);
+    if (Error err = _files->read(ac, out))
         return err;
     if (swapExtension(name, "txt", "act").empty())
         return Error::success();
@@ -106,6 +115,10 @@ Error openFiles(const std::filesystem::path &dir, std::unique_ptr<Archive> &out)
         return err;
     out = std::move(files);
     return Error::success();
+}
+
+std::unique_ptr<Archive> layerFiles(std::unique_ptr<Archive> files) {
+    return std::make_unique<GameFiles>(std::move(files));
 }
 
 } // namespace reluva::awe::attwn

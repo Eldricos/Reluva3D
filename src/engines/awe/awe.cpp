@@ -16,11 +16,14 @@
 
 #include "engines/engine.h"
 
+#include "common/content_code.h"
+#include "engines/awe/content.h"
 #include "engines/awe/game/scene_page.h"
 #include "engines/awe/games.h"
 #include "engines/awe/ui/page.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -66,6 +69,30 @@ public:
     bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
         return awe::addToImport(plan, file, message);
     }
+
+    // Mods are folders of files read over the game's: it has no mods of its
+    // own to switch between.
+    ContentSupport contentSupport() const override { return {true, false}; }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        const awe::GameInfo *game = awe::findGame(target.gameId);
+        if (!game)
+            return std::nullopt;
+        return awe::contentLayout(game->title, target.path);
+    }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, awe::scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return awe::scriptLimits(); }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<AweEngine>(system, target);

@@ -33,6 +33,14 @@ Each game's page says how to add it and play it:
 [Murder on the Orient Express](games/motoe/README.md#using-it),
 [And Then There Were None](games/attwn/README.md#using-it).
 
+## Mods
+
+Under a mod profile each mod's folder is read over the game's files, the
+later mod above, laid out as the game's folders are (`Text`, `FMV`...),
+and And Then There Were None reads a mod's renamed files (`.act`...) as
+its own. A profile keeps its own options and saved games. See
+[the content system](../../common/content-system.md) (P7.8c).
+
 ## This folder
 
 | Page | What's in it |

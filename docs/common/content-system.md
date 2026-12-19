@@ -3247,7 +3247,7 @@ So P7.8's parts, an engine each, then the real games:
 |---|---|---|
 | P7.8a | Ultimate Yahtzee: the layers on its drives, choices, the layout, patches, scripts | done |
 | P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | done |
-| P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | to do |
+| P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | done |
 | P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | to do |
 | P7.8e | The releases' files for captured mods, and a content check held with each real game | Ultimate Yahtzee done; the others need the games |
 
@@ -3406,6 +3406,39 @@ P7.8b, in `src/engines/legoisland/` and `src/engines/netimmerse/`:
   game, Alpha Team played a mod's member, given loose and in an
   `Etc.pac/` folder, from the rebuilt `Etc.pac` (`at-run -layer`); LEGO
   Island hasn't been run with a mod.
+
+P7.8c, in `src/engines/awe/`:
+
+- **Mods over the archive** (`content.*`, `ui/page.cpp`): Reluva is the
+  program and reads every file of the game through one archive, so the
+  layers go over that archive, as Generations' do (P7.6): the release
+  as the game opens it, then each mod's folder above it, the later
+  higher, in a search set the game reads as its archive. And Then There
+  Were None reads a mod's folder as it reads its install
+  (`GameInfo::layerFiles`): a mod's `.act`, `.aca`, `.acg` or `.acv` is
+  read by the plain name, unscrambled, and a mod's plain `.txt` is above
+  the release's `.act` of that name. The games have no mods of their
+  own, so every layer is a folder of files. A choice may keep the
+  release's file; one the release can't meet is told in the log.
+- **Scripts** (P6.8) with limits of their own (a movie whole: Orient
+  Express's 46 hold 570 MB), never a script: no program of the game's
+  runs, so a mod has no other code. Their files go just above their
+  mod's, cached in the profile's `.reluva-cache`.
+- **The layout** (`contentLayout`): the release's folders at its top,
+  as it spells them (`Text`, `FMV`...).
+- **Settings and saves:** a profile's first start takes the game's
+  `options.ini`, which the profile keeps after; its saved games
+  (`Saved.Games`) are its own, a new one starting with none.
+- Tests: `awe.unit.content` (reads with a profile and without, the
+  later mod above; a choice of the release's file kept, and one it
+  can't meet told; a mod's `.act` read by its plain name, a mod's
+  `.txt` above the release's `.act`, each name listed once; an empty
+  profile the same as none; the options taken once and never
+  overwritten; the layout, and none for a game the engine doesn't
+  have; scripts, their file above their mod and below the next). Each
+  check was shown to fail with the code it guards broken. Not tested
+  apart from a run: the game's pages reading through the profile.
+  Neither game has been run with a mod.
 
 ### Later phases
 

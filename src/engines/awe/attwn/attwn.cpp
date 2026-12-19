@@ -48,6 +48,7 @@ const GameInfo &game() {
                       {{"ac.exe", "", -1}, {"Text/itemlist.act", "", -1}, {"granny2.dll", "", -1}}}},
         .playable = true, // played from a new game to the credits (TESTING.md)
         .openFiles = openFiles,
+        .layerFiles = layerFiles,
         // Setup's own choice for the typical install: the game, and its
         // ac.exe and readme.txt, put beside it (the two CDs' data1.hdr).
         .setupGroups = {"Program Executable Files", "Txt Files"},

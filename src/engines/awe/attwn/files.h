@@ -40,18 +40,25 @@ std::string plainName(std::string_view name);
  */
 class GameFiles : public Archive {
 public:
+    GameFiles() = default;
+    /** The files of `files` (a mod's folder) as the game would open them in its install. */
+    explicit GameFiles(std::unique_ptr<Archive> files) : _files(std::move(files)) {}
+
     /** Lists the install's folder; the files are read as they're asked for. */
     Error open(const std::filesystem::path &dir);
     std::vector<std::string> list() const override;
     bool has(std::string_view name) const override;
     Error read(std::string_view name, std::vector<uint8_t> &out) const override;
-    std::string describe() const override { return _dir.describe(); }
+    std::string describe() const override { return _files ? _files->describe() : std::string(); }
 
 private:
-    DirectoryArchive _dir;
+    std::unique_ptr<Archive> _files;
 };
 
 /** GameFiles over `dir` (GameInfo::openFiles). */
 Error openFiles(const std::filesystem::path &dir, std::unique_ptr<Archive> &out);
+
+/** GameFiles over a mod's folder (GameInfo::layerFiles). */
+std::unique_ptr<Archive> layerFiles(std::unique_ptr<Archive> files);
 
 } // namespace reluva::awe::attwn
