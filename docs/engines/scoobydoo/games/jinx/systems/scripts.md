@@ -727,9 +727,10 @@ The speakers' numbers are the gang's: 1 Scooby, 2 Fred, 3 Daphne,
 4 Shaggy, 5 Velma, as the lines' sounds' names end in each one's
 initials (`22_14_01_1_sh.aif` said by person 4) *(inferred)*.
 
-What Reluva doesn't do yet: the items, flags, variables and places a
-sequence sets are only noted, as is the music it stops and starts.
-Steps 6, 13, 14 and 17 to 19 are played.
+What Reluva doesn't do yet: going to a place (step 9), the next clue
+(11) and the music stopped and started (15, 16) are only noted. The
+other steps are played, the items, flags and variables kept
+([In Reluva](#in-reluva)).
 
 ### Lips
 
