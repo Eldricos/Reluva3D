@@ -29,6 +29,32 @@ a Photoshop file, a spare `level5\logos.4xm`, and pictures the scripts
 don't name (letters and notes in `level3\` and `level4\`, which the game
 reads from `data\EN\Sprites\Letters\`).
 
+The installer offers three kinds of install: Full (655 MB), Medium
+(130 MB) and Low (1 MB), and writes the one chosen as `install=<n>`,
+the choice's number, with the CD's folder as `sourcepath` and
+`commonpath` (`SHSetup.exe`, 0x406a77). The game reads `sh.ini` at
+start-up (0x40a631; its keys `install`, `sourcepath`, `commonpath`,
+`cdrom` and `cdfolder`, 0x4087b7 to 0x40893f) into three folders: the
+levels' (`sourcepath`: each level's `Script.lst` and the working folder
+at its start, 0x409290, 0x40b5f5), the common one (`commonpath`: `data`
+and the menus, 0x40b498), and a third that starts as `sourcepath`, for
+the movies, the sounds, the voices and the credits (0x4138c0, 0x4132bd,
+0x412a95, 0x42b400), which a saved sound's path starts with. Then
+(0x408b05):
+
+| `install` | Folders made `game.exe`'s own, in short names |
+|---|---|
+| 2 | all three: the game reads nothing from the CD |
+| 1 | the levels' and the common one; the movies and the sounds stay on the CD |
+| other | none: all from `sh.ini`'s folders, the CD |
+
+So 2 is Full, as an install's `sh.ini` has it; 1 is Medium, whose
+130 MB is about the pictures and the scripts (`.vr` 81 MB, `.tga` 45 MB)
+without the movies (416 MB) and the sounds (74 MB); and Low, writing 0,
+plays all from the CD: which number is which choice is taken from their
+sizes *(inferred)*.
+`cdrom`, a drive's number, makes `sourcepath` when it isn't given.
+
 | Where | What |
 |---|---|
 | `game.exe` | The program: Phoenix VR 1.8p, 622,592 bytes |
@@ -70,5 +96,4 @@ is run, and `sh.ini` isn't needed.
 
 ## Open questions
 
-- What `install=2` in `sh.ini` means, and whether a smaller install,
-  reading levels from the CD, was offered.
+None.

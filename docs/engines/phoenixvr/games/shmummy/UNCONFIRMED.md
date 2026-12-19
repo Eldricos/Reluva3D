@@ -22,8 +22,10 @@ None.
   (0x410007, 0x42e270); that it's the count `display_message` counts down
   is read from both, not seen in a save ([text.md](formats/text.md#behaviour)).
 - **An install needs nothing from the CD.** An install holds all five
-  levels, so the import copies the game's folder and nothing else; what
-  `install=2` in `sh.ini` means isn't known. Run, the original read
+  levels, so the import copies the game's folder and nothing else; an
+  install's `sh.ini`, `install=2`, has the game read everything from its
+  own folder (0x408b05,
+  [game-files.md](systems/game-files.md#the-cd-and-the-install)). Run, the original read
   only `data\EN\msgs.txt` from the CD up to level 1's hall, where the
   install's copy is empty
   ([research/running.md](research/running.md#what-was-seen)). Settled by
