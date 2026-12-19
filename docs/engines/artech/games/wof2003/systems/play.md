@@ -94,6 +94,25 @@ $17,100, and the main menu. `wheel.ini` then had each of the three's
 game in the second length, with what each won there: ann $17,100, bob
 and cal $500 ([What it keeps](#what-it-keeps)).
 
+### Career Statistics
+
+Career Statistics, on the main menu at about (400, 352), shows the
+records `wheel.ini` keeps, one game length at a time, the length's name
+between two arrows at the top (about (253, 77) and (555, 77)): it
+opened on Standard 15 Minute Game, and the right arrow went on to
+Extended 20 Minute Game, 3 Round Game, 4 Round Game, 5 Round Game,
+Short 10 Minute Game and back to the start, the left arrow back one:
+the order of `wheel.ini`'s six numbers. Each list is on a board like the
+puzzle board, a row for each player who has a game of that length, the
+name at the left and the winnings at the right, largest first,
+whatever their order in the file; a player with a game and nothing won
+is listed with $0 (cal, at the 5-round game's end), and one with no game
+of that length isn't listed. Nine rows show: with twelve, the scroll
+bar's arrows (about (746, 130) and (746, 525)) moved the list a row at a
+time, down to the last and no further. The games themselves, and the
+places played, aren't shown. BACK, at the top right (about (720, 37)),
+goes back to the main menu; `wheel.ini` was left as it was.
+
 ### A timed game
 
 *(from the code)* The game's length is one of six (0x47b4dc, the
@@ -334,7 +353,8 @@ Themes Played=0 0 0 0 0 0 1 0 0 0
 
 A number for each of the six game lengths, in the order of
 [A timed game](#a-timed-game) (*seen*: the 5-round game's in the sixth,
-the tournament's, the 15-minute game, in the second), and for each of
+the tournament's, the 15-minute game, in the second, and Career
+Statistics' lists in that order, [above](#career-statistics)), and for each of
 ten places *(inferred)*; which place is which isn't known yet. Every
 player of the game is kept, the losers too.
 

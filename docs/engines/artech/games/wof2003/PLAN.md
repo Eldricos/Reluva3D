@@ -82,8 +82,8 @@ Each phase ends with something that runs, is tested and is committed.
    game's records kept in `wheel.ini`; and a second, short match that
    lands on $10,000 and Bankrupt, answers a Bonus Question wrong and
    loses the Bonus Round; a Solo Game played through, and
-   one left until its free spins run out; and a tournament played to
-   its end
+   one left until its free spins run out; a tournament played to its
+   end; and Career Statistics
    ([TESTING.md](TESTING.md#the-game-files-test),
    [systems/play.md](systems/play.md)). Compared with four recordings of
    the original: what the match shows matches, now that Indeo 5's

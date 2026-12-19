@@ -30,6 +30,9 @@
 #             won; a frame kept each 6 seconds
 #   solo-out  a Solo Game left alone until its free spins run out; a
 #             frame kept each 5 seconds
+#   career    Career Statistics from a save of twelve players: each game
+#             length's list, and the scroll bar; a frame kept each 1.5
+#             seconds from 24 s
 #   tournament
 #             a tournament of three past winners played to its end: the
 #             timer's Hurry-up Round and the Bonus Round won; a frame
@@ -250,6 +253,41 @@ elseif(STEP STREQUAL "tournament")
                 -click 500.5 557 382 -type 503 minorityreport -key 509.5 enter
                 -key 1280 r -type 1285.5 chaliebown -key 1292 enter
                 -key 1400 w -key 1401.5 d -key 1403 b -key 1404.5 a -type 1409 o -key 1412.5 enter)
+elseif(STEP STREQUAL "career")
+    # Career Statistics from a save of twelve players: ann with a game of
+    # each length, bob and cal as after a Solo Game and a tournament, and
+    # nine more in the 5-round game alone, their winnings out of the
+    # file's order. The screen opens on the 15-minute game; the right
+    # arrow goes through the lengths in wheel.ini's order to the 5-round
+    # game, whose twelve, sorted by winnings, are more than its nine rows:
+    # the scroll bar's down arrow moves one row, three times to the last
+    # (a fourth does nothing), and up once. Then on round to Short 10 and
+    # the 15-minute game, and BACK to the main menu.
+    set(players "")
+    set(slot 0)
+    foreach(player "ann;1000 2000 3000 4000 5000 60000;1 2 3 4 5 6"
+                   "bob;0 500 0 0 0 22050;0 1 0 0 0 1" "cal;0 0 0 0 0 0;0 0 0 0 0 1"
+                   "dan;5000" "eve;45000" "fay;700" "gus;30000" "hal;12000" "ivy;90000"
+                   "jay;100" "kim;8000" "lou;1500")
+        list(GET player 0 name)
+        list(GET player 1 won)
+        list(LENGTH player fields)
+        if(fields EQUAL 2)
+            set(won "0 0 0 0 0 ${won}")
+            set(games "0 0 0 0 0 1")
+        else()
+            list(GET player 2 games)
+        endif()
+        math(EXPR slot "${slot} + 1")
+        string(APPEND players "[Player ${slot}]\nName=${name}\nWinnings By Format=${won}\n"
+               "Games Completed By Format=${games}\n")
+    endforeach()
+    record_game(career SAVE "${players}" -seconds 68 -every 1.5 -from 24
+                -click 25 400 352
+                -click 31 555 77 -click 34 555 77 -click 37 555 77 -click 40 555 77
+                -click 44 746 525 -click 46.5 746 525 -click 49 746 525 -click 51.5 746 525
+                -click 54 746 130
+                -click 57 555 77 -click 60 555 77 -click 63 720 37)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

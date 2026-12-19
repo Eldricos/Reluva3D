@@ -45,4 +45,4 @@ reluva_add_gamedata_test(artech
     GAME wof2003
     ENV RELUVA_WOF2003
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives puzzles movies start match ten-thousand solo solo-out tournament)
+    STEPS release archives puzzles movies start match ten-thousand solo solo-out tournament career)
