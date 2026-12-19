@@ -27,6 +27,10 @@
 #   viewer   the data viewer, headless, as reluva-viewer runs it: every
 #            page, a few keys on each, then Esc; a checksum of every screen
 #            shown, and its titles (viewer-run)
+#   content  mod profiles over the game: the files it takes with none, an
+#            empty profile and a test mod (a copy of a resource file, a
+#            script), a rival's file chosen against, runs to its menus,
+#            safe mode, the game and mods unchanged (content-check)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/clue/data/gamedata/<release>/<step>.txt. The step passes when
@@ -122,6 +126,8 @@ elseif(STEP STREQUAL "viewer")
             record_run(viewer "left by:" clue viewer-run "${game_dir}")
         endif()
     endforeach()
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" clue content-check "${game_dir}" "${OUTPUT}/content-scratch")
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

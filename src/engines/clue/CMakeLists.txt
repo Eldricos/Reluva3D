@@ -72,4 +72,4 @@ reluva_add_gamedata_test(clue
     GAME clue
     ENV RELUVA_CLUE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files levels boards play viewer)
+    STEPS release files levels boards play viewer content)

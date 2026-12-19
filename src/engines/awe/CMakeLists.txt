@@ -114,7 +114,7 @@ reluva_add_gamedata_test(awe
     GAME motoe
     ENV RELUVA_MOTOE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts route-search route import)
+    STEPS release files scripts route-search route import content)
 # And Then There Were None's: RELUVA_ATTWN=<its folder>, and for the import
 # step RELUVA_ATTWN_CDS=<a folder holding its two CDs>.
 reluva_add_gamedata_test(awe

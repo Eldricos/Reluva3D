@@ -71,4 +71,4 @@ reluva_add_gamedata_test(legoisland
     GAME legoisland
     ENV RELUVA_LEGOISLAND
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release scripts world animations island turning build elevator players act2 act3)
+    STEPS release scripts world animations island turning build elevator players act2 act3 content)

@@ -24,6 +24,11 @@
 #                 every change to the emulator, the JIT and the drawing is
 #                 checked against (TESTING.md)
 #   mission-one-1024  the same at 1024x768x32
+#   content       mod profiles over the game: the files LEGOATeam.exe finds
+#                 with none, an empty profile and a test mod (an archive's
+#                 member, a patch to the program, a script), a rival's member
+#                 chosen against, runs reading the rebuilt archive, safe
+#                 mode, the game and mods unchanged (content-check)
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line (the instructions run, for
 # the runs), into a record, with a checksum of each frame kept:
@@ -130,6 +135,8 @@ elseif(STEP STREQUAL "mission-one")
     mission_one(m1010-640 640 480 16)
 elseif(STEP STREQUAL "mission-one-1024")
     mission_one(m1010-1024 1024 768 32)
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" netimmerse content-check "${game_dir}" "${OUTPUT}/content-scratch")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

@@ -57,6 +57,7 @@ the steps show as skipped.
 | `awe.gamedata.route-search` | A way from a new game to the credits, searched for once (`awe game-run -solve`) |
 | `awe.gamedata.route` | The whole game by it, four ways, as below (`awe game-check -quick`) |
 | `awe.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_MOTOE_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's, names ignoring case; skipped without it |
+| `awe.gamedata.content` | Mod profiles over the game, as below (`awe content-check`); about 8 minutes |
 
 The search runs the first time only, and keeps the route in the build
 (`gamedata/awe/route.txt`), as it names the game's files; the record holds

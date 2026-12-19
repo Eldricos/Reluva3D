@@ -74,6 +74,7 @@ the steps show as skipped.
 | `clue.gamedata.boards` | The board it lays out, and 200 games of computer players on it, the same games every time (`clue board`) |
 | `clue.gamedata.play` | The game itself, headless, as below (`clue game-run`; on the CD, the US's and the UK's) |
 | `clue.gamedata.viewer` | The data viewer, headless, as below (`clue viewer-run`; on the CD, for the US's game and the UK's) |
+| `clue.gamedata.content` | Mod profiles over the game, as below (`clue content-check`; the install, the CD and the 2.2 patch each have a record) |
 
 `reluva-tool clue game-run <game folder> [-uk] [-shots <folder>]` plays the game
 on a System with no window whose clock moves only as the game waits, so

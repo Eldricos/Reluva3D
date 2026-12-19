@@ -53,4 +53,4 @@ reluva_add_gamedata_test(netimmerse
     GAME legoalphateam
     ENV RELUVA_ALPHATEAM
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives models start mission-one mission-one-1024)
+    STEPS release archives models start mission-one mission-one-1024 content)

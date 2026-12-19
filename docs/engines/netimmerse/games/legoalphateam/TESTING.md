@@ -78,6 +78,7 @@ what the game saves goes into the build folder.
 | `start` | The game's own code from a new install's save to frame 300: the logos and the attract sequence, a frame kept every 100 | about 15 s |
 | `mission-one` | Mission One (M1010) at 640x480x16: from an Adventure saved there, through the menus and its fly-over, Go with the parts where its solved layout has them, to frame 3300 (its solution running), a frame kept every 300 | about a minute |
 | `mission-one-1024` | The same at 1024x768x32 | about 2 minutes |
+| `content` | Mod profiles over the game, as below (`netimmerse content-check`) | about 30 s |
 
 The runs are `reluva-tool netimmerse at-run` with `-fixed-clock`: the
 game's clock follows the instructions run, and the input is scripted

@@ -73,6 +73,7 @@ other records. Without it those two steps are skipped.
 | `players` | A player registered and the game quit through its door (the green brick): its saves written, the credits, its end; then on the same save folder a second player registered, the first's save moved along (`G0.GS` to `G1.GS`, checked) |
 | `act2` | From a tester's save just after the Brickster's escape: the first player taken from the register book, Act 2's opening (the escape, the police and the islanders) and Pepper on the jail's island, a few steps walked |
 | `act3` | From a tester's save at the helicopter's start: Act 3's opening and its cockpit over the island, flown up, a pizza thrown |
+| `content` | Mod profiles over the game, as below (`legoisland content-check`) |
 
 The records, in `tests/engines/legoisland/data/gamedata/english-1.0/`,
 hold only checksums, counts and summary lines. The `island` run's clock

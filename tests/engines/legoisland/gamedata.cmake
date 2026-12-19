@@ -37,6 +37,11 @@
 #               player taken from the register book, Act 2's opening (the
 #               Brickster's escape) and its play, a few steps walked; Act
 #               3's opening and the helicopter, a pizza thrown
+#   content     mod profiles over the game: the files ISLE.EXE finds with
+#               none, an empty profile and a test mod (a copy of a world's
+#               file, a patch to ISLE.EXE, a script), a rival's file chosen
+#               against, runs into the first world, safe mode, the game and
+#               mods unchanged (content-check)
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of the save files written:
@@ -228,6 +233,10 @@ if(STEP STREQUAL "act3")
     # The helicopter's opening, then its cockpit by 6000: up, and a pizza
     # thrown.
     record_from_save(act3 9000 -every 500 -key 7000@up,200 -click 8000@150,444)
+endif()
+
+if(STEP STREQUAL "content")
+    record_run(content "content check:" legoisland content-check "${game_dir}" "${OUTPUT}/content-scratch")
 endif()
 
 gamedata_end("${release}" "${slug}")

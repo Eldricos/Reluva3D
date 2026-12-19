@@ -37,6 +37,11 @@
 #   import   the game imported from its two CDs (import, from the folder
 #            RELUVA_MOTOE_CDS or RELUVA_ATTWN_CDS names), each file
 #            compared with the installed game's.
+#   content  mod profiles over the game: the files it reads with none, an
+#            empty profile and a test mod (text/acts.txt with a line more,
+#            from a package), a rival's files left out by choices, a
+#            script, runs of the game, safe mode, the game and mods
+#            unchanged (content-check)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/awe/data/gamedata/<release>/<step>.txt. The step passes when
@@ -203,6 +208,8 @@ elseif(STEP STREQUAL "import")
     endforeach()
     set(record "${record}the same as the install: ${same} of ${count} files\n")
     file(REMOVE_RECURSE "${into}")
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" awe content-check "${game_dir}" "${OUTPUT}/content-scratch")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()
