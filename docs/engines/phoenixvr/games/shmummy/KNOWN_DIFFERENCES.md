@@ -32,6 +32,15 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([interpreter.md](systems/interpreter.md)). The scripts always write
   the panels' names as the game does.
 
+- **A 15-bit display's colours aren't followed**, only a 5-6-5 one's:
+  the original takes everything to 5-5-5 on such a display, which few
+  had ([colour.md](systems/colour.md#in-reluva)).
+- **The developer's mode isn't there**: the number pad's 4, X, 4, X
+  does nothing, where the original's engine went into its own mode,
+  with Esc ending a level's script, a readout of its timings, and an
+  editor of the hot spots: the developers' tools, not the game
+  ([panorama.md](systems/panorama.md#the-developers-mode)).
+
 ## Bugs fixed
 
 None yet.
@@ -49,13 +58,6 @@ None yet.
   the game's reads past it, into what Windows has there: black on
   Windows NT *(inferred)*, the screen's top rows in Reluva's emulator
   ([panorama.md](systems/panorama.md#the-filter)).
-- **A 15-bit display's colours aren't followed**, only a 5-6-5 one's
-  ([colour.md](systems/colour.md#in-reluva)).
-- **The developer's mode isn't there**: the number pad's 4, X, 4, X
-  does nothing, where the original's engine went into its own mode,
-  with Esc ending a level's script, a readout of its timings, and an
-  editor of the hot spots
-  ([panorama.md](systems/panorama.md#the-developers-mode)).
 
 ## Additions outside the game
 
