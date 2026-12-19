@@ -995,7 +995,9 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 - **Fidgets:** one of the gang at a time, all five in turn, 5 seconds
   apart while nobody speaks; none starts during a line or a sequence,
   and they begin again a few seconds after. Who fidgets, and with which
-  part, couldn't be told at the video's size for every one.
+  part, couldn't be told at the video's size for every one; the code
+  says how the game picks
+  ([scripts](scripts.md#playing-a-scene)).
 - **Not seen:** the credits after the finale, which the video cuts.
 
 ## Open questions

@@ -263,31 +263,37 @@ uint32_t ref(uint32_t entry) {
 
 // The dig site, cut down: a GenericScene naming its common scene, whose
 // background is picture 42, with Daphne standing (her animation is entry
-// 1, named as -1), the tent to click, and the charcoal.
-std::vector<uint8_t> digSite() {
+// 1, named as -1), the tent to click, and the charcoal. As `person` 1,
+// she is Scooby to the game, and her standing part loops through his
+// ready cue.
+std::vector<uint8_t> digSite(uint16_t person = 3) {
     const std::vector<std::pair<std::string, uint16_t>> classes = {
         {"GenericScene", 4},    {"Animation", 10}, {"CommonInteractionScene", 10},
         {"AvatarInstance", 14}, {"Avatar", 10},    {"Clickable", 12},
         {"PictureObject", 22},  {"Sequence", 10},  {"LipsPicture", 6}};
-    const std::vector<std::vector<uint16_t>> daphne = {{0},
-                                                       {1, 2},
-                                                       {2, 1},
-                                                       {3},
-                                                       {5, 1, 83},
-                                                       {6, 0, 1, 129, 90},
-                                                       {7, 325, 10000},
-                                                       {5, 2, 83},
-                                                       {6, 0, 1, 0, 0},
-                                                       {7, 229, 10000},
-                                                       {6, 1, 65535},
-                                                       {5, 0, 65535},
-                                                       {5, 6, 65535},
-                                                       {6, 0, 1, 0, 0},
-                                                       {7, 229, 10000},
-                                                       {6, 1, 2, 17, 0},
-                                                       {7, 142, 10000},
-                                                       {5, 32767, 83},
-                                                       {6, 0, 65535}};
+    std::vector<std::vector<uint16_t>> daphne = {{0},
+                                                 {1, 2},
+                                                 {2, 1},
+                                                 {3},
+                                                 {5, 1, 83},
+                                                 {6, 0, 1, 129, 90},
+                                                 {7, 325, 10000},
+                                                 {5, 2, 83},
+                                                 {6, 0, 1, 0, 0},
+                                                 {7, 229, 10000},
+                                                 {6, 1, 65535},
+                                                 {5, 0, 65535},
+                                                 {5, 6, 65535},
+                                                 {6, 0, 1, 0, 0},
+                                                 {7, 229, 10000},
+                                                 {6, 1, 2, 17, 0},
+                                                 {7, 142, 10000},
+                                                 {5, 32767, 83},
+                                                 {6, 0, 65535}};
+    if (person == 1) {
+        daphne[11] = {5, 0, 83};
+        daphne.insert(daphne.begin() + 12, {{10, 1}, {11, 2}});
+    }
     const std::vector<Entry> entries = {
         {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
@@ -308,9 +314,9 @@ std::vector<uint8_t> digSite() {
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
         // Her mouth moves every 80 ms, in layer 1.
         {"daphneAAvatar", 4, 7,
-         fields({{16, 0},  {32, 3}, {32, 0},       {16, 1}, {32, 0xffffffff}, {32, 0},       {16, 4},
-                 {32, 80}, {32, 0}, {16, 3},       {32, 1}, {32, 0},          {16, 6},       {32, ref(9)},
-                 {32, 0},  {16, 6}, {32, ref(10)}, {32, 0}, {16, 6},          {32, ref(11)}, {32, 0}})},
+         fields({{16, 0},  {32, person}, {32, 0},       {16, 1}, {32, 0xffffffff}, {32, 0},       {16, 4},
+                 {32, 80}, {32, 0},      {16, 3},       {32, 1}, {32, 0},          {16, 6},       {32, ref(9)},
+                 {32, 0},  {16, 6},      {32, ref(10)}, {32, 0}, {16, 6},          {32, ref(11)}, {32, 0}})},
         {"theDigSiteClickables", 5, 1, fields({{16, 1}, {16, 0}, {16, 201}, {16, 3}, {32, ref(6)}})},
         animation("DSclickTent", kTent),
         {"theDigSitePictureObjects", 6, 1,
@@ -318,9 +324,10 @@ std::vector<uint8_t> digSite() {
         // Picking up the charcoal: Daphne plays her standing part and
         // speaks, the charcoal goes, and item 2 and flag 3 are set.
         {"theDigSiteSequencePickUpCharcoal", 7, 9,
-         fields({{16, 2},   {32, 3}, {32, 0},  {16, 3},  {32, 2}, {32, 0},  {16, 0},  {32, 3}, {32, 0}, {16, 1},
-                 {16, 330}, {16, 0}, {32, 0},  {16, 33}, {32, 0}, {32, 0},  {16, 14}, {32, 7}, {32, 0}, {16, 7},
-                 {32, 2},   {32, 0}, {16, 31}, {32, 3},  {32, 0}, {16, 32}, {32, 1},  {32, 0}})},
+         fields({{16, 2},      {32, person}, {32, 0},  {16, 3},   {32, 2},  {32, 0}, {16, 0},
+                 {32, person}, {32, 0},      {16, 1},  {16, 330}, {16, 0},  {32, 0}, {16, 33},
+                 {32, 0},      {32, 0},      {16, 14}, {32, 7},   {32, 0},  {16, 7}, {32, 2},
+                 {32, 0},      {16, 31},     {32, 3},  {32, 0},   {16, 32}, {32, 1}, {32, 0}})},
         // Her mouths: shut below 1, then two more open.
         {"daphneALips0", 8, 1, fields({{16, 480}, {16, 10000}, {16, 0x0101}})},
         {"daphneALips1", 8, 1, fields({{16, 481}, {16, 10000}, {16, 0x0606}})},
@@ -439,6 +446,34 @@ void testScene(const stdfs::path &tmp) {
     CHECK(!file.readAnimation(1, anim));
     CHECK(!animationStill(anim, 0, layers) && layers.size() == 1 && layers[0].picture.index == 325);
     CHECK(animationStill(anim, 9, layers));
+}
+
+// Scooby's line waits for the cue in his standing loop, 83 ms into each
+// 166, where anyone else's starts at once.
+void testScoobyWaits(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(1)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    for (int step = 0; step < 100; ++step)
+        scene.advance(100);
+    CHECK(!scene.run(8, [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {9}}; }));
+    // Her standing loop has run since 0 s, so the cue comes at 10.043 s.
+    scene.advance(40);
+    CHECK(scene.takeLines().empty() && scene.running());
+    scene.advance(10);
+    const std::vector<SceneLine> lines = scene.takeLines();
+    CHECK(lines.size() == 1 && lines[0].speaker == 1 && lines[0].at == 10040);
+    scene.advance(1100);
+    CHECK(!scene.running());
+
+    // The idle timer starts again when the sequence ends, at 11.04 s:
+    // four ticks with nobody to fidget, then the fifth for an idle line.
+    (void)scene.takeNotes();
+    scene.advance(25000);
+    const std::vector<std::string> notes = scene.takeNotes();
+    CHECK(notes.size() == 1 && notes[0] == "36.0 s: an idle line or sequence would play");
 }
 
 void putBe16(std::vector<uint8_t> &out, uint32_t v) {
@@ -593,5 +628,6 @@ static const reluva::test::Suite
                                          {"animation", [](const stdfs::path &tmp) { testAnimation(tmp); }},
                                          {"broken animation", [](const stdfs::path &tmp) { testBrokenAnimation(tmp); }},
                                          {"scene", [](const stdfs::path &tmp) { testScene(tmp); }},
+                                         {"scooby waits", [](const stdfs::path &tmp) { testScoobyWaits(tmp); }},
                                          {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
                                      });

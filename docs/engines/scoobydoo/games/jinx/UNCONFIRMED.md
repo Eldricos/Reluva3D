@@ -7,7 +7,16 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-None yet.
+- **Scooby starts a line or a part only at cue 1 in his animation,**
+  at most half a second late from standing, but for a few parts that
+  start at once. Settled by a capture of Scooby speaking after another
+  of the gang, the gap measured against his standing loop
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
+- **The fidgets follow the game's idle timer:** four ticks five seconds
+  apart, each a character picked at random, playing their own next part
+  of 3, 4 and 5 in turn. Settled by a capture long enough to see one
+  character fidget twice
+  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
 
 ## Seen running, not traced in the code
 
@@ -55,18 +64,15 @@ None yet.
   the code that starts a track's player again after it stops
   ([formats/mmf.md](formats/mmf.md#the-sound)).
 
-- **A speaker standing plays part 6 while their line plays, and
-  stands again when it ends, their mouth going with it.** Parts 6, 7
-  and 8 all show the mouth's layer, but which the game plays, and what
-  ends it, isn't known. Settled by the code that starts a line, or a
-  capture of a speaker's parts through a line
-  ([systems/scripts.md](systems/scripts.md#lips)).
+- **A speaker stands again when their line ends, their mouth going
+  with it.** What the game does at the line's end isn't traced. Settled
+  by the code after 0x441930, or a capture of a speaker through the end
+  of a line ([systems/scripts.md](systems/scripts.md#lips)).
 
-- **One of the gang standing fidgets, picked at random, with part 3, 4
-  or 5.** A recording of the original showed one at a time, every five
-  seconds, all five in turn, and none during a line; who and which part
-  are the game's own. Settled by the code that starts a fidget
-  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
+- **Scooby's line or part starts at once if the part he is in has
+  ended or waits on a frame,** so that he can't wait for ever. Settled
+  by the code that moves a frame that waits on
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
 
 ## Settled
 
@@ -77,6 +83,14 @@ it belongs to says so, an item can go. -->
   random numbers at 0x401531, unless `Scooby.ini` names one, as the
   save's variables showed
   ([formats/sav.md](formats/sav.md#the-variables)).
+- **A speaker plays part 6 while their line plays** (December 2026):
+  the step that starts a line asks for that part, at 0x440575
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
+- **Who fidgets, and with which part** (December 2026): the game's
+  idle timer picks a character at random, and each plays their own
+  parts 3, 4 and 5 in turn (0x42ff30, 0x42f190); Reluva had picked the
+  part at random too
+  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
 - **The gang fidget one at a time, five seconds apart, and not while a
   sequence runs** (December 2026). A recording of the original at
   *Spookier* showed both

@@ -69,7 +69,7 @@ constexpr uint16_t kStandingMark = 2;
  */
 constexpr uint16_t kFirstIdleMark = 3;
 constexpr uint16_t kLastIdleMark = 5;
-/** The part the gang play while they speak, one of three alike *(guessed)*: it shows their mouth's layer. */
+/** The part a speaker plays through their line (0x440575): it shows their mouth's layer. */
 constexpr uint16_t kTalkingMark = 6;
 
 /**

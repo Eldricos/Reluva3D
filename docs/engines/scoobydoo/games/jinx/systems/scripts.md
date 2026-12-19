@@ -38,6 +38,8 @@ Its records are pairs: a kind, and a number or an entry.
 | 8 | What can be clicked (`Clickable`), each with its animation |
 | 9 | The toolbar |
 | 10 | Its pictures that come and go (`PictureObject`), each numbered and at a point |
+| 14, 16 | The idle lines the gang may say, and the scene's own: who, and the line (`theGangOutsideGenericTimeoutStatements`, `theSouvenirWithJosephTimeoutStatements`) *(inferred)* |
+| 15, 17 | The idle sequences the gang may play, and the scene's own (`theGangInsideGenericTimeoutSequences`, `theSouvenirTimeoutSequences`) *(inferred)* |
 | 19 | Its logic statements (`LogicStatementPool`) |
 | 23 | Its sequences (`SequenceSet`), numbered in order |
 
@@ -153,7 +155,7 @@ over:
 | 7 | A picture, and its file | The picture the layer before it shows now; without it, a layer keeps its picture and moves |
 | 8 | Two numbers | Before a sound, mostly `1 1` |
 | 9 | A sound, and its file | A sound played at the frame |
-| 10 | A number | Not known: 0 to 5. The gang's idle parts have it near their end |
+| 10 | A cue, 0 to 5 | Told, as the frame shows, to whatever waits on the animation for that number (0x406ef1, 0x4072e0) *(from the code)*. 0 ends a part: the character stands again, and a sequence waiting on the part goes on (0x4418a0). 2 lets a sequence go on while the part plays (0x441820). 1, only in Scooby's standing part, is where he may start a line or a part ([below](#running-a-sequence)). What waits on 3 to 5 isn't known |
 | 11 | A mark | The frame after this one is the frame with that mark, not the next: a loop, or a jump *(inferred)*. Mostly 1 to 8, and 178, 179, 180 and 228 in the prize machine's lights and coin and the toolbar's main menu |
 
 Pictures and sounds are named as in the rest of the script, by their
@@ -229,8 +231,8 @@ Every animation of the gang has the same parts 1 to 8:
 |---|---|
 | 1 | Their mouths alone, one after another ([Lips](#lips)) |
 | 2 | Standing |
-| 3, 4, 5 | Fidgets that end on their own, and have kind 10 near the end *(inferred)* |
-| 6, 7, 8 | Talking: standing, with their mouth in layer 8 ([Lips](#lips)); each loops back to its own mark |
+| 3, 4, 5 | Fidgets that end on their own, on cue 0 *(from the code)* |
+| 6, 7, 8 | Talking: standing, with their mouth in layer 8 ([Lips](#lips)); each loops back to its own mark. A line plays part 6 ([below](#running-a-sequence)) |
 
 Now and then one of the gang fidgets while the rest stand: in the thirty
 seconds captured at the dig site, Fred played parts 3 and 4 (matched by
@@ -239,12 +241,39 @@ apart, one at a time; Velma and Shaggy didn't *(confirmed)*. A
 recording of the original at the same place showed the same beat: one
 at a time, 5 seconds apart, all five of the gang in turn, and none while
 a line played ([running the game](running.md#compared-with-a-recording))
-*(confirmed)*. Which of them and which part are the game's own choices,
-and not known: Reluva picks one of the gang standing, at random, every
-five seconds, to play part 3, 4 or 5 *(guessed)*. Every `Avatar` of the gang has the same
-records 2 to 5 (`2 2`, `3 8`, `4 80`, `5 1`): 3 and 4 are for their
-lips ([Lips](#lips)), and 2 and 5 may name the parts standing and
-the mouths, as their numbers are those marks *(guessed)*.
+*(confirmed)*.
+
+The game's idle timer does it *(from the code)*:
+
+- **It ticks every 5 seconds** (0x42fb4d), and only while the scene
+  waits for the player. When no sequence is running it starts again
+  from nothing, so the first tick is 5 seconds after a sequence ends
+  (0x43e3b6, 0x42fe50).
+- **Four ticks fidget** (0x42ff46). Each picks one of the scene's
+  characters at random, whoever it is (0x42ff50). One with none of
+  parts 3 to 5 lets the tick go by (0x42ef70).
+- **Each character has their own turn of fidgets:** 3, then 4, then 5,
+  and back to 3, skipping a part their animation doesn't have
+  (0x42f190, starting from 3 at 0x42edf8).
+- **The fifth tick is an idle line or sequence,** and the count starts
+  again (0x43024a). The first in a scene is the first of its own idle
+  lines. After that a coin is tossed: a line, picked at random from the
+  scene's and the gang's, or a sequence, picked the same way from
+  theirs (0x430042).
+
+Reluva has the fidgets so. It doesn't play the idle lines and sequences
+yet, and notes where one would come.
+
+Every `Avatar` of the gang has the same records 2 to 5 (`2 2`, `3 8`,
+`4 80`, `5 1`) *(from the code)*:
+
+- **Record 2** is the part the character stands in, mark 2. They start
+  in it, and go back to it when a part ends on cue 0 (0x42ea54, 0x4414ed,
+  0x441559, 0x4418a0).
+- **Records 3 and 4** are for their lips ([Lips](#lips)).
+- **Record 5** goes to the animation that draws the mouth, which makes
+  one more thread than its number (0x42eac7, 0x441340, 0x44137d). What
+  the threads do isn't known.
 
 ### Running a sequence
 
@@ -253,9 +282,24 @@ a step waits:
 
 - **A line** takes as long as its sound plays: the sounds' table gives
   each sound's length ([the sounds' table](../formats/mma.md#the-table)).
-  The speaker's mouth moves with it ([Lips](#lips)).
+  The speaker plays part 6 while it does, whoever they are: the step
+  asks for that mark, through the same call as a part (0x440575,
+  0x42eee0, 0x4064f0) *(from the code)*. Their mouth moves with it
+  ([Lips](#lips)).
 - **A part** (2, 3) is started, and the steps go on while it plays.
   The character stands again once it ends.
+- **Scooby waits for his cue.** The game makes him a character of his
+  own, the only one (person 1, 0x4359be). A line or a part asked of
+  him is kept, and started only when his animation comes to cue 1
+  (0x42f620, 0x42f690, 0x42f810). His standing part has it twice, every
+  six frames, so he starts at most half a second late, and from the same
+  pose each time. A part he is playing without that cue makes him wait
+  until he stands again. Parts 26 to 29, 32, 33, 65 to 67, 72 to 75,
+  234, 236, 238 and 240 start at once (0x42f6ef). He keeps one request,
+  so a second before the first starts takes its place; no sequence
+  asks for two so close *(from the code)*. Reluva does the same, but
+  starts at once if the part he is in has ended or waits on a frame, so
+  that he can't wait for ever *(guessed)*.
 - **Waiting** (33) is for the line, every part started, and the
   whole-screen animation to end. A part that comes to a frame that waits
   is taken as ended, as a part that ends standing does, or the sequence
@@ -315,12 +359,12 @@ tick read thresholds 1, 3, 6, 8, 9, 10 and Fred's six pictures, every
 22, 0. Daphne's was at 440, 200, her point plus 17, 0, matched in the
 game's frames against her mouths' pictures *(confirmed)*.
 
-What isn't known is which of parts 6 to 8 the game has a speaker play,
-and what happens when the line ends. Reluva has a speaker who stands
-play part 6 while the line plays, and stand again when it ends, the
-mouth going with it *(guessed)*. A speaker the sequence has playing
-another part keeps it, and shows the mouth only if the part shows layer
-8.
+A speaker plays part 6 while the line plays
+([running a sequence](#running-a-sequence)). What the game does when
+the line ends isn't known, and parts 7 and 8 aren't asked for by any
+step. Reluva has the speaker stand again when the line ends, the mouth
+going with it *(guessed)*. A speaker the sequence has playing another
+part keeps it, and shows the mouth only if the part shows layer 8.
 
 ### Items, flags and variables
 
@@ -515,15 +559,14 @@ asked, not when a click or a timeout would start it.
 
 ## Open questions
 
-- The animations' third record, and their kinds 8 and 10.
-- How the game picks who fidgets, and with which part; and what
-  moves a frame that waits on.
+- The animations' third record and kind 8, and what waits on cues 3
+  to 5.
+- What moves a frame that waits on.
 - A picture object's second picture, and a clickable's third number.
 - The rest of most classes' fields.
 - The steps not known (6, 13, 15 to 17, 19) and the kinds not
   listed, such as kind 13.
-- Which of parts 6 to 8 the game has a speaker play, what it does with
-  the mouth when the line ends, and what an `Avatar`'s records 2 and 5
-  are for.
+- What the game does with a speaker when their line ends, and what the
+  threads an `Avatar`'s record 5 counts are for.
 - How the code chooses a game's five clues, and whether the level
   decides how many point to the culprit.

@@ -72,8 +72,8 @@ public:
     /** Moves every animation, and the sequence, on by `ms` milliseconds. */
     void advance(uint32_t ms);
 
-    /** Whether a sequence is running. */
-    bool running() const { return _step < _steps.size(); }
+    /** Whether a sequence is running: steps left, or Scooby's line or part waiting for his cue. */
+    bool running() const { return _step < _steps.size() || _held; }
     /** What the sequences did that isn't drawn, since the last call: lines, films, items, flags. */
     std::vector<std::string> takeNotes();
     /** The lines started since the last call, to be heard from their times. */
@@ -92,8 +92,22 @@ public:
 private:
     // Runs the sequence's steps until one waits.
     void step();
-    // Has one of the characters standing play an idle part.
+    // The game's idle timer: four ticks that fidget, then one for an idle line or sequence.
+    void idleTick();
+    // Has one of the characters, at random, play their next idle part.
     void fidget();
+    // Whether player `player`'s animation has a part at `mark`.
+    bool hasPart(size_t player, uint16_t mark) const;
+    // Whether player `player` is Scooby's, playing a part that will come
+    // to a cue: his lines and most parts start only at his next ready cue
+    // (0x42f620, 0x42f690), where the others' start at once.
+    bool waitsForCue(int player) const;
+    // Says line `s`: its sound, and the speaker's mouth.
+    void startLine(const SequenceStep &s, uint16_t speaker);
+    // Has player `actor` play the part at `mark`, which a wait then waits for.
+    void startPart(size_t actor, uint16_t mark);
+    // Starts the line or part held for Scooby's cue, on his player.
+    void startHeld(size_t scooby);
     // The player of person `person`'s animation, or -1.
     int personPlayer(uint16_t person) const;
     // Moves the speaker's mouth on to its shape for the line's time now.
@@ -111,8 +125,11 @@ private:
     std::vector<const SceneActor *> _playing; // the actor each player plays
     std::vector<bool> _hidden;                // for each of the layout's actors
     std::mt19937 _random;
-    uint32_t _sinceFidget = 0; // in milliseconds
-    uint32_t _clock = 0;       // since open(), in milliseconds
+    uint32_t _sinceFidget = 0;           // in milliseconds
+    uint32_t _idleTicks = 0;             // since the timer started, or the last idle line
+    std::vector<uint16_t> _nextIdle;     // for each player, the idle part it plays next
+    std::optional<uint16_t> _heldFidget; // Scooby's idle part, until his cue
+    uint32_t _clock = 0;                 // since open(), in milliseconds
 
     std::vector<SequenceStep> _steps;
     size_t _step = 0;
@@ -129,6 +146,7 @@ private:
     size_t _lipShape = 0;                      // the mouth shown, in the actor's lips
     uint32_t _waiting = 0;                     // what's left of a timed wait, in milliseconds
     bool _waitForAll = false;                  // waiting for the line and the parts to end
+    std::optional<SequenceStep> _held;         // Scooby's line or part, until his cue; one, as the game keeps
     std::unique_ptr<ScriptAnimation> _overlay; // a whole-screen animation a sequence plays, while it plays
     std::unique_ptr<AnimationPlayer> _overlayPlayer;
     std::optional<ResourceRef> _film; // the film playing

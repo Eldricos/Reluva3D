@@ -12,6 +12,7 @@ namespace {
 
 // The event that sends a part on to the frame with its value's mark.
 constexpr uint16_t kGoToMark = 11;
+constexpr uint16_t kCue = 10;
 constexpr size_t kNone = size_t(-1);
 
 size_t frameWithMark(const ScriptAnimation &animation, uint16_t mark) {
@@ -47,6 +48,15 @@ void AnimationPlayer::enter(size_t index) {
         if (c.newPicture)
             l.layer.picture = c.picture;
     }
+    for (const AnimationEvent &e : _animation->frames[index].events)
+        if (e.kind == kCue)
+            _cues.push_back(e.value);
+}
+
+std::vector<uint16_t> AnimationPlayer::takeCues() {
+    std::vector<uint16_t> out;
+    out.swap(_cues);
+    return out;
 }
 
 size_t AnimationPlayer::following(size_t index) const {

@@ -13,9 +13,10 @@ namespace reluva::scoobydoo {
 
 namespace {
 
-// How often one of the characters standing plays an idle part: the game
-// shows one about every five seconds *(guessed)*.
+// How often the game's idle timer ticks (0x42fb4d).
 constexpr uint32_t kFidgetEvery = 5000;
+// The ticks that fidget before one for an idle line or sequence (0x42ff46).
+constexpr uint32_t kFidgetTicks = 4;
 // The longest the players move on at once while a sequence runs, so its
 // next step starts close to when the last ended.
 constexpr uint32_t kSlice = 10;
@@ -23,6 +24,12 @@ constexpr uint32_t kSlice = 10;
 constexpr uint32_t kLipsStep = 40;
 // What a whole-screen animation is drawn at: in front of everything.
 constexpr uint16_t kOverlayDepth = 0xffff;
+// Scooby, the one character the game makes wait for a cue (0x4359be).
+constexpr uint16_t kScooby = 1;
+// The cue in Scooby's standing loop where he may start a line or a part (0x42f810).
+constexpr uint16_t kReadyCue = 1;
+// Scooby's parts that start at once, not at his next cue (0x42f6ef).
+constexpr uint16_t kScoobyAtOnce[] = {26, 27, 28, 29, 32, 33, 65, 66, 67, 72, 73, 74, 75, 234, 236, 238, 240};
 
 // A Sequence's steps (systems/scripts.md, Sequences).
 enum Step : uint16_t {
@@ -60,6 +67,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _speaking = _waiting = 0;
     _lipsPlayer = -1;
     _waitForAll = false;
+    _held.reset();
     _overlayPlayer.reset();
     _overlay.reset();
     _notes.clear();
@@ -69,6 +77,8 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _films.clear();
     _random.seed(seed);
     _sinceFidget = 0;
+    _idleTicks = 0;
+    _heldFidget.reset();
     _clock = 0;
     if (Error e = readSceneLayout(scripts, index, _layout))
         return e;
@@ -83,6 +93,8 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
         if (Error e = _players.emplace_back(animation).play(a.mark))
             return e;
     }
+    // Each character's first fidget is part 3 (0x42edf8).
+    _nextIdle.assign(_players.size(), kFirstIdleMark);
     return {};
 }
 
@@ -102,6 +114,7 @@ Error ScenePlayer::run(size_t index, LineInfo lineInfo, FilmLength filmLength) {
     _busy.clear();
     _speaking = _waiting = 0;
     _waitForAll = false;
+    _held.reset();
     note("runs " + _scripts->entries()[index].name);
     step();
     return {};
@@ -149,14 +162,14 @@ std::vector<SceneLine> ScenePlayer::takeLines() {
 }
 
 void ScenePlayer::step() {
-    while (running()) {
+    while (_step < _steps.size()) {
         // A film holds the steps after it until it ends, as the sequences
         // read: a place goes after a film, not over it *(inferred)*.
         if (_film)
             return;
         if (_waitForAll) {
             const bool overlay = _overlayPlayer && !_overlayPlayer->finished();
-            if (_speaking > 0 || !_busy.empty() || overlay)
+            if (_speaking > 0 || !_busy.empty() || overlay || _held)
                 return;
             _waitForAll = false;
         }
@@ -167,43 +180,27 @@ void ScenePlayer::step() {
         case kSpeaker:
             _speaker = s.value;
             break;
-        case kLine: {
-            LineSound sound = _lineInfo ? _lineInfo({s.value, s.extra}) : LineSound{};
-            _speaking = sound.milliseconds;
-            _lips = std::move(sound.lips);
-            stopLips();
-            _lipsPlayer = personPlayer(_speaker);
-            if (_lipsPlayer >= 0 && (_playing[size_t(_lipsPlayer)]->lips.empty() || _speaking == 0))
-                _lipsPlayer = -1;
-            // The mouth starts shut, then may open a shape each tick (0x441c70).
-            _lineClock = _sinceLips = 0;
-            _lipShape = 0;
-            if (_lipsPlayer >= 0) {
-                moveLips();
-                // Standing shows no mouth: the speaker talks, unless the sequence has them act.
-                AnimationPlayer &p = _players[size_t(_lipsPlayer)];
-                if (p.mark() == kStandingMark && p.play(kTalkingMark))
-                    (void)p.play(kStandingMark);
+        case kLine:
+            if (waitsForCue(personPlayer(_speaker))) {
+                _held = s;
+                break;
             }
-            _lines.push_back({{s.value, s.extra}, _speaker, _clock});
-            note("person " + std::to_string(_speaker) + " says line " + std::to_string(s.value) + " in file " +
-                 std::to_string(s.extra));
+            startLine(s, _speaker);
             break;
-        }
         case kActor:
             _actor = personPlayer(s.value);
             if (_actor < 0)
                 note("person " + std::to_string(s.value) + " isn't here");
             break;
         case kPart:
-            if (_actor >= 0) {
-                if (_players[size_t(_actor)].play(s.value)) {
-                    note(_playing[size_t(_actor)]->from + " has no part " + std::to_string(s.value));
-                    (void)_players[size_t(_actor)].play(kStandingMark);
-                } else if (std::find(_busy.begin(), _busy.end(), size_t(_actor)) == _busy.end()) {
-                    _busy.push_back(size_t(_actor));
-                }
+            if (_actor < 0)
+                break;
+            if (waitsForCue(_actor) &&
+                std::find(std::begin(kScoobyAtOnce), std::end(kScoobyAtOnce), s.value) == std::end(kScoobyAtOnce)) {
+                _held = s;
+                break;
             }
+            startPart(size_t(_actor), s.value);
             break;
         case kFilm:
             playFilm({s.value, s.extra});
@@ -265,14 +262,70 @@ void ScenePlayer::step() {
     }
 }
 
+bool ScenePlayer::waitsForCue(int player) const {
+    // A part held or ended would never come to the cue, so it doesn't hold him *(guessed)*.
+    return player >= 0 && _playing[size_t(player)]->person == kScooby && !_players[size_t(player)].finished() &&
+           !_players[size_t(player)].held();
+}
+
+void ScenePlayer::startLine(const SequenceStep &s, uint16_t speaker) {
+    LineSound sound = _lineInfo ? _lineInfo({s.value, s.extra}) : LineSound{};
+    _speaking = sound.milliseconds;
+    _lips = std::move(sound.lips);
+    stopLips();
+    _lipsPlayer = personPlayer(speaker);
+    if (_lipsPlayer >= 0 && (_playing[size_t(_lipsPlayer)]->lips.empty() || _speaking == 0))
+        _lipsPlayer = -1;
+    // The mouth starts shut, then may open a shape each tick (0x441c70).
+    _lineClock = _sinceLips = 0;
+    _lipShape = 0;
+    if (_lipsPlayer >= 0) {
+        moveLips();
+        // Standing shows no mouth: the speaker talks, unless the sequence has them act.
+        AnimationPlayer &p = _players[size_t(_lipsPlayer)];
+        if (p.mark() == kStandingMark && p.play(kTalkingMark))
+            (void)p.play(kStandingMark);
+    }
+    _lines.push_back({{s.value, s.extra}, speaker, _clock});
+    note("person " + std::to_string(speaker) + " says line " + std::to_string(s.value) + " in file " +
+         std::to_string(s.extra));
+}
+
+void ScenePlayer::startHeld(size_t scooby) {
+    const SequenceStep s = *_held;
+    _held.reset();
+    if (s.op == kLine)
+        startLine(s, kScooby);
+    else
+        startPart(scooby, s.value);
+}
+
+void ScenePlayer::startPart(size_t actor, uint16_t mark) {
+    if (_players[actor].play(mark)) {
+        note(_playing[actor]->from + " has no part " + std::to_string(mark));
+        (void)_players[actor].play(kStandingMark);
+    } else if (std::find(_busy.begin(), _busy.end(), actor) == _busy.end()) {
+        _busy.push_back(actor);
+    }
+}
+
 void ScenePlayer::advance(uint32_t ms) {
     while (ms > 0) {
         uint32_t slice = std::min(ms, kFidgetEvery - _sinceFidget);
         if (running() || _lipsPlayer >= 0 || _film)
             slice = std::min(slice, kSlice);
+        const int scooby = personPlayer(kScooby);
         for (size_t i = 0; i < _players.size(); ++i) {
             AnimationPlayer &p = _players[i];
             p.advance(slice);
+            const std::vector<uint16_t> cues = p.takeCues();
+            const bool ready = std::find(cues.begin(), cues.end(), kReadyCue) != cues.end();
+            if (_held && int(i) == scooby && (ready || !waitsForCue(scooby)))
+                startHeld(i);
+            if (_heldFidget && int(i) == scooby && (ready || !waitsForCue(scooby))) {
+                (void)p.play(*_heldFidget);
+                _heldFidget.reset();
+            }
             // A part that comes to a frame that waits is done with, as the
             // gang's standing parts do *(inferred)*.
             if (p.finished() || p.held())
@@ -309,11 +362,13 @@ void ScenePlayer::advance(uint32_t ms) {
         ms -= slice;
         _clock += slice;
         _sinceFidget += slice;
-        // The gang don't fidget while a sequence has them act.
-        if (_sinceFidget == kFidgetEvery) {
+        // The idle timer runs only while no sequence does, and starts from
+        // nothing again after one (0x43e3b6, 0x42fe50).
+        if (running()) {
+            _sinceFidget = _idleTicks = 0;
+        } else if (_sinceFidget == kFidgetEvery) {
             _sinceFidget = 0;
-            if (!running())
-                fidget();
+            idleTick();
         }
         step();
     }
@@ -343,17 +398,43 @@ void ScenePlayer::stopLips() {
     _lipsPlayer = -1;
 }
 
-void ScenePlayer::fidget() {
-    std::vector<size_t> standing;
-    for (size_t i = 0; i < _players.size(); ++i)
-        if (_playing[i]->character && _players[i].mark() == kStandingMark)
-            standing.push_back(i);
-    if (standing.empty())
+void ScenePlayer::idleTick() {
+    if (_idleTicks < kFidgetTicks) {
+        ++_idleTicks;
+        fidget();
         return;
-    const size_t who = standing[_random() % standing.size()];
-    const auto part = uint16_t(kFirstIdleMark + _random() % (kLastIdleMark - kFirstIdleMark + 1));
-    // A character without that part stands on.
-    if (_players[who].play(part))
+    }
+    // The fifth tick is for one of the scene's idle lines or timeout
+    // sequences (0x42ffd3), which aren't played here.
+    _idleTicks = 0;
+    note("an idle line or sequence would play");
+}
+
+bool ScenePlayer::hasPart(size_t player, uint16_t mark) const {
+    const std::vector<AnimationFrame> &frames = _animations[player].frames;
+    return std::any_of(frames.begin(), frames.end(), [mark](const AnimationFrame &f) { return f.mark == mark; });
+}
+
+void ScenePlayer::fidget() {
+    std::vector<size_t> characters;
+    for (size_t i = 0; i < _players.size(); ++i)
+        if (_playing[i]->character)
+            characters.push_back(i);
+    if (characters.empty())
+        return;
+    // Any of them, at random; one without idle parts lets the tick go by (0x42ff50, 0x42ef70).
+    const size_t who = characters[_random() % characters.size()];
+    bool idles = false;
+    for (uint16_t mark = kFirstIdleMark; mark <= kLastIdleMark; ++mark)
+        idles = idles || hasPart(who, mark);
+    if (!idles || _heldFidget)
+        return;
+    // Each plays their own idle parts in turn, 3, 4, 5, as far as they have them (0x42f190).
+    const uint16_t part = _nextIdle[who];
+    _nextIdle[who] = part < kLastIdleMark && hasPart(who, uint16_t(part + 1)) ? uint16_t(part + 1) : kFirstIdleMark;
+    if (_playing[who]->person == kScooby && waitsForCue(int(who)))
+        _heldFidget = part;
+    else if (_players[who].play(part))
         (void)_players[who].play(kStandingMark);
 }
 
