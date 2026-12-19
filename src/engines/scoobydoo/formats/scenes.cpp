@@ -43,6 +43,7 @@ constexpr uint16_t kAvatarAnimation = 1;
 constexpr uint16_t kAvatarLipsLayer = 3;
 constexpr uint16_t kAvatarLipsEvery = 4;
 constexpr uint16_t kAvatarLipsPicture = 6;
+constexpr uint16_t kAvatarHelp = 7; // its line and file (0x42eaf4)
 
 uint16_t le16(const std::vector<uint8_t> &d, size_t at) {
     return uint16_t(d[at] | d[at + 1] << 8);
@@ -66,7 +67,14 @@ Error records(const ScriptFile &scripts, size_t index, const char *className, st
     return {};
 }
 
-// A character's person, animation (or -1 if they have none) and lips.
+// A line and its file, or none if the record's are 65535, as the game takes them (0x431735, 0x43f2fd).
+std::optional<ResourceRef> line(const std::vector<uint8_t> &bytes, size_t at) {
+    if (le32(bytes, at) == 0xffffffffu)
+        return std::nullopt;
+    return ResourceRef{le16(bytes, at), le16(bytes, at + 2)};
+}
+
+// A character's person, animation (or -1 if they have none), lips and help line.
 Error character(const ScriptFile &scripts, int avatar, SceneActor &out) {
     std::vector<uint8_t> bytes;
     size_t size = 0;
@@ -79,6 +87,8 @@ Error character(const ScriptFile &scripts, int avatar, SceneActor &out) {
             out.animation = scripts.entryNamed(le32(bytes, at + 2));
         } else if (kind == kAvatarPerson) {
             out.person = le16(bytes, at + 2);
+        } else if (kind == kAvatarHelp) {
+            out.help = line(bytes, at + 2);
         } else if (kind == kAvatarLipsEvery) {
             out.lipsEvery = le16(bytes, at + 2);
         } else if (kind == kAvatarLipsLayer) {
@@ -198,13 +208,14 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             for (size_t r = 0; r + size <= bytes.size(); r += size)
                 numbers.push_back(le32(bytes, r));
         } else if (kind == kExits) {
-            // Its place, its box, its depth, a picture and the cursor over it (0x435701).
+            // Its place, its box, its depth, its help line and the cursor over it (0x435701, 0x4316f0).
             if (Error e = records(scripts, size_t(list), "ExitMolecule", bytes, size))
                 return e;
-            for (size_t r = 0; r + size <= bytes.size(); r += size)
+            for (size_t r = 0; r + size <= bytes.size(); r += size) {
                 out.exits.push_back({le32(bytes, r), int16_t(le16(bytes, r + 4)), int16_t(le16(bytes, r + 6)),
                                      int16_t(le16(bytes, r + 8)), int16_t(le16(bytes, r + 10)), le16(bytes, r + 12),
-                                     le32(bytes, r + 18)});
+                                     le32(bytes, r + 18), line(bytes, r + 14)});
+            }
         } else if (kind == kLogic || kind == kStartup) {
             if (Error e = records(scripts, size_t(list), "LogicStatementPool", bytes, size))
                 return e;
@@ -242,7 +253,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             for (size_t r = 0; r + size <= bytes.size(); r += size)
                 out.sequences.push_back({le32(bytes, r), scripts.entryNamed(le32(bytes, r + 4))});
         } else if (kind == kPictureObjects) {
-            // Its number, picture, depth, point, a second picture and its cursor.
+            // Its number, picture, depth, point, help line and cursor (0x4360b1).
             if (Error e = records(scripts, size_t(list), "PictureObject", bytes, size))
                 return e;
             for (size_t r = 0; r + size <= bytes.size(); r += size) {
@@ -254,6 +265,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 a.y = int16_t(le16(bytes, r + 12));
                 a.depth = le16(bytes, r + 8);
                 a.cursor = le32(bytes, r + 18);
+                a.help = line(bytes, r + 14);
                 a.from = listName + " " + std::to_string(le32(bytes, r));
                 out.actors.push_back(a);
             }

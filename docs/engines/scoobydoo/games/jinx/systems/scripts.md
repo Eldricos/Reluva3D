@@ -60,12 +60,12 @@ nine levels, are `BoatPuzzleCounterweightList` and
 ### Places
 
 An exit's record is the place it leads to, then the rectangle that is
-clicked, left, top, right and bottom, then its depth, a picture and the
-cursor shown over it (0x435701, 0x4316f0) *(from the code)*: the dig
-site's way to the boat is 27, from 180, 363 to 640, 480, at depth 100,
-with picture 405 in `HD.MMA` and cursor 153. That the 100 is a depth,
-as the other records' are, is *(inferred)*; what the picture is for
-isn't known.
+clicked, left, top, right and bottom, then its depth, the line said
+of it in [help mode](#help-mode), or 65535 for none, and the cursor
+shown over it (0x435701, 0x4316f0) *(from the code)*: the dig site's
+way to the boat is 27, from 180, 363 to 640, 480, at depth 100, with
+line 405 in `HD.MMA` and cursor 153. That the 100 is a depth, as the
+other records' are, is *(inferred)*.
 The places' numbers are those byte 123 of a save holds
 ([saves](running.md#the-way-to-the-stone)), which fits it holding the
 place:
@@ -182,7 +182,7 @@ of its states sets it on starting *(from the code)*:
 | Waits for a click | `NormalState`, and the other screens' (0x43e394, 0x43ca50) | Its own |
 | Holds an item | `InventoryState` (0x43eea4, 0x43cb00) | The item's, 138 and the item's number, over every visual alike |
 | Holds a Scooby Snack | `ScoobySnackState` (0x43fa5f) | 150, the Scooby Snack, alike |
-| Help | `HelpState` (0x43f0c1, 0x43cac0) | 160 over a visual whose maker says it has help, as the characters (0x42f2fb), else 101 |
+| Help | `HelpState` (0x43f0c1, 0x43cac0) | 160 over a visual whose maker says it has [help](#help-mode), else 101 |
 | Plays a sequence, or waits for a menu's sound | `SequencePlayState`, `WaitForMenuSoundToFinishState` (0x43f021, 0x43fee4, 0x43cb30) | None |
 
 A visual's own cursor is:
@@ -198,6 +198,35 @@ A visual's own cursor is:
   *(from the code)*.
 - **What can be clicked** and **the characters**: 159, the paw
   (0x431b83, 0x42f2fd) *(from the code)*.
+
+### Help mode
+
+Clicking Scrappy on the toolbar, its button 1, puts the game in its
+`HelpState` (0x43e820, 0x43ead9), which keeps the state it came from
+*(from the code)*. The cursor is then 160 over what has help and 101
+elsewhere ([the cursor](#the-cursor)): the characters, whether or not
+they have a line (0x42f2fb), and the exits and picture objects that
+have one (0x431735) *(from the code)*.
+
+A click in it has Scrappy, the toolbar's character, say a line in his
+talking part (mark 6), as the gang's idle lines are said
+(0x43ffa0, 0x440000), and goes back to the state it came from
+*(from the code)*:
+
+- **A character**: their `Avatar`'s kind 7 record, a line and its file
+  (0x43f2a0, 0x42eaf4), as Daphne's 464 in `HD.MMA`.
+- **An exit**: its record's line, as the dig site's way to the boat's
+  405 (0x43f120). The game does not check for an exit without one
+  (one has 65535); Reluva says nothing for it.
+- **A picture object**: its record's line, found by its number among
+  the scene's picture objects (0x43f440, 0x437cd0); none has one.
+- **Anything else**, as the background, what can be clicked, the
+  animating objects and the toolbar: nothing said (0x43e300, 0x43e310).
+
+Nothing is said while an idle line, a wrong-item line or another help
+line is being said (+0x138, 0x437d80); a click on an exit then does
+nothing at all, and help mode stays, but on anything else help mode
+ends all the same *(from the code)*.
 
 ### Using an item
 
@@ -342,8 +371,9 @@ every one of the gang where the game put them)*:
 - **The background** is kind 0's picture, drawn first.
 - **Its pictures that come and go** (kind 10, `PictureObject`): each
   record is a number, a picture, a depth, the picture's top left corner,
-  a second picture or none, and a cursor. The dig site's charcoal is
-  number 7, `INVcharcoal.PICT` at 581, 335.
+  the line said of it in [help mode](#help-mode) or 65535 for none
+  (0x4360b1), and a cursor. The dig site's charcoal is number 7,
+  `INVcharcoal.PICT` at 581, 335; no picture object has a line.
 - **What can be clicked** (kind 8, `Clickable`): a number, a depth, a
   number not known (3 at the dig site), and an animation, drawn as its
   first part first shows: the tent's top, at 393, 164.
@@ -731,7 +761,7 @@ theDigSiteScene: background 42 in file 0
 `src/engines/scoobydoo/game/animation_player.cpp` (`AnimationPlayer`)
 plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
-`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]`
+`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
 draws the speakers' mouths moving with their lines and the films in
 place of the scene, writes the sequence's lines and films' sound,
@@ -783,6 +813,11 @@ An item no rule takes has the gang say so, as
 say line 5 in `HD.MMA`. On the viewer's Scenes page, I holds the next of
 the items the scene's rules name, or none, for a click to use.
 
+`help-at-445-300` clicks there in [help mode](#help-mode): at the dig
+site, on Daphne, Scrappy (person 0) says line 464 in `HD.MMA`, and
+`help-at-300-470` has him say the way to the boat's 405. On the
+viewer's Scenes page, H starts or ends help mode.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Mummy.mms` from the GSP CD, its
@@ -826,10 +861,9 @@ the items the scene's rules name, or none, for a click to use.
 - The animations' third record and kind 8, and what waits on cues 3
   to 5.
 - What moves a frame that waits on.
-- A picture object's second picture, and a clickable's third number.
+- A clickable's third number.
 - The rest of most classes' fields.
-- An animating object's last two numbers: the first, 100 or 159, goes
-  to an `OnClickMouseInterpreter` (0x434240), so it may be a cursor, as
-  a picture object's 159 is.
+- An animating object's last number.
+- What the help cursor's sound is for.
 - `theCommonApplicationData`'s last number, 961.
 - What the threads an `Avatar`'s record 5 counts are for.

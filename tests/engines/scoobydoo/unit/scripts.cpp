@@ -334,10 +334,12 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                  {32, 0}, {16, 12}, {32, ref(28)}, {32, 0}})},
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
         // Her mouth moves every 80 ms, in layer 1.
-        {"daphneAAvatar", 4, 7,
+        // Her help line is 464.
+        {"daphneAAvatar", 4, 8,
          fields({{16, 0},  {32, person}, {32, 0},       {16, 1}, {32, 0xffffffff}, {32, 0},       {16, 4},
                  {32, 80}, {32, 0},      {16, 3},       {32, 1}, {32, 0},          {16, 6},       {32, ref(9)},
-                 {32, 0},  {16, 6},      {32, ref(10)}, {32, 0}, {16, 6},          {32, ref(11)}, {32, 0}})},
+                 {32, 0},  {16, 6},      {32, ref(10)}, {32, 0}, {16, 6},          {32, ref(11)}, {32, 0},
+                 {16, 7},  {16, 464},    {16, 10000},   {32, 0}})},
         {"theDigSiteClickables", 5, 1, fields({{16, 1}, {16, 0}, {16, 201}, {16, 3}, {32, ref(6)}})},
         animation("DSclickTent", kTent),
         {"theDigSitePictureObjects", 6, 1,
@@ -795,6 +797,56 @@ void testClicks(const stdfs::path &tmp) {
     CHECK(!notes.empty() && notes[0] == "0.0 s: uses item 5 on the exit to place 27");
 }
 
+// In help mode, Scrappy says what a character, an exit or a picture
+// object is, and help mode ends.
+void testHelp(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    CHECK(scene.layout().exits[0].help && scene.layout().exits[0].help->index == 405);
+    image::Image square;
+    square.w = square.h = 20;
+    square.rgba.assign(20 * 20 * 4, 255);
+    const ScenePlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    ScenePiece daphne;
+    ScenePiece charcoal;
+    for (const ScenePiece &p : scene.pieces()) {
+        if (p.from == "daphneAAvatar")
+            daphne = p;
+        if (p.from == "theDigSitePictureObjects 7")
+            charcoal = p;
+    }
+    scene.setSounds([](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; }, {});
+
+    scene.setHelping(true);
+    CHECK(scene.cursorAt(daphne.x + 5, daphne.y + 5, pictureOf) == kHelpCursor);
+    CHECK(scene.cursorAt(200, 470, pictureOf) == kHelpCursor);
+    CHECK(scene.cursorAt(charcoal.x + 5, charcoal.y + 5, pictureOf) == kNoHelpCursor);
+    CHECK(scene.cursorAt(200, 362, pictureOf) == kNoHelpCursor);
+    CHECK(!scene.clickAt(daphne.x + 5, daphne.y + 5, pictureOf) && !scene.helping());
+    std::vector<SceneLine> lines = scene.takeLines();
+    CHECK(lines.size() == 1 && lines[0].speaker == 0 && lines[0].line.index == 464);
+    // While Scrappy speaks, a click on an exit waits in help mode; on anything else, it ends.
+    scene.setHelping(true);
+    CHECK(!scene.clickAt(200, 470, pictureOf) && scene.helping() && scene.takeLines().empty());
+    CHECK(!scene.clickAt(daphne.x + 5, daphne.y + 5, pictureOf) && !scene.helping() && scene.takeLines().empty());
+    scene.advance(1000);
+    scene.setHelping(true);
+    CHECK(!scene.clickAt(200, 470, pictureOf) && !scene.helping());
+    lines = scene.takeLines();
+    CHECK(lines.size() == 1 && lines[0].line.index == 405);
+    // Without a line, help just ends, and a click after it is a click.
+    scene.advance(1000);
+    scene.setHelping(true);
+    CHECK(!scene.clickAt(charcoal.x + 5, charcoal.y + 5, pictureOf) && !scene.helping() && scene.takeLines().empty());
+    (void)scene.takeNotes();
+    (void)scene.clickAt(charcoal.x + 5, charcoal.y + 5, pictureOf);
+    const std::vector<std::string> notes = scene.takeNotes();
+    CHECK(!notes.empty() && notes[0] == "2.0 s: clicks object 7");
+}
+
 // An item no rule takes has the gang say the next of the scene's lines
 // for it, in turn, once any line being said has ended.
 void testWrongItem(const stdfs::path &tmp) {
@@ -1030,5 +1082,6 @@ static const reluva::test::Suite
                {"logic", [](const stdfs::path &tmp) { testLogic(tmp); }},
                {"clicks", [](const stdfs::path &tmp) { testClicks(tmp); }},
                {"wrong item", [](const stdfs::path &tmp) { testWrongItem(tmp); }},
+               {"help", [](const stdfs::path &tmp) { testHelp(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

@@ -26,6 +26,8 @@ constexpr uint32_t kLipsStep = 40;
 constexpr uint16_t kOverlayDepth = 0xffff;
 // Scooby, the one character the game makes wait for a cue (0x4359be).
 constexpr uint16_t kScooby = 1;
+// Scrappy, on the toolbar, who says what each thing is in help mode (0x440000).
+constexpr uint16_t kScrappy = 0;
 // The cue in Scooby's standing loop where he may start a line or a part (0x42f810).
 constexpr uint16_t kReadyCue = 1;
 // The cue that ends a part (0x4418a0), and the one that lets a sequence go on while it plays (0x441820).
@@ -95,6 +97,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     // The wrong-item lines start at one drawn as the scene is read (0x436598).
     _nextWrongItem = _layout.wrongItemLines.empty() ? 0 : draw(0, uint32_t(_layout.wrongItemLines.size() - 1));
     _wrongItemWaits = false;
+    _helping = false;
     FrightChances chances{};
     _frightChances.reset();
     if (!readFrightChances(scripts, chances))
@@ -352,6 +355,7 @@ void ScenePlayer::startLine(const SequenceStep &s, uint16_t speaker, bool waited
     _speaking = sound.milliseconds;
     _lips = std::move(sound.lips);
     stopLips();
+    _lineSpeaker = speaker;
     _lipsPlayer = _talker = personPlayer(speaker);
     if (_lipsPlayer >= 0 && (_playing[size_t(_lipsPlayer)]->lips.empty() || _speaking == 0))
         _lipsPlayer = -1;
@@ -546,7 +550,8 @@ void ScenePlayer::idleTick() {
 }
 
 bool ScenePlayer::sayingIdle() const {
-    return (_talker >= 0 && _speaking > 0) || (_heldIdle && _heldIdle->op == kLine);
+    // Scrappy isn't in the scene, but his help lines count too (0x43f199).
+    return ((_talker >= 0 || _lineSpeaker == kScrappy) && _speaking > 0) || (_heldIdle && _heldIdle->op == kLine);
 }
 
 void ScenePlayer::sayWrongItem() {
@@ -682,6 +687,7 @@ SceneEvent ScenePlayer::hit(int x, int y, const PictureOf &pictureOf) const {
             event.target = SceneEvent::kExit;
             event.place = e.place;
             event.cursor = e.cursor;
+            event.helps = e.help.has_value();
             return event;
         }
         const ScenePiece &p = *u->piece;
@@ -693,6 +699,8 @@ SceneEvent ScenePlayer::hit(int x, int y, const PictureOf &pictureOf) const {
             return event;
         const SceneActor &a = _layout.actors[size_t(p.actor)];
         event.cursor = a.cursor;
+        // The characters show it whether or not they have a line (0x42f2fb).
+        event.helps = a.character || a.help;
         if (a.character) {
             event.target = SceneEvent::kPerson;
             event.person = a.person;
@@ -709,6 +717,10 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
     if (running())
         return false;
     SceneEvent event = hit(x, y, pictureOf);
+    if (_helping) {
+        helpOn(event);
+        return false;
+    }
     static const char *const kOn[] = {"the exit to place ", "object ", "person ", "nothing"};
     const uint32_t number = event.target == SceneEvent::kExit     ? event.place
                             : event.target == SceneEvent::kObject ? event.object
@@ -736,7 +748,45 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
 uint32_t ScenePlayer::cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item) const {
     if (running())
         return kNoCursor;
+    if (_helping)
+        return hit(x, y, pictureOf).helps ? kHelpCursor : kNoHelpCursor;
     return item ? kFirstItemCursor + *item : hit(x, y, pictureOf).cursor;
+}
+
+void ScenePlayer::helpOn(const SceneEvent &event) {
+    std::optional<ResourceRef> help;
+    if (event.target == SceneEvent::kExit) {
+        // Here, unlike for the others, a line being said keeps help mode on (0x43f14b).
+        if (sayingIdle()) {
+            note("help waits for the line being said");
+            return;
+        }
+        for (const SceneExit &e : _layout.exits)
+            if (e.place == event.place) {
+                help = e.help;
+                break;
+            }
+    } else if (event.target == SceneEvent::kPerson) {
+        // The first of the scene's characters with the number (0x437a20).
+        for (const SceneActor &a : _layout.actors)
+            if (a.character && a.person == event.person) {
+                help = a.help;
+                break;
+            }
+    } else if (event.target == SceneEvent::kObject) {
+        // Only the picture objects are looked up by number (0x437cd0, 0x43621d).
+        for (const SceneActor &a : _layout.actors)
+            if (a.numbered && a.animation < 0 && a.number == event.object) {
+                help = a.help;
+                break;
+            }
+    }
+    _helping = false;
+    if (!help || sayingIdle()) {
+        note("help ends with nothing said");
+        return;
+    }
+    startLine({kLine, help->index, help->file, 0}, kScrappy, false);
 }
 
 int64_t ScenePlayer::firstHolding(const std::vector<LogicStatement> &statements, const SceneEvent &event) const {

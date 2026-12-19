@@ -45,6 +45,7 @@ struct SceneEvent {
     uint32_t object = 0;            // the picture object or clickable clicked, by its number
     uint32_t place = 0;             // the exit's place, or the place the gang came from
     uint32_t cursor = kArrowCursor; // what hit() found's, as the game shows it over it
+    bool helps = false;             // whether it shows the help cursor in help mode (0x434272)
 };
 
 /**
@@ -138,17 +139,29 @@ public:
      * Clicks at (x, y), or uses `item` there, as hit() finds what's there:
      * an exit clicked rolls for the fright at variable 3's level, then is
      * taken as leave() takes it; anything else plays what happen() picks.
-     * While a sequence runs, a click does nothing.
+     * While a sequence runs, a click does nothing. In help mode, a click
+     * on a character, an exit or a picture object has Scrappy say its help
+     * line, if it has one and no idle or help line is being said, and
+     * help mode ends (0x43f120, 0x43f2a0, 0x43f440); but a click on an
+     * exit while a line is said does nothing.
      * @return Whether a sequence played.
      */
     bool clickAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt);
     /**
      * The cursor shown with the pointer at (x, y), by number: none while
-     * a sequence runs (0x43ef90); an item's while it is held, wherever the
+     * a sequence runs (0x43ef90); in help mode, the help cursor over what
+     * has help and the other elsewhere (0x434370); an item's while it is held, wherever the
      * pointer is (0x43eea4, 0x434370); or else that of what hit() finds
      * there, the background's arrow under all.
      */
     uint32_t cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt) const;
+    /**
+     * Starts or ends help mode, as Scrappy's button on the toolbar starts
+     * it (0x43ead9) and a click on the toolbar ends it (0x43e300). In it,
+     * a click has Scrappy say what is clicked, as clickAt() says.
+     */
+    void setHelping(bool on) { _helping = on; }
+    bool helping() const { return _helping; }
     /**
      * Has the gang say the scene's next wrong-item line, in turn from where
      * the scene started (0x437fd0), as when an item is used where no rule
@@ -202,6 +215,8 @@ private:
     // Whether an idle or wrong-item line is said, or waits for Scooby's cue,
     // as the game counts them (0x437d80).
     bool sayingIdle() const;
+    // Has Scrappy say the help line of what `event` is on, as help mode's click handlers do.
+    void helpOn(const SceneEvent &event);
     // Has an idle line said, by its speaker if they're here.
     void sayIdle(const IdleLine &line);
     // The number of the sequence to play coming from or going to `place`
@@ -263,9 +278,11 @@ private:
     std::vector<bool> _flags;                    // by number; open() keeps them, and the items and variables
     std::vector<bool> _items;
     std::map<uint32_t, int32_t> _variables;
-    bool _firstVisit = false;              // whether arrive() came in for the first time, as kind 13 asks
-    size_t _nextWrongItem = 0;             // in the layout's wrong-item lines
-    bool _wrongItemWaits = false;          // for the line being said to end
+    bool _firstVisit = false;     // whether arrive() came in for the first time, as kind 13 asks
+    size_t _nextWrongItem = 0;    // in the layout's wrong-item lines
+    bool _wrongItemWaits = false; // for the line being said to end
+    bool _helping = false;
+    uint16_t _lineSpeaker = 0;             // who says the line being said: the scene's people, or Scrappy
     uint32_t _sinceFidget = 0;             // in milliseconds
     uint32_t _idleTicks = 0;               // since the timer started, or the last idle line
     uint32_t _idlesPlayed = 0;             // the fifth ticks since the scene opened

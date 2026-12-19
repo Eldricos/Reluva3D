@@ -11,6 +11,7 @@
 //   X: its exit to each place in turn   F: its fright
 //   A click: on what's there, as the game takes it, with the item held
 //   I: the next item the scene's rules name to hold, or none
+//   H: help mode, as Scrappy's button starts it, or out of it
 // The pointer is the game's cursor for what it is over, or for the item
 // held, and hidden while a sequence runs.
 
@@ -156,6 +157,13 @@ public:
             break;
         case 'i':
             holdNext();
+            break;
+        case 'h':
+            if (!_error.empty())
+                break;
+            _held.reset();
+            _player.setHelping(!_player.helping());
+            _note = _player.helping() ? "help: click what Scrappy is to say" : "help ends";
             break;
         case 'e':
         case 'x':

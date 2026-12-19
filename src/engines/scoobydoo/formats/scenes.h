@@ -16,9 +16,11 @@ namespace reluva::scoobydoo {
 
 /** The cursors things are shown with, by number (`theGameCursors`). */
 ///@{
-constexpr uint32_t kNoCursor = 3;      // none at all: while a sequence plays (0x43ef90, 0x43cb30, 0x4202da)
-constexpr uint32_t kArrowCursor = 100; // over the background (0x43565c)
-constexpr uint32_t kPawCursor = 159;   // over what can be clicked and the characters (0x431b83, 0x42f2fd)
+constexpr uint32_t kNoCursor = 3;       // none at all: while a sequence plays (0x43ef90, 0x43cb30, 0x4202da)
+constexpr uint32_t kArrowCursor = 100;  // over the background (0x43565c)
+constexpr uint32_t kPawCursor = 159;    // over what can be clicked and the characters (0x431b83, 0x42f2fd)
+constexpr uint32_t kHelpCursor = 160;   // in help mode, over what has help (0x4343ac)
+constexpr uint32_t kNoHelpCursor = 101; // in help mode, over the rest
 /** Item 0's, with each item's the next: half a scarab 138 to the stone 149 (0x43eea4). */
 constexpr uint32_t kFirstItemCursor = 138;
 ///@}
@@ -57,12 +59,13 @@ struct SceneActor {
     int x = 0;           // a picture's top left corner, or the point an animation's layers are from
     int y = 0;
     uint16_t depth = 0;
-    bool character = false;         // a character, standing; else a picture, or what can be clicked
-    uint16_t person = 0;            // a character's number: 1 Scooby, 2 Fred, 3 Daphne, 4 Shaggy, 5 Velma, ...
-    uint32_t number = 0;            // a picture's or an animating object's number, as a sequence names it
-    bool numbered = false;          // whether it is one of those, which sequences can show, hide and play
-    bool clickable = false;         // what can be clicked (kind 8), its number in `number`
-    uint32_t cursor = kArrowCursor; // shown over it
+    bool character = false;          // a character, standing; else a picture, or what can be clicked
+    uint16_t person = 0;             // a character's number: 1 Scooby, 2 Fred, 3 Daphne, 4 Shaggy, 5 Velma, ...
+    uint32_t number = 0;             // a picture's or an animating object's number, as a sequence names it
+    bool numbered = false;           // whether it is one of those, which sequences can show, hide and play
+    bool clickable = false;          // what can be clicked (kind 8), its number in `number`
+    uint32_t cursor = kArrowCursor;  // shown over it
+    std::optional<ResourceRef> help; // what Scrappy says of it in help mode: a character's or a picture's
     /** A character's mouths while they speak, quietest first; the last for any value past them. */
     std::vector<LipShape> lips;
     int lipsLayer = -1;     // the layer of their animation the mouth is shown in
@@ -91,6 +94,7 @@ struct SceneExit {
     int bottom = 0;
     uint16_t depth = 0; // as the actors' *(inferred)*
     uint32_t cursor = 0;
+    std::optional<ResourceRef> help; // what Scrappy says of it in help mode
 };
 
 /** A sequence a scene plays on coming in from a place, or going out to one. */
