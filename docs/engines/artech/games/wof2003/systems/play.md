@@ -57,8 +57,18 @@ that one has more (0x41ece8) *(from the code)*. Ann, the first, played
 the Bonus Round (JADE, Bonus.bin 382), won a trip of $19,000, and was
 WINNER with $19,500; `wheel.ini` kept all three. The loop looks only at
 as many players as there are people (0x4a5394, set with the count at
-0x41674d) *(from the code)*, and the people come first, so a computer
-player with more money would not win it *(inferred)*.
+0x41674d), and the people come first *(from the code)*.
+
+So a computer player can end ahead and not win. One person, tom, in a 3
+Round Game: he let round 1 go by, and the second computer player solved
+it for $2,100; the computers were slow, the round lasting until about
+620 seconds. Tom's first turns of rounds 2 and 3 came at about 848 and
+981 seconds, after a computer's Bankrupt and an A a computer bought that wasn't
+there, and he solved both for $500 each (356, GETTING A GOOD NIGHT'S
+SLEEP, and 1155, JUNIOR COLLEGE). With TOM $1,000, COMPUTER $0 and
+COMPUTER $2,100, Tom was WINNER with $1,000, and no Bonus Round was
+played: the main menu came straight after, and `wheel.ini` kept his
+$1,000. What skips the Bonus Round isn't traced.
 
 A solve with too few letters in it is wrong: bob's, Enter pressed
 before the last of 26 letters was typed, had them taken off the board
@@ -580,8 +590,9 @@ the game-files test's `match` step.
   out, and with its sound kept, matched against the archive's entry.
 - What `wheel.ini` keeps: the code at the addresses given, and runs
   each started from the save the last left.
-- Two or three people: the code at the addresses given, and 3-round
-  games played by two people and by three through to the Bonus Round.
+- Two or three people, and a computer ahead: the code at the addresses
+  given, and 3-round games played by two people and by three through to
+  the Bonus Round, and by one person behind a computer player.
 - Exit's question and the closing: the code at the addresses given,
   and runs answering NO and YES, and with input during the movies and
   the credits.
@@ -599,9 +610,9 @@ the game-files test's `match` step.
 - Which place each of `wheel.ini`'s ten is.
 - Why the 15-minute game's timer runs for 19.2 minutes, and whether
   the original pauses it anywhere.
-- The Hurry-up Round played by more than one player, and a computer
-  player ahead at the end: whether it wins, or the person ahead of the
-  others does.
+- The Hurry-up Round played by more than one player.
+- What skips the Bonus Round when a computer player ends ahead of the
+  winner, and whether it's skipped for a winner tied with a computer.
 - How long the Contestant Exam's timer's tick is, and what its
   introduction says.
 - Whether the original also loses a typed name's past games, or the

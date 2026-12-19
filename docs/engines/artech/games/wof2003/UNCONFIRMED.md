@@ -21,6 +21,11 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
+- **A computer player ahead at the end: the person wins, with no Bonus
+  Round:** the choice of winner looks only at the people (0x41ece8,
+  0x4a5394), and a run with a computer on $2,100 named tom, on $1,000,
+  winner; what then skips the Bonus Round isn't found
+  ([play.md](systems/play.md#two-or-three-people)).
 - **Vanna's voice is heard where it should be:** the audio compression
   manager converts her lines' GSM 6.10, 1,651 blocks by the first
   puzzle's board, on a decoder that matches libgsm on every one of
@@ -42,10 +47,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Inferred
 
-- **A computer player can't win a Normal Game:** the end's choice of
-  winner looks only at as many players as there are people, and they
-  come first (0x41ece8, 0x4a5394); no run has had a computer ahead at
-  the end ([play.md](systems/play.md#two-or-three-people)).
 - **The Options aren't kept:** `wheel.ini` has no key for them and the
   program sets them once as it starts; a run's save had nothing new
   after they were changed. Whether a second start has them back at 15

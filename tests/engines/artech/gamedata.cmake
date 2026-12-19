@@ -49,6 +49,10 @@
 #             the same game played another way: onto $10,000 and
 #             Bankrupt, a Bonus Question answered wrong, and the Bonus
 #             Round lost; a frame kept each 10 seconds
+#   computer-ahead
+#             a 3-round Normal Game a computer player ends ahead of the
+#             one person, who is named winner, with no Bonus Round; a
+#             frame kept each 10 seconds
 #   two-people
 #             a 3-round Normal Game for two people and the computer, each
 #             person solving, and the winner's Bonus Round; a frame kept
@@ -252,6 +256,21 @@ elseif(STEP STREQUAL "ten-thousand")
                 -click 696 400 378
                 -click 792.7 557 382 -type 795.2 adifferentkindofcar -key 803.5 enter
                 -key 905 c -key 906.5 d -key 908 m -key 909.5 a -type 914 hwojug -key 917.5 enter)
+elseif(STEP STREQUAL "computer-ahead")
+    # Normal Game, one person, the 3 Round Game, "tom", Hawaii. Tom lets
+    # round 1 (BEFORE & AFTER) go by, and the second computer player wins
+    # it, $2,100. In round 2 (Regular.bin's 356) his first turn comes at
+    # about 848 s, after a computer's Bankrupt, and he solves by the
+    # missing letters; in round 3 (1155) at about 981 s, the two Ls up.
+    # TOM $1,000, COMPUTER $0, COMPUTER $2,100: the winner is looked for
+    # among the people only (0x41ece8, 0x4a5394), so Tom is WINNER with
+    # $1,000, and no Bonus Round is played; the main menu by 1027 s.
+    set(TOOL_TIMEOUT 3600)
+    record_game(computer-ahead -seconds 1035 -every 10
+                -click 22 400 230 -click 30 232 337 -click 36 555 275 -click 38 555 275 -click 41 400 430
+                -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
+                -click 849 557 382 -type 851 gttggdghtp -key 856 enter
+                -click 982 557 382 -type 984 juniorcoege -key 989 enter)
 elseif(STEP STREQUAL "two-people")
     # Normal Game for two people (the middle of the three buttons,
     # 0x416740), the 3 Round Game (twice right of Standard), "ann" and

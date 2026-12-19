@@ -57,6 +57,7 @@ frames a run keeps, against a record
 | `exam-intro` | `run -fixed-clock 80000` for 44 seconds, a frame each 2 from 24 s, its sound kept: the Contestant Exam's title, and over it Charlie's introduction, `menus.dat`'s entry 1862, from about 29.3 s; at its end the 5:00 clock |
 | `tournament` | `run -fixed-clock 80000` for 1,470 seconds, a frame each 6, from a `wheel.ini` written with three past winners of $60,000 (ann, bob and cal): Tournament, the three picked, Hawaii; its movie; ann, bob, cal and ann solve rounds 1 to 4 at once, and the score screens show $500 each after round 3; in round 5 bob's and cal's clocks run out and ann solves. Round 6 goes round until the game's timer sounds; in the Hurry-up Round ($300) ann's R pays $600 and she solves. Her Bonus Round (WARDROBE) won, $15,000, its movie the train; WINNER with $17,100; `wheel.ini` with the three's games in the second length |
 | `ten-thousand` | `run -fixed-clock 80000` for 960 seconds, a frame each 10: the same game's set-up; Tom solves round 1 at once, which brings round 2 on early enough that his first spin lands on $10,000 (T), and he solves it; the score screen with his $11,000. Round 3, the Jackpot round: $300 (R), $300 (T), an A bought, then Bankrupt, his $650 lost; on his next turn he solves, and the score screen shows $11,500, the first two rounds' money kept. Round 4, a Who is it? puzzle: Tom solves at once, and answers the Bonus Question wrong (A); the score screen shows $12,000, the round's $500 and nothing for the answer. Round 5, a Slogan: solved at once, no Bonus Question. The Bonus Round lost (HE WON'T BUDGE, JUDGE given), back at the main menu; `wheel.ini` |
+| `computer-ahead` | `run -fixed-clock 80000` for 1,035 seconds, a frame each 10: a 3 Round Normal Game, one person, tom; a computer player wins round 1, $2,100, and tom rounds 2 and 3, $1,000; tom named winner, and no Bonus Round |
 | `two-people` | `run -fixed-clock 80000` for 610 seconds, a frame each 6: a 3 Round Normal Game for two people, ann and bob, and the computer; each person solving a round, ann two; her Bonus Round won; both people kept in `wheel.ini` |
 | `three-people` | `run -fixed-clock 80000` for 520 seconds, a frame each 6: the same for three people, ann, bob and cal, no computer; each solving a round, all three on $500; ann, the first, taking the tie and winning her Bonus Round; all three kept in `wheel.ini` |
 
@@ -80,7 +81,8 @@ YES, the closing run to the program's end, and cut short; what
 through the game: Tom spins 14
 times, landing on dollar values and the top value, Free Spin, the
 Jackpot, the Prize, $10,000 and Bankrupt; Normal Games for two people
-and for three are played through, each solving, three ending level; a Solo Game is played
+and for three are played through, each solving, three ending level,
+and one a computer player ends ahead; a Solo Game is played
 through, and another left until its free spins run out; a tournament is played
 to its end, through the timer's Hurry-up Round; Career
 Statistics is shown, and the Contestant Exam passed with 12 right,
@@ -223,3 +225,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | A `scores` step added and recorded, then passed, with `solo` and `solo-out` again, their input shared with it: a save written by one run read by the next, Career Statistics showing tom's $22,050, and that record written over by the next game for "tom" as it starts (0x4110a6, 0x410480), as the code says. Its frames, and each `wheel.ini`, looked at |
 | December 2026 | English CD, imported | Linux | A `two-people` step added and recorded, then passed: two people set up (0x416740, 0x411a63), the rounds starting on each player in turn, each person solving, the leader's Bonus Round won, and both kept in `wheel.ini`. Its frames looked at |
 | December 2026 | English CD, imported | Linux | A `three-people` step added and recorded, then passed: three people and no computer, the rounds starting on each in turn, a three-way tie at the end taken by the first, as the code's choice of winner says (0x41ece8), and her Bonus Round won. Its frames looked at |
+| December 2026 | English CD, imported | Linux | A `computer-ahead` step added and recorded, then passed: a computer player ending ahead of the one person, the person named winner as the code's choice among the people says (0x41ece8), and no Bonus Round played. Its frames looked at |
