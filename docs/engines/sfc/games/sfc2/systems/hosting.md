@@ -2194,7 +2194,49 @@ come first *(seen, not traced)*:
   reach; the transport's health stayed 1.00 to the end. A survey showed
   the two Invasion Ships, the ISC's BB-1 Galactic Peace and the planet,
   where an object "???" appeared ten frames before the battle ended.
-  Not won.
+
+  The script *(from the code)*: its lines are a table of 0x21 string
+  objects 16 bytes apart from 0x10052ab0, played as Reclamation's are.
+  Its destroyed handler (0x10001dd0) goes by the script's number for
+  the ship lost: 500 and 501 are the two Invasion Ships, one lost
+  bringing "We have destroyed one of the ISC troop transports" (line
+  0x1a), both "the ISC incasion force has been destroyed" (0x19); 200
+  and 201 bring "We've lost one of the troop transports" and "Our troop
+  transports have been destroyed" (0x1c, 0x1b), though no such ships of
+  the player's side were in the battle *(seen, not traced)*; for 400 it
+  reads a state of the object, 1 bringing "Our ground forces are
+  victorious" (0x16) and 2 or 4 "Our ground forces have been destroyed"
+  (0x17). Another handler (0x100020d0), for numbers 100 to 102, brings
+  "The ISC have taken the planet" (0x1f) while the invasion team still
+  has a ship *(from the code)*; which event calls it isn't traced.
+
+  Retried from Interceptor's save, a G-BB bought as for Reclamation and
+  the battle's start kept as a snapshot. The escort grows with the
+  fleet: against the G-BB alone, BB-1 Galactic Peace and its fighters;
+  against three ships, BB-3 Eternal Peace and DN-1 METRO besides
+  *(confirmed)*. With the G-BB alone, wherever it was, the Invasion
+  Ships came to the planet near frame 19,400 (1:45) and the battle
+  ended with "GCS Eradicator has been destroyed!" and "Mission failed",
+  the ship whole and still where it started when it was left orbiting
+  *(seen, not traced)*. The pilot's `-attack "Invasion Ship"` closed
+  to range 1 of them; the facings toward them went down and at 19,500
+  the battleship read slot 4, relation 6, the invasion team's: taken
+  by their troops *(inferred)*. Sent at the planet (`-board`,
+  `-bombard` at 4 to 25), the pilot didn't slow in time: the planet's
+  range is from its middle and the ship hit it at about 14. Won with
+  three ships: from SHIPYARD again after the G-BB, a G-DN dreadnought
+  (GCS Snarl, 3,482) and a second G-BB (GCS Drakorra, 8,294), 7,966
+  prestige left, the G-BB still first. The pilot sent at the Invasion
+  Ships with `-attack`, the wingmen fought beside it, and the invasion
+  force was destroyed by 20,500 ("We have destroyed one of the ISC
+  troop transports", then the line for both) *(confirmed)*. That didn't
+  end the battle: fighting on, the fleet was lost by 23,370. Left from
+  20,600 by hand instead, a high-energy turn (the helm's (87, 117)) and
+  S pressed eleven times, GCS Drakorra flew off the map with the escort
+  behind it, the other two lost on the way: "Mission complete", then
+  "Victory!" at 3:31, 225 prestige, "Without their reinforcements, the
+  ISC troops on the planet surrendered". Without the turn it went off
+  the map westward and "Mission complete" came too.
 
 The Mirak Campaign (last on the New Campaign list, at (146, 364)) was
 begun the same way: the frigate Battle Roar and 50 prestige, raised to
