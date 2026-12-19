@@ -46,7 +46,7 @@ Its records are pairs: a kind, and a number or an entry.
 | 14, 16 | The idle lines the gang may say, and the scene's own (`CharacterWithSound`): who, a 0, and the sound and its file, as `theGangOutsideGenericTimeoutStatements` and `theSouvenirWithJosephTimeoutStatements` |
 | 15, 17 | The idle sequences the gang may play, and the scene's own (`SequenceIDs`), by their numbers in the scene's sets, as `theGangInsideGenericTimeoutSequences` and `theSouvenirTimeoutSequences` |
 | 18 | Items and sequences, in pairs: an item used where no rule takes it plays one of its sequences at random (0x4366ee, 0x43ecb0, 0x437c40) *(from the code)*; no scene has any |
-| 19 | Its logic statements (`LogicStatementPool`) |
+| 19 | Its logic statements (`LogicStatementPool`), tried in turn, the first that holds played, on coming in, clicking and using an item ([logic statements](#logic-statements)) (0x436787, 0x437510) *(from the code)* |
 | 20 | Its start-up logic (`LogicStatementPool`), as `theDigSiteStartupSequences`: tried on entering, and a sequence whose rule holds runs at once, as `theDigSiteSetupCharcoalSequence` (0x436861, 0x4373b9, 0x440120) *(from the code)*; 12 scenes have it |
 | 21, 22 | The places it is entered from and left for the first time (`SceneAndGameState`), each with a flag ([saves](../formats/sav.md#the-flags)) (0x435c15, 0x435cb1, 0x437af0) *(from the code)* |
 | 23 | Its sequences (`SequenceSet`), numbered in order |
@@ -125,21 +125,33 @@ fright, so a chance of 5 is 5 in 101.
 ### Logic statements
 
 A `LogicStatement` is the rule for one thing that can happen in a scene:
-a list of pairs, all but the last a condition, the last what to play.
+a list of pairs, a kind and a value, all but the last a condition, the
+last what to play. The game tries them in turn (0x437550): a condition
+that fails ends the rule with nothing to play *(from the code)*.
 
 | Kind | Meaning |
 |---|---|
-| 0 | What happened: 0 a click, 1 an item used from the toolbar, 3 the scene entered |
-| 1 | The item used |
-| 2 | The person clicked |
-| 3 | The picture object or clickable clicked, by its number |
-| 4 | The exit clicked, by the place it leads to |
-| 5 | The place the gang came from |
+| 0 | What happened: 0 a click, 1 an item used from the toolbar, 3 the scene entered, 5 its start-up |
+| 1 | The item used, when one is |
+| 2 | The person clicked, or the item used on |
+| 3 | The picture object or clickable clicked, or the item used on, by its number |
+| 4 | The exit clicked, or the item used on, by the place it leads to |
+| 5 | The place the gang came from, or the exit's: the same number in what happened |
 | 6, 7 | An item the gang has, or hasn't (0x4376d2, 0x437729) |
-| 8 | How the next value is compared: 0 equal, 1 not equal |
-| 9, 11 | A variable, and the value it is compared with |
-| 10, 12 | A flag, and the value it is compared with |
+| 8 | A comparison of the next two pairs, signed: 0 equal, 1 not equal, 2 less, 3 at most, 4 more, 5 at least (0x437780, 0x437a08); any other never holds |
+| 9 | In a comparison, a variable's value (0x4377bd, 0x430e50) |
+| 10 | A flag's, 0 or 1 (0x43780d, 0x430e40) |
+| 11 | A number |
+| 12 | A number, as its low byte: the 0 or 1 a flag is compared with (0x437879, 0x419ce0) |
+| 13 | 1 if the scene hasn't been seen, 0 if it has, its value not read (0x4378a1, 0x430f50) |
 | 14 | The sequence to play, by its number in the scene's set |
+
+What happened says what was clicked or used on (0 an exit, 1 a picture
+object or clickable, 2 a person, 3 nothing), and the item, the person,
+the object's number and the place *(from the code)*. Coming in, it is
+"entered, from" the place the gang was (0x4372a0); the start-up rules
+are tried with "start-up" (0x4373c3); clicking an exit is "a click, on
+the exit to" its place (0x43e44a).
 
 `theDigSiteOnClickOnCharcoal` is "a click, on picture object 7: play
 sequence 29"; `theSphinxRearClickWithPoinsettaStone` is "an item used,
@@ -623,7 +635,7 @@ theDigSiteScene: background 42 in file 0
 `src/engines/scoobydoo/game/animation_player.cpp` (`AnimationPlayer`)
 plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
-`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>]]`
+`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n>] [flag-<n> | item-<n> | variable-<n>-<value>...]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
 draws the speakers' mouths moving with their lines and the films in
 place of the scene, writes the sequence's lines and films' sound,
@@ -650,10 +662,21 @@ sequence and later times the others. On the viewer's Scenes page, A
 plays the first arrival, E the entrance from each of the scene's places
 in turn, X the exit to each, and F the fright.
 
-No logic statement is run from the scripts yet: a sequence runs when
-asked, as an idle sequence, a first arrival, an entrance or exit, or a
-fright, not when a click would start it, and the logic statements the
-game tries before an entrance or an exit's sequence are passed over.
+The player also tries the scene's logic statements, as the game does,
+coming in, at start-up and on taking an exit, and keeps the items the
+sequences give and take and the variables they set, with the flags,
+from one scene to the next. `click-object-7`, `click-person-4` and
+`click-exit-27` click, and `use-11-exit-35` uses item 11 on an exit,
+playing what the rules pick; after the sequence, `flag-3`, `item-11`
+and `variable-3-1` set the game's state first. At the Sphinx's rear,
+`use-11-exit-35` plays `theSphinxRearSequenceHieroglyphClickWithPoinsetta`;
+at the dig site with `item-11`, `to-27` plays
+`theDigSiteSequenceExitToBoatDeckWithStone` in place of its exit
+sequences.
+
+Clicks are only those asked for: what is under the pointer isn't
+worked out, and a click or item no rule takes plays nothing, where the
+game would have the gang say they can't use it.
 
 ## Sources and checks
 

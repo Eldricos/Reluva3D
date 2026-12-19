@@ -82,6 +82,18 @@ struct PlaceFlag {
     uint32_t flag = 0;
 };
 
+/** One pair of a `LogicStatement`: a kind (systems/scripts.md, Logic statements) and its value. */
+struct LogicTerm {
+    uint16_t kind = 0;
+    uint32_t value = 0;
+};
+
+/** A rule for what plays when something happens: conditions, then the sequence to play. */
+struct LogicStatement {
+    std::string name;
+    std::vector<LogicTerm> terms;
+};
+
 /** What a scene's records put on the screen, before anything moves, and what it plays while it waits. */
 struct SceneLayout {
     ResourceRef background;
@@ -95,6 +107,8 @@ struct SceneLayout {
     std::vector<PlaceSequence> departures;   // by where to (kind 5)
     std::vector<PlaceFlag> firstEntrances;   // kind 21
     std::vector<PlaceFlag> firstDepartures;  // kind 22
+    std::vector<LogicStatement> logic;       // tried on entering, clicking and using an item (kind 19)
+    std::vector<LogicStatement> startup;     // all tried on entering (kind 20)
     std::optional<uint32_t> firstArrival;    // the sequence played on the first visit ever, by number (kind 6)
     std::optional<uint32_t> fright;          // the sequence that may play in place of an exit, by number (kind 7)
 };
@@ -132,8 +146,9 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
  * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Drawing a scene);
  * its idle lines and sequences (kinds 14 to 17), its sequences' numbers
  * (kind 23), its entrance and exit sequences by place and the places
- * first come from and gone to (kinds 4, 5, 21 and 22), and its
- * first-arrival and fright sequences (kinds 6 and 7).
+ * first come from and gone to (kinds 4, 5, 21 and 22), its
+ * first-arrival and fright sequences (kinds 6 and 7), and its logic
+ * statements (kinds 19 and 20).
  */
 Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out);
 /** Reads the frights' chances from `theCommonApplicationData`, its second to fourth numbers (0x43c830). */

@@ -141,6 +141,77 @@ int cmdScene(int argc, char **argv) {
     return savePng(out, argv[4]) ? 0 : 1;
 }
 
+// Sets a flag, gives an item or sets a variable, as `flag-3`, `item-11` or
+// `variable-3-1` asks, before mms-scene-play starts.
+bool setState(ScenePlayer &scene, const std::string &what) {
+    unsigned n = 0;
+    int value = 0;
+    char end = 0;
+    if (std::sscanf(what.c_str(), "flag-%u%c", &n, &end) == 1)
+        scene.setFlag(n, true);
+    else if (std::sscanf(what.c_str(), "item-%u%c", &n, &end) == 1)
+        scene.setItem(n, true);
+    else if (std::sscanf(what.c_str(), "variable-%u-%d%c", &n, &value, &end) == 2)
+        scene.setVariable(n, value);
+    else
+        return false;
+    return true;
+}
+
+// Starts what mms-scene-play is asked to: a sequence by its name or
+// number, the first arrival, coming in from a place, an exit taken, a
+// click or an item used.
+bool start(GameData &game, ScenePlayer &scene, const std::string &what, const ScenePlayer::LineInfo &lineInfo,
+           const ScenePlayer::FilmLength &filmLength) {
+    unsigned place = 0;
+    unsigned level = 0;
+    unsigned item = 0;
+    unsigned number = 0;
+    char target[8] = {};
+    char end = 0;
+    if (what == "arrival") {
+        if (!scene.arrive(std::nullopt, true)) {
+            std::fprintf(stderr, "the scene has no first arrival\n");
+            return false;
+        }
+    } else if (std::sscanf(what.c_str(), "from-%u%c", &place, &end) == 1) {
+        if (!scene.arrive(place, false))
+            std::printf("nothing plays coming in from place %u\n", place);
+    } else if (std::sscanf(what.c_str(), "to-%u-%u%c", &place, &level, &end) == 2 ||
+               std::sscanf(what.c_str(), "to-%u%c", &place, &end) == 1) {
+        if (scene.tryFright(uint8_t(std::min(level, 2u))))
+            std::printf("the fright plays in place of the exit\n");
+        else if (!scene.leave(place))
+            std::printf("nothing plays going out to place %u\n", place);
+    } else if (std::sscanf(what.c_str(), "click-%7[a-z]-%u%c", target, &number, &end) == 2 ||
+               std::sscanf(what.c_str(), "use-%u-%7[a-z]-%u%c", &item, target, &number, &end) == 3) {
+        SceneEvent event;
+        event.what = what[0] == 'u' ? SceneEvent::kItemUsed : SceneEvent::kClick;
+        event.item = item;
+        const std::string on = target;
+        if (on == "object") {
+            event.target = SceneEvent::kObject;
+            event.object = number;
+        } else if (on == "person") {
+            event.target = SceneEvent::kPerson;
+            event.person = number;
+        } else if (on == "exit") {
+            event.target = SceneEvent::kExit;
+            event.place = number;
+        } else {
+            std::fprintf(stderr, "%s: give an object, a person or an exit\n", what.c_str());
+            return false;
+        }
+        if (!scene.happen(event))
+            std::printf("no logic statement holds for %s\n", what.c_str());
+    } else {
+        const int sequence = sceneEntry(game, what.c_str());
+        if (sequence < 0 || fails(scene.run(size_t(sequence), lineInfo, filmLength)))
+            return false;
+    }
+    return true;
+}
+
 // A scene played for a time, as frames: frame0000.png on, one for each
 // step at the rate asked, with a sequence run from the start if asked (or
 // the scene's first arrival, its entrance, or an exit taken), and what it
@@ -149,9 +220,10 @@ int cmdScene(int argc, char **argv) {
 // sound.wav, as long as the frames.
 int cmdScenePlay(int argc, char **argv) {
     if (argc < 5) {
-        std::fprintf(stderr,
-                     "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
-                     "[seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>]]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
+            "[seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n>] [flag-<n> | item-<n> | variable-<n>-<value>...]\n");
         return 2;
     }
     GameData game;
@@ -170,29 +242,13 @@ int cmdScenePlay(int argc, char **argv) {
     const ScenePlayer::LineInfo lineInfo = [&game](const ResourceRef &line) { return game.lineSound(line); };
     const ScenePlayer::FilmLength filmLength = [&game](const ResourceRef &film) { return game.filmLength(film); };
     scene.setSounds(lineInfo, filmLength);
-    const std::string what = argc > 7 ? argv[7] : "";
-    unsigned place = 0;
-    unsigned level = 0;
-    char end = 0;
-    if (what == "arrival") {
-        if (!scene.arrive(std::nullopt, true)) {
-            std::fprintf(stderr, "the scene has no first arrival\n");
-            return 1;
+    for (int i = 8; i < argc; ++i)
+        if (!setState(scene, argv[i])) {
+            std::fprintf(stderr, "%s: give flag-<n>, item-<n> or variable-<n>-<value>\n", argv[i]);
+            return 2;
         }
-    } else if (std::sscanf(what.c_str(), "from-%u%c", &place, &end) == 1) {
-        if (!scene.arrive(place, false))
-            std::printf("no sequence comes in from place %u\n", place);
-    } else if (std::sscanf(what.c_str(), "to-%u-%u%c", &place, &level, &end) == 2 ||
-               std::sscanf(what.c_str(), "to-%u%c", &place, &end) == 1) {
-        if (scene.tryFright(uint8_t(std::min(level, 2u))))
-            std::printf("the fright plays in place of the exit\n");
-        else if (!scene.leave(place))
-            std::printf("no sequence goes out to place %u\n", place);
-    } else if (argc > 7) {
-        const int sequence = sceneEntry(game, argv[7]);
-        if (sequence < 0 || fails(scene.run(size_t(sequence), lineInfo, filmLength)))
-            return 1;
-    }
+    if (argc > 7 && !start(game, scene, argv[7], lineInfo, filmLength))
+        return 1;
     std::error_code ec;
     std::filesystem::create_directories(argv[4], ec);
     const int frames = int(seconds * rate);
@@ -257,10 +313,12 @@ const Commands kCommands(
         {"mms-scene", "<game folder> <scene> <file.png>",
          "a scene, named or numbered, drawn from the scripts as it stands before anything moves", cmdScene},
         {"mms-scene-play",
-         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>]]",
+         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n>] [flag-<n> | item-<n> | variable-<n>-<value>...]",
          "a scene, named or numbered, played for a time (5 s at 12 a second unless asked) as PNG frames, with a "
-         "sequence run in it, its first arrival, its entrance from a place, or an exit taken to one at level 0 to 2 "
-         "(0 unless asked), which may play its fright; its films shown, and its lines and films' sound in sound.wav",
+         "sequence run in it, its first arrival, its entrance from a place, an exit taken to one at level 0 to 2 "
+         "(0 unless asked), which may play its fright, or a click or an item used on an object, a person or an exit, "
+         "as its logic statements pick, with the flags, items and variables given; its films shown, and its lines "
+         "and films' sound in sound.wav",
          cmdScenePlay},
     });
 

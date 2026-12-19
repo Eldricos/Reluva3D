@@ -28,6 +28,8 @@ enum SceneRecord : uint16_t {
     kGangIdleSequences = 15,
     kIdleLines = 16,
     kIdleSequences = 17,
+    kLogic = 19,
+    kStartup = 20,
     kFirstEntrances = 21,
     kFirstDepartures = 22,
     kSequenceSet = 23,
@@ -170,7 +172,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
         if (kind != kCharacters && kind != kClickables && kind != kPictureObjects && kind != kAnimatingObjects &&
             kind != kGangIdleLines && kind != kGangIdleSequences && kind != kIdleLines && kind != kIdleSequences &&
             kind != kSequenceSet && kind != kEntrances && kind != kDepartures && kind != kFirstEntrances &&
-            kind != kFirstDepartures)
+            kind != kFirstDepartures && kind != kLogic && kind != kStartup)
             continue;
         const int list = scripts.entryNamed(le32(scene, at + 2));
         if (list < 0)
@@ -191,6 +193,23 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             std::vector<uint32_t> &numbers = kind == kIdleSequences ? out.idleSequences : out.gangIdleSequences;
             for (size_t r = 0; r + size <= bytes.size(); r += size)
                 numbers.push_back(le32(bytes, r));
+        } else if (kind == kLogic || kind == kStartup) {
+            if (Error e = records(scripts, size_t(list), "LogicStatementPool", bytes, size))
+                return e;
+            std::vector<LogicStatement> &pool = kind == kLogic ? out.logic : out.startup;
+            for (size_t r = 0; r + size <= bytes.size(); r += size) {
+                const int statement = scripts.entryNamed(le32(bytes, r));
+                std::vector<uint8_t> terms;
+                size_t termSize = 0;
+                if (statement < 0)
+                    continue;
+                if (Error e = records(scripts, size_t(statement), "LogicStatement", terms, termSize))
+                    return e;
+                LogicStatement &l = pool.emplace_back();
+                l.name = scripts.entries()[size_t(statement)].name;
+                for (size_t t = 0; t + termSize <= terms.size(); t += termSize)
+                    l.terms.push_back({le16(terms, t), le32(terms, t + 2)});
+            }
         } else if (kind == kEntrances || kind == kDepartures) {
             // A place, and the sequence's number (0x435b75, 0x435d4d).
             if (Error e = records(scripts, size_t(list), "ExitSequenceSet", bytes, size))

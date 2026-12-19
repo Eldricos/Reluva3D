@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <random>
@@ -30,6 +31,18 @@ struct SceneLine {
 struct SceneFilm {
     ResourceRef film; // the film and its file
     uint32_t at = 0;  // in milliseconds since the scene opened
+};
+
+/** What happened in a scene, as its logic statements test it (0x437550). */
+struct SceneEvent {
+    enum What : uint32_t { kClick = 0, kItemUsed = 1, kEntered = 3, kStartup = 5 };
+    enum Target : uint32_t { kExit = 0, kObject = 1, kPerson = 2, kNothing = 3 };
+    uint32_t what = kClick;
+    uint32_t target = kNothing; // what was clicked, or what the item was used on
+    uint32_t item = 0;          // the item used
+    uint32_t person = 0;        // the person clicked
+    uint32_t object = 0;        // the picture object or clickable clicked, by its number
+    uint32_t place = 0;         // the exit's place, or the place the gang came from
 };
 
 /**
@@ -81,9 +94,10 @@ public:
      * Comes into the scene from place `from`, or from nowhere, as when a
      * game is loaded (0x437230). On the first visit ever, as the save's
      * scenes seen tell, it plays the scene's first-arrival sequence, if it
-     * has one; else its entrance sequence from that place, as pickByPlace()
-     * picks it. Its logic statements, which the game tries first, aren't run.
-     * @return Whether a sequence played.
+     * has one; else what its logic statements pick, or its entrance
+     * sequence from that place, as pickByPlace() picks it. Then every
+     * start-up statement that holds runs its sequence at once.
+     * @return Whether a first-arrival, logic or entrance sequence played.
      */
     bool arrive(std::optional<uint32_t> from, bool firstVisit);
     /**
@@ -94,16 +108,34 @@ public:
      */
     bool tryFright(uint8_t level);
     /**
-     * Takes an exit to place `to`: plays the scene's exit sequence to it,
-     * as pickByPlace() picks it, after which the game goes there (0x43e3f0).
-     * The exit's logic statements, which the game tries first, aren't run.
+     * Takes an exit to place `to`: plays what the scene's logic statements
+     * pick for a click on it, or else its exit sequence to it, as
+     * pickByPlace() picks it, after which the game goes there (0x43e3f0).
      * @return Whether a sequence played.
      */
     bool leave(uint32_t to);
+    /**
+     * Clicks person, object or exit `number`, or uses `item` on it when
+     * `what` is an item used, and plays what the scene's logic statements
+     * pick, if any.
+     * @return Whether a sequence played.
+     */
+    bool happen(const SceneEvent &event);
+    /**
+     * The sequence number statement `statement` picks for `event`, or -1
+     * if one of its conditions doesn't hold (0x437550).
+     */
+    int64_t evaluate(const LogicStatement &statement, const SceneEvent &event) const;
 
     /** Game flag `flag`, as the sequences and first visits set it; they keep from one scene to the next. */
     bool flag(uint32_t flag) const { return flag < _flags.size() && _flags[flag]; }
     void setFlag(uint32_t flag, bool on);
+    /** Whether the gang has item `item`, as the sequences give and take them. */
+    bool hasItem(uint32_t item) const { return item < _items.size() && _items[item]; }
+    void setItem(uint32_t item, bool has);
+    /** Game variable `variable`, as the sequences set it; 3 is the level. */
+    int32_t variable(uint32_t variable) const;
+    void setVariable(uint32_t variable, int32_t value);
     /** Moves every animation, and the sequence, on by `ms` milliseconds. */
     void advance(uint32_t ms);
 
@@ -141,6 +173,10 @@ private:
     // any but the first, or none if it has one only. -1 if none.
     int64_t pickByPlace(const std::vector<PlaceSequence> &sequences, const std::vector<PlaceFlag> &firsts,
                         uint32_t place);
+    // The number of the first of `statements` that holds for `event`, or -1 (0x437510).
+    int64_t firstHolding(const std::vector<LogicStatement> &statements, const SceneEvent &event) const;
+    // The value term `term` of a comparison stands for (0x4377bd).
+    int32_t operand(const LogicTerm &term) const;
     // A number from `low` to `high`, both included, as the game's draws (0x42b950).
     uint32_t draw(uint32_t low, uint32_t high);
     // Runs the scene's sequence numbered `number`, its lines and films as setSounds() says.
@@ -187,13 +223,16 @@ private:
     std::vector<bool> _hidden;                // for each of the layout's actors
     std::mt19937 _random;
     std::optional<FrightChances> _frightChances; // none if the scripts don't give them
-    std::vector<bool> _flags;                    // by number; open() keeps them
-    uint32_t _sinceFidget = 0;                   // in milliseconds
-    uint32_t _idleTicks = 0;                     // since the timer started, or the last idle line
-    uint32_t _idlesPlayed = 0;                   // the fifth ticks since the scene opened
-    std::vector<uint16_t> _nextIdle;             // for each player, the idle part it plays next
-    std::optional<SequenceStep> _heldIdle;       // Scooby's idle part or line, until his cue
-    LineInfo _sceneLineInfo;                     // for the idle lines and sequences
+    std::vector<bool> _flags;                    // by number; open() keeps them, and the items and variables
+    std::vector<bool> _items;
+    std::map<uint32_t, int32_t> _variables;
+    bool _firstVisit = false;              // whether arrive() came in for the first time, as kind 13 asks
+    uint32_t _sinceFidget = 0;             // in milliseconds
+    uint32_t _idleTicks = 0;               // since the timer started, or the last idle line
+    uint32_t _idlesPlayed = 0;             // the fifth ticks since the scene opened
+    std::vector<uint16_t> _nextIdle;       // for each player, the idle part it plays next
+    std::optional<SequenceStep> _heldIdle; // Scooby's idle part or line, until his cue
+    LineInfo _sceneLineInfo;               // for the idle lines and sequences
     FilmLength _sceneFilmLength;
     uint32_t _clock = 0; // since open(), in milliseconds
 

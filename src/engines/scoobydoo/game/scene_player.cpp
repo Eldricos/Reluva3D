@@ -237,6 +237,7 @@ void ScenePlayer::step() {
         case kGive:
         case kTake:
             note(std::string(s.op == kGive ? "gives" : "takes") + " item " + std::to_string(s.value));
+            setItem(s.value, s.op == kGive);
             break;
         case kGoTo:
             note("goes to place " + std::to_string(s.value));
@@ -295,6 +296,8 @@ void ScenePlayer::step() {
                      std::to_string(value.value));
                 if (s.op == kFlag)
                     setFlag(s.value, value.value != 0);
+                else
+                    setVariable(s.value, int32_t(value.value));
             }
             break;
         case kWait:
@@ -553,14 +556,28 @@ void ScenePlayer::sayIdle(const IdleLine &line) {
 }
 
 bool ScenePlayer::arrive(std::optional<uint32_t> from, bool firstVisit) {
+    _firstVisit = firstVisit;
+    int64_t number = -1;
     if (firstVisit && _layout.firstArrival) {
-        // The entrance's first-time flags are left as they are (0x43729b).
-        runNumber(*_layout.firstArrival);
-        return true;
+        // The logic and the entrance's first-time flags are passed over (0x43729b).
+        number = *_layout.firstArrival;
+    } else {
+        SceneEvent entered;
+        entered.what = SceneEvent::kEntered;
+        entered.place = from.value_or(0xffffffffu);
+        number = firstHolding(_layout.logic, entered);
+        if (number < 0 && from)
+            number = pickByPlace(_layout.entrances, _layout.firstEntrances, *from);
     }
-    if (!from)
-        return false;
-    const int64_t number = pickByPlace(_layout.entrances, _layout.firstEntrances, *from);
+    // The start-up sequences only set things up, and the game runs them at
+    // once after starting the one picked (0x4373b9, 0x440120): here they run
+    // first, as run() replaces what runs, but after the pick, which they
+    // could change.
+    SceneEvent startup;
+    startup.what = SceneEvent::kStartup;
+    for (const LogicStatement &l : _layout.startup)
+        if (const int64_t s = evaluate(l, startup); s >= 0)
+            runNumber(uint32_t(s));
     if (number < 0)
         return false;
     runNumber(uint32_t(number));
@@ -583,11 +600,153 @@ bool ScenePlayer::tryFright(uint8_t level) {
 }
 
 bool ScenePlayer::leave(uint32_t to) {
-    const int64_t number = pickByPlace(_layout.departures, _layout.firstDepartures, to);
+    SceneEvent click;
+    click.target = SceneEvent::kExit;
+    click.place = to;
+    int64_t number = firstHolding(_layout.logic, click);
+    if (number < 0)
+        number = pickByPlace(_layout.departures, _layout.firstDepartures, to);
     if (number < 0)
         return false;
     runNumber(uint32_t(number));
     return true;
+}
+
+bool ScenePlayer::happen(const SceneEvent &event) {
+    const int64_t number = firstHolding(_layout.logic, event);
+    if (number < 0)
+        return false;
+    runNumber(uint32_t(number));
+    return true;
+}
+
+int64_t ScenePlayer::firstHolding(const std::vector<LogicStatement> &statements, const SceneEvent &event) const {
+    for (const LogicStatement &l : statements)
+        if (const int64_t number = evaluate(l, event); number >= 0)
+            return number;
+    return -1;
+}
+
+int64_t ScenePlayer::evaluate(const LogicStatement &statement, const SceneEvent &event) const {
+    enum {
+        kWhat = 0,
+        kItem = 1,
+        kPerson = 2,
+        kObject = 3,
+        kExitTo = 4,
+        kCameFrom = 5,
+        kHas = 6,
+        kHasNot = 7,
+        kCompare = 8,
+        kPlay = 14,
+    };
+    int64_t number = -1;
+    const std::vector<LogicTerm> &t = statement.terms;
+    for (size_t i = 0; i < t.size(); ++i) {
+        const uint32_t v = t[i].value;
+        bool holds = true;
+        switch (t[i].kind) {
+        case kPlay:
+            number = v;
+            break;
+        case kWhat:
+            holds = v == event.what;
+            break;
+        case kItem:
+            holds = event.what == SceneEvent::kItemUsed && v == event.item;
+            break;
+        case kPerson:
+            holds = event.target == SceneEvent::kPerson && v == event.person;
+            break;
+        case kObject:
+            holds = event.target == SceneEvent::kObject && v == event.object;
+            break;
+        case kExitTo:
+            holds = event.target == SceneEvent::kExit && v == event.place;
+            break;
+        case kCameFrom:
+            holds = v == event.place;
+            break;
+        case kHas:
+        case kHasNot:
+            holds = hasItem(v) == (t[i].kind == kHas);
+            break;
+        case kCompare: {
+            // The next two terms are what is compared, signed (0x437780, 0x437a08).
+            if (i + 2 >= t.size())
+                return -1;
+            const int32_t a = operand(t[i + 1]);
+            const int32_t b = operand(t[i + 2]);
+            i += 2;
+            switch (v) {
+            case 0:
+                holds = a == b;
+                break;
+            case 1:
+                holds = a != b;
+                break;
+            case 2:
+                holds = a < b;
+                break;
+            case 3:
+                holds = a <= b;
+                break;
+            case 4:
+                holds = a > b;
+                break;
+            case 5:
+                holds = a >= b;
+                break;
+            default:
+                holds = false;
+                break;
+            }
+            break;
+        }
+        default:
+            // An operand on its own is passed over.
+            break;
+        }
+        if (!holds)
+            return -1;
+    }
+    return number;
+}
+
+int32_t ScenePlayer::operand(const LogicTerm &term) const {
+    enum { kVariable = 9, kFlag = 10, kNumber = 11, kTruth = 12, kNotSeen = 13 };
+    switch (term.kind) {
+    case kVariable:
+        return variable(term.value);
+    case kFlag:
+        return flag(term.value) ? 1 : 0;
+    case kNumber:
+        return int32_t(term.value);
+    case kTruth:
+        // Read as a byte (0x419ce0).
+        return int32_t(term.value & 0xff);
+    case kNotSeen:
+        // Whether the scene hasn't been seen before (0x4378a1, 0x430f50).
+        return _firstVisit ? 1 : 0;
+    default:
+        // Any other leaves what it is compared with unset; the game's stays 0.
+        return 0;
+    }
+}
+
+void ScenePlayer::setItem(uint32_t item, bool has) {
+    if (item >= _items.size())
+        _items.resize(size_t(item) + 1, false);
+    _items[item] = has;
+}
+
+int32_t ScenePlayer::variable(uint32_t variable) const {
+    const auto at = _variables.find(variable);
+    return at == _variables.end() ? 0 : at->second;
+}
+
+void ScenePlayer::setVariable(uint32_t variable, int32_t value) {
+    _variables[variable] = value;
 }
 
 void ScenePlayer::setFlag(uint32_t flag, bool on) {
