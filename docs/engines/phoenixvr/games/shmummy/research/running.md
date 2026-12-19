@@ -34,6 +34,8 @@ frame is shown:
 | `shot file.png` | The screen |
 | `where`, `peek hex...` | The pointer's place; words of memory |
 | `face yaw pitch` | The view turned there, in degrees: the floats at the engine's +0x48 and +0x4c (0x438d1f) |
+| `nudge dx dy n` | The same move of the mouse, from the screen's middle, each of n frames |
+| `watch n` | Each of n frames: the view, the pointer (+0x94a4, +0x94a8), mode 2's speeds (+0x54, +0x58) and the mode (+0x94c8) |
 | `end` | Stop |
 
 `-files` lists the files opened, `-calls` the calls to Windows, `-at`
@@ -165,6 +167,16 @@ Each against Reluva's run of the same, compared in 5-6-5.
   `Griddlers_Draw` through a mapped view of the file and read back as a
   sprite; with views written back to their files when let go, the grid
   shown is Reluva's at every pixel, the last rows of the marks included.
+
+- **Looking round, mode 2.** From the same view, the same moves
+  (`nudge`, and the play tool's `nudge`, which prints the view and the
+  pointer each step): a count of the mouse moves the pointer 0.005 a
+  count, right and down, put on the nearest pixel (1.6 and 1.2 pixels,
+  so a count's move is 2 across and 1 down). Pushed past an edge, the
+  pointer stays there and the view keeps turning, faster up to 2.5° a
+  frame, until the pointer is moved in; then it slows and stops. Right
+  and down, with the pitch's clip at 10°: Reluva's view and pointer the
+  original's at each of 100 steps, within 0.000002.
 
 ## Not done yet
 

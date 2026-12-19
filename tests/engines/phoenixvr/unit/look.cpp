@@ -75,20 +75,25 @@ void testBound() {
     look.step(false, kWidth, kHeight);
     CHECK(look.view().yaw == 0);
     // Pushed past the right edge, the view turns right, 4/16° the first
-    // frame, and the pointer keeps over what it was on, drawn in from the edge.
+    // frame and faster after, as the original turned under emulation; the
+    // pointer stays at the edge, so the view keeps turning.
     look.moveMouse(10, 0);
     look.step(false, kWidth, kHeight);
-    const float over = look.pointerYaw();
-    CHECK(near(look.view().yaw, 4 * kDegree / 16));
-    CHECK(look.pointerX() < 1);
+    CHECK(near(look.view().yaw, 0.004363f) && look.pointerX() == 1);
     look.step(false, kWidth, kHeight);
-    CHECK(near(look.pointerYaw(), over) && look.view().yaw > 4 * kDegree / 16);
-    // Let go, it slows and stops.
+    look.step(false, kWidth, kHeight);
+    CHECK(near(look.view().yaw, 0.024478f) && look.pointerX() == 1);
+    // Moved in from the edge, it slows and stops.
+    look.moveMouse(-10, 0);
     for (int i = 0; i < 100; ++i)
         look.step(false, kWidth, kHeight);
     const float stopped = look.view().yaw;
     look.step(false, kWidth, kHeight);
-    CHECK(look.view().yaw == stopped && stopped > 4 * kDegree / 16);
+    CHECK(look.view().yaw == stopped && stopped > 0.024478f && near(look.pointerX(), 0.95f));
+    // A count of the mouse is 1.6 pixels across and 1.2 down, the pointer put on the nearest.
+    look.moveMouse(1, 1);
+    look.step(false, kWidth, kHeight);
+    CHECK(near(look.pointerX(), 0.95f + 2.0f / 320) && near(look.pointerY(), 1.0f / 240));
     // Pushed past the top, it looks up.
     look.moveMouse(-200, -300);
     look.step(false, kWidth, kHeight);

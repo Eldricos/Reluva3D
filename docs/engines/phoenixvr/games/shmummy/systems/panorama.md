@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the panorama view
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/render/panorama.cpp`, `src/engines/phoenixvr/game/look.cpp` · **Checked against:** game.exe's code; its software drawer run under emulation, pixel for pixel; recordings of the original's first views; level 1's hall drawn and its hot spots laid over it · **Confidence:** confirmed for the drawing; the pointer's modes read from the code and run in the viewer, not yet against the original
+> **Status:** partial · **Code:** `src/engines/phoenixvr/render/panorama.cpp`, `src/engines/phoenixvr/game/look.cpp` · **Checked against:** game.exe's code; its software drawer run under emulation, pixel for pixel; recordings of the original's first views; level 1's hall drawn and its hot spots laid over it · **Confidence:** confirmed for the drawing and mode 2, run against the original under emulation; modes 1 and 3 read from the code
 
 ## Overview
 
@@ -107,8 +107,8 @@ row's first, and the last row reads a row past the big picture.
   back. 0x43e1f0 *keeps* the last move rather than adding them up, and
   each step reads it and clears it. So a step sees the move back to the
   middle, the mouse's own move turned round, and each mode subtracts it:
-  in effect, the mouse's move, right and down positive *(inferred: by
-  the order of the messages, not run)*.
+  in effect, the mouse's move, right and down positive: so the original
+  ran, under emulation.
 
 ### The pointer's modes
 
@@ -133,13 +133,15 @@ puts the pointer in the middle, looking where the view does.
   +0x58 for the pitch, in sixteenths of a degree, 0x476468) grows by 4
   (0x476440), and the pointer is drawn back 0.005. The view turns by the
   speeds, wrapped to 0..2π, and is clipped (below). The pointer is then
-  put where its angles are now seen (0x44b3d0), so it stays on what it
-  was over, the view turning under it; that undoes the drawing back.
-  Last, the speeds keep nine tenths (0x476458), and stop once they'd
-  turn the view less than 0.003 (0x476450). So the pointer held at an
-  edge turns the view faster up to 2.5° a step, and as the view turns the
-  pointer comes in from the edge, until it's inside and the turning dies
-  away.
+  put where its angles, found before the edges, are seen (0x44b3d0),
+  through the camera the renderer drew the frame with (its +0x3c), not
+  the view just turned: so it's where it was, on the nearest pixel
+  (0x44b4a8), the drawing back undone. Last, the speeds keep nine tenths
+  (0x476458), and stop once they'd turn the view less than 0.003
+  (0x476450). So the pointer past an edge stays there, and the view
+  turns faster, up to 2.5° a step, for as long as it's left there; moved
+  in, the turning dies away. Run under emulation, the original turned
+  so, right and down, the pointer at the edge throughout.
 - **3, follow** (0x43e3ca): no pointer: the mouse's move, times the
   sensitivity (+0x9496, 128 at first; `Cursor_Set_Speed(n)` sets it,
   0x4480a0 to 0x43e1b0, and no script calls it) over 128
@@ -240,9 +242,7 @@ was recorded at, and by default draws as often as the display
 refreshes, the steps still 60 a second (`Game::draw`): the view part of
 the way between the last step's start and end, so a step behind, and
 the pointer where the mouse has put it since the step, as the next step
-will (`Look::pointerAhead`), so not waiting for it. In mode 2, turning
-at an edge, the pointer so runs up to a step ahead of the view it's
-over. The launcher's Frames setting draws once a step instead, as the
+will (`Look::pointerAhead`), so not waiting for it. The launcher's Frames setting draws once a step instead, as the
 game. The
 data viewer's Pictures tab looks round a panorama with it, 60 steps a
 second, in mode 2 at first: a click
@@ -282,11 +282,16 @@ the hot spot under the pointer, the game's own pointer drawn there
   0.996 with the filter on, as mode 1 has it with the view still (level
   1's hall 0.991, 0.960 without it). The OpenGL drawer's projection
   matches only at 82.5°: 4% too wide.
+  Against `game.exe` run in Reluva's x86 emulator, in level 5's first
+  room: the same moves of the mouse in mode 2, pushing right and then
+  down past the edges and back, the view and the pointer the same at
+  each of 100 steps, within 0.000002 radians
+  ([research/running.md](../research/running.md#what-was-seen)).
 
 ## Open questions
 
 - Whether every machine of its day stepped at 60: one on a display at
   another refresh rate, or with the wait for it off, would have turned
   at another speed.
-- The pointer's modes against the original: their feel, and the sign of
-  the mouse's move, which comes from the order of Windows' messages.
+- Modes 1 and 3 against the original: the levels' warps take mode 2, a
+  still mode 1, and mode 3 only by the developer's M key.

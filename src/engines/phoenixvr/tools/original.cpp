@@ -225,6 +225,8 @@ int cmdOriginal(int argc, char **argv) {
     // it's there, and let go a few frames on: the panels' buttons click on a
     // release after a press seen over them (0x404240).
     std::optional<std::array<int, 2>> target;
+    std::array<int, 3> nudge{}; // dx, dy, frames left
+    int watching = 0;
     bool clickThere = false;
     int steered = 0;
     const auto steer = [&] {
@@ -287,11 +289,30 @@ int cmdOriginal(int argc, char **argv) {
                     const float radians = std::strtof(m.words[n].c_str(), nullptr) * float(std::numbers::pi) / 180;
                     cpu.write32(engine + 0x48 + uint32_t(n) * 4, std::bit_cast<uint32_t>(radians));
                 }
+            } else if (m.verb == "nudge" && m.words.size() == 3) {
+                // The same move of the mouse from the screen's middle, each of n frames.
+                target.reset();
+                nudge = {num(0), num(1), num(2)};
+            } else if (m.verb == "watch") {
+                watching = num(0);
             } else if (m.verb == "end") {
                 process.requestExit();
             }
         }
         steer();
+        if (nudge[2] > 0) {
+            --nudge[2];
+            process.mouseMoveTo(320 + nudge[0], 240 + nudge[1]);
+        }
+        if (watching > 0) {
+            --watching;
+            // The view (+0x48, +0x4c), the pointer (+0x94a4, +0x94a8) and mode 2's speeds (+0x54, +0x58).
+            const uint32_t engine = cpu.read32(0x48c048);
+            const auto real = [&cpu, engine](uint32_t at) { return std::bit_cast<float>(cpu.read32(engine + at)); };
+            std::printf("frame %llu: view %.6f %.6f pointer %.6f %.6f speeds %.6f %.6f mode %u\n",
+                        static_cast<unsigned long long>(shown), real(0x48), real(0x4c), real(0x94a4), real(0x94a8),
+                        real(0x54), real(0x58), cpu.read32(engine + 0x94c8));
+        }
         if (shown >= lastFrame)
             process.requestExit();
     };
@@ -319,7 +340,7 @@ const reluva::tool::Commands kCommands(
     {
         {"original", "<game folder> <writes folder> [moves file] [-frames N] [-mhz N] [-files] [-calls] [-at hex,...]",
          "run the game's own game.exe in the x86 emulator, writes going to the second folder, doing the moves "
-         "file's lines (<frame> move <x> <y> | click <x> <y> | press | release | key <key> | shot <file.png> | peek <hex>... | face <yaw> <pitch> | "
+         "file's lines (<frame> move <x> <y> | click <x> <y> | press | release | key <key> | shot <file.png> | peek <hex>... | face <yaw> <pitch> | nudge <dx> <dy> <n> | watch <n> | "
          "end) as each frame is shown",
          cmdOriginal},
     });

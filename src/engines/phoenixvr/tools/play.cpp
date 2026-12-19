@@ -338,6 +338,23 @@ bool move(Game &g, Seen &seen, const std::string &line) {
         spotMiddle(g.spots()[n], yaw, pitch);
         g.pointAt(yaw, pitch);
         run(g, seen, 0.5f);
+    } else if (verb == "nudge") {
+        // The same move of the mouse each of n steps, the view and the pointer after each,
+        // for comparing with the original's `nudge` and `watch`; then m steps more watched.
+        int dx = 0;
+        int dy = 0;
+        int n = 0;
+        int more = 0;
+        if (!(in >> dx >> dy >> n))
+            return false;
+        in >> more;
+        for (int i = 0; i < n + more; i++) {
+            if (i < n)
+                g.moveMouse(dx, dy);
+            g.step(false);
+            std::printf("  step %d: view %.6f %.6f pointer %.6f %.6f\n", i + 1, double(g.look().view().yaw),
+                        double(g.look().view().pitch), double(g.look().pointerX()), double(g.look().pointerY()));
+        }
     } else if (verb == "trace") {
         seen.tracing = true;
     } else if (verb == "sounds") {
@@ -509,7 +526,7 @@ const reluva::tool::Commands kCommands(
     {
         {"play", "<game folder> <level> [moves file...]",
          "play a level without a window, and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
-         "screen <x> <y> [click], face <n>, where <n>, pointer, trace, sounds, drag <x0> <y0> <x1> <y1>, wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
+         "screen <x> <y> [click], face <n>, where <n>, pointer, trace, sounds, drag <x0> <y0> <x1> <y1>, nudge <dx> <dy> <n> [more], wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
          "<n>), saying what each changed",
          cmdPlay},
     });

@@ -96,3 +96,7 @@ How each was settled is in [research/running.md](research/running.md):
   saves the same; the cheat's hot spot, at the grid's top right, set the
   same 899 cells, and the grid drawn after it is the original's at every
   pixel ([puzzles.md](systems/puzzles.md#the-griddlers)).
+- **Looking round, mode 2** (2026-12-19). The same moves of the mouse in
+  each: the pointer held at an edge turns the view as long as it's
+  there, and the view and pointer are the original's at each step
+  ([panorama.md](systems/panorama.md#the-pointers-modes)).

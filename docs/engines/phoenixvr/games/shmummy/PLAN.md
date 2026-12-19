@@ -31,7 +31,7 @@ Each phase ends with something that runs, is tested and is committed.
    coded by 4X's own DCT codec, worked out from the files and from
    `game.exe`'s decoder. The gate: every `.vr` decodes, and a panorama
    looks right in the viewer.
-6. **The panorama view** (in progress: drawn as the game's software drawer draws it, pixel for pixel, its filter too, and looked round with the pointer's three modes, [panorama.md](systems/panorama.md), the game's own pointers drawn over it, [pointers.md](systems/pointers.md)): a warp drawn as the original draws it, looked
+6. **The panorama view** (done: drawn as the game's software drawer draws it, pixel for pixel, its filter too, and looked round with the pointer's three modes, mode 2's turning the original's under emulation, [panorama.md](systems/panorama.md), the game's own pointers drawn over it, [pointers.md](systems/pointers.md)): a warp drawn as the original draws it, looked
    around with the mouse, its hot spots under the pointer, the game's
    own pointers.
 7. **The script interpreter** (done: values, conditions, the counting commands, when a test runs, the sprites, their `[stest]`s, `Event` and the picture's animations ([sprites.md](systems/sprites.md)), the messages and their voices ([messages.md](systems/messages.md)), the sounds and music ([sound.md](systems/sound.md)), the inventory and its panels ([inventory.md](systems/inventory.md)), the movies ([movies.md](systems/movies.md)), the notebook and the menus ([notebook.md](systems/notebook.md), [menus.md](systems/menus.md)), [interpreter.md](systems/interpreter.md); every command the five levels use): variables, conditions, the blocks run on

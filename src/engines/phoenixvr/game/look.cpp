@@ -106,6 +106,7 @@ void Look::step(bool still, int width, int height) {
         movePointer(width, height);
         // The edges' pull back is undone by the pointer's keeping its
         // direction below, unless that's behind the eye.
+        const ViewAngles drawn = _view;
         if (_pointerX < -kEdge) {
             _turnYaw -= kEdgePush;
             _pointerX += kPointerStep;
@@ -125,12 +126,16 @@ void Look::step(bool still, int width, int height) {
         _view.yaw = wrap(_view.yaw + _turnYaw * kSixteenth);
         _view.pitch = wrap(_view.pitch + _turnPitch * kSixteenth);
         clip();
-        // The pointer stays on what it was over, the view turning under it.
+        // The pointer put back where its direction is seen, by the camera the
+        // frame was drawn with (the renderer's +0x3c, 0x44b3d0), not the view
+        // turned: so it stays where it is on the screen, held at an edge
+        // turning the view for as long as it's there; and on a whole pixel,
+        // the nearest (0x44b4a8).
         float x = 0;
         float y = 0;
-        if (screenPoint(_view, width, height, _pointerYaw, _pointerPitch, x, y)) {
-            _pointerX = x / float(width / 2) - 1;
-            _pointerY = y / float(height / 2) - 1;
+        if (screenPoint(drawn, width, height, _pointerYaw, _pointerPitch, x, y)) {
+            _pointerX = std::round(x) / float(width / 2) - 1;
+            _pointerY = std::round(y) / float(height / 2) - 1;
         }
         damp(_turnYaw);
         damp(_turnPitch);
