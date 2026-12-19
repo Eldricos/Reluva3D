@@ -26,7 +26,9 @@ at 0x48ee08):
 - **the steps**, the variables' names;
 - **each step's value when done**, 1 for all.
 
-A puzzle of a name already made is made afresh, in the same place. No
+A puzzle of a name already made is made afresh, in the same place: its
+steps and their values when done are let go and made again (0x430093 to
+0x4300b9), so every value is 1 again, whatever `Puzzle_Solution` set. No
 variable is set: the scripts set the steps and the status to 0
 themselves. `Puzzle_Solution(status, value, ...)` sets the steps' values
 when done; no script has it.
@@ -242,7 +244,9 @@ no copy of them.
 
 ## Open questions
 
-- Whether a puzzle made afresh keeps its old values when done: Reluva
-  sets them back to 1, as a new one has.
-- What the game reads past a piece on Windows: the heap after its
-  pixels, whose bytes between the two pieces may not be clear there.
+- What the game reads past a piece on Windows: on Windows NT's heap a
+  324-byte piece takes 336 bytes, the next one's pixels starting 12
+  bytes after its end, as under emulation; between them its 4 unused
+  bytes and the next block's 8-byte header, whose bytes falling on the
+  alpha are 0, so clear *(inferred)*. Whether the two are made one
+  after the other with nothing between isn't known.
