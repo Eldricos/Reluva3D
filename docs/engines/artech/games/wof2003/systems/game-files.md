@@ -99,7 +99,8 @@ program has too.
   Harry, Steve, Scott, Mark and Gary), opened only by screen 11 of the
   menus' set-up (0x412fe8), which the set-up never builds: it builds
   screens 0 to 9 (0x416d80) *(from the code)*. So they aren't played,
-  the Contestant Exam's introduction included. Whether the intro movies
-  are, and what it does without them, is for the hosted game to show. 23 of the CD's 225
+  the Contestant Exam's introduction included. `intro01` to `intro10`
+  are named only by a table of pointers (0x478dc8) that nothing in the
+  program reads *(from the code)*: they aren't played either. 23 of the CD's 225
   (`surprise.avi`, some `VFB*` and `VMS*`) aren't named in it: named some
   other way, or not used.

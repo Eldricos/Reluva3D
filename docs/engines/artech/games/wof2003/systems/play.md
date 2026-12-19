@@ -22,7 +22,10 @@ Standard 15 Minute Game goes Short 10 Minute Game, 5 Round Game, then
 4 Round Game; right from it, Extended 20 Minute Game first. Done
 (400, 430) takes the one shown. Then each player's name, typed, Enter;
 then the place (Hawaii), Done. With one person, two computer players
-make up the three.
+make up the three. Then `Video\gameopen.avi` and the place's movie: the
+program waits for each to end (0x40ad7f; a Solo Game's at 0x40ac2d;
+0x435770 looks at no input) *(from the code)*, and a click and Escape
+during them changed nothing.
 
 ### Solo Game
 

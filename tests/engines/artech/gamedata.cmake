@@ -20,6 +20,13 @@
 #   movies    every movie decoded (movies)
 #   start     Wheel3.exe run to its main menu, 40 seconds, a frame kept a
 #             second (run -fixed-clock)
+#   intro-click
+#             the start-up with a click during Infogrames' movie, which
+#             goes straight to the main menu; a frame kept each 0.5 s
+#   intro-key the start-up with Escape during Artech's movie, the same
+#   opening   a game's opening movie and its place's, a click and Escape
+#             during them doing nothing; a frame kept each second from
+#             60 s
 #   match     a 5-round Normal Game played through by clicks and keys at
 #             set times, a frame kept each 10 seconds (run -fixed-clock)
 #   ten-thousand
@@ -341,6 +348,24 @@ elseif(STEP STREQUAL "exam-intro")
     # (0xfa, 0x4037b7), its 5:00 shown from about 41 s. The sound is kept
     # for its sake: the frames alone are those of exam.
     record_game(exam-intro SOUND -seconds 44 -every 2 -from 24 -click 25 400 392)
+elseif(STEP STREQUAL "intro-click" OR STEP STREQUAL "intro-key")
+    # Input during either start-up movie stops it and goes to the main
+    # menu (0x40dd70), so a click during Infogrames' skips Artech's too:
+    # the menu's set is up by 5.4 s rather than 17. A key does the same.
+    if(STEP STREQUAL "intro-click")
+        record_game(intro-click -seconds 12 -every 0.5 -click 4 100 550)
+    else()
+        record_game(intro-key -seconds 18 -every 0.5 -key 11 escape)
+    endif()
+elseif(STEP STREQUAL "opening")
+    # The match's set-up, then gameopen.avi from about 63 s and Hawaii's
+    # movie from about 77 s; the program waits for each to end
+    # (0x435770) whatever is clicked or typed, and Vanna comes on at
+    # about 93 s as without them.
+    record_game(opening -seconds 100 -every 1 -from 60
+                -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 38 250 275 -click 41 400 430
+                -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
+                -click 66 100 550 -key 80 escape)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

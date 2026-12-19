@@ -1,0 +1,14 @@
+intro-click: 529488e166f497ce | ran 12.0 s, 960020028 instructions, 951 frames shown
+intro-click.0000: 90b49b9d634cd0eb
+intro-click.0002: 2b23e307f6351db3
+intro-click.0003: 992de34311b8dc09
+intro-click.0003: 03754de11c6936e5
+intro-click.0005: 2331f5a190cd9d14
+intro-click.0006: 2331f5a190cd9d14
+intro-click.0006: 3aa57d00150ba40c
+intro-click.0007: d3dfcddb9656963f
+intro-click.0007: ea4573ebaa6e9066
+intro-click.0008: b91185a2980e9a1a
+intro-click.0008: 6cbaa73958edd4ad
+intro-click.0010: ece08a0986d29cd9
+intro-click.0011: ece08a0986d29cd9

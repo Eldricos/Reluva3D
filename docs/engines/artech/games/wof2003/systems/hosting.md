@@ -76,7 +76,12 @@ GSM 6.10 voice.
 6. It shows the copyright screen, plays `Video\Infogrames.avi` and
    `Video\artech.avi` (6.0 and 7.1 seconds), then draws the main menu:
    Normal Game, Solo Game, Tournament, Career Statistics, Contestant
-   Exam, with Options, Help and Exit.
+   Exam, with Options, Help and Exit. A click or a key during either
+   movie stops it and goes straight to the menu, the other movie
+   unplayed; on the copyright screen one only takes the screen away
+   (0x40dbf0, 0x40dd70) *(from the code)*. A click 4 seconds in, in
+   Infogrames', had the menu's set up by 5.4 seconds rather than 17;
+   Escape 11 seconds in, in Artech's, by 12.4.
 
 ### The mouse and the keyboard
 

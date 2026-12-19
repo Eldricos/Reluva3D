@@ -38,6 +38,9 @@ frames a run keeps, against a record
 | `puzzles` | `puzzles` on `Regular.bin` and `Bonus.bin` |
 | `movies` | `movies`: the 225 movies decoded |
 | `start` | `run -fixed-clock 80000` for 40 seconds: the copyright screen, the intro movies and the main menu, a frame a second |
+| `intro-click` | `run -fixed-clock 80000` for 12 seconds, a frame each 0.5: a click 4 s in, during Infogrames' movie, goes straight to the main menu, Artech's unplayed: its set by 5.4 s, the menu by about 9 |
+| `intro-key` | `run -fixed-clock 80000` for 18 seconds, a frame each 0.5: Escape 11 s in, during Artech's movie, goes straight to the main menu: its set by 12.4 s |
+| `opening` | `run -fixed-clock 80000` for 100 seconds, a frame each 1 from 60 s: the match's set-up, then `gameopen.avi` and Hawaii's movie played through, a click at 66 s and Escape at 80 s doing nothing; Vanna by 93 s |
 | `match` | `run -fixed-clock 80000` for 1,315 seconds, a frame each 10: a 5-round Normal Game against two computer players. Round 1: Tom spins $500 (N), buys an A, $500 (S), then Free Spin (L); his clock runs out, YES takes the free spin, and he solves. Round 2: three spins and letters, an O bought, solved, aimed at a Fill in the number puzzle for round 3. Round 3, the Jackpot round: the Jackpot wedge (N), solved, the jackpot paid; the Bonus Question, answered right. Round 4: the top value, $5,000 (T), an O bought, the Prize (P), solved, the prize paid. Round 5: a computer player on Bankrupt; Tom spins $400 (M) and solves. The Bonus Round won (JUNKYARD), back at the main menu; and the records it keeps in `wheel.ini` ([play.md](systems/play.md)) |
 | `solo` | `run -fixed-clock 80000` for 620 seconds, a frame each 6: a Solo Game, the 5-round game; Tom solves round 1 and round 2 (Next line please) at once and answers the Bonus Question right (B), $4,000; in round 3, the Jackpot round, he spins $600 (D) and solves, $5,200; in round 4, $300 (G), solved, $5,800; round 5 solved at once, $6,300. The Bonus Round (ISLAND) won, the riverboat's $15,750; WINNER with $22,050, the main menu, `wheel.ini` |
 | `solo-out` | `run -fixed-clock 80000` for 376 seconds, a frame each 5: the same Solo Game set up and then left alone; each turn's clock runs out and takes a FREE token, and with the eleventh the game ends in round 1: WINNER with $0, the main menu, `wheel.ini` |
@@ -61,7 +64,9 @@ before you keep them.
 
 Without the game's files, the game itself: the engine test starts it on
 an install whose program can't run, and records that it says why. With
-them, two matches go one way each through the game: Tom spins 14
+them, the intro movies are skipped with a click and with a key, and a
+game's opening is shown not to skip; two matches go one way each
+through the game: Tom spins 14
 times, landing on dollar values and the top value, Free Spin, the
 Jackpot, the Prize, $10,000 and Bankrupt; a Solo Game is played
 through, and another left until its free spins run out; a tournament is played
@@ -127,7 +132,8 @@ compared on so far:
 
 - [ ] The intro movies (Infogrames, Artech, the opening), each skipped
   with a click. The movies and the opening match; skipping isn't in the
-  recordings.
+  recordings. In Reluva: a click or a key in either intro movie goes
+  to the main menu; the opening can't be skipped, as the code says.
 - [ ] The main menu and its screens; the high scores. The main menu
   matches; its other screens and the high scores aren't compared yet.
   In Reluva: Career Statistics, each length's list and its scroll bar;
@@ -193,3 +199,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | `exam` and `exam-fail` steps added and recorded, then passed: the Contestant Exam's 16 puzzles typed in, 12 right passing and 11 failing, as the code's mark of 12 (0x4025f9) says; the pass's movie with the address to write to, the fail's without; nothing written to `wheel.ini`. Their frames looked at |
 | December 2026 | English CD, imported | Linux | An `exam-timeout` step added and recorded, then passed, with `exam` and `exam-fail` again: the exam's 300-second count (0x492518, from the code) run down to 0:00 with 12 right and no Done, its answers marked and passed. Its frames looked at |
 | December 2026 | English CD, imported | Linux | An `exam-intro` step added, the first to keep a run's sound, and recorded, then passed: the exam's introduction, sound 0x20746, is `menus.dat`'s entry 1862, found in the run's sound sample for sample at 29.3 s, a man's voice by its pitch; the exam's clock starts at its end. Its frames looked at |
+| December 2026 | English CD, imported | Linux | `intro-click`, `intro-key` and `opening` steps added and recorded, then passed: a click or Escape in either intro movie goes to the main menu, as the code's handler (0x40dd70) says; `gameopen.avi` and the place's movie, waited on to their end (0x435770), not skipped. Their frames looked at |
