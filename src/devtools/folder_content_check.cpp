@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <map>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -99,9 +100,11 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
     // A patch to the program (P6.7), its time stamp's.
     uint32_t patchedAt = 0;
     uint8_t patchedTo = 0;
-    const auto programFile = fs::findFile(release, game.program);
+    const auto programFile = game.program.empty() ? std::nullopt : fs::findFile(release, game.program);
     const std::string patch = programFile ? stampPatch(*programFile, patchedAt, patchedTo) : std::string();
-    std::printf("a patch to %s in the test mod: %s\n", game.program.c_str(), patch.empty() ? "no, none made" : "yes");
+    if (!game.program.empty())
+        std::printf("a patch to %s in the test mod: %s\n", game.program.c_str(),
+                    patch.empty() ? "no, none made" : "yes");
     if (!patch.empty())
         testFiles[game.program + ".rpatch"] = patch;
     // A script (P6.8), which adds a file made from the mod's own. Code runs
@@ -127,11 +130,11 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
     const FileDigests modsBefore = digestFiles(scratch / "mods");
     const auto readCopy = [&](const FolderRun &run, const std::vector<ContentFolderLayer> &layers) {
         return game.readCopy ? game.readCopy(run, check, copies, layers)
-                             : openedFrom(run, check.modFolder("test")).count(copies.copied) != 0;
+                             : openedFrom(run, check.modFolder("test")).count(fs::toLower(copies.copied)) != 0;
     };
     const auto readRival = [&](const FolderRun &run, const std::vector<ContentFolderLayer> &layers) {
         return game.readRival ? game.readRival(run, check, copies, layers)
-                              : openedFrom(run, check.modFolder("rival")).count(copies.rivalled) != 0;
+                              : openedFrom(run, check.modFolder("rival")).count(fs::toLower(copies.rivalled)) != 0;
     };
     for (const bool withMod : {false, true}) {
         GameTarget target;

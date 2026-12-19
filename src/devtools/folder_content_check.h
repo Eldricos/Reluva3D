@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The content-check that hosted games whose own program finds its files
-// share (P7.8e): a mod profile's folders read over the game folder
-// (GameProcess::mapPath, findLayeredPath), a test mod's copy of a file the
-// program reads, a patch to the program and a script, a rival's file the
-// profile takes from the release, the program run, safe mode, and the
-// game's folder and the mods unchanged after.
+// The content-check that games whose files are found by name in a mod
+// profile's folders over the game folder share (P7.8e): the hosted games,
+// whose own program finds them (GameProcess::mapPath, findLayeredPath),
+// and Clue's GameData. A test mod's copy of a file the game reads, a patch
+// to the program and a script, a rival's file the profile takes from the
+// release, the game run, safe mode, and the game's folder and the mods
+// unchanged after.
 
 #pragma once
 
@@ -46,7 +47,7 @@ struct FolderCopies {
 struct FolderContentGame {
     const MetaEngine *meta = nullptr;
     GameTarget base;
-    /** The program, as its name in the game folder ("isle.exe"), for the patch. */
+    /** The program, as its name in the game folder ("isle.exe"), for the patch; none for a game none of whose code runs. */
     std::string program;
     /** The engine's start: the folders over the game folder for `target`, the scripts' printing in `log`. */
     std::function<Error(const GameTarget &target, std::vector<ContentFolderLayer> &layers,

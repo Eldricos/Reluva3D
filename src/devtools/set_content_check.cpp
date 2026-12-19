@@ -54,14 +54,12 @@ private:
     uint32_t _frame;
 };
 
-// Runs the game for `target` as the launcher would; its screens, and 1 if
-// it failed.
 int runGame(const SetContentGame &game, const GameTarget &target, std::string *screens = nullptr) {
-    RunSystem sys(game.keys, game.runMillis, game.frameMillis);
-    const Error err = game.meta->create(sys, target)->run();
-    const std::string shown = sys.screens();
+    std::string shown;
+    uint64_t millis = 0;
+    const Error err = runHeadless(*game.meta, target, game.keys, game.runMillis, game.frameMillis, &shown, &millis);
     std::printf("  %s; screens: %s, %.1f s\n", err ? ("error: " + err.message).c_str() : "ok", shown.c_str(),
-                double(sys.getMillis()) / 1000);
+                double(millis) / 1000);
     if (screens)
         *screens = shown;
     return err ? 1 : 0;
@@ -72,6 +70,18 @@ void fail(const Error &err) {
 }
 
 } // namespace
+
+Error runHeadless(const MetaEngine &meta, const GameTarget &target,
+                  const std::vector<std::pair<uint64_t, uint32_t>> &keys, uint64_t millis, uint32_t frameMillis,
+                  std::string *screens, uint64_t *ran) {
+    RunSystem sys(keys, millis, frameMillis);
+    const Error err = meta.create(sys, target)->run();
+    if (screens)
+        *screens = sys.screens();
+    if (ran)
+        *ran = sys.getMillis();
+    return err;
+}
 
 FileDigests playedFiles(const SearchSet &set, int &problems) {
     FileDigests out;

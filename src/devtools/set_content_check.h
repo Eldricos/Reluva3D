@@ -48,6 +48,17 @@ struct SetContentGame {
 };
 
 /**
+ * The game run for `target` as the launcher runs it, without a window:
+ * `keys` pressed by when (ms), and closed at `millis` of its own time.
+ * @param frameMillis How far each screen shown moves its clock (ms), for a game paced by its screen.
+ * @param screens If given, how many screens it showed and their checksum.
+ * @param ran If given, how long it ran, in its own time (ms).
+ */
+Error runHeadless(const MetaEngine &meta, const GameTarget &target,
+                  const std::vector<std::pair<uint64_t, uint32_t>> &keys, uint64_t millis, uint32_t frameMillis = 0,
+                  std::string *screens = nullptr, uint64_t *ran = nullptr);
+
+/**
  * Each name a search set gives the game, normalized, with its bytes'
  * SHA-256, or "(unreadable)" for one it lists but can't read (a damaged
  * member of the release's); a name listed twice is printed and counted
