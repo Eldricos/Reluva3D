@@ -47,8 +47,9 @@ None yet.
   ([systems/opengl.md](systems/opengl.md)).
 - **Glide drawn by the computer, slower:** the Glide stand-in draws
   its frames on the GPU where there's one that can, else on the
-  processor, about 15 a second in a drive and hardly more on a GPU,
-  where the board drew them itself. Either way the game waits while a
+  processor: in a drive about 15 a second on a GeForce RTX 2080,
+  against 10 on that machine's processor, where the board drew them
+  itself. Either way the game waits while a
   frame is drawn
   ([systems/glide.md](systems/glide.md#in-reluva)).
 - **OpenGL in software, slower:** the OpenGL stand-in draws on the

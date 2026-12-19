@@ -318,8 +318,8 @@ per-pixel work on the GPU (`gpu_renderer.cpp`, `shaders/rasterize.comp`).
   frame, with three values of their own each. As primitives of 52 words
   that was about 1.2 million words a lock to send and bin; as tiles it's
   about 100,000, in about 107 records. Its unlocks took 34 ms a frame on
-  a GeForce RTX 2080 that way, and 31.7 on lavapipe, Mesa's Vulkan on
-  the processor, where they now take 11.5.
+  a GeForce RTX 2080 that way, and now take 15.1; on lavapipe, Mesa's
+  Vulkan on the processor, 31.7 and now 11.5.
 - **The pixel pipeline in the kernel**, ported from `pixel.h`,
   `textures.cpp` and `software_renderer.cpp` with integer arithmetic:
   texel fetch from raw TMU memory (every format, palette and NCC lookups),

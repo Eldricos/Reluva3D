@@ -133,22 +133,27 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   frame is drawn.
   - **On a GPU,** a GeForce RTX 2080 through Vulkan on Windows, the
     70-second drive drew 242 Glide frames, against 229 on the processor
-    on the same machine: hardly faster.
+    on the same machine: hardly faster, until a lock's pixels were sent
+    a tile at a time; then 303 with the timers on, against 227 before
+    *(confirmed)*.
   - **Timed with `-glidetimes`,** the same drive, on that machine and
     on this one (Linux, where lavapipe is Mesa's Vulkan on the
     processor and says nothing of a card's speed):
 
-    | A frame's | Processor, Windows | RTX 2080 | Processor, Linux | lavapipe |
-    |---|---|---|---|---|
-    | Time | 96.0 ms | 91.6 ms | 78.0 ms | 126.5 ms |
-    | Outside Glide (the program) | 40.0 ms | 38.7 ms | 28.8 ms | 36.6 ms |
-    | `grDrawPolygon`, 1,150 to 1,400 | 41.2 ms | 2.4 ms | 36.7 ms | 1.3 ms |
-    | `grLfbLock`, 3.6 to 4.5 | 0.6 ms | 10.8 ms | 0.7 ms | 49.7 ms |
-    | `grLfbUnlock` | 12.4 ms | 34.0 ms | 9.6 ms | 31.7 ms |
-    | `grLfbWriteRegion`, about 2 | 0.9 ms | 2.2 ms | 1.2 ms | 2.6 ms |
-    | `grBufferSwap` | 0.6 ms | 2.0 ms | 0.6 ms | 3.7 ms |
-    | The renderer drawing | 42.8 ms | 25.6 ms | 39.2 ms | 27.3 ms |
-    | The renderer's syncs | 0.1 ms | 11.5 ms | 0.2 ms | 50.6 ms |
+    | A frame's | Processor, Windows | RTX 2080 | RTX 2080, by tile | Processor, Linux | lavapipe |
+    |---|---|---|---|---|---|
+    | Time | 96.0 ms | 91.6 ms | 68.7 ms | 78.0 ms | 126.5 ms |
+    | Outside Glide (the program) | 40.0 ms | 38.7 ms | 35.7 ms | 28.8 ms | 36.6 ms |
+    | `grDrawPolygon`, 1,150 to 1,450 | 41.2 ms | 2.4 ms | 2.5 ms | 36.7 ms | 1.3 ms |
+    | `grLfbLock`, 3.6 to 4.7 | 0.6 ms | 10.8 ms | 9.9 ms | 0.7 ms | 49.7 ms |
+    | `grLfbUnlock` | 12.4 ms | 34.0 ms | 15.1 ms | 9.6 ms | 31.7 ms |
+    | `grLfbWriteRegion`, about 2 | 0.9 ms | 2.2 ms | 2.0 ms | 1.2 ms | 2.6 ms |
+    | `grBufferSwap` | 0.6 ms | 2.0 ms | 1.8 ms | 0.6 ms | 3.7 ms |
+    | The renderer drawing | 42.8 ms | 25.6 ms | 5.9 ms | 39.2 ms | 27.3 ms |
+    | The renderer's syncs | 0.1 ms | 11.5 ms | 10.3 ms | 0.2 ms | 50.6 ms |
+
+    "By tile" is after a lock's pixels were sent a tile at a time; the
+    other columns are before.
 
     On the processor the polygons are most of Glide's time. On the
     RTX 2080 they take 2.4 ms, but the unlocks take 34: the renderer's
@@ -159,8 +164,13 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     ([common/graphics/glide.md](../../../../../common/graphics/glide.md#the-gpu-backend)):
     on lavapipe the unlocks went from 31.7 ms a frame to 11.5, and the
     renderer's drawing from 27.3 to 6.5; the locks took the drawing's
-    place, as lavapipe draws on the processor at each sync. Not yet
-    timed on a card. A lock is
+    place, as lavapipe draws on the processor at each sync. On the
+    RTX 2080 the unlocks went from 34.0 ms to 15.1, the drawing from
+    25.6 to 5.9, and a frame from 91.6 to 68.7: about 14.6 frames a
+    second, against 10.4 on the processor. Of an unlock's time what's
+    left is mostly the processor's: the lock's copy compared for the
+    pixels changed, and each one decoded and set up, about 9 ms outside
+    the renderer *(inferred)*. A lock is
     its sync: what the GPU drew waited for and read back, about 2.5 ms
     each. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
@@ -209,5 +219,6 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   (High/Low resolution, the ground and object textures) are greyed in
   the panel.
 - A career's drive, the rear-view mirror and the other views, in Glide.
-- How much faster the locks' pixels are on a card a tile at a time,
-  and the read-backs would be as only the rows the program reads.
+- How much faster the locks would be with their read-backs only the
+  rows the program reads, and the unlocks with less of the processor's
+  work a pixel.
