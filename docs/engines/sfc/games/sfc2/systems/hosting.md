@@ -3541,6 +3541,32 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
 
       Not won: the three ships can't survive the last two attackers
       together.
+    - A fifth try, from the battle at 16,850 with the orders chained
+      300 frames apart from 18,000. The menu a ship offers depends on
+      the orders given before it: after CRIPPLE WEAPONS on Blade,
+      Broadsword offered SABOTAGE ENGINES or DROP SHIELDS, and War
+      Sword then CREATE DISSENSION or CRIPPLE WEAPONS. After three
+      orders, Ivanov's panel didn't open at 18,900 or 19,500. Given as
+      the fourth or fifth order (19,200), it offered DROP SHIELDS or
+      CREATE DISSENSION. Grochenko offered nothing at 19,200
+      *(confirmed)*. Three fights, all lost:
+      - Broadsword's and Sergei's shields dropped, the fleet sent from
+        19,810 through (60,-160): Sergei was destroyed by 21,300, but
+        Broadsword, its engines whole, went for the northern platform.
+        Both were down by 21,460: Devastating Defeat at 2:49, -75
+        prestige and 25 bonus *(confirmed)*.
+      - Broadsword sabotaged and Sergei's shields dropped instead: the
+        flagship was lost by 21,300 without a kill, and the battle was
+        over by 21,800 *(confirmed)*.
+      - The best run's orders again (Blade and War Sword crippled,
+        Broadsword sabotaged, Sergei and Ivanov turned), and the fleet
+        sent from 20,070: no kill, and over by 22,000, Ivanov at the
+        northern platform *(confirmed)*. Small changes of timing give
+        very different fights *(inferred)*.
+
+      From 20,800, Ivanov, Sergei and Grochenko showed relation 6
+      instead of 5 in the surveys, Grochenko without an order of his
+      own *(seen, not traced)*. Not won.
   - **Diplomatic Immunity** (`ISC_6Immunity`): a starbase at
     (-400,300), three ships about it (GCS Final Strike, HMS Juxirr,
     Wolverine), the fleet at (800,-700). Sent to board it alone
