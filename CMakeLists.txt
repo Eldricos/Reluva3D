@@ -110,8 +110,14 @@ add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui_widgets.cpp
     ${imgui_SOURCE_DIR}/imgui_demo.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp
+    ${PROJECT_SOURCE_DIR}/src/gui/ui_items.cpp)
 target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+# Its hooks for a test engine (src/gui/ui_items.cpp), which the launcher's
+# tests use to find its controls; PUBLIC, as the define changes ImGui's
+# structures for everything that includes it.
+target_compile_definitions(imgui PUBLIC IMGUI_ENABLE_TEST_ENGINE)
+target_include_directories(imgui PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(imgui PUBLIC SDL3::SDL3)
 
 # --- libarchive and xz's liblzma: 7-Zip and RAR mod packages (P6.9e) ---------
@@ -271,8 +277,12 @@ reluva_add_tests(common
 reluva_add_tests(devtools
     SOURCES ${PROJECT_SOURCE_DIR}/tests/devtools/test_runs.cpp
     TOPICS unit.test_runs)
+# The launcher (src/gui/), drawn without a display.
+reluva_add_tests(gui
+    SOURCES ${PROJECT_SOURCE_DIR}/tests/gui/launcher.cpp
+    TOPICS unit.launcher)
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
     # liblzma's encoders make the LZMA in the Inno Setup installers tests/common/inno.cpp builds.
-    target_link_libraries(reluva-tests PRIVATE reluva_test_runs liblzma)
+    target_link_libraries(reluva-tests PRIVATE reluva_test_runs liblzma reluva_gui)
 endif()

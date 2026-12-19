@@ -241,8 +241,8 @@ unreal engines have theirs).
 ## Tests
 
 - **Names.** Tests come in suites named `<area>.<kind>.<topic>`: the area is
-  `common` (the shared code), `devtools` (the developer programs) or an
-  engine, the kind is `unit`, `engine` or `gamedata`. For example
+  `common` (the shared code), `devtools` (the developer programs), `gui` (the
+  launcher) or an engine, the kind is `unit`, `engine` or `gamedata`. For example
   `common.unit.audio`, `idtech3.unit.collision`, `idtech3.engine` (the
   basic engine test, below) and `idtech3.gamedata.maps`. An engine running
   several games names the game after the engine where the tests are one
@@ -280,6 +280,12 @@ unreal engines have theirs).
   lists the file in `reluva_add_engine_tests` (`reluva_add_tests` for
   `common`), and the suite's topic in `TOPICS`, so ctest runs it. The
   `tests.coverage` test fails if a suite is missing from `TOPICS`.
+- **The launcher's tests** (`tests/gui/`) draw it on SDL's offscreen
+  video driver and software renderer, so they need no display. They
+  find its controls by label, as Dear ImGui drew them in the last frame
+  (`src/gui/ui_items.h`, through ImGui's test-engine hooks), click them
+  with SDL's mouse events, and answer its file dialogs through
+  `Launcher::setChooser`.
 - **From a window.** `reluva-viewer`'s **Tests...** button opens a
   window of the build's tests, the game-files steps beside the games in
   the launcher's list (see [below](#the-tests-window)).

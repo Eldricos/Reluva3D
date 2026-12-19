@@ -3815,7 +3815,7 @@ So P8.2's and P8.4's parts:
 
 | Part | What | State |
 |---|---|---|
-| P8.2a | The launcher a frame at a time, its controls found by label (Dear ImGui's test hooks), the file dialogs asked through one function, `reluva_gui` in the tests | to do |
+| P8.2a | The launcher a frame at a time, its controls found by label (Dear ImGui's test hooks), the file dialogs asked through one function, `reluva_gui` in the tests | done: `tests/gui/launcher.cpp`, three cases (an empty list and Quit, a dialog cancelled, the Mods window and Add Mod Folder...) |
 | P8.2b | The Mods window and the profiles' windows, with a test game: each control, and the content system's files after | to do |
 | P8.2c | Packages and their layouts, the signer, sharing profiles (import, export), captures, a mod's details and its script's settings | to do |
 | P8.2d | A start's questions: the warnings, the code and the scripts' levels, safe mode's | to do |

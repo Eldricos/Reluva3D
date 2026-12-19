@@ -10,6 +10,8 @@
 #include "engines/content_start.h"
 #include "engines/engine.h"
 
+#include <SDL3/SDL_dialog.h>
+
 #include <array>
 #include <functional>
 #include <atomic>
@@ -48,6 +50,15 @@ public:
     virtual void drawWindows() = 0;
 };
 
+/** The kinds of file dialog the launcher asks for. */
+enum class LauncherDialog { kOpenFolder, kOpenFile, kSaveFile };
+
+/**
+ * Answers a file dialog in the system's place: the path chosen, or nothing
+ * for a dialog cancelled. For tests, which have no dialogs to show.
+ */
+using LauncherChooser = std::function<std::optional<std::string>(LauncherDialog)>;
+
 /** The game list UI, drawn with Dear ImGui on the SDL renderer. */
 class Launcher {
 public:
@@ -67,6 +78,17 @@ public:
      *         nothing if the user quit.
      */
     std::optional<GameTarget> run();
+
+    /**
+     * One frame of what run() shows: the events SDL has waiting, then the
+     * launcher drawn once. For tests, which give it input between frames.
+     * @param quit Set if the user quit.
+     * @return The game the user started in this frame, if they did.
+     */
+    std::optional<GameTarget> frame(bool &quit);
+
+    /** Answers the launcher's file dialogs with `chooser`'s paths instead of the system's dialogs. */
+    void setChooser(LauncherChooser chooser) { _chooser = std::move(chooser); }
 
     /** Shown in the status bar next time the launcher appears. */
     void setStatus(std::string message) { _status = std::move(message); }
@@ -97,6 +119,10 @@ private:
     void finishImport();
 
     static void pickFolderCallback(void *userdata, const char *const *files, int filter);
+    // A file dialog of `kind`, the system's or the chooser's, answered
+    // through pickFolderCallback.
+    void choose(LauncherDialog kind, const SDL_DialogFileFilter *filters = nullptr, int count = 0);
+    LauncherChooser _chooser;
 
     SdlSystem &_sys;
     Config &_config;

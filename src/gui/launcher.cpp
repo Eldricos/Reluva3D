@@ -201,44 +201,48 @@ Launcher::~Launcher() {
 
 std::optional<GameTarget> Launcher::run() {
     _sys.resetForLauncher();
-    SDL_Renderer *renderer = _sys.renderer();
-
     std::optional<GameTarget> launch;
     bool quit = false;
-    while (!launch && !quit) {
-        SDL_Event ev;
-        while (SDL_PollEvent(&ev)) {
-            ImGui_ImplSDL3_ProcessEvent(&ev);
-            if (ev.type == SDL_EVENT_QUIT)
-                quit = true;
-        }
-        if (SDL_GetWindowFlags(_sys.window()) & SDL_WINDOW_MINIMIZED) {
-            SDL_Delay(16);
-            continue;
-        }
-
-        handlePickedFolder();
-        finishImport();
-
-        ImGui_ImplSDLRenderer3_NewFrame();
-        ImGui_ImplSDL3_NewFrame();
-        ImGui::NewFrame();
-        drawUi(launch, quit);
-        ImGui::Render();
-
-        ImGuiIO &io = ImGui::GetIO();
-        SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-        SDL_SetRenderDrawColor(renderer, 20, 22, 28, 255);
-        SDL_RenderClear(renderer);
-        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
-        SDL_RenderPresent(renderer);
-    }
-    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+    while (!launch && !quit)
+        launch = frame(quit);
+    SDL_SetRenderScale(_sys.renderer(), 1.0f, 1.0f);
 
     if (launch) {
         _config.set(Config::kGlobalSection, "last_target", launch->target);
         _config.save();
     }
+    return launch;
+}
+
+std::optional<GameTarget> Launcher::frame(bool &quit) {
+    SDL_Renderer *renderer = _sys.renderer();
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev)) {
+        ImGui_ImplSDL3_ProcessEvent(&ev);
+        if (ev.type == SDL_EVENT_QUIT)
+            quit = true;
+    }
+    if (SDL_GetWindowFlags(_sys.window()) & SDL_WINDOW_MINIMIZED) {
+        SDL_Delay(16);
+        return std::nullopt;
+    }
+
+    handlePickedFolder();
+    finishImport();
+
+    std::optional<GameTarget> launch;
+    ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+    drawUi(launch, quit);
+    ImGui::Render();
+
+    ImGuiIO &io = ImGui::GetIO();
+    SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+    SDL_SetRenderDrawColor(renderer, 20, 22, 28, 255);
+    SDL_RenderClear(renderer);
+    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+    SDL_RenderPresent(renderer);
     return launch;
 }
 
@@ -297,14 +301,14 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     if (ImGui::Button("Add Game...", bsize)) {
         _pickInProgress = true;
         _pickFor = Pick::kAddGame;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+        choose(LauncherDialog::kOpenFolder);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Play a game from the folder it's in");
     if (ImGui::Button("Import Game...", bsize)) {
         _pickInProgress = true;
         _pickFor = Pick::kImportSource;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+        choose(LauncherDialog::kOpenFolder);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Copy a game's files from its CD or an install into a folder of Reluva's,\n"
@@ -411,6 +415,26 @@ void SDLCALL Launcher::pickFolderCallback(void *userdata, const char *const *fil
             self->_pickedFolder = files[0];
     }
     self->_pickInProgress = false;
+}
+
+void Launcher::choose(LauncherDialog kind, const SDL_DialogFileFilter *filters, int count) {
+    if (_chooser) {
+        const std::optional<std::string> path = _chooser(kind);
+        const char *files[] = {path ? path->c_str() : "", nullptr};
+        pickFolderCallback(this, files, -1);
+        return;
+    }
+    switch (kind) {
+    case LauncherDialog::kOpenFolder:
+        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+        break;
+    case LauncherDialog::kOpenFile:
+        SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), filters, count, nullptr, false);
+        break;
+    case LauncherDialog::kSaveFile:
+        SDL_ShowSaveFileDialog(pickFolderCallback, this, _sys.window(), filters, count, nullptr);
+        break;
+    }
 }
 
 void Launcher::handlePickedFolder() {
@@ -940,13 +964,13 @@ void Launcher::pickPatch(Pick purpose) {
     static const SDL_DialogFileFilter kFilters[] = {{"Patch installers", "exe"}, {"All files", "*"}};
     _pickInProgress = true;
     _pickFor = purpose;
-    SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
+    choose(LauncherDialog::kOpenFile, kFilters, 2);
 }
 
 void Launcher::pickExpansion(Pick purpose) {
     _pickInProgress = true;
     _pickFor = purpose;
-    SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+    choose(LauncherDialog::kOpenFolder);
 }
 
 void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {
@@ -1044,7 +1068,7 @@ void Launcher::drawImport() {
             if (ImGui::Button("Change folder...")) {
                 _pickInProgress = true;
                 _pickFor = Pick::kImportDestination;
-                SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+                choose(LauncherDialog::kOpenFolder);
             }
         }
         ImGui::EndDisabled();
@@ -1302,7 +1326,7 @@ void Launcher::drawModsProfiles() {
         _modsExporting = selection.profile.profileId;
         _pickInProgress = true;
         _pickFor = Pick::kExportProfile;
-        SDL_ShowSaveFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 1, nullptr);
+        choose(LauncherDialog::kSaveFile, kFilters, 1);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Save this profile's mods and order to share; it names mods, not folders, and each "
@@ -1320,7 +1344,7 @@ void Launcher::drawModsProfiles() {
         static const SDL_DialogFileFilter kFilters[] = {{"Reluva profiles", "ini"}, {"All files", "*"}};
         _pickInProgress = true;
         _pickFor = Pick::kImportProfile;
-        SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
+        choose(LauncherDialog::kOpenFile, kFilters, 2);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Make a new profile from one someone exported, using your copies of its mods");
@@ -1511,7 +1535,7 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
                     _modsRelocating = id;
                     _pickInProgress = true;
                     _pickFor = Pick::kMovedModFolder;
-                    SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+                    choose(LauncherDialog::kOpenFolder);
                 }
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("The folder isn't where it was: show where the mod is now");
@@ -1533,7 +1557,7 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
     if (ImGui::Button("Add Mod Folder...")) {
         _pickInProgress = true;
         _pickFor = Pick::kModFolder;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+        choose(LauncherDialog::kOpenFolder);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Use a mod from the folder it's in; nothing is copied or changed");
@@ -1542,7 +1566,7 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
         static const SDL_DialogFileFilter kFilters[] = {{"Mod packages", "zip;7z;rar;exe"}, {"All files", "*"}};
         _pickInProgress = true;
         _pickFor = Pick::kModPackage;
-        SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
+        choose(LauncherDialog::kOpenFile, kFilters, 2);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip(
@@ -1553,7 +1577,7 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
     if (ImGui::Button("Keep a Patched Copy's Changes...")) {
         _pickInProgress = true;
         _pickFor = Pick::kCaptureInstall;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+        choose(LauncherDialog::kOpenFolder);
     }
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
@@ -2185,7 +2209,7 @@ void Launcher::drawProfileImport() {
                 _importLocating = i;
                 _pickInProgress = true;
                 _pickFor = Pick::kLocateImportMod;
-                SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+                choose(LauncherDialog::kOpenFolder);
             }
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Show where this mod is, if you have it");
@@ -2195,7 +2219,7 @@ void Launcher::drawProfileImport() {
                 _importLocating = i;
                 _pickInProgress = true;
                 _pickFor = Pick::kImportModPackage;
-                SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
+                choose(LauncherDialog::kOpenFile, kFilters, 2);
             }
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Unpack this mod's package, once you have it, and use it here");
