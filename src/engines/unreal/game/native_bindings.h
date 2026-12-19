@@ -33,8 +33,8 @@ const std::vector<InputKeyToken> &inputKeyTokens();
 
 /** A launcher token and the game's EInputKey name for that key or button, less `IK_`. */
 struct InputButtonToken {
-    const char *token;
-    const char *name;
+    std::string token;
+    std::string name;
 };
 
 /**
@@ -44,6 +44,9 @@ struct InputButtonToken {
  * no token of its own here.
  */
 const std::vector<InputButtonToken> &inputButtonTokens();
+
+/** A token's game name from inputButtonTokens ("Joy1" for `joybutton:0`); empty if it has none. */
+std::string inputButtonName(const std::string &token);
 
 /** Keys between launcher tokens and the names [Engine.Input] gives them. */
 class InputKeyCodec {

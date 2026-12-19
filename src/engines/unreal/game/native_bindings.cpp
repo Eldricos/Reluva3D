@@ -46,37 +46,35 @@ const std::vector<InputKeyToken> &inputKeyTokens() {
 
 const std::vector<InputButtonToken> &inputButtonTokens() {
     static const std::vector<InputButtonToken> kTokens = [] {
-        static const std::vector<std::pair<std::string, std::string>> kNames = [] {
-            std::vector<std::pair<std::string, std::string>> names;
-            for (int n = 0; n <= 9; ++n)
-                names.emplace_back("key:Keypad" + std::to_string(n), "NumPad" + std::to_string(n));
-            for (const auto &[token, name] :
-                 {std::pair<const char *, const char *>{"key:KeypadDecimal", "NumPadPeriod"},
-                  {"key:KeypadAdd", "GreyPlus"},
-                  {"key:KeypadSubtract", "GreyMinus"},
-                  {"key:KeypadMultiply", "GreyStar"},
-                  {"key:KeypadDivide", "GreySlash"},
-                  {"mouse:left", "LeftMouse"},
-                  {"mouse:right", "RightMouse"},
-                  {"mouse:middle", "MiddleMouse"},
-                  {"wheel:up", "MouseWheelUp"},
-                  {"wheel:down", "MouseWheelDown"}})
-                names.emplace_back(token, name);
-            for (int n = 0; n < 16; ++n)
-                names.emplace_back("joybutton:" + std::to_string(n), "Joy" + std::to_string(n + 1));
-            for (const auto &[token, name] : {std::pair<const char *, const char *>{"hat:up", "JoyPovUp"},
-                                              {"hat:down", "JoyPovDown"},
-                                              {"hat:left", "JoyPovLeft"},
-                                              {"hat:right", "JoyPovRight"}})
-                names.emplace_back(token, name);
-            return names;
-        }();
         std::vector<InputButtonToken> tokens;
-        for (const auto &[token, name] : kNames)
-            tokens.push_back({token.c_str(), name.c_str()});
+        for (int n = 0; n <= 9; ++n)
+            tokens.push_back({"key:Keypad" + std::to_string(n), "NumPad" + std::to_string(n)});
+        tokens.insert(tokens.end(), {{"key:KeypadDecimal", "NumPadPeriod"},
+                                     {"key:KeypadAdd", "GreyPlus"},
+                                     {"key:KeypadSubtract", "GreyMinus"},
+                                     {"key:KeypadMultiply", "GreyStar"},
+                                     {"key:KeypadDivide", "GreySlash"},
+                                     {"mouse:left", "LeftMouse"},
+                                     {"mouse:right", "RightMouse"},
+                                     {"mouse:middle", "MiddleMouse"},
+                                     {"wheel:up", "MouseWheelUp"},
+                                     {"wheel:down", "MouseWheelDown"}});
+        for (int n = 0; n < 16; ++n)
+            tokens.push_back({"joybutton:" + std::to_string(n), "Joy" + std::to_string(n + 1)});
+        tokens.insert(tokens.end(), {{"hat:up", "JoyPovUp"},
+                                     {"hat:down", "JoyPovDown"},
+                                     {"hat:left", "JoyPovLeft"},
+                                     {"hat:right", "JoyPovRight"}});
         return tokens;
     }();
     return kTokens;
+}
+
+std::string inputButtonName(const std::string &token) {
+    for (const auto &button : inputButtonTokens())
+        if (button.token == token)
+            return button.name;
+    return {};
 }
 
 bool InputKeyCodec::configure(const std::function<std::string(int code)> &nameOf) {
@@ -125,15 +123,16 @@ std::string trimmedLower(std::string text) {
 
 // A token's place in an action's list: inputKeyTokens' order, then inputButtonTokens'.
 size_t tokenRank(const std::string &token) {
-    const auto &keys = inputKeyTokens();
-    for (size_t i = 0; i < keys.size(); ++i)
-        if (token == keys[i].token)
-            return i;
-    const auto &buttons = inputButtonTokens();
-    for (size_t i = 0; i < buttons.size(); ++i)
-        if (token == buttons[i].token)
-            return keys.size() + i;
-    return keys.size() + buttons.size();
+    static const std::map<std::string, size_t> kRanks = [] {
+        std::map<std::string, size_t> ranks;
+        for (const auto &key : inputKeyTokens())
+            ranks.emplace(key.token, ranks.size());
+        for (const auto &button : inputButtonTokens())
+            ranks.emplace(button.token, ranks.size());
+        return ranks;
+    }();
+    const auto found = kRanks.find(token);
+    return found == kRanks.end() ? kRanks.size() : found->second;
 }
 
 bool sameKeys(std::vector<std::string> a, std::vector<std::string> b) {

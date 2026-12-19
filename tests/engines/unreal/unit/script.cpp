@@ -436,6 +436,16 @@ void testSpecialGameplayEvents() {
     CHECK(input.amount("turn_left", false) == 0);
     event(key::kLeft, true);
     CHECK(input.amount("turn_left", false) == 1);
+    // A pad's button the launcher has moved holds the joystick button it
+    // arrives as, so the game's JoyN binding stays out of it.
+    GameplayInput pad;
+    pad.configure(LevelView::inputActions(), {{"binding.gameplay.jump", "pad:GamepadFaceDown"}});
+    CHECK(!pad.reservesButton("joybutton:0"));
+    input::BindingAliases aliases;
+    input::addNormalizedEventAliases(aliases, 0);
+    pad.aliases(aliases);
+    CHECK(pad.reservesButton("joybutton:0") && !pad.reservesButton("joybutton:1"));
+    CHECK(!pad.reservesButton("mouse:left"));
 }
 
 // The Fallen's keys both ways: read by action, and written back to the
@@ -505,6 +515,8 @@ void testFallenBindings(const std::filesystem::path &tmp) {
     CHECK(codec.name("key:KeypadDecimal") == "numpadperiod" && codec.name("hat:up") == "joypovup");
     CHECK(codec.name("key:KeypadDivide").empty()); // GreySlash: the game lacks it
     CHECK(codec.name("joybutton2:0").empty() && codec.name("key:KeypadEnter").empty());
+    CHECK(inputButtonName("joybutton:0") == "Joy1" && inputButtonName("hat:left") == "JoyPovLeft");
+    CHECK(inputButtonName("key:A").empty());
     InputKeyCodec shared;
     CHECK(!shared.configure([](int) { return std::string("Same"); }));
     CHECK(shared.tokens("same").empty());

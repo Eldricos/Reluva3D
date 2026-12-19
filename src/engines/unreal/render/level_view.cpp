@@ -12,6 +12,7 @@
 
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/formats/class_defaults.h"
+#include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/render/lighting.h"
 #include "engines/unreal/render/procedural.h"
 #include "engines/unreal/vm/vm_level.h"
@@ -1302,16 +1303,16 @@ constexpr uint32_t kJoyOwner = 0x80000100;
 constexpr uint32_t kHatOwner = 0x80000200;
 } // namespace
 
-void LevelView::playGameButton(uint32_t owner, const std::string &name, const std::string &token, bool down) {
+void LevelView::playGameButton(uint32_t owner, const std::string &token, bool down) {
     if (!down) {
         _nativeMovement.release(owner);
         _play->pressCommand(commandOwner(owner), {}, false);
         return;
     }
     // A button the launcher has given an action of its own is that action's.
-    if (!fallbackGameplayAllowed() || _gameInput.reservesMouse(token))
+    if (!fallbackGameplayAllowed() || _gameInput.reservesButton(token))
         return;
-    playGameBinding(owner, _play->inputSetting(name));
+    playGameBinding(owner, _play->inputSetting(inputButtonName(token)));
 }
 
 void LevelView::playGameButton(const Event &ev) {
@@ -1319,42 +1320,36 @@ void LevelView::playGameButton(const Event &ev) {
     case EventType::kMouseDown:
     case EventType::kMouseUp:
         // The left button is the drag that looks.
-        if (ev.button == MouseButton::kRight || ev.button == MouseButton::kMiddle) {
-            const bool right = ev.button == MouseButton::kRight;
-            playGameButton(kMouseOwner + uint32_t(ev.button), right ? "RightMouse" : "MiddleMouse",
-                           right ? "mouse:right" : "mouse:middle", ev.type == EventType::kMouseDown);
-        }
+        if (ev.button == MouseButton::kRight || ev.button == MouseButton::kMiddle)
+            playGameButton(kMouseOwner + uint32_t(ev.button),
+                           ev.button == MouseButton::kRight ? "mouse:right" : "mouse:middle",
+                           ev.type == EventType::kMouseDown);
         return;
     case EventType::kMouseWheel:
         if (ev.wheelY != 0) {
             const bool up = ev.wheelY > 0;
             const uint32_t owner = kMouseOwner + 0x10 + up;
-            playGameButton(owner, up ? "MouseWheelUp" : "MouseWheelDown", up ? "wheel:up" : "wheel:down", true);
-            playGameButton(owner, {}, {}, false);
+            playGameButton(owner, up ? "wheel:up" : "wheel:down", true);
+            playGameButton(owner, {}, false);
         }
         return;
     case EventType::kJoyButtonDown:
     case EventType::kJoyButtonUp:
         // DefUser.ini names Joy1 to Joy16: one player's.
         if (ev.joyPlayer == 0 && ev.joyButton >= 0 && ev.joyButton < 16)
-            playGameButton(kJoyOwner + uint32_t(ev.joyButton), "Joy" + std::to_string(ev.joyButton + 1),
-                           "joybutton:" + std::to_string(ev.joyButton), ev.type == EventType::kJoyButtonDown);
+            playGameButton(kJoyOwner + uint32_t(ev.joyButton), "joybutton:" + std::to_string(ev.joyButton),
+                           ev.type == EventType::kJoyButtonDown);
         return;
     case EventType::kJoyHat: {
         if (ev.joyPlayer != 0)
             return;
-        const struct {
-            uint8_t bit;
-            const char *name;
-            const char *token;
-        } kDirections[] = {{joyhat::kUp, "JoyPovUp", "hat:up"},
-                           {joyhat::kDown, "JoyPovDown", "hat:down"},
-                           {joyhat::kLeft, "JoyPovLeft", "hat:left"},
-                           {joyhat::kRight, "JoyPovRight", "hat:right"}};
-        for (const auto &direction : kDirections)
-            if ((ev.joyHat ^ _hatHeld) & direction.bit)
-                playGameButton(kHatOwner + direction.bit, direction.name, direction.token,
-                               (ev.joyHat & direction.bit) != 0);
+        const std::pair<uint8_t, const char *> kDirections[] = {{joyhat::kUp, "hat:up"},
+                                                                {joyhat::kDown, "hat:down"},
+                                                                {joyhat::kLeft, "hat:left"},
+                                                                {joyhat::kRight, "hat:right"}};
+        for (const auto &[bit, token] : kDirections)
+            if ((ev.joyHat ^ _hatHeld) & bit)
+                playGameButton(kHatOwner + bit, token, (ev.joyHat & bit) != 0);
         _hatHeld = ev.joyHat;
         return;
     }
@@ -1443,6 +1438,9 @@ void LevelView::releaseGameplayInput(bool preserveHeld) {
                 _play->consoleKey(code, down);
         });
     clearHeldKeys();
+    // Hat events are dropped while unfocused, so its last state is stale.
+    if (!preserveHeld)
+        _hatHeld = 0;
     _mouseDx = _mouseDy = 0;
     _dragging = false;
     if (_play) {
@@ -1725,7 +1723,7 @@ void LevelView::handleEvent(const Event &ev) {
         if (!_play->consoleKey(left ? 1 : 2, down) && down)
             _play->pressKey(left ? "LeftMouse" : "RightMouse");
     } else if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
-        _dragging = !gameplayInputActive() || !_gameInput.reservesMouse("mouse:left");
+        _dragging = !gameplayInputActive() || !_gameInput.reservesButton("mouse:left");
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseUp && ev.button == MouseButton::kLeft) {

@@ -598,7 +598,7 @@ private:
     // buttons and hat, as the game binds them.
     void playGameButton(const Event &ev);
     // One of those pressed or let go, under an owner apart from the keys.
-    void playGameButton(uint32_t owner, const std::string &name, const std::string &token, bool down);
+    void playGameButton(uint32_t owner, const std::string &token, bool down);
     uint8_t _hatHeld = 0; // joyhat bits, as the game was last told them
     bool _inputFocused = true;
     bool _inputActive = false;
