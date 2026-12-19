@@ -160,6 +160,16 @@ public:
         _bombardFrom = range;
     }
     /**
+     * From this frame goes no faster than this: at full speed a
+     * dreadnought's phasers charged little or not at all, the power
+     * going to the engines.
+     * @param most the speed; 0 for the ship's most
+     */
+    void speedCap(uint64_t from, float most) {
+        _speedCapFrom = from;
+        _speedCap = most;
+    }
+    /**
      * The bearing nearest this one, in degrees from the bow and positive
      * to the right, along which the ship's way ahead misses the asteroids
      * given; this one when every way is blocked.
@@ -229,6 +239,8 @@ private:
     /** A click on the view to turn the ship this many degrees, positive to the right. */
     void head(uint64_t frame, float bearing, std::vector<Action> &out);
     /** Follow and speed, to come up to this object at this speed. */
+    /** The most it may go at by this frame: the ship's most, or speedCap's when that's lower. */
+    float most(uint64_t frame, const Battle::Object &player) const;
     void steer(uint64_t frame, const Battle::Object &player, const Battle::Object &object, float wanted,
                std::vector<Action> &out);
     /** Ships the game counts against the player's side. */
@@ -295,6 +307,8 @@ private:
     uint64_t _beamAgain = 0;        ///< the frame marines may be sent to the first again; 0 before they first are
     std::string _bombard;           ///< the ship to fire on from afar
     float _bombardFrom = 0;         ///< the range it's fired on from
+    uint64_t _speedCapFrom = 0;     ///< the frame speedCap's speed holds from
+    float _speedCap = 0;            ///< speedCap's speed; 0 for the ship's most
     bool _attacked = false;         ///< it or the ship it escorts has been hurt
     /** Where a delivery stands: not begun, running in, beamed and going back, done. */
     enum class Delivery { kWaiting, kRunning, kReturning, kDone };

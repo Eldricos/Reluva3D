@@ -175,6 +175,15 @@ frame left the speed at 1):
   (`\`, `bindings.ini`) and clicks once nothing is targeted. Told a place
   to pass (`-via x y`, in the world's units), it flies there first, to
   within 30.
+  - At The War Criminals (as the ISC) the clicks didn't steer: the
+    ship held the heading it began with into Organia, the planet filling
+    the view ahead, and "Target out of range!" showed, so the clicks
+    probably fell on the planet or the ships beside it *(seen, not
+    traced)*. Turned away from it first, the clicks steered again.
+  - The helm panel's arrows (left at (50, 85), right at (113, 85)) are
+    High Energy Turns: one turned the ship a quarter whatever the view,
+    with CHANCE FOR HET 100.0; the next, at 71.2, failed with "Ship hull
+    integrity has broken down" and the ship nearly stopped *(confirmed)*.
 - Told to hail an object (`-hail`), it does that before anything
   else, and presses no nearest enemy at the start. It flies to the
   object straight, not round it (the clear way led round the moon it
@@ -516,11 +525,16 @@ Federation, gave a Patrol.
   it till it's gone, never closing in (its note gives its own health,
   the target's number, name and health, and the range): Dropping The Hammer's
   planet destroyed the battleship at range 14, but didn't fire on it
-  at 23 ([hosting.md](hosting.md)).
+  at 23 ([hosting.md](hosting.md)); `-speed <frame> <most>` to go no
+  faster than that from the frame on. An I-DN's phasers stayed at 0 of
+  14 at speed 22 to 24 and charged at 12 to 16; an I-BCH's stayed full
+  at 31 *(confirmed)*. The note of a ship going to attack gives its
+  speed and phasers ("speed 31, phasers 11/11").
 - `sfc.unit.battle` lays a battle out in memory as the game does and
   checks the reading (the shields and mounts too) and the pilot's
   inputs: its first, the weaker shield, each weapon by its reach, an
-  enemy close astern, the way round an asteroid ahead, red alert
+  enemy close astern, a speed cap held from its frame on, the way
+  round an asteroid ahead, red alert
   pressed again when the phasers don't charge (also later, begun full),
   photons fired once armed, a body orbited and fired on at any charge
   once the enemy fought from the orbit is gone, a tow turned toward the

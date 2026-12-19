@@ -396,6 +396,10 @@ bool Pilot::aim(uint64_t frame, const Battle::Object &player, const Battle::Obje
     return true;
 }
 
+float Pilot::most(uint64_t frame, const Battle::Object &player) const {
+    return _speedCap > 0 && frame >= _speedCapFrom ? std::min(_speedCap, player.maxSpeed) : player.maxSpeed;
+}
+
 void Pilot::steer(uint64_t frame, const Battle::Object &player, const Battle::Object &object, float wanted,
                   std::vector<Action> &out) {
     const float bearing = bearingOf(player, object);
@@ -404,7 +408,7 @@ void Pilot::steer(uint64_t frame, const Battle::Object &player, const Battle::Ob
         _nextFollow = frame + kFollowSettle;
         out.push_back(press(kFollow));
     }
-    wanted = std::clamp(wanted, 0.0f, player.maxSpeed);
+    wanted = std::clamp(wanted, 0.0f, most(frame, player));
     if (std::fabs(player.speed - wanted) > 0.5f && frame >= _nextSpeed) {
         _nextSpeed = frame + kSpeedSettle;
         out.push_back(press(player.speed < wanted ? kFaster : kSlower));
@@ -555,8 +559,7 @@ void Pilot::head(uint64_t frame, float bearing, std::vector<Action> &out) {
 
 float Pilot::travel(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
                     float bearing, std::vector<Action> &out, float wanted) {
-    if (wanted < 0)
-        wanted = player.maxSpeed;
+    wanted = wanted < 0 ? most(frame, player) : std::min(wanted, most(frame, player));
     const float course = clearCourse(player, asteroids, bearing);
     // A target held turns the camera toward it, and the clicks would be reckoned from the wrong view.
     if (player.target >= 0) {
@@ -871,8 +874,8 @@ std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &pl
         out.push_back(press(body ? kOrbit : kFollow));
     }
     const bool arming = player.hellboresArmed < player.hellbores || player.disruptorsArmed < player.disruptors;
-    const float most = arming ? kArmingSpeed * player.maxSpeed : player.maxSpeed;
-    const float wanted = range < kCloseIn && std::fabs(bearing) > kTurnArc ? kTurnSpeed * most : most;
+    const float fastest = arming ? std::min(kArmingSpeed * player.maxSpeed, most(frame, player)) : most(frame, player);
+    const float wanted = range < kCloseIn && std::fabs(bearing) > kTurnArc ? kTurnSpeed * fastest : fastest;
     if (std::fabs(player.speed - wanted) > 0.5f && frame >= _nextSpeed) {
         _nextSpeed = frame + kSpeedSettle;
         out.push_back(press(player.speed < wanted ? kFaster : kSlower));
@@ -1057,8 +1060,10 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
                 const float course = travel(frame, *player, asteroids, bearing, out);
                 char line[200];
                 std::snprintf(line, sizeof line,
-                              "pilot: health %.2f, going to attack %d at range %.1f bearing %.0f, steering %.0f",
-                              double(player->health), o->id, double(range), double(bearing), double(course));
+                              "pilot: health %.2f, going to attack %d at range %.1f bearing %.0f, steering %.0f, "
+                              "speed %.0f, phasers %.0f/%.0f",
+                              double(player->health), o->id, double(range), double(bearing), double(course),
+                              double(player->speed), double(player->phaserCharge), double(player->phaserCapacity));
                 if (_lastNote != line)
                     _note = _lastNote = line;
                 return out;

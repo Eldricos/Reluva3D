@@ -129,7 +129,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-move frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -180,6 +180,8 @@ int cmdHost(int argc, char **argv) {
     float unshield = 0;                         // -unshield: the range it fires on them from while their shield holds
     std::string bombard;                        // -bombard: the ship the pilot fires on from afar
     float bombardFrom = 0;                      // and the range it fires from
+    uint64_t speedCapFrom = 0;                  // -speed: the frame from which
+    float speedCap = 0;                         // the pilot goes no faster than this; 0 for the ship's most
     std::string capture;                        // -capture: the ship the pilot approaches and captures
     std::optional<std::pair<float, float>> via; // -via: the place the pilot passes on the way
     // -target and -follow: from each frame, T is pressed until the player
@@ -283,6 +285,10 @@ int cmdHost(int argc, char **argv) {
             else if (arg == "-bombard" && a + 2 < n) {
                 bombard = args[a + 1];
                 bombardFrom = std::strtof(args[a + 2].c_str(), nullptr);
+                a += 2;
+            } else if (arg == "-speed" && a + 2 < n) {
+                speedCapFrom = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                speedCap = std::strtof(args[a + 2].c_str(), nullptr);
                 a += 2;
             } else if (arg == "-capture" && a + 1 < n)
                 capture = args[++a].c_str();
@@ -540,6 +546,8 @@ int cmdHost(int argc, char **argv) {
             pilot->unshield(unshield);
         if (!bombard.empty())
             pilot->bombard(bombard, bombardFrom);
+        if (speedCap > 0)
+            pilot->speedCap(speedCapFrom, speedCap);
         boards.clear();
         attacks.clear();
         attacksAfter.clear();
@@ -590,6 +598,8 @@ int cmdHost(int argc, char **argv) {
             capture.clear();
             unshield = 0;
             bombard.clear();
+            speedCapFrom = 0;
+            speedCap = 0;
             via.reset();
             parse(request->args);
             if (limitGiven)
@@ -1169,7 +1179,7 @@ const Commands kCommands(
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
+         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",
          cmdHost},

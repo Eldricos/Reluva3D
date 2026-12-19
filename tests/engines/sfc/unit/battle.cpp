@@ -333,6 +333,24 @@ void testStandOff() {
     CHECK(pressed(passedOver, 't') && !pressed(passedOver, 'z'));
 }
 
+// At 10 of its 31 it speeds up to fight; held to 8 it slows instead, and
+// a hold from a later frame changes nothing before it.
+void testSpeedCap() {
+    const auto keys = [](uint64_t from, float most) {
+        Fixture f;
+        sfc::Pilot pilot(f.cpu);
+        if (most > 0)
+            pilot.speedCap(from, most);
+        return fly(pilot, 40);
+    };
+    const auto free = keys(0, 0.0f);
+    CHECK(pressed(free, 's') && !pressed(free, 'a'));
+    const auto held = keys(0, 8.0f);
+    CHECK(pressed(held, 'a') && !pressed(held, 's'));
+    const auto later = keys(1000, 8.0f);
+    CHECK(pressed(later, 's') && !pressed(later, 'a'));
+}
+
 // An enemy close astern: the aft shield reinforced, the speed lowered to
 // turn tighter, and no photon fired, its tubes bearing forward.
 void testAstern() {
@@ -955,6 +973,7 @@ static const reluva::test::Suite
                {"disruptors", [](const std::filesystem::path &) { testDisruptors(); }},
                {"astern", [](const std::filesystem::path &) { testAstern(); }},
                {"stand off", [](const std::filesystem::path &) { testStandOff(); }},
+               {"speed cap", [](const std::filesystem::path &) { testSpeedCap(); }},
                {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                {"capture", [](const std::filesystem::path &) { testCapture(); }},
                {"tow", [](const std::filesystem::path &) { testTow(); }},

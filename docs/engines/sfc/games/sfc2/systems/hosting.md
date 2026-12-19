@@ -3251,6 +3251,33 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     Not won: the freighter reaches the planet about 1,850 frames from
     the start, the plasma arms only from about 18,300, and the escorts
     lie across the one way to meet it head-on.
+  - Tried with two I-DNs bought (Shieldbreaker and Benevolence, 4,535
+    each, the tenth row reached by a click on the list's foot), with
+    the I-BCH Joinder, which the player flies *(confirmed)*:
+    - The mission was offered on the first move, to (350, 250), and
+      the battle began about frame 19,800. Here the freighter, IKF
+      Kargo, took about 12,500 frames to come within 30 of Organia, at
+      speed 15.
+    - The fleet starts at (500, -400), heading north-west at Organia
+      (100, 100). Joinder kept that heading whatever the pilot clicked,
+      and vanished at full health about 230 from the planet, as before.
+      The object at the planet (1027, relation 4) is a ship's kind.
+      The Organians probably remove ships that come so near *(inferred)*.
+    - A High Energy Turn left at the start (the panel's arrow, chance
+      100) put Organia behind. The pilot's clicks then flew Joinder by
+      (-250, -250) to the freighter's flank, at range 2 by 27,400.
+      Its phasers had gone from 11 to 7 under the escorts' fire before
+      range 8, and the escorts destroyed it by 28,000. The freighter was
+      still at full health.
+    - Command passed to an I-DN. At full speed its phasers stayed at 0
+      to 3 of 14; held to 14 to 18 from frame 28,000 (`-speed`) they
+      reached 10. Tractored (`-capture`) with the AI dreadnought
+      firing too, the freighter came down to 0.38 by 32,000. Attacked
+      (`-attack`), it came to 0.58. Then it came within 30 of Organia,
+      and the battle ended. The beam didn't stop it.
+    - Snapshotted past Organia and sent on to (-950, 450) to come at the
+      freighter from behind, Joinder again didn't turn and was lost
+      among the escorts. Not won.
 - **Temple In The Sky** (`ISC_X3M1BTemple`), named in another copy,
   the Federation's mission from the other side: the three ships at
   (-400,-1000), "Dr. Sevrin" (slot 1, relation 3) at (0,944), the
