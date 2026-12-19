@@ -250,8 +250,8 @@ The game's idle timer does it *(from the code)*:
   from nothing, so the first tick is 5 seconds after a sequence ends
   (0x43e3b6, 0x42fe50).
 - **Four ticks fidget** (0x42ff46). Each picks one of the scene's
-  characters at random, whoever it is (0x42ff50). One with none of
-  parts 3 to 5 lets the tick go by (0x42ef70).
+  characters at random, whoever it is (0x42ff50). One that is busy, or
+  has none of parts 3 to 5, lets the tick go by (0x42ff6e, 0x42ef70).
 - **Each character has their own turn of fidgets:** 3, then 4, then 5,
   and back to 3, skipping a part their animation doesn't have
   (0x42f190, starting from 3 at 0x42edf8).
@@ -259,7 +259,12 @@ The game's idle timer does it *(from the code)*:
   again (0x43024a). The first in a scene is the first of its own idle
   lines. After that a coin is tossed: a line, picked at random from the
   scene's and the gang's, or a sequence, picked the same way from
-  theirs (0x430042).
+  theirs (0x430042). A line whose speaker is busy is let go, and still
+  counts (0x4300a9).
+- **Busy is the character's own say** (vtable slot 3): Scooby is while
+  his queue holds something (0x42fb30), the others by a flag of their
+  animation (0x42ef60, 0x406550). Reluva takes it as playing anything
+  but standing *(inferred)*.
 
 Which list is which is read from their names and the order the timer
 keeps them in (kinds 14 and 15 first, then 16 and 17) *(inferred)*; a
@@ -268,8 +273,26 @@ is line 453, the stall's one line. Reluva plays them so. The dig site
 left alone has the gang's lines at 50, 75 and 125 seconds; it has no
 idle sequences, so a toss for one passes with nothing. The stall says
 its own line at 25 seconds, then plays `theSouvenirTimeoutSequenceFirst`
-at 50. An idle line isn't a sequence, so the timer goes on through it,
-and an idle sequence stops it until it ends *(inferred)*.
+at 50. An idle sequence stops the timer until it ends *(inferred)*.
+
+The original, left alone at the stall for two minutes, kept that beat
+*(confirmed)*. Timed from the end of the film the gang arrive with
+(28.47 seconds into the recording), the ticks fall every 5 seconds:
+
+- **Idle lines on ticks 5, 10 and 15:** line 453, the stall's own, at
+  53.81 seconds; Scooby's line 156 of the gang's at 78.55; Daphne's
+  119 at 103.49. The timer went on through each line, as Reluva has it.
+- **Scooby starts his late, at his cue:** 0.34 and 0.08 seconds after
+  the tick, where Daphne's started on it.
+- **One character fidgets twice, in turn:** Velma's rub of her glasses,
+  part 3, whose sound comes 0.83 seconds in, at 59.32 (tick 6); then
+  part 4, whose sound comes 5.83 seconds in, at 129.31 (tick 19).
+  Scooby's sniff came on ticks 1, 3 and 12, and Shaggy's snack on
+  tick 21.
+- **Tick 20 played nothing heard:** no line, and none of the first
+  lines of the gang's or the stall's idle sequences. Velma was still in
+  her part 4 then, so it fits her line being picked and let go as she
+  was busy *(inferred)*.
 
 Every `Avatar` of the gang has the same records 2 to 5 (`2 2`, `3 8`,
 `4 80`, `5 1`) *(from the code)*:

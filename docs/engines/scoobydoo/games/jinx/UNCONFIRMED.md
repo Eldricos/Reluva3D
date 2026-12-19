@@ -7,20 +7,11 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-- **Scooby starts a line or a part only at cue 1 in his animation,**
-  at most half a second late from standing, but for a few parts that
-  start at once. Settled by a capture of Scooby speaking after another
-  of the gang, the gap measured against his standing loop
-  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
-- **The fidgets follow the game's idle timer:** four ticks five seconds
-  apart, each a character picked at random, playing their own next part
-  of 3, 4 and 5 in turn. Settled by a capture long enough to see one
-  character fidget twice
-  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
-- **Every fifth tick plays an idle line or sequence,** the scene's own
-  line first, and the timer goes on through an idle line. Settled by a
-  capture of a scene left alone for a minute or more, such as the
-  souvenir stall, whose first should be line 453 at 25 seconds
+- **Who is busy, to the idle timer:** Reluva takes anyone not standing
+  as busy, and lets their fidget or idle line go; the game asks a flag
+  of their animation that wasn't traced. At the souvenir stall the
+  twentieth tick played nothing heard while Velma fidgeted, which fits.
+  Settled by the code that sets the flag (0x404430, 0x404440)
   ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
 
 ## Seen running, not traced in the code
@@ -91,6 +82,15 @@ it belongs to says so, an item can go. -->
 - **A speaker plays part 6 while their line plays** (December 2026):
   the step that starts a line asks for that part, at 0x440575
   ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
+- **Scooby starts a line at cue 1 in his animation** (December 2026):
+  at the souvenir stall his idle lines started 0.34 and 0.08 seconds
+  after the tick, Daphne's on it
+  ([systems/scripts.md](systems/scripts.md#running-a-sequence)).
+- **The idle timer's fidgets and lines** (December 2026): two minutes
+  at the souvenir stall had lines on the fifth, tenth and fifteenth
+  ticks, the stall's own first, the timer going on through them, and
+  Velma's parts 3 and 4 in turn
+  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
 - **Who fidgets, and with which part** (December 2026): the game's
   idle timer picks a character at random, and each plays their own
   parts 3, 4 and 5 in turn (0x42ff30, 0x42f190); Reluva had picked the

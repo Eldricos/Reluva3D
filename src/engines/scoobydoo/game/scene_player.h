@@ -110,6 +110,9 @@ private:
     void runIdle(uint32_t number);
     // Whether player `player`'s animation has a part at `mark`.
     bool hasPart(size_t player, uint16_t mark) const;
+    // Whether player `player` is busy, as the idle timer asks before it
+    // has them fidget or say a line (0x42ff6e, 0x4300a9).
+    bool busy(size_t player) const;
     // Whether player `player` is Scooby's, playing a part that will come
     // to a cue: his lines and most parts start only at his next ready cue
     // (0x42f620, 0x42f690), where the others' start at once.

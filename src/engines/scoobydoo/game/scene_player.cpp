@@ -438,8 +438,8 @@ void ScenePlayer::sayIdle(const IdleLine &line) {
         note("person " + std::to_string(line.person) + " isn't here to say line " + std::to_string(line.line.index));
         return;
     }
-    // Scooby already waiting on his cue lets it go by (0x4300a9).
-    if (_playing[size_t(who)]->person == kScooby && _heldIdle)
+    // A busy speaker lets it go by (0x4300a9).
+    if (busy(size_t(who)))
         return;
     const SequenceStep step{kLine, line.line.index, line.line.file, 0};
     if (waitsForCue(who))
@@ -463,6 +463,14 @@ bool ScenePlayer::hasPart(size_t player, uint16_t mark) const {
     return std::any_of(frames.begin(), frames.end(), [mark](const AnimationFrame &f) { return f.mark == mark; });
 }
 
+bool ScenePlayer::busy(size_t player) const {
+    // The game asks the character: for Scooby, whether his queue holds something (0x42fb30); for
+    // the others, a flag of their animation (0x42ef60). Taken here as anything but standing *(inferred)*.
+    if (_playing[player]->person == kScooby && _heldIdle)
+        return true;
+    return _players[player].mark() != kStandingMark;
+}
+
 void ScenePlayer::fidget() {
     std::vector<size_t> characters;
     for (size_t i = 0; i < _players.size(); ++i)
@@ -475,7 +483,7 @@ void ScenePlayer::fidget() {
     bool idles = false;
     for (uint16_t mark = kFirstIdleMark; mark <= kLastIdleMark; ++mark)
         idles = idles || hasPart(who, mark);
-    if (!idles || _heldIdle)
+    if (!idles || busy(who))
         return;
     // Each plays their own idle parts in turn, 3, 4, 5, as far as they have them (0x42f190).
     const uint16_t part = _nextIdle[who];
