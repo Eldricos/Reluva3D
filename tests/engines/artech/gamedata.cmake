@@ -40,6 +40,9 @@
 #             each 2 seconds from 24 s
 #   exit-key  YES, and a key during the closing movies, which ends the
 #             credits as they start; a frame kept each second from 34 s
+#   scores    what wheel.ini keeps from one run to the next: solo's game,
+#             then runs from its save: Career Statistics, the same name
+#             set up again, and Career Statistics once more
 #   match     a 5-round Normal Game played through by clicks and keys at
 #             set times, a frame kept each 10 seconds (run -fixed-clock)
 #   ten-thousand
@@ -104,14 +107,19 @@ endif()
 # A run of Wheel3.exe on the fixed clock from a new save folder, with
 # `args`: the record has its output and each frame kept. SAVE <text>
 # starts the folder with that `wheel.ini`, for a game that needs past
-# winners; SOUND keeps what it played, as a wave file, in the record too.
+# winners; FROM <name> with what an earlier run of the step left in its
+# own; SOUND keeps what it played, as a wave file, in the record too.
 function(record_game name)
-    cmake_parse_arguments(PARSE_ARGV 1 game "SOUND" "SAVE" "")
+    cmake_parse_arguments(PARSE_ARGV 1 game "SOUND" "SAVE;FROM" "")
     set(dir "${OUTPUT}/${STEP}/${name}")
     file(REMOVE_RECURSE "${dir}")
     file(MAKE_DIRECTORY "${dir}/save" "${dir}/frames")
     if(DEFINED game_SAVE)
         file(WRITE "${dir}/save/wheel.ini" "${game_SAVE}")
+    endif()
+    if(DEFINED game_FROM)
+        file(GLOB kept "${OUTPUT}/${STEP}/${game_FROM}/save/*")
+        file(COPY ${kept} DESTINATION "${dir}/save")
     endif()
     set(sound "")
     if(game_SOUND)
@@ -137,6 +145,21 @@ function(record_game name)
     endforeach()
     set(record "${record}" PARENT_SCOPE)
 endfunction()
+
+# A Solo Game's set-up: the 5-round game, "tom", Hawaii; and the input
+# that plays it through (solo).
+set(solo_setup -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
+               -key 42 t -key 43 o -key 44 m -key 46 enter -click 52 400 430)
+set(solo_play
+    -click 93.5 557 382 -type 96 bananasplitpeasoup -key 102.5 enter
+    -click 178.6 557 382 -type 181 thelandofthefree -key 187 enter
+    -click 207 400 453
+    -click 283.5 400 337 -key 298.7 d
+    -click 303 557 382 -type 305.5 theamageisone -key 311.5 enter
+    -click 381.5 400 337 -key 396.5 g
+    -click 400.5 557 382 -type 403 housewarminift -key 409.5 enter
+    -click 458.3 557 382 -type 460.8 misspiggybank -key 466.5 enter
+    -key 552 d -key 553.5 c -key 555 m -key 556.5 a -type 561 i -key 564.5 enter)
 
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
@@ -235,26 +258,13 @@ elseif(STEP STREQUAL "solo")
     # menu by 613 s, and wheel.ini. A frame each 6 seconds catches the
     # score screens, about 3 seconds each.
     set(TOOL_TIMEOUT 3600)
-    record_game(solo -seconds 620 -every 6
-                -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
-                -key 42 t -key 43 o -key 44 m -key 46 enter -click 52 400 430
-                -click 93.5 557 382 -type 96 bananasplitpeasoup -key 102.5 enter
-                -click 178.6 557 382 -type 181 thelandofthefree -key 187 enter
-                -click 207 400 453
-                -click 283.5 400 337 -key 298.7 d
-                -click 303 557 382 -type 305.5 theamageisone -key 311.5 enter
-                -click 381.5 400 337 -key 396.5 g
-                -click 400.5 557 382 -type 403 housewarminift -key 409.5 enter
-                -click 458.3 557 382 -type 460.8 misspiggybank -key 466.5 enter
-                -key 552 d -key 553.5 c -key 555 m -key 556.5 a -type 561 i -key 564.5 enter)
+    record_game(solo -seconds 620 -every 6 ${solo_setup} ${solo_play})
 elseif(STEP STREQUAL "solo-out")
     # The same Solo Game set up, then nothing: each turn's clock runs out
     # and takes one of the 11 FREE tokens, and the turn lost with none
     # left ends the game, in round 1, at about 356 s. WINNER with $0, the
     # main menu, and wheel.ini with tom's game.
-    record_game(solo-out -seconds 376 -every 5
-                -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
-                -key 42 t -key 43 o -key 44 m -key 46 enter -click 52 400 430)
+    record_game(solo-out -seconds 376 -every 5 ${solo_setup})
 elseif(STEP STREQUAL "tournament")
     # A tournament takes three past winners, and a player counts as one
     # with more than 5 games or $50,000 won (0x4108a0), so the save starts
@@ -419,8 +429,8 @@ elseif(STEP STREQUAL "exit")
     # 0x40cc30). NO goes back to the menu; YES goes on to the closing
     # (screen 8, 0x4172b4): pa_part1, one of Vanna's four goodbyes and
     # pa_part2 (0x403fc0), then the credits over the control room. Their
-    # end closes the program (0x4042b4), at about 207.7 s, before the
-    # run's time is up, which prints that it ended, exit code 0.
+    # end closes the program (0x4042b4), exit code 0: the run stops at
+    # about 207.7 s, before its time is up.
     record_game(exit SOUND -seconds 215 -every 2 -from 24
                 -click 25 68 78 -click 30 467 339 -click 34 68 78 -click 38 342 339)
 elseif(STEP STREQUAL "exit-key")
@@ -430,6 +440,22 @@ elseif(STEP STREQUAL "exit-key")
     # at about 57 s.
     record_game(exit-key -seconds 70 -every 1 -from 34
                 -click 34 68 78 -click 38 342 339 -key 42 escape)
+elseif(STEP STREQUAL "scores")
+    # What wheel.ini keeps, from one run to the next. scores-game is
+    # solo's game, tom's $22,050 kept; scores-list, from its save, shows
+    # him in Career Statistics' 5-round list (four times right of the
+    # 15-minute one). scores-again sets up a Solo Game for "tom" once
+    # more: a typed name starts a record of its own, nothing but the name
+    # (0x4175b2), and the game's start writes it over the section of that
+    # name (0x4110a6, 0x410480), so tom's past game and winnings are gone
+    # before it's played; scores-after's list is empty.
+    set(TOOL_TIMEOUT 3600)
+    set(list -click 25 400 352 -click 30 555 77 -click 32 555 77 -click 34 555 77
+             -click 36 555 77 -click 40 720 37)
+    record_game(scores-game -seconds 620 -every 10 -from 590 ${solo_setup} ${solo_play})
+    record_game(scores-list FROM scores-game -seconds 44 -every 2 -from 26 ${list})
+    record_game(scores-again FROM scores-list -seconds 75 -every 5 -from 50 ${solo_setup})
+    record_game(scores-after FROM scores-again -seconds 44 -every 2 -from 26 ${list})
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

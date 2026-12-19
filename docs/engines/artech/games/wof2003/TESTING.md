@@ -46,6 +46,7 @@ frames a run keeps, against a record
 | `help` | `run -fixed-clock 80000` for 100 seconds, a frame each 1.5 from 30 s: Help; Next through its 13 pages and round to Rules; Back twice, round to The Wheel; Done; Help again, on Rules, and Next to The Wheel (continued), its page number kept; Done |
 | `exit` | `run -fixed-clock 80000` for 215 seconds, a frame each 2 from 24 s, and its sound: Exit, NO, back to the menu; Exit, YES; the closing movies and the credits, to the program's own end at about 207.7 s, exit code 0 |
 | `exit-key` | `run -fixed-clock 80000` for 70 seconds, a frame a second from 34 s: Exit, YES, and Escape during Vanna's goodbye; the movies play on, and the credits end as they come up, the program at about 57 s |
+| `scores` | Four runs, each from the save the last left: `solo`'s game, tom's $22,050 kept; Career Statistics, its 5-round list showing him; a Solo Game for "tom" set up again, to 75 seconds; Career Statistics, the list empty. Their frames from about 26 s (the game's from 590 s), and each `wheel.ini` |
 | `match` | `run -fixed-clock 80000` for 1,315 seconds, a frame each 10: a 5-round Normal Game against two computer players. Round 1: Tom spins $500 (N), buys an A, $500 (S), then Free Spin (L); his clock runs out, YES takes the free spin, and he solves. Round 2: three spins and letters, an O bought, solved, aimed at a Fill in the number puzzle for round 3. Round 3, the Jackpot round: the Jackpot wedge (N), solved, the jackpot paid; the Bonus Question, answered right. Round 4: the top value, $5,000 (T), an O bought, the Prize (P), solved, the prize paid. Round 5: a computer player on Bankrupt; Tom spins $400 (M) and solves. The Bonus Round won (JUNKYARD), back at the main menu; and the records it keeps in `wheel.ini` ([play.md](systems/play.md)) |
 | `solo` | `run -fixed-clock 80000` for 620 seconds, a frame each 6: a Solo Game, the 5-round game; Tom solves round 1 and round 2 (Next line please) at once and answers the Bonus Question right (B), $4,000; in round 3, the Jackpot round, he spins $600 (D) and solves, $5,200; in round 4, $300 (G), solved, $5,800; round 5 solved at once, $6,300. The Bonus Round (ISLAND) won, the riverboat's $15,750; WINNER with $22,050, the main menu, `wheel.ini` |
 | `solo-out` | `run -fixed-clock 80000` for 376 seconds, a frame each 5: the same Solo Game set up and then left alone; each turn's clock runs out and takes a FREE token, and with the eleventh the game ends in round 1: WINNER with $0, the main menu, `wheel.ini` |
@@ -72,7 +73,8 @@ an install whose program can't run, and records that it says why. With
 them, the intro movies are skipped with a click and with a key, and a
 game's opening is shown not to skip; the Options are set, and a game
 played with them; Help's pages are turned; Exit is answered NO and
-YES, the closing run to the program's end, and cut short; two matches go one way each
+YES, the closing run to the program's end, and cut short; what
+`wheel.ini` keeps is read back by the next run; two matches go one way each
 through the game: Tom spins 14
 times, landing on dollar values and the top value, Free Spin, the
 Jackpot, the Prize, $10,000 and Bankrupt; a Solo Game is played
@@ -177,10 +179,12 @@ compared on so far:
 - [ ] Vanna's voice, the sound effects and the music. Not compared yet.
   In Reluva: the Contestant Exam's introduction found in a run's sound,
   as the archive holds it.
-- [ ] The high scores kept after quitting and starting again. Kept in
-  `wheel.ini`, and read back: the `tournament` and `career` steps start
-  from a `wheel.ini` written as the game writes it. A save written by
-  one run and read by the next isn't tried.
+- [ ] The high scores kept after quitting and starting again. Not in
+  the recordings. In Reluva: kept in `wheel.ini` and read back by the
+  next run (`scores`), shown by Career Statistics; a tournament adds to
+  its players' records; a name typed again for a Normal or Solo Game
+  loses its record as the game starts, as the code says: to be checked
+  against the original.
 
 ## Last checked
 
@@ -212,3 +216,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | `options` and `options-game` steps added and recorded, then passed: the Options screen's values; a response time of 10 seconds losing a turn 6 seconds sooner, and the sound off silencing the game, as the code that takes them at a game's start says (0x411169). Their frames, and the sound, looked at |
 | December 2026 | English CD, imported | Linux | A `help` step added and recorded, then passed: Help's 13 pages turned both ways and round, as the code's page number (0x4a1f84) says, and that number kept when Help is opened again. Its frames looked at |
 | December 2026 | English CD, imported | Linux | `exit` and `exit-key` steps added and recorded, then passed: Exit's question answered NO and YES, as its screen's code (0x40cc30) says; the closing's movies and credits (0x403fc0, 0x404290), and the program ending by itself, exit code 0, by the window's message 0x1500 (0x44f316); a key in the movies ending the credits as they start. Their frames, and the sound, looked at |
+| December 2026 | English CD, imported | Linux | A `scores` step added and recorded, then passed, with `solo` and `solo-out` again, their input shared with it: a save written by one run read by the next, Career Statistics showing tom's $22,050, and that record written over by the next game for "tom" as it starts (0x4110a6, 0x410480), as the code says. Its frames, and each `wheel.ini`, looked at |

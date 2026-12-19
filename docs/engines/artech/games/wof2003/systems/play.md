@@ -485,6 +485,36 @@ Hawaii, and Hawaii's games count in the seventh number *(inferred)*;
 which the others are isn't known yet. Every
 player of the game is kept, the losers too.
 
+There are up to 50 sections, `[Player 1]` to `[Player 50]`. The program
+reads them all when it needs the list, a name cut to 8 letters, into a
+table of 50 (0x410730, at 0x498918), counting the players and the past
+winners among them (0x4a1f28, 0x49d6dc) *(from the code)*. It writes a
+player by looking through the sections for the same name, letter for
+letter, capitals counting, and failing that takes the first empty one;
+with all 50 full, the player with the least won over the six lengths
+gives up theirs (0x410480, 0x410710) *(from the code)*. A game writes
+each person twice: as it starts (0x4110a6), and at its end, when each
+one's winnings are added to the game length's number and one to its
+count of games (0x41b6a2); the computer players aren't written, and the
+place's count goes up by one (0x410340) *(from the code)*.
+
+A typed name starts a record of its own, holding only the name
+(0x4175b2), and nothing looks for it among those kept; a past winner
+picked for a tournament brings their record with them (0x41694e)
+*(from the code)*. So a tournament adds to what its players had, but a
+Normal or Solo Game with a name already kept writes that name's section
+over with nothing as it starts: tom's $22,050 from a Solo Game showed in
+Career Statistics in the next run, and was gone, with his game, once
+another Solo Game for "tom" had been set up. Whether that's the original
+too, or something of Reluva's, isn't known.
+
+Closing by Exit writes to `wheel.ini` too: a `[Global Pathnames]`
+section with `Path0=C:\`, in a save that had no file before. These are
+the folders it looks in, read as it starts ([hosting.md](hosting.md));
+as the window closes it writes each one back as `Path0`, `Path1` and on,
+and takes away the next (0x454c40, 0x44fd90) *(from the code)*. With
+none in the file it uses its own folder, in Reluva `C:\`.
+
 ## In Reluva
 
 Nothing of this is Reluva's: the game's program runs it all
@@ -510,6 +540,8 @@ the game-files test's `match` step.
 - The Contestant Exam's pass mark, clock and introduction: the code at
   the addresses given, and runs with 12 and 11 right, with its time run
   out, and with its sound kept, matched against the archive's entry.
+- What `wheel.ini` keeps: the code at the addresses given, and runs
+  each started from the save the last left.
 - Exit's question and the closing: the code at the addresses given,
   and runs answering NO and YES, and with input during the movies and
   the credits.
@@ -531,6 +563,8 @@ the game-files test's `match` step.
   player.
 - How long the Contestant Exam's timer's tick is, and what its
   introduction says.
+- Whether the original also loses a typed name's past games, or the
+  set-up offers past players some way not found yet.
 - Which of Vanna's four goodbyes a run gets, and what the credits'
   handler's other input does: one code sets their speed to 20 from 2
   while it lasts (0x4042dc, 0x404399).

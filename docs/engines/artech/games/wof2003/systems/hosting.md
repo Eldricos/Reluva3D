@@ -86,11 +86,12 @@ GSM 6.10 voice.
 Its end: the game's loop (0x40e170) runs until a screen's handler
 returns 0, as the closing's does when its credits are over; it then
 stops the sound and the timers (0x40e110) and posts the window its own
-message 0x1500 with an exit code, 0. The window keeps the code, posts
-itself `WM_CLOSE` (0x44f316), is destroyed, and on `WM_DESTROY` calls
+message 0x1500 with an exit code, 0. The window keeps the code, writes
+step 1's folders back to `wheel.ini` (0x454c40, 0x44fd90), posts itself
+`WM_CLOSE` (0x44f316), is destroyed, and on `WM_DESTROY` calls
 `PostQuitMessage` with it (0x44f10d); the message loop ends, `WinMain`
 returns, and the C runtime calls `ExitProcess(0)` (0x42ba0d) *(from the
-code)*. Run, it ends so, exit code 0, `run` saying it ended
+code)*. Run, it ends so: a run given 215 seconds stopped at 207.7
 ([play.md](play.md#exit)).
 
 ### The mouse and the keyboard

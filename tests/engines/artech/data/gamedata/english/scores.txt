@@ -1,0 +1,34 @@
+scores-game: 7c9c458fec444a12 | ran 620.0 s, 49600020028 instructions, 12914 frames shown
+scores-game.0590: 96a49700e6589f40
+scores-game.0600: 0163940431625e3d
+scores-game.0610: 2c05f8a6ad70f6cd
+scores-game.wheel.ini: 1eb917e4540486af
+scores-list: 8620f1d53716d971 | ran 44.0 s, 3520020028 instructions, 1503 frames shown
+scores-list.0026: 2c410f25d2c4963b
+scores-list.0028: 0125de5cb26626f7
+scores-list.0030: 2a663daf110b6f60
+scores-list.0032: 61fd083124b47f93
+scores-list.0034: 1db7724378ec3369
+scores-list.0036: ab296f8dbb39426f
+scores-list.0038: 3b8ce0374dbe59ec
+scores-list.0040: 76972a1aeefcf09c
+scores-list.0043: 0c84d3a18a4a0d8c
+scores-list.wheel.ini: 1eb917e4540486af
+scores-again: a6df1742d486483e | ran 75.0 s, 6000020028 instructions, 1831 frames shown
+scores-again.0050: 2cc5db74ed2bfd8c
+scores-again.0055: 446d7422b238954f
+scores-again.0060: 6b7292f3ab74d6be
+scores-again.0065: cea90edfd99376be
+scores-again.0070: 6decab235c913ad6
+scores-again.wheel.ini: 14a62bd053ddf9b0
+scores-after: e68e46e4a41999ec | ran 44.0 s, 3520020028 instructions, 1501 frames shown
+scores-after.0026: 2c410f25d2c4963b
+scores-after.0028: 0125de5cb26626f7
+scores-after.0030: 2a663daf110b6f60
+scores-after.0032: 61fd083124b47f93
+scores-after.0034: 1db7724378ec3369
+scores-after.0036: ab296f8dbb39426f
+scores-after.0038: 0e858eadf224d0a7
+scores-after.0040: 76972a1aeefcf09c
+scores-after.0042: 0c84d3a18a4a0d8c
+scores-after.wheel.ini: 14a62bd053ddf9b0

@@ -13,6 +13,12 @@ What Reluva does that hasn't been checked against the running original.
   only the winnings were tried, $60,000 each
   ([play.md](systems/play.md#tournament)).
 
+- **A typed name already kept loses its record:** in Reluva tom's
+  $22,050 was gone once a Solo Game for "tom" had been set up, and the
+  code says why (0x4175b2, 0x4110a6); it would hold for the original
+  too, but isn't checked there, nor whether its set-up offers past
+  players another way ([play.md](systems/play.md#what-it-keeps)).
+
 ## Seen running, not traced in the code
 
 - **Vanna's voice is heard where it should be:** the audio compression
