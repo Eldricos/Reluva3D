@@ -101,7 +101,8 @@ starts, and where the library entry's settings say it looks.
   launcher asks for the discs and imports the game with them, through
   `planImport` and `addToImport`.
 - Developer Mode can still add the folder as it is.
-- Star Trek: Generations is the example. The rules are in
+- Star Trek: Generations is the example; LEGO Island and Harbinger have
+  it too. The rules are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 
 ### Import, patches and expansions

@@ -74,6 +74,13 @@ void testDetect(const std::filesystem::path &tmp) {
     CHECK(disc1.size() == 1 && disc1[0].description == "Star Trek: Deep Space Nine - Harbinger (disc 1)");
     // Disc 2 alone has no scripts: nothing to play.
     CHECK(engine().detect(tmp / "other").empty());
+    // Discs Needed: disc 1 alone asks for disc 2; both, or an install
+    // (no CD's mark), don't.
+    CHECK(!engine().missingParts("ds9harbinger", tmp / "one", {}).empty());
+    CHECK(engine().missingParts("ds9harbinger", tmp / "both", {}).empty());
+    putFile(tmp / "install" / "CC.ALL", bytes("scripts"));
+    putFile(tmp / "install" / "DS9" / "PALETTES" / "X.PAL", std::vector<uint8_t>(768, 0));
+    CHECK(engine().missingParts("ds9harbinger", tmp / "install", {}).empty());
 }
 
 void testImport(const std::filesystem::path &tmp) {
@@ -90,6 +97,7 @@ void testImport(const std::filesystem::path &tmp) {
         std::all_of(plan.files.begin(), plan.files.end(), [](const auto &f) { return f.to.rfind("disc1/", 0) == 0; }));
     CHECK(std::any_of(plan.notes.begin(), plan.notes.end(),
                       [](const std::string &n) { return n.find("Add disc 2") != std::string::npos; }));
+    CHECK(!plan.incomplete.empty());
     const size_t before = plan.files.size();
 
     // The other disc, as it's planned; the same one again is refused.
@@ -99,6 +107,7 @@ void testImport(const std::filesystem::path &tmp) {
                                                     [](const auto &f) { return f.to == "disc2/ds9/torpedos/cd"; }));
     CHECK(std::none_of(plan.notes.begin(), plan.notes.end(),
                        [](const std::string &n) { return n.find("Add disc") != std::string::npos; }));
+    CHECK(plan.incomplete.empty());
     CHECK(!engine().addToImport(plan, tmp / "cd2", message) && message.find("already") != std::string::npos);
     CHECK(!engine().addToImport(plan, tmp / "nothing", message));
 
@@ -107,6 +116,7 @@ void testImport(const std::filesystem::path &tmp) {
     auto parts = findGameParts(tmp / "library");
     CHECK(parts.size() == 2 && parts[0].disc == 0 && parts[1].disc == 1);
     CHECK(engine().detect(tmp / "library").size() == 1);
+    CHECK(engine().missingParts("ds9harbinger", tmp / "library", {}).empty());
 }
 
 void testCdVersions(const std::filesystem::path &tmp) {

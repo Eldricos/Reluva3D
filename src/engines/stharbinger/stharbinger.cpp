@@ -129,9 +129,12 @@ void addNotes(ImportPlan &plan, const std::vector<GamePart> &parts) {
     if (!disc1 || !disc2)
         plan.notes.push_back(std::string("Add disc ") + (disc1 ? "2" : "1") +
                              " too (Add Other Disc...): the game needs both for all of its scenes.");
+    plan.incomplete.clear();
     if (!playable(parts))
         plan.notes.push_back("This isn't enough to play yet: the game needs disc 1 (its scene scripts) and the "
                              "data on the discs.");
+    if (!disc1 || !disc2)
+        plan.incomplete = "Add both of the game's CDs (or copies of them) to import it.";
 }
 
 class StharbingerEngine : public Engine {
@@ -197,6 +200,23 @@ public:
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {
         return gameId == "ds9harbinger" ? std::vector<std::string>{"DEEP.EXE", "SSE/DEEP.EXE"}
                                         : std::vector<std::string>{};
+    }
+
+    // Disc 2's scenes are read from it when they're reached, and the game
+    // can't ask for it (KNOWN_DIFFERENCES.md): a folder with only disc 1
+    // stops partway. An install or extracted copy (no CD's mark) is taken
+    // as it is.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        if (gameId != kGameId)
+            return {};
+        const std::vector<GamePart> parts = findGameParts(dir);
+        const bool cd = std::any_of(parts.begin(), parts.end(), [](const GamePart &p) { return p.disc >= 0; });
+        const bool disc2 = std::any_of(parts.begin(), parts.end(), [](const GamePart &p) { return p.disc == 1; });
+        if (!cd || disc2)
+            return {};
+        return "Harbinger reads its later scenes from its second CD as it plays, and that CD's files aren't in "
+               "this folder.";
     }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {

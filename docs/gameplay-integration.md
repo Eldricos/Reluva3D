@@ -2029,24 +2029,38 @@ release)") are left out, as the Version and Language columns show them.
   runs from, not what it is.
 - A game whose folder is missing keeps its name, without the expansion
   or version, which need its files.
-- Star Trek: Generations has no `titleInfo`: its description says when
-  the CDs are missing, which an entry added before Discs Needed (below)
-  still needs to show. New Worlds and Harbinger have plain descriptions.
+- Star Trek: Generations, New Worlds and Harbinger give their plain
+  names. Generations' description, which says when its CDs are missing
+  (an entry added before Discs Needed, below), still shows where
+  descriptions are used.
 - The description is still used where the release matters: import
   plans, duplicate and missing-game dialogs, errors.
 
 ## Discs Needed: games not added without their CDs
 
-A game whose install can't be played without its CDs (Star Trek:
-Generations reads its story, space combat, music and movies from them as
-it runs) isn't added to the library as it is.
+A game whose install can't be played without its CDs isn't added to the
+library as it is. Three games are:
 
-- **The rule** is the engine's (`MetaEngine::missingParts`): Generations
-  asks its resource search, the same the game makes when it starts,
-  whether every data file is in the folder, in the CD folders the entry's
-  `cd1=`/`cd2=` name (for Locate Game, where there's an entry), or else in
-  the folder's `disc1/` and `disc2/`. An import's folder passes; an
-  install alone doesn't.
+- **Star Trek: Generations** reads its story, space combat, music and
+  movies from its two CDs as it runs. It asks its resource search, the
+  same the game makes when it starts, whether every data file is in the
+  folder, in the CD folders the entry's `cd1=`/`cd2=` name (for Locate
+  Game, where there's an entry), or else in the folder's `disc1/` and
+  `disc2/`. An import's folder passes; an install alone doesn't.
+- **LEGO Island** plays its worlds from the SI archives in its CD's
+  `LEGO\SCRIPTS` folder, and the installer copies only `NOCD.SI` of them
+  ([game-files.md](engines/legoisland/systems/game-files.md)). A folder
+  passes with any other of the CD's archives under `LEGO/SCRIPTS`: the
+  CD, an import, or an install with them copied in.
+- **Harbinger** reads disc 2's scenes from it when they're reached, and
+  can't ask for it ([KNOWN_DIFFERENCES.md](engines/stharbinger/KNOWN_DIFFERENCES.md)).
+  A folder with disc 1 and not disc 2 is asked for it; both CDs, side by
+  side or imported, pass, and so does a folder with no CD's mark
+  (`DS9/TORPEDOS/CD`: an install or an extracted copy), which can't be
+  told apart from a complete one.
+
+The rule is each engine's (`MetaEngine::missingParts`). Then:
+
 - **Add Game** on such a folder opens *Discs Needed*: the engine's reason,
   then *Add Disc...* and *Cancel*. A disc that's accepted turns the
   request into an import of the install with that disc (`planImport`,
@@ -2055,7 +2069,8 @@ it runs) isn't added to the library as it is.
   the popup open, with why.
 - **Import Game** won't start while the plan says it's incomplete
   (`ImportPlan::incomplete`): for Generations, until the install and both
-  CDs' files are in it. The reason is shown under the plan's notes and on
+  CDs' files are in it; for LEGO Island, until the game's own files and
+  the CD's scripts are; for Harbinger, until both CDs are. The reason is shown under the plan's notes and on
   the disabled Import button.
 - **Choose Game** (several games in one folder) goes the same way as Add
   Game. **Scan for Games** lists such an install unticked and greyed,
@@ -2085,7 +2100,11 @@ it runs) isn't added to the library as it is.
   both enabling it; from Locate Game through to the entry pointed at
   the import, its play time kept; and in developer mode, Add Folder as It
   Is shown and adding the install. library_scan also checks Locate's
-  bypass.
+  bypass. legoisland.unit.import checks an install alone asked for, the
+  CD and the import passing, and the plan incomplete until it has both
+  parts; stharbinger.unit.detection, disc 1 alone asked for, both discs,
+  an install and the import passing, and the plan incomplete until it has
+  both discs. Neither has been tried in the popup with real discs.
 
 ## Settings For: engines with several games
 

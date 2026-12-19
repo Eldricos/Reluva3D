@@ -91,8 +91,9 @@ STDS9H, without STDS9H's warning.
 
 - **Detection.** STDS9H took any folder holding part of the game and said
   what was missing. Reluva offers a folder only when it holds both disc 1's
-  scripts and the data, so disc 2 alone isn't offered; importing disc 1 asks
-  for the other with **Add Other Disc...**. The game can't run without
+  scripts and the data, so disc 2 alone isn't offered; disc 1 alone is
+  asked to be imported with disc 2 (*Discs Needed*), and importing disc 1
+  waits for the other, added with **Add Other Disc...**. The game can't run without
   disc 1's scripts in either.
 - **The developer settings.** STDS9H refused `--scene`, `--mode` and
   `--info` unless `--debug` was given. In Reluva they are settings marked

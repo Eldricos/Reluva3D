@@ -151,6 +151,16 @@ public:
         return verifyFiles(dir, gameFileChecks(dir));
     }
 
+    // The game streams its worlds from the CD's SI archives (systems/game-files.md),
+    // and an install has only NOCD.SI of them.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        if (gameId != kGameId || hasCdScripts(dir))
+            return {};
+        return "LEGO Island plays its worlds from its CD's LEGO\\SCRIPTS folder as it runs, and that folder "
+               "isn't here.";
+    }
+
     // The language comes from detection; only 1.0 is known by its files.
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != kGameId)
