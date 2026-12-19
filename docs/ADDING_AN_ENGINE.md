@@ -59,8 +59,10 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   expansion, a mod) are the `MetaEngine`'s `options`. Settings for all its
   games, which each game can also set for itself (the engine's sound
   volumes, say, or its developer options), are its `engineOptions`: the
-  launcher shows them under **Settings...** and with each game. The engine
-  reads every setting from `GameTarget::settings`, already merged.
+  launcher shows them under **Settings...** and with each game, each a
+  checkbox, a list (`choices`) or a line typed in (`text`, empty by
+  default). The engine reads every setting from `GameTarget::settings`,
+  already merged.
 - **The settings every engine has** (`src/common/settings.h`): the display
   ones are applied for it before `run()`; the master volume it applies to
   its mixer itself:
