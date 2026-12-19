@@ -1214,6 +1214,13 @@ bool DialogueManager::lineSkippable() const {
     return true;
 }
 
+void DialogueManager::escape() {
+    // Its goodbye among the part's threads (0x432ce0), offered or not.
+    if (_choosing && _part &&
+        std::any_of(_part->threads.begin(), _part->threads.end(), [](const Thread &t) { return t.code == kExit; }))
+        end(false);
+}
+
 bool DialogueManager::choose(int i) {
     if (!ready())
         return false;

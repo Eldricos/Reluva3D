@@ -111,7 +111,8 @@ That is 56 videos in 31 scenes: bushes, grass, the pub's sign.
 - The menus and their keys are the shared code, unchanged.
 - `GameFlow::keysWaitForTalk`: no game keys during a conversation, as
   in Orient Express (`motoe.exe` 0x416654). Off for And Then There Were
-  None, whose test (`ac.exe` 0x416eff) wasn't traced.
+  None, which has `keysWhenIdle` instead
+  ([../../attwn/systems/saves.md](../../attwn/systems/saves.md#the-menus)).
 - `OptionsLayout` gives this game's screen:
   - `thumbLeft` 692;
   - `thumb` `slider.png`;

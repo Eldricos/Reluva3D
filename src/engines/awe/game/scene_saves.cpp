@@ -374,6 +374,19 @@ bool ScenePage::gameKey(uint32_t key, bool ctrl) {
     // script would end the one that started the talk.
     if (_dialogue->active() && (!_ctx.game || _ctx.game->flow.keysWaitForTalk))
         return true;
+    // And Then There Were None's wait for the game to be idle, as for a
+    // click (its test 0x416a80): none in an act's title, a fade or a
+    // locked script, whose end a menu's script would take.
+    if (_ctx.game && _ctx.game->flow.keysWhenIdle) {
+        if (_dialogue->active()) {
+            if (key == key::kEscape) {
+                _dialogue->escape();
+                return true;
+            }
+        } else if (!canAct()) {
+            return true;
+        }
+    }
     bool escaped = false;
     if (key == key::kEscape) {
         if (atMainMenu()) {

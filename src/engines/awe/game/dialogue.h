@@ -260,6 +260,12 @@ public:
     bool ready() const { return _slide == 0 && !_waitPrevent && !_pending && _pause < 0; }
     /** Whether a click now would end the line being said (click()). */
     bool lineSkippable() const;
+    /**
+     * Escape in And Then There Were None's talk (ac.exe 0x416f15): at a
+     * choice, if the part has a goodbye, the box slides away and the talk
+     * ends (0x4330d0) without it said.
+     */
+    void escape();
 
     /** The scene is left: its "met them here" tags (its name, a space, ...) set to 2 (0x43aee0). */
     void leaveScene(const std::string &scene);

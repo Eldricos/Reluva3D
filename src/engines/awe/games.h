@@ -289,6 +289,11 @@ struct GameFlow {
     bool lettersWithoutCtrl = false; ///< and only with Ctrl up (euts.exe 0x4196ae)
     /** No game keys during a conversation (motoe.exe 0x416654, euts.exe 0x419531). */
     bool keysWaitForTalk = true;
+    /**
+     * Keys only while the game is idle or talking, Escape in a talk
+     * leaving a choice that has a goodbye (ac.exe 0x416ee3, 0x416f15).
+     */
+    bool keysWhenIdle = false;
     const char *newGame = "playover"; ///< the main menu's hotspot that starts a new game
     /**
      * An act's change: the screen fades in from black to this picture,

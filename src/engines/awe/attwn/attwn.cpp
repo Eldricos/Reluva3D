@@ -183,8 +183,8 @@ const GameInfo &game() {
                  .menu = "%s",
                  .mainMenu = "mainmenu",
                  .letterKeys = false,
-                 // Its keys' test of the talk (0x416eff) not traced.
                  .keysWaitForTalk = false,
+                 .keysWhenIdle = true,
                  .newGame = "newover",
                  // The act's loading step (0x416370, 0x4164f0, drawn at
                  // 0x416390): interface\loading.jpg, fonts 2 and 8.

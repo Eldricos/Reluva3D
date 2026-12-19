@@ -61,6 +61,17 @@ Load, Options, Main Menu), `save`, `load`, `options`. Escape opens
 `menu ingame`, or at the main menu asks `quit2` (`0x416f0c`); there are
 no P, S or L keys.
 
+The keys wait for the game to be free (`0x416ee3`): they go nowhere
+unless it would take a click (`0x416a80`: no fade, no locked script,
+which a chapter's title card is, no conversation) or a conversation is
+on. In a conversation Escape opens no menu; at a choice it ends the
+conversation if the part has a goodbye thread (`0x416f15`: the thread
+`3` among the part's, `0x432ce0`), the box sliding away without it said
+(`0x4330d0`). F2 and F3 still save and load there. Orient Express's and
+Evil Under the Sun's take no keys in a conversation at all. Checked
+against the game: Escape during a title card and during a line does
+nothing.
+
 ### The yes/no box
 
 `yesno <text> <value>` asks as Orient Express's does
@@ -115,7 +126,10 @@ of `GLBM`, `ACTI` and `TIMS` there are; `GameSaves` in the per-game table
 has it, the files' extension and the screens' rows (`SlotLayout`). A
 save without `ACTI` takes the act's row from the chapter tables when
 it's loaded. `GameFlow` has the menus' scene names, the main menu's
-place and whether the letter keys open menus.
+place and whether the letter keys open menus. `GameFlow::keysWhenIdle`
+holds the keys back while the scene page can't take a click
+(`canAct`), and in a conversation passes Escape to
+`DialogueManager::escape`.
 
 The items' states are mapped to and from this game's
 ([inventory.md](inventory.md#in-a-saved-game)). `GameSaves::last` names
