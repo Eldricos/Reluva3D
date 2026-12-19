@@ -161,8 +161,8 @@ viewer, or says where the game shows the document itself. Tested by
 *game documents*.
 
 - An entry whose file isn't in the install isn't shown, so a document
-  some installs lack does no harm; one whose place is only inferred is
-  marked so in the game's UNCONFIRMED.md.
+  some installs lack does no harm; anything about it that's only
+  inferred is marked so in the game's UNCONFIRMED.md.
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of
   the Federation, Elite Force, Jedi Knight, Mysteries of the Sith, New
   Worlds and Ultimate Yahtzee. What other games ship and why it isn't

@@ -37,6 +37,13 @@ are the same bytes in both places (whole-file MD5s compared).
 program of 309,760 bytes): it starts `JK.EXE`, the installer, DirectX's
 installer and the readme.
 
+A retail install's own folder also holds, by its listing (December 2026):
+the readme (`README.TXT`, 31,319 bytes) and the troubleshooting guide
+(`Jedi.doc`, 214,528), which the launcher's *Manual and Documents*
+offers; `Jedi.txt` (1,736); `Register.exe`, `Website.exe` and `Zone.exe`
+(links to the publisher's registration, web site and game service);
+the uninstaller's `DeIsL1.isu`; and shortcuts.
+
 ## Where it stands
 
 - **Detection:** the US release is recognised from its install; other

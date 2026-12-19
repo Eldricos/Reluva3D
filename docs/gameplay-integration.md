@@ -2155,13 +2155,14 @@ be recorded where an install has it, not guessed.
     install and in Reluva's import ([motoe](engines/awe/games/motoe/README.md),
     [attwn](engines/awe/games/attwn/README.md)).
   - **Jedi Knight:** `README.TXT` and the troubleshooting guide,
-    `Jedi.doc`. **Mysteries of the Sith:** `README.TXT`. The names are
-    recorded; that they're in the install's own folder is inferred
-    (each game's UNCONFIRMED.md). The import copies only the game's
-    files, so an imported game shows none.
+    `Jedi.doc`. **Mysteries of the Sith:** `README.TXT`, the
+    troubleshooting guide (`Sith.doc`) and `License.txt`. All in the
+    install's own folder, by listings of a retail install of each
+    (`Sith.doc` being the guide is inferred). The import copies only
+    the game's files, so an imported game shows none.
 - **Not added, and why:**
-  - **Mysteries of the Sith's troubleshooting guide:** its name isn't
-    recorded.
+  - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
+    whose content isn't recorded.
   - **LEGO Alpha Team:** `readme.txt` and `license.txt` are on the CD
     only, and the game is played from the install
     ([install.md](engines/netimmerse/games/legoalphateam/formats/install.md)).

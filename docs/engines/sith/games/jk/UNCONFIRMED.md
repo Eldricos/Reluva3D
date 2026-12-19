@@ -12,19 +12,18 @@ None.
 
 ## Inferred
 
-- **Where the readmes are.** The readme (`README.TXT`) and the
-  troubleshooting guide (`Jedi.doc`) are named in
-  [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md), and the install's
-  launcher opens the readme, so the launcher offers both from the
-  install's own folder. Neither their place in the install nor on CD 1
-  is recorded, so Reluva's import doesn't copy them. A listing of an
-  install would settle it.
+None.
 
 ## Guessed
 
 None.
 
 ## Settled
+
+- **December 2026: where the readmes are.** `README.TXT` and `Jedi.doc`
+  are in the install's own folder, by a listing of a retail install
+  ([README.md](README.md#the-install-and-the-cds)). Their place on CD 1
+  still isn't recorded, so Reluva's import doesn't copy them.
 
 - **November 2026: which textures are transparent.** Those whose flag
   bit 0 is set, clear where their colour is 0: through Direct3D they're

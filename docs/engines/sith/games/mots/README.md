@@ -39,8 +39,13 @@ are the same bytes (whole-file MD5s compared).
 
 The `.goo` archives are [GOB archives](../jk/formats/gob.md) by another
 name (`GOB ` and the same directory). The rest of the install is the
-launcher (`Sith.EXE`), the readme and troubleshooting guide, and links
-to the publisher's web site and game service. There's no
+launcher (`Sith.EXE`), the readme (`README.TXT`, 30,812 bytes), the
+troubleshooting guide (`Sith.doc`, 281,504; *inferred*, see
+[UNCONFIRMED.md](UNCONFIRMED.md)), the licence (`License.txt`, 7,930),
+`Sith.txt` (1,737), and links to the publisher's web site and game
+service (`Website.exe`, `Zone.exe`), by a listing of a retail install
+(December 2026). The launcher's *Manual and Documents* offers the
+readme, the guide and the licence. There's no
 `SMACKW32.DLL`: the game plays its SMUSH cut scenes itself.
 
 ### Proof of owning Jedi Knight
