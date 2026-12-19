@@ -33,7 +33,8 @@ Under the Sun.
 
 Each game's page says how to add it and play it:
 [Murder on the Orient Express](games/motoe/README.md#using-it),
-[And Then There Were None](games/attwn/README.md#using-it).
+[And Then There Were None](games/attwn/README.md#using-it),
+[Evil Under the Sun](games/euts/README.md#using-it).
 
 ## This folder
 
@@ -65,6 +66,7 @@ everything but Granny was read from Murder on the Orient Express.
 - `reluva-tests awe` runs its unit tests and its engine test
   (`tests/engines/awe/`).
 - A game-files test, with your own copy of each game: see
-  [motoe's TESTING.md](games/motoe/TESTING.md#the-game-files-test-with-your-own-copy-of-the-game)
+  [motoe's TESTING.md](games/motoe/TESTING.md#the-game-files-test-with-your-own-copy-of-the-game),
+  [attwn's](games/attwn/TESTING.md#the-game-files-test-with-your-own-copy-of-the-game)
   and
-  [attwn's](games/attwn/TESTING.md#the-game-files-test-with-your-own-copy-of-the-game).
+  [euts's](games/euts/TESTING.md#the-game-files-test-with-your-own-copy-of-the-game).
