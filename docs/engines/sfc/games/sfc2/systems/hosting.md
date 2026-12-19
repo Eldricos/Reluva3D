@@ -3030,6 +3030,28 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   - Towed instead (`-capture`), the ship was 17 off at 18,577 and
     hadn't tractored it; it flew into the planet again, and the
     freighter arrived *(confirmed)*. Not won.
+  - Only the freighter destroyed wins. Among the script's lines no
+    other outcome is a success, and none lets the player stop it any
+    other way *(seen, not traced)*.
+  - Tried again as Foxtrot was won, by holding the target in the
+    tractor beam (`-capture`) and fighting it while held *(confirmed)*:
+    - The freighter leaves (-1206,1126) at frame 16,880 for Organia
+      at about 1 unit a frame. Its eight escorts go 150 to 300 ahead
+      of it, between it and the planet, which is the side the fleet
+      comes from.
+    - Sent round the planet's north (`-via -100 500`), the Joinder
+      met the escorts first and was lost by 18,300. The Prosecutor
+      held the freighter from 18,790, but it was already at (-204,1),
+      about 32 from the planet, and the battle ended at 1:32: "The
+      enemy were able to get to Organia", -75 prestige.
+    - Sent round to its rear (`-via -800 300`) or its south-west flank
+      (`-via -700 300`), the ship crossed the freighter's path at top
+      speed and turned too wide to close inside range 3. It was still
+      12 off at 18,823.
+
+    Not won: the freighter reaches the planet about 1,850 frames from
+    the start, the plasma arms only from about 18,300, and the escorts
+    lie across the one way to meet it head-on.
 - **Temple In The Sky** (`ISC_X3M1BTemple`), named in another copy,
   the Federation's mission from the other side: the three ships at
   (-400,-1000), "Dr. Sevrin" (slot 1, relation 3) at (0,944), the
