@@ -7,7 +7,7 @@ page is how, and what has been seen so.
 ## The command
 
 ```bash
-reluva-tool phoenixvr original <game folder> <writes folder> [moves file] [-frames N] [-files] [-calls] [-at hex,...]
+reluva-tool phoenixvr original <game folder> <writes folder> [moves file] [-frames N] [-mhz N] [-files] [-calls] [-at hex,...]
 ```
 
 `src/engines/phoenixvr/tools/original.cpp`. The game folder is an
@@ -17,8 +17,11 @@ written. Drive C: is the folder holding it, its writes going to
 the game folder as `The Mystery of the Mummy`, which is what the game
 looks for at start-up (0x40a4c0, the label at 0x47dbb4). The screen is
 640 x 480 in 16 bits (5-6-5). The clock is the instructions run, a
-millisecond for 100,000, and the time slept: a run with the same moves
-comes out the same.
+millisecond for 100,000 (a 100 MHz machine; `-mhz` sets another), and
+the time slept: a run with the same moves comes out about the same. A
+frame of the game's is some 6 to 8 million instructions, so at 100 MHz
+the gauges and timers run out in few frames: level 4's salon, 60
+seconds, was lost in three rooms, and at 1,000 MHz played through.
 
 A moves file's lines are `<frame> <verb> <arguments>`, done as that
 frame is shown:
@@ -117,8 +120,29 @@ Each against Reluva's run of the same, compared in 5-6-5.
   there, its clock counting instructions, was over 3 seconds, Reluva's a
   sixtieth *(inferred)* ([timers.md](../systems/timers.md#the-gauge)).
 
+- **Level 4's bombs.** Left to run out from the same saves, the cellar's
+  25 seconds at the level's start and the salon's 60 without the
+  curtains: in each, the same message, `warp_c_dead`, `death.4xm` and
+  `LoadBack.vr`'s failed screen, the same at every pixel but the
+  pointer, which each tool had left elsewhere.
+- **Level 4's salon and letters' board.** Played at 1,000 MHz from the
+  same save: the board's letters put up the same at every pixel, and
+  the save after the whole sentence the same but for the header, the
+  times and the gauge's fill, as long as each run took. Four things
+  Reluva did otherwise, now as the original does:
+  - `Gauge_Show`'s callback, none, is 0, 0, 0, −1 (0x41c9ec)
+    ([timers.md](../systems/timers.md#the-gauge)).
+  - A load in the level restores the sounds and music after the events
+    waiting, its way back to the room under the menus among them
+    (events 10 and 11, 0x40f2af): `warpccd`'s `scorpion.wav`, started
+    on the way, isn't kept ([saves.md](../systems/saves.md#the-context)).
+  - The menus let go of the sprite carried, and its place and frame
+    (0x40c51c): the board's letter, carried 40 by 40, is saved as none.
+  - In the room the pointers are the scripts' every frame (0x427f0c):
+    after holding the spear through the inventory, the pipe and not the
+    inventory's hand ([pointers.md](../systems/pointers.md#which-is-shown)).
+
 ## Not done yet
 
-The torches burning out and level 4's bomb; level 2's parcel and level
-3's oil lamp; level 5's grid; level 4's letters' board and listeners
-([UNCONFIRMED.md](../UNCONFIRMED.md)).
+The torches burning out; level 2's parcel and level 3's oil lamp; level
+5's grid; level 4's listeners ([UNCONFIRMED.md](../UNCONFIRMED.md)).

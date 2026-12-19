@@ -4,11 +4,10 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **Level 4's bomb, and level 3's torches burning out.** Read from
-  game.exe's commands and its frame's hook; in Reluva, played from a
-  save edited by hand ([puzzles.md](systems/puzzles.md),
-  [timers.md](systems/timers.md)). Settled by playing them in the
-  original.
+- **Level 3's torches burning out.** Read from game.exe's code; in
+  Reluva, played from a save edited by hand
+  ([timers.md](systems/timers.md#the-torches)). Settled by letting them
+  burn out in the original.
 - **Level 2's parcel and level 3's oil lamp.** Their callbacks read
   from game.exe's code; in Reluva, the parcel opened and the lamp made
   ([items.md](systems/items.md)). Settled by doing the same in the
@@ -17,12 +16,10 @@ What Reluva does that hasn't been checked against the running original.
   solved in level 5 without a window
   ([puzzles.md](systems/puzzles.md#the-griddlers)). Settled by solving it
   in the original, and with the cheat's hot spot at its top right.
-- **Level 4's letters' board and the listeners.** Read from game.exe's
-  code; in Reluva, level 4 played through without a window
-  ([puzzles.md](systems/puzzles.md#the-letters-board),
-  [timers.md](systems/timers.md#the-listeners)). Settled by spelling the
-  sentence in the original, and by its animations' events coming one a
-  frame.
+- **Level 4's listeners.** Read from game.exe's code; in Reluva, level 4
+  played through without a window
+  ([timers.md](systems/timers.md#the-listeners)). Settled by their
+  animations' events coming one a frame in the original.
 
 ## Seen running, not traced in the code
 
@@ -86,3 +83,13 @@ How each was settled is in [research/running.md](research/running.md):
   made with ([inventory.md](systems/inventory.md)); the gauge filled by
   the same rule, its numbers apart by the frames' lengths
   ([timers.md](systems/timers.md#the-gauge)).
+- **Level 4's bombs and letters' board** (2026-12-19). The cellar's and
+  the salon's gauges run out to the same death and screens; the board
+  spelled through, its letters the same at every pixel and the save
+  after the same but for the header and the times
+  ([puzzles.md](systems/puzzles.md#the-letters-board)). On the way, a
+  load's sounds after its way back to the room
+  ([saves.md](systems/saves.md#the-context)), the menus letting go of the
+  sprite carried and the room's pointers put back each frame
+  ([pointers.md](systems/pointers.md#which-is-shown)), and the gauge's
+  callback none ([timers.md](systems/timers.md#the-gauge)).
