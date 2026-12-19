@@ -2149,8 +2149,28 @@ come first *(seen, not traced)*:
   base's shield taking all of it. An earlier volley from the pilot
   (`-unshield 1`) went the same way in about 150 frames. Hailing after
   the commander's line (0xb) would bring war, then the victory on a
-  timer. Not won: taking the base, with its 12 marines, wants more
-  than the light cruiser.
+  timer. Taking the base, with its 12 marines, wanted more than the
+  light cruiser. Won with a G-BB battleship (GCS Eradicator) bought at
+  the start from the save after Interceptor, the light cruiser traded
+  in (19,742 prestige left). The same quiet steps took longer at the
+  battleship's speed: the relay reached by 19,000, the scan, the
+  science team and the code at 19,000 to 20,550, and the base followed
+  from 20,800, under it by 25,400; the code's lines came as before
+  *(confirmed)*. Flown by the pilot from there (`-unshield 6 -board
+  "Base Station"`), the first volley showed the base's facing at 0, but
+  10 again some 90 frames on, before the marines went; the battleship
+  was worn from 0.99 to 0.23 by 26,191 and lost ("Devastating Defeat",
+  6:26, -75 prestige). By hand it was taken: red alert, then every 60
+  frames from 25,640 Z and, 10 to 30 frames after it, the security
+  officer's CAPTURE and ALL MARINES. "TRAITOR!" came at the first
+  volley; the base was the player's (relation 1) between 26,100 and
+  26,400 ("Objective complete. Target Captured", the marines' gauge at
+  15 to 0), and the Security line followed: "The Legend has been found
+  and transported back to our ship". The debriefing at 6:33:
+  "Astounding Victory!", 300 prestige, "You have returned Selot Rex to
+  the Gorns". The facing coming back may be the station turning, not
+  its shields mending *(inferred)*; marines sent every 60 frames got
+  across in one of the gaps *(confirmed)*.
 - **Bleeding the Apes** (`Uni_X2M3Apes`), named in a copy of the save
   after Interceptor: the light cruiser was destroyed near frame 14,760
   by CA-9 Demolition; a G-CA+ bought first (GCS Firedrake, the light
