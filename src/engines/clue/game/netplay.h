@@ -160,6 +160,16 @@ public:
     /** Browsing: forgets the games found and asks again. */
     void refresh();
 
+    /**
+     * What this machine's files are (a fingerprint, content_fingerprint.h),
+     * for the host and a joining player to compare: a player whose differ
+     * is let in, and both are told in the chat, unless the host plays only
+     * with its own (`sameOnly`), which refuses them. An empty one, or
+     * another side that sends none, is never compared. Set before the
+     * first update().
+     */
+    void setContent(const std::string &fingerprint, bool sameOnly);
+
     /** Sends and receives what is due. */
     void update(uint64_t nowMs);
 
@@ -213,6 +223,8 @@ private:
     bool _host = false;
     int _me = 0;
     std::string _myName;
+    std::string _content; // our fingerprint, or empty
+    bool _sameContentOnly = false;
     std::string _refusal;
     Lobby _lobby;
     uint32_t _seed = 0;

@@ -11,7 +11,7 @@ namespace {
 
 // Every datagram begins "CLU" and the protocol's version, then its kind.
 constexpr uint8_t kMagic[3] = {'C', 'L', 'U'};
-constexpr uint8_t kVersion = 2; // 2: RoomWalk
+constexpr uint8_t kVersion = 3; // 2: RoomWalk; 3: the fingerprints in Connect and Accept
 enum Datagram : uint8_t { kAsk = 1, kInfo, kConnect, kAccept, kRefuse, kData, kAck, kBye };
 // The messages a channel carries.
 enum Message : uint8_t { kLobbyState = 10, kChatLine, kTake, kStart, kOrder };
@@ -209,6 +209,11 @@ std::unique_ptr<Session> Session::browse(std::unique_ptr<net::UdpSocket> socket,
     return s;
 }
 
+void Session::setContent(const std::string &fingerprint, bool sameOnly) {
+    _content = fingerprint;
+    _sameContentOnly = sameOnly;
+}
+
 void Session::refresh() {
     _found.clear();
     _askedAt = 0;
@@ -253,7 +258,7 @@ void Session::update(uint64_t nowMs) {
     }
     if (_state == State::kConnecting && (_askedAt == 0 || nowMs - _askedAt >= kConnectRetryMs)) {
         Writer w = datagram(kConnect);
-        w.str(_myName);
+        w.str(_myName).str(_content);
         _socket->send(_hostAddress, w.b);
         _askedAt = nowMs;
     }
@@ -320,32 +325,42 @@ void Session::receive(uint64_t nowMs) {
                 _found.push_back(f);
         } else if (kind == kConnect && _host) {
             const std::string name = r.str();
+            const std::string content = r.str();
+            const bool otherFiles = !content.empty() && !_content.empty() && content != _content;
             const auto known =
                 std::find_if(_peers.begin(), _peers.end(), [&](const auto &p) { return p.second.peer() == from; });
             if (known != _peers.end()) {
                 Writer w = datagram(kAccept); // its Accept was lost
-                w.u8(uint32_t(known->first));
+                w.u8(uint32_t(known->first)).str(_content);
                 _socket->send(from, w.b);
             } else if (_lobby.started || int(_peers.size()) + 1 >= _lobby.maxHumans) {
                 Writer w = datagram(kRefuse);
                 w.str(_lobby.started ? "The game has already begun." : "The game is full.");
                 _socket->send(from, w.b);
+            } else if (otherFiles && _sameContentOnly) {
+                Writer w = datagram(kRefuse);
+                w.str("The host plays only with|the same files as its own.");
+                _socket->send(from, w.b);
             } else {
                 const int id = _nextPeer++;
                 _peers.emplace(id, Channel(from)).first->second.heard(nowMs);
                 Writer w = datagram(kAccept);
-                w.u8(uint32_t(id));
+                w.u8(uint32_t(id)).str(_content);
                 _socket->send(from, w.b);
-                _chat.push_back(name + " has joined.");
+                const std::string line = name + (otherFiles ? " has joined, with other files." : " has joined.");
+                _chat.push_back(line);
                 Writer c;
-                c.u8(kChatLine).str(name + " has joined.");
+                c.u8(kChatLine).str(line);
                 broadcast(c.b);
                 sendLobby();
             }
         } else if (kind == kAccept && _state == State::kConnecting && from == _hostAddress) {
             _me = int(r.u8());
+            const std::string content = r.str();
             _peers.emplace(0, Channel(from)).first->second.heard(nowMs);
             _state = State::kLobby;
+            if (!content.empty() && !_content.empty() && content != _content)
+                _chat.push_back("The host plays other files.");
         } else if (kind == kRefuse && _state == State::kConnecting && from == _hostAddress) {
             _refusal = r.str();
             _state = State::kRefused;

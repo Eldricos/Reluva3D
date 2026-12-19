@@ -186,6 +186,7 @@ void FrontEnd::netClick(int id) {
                 break;
             }
             _net = netplay::Session::host(std::move(socket), _dialog->text(0), _netName, _netMaxHumans);
+            setNetContent();
             _netChat = {"Hosting on port " + std::to_string(netplay::kDefaultPort) + "."};
             _net->take(-1);
             go(Screen::kNetLobby);
@@ -214,6 +215,7 @@ void FrontEnd::netClick(int id) {
                 break;
             }
             _net = netplay::Session::join(std::move(socket), address, _netName);
+            setNetContent();
             _netChat = {"Connecting to " + address.toString() + " ..."};
             go(Screen::kNetLobby);
         } else if (id == kReturn)
@@ -231,6 +233,7 @@ void FrontEnd::netClick(int id) {
             if (!socket)
                 break;
             _net = netplay::Session::join(std::move(socket), address, _netName);
+            setNetContent();
             _netChat = {"Connecting to " + address.toString() + " ..."};
             go(Screen::kNetLobby);
         } else if (id == kReturn) {
@@ -293,6 +296,12 @@ void FrontEnd::netClick(int id) {
     default:
         break;
     }
+}
+
+void FrontEnd::setNetContent() {
+    if (!_content)
+        _content = _fingerprint ? _fingerprint() : std::string();
+    _net->setContent(*_content, _sameContentOnly);
 }
 
 void FrontEnd::netLeave() {

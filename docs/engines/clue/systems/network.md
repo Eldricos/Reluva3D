@@ -50,11 +50,16 @@ Reluva each player's own preferences apply on their own machine: whether
 one watches the videos or the walks changes nothing for the others.
 
 **How it works.** UDP, port 23398. Datagrams begin `CLU` and a version
-(2: with the walk about a room).
+(2: with the walk about a room; 3: with each side's files).
 Finding games: a broadcast "ask", each host answering with its game's
 name, its host's name and its places. Joining: "connect" with the
-player's name, answered "accept" (with the machine's number) or "refuse"
-(full, or begun). After that, messages to and from the host go over a
+player's name and the fingerprint of the files it plays (its mod
+profile's mods, choices and code, `common/content_fingerprint.h`),
+answered "accept" (with the machine's number and the host's
+fingerprint) or "refuse" (full, begun, or other files where the host
+plays only with its own: the launcher's option "only players with the
+same files"). A player with other files is let in otherwise, and both
+are told in the chat. An empty fingerprint is never compared. After that, messages to and from the host go over a
 channel that numbers them, resends them every 250 ms until acknowledged,
 and delivers them in order; an acknowledgement goes at least once a
 second, and 15 s without one ends the connection. The host keeps the
@@ -72,7 +77,7 @@ player it is. `src/engines/clue/game/netplay.h`.
 
 Tested: unit tests over Reluva's in-memory network (finding, joining,
 the lobby, chat, starting, the order of actions, a lossy network, a
-player gone, the host gone); whole games of three machines in one
+player gone, the host gone, the fingerprints compared); whole games of three machines in one
 process with the real game, each at its own frame rate, on a clean and a
 lossy (one datagram in four lost) network, with the die and without, a
 machine dropping half way: every machine ends in the same state; and two

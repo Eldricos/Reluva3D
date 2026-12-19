@@ -3,6 +3,8 @@
 
 #include "engines/clue/game_data.h"
 
+#include "common/archive.h"
+#include "common/content_names.h"
 #include "common/fs.h"
 
 #include <algorithm>
@@ -28,17 +30,9 @@ const char *kindExtension(char kind) {
     }
 }
 
-} // namespace
-
-Error GameData::open(const std::filesystem::path &gameDir, Language language) {
-    _language = language;
-    _folders.clear();
-    _files.clear();
-    _drives.clear();
-    _images.clear();
-    _animations.clear();
-    _objects.clear();
-    _folders.push_back(gameDir);
+// The folders a game folder's files are in, its top first: an install's
+// (Data/Classic/...), else the CD's in `language`.
+std::vector<std::filesystem::path> dataFolders(const std::filesystem::path &gameDir, Language language) {
     std::vector<std::filesystem::path> roots;
     if (auto classic = fs::findDirectory(gameDir, "Data/Classic")) {
         roots.push_back(*classic);
@@ -49,19 +43,53 @@ Error GameData::open(const std::filesystem::path &gameDir, Language language) {
             if (auto dir = fs::findDirectory(gameDir, name))
                 roots.push_back(*dir);
     }
-    if (roots.empty())
-        return Error::fail("No Data/Classic (an install) or Data/LangIndepend (the CD) in " + gameDir.string());
+    std::vector<std::filesystem::path> folders{gameDir};
     for (const auto &root : roots) {
-        _folders.push_back(root);
+        folders.push_back(root);
         for (const char *sub : kSubfolders)
             if (auto dir = fs::findDirectory(root, sub))
-                _folders.push_back(*dir);
+                folders.push_back(*dir);
     }
-    for (const auto &dir : _folders) {
+    return folders;
+}
+
+} // namespace
+
+Error GameData::open(const std::filesystem::path &gameDir, Language language,
+                     const std::vector<ContentFolderLayer> &layers) {
+    _language = language;
+    _folders.clear();
+    _files.clear();
+    _drives.clear();
+    _images.clear();
+    _animations.clear();
+    _objects.clear();
+    std::vector<std::filesystem::path> release = dataFolders(gameDir, language);
+    if (release.size() == 1)
+        return Error::fail("No Data/Classic (an install) or Data/LangIndepend (the CD) in " + gameDir.string());
+    // The first of a name wins: the highest layer's, then the release's.
+    const auto add = [&](const std::filesystem::path &dir, const ContentFolderLayer *layer) {
         std::error_code ec;
-        for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
-            if (it->is_regular_file(ec))
-                _files.emplace(fs::toLower(it->path().filename().string()), it->path()); // first one wins
+        for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+            if (!it->is_regular_file(ec))
+                continue;
+            if (layer) {
+                const std::string key =
+                    normalizeArchiveName(it->path().lexically_relative(layer->folder).generic_string());
+                if (key.empty() || isContentManagementName(key) || contentDeletionHides(layer->hidden, key))
+                    continue;
+            }
+            _files.emplace(fs::toLower(it->path().filename().string()), it->path());
+        }
+    };
+    for (auto layer = layers.rbegin(); layer != layers.rend(); ++layer)
+        for (const auto &dir : dataFolders(layer->folder, language)) {
+            _folders.push_back(dir);
+            add(dir, &*layer);
+        }
+    for (const auto &dir : release) {
+        _folders.push_back(dir);
+        add(dir, nullptr);
     }
     return Error::success();
 }

@@ -20,7 +20,8 @@ and needing no game files, so they run in CI:
 | `clue.unit.board` | The board a level lays out: squares, doors, passages, moves |
 | `clue.unit.rules` | Dealing, suggestions, disproving, accusations; the notebook; computer players at each level |
 | `clue.unit.saves` | A game saved and read back |
-| `clue.unit.network` | Two machines over the in-memory network: finding a game, joining, the lobby, chat, the start, every action in one order (walks about a room among them), a network losing about a third of its packets, a player gone |
+| `clue.unit.network` | Two machines over the in-memory network: finding a game, joining, the lobby, chat, the start, every action in one order (walks about a room among them), a network losing about a third of its packets, a player gone, each side's files compared as a player joins (let in and told, or refused by a host playing only with its own) |
+| `clue.unit.content` | A mod profile (P7.8d): its mods' folders searched first, as an install's or the CD's, the later first; a choice kept or told; an empty profile the same as none; the preferences taken once; the layout; the fingerprint; scripts |
 
 ### The basic engine test
 

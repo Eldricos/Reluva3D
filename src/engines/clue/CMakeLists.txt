@@ -7,6 +7,7 @@ reluva_add_engine(clue
     ACCESSOR clueMetaEngine
     SOURCES
         clue.cpp
+        content.cpp
         game_data.cpp
         formats/level.cpp
         formats/resi.cpp
@@ -57,9 +58,10 @@ reluva_add_engine_tests(clue
         ${tests}/unit/frontend.cpp
         ${tests}/unit/saves.cpp
         ${tests}/unit/network.cpp
+        ${tests}/unit/content.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.rules unit.board unit.mansion unit.frontend unit.saves unit.network engine)
+        unit.detection unit.formats unit.rules unit.board unit.mansion unit.frontend unit.saves unit.network unit.content engine)
 
 # Its engine test with the game's own files (tests/engines/clue/gamedata.cmake):
 # RELUVA_CLUE=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md

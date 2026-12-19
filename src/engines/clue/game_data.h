@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_folder_layer.h"
 #include "engines/clue/formats/level.h"
 #include "engines/clue/formats/resources.h"
 
@@ -49,8 +50,15 @@ inline const char *mansionName(Language l) {
  */
 class GameData {
 public:
-    /** Lists the files; fails if the folder holds neither an install nor the CD. */
-    Error open(const std::filesystem::path &gameDir, Language language);
+    /**
+     * Lists the files; fails if the folder holds neither an install nor the
+     * CD. A mod profile's `layers` (lowest first) are above it, the higher
+     * first: each searched as the game folder is, its top, then its
+     * install's or CD's folders, whichever it has; a file a layer hides, or
+     * its manifest, isn't its.
+     */
+    Error open(const std::filesystem::path &gameDir, Language language,
+               const std::vector<ContentFolderLayer> &layers = {});
     /** The language it was opened with. */
     Language language() const { return _language; }
 

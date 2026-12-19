@@ -14,10 +14,15 @@
 // (frontend.h, play.h). Its data viewer is pages/viewer.cpp's, in
 // reluva-viewer.
 
+#include "common/content_code.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/settings.h"
+#include "engines/clue/content.h"
 #include "engines/clue/ui/frontend.h"
 #include "engines/engine.h"
+
+#include <optional>
 
 namespace reluva {
 
@@ -44,7 +49,17 @@ public:
 
     Error run() override {
         const auto language = _target.gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS;
-        if (Error err = _data.open(_target.path, language))
+        // A mod profile's folders, over the game's.
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> unmet;
+        std::vector<std::string> printed;
+        if (Error err = clue::startContent(_target, layers, &unmet, &printed))
+            return err;
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
+        if (Error err = _data.open(_target.path, language, layers))
             return err;
         if (Error err = _sys.initGraphics(clue::kScreenW, clue::kScreenH, PixelFormat::kRGBA32))
             return err;
@@ -63,7 +78,11 @@ public:
         } audioStop{_sys, audioOut};
 
         clue::FrontEnd game(_sys, _screen, _data, audioOut ? &mixer : nullptr,
-                            _target.savePath.empty() ? std::filesystem::path() : _target.savePath / "preferences.ini");
+                            _target.savePath.empty() ? std::filesystem::path()
+                                                     : _target.savePath / clue::kPreferencesFile);
+        const auto same = _target.settings.find(clue::kSameFilesOption);
+        game.setContent([this] { return clue::contentFingerprint(_target); },
+                        same != _target.settings.end() && same->second == "1");
         if (Error err = game.open())
             return err;
 
@@ -121,6 +140,41 @@ public:
             add(true, true);
         return found;
     }
+
+    std::vector<GameOption> options(const std::string & /*gameId*/,
+                                    const std::filesystem::path & /*dir*/) const override {
+        return {{clue::kSameFilesOption,
+                 "Network play: only players with the same files",
+                 "Hosting, let in only players whose copies of Reluva play the same files: the same\n"
+                 "mods in the same order, the same choices and the same code. Off, anyone is let in,\n"
+                 "and both sides are told when the files differ.",
+                 false,
+                 {}}};
+    }
+
+    // Mods are folders of files found before the game's: it has no mods of
+    // its own to switch between.
+    ContentSupport contentSupport() const override { return {true, false}; }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        if (target.gameId != "clue" && target.gameId != "clue-uk")
+            return std::nullopt;
+        const auto language = target.gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS;
+        return clue::contentLayout(clue::gameTitle(language), target.path);
+    }
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, clue::scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return clue::scriptLimits(); }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<ClueEngine>(system, target);

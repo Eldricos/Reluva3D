@@ -159,8 +159,56 @@ static void testNetplay(bool lossy) {
     CHECK(decodeCommand(bytes, offset, decoded) && decoded.type == Command::kAccuse && decoded.args.size() == 3);
 }
 
-static const reluva::test::Suite kSuite("clue.unit.network",
-                                        {
-                                            {"network", [](const std::filesystem::path &) { testNetplay(false); }},
-                                            {"lossy network", [](const std::filesystem::path &) { testNetplay(true); }},
-                                        });
+// Each side's files, compared as a player joins: let in and told when they
+// differ, refused by a host playing only with its own; never compared
+// without a fingerprint on both sides.
+static void testFingerprints(bool sameOnly) {
+    using namespace netplay;
+    auto network = net::LoopbackNetwork::create();
+    auto host = Session::host(network->open(kDefaultPort), "Boddy", "Hostess", 6);
+    host->setContent("ours", sameOnly);
+    const net::Address at{0x7f000001u, kDefaultPort};
+    auto anne = Session::join(network->open(0), at, "Anne");
+    anne->setContent("ours", false);
+    auto bob = Session::join(network->open(0), at, "Bob");
+    bob->setContent("theirs", false);
+    auto carl = Session::join(network->open(0), at, "Carl");
+    uint64_t now = 1000;
+    const std::vector<Session *> all{host.get(), anne.get(), bob.get(), carl.get()};
+    for (int t = 0; t < 3000; t += 20) {
+        now += 20;
+        for (Session *s : all)
+            s->update(now);
+    }
+    const auto said = [](Session &s) {
+        std::vector<std::string> lines;
+        for (std::string line; s.nextChat(line);)
+            lines.push_back(line);
+        return lines;
+    };
+    const auto has = [](const std::vector<std::string> &lines, const std::string &line) {
+        return std::find(lines.begin(), lines.end(), line) != lines.end();
+    };
+    CHECK(anne->state() == Session::State::kLobby && carl->state() == Session::State::kLobby);
+    const std::vector<std::string> hosts = said(*host);
+    const std::vector<std::string> bobs = said(*bob);
+    CHECK(has(hosts, "Anne has joined.") && has(hosts, "Carl has joined."));
+    if (sameOnly) {
+        CHECK(bob->state() == Session::State::kRefused &&
+              bob->refusal() == "The host plays only with|the same files as its own.");
+        CHECK(!has(hosts, "Bob has joined, with other files."));
+    } else {
+        CHECK(bob->state() == Session::State::kLobby);
+        CHECK(has(hosts, "Bob has joined, with other files.") && has(bobs, "Bob has joined, with other files."));
+        CHECK(has(bobs, "The host plays other files."));
+    }
+    CHECK(!has(said(*anne), "The host plays other files.") && !has(said(*carl), "The host plays other files."));
+}
+
+static const reluva::test::Suite
+    kSuite("clue.unit.network", {
+                                    {"network", [](const std::filesystem::path &) { testNetplay(false); }},
+                                    {"lossy network", [](const std::filesystem::path &) { testNetplay(true); }},
+                                    {"other files", [](const std::filesystem::path &) { testFingerprints(false); }},
+                                    {"same files only", [](const std::filesystem::path &) { testFingerprints(true); }},
+                                });

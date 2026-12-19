@@ -21,8 +21,10 @@
 
 #include <array>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -97,6 +99,16 @@ public:
      * first time), and starts the intro; fails without dialogInfo.res.
      */
     Error open();
+
+    /**
+     * What this machine's files are, for network play to compare
+     * (netplay::Session::setContent): worked out by `fingerprint` the first
+     * time a game is hosted or joined.
+     */
+    void setContent(std::function<std::string()> fingerprint, bool sameOnly) {
+        _fingerprint = std::move(fingerprint);
+        _sameContentOnly = sameOnly;
+    }
 
     /** A mouse or key event from the player. */
     void handleEvent(const Event &ev);
@@ -178,6 +190,7 @@ private:
     void netUpdate();
     void refreshLobby();
     void refreshNetSetup();
+    void setNetContent();
     void netLeave();
     void netLost(std::string message);
     std::unique_ptr<net::UdpSocket> netSocket(uint16_t port, std::string &error);
@@ -237,6 +250,9 @@ private:
     std::string _netName = "Player";
     std::string _netMessage;
     std::vector<std::string> _netChat;
+    std::function<std::string()> _fingerprint;
+    std::optional<std::string> _content; // _fingerprint's, once asked
+    bool _sameContentOnly = false;
     // The menus' storm (Clue.exe 0x40C350/0x40C4A0): mnThndr1 looping under
     // them; a click on a storm screen plays mnThndr2 and shows the lightning
     // for 1 s before it does what it does.

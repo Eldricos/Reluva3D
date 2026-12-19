@@ -125,6 +125,15 @@ back to the house first).
 
 `reluva --detect <folder>` lists what's found in a folder.
 
+## Mods
+
+Under a mod profile each mod's folder is searched before the game's, the
+later mod first, laid out as an install's (`Data/Classic/...`) or the
+CD's (`Data/US`, `Data/LangIndepend`...), and its top as the game
+folder's. A profile keeps its own preferences and saved games. In
+network play each side's files are compared as a player joins. See
+[the content system](../../common/content-system.md) (P7.8d).
+
 ## This folder
 
 | Page | What's in it |
@@ -143,6 +152,7 @@ back to the house first).
 | Path | What |
 |---|---|
 | `clue.cpp` | The `MetaEngine` (detection) and the `Engine` |
+| `content.*` | A mod profile's folders, scripts and layout, and the fingerprint for network play |
 | `game_data.cpp` | `GameData`: the game's level and resource files, read from its folder |
 | `formats/` | The level file, the resource files and `dialogInfo.res` ([formats/](formats/)) |
 | `game/` | The board, the rules, the computer players, the mansion and network play |

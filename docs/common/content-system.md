@@ -3248,7 +3248,7 @@ So P7.8's parts, an engine each, then the real games:
 | P7.8a | Ultimate Yahtzee: the layers on its drives, choices, the layout, patches, scripts | done |
 | P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | done |
 | P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | done |
-| P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | to do |
+| P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | done |
 | P7.8e | The releases' files for captured mods, and a content check held with each real game | Ultimate Yahtzee done; the others need the games |
 
 P7.8a, in `src/engines/yahtzee/`:
@@ -3439,6 +3439,51 @@ P7.8c, in `src/engines/awe/`:
   check was shown to fail with the code it guards broken. Not tested
   apart from a run: the game's pages reading through the profile.
   Neither game has been run with a mod.
+
+P7.8d, in `src/engines/clue/`:
+
+- **Mods in its folders** (`content.*`, `game_data.cpp`): Reluva is the
+  program and finds each file by its name alone in the game's folders,
+  the first of a name winning: the game folder's top, then an
+  install's `Data/Classic` or the CD's `Data/US` (or `UK`),
+  `Data/ClueSpecific` and `Data/LangIndepend`, each with its folders
+  (`UI`, `Resource`, `Text`...). A mod's folder is searched the same
+  way, before the release's, the later mod first, whichever layout it
+  has, so a mod made for an install plays on the CD too. A file
+  elsewhere in a mod isn't the game's, nor its manifest. As the game
+  finds a file by its name, a mod's file in another of the game's
+  folders than the release's is the same file to the game, but not a
+  conflict to the manager, whose choices name a file by its place. A
+  choice may keep the release's file; one the release can't meet is
+  told in the log.
+- **Scripts** (P6.8) with limits of their own, never writing a script:
+  no program of the game's runs. Their files go just above their mod's,
+  cached in the profile's `.reluva-cache`.
+- **The layout** (`contentLayout`): the release's folders at its top
+  (`Data`...).
+- **Settings and saves:** a profile's first start takes the game's
+  `preferences.ini`, which the profile keeps after; its saved games are
+  its own, a new one starting with none. `Prefs.ini`, the original's,
+  is read only while there are no preferences, and is the release's or
+  a mod's file.
+- **The fingerprint in its connect:** the protocol is Reluva's own, so
+  each side's fingerprint (P6.3) goes in the join, as Midtown Madness
+  2's does: "connect" carries the player's, "accept" the host's
+  (protocol version 3). Files that differ let the player in, told in
+  everyone's chat, unless the host plays only with the same files (the
+  option `same_files`), which refuses it. An empty fingerprint is never
+  compared.
+- Tests: `clue.unit.content` (a mod's folders found first, the later
+  above, as an install's and as the CD's, its top as the game folder's,
+  elsewhere in it and its manifest never; a choice of the release's
+  file kept, and one the release can't meet told; an empty profile the
+  same as none; the preferences taken once and never overwritten; the
+  layout and the option; the fingerprint; scripts, their file above
+  their mod); `clue.unit.network` (*other files*, *same files only*:
+  let in and told, or refused; none compared without a fingerprint on
+  both sides). Each check was shown to fail with the code it guards
+  broken. Not tested apart from a run: the engine giving the front end
+  the layers and the option. Clue hasn't been run with a mod.
 
 ### Later phases
 
