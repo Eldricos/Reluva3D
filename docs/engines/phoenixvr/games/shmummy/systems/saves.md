@@ -198,6 +198,12 @@ begins the same *(inferred)*: so a sound is saved as
 A save so holds the folder of the game that wrote it. Loaded by a game
 in another folder, its sounds aren't found to play, and the scripts'
 starting them again doesn't find them in the list, so adds them anew.
+No path works wherever the game is: one without the root (`Level1\<file>`)
+would be opened from the current folder at the load, but
+`SH_Play_Sound` and `SH_Stop_Sound` both build the root's path
+(`%s\%s\%s`, 0x413270, 0x413360) and match the whole of it, so the
+sound would be started again beside itself and never stopped; level 5's
+`electric.wav`, `fire.wav` and `magnet.wav` are stopped so.
 
 ### Loading
 
