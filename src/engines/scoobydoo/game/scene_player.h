@@ -170,6 +170,19 @@ public:
      */
     uint32_t cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt) const;
     /**
+     * Fills the toolbar again: its slots from the items held, the Snack
+     * count from variable 0, shown, and the diary if flag 4 is set
+     * (0x401d20). What it shows changes only when it is filled again, as
+     * when the scene opens, an item is given or taken, or a Snack is
+     * given or put back.
+     */
+    void refillToolbar();
+    /** Whether the toolbar is up, all of it on the screen; down, only the van shows, at the left. */
+    bool toolbarUp() const { return _toolbarX == 0; }
+    bool toolbarSliding() const { return _sliding; }
+    /** Puts the toolbar up or down at once, as a scene the van had raised it in would have it. */
+    void setToolbarUp(bool up);
+    /**
      * What on the toolbar (x, y) is on: the frontmost of its pieces drawn
      * there, at a pixel not wholly clear. Elsewhere in its strip, a click
      * is the scene's.
@@ -179,8 +192,9 @@ public:
      * Clicks the toolbar where toolbarAt() found `hit`, with `item` held.
      * In help mode, or with a Snack or an item held, any click on it ends
      * that and does nothing more (0x43e310). Otherwise Scrappy starts help
-     * mode, the Snack box takes a Snack as takeSnack() does, and a slot
-     * with an item has it held (0x43e820, 0x43ee20). While a sequence
+     * mode, the Snack box takes a Snack as takeSnack() does, a slot
+     * with an item has it held (0x43e820, 0x43ee20), and the van sends the
+     * toolbar down or brings it up (0x4452f0, 0x445270). While a sequence
      * runs, it does nothing.
      * @return The item held after.
      */
@@ -193,8 +207,8 @@ public:
      * @return Whether a Snack is now held.
      */
     bool takeSnack();
-    /** Puts back a Snack held, as a click on the toolbar does (0x43e300). */
-    void dropSnack() { _snackHeld = false; }
+    /** Puts back a Snack held, as a click on the toolbar does (0x43e310), and fills the toolbar again (0x43f956). */
+    void dropSnack();
     bool snackHeld() const { return _snackHeld; }
     /**
      * Starts or ends help mode, as Scrappy's button on the toolbar starts
@@ -270,6 +284,24 @@ private:
     // camp flag 5 is set (0x44dec0), and the scene's rules are tried for a
     // Snack given (0x43fa92, 0x438260).
     void giveSnack(uint16_t person);
+    // What's done once the toolbar is up, if it was down: as 0x445270's callers ask.
+    enum class OnceUp { kNothing, kRefill, kHideCount };
+    // Gives item `item` as a sequence's step does (0x401ec0): one held already is given no more; the
+    // whole scarab takes the half's place, and the charcoal and the papyrus together become item 6.
+    // The toolbar is filled again, once up.
+    void giveItem(uint32_t item);
+    // Hides the Snack count, and the box plays its part 232 (0x442910).
+    void hideCount();
+    // Starts the toolbar sliding with the van's part 227, unless it is already: down if it is up, up if
+    // it is down (0x4452f0).
+    void slideToolbar();
+    // Does `then` now if the toolbar is up; else slides it up, and does `then` once it is, unless it is
+    // already sliding, when neither is done (0x445270).
+    void onceUp(OnceUp then);
+    // One step of the slide (0x444bf0).
+    void stepToolbar();
+    // Has the toolbar's animation `index`, of its animations, play the part at `mark`.
+    void playOnToolbar(int index, uint16_t mark);
     // The scene's pieces, without the toolbar or a sequence's animation over the whole screen.
     std::vector<ScenePiece> scenePieces() const;
     // The pieces of a sequence's animation over the whole screen, if one plays.
@@ -345,6 +377,16 @@ private:
     bool _wrongItemWaits = false; // for the line being said to end
     bool _helping = false;
     bool _snackHeld = false;
+    int _toolbarX = 0; // across from where it is up: 0 up, the toolbar's downX down
+    bool _sliding = false;
+    bool _slidingDown = false; // as it was up when it started
+    bool _braking = false;     // the van's part 229 played, on this slide
+    uint32_t _sinceStep = 0;   // in milliseconds
+    OnceUp _onceUp = OnceUp::kNothing;
+    std::vector<uint32_t> _slotItems; // as the toolbar was last filled
+    int32_t _count = 0;
+    bool _countShown = true;
+    bool _diaryShown = false;
     bool _camp = false;                     // the scene is the camp's, which keeps flag 5 for a Snack given
     std::vector<ResourceRef> _noSnackLines; // Scrappy's, with no Snacks
     size_t _nextNoSnack = 0;                // kept across scenes, as the game keeps it (0x43ff20)

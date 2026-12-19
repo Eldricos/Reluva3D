@@ -137,6 +137,9 @@ struct ScreenPoint {
  */
 struct Toolbar {
     ScreenPoint corner;                 // the top left corner its records' points are from (kind 0)
+    int downX = 0;                      // how far across it is moved to be down, where only the van shows
+    int step = 0;                       // how far it slides each step, in pixels
+    uint32_t stepEvery = 0;             // in milliseconds
     std::optional<ScenePiece> mainMenu; // the button's picture
     std::optional<ScenePiece> suspectsAndClues;
     ResourceRef emptySlot;              // a slot's picture with no item in it
@@ -150,6 +153,7 @@ struct Toolbar {
     std::optional<ScenePiece> diary;       // shown once flag 4 is set
     std::vector<SceneActor> animations;    // the Mystery Machine, the Snack box, then Scrappy, a character
     int snackBox = -1;                     // of the animations, or -1
+    int van = -1;
 };
 
 /** What a scene's records put on the screen, before anything moves, and what it plays while it waits. */

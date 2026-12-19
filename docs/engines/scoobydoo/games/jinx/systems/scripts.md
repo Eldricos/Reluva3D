@@ -266,7 +266,7 @@ of its own behind it; the scene shows through between its buttons
 
 | Kind | What it is |
 |---|---|
-| 0 | `toolbarInfo` (`ToolbarData`): its box, 0, 410 to 640, 480, then a sequence, `theTownCenterSequenceLeaveToGameCenter`, and 30 and 15, not known |
+| 0 | `toolbarInfo` (`ToolbarData`): its box, 0, 410 to 640, 480; then how far across it is moved to be down, -520, which the dump shows as a reference, `theTownCenterSequenceLeaveToGameCenter`, being entry 520; then its slide's milliseconds a step, 30, and pixels a step, 15 (0x444f81, 0x444fa6, 0x444fb5) *(from the code)* |
 | 1 | The main menu's button (`Picture`): picture 1570 at 12, 0, depth 201 |
 | 2 | The suspects and clues' button (`Picture`), the *Wanted* poster: 1591 at 215, 5 |
 | 3 | The item slots (`InventorySlots`): an empty slot's picture, 1538, and a full one's, 1539; the four slots' points, 476, 430, 380 and 330 across, 5 down; the slots' depth, 201, and the items', 301 |
@@ -280,6 +280,11 @@ of its own behind it; the scene shows through between its buttons
 
 What it shows *(from the code)*:
 
+- **When it changes.** What the slots, the count and the diary show is
+  set only when the toolbar is filled (0x401d20): as the scene is made,
+  when an item is given or taken, and as a Snack held is given or put
+  back (0x43fbc5, 0x43f956). In between, the count shows the Snacks as
+  they were.
 - **The slots.** The game keeps the items held as a list, each one
   given added at its end (0x430e60, 0x42b1a0), and the save keeps them
   in that order. The toolbar empties the four slots, then fills them
@@ -290,19 +295,15 @@ What it shows *(from the code)*:
   part 231, the box alone, and the count is drawn over it: two digits,
   the tens even when 0, side by side and centred on the count's point
   (0x442940). The digit 0 is drawn as a round purple eye, so with no
-  Snacks the box looks back at the player. Its part 232 shakes it, with
-  sound 506, and hides the digits (0x442910); a sequence's step 10 has
-  it, or the count drawn again, as the toolbar's timers say
-  (0x402270), which is not traced further.
+  Snacks the box looks back at the player. Its part 232 shakes the box
+  with sound 506, and the digits are hidden while it plays (0x442910):
+  as a Snack is taken out (0x43fa39), and at a sequence's step 10,
+  which first brings the toolbar up if it is down (0x402270).
 - **The diary**, once flag 4 is set, the first time the gang finds it
   (0x401e93, 0x444380).
-- **The Mystery Machine** stands at its part 226 (0x444d53); clicking
-  it plays 227, with sound 505 (0x4452f0). In the game, the van hides
-  the toolbar and shows it again, and the toolbar comes up by itself
-  when something is picked up
-  ([running.md](running.md#the-first-scene-and-a-game-saved-and-loaded))
-  *(confirmed)*;
-  how it moves is not traced, and Reluva draws it always up.
+- **The Mystery Machine** stands at its part 226 (0x444d53). Its part
+  227 sounds the horn, 505, and goes on into 228, which loops the van
+  driving; 229 is it braking. It pulls the toolbar, as below.
 - **Scrappy** says help mode's lines and the no-Snack lines there,
   as the gang's speak theirs, his mouth moving
   ([Lips](#lips)) *(inferred)*.
@@ -328,9 +329,53 @@ to the state the game came from (0x43e310, each state's slot 13)
 *(from the code)*.
 
 Drawn in Reluva over the dig site with the same items held, 0, 4 and
-2, given in that order, flag 4 set and no Snacks, the strip matches a
-screenshot of the game's but for its pointer, and Scooby's foot above
-the poster, his part a frame apart *(confirmed)*.
+2, given in that order, flag 4 set, no Snacks and the toolbar up, the
+strip matches a screenshot of the game's but for its pointer, and
+Scooby's foot above the poster, his part a frame apart *(confirmed)*.
+
+#### Up and down
+
+The game makes a scene afresh each time the gang go there, and the old
+one goes: the stage's slot 16 (0x4027c0) makes the scene the
+application's number 0x184 names, and lets the last go (0x403d03)
+*(from the code)*. Each scene makes its own toolbar, moved at once to
+-520 across, down, where only the van shows, at the screen's left
+(0x445171); then it is filled (0x401cd6). So every scene starts with
+it down, as seen in the camp
+([running.md](running.md#the-first-scene-and-a-game-saved-and-loaded))
+*(confirmed)*. The toolbar is up when it is at 0 (0x445260).
+
+The van starts a slide: unless one is already going, it plays its part
+227 and starts the slide's thread (0x4452f0). Which way it goes is
+taken from where the toolbar is as it starts. Each step moves it 15
+pixels to the right, then the thread waits 30 ms (0x444bf0,
+0x424110) *(from the code)*:
+
+- **Down**, from 0: to the right, off the screen, until it would pass
+  its right edge, 640. Then the van plays its part 229, and the toolbar
+  is moved to -640, from where it comes on again from the left, until it
+  would pass -520, where it stops with the van at part 226. It takes
+  about 1.5 seconds.
+- **Up**, from -520: to the right, the van playing 229 once 120 pixels
+  or less are left, until it would pass 0, where it stops, the van at
+  226. Then whatever was waiting for it to be up is done. It takes about
+  a second.
+
+What slides it *(from the code)*:
+
+- **The van**, button 9, either way (0x43eb82).
+- **An item given** (the scene's slot 14, 0x401ec0), a diary found
+  (0x402140) and step 10 (0x402270): each does what it does at once if
+  the toolbar is up, and if it is down brings it up and does it then
+  (0x445270). If a slide is already going, the toolbar is not brought
+  up and what was asked is not done: the slots then show the item only
+  the next time it is filled.
+- **A Snack given**: taking it sends the toolbar the other way, down
+  since it was up for the Snack box (0x438260, 0x4382d2). Two other
+  scenes' own Snack code does the same (0x455916, 0x45d2b6).
+
+Taking an item away fills the toolbar at once, wherever it is
+(0x4020c0).
 
 ### Using an item
 
@@ -398,11 +443,11 @@ A `Sequence` is a list of steps, an operation and its numbers:
 | 5 | An `Animation` played over the whole screen, named as an entry: `Intro_01d`, `GStownCenter`; the steps after it wait for it to end |
 | 6 | An animating object, by its number, and the step after it, a 3, the part it plays: `6 34`, `3 20` has the mummy appear and give chase (0x440740, 0x437d20, 0x4064c0) *(from the code)* |
 | 13 | A picture object or an animating object, by its number, shown (0x4407fd, 0x437f30, 0x4117d0) *(from the code)* |
-| 7, 8 | An item given, or taken away |
+| 7, 8 | An item given, or taken away, through the scene's slots 14 and 15 (0x4407cf, 0x4407f5, 0x401ec0, 0x4020c0); one given brings [the toolbar](#up-and-down) up *(from the code)* |
 | 9 | Going to a place |
-| 10 | The toolbar's Scooby Snacks count drawn again, after Snacks are given or taken; its number always 0 (0x44078d, the scene's 0x402270): the digits it redraws are the count's *(inferred)* |
+| 10 | The toolbar brought up, and the Snack box shaken, its count hidden while it plays; its number always 0. It follows Snacks given or taken (0x44078d, the scene's 0x402270, 0x442910) *(from the code)* |
 | 11 | The mystery's next clue given, its number always 0: every sequence that hands over a clue has it (0x440799, 0x438230, then 0x401a60) *(from the code)* |
-| 12 | Flag 4 set the first time and the toolbar drawn again, its number always 0: only the servants' chamber's two diary sequences have it (0x4407a5, 0x402140) ([formats/sav.md](../formats/sav.md#the-flags)) *(from the code)* |
+| 12 | Flag 4 set the first time and the toolbar filled again, brought up first if it is down, its number always 0: only the servants' chamber's two diary sequences have it (0x4407a5, 0x402140) ([formats/sav.md](../formats/sav.md#the-flags)) *(from the code)* |
 | 14 | The same, hidden: the charcoal picked up, the sparkle once the statue is had (0x440825) *(from the code)* |
 | 15, 16 | The scene's music played again, looping, or stopped: 16 comes before films and the gang's frights, and 15 after them (0x440d84, 0x440d94, 0x43cc30, 0x43cc50) *(from the code)* |
 | 17, 18 | A sequence, by its number in the scene's set, added to the scene's own idle sequences, or taken from them: the servants' chamber's 229 to 236, the dig site's 30 to 32 (0x44084c, 0x440872, 0x438320, 0x438420) *(from the code)*. No sequence has an 18 |
@@ -720,6 +765,11 @@ whole scarab, the charcoal, the coin, the flashlight, the papyrus (the
 napkin), the charcoal and papyrus together, the statue, two
 sarcophagus pictures, the map and the Poinsettia Stone.
 
+Giving an item puts some together (0x401ec0) *(from the code)*: an
+item held already is not given again; the whole scarab, 1, given with
+the half held, 0, takes its place; and the charcoal, 2, and the papyrus,
+5, either given with the other held, become item 6.
+
 The flags and variables are the save's, numbered the same
 ([formats/sav.md](../formats/sav.md#the-flags), which lists all those
 known). These were read from where they are set and tested:
@@ -929,11 +979,13 @@ Scenes page, S takes a Snack, or puts it back, from the one a new game
 has.
 
 The player and the frames draw [the toolbar](#the-toolbar) over the
-scene: the items given in their slots, as `item-0 item-4` gives them,
+scene, down as a scene starts and sliding up and down as the game's
+does: the items given in their slots, as `item-0 item-4` gives them,
 the Snack count, `variable-0-3`, the diary with `flag-4`, and Scrappy
-speaking. On the viewer's Scenes page, a click on it works its buttons:
-Scrappy starts help mode, the Snack box takes a Snack, a full slot holds
-its item; with any of those, a click on the toolbar ends it.
+speaking; `toolbar-up` starts with it up. On the viewer's Scenes page,
+a click on it works its buttons: the van slides it, Scrappy starts help
+mode, the Snack box takes a Snack, a full slot holds its item; with any
+of those, a click on the toolbar ends it.
 
 ## Sources and checks
 
@@ -982,12 +1034,10 @@ its item; with any of those, a click on the toolbar ends it.
 - The rest of most classes' fields.
 - An animating object's last number.
 - What the help cursor's sound is for.
-- `ToolbarData`'s sequence and its 30 and 15, and the digits' last two
-  numbers.
+- The digits' last two numbers.
 - Which toolbar buttons 3 and 8 are, and the suspects and clues
   button's and the diary's numbers.
-- When step 10 shakes the Snack box and when it only redraws the count.
-- How the toolbar hides and comes up, and whether a scene starts with
-  it up.
+- Whether anything shows the count again after step 10 before the
+  toolbar is next filled.
 - `theCommonApplicationData`'s last number, 961.
 - What the threads an `Avatar`'s record 5 counts are for.

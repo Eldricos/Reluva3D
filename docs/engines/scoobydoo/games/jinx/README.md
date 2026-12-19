@@ -105,8 +105,9 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   a Scooby Snack, or puts it back, for a click to give
   ([systems/scripts.md](systems/scripts.md#scooby-snacks)). The
   toolbar is drawn along the bottom, with the items the sequences have
-  given, the Snacks and Scrappy, and a click on it works its buttons:
-  Scrappy, the Snack box, and a slot, whose item it holds
+  given, the Snacks and Scrappy, down as a scene starts, and a click on
+  it works its buttons: the van, which slides it up or down, Scrappy,
+  the Snack box, and a slot, whose item it holds
   ([systems/scripts.md](systems/scripts.md#the-toolbar)). The
   pointer is the game's cursor for what is under it, or for the item
   held, and hidden while a sequence plays ([systems/scripts.md](systems/scripts.md#the-cursor)). The

@@ -168,11 +168,16 @@ Error readToolbar(const ScriptFile &scripts, size_t index, Toolbar &out) {
         std::vector<uint8_t> bytes;
         size_t size = 0;
         if (kind == kToolbarBox) {
-            // Its box, then a sequence and two numbers not known.
+            // Its box; how far across it is moved to be down, -520; and its slide's milliseconds and
+            // pixels a step (0x444f81, 0x444fa6, 0x444fb5).
             if (Error e = records(scripts, size_t(entry), "ToolbarData", bytes, size))
                 return e;
-            if (bytes.size() >= 4)
-                out.corner = {int16_t(le16(bytes, 0)), int16_t(le16(bytes, 2))};
+            if (bytes.size() < 20)
+                return Error::fail(name + " has no record");
+            out.corner = {int16_t(le16(bytes, 0)), int16_t(le16(bytes, 2))};
+            out.downX = int32_t(le32(bytes, 8));
+            out.stepEvery = le32(bytes, 12);
+            out.step = int32_t(le32(bytes, 16));
         } else if (kind == kMainMenu || kind == kSuspectsAndClues) {
             // A picture, its file, its point and its depth.
             if (Error e = records(scripts, size_t(entry), "Picture", bytes, size))
@@ -246,6 +251,8 @@ Error readToolbar(const ScriptFile &scripts, size_t index, Toolbar &out) {
             continue;
         if (a == &snackBox)
             out.snackBox = int(out.animations.size());
+        if (a == &mysteryMachine)
+            out.van = int(out.animations.size());
         out.animations.push_back(*a);
     }
     return {};

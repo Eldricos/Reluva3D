@@ -141,8 +141,9 @@ int cmdScene(int argc, char **argv) {
     return savePng(out, argv[4]) ? 0 : 1;
 }
 
-// Sets a flag, gives an item or sets a variable, as `flag-3`, `item-11` or
-// `variable-3-1` asks, before mms-scene-play starts.
+// Sets a flag, gives an item, sets a variable or puts the toolbar up, as
+// `flag-3`, `item-11`, `variable-3-1` or `toolbar-up` asks, before
+// mms-scene-play starts.
 bool setState(ScenePlayer &scene, const std::string &what) {
     unsigned n = 0;
     int value = 0;
@@ -153,6 +154,8 @@ bool setState(ScenePlayer &scene, const std::string &what) {
         scene.setItem(n, true);
     else if (std::sscanf(what.c_str(), "variable-%u-%d%c", &n, &value, &end) == 2)
         scene.setVariable(n, value);
+    else if (what == "toolbar-up")
+        scene.setToolbarUp(true);
     else
         return false;
     return true;
@@ -238,7 +241,7 @@ int cmdScenePlay(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
-            "[seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]\n");
+            "[seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value> | toolbar-up...]\n");
         return 2;
     }
     GameData game;
@@ -259,9 +262,11 @@ int cmdScenePlay(int argc, char **argv) {
     scene.setSounds(lineInfo, filmLength);
     for (int i = 8; i < argc; ++i)
         if (!setState(scene, argv[i])) {
-            std::fprintf(stderr, "%s: give flag-<n>, item-<n> or variable-<n>-<value>\n", argv[i]);
+            std::fprintf(stderr, "%s: give flag-<n>, item-<n>, variable-<n>-<value> or toolbar-up\n", argv[i]);
             return 2;
         }
+    // The toolbar shows the state set, as the game's does when it makes the scene.
+    scene.refillToolbar();
     if (argc > 7 && !start(game, scene, argv[7], lineInfo, filmLength))
         return 1;
     std::error_code ec;
@@ -330,7 +335,7 @@ const Commands kCommands(
         {"mms-scene", "<game folder> <scene> <file.png>",
          "a scene, named or numbered, drawn from the scripts as it stands before anything moves", cmdScene},
         {"mms-scene-play",
-         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]",
+         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value> | toolbar-up...]",
          "a scene, named or numbered, played for a time (5 s at 12 a second unless asked) as PNG frames, with a "
          "sequence run in it, its first arrival, its entrance from a place, an exit taken to one at level 0 to 2 "
          "(0 unless asked), which may play its fright, or a click or an item used on an object, a person or an exit, "

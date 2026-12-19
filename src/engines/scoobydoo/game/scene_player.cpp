@@ -8,6 +8,7 @@
 #include "engines/scoobydoo/game/scene_player.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace reluva::scoobydoo {
 
@@ -24,6 +25,21 @@ constexpr uint32_t kSlice = 10;
 constexpr uint32_t kLipsStep = 40;
 // What a whole-screen animation is drawn at: in front of everything.
 constexpr uint16_t kOverlayDepth = 0xffff;
+constexpr int kScreenW = 640;
+// The Snack box's parts: the count shown, and a Snack taken out, the count hidden (0x442a97, 0x44292d).
+constexpr uint16_t kCountMark = 231;
+constexpr uint16_t kSnackOutMark = 232;
+// The van's parts: standing, starting with its horn then driving, and braking (0x444d53, 0x4452c2,
+// 0x444c68).
+constexpr uint16_t kVanStandingMark = 226;
+constexpr uint16_t kVanStartingMark = 227;
+constexpr uint16_t kVanBrakingMark = 229;
+// Items the toolbar puts together (0x401ec0).
+constexpr uint32_t kHalfScarab = 0;
+constexpr uint32_t kWholeScarab = 1;
+constexpr uint32_t kCharcoal = 2;
+constexpr uint32_t kPapyrus = 5;
+constexpr uint32_t kCharcoalPapyrus = 6;
 // Scooby, the one character the game makes wait for a cue (0x4359be).
 constexpr uint16_t kScooby = 1;
 // Scrappy, on the toolbar, who says what each thing is in help mode (0x440000).
@@ -127,6 +143,13 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
         for (const SceneActor &a : _layout.toolbar->animations)
             if (Error e = start(a))
                 return e;
+    // The game makes each scene afresh as the gang go there, and its toolbar down and filled (0x4027c0,
+    // 0x445171, 0x401cd6).
+    _toolbarX = _layout.toolbar ? _layout.toolbar->downX : 0;
+    _sliding = _braking = false;
+    _sinceStep = 0;
+    _onceUp = OnceUp::kNothing;
+    refillToolbar();
     // Each character's first fidget is part 3 (0x42edf8).
     _nextIdle.assign(_players.size(), kFirstIdleMark);
     return {};
@@ -257,20 +280,30 @@ void ScenePlayer::step() {
         case kGive:
         case kTake:
             note(std::string(s.op == kGive ? "gives" : "takes") + " item " + std::to_string(s.value));
-            setItem(s.value, s.op == kGive);
+            if (s.op == kGive) {
+                giveItem(s.value);
+            } else {
+                // Taken, the toolbar is filled again at once, up or down (0x4020c0).
+                setItem(s.value, false);
+                refillToolbar();
+            }
             break;
         case kGoTo:
             note("goes to place " + std::to_string(s.value));
             break;
         case kSnacksShown:
             note("shows the Scooby Snacks again");
+            onceUp(OnceUp::kHideCount);
             break;
         case kClueGiven:
             note("gives the next clue");
             break;
         case kDiaryShown:
-            setFlag(4, true);
-            note("flag 4 = 1");
+            if (!flag(4)) {
+                setFlag(4, true);
+                note("flag 4 = 1");
+                onceUp(OnceUp::kRefill);
+            }
             break;
         case kShow:
         case kHide:
@@ -455,6 +488,13 @@ void ScenePlayer::advance(uint32_t ms) {
                 done(i);
                 if (_playing[i]->character)
                     (void)p.play(kStandingMark);
+            }
+        }
+        if (_sliding) {
+            _sinceStep += slice;
+            while (_sliding && _layout.toolbar->stepEvery > 0 && _sinceStep >= _layout.toolbar->stepEvery) {
+                _sinceStep -= _layout.toolbar->stepEvery;
+                stepToolbar();
             }
         }
         if (_overlayPlayer) {
@@ -744,10 +784,13 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
         if (event.target == SceneEvent::kPerson && (event.person == kScooby || event.person == kShaggy)) {
             note("gives a Scooby Snack to person " + std::to_string(event.person));
             giveSnack(uint16_t(event.person));
+            // The Snack state ends filling the toolbar again, either way (0x43fbc5, 0x43f956).
+            refillToolbar();
             return running();
         }
         note("gives a Scooby Snack to nothing that takes one");
         sayWrongItem();
+        refillToolbar();
         return false;
     }
     static const char *const kOn[] = {"the exit to place ", "object ", "person ", "nothing"};
@@ -790,7 +833,9 @@ uint32_t ScenePlayer::cursorAt(int x, int y, const PictureOf &pictureOf, std::op
 
 bool ScenePlayer::takeSnack() {
     if (variable(0) > 0) {
+        // The Snack state hides the count as it starts (0x43fa39).
         _snackHeld = true;
+        hideCount();
         return true;
     }
     if (_noSnackLines.empty() || sayingIdle())
@@ -814,7 +859,9 @@ void ScenePlayer::giveSnack(uint16_t person) {
         else if (_players[size_t(who)].play(kSnackMark))
             (void)_players[size_t(who)].play(kStandingMark);
     }
+    // Taking it sends the toolbar down, or up if it is down (0x438260, 0x4382d2).
     setVariable(0, variable(0) - 1);
+    slideToolbar();
     if (_camp)
         setFlag(5, true);
     SceneEvent given;
@@ -1125,6 +1172,7 @@ std::vector<ScenePiece> ScenePlayer::toolbarPieces(const PictureOf &pictureOf, s
     std::vector<ScenePiece> out;
     std::vector<ToolbarHit> of;
     const auto add = [&](ScenePiece piece, ToolbarHit hit) {
+        piece.x += _toolbarX;
         out.push_back(std::move(piece));
         of.push_back(hit);
     };
@@ -1135,7 +1183,7 @@ std::vector<ScenePiece> ScenePlayer::toolbarPieces(const PictureOf &pictureOf, s
     // A slot holds the item given first of those still held, the next the next (0x401d20); an empty
     // slot shows the one picture, a full one the other under the item's (0x443e50).
     for (size_t i = 0; i < t.slots.size(); ++i) {
-        const auto item = i < _items.size() ? t.items.find(_items[i]) : t.items.end();
+        const auto item = i < _slotItems.size() ? t.items.find(_slotItems[i]) : t.items.end();
         const bool full = item != t.items.end();
         ToolbarHit slot{ToolbarHit::kSlot, i, std::nullopt};
         if (full)
@@ -1159,8 +1207,8 @@ std::vector<ScenePiece> ScenePlayer::toolbarPieces(const PictureOf &pictureOf, s
         }
         // The Snack box shows the count, two digits, the tens even if 0, side by side and centred on the
         // count's point from the box's (0x442940).
-        if (int(i) == t.snackBox && t.digits.size() == 10) {
-            const auto snacks = uint32_t(std::max(0, variable(0)));
+        if (int(i) == t.snackBox && t.digits.size() == 10 && _countShown) {
+            const auto snacks = uint32_t(std::max(0, _count));
             const ResourceRef tens = t.digits[snacks / 10 % 10];
             const ResourceRef ones = t.digits[snacks % 10];
             const auto width = [&pictureOf](const ResourceRef &digit) {
@@ -1173,7 +1221,7 @@ std::vector<ScenePiece> ScenePlayer::toolbarPieces(const PictureOf &pictureOf, s
         }
     }
     // Once the gang have found it, the diary (0x401e93, 0x444380).
-    if (t.diary && flag(4))
+    if (t.diary && _diaryShown)
         add(*t.diary, {ToolbarHit::kDiary, 0, std::nullopt});
     std::vector<size_t> order(out.size());
     for (size_t i = 0; i < order.size(); ++i)
@@ -1186,6 +1234,128 @@ std::vector<ScenePiece> ScenePlayer::toolbarPieces(const PictureOf &pictureOf, s
             parts->push_back(of[i]);
     }
     return sorted;
+}
+
+void ScenePlayer::refillToolbar() {
+    _slotItems.assign(_items.begin(), _items.begin() + std::ptrdiff_t(std::min<size_t>(_items.size(), 4)));
+    _count = variable(0);
+    _countShown = true;
+    _diaryShown = flag(4);
+    if (_layout.toolbar)
+        playOnToolbar(_layout.toolbar->snackBox, kCountMark);
+}
+
+void ScenePlayer::hideCount() {
+    _countShown = false;
+    if (_layout.toolbar)
+        playOnToolbar(_layout.toolbar->snackBox, kSnackOutMark);
+}
+
+void ScenePlayer::dropSnack() {
+    if (!_snackHeld)
+        return;
+    _snackHeld = false;
+    refillToolbar();
+}
+
+void ScenePlayer::giveItem(uint32_t item) {
+    if (hasItem(item))
+        return;
+    if (item == kWholeScarab && hasItem(kHalfScarab)) {
+        setItem(kHalfScarab, false);
+        refillToolbar();
+    } else if ((item == kCharcoal && hasItem(kPapyrus)) || (item == kPapyrus && hasItem(kCharcoal))) {
+        setItem(item == kCharcoal ? kPapyrus : kCharcoal, false);
+        refillToolbar();
+        item = kCharcoalPapyrus;
+    }
+    setItem(item, true);
+    onceUp(OnceUp::kRefill);
+}
+
+void ScenePlayer::setToolbarUp(bool up) {
+    if (!_layout.toolbar)
+        return;
+    _sliding = false;
+    _toolbarX = up ? 0 : _layout.toolbar->downX;
+    playOnToolbar(_layout.toolbar->van, kVanStandingMark);
+}
+
+void ScenePlayer::slideToolbar() {
+    if (!_layout.toolbar || _sliding)
+        return;
+    playOnToolbar(_layout.toolbar->van, kVanStartingMark);
+    _sliding = true;
+    _slidingDown = toolbarUp();
+    _braking = false;
+    _sinceStep = 0;
+    // The slide's thread is taken to step first as it starts (0x423d70).
+    stepToolbar();
+}
+
+void ScenePlayer::onceUp(OnceUp then) {
+    if (!_layout.toolbar || toolbarUp()) {
+        if (then == OnceUp::kRefill)
+            refillToolbar();
+        else if (then == OnceUp::kHideCount)
+            hideCount();
+        return;
+    }
+    if (_sliding)
+        return;
+    _onceUp = then;
+    slideToolbar();
+}
+
+void ScenePlayer::stepToolbar() {
+    const Toolbar &t = *_layout.toolbar;
+    const int x = _toolbarX + t.step;
+    const auto stop = [&](int at) {
+        _toolbarX = at;
+        _sliding = false;
+        playOnToolbar(t.van, kVanStandingMark);
+    };
+    if (_slidingDown) {
+        // Down: off the screen's right edge, the van braking as it goes, then on from the left until only
+        // the van shows (0x444c34).
+        if (_toolbarX < t.downX) {
+            if (x >= t.downX)
+                stop(t.downX);
+            else
+                _toolbarX = x;
+        } else if (x >= kScreenW) {
+            if (!_braking)
+                playOnToolbar(t.van, kVanBrakingMark);
+            _braking = true;
+            _toolbarX = -kScreenW;
+        } else {
+            _toolbarX = x;
+        }
+        return;
+    }
+    // Up: across until it is all on the screen, the van braking for the last of the way (0x444da5).
+    if (x >= 0) {
+        stop(0);
+        const OnceUp then = std::exchange(_onceUp, OnceUp::kNothing);
+        if (then == OnceUp::kRefill)
+            refillToolbar();
+        else if (then == OnceUp::kHideCount)
+            hideCount();
+        return;
+    }
+    if (x >= -t.downX - kScreenW && !_braking) {
+        playOnToolbar(t.van, kVanBrakingMark);
+        _braking = true;
+    }
+    _toolbarX = x;
+}
+
+void ScenePlayer::playOnToolbar(int index, uint16_t mark) {
+    if (index < 0)
+        return;
+    AnimationPlayer &p = _players[_scenePlayers + size_t(index)];
+    if (p.play(mark))
+        note(_layout.toolbar->animations[size_t(index)].from + " has no part " + std::to_string(mark));
 }
 
 ToolbarHit ScenePlayer::toolbarAt(int x, int y, const PictureOf &pictureOf) const {
@@ -1205,7 +1375,8 @@ std::optional<uint32_t> ScenePlayer::clickToolbar(const ToolbarHit &hit, std::op
     if (running() || hit.part == ToolbarHit::kNone)
         return item;
     if (_helping || _snackHeld || item) {
-        _helping = _snackHeld = false;
+        _helping = false;
+        dropSnack();
         return std::nullopt;
     }
     switch (hit.part) {
@@ -1224,7 +1395,7 @@ std::optional<uint32_t> ScenePlayer::clickToolbar(const ToolbarHit &hit, std::op
         note("clicks the suspects and clues button");
         break;
     case ToolbarHit::kMysteryMachine:
-        note("clicks the Mystery Machine");
+        slideToolbar();
         break;
     case ToolbarHit::kDiary:
         note("clicks the diary");

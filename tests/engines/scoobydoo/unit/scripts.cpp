@@ -475,15 +475,17 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
             {"theScrappyNoScoobySnackSoundPool", 21, 2, fields({{16, 478}, {16, 10000}, {16, 479}, {16, 10000}})});
         // The toolbar, its points from its box's corner at (0, 410): its
         // slots, the Snack box, the count's digits, Scrappy, the diary, and
-        // two items' pictures.
+        // three items' pictures, and the van.
+        entries.push_back({"theToolbarInfo", 22, 11,
+                           fields({{16, 0}, {32, ref(35)}, {32, 0},       {16, 3}, {32, ref(36)}, {32, 0},
+                                   {16, 5}, {32, ref(37)}, {32, 0},       {16, 6}, {32, ref(39)}, {32, 0},
+                                   {16, 7}, {16, 35},      {16, 42},      {32, 0}, {16, 8},       {32, ref(40)},
+                                   {32, 0}, {16, 9},       {32, ref(42)}, {32, 0}, {16, 10},      {32, ref(43)},
+                                   {32, 0}, {16, 10},      {32, ref(44)}, {32, 0}, {16, 4},       {32, ref(45)},
+                                   {32, 0}, {16, 10},      {32, ref(47)}, {32, 0}})});
         entries.push_back(
-            {"theToolbarInfo", 22, 9,
-             fields({{16, 0}, {32, ref(35)}, {32, 0},       {16, 3}, {32, ref(36)}, {32, 0},  {16, 5},  {32, ref(37)},
-                     {32, 0}, {16, 6},       {32, ref(39)}, {32, 0}, {16, 7},       {16, 35}, {16, 42}, {32, 0},
-                     {16, 8}, {32, ref(40)}, {32, 0},       {16, 9}, {32, ref(42)}, {32, 0},  {16, 10}, {32, ref(43)},
-                     {32, 0}, {16, 10},      {32, ref(44)}, {32, 0}})});
-        entries.push_back(
-            {"toolbarInfo", 23, 1, fields({{16, 0}, {16, 410}, {16, 640}, {16, 480}, {32, 0}, {32, 30}, {32, 15}})});
+            {"toolbarInfo", 23, 1,
+             fields({{16, 0}, {16, 410}, {16, 640}, {16, 480}, {32, uint32_t(-520)}, {32, 30}, {32, 15}})});
         entries.push_back({"theSlots", 24, 1,
                            fields({{16, 1538},
                                    {16, 10000},
@@ -510,6 +512,9 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                                    {5, 231, 100},
                                                    {6, 0, 1, 0, 0},
                                                    {7, 1611, 10000},
+                                                   {5, 232, 100},
+                                                   {6, 0, 1, 0, 0},
+                                                   {7, 1605, 10000},
                                                    {5, 32767, 65535}}));
         Writer digits;
         for (uint16_t d = 0; d < 10; ++d)
@@ -541,12 +546,29 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
         entries.push_back({"diaryPicture", 27, 1, fields({{16, 1525}, {16, 10000}, {16, 280}, {16, 5}})});
         entries.push_back({"scarabLeftHalf", 28, 1, fields({{32, 0}, {16, 1529}, {16, 10000}})});
         entries.push_back({"papyrus", 28, 1, fields({{32, 5}, {16, 1520}, {16, 10000}})});
+        // The van: standing, starting and braking.
+        entries.push_back({"mysteryMachineInstance", 25, 1, fields({{32, ref(46)}, {16, 530}, {16, 8}, {16, 201}})});
+        entries.push_back(animation("TOOLBAR_MM", {{0},
+                                                   {1, 1},
+                                                   {2, 1},
+                                                   {3},
+                                                   {5, 226, 100},
+                                                   {6, 0, 1, 0, 0},
+                                                   {7, 1585, 10000},
+                                                   {5, 227, 100},
+                                                   {6, 0, 1, 0, 0},
+                                                   {7, 1577, 10000},
+                                                   {5, 229, 100},
+                                                   {6, 0, 1, 0, 0},
+                                                   {7, 1586, 10000},
+                                                   {5, 32767, 65535}}));
+        entries.push_back({"charcoalPapyrus", 28, 1, fields({{32, 6}, {16, 1523}, {16, 10000}})});
     }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
     typed[6].cls = 1;
     if (object)
-        typed[38].cls = 1;
+        typed[38].cls = typed[46].cls = 1;
     return makeScripts(classes, typed);
 }
 
@@ -988,8 +1010,9 @@ void testToolbar(const stdfs::path &tmp) {
     const Toolbar &t = *scene.layout().toolbar;
     CHECK(t.corner.y == 410 && t.slots[0].x == 476 && t.slots[0].y == 415 && t.slots[3].x == 330);
     CHECK(t.count.x == 35 && t.count.y == 42 && t.digits.size() == 10 && t.digits[0].index == 1601);
-    CHECK(t.items.size() == 2 && t.items.at(0).index == 1529 && t.snackBox == 0 && t.animations.size() == 2);
-    CHECK(t.animations[1].character && t.animations[1].person == 0 && t.animations[1].x == 90);
+    CHECK(t.items.size() == 3 && t.items.at(0).index == 1529 && t.animations.size() == 3);
+    CHECK(t.van == 0 && t.snackBox == 1 && t.downX == -520 && t.step == 15 && t.stepEvery == 30);
+    CHECK(t.animations[2].character && t.animations[2].person == 0 && t.animations[2].x == 90);
     image::Image square;
     square.w = square.h = 10;
     square.rgba.assign(10 * 10 * 4, 255);
@@ -1001,21 +1024,28 @@ void testToolbar(const stdfs::path &tmp) {
         return false;
     };
 
+    // Down as the scene opens: only the van shows, at the left.
+    CHECK(!scene.toolbarUp() && find(1585, 10, 418) && find(1538, 476 - 520, 415));
+    scene.setToolbarUp(true);
+
     // Empty slots, the box at its count's part, the count's digits side by side, and no diary.
     CHECK(find(1538, 476, 415) && find(1538, 330, 415) && !find(1539, 476, 415));
     CHECK(find(1611, 10, 412));
     scene.setVariable(0, 12);
-    CHECK(find(1592, 35, 454) && find(1593, 45, 454));
-    CHECK(!find(1525, 280, 415));
     scene.setFlag(4, true);
+    CHECK(!find(1592, 35, 454) && !find(1525, 280, 415));
+    scene.refillToolbar();
+    CHECK(find(1592, 35, 454) && find(1593, 45, 454));
     CHECK(find(1525, 280, 415));
 
     // An item given fills the first slot; with it taken, the slot empties.
     scene.setItem(5, true);
     scene.setItem(0, true);
+    scene.refillToolbar();
     CHECK(scene.items().size() == 2 && scene.items()[0] == 5);
     CHECK(find(1539, 476, 415) && find(1520, 476, 415) && find(1529, 430, 415));
     scene.setItem(5, false);
+    scene.refillToolbar();
     CHECK(find(1529, 476, 415) && find(1538, 430, 415));
 
     // The toolbar's pieces come after the scene's, and the scene's hit test passes over them.
@@ -1024,6 +1054,7 @@ void testToolbar(const stdfs::path &tmp) {
     ToolbarHit hit = scene.toolbarAt(480, 420, pictureOf);
     CHECK(hit.part == ToolbarHit::kSlot && hit.slot == 0 && hit.item == 0u);
     CHECK(scene.toolbarAt(5, 420, pictureOf).part == ToolbarHit::kNone);
+    CHECK(scene.toolbarAt(535, 420, pictureOf).part == ToolbarHit::kMysteryMachine);
     CHECK(scene.cursorAt(480, 420, pictureOf) == kPawCursor);
 
     // A slot's item is held; then any click on the toolbar puts it back. Scrappy starts help mode,
@@ -1038,7 +1069,10 @@ void testToolbar(const stdfs::path &tmp) {
     (void)scene.clickToolbar(scene.toolbarAt(15, 415, pictureOf), std::nullopt);
     CHECK(!scene.helping());
     (void)scene.clickToolbar(scene.toolbarAt(15, 415, pictureOf), std::nullopt);
-    CHECK(scene.snackHeld());
+    CHECK(scene.snackHeld() && !find(1592, 35, 454));
+    scene.dropSnack();
+    CHECK(find(1592, 35, 454));
+    CHECK(scene.takeSnack());
 
     // Scrappy says his lines on the toolbar, his mouth moving.
     scene.dropSnack();
@@ -1048,6 +1082,64 @@ void testToolbar(const stdfs::path &tmp) {
     CHECK(find(480, 90 + 17, 410));
     scene.advance(80);
     CHECK(find(482, 90 + 17, 410));
+}
+
+// The van slides the toolbar down and up, 15 pixels each 30 ms, the van
+// braking on the way; an item given while it is down brings it up, and
+// the slots show it once it is.
+void testToolbarSlide(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScenePlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const auto vanAt = [&]() {
+        for (const ScenePiece &p : scene.pieces(pictureOf))
+            if (p.from == "TOOLBAR_MM")
+                return std::make_pair(p.picture.index, p.x);
+        return std::make_pair(uint16_t(0), 0);
+    };
+
+    // Up: from -520, a step at once, then one each 30 ms; braking once 120 pixels or less are left.
+    (void)scene.clickToolbar(scene.toolbarAt(15, 420, pictureOf), std::nullopt);
+    CHECK(scene.toolbarSliding() && vanAt() == std::make_pair(uint16_t(1577), 530 - 505));
+    scene.advance(30 * 25);
+    CHECK(vanAt() == std::make_pair(uint16_t(1577), 530 - 130));
+    scene.advance(30);
+    CHECK(vanAt() == std::make_pair(uint16_t(1586), 530 - 115));
+    scene.advance(30 * 9);
+    CHECK(scene.toolbarUp() && !scene.toolbarSliding() && vanAt() == std::make_pair(uint16_t(1585), 530));
+
+    // Down: off the right edge, then on from the left, braking as it leaves, until only the van shows.
+    (void)scene.clickToolbar(scene.toolbarAt(535, 420, pictureOf), std::nullopt);
+    scene.advance(30 * 41);
+    CHECK(vanAt().second == 530 + 630);
+    scene.advance(30);
+    CHECK(vanAt() == std::make_pair(uint16_t(1586), 530 - 640));
+    scene.advance(30 * 8);
+    CHECK(!scene.toolbarUp() && !scene.toolbarSliding() && vanAt() == std::make_pair(uint16_t(1585), 10));
+
+    // The charcoal given while the papyrus is held: the two become item 6, and the toolbar comes up.
+    scene.setItem(5, true);
+    scene.refillToolbar();
+    CHECK(!scene.run(8));
+    const auto shows6 = [&]() {
+        const std::vector<ScenePiece> drawn = scene.pieces(pictureOf);
+        return std::any_of(drawn.begin(), drawn.end(), [](const ScenePiece &p) { return p.picture.index == 1523; });
+    };
+    while (!scene.toolbarSliding() && scene.running())
+        scene.advance(10);
+    CHECK(scene.toolbarSliding() && scene.hasItem(6) && !shows6());
+    scene.advance(5000);
+    CHECK(shows6());
+    CHECK(scene.items().size() == 1 && scene.items()[0] == 6 && scene.toolbarUp());
+    std::vector<ScenePiece> pieces = scene.pieces(pictureOf);
+    CHECK(std::any_of(pieces.begin(), pieces.end(),
+                      [](const ScenePiece &p) { return p.picture.index == 1523 && p.x == 476; }));
 }
 
 // An item no rule takes has the gang say the next of the scene's lines
@@ -1288,5 +1380,6 @@ static const reluva::test::Suite
                {"help", [](const stdfs::path &tmp) { testHelp(tmp); }},
                {"snack", [](const stdfs::path &tmp) { testSnack(tmp); }},
                {"toolbar", [](const stdfs::path &tmp) { testToolbar(tmp); }},
+               {"toolbar slide", [](const stdfs::path &tmp) { testToolbarSlide(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });
