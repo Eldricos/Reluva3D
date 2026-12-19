@@ -123,14 +123,20 @@ answers aren't given.
 
 On the main menu at about (400, 392), it showed a title, "CONTESTANT
 EXAM, Solve 12 puzzles correctly to pass!", from about 6 seconds after
-the click, and no Charlie; then a 5:00 clock and four puzzles a page, a
-category to each page: THING, PHRASE, TITLE, PROPER NAME. Each time it
-was the same 16, their answers stored in `Wheel3.exe` in reverse order,
-TIGER WOODS at 0x474600 to MODEL AIRPLANE at 0x474708 *(from the code)*.
-A typed letter fills the next blank, drawn underlined, and once a puzzle
-is full the next one takes the letters. "next" is at about (470, 540),
-"back" left of it from page 2, and Done, on page 4 at about (665, 532),
-ends it and stops the clock.
+the click. The introduction is a voice over it, not a movie: the exam
+starts by playing sound 0x20746, and its end (0xfa) starts the clock
+(0x4034df, 0x4037b7) *(from the code)*. In Reluva what played, from
+about 4 seconds after the click, was `menus.dat`'s entry 1862, 10.9
+seconds of GSM 6.10, sample for sample, and the clock came on at its
+end. A man's voice, 135 Hz at its middle against Vanna's 250 to 290:
+Charlie's, as the help says *(inferred)*. Then a 5:00 clock and four
+puzzles a page, a category to each page: THING, PHRASE, TITLE, PROPER
+NAME. Each time it was the same 16, their answers stored in `Wheel3.exe`
+in reverse order, TIGER WOODS at 0x474600 to MODEL AIRPLANE at 0x474708
+*(from the code)*. A typed letter fills the next blank, drawn
+underlined, and once a puzzle is full the next one takes the letters.
+"next" is at about (470, 540), "back" left of it from page 2, and Done,
+on page 4 at about (665, 532), ends it and stops the clock.
 
 Each typed answer is compared with its own, and 12 or more right passes
 (0x402480: `cmp $0xc` at 0x4025f9) *(from the code)*. With exactly 12,
@@ -416,8 +422,9 @@ the game-files test's `match` step.
   click), and the match's run.
 - The tournament's list: `Wheel3.exe`'s code at the addresses given,
   its help text, and runs from a `wheel.ini` written for them.
-- The Contestant Exam's pass mark and clock: the code at the addresses
-  given, and runs with 12 and 11 right, and with its time run out.
+- The Contestant Exam's pass mark, clock and introduction: the code at
+  the addresses given, and runs with 12 and 11 right, with its time run
+  out, and with its sound kept, matched against the archive's entry.
 - Nothing else here is from the program's code yet, nor checked against
   the original running on Windows.
 
@@ -434,5 +441,5 @@ the game-files test's `match` step.
   the original pauses it anywhere.
 - A tie at the end, and the Hurry-up Round played by more than one
   player.
-- Where the Contestant Exam's introduction by Charlie is, and how long
-  its timer's tick is.
+- How long the Contestant Exam's timer's tick is, and what its
+  introduction says.

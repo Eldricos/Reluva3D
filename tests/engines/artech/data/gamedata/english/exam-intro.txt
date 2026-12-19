@@ -1,0 +1,10 @@
+exam-intro: 550f62b1a66bc97b | ran 44.0 s, 3520020028 instructions, 1355 frames shown
+exam-intro.sound: 53fb23250d7672f1
+exam-intro.0024: 88890eec2f8b060d
+exam-intro.0026: 9e06589305aadc30
+exam-intro.0028: 4c9d56219900c9e1
+exam-intro.0031: 52e72f365cbdef99
+exam-intro.0034: 52e72f365cbdef99
+exam-intro.0037: 52e72f365cbdef99
+exam-intro.0040: 52e72f365cbdef99
+exam-intro.0042: 22e51ca6d15503c7

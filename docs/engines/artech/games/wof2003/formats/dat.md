@@ -17,8 +17,10 @@ An entry has no name, only a number and a type. The program numbers
 them on from one archive to the next: opening an archive adds its count
 to a running total (0x439f33), so an entry is named in the program by a
 number across all the archives it has open, in the order it opened
-them. That order, and how the program names an entry, is for the
-hosted game to show.
+them. The Contestant Exam asks for 0x20746 (0x4034e5), and what Reluva
+played then was `menus.dat`'s entry 1862, sample for sample: so
+`menus.dat`'s entries are 0x20000 and up *(inferred)*. The other
+archives' numbers are for the hosted game to show.
 
 ## Layout
 
@@ -104,10 +106,12 @@ files, the sprites as PNGs.
   archives themselves for the values seen.
 - **How it was checked:** `reluva-tool artech dat-extract` on all three
   archives: every entry unpacks to its size, its Adler-32 matching;
-  `artech.unit.formats` on archives built in the test.
+  `artech.unit.formats` on archives built in the test. The numbering:
+  `menus.dat`'s entry 1862 found in the sound of a run
+  (`artech.gamedata.exam-intro`).
 
 ## Open questions
 
 - The word at 0x18: what it is, and what the program does with it.
-- How the program names an entry when it asks for one, and so in what
-  order it opens the archives.
+- How the program names `wheel.dat`'s and `Vanna.dat`'s entries, and
+  so in what order it opens the archives.

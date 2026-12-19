@@ -94,7 +94,12 @@ program has too.
 
 - **The program names movies the CD doesn't have:** 46 of the 248 it
   names, `Video\ConExp\*` (36) and `Video\intro01.avi` to `intro10.avi`,
-  in neither the header nor the CD. Whether it plays them, and what it
-  does without them, is for the hosted game to show. 23 of the CD's 225
+  in neither the header nor the CD. The `ConExp` ones are four each of
+  nine people (`charlie1` to `charlie4`, `vanna01` to `vanna08`, John,
+  Harry, Steve, Scott, Mark and Gary), opened only by screen 11 of the
+  menus' set-up (0x412fe8), which the set-up never builds: it builds
+  screens 0 to 9 (0x416d80) *(from the code)*. So they aren't played,
+  the Contestant Exam's introduction included. Whether the intro movies
+  are, and what it does without them, is for the hosted game to show. 23 of the CD's 225
   (`surprise.avi`, some `VFB*` and `VMS*`) aren't named in it: named some
   other way, or not used.

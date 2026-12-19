@@ -44,6 +44,9 @@
 #   exam-timeout
 #             the Contestant Exam left to run out of time with 12 right,
 #             and passed; a frame kept each 4 seconds from 24 s
+#   exam-intro
+#             the Contestant Exam's title, with what it played: Charlie's
+#             introduction; a frame kept each 2 seconds from 24 s
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept: tests/engines/artech/data/gamedata/<release>/
@@ -81,17 +84,24 @@ endif()
 # A run of Wheel3.exe on the fixed clock from a new save folder, with
 # `args`: the record has its output and each frame kept. SAVE <text>
 # starts the folder with that `wheel.ini`, for a game that needs past
-# winners.
+# winners; SOUND keeps what it played, as a wave file, in the record too.
 function(record_game name)
-    cmake_parse_arguments(PARSE_ARGV 1 game "" "SAVE" "")
+    cmake_parse_arguments(PARSE_ARGV 1 game "SOUND" "SAVE" "")
     set(dir "${OUTPUT}/${STEP}/${name}")
     file(REMOVE_RECURSE "${dir}")
     file(MAKE_DIRECTORY "${dir}/save" "${dir}/frames")
     if(DEFINED game_SAVE)
         file(WRITE "${dir}/save/wheel.ini" "${game_SAVE}")
     endif()
+    set(sound "")
+    if(game_SOUND)
+        set(sound -sound "${dir}/sound.wav")
+    endif()
     record_run(${name} "instructions" artech run "${game_dir}" "${dir}/save" -fixed-clock 80000
-               -frames "${dir}/frames" ${game_UNPARSED_ARGUMENTS})
+               -frames "${dir}/frames" ${sound} ${game_UNPARSED_ARGUMENTS})
+    if(game_SOUND)
+        record_file("${name}.sound" "${dir}/sound.wav")
+    endif()
     file(GLOB frames "${dir}/frames/*.png")
     list(SORT frames)
     foreach(frame IN LISTS frames)
@@ -325,6 +335,12 @@ elseif(STEP STREQUAL "exam" OR STEP STREQUAL "exam-fail" OR STEP STREQUAL "exam-
                 -type 58 agierebaisoiclu -type 64 omoeowaeeheee -click 70 470 540
                 -type 72 moydkoodwllhunn -type 78 akeeddedadbeehoeangae${last}
                 -click 87 470 540 ${done})
+elseif(STEP STREQUAL "exam-intro")
+    # The exam's title, and over it menus.dat's entry 1862, a voice line
+    # of 10.9 s (0x4034e5), from about 29.3 s; its end starts the clock
+    # (0xfa, 0x4037b7), its 5:00 shown from about 41 s. The sound is kept
+    # for its sake: the frames alone are those of exam.
+    record_game(exam-intro SOUND -seconds 44 -every 2 -from 24 -click 25 400 392)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

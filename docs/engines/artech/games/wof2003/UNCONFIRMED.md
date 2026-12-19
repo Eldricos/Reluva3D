@@ -30,15 +30,19 @@ What Reluva does that hasn't been checked against the running original.
   puzzle's answer is shown when they're used up; in Reluva the board
   stayed blank before WINNER. The original isn't run to that point
   ([play.md](systems/play.md#solo-game)).
-- **The Contestant Exam has no introduction:** the help says Charlie
-  introduces it; in Reluva its title came up with no movie before it.
-  The original isn't run to that point
-  ([play.md](systems/play.md#contestant-exam)).
 - **The lost Bonus Round's movie is dark:** its frame opens for about 4
   seconds with nothing in it in Reluva; what the original shows there
   isn't known ([play.md](systems/play.md#after-the-last-round)).
 
 ## Inferred
+
+- **The Contestant Exam's introduction is Charlie's:** a voice line,
+  `menus.dat`'s entry 1862, played over its title; a man's voice by its
+  pitch, and the help says Charlie introduces it. Not heard against the
+  original ([play.md](systems/play.md#contestant-exam)).
+- **`menus.dat`'s entries are numbered from 0x20000:** the exam's sound
+  0x20746 played as its entry 1862; how the other archives are numbered
+  isn't known ([dat.md](formats/dat.md)).
 
 - **The sprites' palettes are blue, green, red:** chosen by drawing
   them over the backgrounds, which they fit only that way; the code
