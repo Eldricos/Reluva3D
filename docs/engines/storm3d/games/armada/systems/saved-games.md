@@ -961,6 +961,29 @@ fields, and there was no saved game of the program's to check one on.
   Enterprise down to 19 of 1,500 shields, and it is out of the mission
   after. Reluva's Enterprise is destroyed at about 86, and the mission
   fails at 98. Both lose without orders *(confirmed)*.
+- **The program's runs played again:** all 20 missions played again
+  from the start in the program, in the host as it is now, with the
+  same play scripts, and saved as before. 11 missions play 1309 s,
+  as their saves show; their run logs had been cut short at 4 or 8 KB,
+  losing the last line. Saves matched by clock, the units differ from
+  the earlier runs' as follows *(confirmed)*:
+  - **None:** Premonitions, Vendetta, Cloak and Dagger, Call to Power,
+    The Gauntlet, Gray Eminence, Resurrection, Extermination, The
+    Twilight Hour and both parts of The Alpha and the Omega.
+  - **One ship, lost a save earlier or later:** Paradise Revisited, To
+    the Gates of Sto'Vo'Kor, Enemy Within, A Good Day to Die and Once
+    and Again.
+  - **More:** Dark Omens differs by 6 units, and each run skips one
+    save at a different point, the earlier between 734.9 and 853.1, the
+    new between 789.5 and 897.8. Assimilation differs by 18, a Borg
+    cruiser lost earlier and the Romulans' late losses. Unholy Alliances
+    differs by 51, its raid later, as above. A Line in the Sand differs
+    by 101 from 422.8 on.
+
+  Reluva's runs, scored against the new saves in place of the earlier
+  ones, move by 12 units at most: Assimilation from 347 to 359 off,
+  Unholy Alliances from 117 to 106, Dark Omens from 17 to 25, A Good
+  Day to Die from 95 to 90, and the rest by 3 or less.
 
 ## Open questions
 
