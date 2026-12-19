@@ -14,6 +14,14 @@
 
 namespace reluva::scoobydoo {
 
+/** The cursors things are shown with, by number (`theGameCursors`). */
+///@{
+constexpr uint32_t kArrowCursor = 100; // over nothing that takes a click *(inferred)*
+constexpr uint32_t kPawCursor = 159;   // over what can be clicked and the characters (0x431b83, 0x42f2fd)
+/** Item 0's, with each item's the next: half a scarab 138 to the stone 149 (0x43eea4). */
+constexpr uint32_t kFirstItemCursor = 138;
+///@}
+
 /** A picture a still of a scene draws, and where. */
 struct ScenePiece {
     ResourceRef picture;
@@ -48,11 +56,12 @@ struct SceneActor {
     int x = 0;           // a picture's top left corner, or the point an animation's layers are from
     int y = 0;
     uint16_t depth = 0;
-    bool character = false; // a character, standing; else a picture, or what can be clicked
-    uint16_t person = 0;    // a character's number: 1 Scooby, 2 Fred, 3 Daphne, 4 Shaggy, 5 Velma, ...
-    uint32_t number = 0;    // a picture's or an animating object's number, as a sequence names it
-    bool numbered = false;  // whether it is one of those, which sequences can show, hide and play
-    bool clickable = false; // what can be clicked (kind 8), its number in `number`
+    bool character = false;         // a character, standing; else a picture, or what can be clicked
+    uint16_t person = 0;            // a character's number: 1 Scooby, 2 Fred, 3 Daphne, 4 Shaggy, 5 Velma, ...
+    uint32_t number = 0;            // a picture's or an animating object's number, as a sequence names it
+    bool numbered = false;          // whether it is one of those, which sequences can show, hide and play
+    bool clickable = false;         // what can be clicked (kind 8), its number in `number`
+    uint32_t cursor = kArrowCursor; // shown over it
     /** A character's mouths while they speak, quietest first; the last for any value past them. */
     std::vector<LipShape> lips;
     int lipsLayer = -1;     // the layer of their animation the mouth is shown in
@@ -128,6 +137,18 @@ struct SceneLayout {
     std::optional<uint32_t> fright;          // the sequence that may play in place of an exit, by number (kind 7)
 };
 
+/**
+ * One of the game's mouse pointers (`Cursor`): the number things name it
+ * by, and its pictures, shown in turn.
+ */
+struct GameCursor {
+    uint32_t number = 0;
+    int hotX = 0; // the point in its pictures that is the mouse's *(inferred)*
+    int hotY = 0;
+    uint32_t every = 0; // in milliseconds: how long each picture shows; 0 for one that stays *(inferred)*
+    std::vector<ResourceRef> pictures;
+};
+
 /** How likely a fright is to play when an exit is taken, in percent, at *Spooky*, *Spookier* and *Spooktacular*. */
 using FrightChances = std::array<uint32_t, 3>;
 
@@ -166,6 +187,8 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
  * statements (kinds 19 and 20).
  */
 Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out);
+/** Reads the game's cursors from `theGameCursors`, in the order it lists them. */
+Error readCursors(const ScriptFile &scripts, std::vector<GameCursor> &out);
 /** Reads the frights' chances from `theCommonApplicationData`, its second to fourth numbers (0x43c830). */
 Error readFrightChances(const ScriptFile &scripts, FrightChances &out);
 

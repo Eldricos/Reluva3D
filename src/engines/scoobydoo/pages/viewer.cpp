@@ -47,6 +47,11 @@ public:
             _sys.setWindowTitle(pages[current]->title());
         };
         show();
+        const Cursor *pointer = nullptr; // the cursor the system shows
+        struct PointerReset {
+            System &sys;
+            ~PointerReset() { sys.setMouseCursor(nullptr); }
+        } pointerReset{_sys};
 
         while (true) {
             Event ev;
@@ -58,6 +63,10 @@ public:
                 if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
                     pages[current]->handleClick(ev.mouseX, ev.mouseY, _sys.getMillis());
                     _sys.setWindowTitle(pages[current]->title());
+                    continue;
+                }
+                if (ev.type == EventType::kMouseMove) {
+                    pages[current]->handleMove(ev.mouseX, ev.mouseY);
                     continue;
                 }
                 if (ev.type != EventType::kKeyDown)
@@ -78,6 +87,10 @@ public:
                 _sys.setWindowTitle(pages[current]->title());
             }
             pages[current]->update(_sys.getMillis());
+            if (const Cursor *c = pages[current]->cursor(_sys.getMillis()); c != pointer) {
+                pointer = c;
+                _sys.setMouseCursor(c);
+            }
             _sys.updateScreen(_screen);
             _sys.delayMillis(10);
         }

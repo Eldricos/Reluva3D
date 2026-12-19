@@ -40,7 +40,7 @@ Its records are pairs: a kind, and a number or an entry.
 | 8 | What can be clicked (`Clickable`), each with its animation |
 | 9 | The toolbar |
 | 10 | Its pictures that come and go (`PictureObject`), each numbered and at a point |
-| 11 | Its animating objects (`AnimationObject`): a number, a depth and an animation, played from its first frame, as the market's mummy, object 34, `GSmummy_TC`, unseen until a fright plays its part 20, and the camp's sparkle on the jade ushabti, 35 (0x4362a8, 0x436407) *(from the code)* |
+| 11 | Its animating objects (`AnimationObject`): a number, a depth, an animation, played from its first frame, and [a cursor](#the-cursor), as the market's mummy, object 34, `GSmummy_TC`, unseen until a fright plays its part 20, and the camp's sparkle on the jade ushabti, 35 (0x4362a8, 0x436407) *(from the code)* |
 | 12 | What the gang says when an item is dropped where it does nothing (`CharacterWithSound`), as `theGangInvalidInventoryResponse`: the next in turn from a random start, or, during an idle line, once it ends (0x436565, 0x437fd0, 0x43fc80) *(from the code)*; 25 scenes have it |
 | 13 | None: the reader's table of kinds (0x436ce0) has no entry for it, and no scene has it *(from the code)* |
 | 14, 16 | The idle lines the gang may say, and the scene's own (`CharacterWithSound`): who, a 0, and the sound and its file, as `theGangOutsideGenericTimeoutStatements` and `theSouvenirWithJosephTimeoutStatements` |
@@ -144,11 +144,44 @@ click, or to nothing if it does nothing with one (0x424b10, 0x412a00,
 
 The characters, what can be clicked, the picture objects and the
 animating objects each have something done with a click: an
-`OnClickMouseInterpreter` (0x434240) for the last three *(from the code)*,
-and the characters' for the rules that test the person clicked
-*(inferred)*. Which visual is in front goes by depth, as for drawing;
-that the visuals are tried front to back, and that an exit is behind
-what is drawn at its own depth, is *(inferred)*.
+`OnClickMouseInterpreter` (0x434240), made for the characters as the
+scene reads them (0x42f2fd, from kind 3's reader at 0x435a39) and for
+the rest (0x431b83) *(from the code)*. Which visual is in front goes by
+depth, as for drawing; that the visuals are tried front to back, and
+that an exit is behind what is drawn at its own depth, is *(inferred)*.
+
+### The cursor
+
+The game's cursors are `theGameCursors`, a `CursorSet` of 61 `Cursor`s,
+each named by a number from 100 to 160 *(from the code)*. A `Cursor`'s
+one 20-byte record is:
+
+| Offset | Size | What |
+| --- | --- | --- |
+| 0 | 4 | Its number, as things name it: 100 the arrow, 151 to 158 the eight arrows of the exits (down and left, down and right, down, left, right, up and left, up and right, up), 159 the open paw, 138 to 149 the items' *(from the code)* |
+| 4 | 2, 2 | The point in its pictures that is the mouse's, as the down arrow's 11, 37 at its tip *(inferred)* |
+| 8 | 4 | How long each of its pictures shows, in milliseconds: 80 for those with four, 0 for those with one *(inferred)* |
+| 12 | 4 | Its pictures: a `RawPicture`, a picture and its file each, as the paw's four, 1489 to 1492 in `HD.MMA` |
+| 16 | 2, 2 | A sound, or 65535 for none; only the help cursor has one, 504 in `HD.MMA` *(seen, not traced)* |
+
+An `OnClickMouseInterpreter` holds the cursor shown over its visual,
+found by its number (0x4341b0, 0x412a80), and an interpreter given none
+has cursor 0's *(from the code)*. The numbers are:
+
+- **An exit's** is its record's last (offset 18): the market's way back
+  to the camp is 159, the paw, and its way to the souvenir stall 152, the
+  arrow down and right *(from the code)*.
+- **A picture object's** is its record's last (offset 18), and an
+  **animating object's** its fourth (offset 10): 159, or 100, the arrow,
+  for what is only to be looked at, as the market's mummy
+  *(from the code)*.
+- **What can be clicked** and **the characters** have 159, the paw
+  (0x431b83, 0x42f2fd) *(from the code)*.
+- **Over nothing**, the arrow, 100 *(inferred)*.
+- **With an item held**, the item's, 138 and the item's number, set as
+  the item is taken from its slot (0x43eea4, 0x43cb00) *(from the code)*.
+  That it shows wherever the pointer is, whatever is under it, is
+  *(inferred)*.
 
 ### Using an item
 

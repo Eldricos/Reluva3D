@@ -11,12 +11,14 @@
 //   X: its exit to each place in turn   F: its fright
 //   A click: on what's there, as the game takes it, with the item held
 //   I: the next item the scene's rules name to hold, or none
+// The pointer is the game's cursor for what it is over, or for the item held.
 
 #include "engines/scoobydoo/pages/pages.h"
 
 #include "common/events.h"
 
 #include <algorithm>
+#include <map>
 #include <optional>
 
 namespace reluva::scoobydoo {
@@ -52,6 +54,8 @@ public:
             else if (cls == "Sequence")
                 _sequences.push_back(i);
         }
+        // Without them, the pointer is the system's.
+        (void)readCursors(file, _cursors);
     }
 
     const char *name() const override { return "scenes"; }
@@ -79,6 +83,33 @@ public:
             stopSounds();
         takeWhatStarted();
         draw(nowMs);
+    }
+
+    void handleMove(int x, int y) override {
+        _mouseX = x;
+        _mouseY = y;
+    }
+
+    const Cursor *cursor(uint64_t nowMs) override {
+        if (!_error.empty() || _mouseX < 0 || _mouseY < 0 || _mouseX >= kPageW || _mouseY >= kPictureH)
+            return nullptr;
+        const uint32_t number = _player.cursorAt(
+            _mouseX, _mouseY, [this](const ResourceRef &p) { return _data.picture(p); },
+            _held ? std::optional<uint32_t>(*_held) : std::nullopt);
+        const auto found = std::find_if(_cursors.begin(), _cursors.end(),
+                                        [number](const GameCursor &c) { return c.number == number; });
+        if (found == _cursors.end() || found->pictures.empty())
+            return nullptr;
+        const size_t frame = found->every ? size_t(nowMs / found->every % found->pictures.size()) : 0;
+        const auto key = std::make_pair(number, frame);
+        auto made = _cursorPictures.find(key);
+        if (made == _cursorPictures.end()) {
+            Cursor c;
+            if (const image::Image *picture = _data.picture(found->pictures[frame]))
+                c = {picture->w, picture->h, found->hotX, found->hotY, picture->rgba};
+            made = _cursorPictures.emplace(key, std::move(c)).first;
+        }
+        return made->second.empty() ? nullptr : &made->second;
     }
 
     void handleKey(uint32_t key, uint64_t nowMs) override {
@@ -351,6 +382,10 @@ private:
     size_t _nextEntrance = 0; // the place E comes in from next, among the scene's
     size_t _nextDeparture = 0;
     std::optional<uint32_t> _held; // the item a click uses
+    std::vector<GameCursor> _cursors;
+    std::map<std::pair<uint32_t, size_t>, Cursor> _cursorPictures; // by cursor and picture, made when first shown
+    int _mouseX = -1;                                              // where the pointer is, or -1 before it has moved
+    int _mouseY = -1;
     FilmPlayer _film;
     bool _paused = false;
     std::string _note;                       // what the sequence did last

@@ -681,6 +681,7 @@ SceneEvent ScenePlayer::hit(int x, int y, const PictureOf &pictureOf) const {
                 continue;
             event.target = SceneEvent::kExit;
             event.place = e.place;
+            event.cursor = e.cursor;
             return event;
         }
         const ScenePiece &p = *u->piece;
@@ -691,6 +692,7 @@ SceneEvent ScenePlayer::hit(int x, int y, const PictureOf &pictureOf) const {
         if (p.actor < 0)
             return event;
         const SceneActor &a = _layout.actors[size_t(p.actor)];
+        event.cursor = a.cursor;
         if (a.character) {
             event.target = SceneEvent::kPerson;
             event.person = a.person;
@@ -729,6 +731,10 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
     if (event.target == SceneEvent::kExit)
         return tryFright(uint8_t(std::clamp(variable(3), 0, 2))) || leave(event.place);
     return event.target != SceneEvent::kNothing && happen(event);
+}
+
+uint32_t ScenePlayer::cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item) const {
+    return item ? kFirstItemCursor + *item : hit(x, y, pictureOf).cursor;
 }
 
 int64_t ScenePlayer::firstHolding(const std::vector<LogicStatement> &statements, const SceneEvent &event) const {

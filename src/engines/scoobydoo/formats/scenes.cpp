@@ -242,7 +242,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             for (size_t r = 0; r + size <= bytes.size(); r += size)
                 out.sequences.push_back({le32(bytes, r), scripts.entryNamed(le32(bytes, r + 4))});
         } else if (kind == kPictureObjects) {
-            // Its number, picture, depth, point, a second picture and a cursor.
+            // Its number, picture, depth, point, a second picture and its cursor.
             if (Error e = records(scripts, size_t(list), "PictureObject", bytes, size))
                 return e;
             for (size_t r = 0; r + size <= bytes.size(); r += size) {
@@ -253,11 +253,13 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 a.x = int16_t(le16(bytes, r + 10));
                 a.y = int16_t(le16(bytes, r + 12));
                 a.depth = le16(bytes, r + 8);
+                a.cursor = le32(bytes, r + 18);
                 a.from = listName + " " + std::to_string(le32(bytes, r));
                 out.actors.push_back(a);
             }
         } else if (kind == kAnimatingObjects) {
-            // Its number, its depth and its animation, played from its first frame (0x4362a8, 0x436407).
+            // Its number, its depth, its animation, played from its first
+            // frame, and its cursor (0x4362a8, 0x436407).
             if (Error e = records(scripts, size_t(list), "AnimationObject", bytes, size))
                 return e;
             for (size_t r = 0; r + size <= bytes.size(); r += size) {
@@ -268,6 +270,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 a.number = le32(bytes, r);
                 a.numbered = true;
                 a.depth = le16(bytes, r + 4);
+                a.cursor = le32(bytes, r + 10);
                 a.from = scripts.entries()[size_t(a.animation)].name;
                 out.actors.push_back(a);
             }
@@ -282,6 +285,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                     continue;
                 a.number = le32(bytes, r);
                 a.clickable = true;
+                a.cursor = kPawCursor;
                 a.depth = le16(bytes, r + 4);
                 a.from = scripts.entries()[size_t(a.animation)].name;
                 out.actors.push_back(a);
@@ -301,6 +305,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                     continue;
                 a.mark = kStandingMark;
                 a.character = true;
+                a.cursor = kPawCursor;
                 a.x = int16_t(le16(bytes, r + 4));
                 a.y = int16_t(le16(bytes, r + 6));
                 a.depth = le16(bytes, r + 8);
@@ -347,6 +352,45 @@ Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out) {
     }
     std::stable_sort(out.pieces.begin(), out.pieces.end(),
                      [](const ScenePiece &a, const ScenePiece &b) { return a.depth < b.depth; });
+    return {};
+}
+
+Error readCursors(const ScriptFile &scripts, std::vector<GameCursor> &out) {
+    out.clear();
+    const int set = scripts.find("theGameCursors");
+    if (set < 0)
+        return Error::fail("no theGameCursors");
+    std::vector<uint8_t> refs;
+    size_t refSize = 0;
+    if (Error e = records(scripts, size_t(set), "CursorSet", refs, refSize))
+        return e;
+    for (size_t r = 0; r + refSize <= refs.size(); r += refSize) {
+        const int entry = scripts.entryNamed(le32(refs, r));
+        std::vector<uint8_t> bytes;
+        size_t size = 0;
+        if (entry < 0)
+            continue;
+        if (Error e = records(scripts, size_t(entry), "Cursor", bytes, size))
+            return e;
+        if (bytes.size() < 16)
+            return Error::fail(scripts.entries()[size_t(entry)].name + " is too short");
+        // Its number, its point, how long each picture shows, its
+        // pictures, and a sound or none (the help cursor's).
+        GameCursor &c = out.emplace_back();
+        c.number = le32(bytes, 0);
+        c.hotX = le16(bytes, 4);
+        c.hotY = le16(bytes, 6);
+        c.every = le32(bytes, 8);
+        const int pictures = scripts.entryNamed(le32(bytes, 12));
+        std::vector<uint8_t> refBytes;
+        size_t pictureSize = 0;
+        if (pictures < 0)
+            continue;
+        if (Error e = records(scripts, size_t(pictures), "RawPicture", refBytes, pictureSize))
+            return e;
+        for (size_t p = 0; p + pictureSize <= refBytes.size(); p += pictureSize)
+            c.pictures.push_back({le16(refBytes, p), le16(refBytes, p + 2)});
+    }
     return {};
 }
 

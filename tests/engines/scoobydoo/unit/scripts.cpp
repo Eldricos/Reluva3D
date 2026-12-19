@@ -278,13 +278,27 @@ uint32_t ref(uint32_t entry) {
 // charcoal, and going to 27 with item 2 plays the film; with flag 3 set,
 // the objects' sequence runs on entering.
 std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
-    const std::vector<std::pair<std::string, uint16_t>> classes = {
-        {"GenericScene", 4},           {"Animation", 10},       {"CommonInteractionScene", 10},
-        {"AvatarInstance", 14},        {"Avatar", 10},          {"Clickable", 12},
-        {"PictureObject", 22},         {"Sequence", 10},        {"LipsPicture", 6},
-        {"CharacterWithSound", 8},     {"AnimationObject", 14}, {"SequenceSet", 8},
-        {"CommonApplicationData", 20}, {"ExitSequenceSet", 8},  {"SceneAndGameState", 8},
-        {"LogicStatementPool", 4},     {"LogicStatement", 10},  {"ExitMolecule", 22}};
+    const std::vector<std::pair<std::string, uint16_t>> classes = {{"GenericScene", 4},
+                                                                   {"Animation", 10},
+                                                                   {"CommonInteractionScene", 10},
+                                                                   {"AvatarInstance", 14},
+                                                                   {"Avatar", 10},
+                                                                   {"Clickable", 12},
+                                                                   {"PictureObject", 22},
+                                                                   {"Sequence", 10},
+                                                                   {"LipsPicture", 6},
+                                                                   {"CharacterWithSound", 8},
+                                                                   {"AnimationObject", 14},
+                                                                   {"SequenceSet", 8},
+                                                                   {"CommonApplicationData", 20},
+                                                                   {"ExitSequenceSet", 8},
+                                                                   {"SceneAndGameState", 8},
+                                                                   {"LogicStatementPool", 4},
+                                                                   {"LogicStatement", 10},
+                                                                   {"ExitMolecule", 22},
+                                                                   {"RawPicture", 4},
+                                                                   {"Cursor", 20},
+                                                                   {"CursorSet", 4}};
     std::vector<std::vector<uint16_t>> daphne = {{0},
                                                  {1, 2},
                                                  {2, 1},
@@ -347,7 +361,7 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
         // The tent over the whole screen, then flag 3 is set.
         {"theDigSiteSequenceTent", 7, 3,
          fields({{16, 5}, {32, ref(6)}, {32, 0}, {16, 31}, {32, 3}, {32, 0}, {16, 32}, {32, 1}, {32, 0}})},
-        {"theDigSiteAnimatingObjects", 10, 1, fields({{32, 9}, {16, 250}, {32, ref(6)}, {32, 0}, {16, 0}})},
+        {"theDigSiteAnimatingObjects", 10, 1, fields({{32, 9}, {16, 250}, {32, ref(6)}, {32, 100}, {16, 0}})},
         // Object 9 hidden, shown and played from its part 1; the idle
         // sequences emptied, then 5 added.
         {"theDigSiteSequenceObjects", 7, 6,
@@ -436,6 +450,12 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                    {16, 0},
                                    {16, 602},
                                    {16, 0}})});
+        // The exit's cursor: two pictures, 80 milliseconds each.
+        entries.push_back({"downPictures", 18, 2, fields({{16, 1465}, {16, 10000}, {16, 1466}, {16, 10000}})});
+        entries.push_back(
+            {"downCursor", 19, 1,
+             fields({{32, 153}, {16, 11}, {16, 37}, {32, 80}, {32, ref(29)}, {16, 0xffff}, {16, 0xffff}})});
+        entries.push_back({"theGameCursors", 20, 1, fields({{32, ref(30)}})});
     }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -741,6 +761,18 @@ void testClicks(const stdfs::path &tmp) {
     CHECK(e.target == SceneEvent::kExit && e.place == 27);
     CHECK(scene.hit(200, 362, pictureOf).target == SceneEvent::kNothing);
     CHECK(scene.hit(200, 470, {}).target == SceneEvent::kExit);
+
+    // Each shows its own cursor, and a held item its own over anything.
+    CHECK(scene.cursorAt(charcoal.x + 5, charcoal.y + 5, pictureOf) == kPawCursor);
+    CHECK(scene.cursorAt(tent.x + 5, tent.y + 5, pictureOf) == kArrowCursor);
+    CHECK(scene.cursorAt(daphne.x + 5, daphne.y + 5, pictureOf) == kPawCursor);
+    CHECK(scene.cursorAt(200, 470, pictureOf) == 153 && scene.cursorAt(200, 362, pictureOf) == kArrowCursor);
+    CHECK(scene.cursorAt(200, 470, pictureOf, 5) == 143 && scene.cursorAt(200, 362, pictureOf, 0) == 138);
+    std::vector<GameCursor> cursors;
+    CHECK(!readCursors(file, cursors) && cursors.size() == 1);
+    CHECK(cursors[0].number == 153 && cursors[0].hotX == 11 && cursors[0].hotY == 37 && cursors[0].every == 80);
+    CHECK(cursors[0].pictures.size() == 2 && cursors[0].pictures[1].index == 1466 &&
+          cursors[0].pictures[1].file == 10000);
 
     // Clicking the exit takes it; while that plays, a click does nothing.
     CHECK(scene.clickAt(200, 470, pictureOf));

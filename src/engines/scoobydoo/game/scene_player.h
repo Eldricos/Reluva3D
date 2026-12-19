@@ -39,11 +39,12 @@ struct SceneEvent {
     enum What : uint32_t { kClick = 0, kItemUsed = 1, kEntered = 3, kStartup = 5 };
     enum Target : uint32_t { kExit = 0, kObject = 1, kPerson = 2, kNothing = 3 };
     uint32_t what = kClick;
-    uint32_t target = kNothing; // what was clicked, or what the item was used on
-    uint32_t item = 0;          // the item used
-    uint32_t person = 0;        // the person clicked
-    uint32_t object = 0;        // the picture object or clickable clicked, by its number
-    uint32_t place = 0;         // the exit's place, or the place the gang came from
+    uint32_t target = kNothing;     // what was clicked, or what the item was used on
+    uint32_t item = 0;              // the item used
+    uint32_t person = 0;            // the person clicked
+    uint32_t object = 0;            // the picture object or clickable clicked, by its number
+    uint32_t place = 0;             // the exit's place, or the place the gang came from
+    uint32_t cursor = kArrowCursor; // what hit() found's, as the game shows it over it
 };
 
 /**
@@ -141,6 +142,12 @@ public:
      * @return Whether a sequence played.
      */
     bool clickAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt);
+    /**
+     * The cursor shown with the pointer at (x, y), by number: an item's
+     * while it is held, wherever the pointer is (0x43eea4, 0x43cb00), or
+     * else that of what hit() finds there, and the arrow over nothing.
+     */
+    uint32_t cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item = std::nullopt) const;
     /**
      * Has the gang say the scene's next wrong-item line, in turn from where
      * the scene started (0x437fd0), as when an item is used where no rule

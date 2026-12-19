@@ -9,10 +9,12 @@
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/scoobydoo/pages/pages.h"
+#include "graphics/cursor.h"
 #include "image/image.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -41,7 +43,8 @@ int cmdPage(int argc, char **argv) {
         std::fprintf(stderr, "usage: reluva-tool scoobydoo page <game folder> <page> <out.png> [key...]\n"
                              "  pages: scenes films pictures sounds scripts\n"
                              "  keys: left right up down pgup pgdn home end enter space back, or a letter;\n"
-                             "  wait<ms> plays the page on for that long, at<x>,<y> clicks there\n");
+                             "  wait<ms> plays the page on for that long, at<x>,<y> clicks there,\n"
+                             "  move<x>,<y> puts the pointer there, drawn as the page shows it\n");
         return 2;
     }
     GameData data;
@@ -61,6 +64,7 @@ int cmdPage(int argc, char **argv) {
         return 2;
     }
     uint64_t now = 0;
+    std::optional<std::pair<int, int>> pointer; // where the last move put it
     page->activate(now);
     for (int i = 5; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -80,6 +84,12 @@ int cmdPage(int argc, char **argv) {
             page->update(now);
             continue;
         }
+        if (std::sscanf(arg.c_str(), "move%d,%d%c", &x, &y, &end) == 2) {
+            page->handleMove(x, y);
+            pointer = {x, y};
+            page->update(now);
+            continue;
+        }
         const uint32_t k = keyNamed(arg);
         if (k == key::kUnknown) {
             std::fprintf(stderr, "no key %s\n", arg.c_str());
@@ -89,6 +99,8 @@ int cmdPage(int argc, char **argv) {
         page->update(now);
     }
     page->update(now);
+    if (const Cursor *c = pointer ? page->cursor(now) : nullptr)
+        cursor::draw(screen, *c, pointer->first, pointer->second);
     std::printf("%s\n", page->title().c_str());
     image::Image out;
     out.w = screen.w;

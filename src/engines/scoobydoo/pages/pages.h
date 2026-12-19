@@ -6,6 +6,7 @@
 #include "audio/mixer.h"
 #include "common/types.h"
 #include "engines/scoobydoo/game/game_data.h"
+#include "graphics/cursor.h"
 
 #include <cstdint>
 #include <memory>
@@ -57,6 +58,19 @@ public:
         (void)x;
         (void)y;
         (void)nowMs;
+    }
+    /** The pointer moved to (x, y) on the page. */
+    virtual void handleMove(int x, int y) {
+        (void)x;
+        (void)y;
+    }
+    /**
+     * The pointer to show at `nowMs`, kept by the page until it shows
+     * another; null for the system's.
+     */
+    virtual const Cursor *cursor(uint64_t nowMs) {
+        (void)nowMs;
+        return nullptr;
     }
     /** Plays on to `nowMs`, drawing the page again if it changes. */
     virtual void update(uint64_t nowMs) { (void)nowMs; }

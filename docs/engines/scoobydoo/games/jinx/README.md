@@ -99,6 +99,8 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   a click clicks what is under the pointer, as the game takes it, using
   the item **I** holds, the next of those the scene's rules name
   ([systems/scripts.md](systems/scripts.md#what-a-click-is-on)). The
+  pointer is the game's cursor for what is under it, or for the item
+  held ([systems/scripts.md](systems/scripts.md#the-cursor)). The
   info line names the scene and the sequence, and what the sequence did
   last.
 - **Films**, with their sound: **Left/Right** the previous or next,
@@ -119,7 +121,8 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
 
 `reluva-tool scoobydoo page <game folder> <page> <out.png> [key...]`
 draws a page after the keys given, without a window; `at590,345`
-clicks there.
+clicks there, and `move590,345` puts the pointer there, drawn as the
+page shows it.
 
 ## This folder
 
