@@ -3109,6 +3109,33 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   - Sent at USS Ryan first, the pilot hardly marked it (health 0.98)
     before it left by the west edge, and the Joinder went after it
     and off the map *(confirmed)*. Not won outright.
+  - Outright, both goals have to be met: "I can hardly believe it, but
+    we just received a communication from a star. Primary mission
+    objective accomplished", and "All Federation ships have been
+    defeated. Secondary mission objective accomplished". Only then
+    does the script play "All mission objectives accomplished". So
+    USS Clark and USS Ryan both have to be destroyed rather than
+    leave *(seen, not traced)*.
+  - Retried with the tractor beam, as Foxtrot was won *(confirmed)*:
+    - With 25 presses of S from 17,000 and the hail of Sevrin from
+      16,860, the secret came through by 18,165 ("Of course we
+      surrender, you idiot!").
+    - The Federation ships reached the transport at about 18,600 and
+      beamed a team over ("They must now have the secret"). From
+      18,800 they made north at about 0.5 a frame.
+    - Held in the beam (`-capture 'USS Ryan'`), Ryan was taken at
+      19,024, range 0.7. From 19,400 the pilot fought it while held
+      (`-attack 'USS Ryan'`): its health went from 1.00 to 0.84, then
+      back to 0.96 by 20,875, the phasers at 3 of 11 and the plasma not
+      armed against a ship the game counts as neutral.
+    - USS Clark meanwhile left by the north edge at about 20,100.
+    - The transport destroyed first instead (`-attack 'Dr. Sevrin'`
+      from 18,171, gone by 18,900): both Federation ships still went
+      north and left by about 19,700. The Joinder ran west off the
+      map.
+
+    Not won outright: there are two ships to stop, one beam, and only
+    phasers against them.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
