@@ -98,7 +98,8 @@ played in the window (done by hand, below).
 ## A playthrough by hand
 
 `reluva-tool phoenixvr play <game folder> <level> [moves]` plays a level
-without a window, from a list of moves, one a line: `click <n>` on the
+without a window, the main menu with its buttons for an empty level
+(`""`), from a list of moves, one a line: `click <n>` on the
 warp's hot spot *n*, `hold <item>` to take an item in the hand through
 the inventory (its rows moved by the arrows to the item, what the hand
 held put back first), `put <item> <onto>`

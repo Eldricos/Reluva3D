@@ -124,6 +124,18 @@ cyan seen three quarters through, and the text in red in `Courier8_14`
 from (1, 1) (0x413a40). It is drawn by its middle at the pointer's x, 16
 above its y (the font's height and 2, 0x40432e).
 
+The **pointer's place the panels have**, for their buttons and tips, is
+taken on each mouse message: the game's window procedure keeps it
+(0x437dc0, by the engine's +0x34, 0x43e150, truncated to pixels), then
+passes the message to the engine's, which keeps the move for the frame
+(0x43f862, 0x43e1f0). So it's the place as it was before the last
+message's move. Under emulation it stayed so: after a move ending in one
+count, the tip at (387, 115) and the pointer drawn at (388, 114). On
+Windows the pointer put back at the screen's middle (`SetCursorPos`,
+0x43f8cf) moves the cursor again, and a message for that would bring the
+place up to the pointer *(inferred)*; Reluva gives the panels the place
+the pointer is drawn at.
+
 | Panel | Tips |
 |---|---|
 | Main menu | Start New Game, Options, Load, Save, Quit, Credits |
@@ -289,7 +301,12 @@ and does nothing else. Not as the original:
   ([research/running.md](../research/running.md)): the main menu's box
   to leave drawn over the panel; the general menu's the same as Reluva's
   at every pixel, in 5-6-5; the loading menu's box to load a game, and
-  OK loading it.
+  OK loading it; the main menu's "Options" tip, at the place the
+  original's panels had, the same as Reluva's at every pixel, in 5-6-5.
 
 ## Open questions
+
+- Whether, on Windows, the panels' place catches up with the pointer
+  once it's put back at the screen's middle, as Reluva has it, or stays
+  a move behind, as under emulation.
 

@@ -106,7 +106,9 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   after level 4's letters' board the original showed the pipe.
 - **It's drawn last**, after the pointer, at the pointer's angles turned
   into the window, plus its offset, less its middle sized as the pointer
-  is (0x44c230); the offset isn't sized with the window.
+  is (0x44c230); the offset isn't sized with the window. Seen running:
+  level 3's hammer in the same place against the hand pointer in the
+  original and in Reluva.
 - **`Sprite_Cursor` and `Sprite_Cursor_Mode`** (0x448140, 0x447c20),
   without the `SH_`, aren't called by any script.
 

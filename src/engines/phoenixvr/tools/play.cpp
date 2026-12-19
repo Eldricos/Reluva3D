@@ -493,6 +493,9 @@ int cmdPlay(int argc, char **argv) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }
+        // The main menu's buttons are the program's own panel, shown over its script as the game does (0x40b470).
+        if (level.empty())
+            g.display(Panels::kMainMenu, true);
         std::printf("%s\n", level.c_str());
         Seen seen;
         bool ended = false;

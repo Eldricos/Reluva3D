@@ -201,6 +201,15 @@ Each against Reluva's run of the same, compared in 5-6-5.
   row so mixes in the screen's top; Windows NT's pages past a block that
   big are zeros.
 
+- **A tip.** The main menu's "Options" under the pointer: the box, its
+  edge and its letters the same as Reluva's at every pixel, in 5-6-5,
+  once drawn at the same place. The original's panels had the pointer
+  at (387, 115) (0x404240's arguments), where it was drawn at (388,
+  114): the place before the last mouse message's move.
+
+- **The item in the hand.** Level 3's hammer carried, in the same place
+  against the hand pointer in the original and in Reluva: by its middle.
+
 ## Not done yet
 
 The listeners taken one a frame ([UNCONFIRMED.md](../UNCONFIRMED.md)).

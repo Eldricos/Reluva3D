@@ -36,6 +36,12 @@ None.
   ([panorama.md](systems/panorama.md#the-filter)). Settled by a
   screenshot of the original on Windows, its last row against the row
   above.
+- **The panels follow the pointer drawn.** The game's panels take the
+  pointer's place on a mouse message, before that message's move;
+  under emulation they stayed a move behind. That the message from the
+  pointer put back at the middle brings them up to it on Windows is
+  inferred ([menus.md](systems/menus.md#the-buttons)). Settled by a tip on
+  Windows after a move of one count, against the pointer.
 
 ## Guessed
 
@@ -114,3 +120,9 @@ How each was settled is in [research/running.md](research/running.md):
 - **Level 1's first message cut short** (2026-12-19). Shown in each: cut
   after the same words, its text the same at every pixel
   ([messages.md](systems/messages.md)).
+- **A tip's box** (2026-12-19). The main menu's "Options" in each: its
+  edge, its cyan and its letters the same at every pixel, in 5-6-5, once
+  at the same place ([menus.md](systems/menus.md#the-buttons)).
+- **The item in the hand's place** (2026-12-19). Level 3's hammer in
+  each, by its middle: in the same place against the hand pointer
+  ([pointers.md](systems/pointers.md)).

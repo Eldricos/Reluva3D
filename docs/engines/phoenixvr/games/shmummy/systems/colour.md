@@ -84,9 +84,10 @@ then reduced as the game reads them back (`reduceAsWritten`,
   mixing two levels, the blend on 5-6-5's channels. `game.exe` run in
   Reluva's x86 emulator ([research/running.md](../research/running.md)):
   the general menu's box to leave the same as Reluva's at every pixel,
-  in 5-6-5; level 1's first message the same but for the pointer.
+  in 5-6-5; level 1's first message the same but for the pointer; the
+  main menu's "Options" tip, its box and its letters over the button,
+  the same at every pixel, in 5-6-5.
 
 ## Open questions
 
-- How the game draws its text and its tips' boxes in 5-6-5, which
-  Reluva composes in 8-bit channels.
+None.

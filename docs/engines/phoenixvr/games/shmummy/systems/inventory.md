@@ -163,12 +163,14 @@ A cell takes its click as the button is let go, as the game's does.
 - **How it was checked:** in Reluva, level 1's hall: the frame and its
   buttons drawn; a click on the bag opening the inventory, its cells and
   arrows where the picture has them; a click on the round button closing
-  it, back to the hall. The unit tests (`phoenixvr.unit.inventory`,
+  it, back to the hall. `game.exe` run in Reluva's x86 emulator
+  ([research/running.md](../research/running.md)): the hammer in the
+  hand in level 3, drawn by its middle as Reluva draws it (0x44c230),
+  in the same place against the hand pointer in each. The unit tests (`phoenixvr.unit.inventory`,
   `phoenixvr.unit.game`): each command's value, the uses, the cells
   taken and freed, the scroll, the clicks, a lock; `Display` going to the
   inventory and back.
 
 ## Open questions
 
-- Whether the item in the hand's sprite is drawn by its hot point, as
-  the cells' are, or by its corner.
+None.
