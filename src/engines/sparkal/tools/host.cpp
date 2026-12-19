@@ -279,8 +279,14 @@ int cmdHost(int argc, char **argv) {
     }
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
-    // A line at a time: a long run is often stopped, and what it said so far is wanted.
-    std::setvbuf(stdout, nullptr, _IOLBF, 0);
+    // A line at a time: a long run is often stopped, and what it said so far
+    // is wanted. Windows' C library has no line buffering (it takes _IOLBF as
+    // full) and ends the program on a size of 0, so unbuffered there.
+#ifdef _WIN32
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+#else
+    std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
+#endif
     process.output = [](const std::string &text) { std::printf("[program] %s", text.c_str()); };
     process.messageBox = [](const std::string &caption, const std::string &text) {
         std::printf("[message box] %s: %s\n", caption.c_str(), text.c_str());
