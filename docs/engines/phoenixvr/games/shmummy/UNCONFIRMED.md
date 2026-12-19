@@ -100,3 +100,7 @@ How each was settled is in [research/running.md](research/running.md):
   each: the pointer held at an edge turns the view as long as it's
   there, and the view and pointer are the original's at each step
   ([panorama.md](systems/panorama.md#the-pointers-modes)).
+- **A movie's end and its skipping** (2026-12-19). The original's logos,
+  run: a click doesn't skip them, the space bar does, and at either end
+  the next screen follows the last frame drawn, nothing between, as in
+  Reluva ([movies.md](systems/movies.md#playing-one)).

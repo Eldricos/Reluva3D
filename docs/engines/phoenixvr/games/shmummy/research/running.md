@@ -178,6 +178,11 @@ Each against Reluva's run of the same, compared in 5-6-5.
   and down, with the pitch's clip at 10°: Reluva's view and pointer the
   original's at each of 100 steps, within 0.000002.
 
+- **The movies.** The logos, 326 frames at 25 a second, each shown
+  once. A press and its letting go at frame 100 didn't skip them; the
+  space bar at frame 200 did, the general menu drawn at the next frame;
+  played to their end, their last frame was followed by the menu.
+
 ## Not done yet
 
 The listeners taken one a frame ([UNCONFIRMED.md](../UNCONFIRMED.md)).

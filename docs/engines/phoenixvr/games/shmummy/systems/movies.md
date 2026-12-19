@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the movies played
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/movie.cpp`, `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; level 1's intro played and skipped in Reluva · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/movie.cpp`, `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; level 1's intro played and skipped in Reluva; the original's logos played, clicked and skipped under emulation · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -50,7 +50,9 @@ Both call the renderer's +0xd8 (0x43c650) with the file, the track and 0.
 - **The end:** the last frame, or Esc or the space bar pressed: the
   keys' flags at +0x9538 and +0x954c (keys 27 and 32 of the table at
   +0x94cc, 0x43c97c), cleared as they're seen. Clicks don't skip it. The
-  window's messages are handled meanwhile (0x43fad0).
+  window's messages are handled meanwhile (0x43fad0). Nothing is drawn
+  after it: the last frame shown, or the one Esc or the space bar came
+  in, stays until the next screen is drawn over it.
 
 The scripts stop the level's music before a movie and start it again
 after it (`sh_stop_music(level1.wav)`, `sh_play_movie(intro.4xm)`,
@@ -66,7 +68,9 @@ calls the player the engine gives it, the script waiting;
 `src/engines/phoenixvr/phoenixvr.cpp` plays it in the 640 x 480 window
 until it's over, Esc or the space bar is pressed, or the window is
 closed, with the sound's track the script gives. A movie that can't be
-found is reported, and the script goes on.
+found is reported, and the script goes on. A movie with sound is over
+once its sound is too; in this release every movie's sound ends before
+its last frame, 0.04 to 1.07 seconds before, so none plays longer for it.
 
 ## Sources and checks
 
@@ -84,10 +88,13 @@ found is reported, and the script goes on.
   7.91 seconds, the safe shown as it ends; the logos at 25 a second. That
   release's logos and credits are other movies: Wanadoo's and 4X
   Technologies' logos where this one's end with The Adventure Company's,
-  and its credits in another font.
+  and its credits in another font. Against `game.exe` run in Reluva's
+  x86 emulator: the logos, 326 frames, each shown once, by the clock;
+  pressed and let go at a frame, they went on; the space bar there went
+  straight to the general menu at the next frame drawn, and at their
+  end the last frame was followed by the menu, nothing between
+  ([research/running.md](../research/running.md#what-was-seen)).
 
 ## Open questions
 
 - What the third number given to +0xd8 is for (always 0).
-- What is on the screen when a movie ends, before the warp is drawn
-  again.

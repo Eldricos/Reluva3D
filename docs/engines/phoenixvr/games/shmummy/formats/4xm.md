@@ -50,5 +50,5 @@ Playing them in the game comes with the script interpreter
 
 ## Open questions
 
-- How the game paces the frames against the sound, and whether a click
-  skips a movie: seen when the scripts run.
+None: how the game paces a movie and ends it is in
+[movies.md](../systems/movies.md#playing-one).
