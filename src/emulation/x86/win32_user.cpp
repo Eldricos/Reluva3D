@@ -558,6 +558,12 @@ void Win32Process::addUserStandIns() {
         const uint32_t length = uint32_t(std::min<size_t>(1023, text.size()));
         return c.arg(0) && c.writeString(c.arg(0), text, length + 1) ? length : 0xffffffffu;
     });
+    // wvsprintfA(buffer, format, arguments): as wsprintfA, the arguments a list.
+    stdcall(u, "wvsprintfA", 3, [](Cpu &c) {
+        const std::string text = formatPrintf(c, c.arg(1), c.arg(2));
+        const uint32_t length = uint32_t(std::min<size_t>(1023, text.size()));
+        return c.arg(0) && c.writeString(c.arg(0), text, length + 1) ? length : 0xffffffffu;
+    });
     auto rect = [](Cpu &c, uint32_t p, int left, int top, int right, int bottom) {
         c.write32(p, uint32_t(left));
         c.write32(p + 4, uint32_t(top));
@@ -2177,6 +2183,14 @@ void Win32Process::addUserStandIns() {
     };
     stdcall(u, "GetKeyState", 1, keyState);
     stdcall(u, "GetAsyncKeyState", 1, keyState);
+    // GetKeyboardState(keys): 256 bytes, the top bit of each key that's down.
+    stdcall(u, "GetKeyboardState", 1, [this](Cpu &c) {
+        if (!c.valid(c.arg(0), 256))
+            return 0u;
+        for (uint32_t i = 0; i < 256; ++i)
+            c.write8(c.arg(0) + i, _keysDown[i] ? 0x80 : 0);
+        return 1u;
+    });
 
     // Device contexts.
     stdcall(u, "GetDC", 1, [](Cpu &c) { return kWindowDeviceContexts + (c.arg(0) & 0xffff); });

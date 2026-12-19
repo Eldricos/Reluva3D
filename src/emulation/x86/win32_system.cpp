@@ -151,6 +151,46 @@ constexpr uint64_t kUnixEpochTicks = 116444736000000000ull;
 
 void Win32Process::addSystemStandIns() {
     const char *k = "KERNEL32.dll";
+    // SHGetSpecialFolderLocation(window, folder, list*) and
+    // SHGetPathFromIDListA(list, path): the special folders as Windows XP
+    // lays them out on C:, the list a block holding the folder's number.
+    const auto specialFolder = [](uint32_t folder) -> std::string_view {
+        switch (folder) {
+        case 0x00:
+            return "C:\\Documents and Settings\\User\\Desktop"; // CSIDL_DESKTOP
+        case 0x05:
+            return "C:\\Documents and Settings\\User\\My Documents"; // CSIDL_PERSONAL
+        case 0x1a:
+            return "C:\\Documents and Settings\\User\\Application Data"; // CSIDL_APPDATA
+        case 0x19:
+            return "C:\\Documents and Settings\\All Users\\Desktop"; // CSIDL_COMMON_DESKTOPDIRECTORY
+        case 0x23:
+            return "C:\\Documents and Settings\\All Users\\Application Data"; // CSIDL_COMMON_APPDATA
+        case 0x26:
+            return "C:\\Program Files"; // CSIDL_PROGRAM_FILES
+        case 0x2e:
+            return "C:\\Documents and Settings\\All Users\\Documents"; // CSIDL_COMMON_DOCUMENTS
+        default:
+            return {};
+        }
+    };
+    constexpr uint32_t kListMark = 0x4c444953; // "SIDL"
+    stdcall("SHELL32.dll", "SHGetSpecialFolderLocation", 3, [this, specialFolder](Cpu &c) {
+        const uint32_t folder = c.arg(1) & 0xff;
+        if (specialFolder(folder).empty() || !c.valid(c.arg(2), 4))
+            return 0x80004005u; // E_FAIL
+        const uint32_t list = _arena->alloc(8);
+        c.write32(list, kListMark);
+        c.write32(list + 4, folder);
+        c.write32(c.arg(2), list);
+        return 0u;
+    });
+    stdcall("SHELL32.dll", "SHGetPathFromIDListA", 2, [specialFolder](Cpu &c) {
+        if (!c.valid(c.arg(0), 8) || c.read32(c.arg(0)) != kListMark)
+            return 0u;
+        const std::string_view path = specialFolder(c.read32(c.arg(0) + 4));
+        return !path.empty() && c.writeString(c.arg(1), std::string(path), 260) ? 1u : 0u;
+    });
     constexpr uint32_t kEnglishUs = 0x0409;
     stdcall(k, "IsValidLocale", 2, [](Cpu &thread) { return thread.arg(0) == kEnglishUs ? 1u : 0u; });
     const auto localeInfo = [this](Cpu &thread, bool wide) {

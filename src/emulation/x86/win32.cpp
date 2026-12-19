@@ -619,6 +619,12 @@ void Win32Process::addStandIns() {
     };
     stdcall(k, "InterlockedIncrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, 1); });
     stdcall(k, "InterlockedDecrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, uint32_t(-1)); });
+    // InterlockedExchange(target, value): the value it held.
+    stdcall(k, "InterlockedExchange", 2, [](Cpu &cpu) {
+        const uint32_t was = cpu.read32(cpu.arg(0));
+        cpu.write32(cpu.arg(0), cpu.arg(1));
+        return was;
+    });
 
     // The heap, and pages.
     stdcall(k, "HeapCreate", 3, [this](Cpu &) { return _heapHandle += 0x10; });
@@ -988,6 +994,7 @@ void Win32Process::addStandIns() {
     addRegistryStandIns();
     addGdiStandIns();
     addMidiStandIns();
+    addMmioStandIns();
 
     // Text: code page 1252, mapped to Unicode's first 256 characters (the
     // C runtime's locale tables are built from these; the "C" locale only

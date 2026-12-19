@@ -869,6 +869,28 @@ void Win32Process::addDriveStandIns() {
             c.write32(c.arg(3), c.arg(2) + uint32_t(full.rfind('\\') + 1));
         return uint32_t(full.size());
     });
+    // GetShortPathNameA(long, short, size): the drives keep no short names, so
+    // the path is its own, as Windows gives where 8.3 names are off.
+    stdcall(k, "GetShortPathNameA", 3, [this](Cpu &c) {
+        const std::string path = c.string(c.arg(0));
+        std::error_code ec;
+        if (!stdfs::exists(hostPath(drivePath(path), false), ec)) {
+            _lastError = kErrorFileNotFound;
+            return 0u;
+        }
+        if (c.arg(2) <= path.size())
+            return uint32_t(path.size() + 1);
+        c.writeString(c.arg(1), path, c.arg(2));
+        return uint32_t(path.size());
+    });
+    // GetTempPathA(size, buffer): a folder on C: that writes go to.
+    stdcall(k, "GetTempPathA", 2, [](Cpu &c) {
+        constexpr std::string_view kTemp = "C:\\WINDOWS\\TEMP\\";
+        if (c.arg(0) <= kTemp.size())
+            return uint32_t(kTemp.size() + 1);
+        c.writeString(c.arg(1), std::string(kTemp), c.arg(0));
+        return uint32_t(kTemp.size());
+    });
     stdcall(k, "GetWindowsDirectoryA", 2, [](Cpu &c) {
         c.writeString(c.arg(0), "C:\\WINDOWS", c.arg(1));
         return 10u;
