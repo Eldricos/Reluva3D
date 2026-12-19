@@ -15,8 +15,8 @@ its frames should show.
 
 ### The set-up
 
-From the main menu, Normal Game asks how many people play (one, here; for two, see
-[Two people](#two-people)),
+From the main menu, Normal Game asks how many people play (one, here; for two or three,
+see [Two or three people](#two-or-three-people)),
 then the game's length: a choice cycled by the arrows either side of it,
 at (250, 275) and (555, 275) on the 800 by 600 screen. Left from
 Standard 15 Minute Game goes Short 10 Minute Game, 5 Round Game, then
@@ -28,7 +28,7 @@ program waits for each to end (0x40ad7f; a Solo Game's at 0x40ac2d;
 0x435770 looks at no input) *(from the code)*, and a click and Escape
 during them changed nothing.
 
-### Two people
+### Two or three people
 
 HOW MANY PLAYERS? offers 1, 2 and 3, at about (232, 337), (405, 340)
 and (575, 340). The button sets the number of people (0x416740, kept at
@@ -47,6 +47,18 @@ the Bonus Round (BALCONY, Bonus.bin 187) and won its prize, $15,750,
 WINNER with $16,750. `wheel.ini` kept both people, each with the game
 in the fourth number, the 3 Round Game's; the computer wasn't kept
 ([What it keeps](#what-it-keeps)).
+
+With three, ann, bob and cal, there was no computer player, and the
+rounds again started on each in turn. Each solved theirs at once: round
+1 (25), round 2 (1057) and round 3 (2340), the Jackpot round, so all
+three ended on $500. The game takes the first player with the most:
+it goes through them in order and moves on to a later one only when
+that one has more (0x41ece8) *(from the code)*. Ann, the first, played
+the Bonus Round (JADE, Bonus.bin 382), won a trip of $19,000, and was
+WINNER with $19,500; `wheel.ini` kept all three. The loop looks only at
+as many players as there are people (0x4a5394, set with the count at
+0x41674d) *(from the code)*, and the people come first, so a computer
+player with more money would not win it *(inferred)*.
 
 A solve with too few letters in it is wrong: bob's, Enter pressed
 before the last of 26 letters was typed, had them taken off the board
@@ -333,7 +345,7 @@ left him at $0); the wedge itself flies to the score as a tag, and the
 puzzle solved on that turn paid $10,500, the round's least, $500, and
 the $10,000.
 
-The first round starts with the person (the first, with two); after
+The first round starts with the person (the first, with more); after
 that the turn order moves on. A round's money is kept only by the one who solves it, and no less
 than $500 for it: rounds solved by the person with $0 in them paid $500;
 one with $750 in it ($1,000 from the Ns, less $250 for an A) paid $750.
@@ -568,8 +580,8 @@ the game-files test's `match` step.
   out, and with its sound kept, matched against the archive's entry.
 - What `wheel.ini` keeps: the code at the addresses given, and runs
   each started from the save the last left.
-- Two people: the code at the addresses given, and a 3-round game
-  played by two people through to the Bonus Round.
+- Two or three people: the code at the addresses given, and 3-round
+  games played by two people and by three through to the Bonus Round.
 - Exit's question and the closing: the code at the addresses given,
   and runs answering NO and YES, and with input during the movies and
   the credits.
@@ -587,8 +599,9 @@ the game-files test's `match` step.
 - Which place each of `wheel.ini`'s ten is.
 - Why the 15-minute game's timer runs for 19.2 minutes, and whether
   the original pauses it anywhere.
-- A tie at the end, and the Hurry-up Round played by more than one
-  player.
+- The Hurry-up Round played by more than one player, and a computer
+  player ahead at the end: whether it wins, or the person ahead of the
+  others does.
 - How long the Contestant Exam's timer's tick is, and what its
   introduction says.
 - Whether the original also loses a typed name's past games, or the

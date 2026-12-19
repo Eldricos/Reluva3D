@@ -53,6 +53,10 @@
 #             a 3-round Normal Game for two people and the computer, each
 #             person solving, and the winner's Bonus Round; a frame kept
 #             each 6 seconds
+#   three-people
+#             the same for three people, no computer, all three ending
+#             level and the first taking the Bonus Round; a frame kept
+#             each 6 seconds
 #   solo      a Solo Game played through, with spins, and its Bonus Round
 #             won; a frame kept each 6 seconds
 #   solo-out  a Solo Game left alone until its free spins run out; a
@@ -269,6 +273,24 @@ elseif(STEP STREQUAL "two-people")
                 -click 224 557 382 -type 226 authorrobertlouisstevenson -key 237 enter
                 -click 421 557 382 -type 423 hvygncmptymd -key 428.5 enter
                 -key 535 b -key 536.5 c -key 538 d -key 539.5 a -type 544 oy -key 547.5 enter)
+elseif(STEP STREQUAL "three-people")
+    # Normal Game for three people (the last button), the 3 Round Game,
+    # "ann", "bob" and "cal", Hawaii: no computer player. The rounds start
+    # on each in turn, and each solves theirs at once for $500: round 1
+    # (Regular.bin's 25), round 2 (1057), round 3 (2340), a Jackpot round.
+    # All three end on $500, and the winner is the first with the most
+    # (0x41ece8), ann: her Bonus Round (JADE, Bonus.bin 382): D, M, P and
+    # A, then J; the trip, $19,000. WINNER with $19,500, the main menu by
+    # 511 s, and wheel.ini with all three.
+    set(TOOL_TIMEOUT 3600)
+    record_game(three-people -seconds 520 -every 6
+                -click 22 400 230 -click 30 575 340 -click 36 555 275 -click 38 555 275 -click 41 400 430
+                -key 50 a -key 51 n -key 52 n -key 54 enter -key 57 b -key 58 o -key 59 b -key 61 enter
+                -key 64 c -key 65 a -key 66 l -key 68 enter -click 74 400 430
+                -click 141.5 557 382 -type 143.5 washingmachine -key 149.5 enter
+                -click 224 557 382 -type 226 nowshowingintheaterseverywhere -key 237.5 enter
+                -click 326 557 382 -type 328 jeeperscreepers -key 334.5 enter
+                -key 444 d -key 445.5 m -key 447 p -key 448.5 a -type 453 j -key 455 enter)
 elseif(STEP STREQUAL "solo")
     # Solo Game, the 5-round game, "tom", Hawaii: no count of people to
     # ask, so the set-up is quicker. Tom plays alone, and the puzzles are
