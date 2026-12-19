@@ -128,8 +128,8 @@ before the scene is ready does nothing, so give each step room.
     entrance (210,280): two Snacks given to Shaggy and Scooby let the
     gang in.
 14. Inside, the left door (90,220): the journal (565,380) goes into
-    the toolbar. Back out (110,290), the torch (312,160): Daphne is
-    gone. The right door (550,220): Helmut asks for the statue; given
+    the toolbar. Back out (110,290), the torch (312,160), which burns
+    only with the camp's statue in the toolbar: Daphne is gone. The right door (550,220): Helmut asks for the statue; given
     from the toolbar, he gives the UFO model, and a staircase opens.
 15. The staircase (300,290): the chase, half a scarab in the toolbar,
     and a click on the scene that waits after (300,200) brings the gang

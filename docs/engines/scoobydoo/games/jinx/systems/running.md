@@ -505,8 +505,13 @@ from there *(confirmed)*:
   move". The right door is the King's Chamber, with its sarcophagi, for
   Velma, Shaggy and Scooby.
 - **The torch,** clicked, goes out, and Daphne is gone. Fred looks for
-  her alone.
-- **In the King's Chamber,** Helmut Pith, an art historian, asks for
+  her alone. It burns only while the gang has the camp's statue: on
+  entering, `thePIStartUpIfHaveStatueLogic` puts it out when the statue
+  isn't in the toolbar (its "hasn't" test, 0x437729). Started in the corridor in a new game, the
+  torch was unlit and a click on it did nothing; loaded with the statue,
+  it burned *(confirmed)*. The rule that plays its going out,
+  `thePIOnClickOnTorch`, tests nothing more *(from the code)*.
+- **In the King's Chamber,** with Daphne gone, Helmut Pith, an art historian, asks for
   the green jade ushabti. The statue from the camp, given from the
   toolbar, gets the second clue, a UFO model, and makes him the second
   suspect. Then a sarcophagus moves aside on a staircase, and Helmut is
@@ -524,11 +529,17 @@ from there *(confirmed)*:
   very nice merchant named Joseph", who "keeps popping up and
   disappearing". Clicking Daphne: "According to Thelma's journal, this
   is the servant's chamber."
-- **Outside, at the souvenir stall** by the pyramid, Joseph is there
-  now: "a purveyor of quality merchandise and quality information". A
+- **Outside, at the souvenir stall** by the pyramid, Joseph is there: "a purveyor of quality merchandise and quality information". A
   pyramid-shaped lamp on his counter is a flashlight, lent to the gang
   and put in the toolbar. He asks them to visit him in the bazaar, says
   goodbye, and is gone.
+- **Joseph waits at the stall** from the start of the game until the
+  flashlight is taken: the scene is built with him until flag 86 is set,
+  and without him after (0x403a67) *(from the code)*. A new game started
+  at the stall had him there *(confirmed)*.
+- **Helmut waits for the torch:** the King's Chamber is built in its
+  *Daphne lost* form, the one with Helmut, while flag 78 is set
+  (0x402c88), and only the torch's going out sets it *(from the code)*.
 - **In the market** after that, Joseph is in his rug tent, with small
   talk and jokes; nothing there gave a clue yet. Papyrus Pizza has a
   couple now (the Turnbuckles, by the script's names), with lines of
@@ -972,7 +983,9 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
   souvenir stall before the gang went into the pyramid, and lent the
   flashlight then. The first visit inside had neither the torch going
   out nor Helmut: they came on a later visit, after the mini computer.
-  What they wait for isn't known *(inferred)*. The journal was given to
+  That fits the rules above: Joseph is at the stall from the start, and
+  the torch burns only once the statue is picked up
+  ([above](#the-way-to-the-stone)). The journal was given to
   Velma in the King's Chamber and read aloud there.
 - **A wrong item** used, or a puzzle failed, gets "That's not it.
   Let's try again."
@@ -987,7 +1000,5 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 
 ## Open questions
 
-- What brings Joseph to the souvenir stall, and what the pyramid's torch
-  and Helmut wait for.
 - What a few of the save file's flags hold
   ([formats/sav.md](../formats/sav.md#open-questions)).

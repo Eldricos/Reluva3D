@@ -85,7 +85,7 @@ a list of pairs, all but the last a condition, the last what to play.
 | 3 | The picture object or clickable clicked, by its number |
 | 4 | The exit clicked, by the place it leads to |
 | 5 | The place the gang came from |
-| 6, 7 | An item the gang has, or hasn't |
+| 6, 7 | An item the gang has, or hasn't (0x4376d2, 0x437729) |
 | 8 | How the next value is compared: 0 equal, 1 not equal |
 | 9, 11 | A variable, and the value it is compared with |
 | 10, 12 | A flag, and the value it is compared with |
