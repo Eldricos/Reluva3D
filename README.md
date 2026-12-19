@@ -27,7 +27,7 @@ Each engine is a module that can run a family of games.
 | `unreal` | Star Trek: Deep Space Nine - The Fallen (Windows); later, other Unreal Engine 1 games | Playable: the intro, the title and its menus, New Game into the missions; every level with its scripts, HUD, saves and sound; being checked against a recording of the original | [docs/engines/unreal](docs/engines/unreal/README.md) |
 | `age` | Midtown Madness 2 (English, Windows); later, Midtown Madness | Playable: races, Crash Course and cruising in both cities from the game's menus, city life, multiplayer between copies of Reluva; the handling not yet checked against the original; a data viewer of its files | [docs/engines/age](docs/engines/age/README.md) |
 | `botf` | Star Trek: Birth of the Federation (English retail, Windows) | The main menu and its screens (options, loading and saving, Hall of Fame, multiplayer setup) and the start of a new game (game setup, empire selection); a data viewer of its files | [docs/engines/botf](docs/engines/botf/README.md) |
-| `sith` | Jedi Knight: Dark Forces II (US retail, two CDs); later, Mysteries of the Sith | Recognised and imported from its CDs; played through its menus, cut scenes and levels by its own program in the x86 emulator, with its sound, the CDs' music and multiplayer between copies of Reluva; a data viewer of its pictures, materials, fonts, strings, sounds, episodes and cut scenes | [docs/engines/sith](docs/engines/sith/README.md) |
+| `sith` | Jedi Knight: Dark Forces II (US retail, two CDs) and its expansion, Mysteries of the Sith (US retail, one CD) | Recognised and imported from their CDs; played through their menus, cut scenes and levels by their own programs in the x86 emulator, with their sound, the CDs' music and multiplayer between copies of Reluva; a data viewer of their pictures, materials, fonts, strings, sounds, episodes and cut scenes | [docs/engines/sith](docs/engines/sith/README.md) |
 | `yahtzee` | Ultimate Yahtzee (Windows) | All five modes tested in English, French and German | [docs/engines/yahtzee](docs/engines/yahtzee/README.md) |
 | `legoisland` | LEGO Island (English 1.0, Windows) | Playable: the retail game hosted, from its intro through Acts 1, 2 and 3, its builds and saving; its 3D drawn on the GPU or the processor; a data viewer of its files | [docs/engines/legoisland](docs/engines/legoisland/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
@@ -259,6 +259,44 @@ In a game:
 - **Alt+Enter** toggles fullscreen.
 
 What each game's keys are is in its engine's docs.
+
+### Mods
+
+**Mods...**, beside **Start**, opens the selected game's mods. Every game
+in the table above has them but Birth of the Federation and New Worlds.
+
+- **Add Mod Folder...** uses a mod where it is, copying and changing
+  nothing. **Add Mod Package...** unpacks a mod's `.zip`, `.7z` or
+  `.rar`, or an installer that unpacks itself, into Reluva's own mod
+  folder; the package is read, never run.
+- **A profile** is a set of mods in an order: **New...**, **Rename...**,
+  **Duplicate...**, **Export...** and **Import...** (to share one). Each
+  profile has its own saves and settings. *Vanilla (no mods)* plays the
+  game as it came.
+- **The order** decides which mod's copy of a file is used, the one
+  highest in the list winning. Where two mods change the same file, the
+  window lists it, and you can choose whose copy to play.
+- **A mod's code** (a patch to the game's program, a script) runs only
+  once you agree, at the level you allow; Reluva never runs a native
+  program or DLL a mod brings.
+- **The game's own files are never changed.** What it writes under a
+  profile goes to that profile's folder.
+- **Keep a Patched Copy's Changes...** compares a copy of the game
+  changed outside Reluva (an old install with a patch or a mod in it)
+  with Reluva's import of the game, and keeps what differs as a mod. The
+  game's own files, programs and what is the player's own (a CD key,
+  settings) are left out.
+- **Start in Safe Mode** plays the game without any profile, with its
+  own saves, to see whether the mods are the cause of a problem. The
+  launcher offers it too after a start with mods that didn't end well.
+- **Network play: only players with the same files**, a setting of the
+  games with network play, turns away a player whose mods differ;
+  without it, both players are told.
+
+Where each mod came from is shown with it, and a package signed by its
+author (minisign or SSH) is checked, with a warning if its signer
+changes. How it all works, and what each game supports, is in
+[docs/common/content-system.md](docs/common/content-system.md).
 
 ### The data viewer
 
