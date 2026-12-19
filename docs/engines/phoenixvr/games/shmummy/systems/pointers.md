@@ -168,5 +168,3 @@ the idle one over nothing and the hand over a hot spot.
   a carried sprite with frames is played.
 - Where `Cursor_Load` and `Sprite_Load` look for their files: the
   level's folder, by where the files are, not yet by the code.
-- What the globals 0x47ce00 and 0x47ce04, where `SH_Cursor_Set` also
-  keeps its numbers, are for: likely the saves.

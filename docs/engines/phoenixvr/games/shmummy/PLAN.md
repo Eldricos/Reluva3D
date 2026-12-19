@@ -34,27 +34,23 @@ Each phase ends with something that runs, is tested and is committed.
 6. **The panorama view** (in progress: drawn as the game's software drawer draws it, pixel for pixel, its filter too, and looked round with the pointer's three modes, [panorama.md](systems/panorama.md), the game's own pointers drawn over it, [pointers.md](systems/pointers.md)): a warp drawn as the original draws it, looked
    around with the mouse, its hot spots under the pointer, the game's
    own pointers.
-7. **The script interpreter** (in progress: values, conditions, the counting commands, when a test runs, level 1 walked warp to warp, and the sprites, their `[stest]`s, `Event` and the picture's animations ([sprites.md](systems/sprites.md)), the messages and their voices ([messages.md](systems/messages.md)), the sounds and music ([sound.md](systems/sound.md)), the inventory and its panels ([inventory.md](systems/inventory.md)), the movies ([movies.md](systems/movies.md)), the notebook and the menus, their buttons' pictures, tips, boxes that ask and the filter's slider ([notebook.md](systems/notebook.md), [menus.md](systems/menus.md)), [interpreter.md](systems/interpreter.md)): variables, conditions, the blocks run on
+7. **The script interpreter** (done: values, conditions, the counting commands, when a test runs, the sprites, their `[stest]`s, `Event` and the picture's animations ([sprites.md](systems/sprites.md)), the messages and their voices ([messages.md](systems/messages.md)), the sounds and music ([sound.md](systems/sound.md)), the inventory and its panels ([inventory.md](systems/inventory.md)), the movies ([movies.md](systems/movies.md)), the notebook and the menus ([notebook.md](systems/notebook.md), [menus.md](systems/menus.md)), [interpreter.md](systems/interpreter.md); every command the five levels use): variables, conditions, the blocks run on
    entering, leaving and clicking, and the commands the game uses;
    inventory, sprites, sounds, music, movies, messages; the menus.
-8. **Saves and the whole game**: saving and loading (in progress: the
-   file read and written whole, the context, the menus, a load into its
-   level; [saves.md](systems/saves.md), [save.md](formats/save.md); the
-   puzzles, the gauge and the timers, [puzzles.md](systems/puzzles.md),
-   [timers.md](systems/timers.md); the special items,
-   [items.md](systems/items.md); level 5's picture grid,
-   [puzzles.md](systems/puzzles.md#the-griddlers); level 4's letters' board,
-   [puzzles.md](systems/puzzles.md#the-letters-board)), the five levels
-   played through (all five played to the game's end without a window, by
-   [TESTING.md](TESTING.md#a-playthrough-by-hand)'s moves, and in the
-   window from a new game to the credits by the same moves) and checked against recordings of the original, by the
-   checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand) (in
-   progress: the screens, close-ups, menus, messages' times and movies'
-   rates compared, the recordings being of another release; each
-   level's first view on the recordings' at the game's zoom; the sounds
-   compared, their delays the recording's own); the clicks taken as the
-   game takes them; the
-   game-files test (done: [TESTING.md](TESTING.md#the-game-files-test)).
+8. **Saves and the whole game** (done): saving and loading
+   ([saves.md](systems/saves.md), [save.md](formats/save.md)); the
+   puzzles, the gauge and the timers ([puzzles.md](systems/puzzles.md),
+   [timers.md](systems/timers.md)); the special items
+   ([items.md](systems/items.md)); the five levels played to the
+   credits, without a window and in it, by
+   [TESTING.md](TESTING.md#a-playthrough-by-hand)'s moves; checked
+   against recordings of the original (the screens, close-ups, menus,
+   messages' times, movies' rates and sounds) and against `game.exe`
+   itself run in Reluva's x86 emulator, its screens and saves compared
+   with Reluva's level by level
+   ([research/running.md](research/running.md),
+   [UNCONFIRMED.md](UNCONFIRMED.md)); the game-files test
+   ([TESTING.md](TESTING.md#the-game-files-test)).
 9. **Other Phoenix VR games**, as copies are available to check.
 
 ## Decisions

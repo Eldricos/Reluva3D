@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: saved games (`Slot<n>.sav`)
 
-> **Status:** decoded · **Code:** `src/engines/phoenixvr/formats/save.cpp` · **Checked on:** games saved and loaded by Reluva; a file laid out by hand from game.exe's code · **Confidence:** from the code unless marked
+> **Status:** decoded · **Code:** `src/engines/phoenixvr/formats/save.cpp` · **Checked on:** games saved and loaded by Reluva; a file laid out by hand from game.exe's code; saves made by the original run under emulation, in each level · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -96,8 +96,11 @@ writes as zeros. What Reluva itself writes is in
   laid out byte by byte as the code reads one, read back and written
   again the same; a bad header or version, and a file cut short, refused.
   In Reluva: a game saved in level 1's hall and loaded back in a new run.
+  Against the original, run in Reluva's x86 emulator: saves made by each
+  at the same places, in each level, the same to the byte but for what
+  the game leaves unset, its own folder, the times and the gauge, and
+  each loaded in the other ([research/running.md](../research/running.md)).
 
 ## Open questions
 
-- No save made by the original game has been read; one would confirm the
-  order and the sizes against more than the code.
+None.

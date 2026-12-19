@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the special items
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/items.cpp`, `src/engines/phoenixvr/game/inventory.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code; the scripts · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/items.cpp`, `src/engines/phoenixvr/game/inventory.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code; the scripts; the original run under emulation · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -154,7 +154,11 @@ inventory, as above.
   inventory, its names, frame, line and variables; the second stick
   refused; the warning and the gauge's warp at the end; the oil lamp
   ending it all; the parcel opened; the bag's letter taken out and read;
-  the callbacks saved and read back. Not yet seen in the game's levels.
+  the callbacks saved and read back. In the original, run in Reluva's
+  x86 emulator: level 3's torches burning out, level 2's parcel and
+  level 3's oil lamp, each with the same screens and saves as Reluva's
+  ([research/running.md](../research/running.md)); level 4's bag not
+  run there.
 
 ## Open questions
 
