@@ -11,3 +11,4 @@ its own base, `0x400000`.
 | File | Contents |
 |---|---|
 | [game-exe.md](game-exe.md) | `game.exe`'s functions and data read so far, by address |
+| [running.md](running.md) | Running `game.exe` in Reluva's x86 emulator, and what was seen so |

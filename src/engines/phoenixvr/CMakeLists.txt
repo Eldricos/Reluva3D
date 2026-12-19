@@ -44,6 +44,7 @@ reluva_add_engine_tools(phoenixvr
         tools/assets.cpp
         tools/files.cpp
         tools/movies.cpp
+        tools/original.cpp
         tools/play.cpp
         tools/scripts.cpp
         tools/vr.cpp)

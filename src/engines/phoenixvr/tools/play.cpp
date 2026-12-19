@@ -201,6 +201,16 @@ bool openMenu(Game &g, Seen &seen) {
     return g.panels().current() == Panels::kGeneralMenu;
 }
 
+// Clicks the shown panel's button of that name, which should show `panel`.
+bool openPanel(Game &g, Seen &seen, const std::string &name, int panel) {
+    const Button *button = g.panels().findButton(name);
+    if (!button)
+        return false;
+    pointAtScreen(g, float(button->x), float(button->y));
+    click(g, seen);
+    return g.panels().current() == panel;
+}
+
 // Clicks a panel's hot spot 0, its way out.
 void closePanel(Game &g, Seen &seen) {
     if (g.spots().empty())
@@ -404,9 +414,12 @@ bool move(Game &g, Seen &seen, const std::string &line) {
         int n = 0;
         if (!(in >> n))
             return false;
-        // A save is made from the general menu, the warp it was opened from kept, so it's opened first.
-        if (verb == "save" && !openMenu(g, seen))
+        // A save is made from the general menu, the warp it was opened from kept, so it's opened first; a
+        // load from the loading menu over it, the two closed by the load.
+        if (!openMenu(g, seen))
             std::printf("  ! couldn't open the general menu\n");
+        else if (verb == "load" && !openPanel(g, seen, "b_load", Panels::kLoad))
+            std::printf("  ! couldn't open the loading menu\n");
         const Error err = verb == "save" ? g.save(n) : g.load(n);
         if (verb == "save")
             closePanel(g, seen);

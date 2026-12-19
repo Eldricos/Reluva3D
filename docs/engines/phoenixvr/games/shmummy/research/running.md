@@ -1,0 +1,93 @@
+# Running the original
+
+`game.exe` can be run in Reluva's own x86 emulator, with no window, to
+see what it does where its code alone doesn't settle a question. This
+page is how, and what has been seen so.
+
+## The command
+
+```bash
+reluva-tool phoenixvr original <game folder> <writes folder> [moves file] [-frames N] [-files] [-calls] [-at hex,...]
+```
+
+`src/engines/phoenixvr/tools/original.cpp`. The game folder is an
+install (the one with `game.exe` and `sh.ini`); nothing in it is
+written. Drive C: is the folder holding it, its writes going to
+`<writes>/c`; drive D: is a CD-ROM drive labelled `TMOTM_CD`, holding
+the game folder as `The Mystery of the Mummy`, which is what the game
+looks for at start-up (0x40a4c0, the label at 0x47dbb4). The screen is
+640 x 480 in 16 bits (5-6-5). The clock is the instructions run, a
+millisecond for 100,000, and the time slept: a run with the same moves
+comes out the same.
+
+A moves file's lines are `<frame> <verb> <arguments>`, done as that
+frame is shown:
+
+| Verb | What |
+|---|---|
+| `move x y`, `click x y` | Steer the game's pointer there; `click` then presses and lets go 3 frames on |
+| `press`, `release` | The left button |
+| `key k`, `keydown k`, `keyup k` | A key: `key` held 3 frames, as the game reads the keys' state once a frame |
+| `shot file.png` | The screen |
+| `where`, `peek hex...` | The pointer's place; words of memory |
+| `end` | Stop |
+
+`-files` lists the files opened, `-calls` the calls to Windows, `-at`
+the frames that reach the addresses given.
+
+## Driving it
+
+- **The mouse is relative.** `WM_MOUSEMOVE` gives the move since the
+  last one, and the cursor is put back at the window's middle
+  (0x43f862). The pointer, the engine's +0x94a4 and +0x94a8 from −1 to
+  1, moves by about 1.6 times across and 1.2 times down the cursor's
+  distance from (320, 240), a frame or two later. So the tool steers by
+  reading the pointer's place and moving again until it's within a
+  pixel, every 3 frames.
+- **A click is a press held over a button and let go over it**
+  (0x404240), so the release comes 3 frames after the press.
+- **Text pictures are files.** The boxes that ask, tips, messages, the
+  notebook's page and the held item's name are written as TGAs in
+  Windows' temporary folder and read back (0x405c70): without
+  `C:\WINDOWS\TEMP` the boxes show only their buttons.
+- **The save's picture** is a copy of the desktop (`GetDC(0)`,
+  0x40b910); the tool gives the emulator the screen for it.
+
+The emulator was given what the game imports and lacked: WINMM's
+`mmio` functions, SHELL32's special folders, `GetTempPathA`,
+`GetKeyboardState`, MSVCRT's `remove` and a `FILE`'s `_flag` word, which
+the game reads itself (0x44ac6b)
+([windows.md](../../../../../common/x86/windows.md)).
+
+## What was seen
+
+Each against Reluva's run of the same, compared in 5-6-5.
+
+- **The boxes that ask.** The main menu's box to leave is drawn over the
+  panel's buttons, which stay under it (its slots 43 to 49, the panel's
+  64 to 81); the general menu's is the same as Reluva's at every pixel.
+  That was so once Reluva reduced the text pictures after writing them,
+  as the game's files are; before, 1 in a channel apart.
+- **Level 1's first message**, "I should read the letter", the same but
+  for the pointer; gone by frame 480.
+- **A save.** Made in level 1's hall in each, the files are the same to
+  the byte but for the three header bytes the game doesn't set, the
+  sounds' folder (the original writes its own, `C:\Install\`) and the
+  note's time. The picture: its blend with `LoadMenuClear.tga` (as the
+  file has it, not reduced) and its `Courier9_17` caption the same at
+  every pixel; where the screen alone shows, a quarter of the pixels 1
+  apart in a channel, as the emulator's `GetDIBits` widens 5-6-5 by
+  rounding where Reluva repeats the top bits, as the recordings' Windows
+  did. The game's averaging (0x435ce0) and blend (0x436ae0) are Reluva's.
+- **A load.** The original's save and Reluva's, each loaded by the main
+  menu's load menu in the original and by Reluva: the hall, facing the
+  same way, the frame and its buttons, the same but for the pointer.
+- **The CD.** Up to the save in level 1, the only file read from D: is
+  `data\EN\msgs.txt` at start-up, by `sh.ini`'s `commonpath`; the
+  install's copy is empty.
+
+## Not done yet
+
+The puzzles, the gauge and the timers; the special items; level 5's
+grid; `Play_Sound`'s folder; the jump keys; level 4's letters' board and
+listeners ([UNCONFIRMED.md](../UNCONFIRMED.md)).

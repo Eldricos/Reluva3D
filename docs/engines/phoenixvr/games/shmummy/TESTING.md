@@ -46,6 +46,11 @@ their pictures and sound with Reluva's, frame by frame and sample by
 sample ([tools/phoenixvr-re/](../../../../../tools/phoenixvr-re/README.md)).
 It is a research tool, not part of the tests, as it needs the game.
 
+`reluva-tool phoenixvr original` runs the whole of `game.exe` in
+Reluva's x86 emulator with no window, driven by a file of moves, and
+writes its screens and its saves, to be set beside Reluva's
+([research/running.md](research/running.md)). It is a research tool too.
+
 ### The basic engine test
 
 `phoenixvr.engine` (`tests/engines/phoenixvr/engine.cpp`), without the
@@ -211,6 +216,7 @@ do: the notebook and the gauge's end, which the recordings don't show.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English, Windows CD | Linux | `game.exe` run in Reluva's x86 emulator ([research/running.md](research/running.md)): the boxes to leave, over the panel, the general menu's the same as Reluva's at every pixel; level 1's first message; a save in level 1's hall the same to the byte but for the unset bytes, the game's folder and the time, its picture's blend and caption the same; each game's save loaded by the other, the hall and frame the same but for the pointer |
 | December 2026 | English, Windows CD | Linux | The colours against `game.exe`'s own converters run under emulation: all 266 `.vr` pictures and their 1,559 frames (0x452020, 0x453b90, 0x457450) and all 429 `.tga` files (0x458630), every pixel the same 5-6-5 colour; the panorama drawer at random views, its filter on and off, the same at every pixel but the filter's last row; level 1's hall drawn in 16 bits through the filter, as the game starts ([colour.md](systems/colour.md#sources-and-checks)) |
 | December 2026 | English, Windows CD | Linux | The whole game in the window under Xvfb, by `window.py` from a new game: all 1230 moves of the five levels, the end's movies and the credits, the window closed by `Exit_Game`; the same lines reported as by `play` |
 | December 2026 | English, Windows CD | Linux | The letters closed over the frame's bag (`phoenixvr.unit.game`): let go there once the room is back, the inventory not opened, as in the recordings, where 25 of 26 closings leave it shut; a press after it opening it |
