@@ -62,7 +62,9 @@ a stop. In the way of a unit that doesn't move, whose ring's half side
 and the ship's together reach the straight line, it first flies to a
 point square to the line from that unit's middle, on the side away from
 it, 1.4 times those half sides out *(inferred)*; within 35 of that
-point it heads on for the end *(inferred)*.
+point it heads on for the end *(inferred)*. Reluva passes such a point
+within `pathLeadDistance` (below), which this flight hasn't been
+checked against.
 
 These, from both flights at once, put the ring within 3.3 units of the
 original's, on average, at each tenth of a second.
@@ -130,9 +132,22 @@ program's group move below has it.
   says).
 - **Speed** comes up to what it wants over `frontBackInertia` over
   `impulseSpeed` seconds (0x456780).
-- **`pathLeadDistance`** (150) is how far ahead on its way the point is
-  that a ship steers for, and when it goes on to the next leg
-  (0x42c891).
+- **`pathLeadDistance`** (150), from the physics file and kept
+  squared (0x4529bb), is how far ahead on its way the point is that a
+  ship steers for, and when it goes on to the next leg. The point is
+  moved on along the planned way, 10 units at a time, while it's
+  nearer the ship than that (0x42c891, 0x432da0); a leg's end within it
+  is passed (0x42c6ea) *(from the code)*. Reluva passes each point of
+  its way once within `pathLeadDistance` of it and heads for the next,
+  where the point the program steers for lies on towards it
+  *(inferred)*.
+  A Line in the Sand shows it: the Borg battleships sent at the
+  player's turrets with the Diamond fly a way with a corner at (5100,
+  2300). Passed only within 35, Reluva's circled it, too big to turn
+  that tightly, and came up after the Diamond, which the turrets then
+  shot down; passed within 150, they come up first, as the program's
+  do, and the turrets fire at them while the Diamond is left whole
+  *(confirmed)*.
 
 - **`fastphys.odf`:** the program reads it as a physics class of its
   own (0x617cfc), and from a ship's first move on flies every ship by

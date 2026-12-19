@@ -16,11 +16,10 @@ namespace {
 
 // Fitted to a construction ship's two flights in the original (docs:
 // movement.md): it brakes as if at 14 units a second, every second; it's there within 8
-// of the point and past a point on its way within 35; its way round an
-// obstacle turns 1.4 times their radii together from its middle.
+// of the point; its way round an obstacle turns 1.4 times their radii
+// together from its middle.
 constexpr double kBraking = 14;
 constexpr float kArrived = 8;
-constexpr float kPassed = 35;
 constexpr float kRoundOut = 1.4f;
 // Under way it turns at three times how far it's off, at most 1.05 radians a
 // second, and comes to that rate over 0.15 seconds: fitted within 1.2
@@ -59,6 +58,7 @@ Movement::Physics Movement::physicsOf(const Odf &unit, const Odf::Loader &loader
     p.turnRate = float(physics.number("yawRotationRate", p.turnRate));
     p.warpFrom = float(physics.number("tooCloseForWarp", p.warpFrom));
     p.turnFrom = float(physics.number("tooCloseToTurn", p.turnFrom));
+    p.lead = float(physics.number("pathLeadDistance", p.lead));
     p.borg = physics.number("borgPhysics", 0) != 0;
     Odf fast;
     if (!fast.load("fastphys.odf", loader) && fast.number("frontBackInertia") > 0)
@@ -246,8 +246,11 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
         return;
     }
     double want = 0;
+    // A point on its way is passed within pathLeadDistance: the program
+    // steers for a point that far on along its way (0x42c891), so a big
+    // ship doesn't circle a corner it can't turn tightly enough to touch.
     while (ship.goal && !ship.route.empty() &&
-           std::hypot(ship.route.front()[0] - ship.at[0], ship.route.front()[2] - ship.at[2]) < kPassed)
+           std::hypot(ship.route.front()[0] - ship.at[0], ship.route.front()[2] - ship.at[2]) < physics.lead)
         ship.route.erase(ship.route.begin());
     if (ship.goal) {
         const gfx::Vec3 &next = ship.route.empty() ? *ship.goal : ship.route.front();

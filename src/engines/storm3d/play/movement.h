@@ -28,6 +28,7 @@ public:
         float turnRate = 0.72f; // yawRotationRate, radians a second: turning in place, as when docking
         float warpFrom = 10;    // tooCloseForWarp: nearer its goal than this, no faster than impulse
         float turnFrom = 40;    // tooCloseToTurn: nearer its goal than this, it no longer turns
+        float lead = 150;       // pathLeadDistance: a point on its way this near is passed (0x42c6ea, 0x42c891)
         bool borg = false;      // borgPhysics: held where it is, it isn't counted stopped (0x42cbe1)
         // How fast its speed closes on what it wants, a second: fastphys.odf's
         // impulseSpeed over its frontBackInertia, which every ship flies by
