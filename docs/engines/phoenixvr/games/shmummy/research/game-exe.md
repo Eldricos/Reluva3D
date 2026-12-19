@@ -168,7 +168,7 @@ The software drawer's cube, the one the game draws with:
 | 0x4480a0 | `Cursor_Set_Speed(n)`: mode 3's sensitivity, by 0x43e1b0 (+0x9496) |
 | 0x448000 | `Cursor_Mode(n)`, by 0x43ee50 |
 | 0x411de0 | `Cursor_Item(item, state, n)`: state 0 to 3 as 0, 1, 3, 5 (0x411e5c), to 0x421700 |
-| 0x421700 | Finds the item in the inventory's lists (+0x17c, +0x18c): not there, the test's pointer n; in that state, the idle one n; else the test's 0 |
+| 0x421700 | Finds the item in the inventory's lists (+0x17c, +0x18c): not there, the test's pointer n; in that state, the idle one n; else the test's 0; each chosen kept at 0x47ce04 (idle) or 0x47ce00 (test), which a save keeps |
 | 0x412fa0 | `SH_Sprite_Cursor(sprite, dx, dy, a, b, c, rate)`: to 0x43df80 with (dx, dy, 0, b, 0, 25); none, with nothing |
 | 0x43df80 | Finds the sprite by name, upper case, among 256 (+0xa5b4, 0x44 bytes each), and gives it to the renderer (+0xa8, +0xac, +0xb8) |
 | 0x44bdb0, 0x44bdc0, 0x44be10 | The renderer's carried sprite (+0x30c8): which, its offset, its frames and rate |
@@ -264,7 +264,7 @@ The software drawer's cube, the one the game draws with:
 |---|---|
 | 0x40bb1c to 0x40bdbc | Makes the eleven panels (engine +0x1cc, +0x1d0): 0 the main menu, 1 the inventory's button, 2 the frame, 3 to 6 the menus, 7 the inventory, 8 the letters, 9 the notes, 10 a plain one |
 | 0x41e2d0 | The inventory (0xcb8 bytes, vtable 0x4760c4): `data\EN\items.txt`, 320, 240, five across, three down, cells 50 x 50; the name's box (180, 400, 400 x 60, +0x154); the arrows `arrow2` (90, 80) and `arrow` (90, 340), 12 x 20 each way (0x41e44f, 0x41e47f) |
-| 0x41ee40 | Adds an item: nothing if either list has it; the special items made as objects of their own; the uses (0x41efe7, 0x41f0dc); the first free cell (0x41ee88); its variable 1, or 3 for a used-up one (0x41f4b9) |
+| 0x41ee40 | Adds an item: nothing if either list has it; the special items made as objects of their own; the uses (0x41efe7, 0x41f0dc); the first free cell's place, taken only by an item shown (0x41ee88; column and row 0x41efd5); its variable 1, or 3 for a used-up one (0x41f4b9) |
 | 0x411930, 0x411c70 | `Add_Item(name, n[, sound])`, `noise1.wav` with a third word not 0; `Add_Invisible_Item`, state 9, n 1 |
 | 0x420820 | `Remove_Item`: from the hand, the lists; 3 (0x4209a2) |
 | 0x420a30 | `Resurrect_Item`: from the hidden list back into the grid; 1 |
@@ -274,11 +274,11 @@ The software drawer's cube, the one the game draws with:
 | 0x421370 | `Name_Item(old, new)`: the item in the hand renamed |
 | 0x421ed0 | `Animate_Items`: `Play_Animbloc(animation, _, 1, 25)` for each item had, or used up with the last word |
 | 0x412240, 0x412280 | `Lock`, `Unlock`: +0x128 |
-| 0x412080, 0x40c430 | `Display(on[, panel[, 0, button, x, y]])`: a panel shown (the one before kept, +0x3a8, 0x40e600) or taken away (0x40e850); the screen sprites 0 to 100 cleared both ways (0x40c4aa, 0x40c59c), not when the panel's shown already (0x40c46d); none shown while locked (0x40c487); a button moved (0x4120fb) |
+| 0x412080, 0x40c430 | `Display(on[, panel[, 0, button, x, y]])`: a panel shown, the one before taken away first by its event 5 (0x40c4f4) and kept (+0x3a8, 0x40e600) or taken away (event 5), the one under it put back (0x40e850) and shown again (event 3, 0x40c626); the screen sprites 0 to 100 cleared both ways (0x40c4aa, 0x40c59c), not when the panel's shown already (0x40c46d); none shown while locked (0x40c487); a button moved (0x4120fb) |
 | 0x40b5ea | Panel 2 shown at a level's load |
 | 0x41eb40, 0x40b778 | At a level's load, the items not kept (+0x8) taken out; `I_BANDAGE`, `I_RIBBON`, `I_CORR_CLOTH` kept (0x41f3ee); every hidden one let go (+0x188, +0x18c; 0x41ecf2) |
 | 0x427720 | Panel 10: plain, shown empty |
-| 0x4277b0 | A panel shown or hidden; one with a warp's name (+0x14) posts event 3 with it (0x427824), or 5 (0x42784f) |
+| 0x4277b0 | A panel shown or hidden; one with a warp's name (+0x14) posts event 3 with it (0x427824), or 5 (0x42784f); shown, the menus' (0x42b570, 0x429430, 0x42a460, 0x421f90, 0x42a710, 0x42bc00) choose the pointers idle 0, then test 1 (0x427836) |
 | 0x40d260 | The loop's events, by number (table 0x40d680): 1 `Display` (0x40c430), 2 the panel 0x47ce18 taken away, 3 to a warp (0x40d344), 4 the view (vtable +0x60), 5 back (vtable +0x100, 0x438e00), 6 0x48f170 cleared, 7 the script ended once +4 is 0 (0x40d4be), 8 a level run (0x40b580), 9 the game's sprites (0x40b1b0), 10 and 11 vtable +0xc8 and +0xd0; the rest kept for the next frame (0x40d603) |
 | 0x40d446 | Event 5: `Go_Back`, and the last name of +0x3e8 back to 0x48c04c |
 | 0x421ca0 | Draws an item in its cell, a screen sprite by its middle (the cells at 0x47e348); the one in the hand's cell left empty and its name shown |
@@ -417,7 +417,7 @@ The software drawer's cube, the one the game draws with:
 
 | Address | What |
 |---|---|
-| 0x41f23c | An item's callback (+0x78) by its name, whatever its flags: `I_BAG` 0x41ffa0 (+0x20 2), `WINE_STICK` 0x41f6a0, `WINE_STICK2` 0x41fb20, `ST_LAMP` 0x420160, `I_AXE` 0x4205f0, `I_LAMP` and `I_LAMP1` 0x420700; `I_PACKAGE` its own kind (0x424c10) |
+| 0x41f23c | An item's callback (+0x78) by its name, whatever its flags: `I_BAG` 0x41ffa0 (+0x20 2), `WINE_STICK` 0x41f6a0, `WINE_STICK2` 0x41fb20, `ST_LAMP` 0x420160, `I_AXE` 0x4205f0, `I_LAMP` and `I_LAMP1` 0x420700; `I_PACKAGE` its own kind (0x424c10); set as {function, 0, 0, 0} (0x41f24a), none as {0, 0, 0, −1} (0x41f00c) |
 | 0x41ee40 | `add(name, n, flags)`: state flags \| 1; with 4 or 8 not shown; the variable 1 for state 1 or 9, 3 with 4 |
 | 0x421a2e, 0x423260 | A click on an item had: its callback, if +0x78 and +0x20 aren't 0, given the item in the hand or none; bit 2 back takes the item out, bit 1 or the hand changed ends the click |
 | 0x423220, 0x425070 | The idle pointer 4 over an item with a callback; over the parcel with nothing in the hand |

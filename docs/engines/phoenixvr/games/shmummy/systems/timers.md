@@ -59,7 +59,11 @@ Each frame (0x41c580):
    below 3, nothing more, and it hasn't moved. So the times added grow
    each frame, and it moves first some tenths of a second after it's
    shown, not 3 seconds; the seconds since shown are then ahead of the
-   time.
+   time, by as much more as the first frames were short. Run, the
+   original's torches' gauge was at its seconds since shown over 1200
+   exactly, Reluva's 2.85 seconds short of it: the original's first
+   frame there was over 3 seconds of its clock, Reluva's a sixtieth
+   *(inferred)* ([research/running.md](../research/running.md#what-was-seen)).
 5. The variable goes up by the time since it last moved over the seconds
    it takes, to 1 at most.
 6. `gauge`'s frame is 10 times the variable, cut to a whole number: 10

@@ -4,26 +4,19 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **The puzzles, the gauge and the timers.** Read from game.exe's
-  commands and its frame's hook; in Reluva, level 3's puzzles played
-  through and the gauge's pictures seen, from a save edited by hand
-  ([puzzles.md](systems/puzzles.md), [timers.md](systems/timers.md)).
-  Settled by playing level 3's divan and level 4's bomb in the original.
-- **The special items' callbacks.** Read from game.exe's code; in Reluva,
-  level 2's parcel opened, and level 3's torch made and its oil lamp
+- **Level 4's bomb, and level 3's torches burning out.** Read from
+  game.exe's commands and its frame's hook; in Reluva, played from a
+  save edited by hand ([puzzles.md](systems/puzzles.md),
+  [timers.md](systems/timers.md)). Settled by playing them in the
+  original.
+- **Level 2's parcel and level 3's oil lamp.** Their callbacks read
+  from game.exe's code; in Reluva, the parcel opened and the lamp made
   ([items.md](systems/items.md)). Settled by doing the same in the
   original.
 - **Level 5's picture grid.** Read from game.exe's code; in Reluva,
   solved in level 5 without a window
   ([puzzles.md](systems/puzzles.md#the-griddlers)). Settled by solving it
   in the original, and with the cheat's hot spot at its top right.
-- **Where `Play_Sound` finds its file.** Read from game.exe's code: the
-  working folder a level's start sets, the level's
-  ([sound.md](systems/sound.md)). Settled by hearing level 5's lamp lit
-  in the original.
-- **The jump keys.** Read from game.exe's code; only seen in Reluva
-  ([interpreter.md](systems/interpreter.md#the-commands-that-end-the-lines)).
-  Settled by pressing `A` in level 2's slider in the original.
 - **Level 4's letters' board and the listeners.** Read from game.exe's
   code; in Reluva, level 4 played through without a window
   ([puzzles.md](systems/puzzles.md#the-letters-board),
@@ -76,3 +69,20 @@ How each was settled is in [research/running.md](research/running.md):
 - **A saved game's picture** (2026-12-19). Made smaller by averaging
   blocks (0x435ce0), as Reluva does; blended with the menu and captioned
   the same at every pixel ([saves.md](systems/saves.md)).
+- **Where `Play_Sound` finds its file** (2026-12-19). The level's
+  folder: level 5's lamp lit at the book opened
+  `C:\Install\Level5\ogon1.wav` ([sound.md](systems/sound.md)).
+- **The jump keys** (2026-12-19). `A` in level 2's slider went to the
+  same warp, the screens the same to the pixel
+  ([interpreter.md](systems/interpreter.md#the-commands-that-end-the-lines)).
+- **Level 3's divan** (2026-12-19). Played and saved in each, the saves
+  the same but for the header and the times: the Save button goes back
+  to the room first, whose test resets the puzzle
+  ([menus.md](systems/menus.md#one-panel-over-another)); the menus
+  choose the pointers a save keeps ([pointers.md](systems/pointers.md));
+  a callback set ends in 0 ([save.md](formats/save.md)).
+- **Level 3's torch and the gauge** (2026-12-19). Made and lit in each:
+  the screens and the items the same, an item keeping the cell it was
+  made with ([inventory.md](systems/inventory.md)); the gauge filled by
+  the same rule, its numbers apart by the frames' lengths
+  ([timers.md](systems/timers.md#the-gauge)).

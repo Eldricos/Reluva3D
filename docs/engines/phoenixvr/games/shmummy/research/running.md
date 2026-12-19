@@ -30,6 +30,7 @@ frame is shown:
 | `key k`, `keydown k`, `keyup k` | A key: `key` held 3 frames, as the game reads the keys' state once a frame |
 | `shot file.png` | The screen |
 | `where`, `peek hex...` | The pointer's place; words of memory |
+| `face yaw pitch` | The view turned there, in degrees: the floats at the engine's +0x48 and +0x4c (0x438d1f) |
 | `end` | Stop |
 
 `-files` lists the files opened, `-calls` the calls to Windows, `-at`
@@ -85,9 +86,39 @@ Each against Reluva's run of the same, compared in 5-6-5.
 - **The CD.** Up to the save in level 1, the only file read from D: is
   `data\EN\msgs.txt` at start-up, by `sh.ini`'s `commonpath`; the
   install's copy is empty.
+- **`Play_Sound`'s folder.** Level 5's lamp lit at the book (`warpE3`,
+  hot spot 6, holding `I_LAMP2`): the original opened
+  `C:\Install\Level5\ogon1.wav`, the level's folder; the screens the
+  same.
+- **The jump keys.** `A` in level 2's slider: the original went to
+  `warp2enigma1.vr`, the screens Reluva's to the pixel.
+- **Level 3's divan.** Each brought to the divan from the same save by
+  the same steps (`face`, then clicks at the hot spots' places), and
+  saved by the notebook's buttons. The saves came out the same but for
+  the header and the times once Reluva did three things the original
+  did:
+  - Save in the general menu takes that menu away first, back to the
+    room, whose test −1 runs (resetting `puzzle_divan_open` to 0), and
+    only then shows the loading menu (0x40c430)
+    ([menus.md](../systems/menus.md#one-panel-over-another)).
+  - Showing the menus chooses the scripts' pointers, idle 0 and test 1,
+    which the save keeps (0x429430)
+    ([pointers.md](../systems/pointers.md)).
+  - An item's callback, when set, ends in 0, not −1 (0x41f24a)
+    ([save.md](../formats/save.md)).
+- **Level 3's torch.** Made and lit the same way: the screens the same
+  but for the bottom corner; the items' cells the same once an item kept
+  the cell it was made with (0x41ee88)
+  ([inventory.md](../systems/inventory.md)). The gauge's numbers differ,
+  but by the same rule: in the original the filled part is the seconds
+  counted over 1200 exactly, in Reluva 2.85 seconds short. The first
+  step after the gauge is shown counts more than its time until 3
+  seconds' worth are added up (0x41c62e); the original's first step
+  there, its clock counting instructions, was over 3 seconds, Reluva's a
+  sixtieth *(inferred)* ([timers.md](../systems/timers.md#the-gauge)).
 
 ## Not done yet
 
-The puzzles, the gauge and the timers; the special items; level 5's
-grid; `Play_Sound`'s folder; the jump keys; level 4's letters' board and
-listeners ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+The torches burning out and level 4's bomb; level 2's parcel and level
+3's oil lamp; level 5's grid; level 4's letters' board and listeners
+([UNCONFIRMED.md](../UNCONFIRMED.md)).
