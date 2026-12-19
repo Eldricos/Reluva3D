@@ -51,6 +51,10 @@
 #             the sixth left (the first six played again, unrecorded):
 #             the gate towers and the three carriers sunk, through its
 #             exit, to its results
+#   arcade8   the eighth mission, "Guns-a-Blazing", from the officer
+#             the seventh left (the first seven played again,
+#             unrecorded): the shipyards, radar and gate tower that hold
+#             its gates destroyed, through its exit, to its results
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -273,7 +277,7 @@ function(course var frame)
     set(${var} ${${var}} -sail ${frame}@${path} PARENT_SCOPE)
 endfunction()
 
-if(STEP MATCHES "^arcade[2-7]?$")
+if(STEP MATCHES "^arcade[2-8]?$")
     # Arcade Battleship from the main menu; a new officer, "eld", typed and
     # accepted; mission select's OK and the first mission's briefing; the
     # objective's box closed.
@@ -310,7 +314,7 @@ endif()
 # The second mission, "All Ahead Full", from the officer the first left:
 # its 20 rafts rescued and through its exit, to its results. The places
 # are the game's (x, z); running.md says what is there.
-if(STEP MATCHES "^arcade[2-7]$")
+if(STEP MATCHES "^arcade[2-8]$")
     set(dir "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${dir}/save")
     file(MAKE_DIRECTORY "${dir}/save")
@@ -379,7 +383,7 @@ endif()
 # The third mission, "Splashdown", from the officer the second left (its
 # route played again first, unrecorded): its three zeppelins shot down
 # with air rockets and through its exit, to its results.
-if(STEP MATCHES "^arcade[3-7]$")
+if(STEP MATCHES "^arcade[3-8]$")
     run_tool(second surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 8100 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -419,7 +423,7 @@ endif()
 # The fourth mission, "Be Mine", from the officer the third left (the
 # first three played again, unrecorded): the destroyer and the radar
 # station destroyed and through the exit, to its results.
-if(STEP MATCHES "^arcade[4-7]$")
+if(STEP MATCHES "^arcade[4-8]$")
     run_tool(third surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -467,7 +471,7 @@ endif()
 # The fifth mission, "No Time to Spare", from the officer the fourth left
 # (the first four played again, unrecorded): nine rafts rescued and out
 # through the exit before its time runs out, to its results.
-if(STEP MATCHES "^arcade[5-7]$")
+if(STEP MATCHES "^arcade[5-8]$")
     run_tool(fourth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4800 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -511,7 +515,7 @@ endif()
 # back to the battleship where it stops. Only the battleship picks crates
 # up, and it holds one, so each sub stops on the next crate and waits out
 # its air for the battleship to take it.
-if(STEP MATCHES "^arcade[67]$")
+if(STEP MATCHES "^arcade[6-8]$")
     run_tool(fifth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -580,7 +584,7 @@ endif()
 # each opens when something behind the last falls (running.md). Three of
 # the ship's lives go on the way (one as the sub), the most it can lose
 # and go on; each time it comes back where it sank, whole.
-if(STEP STREQUAL "arcade7")
+if(STEP MATCHES "^arcade[78]$")
     run_tool(sixth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 7400 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -687,8 +691,122 @@ if(STEP STREQUAL "arcade7")
     course(input 14330 -88,10/-88,2/-88,-6/-92,-12/-96,-14/-102,-14)
     list(APPEND input -sail 14670@)
     fire_around(input 13130 14600)
+endif()
+if(STEP STREQUAL "arcade7")
     set(keep_save TRUE)
     record_game(arcade7 15300 2 -every 200 ${input})
+endif()
+
+# The eighth mission, "Guns-a-Blazing", from the officer the seventh left
+# (the first seven played again, unrecorded): shipyards, a radar and a
+# gate tower destroyed for the gates they hold shut, the shipyard by the
+# exit sunk, and out through the exit, to its results (running.md). Three
+# of the ship's lives go on the way.
+if(STEP STREQUAL "arcade8")
+    run_tool(seventh surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 15300 -save "${dir}/save"
+             ${input})
+    set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
+              -click 560@578,433 -key 860@return,3)
+    # Up keeps the throttle full, and again after each sinking; Down
+    # slows the ship to stop where a broadside reaches. A fire key held
+    # each time a side is to bear, the rest of the way all four in turn.
+    # West to the switch at (-69.9, -22.3), which opens the gate south of
+    # it, then north to shipyard 30.
+    foreach(frame RANGE 900 1200 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    list(APPEND input -key 1235@down,4)
+    foreach(frame RANGE 1470 1770 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 905 -46,-30/-58,-30/-62,-17/-67,-16.5/-70,-20/-72.6,-19/-72.6,-14/-72.6,-8/-70,2/-74.6,12
+           /-74.6,22/-74.6,40)
+    list(APPEND input -key 1992@down,5)
+    foreach(frame RANGE 1990 2059 3)
+        list(APPEND input -key ${frame}@a,2)
+    endforeach()
+    # Through the gate the shipyard held, west to the radar.
+    list(APPEND input -key 2062@up,8)
+    foreach(frame RANGE 2200 2650 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 2062 -71,30/-70,34/-70,42/-72,47/-80,47/-90,48/-94,54/-97,57.6/-108,57.6)
+    fire_around(input 1000 1987)
+    fire_around(input 2063 2636)
+    list(APPEND input -key 2676@down,5)
+    foreach(frame RANGE 2640 2790 3)
+        list(APPEND input -key ${frame}@a,2)
+    endforeach()
+    # The ship sinks there and comes back. South down the west side and
+    # east along the bottom channel (sunk again, and an extra life taken),
+    # then north up the flame channel (sunk a third time) to the shipyard
+    # at (-6, -30).
+    foreach(frame RANGE 2800 7600 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 2800 -108,56/-114.8,55.5/-117,50/-112.2,43.7/-106,40/-102,34/-102,24/-100,14/-94,8/-90.5,4
+           /-90.5,-2/-94,-8/-98,-14/-96,-24/-96,-36/-100,-44/-104,-52/-110,-58/-116,-60.5/-110,-62)
+    course(input 4250 -104,-64.5/-97,-66/-90,-66/-86,-62/-80,-58/-62,-57/-50,-56/-44.75,-55.75/-40,-60/-34,-66
+           /-20,-66.5/0,-66.5/20,-66/40,-66/41.5,-72.5/50,-68/66,-66/78,-64/82,-60/94,-58/96,-50/96,-42/98,-36
+           /98,-30/90,-31/80,-33/60,-33/42,-28/30,-33/6,-33/2,-28/2,-14/6,-4)
+    fire_around(input 2800 7597)
+    foreach(frame RANGE 7600 8800 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 7600 8,-33.5/3,-35.5/1.4,-33/1.4,-26/2,-18/3.8,-12/3.8,-2/3.8,4/6,10)
+    list(APPEND input -key 7736@down,6)
+    foreach(frame RANGE 7736 7799 3)
+        list(APPEND input -key ${frame}@a,2)
+    endforeach()
+    # Through the gate north of it and round the middle loop, over the
+    # armour and health crates its reveal box shows, to the turret at
+    # (-7.9, 12), then the gate tower beside it from the north.
+    list(APPEND input -key 7802@up,8)
+    foreach(frame RANGE 9050 9800 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 8011 6,-2/10,1/14,4/18,8/22,10/30,10.5/34.8,10/38,4/38.1,2/38,8/37.6,19/44,19/48,18/50,30/50,46
+           /44,52/30,54/26,48/24,40/20,36/18,28/12,24/6,21/2,18/-3,18.6/-6,19.4/-14,19.4)
+    list(APPEND input -key 9866@down,6)
+    fire_around(input 7804 9862)
+    foreach(frame RANGE 9866 9929 3)
+        list(APPEND input -key ${frame}@a,2)
+    endforeach()
+    list(APPEND input -key 9935@up,2)
+    course(input 9935 -9.8,19.6/-9.8,17/-9.7,4)
+    list(APPEND input -key 10014@down,2)
+    foreach(frame RANGE 9936 10278 3)
+        list(APPEND input -key ${frame}@d,2)
+    endforeach()
+    # The tower down, the gate west opens; the battleship behind it sinks
+    # and the next opens. Up the gauntlet to the teleport, east up the
+    # channel it leads to, west along the top one, and into the basin of
+    # the shipyard by the exit.
+    fire_around(input 10283 13289)
+    list(APPEND input -key 10287@up,8)
+    course(input 10287 -11,13/-14,12.6/-24,12.6/-32,9.5/-35,9.2/-44,9.2)
+    list(APPEND input -key 10588@down,6)
+    foreach(frame RANGE 10802 11702 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 10802 -38.5,16/-38,24/-38,32/-38,46/-38,58/-35,62.5/-33.6,64.6/-36,67/-38,71/-38.1,72.9/-38.1,74)
+    foreach(frame RANGE 11380 13480 150)
+        list(APPEND input -key ${frame}@up,8)
+    endforeach()
+    course(input 11375 95.5,20/96,27.8/96,36/96,46/99,51/103.6,53.4/100,58/97,66/97.4,80.5/98.3,91.9/94,92.5/80,92
+           /60,91/40,86/24,88/12,88/7,92/3,99/3,103.6/-5,101.5/-30,101.5/-55,101.2/-64,99/-76,97/-86,94/-90.6,92
+           /-90.6,100/-90.6,106)
+    # Stopped across the basin, a port broadside sinks the shipyard and
+    # its gate opens; south through it into the whirlpool, the steering
+    # let go so that nothing holds the ship as the mission ends.
+    foreach(frame RANGE 13293 13359 3)
+        list(APPEND input -key ${frame}@a,2)
+    endforeach()
+    list(APPEND input -key 13318@down,6)
+    course(input 13362 -90,100/-93,96/-94,91/-94,87/-93.8,83.5/-93.9,79.5/-93.9,77.7/-93.9,76)
+    list(APPEND input -sail 13640@)
+    set(keep_save TRUE)
+    record_game(arcade8 14100 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")

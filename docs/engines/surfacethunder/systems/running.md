@@ -717,6 +717,81 @@ The places are (x, z).
 - The game-files test's `arcade7` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's eighth mission
+
+"Guns-a-Blazing" (`msn07-00`, objective "Find and eliminate the enemy
+shipyard near the exit.", no hint) was played to its exit on the run
+command, from the main menu with the save the seventh left. What
+follows was seen in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+The places are (x, z).
+
+- The ship (`Battleship0`, object 26) starts at (-42.6, -30), in the
+  middle of the map's west half. The exit is the whirlpool (object 17)
+  at (-93.9, 77.7), behind the gate at (-94, 90) (object 21, its
+  script `OpenGate_msn6_3.gle`), at the north-west.
+- Gates stand everywhere, each shut until something falls. The first
+  south of the start, at (-70, -14), opens with the switch at
+  (-69.9, -22.3) (object 10, `switchtoggle.gle`) shot. The others
+  opened as these were destroyed, on the route played: the enemy
+  shipyard at (-82, 26) (object 30, 25000 health), the gate at
+  (-70, 38) (object 82); the radar station at (-101.89, 50.12)
+  (`EnemyRadar`, second table 82, 5000), the gate at (-102, 30)
+  (object 32); the `GateTower` at (-16.2, 16.4) (second table 28,
+  35000), the gate at (-18, 10) (object 13, open by frame 10280); the
+  battleship behind that (`Battleship1`, object 6, 16000), the gate at
+  (-38, 26) (object 3); and the shipyard by the exit at (-98, 102)
+  (object 74), the gate at (-94, 90). The shipyard at (-6, -30)
+  (object 24) was sunk on the way, and the gate north of it, at
+  (6, -10) (object 18, `nearopen.gle`), let the ship through after;
+  which of the two opened it wasn't seen. Gates of kind 308 swing
+  open.
+- Object ids are kept at +4 in each object; the scripts' `GET SHIP`
+  (0x406340) and `IDALIVE` (0x4081e0) look an object up by it.
+- Shells stop at a closed gate or a wall (0x432034), and hit what they
+  reach first (0x431fb0 for the first table; for the second, the loop
+  at 0x432093, whose table of kinds at 0x4323a4 sends a tower
+  straight to the box test at 0x4323c0). That test looks only at the
+  shell's |x| and |z| in the object's own frame, in 8 steps along its
+  flight; 0x4024e0 lets no shell hit its own side or team 0x64 but a
+  gate (0x427870, 0x427820), and the damage goes through 0x4328f0 to
+  0x427cb0. As in the seventh, a target was hit lying 7.2 to 7.6 off
+  the ship's side and 1.5 to 3 ahead *(inferred)*.
+- The shells are 512 entries of 0xec at 0xbf2ce8 (to 0xc104e8, the
+  end pointer at 0xb7340c): the owner at +0, flags at +8 (bit 1, in
+  flight), the place at +0xa0 to +0xa8 and the velocity at +0xc4 and
+  +0xc8. 0x4302f0 finds a free one and 0x430860 fires it.
+- Mines left hidden did the ship no harm. Fires burnt for about 590
+  frames, and a crate taken put one out.
+- The middle loop's reveal box (object 81, at (34.8, 10),
+  `RevealGrp605.gle`) shows a `CrateArmor` at (38.12, 1.75) and a
+  `CrateHealth` at (37.62, 20). The armour took the ship's health, and its most, to
+  40000 (`ArmorPower = 10000`) *(inferred)*; a health crate fills it to
+  that most, and isn't taken with the ship whole. Health went to 40000
+  twice more with no crate seen taken, by frames 10730 and 13510.
+- The gauntlet north of the battleship's gate has four
+  `RangingTurret`s (second table 157 to 160, 8000 health), which fire
+  together, and `RegularTurret`s (4500). The turret at (-7.9, 12)
+  (second table 93), by the tower, was destroyed first, from about (-5.6, 19) heading
+  west, then the tower from about (-8.9, 18.4) heading south; held
+  there, the ship took no harm.
+- A teleport at the gauntlet's end takes the ship east, to about
+  (95.5, 20) (frame 11360 on the route played); the channel north has
+  two turbo crates (22500 for a while, against 12500 full) and two
+  health crates.
+- The ships left go down by one at each loss: on the route played at
+  frames 2710 by the radar, 5310 in the bottom channel and about 7470
+  in the flame channel, with an extra life (`CrateXtraLife`) taken
+  between. Each time the ship came back where it sank, whole, and took
+  no harm for about 310 frames (power-up kind 10).
+- Shipyard 74 was sunk by about frame 13360 from (-91.7, 100.2), the
+  ship stopped heading 79 and firing to port; the ship went south
+  through its gate, over a `CrateXtraLife`, into the whirlpool by
+  about 13650. The results: "SUCCESSFUL MISSION", time 7:09, ships 25,
+  air units 0, turrets 5, structures 6, life rafts "0 out of 0"; the
+  score was 62500, with 2 ships left.
+- The game-files test's `arcade8` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -856,3 +931,6 @@ sound hasn't been listened to.
   shells' flight; whether an enemy sub under water can be hit by
   anything but torpedoes and depth charges; and why the ship held still
   in the carriers' basin is hit so much more than under way.
+- What took the eighth mission's ship to 40000 health twice with no
+  crate seen taken; and what its `CrateArmor` does after: raise the
+  most for good, or for a while.

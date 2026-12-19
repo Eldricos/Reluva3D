@@ -73,6 +73,15 @@ None yet.
   crates shown by the exit gate's script, by the ship taking one once the
   carriers had sunk. The code that moves a shell, runs the sub and the
   power-ups, and reads `SHOWGRP` would settle them.
+- Arcade's eighth mission
+  ([running.md](systems/running.md#arcades-eighth-mission)): which
+  fall opens which gate, by when each was seen open; the shell's hit
+  test, read in the code but its 7.2 to 7.6 off the side seen in play;
+  the armour crate's 40000 as `ArmorPower`, by the health after it;
+  hidden mines as harmless and fires put out by crates, by the health
+  near them; the ranging turrets firing together, by their shells. The
+  gate scripts and the code that runs the crates and the turrets would
+  settle them.
 - Arcade's sixth mission
   ([running.md](systems/running.md#arcades-sixth-mission)): the bar
   under the health as the sub's air and +0x1cc as its value, by its
