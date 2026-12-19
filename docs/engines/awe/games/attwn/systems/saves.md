@@ -70,7 +70,8 @@ conversation if the part has a goodbye thread (`0x416f15`: the thread
 (`0x4330d0`). F2 and F3 still save and load there. Orient Express's and
 Evil Under the Sun's take no keys in a conversation at all. Checked
 against the game: Escape during a title card and during a line does
-nothing.
+nothing, and at a choice that offers a goodbye it closes the box
+without the goodbye said.
 
 ### The yes/no box
 
