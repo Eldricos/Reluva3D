@@ -55,11 +55,15 @@ three ended on $500. The game takes the first player with the most:
 it goes through them in order and moves on to a later one only when
 that one has more (0x41ece8) *(from the code)*. Ann, the first, played
 the Bonus Round (JADE, Bonus.bin 382), won a trip of $19,000, and was
-WINNER with $19,500; `wheel.ini` kept all three. The loop looks only at
-as many players as there are people (0x4a5394, set with the count at
-0x41674d), and the people come first *(from the code)*.
+WINNER with $19,500; `wheel.ini` kept all three. The loop looks at
+every seat at the table (0x4a5394): the count of people goes there at
+set-up (0x41674d), but each seat that then joins the game, person or
+computer, sets it to the seats filled (0x41874d), so in play it's 3
+*(from the code)*. A run watching it saw 1, then 3 once play began. The
+people take the first seats, so a person tied with a computer player
+is the winner *(inferred)*.
 
-So a computer player can end ahead and not win. One person, tom, in a 3
+A computer player can end ahead, and then there's no Bonus Round. One person, tom, in a 3
 Round Game: he let round 1 go by, and the second computer player solved
 it for $2,100; the computers were slow, the round lasting until about
 620 seconds. Tom's first turns of rounds 2 and 3 came at about 848 and
@@ -68,7 +72,25 @@ there, and he solved both for $500 each (356, GETTING A GOOD NIGHT'S
 SLEEP, and 1155, JUNIOR COLLEGE). With TOM $1,000, COMPUTER $0 and
 COMPUTER $2,100, Tom was WINNER with $1,000, and no Bonus Round was
 played: the main menu came straight after, and `wheel.ini` kept his
-$1,000. What skips the Bonus Round isn't traced.
+$1,000.
+
+The computer was the winner, and the program shows the person instead.
+Once the last round is played (0x4a521c, set at 0x41b63c), a winner
+whose seat is a computer's (its number at 0x4a53d0, 0 for a person) is
+taken at 0x41ede8, which marks it (0x4a5230) and moves to the computer's
+win (state 13, 0x408580) *(from the code)*. That plays `win_in.avi` and
+one of four of Vanna's movies for the winning seat (0x47a2c4, `vms291`
+to `vms303`), then puts in the winner's place the player whose turn it
+was (0x4a53b0, at 0x4086b4) and draws the WINNER box for them *(from
+the code)*. That this is the player whose turn it was is inferred: here
+Tom, who solved the last puzzle. The game screen passes its events to
+the Bonus Round's handler (0x41bae0) only while 0x4a5230 is clear
+(0x4185b1), so there's no Bonus Round *(from the code)*. The run
+watching the program saw the winner as the second computer (2) and
+0x4a5230 set at about 1014 seconds, then the winner changed to Tom (0) a
+moment later. In the two-person game the winner, a person, went through
+0x41edc8 instead, and the round number (0x4a53ac) went to 6 for the
+Bonus Round.
 
 A solve with too few letters in it is wrong: bob's, Enter pressed
 before the last of 26 letters was typed, had them taken off the board
@@ -592,7 +614,8 @@ the game-files test's `match` step.
   each started from the save the last left.
 - Two or three people, and a computer ahead: the code at the addresses
   given, and 3-round games played by two people and by three through to
-  the Bonus Round, and by one person behind a computer player.
+  the Bonus Round, and by one person behind a computer player, one of
+  them run again watching the program's own variables.
 - Exit's question and the closing: the code at the addresses given,
   and runs answering NO and YES, and with input during the movies and
   the credits.
@@ -611,8 +634,8 @@ the game-files test's `match` step.
 - Why the 15-minute game's timer runs for 19.2 minutes, and whether
   the original pauses it anywhere.
 - The Hurry-up Round played by more than one player.
-- What skips the Bonus Round when a computer player ends ahead of the
-  winner, and whether it's skipped for a winner tied with a computer.
+- Whether the original shows the person whose turn it was as WINNER
+  when a computer player wins, as here, or something else.
 - How long the Contestant Exam's timer's tick is, and what its
   introduction says.
 - Whether the original also loses a typed name's past games, or the

@@ -21,11 +21,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-- **A computer player ahead at the end: the person wins, with no Bonus
-  Round:** the choice of winner looks only at the people (0x41ece8,
-  0x4a5394), and a run with a computer on $2,100 named tom, on $1,000,
-  winner; what then skips the Bonus Round isn't found
-  ([play.md](systems/play.md#two-or-three-people)).
 - **Vanna's voice is heard where it should be:** the audio compression
   manager converts her lines' GSM 6.10, 1,651 blocks by the first
   puzzle's board, on a decoder that matches libgsm on every one of
@@ -47,6 +42,12 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Inferred
 
+- **A computer player's win names whoever's turn it was:** the code
+  puts 0x4a53b0 in the winner's place (0x4086b4) and draws the WINNER
+  box for it; that 0x4a53b0 is the player whose turn it was fits the
+  one run, where Tom solved the last puzzle, but isn't traced. That a
+  person tied with a computer wins rests on the people taking the first
+  seats ([play.md](systems/play.md#two-or-three-people)).
 - **The Options aren't kept:** `wheel.ini` has no key for them and the
   program sets them once as it starts; a run's save had nothing new
   after they were changed. Whether a second start has them back at 15
@@ -98,6 +99,13 @@ None yet.
 
 ## Settled
 
+- **What skips the Bonus Round when a computer player ends ahead:** the
+  winner is chosen from all three seats (0x41ece8, 0x4a5394 set to the
+  seats filled at 0x41874d), and a computer's win marks 0x4a5230
+  (0x41ede8), which keeps the game screen's events from the Bonus
+  Round's handler (0x4185b1); a run watching those variables saw the
+  computer chosen and 0x4a5230 set
+  ([play.md](systems/play.md#two-or-three-people)).
 - **0x6000 is the $10,000 wedge:** read from where round 2's wheel puts
   it, between two thirds of Bankrupt; Tom's spin aimed at it landed on
   $10,000 ([play.md](systems/play.md#the-wheel)).

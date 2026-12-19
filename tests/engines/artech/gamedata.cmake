@@ -262,9 +262,10 @@ elseif(STEP STREQUAL "computer-ahead")
     # it, $2,100. In round 2 (Regular.bin's 356) his first turn comes at
     # about 848 s, after a computer's Bankrupt, and he solves by the
     # missing letters; in round 3 (1155) at about 981 s, the two Ls up.
-    # TOM $1,000, COMPUTER $0, COMPUTER $2,100: the winner is looked for
-    # among the people only (0x41ece8, 0x4a5394), so Tom is WINNER with
-    # $1,000, and no Bonus Round is played; the main menu by 1027 s.
+    # TOM $1,000, COMPUTER $0, COMPUTER $2,100: the computer wins
+    # (0x41ece8), so there's no Bonus Round (0x41ede8, 0x4185b1), but the
+    # WINNER box shows Tom, whose turn it was (0x4086b4), with $1,000; the
+    # main menu by 1027 s.
     set(TOOL_TIMEOUT 3600)
     record_game(computer-ahead -seconds 1035 -every 10
                 -click 22 400 230 -click 30 232 337 -click 36 555 275 -click 38 555 275 -click 41 400 430
