@@ -8,6 +8,7 @@
 
 #include "tests/support/test.h"
 
+#include <cstdlib>
 #include <cmath>
 
 using namespace reluva;
@@ -89,6 +90,8 @@ void testFilter() {
     }
     drawPanorama(plain, ViewAngles{}, s, true, ColourDepth::kTrue);
     CHECK(s.row(10)[40] == 100 && s.row(10)[41] == 50 && s.row(10)[42] == 200);
+    // The last row takes black from past the big picture: a quarter of a side's middles, half of corners.
+    CHECK(std::abs(s.row(47)[80] - 75) <= 1 && std::abs(s.row(47)[84] - 50) <= 1);
     // So does a 5-6-5 colour summed as 5-6-5: 12, 12 and 25 of 31, 63 and 31.
     for (size_t i = 0; i < plain.rgba.size(); i += 4)
         store565(&plain.rgba[i], uint16_t((12 << 11) | (12 << 5) | 25));

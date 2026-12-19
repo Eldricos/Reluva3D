@@ -30,6 +30,13 @@ None.
   playing the imported game through without the CD
   ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
 
+- **The filter's last row takes black.** What the game reads past its
+  big picture is Windows' doing: on Windows NT, fresh pages after an
+  allocation of 2.3 MB, zeros; under emulation, the next allocation
+  ([panorama.md](systems/panorama.md#the-filter)). Settled by a
+  screenshot of the original on Windows, its last row against the row
+  above.
+
 ## Guessed
 
 None.
@@ -104,3 +111,6 @@ How each was settled is in [research/running.md](research/running.md):
   run: a click doesn't skip them, the space bar does, and at either end
   the next screen follows the last frame drawn, nothing between, as in
   Reluva ([movies.md](systems/movies.md#playing-one)).
+- **Level 1's first message cut short** (2026-12-19). Shown in each: cut
+  after the same words, its text the same at every pixel
+  ([messages.md](systems/messages.md)).

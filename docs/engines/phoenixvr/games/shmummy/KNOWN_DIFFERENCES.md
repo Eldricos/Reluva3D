@@ -45,8 +45,10 @@ None yet.
   original in another folder, a save from Reluva plays its sounds again
   only once the scripts start them; with the setting given, as the
   original's own ([saves.md](systems/saves.md#the-original-games-folder)).
-- **The filter's last row** takes the row above, where the game's reads
-  past its picture ([panorama.md](systems/panorama.md#in-reluva)).
+- **The filter's last row** takes black from under the picture, where
+  the game's reads past it, into what Windows has there: black on
+  Windows NT *(inferred)*, the screen's top rows in Reluva's emulator
+  ([panorama.md](systems/panorama.md#the-filter)).
 - **A 15-bit display's colours aren't followed**, only a 5-6-5 one's
   ([colour.md](systems/colour.md#in-reluva)).
 - **The developer's mode isn't there**: the number pad's 4, X, 4, X

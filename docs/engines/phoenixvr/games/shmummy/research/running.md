@@ -190,6 +190,17 @@ Each against Reluva's run of the same, compared in 5-6-5.
   started it again and the music silent; written with *Original game's
   folder* `C:\Install` (the play tool's `original`), both opened.
 
+- **Level 1's first message.** A new game, the intro skipped by the
+  space bar: the hall's message cut after its fifth line, "report them
+  to my cousin", as Reluva cuts it, the text the same at every pixel.
+
+- **The filter's last row.** The halving (0x44d6a0) reads from the big
+  picture at 0xa19000, 1280 x 960, and its last row from 0xc71000, past
+  it: there, the emulator's next allocation, the 640 x 480 screen shown,
+  its top two rows the same to the pixel as the shot's. The game's last
+  row so mixes in the screen's top; Windows NT's pages past a block that
+  big are zeros.
+
 ## Not done yet
 
 The listeners taken one a frame ([UNCONFIRMED.md](../UNCONFIRMED.md)).

@@ -91,7 +91,12 @@ is four of the big one's round its (2x + 1, 2y + 1): its corners where x
 + y is even, the middles of its sides where it's odd. Each 5-6-5 channel
 is summed with what the last pixel's division by 4 left over, from 0 at
 each row's start, and divided by 4. A row's last pixel takes the next
-row's first, and the last row reads a row past the big picture.
+row's first, and the last row reads a row past the big picture. The big
+picture is the game's own, `operator new(0x258000)` (0x44105e), after
+the view's half (0x44104b); on Windows NT an allocation that big gets
+fresh pages of its own, past whose end the row read is zeros, black
+*(inferred)*. Run in Reluva's x86 emulator, whose allocations follow
+each other, the row past it was the top two rows of the screen shown.
 
 ### The pointer and the hot spots
 
@@ -227,7 +232,8 @@ software drawer does (`drawPanorama`), its filter too: the same texel
 at each pixel, in the same order of operations, from the strip's RGBA.
 The halving sums 5-6-5's channels as the game's does, or 8-bit ones in
 24-bit colour ([colour.md](colour.md)); under the last row, where the
-game reads past its picture, Reluva takes the last row again.
+game reads past its picture, Reluva takes black, as on Windows NT
+*(inferred)*.
 `Game` turns the filter on as the game's renderer does.
 `viewDirection` gives the yaw and pitch under a point, as the game tests
 hot spots, and `screenPoint` the other way. `reluva-tool phoenixvr

@@ -504,15 +504,15 @@ void drawCube(const image::Image &strip, const Camera &cam, const Target &t) {
 // corners where x + y is even and its sides' middles where it's odd, over
 // 4, each channel's remainder carried to the next pixel of the row. The
 // game's channels are 5-6-5's; in 24-bit colour Reluva sums 8-bit ones. A
-// row's last pixel takes the next row's first, as the game's does; under
-// the last row the game reads past its picture, where Reluva takes the
-// last row again.
+// row's last pixel takes the next row's first, as the game's does. Under
+// the last row the game reads past its picture: black, as the fresh pages
+// Windows NT gives an allocation that big are past its end *(inferred)*.
 void halve(const std::vector<uint8_t> &big, int width, int height, Surface &out, bool high) {
     const size_t bigWidth = size_t(width) * 2;
-    const size_t last = big.size() / 4 - 1;
+    static constexpr std::array<uint8_t, 4> kPast{};
     auto at = [&](int x, int y) {
-        const size_t row = size_t(std::min(y, height * 2 - 1));
-        return big.data() + std::min(row * bigWidth + size_t(x), last) * 4;
+        const size_t i = size_t(y) * bigWidth + size_t(x);
+        return i < big.size() / 4 ? big.data() + i * 4 : kPast.data();
     };
     // Each channel's bits in 5-6-5.
     constexpr std::array<int, 3> kBits = {5, 6, 5};

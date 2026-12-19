@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the messages
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/messages.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code; level 1's first message shown in Reluva · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/messages.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code; level 1's first message shown in Reluva and in the original run under emulation · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -69,7 +69,8 @@ it reaches the 640 x 480 window's right edge. Empty text takes it away.
   wouldn't end by the margin, a line is started. So a word too long for
   a line starts one at each letter until what's left of it fits. Lines
   past the frame's bottom (122 / 14, 8 lines: five of text) are left out,
-  so a long message is cut: level 1's first loses its last words.
+  so a long message is cut: level 1's first loses its last words, in the
+  original run as in Reluva.
 - **The ink** (0x405977): where a cell's blue (its grey, and its alpha)
   isn't 0, the frame's colour times its alpha over 255, plus the
   colour, at most 255, and the cell's alpha in place of the frame's.
@@ -106,12 +107,13 @@ taken as not given; no script gives them.
   and wrapping the same; a message gone when the general menu opens;
   in level 1, each message's frame up for the time its script gives
   (3, 5 or 6 seconds, measured by its corner frame by frame), two in a
-  row kept up as one.
+  row kept up as one. Against `game.exe` run in Reluva's x86 emulator, a new game
+  started and the intro skipped: the hall's first message cut after
+  "report them to my cousin", its text the same as Reluva's at every
+  pixel ([research/running.md](../research/running.md#what-was-seen)).
 
 ## Open questions
 
-- Whether the original cuts level 1's first message too (its code says
-  so), or the release's lines were written for another frame.
 - Whether the colour's bytes are red first or blue first: only white,
   which is the same both ways, is used.
 - What the other frames of `data\AnimFrame` (1 to 9) are for: a frame
