@@ -47,7 +47,8 @@ struct SceneActor {
     uint16_t depth = 0;
     bool character = false; // a character, standing; else a picture, or what can be clicked
     uint16_t person = 0;    // a character's number: 1 Scooby, 2 Fred, 3 Daphne, 4 Shaggy, 5 Velma, ...
-    uint32_t number = 0;    // a picture's number, as a sequence names it
+    uint32_t number = 0;    // a picture's or an animating object's number, as a sequence names it
+    bool numbered = false;  // whether it is one of those, which sequences can show, hide and play
     /** A character's mouths while they speak, quietest first; the last for any value past them. */
     std::vector<LipShape> lips;
     int lipsLayer = -1;     // the layer of their animation the mouth is shown in

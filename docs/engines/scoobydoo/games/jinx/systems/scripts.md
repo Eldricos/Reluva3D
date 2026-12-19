@@ -38,6 +38,7 @@ Its records are pairs: a kind, and a number or an entry.
 | 8 | What can be clicked (`Clickable`), each with its animation |
 | 9 | The toolbar |
 | 10 | Its pictures that come and go (`PictureObject`), each numbered and at a point |
+| 11 | Its animating objects (`AnimationObject`): a number, a depth and an animation, played from its first frame, as the market's mummy, object 34, `GSmummy_TC`, unseen until a fright plays its part 20, and the camp's sparkle on the jade ushabti, 35 (0x4362a8, 0x436407) *(from the code)* |
 | 14, 16 | The idle lines the gang may say, and the scene's own (`CharacterWithSound`): who, a 0, and the sound and its file, as `theGangOutsideGenericTimeoutStatements` and `theSouvenirWithJosephTimeoutStatements` |
 | 15, 17 | The idle sequences the gang may play, and the scene's own (`SequenceIDs`), by their numbers in the scene's sets, as `theGangInsideGenericTimeoutSequences` and `theSouvenirTimeoutSequences` |
 | 19 | Its logic statements (`LogicStatementPool`) |
@@ -107,16 +108,17 @@ A `Sequence` is a list of steps, an operation and its numbers:
 | 2, 3 | A person, then the part of their animation they play, by its mark: `2 1`, `3 19` is Scooby playing part 19 |
 | 4 | A film, and its file, as the films' files number themselves at `0x18`: 3000 `Mummy.MMF`, 1000 `Mummy_01.MMF`, 2000 `Mummy_02.MMF`, 0 `Mummy_HD.MMF` |
 | 5 | An `Animation` played over the whole screen, named as an entry: `Intro_01d`, `GStownCenter`; the steps after it wait for it to end |
-| 6, 13 | A number, 34 in all six; not known |
+| 6 | An animating object, by its number, and the step after it, a 3, the part it plays: `6 34`, `3 20` has the mummy appear and give chase (0x440740, 0x437d20, 0x4064c0) *(from the code)* |
+| 13 | A picture object or an animating object, by its number, shown (0x4407fd, 0x437f30, 0x4117d0) *(from the code)* |
 | 7, 8 | An item given, or taken away |
 | 9 | Going to a place |
 | 10 | The toolbar's Scooby Snacks count drawn again, after Snacks are given or taken; its number always 0 (0x44078d, the scene's 0x402270): the digits it redraws are the count's *(inferred)* |
 | 11 | The mystery's next clue given, its number always 0: every sequence that hands over a clue has it (0x440799, 0x438230, then 0x401a60) *(from the code)* |
 | 12 | Flag 4 set the first time and the toolbar drawn again, its number always 0: only the servants' chamber's two diary sequences have it (0x4407a5, 0x402140) ([formats/sav.md](../formats/sav.md#the-flags)) *(from the code)* |
-| 14 | A picture object, by its number, shown, or hidden if it is shown |
-| 15, 16 | Not known; always 0. 16 comes before films and the gang's frights, and 15 after them |
-| 17 | A number, 229 to 236 in the servants' chamber; not known |
-| 19 | Not known; always 0 |
+| 14 | The same, hidden: the charcoal picked up, the sparkle once the statue is had (0x440825) *(from the code)* |
+| 15, 16 | The scene's music played again, looping, or stopped: 16 comes before films and the gang's frights, and 15 after them (0x440d84, 0x440d94, 0x43cc30, 0x43cc50) *(from the code)* |
+| 17, 18 | A sequence, by its number in the scene's set, added to the scene's own idle sequences, or taken from them: the servants' chamber's 229 to 236, the dig site's 30 to 32 (0x44084c, 0x440872, 0x438320, 0x438420) *(from the code)*. No sequence has an 18 |
+| 19 | The scene's own idle sequences emptied, its number always 0: the dig site's `...Add...Timeout` sequences have it before their 17s, so they replace them (0x440898, 0x438490) *(from the code)* |
 | 28 | A picture object, named as an entry: the boat dock's hook and rope |
 | 29, 30 | A variable set, and its value |
 | 31, 32 | A flag set, and its value |
@@ -371,15 +373,17 @@ of them next takes its place, and calls the one before
 
 So the dig site's first arrival from the boat has Fred turn (part 27),
 then Daphne, Velma, Shaggy and Fred speak in turn, and the town's fright
-has the gang jump (part 244 each), then the chase over the whole screen
+has the mummy appear (object 34, part 20) and the gang jump (part 244
+each), then the chase over the whole screen
 (`GStownCenter`), then the market, place 12.
 
 The speakers' numbers are the gang's: 1 Scooby, 2 Fred, 3 Daphne,
 4 Shaggy, 5 Velma, as the lines' sounds' names end in each one's
 initials (`22_14_01_1_sh.aif` said by person 4) *(inferred)*.
 
-What Reluva doesn't do yet: the steps not known are left aside, and the items, flags, variables and places a sequence
-sets are only noted.
+What Reluva doesn't do yet: the items, flags, variables and places a
+sequence sets are only noted, as is the music it stops and starts.
+Steps 6, 13, 14 and 17 to 19 are played.
 
 ### Lips
 
@@ -636,6 +640,6 @@ asked, or as an idle sequence, not when a click would start it.
 - What moves a frame that waits on.
 - A picture object's second picture, and a clickable's third number.
 - The rest of most classes' fields.
-- The steps not known (6, 13, 15 to 17, 19) and the kinds not
-  listed, such as kind 13.
+- The kinds not listed, such as 6, 7, 12, 13, 21 and 22, and an
+  animating object's last two numbers (the camp's sparkle has 159).
 - What the threads an `Avatar`'s record 5 counts are for.

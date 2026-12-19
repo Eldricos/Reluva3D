@@ -19,6 +19,7 @@ enum SceneRecord : uint16_t {
     kCharacters = 3,
     kClickables = 8,
     kPictureObjects = 10,
+    kAnimatingObjects = 11,
     kGangIdleLines = 14,
     kGangIdleSequences = 15,
     kIdleLines = 16,
@@ -153,8 +154,9 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             hasBackground = true;
             continue;
         }
-        if (kind != kCharacters && kind != kClickables && kind != kPictureObjects && kind != kGangIdleLines &&
-            kind != kGangIdleSequences && kind != kIdleLines && kind != kIdleSequences && kind != kSequenceSet)
+        if (kind != kCharacters && kind != kClickables && kind != kPictureObjects && kind != kAnimatingObjects &&
+            kind != kGangIdleLines && kind != kGangIdleSequences && kind != kIdleLines && kind != kIdleSequences &&
+            kind != kSequenceSet)
             continue;
         const int list = scripts.entryNamed(le32(scene, at + 2));
         if (list < 0)
@@ -187,11 +189,27 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             for (size_t r = 0; r + size <= bytes.size(); r += size) {
                 SceneActor a;
                 a.number = le32(bytes, r);
+                a.numbered = true;
                 a.picture = {le16(bytes, r + 4), le16(bytes, r + 6)};
                 a.x = int16_t(le16(bytes, r + 10));
                 a.y = int16_t(le16(bytes, r + 12));
                 a.depth = le16(bytes, r + 8);
                 a.from = listName + " " + std::to_string(le32(bytes, r));
+                out.actors.push_back(a);
+            }
+        } else if (kind == kAnimatingObjects) {
+            // Its number, its depth and its animation, played from its first frame (0x4362a8, 0x436407).
+            if (Error e = records(scripts, size_t(list), "AnimationObject", bytes, size))
+                return e;
+            for (size_t r = 0; r + size <= bytes.size(); r += size) {
+                SceneActor a;
+                a.animation = scripts.entryNamed(le32(bytes, r + 6));
+                if (a.animation < 0)
+                    continue;
+                a.number = le32(bytes, r);
+                a.numbered = true;
+                a.depth = le16(bytes, r + 4);
+                a.from = scripts.entries()[size_t(a.animation)].name;
                 out.actors.push_back(a);
             }
         } else if (kind == kClickables) {

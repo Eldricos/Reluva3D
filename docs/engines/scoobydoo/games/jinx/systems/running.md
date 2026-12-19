@@ -1002,5 +1002,4 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 
 ## Open questions
 
-- What a few of the save file's flags hold
-  ([formats/sav.md](../formats/sav.md#open-questions)).
+None.

@@ -1,5 +1,5 @@
-theGameCenterScene: 796587886217f2e8
-theGameCenterScene.png: 426d036b45f45e6b
+theGameCenterScene: 88c4bc8bb61451cc
+theGameCenterScene.png: 0716e43fc082a26e
 theTownScene: 0ffe060cee6515cb
 theTownScene.png: c7531cc30bb53e6d
 theDigSiteScene: acc8839c307f8a50

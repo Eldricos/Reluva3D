@@ -94,6 +94,8 @@ public:
     uint32_t filmTime() const { return _filmTime; }
 
     const ResourceRef &background() const { return _layout.background; }
+    /** The scene as its records set it up, with the idle sequences its sequences have changed since. */
+    const SceneLayout &layout() const { return _layout; }
     /** What's over the background now, in the order it's drawn: by depth, then as the scene lists it. */
     std::vector<ScenePiece> pieces() const;
 
@@ -113,6 +115,11 @@ private:
     // Whether player `player` is busy, as the idle timer asks before it
     // has them fidget or say a line (0x42ff6e, 0x4300a9).
     bool busy(size_t player) const;
+    // The layout's actor a sequence names by `number`: a picture first,
+    // then an animating object; only the latter if `animated`. -1 if none.
+    int numbered(uint32_t number, bool animated = false) const;
+    // The player of the layout's actor `actor`, or -1 for a picture.
+    int playerOf(size_t actor) const;
     // Whether player `player` is Scooby's: his lines and most parts start
     // only at his next ready cue (0x42f620, 0x42f690), where the others'
     // start at once.

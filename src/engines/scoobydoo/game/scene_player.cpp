@@ -42,13 +42,20 @@ enum Step : uint16_t {
     kPart = 3,
     kFilm = 4,
     kWholeScreen = 5,
+    kObject = 6, // a scene's animating object, which the step after it has play a part (0x440740)
     kGive = 7,
     kTake = 8,
     kGoTo = 9,
     kSnacksShown = 10, // the toolbar's Scooby Snacks count drawn again (0x402270)
     kClueGiven = 11,   // the mystery's next clue (0x438230, 0x401a60)
     kDiaryShown = 12,  // flag 4 set, the first time, and the toolbar drawn again (0x402140)
-    kToggle = 14,
+    kShow = 13,        // a picture or an animating object shown (0x4407fd, 0x437f30)
+    kHide = 14,
+    kMusicOn = 15,  // the scene's music, looping, again (0x440d84, 0x43cc30)
+    kMusicOff = 16, // (0x440d94, 0x43cc50)
+    kAddIdle = 17,  // a sequence the idle timer may play, added to the scene's own (0x44084c, 0x438320)
+    kDropIdle = 18, // (0x440872, 0x438420)
+    kNoIdles = 19,  // the scene's own idle sequences emptied (0x440898, 0x438490)
     kVariable = 29,
     kVariableValue = 30,
     kFlag = 31,
@@ -239,10 +246,40 @@ void ScenePlayer::step() {
         case kDiaryShown:
             note("flag 4 = 1");
             break;
-        case kToggle:
-            for (size_t i = 0; i < _layout.actors.size(); ++i)
-                if (_layout.actors[i].animation < 0 && _layout.actors[i].number == s.value)
-                    _hidden[i] = !_hidden[i];
+        case kShow:
+        case kHide:
+            // A picture first, then an animating object (0x437f30).
+            if (const int i = numbered(s.value); i >= 0)
+                _hidden[size_t(i)] = s.op == kHide;
+            else
+                note("no object " + std::to_string(s.value));
+            break;
+        case kObject: {
+            const int i = numbered(s.value, true);
+            if (_step >= _steps.size() || _steps[_step].op != kPart)
+                break;
+            const uint16_t mark = _steps[_step++].value;
+            const int player = i < 0 ? -1 : playerOf(size_t(i));
+            if (player < 0 || _players[size_t(player)].play(mark))
+                note("object " + std::to_string(s.value) + " has no part " + std::to_string(mark));
+            break;
+        }
+        case kMusicOn:
+            note("plays the music again");
+            break;
+        case kMusicOff:
+            note("stops the music");
+            break;
+        case kAddIdle:
+            _layout.idleSequences.push_back(s.value);
+            break;
+        case kDropIdle:
+            if (auto at = std::find(_layout.idleSequences.begin(), _layout.idleSequences.end(), s.value);
+                at != _layout.idleSequences.end())
+                _layout.idleSequences.erase(at);
+            break;
+        case kNoIdles:
+            _layout.idleSequences.clear();
             break;
         case kVariable:
         case kFlag:
@@ -264,6 +301,26 @@ void ScenePlayer::step() {
             break;
         }
     }
+}
+
+int ScenePlayer::numbered(uint32_t number, bool animated) const {
+    for (const bool animation : {false, true}) {
+        if (animated && !animation)
+            continue;
+        for (size_t i = 0; i < _layout.actors.size(); ++i) {
+            const SceneActor &a = _layout.actors[i];
+            if (a.numbered && a.number == number && (a.animation >= 0) == animation)
+                return int(i);
+        }
+    }
+    return -1;
+}
+
+int ScenePlayer::playerOf(size_t actor) const {
+    for (size_t i = 0; i < _playing.size(); ++i)
+        if (_playing[i] == &_layout.actors[actor])
+            return int(i);
+    return -1;
 }
 
 bool ScenePlayer::waitsForCue(int player) const {
@@ -548,7 +605,10 @@ std::vector<ScenePiece> ScenePlayer::pieces() const {
         }
         // The speaker's mouth is shown in its layer, where their part puts it (0x441cdb).
         const bool speaking = _lipsPlayer >= 0 && _playing[size_t(_lipsPlayer)] == &a;
-        for (const ShownLayer &l : (next++)->shown()) {
+        const AnimationPlayer &player = *next++;
+        if (_hidden[i])
+            continue;
+        for (const ShownLayer &l : player.shown()) {
             const bool mouth = speaking && l.layer == a.lipsLayer;
             out.push_back({mouth ? a.lips[_lipShape].picture : l.picture, l.x + a.x, l.y + a.y, a.depth, a.from});
         }

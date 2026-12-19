@@ -79,7 +79,7 @@ the code ([below](#flag-53)) *(from the code)*.
 | 5 | The Scooby Snack given in the camp | The camp's handler, 0x44dece |
 | 12 | The statue given to Helmut in the King's Chamber | `theKingsChamberSequenceDaphneLostHelmutGetsGreenStatue` |
 | 13 | Helmut's clue sequence played: on entering the King's Chamber with Daphne lost and flag 12 set, the code plays `...DaphneLostHelmutGivesClue` (sequence 96) once | `SceneKingsChamber`'s code (0x44e170) |
-| 14 | Set with 12 as the statue is given, cleared by `...DaphneLostEnterFromSuspectClues`; the chamber's three entry rules choose by 12 and it *(inferred)* | Those two sequences |
+| 14 | Always as flag 12 once the statue is given: `...HelmutGetsGreenStatue` sets both, and only `...EnterFromSuspectClues` (sequence 87) clears it, which the chamber's rules play only when 14 is clear. So that rule and sequence 87 never play; the first entry after the Suspects and Clues board, where the statue's sequence goes, plays sequence 96 by flag 13 instead *(from the code)* | Those sequences, the three entry rules, and `SceneKingsChamber`'s code (0x44e0c9, 0x44e14a); no code reads it |
 | 15 | The dig site left for the boat trip the first time | Its first-exit list |
 | 16 | The King's Chamber entered from the pyramid with Daphne lost, the first time; all three entry rules want it | Its first-entrance list |
 | 24 | The pyramid entered, its Snacks paid | Its sequences, one a level |
@@ -254,5 +254,4 @@ takes (the table at 0x4a23f0), by number:
 
 ## Open questions
 
-- What flag 14 marks, beyond the King's Chamber's entry rules choosing
-  by it.
+None: every flag is accounted for in [the flags](#the-flags).
