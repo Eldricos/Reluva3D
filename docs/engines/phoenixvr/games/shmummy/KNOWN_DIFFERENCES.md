@@ -17,8 +17,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   ([panorama.md](systems/panorama.md#in-reluva)).
 - **Level 5's picture grid and level 4's letters' board read from the
   player's `game.exe`**, where their pictures and sentence are kept:
-  Reluva can hold no copy. A cell's last row past its piece is clear,
-  which looks as the original's did in its recordings
+  Reluva can hold no copy
   ([puzzles.md](systems/puzzles.md#in-reluva)).
 - **A press let go within a step still clicks**, where the original's,
   let go before its next frame, is lost. At 60 steps a second that's a

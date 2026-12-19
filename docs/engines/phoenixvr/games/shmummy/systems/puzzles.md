@@ -184,12 +184,11 @@ each step, after the timers. Where it isn't as the game:
 - **The picture to make is read from the player's `game.exe`**, at
   0x47df14, the first time the grid is opened; without it the grid
   can't be solved, and that's reported. Reluva holds no copy of it.
-- **Past the piece, a cell's last row is clear** where the game shows
-  whatever follows the piece in its memory. What it reads past the
-  piece, a cell's tenth row and its ninth row's tenth pixel, falls on
-  the warp's picture's grid lines, which are dark; in the recordings of
-  the original they're as dark as the lines, so what the game draws
-  there is clear or dark, and Reluva's clear shows the same lines.
+- **Past the piece, a cell's last row is drawn as the emulator's heap
+  has it**: past the first piece, 12 bytes clear and then the second
+  piece; past the second, clear. Run under emulation, the original's
+  grid is the same at every pixel; on Windows the bytes between the
+  pieces depend on its heap *(guessed)*.
 - **The picture isn't written to a file**: it's made in memory.
 - **`rand()` is Reluva's own**, made as MSVCRT's, from 1, and counts
   only the cheat's calls, as `game.exe` makes no others; the libraries
@@ -245,6 +244,5 @@ no copy of them.
 
 - Whether a puzzle made afresh keeps its old values when done: Reluva
   sets them back to 1, as a new one has.
-- What the game reads past a piece: the heap after the piece's pixels,
-  which only matters if it isn't clear or dark, and in the recordings
-  it wasn't.
+- What the game reads past a piece on Windows: the heap after its
+  pixels, whose bytes between the two pieces may not be clear there.
