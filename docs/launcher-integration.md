@@ -61,8 +61,9 @@ KNOWN_DIFFERENCES.md as `known_issues`. The format is in
 ### Icon
 
 `iconCandidates(gameId)`: relative paths, best first, to the game's
-executable, ICO or PNG. The launcher extracts and caches it, and draws a
-generated icon when none is found.
+executable, ICO or PNG. It is the only place the launcher looks: it
+extracts and caches the first that holds an icon, and draws a generated
+icon when none does. Tested by *icon candidates*.
 
 - Prefer the game's own icon to its setup's or uninstaller's.
 - Check both an install added as it is and an imported one; if an import
@@ -305,17 +306,23 @@ own ([Mouse, window and sound](gameplay-integration.md#mouse-window-and-sound),
 
 ## Tests that list every game
 
-`tests/gui/library_maintenance.cpp` names each game in these, so a new one
-is added to each that applies:
+`tests/gui/library_maintenance.cpp` keeps one list of every game,
+`everyGame()`, with the name the library lists it by; *every game listed*
+fails a game whose metadata is compiled in but that the list lacks. Most
+of the tests below go through that list, so a new game is added there,
+to *native controls groups* with its group, and to *game documents* and
+*compiled game metadata* where it has documents or a known-issues page:
 
 | Test | What it checks |
 |---|---|
+| *every game listed* | `everyGame()` holds every game with metadata |
 | *compiled game metadata* | The metadata record is valid and its known-issues page exists |
-| *native controls groups* | The game's `nativeControls`, and a notice only for Limited |
+| *native controls groups* | The game's `nativeControls`, and a notice only for Limited; every game has an entry |
 | *capability reasons* | Continue Game, manual pause and the frame cap, each offered or explained |
 | *game documents* | Documents are relative to the install and labelled |
 | *verify an empty folder* | Verify Game Files finds nothing in an empty folder |
 | *list titles* | `titleInfo` gives the plain name without the game's files |
+| *icon candidates* | `iconCandidates` names at least one file, relative to the install |
 | *engines with several games* | `runsSeveralGames` matches the engine's metadata |
 
 The engine's own tests add the Verify Game Files case on its made-up

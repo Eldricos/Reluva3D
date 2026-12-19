@@ -190,6 +190,15 @@ public:
     const char *id() const override { return "stharbinger"; }
     const char *name() const override { return kTitle; }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        return gameId == kGameId ? GameTitleInfo{kTitle, "", "", ""} : GameTitleInfo{};
+    }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "ds9harbinger" ? std::vector<std::string>{"DEEP.EXE", "SSE/DEEP.EXE"}
+                                        : std::vector<std::string>{};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         // Enough to play from (disc 1, or an install beside the CDs'
         // data); then which release, by its parts' file signatures where

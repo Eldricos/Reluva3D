@@ -95,6 +95,12 @@ public:
     const char *id() const override { return "clue"; }
     const char *name() const override { return "Clue"; }
 
+    // The UK edition's program is Clue.exe too.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "clue" || gameId == "clue-uk" ? std::vector<std::string>{"Clue.exe"}
+                                                       : std::vector<std::string>{};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         std::vector<DetectedGame> found;
         if (!fs::findFile(dir, "Clue.exe"))

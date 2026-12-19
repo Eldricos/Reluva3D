@@ -142,6 +142,14 @@ public:
     const char *id() const override { return "stgenerations"; }
     const char *name() const override { return "Star Trek: Generations"; }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        return gameId == kGameId ? GameTitleInfo{"Star Trek: Generations", "", "", ""} : GameTitleInfo{};
+    }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "stgenerations" ? std::vector<std::string>{"sgens.exe"} : std::vector<std::string>{};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         std::vector<DetectedGame> found = detectInstall(id(), kVariants, dir);
         // Without its CDs the game has no story to play: say so.

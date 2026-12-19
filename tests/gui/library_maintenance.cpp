@@ -17,6 +17,7 @@
 #include "gui/system_info.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <atomic>
 #include <deque>
 #include <cstdlib>
@@ -321,6 +322,48 @@ const MetaEngine *builtEngine(const char *id) {
     return findEngine(id);
 }
 
+// Every game Reluva has, with the name the library lists it by; the test
+// bed needs no files of its own. "every game listed" keeps this complete.
+struct KnownGame {
+    const char *engine;
+    const char *game;
+    const char *name;
+    bool installed = true;
+};
+const std::vector<KnownGame> &everyGame() {
+    static const std::vector<KnownGame> kGames = {
+        {"idtech3", "stvef", "Star Trek: Voyager - Elite Force"},
+        {"age", "mm2", "Midtown Madness 2"},
+        {"awe", "motoe", "Agatha Christie: Murder on the Orient Express"},
+        {"awe", "attwn", "Agatha Christie: And Then There Were None"},
+        {"unreal", "ds9fallen", "Star Trek: Deep Space Nine - The Fallen"},
+        {"botf", "botf", "Star Trek: Birth of the Federation"},
+        {"netimmerse", "legoalphateam", "LEGO Alpha Team"},
+        {"stharbinger", "ds9harbinger", "Star Trek: Deep Space Nine - Harbinger"},
+        {"stgenerations", "stgenerations", "Star Trek: Generations"},
+        {"sith", "jk", "Jedi Knight: Dark Forces II"},
+        {"sith", "mots", "Jedi Knight: Mysteries of the Sith"},
+        {"clue", "clue", "Clue: Murder at Boddy Mansion"},
+        {"clue", "clue-uk", "Cluedo: Murder at Blackwell Grange"},
+        {"nfs", "nfs2se", "Need for Speed II SE"},
+        {"nfs", "nfs3", "Need for Speed III: Hot Pursuit"},
+        {"newworlds", "newworlds", "Star Trek: New Worlds"},
+        {"legoisland", "legoisland", "LEGO Island"},
+        {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
+        {"testbed", "testbed", "", false}};
+    return kGames;
+}
+
+// Each game with details compiled in is one of everyGame's.
+void testEveryGameListed(const fs::path &) {
+    std::set<std::pair<std::string, std::string>> listed;
+    for (const auto &known : everyGame())
+        listed.emplace(known.engine, known.game);
+    for (const auto &game : metadata::games())
+        if (!listed.count(game))
+            test::fail(game.first + "/" + game.second + " isn't in everyGame");
+}
+
 // The group each title's own key configuration is in, with the reasons in
 // docs/gameplay-integration.md ("Stage 4 native controls: groups, rules and
 // decisions").
@@ -346,7 +389,16 @@ void testNativeControlsGroups(const fs::path &) {
         {"sith", "mots", Group::kSynced},
         {"nfs", "nfs2se", Group::kLimited},
         {"nfs", "nfs3", Group::kSynced},
+        // No Game Controls yet, so nothing to say of the game's own.
+        {"newworlds", "newworlds", Group::kUnreviewed},
+        {"legoisland", "legoisland", Group::kUnreviewed},
+        {"yahtzee", "yahtzee", Group::kUnreviewed},
+        {"testbed", "testbed", Group::kUnreviewed},
     };
+    for (const auto &known : everyGame())
+        CHECK(std::any_of(std::begin(titles), std::end(titles), [&](const auto &title) {
+            return std::string(title.engine) == known.engine && std::string(title.game) == known.game;
+        }));
     for (const auto &title : titles) {
         const auto *meta = builtEngine(title.engine);
         if (!meta)
@@ -360,34 +412,11 @@ void testNativeControlsGroups(const fs::path &) {
 // Every game offers Continue Game, manual pause and the frame cap, or says
 // why not, so the player can tell an unfinished feature from a fault.
 void testCapabilityReasons(const fs::path &) {
-    const struct {
-        const char *engine;
-        const char *game;
-    } titles[] = {
-        {"idtech3", "stvef"},
-        {"age", "mm2"},
-        {"unreal", "ds9fallen"},
-        {"clue", "clue"},
-        {"clue", "clue-uk"},
-        {"awe", "motoe"},
-        {"awe", "attwn"},
-        {"botf", "botf"},
-        {"netimmerse", "legoalphateam"},
-        {"stharbinger", "ds9harbinger"},
-        {"stgenerations", "stgenerations"},
-        {"sith", "jk"},
-        {"sith", "mots"},
-        {"nfs", "nfs2se"},
-        {"nfs", "nfs3"},
-        {"newworlds", "newworlds"},
-        {"legoisland", "legoisland"},
-        {"yahtzee", "yahtzee"},
-    };
-    for (const auto &title : titles) {
-        const auto *meta = builtEngine(title.engine);
+    for (const auto &known : everyGame()) {
+        const auto *meta = builtEngine(known.engine);
         if (!meta)
             continue;
-        const auto caps = meta->gameplayCapabilities(title.game);
+        const auto caps = meta->gameplayCapabilities(known.game);
         CHECK(caps.resume || !caps.resumeRestriction.empty());
         CHECK(caps.manualPause || !caps.pauseRestriction.empty());
         CHECK(caps.maximumSafeFps > 0 || !caps.fpsRestriction.empty());
@@ -423,23 +452,9 @@ void testDocuments(const fs::path &tmp) {
 // Verify Game Files finds nothing of any game in an empty folder.
 void testVerifyEmpty(const fs::path &tmp) {
     fs::create_directories(tmp / "empty");
-    for (const auto &[engine, game] :
-         std::vector<std::pair<const char *, const char *>>{{"idtech3", "stvef"},
-                                                            {"age", "mm2"},
-                                                            {"unreal", "ds9fallen"},
-                                                            {"botf", "botf"},
-                                                            {"netimmerse", "legoalphateam"},
-                                                            {"stgenerations", "stgenerations"},
-                                                            {"sith", "jk"},
-                                                            {"sith", "mots"},
-                                                            {"nfs", "nfs2se"},
-                                                            {"nfs", "nfs3"},
-                                                            {"newworlds", "newworlds"},
-                                                            {"legoisland", "legoisland"},
-                                                            {"yahtzee", "yahtzee"}}) {
-        if (const auto *meta = builtEngine(engine))
-            CHECK(meta->verifyGameFiles(game, tmp / "empty"));
-    }
+    for (const auto &known : everyGame())
+        if (const auto *meta = known.installed ? builtEngine(known.engine) : nullptr)
+            CHECK(meta->verifyGameFiles(known.game, tmp / "empty"));
 }
 
 // Settings offers "All <engine> Games" only for an engine made for several
@@ -462,30 +477,26 @@ void testSeveralGames(const fs::path &) {
 // have their own columns. Without the game's files there's no version.
 void testListTitles(const fs::path &tmp) {
     fs::create_directories(tmp / "empty");
-    for (const auto &[engine, game, name] : std::vector<std::tuple<const char *, const char *, const char *>>{
-             {"idtech3", "stvef", "Star Trek: Voyager - Elite Force"},
-             {"age", "mm2", "Midtown Madness 2"},
-             {"awe", "motoe", "Agatha Christie: Murder on the Orient Express"},
-             {"awe", "attwn", "Agatha Christie: And Then There Were None"},
-             {"unreal", "ds9fallen", "Star Trek: Deep Space Nine - The Fallen"},
-             {"botf", "botf", "Star Trek: Birth of the Federation"},
-             {"netimmerse", "legoalphateam", "LEGO Alpha Team"},
-             {"sith", "jk", "Jedi Knight: Dark Forces II"},
-             {"sith", "mots", "Jedi Knight: Mysteries of the Sith"},
-             {"clue", "clue", "Clue: Murder at Boddy Mansion"},
-             {"clue", "clue-uk", "Cluedo: Murder at Blackwell Grange"},
-             {"nfs", "nfs2se", "Need for Speed II SE"},
-             {"nfs", "nfs3", "Need for Speed III: Hot Pursuit"},
-             {"legoisland", "legoisland", "LEGO Island"},
-             {"yahtzee", "yahtzee", "Ultimate Yahtzee"}}) {
-        if (const auto *meta = builtEngine(engine)) {
-            const GameTitleInfo title = meta->titleInfo(game, tmp / "empty");
-            CHECK(title.name == name);
+    for (const auto &known : everyGame()) {
+        if (const auto *meta = known.installed ? builtEngine(known.engine) : nullptr) {
+            const GameTitleInfo title = meta->titleInfo(known.game, tmp / "empty");
+            CHECK(title.name == known.name);
             CHECK(title.expansion.empty());
-            if (std::string(engine) != "idtech3")
+            if (std::string(known.engine) != "idtech3")
                 CHECK(title.version.empty());
         }
     }
+}
+
+// Each game names the files its icon may be in; the launcher has no list of its own.
+void testIconCandidates(const fs::path &) {
+    for (const auto &known : everyGame())
+        if (const auto *meta = known.installed ? builtEngine(known.engine) : nullptr) {
+            const auto candidates = meta->iconCandidates(known.game);
+            CHECK(!candidates.empty());
+            for (const auto &file : candidates)
+                CHECK(!file.empty() && !fs::path(file).is_absolute() && file.find('\\') == std::string::npos);
+        }
 }
 
 void testLayoutSweep(const fs::path &) {
@@ -1554,6 +1565,8 @@ static const reluva::test::Suite
                {"capability reasons", testCapabilityReasons},
                {"verify an empty folder", testVerifyEmpty},
                {"list titles", testListTitles},
+               {"every game listed", testEveryGameListed},
+               {"icon candidates", testIconCandidates},
                {"engines with several games", testSeveralGames},
                {"game documents", testDocuments},
                {"shortcut files", testShortcut},

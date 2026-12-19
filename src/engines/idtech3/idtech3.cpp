@@ -48,6 +48,10 @@ class IdTech3MetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "idtech3"; }
     const char *name() const override { return "id Tech 3"; }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "stvef" ? std::vector<std::string>{"stvoy.exe"} : std::vector<std::string>{};
+    }
     bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {

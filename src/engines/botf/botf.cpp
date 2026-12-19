@@ -519,6 +519,10 @@ public:
     const char *id() const override { return "botf"; }
     const char *name() const override { return "Star Trek: Birth of the Federation"; }
 
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "botf" ? std::vector<std::string>{"trek.exe"} : std::vector<std::string>{};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), kVariants, dir);
         if (found.empty())

@@ -139,6 +139,10 @@ public:
     const char *id() const override { return "legoisland"; }
     const char *name() const override { return "LEGO Island"; }
 
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "legoisland" ? std::vector<std::string>{"ISLE.EXE"} : std::vector<std::string>{};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {

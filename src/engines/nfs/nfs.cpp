@@ -109,6 +109,14 @@ class NfsMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "nfs"; }
     const char *name() const override { return "Need for Speed"; }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId == "nfs3")
+            return {"nfs3.exe"};
+        if (gameId == "nfs2se")
+            return {"nfs2sen.exe", "nfs2sea.exe"};
+        return {};
+    }
     bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {

@@ -10,12 +10,6 @@
 #include <vector>
 
 namespace reluva {
-/**
- * The files in a game's install that may hold its icon, best first, as
- * paths relative to the install. The icon is read from the player's own
- * copy: Reluva ships none.
- */
-std::vector<std::string> gameIconCandidates(const std::string &engine, const std::string &game);
 /** Reads the icon in an .exe's resources, an .ico or a PNG; false when it holds none Reluva can use. */
 bool decodeGameIcon(const std::filesystem::path &file, image::Image &out);
 /** The first of `candidates` found in `folder` (any case) that has an icon, decoded. */

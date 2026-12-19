@@ -210,6 +210,10 @@ class NetImmerseMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "netimmerse"; }
     const char *name() const override { return "NetImmerse"; }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "legoalphateam" ? std::vector<std::string>{"LEGOATeam.exe"} : std::vector<std::string>{};
+    }
     bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {

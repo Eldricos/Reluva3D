@@ -444,6 +444,14 @@ public:
     const char *id() const override { return "yahtzee"; }
     const char *name() const override { return "Ultimate Yahtzee"; }
 
+    // An import keeps the game in YAHTZEE/, one edition's program in it.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId != "yahtzee")
+            return {};
+        return {"YAHTZEE/YAHTZEE.EXE", "YAHTZEE/FYAHTZEE.EXE", "YAHTZEE/DYAHTZEE.EXE",
+                "YAHTZEE.EXE",         "FYAHTZEE.EXE",         "DYAHTZEE.EXE"};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return detectFromTable(id(), kVariants, gameFolder(dir));
     }

@@ -228,6 +228,10 @@ class AgeMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "age"; }
     const char *name() const override { return "Angel Game Engine"; }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "mm2" ? std::vector<std::string>{"Midtown2.exe"} : std::vector<std::string>{};
+    }
     bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {

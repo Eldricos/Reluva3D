@@ -1221,11 +1221,9 @@ void Launcher::cacheGameIcon(const std::string &name, const std::filesystem::pat
         return;
     const auto engine = _config.get(name, "engine");
     const auto game = _config.get(name, "gameid");
-    auto candidates = gameIconCandidates(engine, game);
-    if (const auto *meta = findEngine(engine)) {
-        auto preferred = meta->iconCandidates(game);
-        candidates.insert(candidates.begin(), preferred.begin(), preferred.end());
-    }
+    std::vector<std::string> candidates;
+    if (const auto *meta = findEngine(engine))
+        candidates = meta->iconCandidates(game);
     image::Image icon;
     if (!discoverGameIcon(source, candidates, icon) || !saveGameIcon(iconCachePath(name), icon))
         return;
