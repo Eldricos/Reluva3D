@@ -90,13 +90,14 @@ uint32_t virtualKey(const std::string &name) {
 int cmdOriginal(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(stderr, "usage: reluva-tool phoenixvr original <game folder> <writes folder> [moves file] "
-                             "[-frames N] [-files] [-calls] [-at hex,...]\n");
+                             "[-frames N] [-mhz N] [-files] [-calls] [-at hex,...]\n");
         return 2;
     }
     const std::filesystem::path game = argv[2];
     const std::filesystem::path writes = argv[3];
     std::vector<Move> moves;
     uint64_t lastFrame = 600;
+    uint64_t perMillisecond = 100000; // -mhz: the instructions a millisecond of the game's clock takes
     bool listFiles = false;
     bool listCalls = false;
     std::vector<uint32_t> watched; // -at: addresses said when run
@@ -105,6 +106,8 @@ int cmdOriginal(int argc, char **argv) {
         const std::string a = argv[i];
         if (a == "-frames" && i + 1 < argc)
             lastFrame = std::strtoull(argv[++i], nullptr, 10);
+        else if (a == "-mhz" && i + 1 < argc)
+            perMillisecond = std::max<uint64_t>(1, std::strtoull(argv[++i], nullptr, 10)) * 1000;
         else if (a == "-files")
             listFiles = true;
         else if (a == "-calls")
@@ -160,9 +163,11 @@ int cmdOriginal(int argc, char **argv) {
             std::printf("%s (%08x, %08x, %08x) from %08x\n", name.c_str(), c.arg(0), c.arg(1), c.arg(2),
                         c.read32(c.reg[x86::Cpu::ESP]));
         };
-    // A clock of the instructions run, so that a run is the same each time: about
-    // a 100 MHz machine's.
-    process.milliseconds = [&cpu, &process] { return uint32_t(cpu.executed() / 100000 + process.slept()); };
+    // A clock of the instructions run, so that a run is the same each time: a 100 MHz machine's unless
+    // -mhz says, a faster one giving a frame less of the game's time (its gauges, its timers).
+    process.milliseconds = [&cpu, &process, perMillisecond] {
+        return uint32_t(cpu.executed() / perMillisecond + process.slept());
+    };
 
     x86::addMsvcrt(process);
     x86::DirectX directX(process);
@@ -312,7 +317,7 @@ int cmdOriginal(int argc, char **argv) {
 const reluva::tool::Commands kCommands(
     "phoenixvr",
     {
-        {"original", "<game folder> <writes folder> [moves file] [-frames N] [-files] [-calls] [-at hex,...]",
+        {"original", "<game folder> <writes folder> [moves file] [-frames N] [-mhz N] [-files] [-calls] [-at hex,...]",
          "run the game's own game.exe in the x86 emulator, writes going to the second folder, doing the moves "
          "file's lines (<frame> move <x> <y> | click <x> <y> | press | release | key <key> | shot <file.png> | peek <hex>... | face <yaw> <pitch> | "
          "end) as each frame is shown",

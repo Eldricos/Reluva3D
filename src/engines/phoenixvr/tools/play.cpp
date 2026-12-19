@@ -343,8 +343,14 @@ bool move(Game &g, Seen &seen, const std::string &line) {
     } else if (verb == "sounds") {
         seen.listingSounds = true;
     } else if (verb == "pointer") {
-        std::printf("  the pointer at (%.0f, %.0f)\n", double((g.look().pointerX() + 1) * Game::kWidth / 2),
-                    double((g.look().pointerY() + 1) * Game::kHeight / 2));
+        // Which of the pointers is shown, by its number, for comparing with the original's.
+        int shown = -1;
+        for (int n = 0; n < Pointers::kCount; n++)
+            if (g.pointers().pointer(n) && g.pointers().pointer(n) == g.pointers().shown(g.over()))
+                shown = n;
+        std::printf("  the pointer at (%.0f, %.0f), pointer %d%s\n",
+                    double((g.look().pointerX() + 1) * Game::kWidth / 2),
+                    double((g.look().pointerY() + 1) * Game::kHeight / 2), shown, g.over() ? ", over a hot spot" : "");
     } else if (verb == "where") {
         size_t n = 0;
         if (!(in >> n) || n >= g.spots().size())
