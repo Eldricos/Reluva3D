@@ -3123,6 +3123,47 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     *(seen, not traced)*. His health fell only to 0.73 before he left
     at about 19,900. Boarding (`-board Vidkun`) didn't get close.
     Not won.
+  - The script's rules *(from the code)*. Its lines are a table of
+    strings from 0x10055378, 16 bytes each. The traitor is the ship it
+    numbers 400 (read at 0x1001a760); the three escorts are 300 to 302.
+    Its name is drawn from five (Vidkun, Alcibiades, Cassius, Iscariot,
+    Benedict). Each enemy ship is given a list of states (built at
+    0x10006130, and at 0x10006a50 for the traitor):
+    - Scattering, it moves at speed 20 and checks, every 2.0 of the
+      script's time units, for a player's or ally's ship within 15
+      (0x10005250).
+    - It then runs at speed 31 for a point away from the nearest one
+      (0x10005a80). The escorts pick a new point on a timer; the
+      traitor's timer case skips it (0x10005992), so he keeps the
+      first.
+    - Then it disengages and leaves by the map's edge, its corners at
+      (±1200, ∓1200). Entering that state plays "The traitor is
+      preparing to leave the system" for the traitor (0x10005e50).
+
+    The destroyed-ship handler (0x10001ef0) says "destroyed" or, on a
+    random roll, "disabled", so the traitor has to be destroyed or
+    captured. "Get the Traitor!", sent to an ally, would set that ship
+    on him (0x10001c5b). The allies offered only HAIL when targeted
+    at 16,890 *(seen, not traced)*.
+  - Won that way:
+    - The pilot from 16,900, S pressed 25 times 15 frames apart,
+      round the star by (300,350) (`-via 300 350`), then
+      `-capture Vidkun`. Met head-on, the tractor beam held him from
+      18,912 at range 0.6, then 1.9.
+    - The tow at full speed turned him back toward the middle, but
+      used the power: the phaser capacitor stayed empty and Z did
+      nothing.
+    - From 21,500, at (197,563), the pilot was given `-attack Vidkun`
+      instead. The beam still held him at range 2, the phasers
+      charged, and his health fell from 1.00 to 0.25 by 24,564 as the
+      two drifted east-south-east.
+    - He was destroyed at about 24,700: Victory at 4:24, "The traitor
+      has been killed. This is good", 225 prestige; no losses on
+      either side. The escorts all left, and the command ship, the
+      secondary goal, wasn't taken *(confirmed)*.
+    - A fresh pilot given `-board Vidkun` while he was held didn't
+      tow, and he dragged the ship to the edge and left at about
+      21,050 *(confirmed)*.
 - The ISC's own story from its start, each named in a copy of the same
   save and played with the same three ships *(confirmed)*:
   - **Promises to keep** (`ISC_2Promises`): two Mirak cruisers (Skin
