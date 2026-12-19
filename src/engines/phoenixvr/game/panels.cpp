@@ -62,7 +62,7 @@ bool hasPicture(const Button &b) {
     return b.name != "close" && b.name != "fake";
 }
 
-image::Image tipPicture(const Font &font, const std::string &text) {
+image::Image tipPicture(const Font &font, const std::string &text, ColourDepth colour) {
     // A cell for each character, spaces too, and a pixel's edge round them (0x413a6b).
     const int w = int(text.size()) * font.cellWidth + 2;
     const int h = font.cellHeight + 2;
@@ -73,6 +73,7 @@ image::Image tipPicture(const Font &font, const std::string &text) {
             std::copy_n(edge ? kTipEdge : kTipFill, 4, tip.pixel(x, y));
         }
     drawText(tip, font, text, kTipInk, 1, 1);
+    reduceAsWritten(tip, colour);
     return tip;
 }
 
@@ -162,7 +163,8 @@ Error Panels::load(const std::filesystem::path &game, const std::filesystem::pat
         if (err && !first)
             first = std::move(err);
     };
-    keep(loadFont(game, _font, _colour));
+    // Its own colours: what it writes is put in the screen's colours after (reduceAsWritten).
+    keep(loadFont(game, _font, ColourDepth::kTrue));
     const auto readButton = [&](Button &b) {
         if (!hasPicture(b))
             return;
@@ -181,19 +183,19 @@ Error Panels::load(const std::filesystem::path &game, const std::filesystem::pat
     for (std::vector<Button> &panel : _buttons)
         for (Button &b : panel)
             if (!b.tip.empty())
-                b.tipPicture = tipPicture(_font, b.tip);
+                b.tipPicture = tipPicture(_font, b.tip, _colour);
     for (Button &b : _boxButtons)
-        b.tipPicture = tipPicture(_font, b.tip);
+        b.tipPicture = tipPicture(_font, b.tip, _colour);
     keep(readPicture(game, "data/Slider.tga", _filter.track, _colour));
     keep(readPicture(game, "data/SliderBall.tga", _filter.knob, _colour));
     keep(readPicture(game, "data/SliderBall_down.tga", _filter.knobDown, _colour));
-    _filter.tipPicture = tipPicture(_font, _filter.tip);
+    _filter.tipPicture = tipPicture(_font, _filter.tip, _colour);
     keep(readPicture(game, "data/Notes_Paper.tga", _paper, _colour));
     // The level's own, taken to come first: each level and the game's folder have one.
     if (readPicture(level, "inter.tga", _frame, _colour))
         keep(readPicture(game, "inter.tga", _frame, _colour));
     image::Image window;
-    keep(readPicture(game, "data/window1.tga", window, _colour));
+    keep(readPicture(game, "data/window1.tga", window, ColourDepth::kTrue));
     std::vector<uint8_t> questions;
     std::vector<std::string> lines;
     if (const auto found = fs::findFile(game, "data/EN/winmsgs.txt"); found && readFile(*found, questions))
@@ -204,12 +206,14 @@ Error Panels::load(const std::filesystem::path &game, const std::filesystem::pat
         _boxes[n] = window;
         if (!window.rgba.empty())
             drawText(_boxes[n], _font, textEntry(lines, int(n) + 1), 0xffffff, kBoxTextLeft, kBoxTextTop);
+        reduceAsWritten(_boxes[n], _colour);
     }
     _slotFont = Font{};
     _slotFont.cellWidth = 9;
     _slotFont.cellHeight = 17;
-    keep(readPicture(game, "data/Courier9_17.tga", _slotFont.picture, _colour));
-    keep(readPicture(game, "data/LoadMenuClear.tga", _menuClear, _colour));
+    keep(readPicture(game, "data/Courier9_17.tga", _slotFont.picture, ColourDepth::kTrue));
+    // Only blended into a save's picture, as the file has it (0x436ae0).
+    keep(readPicture(game, "data/LoadMenuClear.tga", _menuClear, ColourDepth::kTrue));
     std::vector<uint8_t> data;
     if (const auto items = fs::findFile(game, "data/EN/items.txt"); items && readFile(*items, data))
         _items = parseTextList(data);
@@ -459,6 +463,7 @@ void Panels::drawInventory(Surface &out, const PanelView &view) const {
     if (const Item *held = inventory.held()) {
         image::Image label{kLabelWidth, kLabelHeight, std::vector<uint8_t>(size_t(kLabelWidth) * kLabelHeight * 4)};
         drawText(label, _font, itemName(held->number), 0xffffff, 0, 0);
+        reduceAsWritten(label, _colour);
         drawPicture(out, label, 0, 0, float(kLabelLeft) * sx, float(kLabelTop) * sy, _colour);
     }
 }

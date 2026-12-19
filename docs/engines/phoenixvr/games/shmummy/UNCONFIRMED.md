@@ -4,9 +4,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **A saved game's layout.** Read from game.exe's writer and reader,
-  checked against each other; no save made by the original has been read
-  ([save.md](formats/save.md)). Settled by loading one in Reluva.
 - **The puzzles, the gauge and the timers.** Read from game.exe's
   commands and its frame's hook; in Reluva, level 3's puzzles played
   through and the gauge's pictures seen, from a save edited by hand
@@ -33,12 +30,6 @@ What Reluva does that hasn't been checked against the running original.
   [timers.md](systems/timers.md#the-listeners)). Settled by spelling the
   sentence in the original, and by its animations' events coming one a
   frame.
-- **The boxes that ask.** Read from game.exe's code; in Reluva, the box
-  to leave seen, and the loading and saving menus' in the unit tests;
-  none is in the recordings. Where the box is drawn among the screen's
-  sprites wasn't worked out, so Reluva draws it over the panel
-  ([menus.md](systems/menus.md#open-questions)). Settled by leaving, and
-  by saving over a game, in the original.
 
 ## Seen running, not traced in the code
 
@@ -55,8 +46,11 @@ What Reluva does that hasn't been checked against the running original.
   is read from both, not seen in a save ([text.md](formats/text.md#behaviour)).
 - **An install needs nothing from the CD.** An install holds all five
   levels, so the import copies the game's folder and nothing else; what
-  `install=2` in `sh.ini` means isn't known. Settled by playing the
-  imported game through without the CD
+  `install=2` in `sh.ini` means isn't known. Run, the original read
+  only `data\EN\msgs.txt` from the CD up to level 1's hall, where the
+  install's copy is empty
+  ([research/running.md](research/running.md#what-was-seen)). Settled by
+  playing the imported game through without the CD
   ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
 - **Hot spots are yaw and pitch ranges, in radians.** From their values
   and the scripts' tests; settled once the panorama is drawn with them
@@ -64,10 +58,21 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Guessed
 
-- **A saved game's picture is the screen a pixel taken for each, the
-  pointer on it.** How 0x40b910 makes it smaller wasn't read. Settled by
-  a save from the original ([saves.md](systems/saves.md#in-reluva)).
+None.
 
 ## Settled
 
-None yet.
+How each was settled is in [research/running.md](research/running.md):
+`game.exe` run in Reluva's x86 emulator.
+
+- **A saved game's layout** (2026-12-19). A save made by the original
+  in level 1 and one by Reluva are the same to the byte but for what the
+  game leaves unset, its own folder and the time; each loads in the other
+  to the same place ([save.md](formats/save.md)).
+- **The boxes that ask** (2026-12-19). The box to leave drawn over the
+  panel, as Reluva draws it, the same at every pixel; the box to load a
+  game, and OK loading it ([menus.md](systems/menus.md)). The box to save
+  over a game wasn't opened.
+- **A saved game's picture** (2026-12-19). Made smaller by averaging
+  blocks (0x435ce0), as Reluva does; blended with the menu and captioned
+  the same at every pixel ([saves.md](systems/saves.md)).

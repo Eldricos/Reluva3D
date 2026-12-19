@@ -98,6 +98,11 @@ int drawText(image::Image &into, const Font &font, std::string_view text, uint32
     return line + 1;
 }
 
+void reduceAsWritten(image::Image &picture, ColourDepth colour) {
+    if (colour == ColourDepth::kHigh)
+        reduceTga(picture);
+}
+
 uint32_t messageColour(int n) {
     switch (n) {
     case 0:
@@ -125,9 +130,9 @@ Error Messages::load(const std::filesystem::path &game, ColourDepth colour) {
     _colour = colour;
     Font font;
     image::Image frame;
-    if (Error err = loadFont(game, font, colour))
+    if (Error err = loadFont(game, font, ColourDepth::kTrue))
         return err;
-    if (Error err = readPicture(game, "data/AnimFrame/Frame0010TranspSmall.tga", frame, colour))
+    if (Error err = readPicture(game, "data/AnimFrame/Frame0010TranspSmall.tga", frame, ColourDepth::kTrue))
         return err;
     set(std::move(font), std::move(frame));
     return Error::success();
@@ -146,6 +151,7 @@ void Messages::show(std::string_view text, float seconds, uint32_t colour) {
     }
     image::Image picture = _frame;
     drawText(picture, _font, text, colour, kTextLeft, kTextTop);
+    reduceAsWritten(picture, _colour);
     _shown = std::move(picture);
     _text = text;
     _seconds = seconds;

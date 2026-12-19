@@ -47,9 +47,7 @@ None yet.
   them twice ([saves.md](systems/saves.md#in-reluva)).
 - **The filter's last row** takes the row above, where the game's reads
   past its picture ([panorama.md](systems/panorama.md#in-reluva)).
-- **The messages' and tips' text and boxes aren't put together in
-  5-6-5**, but in 8-bit channels from the 5-6-5 pictures; and a 15-bit
-  display's colours aren't followed, only a 5-6-5 one's
+- **A 15-bit display's colours aren't followed**, only a 5-6-5 one's
   ([colour.md](systems/colour.md#in-reluva)).
 - **The developer's mode isn't there**: the number pad's 4, X, 4, X
   does nothing, where the original's engine went into its own mode,

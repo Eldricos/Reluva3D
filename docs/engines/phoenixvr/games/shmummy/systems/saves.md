@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: saving, loading, and what goes from level to level
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/game/panels.cpp`, `src/engines/phoenixvr/formats/save.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; a game saved in level 1 and loaded in Reluva, from the general menu and from a new run's main menu; the recordings' saving menu, its thumbnails against their scenes · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/game/panels.cpp`, `src/engines/phoenixvr/formats/save.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; a game saved in level 1 and loaded in Reluva, from the general menu and from a new run's main menu; the recordings' saving menu, its thumbnails against their scenes; game.exe run in Reluva's x86 emulator, its saves and Reluva's loaded by each other · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -259,11 +259,21 @@ recordings of the original, for the save's picture; the
   menu and the file it writes; a load in the same level, from another
   level and from the main menu, each asking first; a game not written
   over with Cancel; the letters and the three items kept at a level's
-  end.
+  end. `game.exe` run in Reluva's x86 emulator
+  ([research/running.md](../research/running.md)): a game saved in level
+  1's hall, the file the same as Reluva's to the byte but for the three
+  bytes the game leaves unset, the sounds' folder (the original's own,
+  `C:\Install\`) and the note's time; the picture's blend with the menu
+  and its caption the same at every pixel; each game loaded by the other,
+  the hall and the frame the same but for the pointer.
 
 ## Open questions
 
 - Whether other machines' Windows widened 5-6-5 as the recordings' did:
-  it's the display driver's and Windows' doing, not the game's.
+  it's the display driver's and Windows' doing, not the game's. Run in
+  Reluva's x86 emulator, whose `GetDIBits` widens by rounding
+  ([research/running.md](../research/running.md)), the original's picture
+  differs from Reluva's by 1 in a channel at a quarter of its pixels,
+  all where the screen alone shows.
 - What an empty slot and the frame round a slot looked like, their
   pictures missing from the release.

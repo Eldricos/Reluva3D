@@ -1457,6 +1457,7 @@ void Game::refreshPanels() {
         _notebookPage = image::Image{Notebook::kWidth, Notebook::kHeight,
                                      std::vector<uint8_t>(size_t(Notebook::kWidth) * Notebook::kHeight * 4)};
         _notebookEnd = drawNotebookPage(_notebookPage, _panels.font(), _notebook, _messageList, _notebook.start());
+        reduceAsWritten(_notebookPage, _colour);
     }
     _panels.setShown(Panels::kNotebook, "arrow2", _notebook.page() > 0);
     _panels.setShown(Panels::kNotebook, "arrow", _notebookEnd < _notebook.entries().size());

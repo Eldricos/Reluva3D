@@ -44,6 +44,15 @@ Error loadFont(const std::filesystem::path &game, Font &font, ColourDepth colour
  */
 int drawText(image::Image &into, const Font &font, std::string_view text, uint32_t colour, int left, int top);
 
+/**
+ * A picture the game has drawn text into, put in `colour` as the game puts
+ * it: it writes each as a TGA and reads it back as a sprite (0x405610,
+ * 0x405c70, 0x436620), so in kHigh the whole of it, text and all, is
+ * reduced as a TGA is (reduceTga). It's drawn on in the files' own colours,
+ * its font's too, before.
+ */
+void reduceAsWritten(image::Image &picture, ColourDepth colour);
+
 /** `Display_Message`'s colour `n` as 0xRRGGBB, 0 white and anything else unknown green (0x40c830). */
 uint32_t messageColour(int n);
 

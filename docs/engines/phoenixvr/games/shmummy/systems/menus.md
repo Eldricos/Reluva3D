@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the menus, the letters, and how the game runs
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/panels.cpp`, `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; the logos, the main menu, a new game, the general menu, the options, the box to leave and the letters in Reluva; recordings of the original · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/panels.cpp`, `src/engines/phoenixvr/game/game.cpp`, `src/engines/phoenixvr/phoenixvr.cpp` · **Checked against:** game.exe's code; the logos, the main menu, a new game, the general menu, the options, the box to leave and the letters in Reluva; recordings of the original; game.exe run in Reluva's x86 emulator · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -269,6 +269,11 @@ and does nothing else. Not as the original:
   the box's inside bluer and less red than the button around it, as cyan
   makes it, and its letters red-brown, as red is through the recording's
   blur. The notebook and the boxes that ask aren't in the recordings.
+  `game.exe` run in Reluva's x86 emulator
+  ([research/running.md](../research/running.md)): the main menu's box
+  to leave drawn over the panel; the general menu's the same as Reluva's
+  at every pixel, in 5-6-5; the loading menu's box to load a game, and
+  OK loading it.
 
 ## Open questions
 

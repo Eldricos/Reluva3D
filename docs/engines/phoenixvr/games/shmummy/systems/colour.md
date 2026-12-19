@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: colour
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/render/colour.cpp`, `src/engines/phoenixvr/formats/vr.cpp`, `src/engines/phoenixvr/render/panorama.cpp`, `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code, its decoders run under emulation on every picture of the English release · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/render/colour.cpp`, `src/engines/phoenixvr/formats/vr.cpp`, `src/engines/phoenixvr/render/panorama.cpp`, `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code, its decoders run under emulation on every picture of the English release; game.exe itself run in Reluva's x86 emulator · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -34,6 +34,11 @@ the pictures' own 24 bits.
   bits below are half a step or more, kept to the top level (0x458030).
   Last, every pixel is taken to its nearest level the same way (0x4580d0).
   A 32-bit picture's alpha is kept beside it, a byte a pixel (0x44b96f).
+- **The pictures with text**, a message, a tip, a box that asks, the
+  notebook's page and the held item's name, are put together in 8-bit
+  channels from their files' own colours, written as a TGA in Windows'
+  temporary folder and read back as a sprite (0x405c70, 0x436620), so
+  the TGA's reduce comes after the text is written.
 - **The movies** are 5-6-5 as they're decoded
   ([fourxm.md](../../../../../common/video/fourxm.md)).
 - **The blend** (0x442c80): alpha 0 leaves the screen, 255 copies the
@@ -57,9 +62,10 @@ The launcher's **Colours** setting (`colour`): **16-bit, as the game**,
 the default, is all of the above for a 5-6-5 display; **24-bit** keeps
 each picture's own colours, the frames' by their own formulas, and
 blends and filters on 8-bit channels. The 5-5-5 converters aren't
-followed. The messages' and tips' text and boxes, which Reluva puts
-together itself, are drawn from 5-6-5 pictures but not put together in
-5-6-5 ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
+followed ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
+The pictures with text are put together from their files' own colours and
+then reduced as the game reads them back (`reduceAsWritten`,
+`src/engines/phoenixvr/game/messages.cpp`).
 
 ## Sources and checks
 
@@ -75,7 +81,10 @@ together itself, are drawn from 5-6-5 pictures but not put together in
   every pixel but the filter's last row. The unit tests
   (`phoenixvr.unit.colour`, `phoenixvr.unit.vr`, `phoenixvr.unit.panorama`,
   `phoenixvr.unit.pointers`): the 5-6-5 levels, the rounding, the dithers
-  mixing two levels, the blend on 5-6-5's channels.
+  mixing two levels, the blend on 5-6-5's channels. `game.exe` run in
+  Reluva's x86 emulator ([research/running.md](../research/running.md)):
+  the general menu's box to leave the same as Reluva's at every pixel,
+  in 5-6-5; level 1's first message the same but for the pointer.
 
 ## Open questions
 

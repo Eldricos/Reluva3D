@@ -204,7 +204,7 @@ public:
     /** An item's name, its line of items.txt. */
     const std::string &itemName(int number) const;
 
-    /** The font the notebook and the item's name are written in. */
+    /** The font the notebook and the item's name are written in, in its own colours (reduceAsWritten). */
     const Font &font() const { return _font; }
 
     /** The loading and saving menus' font, `Courier9_17` (0x431216), and their picture, `LoadMenuClear` (0x43166c). */

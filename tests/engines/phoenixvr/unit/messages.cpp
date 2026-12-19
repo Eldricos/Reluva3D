@@ -128,7 +128,8 @@ void testShown() {
     out.create(1280, 960, PixelFormat::kRGBA32);
     m.draw(out);
     const auto at = [&](int x, int y) { return out.pixels[(size_t(y) * size_t(out.w) + size_t(x)) * 4]; };
-    CHECK(at(625, 714) == 0 && at(626, 714) == 40 && at(1279, 957) == 40 && at(1279, 958) == 0);
+    // Shown reduced as the game reads it back (reduceAsWritten): 40's red is 5-6-5's 41.
+    CHECK(at(625, 714) == 0 && at(626, 714) == 41 && at(1279, 957) == 41 && at(1279, 958) == 0);
 }
 
 } // namespace

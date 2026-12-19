@@ -194,6 +194,8 @@ The software drawer's cube, the one the game draws with:
 | 0x458630 | A TGA to 5-6-5: its channels in 16.16, every row but the last dithered by Floyd and Steinberg's weights, even rows left to right and odd right to left, each but its last pixel in its direction; then every pixel to its nearest level (0x4580d0) |
 | 0x458030 | A pixel's nearest 5-6-5 levels, as 8-bit values: each channel's top 5 or 6 bits, one more when the bits below are half a step or more, kept to the top |
 | 0x4580d0 | The same, packed as 5-6-5 |
+| 0x405c70 | A picture of the text object's (+0x110 its pixels, +0x124 and +0x128 its size) written as a TGA by 0x436620 to the name given; the callers name a file in Windows' temporary folder and read it back as a sprite, so its colours go through 0x458630 (seen running: with no such folder, the boxes that ask show their buttons alone) |
+| 0x436620 | A picture written as a TGA (`fopen` "wb", 0x47f6fc) |
 
 ## The scripts' runner
 
