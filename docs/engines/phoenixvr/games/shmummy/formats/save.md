@@ -98,4 +98,3 @@ writes as zeros. What Reluva itself writes is in
 
 - No save made by the original game has been read; one would confirm the
   order and the sizes against more than the code.
-- Which items are of the second kind (0x423720).

@@ -31,7 +31,13 @@ waiting (0x48c03e). Otherwise it keeps:
 - the warp the general menu was last opened from (+0x3f8 to +0x20c), if
   it has been;
 - the view: yaw, pitch and zoom (the renderer's +0x48, +0x4c and +0x50;
-  vtable +0x54).
+  vtable +0x54). A game is saved from the saving menu (0x40f5e0), whose
+  warp is a still, and going to a still puts the view at yaw 0, level,
+  the zoom kept (0x438d1f): so a saved game keeps that view and the
+  room's zoom, not the way the player was looking, and loads facing
+  yaw 0. The room's own view is only in the engine's way back
+  (0x438cd8), which isn't saved. At a level's end, `LoadBack.vr` is a
+  still too.
 
 `Load_Context()` (0x412440, 0x40f0c0) does something only in the level a
 game was loaded for, while the load waits. In this order it:
@@ -220,7 +226,10 @@ original keeps them in `C:\TMOTM\data\` on Windows NT, else in the
 program's `data\` (0x408380). Files from the original game can be copied
 there, and Reluva's can be copied to it. A loaded game's volumes are
 kept, for the sounds to come and the next save, and so is the folder its
-sounds' paths begin with, for the next save to begin them the same. Not as the original:
+sounds' paths begin with, for the next save to begin them the same.
+The view saved is the saving menu's, as the original's: going to a
+still sets it straight on, the zoom kept (`Game::goTo`). Not as the
+original:
 
 - the second kind's items, which this game never makes, are read as
   plain items;
@@ -254,9 +263,6 @@ recordings of the original, for the save's picture; the
 
 ## Open questions
 
-- Whether the view kept is the game's or the menu's: `Save_Context` reads
-  the renderer's view while a menu's warp is current (0x40f041). Reluva
-  takes the view as it is then, as the code does.
 - Whether other machines' Windows widened 5-6-5 as the recordings' did:
   it's the display driver's and Windows' doing, not the game's.
 - What an empty slot and the frame round a slot looked like, their
