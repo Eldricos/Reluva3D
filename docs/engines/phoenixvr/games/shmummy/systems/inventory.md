@@ -105,8 +105,14 @@ each level's load (0x40b5ea).
 ### The inventory's screen
 
 Showing panel 7 sends the game to `inventory.vr` (event 3, 0x4277b0);
-taking it away sends it back (event 5) *(inferred: the events' meaning
-from 0x40ce00)*. The levels' `inventory.tst` has one hot spot, the round
+taking it away sends it back (event 5). The loop handles 3 as
+`Sh_Goto_Warp`'s, by `Goto_Warp`'s worker (0x40d344, 0x438af0), and 5 by
+`Go_Back`'s (0x40d446, 0x438e00). Beside the engine's own way back, the
+game keeps the warp's name (0x48c04c) and a list of those before it
+(+0x3e8): 3 puts the name it leaves on the list, 5 takes the last one
+back. The frame's notebook button keeps that name for the save
+(0x427d00, to +0x3f8) before it shows the menu, whose own warp would
+change it. The levels' `inventory.tst` has one hot spot, the round
 button at the bottom right, whose `[test]:0` is `Display(0)`.
 
 Each item shown in the three rows is drawn (0x421ca0) as a screen sprite
@@ -163,6 +169,5 @@ A cell takes its click as the button is let go, as the game's does.
 ## Open questions
 
 - What the second of a panel's two numbers (0x47ce1c) is for.
-- What the events 3 and 5 are, beyond going to a warp and back.
 - Whether the item in the hand's sprite is drawn by its hot point, as
   the cells' are, or by its corner.

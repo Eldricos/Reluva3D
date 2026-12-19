@@ -127,7 +127,11 @@ decoders).
 | 0x43f862 | `WM_MOUSEMOVE`: the move since the last; with the pointer hidden, `SetCursorPos` to the window's middle |
 | 0x43e1f0 | Keeps a mouse move (+0x9498, +0x949c), replacing the last; 0x43e210 reads it |
 | 0x43ecb0 | A step of the look: 0x43e340, then the keys, then the time the view last moved (+0x88) |
-| 0x43e9c0 | The keys, a flag each at +0x94cc + 4 × the virtual key: in state 0 (+0xc) only the filter's key (0x43ec36); in state 2 the arrows turn by 1° (0x47647c), then as state 1: Esc, the pad's + and − zoom, M cycles the default mode ("Cursor mode changed [%d]") |
+| 0x43e9c0 | The keys, a flag each at +0x94cc + 4 × the virtual key: in state 0 (+0xc) only the filter's key (0x43ec36); in state 2 the arrows turn by 1° (0x47647c), I switches the readout (+0x10); then as state 1: Esc, V the readout (+0x18), M cycles the default mode ("Cursor mode changed [%d]"), the pad's + and − zoom, Page Up and Down +0x98d0 (0 to 25), E the hot spots' editor (+0x14) with A, D, F, S and Esc; in any state then the filter's key, the jump keys and the code (0x43ec7e) |
+| 0x43e290 | A key down or up (from `WM_KEYDOWN` 0x100, 0x43f81f): its flag; down, its code to the last four (+0x98cc) |
+| 0x43ec7e | The code 0x64, 0x58, 0x64, 0x58 in the last four keys: state + 1, past 2 back to 0, the last key forgotten |
+| 0x43fd40 | The readout: by +0x10 the render times and frame rate, or the version ("1.8p", 0x481cf4) and credits |
+| 0x44a200, 0x44a290 | The hot spots' editor: a copy of the warp's (warp +0x18, +0x1c, 28 bytes each) to +0xa47c; closed |
 | 0x43ea53 | Esc in states 1 and 2: with +0x14 set, it's cleared (0x44a290); else the run flag +8 cleared, ending the script's run (0x43a9b5) |
 | 0x438660 | The engine's set-up (vtable +0): the window; its second argument set, state 1 and +0x2c cleared, else state 0; the drawer by the third, 0 for 0x440a10, 1 for 0x443290 |
 | 0x427419 | The game sets the engine up with 0 and 0: state 0, the drawer of type 0 |
@@ -267,7 +271,9 @@ The software drawer's cube, the one the game draws with:
 | 0x40b5ea | Panel 2 shown at a level's load |
 | 0x41eb40, 0x40b778 | At a level's load, the items not kept (+0x8) taken out; `I_BANDAGE`, `I_RIBBON`, `I_CORR_CLOTH` kept (0x41f3ee); every hidden one let go (+0x188, +0x18c; 0x41ecf2) |
 | 0x427720 | Panel 10: plain, shown empty |
-| 0x4277b0 | A panel shown or hidden; the inventory's posts event 3 with `Inventory.vr`, or 5 |
+| 0x4277b0 | A panel shown or hidden; one with a warp's name (+0x14) posts event 3 with it (0x427824), or 5 (0x42784f) |
+| 0x40d260 | The loop's events, by number (table 0x40d680): 1 `Display` (0x40c430), 2 the panel 0x47ce18 taken away, 3 to a warp (0x40d344), 4 the view (vtable +0x60), 5 back (vtable +0x100, 0x438e00), 6 0x48f170 cleared, 7 the script ended once +4 is 0 (0x40d4be), 8 a level run (0x40b580), 9 the game's sprites (0x40b1b0), 10 and 11 vtable +0xc8 and +0xd0; the rest kept for the next frame (0x40d603) |
+| 0x40d446 | Event 5: `Go_Back`, and the last name of +0x3e8 back to 0x48c04c |
 | 0x421ca0 | Draws an item in its cell, a screen sprite by its middle (the cells at 0x47e348); the one in the hand's cell left empty and its name shown |
 | 0x421920 | The inventory's mouse: the idle pointer; a click taking, putting back or moving an item; the special items' callback (0x423260) |
 | 0x403fb0, 0x404673 | A button: `%s`, `%s_over`, `%s_down` in `%s\data\%s.tga`; its box by half sizes |
@@ -295,9 +301,11 @@ The software drawer's cube, the one the game draws with:
 
 | Address | What |
 |---|---|
-| 0x427440, 0x40b470 | The game's run: `Logos.lst`; then over and over panel 0 and `Script.lst`, and the levels from engine +0x51c, the command line's, or 0 |
+| 0x427440, 0x40b470 | The game's run: `Logos.lst`; then over and over events 9 and 1 (panel 0) and `Script.lst`, and the levels from engine +0x51c, the command line's, or 0 |
 | 0x40b580 | The levels, each when the one before ends: panel 2 shown, the level's folder, its `msgs.txt` (engine +0x17c), its `Script.lst`; with 0x47b6ff (a new game) the letters, the inventory, the notebook (0x42cb60 at 0x40b786), the gauges and the puzzles reset |
-| 0x412390, 0x4123d0 | `Main_Menu`: 0x48c03d, the script ended (0x43ab20); `Exit_Game`: 0x48c03c (0x40abd0) |
+| 0x412390, 0x4123d0 | `Main_Menu`: 0x48c03d, the script ended (0x43ab20); `Exit_Game`: the events dropped (0x40d7d0), 0x48c03c, +4 raised, event 7 (0x40abd0) |
+| 0x40b1b0, 0x40acd0 | Event 9: each of the game's own sprites (0x48bb08, 340 bytes each: a flag, the name, the file, three numbers) to vtable +0x80 (0x43d8b0); one added by name |
+| 0x40b3b0 | After each frame drawn (by 0x427250, the engine's +0xf064 hook, 0x43fc02): +4 lowered while above 0 |
 | 0x4270f0 | `Call(n)`: +0x104 (0x438fd0) with n and 2, as `Event` |
 | 0x412c40 | `Sh_Goto_Warp`: a panel's warp shows the panel |
 | 0x412907 | `Display_Message`: the text's length (+8 of the list's entry, 0x42e730) not 0, the message noted (0x42c850), before 0x47cdf0 is looked at |

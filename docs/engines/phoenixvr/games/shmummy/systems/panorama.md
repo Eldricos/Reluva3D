@@ -166,8 +166,8 @@ puts the pointer in the middle, looking where the view does.
 virtual key):
 
 - **In state 0**, the one the game plays in (0x427419), only the filter's
-  key is read (0x43ec36). The rest are read only in states 1 and 2
-  (+0xc), which the game doesn't use ([menus.md](menus.md#how-the-game-runs)).
+  key is read (0x43ec36), and the code below. The rest are read only in
+  states 1 and 2 (+0xc), the developer's mode.
 - **The arrows** turn the view 1° a step (0x47647c), in state 2 only;
   the clip follows in the next step.
 - **The numeric pad's + and −** zoom in and out 5° a press (0x476478),
@@ -175,6 +175,30 @@ virtual key):
 - **M** cycles the default mode from 0 to 3 and logs "Cursor mode
   changed [%d]" (0x481aa8): likely a debugging key, as the filter's
   beside it ("Filter mode changed").
+
+### The developer's mode
+
+The engine keeps the last four keys pressed (+0x98cc, by each
+`WM_KEYDOWN`'s key code, 0x43e290). In any state, when they're the
+number pad's 4 (code 0x64), X, 4 and X, each step after the keys
+(0x43ec7e) moves the state on, 0 to 1 to 2 and back to 0, and forgets
+the last key so it moves once. In the developer's states, beside the
+filter's key:
+
+- **Esc** ends the script as `End` does, without letting go of what's
+  loaded ([menus.md](menus.md#how-the-game-runs)).
+- **V** cycles a readout drawn over the view each frame (+0x18, 0 to 2;
+  0x43fd40): the engine's render times and frame rate, or its version
+  ("1.8p") and credits; in state 2 **I** switches between them (+0x10).
+- **M** cycles the default pointer mode, the pad's **+** and **−** zoom
+  (above), and **Page Up** and **Page Down** step a number from 0 to 25
+  (+0x98d0) whose use wasn't found.
+- **E** opens an editor of the warp's hot spots, on a copy of them
+  (+0x14, 0x44a200), drawn each frame (0x43fc70); **A**, **D**, **F**
+  and **S** change them by the pointer's angles (0x449e90, 0x44a110,
+  0x44a560), D and F the one under the pointer (0x44a690); **Esc**
+  closes it (0x44a290). The editor was read only in outline, and none
+  of its keys was seen to write a file *(inferred)*.
 
 ### How fast it steps
 
@@ -224,7 +248,8 @@ data viewer's Pictures tab looks round a panorama with it, 60 steps a
 second, in mode 2 at first: a click
 holds the mouse, M changes the mode, + and − zoom, and the details name
 the hot spot under the pointer, the game's own pointer drawn there
-([pointers.md](pointers.md)).
+([pointers.md](pointers.md)). Reluva has no developer's mode
+([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 
 ## Sources and checks
 
@@ -265,4 +290,3 @@ the hot spot under the pointer, the game's own pointer drawn there
   at another speed.
 - The pointer's modes against the original: their feel, and the sign of
   the mouse's move, which comes from the order of Windows' messages.
-- What the game's state 2 (+0xc), the only one with the arrow keys, is.

@@ -33,6 +33,22 @@ shown on a warp of its own; the buttons are drawn over it.
 `Main_Menu()` (0x412390) ends the script and goes back to the menu, as
 `LoadBack.vr`'s screen for a game lost does; `Exit_Game()` (0x4123d0) leaves.
 
+Each time round, before the menu's script, the game sends two events to
+its loop (0x40b49e): 9 loads its own sprites into the engine, and 1
+shows panel 0. Its own sprites are a list of names and files (0x48bb08,
+340 bytes each) that it fills as it sets up (0x40acd0): the frame's,
+the menus' buttons, the notebook's (`FrameNotes`); those it wrote out
+itself (the entry's first byte set) are deleted when it ends (0x40a0f7).
+Event 9 gives each to the engine's sprite loader, as `Sprite_Load` does
+(0x40b1b0, vtable +0x80, 0x43d8b0).
+
+`Exit_Game` (0x40abd0) drops the events waiting (0x40d7d0), sets the
+flag that ends the game's loops (0x48c03c), raises a count (+4 of the
+game) and sends event 7. The count goes down once after each frame is
+drawn (0x40b3b0, by the engine's after-drawing hook, 0x43fc02), and
+event 7 waits in the queue while it isn't 0 (0x40d4be), then ends the
+script (0x43ab20): so the game draws one more frame before it ends.
+
 No key opens a menu: the window's keys are only kept (0x43f790), and in
 play only the filter's key (`Set_Filter_Key`) is acted on (0x43ec36).
 Esc and the space bar skip a movie ([movies.md](movies.md)); otherwise
@@ -40,9 +56,10 @@ Esc does nothing. The engine reads Esc only in its states 1 and 2
 (+0xc, 0x43ea53), where it ends the script as `End` does, without
 letting go of what's loaded (+8 cleared, 0x43eafa). The engine's set-up
 (0x438660) puts it in state 1 if its second argument is set, else 0, and
-the game passes 0 (0x427419); nothing puts it in state 2 that was found.
-So in play Esc is passed over, and the game is left by the menus' Quit
-or by closing its window.
+the game passes 0 (0x427419). A code typed in play steps the state: the
+developer's mode ([panorama.md](panorama.md#the-developers-mode)). So
+in play Esc is passed over, and the game is left by the menus' Quit or
+by closing its window.
 
 ### A panel's warp
 
@@ -257,11 +274,6 @@ and does nothing else. Not as the original:
 
 ## Open questions
 
-- What the engine's state 1 is: its Esc, the keys E, S, A, D and F and
-  the default pointer's M look like a developer's mode, and +0x2c, which
-  the set-up clears for it, goes to the drawer's set-up (vtable +0x8).
-
 - Where a box that asks is among the screen's sprites: made after the
   panels, it would be under their buttons by its number (0x44bf90);
   Reluva draws it over them, as it has to be seen.
-- What the main menu's events 9 and 7 do (0x40b470, 0x40abd0).

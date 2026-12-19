@@ -57,6 +57,11 @@ None yet.
   5-6-5**, but in 8-bit channels from the 5-6-5 pictures; and a 15-bit
   display's colours aren't followed, only a 5-6-5 one's
   ([colour.md](systems/colour.md#in-reluva)).
+- **The developer's mode isn't there**: the number pad's 4, X, 4, X
+  does nothing, where the original's engine went into its own mode,
+  with Esc ending a level's script, a readout of its timings, and an
+  editor of the hot spots
+  ([panorama.md](systems/panorama.md#the-developers-mode)).
 
 ## Additions outside the game
 
