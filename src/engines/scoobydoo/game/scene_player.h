@@ -69,6 +69,14 @@ public:
      * films last as `filmLength` says; without them they take no time.
      */
     Error run(size_t index, LineInfo lineInfo = {}, FilmLength filmLength = {});
+    /**
+     * Says how long the lines and films last, and how the lips move, in the
+     * idle lines and sequences the scene plays by itself while it waits.
+     */
+    void setSounds(LineInfo lineInfo, FilmLength filmLength) {
+        _sceneLineInfo = std::move(lineInfo);
+        _sceneFilmLength = std::move(filmLength);
+    }
     /** Moves every animation, and the sequence, on by `ms` milliseconds. */
     void advance(uint32_t ms);
 
@@ -96,6 +104,10 @@ private:
     void idleTick();
     // Has one of the characters, at random, play their next idle part.
     void fidget();
+    // Has an idle line said, by its speaker if they're here.
+    void sayIdle(const IdleLine &line);
+    // Runs the scene's sequence numbered `number` as an idle sequence.
+    void runIdle(uint32_t number);
     // Whether player `player`'s animation has a part at `mark`.
     bool hasPart(size_t player, uint16_t mark) const;
     // Whether player `player` is Scooby's, playing a part that will come
@@ -125,11 +137,14 @@ private:
     std::vector<const SceneActor *> _playing; // the actor each player plays
     std::vector<bool> _hidden;                // for each of the layout's actors
     std::mt19937 _random;
-    uint32_t _sinceFidget = 0;           // in milliseconds
-    uint32_t _idleTicks = 0;             // since the timer started, or the last idle line
-    std::vector<uint16_t> _nextIdle;     // for each player, the idle part it plays next
-    std::optional<uint16_t> _heldFidget; // Scooby's idle part, until his cue
-    uint32_t _clock = 0;                 // since open(), in milliseconds
+    uint32_t _sinceFidget = 0;             // in milliseconds
+    uint32_t _idleTicks = 0;               // since the timer started, or the last idle line
+    uint32_t _idlesPlayed = 0;             // the fifth ticks since the scene opened
+    std::vector<uint16_t> _nextIdle;       // for each player, the idle part it plays next
+    std::optional<SequenceStep> _heldIdle; // Scooby's idle part or line, until his cue
+    LineInfo _sceneLineInfo;               // for the idle lines and sequences
+    FilmLength _sceneFilmLength;
+    uint32_t _clock = 0; // since open(), in milliseconds
 
     std::vector<SequenceStep> _steps;
     size_t _step = 0;

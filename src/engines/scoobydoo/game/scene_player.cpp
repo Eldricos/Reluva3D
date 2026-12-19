@@ -77,8 +77,8 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _films.clear();
     _random.seed(seed);
     _sinceFidget = 0;
-    _idleTicks = 0;
-    _heldFidget.reset();
+    _idleTicks = _idlesPlayed = 0;
+    _heldIdle.reset();
     _clock = 0;
     if (Error e = readSceneLayout(scripts, index, _layout))
         return e;
@@ -322,9 +322,13 @@ void ScenePlayer::advance(uint32_t ms) {
             const bool ready = std::find(cues.begin(), cues.end(), kReadyCue) != cues.end();
             if (_held && int(i) == scooby && (ready || !waitsForCue(scooby)))
                 startHeld(i);
-            if (_heldFidget && int(i) == scooby && (ready || !waitsForCue(scooby))) {
-                (void)p.play(*_heldFidget);
-                _heldFidget.reset();
+            if (_heldIdle && int(i) == scooby && (ready || !waitsForCue(scooby))) {
+                const SequenceStep idle = *_heldIdle;
+                _heldIdle.reset();
+                if (idle.op == kLine)
+                    startLine(idle, kScooby);
+                else
+                    (void)p.play(idle.value);
             }
             // A part that comes to a frame that waits is done with, as the
             // gang's standing parts do *(inferred)*.
@@ -404,10 +408,54 @@ void ScenePlayer::idleTick() {
         fidget();
         return;
     }
-    // The fifth tick is for one of the scene's idle lines or timeout
-    // sequences (0x42ffd3), which aren't played here.
+    // The fifth tick: the scene's first idle line the first time, then a
+    // line or a sequence by the toss of a coin, each from the scene's and
+    // the gang's (0x42ffd3, 0x430042).
     _idleTicks = 0;
-    note("an idle line or sequence would play");
+    const bool first = _idlesPlayed++ == 0;
+    if (first && !_layout.idleLines.empty()) {
+        sayIdle(_layout.idleLines.front());
+    } else if (_random() % 2 == 0) {
+        const size_t own = _layout.idleLines.size();
+        const size_t all = own + _layout.gangIdleLines.size();
+        if (all > 0) {
+            const size_t pick = _random() % all;
+            sayIdle(pick < own ? _layout.idleLines[pick] : _layout.gangIdleLines[pick - own]);
+        }
+    } else {
+        const size_t own = _layout.idleSequences.size();
+        const size_t all = own + _layout.gangIdleSequences.size();
+        if (all > 0) {
+            const size_t pick = _random() % all;
+            runIdle(pick < own ? _layout.idleSequences[pick] : _layout.gangIdleSequences[pick - own]);
+        }
+    }
+}
+
+void ScenePlayer::sayIdle(const IdleLine &line) {
+    const int who = personPlayer(line.person);
+    if (who < 0) {
+        note("person " + std::to_string(line.person) + " isn't here to say line " + std::to_string(line.line.index));
+        return;
+    }
+    // Scooby already waiting on his cue lets it go by (0x4300a9).
+    if (_playing[size_t(who)]->person == kScooby && _heldIdle)
+        return;
+    const SequenceStep step{kLine, line.line.index, line.line.file, 0};
+    if (waitsForCue(who))
+        _heldIdle = step;
+    else
+        startLine(step, line.person);
+}
+
+void ScenePlayer::runIdle(uint32_t number) {
+    for (const NumberedSequence &s : _layout.sequences)
+        if (s.number == number && s.entry >= 0) {
+            if (Error e = run(size_t(s.entry), _sceneLineInfo, _sceneFilmLength))
+                note(e.message);
+            return;
+        }
+    note("no sequence " + std::to_string(number));
 }
 
 bool ScenePlayer::hasPart(size_t player, uint16_t mark) const {
@@ -427,13 +475,13 @@ void ScenePlayer::fidget() {
     bool idles = false;
     for (uint16_t mark = kFirstIdleMark; mark <= kLastIdleMark; ++mark)
         idles = idles || hasPart(who, mark);
-    if (!idles || _heldFidget)
+    if (!idles || _heldIdle)
         return;
     // Each plays their own idle parts in turn, 3, 4, 5, as far as they have them (0x42f190).
     const uint16_t part = _nextIdle[who];
     _nextIdle[who] = part < kLastIdleMark && hasPart(who, uint16_t(part + 1)) ? uint16_t(part + 1) : kFirstIdleMark;
-    if (_playing[who]->person == kScooby && waitsForCue(int(who)))
-        _heldFidget = part;
+    if (waitsForCue(int(who)))
+        _heldIdle = SequenceStep{kPart, part, 0, 0};
     else if (_players[who].play(part))
         (void)_players[who].play(kStandingMark);
 }

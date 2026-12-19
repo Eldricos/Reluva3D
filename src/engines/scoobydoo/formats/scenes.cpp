@@ -19,6 +19,11 @@ enum SceneRecord : uint16_t {
     kCharacters = 3,
     kClickables = 8,
     kPictureObjects = 10,
+    kGangIdleLines = 14,
+    kGangIdleSequences = 15,
+    kIdleLines = 16,
+    kIdleSequences = 17,
+    kSequenceSet = 23,
 };
 // An Avatar's records: who they are, their animation, and their lips
 // (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Lips).
@@ -148,7 +153,8 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             hasBackground = true;
             continue;
         }
-        if (kind != kCharacters && kind != kClickables && kind != kPictureObjects)
+        if (kind != kCharacters && kind != kClickables && kind != kPictureObjects && kind != kGangIdleLines &&
+            kind != kGangIdleSequences && kind != kIdleLines && kind != kIdleSequences && kind != kSequenceSet)
             continue;
         const int list = scripts.entryNamed(le32(scene, at + 2));
         if (list < 0)
@@ -156,7 +162,25 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
         const std::string &listName = scripts.entries()[size_t(list)].name;
         std::vector<uint8_t> bytes;
         size_t size = 0;
-        if (kind == kPictureObjects) {
+        if (kind == kIdleLines || kind == kGangIdleLines) {
+            // Who, then the sound and its file.
+            if (Error e = records(scripts, size_t(list), "CharacterWithSound", bytes, size))
+                return e;
+            std::vector<IdleLine> &lines = kind == kIdleLines ? out.idleLines : out.gangIdleLines;
+            for (size_t r = 0; r + size <= bytes.size(); r += size)
+                lines.push_back({le16(bytes, r), {le16(bytes, r + 4), le16(bytes, r + 6)}});
+        } else if (kind == kIdleSequences || kind == kGangIdleSequences) {
+            if (Error e = records(scripts, size_t(list), "SequenceIDs", bytes, size))
+                return e;
+            std::vector<uint32_t> &numbers = kind == kIdleSequences ? out.idleSequences : out.gangIdleSequences;
+            for (size_t r = 0; r + size <= bytes.size(); r += size)
+                numbers.push_back(le32(bytes, r));
+        } else if (kind == kSequenceSet) {
+            if (Error e = records(scripts, size_t(list), "SequenceSet", bytes, size))
+                return e;
+            for (size_t r = 0; r + size <= bytes.size(); r += size)
+                out.sequences.push_back({le32(bytes, r), scripts.entryNamed(le32(bytes, r + 4))});
+        } else if (kind == kPictureObjects) {
             // Its number, picture, depth, point, a second picture and a cursor.
             if (Error e = records(scripts, size_t(list), "PictureObject", bytes, size))
                 return e;
@@ -183,7 +207,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 a.from = scripts.entries()[size_t(a.animation)].name;
                 out.actors.push_back(a);
             }
-        } else {
+        } else if (kind == kCharacters) {
             // The character, their point and depth, and their dialog.
             if (Error e = records(scripts, size_t(list), "AvatarInstance", bytes, size))
                 return e;

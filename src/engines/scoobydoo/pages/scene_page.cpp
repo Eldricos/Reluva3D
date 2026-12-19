@@ -133,6 +133,8 @@ private:
             _error = e.message;
             return;
         }
+        _player.setSounds([this](const ResourceRef &line) { return _data.lineSound(line); },
+                          [this](const ResourceRef &film) { return _data.filmLength(film); });
         // The sequence whose name is most like the scene's, as the
         // sequences are named for the places they're run in.
         const std::string &sceneName = _data.scripts().entries()[index].name;

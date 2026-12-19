@@ -164,11 +164,11 @@ int cmdScenePlay(int argc, char **argv) {
     const int index = sceneEntry(game, argv[3]);
     if (index < 0 || fails(scene.open(game.scripts(), size_t(index))))
         return 1;
+    const ScenePlayer::LineInfo lineInfo = [&game](const ResourceRef &line) { return game.lineSound(line); };
+    const ScenePlayer::FilmLength filmLength = [&game](const ResourceRef &film) { return game.filmLength(film); };
+    scene.setSounds(lineInfo, filmLength);
     const int sequence = argc > 7 ? sceneEntry(game, argv[7]) : -1;
-    if (argc > 7 &&
-        (sequence < 0 || fails(scene.run(
-                             size_t(sequence), [&game](const ResourceRef &line) { return game.lineSound(line); },
-                             [&game](const ResourceRef &film) { return game.filmLength(film); }))))
+    if (argc > 7 && (sequence < 0 || fails(scene.run(size_t(sequence), lineInfo, filmLength))))
         return 1;
     std::error_code ec;
     std::filesystem::create_directories(argv[4], ec);
@@ -210,7 +210,7 @@ int cmdScenePlay(int argc, char **argv) {
         if (!savePng(out, (std::filesystem::path(argv[4]) / name).string().c_str()))
             return 1;
     }
-    if (argc > 7) {
+    {
         audio::Sound lines;
         lines.rate = kSoundRate;
         lines.channels = 1;
@@ -221,7 +221,7 @@ int cmdScenePlay(int argc, char **argv) {
             return 1;
         }
     }
-    std::printf("%d frames in %s%s\n", frames, argv[4], argc > 7 ? ", and the lines and films in sound.wav" : "");
+    std::printf("%d frames in %s, and the lines and films in sound.wav\n", frames, argv[4]);
     return 0;
 }
 

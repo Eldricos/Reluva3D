@@ -4,7 +4,7 @@ theTownScene: 0ffe060cee6515cb
 theTownScene.png: c7531cc30bb53e6d
 theDigSiteScene: acc8839c307f8a50
 theDigSiteScene.png: 09d876d4fe9fef19
-town: 21ed74b41c12cda5 | 36 frames in <output>/scenes/town
+town: d252f80af40d7dfc | 36 frames in <output>/scenes/town, and the lines and films in sound.wav
 town.frame0000.png: c7531cc30bb53e6d
 town.frame0001.png: acd998817b7d2c16
 town.frame0002.png: 4261cc944456057b
@@ -41,3 +41,4 @@ town.frame0032.png: 30098f11cd6574bd
 town.frame0033.png: eb4e52988c3c5c79
 town.frame0034.png: ec8d021ed692180b
 town.frame0035.png: d016349c86e85329
+town.sound.wav: f638dd437d6716f9

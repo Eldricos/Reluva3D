@@ -268,9 +268,9 @@ uint32_t ref(uint32_t entry) {
 // ready cue.
 std::vector<uint8_t> digSite(uint16_t person = 3) {
     const std::vector<std::pair<std::string, uint16_t>> classes = {
-        {"GenericScene", 4},    {"Animation", 10}, {"CommonInteractionScene", 10},
-        {"AvatarInstance", 14}, {"Avatar", 10},    {"Clickable", 12},
-        {"PictureObject", 22},  {"Sequence", 10},  {"LipsPicture", 6}};
+        {"GenericScene", 4}, {"Animation", 10},        {"CommonInteractionScene", 10}, {"AvatarInstance", 14},
+        {"Avatar", 10},      {"Clickable", 12},        {"PictureObject", 22},          {"Sequence", 10},
+        {"LipsPicture", 6},  {"CharacterWithSound", 8}};
     std::vector<std::vector<uint16_t>> daphne = {{0},
                                                  {1, 2},
                                                  {2, 1},
@@ -297,7 +297,7 @@ std::vector<uint8_t> digSite(uint16_t person = 3) {
     const std::vector<Entry> entries = {
         {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
-        {"theDigSiteCommonInfo", 2, 4,
+        {"theDigSiteCommonInfo", 2, 5,
          fields({{16, 0},
                  {16, 42},
                  {16, 0},
@@ -310,6 +310,9 @@ std::vector<uint8_t> digSite(uint16_t person = 3) {
                  {32, 0},
                  {16, 10},
                  {32, ref(7)},
+                 {32, 0},
+                 {16, 16},
+                 {32, ref(13)},
                  {32, 0}})},
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
         // Her mouth moves every 80 ms, in layer 1.
@@ -335,6 +338,8 @@ std::vector<uint8_t> digSite(uint16_t person = 3) {
         // Film 5 in file 1000, then flag 3 is set.
         {"theDigSiteSequenceFilm", 7, 3,
          fields({{16, 4}, {16, 5}, {16, 1000}, {32, 0}, {16, 31}, {32, 3}, {32, 0}, {16, 32}, {32, 1}, {32, 0}})},
+        // Her one idle line: line 331.
+        {"theDigSiteTimeoutStatements", 9, 1, fields({{16, person}, {16, 0}, {16, 331}, {16, 0}})},
     };
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
@@ -469,11 +474,13 @@ void testScoobyWaits(const stdfs::path &tmp) {
     CHECK(!scene.running());
 
     // The idle timer starts again when the sequence ends, at 11.04 s:
-    // four ticks with nobody to fidget, then the fifth for an idle line.
-    (void)scene.takeNotes();
+    // four ticks with nobody to fidget, then the fifth for the scene's
+    // first idle line, which Scooby says at his next cue.
     scene.advance(25000);
-    const std::vector<std::string> notes = scene.takeNotes();
-    CHECK(notes.size() == 1 && notes[0] == "36.0 s: an idle line or sequence would play");
+    CHECK(scene.takeLines().empty());
+    scene.advance(200);
+    const std::vector<SceneLine> idle = scene.takeLines();
+    CHECK(idle.size() == 1 && idle[0].line.index == 331 && idle[0].speaker == 1 && idle[0].at == 36150);
 }
 
 void putBe16(std::vector<uint8_t> &out, uint32_t v) {

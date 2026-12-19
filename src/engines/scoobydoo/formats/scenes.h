@@ -55,10 +55,27 @@ struct SceneActor {
     std::string from;       // the entry that puts it there
 };
 
-/** What a scene's records put on the screen, before anything moves. */
+/** A line one of the characters may say while the scene waits for the player: who, and the sound. */
+struct IdleLine {
+    uint16_t person = 0;
+    ResourceRef line; // the sound and its file
+};
+
+/** One of a scene's sequences, by the number its sets give it. */
+struct NumberedSequence {
+    uint32_t number = 0;
+    int entry = -1; // the Sequence's entry
+};
+
+/** What a scene's records put on the screen, before anything moves, and what it plays while it waits. */
 struct SceneLayout {
     ResourceRef background;
-    std::vector<SceneActor> actors; // in the order the scene lists them
+    std::vector<SceneActor> actors;          // in the order the scene lists them
+    std::vector<IdleLine> idleLines;         // the scene's own (kind 16)
+    std::vector<IdleLine> gangIdleLines;     // the gang's, shared with other places (kind 14)
+    std::vector<uint32_t> idleSequences;     // the scene's own, by number (kind 17)
+    std::vector<uint32_t> gangIdleSequences; // the gang's (kind 15)
+    std::vector<NumberedSequence> sequences; // from all its sets (kind 23)
 };
 
 /** The part of a character's animation that has them standing still. */
@@ -88,7 +105,9 @@ Error animationStill(const ScriptAnimation &animation, uint16_t mark, std::vecto
  * pictures that come and go (kind 10), what can be clicked at its first
  * part (kind 8), and the characters standing (kind 3), all of them,
  * whether or not the game would show them at that moment
- * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Drawing a scene).
+ * (docs/engines/scoobydoo/games/jinx/systems/scripts.md, Drawing a scene);
+ * its idle lines and sequences (kinds 14 to 17), and its sequences' numbers
+ * (kind 23).
  */
 Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out);
 

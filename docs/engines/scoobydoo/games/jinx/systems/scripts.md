@@ -38,8 +38,8 @@ Its records are pairs: a kind, and a number or an entry.
 | 8 | What can be clicked (`Clickable`), each with its animation |
 | 9 | The toolbar |
 | 10 | Its pictures that come and go (`PictureObject`), each numbered and at a point |
-| 14, 16 | The idle lines the gang may say, and the scene's own: who, and the line (`theGangOutsideGenericTimeoutStatements`, `theSouvenirWithJosephTimeoutStatements`) *(inferred)* |
-| 15, 17 | The idle sequences the gang may play, and the scene's own (`theGangInsideGenericTimeoutSequences`, `theSouvenirTimeoutSequences`) *(inferred)* |
+| 14, 16 | The idle lines the gang may say, and the scene's own (`CharacterWithSound`): who, a 0, and the sound and its file, as `theGangOutsideGenericTimeoutStatements` and `theSouvenirWithJosephTimeoutStatements` |
+| 15, 17 | The idle sequences the gang may play, and the scene's own (`SequenceIDs`), by their numbers in the scene's sets, as `theGangInsideGenericTimeoutSequences` and `theSouvenirTimeoutSequences` |
 | 19 | Its logic statements (`LogicStatementPool`) |
 | 23 | Its sequences (`SequenceSet`), numbered in order |
 
@@ -261,8 +261,15 @@ The game's idle timer does it *(from the code)*:
   scene's and the gang's, or a sequence, picked the same way from
   theirs (0x430042).
 
-Reluva has the fidgets so. It doesn't play the idle lines and sequences
-yet, and notes where one would come.
+Which list is which is read from their names and the order the timer
+keeps them in (kinds 14 and 15 first, then 16 and 17) *(inferred)*; a
+scene's first idle line being its own fits it: at the souvenir stall it
+is line 453, the stall's one line. Reluva plays them so. The dig site
+left alone has the gang's lines at 50, 75 and 125 seconds; it has no
+idle sequences, so a toss for one passes with nothing. The stall says
+its own line at 25 seconds, then plays `theSouvenirTimeoutSequenceFirst`
+at 50. An idle line isn't a sequence, so the timer goes on through it,
+and an idle sequence stops it until it ends *(inferred)*.
 
 Every `Avatar` of the gang has the same records 2 to 5 (`2 2`, `3 8`,
 `4 80`, `5 1`) *(from the code)*:
@@ -517,7 +524,7 @@ frames, and lists what the sequence did that isn't drawn:
 ```
 
 No logic statement is run from the scripts yet: a sequence runs when
-asked, not when a click or a timeout would start it.
+asked, or as an idle sequence, not when a click would start it.
 
 ## Sources and checks
 

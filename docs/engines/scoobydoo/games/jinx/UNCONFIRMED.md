@@ -17,6 +17,11 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
   of 3, 4 and 5 in turn. Settled by a capture long enough to see one
   character fidget twice
   ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
+- **Every fifth tick plays an idle line or sequence,** the scene's own
+  line first, and the timer goes on through an idle line. Settled by a
+  capture of a scene left alone for a minute or more, such as the
+  souvenir stall, whose first should be line 453 at 25 seconds
+  ([systems/scripts.md](systems/scripts.md#playing-a-scene)).
 
 ## Seen running, not traced in the code
 
