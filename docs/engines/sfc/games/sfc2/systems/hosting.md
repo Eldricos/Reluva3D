@@ -2971,6 +2971,26 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   entering the shipyard again after the frigate's trade-in: an I-CC on
   its third row, then, the list closed up, another on its ninth.
   Not won.
+  - The faulting handler (0x10002590) takes the transporters' notice:
+    it reads the first object's script number, 600 for the transports,
+    and kind 0x12 for troops beamed, without checking that the object
+    was found *(from the code)*.
+  - Won with the three ships (Joinder, Prosecutor, Salic):
+    - The pilot from 16,900 was sent at the cruisers alone
+      (`-attack '2115 Dominion' -attack '2104 Corporation' -attack
+      '2257 Agamemnon'`), never the starbase.
+    - The cruisers came west to the fleet and the two Romulans, and
+      the fight stayed near (-350,450), 550 or more from the starbase
+      at (200,200). The script didn't fault.
+    - Dominion and Agamemnon were destroyed by 19,900. Two transports
+      came in at (-800,500) at about 19,900 and made for the planet
+      at (700,800) by themselves, reaching (500,708) by 21,100.
+    - The battle ended near 21,300: "Well done. The Federation
+      homeworld is ours", 2:41 on the mission's clock, 300 prestige;
+      fleet losses 32 to the enemy's 414 *(confirmed)*.
+
+    The faults came when the fleet fought by the starbase and its
+    fighters, which fits the notice naming a fighter *(inferred)*.
 - **Homeworld Bound, Part III** (`ISC_9B4Homeworld`), named in another
   copy, with the same three ships: the same assault without allies;
   the starbase is far off, at (900,1200). The pilot fought the
