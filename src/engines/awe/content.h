@@ -8,12 +8,14 @@
 #include "common/content_script.h"
 #include "common/content_session.h"
 #include "common/content_set_scripts.h"
+#include "common/detection.h"
 #include "common/types.h"
 #include "engines/engine.h"
 
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // A mod profile's folders read over an AWE game's files (P7.8c): both
@@ -61,5 +63,12 @@ ContentScriptLimits scriptLimits();
 
 /** Where the game's mods put their files (P6.9d): the release's folders at its top, as it spells them. */
 ContentLayout contentLayout(const std::string &title, const std::filesystem::path &release);
+
+/**
+ * The files of the game's releases, by signature, for telling them from a
+ * mod's in a captured copy (MetaEngine::officialFiles); none for a game
+ * whose releases haven't been listed.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
 
 } // namespace reluva::awe

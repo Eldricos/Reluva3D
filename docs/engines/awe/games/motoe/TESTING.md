@@ -130,6 +130,18 @@ Visual Studio's `launch.vs.json` (see [../../../../DEVELOPMENT.md](../../../../D
 drawing every frame, so two builds can be timed on the same scenes, and
 their `-shot` frames compared byte for byte.
 
+### Mod profiles: `reluva-tool awe content-check`
+
+`reluva-tool awe content-check <game> [scratch]` plays the game under
+mod profiles of a content system of its own, as the launcher starts
+them: a test mod's `Text/acts.txt` with a line more, from a package, a
+rival's files left out by the profile's choices, a script, runs of the
+game (the same screens with an empty profile as with none), safe mode,
+and the install and mods unchanged after. `capture-check <release>
+<changed copy> [scratch]` makes a mod of a copy changed outside Reluva.
+Both gave 0 problems on the English 1.0 install
+([content system, P7.8e](../../../../common/content-system.md)).
+
 ### What the automated checks don't cover
 
 - The real window: the operating system's events, the audio device, a

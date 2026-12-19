@@ -48,6 +48,7 @@ reluva_add_engine(awe
         games.cpp
         motoe/motoe.cpp
         motoe/puzzles.cpp
+        motoe/release_files.cpp
         render/lighting.cpp
         render/model_draw.cpp
         render/movie_player.cpp
@@ -81,6 +82,7 @@ reluva_add_engine_tools(awe
     SOURCES
         tools/commands.cpp
         tools/check.cpp
+        tools/content.cpp
         tools/path.cpp
         tools/play.cpp
         tools/scripts.cpp)

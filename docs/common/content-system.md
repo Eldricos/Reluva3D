@@ -3252,7 +3252,7 @@ So P7.8's parts, an engine each, then the real games:
 | P7.8b | LEGO Island and LEGO Alpha Team: the layers in their `mapPath`s, choices, the layouts, patches, scripts; Alpha Team's `.pac`s rebuilt if the game reads no loose file first | done |
 | P7.8c | Murder on the Orient Express and And Then There Were None: the layers over their archive, choices, the layout, scripts | done |
 | P7.8d | Clue: the layers in its folders, choices, the layout, scripts, a fingerprint in its connect | done |
-| P7.8e | The releases' files for captured mods, and a content check held with each real game | done: Ultimate Yahtzee, LEGO Island, LEGO Alpha Team; Orient Express and Clue need the games |
+| P7.8e | The releases' files for captured mods, and a content check held with each real game | done |
 
 P7.8a, in `src/engines/yahtzee/`:
 
@@ -3333,6 +3333,67 @@ the English edition installed from it):
   twice, and on the install too.
 - Not done: a mod's file seen changing what the table shows; the copy
   is the same picture.
+
+P7.8e, with Murder on the Orient Express (the English 1.0 CDs, an
+install from them, and Patch 1) and Clue (the 2.0 CD, an install from
+it, and the 2.2 patch):
+
+- **Release files** (`officialFiles`):
+  - Orient Express (`src/engines/awe/motoe/release_files.cpp`): the
+    7,875 files the CDs' cabinet installs, as Reluva's import puts
+    them, and Patch 1's own four in place of theirs (`motoe.exe`,
+    `Text/acts.txt` and two scenes; its `ac.ico` and `readme.txt` are
+    the CD's): 7,879. The install is the import, byte for byte, but for
+    three `Thumbs.db` that Windows' Explorer wrote, which a capture
+    keeps. The patch is an InstallShield setup program that holds its
+    cabinet as it is, each file after its name, a copy of it as
+    `Disk1\<name>`, a version and its size: cut out and read by
+    `unshield`, as Reluva can't import it. Its scene
+    `Athens.16_02.Radio.ac2` starts as the CD's does, so the two are
+    told apart by their size. The list is a table of plain constants:
+    so many `std::string`s in one initializer ran the compiler out of
+    memory.
+  - Clue (`src/engines/clue/release_files.cpp`): the CD's 470 files, an
+    install's under the names its setup gives them, each of them one of
+    the CD's (`Data/US/UI/ui.res` as `Data/Classic/UI/ui.res`), and the
+    2.2 patch's 10, copied to the top: 806.
+- **The player's own** (`secretFiles`): Clue's `Uninst.isu`, the
+  installer's log of what it put where, which the uninstaller reads
+  (encoded); none for Orient Express, whose settings and saves are in
+  the save folder.
+- **The content checks:**
+  - Orient Express (`src/engines/awe/tools/content.cpp`, the shared
+    search-set check of P7.6): 7,879 files played; the test mod's
+    `text/acts.txt` with a line more, from a package, the rival's
+    `elements/binks/athensglow.bik` left to the release; three runs of
+    20 s, the same screens with an empty profile as with none: 0
+    problems.
+  - Clue (`src/engines/clue/tools/content.cpp`, the folder check of the
+    LEGO games, with no program to patch): the files GameData takes by
+    each name, 335 on the install (468 on the CD); the test mod's copy
+    of `Data/Classic/UI/14ptfont.res`, the rival's
+    `Data/Classic/UI/16ptfont.res` left to the release; the game run to
+    its menus: 0 problems, on the CD too. The check compared the copy's
+    name as the release spells it with the lower-case names it opened;
+    it lower-cases both now.
+- **The capture checks:**
+  - Orient Express: the install, Patch 1's files copied in, a scene
+    changed past its first bytes, `Text/interface.txt` changed and a
+    file added, against the import: the patch's four named official
+    and still missing, the changed and added kept, the `Thumbs.db`
+    kept, both folders unchanged, 0 problems.
+  - Clue: the install with the 2.2 patch copied in, `ui.res` changed
+    past its first bytes and a file added, against the install: the
+    patch's 10 named official, the two kept, `Uninst.isu` left out,
+    both folders unchanged, 0 problems.
+- Tests: `awe.unit.content` and `clue.unit.content` (*official files*:
+  the counts, each once and signed, the patches' beside the releases',
+  the player's own apart). Each check was shown to fail with the code
+  it guards broken.
+- Not done: Windows' `Thumbs.db`, wherever Explorer writes one, would
+  be kept in a capture as a mod's file; `secretFiles` names files, not
+  a name in any folder. Clue's saved games, in its `SaveGames`
+  folders, aren't named: no install seen holds one.
 
 P7.8e, with LEGO Island (the English 1.0 CD, imported, and its
 install) and LEGO Alpha Team (the English CD, installed):

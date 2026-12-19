@@ -17,6 +17,8 @@
 
 #include <algorithm>
 #include <fstream>
+#include <set>
+#include <tuple>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -238,6 +240,30 @@ void testScripts(const stdfs::path &tmp) {
     CHECK(files && text(*files, "made.txt") == "alpha" && text(*files, "asset") == "beta");
 }
 
+// Orient Express's files: the cabinet's, each once and signed, and Patch
+// 1's four beside theirs; none for a game not listed.
+void testOfficialFiles(const stdfs::path &) {
+    const auto files = awe::officialFiles("motoe");
+    CHECK(awe::officialFiles("attwn").empty() && awe::officialFiles("other").empty());
+    // Patch 1's Athens.16_02.Radio.ac2 starts as the CD's does: told apart by size.
+    std::set<std::tuple<std::string, std::string, int64_t>> signatures;
+    for (const FileSignature &file : files) {
+        CHECK(signatures.insert({file.name, file.md5, file.size}).second &&
+              file.name == normalizeArchiveName(file.name));
+        CHECK(file.md5.size() == 32 && file.size > 0);
+    }
+    CHECK(files.size() == 7879);
+    const auto count = [&](const std::string &name) {
+        return std::count_if(files.begin(), files.end(), [&](const FileSignature &file) { return file.name == name; });
+    };
+    for (const char *name : {"motoe.exe", "text/acts.txt", "locations/baggage/baggage_safe.01.ac2",
+                             "locations/athens.16/athens.16_02.radio.ac2"})
+        CHECK(count(name) == 2);
+    CHECK(count("ac.ico") == 1 && count("readme.txt") == 1 && count("file.txt") == 0);
+    const MetaEngine *meta = findEngine("awe");
+    CHECK(meta && meta->officialFiles("motoe").size() == files.size() && meta->secretFiles("motoe").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("awe.unit.content", {
@@ -248,4 +274,5 @@ static const reluva::test::Suite kSuite("awe.unit.content", {
                                                                 {"options", testOptions},
                                                                 {"layout", testLayout},
                                                                 {"scripts", testScripts},
+                                                                {"official files", testOfficialFiles},
                                                             });
