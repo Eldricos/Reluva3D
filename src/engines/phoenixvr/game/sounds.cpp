@@ -89,9 +89,26 @@ Error Sounds::start(Channel &channel, const std::string &file, int loops, audio:
     channel.started = ++_started;
     _startedFiles.push_back((&channel == &_music ? "music " : "sound ") + k);
     channel.used = true;
+    channel.playsLeft = std::max(loops - 1, 0);
+    channel.sound = sound;
+    channel.type = type;
+    channel.volume = volume;
     if (_mixer)
         channel.handle = _mixer->play(sound, type, volume, 0, loops == 0);
     return Error::success();
+}
+
+void Sounds::step() {
+    // The music's channel is counted with the sounds' (0x43cbe1: 128 channels).
+    auto again = [this](Channel &c) {
+        if (!c.used || c.playsLeft == 0 || !_mixer || _mixer->isPlaying(c.handle))
+            return;
+        c.playsLeft--;
+        c.handle = _mixer->play(c.sound, c.type, c.volume, 0, false);
+    };
+    for (Channel &c : _channels)
+        again(c);
+    again(_music);
 }
 
 std::vector<std::string> Sounds::takeStarted() {

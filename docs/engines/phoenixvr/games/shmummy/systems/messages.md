@@ -51,7 +51,10 @@ it reaches the 640 x 480 window's right edge. Empty text takes it away.
   and level 4's powder keg's as the inventory opens. A message put up
   before a close-up's `Display` goes with it: level 4's clock's (96),
   shown by the click that goes there, is gone at once, its voice heard;
-  that visit isn't in the recordings *(inferred)*.
+  that visit isn't in the recordings *(inferred)*. Going to another warp
+  leaves it: neither the loop's event 3 nor `Goto_Warp` and what it
+  calls (0x40d344, 0x438af0, 0x438a30, which forgets only the warp's
+  sprites) reaches the screen's slots or the message.
 
 - **The font** (`font`, 0 when not given): 0 is `data\Courier8_14.tga`,
   cells of 8 x 14; 1 names `Arial12_14.tga` (12 x 14) and 3 and above
@@ -113,5 +116,3 @@ taken as not given; no script gives them.
   which is the same both ways, is used.
 - What the other frames of `data\AnimFrame` (1 to 9) are for: a frame
   opening, perhaps for the notebook *(guessed)*.
-- Whether a message stays when the player goes to another warp: the
-  screen's slots do (0x438a30), so it should *(inferred)*.

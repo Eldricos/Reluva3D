@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Phoenix VR's unit tests: the sounds played by their files' names on the
-// game's 127 channels, stopped by name, and the one music.
+// game's 127 channels, stopped by name, played a count of times, and the one
+// music.
 
 #include "engines/phoenixvr/game/sounds.h"
 
@@ -77,10 +78,36 @@ void testMusic(const std::filesystem::path &tmp) {
     CHECK(silent.takeStarted().empty());
 }
 
+void testCount(const std::filesystem::path &tmp) {
+    writeWav(tmp / "knock.wav");
+    audio::Mixer mixer(22050);
+    Sounds s(&mixer);
+    s.setFolder(tmp);
+    // A count of 3 plays three times on its channel, each after the one before ends (0x43cb60).
+    CHECK(!s.play("knock.wav", 3));
+    std::vector<int16_t> out(2 * 22050);
+    int plays = 1;
+    for (int second = 0; second < 6; second++) {
+        mixer.mix(out.data(), 22050);
+        const bool wasPlaying = s.playing("knock.wav") == 1;
+        s.step();
+        if (!wasPlaying && s.playing("knock.wav") == 1)
+            plays++;
+    }
+    CHECK(plays == 3 && s.playing("knock.wav") == 0);
+    // A count of 1 plays once; 0 over and over.
+    CHECK(!s.play("knock.wav", 1));
+    mixer.mix(out.data(), 22050);
+    mixer.mix(out.data(), 22050);
+    s.step();
+    CHECK(s.playing("knock.wav") == 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("phoenixvr.unit.sounds",
                                         {
                                             {"channels", [](const std::filesystem::path &tmp) { testChannels(tmp); }},
                                             {"music", [](const std::filesystem::path &tmp) { testMusic(tmp); }},
+                                            {"count", [](const std::filesystem::path &tmp) { testCount(tmp); }},
                                         });

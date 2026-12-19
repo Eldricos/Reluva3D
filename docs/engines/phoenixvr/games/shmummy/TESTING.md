@@ -23,7 +23,7 @@ files):
 | `phoenixvr.unit.movie` | A movie played: its frames decoded by the clock, its end, drawn in the middle of the screen and cut to it |
 | `phoenixvr.unit.panorama` | Drawing a panorama: each face where the angles say, and the direction under a point and back |
 | `phoenixvr.unit.pointers` | The game's pointers: which is shown and its fallbacks, `Load_Cursors`' five and their hot points, where and how one is drawn |
-| `phoenixvr.unit.sounds` | The sounds: the 127 channels taken and given way, stopped by name in any case, the music in place of the other, played without a mixer |
+| `phoenixvr.unit.sounds` | The sounds: the 127 channels taken and given way, stopped by name in any case, a count of 3 played three times and 1 once, the music in place of the other, played without a mixer |
 | `phoenixvr.unit.sprites` | The sprites: loading, frames and hot points, the slots and emptying them, the frames' run and loop, drawing, what the pointer is over |
 | `phoenixvr.unit.puzzles` | The puzzles in order and in any order, a step out of order or with the wrong value, the status counting on, `Puzzle_Solution`; the gauge's first move, its frames, paused by a menu, full once; the timers up and down, their events in order, stopped, started by an event |
 | `phoenixvr.unit.save` | Saved games: a file laid out by hand read, every part, and written again the same; a bad header, version or a file cut short refused |

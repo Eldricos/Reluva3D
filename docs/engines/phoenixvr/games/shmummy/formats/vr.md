@@ -173,7 +173,9 @@ Each frame:
 | | | The blocks, coded as a picture is ([A picture's coding](#a-pictures-coding)), in the same order |
 
 A frame changes the picture for good: the next frame is coded against
-what the last left.
+what the last left. The file gives no rate: the script's `Play_Animbloc`
+does, in frames a second, 25 when not given; the scripts give 30 in 527
+of 553 calls ([sprites.md](../systems/sprites.md)).
 
 A frame is decoded by a second copy of the codec in `game.exe` (0x457450,
 from 0x446890), its tables, symbols and inverse DCT as the picture's, but
@@ -227,10 +229,3 @@ frame in a folder.
   0x457450 for a frame, at 16 bits, the allocator stood in for): every
   picture of the release and every frame of its animations, each applied
   in the file's order, the same 5-6-5 colour at every pixel.
-
-## Open questions
-
-- How fast an animation plays. The scripts' `Play_Animbloc(name,
-  variable, 1, n)` ends in 30 in 527 of 553 calls (25, 20, 50, 16, 15,
-  10 or a variable in the rest), likely frames a second *(inferred)*; the viewer
-  plays them at 30 until the command is read in `game.exe`.

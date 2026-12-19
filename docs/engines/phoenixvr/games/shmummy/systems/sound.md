@@ -17,7 +17,20 @@ play them with the `SH_` commands, filled in at start-up (0x427180):
 The engine (0x43cd60) has 127 channels for sounds, each knowing its
 file's name in upper case and when it started: a new sound takes a free
 one, or, all taken, the one that started longest ago. Its count of
-times is kept; 0 plays it over and over (0x43ceb8). Stopping a sound by
+times is kept; 0 plays it over and over (0x43ceb8). Each frame, after
+the drawing (0x43fc15, 0x43cb60), a sound that has ended with a count
+left has it lowered, and plays again on its channel, its start time as
+it was, until the count comes to 0 and the channel is free: so a count
+of *n* plays it *n* times. The music's channel is counted with the
+sounds' (128 channels).
+
+Going to another warp stops nothing: neither the loop's event 3 nor
+`Goto_Warp` and what it calls (0x40d344, 0x438af0, 0x43c100, 0x438a30)
+reaches a sound. A sound stops by itself, by name, or when all stop
+(0x43cfe0, only before a load's sounds are started, 0x40d54b, and by
+the engine's `Stop_Sound`); at a level's end the ones played over and
+over and the music are stopped ([saves.md](saves.md#a-levels-end)),
+and one played once goes on. Stopping a sound by
 name (0x43cef0) stops the one of that name that started longest ago;
 stopping all (0x43cfe0) stops the 127. The music has a channel of its
 own (0x43d020): a new one stops the one before.
@@ -67,8 +80,9 @@ once; the speech goes as the mixer's speech, the music as its music and
 the rest as its effects, each at the options' volume, a loaded game's
 after a load. `src/engines/phoenixvr/game/game.cpp` gives the
 `SH_` commands and the two lists, and `Play_Sound`, whose volume is the
-mixer's effects' volume times its own, the options' still counted. A count of times above 1 plays once
-*(inferred)*: the scripts give only 1 and 0. The engine opens the
+mixer's effects' volume times its own, the options' still counted.
+`Sounds::step`, once a step, plays a sound again while its count lasts;
+the scripts give only 1 and 0. The engine opens the
 system's sound at start, and plays on silent without it.
 
 ## Sources and checks
@@ -78,8 +92,8 @@ system's sound at start, and plays on silent without it.
   the scripts, read.
 - **How it was checked:** the unit tests (`phoenixvr.unit.sounds`,
   `phoenixvr.unit.game`): the channels taken and given way, a sound
-  stopped by name in any case, all stopped, the music in place of the
-  other; the lists: a sound played over and over not started again, the
+  stopped by name in any case, all stopped, a count of 3 played three
+  times, the music in place of the other; the lists: a sound played over and over not started again, the
   music not started again until stopped; `Play_Sound` started each time.
   In level 5, both of its sounds found. Against recordings of the
   original (another release, its sound mixed in): each of the levels'
@@ -112,8 +126,5 @@ system's sound at start, and plays on silent without it.
 
 ## Open questions
 
-- Whether sounds are stopped when the player goes to another warp or
-  level: nothing in `Goto_Warp` stops them.
-- What a count of times above 1 does.
 - What the voices' volume is against the sounds': the same, in the
   game.

@@ -98,6 +98,7 @@ decoders).
 | 0x413870 | `SH_Stop_Music`: +0xd0, the list emptied |
 | 0x476314 | The engine's table of methods: +0xc0 0x43cd60, +0xc4 0x43cef0, +0xc8 0x43cfe0, +0xcc 0x43d020, +0xd0 0x43d100, +0xe4 0x438750 (a report), +0xf0 0x439950 (a value) |
 | 0x43cd60 | Plays a sound: a free channel of 127 (0x128 bytes each, from +0x2c0), else the one started longest ago; the name in upper case; `loops` 0 over and over (0x43ceb8) |
+| 0x43cb60 | Each frame after the drawing (0x43fc15), the 128 channels: one ended with a count left has it lowered and plays again, or at 0 is freed; one moving with the view has its volume and pan set (0x43cc10) |
 | 0x43cef0, 0x43cfe0 | Stops the sound of that name started longest ago; stops all 127 |
 | 0x43d020, 0x43d100 | Plays the music on its own channel, the one before stopped; stops it |
 | 0x4491f0 to 0x449650 | The engine's `Play_Sound`, `Play_3DSound`, `Stop_Sound`, `Play_Music`, `Stop_Music`, `Set_Music_Volume`: volumes in hundredths (0x476658), angles in degrees |
@@ -294,6 +295,8 @@ The software drawer's cube, the one the game draws with:
 | 0x4138c0 | `SH_Play_Movie(file[, track])`: the level's `%s\%s\%s` (0x47dc8c), or with no level `%s\%s` (0x47ddcc); `track` by `atoi`, 0 when not given; the renderer's +0xd8 with them and 0 |
 | 0x4473f0 | `Play_Movie(file)`: +0xd8 with the file as named, 0, 0 |
 | 0x43c650 | +0xd8: 4X's player made (0x460f00), the movie opened; the screen's mode with +0x2c set (0x43ca20); the picture's place, its middle (0x43c755); the sound's track if there are that many, at most 16 (0x43c791); each frame (0x43c818) drawn and waited for (+0x4c, 0x43c99f); ended by the last frame or the keys Esc and space (+0x9538, +0x954c; 0x43c97c), the window's messages handled (0x43fad0); the player let go (0x460f60) |
+| 0x461b50, 0x461bb0 | The movie player's next frame (vtable +0x48; the first's time kept, +0x54) and whether the next is due (+0x4c): `timeGetTime` in seconds (0x4608b0) past the first, against the frames so far + 1 over the rate (+0x8c); 0.2 s late marked (+0x84) |
+| 0x43c4c0 | `Stop_Animbloc`'s worker: by name with case; flag 0 stops it (+0), else +0x38 cleared, a byte nothing reads |
 | 0x461a70, 0x461ab0 | The player's tracks, a list (+0x1c): how many of a kind (2 the sound's), and the *n*th of a kind, in the header's order |
 | 0x4616c8, 0x461d00 | A `strk`'s 40 bytes kept whole, its first word the track's number; a chunk's track found by its kind and that number |
 | 0x42b400 | The credits' button: `credits.4xm` in the game's folder, the renderer's +0xd8 with track 0 |

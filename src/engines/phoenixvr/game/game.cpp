@@ -513,6 +513,7 @@ void Game::defineSpriteCommands() {
     in.define("stop_animbloc", [this](Interpreter &i, const Statement &st) {
         if (st.args.empty())
             return Flow::kGoOn;
+        // The other flag clears only a byte nothing reads (0x43c537).
         if (argOr(i, st, 2, 0) != 0)
             return Flow::kGoOn;
         for (size_t n = 0; n < _animations.size(); n++)
@@ -1705,6 +1706,7 @@ void Game::step(bool clicked, float seconds) {
     _messages.step(seconds);
     _sprites.step(seconds);
     stepAnimations(seconds);
+    _sounds.step();
 }
 
 void Game::jumpKeys() {

@@ -36,7 +36,8 @@ public:
     void setFolder(const std::filesystem::path &folder) { _folder = folder; }
 
     /**
-     * Plays a WAV file, `loops` 0 over and over, else once (the game's count beyond 1 isn't known to be used).
+     * Plays a WAV file `loops` times, 0 over and over; each play after the first starts at the next step() after
+     * the last ends.
      * @param volume From 0, audio::kMaxVolume as recorded.
      */
     Error play(const std::string &file, int loops, audio::SoundType type = audio::SoundType::kEffects,
@@ -56,6 +57,8 @@ public:
 
     /** Stops the music (0x43d100). */
     void stopMusic();
+    /** Once a frame: a sound ended with plays left starts again on its channel (0x43cb60). */
+    void step();
 
     /** How many sounds of that file are playing. */
     int playing(const std::string &file) const;
@@ -78,6 +81,10 @@ private:
         audio::SoundHandle handle = audio::kNoSound;
         uint64_t started = 0; // in the order the sounds started
         bool used = false;
+        int playsLeft = 0; // after this one; kept by the channel, as the game's count (+0x1ac)
+        std::shared_ptr<const audio::Sound> sound;
+        audio::SoundType type = audio::SoundType::kEffects;
+        int volume = audio::kMaxVolume;
     };
 
     Error start(Channel &channel, const std::string &file, int loops, audio::SoundType type, int volume);

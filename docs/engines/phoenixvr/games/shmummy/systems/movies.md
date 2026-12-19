@@ -40,8 +40,13 @@ Both call the renderer's +0xd8 (0x43c650) with the file, the track and 0.
   (0x460c2a, 0x461d00). The credits' button plays `credits.4xm` with
   track 0 (0x42b438).
 - **The frames**, one at a time (0x43c818), each waited for on the
-  player's own clock (0x43c99f) *(inferred: what +0x4c waits for isn't
-  read)*.
+  system's millisecond clock (`timeGetTime`, 0x4608b0), not the sound:
+  the player (its vtable 0x477834) takes the time of the first frame
+  (+0x54, 0x461b50), and frame *n* is due *n* + 1 frames' time after it
+  at the movie's rate (+0x8c; 0x461bb0, waited for in a loop at
+  0x43c99f). More than 0.2 s late it marks the frame (+0x84, 0x4779e0),
+  a mark not followed further. The sound is given to the mixer as it's
+  read, so it keeps its own time.
 - **The end:** the last frame, or Esc or the space bar pressed: the
   keys' flags at +0x9538 and +0x954c (keys 27 and 32 of the table at
   +0x94cc, 0x43c97c), cleared as they're seen. Clicks don't skip it. The
@@ -83,8 +88,6 @@ found is reported, and the script goes on.
 
 ## Open questions
 
-- What the player's clock is that the frames wait for (+0x4c), and so
-  whether the original keeps to the sound as Reluva keeps to the clock.
 - What the third number given to +0xd8 is for (always 0).
 - What is on the screen when a movie ends, before the warp is drawn
   again.

@@ -135,7 +135,9 @@ variable `var`, as written, to `value` (0 when not given). An
 animation already playing isn't started again. Each frame (0x43c550),
 if a frame's time has passed since the last, the next is put in: one
 at most each frame. **`Stop_Animbloc(name, _, flag)`** (0x447490,
-0x43c4c0) stops it if `flag` is 0; no script uses it.
+0x43c4c0) stops it if `flag` is 0; any other `flag` clears only a byte
+of the animation's entry (+0x38, 0x43c537) that nothing reads, so it
+does nothing. No script uses it.
 
 An animation the picture hasn't, its name matched with case, does
 nothing and says nothing (0x43c4a4); its variable stays as it was.
@@ -171,8 +173,6 @@ runs the `[stest]`s after the hot spots (`Interpreter::hover` with
 
 ## Open questions
 
-- What `Stop_Animbloc`'s other `flag` does: it clears a field of the
-  animation (+0x38) whose use isn't known.
 - Whether the frame drawn is the rounded one or the one cut down, and
   whether a sprite's test takes its picture's right and bottom edges
   *(inferred)*.
