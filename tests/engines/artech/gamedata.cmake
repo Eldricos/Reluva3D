@@ -49,6 +49,10 @@
 #             the same game played another way: onto $10,000 and
 #             Bankrupt, a Bonus Question answered wrong, and the Bonus
 #             Round lost; a frame kept each 10 seconds
+#   two-people
+#             a 3-round Normal Game for two people and the computer, each
+#             person solving, and the winner's Bonus Round; a frame kept
+#             each 6 seconds
 #   solo      a Solo Game played through, with spins, and its Bonus Round
 #             won; a frame kept each 6 seconds
 #   solo-out  a Solo Game left alone until its free spins run out; a
@@ -244,6 +248,27 @@ elseif(STEP STREQUAL "ten-thousand")
                 -click 696 400 378
                 -click 792.7 557 382 -type 795.2 adifferentkindofcar -key 803.5 enter
                 -key 905 c -key 906.5 d -key 908 m -key 909.5 a -type 914 hwojug -key 917.5 enter)
+elseif(STEP STREQUAL "two-people")
+    # Normal Game for two people (the middle of the three buttons,
+    # 0x416740), the 3 Round Game (twice right of Standard), "ann" and
+    # "bob", one name after the other (0x411a63), Hawaii; the computer
+    # makes the third. Each round starts on the next player: ann solves
+    # round 1 (Regular.bin's 1232) at once, bob round 2 (1182); round 3
+    # (967), a Jackpot round, starts with the computer, which calls an S
+    # that isn't there, and ann solves it by its missing letters. ANN
+    # $1,000, BOB $500: her Bonus Round (BALCONY, Bonus.bin 187): B, C, D
+    # and A, then O and Y; the riverboat, $15,750. WINNER with $16,750,
+    # the main menu by 602 s, and wheel.ini with both people in the 3
+    # Round Game's number.
+    set(TOOL_TIMEOUT 3600)
+    record_game(two-people -seconds 610 -every 6
+                -click 22 400 230 -click 30 405 340 -click 36 555 275 -click 38 555 275 -click 41 400 430
+                -key 50 a -key 51 n -key 52 n -key 54 enter -key 57 b -key 58 o -key 59 b -key 61 enter
+                -click 67 400 430
+                -click 133 557 382 -type 135 modelannanicolesmith -key 142 enter
+                -click 224 557 382 -type 226 authorrobertlouisstevenson -key 237 enter
+                -click 421 557 382 -type 423 hvygncmptymd -key 428.5 enter
+                -key 535 b -key 536.5 c -key 538 d -key 539.5 a -type 544 oy -key 547.5 enter)
 elseif(STEP STREQUAL "solo")
     # Solo Game, the 5-round game, "tom", Hawaii: no count of people to
     # ask, so the set-up is quicker. Tom plays alone, and the puzzles are

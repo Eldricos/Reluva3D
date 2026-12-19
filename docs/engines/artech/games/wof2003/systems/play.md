@@ -15,7 +15,8 @@ its frames should show.
 
 ### The set-up
 
-From the main menu, Normal Game asks how many people play (one, here),
+From the main menu, Normal Game asks how many people play (one, here; for two, see
+[Two people](#two-people)),
 then the game's length: a choice cycled by the arrows either side of it,
 at (250, 275) and (555, 275) on the 800 by 600 screen. Left from
 Standard 15 Minute Game goes Short 10 Minute Game, 5 Round Game, then
@@ -26,6 +27,30 @@ make up the three. Then `Video\gameopen.avi` and the place's movie: the
 program waits for each to end (0x40ad7f; a Solo Game's at 0x40ac2d;
 0x435770 looks at no input) *(from the code)*, and a click and Escape
 during them changed nothing.
+
+### Two people
+
+HOW MANY PLAYERS? offers 1, 2 and 3, at about (232, 337), (405, 340)
+and (575, 340). The button sets the number of people (0x416740, kept at
+0x4a1f5c and 0x4a5394), and the names are asked for one after another,
+PLAYER 1, PLAYER 2, until there are that many (0x411a63); the computer
+makes up the three *(from the code)*. With two, ann and bob, the scores
+were ann's in red at the left, bob's in yellow in the middle and
+COMPUTER's in blue at the right, and the rounds started on each in
+turn: round 1 on ann, round 2 on bob, round 3 on the computer.
+
+In a 3 Round Game each solved a round at once for its least, $500:
+ann round 1 (Regular.bin's 1232) and round 3 (967), after the computer
+had bought four vowels and called an S that wasn't there; bob round 2
+(1182). With ANN $1,000, BOB $500 and COMPUTER $0 after it, ann played
+the Bonus Round (BALCONY, Bonus.bin 187) and won its prize, $15,750,
+WINNER with $16,750. `wheel.ini` kept both people, each with the game
+in the fourth number, the 3 Round Game's; the computer wasn't kept
+([What it keeps](#what-it-keeps)).
+
+A solve with too few letters in it is wrong: bob's, Enter pressed
+before the last of 26 letters was typed, had them taken off the board
+and the turn moved on to the computer.
 
 ### Help
 
@@ -308,8 +333,8 @@ left him at $0); the wedge itself flies to the score as a tag, and the
 puzzle solved on that turn paid $10,500, the round's least, $500, and
 the $10,000.
 
-The first round starts with the person; after that the turn order moves
-on. A round's money is kept only by the one who solves it, and no less
+The first round starts with the person (the first, with two); after
+that the turn order moves on. A round's money is kept only by the one who solves it, and no less
 than $500 for it: rounds solved by the person with $0 in them paid $500;
 one with $750 in it ($1,000 from the Ns, less $250 for an A) paid $750.
 Before some rounds a prize is shown: a trip ($4,600), a sailing trip
@@ -477,7 +502,8 @@ Themes Played=0 0 0 0 0 0 1 0 0 0
 
 A number for each of the six game lengths, in the order of
 [A timed game](#a-timed-game) (*seen*: the 5-round game's in the sixth,
-the tournament's, the 15-minute game, in the second, and Career
+the tournament's, the 15-minute game, in the second, the 3 Round Game's
+in the fourth, and Career
 Statistics' lists in that order, [above](#career-statistics)), and for each of
 ten places *(inferred)*. The seventh is Hawaii: the place chosen is an
 index, 0 to 9 and round, at 0x47b4d8 (0x411550), which starts at 6, on
@@ -542,6 +568,8 @@ the game-files test's `match` step.
   out, and with its sound kept, matched against the archive's entry.
 - What `wheel.ini` keeps: the code at the addresses given, and runs
   each started from the save the last left.
+- Two people: the code at the addresses given, and a 3-round game
+  played by two people through to the Bonus Round.
 - Exit's question and the closing: the code at the addresses given,
   and runs answering NO and YES, and with input during the movies and
   the credits.

@@ -57,6 +57,7 @@ frames a run keeps, against a record
 | `exam-intro` | `run -fixed-clock 80000` for 44 seconds, a frame each 2 from 24 s, its sound kept: the Contestant Exam's title, and over it Charlie's introduction, `menus.dat`'s entry 1862, from about 29.3 s; at its end the 5:00 clock |
 | `tournament` | `run -fixed-clock 80000` for 1,470 seconds, a frame each 6, from a `wheel.ini` written with three past winners of $60,000 (ann, bob and cal): Tournament, the three picked, Hawaii; its movie; ann, bob, cal and ann solve rounds 1 to 4 at once, and the score screens show $500 each after round 3; in round 5 bob's and cal's clocks run out and ann solves. Round 6 goes round until the game's timer sounds; in the Hurry-up Round ($300) ann's R pays $600 and she solves. Her Bonus Round (WARDROBE) won, $15,000, its movie the train; WINNER with $17,100; `wheel.ini` with the three's games in the second length |
 | `ten-thousand` | `run -fixed-clock 80000` for 960 seconds, a frame each 10: the same game's set-up; Tom solves round 1 at once, which brings round 2 on early enough that his first spin lands on $10,000 (T), and he solves it; the score screen with his $11,000. Round 3, the Jackpot round: $300 (R), $300 (T), an A bought, then Bankrupt, his $650 lost; on his next turn he solves, and the score screen shows $11,500, the first two rounds' money kept. Round 4, a Who is it? puzzle: Tom solves at once, and answers the Bonus Question wrong (A); the score screen shows $12,000, the round's $500 and nothing for the answer. Round 5, a Slogan: solved at once, no Bonus Question. The Bonus Round lost (HE WON'T BUDGE, JUDGE given), back at the main menu; `wheel.ini` |
+| `two-people` | `run -fixed-clock 80000` for 610 seconds, a frame each 6: a 3 Round Normal Game for two people, ann and bob, and the computer; each person solving a round, ann two; her Bonus Round won; both people kept in `wheel.ini` |
 
 The runs are on the fixed clock
 ([hosting.md](systems/hosting.md#in-reluva)), so each repeats exactly;
@@ -77,7 +78,8 @@ YES, the closing run to the program's end, and cut short; what
 `wheel.ini` keeps is read back by the next run; two matches go one way each
 through the game: Tom spins 14
 times, landing on dollar values and the top value, Free Spin, the
-Jackpot, the Prize, $10,000 and Bankrupt; a Solo Game is played
+Jackpot, the Prize, $10,000 and Bankrupt; a Normal Game for two people
+is played through, each solving; a Solo Game is played
 through, and another left until its free spins run out; a tournament is played
 to its end, through the timer's Hurry-up Round; Career
 Statistics is shown, and the Contestant Exam passed with 12 right,
@@ -151,7 +153,8 @@ compared on so far:
   Exam, passed, failed and run out of time.
 - [ ] Setting up players: people and computer players. Not compared yet;
   after it, Vanna White's introduction over the set, a silhouette first,
-  matches.
+  matches. In Reluva: one person and two computer players, and two
+  people and one, their names asked for in turn.
 - [ ] A normal game: spinning, calling consonants, buying vowels,
   solving; Bankrupt, Lose a Turn, Free Spin, the Prize and $10,000
   wedges, the Jackpot. The board, the wheel, the score screen, solving,
@@ -217,3 +220,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | A `help` step added and recorded, then passed: Help's 13 pages turned both ways and round, as the code's page number (0x4a1f84) says, and that number kept when Help is opened again. Its frames looked at |
 | December 2026 | English CD, imported | Linux | `exit` and `exit-key` steps added and recorded, then passed: Exit's question answered NO and YES, as its screen's code (0x40cc30) says; the closing's movies and credits (0x403fc0, 0x404290), and the program ending by itself, exit code 0, by the window's message 0x1500 (0x44f316); a key in the movies ending the credits as they start. Their frames, and the sound, looked at |
 | December 2026 | English CD, imported | Linux | A `scores` step added and recorded, then passed, with `solo` and `solo-out` again, their input shared with it: a save written by one run read by the next, Career Statistics showing tom's $22,050, and that record written over by the next game for "tom" as it starts (0x4110a6, 0x410480), as the code says. Its frames, and each `wheel.ini`, looked at |
+| December 2026 | English CD, imported | Linux | A `two-people` step added and recorded, then passed: two people set up (0x416740, 0x411a63), the rounds starting on each player in turn, each person solving, the leader's Bonus Round won, and both kept in `wheel.ini`. Its frames looked at |
