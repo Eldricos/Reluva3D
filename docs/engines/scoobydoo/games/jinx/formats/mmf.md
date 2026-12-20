@@ -58,7 +58,8 @@ again at `0x4082c0` and `0x408390`):
   1,500 and 500 (`0x408280`),
 - rounded up to a multiple of 4,096, and no more than the film.
 
-The rate then reads as 64,000 bytes a second *(inferred)*.
+To the game, the rate then reads as 64,000 bytes a second *(inferred)*.
+The films' own bytes fit it as 500 bytes a millisecond instead (below).
 
 The player keeps the lead too, when the film has sound (`0x40a8a1`), and
 uses it twice more:
@@ -73,10 +74,16 @@ uses it twice more:
   stopping each at `0x41c410`). Its sound buffered ahead has then run
   out.
 
-The bytes read before a film starts don't come from a steady rate: for
-each film, the rate needed from then on to have every frame's chunks
-read by its time is from 40,830 to 496,269 bytes a second. They end
-inside a chunk in 56 of the 76 films *(confirmed)*.
+The table's bytes fit its rate as 500 bytes a millisecond. Say each
+chunk, the time chunks too, has to be read by the time the film's
+clock stood at when the chunk before it was read. Then reading at
+500,000 bytes a second from the start, a film needs the most, over its
+chunks, of the chunk's end less 500 times that time. Every film's
+table gives at least that much, and 31 give exactly that. In 18 of
+those it is only the first frame, its sound and the time it is shown
+at; in 13 a stretch later in the film needs more. The other 45 films
+are given from 2,624 to 3,196,004 bytes more. They end inside a chunk
+in 56 of the 76 films *(confirmed)*.
 
 ### The entries
 
@@ -174,7 +181,9 @@ with: in the rug seller's film the first frame comes after 19 chunks of
 - **How it was checked:** a script of our own counted the chunks of all
   76 films, their kinds and times, checked each run of sound against the
   frames' times, and each film's biggest packed frame against its
-  buffer's size. `mmf-check` plays every film through, and some were
+  buffer's size, and worked out what reading each film at a given rate
+  needs before it starts, for rates from 100 to 500 bytes a
+  millisecond. `mmf-check` plays every film through, and some were
   written out by `mmf-film` and looked at by eye, frame by frame: the
   bazaar's rug seller, the pizzeria, the van crossing the desert.
   `scoobydoo.unit.films` on a film built in the test. The game itself
@@ -183,6 +192,6 @@ with: in the rug seller's film the first frame comes after 19 chunks of
 
 ## Open questions
 
-- How the tools that made the films came to the bytes read before a
-  film starts: they're from 3% to 70% of the film, and fit neither a
-  steady rate nor the chunks' boundaries.
+- Why 45 films are given more bytes before they start than reading at
+  500 bytes a millisecond needs: the extra fits no time, chunk or
+  rate found.

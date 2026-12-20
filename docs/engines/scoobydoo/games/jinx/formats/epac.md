@@ -19,8 +19,16 @@ books and the transform's details are its own.
 The game opens a decoder for each sound (`0x4289b0`, calling the setup
 at `0x45f270`, with the rate and the channels) and gives it a block at a
 time (`0x428b60`, calling `0x45f470`), always with flag 2, which leaves
-out a step after the parsing (`0x460d50`). Its rate code 0 is 11,025 a
-second, 1 22,050 and 2 44,100.
+out a step after the parsing (`0x460d50`). The rate comes from the
+sound's flags: the game makes a word of them (`0x41b2a0`), the rate in
+11,025s a second in its low three bits, 8 for 16-bit samples and 16 for
+two channels. The sound's player turns it back into a code
+(`0x41b581`), and the setup's caller into samples a second: code 0 is
+11,025, 1 is 22,050, else 44,100 (`0x4289f3`). The setup takes 44,100,
+32,000, 22,050, 16,000, 11,025 or 8,000 a second, and refuses any other
+(`0x45f2c4`). Run to its Sign In screen and a saved game's scene, the
+game set up its four sounds' decoders, speech and music, mono and two
+channels, at code 1, 22,050 a second *(confirmed)*.
 
 ## Layout
 
@@ -32,10 +40,14 @@ state stays as it was (`0x45f71a`).
 
 | Bits | Field |
 |---|---|
-| 1 | Read, not used by the decoder (`0x461907`) |
+| 1 | Kept, but nothing reads it (`0x461907`, kept at the decoder's +0x4a590): 0 in every block of both files |
 | 3 | The block's type: 0 long, 1 long before short ones, 2 long after short ones, 3 eight short ones (`0x46193c`) |
 | 7 | Type 3 only: for windows 1 to 7, a 0 where a new group of windows starts (`0x462130`) |
 | 1 | Mid and side (`0x462280`): if 1, a bit for each band of each group, 1 where that band is coded as mid and side |
+
+A decoder set up with option 1 reads no such bit: the blocks then start
+with the type (`0x4618df`). The game sets no options (`0x428a18`)
+*(from the code)*.
 
 Types 4 to 7 never come in the game's sounds (counted over both files'
 blocks). 4, 5 and 6 have bands of their own (88, 79 and 79, from tables
@@ -172,13 +184,13 @@ can differ by 1.
   the samples. Then Reluva's decoder against it, on thirteen sounds (two
   pieces of music, and lines in both files, mono and of every block type),
   within 1 on every sample; and every EPAC sound in both files decoded
-  by `mma-check`. `scoobydoo.unit.epac` checks the decoder on blocks
+  by `mma-check`. A scratch program of ours counted the first bit and
+  the type of every block in both files, and the game was run with
+  `play -watch` on its decoders' setup. `scoobydoo.unit.epac` checks the decoder on blocks
   built in the test, with made-up tables, against the transform written
   out the long way.
 
 ## Open questions
 
-- What the header's first bit is for, as the decoder doesn't use it.
-- How the game picks a sound's rate code, or whether all its sounds
-  are 22,050 a second, as inferred
-  ([the sounds' table](mma.md#the-table)).
+- What the header's first bit was meant for: the decoder keeps it and
+  never reads it, and it is 0 in all 136,725 blocks.
