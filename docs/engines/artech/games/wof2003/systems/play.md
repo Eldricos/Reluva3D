@@ -22,11 +22,46 @@ at (250, 275) and (555, 275) on the 800 by 600 screen. Left from
 Standard 15 Minute Game goes Short 10 Minute Game, 5 Round Game, then
 4 Round Game; right from it, Extended 20 Minute Game first. Done
 (400, 430) takes the one shown. Then each player's name, typed, Enter;
-then the place (Hawaii), Done. With one person, two computer players
+then the place (Hawaii; the others [below](#places)), Done. With one person, two computer players
 make up the three. Then `Video\gameopen.avi` and the place's movie: the
 program waits for each to end (0x40ad7f; a Solo Game's at 0x40ac2d;
 0x435770 looks at no input) *(from the code)*, and a click and Escape
 during them changed nothing.
+
+### Places
+
+The place screen shows a place's name between two arrows, at about
+(250, 275) and (555, 275), over that place's set, and Done (400, 430)
+takes the one shown. *(from the code)* The place is an index from 0 to 9
+at 0x47b4d8, which starts at 6, Hawaii; an arrow adds or takes one,
+round from 9 to 0 (0x411550). Each, by its arrows from Hawaii and by
+the number a game there counted in `wheel.ini`'s `[Themes Played]`
+([What it keeps](#what-it-keeps)):
+
+| Index | Place | From Hawaii |
+| --- | --- | --- |
+| 0 | 70's Retro | right 3 |
+| 1 | European Vacation | right 4 |
+| 2 | Fast Cars | right 5 |
+| 3 | Las Vegas | left 3 |
+| 4 | New Orleans | left 2 |
+| 5 | Winter Sports | left 1 |
+| 6 | Hawaii | |
+| 7 | Great Outdoors | right 1, once opened |
+| 8 | Orient Escape | right 1 (2 once Great Outdoors is opened) |
+| 9 | Ultimate Adventure | right 2 (3) |
+
+Great Outdoors is hidden. An arrow onto 7 steps past it unless
+`[Themes Played]` counts at least one game in each of the other nine
+(0x411620, reading the line at 0x411650) *(from the code)*. From a save
+of 1 in each but the eighth number, it came between Hawaii and Orient
+Escape; from no save, Hawaii went straight to Orient Escape. A Solo
+Game, left until its free spins ran out, was played in each place but
+Hawaii; each counted one game in its own number, Great Outdoors' in
+the eighth. The board stood in each place's set (Orient Escape's
+temple, Las Vegas' sign, Winter Sports' snowman). The screen took the
+arrows from about 53 seconds into those runs, 2 seconds apart; a click
+at 50, as the screen came up, was lost.
 
 ### Two or three people
 
@@ -585,10 +620,8 @@ A number for each of the six game lengths, in the order of
 the tournament's, the 15-minute game, in the second, the 3 Round Game's
 in the fourth, and Career
 Statistics' lists in that order, [above](#career-statistics)), and for each of
-ten places *(inferred)*. The seventh is Hawaii: the place chosen is an
-index, 0 to 9 and round, at 0x47b4d8 (0x411550), which starts at 6, on
-Hawaii, and Hawaii's games count in the seventh number *(inferred)*;
-which the others are isn't known yet. Every
+ten places, in the order of their index ([Places](#places)): a game in
+each counted in its own number. Every
 player of the game is kept, the losers too.
 
 There are up to 50 sections, `[Player 1]` to `[Player 50]`. The program
@@ -656,6 +689,9 @@ the game-files test's `match` step.
 - Exit's question and the closing: the code at the addresses given,
   and runs answering NO and YES, and with input during the movies and
   the credits.
+- The places: the code at the addresses given, the place screen
+  stepped through all ten, and a Solo Game played in each place but
+  Hawaii.
 - Nothing else here is from the program's code yet, nor checked against
   the original running on Windows.
 
@@ -667,7 +703,6 @@ the game-files test's `match` step.
   perhaps.
 - What a right Bonus Question answer is worth in other rounds.
 - How long the solve's clock runs, if it has one of its own.
-- Which place each of `wheel.ini`'s ten is.
 - Why the 15-minute game's timer runs for 19.2 minutes, and whether
   the original pauses it anywhere.
 - The Hurry-up Round played by more than one player.

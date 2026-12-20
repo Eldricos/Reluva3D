@@ -88,7 +88,8 @@ Each phase ends with something that runs, is tested and is committed.
    people and for three, the last a tie, two a computer player ends
    ahead, and one it ends tied with the person; a Solo Game
    played through, and
-   one left until its free spins run out; a tournament played to its
+   one left until its free spins run out, in each of the ten places
+   too; a tournament played to its
    end, its Bonus Round won and, in another, lost on time; Career Statistics; and the Contestant Exam, passed, failed and
    timed out, its introduction's sound kept
    ([TESTING.md](TESTING.md#the-game-files-test),

@@ -75,6 +75,13 @@
 #   career    Career Statistics from a save of twelve players: each game
 #             length's list, and the scroll bar; a frame kept each 1.5
 #             seconds from 24 s
+#   place-list
+#             the place screen stepped through all ten, Great Outdoors
+#             opened by the save; a frame kept each second from 50 s
+#   place-outdoors, place-orient, place-adventure, place-retro,
+#   place-europe, place-cars, place-vegas, place-orleans, place-winter
+#             solo-out's game in each place but Hawaii, counted in its
+#             place's number in wheel.ini; a frame kept each 10 seconds
 #   tournament
 #             a tournament of three past winners played to its end: the
 #             timer's Hurry-up Round and the Bonus Round won; a frame
@@ -190,8 +197,9 @@ set(tournament_play
     -click 500.5 557 382 -type 503 minorityreport -key 509.5 enter
     -key 1280 r -type 1285.5 chaliebown -key 1292 enter
     -key 1400 w -key 1401.5 d -key 1403 b -key 1404.5 a)
-set(solo_setup -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
-               -key 42 t -key 43 o -key 44 m -key 46 enter -click 52 400 430)
+set(solo_name -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
+              -key 42 t -key 43 o -key 44 m -key 46 enter)
+set(solo_setup ${solo_name} -click 52 400 430)
 set(solo_play
     -click 93.5 557 382 -type 96 bananasplitpeasoup -key 102.5 enter
     -click 178.6 557 382 -type 181 thelandofthefree -key 187 enter
@@ -393,6 +401,57 @@ elseif(STEP STREQUAL "solo-out")
     # left ends the game, in round 1, at about 356 s. WINNER with $0, the
     # main menu, and wheel.ini with tom's game.
     record_game(solo-out -seconds 376 -every 5 ${solo_setup})
+elseif(STEP MATCHES "^place-")
+    # The place is an index from 0 to 9 that starts on Hawaii, 6, and the
+    # arrows step it round (0x411550). Great Outdoors, 7, is passed over
+    # until wheel.ini's [Themes Played] counts a game in each of the other
+    # nine (0x411620), so place-list and place-outdoors start from such a
+    # save. Each place-* step plays solo-out's game there, ended by its
+    # free spins, so that wheel.ini counts it in that place's number.
+    # The place screen takes clicks from about 53 s.
+    set(TOOL_TIMEOUT 3600)
+    set(opened "[Themes Played]\nThemes Played=1 1 1 1 1 1 1 0 1 1\n")
+    if(STEP STREQUAL "place-list")
+        set(arrows "")
+        foreach(i RANGE 0 9)
+            math(EXPR at "53 + 2 * ${i}")
+            list(APPEND arrows -click ${at} 555 275)
+        endforeach()
+        record_game(place-list SAVE "${opened}" -seconds 76 -every 1 -from 50 ${solo_name} ${arrows})
+    else()
+        set(save "")
+        set(x 555)
+        if(STEP STREQUAL "place-outdoors")
+            set(clicks 1)
+            set(save SAVE "${opened}")
+        elseif(STEP STREQUAL "place-orient")
+            set(clicks 1)
+        elseif(STEP STREQUAL "place-adventure")
+            set(clicks 2)
+        elseif(STEP STREQUAL "place-retro")
+            set(clicks 3)
+        elseif(STEP STREQUAL "place-europe")
+            set(clicks 4)
+        elseif(STEP STREQUAL "place-cars")
+            set(clicks 5)
+        else()
+            set(x 250)
+            if(STEP STREQUAL "place-winter")
+                set(clicks 1)
+            elseif(STEP STREQUAL "place-orleans")
+                set(clicks 2)
+            else()
+                set(clicks 3)
+            endif()
+        endif()
+        set(arrows "")
+        foreach(i RANGE 1 ${clicks})
+            math(EXPR at "51 + 2 * ${i}")
+            list(APPEND arrows -click ${at} ${x} 275)
+        endforeach()
+        math(EXPR at "${at} + 3")
+        record_game(${STEP} ${save} -seconds 400 -every 10 ${solo_name} ${arrows} -click ${at} 400 430)
+    endif()
 elseif(STEP STREQUAL "tournament")
     # A tournament takes three past winners, and a player counts as one
     # with more than 5 games or $50,000 won (0x4108a0), so the save starts

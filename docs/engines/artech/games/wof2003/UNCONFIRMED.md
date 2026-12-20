@@ -46,10 +46,6 @@ What Reluva does that hasn't been checked against the running original.
   program sets them once as it starts; a run's save had nothing new
   after they were changed. Whether a second start has them back at 15
   and on isn't run ([play.md](systems/play.md#options)).
-- **Place 6 is Hawaii:** the place chosen starts at index 6, on Hawaii,
-  and Hawaii's games count in `Themes Played`' seventh number; the
-  other places' numbers aren't known ([play.md](systems/play.md#what-it-keeps)).
-
 - **The Contestant Exam's introduction is Charlie's:** a voice line,
   `menus.dat`'s entry 1862, played over its title; a man's voice by its
   pitch, and the help says Charlie introduces it. Not heard against the
@@ -93,6 +89,10 @@ None yet.
 
 ## Settled
 
+- **Which place each of `[Themes Played]`'s numbers is:** the index the
+  place screen steps (0x47b4d8, from 6, Hawaii), a game played in each
+  place counting in its own number
+  ([play.md](systems/play.md#places)).
 - **A computer player's win names whoever's turn it was:** the code
   puts 0x4a53b0 in the winner's place (0x4086b4), and 0x4a53b0 is set
   to the turn's player as each turn starts (0x41fac0, from 0x4a5868); a
