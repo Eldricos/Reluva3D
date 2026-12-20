@@ -800,7 +800,10 @@ with a saved player chosen, it loads it (0x43cf80) and goes to the place
 in variable 2 (0x44efe7). The idle handler draws 0 or 1 (0x44fd66): 0
 says 959, 1 says 960 or 958.
 
-Not determined: what buttons 4 and 5 do to the name (0x44e6e0 not read).
+Button 4 rubs out the last letter and 5 adds a space (0x44e6e0); how
+the screen plays is in [menus.md](../systems/menus.md#sign-in).
+
+Not determined: what calls the scroll's row handlers (0x44fbd0, 0x44fc60).
 
 #### QuitScene (20 bytes, 1 entry)
 
@@ -899,8 +902,11 @@ A click on button 0, 1 or 2 puts it in variable 3, the level, writes
 the save (0x43ced0) and goes to the place the stage's slot 0x78 gives
 (0x44e2a7 to 0x44e327).
 
-Not determined: which place slot 0x78 gives (the opening film, by
-`running.md`).
+The stage's slot 0x78 gives 12, the camp (`MummyStage`, 0x403f70)
+*(from the code)*.
+
+Not determined: what the game state's slot 3, called before the save
+is written, does (0x44e2f8).
 
 #### MainMenuScene (20 bytes, 1 entry)
 

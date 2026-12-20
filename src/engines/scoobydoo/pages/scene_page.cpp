@@ -43,6 +43,12 @@ constexpr uint64_t kLongestStep = 200;
 constexpr uint32_t kBoardPlace = 10;
 constexpr uint32_t kDiaryPlace = 11;
 constexpr uint32_t kMapPlace = 38;
+// The menus.
+constexpr uint32_t kLevelPlace = 3;
+constexpr uint32_t kQuitPlace = 4;
+constexpr uint32_t kSignInPlace = 5;
+constexpr uint32_t kMainMenuPlace = 8;
+constexpr uint32_t kSoundPlace = 9;
 // The puzzles, by their MummyApplication offsets.
 constexpr uint32_t kFruitStallPlace = 19;
 constexpr uint32_t kRugGamePlace = 23;
@@ -51,6 +57,11 @@ constexpr uint32_t kPrizeMachinePlace = 26;
 constexpr uint32_t kPulleyPuzzlePlace = 29;
 constexpr uint32_t kDoorPuzzlePlace = 32;
 constexpr uint32_t kMiniComputerPlace = 37;
+
+bool isMenu(uint32_t place) {
+    return place == kLevelPlace || place == kQuitPlace || place == kSignInPlace || place == kMainMenuPlace ||
+           place == kSoundPlace;
+}
 
 // How many characters two names start with alike.
 size_t alike(const std::string &a, const std::string &b) {
@@ -476,6 +487,33 @@ private:
                 _data.scripts(), _player, _placesSeen.insert(place).second,
                 [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
             screen = std::move(rugs);
+        } else if (place == kMainMenuPlace) {
+            auto menu = std::make_unique<MainMenuPlayer>();
+            e = menu->open(_data.scripts(), _player, [this](const ResourceRef &line) { return _data.lineSound(line); });
+            screen = std::move(menu);
+        } else if (place == kLevelPlace) {
+            auto levels = std::make_unique<LevelPlayer>();
+            e = levels->open(_data.scripts(), _player,
+                             [this](const ResourceRef &line) { return _data.lineSound(line); });
+            screen = std::move(levels);
+        } else if (place == kSoundPlace) {
+            auto sound = std::make_unique<SoundPlayer>();
+            e = sound->open(
+                _data.scripts(), _player, [this](const ResourceRef &p) { return _data.picture(p); },
+                [this](const ResourceRef &line) { return _data.lineSound(line); });
+            screen = std::move(sound);
+        } else if (place == kQuitPlace) {
+            auto quit = std::make_unique<QuitPlayer>();
+            e = quit->open(_data.scripts(), [this](const ResourceRef &line) { return _data.lineSound(line); });
+            screen = std::move(quit);
+        } else if (place == kSignInPlace) {
+            // The page has no save folder, so the scroll lists no one.
+            auto signIn = std::make_unique<SignInPlayer>();
+            e = signIn->open(
+                _data.scripts(), {}, _placesSeen.insert(place).second,
+                [this](const ResourceRef &p) { return _data.picture(p); },
+                [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
+            screen = std::move(signIn);
         } else {
             (void)goToPlace(place, placeOf(_data.scripts(), _scenes[size_t(_scene)]));
             return;
@@ -551,6 +589,11 @@ private:
         const std::optional<uint32_t> to = _shown->leavingTo();
         _shown.reset();
         stopSounds();
+        // A menu goes to another, which the page opens as it opens any screen.
+        if (to && isMenu(*to)) {
+            openPlace(*to);
+            return;
+        }
         if (to && goToPlace(*to, _shownPlace))
             return;
         // The game makes the place anew, come into from the screen's.

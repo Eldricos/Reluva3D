@@ -118,7 +118,9 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   the pizzeria's bottle game and prize machine, Starry's mini
   computer, Joseph's rug game, the dock's pulley puzzle and the
   fruit stall
-  ([systems/activities.md](systems/activities.md)). **Backspace** is the
+  ([systems/activities.md](systems/activities.md)). Its main menu
+  button opens the main menu, which leads to the Sound, Quit, Sign In
+  and level screens ([systems/menus.md](systems/menus.md)). **Backspace** is the
   game's Escape, as the viewer quits on Escape: it ends help mode,
   closes the diary and the map, and skips the main menu button's wait. The
   pointer is the game's cursor for what is under it, or for the item
@@ -153,7 +155,7 @@ page shows it.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md), [pictures](formats/mmp.md), [sounds](formats/mma.md), [films](formats/mmf.md), [scripts](formats/mms.md), [the scripts' classes](formats/mms-classes.md), [EPAC, the sounds' codec](formats/epac.md), [saved games](formats/sav.md) |
-| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md), [the board, the diary and the map](systems/screens.md), [the puzzles and games](systems/activities.md) |
+| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md), [the board, the diary and the map](systems/screens.md), [the puzzles and games](systems/activities.md), [the menus](systems/menus.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

@@ -25,6 +25,20 @@ None yet.
   (0x458640), its area not traced. Clicks at a rug's edges in the hosted
   game would settle it
   ([systems/activities.md](systems/activities.md#in-reluva)).
+- **The *Quit?* screen's answer is done at its part's cue.** Rests on
+  each of Scooby's two answers ending in a cue, and the scene hanging
+  what the answer does on his animation (0x455ea0), not traced through.
+  A Yes or No in the hosted game, timed against the part, would settle
+  it ([systems/menus.md](systems/menus.md#the-quit-screen)).
+- **The Sign In name's letters are spaced by their pictures' widths.**
+  Rests on the text's drawing (0x432440) adding a width from each
+  letter's picture. A screenshot of a name typed in the hosted game
+  would settle it ([systems/menus.md](systems/menus.md#sign-in)).
+- **A Sound screen slider's knob is drawn with its corner at the
+  track's point for its value.** Rests on the record giving that point
+  for the knob's picture (0x4332ee). A screenshot of the screen in the
+  hosted game would settle it
+  ([systems/menus.md](systems/menus.md#in-reluva)).
 
 ## Guessed
 
@@ -39,6 +53,17 @@ None yet.
   weren't read for clicks. A click on a group during the lines, in the
   hosted game, would settle it
   ([systems/activities.md](systems/activities.md#in-reluva)).
+
+- **A click on a Sign In row chooses it, and one on the row chosen
+  plays.** Rests on two handlers, one choosing a row and one choosing
+  it and playing (0x44fbd0, 0x44fc60), what calls them not traced. A
+  click and a double click on a saved player in the hosted game would
+  settle it ([systems/menus.md](systems/menus.md#in-reluva)).
+- **A click on a Sound screen slider's track puts the knob's middle
+  under the pointer.** Rests on nothing traced: the page takes clicks,
+  not drags, and the slider's mouse handler (0x441230) wasn't read.
+  Reading it would settle it
+  ([systems/menus.md](systems/menus.md#in-reluva)).
 
 ## Settled
 

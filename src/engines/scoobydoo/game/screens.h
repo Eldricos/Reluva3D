@@ -93,6 +93,12 @@ protected:
     int buttonAt(int x, int y, const PictureOf &pictureOf) const;
     void say(const std::optional<ResourceRef> &line, uint32_t &length);
     void leave(std::optional<uint32_t> to);
+    // Starts the screen afresh, as it is opened again: not leaving, the pointer over nothing.
+    void restart();
+    // Says `line` and leaves for `to` once it ends, as the menus' buttons do (0x435140).
+    void leaveAfter(const std::optional<ResourceRef> &line, std::optional<uint32_t> to);
+    // Moves a leaveAfter() on: whether the screen is waiting for its line.
+    bool waitToLeave(uint32_t ms);
     void note(std::string text) { _notes.push_back(std::move(text)); }
     void sound(const std::optional<ResourceRef> &s) {
         if (s)
@@ -114,6 +120,8 @@ private:
     bool _leaving = false;
     std::optional<uint32_t> _leavingTo;
     bool _silence = false;
+    std::optional<std::optional<uint32_t>> _leaveAfter; // where a leaveAfter() goes
+    uint32_t _leaveIn = 0;
 };
 
 /**
@@ -695,6 +703,150 @@ private:
     uint32_t _sinceTick = 0;
     uint32_t _saying = 0;
     uint32_t _sounding = 0;
+};
+
+/**
+ * The main menu, place 8 (`MainMenuScene`, 0x450bb0): Play goes back
+ * to the place in variable 2, Quit to the Quit screen, New Mystery to
+ * Sign In, and Sound to the Sound screen (0x450af0). The pointer coming
+ * over New Mystery or Sound says its line.
+ */
+class MainMenuPlayer : public ScreenPlayer {
+public:
+    Error open(const ScriptFile &scripts, const ScenePlayer &game, LineInfo lineInfo = {});
+    void advance(uint32_t /*ms*/) override {}
+    std::optional<ResourceRef> background() const override { return _menu.background; }
+
+private:
+    void clicked(size_t index) override;
+    void over(int index) override;
+
+    MenuScreen _menu;
+    const ScenePlayer *_game = nullptr;
+};
+
+/**
+ * The level screen, place 3 (`LevelScene`, 0x44e330): a click on a
+ * level puts it in variable 3 and goes to the camp, place 12, whose
+ * first arrival plays the opening film (0x44e270, 0x403f70). The pointer
+ * coming over a level says its name.
+ */
+class LevelPlayer : public ScreenPlayer {
+public:
+    Error open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo = {});
+    void advance(uint32_t /*ms*/) override {}
+    std::optional<ResourceRef> background() const override { return _menu.background; }
+
+private:
+    void clicked(size_t index) override;
+    void over(int index) override;
+
+    MenuScreen _menu;
+    ScenePlayer *_game = nullptr;
+};
+
+/**
+ * The Sound screen, place 9 (`SoundScene`, 0x45a840): three sliders
+ * for variables 4 to 6, the music's, the dialog's and the effects'
+ * volumes, from 0 to 1024, and the jar, back to the main menu.
+ */
+class SoundPlayer : public ScreenPlayer {
+public:
+    Error open(const ScriptFile &scripts, ScenePlayer &game, PictureOf pictureOf, LineInfo lineInfo = {});
+    void advance(uint32_t /*ms*/) override {}
+    std::optional<ResourceRef> background() const override { return _screen.background; }
+    /** Slider `slider`'s knob: its left edge's x. */
+    int knobAt(size_t slider) const;
+
+private:
+    void clicked(size_t index) override;
+    void clickedOn(int x, int y, const PictureOf &pictureOf) override;
+    std::vector<ScenePiece> shownOnly() const override;
+
+    SoundScreen _screen;
+    ScenePlayer *_game = nullptr;
+    PictureOf _pictureOf;
+};
+
+/**
+ * The Quit screen, place 4 (`QuitScene`, 0x455a60): Scooby asks, his
+ * look following the pointer over Yes and No. Yes has him say goodbye,
+ * and the game writes the save and ends; No has him say so, and the
+ * game goes back to the place it came from (0x455920).
+ */
+class QuitPlayer : public ScreenPlayer {
+public:
+    Error open(const ScriptFile &scripts, LineInfo lineInfo = {});
+    void advance(uint32_t ms) override;
+    std::optional<ResourceRef> background() const override { return _screen.background; }
+    /** Scooby's part playing. */
+    uint16_t mark() const { return _scooby->mark(); }
+
+private:
+    void clicked(size_t index) override;
+    void over(int index) override;
+    std::vector<ScenePiece> shownOnly() const override;
+
+    QuitScreen _screen;
+    ScriptAnimation _animation;
+    std::unique_ptr<AnimationPlayer> _scooby;
+    std::optional<bool> _answer; // Yes or No, once clicked
+};
+
+/** A saved player, as the Sign In screen's scroll lists them. */
+struct SavedPlayer {
+    std::string name;
+    uint32_t place = 0; // their save's variable 2, where they go back to
+};
+
+/**
+ * The Sign In screen, place 5 (`SignInScene`, 0x44e870): a name typed
+ * on the letters' buttons, or a saved player chosen on the scroll, and
+ * Play, which goes on with the save of that name, or makes one and goes
+ * to the level screen (0x44ee70). Idle, the screen says one of its
+ * prompts (0x44fd10).
+ */
+class SignInPlayer : public ScreenPlayer {
+public:
+    /**
+     * @param firstOfRun Whether this is the run's first Sign In, which alone starts its music (0x44e9dc).
+     */
+    Error open(const ScriptFile &scripts, std::vector<SavedPlayer> saved, bool firstOfRun, PictureOf pictureOf,
+               LineInfo lineInfo = {}, uint32_t seed = 0);
+    void advance(uint32_t ms) override;
+    /** Escape ends the wait for Play's or Quit's line (0x43fe80). */
+    void escape() override { (void)waitToLeave(UINT32_MAX); }
+    std::optional<ResourceRef> background() const override { return _screen.background; }
+    bool setsMusic() const override { return _firstOfRun; }
+    std::optional<ResourceRef> music() const override { return _screen.music; }
+    /** The name typed, as its characters. */
+    std::string name() const;
+    /** The saved player chosen, of those given, or -1. */
+    int chosen() const { return _chosen < 0 ? -1 : _top + _chosen; }
+
+private:
+    void clicked(size_t index) override;
+    void clickedOn(int x, int y, const PictureOf &pictureOf) override;
+    std::vector<ScenePiece> shownOnly() const override;
+    void type(uint32_t letter);
+    void play();
+    void choose(int row);
+    void showArrows();
+    void sayLine(const std::optional<ResourceRef> &line);
+    std::vector<uint32_t> lettersOf(const std::string &name) const;
+    void write(const TextDisplay &text, const std::vector<std::pair<uint32_t, ResourceRef>> &font,
+               const std::vector<uint32_t> &letters, std::vector<ScenePiece> &out) const;
+
+    SignInScreen _screen;
+    std::vector<SavedPlayer> _saved;
+    bool _firstOfRun = false;
+    PictureOf _pictureOf;
+    std::mt19937 _random;
+    std::vector<uint32_t> _name; // by the letters' numbers
+    int _top = 0;                // the first saved player the scroll shows
+    int _chosen = -1;            // the scroll's row chosen, or -1
+    uint32_t _idleLeft = 0;
+    uint32_t _lineLeft = 0;
 };
 
 } // namespace reluva::scoobydoo

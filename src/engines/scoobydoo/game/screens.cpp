@@ -105,7 +105,8 @@ uint32_t ScreenPlayer::cursorAt(int x, int y, const PictureOf &pictureOf) const 
 }
 
 void ScreenPlayer::clickAt(int x, int y, const PictureOf &pictureOf) {
-    if (_leaving)
+    // Waiting for its line to end, a screen takes no clicks (0x434c1a).
+    if (_leaving || _leaveAfter)
         return;
     if (const int b = buttonAt(x, y, pictureOf); b >= 0)
         clicked(size_t(b));
@@ -126,6 +127,33 @@ void ScreenPlayer::leave(std::optional<uint32_t> to) {
     _leaving = true;
     _leavingTo = to;
     note(to ? "goes to place " + std::to_string(*to) : std::string("goes back"));
+}
+
+void ScreenPlayer::restart() {
+    _leaving = false;
+    _leavingTo.reset();
+    _leaveAfter.reset();
+    _leaveIn = 0;
+    _over = -1;
+}
+
+void ScreenPlayer::leaveAfter(const std::optional<ResourceRef> &line, std::optional<uint32_t> to) {
+    say(line, _leaveIn);
+    _leaveAfter = to;
+    (void)waitToLeave(0);
+}
+
+bool ScreenPlayer::waitToLeave(uint32_t ms) {
+    if (!_leaveAfter)
+        return false;
+    if (ms < _leaveIn) {
+        _leaveIn -= ms;
+        return true;
+    }
+    const std::optional<uint32_t> to = *_leaveAfter;
+    _leaveAfter.reset();
+    leave(to);
+    return true;
 }
 
 std::vector<ResourceRef> ScreenPlayer::takeLines() {
@@ -2241,6 +2269,442 @@ std::vector<ScenePiece> FruitStallPlayer::shownOnly() const {
     const int snacks = std::clamp(_scene->variable(0), 0, 99);
     out.push_back({_game.digits[size_t(snacks / 10)], _game.tensAt.x, _game.tensAt.y, kCounterDepth, "counter"});
     out.push_back({_game.digits[size_t(snacks % 10)], _game.unitsAt.x, _game.unitsAt.y, kCounterDepth, "counter"});
+    return out;
+}
+
+namespace {
+
+// The main menu's buttons, and the places they go to (0x450b03 to 0x450b5c).
+constexpr uint32_t kPlayButton = 0;
+constexpr uint32_t kQuitButton = 1;
+constexpr uint32_t kNewMysteryButton = 2;
+constexpr uint32_t kSoundButton = 3;
+constexpr uint32_t kLevelPlace = 3;
+constexpr uint32_t kQuitPlace = 4;
+constexpr uint32_t kSignInPlace = 5;
+constexpr uint32_t kMainMenuPlace = 8;
+constexpr uint32_t kSoundPlace = 9;
+constexpr uint32_t kCampPlace = 12;
+// The save's place it was left at (formats/sav.md).
+constexpr uint32_t kPlaceVariable = 2;
+// The volumes' variables, the music's first, and their sliders' range (0x45aa17).
+constexpr uint32_t kFirstVolumeVariable = 4;
+constexpr int kVolumeTop = 1024;
+// Scooby's parts on the Quit screen (0x455c91, 0x455e40 to 0x455e80, 0x455920).
+constexpr uint16_t kQuitWaiting = 2;
+constexpr uint16_t kQuitOverNo = 145;
+constexpr uint16_t kQuitOverYes = 146;
+constexpr uint16_t kQuitYes = 147;
+constexpr uint16_t kQuitNo = 148;
+constexpr uint16_t kQuitDepth = 201;
+// The Sign In screen's buttons (0x44f9d0): Play, Quit, the scroll's arrows,
+// rubbing out and a space, then the letters from 6 to 41; 42, the space,
+// has no button. A name is at most 10 letters (0x44e6fb).
+constexpr uint32_t kUpButton = 2;
+constexpr uint32_t kDownButton = 3;
+constexpr uint32_t kRubOutButton = 4;
+constexpr uint32_t kSpaceButton = 5;
+constexpr uint32_t kFirstLetter = 6;
+constexpr uint32_t kLastLetter = 1000;
+constexpr uint32_t kSpace = 42;
+constexpr size_t kLongestName = 10;
+
+// The line said as the pointer comes over button `index`, or none.
+std::optional<ResourceRef> overLine(const MenuScreen &menu, const std::vector<ScreenButton> &buttons, int index) {
+    if (index >= 0)
+        for (const auto &[id, line] : menu.overLines)
+            if (id == buttons[size_t(index)].id)
+                return line;
+    return std::nullopt;
+}
+
+} // namespace
+
+Error MainMenuPlayer::open(const ScriptFile &scripts, const ScenePlayer &game, LineInfo lineInfo) {
+    restart();
+    if (Error e = readMainMenu(scripts, _menu))
+        return e;
+    _game = &game;
+    _lineInfo = std::move(lineInfo);
+    _buttons = _menu.buttons;
+    _on.assign(_buttons.size(), true);
+    return {};
+}
+
+void MainMenuPlayer::over(int index) {
+    uint32_t length = 0;
+    say(overLine(_menu, _buttons, index), length);
+}
+
+void MainMenuPlayer::clicked(size_t index) {
+    switch (_buttons[index].id) {
+    case kPlayButton: {
+        const int32_t place = _game->variable(kPlaceVariable);
+        leave(place > 0 ? std::optional<uint32_t>(uint32_t(place)) : std::nullopt);
+        break;
+    }
+    case kQuitButton:
+        leave(kQuitPlace);
+        break;
+    case kNewMysteryButton:
+        leave(kSignInPlace);
+        break;
+    case kSoundButton:
+        leave(kSoundPlace);
+        break;
+    default:
+        break;
+    }
+}
+
+Error LevelPlayer::open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo) {
+    restart();
+    if (Error e = readLevelScreen(scripts, _menu))
+        return e;
+    _game = &game;
+    _lineInfo = std::move(lineInfo);
+    _buttons = _menu.buttons;
+    _on.assign(_buttons.size(), true);
+    return {};
+}
+
+void LevelPlayer::over(int index) {
+    uint32_t length = 0;
+    say(overLine(_menu, _buttons, index), length);
+}
+
+void LevelPlayer::clicked(size_t index) {
+    const uint32_t level = _buttons[index].id;
+    if (level > 2)
+        return;
+    _game->setVariable(kLevelVariable, int32_t(level));
+    note("level " + std::to_string(level) + ", and writes the save");
+    // The stage's first place of a mystery (0x403f70).
+    leave(kCampPlace);
+}
+
+Error SoundPlayer::open(const ScriptFile &scripts, ScenePlayer &game, PictureOf pictureOf, LineInfo lineInfo) {
+    restart();
+    if (Error e = readSoundScreen(scripts, _screen))
+        return e;
+    _game = &game;
+    _pictureOf = std::move(pictureOf);
+    _lineInfo = std::move(lineInfo);
+    _buttons = _screen.buttons;
+    _on.assign(_buttons.size(), true);
+    return {};
+}
+
+int SoundPlayer::knobAt(size_t slider) const {
+    const Slider &s = _screen.sliders[slider];
+    const int value = std::clamp(int(_game->variable(kFirstVolumeVariable + uint32_t(slider))), 0, kVolumeTop);
+    return s.left + (s.right - s.left) * value / kVolumeTop;
+}
+
+std::vector<ScenePiece> SoundPlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    for (size_t s = 0; s < _screen.sliders.size(); ++s)
+        out.push_back({_screen.sliders[s].knob, knobAt(s), _screen.sliders[s].y, _screen.sliders[s].depth, "slider"});
+    return out;
+}
+
+void SoundPlayer::clicked(size_t /*index*/) {
+    // The jar, its one button (0x45a7f2).
+    leave(kMainMenuPlace);
+}
+
+void SoundPlayer::clickedOn(int x, int y, const PictureOf &pictureOf) {
+    for (size_t s = 0; s < _screen.sliders.size(); ++s) {
+        const Slider &slider = _screen.sliders[s];
+        const image::Image *knob = pictureOf ? pictureOf(slider.knob) : nullptr;
+        if (!knob || slider.right <= slider.left)
+            continue;
+        if (y < slider.y || y >= slider.y + knob->h || x < slider.left || x >= slider.right + knob->w)
+            continue;
+        const int value =
+            std::clamp((x - knob->w / 2 - slider.left) * kVolumeTop / (slider.right - slider.left), 0, kVolumeTop);
+        _game->setVariable(kFirstVolumeVariable + uint32_t(s), value);
+        // The music's moves the music's volume; the others sound at theirs (0x45ade0, 0x45ae20, 0x45ae70).
+        if (s == 0) {
+            note("music volume " + std::to_string(value));
+        } else if (s == 1) {
+            uint32_t length = 0;
+            say(_screen.dialogLine, length);
+        } else {
+            sound(_screen.effectsSound);
+        }
+        return;
+    }
+}
+
+Error QuitPlayer::open(const ScriptFile &scripts, LineInfo lineInfo) {
+    restart();
+    if (Error e = readQuitScreen(scripts, _screen))
+        return e;
+    if (_screen.animation < 0)
+        return Error::fail("the Quit screen has no Scooby");
+    if (Error e = scripts.readAnimation(size_t(_screen.animation), _animation))
+        return e;
+    _lineInfo = std::move(lineInfo);
+    _buttons = _screen.buttons;
+    _on.assign(_buttons.size(), true);
+    _answer.reset();
+    _scooby = std::make_unique<AnimationPlayer>(_animation);
+    return _scooby->play(kQuitWaiting);
+}
+
+void QuitPlayer::over(int index) {
+    // Once one is clicked, his part plays to its end (0x455a27).
+    if (_answer)
+        return;
+    uint16_t mark = kQuitWaiting;
+    if (index >= 0)
+        mark = _buttons[size_t(index)].id == 0 ? kQuitOverYes : kQuitOverNo;
+    if (Error e = _scooby->play(mark))
+        note(e.message);
+}
+
+void QuitPlayer::clicked(size_t index) {
+    if (_answer)
+        return;
+    const uint32_t id = _buttons[index].id;
+    if (id > 1)
+        return;
+    _answer = id == 0;
+    if (Error e = _scooby->play(*_answer ? kQuitYes : kQuitNo))
+        note(e.message);
+}
+
+void QuitPlayer::advance(uint32_t ms) {
+    if (leaving())
+        return;
+    _scooby->advance(ms);
+    uint32_t length = 0;
+    for (const ResourceRef &s : _scooby->takeSounds())
+        say(s, length);
+    // Each answer's part ends in a cue, which calls on what the answer does (0x455ea0, 0x455de0, 0x455e10).
+    if (_scooby->takeCues().empty() || !_answer)
+        return;
+    if (*_answer) {
+        note("writes the save");
+        leave(_screen.exitTo);
+    } else {
+        leave(std::nullopt);
+    }
+}
+
+std::vector<ScenePiece> QuitPlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    for (const ShownLayer &l : _scooby->shown())
+        out.push_back({l.picture, l.x, l.y, kQuitDepth, _animation.name});
+    return out;
+}
+
+Error SignInPlayer::open(const ScriptFile &scripts, std::vector<SavedPlayer> saved, bool firstOfRun,
+                         PictureOf pictureOf, LineInfo lineInfo, uint32_t seed) {
+    restart();
+    if (Error e = readSignInScreen(scripts, _screen))
+        return e;
+    _saved = std::move(saved);
+    _firstOfRun = firstOfRun;
+    _pictureOf = std::move(pictureOf);
+    _lineInfo = std::move(lineInfo);
+    _random.seed(seed);
+    _buttons = _screen.buttons;
+    _on.assign(_buttons.size(), true);
+    _name.clear();
+    _top = 0;
+    _chosen = -1;
+    _lineLeft = 0;
+    showArrows();
+    sayLine(_screen.introLine); // 0x44ece7
+    _idleLeft = _screen.idleMs;
+    return {};
+}
+
+void SignInPlayer::sayLine(const std::optional<ResourceRef> &line) {
+    say(line, _lineLeft);
+}
+
+std::string SignInPlayer::name() const {
+    std::string out;
+    for (uint32_t letter : _name)
+        for (const auto &[c, number] : _screen.letters)
+            if (number == letter) {
+                out += c;
+                break;
+            }
+    return out;
+}
+
+std::vector<uint32_t> SignInPlayer::lettersOf(const std::string &name) const {
+    std::vector<uint32_t> out;
+    for (char c : name)
+        for (const auto &[ch, number] : _screen.letters)
+            if (ch == c) {
+                out.push_back(number);
+                break;
+            }
+    return out;
+}
+
+void SignInPlayer::type(uint32_t letter) {
+    // 0x44e6e0: a space only after a letter, and rubbing out the last.
+    const bool afterLetter = !_name.empty() && _name.back() != kSpace;
+    if (letter >= kFirstLetter && letter <= kLastLetter && _name.size() < kLongestName &&
+        (letter != kSpace || afterLetter))
+        _name.push_back(letter);
+    if (letter == kRubOutButton && !_name.empty())
+        _name.pop_back();
+    // The space's button doesn't look at the length, so a name can take an eleventh place with it.
+    if (letter == kSpaceButton && afterLetter)
+        _name.push_back(kSpace);
+}
+
+void SignInPlayer::choose(int row) {
+    if (_top + row >= int(_saved.size()))
+        return;
+    _chosen = row;
+    showArrows();
+}
+
+void SignInPlayer::showArrows() {
+    // 0x44f860: an arrow is off where it can take the choice no further.
+    const int count = int(_saved.size());
+    const int rows = int(_screen.rows.size());
+    const int end = std::min(_top + rows, count);
+    bool up = true;
+    bool down = true;
+    if (_chosen >= 0 && _chosen < rows) {
+        up = !(_top == 0 && _chosen == 0);
+        down = !((end == count && _chosen == rows - 1) || (count < rows && _chosen == end - 1));
+    } else {
+        up = _top != 0;
+        down = end != count;
+    }
+    for (size_t i = 0; i < _buttons.size(); ++i) {
+        if (_buttons[i].id == kUpButton)
+            _on[i] = up;
+        if (_buttons[i].id == kDownButton)
+            _on[i] = down;
+    }
+}
+
+void SignInPlayer::play() {
+    _idleLeft = _screen.idleMs;
+    const std::vector<uint32_t> wanted = chosen() >= 0 ? lettersOf(_saved[size_t(chosen())].name) : _name;
+    for (const SavedPlayer &p : _saved)
+        if (lettersOf(p.name) == wanted) {
+            note("loads " + p.name + "'s save");
+            leaveAfter(_screen.playLine, p.place);
+            return;
+        }
+    if (_name.empty()) {
+        // Not over a line already being said (0x44eefd).
+        if (_lineLeft == 0)
+            sayLine(_screen.namePromptLine);
+        return;
+    }
+    note("makes " + name() + ".sav");
+    leaveAfter(_screen.playLine, kLevelPlace);
+}
+
+void SignInPlayer::clicked(size_t index) {
+    const uint32_t id = _buttons[index].id;
+    if ((id >= kFirstLetter && id <= kLastLetter) || id == kRubOutButton || id == kSpaceButton) {
+        _idleLeft = _screen.idleMs;
+        _chosen = -1;
+        type(id);
+        showArrows();
+        sound(_screen.clickSound);
+        return;
+    }
+    const int rows = int(_screen.rows.size());
+    switch (id) {
+    case 0:
+        play();
+        break;
+    case 1:
+        leaveAfter(_screen.quitLine, kQuitPlace);
+        break;
+    case kUpButton:
+        if (_chosen >= 1 && _chosen < rows)
+            --_chosen;
+        else
+            --_top;
+        showArrows();
+        break;
+    case kDownButton:
+        if (_chosen >= 0 && _chosen + 1 < rows)
+            ++_chosen;
+        else
+            ++_top;
+        showArrows();
+        break;
+    default:
+        break;
+    }
+}
+
+void SignInPlayer::clickedOn(int x, int y, const PictureOf &pictureOf) {
+    for (size_t r = 0; r < _screen.rows.size(); ++r) {
+        const ScrollRow &row = _screen.rows[r];
+        if (!covers({row.highlight, row.highlightAt.x, row.highlightAt.y, 0, {}}, x, y, pictureOf, true))
+            continue;
+        // A click on the row chosen plays it, as 0x44fc60 does.
+        if (int(r) == _chosen)
+            play();
+        else
+            choose(int(r));
+        return;
+    }
+}
+
+void SignInPlayer::advance(uint32_t ms) {
+    if (leaving() || waitToLeave(ms))
+        return;
+    _lineLeft = ms < _lineLeft ? _lineLeft - ms : 0;
+    if (ms < _idleLeft) {
+        _idleLeft -= ms;
+        return;
+    }
+    _idleLeft = _screen.idleMs;
+    // 0x44fd10: with a name, the prompt to go on; else one of two drawn.
+    if (!_name.empty())
+        sayLine(_screen.donePromptLine);
+    else if (std::uniform_int_distribution<int>(0, 1)(_random) == 0)
+        sayLine(_screen.namePromptLine);
+    else
+        sayLine(_saved.empty() ? _screen.introLine : _screen.savedGameLine);
+}
+
+void SignInPlayer::write(const TextDisplay &text, const std::vector<std::pair<uint32_t, ResourceRef>> &font,
+                         const std::vector<uint32_t> &letters, std::vector<ScenePiece> &out) const {
+    // Each letter after the one before, by its picture's width (0x432440).
+    int x = text.x;
+    for (uint32_t letter : letters) {
+        const auto at = std::find_if(font.begin(), font.end(), [letter](const auto &f) { return f.first == letter; });
+        if (at == font.end())
+            continue;
+        out.push_back({at->second, x, text.y, text.depth, "text"});
+        const image::Image *picture = _pictureOf ? _pictureOf(at->second) : nullptr;
+        x += picture ? picture->w : 0;
+    }
+}
+
+std::vector<ScenePiece> SignInPlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    write(_screen.name, _screen.name.font, _name, out);
+    for (size_t r = 0; r < _screen.rows.size(); ++r) {
+        const size_t p = size_t(_top) + r;
+        if (_top < 0 || p >= _saved.size())
+            continue;
+        const ScrollRow &row = _screen.rows[r];
+        const bool chosen = int(r) == _chosen;
+        if (chosen)
+            out.push_back({row.highlight, row.highlightAt.x, row.highlightAt.y, row.text.depth, "chosen"});
+        write(row.text, chosen ? row.highlightFont : row.text.font, lettersOf(_saved[p].name), out);
+    }
     return out;
 }
 

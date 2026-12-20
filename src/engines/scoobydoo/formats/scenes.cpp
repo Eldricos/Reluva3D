@@ -1472,4 +1472,177 @@ Error readFruitStall(const ScriptFile &scripts, uint32_t level, FruitStall &out)
     return {};
 }
 
+namespace {
+
+// The one record of the entry `name`, of class `className`, at least `least` bytes.
+Error menuRecord(const ScriptFile &scripts, const char *name, const char *className, size_t least,
+                 std::vector<uint8_t> &out) {
+    const int index = scripts.find(name);
+    if (index < 0)
+        return Error::fail(std::string("no ") + name);
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), className, out, size))
+        return e;
+    if (out.size() < least)
+        return Error::fail(std::string(name) + " is too short");
+    return {};
+}
+
+// A `Letter` list: each letter's number, and its picture.
+Error font(const ScriptFile &scripts, int index, std::vector<std::pair<uint32_t, ResourceRef>> &out) {
+    if (index < 0)
+        return Error::fail("a text names no font");
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "Letter", bytes, size))
+        return e;
+    if (size < 8)
+        return Error::fail("Letter records are too short");
+    for (size_t r = 0; r + size <= bytes.size(); r += size)
+        out.emplace_back(le32(bytes, r), ref(bytes, r + 4));
+    return {};
+}
+
+Error slider(const ScriptFile &scripts, int index, Slider &out) {
+    if (index < 0)
+        return Error::fail("the Sound screen names no slider");
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "Slider", bytes, size))
+        return e;
+    if (bytes.size() < 18)
+        return Error::fail("a Slider is too short");
+    // The depth at 0 isn't read by the slider's maker (0x433150); its value is the others' depths'.
+    out.depth = le16(bytes, 0);
+    out.left = int16_t(le16(bytes, 2));
+    out.y = int16_t(le16(bytes, 4));
+    out.right = int16_t(le16(bytes, 6));
+    out.knob = ref(bytes, 10);
+    out.cursor = le32(bytes, 14);
+    return {};
+}
+
+} // namespace
+
+Error readMainMenu(const ScriptFile &scripts, MenuScreen &out) {
+    out = {};
+    std::vector<uint8_t> bytes;
+    if (Error e = menuRecord(scripts, "theMainMenuScene", "MainMenuScene", 20, bytes))
+        return e;
+    out.background = ref(bytes, 0);
+    // New Mystery's line and Sound's (0x450c31, 0x450c43).
+    if (const std::optional<ResourceRef> l = line(bytes, 8))
+        out.overLines.emplace_back(2, *l);
+    if (const std::optional<ResourceRef> l = line(bytes, 12))
+        out.overLines.emplace_back(3, *l);
+    return screenButtons(scripts, scripts.entryNamed(le32(bytes, 16)), out.buttons);
+}
+
+Error readLevelScreen(const ScriptFile &scripts, MenuScreen &out) {
+    out = {};
+    std::vector<uint8_t> bytes;
+    if (Error e = menuRecord(scripts, "theLevelScene", "LevelScene", 24, bytes))
+        return e;
+    out.background = ref(bytes, 0);
+    // The music at 4 isn't read (0x44e330).
+    for (uint32_t level = 0; level < 3; ++level)
+        if (const std::optional<ResourceRef> l = line(bytes, 8 + level * 4))
+            out.overLines.emplace_back(level, *l);
+    return screenButtons(scripts, scripts.entryNamed(le32(bytes, 20)), out.buttons);
+}
+
+Error readSoundScreen(const ScriptFile &scripts, SoundScreen &out) {
+    out = {};
+    std::vector<uint8_t> bytes;
+    if (Error e = menuRecord(scripts, "theSoundScene", "SoundScene", 32, bytes))
+        return e;
+    out.background = ref(bytes, 0);
+    out.effectsSound = line(bytes, 8);
+    out.dialogLine = line(bytes, 12);
+    if (Error e = screenButtons(scripts, scripts.entryNamed(le32(bytes, 16)), out.buttons))
+        return e;
+    for (size_t s = 0; s < out.sliders.size(); ++s)
+        if (Error e = slider(scripts, scripts.entryNamed(le32(bytes, 20 + s * 4)), out.sliders[s]))
+            return e;
+    return {};
+}
+
+Error readQuitScreen(const ScriptFile &scripts, QuitScreen &out) {
+    out = {};
+    std::vector<uint8_t> bytes;
+    if (Error e = menuRecord(scripts, "theQuitScene", "QuitScene", 20, bytes))
+        return e;
+    out.background = ref(bytes, 0);
+    out.animation = scripts.entryNamed(le32(bytes, 12));
+    out.exitTo = le32(bytes, 16);
+    return screenButtons(scripts, scripts.entryNamed(le32(bytes, 8)), out.buttons);
+}
+
+Error readSignInScreen(const ScriptFile &scripts, SignInScreen &out) {
+    out = {};
+    std::vector<uint8_t> bytes;
+    if (Error e = menuRecord(scripts, "theSignInScene", "SignInScene", 56, bytes))
+        return e;
+    out.background = ref(bytes, 0);
+    out.music = line(bytes, 4);
+    if (Error e = screenButtons(scripts, scripts.entryNamed(le32(bytes, 8)), out.buttons))
+        return e;
+
+    std::vector<uint8_t> t;
+    size_t size = 0;
+    const int name = scripts.entryNamed(le32(bytes, 12));
+    if (name < 0)
+        return Error::fail("theSignInScene names no text");
+    if (Error e = records(scripts, size_t(name), "TextDisplay", t, size))
+        return e;
+    if (t.size() < 10)
+        return Error::fail("a TextDisplay is too short");
+    out.name.depth = le16(t, 0);
+    out.name.x = int16_t(le16(t, 2));
+    out.name.y = int16_t(le16(t, 4));
+    if (Error e = font(scripts, scripts.entryNamed(le32(t, 6)), out.name.font))
+        return e;
+
+    const int rows = scripts.entryNamed(le32(bytes, 16));
+    if (rows < 0)
+        return Error::fail("theSignInScene names no scroll");
+    if (Error e = records(scripts, size_t(rows), "SelectableTextDisplay", t, size))
+        return e;
+    if (size < 22)
+        return Error::fail("SelectableTextDisplay records are too short");
+    for (size_t r = 0; r + size <= t.size(); r += size) {
+        ScrollRow &row = out.rows.emplace_back();
+        row.text.depth = le16(t, r);
+        row.text.x = int16_t(le16(t, r + 2));
+        row.text.y = int16_t(le16(t, r + 4));
+        if (Error e = font(scripts, scripts.entryNamed(le32(t, r + 6)), row.text.font))
+            return e;
+        if (Error e = font(scripts, scripts.entryNamed(le32(t, r + 10)), row.highlightFont))
+            return e;
+        row.highlight = ref(t, r + 14);
+        row.highlightAt = {int16_t(le16(t, r + 18)), int16_t(le16(t, r + 20))};
+    }
+
+    const int letters = scripts.entryNamed(le32(bytes, 20));
+    if (letters < 0)
+        return Error::fail("theSignInScene names no letters");
+    if (Error e = records(scripts, size_t(letters), "CharacterToLetterMap", t, size))
+        return e;
+    if (size < 6)
+        return Error::fail("CharacterToLetterMap records are too short");
+    // The character is in both bytes of its u16, "aa" for a.
+    for (size_t r = 0; r + size <= t.size(); r += size)
+        out.letters.emplace_back(char(t[r]), le32(t, r + 2));
+
+    out.clickSound = line(bytes, 24);
+    out.introLine = line(bytes, 28);
+    out.namePromptLine = line(bytes, 32);
+    out.donePromptLine = line(bytes, 36);
+    out.savedGameLine = line(bytes, 40);
+    out.playLine = line(bytes, 44);
+    out.quitLine = line(bytes, 48);
+    out.idleMs = le32(bytes, 52);
+    return {};
+}
+
 } // namespace reluva::scoobydoo

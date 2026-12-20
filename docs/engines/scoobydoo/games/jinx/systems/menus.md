@@ -1,0 +1,212 @@
+# Scooby-Doo! Jinx at the Sphinx: the menus
+
+> **Status:** partial · **Code:** `src/engines/scoobydoo/formats/scenes.cpp`, `src/engines/scoobydoo/game/screens.cpp`, `src/engines/scoobydoo/pages/scene_page.cpp` · **Checked against:** `Scooby.exe`'s code and the GSP CD's `Mummy.mms` · **Confidence:** from the code unless marked
+
+## Overview
+
+Five places are the game's menus, screens of buttons with no gang in
+them:
+
+| Place | Screen | Record | Made by |
+|---|---|---|---|
+| 3 | The level screen, *Please Choose Your Level of Difficulty* | `theLevelScene` | 0x44e330 |
+| 4 | The *Quit?* screen, with Scooby | `theQuitScene` | 0x455a60 |
+| 5 | Sign In | `theSignInScene` | 0x44e870 |
+| 8 | The main menu | `theMainMenuScene` | 0x450bb0 |
+| 9 | The Sound screen | `theSoundScene` | 0x45a840 |
+
+The stage makes each as it makes any place, from its table at 0x403d30.
+Their records' fields are in
+[mms-classes.md](../formats/mms-classes.md#signinscene-56-bytes-1-entry).
+The toolbar's main menu button leads to place 8
+([scripts.md](scripts.md#the-main-menu-button)); the title leads to
+place 5
+([mms-classes.md](../formats/mms-classes.md#scenetitlescreen-10-bytes-1-entry)).
+
+## How it works
+
+Every menu's buttons are `ThreeStateButton`s, as the other screens'
+are ([screens.md](screens.md#buttons)).
+
+Several buttons say a line and go on only once it ends: the scene plays
+it on its own channel and moves to its `WaitForSoundToFinishState`,
+which goes to the place given when the channel says it has ended, or
+on Escape (0x435140, 0x434c1a, 0x43fe80).
+
+### The main menu
+
+Its buttons (0x450af0, its table at 0x450ba0):
+
+| Button | What it does |
+|---|---|
+| 0, Play | Back to the place in variable 2 |
+| 1, Quit | Place 4, the *Quit?* screen |
+| 2, New Mystery | Place 5, Sign In |
+| 3, Sound | Place 9, the Sound screen |
+
+The pointer coming over New Mystery says 498, `MainMenu_NewMystery`,
+and over Sound 499, `MainMenu_Sound` (0x44e600, 0x44e610).
+
+### The level screen
+
+The pointer coming over a level, button 0, 1 or 2, says its name: 497
+`Level_Spooky`, 495 `Level_Spookier` or 496 `Level_Spooktacular`
+(0x44e600 to 0x44e620). A click on one (0x44e270):
+
+1. puts its number in variable 3, the level;
+2. hides the cursor (0x43cb30);
+3. calls the game state's slot 3, not read;
+4. writes the save (0x43ced0);
+5. goes to the place the stage's slot 0x78 gives, 12, the camp
+   (0x403f70), whose first arrival plays the opening film.
+
+### The Sound screen
+
+Three sliders, each from 0 to 1,024 (0x4334a0, 0x45aa17), set
+variables 4, 5 and 6:
+
+- **Music**, variable 4, sets the music's volume at once (0x45ade0,
+  0x43d820).
+- **Dialog**, variable 5, says 497 `Level_Spooky` at the new volume
+  (0x45ae20).
+- **Sound Effects**, variable 6, plays 1243 `RGbuttonHit.AIF`
+  (0x45ae70).
+
+Each slider's record gives its track's ends and its knob's picture,
+1834 `SOscarabSlider` (0x433150). The jar, its one button, goes back to
+the main menu (0x45a7f2). What the volumes do to the
+sound is in [running.md](running.md#scoobyini-and-the-sound-screen).
+
+### The Quit screen
+
+Scooby, `QUITscooby` at depth 201, waits in his part 2 (0x455c91). Until
+an answer is clicked, his part follows the pointer: 146 over Yes, 145
+over No, 2 off both (0x455e40 to 0x455e80).
+
+A click on Yes plays his part 147, and on No 148 (0x455920). Each part
+ends in a cue, 10 with value 0, at frames 36 and 69 *(confirmed)*. The
+scene hangs what the answer does on his animation (0x455ea0):
+
+- **Yes:** the save is written (0x43ced0) and the game goes to the
+  record's place, 50, `SCENE_EXIT_GAME` (0x455de0).
+- **No:** back to the place in the stage's +0x188, the one the menu was
+  come to from (0x455e10).
+
+That the cue is what calls them is *(inferred)*, from where they fall in
+the parts.
+
+### Sign In
+
+On coming in, the screen says 958, `SignIn_Intro` (0x44ece7). Its
+music, 1144 `GameCenter.aif`, starts only at the run's first Sign In
+([mms-classes.md](../formats/mms-classes.md#signinscene-56-bytes-1-entry)).
+
+**The name** is a list of letters by their numbers, at most 10, drawn in
+`theSignInScrollFont` from 219, 111 (0x44e6e0, 0x432330). Each letter is
+drawn after the one before, by its picture's width (0x432440)
+*(inferred)*. `theLetterMap` gives each character its letter: a to z are
+6 to 31, 0 to 9 32 to 41, and the space 42. Each record's character is
+the same in both its bytes, `aa` for a *(confirmed)*.
+
+The buttons (0x44f9d0, its table at 0x44fbb4):
+
+| Button | What it does |
+|---|---|
+| 0, Play | Play, below |
+| 1, Quit | Says 961 `SignIn_ButtonQuit`, then place 4 |
+| 2, 3 | The scroll's arrows, up and down |
+| 4 | Rubs out the last letter |
+| 5 | Adds a space, after a letter only; the length isn't checked, so a name can reach 11 |
+| 6 to 41 | The letters: each adds itself, after a letter, while the name is shorter than 10 |
+
+A click on 4, 5 or a letter also plays 1286 `SignInClick.AIF`, takes
+away the scroll's choice, and starts the idle wait again
+(0x44fa0e to 0x44fa4b).
+
+**The scroll** lists the saved players, four rows of
+`SelectableTextDisplay`s. It keeps the first row shown and the row
+chosen, or none (0x44f840):
+
+- Up moves the choice up a row; with none, or at the top row, it
+  scrolls up a row instead. Down does the same downwards (0x44fa87,
+  0x44faf8).
+- An arrow is off where it can take the choice no further: up at the
+  first player, down at the last (0x44f860).
+- A row chosen is drawn in `theSignInScrollHighlightFont`, over its
+  bar picture, 1632 to 1635.
+- Two handlers take a row: 0x44fbd0 chooses it, and 0x44fc60 chooses
+  it and plays. What calls them wasn't traced.
+
+**Play** (0x44ee70):
+
+1. writes the save of the player now playing (0x43ced0);
+2. takes the chosen player's name, or else the one typed;
+3. if a saved player has that name (0x450010), loads their save
+   (0x43cf80), sets the music's volume from its variable 4, says 956
+   `SignIn_ButtonPlay` and goes to their variable 2's place;
+4. else, with no name typed, says 959 `SignIn_NamePrompt`, unless a line
+   is being said;
+5. else turns the letters into characters, makes the new save
+   (0x43cc70), says 956 and goes to place 3, the level screen.
+
+**Idle** for 30,000 ms (0x44ed03), the screen says a prompt and waits
+again (0x44fd10):
+
+- with a name typed, 957 `SignIn_DonePrompt`;
+- else it draws 0 or 1: 0 says 959; 1 says 960 `SignIn_ShaggySavedGame`
+  if there are saved players, or else 958.
+
+## In Reluva
+
+`readMainMenu()`, `readLevelScreen()`, `readSoundScreen()`,
+`readQuitScreen()` and `readSignInScreen()` read the five screens.
+`MainMenuPlayer`, `LevelPlayer`, `SoundPlayer`, `QuitPlayer` and
+`SignInPlayer` play them, keeping the variables in the scene player
+they are opened from.
+
+On the viewer's Scenes page, the toolbar's main menu button opens the
+main menu, and each menu's buttons open the next. Play goes back to the
+scene left, as the page never sets variable 2. The level screen goes on
+to the camp's scene; Yes on the *Quit?* screen is only noted, as going
+to place 50. A save made or written is only noted: Reluva doesn't write
+saves.
+
+The page has no save folder, so the scroll lists no one. The player
+takes a list of saved players, each with the place its save holds. A
+click on a row's bar chooses it, and a click on the row chosen plays
+*(guessed)*, as the two handlers would do it for a click and a double
+click. Backspace, the game's Escape, ends the wait for Play's or
+Quit's line.
+
+The page takes clicks, not drags, so a click on a slider's track puts
+its knob's middle under the pointer *(guessed)*. The knob is drawn
+with its corner at the track's point for the value *(inferred)*, as
+the record gives that point for its picture. The Music slider's change
+is only noted, not given to the mixer.
+
+## Sources and checks
+
+- **The code:** the five screens' makers and click handlers at the
+  addresses above. The name's editor (0x44e6e0), the scroll (0x44f810
+  to 0x44f9a0), Play (0x44ee70) and the idle handler (0x44fd10). The
+  stage's slot 0x78 (0x403f70), from the `MummyStage` vtable.
+- **The data:** the screens' records in `Mummy.mms`, read with
+  `mms-dump`, and `QUITscooby` read with `mms-animation`.
+- **Drawn from the CD's files:** each screen, by a test program on
+  `GameData`. The main menu says 498 and 499 with the pointer over New
+  Mystery and Sound. The level screen says 495 over Spookier, and a
+  click sets variable 3 to 1 and goes to place 12. The Sound screen's
+  knobs sit on their tracks for 800, 512 and 200. Scooby on the
+  *Quit?* screen says 396 for No, and goes back. Sign In lists a saved
+  `fred`, shows the bar behind it once chosen, and Play goes to its
+  place; a name typed shows by the ankh, and Play makes its save and
+  goes to place 3.
+- **Unit tests:** `scoobydoo.unit.scripts`, case *menus*, on scripts
+  built in the test.
+
+## Open questions
+
+- What calls the scroll's two row handlers, 0x44fbd0 and 0x44fc60.
+- What the game state's slot 3 does as a level is chosen (0x44e2f8).
+- Where variable 2 is set as the game goes from place to place.
+- How a slider's knob follows the mouse (0x441230).

@@ -3134,6 +3134,301 @@ void testFruitStall(const stdfs::path &tmp) {
     CHECK(again.leaving() && again.leavingTo() == 21u);
 }
 
+// The menus, cut down: the main menu, the level screen, the Sound
+// screen, the Quit screen with Scooby, and Sign In with three letters.
+std::vector<uint8_t> menus() {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {{"MummyApplication", 4},
+                                                                   {"MainMenuScene", 20},
+                                                                   {"ThreeStateButton", 26},
+                                                                   {"LevelScene", 24},
+                                                                   {"SoundScene", 32},
+                                                                   {"Slider", 18},
+                                                                   {"QuitScene", 20},
+                                                                   {"Animation", 10},
+                                                                   {"SignInScene", 56},
+                                                                   {"TextDisplay", 10},
+                                                                   {"SelectableTextDisplay", 22},
+                                                                   {"Letter", 8},
+                                                                   {"CharacterToLetterMap", 6}};
+    // Buttons 20 pixels across, in a row from x 10, 30 apart.
+    const auto buttons = [](std::initializer_list<uint32_t> ids, int y) {
+        std::vector<uint8_t> out;
+        int x = 10;
+        for (uint32_t id : ids) {
+            const std::vector<uint8_t> r = fields({{32, id},
+                                                   {16, 201},
+                                                   {16, uint32_t(x)},
+                                                   {16, uint32_t(y)},
+                                                   {16, 600 + id},
+                                                   {16, 0},
+                                                   {16, 700 + id},
+                                                   {16, 0},
+                                                   {16, 800 + id},
+                                                   {16, 0},
+                                                   {32, 159}});
+            out.insert(out.end(), r.begin(), r.end());
+            x += 30;
+        }
+        return out;
+    };
+    const auto slider = [](uint32_t y) {
+        return fields({{16, 201}, {16, 305}, {16, y}, {16, 505}, {16, y}, {16, 1834}, {16, 0}, {32, 100}});
+    };
+    Entry scooby = animation("QUITscooby", {{0},
+                                            {1, 1},
+                                            {2},
+                                            {3},
+                                            {5, 2, 65535},
+                                            {6, 0, 1, 425, 284},
+                                            {7, 955, 0},
+                                            {5, 145, 65535},
+                                            {6, 0, 1, 425, 284},
+                                            {7, 957, 0},
+                                            {5, 146, 65535},
+                                            {6, 0, 1, 425, 284},
+                                            {7, 956, 0},
+                                            {5, 147, 67},
+                                            {6, 0, 1, 360, 256},
+                                            {7, 971, 0},
+                                            {9, 397, 10000},
+                                            {5, 0, 67},
+                                            {10, 0},
+                                            {5, 0, 67},
+                                            {6, 0, 65535},
+                                            {5, 148, 67},
+                                            {6, 0, 1, 360, 256},
+                                            {7, 971, 0},
+                                            {9, 396, 10000},
+                                            {5, 0, 67},
+                                            {10, 0},
+                                            {5, 32767, 65535}});
+    scooby.cls = 7;
+    const auto letters = [](uint32_t first) {
+        return fields({{32, 6},
+                       {16, first},
+                       {16, 0},
+                       {32, 7},
+                       {16, first + 1},
+                       {16, 0},
+                       {32, 8},
+                       {16, first + 2},
+                       {16, 0},
+                       {32, 42},
+                       {16, 1807},
+                       {16, 0}});
+    };
+    const auto row = [](uint32_t y) {
+        return fields(
+            {{16, 201}, {16, 188}, {16, y}, {32, ref(17)}, {32, ref(18)}, {16, 1632}, {16, 0}, {16, 174}, {16, y - 1}});
+    };
+    std::vector<uint8_t> rows = row(169);
+    const std::vector<uint8_t> second = row(202);
+    rows.insert(rows.end(), second.begin(), second.end());
+    const std::vector<Entry> entries = {
+        {"theMummyApplication", 0, 1, fields({{32, 0}})},
+        {"theMainMenuScene", 1, 1,
+         fields({{16, 21}, {16, 0}, {32, 0xffffffffu}, {16, 498}, {16, 0}, {16, 499}, {16, 0}, {32, ref(2)}})},
+        {"theMainMenuButtons", 2, 4, buttons({0, 1, 2, 3}, 300)},
+        {"theLevelScene", 3, 1,
+         fields({{16, 20},
+                 {16, 0},
+                 {16, 1144},
+                 {16, 0},
+                 {16, 497},
+                 {16, 0},
+                 {16, 495},
+                 {16, 0},
+                 {16, 496},
+                 {16, 0},
+                 {32, ref(4)}})},
+        {"theLevelButtons", 2, 3, buttons({0, 1, 2}, 300)},
+        {"theSoundScene", 4, 1,
+         fields({{16, 35},
+                 {16, 0},
+                 {16, 1144},
+                 {16, 0},
+                 {16, 1243},
+                 {16, 0},
+                 {16, 497},
+                 {16, 0},
+                 {32, ref(6)},
+                 {32, ref(7)},
+                 {32, ref(8)},
+                 {32, ref(9)}})},
+        {"theSoundButtons", 2, 1, buttons({0}, 4)},
+        {"theMusicSlider", 5, 1, slider(281)},
+        {"theDialogSlider", 5, 1, slider(421)},
+        {"theEffectsSlider", 5, 1, slider(351)},
+        {"theQuitScene", 6, 1, fields({{16, 29}, {16, 0}, {32, 0xffffffffu}, {32, ref(11)}, {32, ref(12)}, {32, 50}})},
+        {"theQuitButtons", 2, 2, buttons({0, 1}, 180)},
+        scooby,
+        {"theSignInScene", 8, 1,
+         fields({{16, 33},   {16, 0}, {16, 1144}, {16, 0}, {32, ref(14)}, {32, ref(15)}, {32, ref(16)}, {32, ref(19)},
+                 {16, 1286}, {16, 0}, {16, 958},  {16, 0}, {16, 959},     {16, 0},       {16, 957},     {16, 0},
+                 {16, 960},  {16, 0}, {16, 956},  {16, 0}, {16, 961},     {16, 0},       {32, 30000}})},
+        {"theSignInButtons", 2, 9, buttons({0, 1, 2, 3, 4, 5, 6, 7, 8}, 400)},
+        {"theSignInTextDiplay", 9, 1, fields({{16, 201}, {16, 219}, {16, 111}, {32, ref(17)}})},
+        {"theSignInScrollWindowTextDisplays", 10, 2, rows},
+        {"theSignInScrollFont", 11, 4, letters(1808)},
+        {"theSignInScrollHighlightFont", 11, 4, letters(1771)},
+        {"theLetterMap", 12, 4,
+         fields({{16, 0x6161}, {32, 6}, {16, 0x6262}, {32, 7}, {16, 0x6363}, {32, 8}, {16, 0x2020}, {32, 42}})},
+    };
+    return makeScripts(classes, entries);
+}
+
+void testMenus(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", menus()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    image::Image square;
+    square.w = square.h = 20;
+    square.rgba.assign(20 * 20 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    // The middle of button `n` of a row at `y`.
+    const auto at = [](int n) { return 20 + 30 * n; };
+    ScenePlayer game;
+
+    // The main menu: New Mystery's line as the pointer comes over it, and Play back to variable 2's place.
+    MainMenuPlayer menu;
+    CHECK(!menu.open(file, game, second));
+    CHECK(menu.background()->index == 21);
+    menu.moveTo(at(2), 310, pictureOf);
+    std::vector<ResourceRef> lines = menu.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 498);
+    menu.moveTo(at(0), 310, pictureOf);
+    CHECK(menu.takeLines().empty());
+    menu.clickAt(at(0), 310, pictureOf);
+    CHECK(menu.leaving() && !menu.leavingTo());
+    game.setVariable(2, 21);
+    CHECK(!menu.open(file, game, second));
+    menu.clickAt(at(0), 310, pictureOf);
+    CHECK(menu.leavingTo() == 21u);
+    CHECK(!menu.open(file, game, second));
+    menu.clickAt(at(3), 310, pictureOf);
+    CHECK(menu.leavingTo() == 9u);
+
+    // The level screen: a level's name over it, and a click sets the level and goes to the camp.
+    LevelPlayer levels;
+    CHECK(!levels.open(file, game, second));
+    levels.moveTo(at(2), 310, pictureOf);
+    lines = levels.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 496);
+    levels.clickAt(at(1), 310, pictureOf);
+    CHECK(game.variable(3) == 1 && levels.leavingTo() == 12u);
+
+    // The Sound screen: the knobs from variables 4 to 6, and a click on a track moving one.
+    SoundPlayer sound;
+    game.setVariable(4, 512);
+    CHECK(!sound.open(file, game, pictureOf, second));
+    CHECK(sound.knobAt(0) == 405 && sound.knobAt(2) == 305);
+    sound.clickAt(305 + 100 + 10, 355, pictureOf);
+    CHECK(game.variable(6) == 512 && sound.knobAt(2) == 405);
+    std::vector<ResourceRef> sounds = sound.takeSounds();
+    CHECK(sounds.size() == 1 && sounds[0].index == 1243);
+    sound.clickAt(505 + 19, 425, pictureOf);
+    lines = sound.takeLines();
+    CHECK(game.variable(5) == 1024 && lines.size() == 1 && lines[0].index == 497);
+    sound.clickAt(at(0), 10, pictureOf);
+    CHECK(sound.leavingTo() == 8u);
+
+    // The Quit screen: Scooby looks at the answer under the pointer; Yes ends the game at his cue, No goes back.
+    QuitPlayer quit;
+    CHECK(!quit.open(file, second));
+    CHECK(quit.mark() == 2);
+    quit.moveTo(at(0), 190, pictureOf);
+    CHECK(quit.mark() == 146);
+    quit.moveTo(at(1), 190, pictureOf);
+    CHECK(quit.mark() == 145);
+    quit.moveTo(600, 10, pictureOf);
+    CHECK(quit.mark() == 2);
+    quit.clickAt(at(0), 190, pictureOf);
+    quit.moveTo(at(1), 190, pictureOf);
+    CHECK(quit.mark() == 147);
+    quit.advance(10);
+    lines = quit.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 397 && !quit.leaving());
+    quit.advance(70);
+    CHECK(quit.leaving() && quit.leavingTo() == 50u);
+    CHECK(!quit.open(file, second));
+    quit.clickAt(at(1), 190, pictureOf);
+    quit.advance(10);
+    quit.advance(70);
+    CHECK(quit.leaving() && !quit.leavingTo());
+
+    // Sign In: its first line; letters, a space only after one, rubbing out; Play.
+    SignInPlayer signIn;
+    CHECK(!signIn.open(file, {{"ab", 21}}, true, pictureOf, second, 1));
+    CHECK(signIn.setsMusic() && signIn.music()->index == 1144);
+    lines = signIn.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 958);
+    signIn.clickAt(at(5), 410, pictureOf); // a space first does nothing
+    signIn.clickAt(at(8), 410, pictureOf);
+    signIn.clickAt(at(5), 410, pictureOf);
+    signIn.clickAt(at(5), 410, pictureOf);
+    CHECK(signIn.name() == "c ");
+    sounds = signIn.takeSounds();
+    CHECK(sounds.size() == 4 && sounds[0].index == 1286);
+    signIn.clickAt(at(4), 410, pictureOf);
+    signIn.clickAt(at(4), 410, pictureOf);
+    CHECK(signIn.name().empty());
+    // With no name, Play asks for one; idle, so do the prompts.
+    signIn.advance(1000);
+    signIn.clickAt(at(0), 410, pictureOf);
+    lines = signIn.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 959 && !signIn.leaving());
+    signIn.clickAt(at(6), 410, pictureOf);
+    signIn.clickAt(at(7), 410, pictureOf);
+    CHECK(signIn.name() == "ab");
+    size_t pieces = 0;
+    for (const ScenePiece &p : signIn.pieces())
+        if (p.from == "text" && p.y == 111) {
+            CHECK((p.picture.index == 1808 && p.x == 219) || (p.picture.index == 1809 && p.x == 239));
+            ++pieces;
+        }
+    CHECK(pieces == 2);
+    signIn.advance(30000);
+    lines = signIn.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 957);
+    // A name saved goes on with its save, once Play's line ends.
+    signIn.clickAt(at(0), 410, pictureOf);
+    lines = signIn.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 956 && !signIn.leaving());
+    signIn.advance(999);
+    CHECK(!signIn.leaving());
+    signIn.advance(1);
+    CHECK(signIn.leaving() && signIn.leavingTo() == 21u);
+
+    // A new name makes its save and goes to the level screen; the scroll chooses among those saved.
+    CHECK(!signIn.open(file, {{"a", 21}, {"b", 22}, {"c", 23}}, false, pictureOf, second, 1));
+    CHECK(!signIn.setsMusic());
+    const auto on = [&](uint32_t id) {
+        for (const ScenePiece &p : signIn.pieces())
+            if (p.from == "button " + std::to_string(id))
+                return true;
+        return false;
+    };
+    CHECK(!on(2) && on(3));
+    signIn.clickAt(at(3), 410, pictureOf);
+    CHECK(on(2) && !on(3) && signIn.chosen() == -1);
+    signIn.clickAt(180, 205, pictureOf);
+    CHECK(signIn.chosen() == 2);
+    signIn.clickAt(at(2), 410, pictureOf);
+    CHECK(signIn.chosen() == 1);
+    signIn.clickAt(180, 172, pictureOf);
+    signIn.advance(1000);
+    CHECK(signIn.leaving() && signIn.leavingTo() == 22u);
+    CHECK(!signIn.open(file, {}, false, pictureOf, second, 1));
+    (void)signIn.takeNotes();
+    signIn.clickAt(at(8), 410, pictureOf);
+    signIn.clickAt(at(0), 410, pictureOf);
+    const std::vector<std::string> notes = signIn.takeNotes();
+    CHECK(!notes.empty() && notes[0] == "makes c.sav");
+    signIn.advance(1000);
+    CHECK(signIn.leavingTo() == 3u);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -3167,5 +3462,6 @@ static const reluva::test::Suite
                {"prize machine", [](const stdfs::path &tmp) { testPrizeMachine(tmp); }},
                {"pulley puzzle", [](const stdfs::path &tmp) { testPulleyPuzzle(tmp); }},
                {"fruit stall", [](const stdfs::path &tmp) { testFruitStall(tmp); }},
+               {"menus", [](const stdfs::path &tmp) { testMenus(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

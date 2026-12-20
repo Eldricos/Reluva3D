@@ -655,4 +655,90 @@ struct FruitStall {
 /** Reads the fruit stall's game at level `level`, 0 to 2, as variable 3 is (0x44c62c). */
 Error readFruitStall(const ScriptFile &scripts, uint32_t level, FruitStall &out);
 
+/**
+ * A menu screen of buttons and lines said as the pointer comes over
+ * them: the main menu (`theMainMenuScene`, place 8) and the level screen
+ * (`theLevelScene`, place 3).
+ */
+struct MenuScreen {
+    ResourceRef background;
+    std::vector<ScreenButton> buttons;
+    std::vector<std::pair<uint32_t, ResourceRef>> overLines; // by button id
+};
+
+/** Reads the main menu (0x450bb0). */
+Error readMainMenu(const ScriptFile &scripts, MenuScreen &out);
+/** Reads the level screen (0x44e330). */
+Error readLevelScreen(const ScriptFile &scripts, MenuScreen &out);
+
+/** One of the Sound screen's sliders (`Slider`, 0x433150). */
+struct Slider {
+    uint16_t depth = 0;
+    int left = 0; // the track's ends, where the knob's picture is put
+    int right = 0;
+    int y = 0;
+    ResourceRef knob;
+    uint32_t cursor = kArrowCursor;
+};
+
+/** The Sound screen (`theSoundScene`, place 9). */
+struct SoundScreen {
+    ResourceRef background;
+    std::optional<ResourceRef> effectsSound; // played as the effects' slider moves
+    std::optional<ResourceRef> dialogLine;   // said as the dialog's moves
+    std::vector<ScreenButton> buttons;
+    std::array<Slider, 3> sliders{}; // the music's, the dialog's, the effects', for variables 4 to 6
+};
+
+/** Reads the Sound screen (0x45a840). */
+Error readSoundScreen(const ScriptFile &scripts, SoundScreen &out);
+
+/** The Quit screen (`theQuitScene`, place 4): Yes, No, and Scooby. */
+struct QuitScreen {
+    ResourceRef background;
+    std::vector<ScreenButton> buttons;
+    int animation = -1;  // Scooby's, an entry
+    uint32_t exitTo = 0; // the place Yes goes to, 50, which ends the program
+};
+
+/** Reads the Quit screen (0x455a60). */
+Error readQuitScreen(const ScriptFile &scripts, QuitScreen &out);
+
+/** A line of text drawn in a font of a picture a letter (`TextDisplay`). */
+struct TextDisplay {
+    uint16_t depth = 0;
+    int x = 0;
+    int y = 0;
+    std::vector<std::pair<uint32_t, ResourceRef>> font; // by the letter's number
+};
+
+/** One of the scroll's rows of saved players (`SelectableTextDisplay`). */
+struct ScrollRow {
+    TextDisplay text;
+    std::vector<std::pair<uint32_t, ResourceRef>> highlightFont; // while the row is chosen
+    ResourceRef highlight;                                       // the bar behind a chosen row
+    ScreenPoint highlightAt;
+};
+
+/** The Sign In screen (`theSignInScene`, place 5). */
+struct SignInScreen {
+    ResourceRef background;
+    std::optional<ResourceRef> music;
+    std::vector<ScreenButton> buttons;
+    TextDisplay name;
+    std::vector<ScrollRow> rows;
+    std::vector<std::pair<char, uint32_t>> letters; // a character, and its letter's number and button
+    std::optional<ResourceRef> clickSound;
+    std::optional<ResourceRef> introLine;
+    std::optional<ResourceRef> namePromptLine;
+    std::optional<ResourceRef> donePromptLine;
+    std::optional<ResourceRef> savedGameLine;
+    std::optional<ResourceRef> playLine;
+    std::optional<ResourceRef> quitLine;
+    uint32_t idleMs = 0;
+};
+
+/** Reads the Sign In screen (0x44e870). */
+Error readSignInScreen(const ScriptFile &scripts, SignInScreen &out);
+
 } // namespace reluva::scoobydoo
