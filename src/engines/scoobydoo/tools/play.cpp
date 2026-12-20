@@ -198,7 +198,7 @@ int cmdPlay(int argc, char **argv) {
             "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-wav file] [-for seconds] "
             "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] "
             "[-key seconds return|escape|backspace] [-commands file] [-ini Key=VALUE] "
-            "[-fixed-clock instructions-per-ms]\n");
+            "[-fixed-clock instructions-per-ms] [-watch address]...\n");
         return 2;
     }
     std::string saveDir;
@@ -206,6 +206,7 @@ int cmdPlay(int argc, char **argv) {
     std::string wavFile;
     double seconds = 120;
     std::string commandsFile;
+    std::vector<uint32_t> watch; // instructions whose registers are printed as each is reached
     uint64_t instructionsPerMs = 0;
     Preferences preferences;
     std::vector<Step> steps;
@@ -220,6 +221,8 @@ int cmdPlay(int argc, char **argv) {
             wavFile = argv[++a];
         } else if (arg == "-for" && a + 1 < argc) {
             seconds = std::atof(argv[++a]);
+        } else if (arg == "-watch" && a + 1 < argc) {
+            watch.push_back(uint32_t(std::strtoul(argv[++a], nullptr, 16)));
         } else if (arg == "-commands" && a + 1 < argc) {
             commandsFile = argv[++a];
         } else if (arg == "-fixed-clock" && a + 1 < argc) {
@@ -300,8 +303,19 @@ int cmdPlay(int argc, char **argv) {
     // -log: the files the program opens and the stand-ins it calls, a run
     // of the same one written once, with the seconds it began at.
     std::FILE *log = logFile.empty() ? nullptr : std::fopen(logFile.c_str(), "w");
-    if (log) {
-        player.setSetup([log, start = std::chrono::steady_clock::now()](GameProcess &game) {
+    player.setSetup([log, watch, start = std::chrono::steady_clock::now()](GameProcess &game) {
+        // Tracing each instruction slows the run: only when asked for.
+        if (!watch.empty())
+            game.cpu().trace = [&game, watch](x86::Cpu &c) {
+                if (std::find(watch.begin(), watch.end(), c.eip) == watch.end())
+                    return;
+                auto at = [&c](uint32_t a) { return c.valid(a, 4) ? c.read32(a) : 0u; };
+                std::printf(
+                    "%.2f s at %08x: eax %08x ecx %08x edx %08x esi %08x edi %08x, on the stack %08x %08x %08x\n",
+                    double(game.process().now()) / 1000.0, c.eip, c.reg[0], c.reg[1], c.reg[2], c.reg[6], c.reg[7],
+                    at(c.reg[4] + 4), at(c.reg[4] + 8), at(c.reg[4] + 12));
+            };
+        if (log) {
             auto seconds = [start] {
                 return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
             };
@@ -313,8 +327,8 @@ int cmdPlay(int argc, char **argv) {
                     std::fprintf(log, "%.2f %s\n", seconds(), name.c_str());
                 last = name;
             };
-        });
-    }
+        }
+    });
     player.start();
     const auto start = std::chrono::steady_clock::now();
     std::vector<uint32_t> pixels(size_t(Player::kWidth) * Player::kHeight, 0);

@@ -87,6 +87,8 @@ it belongs to says so, an item can go. -->
   map's does nothing, and the diary's and the map's button 0 is the
   place's picture behind them all (0x4103e0, 0x449f99, 0x434310)
   ([systems/screens.md](systems/screens.md#what-a-click-on-a-screen-is-on)).
+  In the hosted game, a click off the diary's book, and Escape, closed
+  it ([systems/screens.md](systems/screens.md#sources-and-checks)).
 - **An animation's kind 11 is a jump to the first frame with its mark**
   (December 2026), by the code that runs an animation's records, the
   same that starts a part at its mark (0x406f62, 0x406c00)

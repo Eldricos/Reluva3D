@@ -303,6 +303,11 @@ as in the game, since none of the three sets music of its own.
 - **In the hosted game:** the diary opened from the toolbar, from a
   save at the dig site. A click on the pages' edge part-way through the
   March 14th reading turned at once to March 18th, as the code says.
+  Escape, or a click at 15, 100 off the book, asked for the dig site
+  (0x44a1a6, 0x43ca30), and it came back with a wipe and no book. On the
+  fixed clock at 20,000 instructions a millisecond, the wipe began 4.8 s
+  of the program's after the key or the click, the dig site being made
+  again in the meantime with nothing drawn; at 80,000, 0.8 s.
 - **Unit tests:** `scoobydoo.unit.scripts`, cases *board* and *diary
   and map*, on scripts built in the test.
 
@@ -315,8 +320,4 @@ as in the game, since none of the three sets music of its own.
   (0x4117d0, 0x410e30, 0x424a40): its state and its held flag at +0x1c,
   cleared on the button's release (0x4346d0), stay as they were. Whether
   a release still reaches an off button wasn't traced.
-- Escape closing the diary hasn't been seen in a recording. In the
-  hosted game, the diary opened from the toolbar didn't close on
-  Escape, nor on a click off the book, in any of a dozen tries, though
-  the code says both close it. Whether the host or the game is at fault
-  isn't known.
+- Escape closing the diary hasn't been seen in a recording.

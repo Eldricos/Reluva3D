@@ -217,6 +217,16 @@ of the program's take about 9 s *(confirmed)*. Two runs with the same
 options give the same pictures and saves *(confirmed)*: the game-files
 test plays its runs this way ([TESTING.md](../TESTING.md#the-game-files-test)).
 `-commands` can't go with it, as its lines come by the host's clock.
+On it, the game's own work takes the program's time: going to a place
+can take seconds with nothing new drawn, as the diary closing does
+([screens.md](screens.md#sources-and-checks)), so a shot taken soon
+after the input can still show the place left.
+
+`-watch <address>`, given as often as needed, prints the registers and
+the first three numbers on the stack, with the program's seconds, each
+time the instruction at that address (in hex) is about to run: to see
+whether the game reaches its own code for an input given. Watching
+slows the run.
 
 Play starts a game for the name typed: the difficulty screen, then the
 opening film, then Shaggy and Scooby in the desert *(confirmed)*. It
