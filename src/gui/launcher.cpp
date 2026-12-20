@@ -1744,7 +1744,8 @@ void Launcher::drawModSource(const RegisteredModObservation &mod) {
                     _status = "Can't accept it: " + e.message;
                 } else {
                     _status = "Accepted the new signer of " + modLabel(mod);
-                    _modSource = {};
+                    // Read again next frame: this loop is still drawing its packages.
+                    _modSource.localId.clear();
                 }
             }
             if (ImGui::IsItemHovered())
