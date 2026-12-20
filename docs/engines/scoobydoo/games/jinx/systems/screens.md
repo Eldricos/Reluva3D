@@ -57,9 +57,13 @@ The hit test goes through them from the front (0x4103e0) and stops at
 the first picture the point is on, at a pixel not wholly clear
 (0x424b10, 0x4250e7). If that picture has a mouse handler, the click is
 its own; if it hasn't, the click goes nowhere (0x412a00, 0x412a40,
-0x40d53f) *(from the code)*. That the front is the deepest is
-*(inferred)*, from what is drawn over what: the diary's edge at depth
-301 shows over its book at 201.
+0x40d53f). The sort is a merge sort (0x42b400) whose test is that
+the first picture's depth is below the second's (0x4103c0), so the list
+runs from the shallowest to the deepest. The screen is drawn from the
+head of the list (0x4105b0), so the deepest is drawn last, in front, and
+the hit test goes from the tail (0x4103e0) *(from the code)*. It agrees
+with what is drawn: the diary's edge at depth 301 shows over its book at
+201.
 
 A button with no pictures, as the diary's and the map's button 0, would
 never be hit (0x425040). But both screens give theirs a picture: the
@@ -296,15 +300,23 @@ as in the game, since none of the three sets music of its own.
   to the recording's at March 18th, has the book, its pages and its
   edge at the same points. The page's patch text was shown on the
   scroll with the pointer over its slot.
+- **In the hosted game:** the diary opened from the toolbar, from a
+  save at the dig site. A click on the pages' edge part-way through the
+  March 14th reading turned at once to March 18th, as the code says.
 - **Unit tests:** `scoobydoo.unit.scripts`, cases *board* and *diary
   and map*, on scripts built in the test.
 
 ## Open questions
 
-- Which way the depth sort runs (0x42b400), seen only from what is drawn
-  over what.
 - What a `Picture`'s last number, kept at its +0x18, is for (0x4318b3):
   the map's is -1.
 - What becomes of a button the pointer holds as it is turned off.
-- Escape closing the diary hasn't been seen in a recording, nor a page
-  turned part-way through its reading.
+  Turning it off only clears its own and its picture's on flags
+  (0x4117d0, 0x410e30, 0x424a40): its state and its held flag at +0x1c,
+  cleared on the button's release (0x4346d0), stay as they were. Whether
+  a release still reaches an off button wasn't traced.
+- Escape closing the diary hasn't been seen in a recording. In the
+  hosted game, the diary opened from the toolbar didn't close on
+  Escape, nor on a click off the book, in any of a dozen tries, though
+  the code says both close it. Whether the host or the game is at fault
+  isn't known.
