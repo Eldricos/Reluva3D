@@ -1587,7 +1587,7 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
                               : "Only for a game Reluva imported, whose files are the originals a patched copy is "
                                 "compared with");
     ImGui::EndDisabled();
-    ImGui::SameLine();
+    // On a line of their own: beside the others they'd be past the window's edge.
     if (ImGui::Button("Refresh"))
         modsLater([this] { return _mods.refresh(); }, "Mods checked again");
     ImGui::SameLine();
