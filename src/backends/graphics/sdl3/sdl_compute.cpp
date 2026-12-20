@@ -21,6 +21,7 @@ public:
             SDL_SubmitGPUCommandBuffer(_cmd);
         SDL_WaitForGPUIdle(_device);
         releaseFences();
+        releaseReadBack();
         for (auto &[id, b] : _buffers)
             SDL_ReleaseGPUBuffer(_device, b);
         for (auto &[id, k] : _kernels)
@@ -139,12 +140,20 @@ public:
         auto it = _buffers.find(id);
         if (it == _buffers.end())
             return Error::fail("No such GPU buffer");
-        SDL_GPUTransferBufferCreateInfo tinfo{};
-        tinfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
-        tinfo.size = bytes;
-        SDL_GPUTransferBuffer *t = SDL_CreateGPUTransferBuffer(_device, &tinfo);
-        if (!t)
-            return Error::fail(std::string("Cannot read back from the GPU: ") + SDL_GetError());
+        // One transfer buffer, kept and grown, for every read-back: a lock
+        // reads back a different number of rows each time, and one made to
+        // size each time cost a Vulkan driver fresh memory for each.
+        if (bytes > _readBackBytes) {
+            releaseReadBack();
+            SDL_GPUTransferBufferCreateInfo tinfo{};
+            tinfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+            tinfo.size = bytes;
+            _readBack = SDL_CreateGPUTransferBuffer(_device, &tinfo);
+            if (!_readBack)
+                return Error::fail(std::string("Cannot read back from the GPU: ") + SDL_GetError());
+            _readBackBytes = bytes;
+        }
+        SDL_GPUTransferBuffer *t = _readBack;
         SDL_GPUCopyPass *pass = SDL_BeginGPUCopyPass(cmd());
         SDL_GPUBufferRegion from{it->second, offset, bytes};
         SDL_GPUTransferBufferLocation to{t, 0};
@@ -155,13 +164,13 @@ public:
         Error err;
         if (!fence || !SDL_WaitForGPUFences(_device, true, &fence, 1)) {
             err = Error::fail(std::string("The GPU's work failed: ") + SDL_GetError());
+            releaseReadBack(); // the GPU may still be writing it
         } else if (const void *p = SDL_MapGPUTransferBuffer(_device, t, false)) {
             std::memcpy(out, p, bytes);
             SDL_UnmapGPUTransferBuffer(_device, t);
         }
         if (fence)
             SDL_ReleaseGPUFence(_device, fence);
-        SDL_ReleaseGPUTransferBuffer(_device, t);
         releaseFences(); // sent before, so done too
         return err;
     }
@@ -194,6 +203,13 @@ private:
         _inFlight.clear();
     }
 
+    void releaseReadBack() {
+        if (_readBack)
+            SDL_ReleaseGPUTransferBuffer(_device, _readBack); // freed once the GPU is done with it
+        _readBack = nullptr;
+        _readBackBytes = 0;
+    }
+
     SDL_GPUCommandBuffer *cmd() {
         if (!_cmd)
             _cmd = SDL_AcquireGPUCommandBuffer(_device);
@@ -203,6 +219,8 @@ private:
     SDL_GPUDevice *_device;
     SDL_GPUCommandBuffer *_cmd = nullptr;
     std::deque<SDL_GPUFence *> _inFlight; // flushed, oldest first
+    SDL_GPUTransferBuffer *_readBack = nullptr;
+    uint32_t _readBackBytes = 0;
     uint32_t _next = 1;
     std::unordered_map<uint32_t, SDL_GPUBuffer *> _buffers;
     std::unordered_map<uint32_t, SDL_GPUComputePipeline *> _kernels;

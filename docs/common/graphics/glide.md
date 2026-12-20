@@ -162,7 +162,11 @@ buffers, compute kernels, uploads and read-backs, in order. The SDL
 backend gives it on a GPU device of its own (`backends/graphics/sdl3/sdl_compute.cpp`,
 SDL's GPU API, Vulkan or Metal), which needs no window, so `reluva-tool`
 links it too; each program registers it at start-up
-(`gfx::setComputeFactory`). `gfx::Renderer3D` was not used: it draws
+(`gfx::setComputeFactory`). It keeps one read-back transfer buffer,
+grown to the largest read-back asked for, rather than making one each
+time: a lock reads back a different number of rows each time, and it is
+a guess (*(inferred)*) that a Vulkan driver gave fresh memory for each
+new size. `gfx::Renderer3D` was not used: it draws
 fixed-function, into a window's frame, and can't run the Voodoo's pixel
 units, read 5:6:5 back for blending or compare 16-bit depths as the board
 does.
