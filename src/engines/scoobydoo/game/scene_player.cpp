@@ -128,14 +128,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _musicChanges.clear();
     if (Error e = readSceneLayout(scripts, index, _layout))
         return e;
-    // The stage keeps the music it last asked for, and the same music
-    // asked for again plays on as it was (0x43cb90).
-    const bool same = _music.has_value() == _layout.music.has_value() &&
-                      (!_music || (_music->index == _layout.music->index && _music->file == _layout.music->file));
-    if (!same) {
-        _music = _layout.music;
-        _musicChanges.push_back({_music, 0});
-    }
+    setMusic(_layout.music);
     // The wrong-item lines start at one drawn as the scene is read (0x436598).
     _nextWrongItem = _layout.wrongItemLines.empty() ? 0 : draw(0, uint32_t(_layout.wrongItemLines.size() - 1));
     _wrongItemWaits = false;
@@ -224,6 +217,17 @@ std::optional<uint32_t> ScenePlayer::takePlace() {
     std::optional<uint32_t> out;
     out.swap(_goTo);
     return out;
+}
+
+// The stage keeps the music it last asked for, and the same music asked
+// for again plays on as it was (0x43cb90).
+void ScenePlayer::setMusic(const std::optional<ResourceRef> &music) {
+    const bool same = _music.has_value() == music.has_value() &&
+                      (!_music || (_music->index == music->index && _music->file == music->file));
+    if (same)
+        return;
+    _music = music;
+    _musicChanges.push_back({_music, _clock});
 }
 
 std::vector<SceneMusic> ScenePlayer::takeMusic() {

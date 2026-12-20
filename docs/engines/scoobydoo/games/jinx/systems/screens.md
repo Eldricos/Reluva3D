@@ -279,8 +279,8 @@ diary's button 0, covers the whole screen, behind everything, as the
 place's picture does in the game. The book and the map take a click
 and do nothing. Turning a page stops the reading. On the Scenes page,
 Backspace is the game's Escape, as the viewer quits on Escape: it
-closes the diary and the map. The place's music isn't played, as the
-page plays none.
+closes the diary and the map. The place's music plays on behind them,
+as in the game, since none of the three sets music of its own.
 
 ## Sources and checks
 

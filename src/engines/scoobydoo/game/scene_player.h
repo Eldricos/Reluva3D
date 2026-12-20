@@ -18,6 +18,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::scoobydoo {
@@ -283,6 +284,14 @@ public:
      */
     std::vector<SceneMusic> takeMusic();
     /**
+     * Asks for `music`, looping, as a scene or a puzzle does as it is made:
+     * the same as last asked for plays on, and none stops it (0x43cb90).
+     */
+    void setMusic(const std::optional<ResourceRef> &music);
+    /** The Sphinx door's groups of symbols drawn, by their rows in the level's list, kept as the save keeps them. */
+    const std::vector<uint32_t> &hieroglyphs() const { return _hieroglyphs; }
+    void setHieroglyphs(std::vector<uint32_t> rows) { _hieroglyphs = std::move(rows); }
+    /**
      * The place a sequence's step 9 or the toolbar's poster or diary has
      * said to go to since the last call, if any: the player stays in the
      * scene, and whoever plays it goes there.
@@ -476,6 +485,7 @@ private:
     std::optional<uint32_t> _leavingTo; // the exit's place, gone to once its sequence ends
     std::optional<ResourceRef> _music;  // the stage's, kept from one scene to the next, played or stopped
     std::vector<SceneMusic> _musicChanges;
+    std::vector<uint32_t> _hieroglyphs;
     std::vector<std::string> _notes;
     std::vector<SceneLine> _lines;
 };

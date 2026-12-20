@@ -124,6 +124,12 @@ std::vector<ResourceRef> ScreenPlayer::takeLines() {
     return out;
 }
 
+std::vector<ResourceRef> ScreenPlayer::takeSounds() {
+    std::vector<ResourceRef> out;
+    out.swap(_sounds);
+    return out;
+}
+
 std::vector<std::string> ScreenPlayer::takeNotes() {
     std::vector<std::string> out;
     out.swap(_notes);
@@ -328,6 +334,136 @@ std::vector<ScenePiece> MapPlayer::drawn() const {
     if (_shown)
         return {*_shown};
     return {};
+}
+
+namespace {
+
+// The save's: the groups drawn, and the door open (formats/sav.md).
+constexpr uint32_t kHieroglyphsDrawnFlag = 32;
+constexpr uint32_t kDoorOpenFlag = 63;
+constexpr uint32_t kPoinsettiaStone = 11;
+// Buttons 5 and 6 leave (0x45c660); the wall's are numbered from 0 by place.
+constexpr uint32_t kLeaveButton = 5;
+constexpr uint32_t kOtherLeaveButton = 6;
+constexpr uint16_t kGroupDepth = 201;
+constexpr uint16_t kStoneDepth = 301;
+constexpr uint32_t kGroupCursor = 100;
+
+} // namespace
+
+Error DoorPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo, uint32_t seed) {
+    _game = &game;
+    _lineInfo = std::move(lineInfo);
+    _random.seed(seed);
+    const uint32_t level = uint32_t(std::clamp(game.variable(3), 0, 2));
+    if (Error e = readDoorPuzzle(scripts, level, _puzzle))
+        return e;
+    const size_t count = std::min<size_t>(
+        {_puzzle.stoneShows, _puzzle.hieroglyphs.size(), _puzzle.places.size(), _puzzle.stoneOffsets.size()});
+    // Drawn once, none twice, and kept (0x45b684 to 0x45b7f2).
+    std::vector<uint32_t> kept = game.hieroglyphs();
+    const bool keptFits = kept.size() == count && std::all_of(kept.begin(), kept.end(), [this](uint32_t row) {
+                              return row < _puzzle.hieroglyphs.size();
+                          });
+    if (!game.flag(kHieroglyphsDrawnFlag) || !keptFits) {
+        std::vector<uint32_t> rows(_puzzle.hieroglyphs.size());
+        for (uint32_t r = 0; r < rows.size(); ++r)
+            rows[r] = r;
+        std::shuffle(rows.begin(), rows.end(), _random);
+        kept.assign(rows.begin(), rows.begin() + std::ptrdiff_t(count));
+        game.setHieroglyphs(kept);
+        game.setFlag(kHieroglyphsDrawnFlag, true);
+    }
+    _drawn = kept;
+    _atPlace.resize(count);
+    for (size_t i = 0; i < count; ++i)
+        _atPlace[i] = i;
+    std::shuffle(_atPlace.begin(), _atPlace.end(), _random);
+
+    _buttons = _puzzle.activity.buttons;
+    _firstGroup = _buttons.size();
+    for (size_t p = 0; p < count; ++p) {
+        const Hieroglyph &g = _puzzle.hieroglyphs[_drawn[_atPlace[p]]];
+        _buttons.push_back({uint32_t(p), kGroupDepth, _puzzle.places[p].x, _puzzle.places[p].y, g.normal, g.hover,
+                            g.pressed, kGroupCursor});
+    }
+    _on.assign(_buttons.size(), true);
+    _down.assign(count, false);
+    say(_puzzle.firstLine, _saying);
+    _intro = 0;
+    return {};
+}
+
+void DoorPuzzlePlayer::advance(uint32_t ms) {
+    while (ms > 0 && _intro < 2) {
+        const uint32_t step = std::min(ms, _saying);
+        _saying -= step;
+        ms -= step;
+        if (_saying > 0)
+            break;
+        // The second line once the first ends, then the player plays (0x45c0fa, 0x45c14a).
+        if (++_intro == 1)
+            say(_puzzle.secondLine, _saying);
+    }
+    _saying -= std::min(_saying, ms);
+}
+
+void DoorPuzzlePlayer::over(int index) {
+    if (index >= int(_firstGroup) && !_down[size_t(index) - _firstGroup])
+        sound(_puzzle.rollover);
+}
+
+void DoorPuzzlePlayer::letGo() {
+    for (size_t p = 0; p + _firstGroup < _buttons.size(); ++p) {
+        const Hieroglyph &g = _puzzle.hieroglyphs[_drawn[_atPlace[p]]];
+        _buttons[_firstGroup + p].normal = g.normal;
+        _buttons[_firstGroup + p].hover = g.hover;
+        _down[p] = false;
+    }
+    _pressed = 0;
+}
+
+void DoorPuzzlePlayer::clicked(size_t index) {
+    const uint32_t id = _buttons[index].id;
+    if (index < _firstGroup) {
+        if (id == kLeaveButton || id == kOtherLeaveButton)
+            leave(_puzzle.activity.backTo);
+        return;
+    }
+    if (!playing() || _pressed >= _drawn.size())
+        return;
+    const size_t place = index - _firstGroup;
+    // A group pressed is turned off till all are let go (0x45b57d).
+    if (_down[place])
+        return;
+    const Hieroglyph &g = _puzzle.hieroglyphs[_drawn[_atPlace[place]]];
+    if (g.number != _puzzle.hieroglyphs[_drawn[_pressed]].number) {
+        sound(_puzzle.wrong);
+        letGo();
+        if (!_puzzle.wrongLines.empty())
+            say(_puzzle.wrongLines[std::uniform_int_distribution<size_t>(0, _puzzle.wrongLines.size() - 1)(_random)],
+                _saying);
+        note("group " + std::to_string(place) + " is wrong: every group let go");
+        return;
+    }
+    sound(_puzzle.right);
+    _buttons[index].normal = _buttons[index].hover = g.pressed;
+    _down[place] = true;
+    note("group " + std::to_string(place) + " pressed");
+    if (++_pressed < _drawn.size())
+        return;
+    _game->setFlag(kDoorOpenFlag, true);
+    _game->setItem(kPoinsettiaStone, false);
+    note("flag " + std::to_string(kDoorOpenFlag) + " = 1, takes item " + std::to_string(kPoinsettiaStone));
+    leave(_puzzle.activity.backTo);
+}
+
+std::vector<ScenePiece> DoorPuzzlePlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    for (size_t k = 0; k < _drawn.size() && k < _puzzle.stoneOffsets.size(); ++k)
+        out.push_back({_puzzle.hieroglyphs[_drawn[k]].onStone, _puzzle.stone.x + _puzzle.stoneOffsets[k].x,
+                       _puzzle.stone.y + _puzzle.stoneOffsets[k].y, kStoneDepth, "stone " + std::to_string(k)});
+    return out;
 }
 
 } // namespace reluva::scoobydoo

@@ -1819,6 +1819,145 @@ void testDiaryAndMap(const stdfs::path &tmp) {
     CHECK(!none.open(file, game, 31) && none.pieces().empty());
 }
 
+// The Sphinx's door, cut down to one level of three groups, two of them
+// on the stone: the wall's places at x 100 and 200, the stone's at 50 and
+// 70 past 300,400. Its leave button is 6, in the corner.
+std::vector<uint8_t> doorPuzzle() {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {{"MummyApplication", 4},
+                                                                   {"SphinxDoorPuzzleScene", 36},
+                                                                   {"ActivityScene", 10},
+                                                                   {"ThreeStateButton", 26},
+                                                                   {"SphinxDoorPuzzleLevel", 12},
+                                                                   {"SphinxDoorPuzzleHieroglyphList", 4},
+                                                                   {"SphinxDoorPuzzleHieroglyph", 20},
+                                                                   {"Location", 4},
+                                                                   {"SphinxDoorPuzzleRosettaStone", 16},
+                                                                   {"Offset", 4}};
+    const auto glyph = [](uint32_t number, uint32_t first) {
+        return fields({{32, number},
+                       {16, first},
+                       {16, 0},
+                       {16, first + 1},
+                       {16, 0},
+                       {16, first + 2},
+                       {16, 0},
+                       {16, first + 3},
+                       {16, 0}});
+    };
+    const auto activity = [](uint16_t kind, uint32_t value) {
+        return fields({{16, kind}, {32, value}, {16, 0}, {16, 0}});
+    };
+    std::vector<uint8_t> scene = activity(1, 37);
+    for (const std::vector<uint8_t> &r : {activity(2, 1153), activity(0, ref(3)), activity(3, 33)})
+        scene.insert(scene.end(), r.begin(), r.end());
+    std::vector<uint8_t> glyphs;
+    for (const uint32_t e : {6u, 7u, 8u})
+        for (const uint8_t b : fields({{32, ref(e)}}))
+            glyphs.push_back(b);
+    const std::vector<Entry> entries = {
+        {"theMummyApplication", 0, 1, fields({{32, 0}})},
+        {"theSphinxDoorPuzzleScene", 1, 1,
+         fields({{32, ref(2)},
+                 {32, ref(4)},
+                 {32, 1272},
+                 {32, 1271},
+                 {32, 1273},
+                 {32, 988},
+                 {32, 989},
+                 {32, 1005},
+                 {32, 0xffffffffu}})},
+        {"sdpActivityScene", 2, 4, scene},
+        {"sdpButtons", 3, 1,
+         fields({{32, 6},
+                 {16, 201},
+                 {16, 587},
+                 {16, 4},
+                 {16, 1454},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {32, 157}})},
+        {"sdpLevels", 4, 1, fields({{32, ref(5)}, {32, ref(9)}, {32, ref(10)}})},
+        {"sdpHieroglyphs", 5, 3, glyphs},
+        {"sdpHieroglyph1", 6, 1, glyph(1, 100)},
+        {"sdpHieroglyph2", 6, 1, glyph(2, 110)},
+        {"sdpHieroglyph3", 6, 1, glyph(3, 120)},
+        {"sdpHieroglyphLocations", 7, 2, fields({{16, 100}, {16, 50}, {16, 200}, {16, 50}})},
+        {"sdpRosettaStone", 8, 1, fields({{32, 2}, {32, ref(11)}, {32, 0}, {16, 300}, {16, 400}})},
+        {"sdpOffsets", 9, 2, fields({{16, 50}, {16, 0}, {16, 70}, {16, 0}})},
+    };
+    return makeScripts(classes, entries);
+}
+
+void testDoorPuzzle(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", doorPuzzle()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    DoorPuzzle read;
+    CHECK(!readDoorPuzzle(file, 0, read));
+    CHECK(read.activity.background.index == 37 && read.activity.music->index == 1153 && read.activity.backTo == 33);
+    CHECK(read.activity.buttons.size() == 1 && read.activity.buttons[0].id == 6);
+    CHECK(read.hieroglyphs.size() == 3 && read.hieroglyphs[2].number == 3 && read.hieroglyphs[2].onStone.index == 123);
+    CHECK(read.places.size() == 2 && read.places[1].x == 200 && read.stoneShows == 2 && read.stone.y == 400);
+    CHECK(read.right->index == 1272 && read.wrongLines.size() == 1 && read.wrongLines[0].index == 1005);
+    CHECK(bool(readDoorPuzzle(file, 1, read)));
+
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    // The first visit draws two of the three and keeps them.
+    ScenePlayer game;
+    game.setItem(11, true);
+    DoorPuzzlePlayer door;
+    CHECK(!door.open(file, game, second, 1));
+    CHECK(game.flag(32) && game.hieroglyphs() == door.order() && door.order().size() == 2);
+    CHECK(door.background()->index == 37 && door.setsMusic() && door.music()->index == 1153);
+    const uint32_t first = door.order()[0];
+    CHECK(shows(door, uint16_t(100 + 10 * first + 3), 350, 400));
+    // Fred's line, then Velma's; till then a press does nothing.
+    std::vector<ResourceRef> lines = door.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 988);
+    const size_t right = door.atPlace(0) == first ? 0 : 1;
+    const int rightX = right == 0 ? 105 : 205;
+    door.clickAt(rightX, 55, pictureOf);
+    CHECK(door.pressed() == 0 && !door.playing());
+    door.advance(1000);
+    lines = door.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 989);
+    door.advance(1000);
+    CHECK(door.playing());
+    // Coming over a group plays its sound; the wrong one lets all go.
+    const int otherX = right == 0 ? 205 : 105;
+    door.moveTo(rightX, 55, pictureOf);
+    std::vector<ResourceRef> sounds = door.takeSounds();
+    CHECK(sounds.size() == 1 && sounds[0].index == 1273);
+    door.clickAt(otherX, 55, pictureOf);
+    CHECK(door.pressed() == 0 && shows(door, uint16_t(100 + 10 * door.atPlace(1 - right)), otherX - 5, 50));
+    sounds = door.takeSounds();
+    CHECK(sounds.size() == 1 && sounds[0].index == 1271);
+    lines = door.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 1005);
+    // A right one stays down, taking no more clicks; in order, the door
+    // opens and the stone is taken.
+    door.clickAt(rightX, 55, pictureOf);
+    CHECK(door.pressed() == 1 && shows(door, uint16_t(100 + 10 * first + 1), rightX - 5, 50));
+    door.clickAt(rightX, 55, pictureOf);
+    CHECK(door.pressed() == 1 && door.takeSounds().size() == 1);
+    door.clickAt(otherX, 55, pictureOf);
+    CHECK(door.leaving() && door.leavingTo() == 33u && game.flag(63) && !game.hasItem(11));
+
+    // The groups kept come back, in the wall's new order; 6 leaves.
+    DoorPuzzlePlayer again;
+    CHECK(!again.open(file, game, second, 2));
+    CHECK(again.order() == game.hieroglyphs());
+    again.clickAt(590, 8, pictureOf);
+    CHECK(again.leaving() && again.leavingTo() == 33u);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1844,5 +1983,6 @@ static const reluva::test::Suite
                {"toolbar slide", [](const stdfs::path &tmp) { testToolbarSlide(tmp); }},
                {"board", [](const stdfs::path &tmp) { testBoard(tmp); }},
                {"diary and map", [](const stdfs::path &tmp) { testDiaryAndMap(tmp); }},
+               {"door puzzle", [](const stdfs::path &tmp) { testDoorPuzzle(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

@@ -348,4 +348,47 @@ struct LargeMap {
 /** Reads the large map. */
 Error readLargeMap(const ScriptFile &scripts, LargeMap &out);
 
+/**
+ * What the puzzles' scenes share (`ActivityScene`, 0x439010): a
+ * background, music, buttons, and the place a puzzle goes back to.
+ */
+struct ActivityScene {
+    ResourceRef background;            // kind 1
+    std::optional<ResourceRef> music;  // kind 2; none stops what plays (0x439104)
+    std::vector<ScreenButton> buttons; // kind 0
+    uint32_t backTo = 0;               // kind 3, the place left for (0x43fe26)
+};
+
+/** One of the Sphinx door's groups of symbols (`SphinxDoorPuzzleHieroglyph`, 0x45b440). */
+struct Hieroglyph {
+    uint32_t number = 0; // what the stone's order is compared with (0x45c504)
+    ResourceRef normal;
+    ResourceRef pressed;
+    ResourceRef hover;
+    ResourceRef onStone; // its picture on the Rosetta stone (0x45b1b6)
+};
+
+/**
+ * The Sphinx's door (`theSphinxDoorPuzzleScene`, place 32, 0x45b5b0), at
+ * one level: ten groups of symbols to draw from, the wall's places for
+ * those drawn, the Rosetta stone, and the puzzle's sounds and lines.
+ */
+struct DoorPuzzle {
+    ActivityScene activity;
+    std::vector<Hieroglyph> hieroglyphs; // the level's ten
+    std::vector<ScreenPoint> places;     // on the wall, one for each drawn
+    uint32_t stoneShows = 0;             // how many are drawn: 3, 4 or 5
+    std::vector<ScreenPoint> stoneOffsets;
+    ScreenPoint stone;
+    std::optional<ResourceRef> right; // the sounds of a right press, a wrong one, and coming over a group
+    std::optional<ResourceRef> wrong;
+    std::optional<ResourceRef> rollover;
+    std::optional<ResourceRef> firstLine; // said on coming in, then the second
+    std::optional<ResourceRef> secondLine;
+    std::vector<ResourceRef> wrongLines;
+};
+
+/** Reads the Sphinx's door at level `level`, 0 to 2, as variable 3 is (0x45b6a1). */
+Error readDoorPuzzle(const ScriptFile &scripts, uint32_t level, DoorPuzzle &out);
+
 } // namespace reluva::scoobydoo

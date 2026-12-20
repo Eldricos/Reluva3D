@@ -19,7 +19,11 @@ None yet.
 
 ## Guessed
 
-None yet.
+- **The door puzzle takes no presses while its two lines on coming in
+  play.** Rests on nothing traced: the states that play the lines
+  weren't read for clicks. A click on a group during the lines, in the
+  hosted game, would settle it
+  ([systems/activities.md](systems/activities.md#in-reluva)).
 
 ## Settled
 

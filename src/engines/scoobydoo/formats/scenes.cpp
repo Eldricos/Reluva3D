@@ -832,4 +832,111 @@ Error readLargeMap(const ScriptFile &scripts, LargeMap &out) {
     return screenButtons(scripts, scripts.entryNamed(le32(bytes, 20)), out.buttons);
 }
 
+namespace {
+
+// A `Location` or `Offset` list: two s16 a row.
+Error points(const ScriptFile &scripts, int index, const char *className, std::vector<ScreenPoint> &out) {
+    if (index < 0)
+        return Error::fail(std::string("no ") + className);
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), className, bytes, size))
+        return e;
+    for (size_t r = 0; r + 4 <= bytes.size() && r + size <= bytes.size(); r += size)
+        out.push_back({int16_t(le16(bytes, r)), int16_t(le16(bytes, r + 2))});
+    return {};
+}
+
+// An `ActivityScene`'s records: a kind, then its value (0x439010).
+Error activity(const ScriptFile &scripts, int index, ActivityScene &out) {
+    if (index < 0)
+        return Error::fail("a puzzle names no ActivityScene");
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "ActivityScene", bytes, size))
+        return e;
+    for (size_t r = 0; r + 6 <= bytes.size() && r + size <= bytes.size(); r += size) {
+        switch (le16(bytes, r)) {
+        case 0:
+            if (Error e = screenButtons(scripts, scripts.entryNamed(le32(bytes, r + 2)), out.buttons))
+                return e;
+            break;
+        case 1:
+            out.background = {le16(bytes, r + 2), le16(bytes, r + 4)};
+            break;
+        case 2:
+            out.music = line(bytes, r + 2);
+            break;
+        case 3:
+            out.backTo = le32(bytes, r + 2);
+            break;
+        default:
+            break;
+        }
+    }
+    return {};
+}
+
+ResourceRef ref(const std::vector<uint8_t> &bytes, size_t at) {
+    return {le16(bytes, at), le16(bytes, at + 2)};
+}
+
+} // namespace
+
+Error readDoorPuzzle(const ScriptFile &scripts, uint32_t level, DoorPuzzle &out) {
+    out = {};
+    const int index = scripts.find("theSphinxDoorPuzzleScene");
+    if (index < 0)
+        return Error::fail("no theSphinxDoorPuzzleScene");
+    std::vector<uint8_t> scene;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "SphinxDoorPuzzleScene", scene, size))
+        return e;
+    if (scene.size() < 36)
+        return Error::fail("theSphinxDoorPuzzleScene is too short");
+    if (Error e = activity(scripts, scripts.entryNamed(le32(scene, 0)), out.activity))
+        return e;
+    out.right = line(scene, 8);
+    out.wrong = line(scene, 12);
+    out.rollover = line(scene, 16);
+    out.firstLine = line(scene, 20);
+    out.secondLine = line(scene, 24);
+    for (size_t at : {28, 32})
+        if (const std::optional<ResourceRef> l = line(scene, at))
+            out.wrongLines.push_back(*l);
+
+    std::vector<uint8_t> levels;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(scene, 4))), "SphinxDoorPuzzleLevel", levels, size))
+        return e;
+    if ((level + 1) * size > levels.size() || size < 12)
+        return Error::fail("sdpLevels has no level " + std::to_string(level));
+    const size_t row = level * size;
+    std::vector<uint8_t> list;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(levels, row))), "SphinxDoorPuzzleHieroglyphList",
+                          list, size))
+        return e;
+    for (size_t r = 0; r + 4 <= list.size(); r += size) {
+        std::vector<uint8_t> h;
+        size_t hSize = 0;
+        if (Error e =
+                records(scripts, size_t(scripts.entryNamed(le32(list, r))), "SphinxDoorPuzzleHieroglyph", h, hSize))
+            return e;
+        if (h.size() < 20)
+            return Error::fail("a SphinxDoorPuzzleHieroglyph is too short");
+        // Off it, held down, over it, then on the stone (0x45b450 to 0x45b46c, 0x45b1b6).
+        out.hieroglyphs.push_back({le32(h, 0), ref(h, 4), ref(h, 8), ref(h, 12), ref(h, 16)});
+    }
+    if (Error e = points(scripts, scripts.entryNamed(le32(levels, row + 4)), "Location", out.places))
+        return e;
+    std::vector<uint8_t> stone;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(levels, row + 8))), "SphinxDoorPuzzleRosettaStone",
+                          stone, size))
+        return e;
+    if (stone.size() < 16)
+        return Error::fail("a SphinxDoorPuzzleRosettaStone is too short");
+    out.stoneShows = le32(stone, 0);
+    out.stone = {int16_t(le16(stone, 12)), int16_t(le16(stone, 14))};
+    return points(scripts, scripts.entryNamed(le32(stone, 4)), "Offset", out.stoneOffsets);
+}
+
 } // namespace reluva::scoobydoo

@@ -49,7 +49,7 @@ everything comes from Jinx at the Sphinx.
 | `scoobydoo.cpp` | The `MetaEngine` (name, recognising and importing, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The detection table, and importing from a CD, its image or an install |
 | `formats/` | The game's files: `mmfw.cpp`, the resource files' header and tables; the pictures, sounds, films and scripts each in a file of their own |
-| `game/` | The game's own rules: animations and scenes played (`animation_player.cpp`, `scene_player.cpp`), the board, the diary and the map (`screens.cpp`), and `game_data.cpp`, a game folder's files opened together |
+| `game/` | The game's own rules: animations and scenes played (`animation_player.cpp`, `scene_player.cpp`), the board, the diary, the map and the puzzles (`screens.cpp`), and `game_data.cpp`, a game folder's files opened together |
 | `pages/` | The data viewer's pages (in `reluva-viewer`) |
 | `host/` | `game_process.cpp`: the game's own program, run in the x86 interpreter; `player.cpp`: it played on a thread of its own, its windows' pictures put together and input passed on ([running.md](games/jinx/systems/running.md)) |
 | `tools/` | `reluva-tool scoobydoo` commands (`reluva-tool help scoobydoo` lists them) |

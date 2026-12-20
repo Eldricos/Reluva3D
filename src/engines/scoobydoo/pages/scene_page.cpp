@@ -43,6 +43,7 @@ constexpr uint64_t kLongestStep = 200;
 constexpr uint32_t kBoardPlace = 10;
 constexpr uint32_t kDiaryPlace = 11;
 constexpr uint32_t kMapPlace = 38;
+constexpr uint32_t kDoorPuzzlePlace = 32; // SceneSphinxDoorPuzzle, by its MummyApplication offset
 
 // How many characters two names start with alike.
 size_t alike(const std::string &a, const std::string &b) {
@@ -422,6 +423,12 @@ private:
             auto map = std::make_unique<MapPlayer>();
             e = map->open(_data.scripts(), _player, std::nullopt);
             screen = std::move(map);
+        } else if (place == kDoorPuzzlePlace) {
+            auto door = std::make_unique<DoorPuzzlePlayer>();
+            e = door->open(
+                _data.scripts(), _player, [this](const ResourceRef &line) { return _data.lineSound(line); },
+                _puzzleSeed++);
+            screen = std::move(door);
         } else {
             (void)goToPlace(place, placeOf(_data.scripts(), _scenes[size_t(_scene)]));
             return;
@@ -448,6 +455,11 @@ private:
         _player.dropSnack();
         _shown = std::move(screen);
         _shownPlace = place;
+        if (_shown->setsMusic()) {
+            _player.setMusic(_shown->music());
+            for (const SceneMusic &change : _player.takeMusic())
+                playMusic(change.music);
+        }
         _note = "place " + std::to_string(place);
         if (_mouseX >= 0)
             _shown->moveTo(_mouseX, _mouseY, [this](const ResourceRef &p) { return _data.picture(p); });
@@ -482,6 +494,10 @@ private:
             stopSounds();
             auto sound = std::make_shared<audio::Sound>();
             play(_data.decodeSound(line, *sound), sound, audio::SoundType::kSpeech);
+        }
+        for (const ResourceRef &effect : _shown->takeSounds()) {
+            auto sound = std::make_shared<audio::Sound>();
+            play(_data.decodeSound(effect, *sound), sound, audio::SoundType::kEffects);
         }
         if (!_shown->leaving())
             return;
@@ -668,7 +684,8 @@ private:
     int _mouseX = -1;                                              // where the pointer is, or -1 before it has moved
     int _mouseY = -1;
     FilmPlayer _film;
-    std::unique_ptr<ScreenPlayer> _shown; // the board, the diary or the map, in place of the scene
+    std::unique_ptr<ScreenPlayer> _shown; // the board, the diary, the map or a puzzle, in place of the scene
+    uint32_t _puzzleSeed = 0;             // a new draw each time a puzzle opens
     uint32_t _shownPlace = 0;
     std::set<uint32_t> _placesSeen; // as the save's scenes seen, for this page's visits
     image::Image _backdrop;         // the scene behind the screen, at half its brightness

@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,8 +54,15 @@ public:
      */
     virtual void escape() {}
 
+    /** Whether the screen asks for music of its own, as the puzzles do; the others let the place's play on. */
+    virtual bool setsMusic() const { return false; }
+    /** The music it asks for, looping, or none to stop what plays (0x439104). */
+    virtual std::optional<ResourceRef> music() const { return std::nullopt; }
+
     /** The lines started since the last call, in order; each cuts off the one before (0x41c9c0). */
     std::vector<ResourceRef> takeLines();
+    /** The sounds started since the last call, beside the lines. */
+    std::vector<ResourceRef> takeSounds();
     /** What the screen did that isn't drawn or heard, since the last call. */
     std::vector<std::string> takeNotes();
     /** Whether the line being said has been stopped since the last call, before any takeLines() gives. */
@@ -79,6 +87,10 @@ protected:
     void say(const std::optional<ResourceRef> &line, uint32_t &length);
     void leave(std::optional<uint32_t> to);
     void note(std::string text) { _notes.push_back(std::move(text)); }
+    void sound(const std::optional<ResourceRef> &s) {
+        if (s)
+            _sounds.push_back(*s);
+    }
     void silence() { _silence = true; }
 
     std::vector<ScreenButton> _buttons;
@@ -88,6 +100,7 @@ protected:
 
 private:
     std::vector<ResourceRef> _lines;
+    std::vector<ResourceRef> _sounds;
     std::vector<std::string> _notes;
     bool _leaving = false;
     std::optional<uint32_t> _leavingTo;
@@ -176,6 +189,53 @@ private:
     LargeMap _map;
     std::optional<ScenePiece> _shown; // none for a variable 15 past the five
     std::optional<uint32_t> _from;
+};
+
+/**
+ * The Sphinx's door, place 32 (`SceneSphinxDoorPuzzle`, 0x45b5b0): groups
+ * of symbols on the wall, to be pressed in the order the Rosetta stone
+ * below shows them. On the first visit, flag 32 clear, the level's count
+ * of the ten groups is drawn at random and kept in the save; the wall
+ * shows them in a new order each time (0x45b684, 0x45b8f7). Fred and
+ * Velma say two lines, then the player presses: a right one stays down,
+ * a wrong one has every group let go and one of two lines said
+ * (0x45c504, 0x45c559). All pressed sets flag 63, the door open, takes
+ * the Poinsettia Stone, item 11, and goes back to the Sphinx's rear
+ * (0x45c680); its button 6 goes back as it is (0x45c660).
+ */
+class DoorPuzzlePlayer : public ScreenPlayer {
+public:
+    /** @param seed Draws the groups and the wall's order, the same each time for the same seed. */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo = {}, uint32_t seed = 0);
+    std::optional<ResourceRef> background() const override { return _puzzle.activity.background; }
+    bool setsMusic() const override { return true; }
+    std::optional<ResourceRef> music() const override { return _puzzle.activity.music; }
+    void advance(uint32_t ms) override;
+    /** Whether the player can press yet: the two lines on coming in have been said. */
+    bool playing() const { return _intro == 2; }
+    /** The groups on the stone, by their rows in the level's list, in the order to press them. */
+    const std::vector<uint32_t> &order() const { return _drawn; }
+    /** The row shown at the wall's place `place`. */
+    uint32_t atPlace(size_t place) const { return _drawn[_atPlace[place]]; }
+    /** How many have been pressed right. */
+    size_t pressed() const { return _pressed; }
+
+private:
+    void clicked(size_t index) override;
+    void over(int index) override;
+    std::vector<ScenePiece> shownOnly() const override;
+    void letGo();
+
+    DoorPuzzle _puzzle;
+    ScenePlayer *_game = nullptr;
+    std::vector<uint32_t> _drawn; // the rows, in the stone's order
+    std::vector<size_t> _atPlace; // for each wall place, which of _drawn it shows
+    size_t _firstGroup = 0;       // where the wall's buttons start in _buttons
+    size_t _pressed = 0;
+    std::vector<bool> _down; // by wall place: pressed, so taking no clicks till all are let go
+    int _intro = 0;          // 0, 1: saying the first or second line; 2: the player presses
+    uint32_t _saying = 0;    // what's left of the line, in milliseconds
+    std::mt19937 _random;
 };
 
 } // namespace reluva::scoobydoo

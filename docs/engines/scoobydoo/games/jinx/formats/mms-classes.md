@@ -1466,8 +1466,11 @@ Not determined:
 | 24 | 4 | The second line, 989 `18_22_01_2_v.aif`; then the player plays (0x45b5e7, 0x45c14a) *(from the code)* |
 | 28, 32 | 4, 4 | Two lines, 1005 `18_24_01_1_v.aif` and 1006 `18_24_02_1_f.aif`: after a wrong press one is picked at random, and every pressed group is let go (0x45baf1, 0x45bb16, 0x45c591 to 0x45c5b4) *(from the code)* |
 
-When every group is pressed the game goes to its next state (0x45c5d8);
-buttons 5 and 6 leave (0x45c5e1) *(from the code)*. The speakers, f
+When every group is pressed the game goes to its next state (0x45c5d8),
+which sets flag 63, takes item 11, the Poinsettia Stone, and goes back
+to place 33 (0x45c680); buttons 5 and 6 leave as it is (0x45c5e1,
+0x45c660) *(from the code)*. How it plays:
+[activities.md](../systems/activities.md#the-sphinxs-door). The speakers, f
 Fred and v Velma by the files' names, are *(guessed)*.
 
 Not determined:
