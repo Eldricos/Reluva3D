@@ -3298,8 +3298,9 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       the start (`-speed 19950 20`), by (-700, -300), with `-attack
       'IKF Kargo'`. It met the freighter at frame 30,838 with charge
       to spare and had it at 0.44, slowed to speed 3, by 31,900. Its
-      plasma torpedoes did that, not the phasers: an R from 0.44 to
-      0.25, a G from 0.25 to 0.08. A phaser hit took 0.02, and the
+      heavy weapons did that, not the phasers: its PPD (weapon 18) from
+      0.44 to 0.25, then a hit from 0.25 to 0.08 just before its
+      plasma I (15) was seen to fire. A phaser hit took 0.02, and the
       freighter repaired it.
     - Snapshotted there, every finish that kept fighting stalled at
       0.06 to 0.10. Slowing to 5, 8, 12 or 15, or bombarding from 1 to
@@ -3311,13 +3312,21 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       the freighter get away at 0.5 or more.
     - Tractored from 31,910 at speed 8 (`-speed 31910 8 -capture
       'IKF Kargo'`), with Z pressed every 45 frames from 32,001
-      (`-key`), the plasmas fired as they armed. The beam kept the
+      (`-key`), the heavy weapons fired as they armed. The beam kept the
       freighter out of Organia's reach. It fell from 0.25 to 0.10 at
       32,170 and was destroyed at 32,755, still hostile. The
       debriefing (6:54): "Congratulations. You successfully kept the
       enemy from capturing the Organians", 300 prestige, no ship lost.
       The same run from a second snapshot server ended the same
       *(confirmed)*.
+    - The pilot now does that itself (`-tow-fire`): the same
+      snapshot, `-speed 31910 8 -capture 'IKF Kargo' -tow-fire`. Both
+      plasma I torpedoes fired at range 0.2 on the beam's first frames,
+      and the freighter fell to 0.13 by 32,053. Its health then read
+      0.44 again by 32,829, which repair doesn't explain *(seen, not
+      traced)*. It was gone at 33,379, still hostile, 27 frames after
+      a volley of 3. Won: the same debriefing at 7:13, 300 prestige,
+      no ship lost *(confirmed)*.
 - **Temple In The Sky** (`ISC_X3M1BTemple`), named in another copy,
   the Federation's mission from the other side: the three ships at
   (-400,-1000), "Dr. Sevrin" (slot 1, relation 3) at (0,944), the

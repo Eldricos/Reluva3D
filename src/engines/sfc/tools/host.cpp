@@ -129,7 +129,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-move frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-tow-fire] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -183,6 +183,7 @@ int cmdHost(int argc, char **argv) {
     uint64_t speedCapFrom = 0;                  // -speed: the frame from which
     float speedCap = 0;                         // the pilot goes no faster than this; 0 for the ship's most
     std::string capture;                        // -capture: the ship the pilot approaches and captures
+    bool towFire = false;                       // -tow-fire: the captured ship fired on while towed
     std::optional<std::pair<float, float>> via; // -via: the place the pilot passes on the way
     // -target and -follow: from each frame, T is pressed until the player
     // targets the object named, one after another by frame; for -follow,
@@ -292,6 +293,8 @@ int cmdHost(int argc, char **argv) {
                 a += 2;
             } else if (arg == "-capture" && a + 1 < n)
                 capture = args[++a].c_str();
+            else if (arg == "-tow-fire")
+                towFire = true;
             else if (arg == "-via" && a + 2 < n) {
                 via = {std::strtof(args[a + 1].c_str(), nullptr), std::strtof(args[a + 2].c_str(), nullptr)};
                 a += 2;
@@ -534,6 +537,8 @@ int cmdHost(int argc, char **argv) {
             pilot->standOff(standOff->first, standOff->second);
         if (!capture.empty())
             pilot->capture(capture);
+        if (towFire)
+            pilot->fireWhileTowing();
         if (via)
             pilot->via(via->first, via->second);
         for (const std::string &b : boards)
@@ -596,6 +601,7 @@ int cmdHost(int argc, char **argv) {
             mirak = false;
             orbit.clear();
             capture.clear();
+            towFire = false;
             unshield = 0;
             bombard.clear();
             speedCapFrom = 0;
@@ -1179,7 +1185,7 @@ const Commands kCommands(
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...",
+         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-tow-fire] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",
          cmdHost},

@@ -666,6 +666,13 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
         else if (const auto way = nearestSide(*prize, edges))
             tow(frame, player, way->first, way->second, out);
     }
+    if (_tractored && _towFire) {
+        fire(frame, player, *prize, out);
+        if (player.heavyArmed > 0 && frame >= _nextFire) {
+            _nextFire = frame + kFireSettle;
+            out.push_back(press(kFire));
+        }
+    }
     char line[200];
     std::snprintf(line, sizeof line,
                   "pilot: health %.2f, capturing %d (health %.2f) at range %.1f, %s, at %.0f %.0f, turning %d",

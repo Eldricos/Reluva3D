@@ -77,6 +77,8 @@ public:
         /** Its disruptors, and those holding the energy their next shot takes. */
         int disruptors = 0;
         int disruptorsArmed = 0;
+        /** Its plasma torpedoes (PlaR to PlaD) and PPDs holding the energy their next shot takes. */
+        int heavyArmed = 0;
         /** Those armed with an overloaded shot, which goes only within 9. */
         int disruptorsOverloaded = 0;
         /**

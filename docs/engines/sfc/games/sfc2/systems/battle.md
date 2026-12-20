@@ -565,7 +565,12 @@ Federation, gave a Patrol.
   traced)*; `-capture <name>` to capture it,
   and tow it to the object `-deliver` names if one is given ("pilot:
   health 0.77, capturing 1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
-  where it is on the map, and ROTATE held: 1 right, -1 left, 0 not);
+  where it is on the map, and ROTATE held: 1 right, -1 left, 0 not),
+  and with `-tow-fire` to fire on it once the beam holds it, for a
+  ship to destroy rather than deliver: its phasers as in a fight, and
+  Z whenever a plasma torpedo (PlaR to PlaD, weapons 11 to 16) or PPD
+  (18) holds its shot, at any range, since their reach isn't known
+  ([hosting.md](hosting.md), The War Criminals);
   `-board <name>`, given once for each ship, to board them in turn,
   with `-unshield <range>` to bring its shield down first ("pilot:
   health 1.00, boarding 1027 "FSPh-122" (relation 6, health 0.83,
@@ -592,7 +597,8 @@ Federation, gave a Patrol.
   range and never boarded, a ship to board waited for till it comes,
   and a
   capture's tractor
-  beam engaged within range 3 and not before.
+  beam engaged within range 3 and not before, and a ship towed fired on
+  only with `-tow-fire`.
 
 ## Sources and checks
 

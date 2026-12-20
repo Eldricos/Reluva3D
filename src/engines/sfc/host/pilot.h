@@ -136,6 +136,13 @@ public:
         _capture = ship;
     }
     /**
+     * Fires on the ship captured while it's towed: its phasers as in a
+     * fight, and Z whenever a plasma torpedo or PPD is armed. For a prize
+     * to destroy, not deliver: The War Criminals' freighter, held from
+     * Organia while it was shot.
+     */
+    void fireWhileTowing() { _towFire = true; }
+    /**
      * Boards the ship of this name, after any named before: closes on it
      * (by the place to pass first, if one is given), sends the marines across to capture it and goes on to the next once
      * it's no longer the enemy's or gone; then fights as usual. One yet to come is waited for, fighting meanwhile.
@@ -293,6 +300,7 @@ private:
     uint64_t _window = 0;  ///< till when the body is fired on at every chance
     std::string _capture;
     bool _tractored = false; ///< J and ENGAGE pressed on the ship to capture
+    bool _towFire = false;   ///< fireWhileTowing()
     uint64_t _towFrom = 0;   ///< the frame the tow's turning begins
     int _turning = 0;        ///< ROTATE held: 1 right, -1 left, 0 stopped
     uint64_t _nextTurn = 0;

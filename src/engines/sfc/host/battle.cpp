@@ -41,6 +41,10 @@ constexpr uint32_t kFirstMount = 52;
 constexpr uint32_t kMounts = 25;
 constexpr int kPhoton = 0;
 constexpr int kHellbore = 9;
+// PlaR to PlaD, then the PPD after ESG, in the shiplist's weapons.
+constexpr int kFirstPlasma = 11;
+constexpr int kLastPlasma = 16;
+constexpr int kPpd = 18;
 // Dis1 to Dis4, and DisF.
 constexpr int kFirstDisruptor = 2;
 constexpr int kLastDisruptor = 6;
@@ -135,6 +139,8 @@ Battle::Object Battle::object(int id) const {
                     const bool armed = m.needs > 0 && m.holds >= m.needs;
                     if (armed && m.weapon == kPhoton)
                         ++o.photonsArmed;
+                    if (armed && ((m.weapon >= kFirstPlasma && m.weapon <= kLastPlasma) || m.weapon == kPpd))
+                        ++o.heavyArmed;
                     if (m.weapon == kHellbore) {
                         ++o.hellbores;
                         if (armed)

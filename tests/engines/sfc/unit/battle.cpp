@@ -460,6 +460,31 @@ void testCapture() {
     CHECK(tractor(fly(near, 200)) == std::make_pair(1, 1));
 }
 
+// A ship towed is fired on only when asked: with the phasers empty, Z
+// for an armed plasma torpedo once the beam holds it.
+void testTowFire() {
+    const auto fires = [](bool asked) {
+        Fixture f;
+        const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
+        f.arm(whole, {12});
+        const uint32_t player = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+        writeFloat(f.cpu, f.cpu.read32(player + 0xac8) + 0x6fc, 0.0f);
+        const uint32_t prize = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+        for (uint32_t i = 0; i < 9; ++i)
+            f.cpu.write8(prize + 0x13c + i, uint8_t("IKF Kargo"[i]));
+        writeFloat(f.cpu, prize + 0x34, 20.0f);
+        writeFloat(f.cpu, prize + 0x38, -10.0f);
+        CHECK(sfc::Battle(f.cpu).object(1024).heavyArmed == 1);
+        sfc::Pilot pilot(f.cpu);
+        pilot.capture("IKF Kargo");
+        if (asked)
+            pilot.fireWhileTowing();
+        return pressed(fly(pilot, 200), 'z');
+    };
+    CHECK(!fires(false));
+    CHECK(fires(true));
+}
+
 // A boarding follows the ship named and sends the marines from the
 // security officer's panel (CAPTURE, ALL MARINES) once within range 4, not
 // before; with the ship gone, the next named is boarded.
@@ -1008,6 +1033,7 @@ static const reluva::test::Suite
                {"astern", [](const std::filesystem::path &) { testAstern(); }},
                {"stand off", [](const std::filesystem::path &) { testStandOff(); }},
                {"speed cap", [](const std::filesystem::path &) { testSpeedCap(); }},
+               {"fire while towing", [](const std::filesystem::path &) { testTowFire(); }},
                {"map helm", [](const std::filesystem::path &) { testMapHelm(); }},
                {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                {"capture", [](const std::filesystem::path &) { testCapture(); }},
