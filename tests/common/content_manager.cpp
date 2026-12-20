@@ -305,7 +305,12 @@ void testProfileTransfer(const std::filesystem::path &tmp) {
         // Choices name the copy chosen for their slot, or the release.
         CHECK((imported->choices.resourceChoices ==
                std::map<std::string, std::string>{{"asset", alpha}, {"sound/x.wav", ""}}));
+        // Beside the profile it was shared from, by a name of its own.
+        CHECK(imported->name == "Shared (2)");
     }
+    std::string third;
+    CHECK(ok(manager.importProfile(import, {packId, alpha, campaign}, third)));
+    CHECK(manager.findProfile(third) && manager.findProfile(third)->name == "Shared (3)");
 
     // A profile for another game is refused before anything is matched.
     ContentProfileImport foreign;

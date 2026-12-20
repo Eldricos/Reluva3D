@@ -719,8 +719,17 @@ Error ContentManager::importProfile(const ContentProfileImport &import, const st
     StoredContentProfile imported;
     if (Error e = importContentProfile(portable, _engine, _gameId, _targetId, portableCatalog(), chosen, imported))
         return e;
+    // Beside a profile of the same name, say the player's own shared and
+    // taken back, it's told apart by a number.
+    std::string name = imported.name;
+    const auto taken = [this](const std::string &candidate) {
+        return std::any_of(_profiles.begin(), _profiles.end(),
+                           [&](const ContentProfileInventoryEntry &entry) { return entry.profile.name == candidate; });
+    };
+    for (int n = 2; taken(name); ++n)
+        name = imported.name + " (" + std::to_string(n) + ")";
     StoredContentProfile created;
-    if (Error e = createTargetContentProfile(main, _target, _profileRoot, imported.name, imported.choices, created))
+    if (Error e = createTargetContentProfile(main, _target, _profileRoot, name, imported.choices, created))
         return e;
     profileId = created.profileId;
     // The profile exists either way; a draft left behind only lists again.

@@ -155,8 +155,9 @@ public:
     /**
      * Create an inactive profile from `import`, with `selected` the copy the
      * player confirmed for each slot. With `leaveOutEmpty`, slots left empty
-     * are dropped from the profile instead of refusing it. A draft the
-     * import continued is then deleted.
+     * are dropped from the profile instead of refusing it. A name the game's
+     * profiles already have gets a number, "Main (2)". A draft the import
+     * continued is then deleted.
      */
     Error importProfile(const ContentProfileImport &import, const std::vector<std::string> &selected,
                         std::string &profileId, bool leaveOutEmpty = false);
