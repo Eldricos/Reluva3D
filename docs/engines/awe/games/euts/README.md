@@ -8,7 +8,7 @@ Game id `euts`, on the [AWE engine](../../README.md); its own code is in
 | Release | Recognised by | State |
 |---|---|---|
 | English retail, three CDs (`euts.exe`, 27 September 2007) | `euts.exe` and `Text/itemlist.txt` | Playable from a new game to the credits |
-| English with patch 1 (January 2008; `euts.exe` 5 December 2007) | its `euts.exe` and the same `Text/itemlist.txt` | The retail release's files but the executable, so as the retail ([systems/releases.md](systems/releases.md)) |
+| English with patch 1 (January 2008; `euts.exe` 5 December 2007) | its `euts.exe` and the same `Text/itemlist.txt` | Playable from a new game to the credits ([systems/releases.md](systems/releases.md)) |
 | Any other | the same files, whatever their contents | as the English, untried |
 
 ## Where it stands

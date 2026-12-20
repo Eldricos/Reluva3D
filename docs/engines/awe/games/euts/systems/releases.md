@@ -59,6 +59,10 @@ code reads are the same.
   Drive gives each file and by SHA-1 of the small ones.
 - The executables disassembled with `objdump`, matched function by
   function with the addresses taken out, and the differing pairs read.
+- The game-files steps on the patched install (`RELUVA_EUTS=<patched>
+  ctest -L gamedata`), records in
+  `tests/engines/awe/data/gamedata/euts-english-patch-1/`: the same as
+  the retail's but the release's name; the route plays to the credits.
 
 ## Open questions
 

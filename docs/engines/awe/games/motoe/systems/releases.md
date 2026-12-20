@@ -67,6 +67,12 @@ whatever the place, in the script runner's bracketed conditions.
 - The patched install compared with 1.0 by the size Google Drive gives
   each file and by SHA-1 of the small ones; the four files diffed:
   `objdump` on the executables, `awe ac2-dump` on the scenes.
+- The game-files steps on the patched install (`RELUVA_MOTOE=<patched>
+  ctest -L gamedata`), records in
+  `tests/engines/awe/data/gamedata/english-patch-1/`: the same as 1.0's
+  but the release's name and the scripts' count, 9,806 commands where
+  1.0 has 9,798 (the radio's new entry and act 4A's end); the route
+  plays to the end credits.
 
 ## Open questions
 
