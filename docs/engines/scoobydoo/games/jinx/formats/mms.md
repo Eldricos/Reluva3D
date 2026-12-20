@@ -126,5 +126,5 @@ found by reading them:
   entry. No code found reads them back: not the reference manager
   (`MMStandardReferenceManager`), nor any code that reads those three
   places together.
-- The records' fields, most of which have no names: see
-  [the scripts](../systems/scripts.md).
+- The few fields still open, in
+  [the classes](mms-classes.md#open-questions).
