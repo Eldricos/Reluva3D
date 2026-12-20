@@ -168,9 +168,13 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     RTX 2080 the unlocks went from 34.0 ms to 15.1, the drawing from
     25.6 to 5.9, and a frame from 91.6 to 68.7: about 14.6 frames a
     second, against 10.4 on the processor. Of an unlock's time what's
-    left is mostly the processor's: the lock's copy compared for the
-    pixels changed, and each one decoded and set up, about 9 ms outside
-    the renderer *(inferred)*. A lock is
+    left is the processor's. Timed on lavapipe, a lock's 44,000 changed
+    pixels took 0.44 ms to find in the copy, 0.83 to set up in the
+    pipeline, and 1.0 for the GPU backend to pack. With the values the
+    pixels share loaded once, and the see-through half dropped before
+    it's set up, the set-up took 0.43 ms and the packing 0.66, and the
+    unlocks went from 11.1 ms a frame to 7.4 *(confirmed)*; not yet
+    timed on the RTX 2080. A lock is
     its sync: what the GPU drew waited for and read back, about 2.5 ms
     each. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
@@ -219,7 +223,7 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   (High/Low resolution, the ground and object textures) are greyed in
   the panel.
 - A career's drive, the rear-view mirror and the other views, in Glide.
-- How much faster the unlocks would be with less of the processor's
-  work a pixel. Reading back only the rows drawn made the locks slower
+- How much faster the unlocks are on the RTX 2080 with less of the
+  processor's work a pixel. Reading back only the rows drawn made the locks slower
   on an RTX 2080, not faster
   ([common/graphics/glide.md](../../../../../common/graphics/glide.md#the-gpu-backend)).

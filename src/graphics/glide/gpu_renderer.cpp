@@ -565,11 +565,14 @@ void GpuRenderer::addPixels(Pipeline &p, const std::vector<raster::Fragment> &li
     // depth): only the values that differ are kept a pixel, the rest once,
     // in the record's base.
     const Values &first = list.front().v;
-    uint32_t varying = 0;
+    uint32_t differs[kParams] = {}; // the bits that differ, ORed without a branch a value
     for (const raster::Fragment &f : list)
         for (int k = 0; k < kParams; ++k)
-            if (floatBits(f.v.v[k]) != floatBits(first.v[k]))
-                varying |= 1u << k;
+            differs[k] |= floatBits(f.v.v[k]) ^ floatBits(first.v[k]);
+    uint32_t varying = 0;
+    for (int k = 0; k < kParams; ++k)
+        if (differs[k])
+            varying |= 1u << k;
     const uint32_t stride = uint32_t(std::popcount(varying));
     const uint32_t tilesX = uint32_t((_width + kTile - 1) / kTile);
     const uint32_t tiles = tilesX * uint32_t((_height + kTile - 1) / kTile);
@@ -579,10 +582,16 @@ void GpuRenderer::addPixels(Pipeline &p, const std::vector<raster::Fragment> &li
     if (_spans.size() + most >= (4u << 20) || _prims.size() / kPrimWords + tiles >= 32768)
         flush();
     const uint32_t valuesAt = uint32_t(_spans.size());
+    int which[kParams];
+    int count = 0;
+    for (int k = 0; k < kParams; ++k)
+        if (varying >> k & 1u)
+            which[count++] = k;
+    _spans.resize(valuesAt + list.size() * stride);
+    uint32_t *out = _spans.data() + valuesAt;
     for (const raster::Fragment &f : list)
-        for (int k = 0; k < kParams; ++k)
-            if (varying >> k & 1u)
-                _spans.push_back(floatBits(f.v.v[k]));
+        for (int i = 0; i < count; ++i)
+            *out++ = floatBits(f.v.v[which[i]]);
     constexpr size_t kNone = SIZE_MAX;
     _tileRecord.assign(tiles, kNone);
     for (size_t i = 0; i < list.size(); ++i) {

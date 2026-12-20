@@ -665,17 +665,26 @@ void Pipeline::lfbWritePixels(int bufferId, int mode, const std::vector<LfbPixel
     _state.lfbWrite = true;
     raster::Fragments f;
     f.list.reserve(pixels.size());
+    // The values lfbVertex's point would load, but for the colour and
+    // depth: the same for every pixel, so loaded once.
+    raster::Values shared;
+    raster::load(_state, lfbVertex(0, 0, Rgba{}, 0), shared);
+    // The point's pixel (raster::pointPixel), in whole pixels: lfbVertex
+    // places it at the pixel's centre.
+    const int clipX0 = std::max(_state.clip[0], 0);
+    const int clipX1 = std::min(_state.clip[2], _width);
+    const int clipY0 = std::max(_state.clip[1], 0);
+    const int clipY1 = std::min(_state.clip[3], _height);
     for (const LfbPixel &px : pixels) {
         if (px.x < 0 || px.y < 0 || px.x >= _width || px.y >= _height)
+            continue;
+        const int y = _state.originLowerLeft ? _height - 1 - px.y : px.y;
+        if (px.x < clipX0 || px.x >= clipX1 || y < clipY0 || y >= clipY1)
             continue;
         Rgba c;
         int depth = 0;
         bool hasColor = true;
         if (!lfbDecode(mode, px.value, c, depth, hasColor))
-            continue;
-        const Vertex v = lfbVertex(px.x, px.y, c, depth);
-        raster::Fragment frag;
-        if (!raster::pointPixel(_state, _width, _height, v, frag.x, frag.y))
             continue;
         // The pixel's alpha is its own whatever the combine gives, so with
         // no chroma key to fail first the alpha test is known here, and
@@ -687,8 +696,15 @@ void Pipeline::lfbWritePixels(int bufferId, int mode, const std::vector<LfbPixel
             ++stats.alphaFail;
             continue;
         }
-        raster::load(_state, v, frag.v);
-        f.list.push_back(frag);
+        raster::Fragment &frag = f.list.emplace_back();
+        frag.x = px.x;
+        frag.y = y;
+        frag.v = shared;
+        frag.v.v[raster::kR] = float(c.r);
+        frag.v.v[raster::kG] = float(c.g);
+        frag.v.v[raster::kB] = float(c.b);
+        frag.v.v[raster::kA] = float(c.a);
+        frag.v.v[raster::kZ] = float(depth);
     }
     if (!f.list.empty())
         _renderer->fragments(*this, f);

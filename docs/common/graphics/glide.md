@@ -643,9 +643,11 @@ pixels go to the pipeline together (`Pipeline::lfbWritePixels`) rather
 than one by one. Through the pixel pipeline, each is clipped and given
 its values as its own point would be, and the renderer shades them as
 one list of fragments, which both renderers draw as they would the
-points. Since a write keeps its own alpha, the alpha test is known before
+points. The values the pixels share, all but colour and depth, are
+loaded once for all of them, and each pixel is clipped in whole pixels.
+Since a write keeps its own alpha, the alpha test is known before
 anything else, so with no chroma key to fail first the pixels it drops
-are counted and left out there. The software renderer, for its part,
+are counted and left out there, before a fragment is made for them. The software renderer, for its part,
 samples a texture for a write only when the colour reads it.
 
 Streets of SimCity's dashboard is five locks a frame of about 44,000
