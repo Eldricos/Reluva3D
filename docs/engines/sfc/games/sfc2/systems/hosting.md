@@ -3916,6 +3916,47 @@ begun the same way: the frigate RIS Shikra and 50 prestige, raised to
 - Left alone after the delivery, the R-RGK kept the follow's heading
   west and was off the map, at (-4219, -13), by 37,000. The pilot is
   needed from the start of the fight *(confirmed)*.
+- **Peace In Our Times' end saved:** with DONE clicked at 46,500, the
+  map showed 27,688 prestige by 50,000, but the database on disk still
+  held the state from before the mission. By 53,000 both it and Auto
+  Save named Promises to Keep (`Uni_2Promises`, 350) at 27,688
+  *(confirmed)*.
+- **Buying with a mission on offer:** `Uni_8Hammer` was named at 1,000,
+  and the move back onto the start hex, (415, 300), offered Hammer.
+  BUY then did nothing, whatever row was chosen. Named at 0 instead,
+  the same move offered nothing and BUY worked, so a mission waiting
+  on offer blocks buying *(confirmed)*.
+- **The shipyard's stock** differed from run to run *(seen, not
+  traced)*. One run had an R-K10R (BPV 418, 9,028), the next topped out
+  at an R-K9RB (269, 4,357). The list scrolls with the arrows at the
+  ends of its bar, at (623, 137) and (623, 452), not with the keys.
+  Once a ship is bought, the rows below it close up by one.
+- **The fleet's limit:** three ships. The R-K9RB, bought as RIS
+  Impavidus (a dreadnought), then the R-FHK (179, as RIS Strike); the
+  frigate traded in, 21,060 prestige left. The R-BSR is a base
+  station, and taken in Impavidus' place it would have led the fleet:
+  the game put the FHK first too, so the player flies it. In the
+  battle the FHK was named RIS Shrike. The game was saved over Auto
+  Save (SAVED GAMES, then SAVE), and Hammer was named at 1,000 in that
+  save. Three moves from it, (350, 230), (480, 230) and (285, 350),
+  each offered Dropping The Hammer *(confirmed)*.
+- **Dropping The Hammer** (`Uni_8Hammer`) at its start: the two
+  Romulans at (-1300, 200), two allies (RIS Imperiousus Gigas and RIS
+  Pax Romulus, relation 2), and the DefSats at (-400, -500) and
+  (400, -100). The ISC came in two waves *(confirmed)*:
+  - CM-3, CS-2 Commonwealth and CC-6 by frame 30,000.
+  - DDG-3, CA-7 Border Ranger and DN-1 METRO by 46,000.
+- **Won twice**, "Astounding Victory! Well done. You have destroyed all
+  ISC ships in that system and destroyed their major bases on System
+  21x12y", 300 prestige *(confirmed)*:
+  - The pilot attacking from the start: the last ISC ship, DN-1 METRO,
+    was gone by 66,000. The pilot then circled the planet at range 22,
+    and the battle ended at 72,990 with the planet at 0.50. Mission
+    time 26:08; no damage taken, no ship lost on our side or the
+    allies'.
+  - Held still to 130,000 (`-hold`), as the Federation won it: the
+    allies destroyed the ISC alone. The pilot then bombed the planet,
+    and the battle ended at 179,790, mission time 1:14:10.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
