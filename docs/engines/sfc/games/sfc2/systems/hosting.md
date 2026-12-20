@@ -3411,6 +3411,45 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
 
     Not won outright: there are two ships to stop, one beam, and only
     phasers against them.
+  - The script's rules for the Federation ships *(from the code)*:
+    - Its handlers for a ship destroyed (0x10002630) and captured
+      (0x100026e0) each count a Federation ship (side 2) once. At two,
+      it plays "All Federation ships have been defeated". A ship that
+      leaves (0x10002990) isn't counted, so both have to be destroyed
+      or captured.
+    - DEMAND SURRENDER on one (0x10002170) needs it within 50 (range
+      5). The ships still in the battle must also average 80 on a
+      value the game is asked for, 100 by default (0x10001ed0). Asked
+      of USS Ryan and USS Clark unharmed, at range 2.5 to 3.9, both
+      answered "Surrender would be contrary to both regulations and
+      good sense" *(confirmed)*, so the 80 is damage *(inferred)*.
+      Accepted, the line is "The odds of successfully surviving this
+      fight are no longer within an acceptable margin", and each
+      Federation ship is given -3 (as J'Accuse's DROP SHIELDS is) and
+      order 0.
+    - The transport captured by the player gives "The transport is
+      ours" and orders every Federation ship away (order 31). The
+      transport destroyed gives no order.
+  - Played on these rules, from the secret at 18,170:
+    - The transport destroyed by 18,800, with the Federation ships
+      beside it: both still made north and were out of reach by about
+      19,900, at y about 2,300. It made no difference whether the pilot
+      went after USS Clark or USS Ryan first (`-attack`) *(confirmed)*.
+      So their leaving isn't the script's order *(inferred)*.
+    - Held in the tractor beam with `-tow-fire` from 18,510, each ship
+      fell only to 0.97 health and pulled the Joinder off the map's
+      north edge by about 19,800 *(confirmed)*.
+    - The weapons panel read 0-0 for both plasma mounts and the PPD
+      against them, as against any neutral (relation 4) *(confirmed)*,
+      though all were charged. The phasers were at 0 of 1 at full
+      speed *(confirmed)*.
+    - Boarded (`-board`), marines were sent to each ship with its
+      facing shield at 16, as the pilot doesn't fire while boarding a
+      neutral. Neither was taken by 19,900 *(confirmed)*.
+
+    Not won outright: the Joinder's heavy weapons can't be used on the
+    Federation ships, and they're gone within about 1,100 frames of the
+    transport.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
