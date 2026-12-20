@@ -1913,8 +1913,8 @@ void testDoorPuzzle(const stdfs::path &tmp) {
     ScenePlayer game;
     game.setItem(11, true);
     DoorPuzzlePlayer door;
-    CHECK(!door.open(file, game, second, 1));
-    CHECK(game.flag(32) && game.hieroglyphs() == door.order() && door.order().size() == 2);
+    CHECK(!door.open(file, game, true, second, 1));
+    CHECK(game.hieroglyphs() == door.order() && door.order().size() == 2);
     CHECK(door.background()->index == 37 && door.setsMusic() && door.music()->index == 1153);
     const uint32_t first = door.order()[0];
     CHECK(shows(door, uint16_t(100 + 10 * first + 3), 350, 400));
@@ -1952,7 +1952,7 @@ void testDoorPuzzle(const stdfs::path &tmp) {
 
     // The groups kept come back, in the wall's new order; 6 leaves.
     DoorPuzzlePlayer again;
-    CHECK(!again.open(file, game, second, 2));
+    CHECK(!again.open(file, game, false, second, 2));
     CHECK(again.order() == game.hieroglyphs());
     again.clickAt(590, 8, pictureOf);
     CHECK(again.leaving() && again.leavingTo() == 33u);

@@ -340,8 +340,7 @@ std::vector<ScenePiece> MapPlayer::drawn() const {
 
 namespace {
 
-// The save's: the groups drawn, and the door open (formats/sav.md).
-constexpr uint32_t kHieroglyphsDrawnFlag = 32;
+// The save's: the door open (formats/sav.md).
 constexpr uint32_t kDoorOpenFlag = 63;
 constexpr uint32_t kPoinsettiaStone = 11;
 // Buttons 5 and 6 leave (0x45c660); the wall's are numbered from 0 by place.
@@ -353,7 +352,8 @@ constexpr uint32_t kGroupCursor = 100;
 
 } // namespace
 
-Error DoorPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo, uint32_t seed) {
+Error DoorPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, bool firstVisit, LineInfo lineInfo,
+                             uint32_t seed) {
     _game = &game;
     _lineInfo = std::move(lineInfo);
     _random.seed(seed);
@@ -367,14 +367,13 @@ Error DoorPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, LineI
     const bool keptFits = kept.size() == count && std::all_of(kept.begin(), kept.end(), [this](uint32_t row) {
                               return row < _puzzle.hieroglyphs.size();
                           });
-    if (!game.flag(kHieroglyphsDrawnFlag) || !keptFits) {
+    if (firstVisit || !keptFits) {
         std::vector<uint32_t> rows(_puzzle.hieroglyphs.size());
         for (uint32_t r = 0; r < rows.size(); ++r)
             rows[r] = r;
         std::shuffle(rows.begin(), rows.end(), _random);
         kept.assign(rows.begin(), rows.begin() + std::ptrdiff_t(count));
         game.setHieroglyphs(kept);
-        game.setFlag(kHieroglyphsDrawnFlag, true);
     }
     _drawn = kept;
     _atPlace.resize(count);

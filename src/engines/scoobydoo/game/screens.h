@@ -197,7 +197,8 @@ private:
 /**
  * The Sphinx's door, place 32 (`SceneSphinxDoorPuzzle`, 0x45b5b0): groups
  * of symbols on the wall, to be pressed in the order the Rosetta stone
- * below shows them. On the first visit, flag 32 clear, the level's count
+ * below shows them. On the first visit, as the save's scenes seen tell,
+ * the level's count
  * of the ten groups is drawn at random and kept in the save; the wall
  * shows them in a new order each time (0x45b684, 0x45b8f7). Fred and
  * Velma say two lines, then the player presses: a right one stays down,
@@ -208,8 +209,14 @@ private:
  */
 class DoorPuzzlePlayer : public ScreenPlayer {
 public:
-    /** @param seed Draws the groups and the wall's order, the same each time for the same seed. */
-    Error open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo = {}, uint32_t seed = 0);
+    /**
+     * @param firstVisit Whether the save's scenes seen don't yet have
+     *                   place 32, which the game then sets (0x45b684).
+     * @param seed Draws the groups and the wall's order, the same each
+     *             time for the same seed.
+     */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, bool firstVisit, LineInfo lineInfo = {},
+               uint32_t seed = 0);
     std::optional<ResourceRef> background() const override { return _puzzle.activity.background; }
     bool setsMusic() const override { return true; }
     std::optional<ResourceRef> music() const override { return _puzzle.activity.music; }

@@ -1388,8 +1388,8 @@ Not determined:
 | 4 | 4 | The piles, `rbgStacks` (0x458ca4) *(from the code)* |
 | 8 | 4 | The levels, `rbgLevels` (0x458b88) *(from the code)* |
 
-The game also tests flag 23 and sets it, as a first visit (0x458b52)
-*(from the code)*.
+The game also tests the save's scenes seen for place 23, its own, and
+sets it, as a first visit (0x458b52, 0x430f50) *(from the code)*.
 
 Not determined:
 - What the first visit changes.
@@ -1418,7 +1418,7 @@ A level's ten groups of symbols, ten rows each.
 
 | Offset | Size | What it is |
 |---|---|---|
-| 0 | 4 | A hieroglyph, a reference. On the first visit, with flag 32 clear, level + 3 of the ten are drawn at random, none twice, in the order drawn; they are kept in the game's progress (the save's hieroglyphs) and flag 32 is set (0x45b684 to 0x45b7f2). Later visits use the kept ones *(from the code)* |
+| 0 | 4 | A hieroglyph, a reference. On the first visit, with the save's scenes seen not having place 32, its own, level + 3 of the ten are drawn at random, none twice, in the order drawn; they are kept in the game's progress (the save's hieroglyphs) and the place is set seen (0x45b684 to 0x45b7f2, 0x430f50). Later visits use the kept ones *(from the code)* |
 
 Not determined:
 - Nothing.
@@ -1655,7 +1655,8 @@ Not determined:
 | 32 | 2, 2 | Its point, 26, 0 (0x448550) *(from the code)* |
 | 36 | 4 | The line as the puzzle starts, 22 `40_7_01_1_i.aif` in `Mummy.MMA`, played each time by the first state, with the wait cursor (0x447fae, 0x448cf0) *(from the code)*; Ishmael's, by the i, is *(guessed)* |
 
-The game also tests flag 29 and sets it, as a first visit (0x447ffc)
+The game also tests the save's scenes seen for place 29, its own, and
+sets it, as a first visit (0x447ffc, 0x44800f)
 *(from the code)*.
 
 Not determined:

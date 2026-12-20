@@ -428,8 +428,8 @@ private:
         } else if (place == kDoorPuzzlePlace) {
             auto door = std::make_unique<DoorPuzzlePlayer>();
             e = door->open(
-                _data.scripts(), _player, [this](const ResourceRef &line) { return _data.lineSound(line); },
-                _puzzleSeed++);
+                _data.scripts(), _player, _placesSeen.insert(place).second,
+                [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
             screen = std::move(door);
         } else if (place == kBottleGamePlace) {
             auto bottles = std::make_unique<BottleGamePlayer>();

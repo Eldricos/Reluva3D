@@ -38,9 +38,10 @@ whose step 9 goes to place 32.
 The level, variable 3, picks a row of `sdpLevels`: ten groups of
 symbols, the wall's places, and the Rosetta stone (0x45b6a1).
 
-- **The groups drawn.** On the first visit, flag 32 clear, the stone's
+- **The groups drawn.** On the first visit, the save's scenes seen not
+  having place 32, the stone's
   count of the ten groups (3, 4 or 5 by level) are drawn at random, none
-  twice, kept in the save's hieroglyphs, and flag 32 is set
+  twice, kept in the save's hieroglyphs, and the place is set seen
   (0x45b684 to 0x45b7f2). Later visits use the kept ones.
 - **The wall.** The kept groups are put at the wall's places in a new
   random order each time the puzzle is set up (0x45b8f7). Each is a
