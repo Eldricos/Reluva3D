@@ -283,7 +283,7 @@ uint32_t ref(uint32_t entry) {
 // the objects' sequence runs on entering. With `object`, its music is
 // 1142. The film's sequence stops the music, plays the film, sets flag 3,
 // gives the next clue and plays the music again, as the frights do.
-std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
+std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false, const std::string &scene = "theDigSiteScene") {
     const std::vector<std::pair<std::string, uint16_t>> classes = {{"GenericScene", 4},
                                                                    {"Animation", 10},
                                                                    {"CommonInteractionScene", 10},
@@ -338,7 +338,7 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
         daphne.insert(daphne.begin() + 12, {{10, 1}, {11, 2}});
     }
     std::vector<Entry> entries = {
-        {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
+        {scene, 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
         {"theDigSiteCommonInfo", 2, uint16_t(object ? 18 : 5),
          fields({{16, 0}, {16, 42}, {16, 0},       {32, 0}, {16, 3},  {32, ref(3)},  {32, 0}, {16, 8},  {32, ref(5)},
@@ -1149,6 +1149,40 @@ void testSnack(const stdfs::path &tmp) {
     const std::vector<std::string> notes = scene.takeNotes();
     CHECK(!scene.snackHeld() && scene.variable(0) == 1);
     CHECK(!notes.empty() && notes[0] == "2.0 s: gives a Scooby Snack to person 4");
+}
+
+// At the pyramid's entrance a Snack counts down variable 18 too, and the
+// toolbar slides only when it reaches 0.
+void testPyramidSnacks(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(4, true, "thePyramidEntranceScene")));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    image::Image square;
+    square.w = square.h = 20;
+    square.rgba.assign(20 * 20 * 4, 255);
+    const ScenePlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    ScenePiece shaggy;
+    for (const ScenePiece &p : scene.pieces())
+        if (p.from == "daphneAAvatar")
+            shaggy = p;
+    scene.setSounds([](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; }, {});
+    scene.setVariable(0, 3);
+    scene.setVariable(18, 2);
+    scene.setToolbarUp(true);
+    scene.advance(2000);
+    const auto give = [&] {
+        CHECK(scene.takeSnack());
+        (void)scene.clickAt(shaggy.x + 5, shaggy.y + 5, pictureOf);
+        scene.advance(3000);
+    };
+    give();
+    CHECK(scene.variable(0) == 2 && scene.variable(18) == 1 && scene.toolbarUp() && !scene.toolbarSliding());
+    give();
+    CHECK(scene.variable(0) == 1 && scene.variable(18) == 0 && !scene.toolbarUp());
+    give();
+    CHECK(scene.variable(0) == 0 && scene.variable(18) == 0 && scene.toolbarUp());
 }
 
 // The toolbar: read from its records, its points from its box's corner;
@@ -3121,6 +3155,7 @@ static const reluva::test::Suite
                {"wrong item", [](const stdfs::path &tmp) { testWrongItem(tmp); }},
                {"help", [](const stdfs::path &tmp) { testHelp(tmp); }},
                {"snack", [](const stdfs::path &tmp) { testSnack(tmp); }},
+               {"pyramid snacks", [](const stdfs::path &tmp) { testPyramidSnacks(tmp); }},
                {"toolbar", [](const stdfs::path &tmp) { testToolbar(tmp); }},
                {"toolbar slide", [](const stdfs::path &tmp) { testToolbarSlide(tmp); }},
                {"board", [](const stdfs::path &tmp) { testBoard(tmp); }},

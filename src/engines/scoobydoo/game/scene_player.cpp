@@ -134,6 +134,14 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _wrongItemWaits = false;
     _helping = _snackHeld = false;
     _camp = scripts.classOf(index).name == "GameCenterScene";
+    // The stage makes these two places' scenes with their own Snack count (0x4557a0, 0x45d1a0).
+    const std::string &entry = scripts.entries()[index].name;
+    if (entry == "thePyramidEntranceScene")
+        _snacksNeeded = 18;
+    else if (entry.starts_with("theSphinxRear"))
+        _snacksNeeded = 20;
+    else
+        _snacksNeeded = -1;
     if (readNoSnackLines(scripts, _noSnackLines))
         _noSnackLines.clear();
     FrightChances chances{};
@@ -1017,9 +1025,19 @@ void ScenePlayer::giveSnack(uint16_t person) {
         else if (_players[size_t(who)].play(kSnackMark))
             (void)_players[size_t(who)].play(kStandingMark);
     }
-    // Taking it sends the toolbar down, or up if it is down (0x438260, 0x4382d2).
+    // Taking it sends the toolbar down, or up if it is down (0x438260, 0x4382d2); at the
+    // pyramid's entrance and the Sphinx's rear, only once the last one needed is given
+    // (0x4558c0, 0x45d260).
+    bool slide = true;
+    if (_snacksNeeded >= 0) {
+        const auto needed = uint32_t(_snacksNeeded);
+        if (variable(needed) > 0)
+            setVariable(needed, variable(needed) - 1);
+        slide = variable(needed) == 0;
+    }
     setVariable(0, variable(0) - 1);
-    slideToolbar();
+    if (slide)
+        slideToolbar();
     if (_camp)
         setFlag(5, true);
     SceneEvent given;

@@ -444,6 +444,7 @@ private:
     bool _countShown = true;
     bool _diaryShown = false;
     bool _camp = false;                     // the scene is the camp's, which keeps flag 5 for a Snack given
+    int _snacksNeeded = -1;                 // the variable a Snack given here counts down, or -1
     std::vector<ResourceRef> _noSnackLines; // Scrappy's, with no Snacks
     size_t _nextNoSnack = 0;                // kept across scenes, as the game keeps it (0x43ff20)
     uint16_t _lineSpeaker = 0;              // who says the line being said: the scene's people, or Scrappy

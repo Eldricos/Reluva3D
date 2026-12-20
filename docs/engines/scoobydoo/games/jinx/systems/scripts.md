@@ -292,6 +292,13 @@ A click with the Snack held (0x43fa70) *(from the code)*:
   given" (what 4, target 3) and plays the first that holds; none of the
   game's rules tests for it. Then the game goes back to the state it
   came from.
+- **At the pyramid's entrance and the Sphinx's rear** (places 15 and
+  33), whose scenes the stage makes as `ScenePyramidEntrance` and
+  `SceneSphinxRear` (0x4557a0, 0x45d1a0), a Snack given also takes one
+  from the Snacks still needed there, variable 18 or 20, while it is
+  above 0, and the toolbar slides only once that is 0 (0x4558c0,
+  0x45d260, each scene's slot 18) *(from the code)*. Their toolbars'
+  buttons are the normal state's (0x404020) *(from the code)*.
 - **On a picture object, an animating object or what can be clicked**:
   nothing at all, and the Snack stays held (slot 14 is empty).
 - **On anything else**, another character, an exit or the background:
@@ -437,8 +444,9 @@ What slides it *(from the code)*:
   up and what was asked is not done: the slots then show the item only
   the next time it is filled.
 - **A Snack given**: taking it sends the toolbar the other way, down
-  since it was up for the Snack box (0x438260, 0x4382d2). Two other
-  scenes' own Snack code does the same (0x455916, 0x45d2b6).
+  since it was up for the Snack box (0x438260, 0x4382d2). At the
+  pyramid's entrance and the Sphinx's rear, only with the last Snack
+  needed there ([above](#scooby-snacks); 0x455916, 0x45d2b6).
 
 Taking an item away fills the toolbar at once, wherever it is
 (0x4020c0).
@@ -1113,7 +1121,9 @@ viewer's Scenes page, H starts or ends help mode.
 there with it: at the dig site, with `variable-0-2` for two Snacks,
 Scooby eats it; with none, Scrappy says line 478. On the viewer's
 Scenes page, S takes a Snack, or puts it back, from the one a new game
-has.
+has. The player knows the pyramid's entrance and the Sphinx's rear by
+their records' names, as the stage's table names them, and counts down
+variable 18 or 20 there.
 
 The player and the frames draw [the toolbar](#the-toolbar) over the
 scene, down as a scene starts and sliding up and down as the game's
