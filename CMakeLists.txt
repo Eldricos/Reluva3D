@@ -281,8 +281,8 @@ reluva_add_tests(devtools
 reluva_add_tests(gui
     SOURCES ${PROJECT_SOURCE_DIR}/tests/gui/launcher.cpp ${PROJECT_SOURCE_DIR}/tests/gui/mods.cpp
             ${PROJECT_SOURCE_DIR}/tests/gui/packages.cpp ${PROJECT_SOURCE_DIR}/tests/gui/sharing.cpp
-            ${PROJECT_SOURCE_DIR}/tests/gui/start.cpp
-    TOPICS unit.launcher unit.mods unit.packages unit.sharing unit.start)
+            ${PROJECT_SOURCE_DIR}/tests/gui/start.cpp ${PROJECT_SOURCE_DIR}/tests/gui/gamedata.cpp
+    TOPICS unit.launcher unit.mods unit.packages unit.sharing unit.start gamedata.launcher)
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
     # liblzma's encoders make the LZMA in the Inno Setup installers tests/common/inno.cpp builds.

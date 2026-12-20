@@ -287,6 +287,13 @@ unreal engines have theirs).
   with SDL's mouse events, and answer its file dialogs through
   `Launcher::setChooser` (`tests/gui/screen.h`). A control ImGui reports
   no label for, as a combo box, is found by its id (`ui::itemId`).
+  `gui.gamedata.launcher` (`tests/gui/gamedata.cpp`) walks through the
+  Mods window with a real game: Need for Speed III's install
+  (`RELUVA_NFS3`), Midtown Madness 2's (`RELUVA_MM2`), Clue's install
+  or CD (`RELUVA_CLUE`) and Elite Force with a patch or expansion
+  (`RELUVA_STVEF`, copied to a scratch folder first). A game whose
+  variable isn't set is skipped: `RELUVA_MM2=/path/to/MM2 ctest
+  --test-dir build -R gui.gamedata`.
 - **From a window.** `reluva-viewer`'s **Tests...** button opens a
   window of the build's tests, the game-files steps beside the games in
   the launcher's list (see [below](#the-tests-window)).
