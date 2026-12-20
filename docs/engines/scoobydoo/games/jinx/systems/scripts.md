@@ -228,6 +228,13 @@ line is being said (+0x138, 0x437d80); a click on an exit then does
 nothing at all, and help mode stays, but on anything else help mode
 ends all the same *(from the code)*.
 
+The Escape key ends help mode too. The game makes Escape its command 5
+([screens.md](screens.md#the-escape-key)), which a place's scene passes
+to its state's slot 3 (0x437130). Help mode's goes back to the state it
+came from (0x43e300); the normal state's does nothing (0x404410)
+*(from the code)*. On the viewer's Scenes page, Backspace stands for
+Escape, which the viewer keeps for itself.
+
 ### Scooby Snacks
 
 Clicking the toolbar's Snack box, its button 2, with a Snack or more

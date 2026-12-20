@@ -44,10 +44,62 @@ in state 2 while it is held. A click is taken when the button is let go
 over it. Going off the button puts it back in state 0 (0x434712 to
 0x434790).
 
-A screen can turn a button off (0x4117d0, 0x40a6e0): its picture is
-hidden. That an off button takes no click either is *(inferred)*: it
-holds for every button the board turns off, as nothing in the recordings
-reacts there.
+A screen can turn a button off (0x4117d0, 0x40a6e0). That passes to
+the button's picture (0x424a40, 0x424b60, its +0xc), which is then
+neither drawn nor hit: both the drawing and the hit test skip it
+(0x41064d, 0x41049d). The button's mouse handler is on that picture
+(0x431dfa), so an off button takes no click.
+
+### What a click on a screen is on
+
+A screen's pictures are kept in order of depth (0x42b3d0, 0x4103c0).
+The hit test goes through them from the front (0x4103e0) and stops at
+the first picture the point is on, at a pixel not wholly clear
+(0x424b10, 0x4250e7). If that picture has a mouse handler, the click is
+its own; if it hasn't, the click goes nowhere (0x412a00, 0x412a40,
+0x40d53f) *(from the code)*. That the front is the deepest is
+*(inferred)*, from what is drawn over what: the diary's edge at depth
+301 shows over its book at 201.
+
+A button with no pictures, as the diary's and the map's button 0, would
+never be hit (0x425040). But both screens give theirs a picture: the
+place left behind, at half its brightness, as all three of its pictures
+(0x449f92, 0x449f99; 0x44a2ae to 0x44a31a). It is at 0, 0 and depth 0,
+behind everything, over the whole screen. A click anywhere nothing else
+is on closes the screen. The book's layers have no mouse handler: the
+diary never gives them one (0x406440 isn't called), so a click on the
+book does nothing *(from the code)*. The map's picture has a handler
+whose click does nothing (0x42f950, 0x434310), so a click on the map
+does nothing either. The 100 it is made with is its cursor, the arrow
+(0x431890, 0x434240, 0x4341b0) *(from the code)*.
+
+### The Escape key
+
+The game turns a key pressed into a command by a table at 0x4a4b50,
+each entry a key, whether Shift and Ctrl are held, and the command
+(0x410f50). Escape, with neither held, is command 5 (0x4a4b68). It goes
+to the scene shown (0x420060, 0x4306e0). The diary and the map go back
+on it (0x44a190, 0x44a650). The board passes it to its state's slot 3,
+which does nothing (0x404410) *(from the code)*. No other code makes a
+command 5.
+
+### What stays from the place left
+
+These screens have no toolbar. A place's toolbar is its scene's own,
+made from its record (0x43606e), and the place's scene is deleted as
+the screen's is made (0x430700). The screens' states take only their
+buttons' clicks (0x449bc0, 0x44a1d0, 0x45d2c0). So the toolbar under
+the diary and the map is only part of the place's picture, and the
+board, which covers the whole screen, shows none, as the recording
+shows *(from the code)*. Help mode can't be started on them, as it is
+started only from the toolbar, and it doesn't carry in, as the place's
+scene goes *(inferred)*.
+
+The place's music plays on under them. The game has one music channel,
+changed only as a place's scene asks for its music (0x43cb90, 0x4356f2,
+0x436990), and none of the three asks. So the board's 1144 is never
+played. Coming back to the place asks for the music already playing,
+which goes on (0x43cbab) *(from the code)*.
 
 ### The Suspects and Clues board
 
@@ -164,7 +216,10 @@ Its two buttons:
 As it opens, the diary plays its first spread, mark 3 (0x449da0). Each
 click on the edge plays the next. After the fifth comes the first again
 (0x44a690), and there is no way back a page (0x449bc0). A click
-part-way through a turn starts the next one at once (0x4064f0).
+part-way through a turn starts the next one at once (0x4064f0). The
+spread's reading stops as the part does. The book's sounds are played
+on its own channels (0x407290, 0x406570), which stopping a part stops
+(0x423db0, 0x406b45) *(from the code)*.
 
 Each spread's part has the same shape:
 
@@ -220,12 +275,12 @@ that it was opened from the boat trip.
 
 The page takes clicks, not the mouse button going down and up, so a
 button never shows its held picture. A button with no picture, as the
-diary's button 0, is taken to cover the whole screen, behind
-everything. A picture drawn in front of it, such as the book or the
-map, takes the click and nothing happens *(guessed)*. In the recording,
-a click outside the book closes it ([running.md](running.md)). A new
-spread's line cuts off the one before it as it starts, as the board's
-lines do *(inferred)*.
+diary's button 0, covers the whole screen, behind everything, as the
+place's picture does in the game. The book and the map take a click
+and do nothing. Turning a page stops the reading. On the Scenes page,
+Backspace is the game's Escape, as the viewer quits on Escape: it
+closes the diary and the map. The place's music isn't played, as the
+page plays none.
 
 ## Sources and checks
 
@@ -246,13 +301,10 @@ lines do *(inferred)*.
 
 ## Open questions
 
-- Whether the off buttons are left out of the mouse's hit test, or only
-  hidden.
-- How button 0, with no picture, is hit in the diary and the map.
-- What sends the diary and the map the message of kind 5 that closes
-  them (0x44a190, 0x44a650).
-- Whether turning a page stops the line being read.
-- Whether the toolbar takes clicks while the diary or the map is up.
-- How help mode behaves on these screens.
-- What the 100 given to the map's picture as it is made is for
-  (0x431890).
+- Which way the depth sort runs (0x42b400), seen only from what is drawn
+  over what.
+- What a `Picture`'s last number, kept at its +0x18, is for (0x4318b3):
+  the map's is -1.
+- What becomes of a button the pointer holds as it is turned off.
+- Escape closing the diary hasn't been seen in a recording, nor a page
+  turned part-way through its reading.

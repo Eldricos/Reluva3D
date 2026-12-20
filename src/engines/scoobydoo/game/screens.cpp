@@ -273,6 +273,8 @@ Error DiaryPlayer::open(const ScriptFile &scripts, std::optional<uint32_t> from)
 }
 
 void DiaryPlayer::turn() {
+    // Stopping the part stops the book's sounds with it (0x423db0, 0x406b45).
+    silence();
     _page = (_page + 1) % _diary.pages.size(); // 0x44a690
     if (Error e = _book->play(_diary.pages[_page]))
         note(e.message);

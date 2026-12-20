@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::scoobydoo {
@@ -45,11 +46,19 @@ public:
     void clickAt(int x, int y, const PictureOf &pictureOf);
     /** Moves the screen on by `ms` milliseconds. */
     virtual void advance(uint32_t ms) = 0;
+    /**
+     * The Escape key, which the game makes its command 5 (0x410f50, its
+     * table at 0x4a4b50): the diary and the map go back, and the board
+     * does nothing (0x44a190, 0x44a650, 0x404410).
+     */
+    virtual void escape() {}
 
     /** The lines started since the last call, in order; each cuts off the one before (0x41c9c0). */
     std::vector<ResourceRef> takeLines();
     /** What the screen did that isn't drawn or heard, since the last call. */
     std::vector<std::string> takeNotes();
+    /** Whether the line being said has been stopped since the last call, before any takeLines() gives. */
+    bool takeSilence() { return std::exchange(_silence, false); }
     /** Whether a click has left the screen, for leavingTo(). */
     bool leaving() const { return _leaving; }
     /** The place it leaves for, or none for the place it was opened from, if that isn't known. */
@@ -70,6 +79,7 @@ protected:
     void say(const std::optional<ResourceRef> &line, uint32_t &length);
     void leave(std::optional<uint32_t> to);
     void note(std::string text) { _notes.push_back(std::move(text)); }
+    void silence() { _silence = true; }
 
     std::vector<ScreenButton> _buttons;
     std::vector<bool> _on; // off, a button is neither shown nor clicked (0x4117d0)
@@ -81,6 +91,7 @@ private:
     std::vector<std::string> _notes;
     bool _leaving = false;
     std::optional<uint32_t> _leavingTo;
+    bool _silence = false;
 };
 
 /**
@@ -125,13 +136,14 @@ private:
 /**
  * The diary, place 11 (`SceneDiary`): the book open over the place it
  * was opened from, at a spread, its line read. A click on the pages'
- * edge turns to the next spread, the last to the first; anywhere off the
- * book goes back (0x449e70, 0x449bc0).
+ * edge turns to the next spread, the last to the first, and stops the
+ * line; anywhere off the book goes back (0x449e70, 0x449bc0, 0x406b45).
  */
 class DiaryPlayer : public ScreenPlayer {
 public:
     Error open(const ScriptFile &scripts, std::optional<uint32_t> from);
     void advance(uint32_t ms) override;
+    void escape() override { leave(_from); }
     /** The spread shown, of the diary's, from 0. */
     size_t page() const { return _page; }
 
@@ -155,6 +167,7 @@ class MapPlayer : public ScreenPlayer {
 public:
     Error open(const ScriptFile &scripts, const ScenePlayer &game, std::optional<uint32_t> from);
     void advance(uint32_t /*ms*/) override {}
+    void escape() override { leave(_from); }
 
 private:
     void clicked(size_t index) override;

@@ -22,18 +22,18 @@ None yet.
 
 ## Guessed
 
-- **A picture in front of a screen's button with no picture takes the
-  click,** so a click on the diary's book or on the large map does
-  nothing, and one elsewhere closes it. The recording closed the diary
-  with a click outside the book; the hit test of the diary's and the
-  map's button 0 isn't traced. Settled by tracing it, or by a recording
-  of a click on the book
-  ([systems/screens.md](systems/screens.md#in-reluva)).
+None yet.
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **A click on the diary's book or on the large map does nothing, and
+  one elsewhere closes them** (December 2026), by the hit test: the
+  first picture hit takes the click, the book's have no handler and the
+  map's does nothing, and the diary's and the map's button 0 is the
+  place's picture behind them all (0x4103e0, 0x449f99, 0x434310)
+  ([systems/screens.md](systems/screens.md#what-a-click-on-a-screen-is-on)).
 - **An animation's kind 11 is a jump to the first frame with its mark**
   (December 2026), by the code that runs an animation's records, the
   same that starts a part at its mark (0x406f62, 0x406c00)

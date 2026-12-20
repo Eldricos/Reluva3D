@@ -1561,7 +1561,9 @@ void testBoard(const stdfs::path &tmp) {
     board.advance(1);
     lines = board.takeLines();
     CHECK(lines.size() == 1 && lines[0].index == 675);
-    // The jar goes back where the board came from.
+    // Escape does nothing here; the jar goes back where the board came from.
+    board.escape();
+    CHECK(!board.leaving());
     board.clickAt(590, 425, pictureOf);
     CHECK(board.leaving() && board.leavingTo() == 21u);
 
@@ -1606,13 +1608,13 @@ void testDiaryAndMap(const stdfs::path &tmp) {
     CHECK(!diary.background() && shows(diary, 1998, 47, 39) && shows(diary, 1989, 538, 58));
     diary.advance(100);
     std::vector<ResourceRef> lines = diary.takeLines();
-    CHECK(lines.size() == 1 && lines[0].index == 1134);
+    CHECK(lines.size() == 1 && lines[0].index == 1134 && !diary.takeSilence());
     // The edge turns the page; the book takes a click and does nothing.
     CHECK(diary.cursorAt(540, 60, pictureOf) == kPawCursor && diary.cursorAt(50, 40, pictureOf) == kArrowCursor);
     diary.clickAt(50, 40, pictureOf);
     CHECK(!diary.leaving());
     diary.clickAt(540, 60, pictureOf);
-    CHECK(diary.page() == 1 && shows(diary, 2006, 47, 39));
+    CHECK(diary.page() == 1 && shows(diary, 2006, 47, 39) && diary.takeSilence() && !diary.takeSilence());
     diary.advance(100);
     lines = diary.takeLines();
     CHECK(lines.size() == 1 && lines[0].index == 1135);
@@ -1628,8 +1630,14 @@ void testDiaryAndMap(const stdfs::path &tmp) {
     MapPlayer map;
     CHECK(!map.open(file, game, 31));
     CHECK(shows(map, 95, 104, 81));
+    map.clickAt(110, 90, pictureOf); // the map takes it, and nothing happens
+    CHECK(!map.leaving());
     map.clickAt(10, 10, pictureOf);
     CHECK(map.leaving() && map.leavingTo() == 31u);
+    DiaryPlayer escaped;
+    CHECK(!escaped.open(file, 21));
+    escaped.escape();
+    CHECK(escaped.leaving() && escaped.leavingTo() == 21u);
     game.setVariable(15, 5);
     MapPlayer none;
     CHECK(!none.open(file, game, 31) && none.pieces().empty());

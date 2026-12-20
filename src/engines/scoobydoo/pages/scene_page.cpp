@@ -13,6 +13,8 @@
 //   I: the next item the scene's rules name to hold, or none
 //   H: help mode, as Scrappy's button starts it, or out of it
 //   S: a Scooby Snack held, as the Snack box gives one, or put back
+//   Backspace: the game's Escape, which the viewer keeps for itself: it
+//   ends help mode, and closes the diary and the map
 // The pointer is the game's cursor for what it is over, or for the item
 // held, and hidden while a sequence runs. The toolbar's poster opens the
 // Suspects and Clues board, its diary the diary, and the dig site's map
@@ -153,6 +155,12 @@ public:
     void handleKey(uint32_t key, uint64_t nowMs) override {
         const int scenes = int(_scenes.size());
         const int sequences = int(_sequences.size());
+        if (key == key::kBackspace) {
+            escape();
+            _last = nowMs;
+            draw(nowMs);
+            return;
+        }
         // On a screen, only the keys that leave the scene's own are taken.
         if (_shown && key != key::kRight && key != key::kLeft && key != 'r' && key != key::kSpace)
             return;
@@ -427,11 +435,27 @@ private:
         takeFromScreen();
     }
 
+    // The game's Escape: on a screen, the screen's; in help mode, out of
+    // it, back to the state help came from (0x437130, 0x43e300).
+    void escape() {
+        if (!_error.empty())
+            return;
+        if (_shown) {
+            _shown->escape();
+            takeFromScreen();
+        } else if (_player.helping()) {
+            _player.setHelping(false);
+            _note = "help ends";
+        }
+    }
+
     // Plays the screen's lines, each in place of the one before, and comes
     // back into the scene once it is left.
     void takeFromScreen() {
         for (std::string &n : _shown->takeNotes())
             _note = std::move(n);
+        if (_shown->takeSilence())
+            stopSounds();
         for (const ResourceRef &line : _shown->takeLines()) {
             stopSounds();
             auto sound = std::make_shared<audio::Sound>();
