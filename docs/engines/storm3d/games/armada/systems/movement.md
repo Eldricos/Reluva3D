@@ -321,7 +321,7 @@ quadtree, 0x40983a):
 | An asteroid field on no belt | 75, one square about its middle (0x44cfcd) | `IMPASSABLE_TERRAIN`, impassable: the planner's own value (0x44cff7) |
 | A black hole | its size × `BLACKHOLE_PATHING_SAFETY_COEFFICIENT` (1.5) (0x44dd25) | `BLACKHOLE_PATHING_COST`, impassable |
 | A wormhole | its size and 80 (0x451415) | 500 |
-| A standing unit whose definition's flag at +0x235 is set: every station | its model's box about where it stands, not widened (0x4697c9), taken off when it goes (0x409940) | 198 |
+| A standing unit whose definition's flag at +0x235 is set: every station | its model's box about where it stands, not widened (0x4697c9), kept when it goes (below) | 198 |
 
 One mark (0x4097c0) marks the placement grid too
 ([building](building.md)), each by its own widening: a station's box
@@ -335,8 +335,15 @@ read at 285 seconds, every station's cells cost 198, the mining
 station's three by three about it, and the cells of its nebula of
 `pathing_cost` 2 cost 2 *(confirmed)*; Reluva had marked neither, and
 its Borg cruisers took another way to the mining station than the
-program's. What a station's cells go back to when it goes, Reluva takes
-to be what the map's objects had made them *(inferred)*.
+program's. A station's unmarking when it goes (0x409940, from its
+destructor) goes through the same 0x40c5c0, also asking that a dearer
+cost be kept, so its cells stay at 198 *(from the code)*. A Line in the
+Sand's planner's quadtree, read at 139, 156, 185, 220 and 253 seconds,
+is the same each time, its 198 cells among them, though turrets died
+between; the cell of `fturret23`, killed about 231, is still 198
+*(confirmed)*. Reluva had taken the dead turrets' cells off, and its
+first Borg force planned another way to the first sensor, stopped out
+of reach of `fturret23`, and was never sent on to the third sensor.
 
 Along each outer edge of the quadtree a strip 550 deep (500 and
 `HIGHEST_QUADTREE_GRID_RESOLUTION`) is marked impassable, with every

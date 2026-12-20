@@ -2713,16 +2713,20 @@ void MissionView::forget(size_t unit) {
 }
 
 const Movement::Terrain &MissionView::terrain() {
+    // Destroyed ones too: the program's unmarking (0x409940) asks that a
+    // dearer cost be kept, so a station's cells stay at 198 after it's
+    // gone. A Line in the Sand's dead turrets' cells were so in its
+    // planner's tree from 139 to 253 seconds, and its first Borg force
+    // planned its way to the next sensor round them.
     std::vector<size_t> standing;
     for (size_t i = 0; i < _moves.size() && i < _ships.size(); ++i)
-        if (!_moves[i] && (i >= _dead.size() || !_dead[i]))
+        if (!_moves[i])
             standing.push_back(i);
     if (_terrainStations == standing)
         return _terrain;
     // Each standing unit's box at 198, not widened (0x4697c9): the planner
     // goes through a station's cells only at twice the cost of open space,
-    // and round it where that's cheaper. Its cells come back as the map
-    // had them when it goes (0x409940) *(inferred)*.
+    // and round it where that's cheaper.
     constexpr int kStationCost = 198;
     _terrain = _openTerrain;
     for (size_t i : standing)

@@ -91,7 +91,8 @@ first dilithium moon:
   its definition's flag at +0x235 is set, takes its box's cells off the
   grid by 0x409940, the twin of the marking 0x4097c0 *(from the
   code)*. Reluva had kept a destroyed station's, refusing a mining
-  station where Assimilation's Klingon one had died.
+  station where Assimilation's Klingon one had died. The planner's
+  grid is another matter: its marks stay ([movement](movement.md)).
 - **The map's objects,** by their class, as the program marks the grid
   (0x4097c0) *(from the code)*: a dilithium moon (`scrap`) its model's
   radius about its middle (0x45062b), which gives the moon's 3 × 3

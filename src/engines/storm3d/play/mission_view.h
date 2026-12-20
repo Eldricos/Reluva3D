@@ -681,7 +681,7 @@ private:
     // marks them (0x4697c9), and the units it was marked for.
     Movement::Terrain _terrain;
     std::optional<std::vector<size_t>> _terrainStations;
-    /** What the map costs to path through, its stations as they stand now. */
+    /** What the map costs to path through, with every station that has stood on it. */
     const Movement::Terrain &terrain();
     // Crew: a unit transporting to another (boarding it, or reinforcing
     // an ally), going near enough first; parties on their way; ships sent
