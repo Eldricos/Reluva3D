@@ -932,4 +932,217 @@ void MiniComputerPlayer::clicked(size_t index) {
     }
 }
 
+namespace {
+
+constexpr uint32_t kRugGameWonVariable = 24;
+// Joseph's line on coming in, the first time and later (0x4598e0, 0x45990c).
+constexpr uint16_t kRugFirstLine = 663;
+constexpr uint16_t kRugLaterLine = 664;
+constexpr uint32_t kRugJar = 21;
+// The rug's parts: hanging face down, turning over, turning back (0x45873c, 0x458a80, 0x458aa0).
+constexpr uint16_t kRugHangs = 2;
+constexpr uint16_t kRugTurnsOver = 152;
+constexpr uint16_t kRugTurnsBack = 153;
+// Its animation's cue as it lands on its pile (0x458a10).
+constexpr uint16_t kRugLands = 5;
+constexpr uint16_t kRugDepth = 301;
+constexpr uint16_t kRopesDepth = 201;
+
+} // namespace
+
+Error RugGamePlayer::open(const ScriptFile &scripts, ScenePlayer &game, bool firstVisit, LineInfo lineInfo,
+                          uint32_t seed) {
+    _scene = &game;
+    _lineInfo = std::move(lineInfo);
+    std::mt19937 random(seed);
+    const uint32_t level = uint32_t(std::clamp(game.variable(kLevelVariable), 0, 2));
+    if (Error e = readRugGame(scripts, level, _game))
+        return e;
+    if (_game.piles.size() < 2 || _game.places.size() < 2 * _game.rugs.size())
+        return Error::fail("the rug game has too few piles or places");
+    _animations.assign(_game.rugs.size(), {});
+    for (size_t r = 0; r < _game.rugs.size(); ++r) {
+        if (_game.rugs[r].animation < 0)
+            return Error::fail("a rug names no animation");
+        if (Error e = scripts.readAnimation(size_t(_game.rugs[r].animation), _animations[r]))
+            return e;
+    }
+    // Each rug of a pair takes a place left at random, none twice (0x458e80).
+    std::vector<size_t> left(_game.places.size());
+    for (size_t p = 0; p < left.size(); ++p)
+        left[p] = p;
+    _rugs.clear();
+    for (size_t r = 0; r < _game.rugs.size(); ++r)
+        for (size_t pile = 0; pile < 2; ++pile) {
+            const size_t pick = std::uniform_int_distribution<size_t>(0, left.size() - 1)(random);
+            OneRug &rug = _rugs.emplace_back();
+            rug.row = r;
+            rug.pile = pile;
+            rug.at = _game.places[left[pick]];
+            rug.depth = kRugDepth;
+            rug.player = std::make_unique<AnimationPlayer>(_animations[r]);
+            if (Error e = rug.player->play(kRugHangs))
+                return e;
+            left.erase(left.begin() + std::ptrdiff_t(pick));
+        }
+    // The piles start at the parts' own points (0x458e10).
+    _pilesAt.assign(2, {});
+    _pileDepths.assign(2, 0);
+
+    _buttons = _game.activity.buttons;
+    _firstRug = _buttons.size();
+    for (size_t i = 0; i < _rugs.size(); ++i)
+        _buttons.push_back({uint32_t(i), kRugDepth, 0, 0, std::nullopt, std::nullopt, std::nullopt, kPawCursor});
+    _on.assign(_buttons.size(), true);
+    showRugs();
+    _cursorHidden = true;
+    _state = State::kComingIn;
+    say(ResourceRef{firstVisit ? kRugFirstLine : kRugLaterLine, 0}, _saying);
+    return {};
+}
+
+bool RugGamePlayer::stopped(const OneRug &rug) const {
+    return rug.player->finished() || rug.player->held();
+}
+
+void RugGamePlayer::turn(OneRug &rug, RugState state, uint16_t part) {
+    rug.state = state;
+    (void)rug.player->play(part);
+}
+
+// A rug's button is its first layer shown, where it is now; one with none shown takes no click.
+void RugGamePlayer::showRugs() {
+    for (size_t i = 0; i < _rugs.size(); ++i) {
+        ScreenButton &b = _buttons[_firstRug + i];
+        const std::vector<ShownLayer> layers = _rugs[i].player->shown();
+        _on[_firstRug + i] = !layers.empty() && _rugs[i].state == RugState::kDown;
+        if (layers.empty())
+            continue;
+        b.normal = b.hover = layers[0].picture;
+        b.x = layers[0].x + _rugs[i].at.x;
+        b.y = layers[0].y + _rugs[i].at.y;
+        b.depth = _rugs[i].depth;
+    }
+}
+
+bool RugGamePlayer::drawsButton(size_t index) const {
+    return index < _firstRug;
+}
+
+std::vector<ScenePiece> RugGamePlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    if (_game.ropes)
+        out.push_back({*_game.ropes, _game.ropesAt.x, _game.ropesAt.y, kRopesDepth, "ropes"});
+    for (const OneRug &rug : _rugs)
+        for (const ShownLayer &l : rug.player->shown())
+            out.push_back({l.picture, l.x + rug.at.x, l.y + rug.at.y, rug.depth, _animations[rug.row].name});
+    return out;
+}
+
+void RugGamePlayer::win() {
+    if (_scene->variable(kRugGameWonVariable) == 0) {
+        _scene->setVariable(kRugGameWonVariable, 1);
+        note("variable " + std::to_string(kRugGameWonVariable) + " = 1");
+    }
+    leave(_game.activity.backTo);
+}
+
+void RugGamePlayer::advance(uint32_t ms) {
+    // In steps, so a cue or a stop is met near when it comes.
+    constexpr uint32_t kStep = 10;
+    while (ms > 0 && !leaving()) {
+        const uint32_t step = std::min(ms, kStep);
+        ms -= step;
+        if (_state == State::kComingIn) {
+            _saying -= std::min(_saying, step);
+            if (_saying == 0) {
+                _state = State::kPlaying;
+                _cursorHidden = false;
+            }
+        }
+        for (OneRug &rug : _rugs) {
+            rug.player->advance(step);
+            for (const ResourceRef &s : rug.player->takeSounds())
+                sound(s);
+            for (const uint16_t cue : rug.player->takeCues()) {
+                if (cue != kRugLands)
+                    continue;
+                // To its pile, the next landing a step further on, and in front (0x458a10).
+                const RugPile &pile = _game.piles[rug.pile];
+                rug.at = _pilesAt[rug.pile];
+                _pilesAt[rug.pile].x = int16_t(_pilesAt[rug.pile].x - pile.step.x);
+                _pilesAt[rug.pile].y = int16_t(_pilesAt[rug.pile].y - pile.step.y);
+                rug.depth = _pileDepths[rug.pile]++;
+            }
+            if (rug.state == RugState::kTurningBack && stopped(rug))
+                rug.state = RugState::kDown;
+        }
+        if (_state != State::kPlaying) {
+            showRugs();
+            continue;
+        }
+        // A pair is acted on once both have turned over (0x4599b9 to 0x459a05).
+        for (size_t p = 0; p < _pending.size();) {
+            OneRug &a = _rugs[_pending[p].first];
+            OneRug &b = _rugs[_pending[p].second];
+            if (!stopped(a) || !stopped(b)) {
+                ++p;
+                continue;
+            }
+            if (_game.rugs[a.row].pair == _game.rugs[b.row].pair) {
+                turn(a, RugState::kMatched, _game.piles[a.pile].part);
+                turn(b, RugState::kMatched, _game.piles[b.pile].part);
+                note("a pair matched");
+            } else {
+                turn(a, RugState::kTurningBack, kRugTurnsBack);
+                turn(b, RugState::kTurningBack, kRugTurnsBack);
+            }
+            _pending.erase(_pending.begin() + std::ptrdiff_t(p));
+        }
+        showRugs();
+        const bool done = std::all_of(_rugs.begin(), _rugs.end(), [this](const OneRug &rug) {
+            return rug.state == RugState::kMatched && stopped(rug);
+        });
+        if (done)
+            win();
+    }
+}
+
+void RugGamePlayer::escape() {
+    if (leaving())
+        return;
+    // Event 20: the line skipped, or out (0x4594f0, 0x459970).
+    if (_state == State::kComingIn) {
+        silence();
+        _saying = 0;
+        _state = State::kPlaying;
+        _cursorHidden = false;
+        return;
+    }
+    leave(_game.activity.backTo);
+}
+
+void RugGamePlayer::clicked(size_t index) {
+    if (index < _firstRug) {
+        if (_buttons[index].id == kRugJar)
+            leave(_game.activity.backTo);
+        return;
+    }
+    // While the line plays, a picture over the whole screen takes the clicks (0x4598b0).
+    if (_state != State::kPlaying)
+        return;
+    const size_t i = index - _firstRug;
+    OneRug &rug = _rugs[i];
+    if (rug.state != RugState::kDown || _first == i)
+        return;
+    turn(rug, RugState::kTurning, kRugTurnsOver);
+    if (!_first) {
+        _first = i;
+    } else {
+        _pending.emplace_back(*_first, i);
+        _first.reset();
+    }
+    showRugs();
+}
+
 } // namespace reluva::scoobydoo

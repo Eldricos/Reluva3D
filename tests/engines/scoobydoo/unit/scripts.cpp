@@ -21,6 +21,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::scoobydoo;
@@ -2279,6 +2280,170 @@ void testMiniComputer(const stdfs::path &tmp) {
     CHECK(escaped.leaving() && escaped.leavingTo() == 33u);
 }
 
+// The rug game, cut down: two pairs of rugs, 0 and 1, at four places
+// 100 apart from 100,100; each hangs as picture 700, turns over to 701
+// or 702 and back, and goes to its pile as 711 or 712, cueing 5 as it
+// lands. The ropes are picture 690 at 0,0; the jar is at 587,4.
+std::vector<uint8_t> rugGame() {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {
+        {"MummyApplication", 4},    {"RugBoothGameScene", 12}, {"ActivityScene", 10},
+        {"ThreeStateButton", 26},   {"RugBoothGameStack", 8},  {"RugBoothGameLevel", 16},
+        {"RugBoothGameRugList", 4}, {"RugBoothGameRug", 8},    {"Offset", 4},
+        {"Animation", 10}};
+    const auto activity = [](uint16_t kind, uint32_t value) {
+        return fields({{16, kind}, {32, value}, {16, 0}, {16, 0}});
+    };
+    std::vector<uint8_t> scene = activity(1, 46);
+    for (const std::vector<uint8_t> &r : {activity(2, 1139), activity(0, ref(3)), activity(3, 22)})
+        scene.insert(scene.end(), r.begin(), r.end());
+    const auto rug = [](uint16_t pair) {
+        const uint16_t face = 701 + pair;
+        Entry e = animation("RBrugsEasy_0" + std::to_string(pair + 1), {{0},
+                                                                        {1, 1},
+                                                                        {2},
+                                                                        {3},
+                                                                        {5, 2, 65535},
+                                                                        {6, 0, 1, 0, 0},
+                                                                        {7, 700, 0},
+                                                                        {5, 152, 500},
+                                                                        {6, 0, 1, 0, 0},
+                                                                        {7, face, 0},
+                                                                        {9, 1229, 0},
+                                                                        {5, 0, 65535},
+                                                                        {5, 153, 500},
+                                                                        {6, 0, 1, 0, 0},
+                                                                        {7, 700, 0},
+                                                                        {5, 154, 500},
+                                                                        {6, 0, 1, 0, 0},
+                                                                        {7, uint16_t(face + 10), 0},
+                                                                        {5, 0, 500},
+                                                                        {10, 5},
+                                                                        {5, 0, 65535},
+                                                                        {5, 155, 500},
+                                                                        {6, 0, 1, 0, 0},
+                                                                        {7, uint16_t(face + 10), 0},
+                                                                        {5, 0, 500},
+                                                                        {10, 5},
+                                                                        {5, 0, 65535},
+                                                                        {5, 32767, 65535}});
+        e.cls = 9;
+        return e;
+    };
+    std::vector<uint8_t> places;
+    for (uint32_t p = 0; p < 4; ++p) {
+        const std::vector<uint8_t> r = fields({{16, 100 + 100 * (p % 2)}, {16, 100 + 100 * (p / 2)}});
+        places.insert(places.end(), r.begin(), r.end());
+    }
+    const std::vector<Entry> entries = {
+        {"theMummyApplication", 0, 1, fields({{32, 0}})},
+        {"theRugBoothGameScene", 1, 1, fields({{32, ref(2)}, {32, ref(4)}, {32, ref(5)}})},
+        {"rbgActivityScene", 2, 4, scene},
+        {"theRugBoothGameButtons", 3, 1,
+         fields({{32, 21},
+                 {16, 301},
+                 {16, 587},
+                 {16, 4},
+                 {16, 1454},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {32, 157}})},
+        {"rbgStacks", 4, 2, fields({{32, 154}, {16, 0}, {16, 5}, {32, 155}, {16, 0}, {16, 5}})},
+        {"rbgLevels", 5, 1, fields({{32, 690}, {16, 0}, {16, 0}, {32, ref(6)}, {32, ref(9)}})},
+        {"rbgRugsEasy", 6, 2, fields({{32, ref(7)}, {32, ref(8)}})},
+        {"rbgRug01", 7, 1, fields({{32, 0}, {32, ref(10)}})},
+        {"rbgRug02", 7, 1, fields({{32, 1}, {32, ref(11)}})},
+        {"rbgOffsetsEasy", 8, 4, places},
+        rug(0),
+        rug(1),
+    };
+    return makeScripts(classes, entries);
+}
+
+void testRugGame(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", rugGame()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    RugGame read;
+    CHECK(!readRugGame(file, 0, read));
+    CHECK(read.activity.background.index == 46 && read.activity.music->index == 1139 && read.activity.backTo == 22);
+    CHECK(read.piles.size() == 2 && read.piles[1].part == 155 && read.piles[1].step.y == 5);
+    CHECK(read.ropes->index == 690 && read.rugs.size() == 2 && read.rugs[1].pair == 1 && read.rugs[1].animation == 11);
+    CHECK(read.places.size() == 4 && read.places[3].x == 200 && read.places[3].y == 200);
+    CHECK(bool(readRugGame(file, 1, read)));
+
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    const auto rugAt = [](const RugGamePlayer &rugs, uint32_t pair, size_t skip) {
+        for (size_t i = 0; i < rugs.rugs(); ++i)
+            if (rugs.pairOf(i) == pair && skip-- == 0)
+                return i;
+        return rugs.rugs();
+    };
+    const auto click = [&](RugGamePlayer &rugs, size_t i) {
+        rugs.clickAt(rugs.placeOf(i).x + 5, rugs.placeOf(i).y + 5, pictureOf);
+    };
+
+    // Joseph's first line with the pointer hidden, then the rugs, all at
+    // places of their own.
+    ScenePlayer game;
+    RugGamePlayer rugs;
+    CHECK(!rugs.open(file, game, true, second, 3));
+    CHECK(rugs.setsMusic() && rugs.music()->index == 1139 && heard(rugs.takeLines(), 663));
+    CHECK(rugs.rugs() == 4 && rugs.cursorAt(105, 105, pictureOf) == kNoCursor);
+    std::set<std::pair<int, int>> at;
+    for (size_t i = 0; i < 4; ++i)
+        at.insert({rugs.placeOf(i).x, rugs.placeOf(i).y});
+    CHECK(at.size() == 4 && shows(rugs, 690, 0, 0) && shows(rugs, 700, 100, 100));
+    rugs.advance(1000);
+    CHECK(rugs.playing() && rugs.cursorAt(105, 105, pictureOf) == 159);
+
+    // Two that differ turn over, then back, and take clicks again.
+    const size_t a = rugAt(rugs, 0, 0);
+    const size_t b = rugAt(rugs, 1, 0);
+    click(rugs, a);
+    click(rugs, b);
+    rugs.advance(10);
+    CHECK(rugs.takeSounds().size() == 2 && shows(rugs, 701, rugs.placeOf(a).x, rugs.placeOf(a).y));
+    rugs.advance(600);
+    CHECK(shows(rugs, 700, rugs.placeOf(a).x, rugs.placeOf(a).y) &&
+          rugs.cursorAt(rugs.placeOf(a).x + 5, rugs.placeOf(a).y + 5, pictureOf) != 159);
+    rugs.advance(600);
+    CHECK(rugs.cursorAt(rugs.placeOf(a).x + 5, rugs.placeOf(a).y + 5, pictureOf) == 159);
+
+    // A pair goes to the piles, one to each, the next a step further up.
+    const size_t a2 = rugAt(rugs, 0, 1);
+    click(rugs, a);
+    click(rugs, a2);
+    rugs.advance(600);
+    CHECK(rugs.matched(a) && rugs.matched(a2));
+    rugs.advance(600);
+    CHECK(rugs.placeOf(a).x == 0 && rugs.placeOf(a).y == 0 && rugs.placeOf(a2).y == 0);
+    const size_t b2 = rugAt(rugs, 1, 1);
+    click(rugs, b);
+    click(rugs, b2);
+    rugs.advance(1200);
+    CHECK(rugs.placeOf(b).y == -5 && rugs.placeOf(b2).y == -5 && shows(rugs, 712, 0, -5));
+    // All matched and landed: variable 24, and back to the booth.
+    CHECK(!rugs.leaving());
+    rugs.advance(400);
+    CHECK(rugs.leaving() && rugs.leavingTo() == 22u && game.variable(24) == 1);
+
+    // Later visits: the other line, Escape cuts it, and Escape again leaves.
+    RugGamePlayer again;
+    CHECK(!again.open(file, game, false, second, 4));
+    CHECK(heard(again.takeLines(), 664));
+    again.escape();
+    CHECK(again.playing() && !again.leaving());
+    again.escape();
+    CHECK(again.leaving() && again.leavingTo() == 22u);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -2307,5 +2472,6 @@ static const reluva::test::Suite
                {"door puzzle", [](const stdfs::path &tmp) { testDoorPuzzle(tmp); }},
                {"bottle game", [](const stdfs::path &tmp) { testBottleGame(tmp); }},
                {"mini computer", [](const stdfs::path &tmp) { testMiniComputer(tmp); }},
+               {"rug game", [](const stdfs::path &tmp) { testRugGame(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

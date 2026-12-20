@@ -12,8 +12,8 @@ dock and the mini computer. Each names an `ActivityScene`
 its background, its music, its buttons and the place it goes back to.
 The stage makes each as it makes any place (0x4027c0).
 
-So far Reluva plays the Sphinx's door, the bottle game and the mini
-computer. The others play only in the hosted game
+So far Reluva plays the Sphinx's door, the bottle game, the mini
+computer and the rug game. The others play only in the hosted game
 ([running.md](running.md)).
 
 ## How it works
@@ -161,6 +161,50 @@ sound short in 0, 3 and 4, which then go on (0x452650, 0x452640).
 Back at the Sphinx's rear, its sequence gives the patch and sets
 variable 22 to 2 ([sav.md](../formats/sav.md#the-variables)).
 
+### The rug game
+
+Place 23, `SceneRugBoothGame`, made at 0x4035b6; its record is read by
+0x458af0
+([mms-classes.md](../formats/mms-classes.md#rugboothgamescene-12-bytes-1-entry)).
+Behind Joseph's tent, place 22, the player turns rugs over two at a
+time to find the pairs: a memory game.
+
+- **The rugs.** Variable 3 picks a row of `rbgLevels`: the ropes,
+  drawn at depth 201, and 6, 8 or 10 rugs, each made twice. Each of
+  the 12, 16 or 20 takes one of the level's places at random, none
+  twice, on every visit (0x458e3f to 0x4590f4). A rug is its
+  animation at depth 301, placed at its place, hanging face down with
+  part 2; the cursor over one is 159.
+- **Turning.** A click on a rug face down turns it over with part 152;
+  a click on the one just turned does nothing (0x459300). The second
+  of two turned compares their pairs' numbers and waits till both have
+  stopped turning, 2328 ms of their frames: a pair is matched, two
+  that differ turn back with part 153 and take clicks again once it
+  stops. Other rugs take clicks meanwhile, and more pairs may wait at
+  once (0x4599a0). On screen, 152 ends on the rug's face and 153 on
+  its back.
+- **The piles.** A matched rug plays its pile's part, 154 for the
+  first of its pair and 155 for the second (0x459430). At its cue 5
+  it moves to its pile's point, which starts at 0, 0 and goes up by
+  the pile's step, 5 pixels, after each, one deeper than the last
+  (0x458a10); the pile's place is in the parts' own points. Turning
+  plays 1229, landing 1228, from the animations.
+
+The game's four states (0x4598b0 to 0x459b08):
+
+| State | On entering | Then |
+|---|---|---|
+| 0 | Hides the pointer; a picture over the whole screen takes the clicks. Says line 663 on the first visit, the save's scenes seen not having place 23, else 664 | Once it ends, 1 |
+| 1 | Shows the pointer | Clicks as above; once every rug is matched and has stopped, 2 |
+| 2 | Hides the pointer; plays nothing. On leaving it, sets variable 24 to 1 if it is 0 | At once, 3 |
+| 3 | Goes back to place 22 (0x459790) | |
+
+The jar, 21, goes to 3 from states 0 and 1, so leaving that way sets
+no variable. Escape, the game's event 20, cuts the line short in
+state 0 and leaves in state 1 (0x4594f0, 0x459970). No line plays for
+a match, a miss or the win. Back at the tent, its sequence gives the
+clue and sets variable 24 to 2 ([sav.md](../formats/sav.md#the-variables)).
+
 ## In Reluva
 
 `readDoorPuzzle()`, `readBottleGame()` and `readMiniComputer()` read
@@ -189,13 +233,19 @@ animation (0x42fab0), wasn't traced further.
 by a sequence going to place 37, as clicking Starry at the Sphinx's
 rear does. The idle lines come after 30 seconds of the page's time.
 
+`RugGamePlayer` plays the rug game, opened on the Scenes page by a
+sequence going to place 23, as the tent's way behind Joseph does. A
+rug is clicked where its animation's first picture shows *(inferred)*:
+its area for clicks wasn't traced.
+
 ## Sources and checks
 
 - **The code:** the door's reader (0x45b5b0 to 0x45b9ff), its state's
   click handler (0x45c4d0) and its next states (0x45c660, 0x45c680).
   The bottle game's reader (0x454280), its bottles (0x454010) and its
   ten states (0x454b20 to 0x4550a0, by their tables from 0x4799e0).
-  The mini computer's reader (0x4515e0) and its six states.
+  The mini computer's reader (0x4515e0) and its six states. The rug
+  game's reader (0x458af0), its rugs (0x458640) and its four states.
 - **The data:** `theSphinxDoorPuzzleScene`, `thePizzeriaFountainScene`
   and their records in `Mummy.mms`, read with `mms-dump`.
 - **Drawn on the Scenes page:** the puzzle opened from the Sphinx's rear
@@ -206,8 +256,13 @@ rear does. The idle lines come after 30 seconds of the page's time.
   mini computer, opened by clicking Starry, shows its landmarks and
   boxes as the game does; played at *Spookier*, the boxes fill tallest
   at the left, a test with two boxes swapped empties just those two.
+  The rug game, at *Spooky*, hangs its twelve rugs on the ropes, turns
+  two over to their faces and back, and with all six pairs found
+  stacks them on one pile at the bottom, sets variable 24 and goes
+  back to place 22.
 - **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle*,
-  *bottle game* and *mini computer*, on scripts built in the test.
+  *bottle game*, *mini computer* and *rug game*, on scripts built in
+  the test.
 
 ## Open questions
 
@@ -220,4 +275,7 @@ rear does. The idle lines come after 30 seconds of the page's time.
 - Which of the mini computer's lines 33 and 35 is "Sorry. That's not it.
   Try again."; what its attributes' +0xcc, set as states 1 and 2 end, is
   for; the update rate behind its 30 seconds.
-- The other three puzzles, which Reluva doesn't play yet.
+- Whether the rug game's cover over the screen in state 0 takes the
+  jar's clicks too; the rugs' area for clicks.
+- The other two puzzles and the prize machine, which Reluva doesn't
+  play yet.

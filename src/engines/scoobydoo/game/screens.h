@@ -378,4 +378,70 @@ private:
     std::mt19937 _random;
 };
 
+/**
+ * The rug game at the rug booth, place 23 (`SceneRugBoothGame`,
+ * 0x4584c0): two of each rug hang face down, at places given out at
+ * random; the player turns two over, and a pair goes to the piles, one
+ * rug to each, while two that differ turn back. All matched sets
+ * variable 24 and goes back (`RugBoothGame`'s four states and each
+ * rug's four, 0x459520, 0x458640). Every wait is the rugs' animations'.
+ */
+class RugGamePlayer : public ScreenPlayer {
+public:
+    /**
+     * @param firstVisit Whether the save's scenes seen don't yet have
+     *                   place 23, which picks Joseph's first line (0x458b52).
+     * @param seed Gives out the places.
+     */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, bool firstVisit, LineInfo lineInfo = {},
+               uint32_t seed = 0);
+    std::optional<ResourceRef> background() const override { return _game.activity.background; }
+    bool setsMusic() const override { return true; }
+    std::optional<ResourceRef> music() const override { return _game.activity.music; }
+    void advance(uint32_t ms) override;
+    void escape() override;
+    /** Whether the player turns rugs now, the line on coming in said. */
+    bool playing() const { return _state == State::kPlaying; }
+    /** How many rugs there are: two for each of the level's. */
+    size_t rugs() const { return _rugs.size(); }
+    /** Rug `index`'s pair, as the level's rugs number them. */
+    uint32_t pairOf(size_t index) const { return _game.rugs[_rugs[index].row].pair; }
+    /** Rug `index`'s place, its point on the screen. */
+    ScreenPoint placeOf(size_t index) const { return _rugs[index].at; }
+    /** Whether rug `index` is matched, going to or on its pile. */
+    bool matched(size_t index) const { return _rugs[index].state == RugState::kMatched; }
+
+private:
+    enum class State { kComingIn, kPlaying };
+    enum class RugState { kDown, kTurning, kTurningBack, kMatched };
+    struct OneRug {
+        size_t row = 0;  // of the level's rugs
+        size_t pile = 0; // which pile it goes to when matched
+        ScreenPoint at;  // added to its animation's points
+        uint16_t depth = 0;
+        RugState state = RugState::kDown;
+        std::unique_ptr<AnimationPlayer> player;
+    };
+
+    void clicked(size_t index) override;
+    bool drawsButton(size_t index) const override;
+    std::vector<ScenePiece> shownOnly() const override;
+    bool stopped(const OneRug &rug) const;
+    void turn(OneRug &rug, RugState state, uint16_t part);
+    void showRugs();
+    void win();
+
+    RugGame _game;
+    ScenePlayer *_scene = nullptr;
+    std::vector<ScriptAnimation> _animations; // by the level's rugs
+    std::vector<OneRug> _rugs;
+    std::vector<std::pair<size_t, size_t>> _pending; // pairs turned over, acted on once both have stopped
+    std::optional<size_t> _first;                    // the first of a pair turned
+    std::vector<ScreenPoint> _pilesAt;
+    std::vector<uint16_t> _pileDepths;
+    size_t _firstRug = 0;
+    State _state = State::kComingIn;
+    uint32_t _saying = 0;
+};
+
 } // namespace reluva::scoobydoo

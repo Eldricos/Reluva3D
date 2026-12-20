@@ -20,6 +20,11 @@ None yet.
   its animation (0x454173, 0x42fab0), not traced further. Clicks at a
   bottle's edges in the hosted game would settle it
   ([systems/activities.md](systems/activities.md#in-reluva)).
+- **A rug in the rug game is clicked where its picture shows.** Rests on
+  the game giving each rug a click handler from its animation
+  (0x458640), its area not traced. Clicks at a rug's edges in the hosted
+  game would settle it
+  ([systems/activities.md](systems/activities.md#in-reluva)).
 
 ## Guessed
 

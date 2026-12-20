@@ -462,4 +462,33 @@ struct MiniComputer {
 /** Reads the mini computer at level `level`, 0 to 2, as variable 3 is (0x4517a2). */
 Error readMiniComputer(const ScriptFile &scripts, uint32_t level, MiniComputer &out);
 
+/** A pair of rugs in the rug game (`RugBoothGameRug`, 0x458640): two are made of each. */
+struct Rug {
+    uint32_t pair = 0;  // two turned over match when theirs are equal
+    int animation = -1; // its entry, or -1 if it names none
+};
+
+/** A pile matched rugs go to (`RugBoothGameStack`), one for each rug of a pair. */
+struct RugPile {
+    uint16_t part = 0; // the rug's part going there, 154 or 155
+    ScreenPoint step;  // taken from the pile's point after each rug lands
+};
+
+/**
+ * The rug game at the rug booth (`theRugBoothGameScene`, place 23,
+ * 0x458af0), at one level: the ropes, the rugs, their places and the
+ * two piles.
+ */
+struct RugGame {
+    ActivityScene activity;
+    std::vector<RugPile> piles;
+    std::optional<ResourceRef> ropes;
+    ScreenPoint ropesAt;
+    std::vector<Rug> rugs;
+    std::vector<ScreenPoint> places; // two for each rug, given out at random
+};
+
+/** Reads the rug game at level `level`, 0 to 2, as variable 3 is (0x458b72). */
+Error readRugGame(const ScriptFile &scripts, uint32_t level, RugGame &out);
+
 } // namespace reluva::scoobydoo

@@ -1060,4 +1060,47 @@ Error readMiniComputer(const ScriptFile &scripts, uint32_t level, MiniComputer &
     return {};
 }
 
+Error readRugGame(const ScriptFile &scripts, uint32_t level, RugGame &out) {
+    out = {};
+    const int index = scripts.find("theRugBoothGameScene");
+    if (index < 0)
+        return Error::fail("no theRugBoothGameScene");
+    std::vector<uint8_t> scene;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "RugBoothGameScene", scene, size))
+        return e;
+    if (scene.size() < 12)
+        return Error::fail("theRugBoothGameScene is too short");
+    if (Error e = activity(scripts, scripts.entryNamed(le32(scene, 0)), out.activity))
+        return e;
+    std::vector<uint8_t> piles;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(scene, 4))), "RugBoothGameStack", piles, size))
+        return e;
+    for (size_t r = 0; r + 8 <= piles.size(); r += size)
+        out.piles.push_back({le16(piles, r), {int16_t(le16(piles, r + 4)), int16_t(le16(piles, r + 6))}});
+
+    std::vector<uint8_t> levels;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(scene, 8))), "RugBoothGameLevel", levels, size))
+        return e;
+    if ((level + 1) * size > levels.size() || size < 16)
+        return Error::fail("rbgLevels has no level " + std::to_string(level));
+    const size_t row = level * size;
+    out.ropes = line(levels, row);
+    out.ropesAt = {int16_t(le16(levels, row + 4)), int16_t(le16(levels, row + 6))};
+    std::vector<uint8_t> list;
+    if (Error e =
+            records(scripts, size_t(scripts.entryNamed(le32(levels, row + 8))), "RugBoothGameRugList", list, size))
+        return e;
+    for (size_t r = 0; r + 4 <= list.size(); r += size) {
+        std::vector<uint8_t> rug;
+        size_t rugSize = 0;
+        if (Error e = records(scripts, size_t(scripts.entryNamed(le32(list, r))), "RugBoothGameRug", rug, rugSize))
+            return e;
+        if (rug.size() < 8)
+            return Error::fail("a RugBoothGameRug is too short");
+        out.rugs.push_back({le32(rug, 0), scripts.entryNamed(le32(rug, 4))});
+    }
+    return points(scripts, scripts.entryNamed(le32(levels, row + 12)), "Offset", out.places);
+}
+
 } // namespace reluva::scoobydoo

@@ -758,7 +758,10 @@ Not determined: nothing.
 |---|---|---|
 | 0 | 2, 2 | A point. The rug game's are a grid, 113 to 431 by 47 to 279, read at 0x458f2e; the Rosetta stone's, 3, 88, 173 across and 0 down, each places a piece's picture at depth 301 (0x45b1e9, 0x45b21a) *(from the code)* |
 
-Not determined: that the rug grid is where the rugs lie *(inferred)*; whether the stone's offsets add to its point 195, 320.
+The rug grid is where the rugs hang, as the Scenes page shows them
+*(confirmed)*.
+
+Not determined: whether the stone's offsets add to its point 195, 320.
 
 #### Number (4 bytes, 0 entries)
 
@@ -1337,8 +1340,12 @@ from each pile (0x458e3f to 0x4590f4).
 | 0 | 4 | The pair's number: two rugs turned over match when theirs are equal (0x45868e, 0x45936e); `rbgRugEasy04` 3 *(from the code)* |
 | 4 | 4 | Its animation, a reference: `RBrugsEasy_01`. Made at depth 301, part 2 played to start (0x4586f1, 0x458730, 0x45873c). Its states play parts 152 and 153 (0x458a80, 0x458aa0) *(from the code)* |
 
+Part 152 turns it over, ending on its face, and 153 back, as their
+pictures show on the Scenes page *(confirmed)*. How it plays:
+[activities.md](../systems/activities.md#the-rug-game).
+
 Not determined:
-- Which of parts 152 and 153 turns it over and which back.
+- Its area for clicks.
 
 #### RugBoothGameStack (8 bytes, 1 entry)
 
@@ -1392,9 +1399,11 @@ Not determined:
 
 The game also tests the save's scenes seen for place 23, its own, and
 sets it, as a first visit (0x458b52, 0x430f50) *(from the code)*.
+The first visit changes only Joseph's line on coming in, 663 rather
+than 664 (0x4598e0, 0x45990c) *(from the code)*.
 
 Not determined:
-- What the first visit changes.
+- Nothing.
 
 **The Sphinx's door.**
 
