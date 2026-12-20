@@ -1730,8 +1730,9 @@ fields are not read by Reluva's own code.
 The fields no code was found to read, and what each class's
 "Not determined" says above. Among them:
 
-- `Box`, `Number`, `ObjectAndSequence` and `PizzeriaFountainBottleSequence`
-  have no entries, and their readers weren't looked for or found.
+- `Box`, `Number` and `PizzeriaFountainBottleSequence` have no
+  entries, and their readers weren't looked for or found.
+  `ObjectAndSequence` has none either; its reader is kind 18's.
 - What turns on an animation's dropping of late frames.
 - Who speaks the bottle game's lines.
 - Which of the rug's parts 152 and 153 turns it over.

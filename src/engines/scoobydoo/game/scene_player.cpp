@@ -939,9 +939,26 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
         return false;
     if (happen(event))
         return true;
+    if (event.target == SceneEvent::kObject)
+        return playObjectSequence(event.object);
     if (event.target == SceneEvent::kPerson && event.actor >= 0)
         clickPerson(size_t(event.actor));
     return false;
+}
+
+bool ScenePlayer::playObjectSequence(uint32_t object) {
+    // The game looks it up twice, once to see that there is one and once to
+    // play it, each drawing a number, so the scene's draws move on by two
+    // (0x43ed7b, 0x43eda6, 0x437c40).
+    std::vector<uint32_t> numbers;
+    for (const ObjectSequence &o : _layout.objectSequences)
+        if (o.object == object)
+            numbers.push_back(o.number);
+    if (numbers.empty())
+        return false;
+    (void)draw(0, uint32_t(numbers.size() - 1));
+    runNumber(numbers[draw(0, uint32_t(numbers.size() - 1))]);
+    return true;
 }
 
 void ScenePlayer::playClickable(size_t actor) {

@@ -283,37 +283,39 @@ uint32_t ref(uint32_t entry) {
 // the objects' sequence runs on entering. With `object`, its music is
 // 1142. The film's sequence stops the music, plays the film, sets flag 3,
 // gives the next clue and plays the music again, as the frights do.
-std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false, const std::string &scene = "theDigSiteScene") {
-    const std::vector<std::pair<std::string, uint16_t>> classes = {{"GenericScene", 4},
-                                                                   {"Animation", 10},
-                                                                   {"CommonInteractionScene", 10},
-                                                                   {"AvatarInstance", 14},
-                                                                   {"Avatar", 10},
-                                                                   {"Clickable", 12},
-                                                                   {"PictureObject", 22},
-                                                                   {"Sequence", 10},
-                                                                   {"LipsPicture", 6},
-                                                                   {"CharacterWithSound", 8},
-                                                                   {"AnimationObject", 14},
-                                                                   {"SequenceSet", 8},
-                                                                   {"CommonApplicationData", 20},
-                                                                   {"ExitSequenceSet", 8},
-                                                                   {"SceneAndGameState", 8},
-                                                                   {"LogicStatementPool", 4},
-                                                                   {"LogicStatement", 10},
-                                                                   {"ExitMolecule", 22},
-                                                                   {"RawPicture", 4},
-                                                                   {"Cursor", 20},
-                                                                   {"CursorSet", 4},
-                                                                   {"Sound", 4},
-                                                                   {"ToolbarScene", 10},
-                                                                   {"ToolbarData", 20},
-                                                                   {"InventorySlots", 28},
-                                                                   {"AnimationInstance", 10},
-                                                                   {"RawPictureList", 10},
-                                                                   {"PictureWithoutLayer", 8},
-                                                                   {"InventoryData", 8},
-                                                                   {"Dialog", 8}};
+// With `pairs`, objects and the sequences a click on them may play (kind 18).
+std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false, const std::string &scene = "theDigSiteScene",
+                             const std::vector<std::pair<uint32_t, uint32_t>> &pairs = {}) {
+    std::vector<std::pair<std::string, uint16_t>> classes = {{"GenericScene", 4},
+                                                             {"Animation", 10},
+                                                             {"CommonInteractionScene", 10},
+                                                             {"AvatarInstance", 14},
+                                                             {"Avatar", 10},
+                                                             {"Clickable", 12},
+                                                             {"PictureObject", 22},
+                                                             {"Sequence", 10},
+                                                             {"LipsPicture", 6},
+                                                             {"CharacterWithSound", 8},
+                                                             {"AnimationObject", 14},
+                                                             {"SequenceSet", 8},
+                                                             {"CommonApplicationData", 20},
+                                                             {"ExitSequenceSet", 8},
+                                                             {"SceneAndGameState", 8},
+                                                             {"LogicStatementPool", 4},
+                                                             {"LogicStatement", 10},
+                                                             {"ExitMolecule", 22},
+                                                             {"RawPicture", 4},
+                                                             {"Cursor", 20},
+                                                             {"CursorSet", 4},
+                                                             {"Sound", 4},
+                                                             {"ToolbarScene", 10},
+                                                             {"ToolbarData", 20},
+                                                             {"InventorySlots", 28},
+                                                             {"AnimationInstance", 10},
+                                                             {"RawPictureList", 10},
+                                                             {"PictureWithoutLayer", 8},
+                                                             {"InventoryData", 8},
+                                                             {"Dialog", 8}};
     std::vector<std::vector<uint16_t>> daphne = {{0},
                                                  {1, 2},
                                                  {2, 1},
@@ -595,6 +597,17 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false, const std
     entries.push_back({"daphneAvatarDialog", uint16_t(classes.size() - 1), 2,
                        fields({{32, 6}, {16, 121}, {16, 10000}, {32, 7}, {16, 122}, {16, 10000}})});
     entries[3].data = fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, ref(dialog)}});
+    if (!pairs.empty()) {
+        classes.emplace_back("ObjectAndSequence", 8);
+        std::vector<std::pair<int, uint32_t>> rows;
+        for (const auto &[o, n] : pairs)
+            rows.insert(rows.end(), {{32, o}, {32, n}});
+        const std::vector<uint8_t> record = fields({{16, 18}, {32, ref(uint32_t(entries.size()))}, {32, 0}});
+        entries[2].data.insert(entries[2].data.end(), record.begin(), record.end());
+        ++entries[2].records;
+        entries.push_back(
+            {"theDigSiteObjectSequences", uint16_t(classes.size() - 1), uint32_t(pairs.size()), fields(rows)});
+    }
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
     typed[6].cls = 1;
@@ -1149,6 +1162,39 @@ void testSnack(const stdfs::path &tmp) {
     const std::vector<std::string> notes = scene.takeNotes();
     CHECK(!scene.snackHeld() && scene.variable(0) == 1);
     CHECK(!notes.empty() && notes[0] == "2.0 s: gives a Scooby Snack to person 4");
+}
+
+// A click on a picture object no rule takes plays a sequence paired with
+// it (kind 18): the charcoal, object 7, with the tent's, which sets flag 3.
+void testObjectSequences(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true, "theDigSiteScene", {{7, 1}, {8, 3}})));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    CHECK(scene.layout().objectSequences.size() == 2 && scene.layout().objectSequences[1].number == 3);
+    image::Image square;
+    square.w = square.h = 20;
+    square.rgba.assign(20 * 20 * 4, 255);
+    const ScenePlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    ScenePiece charcoal;
+    for (const ScenePiece &p : scene.pieces())
+        if (p.from == "theDigSitePictureObjects 7")
+            charcoal = p;
+    scene.advance(3000);
+    CHECK(!scene.flag(3));
+    CHECK(scene.clickAt(charcoal.x + 5, charcoal.y + 5, pictureOf));
+    for (int i = 0; i < 100 && scene.running(); ++i)
+        scene.advance(100);
+    CHECK(scene.flag(3));
+
+    // With none paired, the click does nothing.
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer plain;
+    CHECK(!plain.open(file, 0));
+    plain.advance(3000);
+    CHECK(!plain.clickAt(charcoal.x + 5, charcoal.y + 5, pictureOf) && !plain.flag(3));
 }
 
 // At the pyramid's entrance a Snack counts down variable 18 too, and the
@@ -3451,6 +3497,7 @@ static const reluva::test::Suite
                {"help", [](const stdfs::path &tmp) { testHelp(tmp); }},
                {"snack", [](const stdfs::path &tmp) { testSnack(tmp); }},
                {"pyramid snacks", [](const stdfs::path &tmp) { testPyramidSnacks(tmp); }},
+               {"object sequences", [](const stdfs::path &tmp) { testObjectSequences(tmp); }},
                {"toolbar", [](const stdfs::path &tmp) { testToolbar(tmp); }},
                {"toolbar slide", [](const stdfs::path &tmp) { testToolbarSlide(tmp); }},
                {"board", [](const stdfs::path &tmp) { testBoard(tmp); }},

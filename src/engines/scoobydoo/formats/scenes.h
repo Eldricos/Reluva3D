@@ -109,6 +109,12 @@ struct PlaceSequence {
     uint32_t number = 0; // the sequence's, in the scene's sets
 };
 
+/** A picture or animating object's number, and a sequence a click on it may play (`ObjectAndSequence`). */
+struct ObjectSequence {
+    uint32_t object = 0;
+    uint32_t number = 0; // the sequence's, in the scene's sets
+};
+
 /** A place a scene is entered from or left for the first time, and the flag that says it has been. */
 struct PlaceFlag {
     uint32_t place = 0;
@@ -163,24 +169,25 @@ struct Toolbar {
 /** What a scene's records put on the screen, before anything moves, and what it plays while it waits. */
 struct SceneLayout {
     ResourceRef background;
-    std::optional<ResourceRef> music;        // played looping as the scene is made, or none to stop it (kind 1)
-    std::vector<SceneActor> actors;          // in the order the scene lists them
-    std::vector<SceneExit> exits;            // kind 2
-    std::vector<IdleLine> idleLines;         // the scene's own (kind 16)
-    std::vector<IdleLine> gangIdleLines;     // the gang's, shared with other places (kind 14)
-    std::vector<IdleLine> wrongItemLines;    // said in turn when an item is used where it does nothing (kind 12)
-    std::vector<uint32_t> idleSequences;     // the scene's own, by number (kind 17)
-    std::vector<uint32_t> gangIdleSequences; // the gang's (kind 15)
-    std::vector<NumberedSequence> sequences; // from all its sets (kind 23)
-    std::vector<PlaceSequence> entrances;    // by where from (kind 4)
-    std::vector<PlaceSequence> departures;   // by where to (kind 5)
-    std::vector<PlaceFlag> firstEntrances;   // kind 21
-    std::vector<PlaceFlag> firstDepartures;  // kind 22
-    std::vector<LogicStatement> logic;       // tried on entering, clicking and using an item (kind 19)
-    std::vector<LogicStatement> startup;     // all tried on entering (kind 20)
-    std::optional<uint32_t> firstArrival;    // the sequence played on the first visit ever, by number (kind 6)
-    std::optional<uint32_t> fright;          // may play in place of a click on what can be clicked, by number (kind 7)
-    std::optional<Toolbar> toolbar;          // kind 9; the activity screens have none
+    std::optional<ResourceRef> music;            // played looping as the scene is made, or none to stop it (kind 1)
+    std::vector<SceneActor> actors;              // in the order the scene lists them
+    std::vector<SceneExit> exits;                // kind 2
+    std::vector<IdleLine> idleLines;             // the scene's own (kind 16)
+    std::vector<IdleLine> gangIdleLines;         // the gang's, shared with other places (kind 14)
+    std::vector<IdleLine> wrongItemLines;        // said in turn when an item is used where it does nothing (kind 12)
+    std::vector<uint32_t> idleSequences;         // the scene's own, by number (kind 17)
+    std::vector<uint32_t> gangIdleSequences;     // the gang's (kind 15)
+    std::vector<NumberedSequence> sequences;     // from all its sets (kind 23)
+    std::vector<PlaceSequence> entrances;        // by where from (kind 4)
+    std::vector<PlaceSequence> departures;       // by where to (kind 5)
+    std::vector<PlaceFlag> firstEntrances;       // kind 21
+    std::vector<PlaceFlag> firstDepartures;      // kind 22
+    std::vector<ObjectSequence> objectSequences; // played at random when no rule takes a click on the object (kind 18)
+    std::vector<LogicStatement> logic;           // tried on entering, clicking and using an item (kind 19)
+    std::vector<LogicStatement> startup;         // all tried on entering (kind 20)
+    std::optional<uint32_t> firstArrival;        // the sequence played on the first visit ever, by number (kind 6)
+    std::optional<uint32_t> fright; // may play in place of a click on what can be clicked, by number (kind 7)
+    std::optional<Toolbar> toolbar; // kind 9; the activity screens have none
 };
 
 /**

@@ -33,6 +33,7 @@ enum SceneRecord : uint16_t {
     kGangIdleSequences = 15,
     kIdleLines = 16,
     kIdleSequences = 17,
+    kObjectSequences = 18,
     kLogic = 19,
     kStartup = 20,
     kFirstEntrances = 21,
@@ -348,7 +349,8 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
         if (kind != kCharacters && kind != kClickables && kind != kPictureObjects && kind != kAnimatingObjects &&
             kind != kGangIdleLines && kind != kGangIdleSequences && kind != kIdleLines && kind != kIdleSequences &&
             kind != kWrongItemLines && kind != kSequenceSet && kind != kEntrances && kind != kDepartures &&
-            kind != kFirstEntrances && kind != kFirstDepartures && kind != kLogic && kind != kStartup && kind != kExits)
+            kind != kFirstEntrances && kind != kFirstDepartures && kind != kLogic && kind != kStartup &&
+            kind != kExits && kind != kObjectSequences)
             continue;
         const int list = scripts.entryNamed(le32(scene, at + 2));
         if (list < 0)
@@ -411,6 +413,12 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
             std::vector<PlaceFlag> &by = kind == kFirstEntrances ? out.firstEntrances : out.firstDepartures;
             for (size_t r = 0; r + size <= bytes.size(); r += size)
                 by.push_back({le32(bytes, r), le32(bytes, r + 4)});
+        } else if (kind == kObjectSequences) {
+            // An object's number, and a sequence's (0x436723).
+            if (Error e = records(scripts, size_t(list), "ObjectAndSequence", bytes, size))
+                return e;
+            for (size_t r = 0; r + size <= bytes.size(); r += size)
+                out.objectSequences.push_back({le32(bytes, r), le32(bytes, r + 4)});
         } else if (kind == kSequenceSet) {
             if (Error e = records(scripts, size_t(list), "SequenceSet", bytes, size))
                 return e;

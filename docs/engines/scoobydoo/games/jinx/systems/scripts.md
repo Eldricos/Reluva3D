@@ -45,7 +45,7 @@ Its records are pairs: a kind, and a number or an entry.
 | 13 | None: the reader's table of kinds (0x436ce0) has no entry for it, and no scene has it *(from the code)* |
 | 14, 16 | The idle lines the gang may say, and the scene's own (`CharacterWithSound`): who, one 32-bit number, and the sound and its file, as `theGangOutsideGenericTimeoutStatements` and `theSouvenirWithJosephTimeoutStatements` |
 | 15, 17 | The idle sequences the gang may play, and the scene's own (`SequenceIDs`), by their numbers in the scene's sets, as `theGangInsideGenericTimeoutSequences` and `theSouvenirTimeoutSequences` |
-| 18 | Numbers and sequences, in pairs: a picture object or animating object clicked that no rule takes plays one of the sequences paired with its number, at random (0x4366ee, 0x43ecb0, 0x437c40) *(from the code)*; no scene has any |
+| 18 | Numbers and sequences, in pairs: a picture object or animating object clicked that no rule takes plays one of the sequences paired with its number, at random (0x4366ee, 0x43ecb0, 0x437c40) *(from the code)*. The game looks the object up twice, once to see that it has any and once to pick, each drawing a number from the scene's draws (0x43ed7b, 0x43eda6) *(from the code)*. No scene has any |
 | 19 | Its logic statements (`LogicStatementPool`), tried in turn, the first that holds played, on coming in, clicking and using an item ([logic statements](#logic-statements)) (0x436787, 0x437510) *(from the code)* |
 | 20 | Its start-up logic (`LogicStatementPool`), as `theDigSiteStartupSequences`: tried on entering, and a sequence whose rule holds runs at once, as `theDigSiteSetupCharcoalSequence` (0x436861, 0x4373b9, 0x440120) *(from the code)*; 12 scenes have it |
 | 21, 22 | The places it is entered from and left for the first time (`SceneAndGameState`), each with a flag ([saves](../formats/sav.md#the-flags)) (0x435c15, 0x435cb1, 0x437af0) *(from the code)* |
@@ -1080,9 +1080,10 @@ chosen as the game chooses by the flags, items and variables kept, and
 comes into it from the place left: its first arrival the first time the
 page goes there, as the save's scenes seen are kept by place
 ([saves](../formats/sav.md#the-scenes-seen)). Leaving the board, the
-diary or the map for a place goes there too. A place whose scene the
-page doesn't play, as the puzzles, the menus and the films, is only
-noted. Clicking the camp's way to the town plays Fred's line 393, then
+diary or the map for a place goes there too, and the page opens the
+puzzles ([activities.md](activities.md)) and the menus
+([menus.md](menus.md)) as screens. A place it doesn't play, as the end
+of the game, 50, is only noted. Clicking the camp's way to the town plays Fred's line 393, then
 the town's first arrival, its film.
 
 The player also tries the scene's logic statements, as the game does,
@@ -1090,7 +1091,8 @@ coming in, at start-up and on taking an exit, and keeps the items the
 sequences give and take and the variables they set, with the flags,
 from one scene to the next. `click-object-7`, `click-person-4` and
 `click-exit-27` click, and `use-11-exit-35` uses item 11 on an exit,
-playing what the rules pick; after the sequence, `flag-3`, `item-11`
+playing what the rules pick, or for a picture or animating object no
+rule takes, one of its kind 18 sequences, drawn as the game draws it; after the sequence, `flag-3`, `item-11`
 and `variable-3-1` set the game's state first. At the Sphinx's rear,
 `use-11-exit-35` plays `theSphinxRearSequenceHieroglyphClickWithPoinsetta`;
 at the dig site with `item-11`, `to-27` plays

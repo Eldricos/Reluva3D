@@ -339,6 +339,9 @@ private:
     // camp flag 5 is set (0x44dec0), and the scene's rules are tried for a
     // Snack given (0x43fa92, 0x438260).
     void giveSnack(uint16_t person);
+    // A click on object `object` that no rule took: one of the sequences paired with it, at random (kind 18).
+    // @return Whether one plays.
+    bool playObjectSequence(uint32_t object);
     // What's done once the toolbar is up, if it was down: as 0x445270's callers ask.
     enum class OnceUp { kNothing, kRefill, kHideCount };
     // Gives item `item` as a sequence's step does (0x401ec0): one held already is given no more; the
