@@ -77,18 +77,18 @@ by where each starts: 0, 12 and 23. What an animation's records hold is
 in [the scripts](../systems/scripts.md#animations).
 
 In a record, numbers are 16 or 32 bits, little-endian, and the
-records' classes give no names to their fields. What was found by
-reading them:
+records' classes give no names to their fields. Each class's fields,
+as the code reads them, are in [the classes](mms-classes.md). What was
+found by reading them:
 
 - **A reference to another entry** is a 32-bit number, minus the
   entry's number: `0xfffffbb0` is entry 1104. −1 is entry 1,
   `Daphne_A`: `daphneAAvatar` names her animation so, and the game draws
   her at the dig site with it *(confirmed)*. As −1 also fills many fields
   that aren't references, a field not known to be one isn't taken to
-  name entry 1. A few are 16 bits,
-  minus the number in 16 bits: the boat puzzle's piles of fish and
-  barrels name the gang's animations so, `0xfffb` for `Scooby_A`
-  *(inferred)*.
+  name entry 1. The boat puzzle's baskets and barrels, which once
+  read as 16-bit references (`0xfffb`), are points
+  ([the classes](mms-classes.md)) *(from the code)*.
 - **A picture or a sound** is a 16-bit number and a 16-bit file: 0 or
   10000, the number at `0x18` of `Mummy.MMP` or `Mummy.MMA` and of
   `HD.MMP` or `HD.MMA` ([mmfw.md](mmfw.md#the-header)). Reluva finds the

@@ -33,6 +33,7 @@ constexpr uint16_t kSnackOutMark = 232;
 // board, and the diary with its map (the stage's 0x40364a, 0x403690).
 constexpr uint32_t kSuspectsAndCluesPlace = 10;
 constexpr uint32_t kDiaryPlace = 11;
+constexpr uint32_t kMainMenuPlace = 8;
 // The van's parts: standing, starting with its horn then driving, and braking (0x444d53, 0x4452c2,
 // 0x444c68).
 constexpr uint16_t kVanStandingMark = 226;
@@ -130,6 +131,8 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _frightChances.reset();
     if (!readFrightChances(scripts, chances))
         _frightChances = chances;
+    _mainMenuSound.reset();
+    (void)readMainMenuSound(scripts, _mainMenuSound);
     _hidden.assign(_layout.actors.size(), false);
     const auto start = [&](const SceneActor &a) -> Error {
         ScriptAnimation &animation = _animations.emplace_back();
@@ -157,6 +160,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     refillToolbar();
     // Each character's first fidget is part 3 (0x42edf8).
     _nextIdle.assign(_players.size(), kFirstIdleMark);
+    _nextClick.assign(_layout.actors.size(), 0);
     return {};
 }
 
@@ -408,7 +412,7 @@ void ScenePlayer::done(size_t player) {
     _busy.erase(std::remove(_busy.begin(), _busy.end(), player), _busy.end());
 }
 
-void ScenePlayer::startLine(const SequenceStep &s, uint16_t speaker, bool waited) {
+void ScenePlayer::startLine(const SequenceStep &s, uint16_t speaker, bool waited, uint16_t talking) {
     const LineInfo &info = _lineInfo ? _lineInfo : _sceneLineInfo;
     LineSound sound = info ? info({s.value, s.extra}) : LineSound{};
     _speaking = sound.milliseconds;
@@ -426,7 +430,7 @@ void ScenePlayer::startLine(const SequenceStep &s, uint16_t speaker, bool waited
         // and they talk through it whatever they were playing (0x4416e9, 0x441728).
         done(size_t(_talker));
         AnimationPlayer &p = _players[size_t(_talker)];
-        if (_speaking == 0 || p.play(kTalkingMark))
+        if (_speaking == 0 || p.play(talking))
             (void)p.play(kStandingMark);
         if (_speaking == 0)
             _talker = -1;
@@ -778,6 +782,7 @@ SceneEvent ScenePlayer::hit(int x, int y, const PictureOf &pictureOf) const {
         event.cursor = a.cursor;
         // The characters show it whether or not they have a line (0x42f2fb).
         event.helps = a.character || a.help;
+        event.actor = p.actor;
         if (a.character) {
             event.target = SceneEvent::kPerson;
             event.person = a.person;
@@ -834,8 +839,60 @@ bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optiona
     }
     note("clicks " + on);
     if (event.target == SceneEvent::kExit)
-        return tryFright(uint8_t(std::clamp(variable(3), 0, 2))) || leave(event.place);
-    return event.target != SceneEvent::kNothing && happen(event);
+        return leave(event.place);
+    // What can be clicked is never tried against the rules (0x43e6b0).
+    if (event.actor >= 0 && _layout.actors[size_t(event.actor)].clickable) {
+        if (tryFright(uint8_t(std::clamp(variable(3), 0, 2))))
+            return true;
+        playClickable(size_t(event.actor));
+        return false;
+    }
+    if (event.target == SceneEvent::kNothing)
+        return false;
+    if (happen(event))
+        return true;
+    if (event.target == SceneEvent::kPerson && event.actor >= 0)
+        clickPerson(size_t(event.actor));
+    return false;
+}
+
+void ScenePlayer::playClickable(size_t actor) {
+    const int player = playerOf(actor);
+    if (player < 0 || busy(size_t(player)))
+        return;
+    const SceneActor &a = _layout.actors[actor];
+    uint16_t &next = _nextClick[actor];
+    const uint16_t part = uint16_t(kClickableStillMark + 1 + next);
+    next = uint16_t(next + 1 >= a.clickParts ? 0 : next + 1);
+    if (_players[size_t(player)].play(part))
+        note(a.from + " has no part " + std::to_string(part));
+}
+
+void ScenePlayer::clickPerson(size_t actor) {
+    const int player = playerOf(actor);
+    if (player < 0 || busy(size_t(player)))
+        return;
+    const SceneActor &a = _layout.actors[actor];
+    bool fidgets = false;
+    for (uint16_t mark = kFirstIdleMark; mark <= kLastIdleMark; ++mark)
+        fidgets = fidgets || hasPart(size_t(player), mark);
+    const bool says = !a.clickLines.empty();
+    // With both, a fidget while a line is said, else an even toss says a line.
+    bool line = says;
+    if (says && fidgets)
+        line = !sayingIdle() && (_random() & 1) == 0;
+    if (!line) {
+        if (fidgets)
+            fidgetOne(size_t(player));
+        return;
+    }
+    if (sayingIdle())
+        return;
+    uint16_t &next = _nextClick[actor];
+    if (next >= a.clickLines.size())
+        next = 0;
+    const auto &[part, said] = a.clickLines[next++];
+    startLine({kLine, said.index, said.file, 0}, a.person, false, part);
 }
 
 uint32_t ScenePlayer::cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item) const {
@@ -1029,8 +1086,8 @@ int32_t ScenePlayer::operand(const LogicTerm &term) const {
     case kNumber:
         return int32_t(term.value);
     case kTruth:
-        // Read as a byte (0x419ce0).
-        return int32_t(term.value & 0xff);
+        // Whether its number isn't 0 (0x419ce0).
+        return term.value != 0 ? 1 : 0;
     case kNotSeen:
         // Whether the scene hasn't been seen before (0x4378a1, 0x430f50).
         return _firstVisit ? 1 : 0;
@@ -1136,6 +1193,10 @@ void ScenePlayer::fidget() {
         idles = idles || hasPart(who, mark);
     if (!idles || busy(who))
         return;
+    fidgetOne(who);
+}
+
+void ScenePlayer::fidgetOne(size_t who) {
     // Each plays their own idle parts in turn, 3, 4, 5, as far as they have them (0x42f190).
     const uint16_t part = _nextIdle[who];
     _nextIdle[who] = part < kLastIdleMark && hasPart(who, uint16_t(part + 1)) ? uint16_t(part + 1) : kFirstIdleMark;
@@ -1409,8 +1470,14 @@ std::optional<uint32_t> ScenePlayer::clickToolbar(const ToolbarHit &hit, std::op
         break;
     case ToolbarHit::kSlot:
         return hit.item;
+    // The main menu's button plays theCommonApplicationData's sound, then
+    // goes to the menu, place 8 (0x43e9e6, 0x435140).
     case ToolbarHit::kMainMenu:
-        note("clicks the main menu button");
+        if (_mainMenuSound)
+            note("plays sound " + std::to_string(_mainMenuSound->index) + " in file " +
+                 std::to_string(_mainMenuSound->file));
+        note("goes to place " + std::to_string(kMainMenuPlace));
+        _goTo = kMainMenuPlace;
         break;
     // The poster and the diary are buttons 3 and 8, which go to the
     // board's place and the diary's, as an exit does (0x404020, 0x43ca30).

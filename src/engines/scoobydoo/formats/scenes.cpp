@@ -445,7 +445,7 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 out.actors.push_back(a);
             }
         } else if (kind == kClickables) {
-            // Its number, its depth, a number not known, and its animation.
+            // Its number, its depth, how many parts a click plays, and its animation (0x431d30).
             if (Error e = records(scripts, size_t(list), "Clickable", bytes, size))
                 return e;
             for (size_t r = 0; r + size <= bytes.size(); r += size) {
@@ -455,6 +455,8 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                     continue;
                 a.number = le32(bytes, r);
                 a.clickable = true;
+                a.clickParts = le16(bytes, r + 6);
+                a.mark = kClickableStillMark;
                 a.cursor = kPawCursor;
                 a.depth = le16(bytes, r + 4);
                 a.from = scripts.entries()[size_t(a.animation)].name;
@@ -480,6 +482,14 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
                 a.y = int16_t(le16(bytes, r + 6));
                 a.depth = le16(bytes, r + 8);
                 a.from = scripts.entries()[size_t(avatar)].name;
+                // What they say when clicked, each with the part they play saying it (0x42ed14, 0x42ed3f).
+                const int dialog = scripts.entryNamed(le32(bytes, r + 10));
+                std::vector<uint8_t> lines;
+                size_t lineSize = 0;
+                if (dialog >= 0 && !records(scripts, size_t(dialog), "Dialog", lines, lineSize))
+                    for (size_t l = 0; l + 8 <= lines.size(); l += lineSize)
+                        if (const std::optional<ResourceRef> said = line(lines, l + 4))
+                            a.clickLines.push_back({le16(lines, l), *said});
                 out.actors.push_back(a);
             }
         }
@@ -604,6 +614,20 @@ Error readFrightChances(const ScriptFile &scripts, FrightChances &out) {
         return Error::fail("theCommonApplicationData is too short");
     for (size_t level = 0; level < out.size(); ++level)
         out[level] = le32(bytes, 4 + level * 4);
+    return {};
+}
+
+Error readMainMenuSound(const ScriptFile &scripts, std::optional<ResourceRef> &out) {
+    out.reset();
+    const int index = scripts.find("theCommonApplicationData");
+    if (index < 0)
+        return Error::fail("no theCommonApplicationData");
+    std::vector<uint8_t> bytes;
+    if (Error e = scripts.read(size_t(index), bytes))
+        return e;
+    if (bytes.size() < 20)
+        return Error::fail("theCommonApplicationData is too short");
+    out = line(bytes, 16);
     return {};
 }
 

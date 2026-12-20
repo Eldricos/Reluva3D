@@ -46,6 +46,7 @@ struct SceneEvent {
     uint32_t object = 0;            // the picture object or clickable clicked, by its number
     uint32_t place = 0;             // the exit's place, or the place the gang came from
     uint32_t cursor = kArrowCursor; // what hit() found's, as the game shows it over it
+    int actor = -1;                 // the layout's actor clicked, if any
     bool helps = false;             // whether it shows the help cursor in help mode (0x434272)
 };
 
@@ -113,10 +114,11 @@ public:
      */
     bool arrive(std::optional<uint32_t> from, bool firstVisit);
     /**
-     * Rolls for the scene's fright as an exit is clicked, at `level` (0
-     * *Spooky*, 1 *Spookier*, 2 or more *Spooktacular*): a roll of 0 to
-     * 100 below the level's chance plays it, if the scene has one (0x43e6b0).
-     * @return Whether the fright played; if not, the exit is taken, as leave() takes it.
+     * Rolls for the scene's fright as what can be clicked is clicked, at
+     * `level` (0 *Spooky*, 1 *Spookier*, 2 or more *Spooktacular*): a roll
+     * of 0 to 100 below the level's chance plays it, if the scene has one
+     * (0x43e6b0).
+     * @return Whether the fright played; if not, the click plays its part.
      */
     bool tryFright(uint8_t level);
     /**
@@ -146,8 +148,10 @@ public:
     SceneEvent hit(int x, int y, const PictureOf &pictureOf) const;
     /**
      * Clicks at (x, y), or uses `item` there, as hit() finds what's there:
-     * an exit clicked rolls for the fright at variable 3's level, then is
-     * taken as leave() takes it; anything else plays what happen() picks.
+     * an exit clicked is taken as leave() takes it; what can be clicked rolls
+     * for the fright at variable 3's level, else plays its next part
+     * (0x43e6b0, 0x431cf0); anything else plays what happen() picks, and a
+     * character no rule takes says a click line or fidgets (0x42fbf0).
      * While a sequence runs, a click does nothing. In help mode, a click
      * on a character, an exit or a picture object has Scrappy say its help
      * line, if it has one and no idle or help line is being said, and
@@ -282,6 +286,14 @@ private:
     void idleTick();
     // Has one of the characters, at random, play their next idle part.
     void fidget();
+    // Has player `who` play their next idle part, if they have any.
+    void fidgetOne(size_t who);
+    // Plays the next part of what can be clicked, layout actor `actor`,
+    // unless its part is still playing (0x431cf0).
+    void playClickable(size_t actor);
+    // A click on character `actor` that no rule takes: their next click
+    // line, or a fidget, or a coin tossed between them (0x42fbf0).
+    void clickPerson(size_t actor);
     // Whether an idle or wrong-item line is said, or waits for Scooby's cue,
     // as the game counts them (0x437d80).
     bool sayingIdle() const;
@@ -348,7 +360,7 @@ private:
     bool waitsForCue(int player) const;
     // Says line `s`: its sound, and the speaker's mouth. A sequence's wait
     // waits for it if `waited`.
-    void startLine(const SequenceStep &s, uint16_t speaker, bool waited);
+    void startLine(const SequenceStep &s, uint16_t speaker, bool waited, uint16_t talking = kTalkingMark);
     // Tells a sequence's wait that player `player` is done with what it
     // asked of them, as the game calls back once for each (0x440320).
     void done(size_t player);
@@ -375,6 +387,7 @@ private:
     std::vector<bool> _hidden;                // for each of the layout's actors
     std::mt19937 _random;
     std::optional<FrightChances> _frightChances; // none if the scripts don't give them
+    std::optional<ResourceRef> _mainMenuSound;   // played as the toolbar's main menu button is clicked
     std::vector<bool> _flags;                    // by number; open() keeps them, and the items and variables
     std::vector<uint32_t> _items;                // in the order given
     std::map<uint32_t, int32_t> _variables;
@@ -401,6 +414,7 @@ private:
     uint32_t _idleTicks = 0;                // since the timer started, or the last idle line
     uint32_t _idlesPlayed = 0;              // the fifth ticks since the scene opened
     std::vector<uint16_t> _nextIdle;        // for each player, the idle part it plays next
+    std::vector<uint16_t> _nextClick;       // for each of the layout's actors: its next click part, or line
     std::optional<SequenceStep> _heldIdle;  // Scooby's idle part or line, until his cue
     LineInfo _sceneLineInfo;                // for the idle lines and sequences
     FilmLength _sceneFilmLength;

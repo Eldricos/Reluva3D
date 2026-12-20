@@ -167,7 +167,6 @@ bool setState(ScenePlayer &scene, const std::string &what) {
 bool start(GameData &game, ScenePlayer &scene, const std::string &what, const ScenePlayer::LineInfo &lineInfo,
            const ScenePlayer::FilmLength &filmLength) {
     unsigned place = 0;
-    unsigned level = 0;
     unsigned item = 0;
     unsigned number = 0;
     char target[8] = {};
@@ -195,11 +194,8 @@ bool start(GameData &game, ScenePlayer &scene, const std::string &what, const Sc
     } else if (std::sscanf(what.c_str(), "from-%u%c", &place, &end) == 1) {
         if (!scene.arrive(place, false))
             std::printf("nothing plays coming in from place %u\n", place);
-    } else if (std::sscanf(what.c_str(), "to-%u-%u%c", &place, &level, &end) == 2 ||
-               std::sscanf(what.c_str(), "to-%u%c", &place, &end) == 1) {
-        if (scene.tryFright(uint8_t(std::min(level, 2u))))
-            std::printf("the fright plays in place of the exit\n");
-        else if (!scene.leave(place))
+    } else if (std::sscanf(what.c_str(), "to-%u%c", &place, &end) == 1) {
+        if (!scene.leave(place))
             std::printf("nothing plays going out to place %u\n", place);
     } else if (std::sscanf(what.c_str(), "click-%7[a-z]-%u%c", target, &number, &end) == 2 ||
                std::sscanf(what.c_str(), "use-%u-%7[a-z]-%u%c", &item, target, &number, &end) == 3) {
@@ -241,7 +237,7 @@ int cmdScenePlay(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> "
-            "[seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value> | toolbar-up...]\n");
+            "[seconds] [frames a second] [sequence | arrival | from-<place> | to-<place> | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value> | toolbar-up...]\n");
         return 2;
     }
     GameData game;
@@ -335,10 +331,10 @@ const Commands kCommands(
         {"mms-scene", "<game folder> <scene> <file.png>",
          "a scene, named or numbered, drawn from the scripts as it stands before anything moves", cmdScene},
         {"mms-scene-play",
-         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value> | toolbar-up...]",
+         "<game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place> | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value> | toolbar-up...]",
          "a scene, named or numbered, played for a time (5 s at 12 a second unless asked) as PNG frames, with a "
-         "sequence run in it, its first arrival, its entrance from a place, an exit taken to one at level 0 to 2 "
-         "(0 unless asked), which may play its fright, or a click or an item used on an object, a person or an exit, "
+         "sequence run in it, its first arrival, its entrance from a place, an exit taken to one, "
+         "or a click or an item used on an object, a person or an exit, "
          "or at a point, as its logic statements pick, with the flags, items and variables given; its films shown, and its lines "
          "and films' sound in sound.wav",
          cmdScenePlay},

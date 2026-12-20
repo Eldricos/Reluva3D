@@ -15,10 +15,7 @@ None yet.
 
 ## Inferred
 
-- **What the scripts' records mean** is read from their names and
-  numbers, and has held at each step played, but few fields are traced
-  in `Scooby.exe`'s code yet: an `Avatar`'s lips records are. Settled by finding the code that reads them
-  ([systems/scripts.md](systems/scripts.md)).
+None yet.
 
 ## Guessed
 
@@ -28,6 +25,12 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+
+- **What the scripts' records mean** (December 2026): each class's
+  fields were traced to the code that reads them
+  ([formats/mms-classes.md](formats/mms-classes.md)). Most held as the
+  names said; the fright is a clickable's, not an exit's, and the boat
+  puzzle's baskets and barrels are points.
 - **A click on the diary's book or on the large map does nothing, and
   one elsewhere closes them** (December 2026), by the hit test: the
   first picture hit takes the click, the book's have no handler and the

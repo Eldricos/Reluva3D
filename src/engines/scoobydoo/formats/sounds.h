@@ -47,7 +47,7 @@ struct SoundInfo {
 
 /** A sound entry's parts: its lips, and its samples as stored. */
 struct SoundEntry {
-    /** The mouth's openness for each 25th of a second, 0 to 40 *(inferred)*. */
+    /** The mouth's openness for each 25th of a second, 0 to 40. */
     std::vector<uint8_t> lips;
     /** EPAC's blocks' sizes, in bytes, one for each 1024 samples a channel. */
     std::vector<uint16_t> blocks;

@@ -308,7 +308,8 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                                                    {"AnimationInstance", 10},
                                                                    {"RawPictureList", 10},
                                                                    {"PictureWithoutLayer", 8},
-                                                                   {"InventoryData", 8}};
+                                                                   {"InventoryData", 8},
+                                                                   {"Dialog", 8}};
     std::vector<std::vector<uint16_t>> daphne = {{0},
                                                  {1, 2},
                                                  {2, 1},
@@ -566,6 +567,11 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
                                                    {5, 32767, 65535}}));
         entries.push_back({"charcoalPapyrus", 28, 1, fields({{32, 6}, {16, 1523}, {16, 10000}})});
     }
+    // Clicked, Daphne says 121 playing her part 6, then 122 playing 7.
+    const uint32_t dialog = uint32_t(entries.size());
+    entries.push_back({"daphneAvatarDialog", uint16_t(classes.size() - 1), 2,
+                       fields({{32, 6}, {16, 121}, {16, 10000}, {32, 7}, {16, 122}, {16, 10000}})});
+    entries[3].data = fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, ref(dialog)}});
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
     typed[6].cls = 1;
@@ -598,7 +604,10 @@ void testScene(const stdfs::path &tmp) {
     if (layout.actors.size() == 3) {
         CHECK(layout.actors[0].character && layout.actors[0].animation == 1);
         CHECK(layout.actors[0].mark == kStandingMark && layout.actors[0].x == 423);
-        CHECK(!layout.actors[1].character && layout.actors[1].animation == 6 && layout.actors[1].mark == 0);
+        CHECK(!layout.actors[1].character && layout.actors[1].animation == 6 &&
+              layout.actors[1].mark == kClickableStillMark && layout.actors[1].clickParts == 3);
+        CHECK(layout.actors[0].clickLines.size() == 2 && layout.actors[0].clickLines[1].first == 7 &&
+              layout.actors[0].clickLines[1].second.index == 122);
         CHECK(layout.actors[2].animation < 0 && layout.actors[2].picture.index == 1504);
     }
     // Daphne's standing part ends, and she stands again; she has no
@@ -836,6 +845,50 @@ void testLogic(const stdfs::path &tmp) {
 
 // A click is on the frontmost of what's drawn there, where its picture
 // isn't clear, or an exit's box.
+// What can be clicked plays its parts in turn, 2 to 4, and isn't tried
+// against the rules; Daphne, clicked with no rule to take it, says her
+// click lines in turn, as she has no idle parts.
+void testClickables(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", digSite(3)));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer scene;
+    CHECK(!scene.open(file, 0));
+    image::Image square;
+    square.w = square.h = 20;
+    square.rgba.assign(20 * 20 * 4, 255);
+    const ScenePlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const auto clickTent = [&]() {
+        CHECK(!scene.clickAt(400, 170, pictureOf));
+        const std::vector<std::string> notes = scene.takeNotes();
+        if (notes.empty() || notes[0].find("clicks object 1") == std::string::npos)
+            return std::string("no click");
+        return notes.size() == 2 ? notes[1].substr(notes[1].find(": ") + 2) : std::string();
+    };
+    // Not while its first part plays; the fixture's tent has no parts past
+    // it, so each is noted.
+    CHECK(clickTent().empty());
+    scene.advance(200);
+    (void)scene.takeNotes();
+    CHECK(clickTent() == "DSclickTent has no part 2");
+    CHECK(clickTent() == "DSclickTent has no part 3");
+    CHECK(clickTent() == "DSclickTent has no part 4");
+    CHECK(clickTent() == "DSclickTent has no part 2");
+
+    const ScenePlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    scene.setSounds(second, {});
+    CHECK(!scene.clickAt(430, 205, pictureOf));
+    std::vector<SceneLine> lines = scene.takeLines();
+    CHECK(lines.size() == 1 && lines[0].line.index == 121 && lines[0].speaker == 3);
+    // Not while she is still saying it.
+    CHECK(!scene.clickAt(430, 205, pictureOf) && scene.takeLines().empty());
+    // Once it ends, and she stands again.
+    scene.advance(1200);
+    CHECK(!scene.clickAt(430, 205, pictureOf));
+    lines = scene.takeLines();
+    CHECK(lines.size() == 1 && lines[0].line.index == 122);
+}
+
 void testClicks(const stdfs::path &tmp) {
     CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
     ScriptFile file;
@@ -1659,6 +1712,7 @@ static const reluva::test::Suite
                {"arrivals and exits", [](const stdfs::path &tmp) { testArrivalsAndExits(tmp); }},
                {"logic", [](const stdfs::path &tmp) { testLogic(tmp); }},
                {"clicks", [](const stdfs::path &tmp) { testClicks(tmp); }},
+               {"clickables", [](const stdfs::path &tmp) { testClickables(tmp); }},
                {"wrong item", [](const stdfs::path &tmp) { testWrongItem(tmp); }},
                {"help", [](const stdfs::path &tmp) { testHelp(tmp); }},
                {"snack", [](const stdfs::path &tmp) { testSnack(tmp); }},

@@ -36,26 +36,27 @@ Its records are pairs: a kind, and a number or an entry.
 | 3 | The gang and others in it (`AvatarInstance`), each at a point |
 | 4, 5 | The sequences played on coming in and going out (`ExitSequenceSet`): a place and a sequence's number, as the dig site's `28` coming from the boat, 27, and `43` to `47` going back to it. Which plays is [picked by place](#coming-in-and-going-out) (0x435b75, 0x435d4d, 0x437bb0) *(from the code)* |
 | 6 | The sequence played on the first visit ever, as the dig site's 27, `theDigSiteSequenceEnterFromBoatDeckFirstArrival`: played on entering while the save's [scenes seen](../formats/sav.md#the-scenes-seen) don't hold the scene (0x435e37, 0x437230, 0x430f50) *(from the code)*; 11 scenes have one |
-| 7 | Its fright, as the town's `theTownCenterSequenceGhostScared`: on taking an exit, a roll of 0 to 100 below the level's chance plays it in place of the exit (0x436937, 0x43e6b0, 0x43e701). The chances are `theCommonApplicationData`'s 5, 10 and 20, for *Spooky*, *Spookier* and *Spooktacular* (0x43c830, 0x43cfe0) *(from the code)* |
-| 8 | What can be clicked (`Clickable`), each with its animation |
+| 7 | Its fright, as the town's `theTownCenterSequenceGhostScared`: on a click on what can be clicked (kind 8), a roll of 0 to 100 below the level's chance plays it in place of the click (0x436937, 0x43e6b0, 0x43e701); an exit never rolls (0x43e3f0). The chances are `theCommonApplicationData`'s 5, 10 and 20, for *Spooky*, *Spookier* and *Spooktacular* (0x43c830, 0x43cfe0) *(from the code)* |
+| 8 | What can be clicked (`Clickable`), each with its animation and how many parts it plays in turn ([what a click is on](#what-a-click-is-on)) |
 | 9 | The toolbar (`ToolbarScene`), as `theToolbarInfo` ([the toolbar](#the-toolbar)); the activity screens have none |
 | 10 | Its pictures that come and go (`PictureObject`), each numbered and at a point |
 | 11 | Its animating objects (`AnimationObject`): a number, a depth, an animation, played from its first frame, and [a cursor](#the-cursor), as the market's mummy, object 34, `GSmummy_TC`, unseen until a fright plays its part 20, and the camp's sparkle on the jade ushabti, 35 (0x4362a8, 0x436407) *(from the code)* |
 | 12 | What the gang says when an item is dropped where it does nothing (`CharacterWithSound`), as `theGangInvalidInventoryResponse`: the next in turn from a random start, or, during an idle line, once it ends (0x436565, 0x437fd0, 0x43fc80) *(from the code)*; 25 scenes have it |
 | 13 | None: the reader's table of kinds (0x436ce0) has no entry for it, and no scene has it *(from the code)* |
-| 14, 16 | The idle lines the gang may say, and the scene's own (`CharacterWithSound`): who, a 0, and the sound and its file, as `theGangOutsideGenericTimeoutStatements` and `theSouvenirWithJosephTimeoutStatements` |
+| 14, 16 | The idle lines the gang may say, and the scene's own (`CharacterWithSound`): who, one 32-bit number, and the sound and its file, as `theGangOutsideGenericTimeoutStatements` and `theSouvenirWithJosephTimeoutStatements` |
 | 15, 17 | The idle sequences the gang may play, and the scene's own (`SequenceIDs`), by their numbers in the scene's sets, as `theGangInsideGenericTimeoutSequences` and `theSouvenirTimeoutSequences` |
-| 18 | Items and sequences, in pairs: an item used where no rule takes it plays one of its sequences at random (0x4366ee, 0x43ecb0, 0x437c40) *(from the code)*; no scene has any |
+| 18 | Numbers and sequences, in pairs: a picture object or animating object clicked that no rule takes plays one of the sequences paired with its number, at random (0x4366ee, 0x43ecb0, 0x437c40) *(from the code)*; no scene has any |
 | 19 | Its logic statements (`LogicStatementPool`), tried in turn, the first that holds played, on coming in, clicking and using an item ([logic statements](#logic-statements)) (0x436787, 0x437510) *(from the code)* |
 | 20 | Its start-up logic (`LogicStatementPool`), as `theDigSiteStartupSequences`: tried on entering, and a sequence whose rule holds runs at once, as `theDigSiteSetupCharcoalSequence` (0x436861, 0x4373b9, 0x440120) *(from the code)*; 12 scenes have it |
 | 21, 22 | The places it is entered from and left for the first time (`SceneAndGameState`), each with a flag ([saves](../formats/sav.md#the-flags)) (0x435c15, 0x435cb1, 0x437af0) *(from the code)* |
-| 23 | Its sequences (`SequenceSet`), numbered in order |
+| 23 | Its sequences (`SequenceSet`), each with its number: one number for each sequence across the game, not its place in the set *(inferred)* |
 
 The puzzles have classes of their own, such as `BoatPuzzleScene`,
 `SuspectsAndCluesScene` and `MiniComputerGameScene`, with their levels
 as data: the boat puzzle's counterweights and its fish, for each of its
-nine levels, are `BoatPuzzleCounterweightList` and
-`BoatPuzzleFishCount` entries.
+three levels, each with three sets drawn from at random, are
+`BoatPuzzleCounterweightList` and `BoatPuzzleFishCount` entries
+([the classes](../formats/mms-classes.md)).
 
 ### Places
 
@@ -100,12 +101,10 @@ this order, the first it finds *(from the code)*:
 
 Then it tries its start-up logic (kind 20) in any case.
 
-Clicking an exit first rolls for the scene's fright (kind 7, 0x43e6b0).
-If it doesn't play, taking the exit (0x43e3f0) plays a sequence the
-exit's logic statements pick, or else the exit sequence to its place
-(kind 5), and the game goes there after *(from the code)*; that the
-click leads to the second through the exit's own object (0x431cf0) is
-*(inferred)*.
+Clicking an exit (0x43e3f0) plays a sequence the exit's logic
+statements pick, or else the exit sequence to its place (kind 5), and
+the game goes there after *(from the code)*. It rolls for no fright:
+that is a click on what can be clicked ([below](#what-a-click-is-on)).
 
 An entrance or exit sequence is picked by place (0x437af0, 0x437bb0)
 *(from the code)*:
@@ -147,8 +146,33 @@ animating objects each have something done with a click: an
 `OnClickMouseInterpreter` (0x434240), made for the characters as the
 scene reads them (0x42f2fd, from kind 3's reader at 0x435a39) and for
 the rest (0x431b83) *(from the code)*. Which visual is in front goes by
-depth, as for drawing; that the visuals are tried front to back, and
-that an exit is behind what is drawn at its own depth, is *(inferred)*.
+depth, as for drawing. The visuals are tried front to back and the
+first one hit takes the click (0x41049d) *(from the code)*; that an
+exit is behind what is drawn at its own depth is *(inferred)*.
+
+What can be clicked is not tried against the logic statements. A click
+on it first rolls for the scene's fright (kind 7) at the level's chance
+([coming in and going out](#coming-in-and-going-out)), and if that
+plays, nothing else does (0x43e6b0, 0x43e701). Otherwise it plays its
+next part (0x431cf0): if its animation has stopped, it plays the part
+at mark 2 plus a count, and the count goes on by one, back to 0 at the
+record's number of parts. A click while a part plays does nothing. It
+starts on part 1, still; the dig site's tent has three parts, its three
+fireworks *(from the code)*. Every clickable's animation has a part 1
+*(inferred)*.
+
+A character clicked with no rule that takes it (0x42fbf0) says a line
+from their click lines, the `Dialog` their `AvatarInstance` names, each
+a part to play and the line, in turn, or plays a fidget
+([playing a scene](#playing-a-scene)) *(from the code)*:
+
+- **Busy**, as in a sequence or saying a line: nothing.
+- **Lines only:** the next line, unless one is being said.
+- **Fidgets only:** a fidget.
+- **Both:** a fidget while a line is said; else a coin's toss, a line
+  on even.
+
+Daphne's at the dig site are lines 121 and 122, in part 6 and 7.
 
 ### The cursor
 
@@ -219,9 +243,13 @@ talking part (mark 6), as the gang's idle lines are said
   405 (0x43f120). The game does not check for an exit without one
   (one has 65535); Reluva says nothing for it.
 - **A picture object**: its record's line, found by its number among
-  the scene's picture objects (0x43f440, 0x437cd0); none has one.
+  the scene's picture objects (0x43f440, 0x437cd0). Seven have one:
+  the dig site's flagstones, 23 to 27, line 431 in `HD.MMA`, the Sphinx
+  rear's 15, line 426, and the hidden chamber's 19, line 442
+  *(inferred)*.
 - **Anything else**, as the background, what can be clicked, the
-  animating objects and the toolbar: nothing said (0x43e300, 0x43e310).
+  animating objects and the toolbar: nothing said, and help mode ends
+  without the clickable's part or fright (0x43e300, 0x43e310).
 
 Nothing is said while an idle line, a wrong-item line or another help
 line is being said (+0x138, 0x437d80); a click on an exit then does
@@ -327,7 +355,7 @@ In the normal state its buttons are numbered (0x43e820, its table at
 
 | Button | What it does |
 |---|---|
-| 0 | The main menu, the toolbar's record 1 (0x44447a); what it does is *(inferred)* |
+| 0 | The main menu, the toolbar's record 1 (0x44447a): it plays `theCommonApplicationData`'s sound 961, `SignIn_ButtonQuit.AIF`, and the game goes to place 8, the main menu (0x43e9e6, 0x435140) *(from the code)*; that it goes once the sound ends is *(inferred)* |
 | 1 | Scrappy: [help mode](#help-mode) |
 | 2 | The Snack box: [a Snack](#scooby-snacks) |
 | 3 | The *Wanted* poster, record 2 (0x4444c6): the Suspects and Clues board, place 10 |
@@ -446,7 +474,7 @@ that fails ends the rule with nothing to play *(from the code)*.
 | 9 | In a comparison, a variable's value (0x4377bd, 0x430e50) |
 | 10 | A flag's, 0 or 1 (0x43780d, 0x430e40) |
 | 11 | A number |
-| 12 | A number, as its low byte: the 0 or 1 a flag is compared with (0x437879, 0x419ce0) |
+| 12 | A number, as 1 if it isn't 0, else 0: the 0 or 1 a flag is compared with (0x437879, 0x419ce0) *(from the code)* |
 | 13 | 1 if the scene hasn't been seen, 0 if it has, its value not read (0x4378a1, 0x430f50) |
 | 14 | The sequence to play, by its number in the scene's set |
 
@@ -514,21 +542,27 @@ over:
 |---|---|---|
 | 0, 3 | 0 | The first and fourth records, always 0 |
 | 1 | The number of layers | The second record: the layers it draws in, numbered from 0. No layer past it is used |
-| 2 | 0 to 4 | The third record, its meaning not known |
+| 2 | 0 to 4 | The third record: how many sound channels the animation has (0x406627); every kind 8 names one below it *(from the code)* |
 | 5 | A mark, and a time | A frame begins. The mark is 0, or a number for a part that starts here; the last frame's is 32767. The time is how long it shows, in milliseconds: 83 most often, a twelfth of a second. 65535 is a frame that waits |
 | 6 | A layer, its number plus one or 65535, and a point | What the layer shows from this frame on: at the point, or nothing (65535) |
 | 7 | A picture, and its file | The picture the layer before it shows now; without it, a layer keeps its picture and moves |
-| 8 | Two numbers | Before a sound, mostly `1 1` |
+| 8 | A channel, and a stop rule | The channel the next sound plays on, stopped first: with 0, any sound waiting on it is dropped too (0x407254, 0x41c410) *(from the code)*; mostly `1 1` |
 | 9 | A sound, and its file | A sound played at the frame |
 | 10 | A cue, 0 to 5 | Told, as the frame shows, to whatever waits on the animation for that number (0x406ef1, 0x4072e0) *(from the code)*. 0 ends a part: the character stands again, and a sequence waiting on the part goes on, unless the character's line is still playing (0x4418a0, 0x4418b9). 2 lets a sequence go on while the part plays (0x441820). 1, only in Scooby's standing part, is where he may start a line or a part ([below](#running-a-sequence)). 1 to 5 are also in the prize machine's lights, where the scene takes them as where the light is ([the prize machine](#the-prize-machine-and-the-bottle-game)), and 5 in each of the rug game's rugs, where it lands on its pile (0x4587c0, 0x458a10) *(from the code)*; no other animation has 3 to 5 |
 | 11 | A mark | The frame after this one is the first frame with that mark, not the next: a loop, or a jump. With no frame of that mark, the animation is at its end (0x406f62, 0x406c00) *(from the code)*. Mostly 1 to 8, and 178, 179, 180 and 228 in the prize machine's lights and coin and the toolbar's main menu |
+
+Kinds 12 to 15 are read by the game but in no animation: 12 jumps to
+a mark if a channel is silent, 13 keeps a frame from catching up when
+late, and 14 and 15 do nothing (0x406fb0, 0x406f41, 0x4073e0)
+*(from the code)*.
 
 Pictures and sounds are named as in the rest of the script, by their
 number and the file's: `DSclickTent`'s first picture is 67 in
 `Mummy.MMP`, `DSclickTent_HS`, and its first sound 1165 in `Mummy.MMA`,
 `DSclickFireworks01.aif`. The parts by mark fit what a click does: the
 tent holds still on its first part, and its three other parts are the
-fireworks the gang set off by clicking it, one each time *(inferred)*.
+fireworks the gang set off by clicking it, one each time (0x431cf0)
+*(from the code)*.
 
 Among the prize machine's animations are prizes named
 `RGprizeScarab` and `RGprizeSSnacks`; the coins played there won the
@@ -544,7 +578,9 @@ over, once a second, and never 825 *(confirmed)*.
 The animation's thread runs a frame's records, by a switch on their
 kind (0x406da0, its table at 0x4070cc), up to the next frame's kind 5
 (0x406cb0), then waits the frame's time; a time of 0 or below, as 65535
-is, waits until it is let go (0x407100). Kind 11 goes on to its mark as
+is, waits for good: no timer moves it, and only another part asked
+for starts the thread again, as a character's next line, part or
+fidget (0x407100, 0x4064f0) *(from the code)*. Kind 11 goes on to its mark as
 a part does when it starts (0x406c00): it looks from the first record
 for a kind 5 with that mark and goes there, so the frame jumped to is
 the next one shown *(from the code)*.
@@ -560,7 +596,7 @@ every one of the gang where the game put them)*:
   record is a number, a picture, a depth, the picture's top left corner,
   the line said of it in [help mode](#help-mode) or 65535 for none
   (0x4360b1), and a cursor. The dig site's charcoal is number 7,
-  `INVcharcoal.PICT` at 581, 335; no picture object has a line.
+  `INVcharcoal.PICT` at 581, 335, with no line; seven have one.
 - **What can be clicked** (kind 8, `Clickable`): a number, a depth, a
   number not known (3 at the dig site), and an animation, drawn as its
   first part first shows: the tent's top, at 393, 164.
@@ -796,8 +832,8 @@ game's frames against her mouths' pictures *(confirmed)*.
 
 A speaker plays part 6 while the line plays, and stands again when it
 ends ([running a sequence](#running-a-sequence)); the mouth, in part
-6's layer, goes with it *(from the code)*. Parts 7 and 8 aren't asked
-for by any step.
+6's layer, goes with it *(from the code)*. No step asks for parts 7
+and 8, but a click line can ask for 7 ([what a click is on](#what-a-click-is-on)).
 
 ### Items, flags and variables
 
@@ -962,7 +998,7 @@ theDigSiteScene: background 42 in file 0
 `src/engines/scoobydoo/game/animation_player.cpp` (`AnimationPlayer`)
 plays an animation's part, and `scene_player.cpp` (`ScenePlayer`) a
 scene and a sequence in it, as [above](#playing-a-scene).
-`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place>[-<level>] | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]`
+`reluva-tool scoobydoo mms-scene-play <game folder> <scene> <folder> [seconds] [frames a second] [sequence | arrival | from-<place> | to-<place> | click-<what>-<n> | use-<item>-<what>-<n> | at-<x>-<y> | use-<item>-at-<x>-<y> | help-at-<x>-<y> | snack-at-<x>-<y>] [flag-<n> | item-<n> | variable-<n>-<value>...]`
 draws it as PNG frames, five seconds at twelve a second unless asked,
 draws the speakers' mouths moving with their lines and the films in
 place of the scene, writes the sequence's lines and films' sound,
@@ -980,9 +1016,7 @@ frames, and lists what the sequence did that isn't drawn:
 
 In place of a sequence, `arrival` plays the scene's first arrival
 (kind 6), as on a first visit; `from-27` comes in from place 27, and
-`to-27` takes an exit to it, at *Spooky*, or with `-1` or `-2` at
-*Spookier* or *Spooktacular*, which may play the scene's fright (kind
-7) at the level's chance in its place. The player keeps the game's
+`to-27` takes an exit to it. The player keeps the game's
 flags from one scene to the next, as its sequences and first visits set
 them, so the first time it goes out to a place plays that place's first
 sequence and later times the others. On the viewer's Scenes page, A
@@ -1003,8 +1037,10 @@ sequences.
 
 `at-590-345` clicks at a point, on what is there as
 [above](#what-a-click-is-on), and `use-11-at-300-470` uses item 11
-there; an exit clicked rolls for the fright at variable 3's level and is
-then taken. At the dig site, 590, 345 is the charcoal, picture object 7,
+there. An exit clicked is taken; what can be clicked rolls for the
+fright at variable 3's level, `variable-3-2` for *Spooktacular*, and
+otherwise plays its next part; a character no rule takes says their
+next click line or fidgets, as [above](#what-a-click-is-on). At the dig site, 590, 345 is the charcoal, picture object 7,
 which plays `theDigSiteSequencePickUpCharcoal`; 300, 470 is the way to
 the boat. A click while a sequence runs does nothing *(inferred)*. On
 the viewer's Scenes page, a click does the same.
@@ -1078,11 +1114,4 @@ Scrappy's wiggle while it is up.
 
 ## Open questions
 
-- The animations' third record and kind 8.
-- What moves a frame that waits on.
-- A clickable's third number.
-- The rest of most classes' fields.
-- An animating object's last number.
-- The digits' last two numbers.
-- `theCommonApplicationData`'s last number, 961.
-- What the threads an `Avatar`'s record 5 counts are for.
+- The fields still open in [the classes](../formats/mms-classes.md#open-questions).

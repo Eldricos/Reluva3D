@@ -288,7 +288,7 @@ engine writes the file into the save folder's `C:\` when a setting
 asks for one, and takes it away when none does.
 
 **The Sound screen**, from the Main Menu's *Sound*, has three sliders:
-Music, Sound Effects and Dialog, from 1 to 10. They set the player's
+Music, Sound Effects and Dialog. They set the player's
 variables 4, 6 and 5, from 0 to 1,024, kept in the player's save
 ([formats/sav.md](../formats/sav.md#the-variables)); a new player starts
 with Music at 921 and the others at 1,024. The sound channels take them:
@@ -716,9 +716,10 @@ with Scooby left standing, a picture a second:
   *(from the code)*.
 - **What is lost:** nothing. A fruit missed falls and is gone; the
   scene's code sets the Snacks nowhere else, and no line or sound is
-  played for a miss *(from the code)*. Shaggy's lines played now and
-  then, "Zoinks!", "Look out!", "Go left!", "Go right!", "Oh no!", are
-  `theRandomSounds`, chosen by time, not by what happens.
+  played for a miss *(from the code)*. Shaggy's lines "Zoinks!", "Look
+  out!", "Go left!", "Go right!" and "Oh no!" are listed as
+  `theRandomSounds`, but no code was found that plays that list
+  ([the classes](../formats/mms-classes.md)) *(from the code)*.
 - **Who throws:** the crows that fly over the stall
   (`birdLeftAnimationInstance` and `birdRightAnimationInstance`,
   `FFbirds`), one at a time, their flights at least 4, 3 or 2 seconds
@@ -994,8 +995,8 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 - **The Sphinx's front** has a fright of its own: the mummy comes in
   from the right and the gang runs back to the camp
   (`theSphinxFrontSequenceGhostScared`). A scene's fright plays in
-  place of an exit taken, at 5 exits in 101 at *Spooky*, 10 at *Spookier*
-  and 20 at *Spooktacular*
+  place of a click on what can be clicked, as the town's pharaoh, at 5
+  clicks in 101 at *Spooky*, 10 at *Spookier* and 20 at *Spooktacular*
   ([scripts](scripts.md#the-application-and-its-scenes)) *(from the code)*.
 - **Fidgets:** one of the gang at a time, all five in turn, 5 seconds
   apart while nobody speaks; none starts during a line or a sequence,

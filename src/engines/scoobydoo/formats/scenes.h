@@ -11,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::scoobydoo {
@@ -32,7 +33,7 @@ struct ScenePiece {
     ResourceRef picture;
     int x = 0; // its top left corner on the 640 by 480 screen
     int y = 0;
-    /** Its depth, as the scene's record gives it: the deeper, the further in front *(inferred)*. */
+    /** Its depth, as the scene's record gives it: the deeper, the further in front. */
     uint16_t depth = 0;
     std::string from; // the entry that puts it there: a picture object, a clickable's animation, a character
     int actor = -1;   // the layout's actor it is part of, or -1
@@ -66,8 +67,11 @@ struct SceneActor {
     uint32_t number = 0;             // a picture's or an animating object's number, as a sequence names it
     bool numbered = false;           // whether it is one of those, which sequences can show, hide and play
     bool clickable = false;          // what can be clicked (kind 8), its number in `number`
+    uint16_t clickParts = 0;         // what can be clicked: its parts a click plays in turn, from 2
     uint32_t cursor = kArrowCursor;  // shown over it
     std::optional<ResourceRef> help; // what Scrappy says of it in help mode: a character's or a picture's
+    /** A character's lines when clicked with no rule to take it, in turn, each with the part played saying it. */
+    std::vector<std::pair<uint16_t, ResourceRef>> clickLines;
     /** A character's mouths while they speak, quietest first; the last for any value past them. */
     std::vector<LipShape> lips;
     int lipsLayer = -1;     // the layer of their animation the mouth is shown in
@@ -94,7 +98,7 @@ struct SceneExit {
     int top = 0;
     int right = 0;
     int bottom = 0;
-    uint16_t depth = 0; // as the actors' *(inferred)*
+    uint16_t depth = 0; // as the actors'
     uint32_t cursor = 0;
     std::optional<ResourceRef> help; // what Scrappy says of it in help mode
 };
@@ -199,12 +203,14 @@ using FrightChances = std::array<uint32_t, 3>;
 constexpr uint16_t kStandingMark = 2;
 /**
  * The parts a character plays now and then while standing: each ends on
- * its own, where the parts after them loop *(inferred)*.
+ * its own, where the parts after them loop.
  */
 constexpr uint16_t kFirstIdleMark = 3;
 constexpr uint16_t kLastIdleMark = 5;
 /** The part a speaker plays through their line (0x440575): it shows their mouth's layer. */
 constexpr uint16_t kTalkingMark = 6;
+/** The part what can be clicked starts on; its clicks play the parts after (0x431d30, 0x431cf0). */
+constexpr uint16_t kClickableStillMark = 1;
 
 /**
  * The layers an animation shows at the first frame of the part starting
@@ -244,6 +250,8 @@ Error readCursors(const ScriptFile &scripts, std::vector<GameCursor> &out);
 Error readNoSnackLines(const ScriptFile &scripts, std::vector<ResourceRef> &out);
 /** Reads the frights' chances from `theCommonApplicationData`, its second to fourth numbers (0x43c830). */
 Error readFrightChances(const ScriptFile &scripts, FrightChances &out);
+/** Reads the sound the toolbar's main menu button plays, `theCommonApplicationData`'s fifth number (0x43e9e6). */
+Error readMainMenuSound(const ScriptFile &scripts, std::optional<ResourceRef> &out);
 
 /** One step of a `Sequence`: an operation and its numbers (systems/scripts.md, Sequences). */
 struct SequenceStep {
