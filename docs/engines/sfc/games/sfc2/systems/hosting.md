@@ -1443,6 +1443,24 @@ lines (each script carries every empire's) give the orders:
     reached it in 10,000 frames, the four warships following. DN-3
     was destroyed on the way, but Wallace was lost by 72,000 and all
     three by 76,000, the starbase at 0.96. Not won.
+- The same fleet held to a speed (`-speed`), from a snapshot at 57,600
+  with the four warships and then the starbase to attack *(confirmed)*:
+  - At 8 from 57,610, all four warships were destroyed by 82,000 with
+    none of the three lost. At 16 they were too, by 86,000; at 12,
+    BB-1 lasted to 90,000. Held below the base's range, the fleet takes
+    them on one at a time rather than all four at once *(inferred)*.
+  - Left to attack the starbase after that, the pilot circled it at
+    range 15 to 16 without firing, the base at 0.99 to 1.00, and the
+    base and DefSats destroyed all three by 102,960.
+  - Bombarding it from 82,000 (`-bombard Starbase 6`, held to 8), with
+    LOWER SHIELDS clicked every 2,000 frames ("Their shields are down"
+    each time), took it to 0.57. The ships went in one after another
+    as each was lost, the battle ending at 94,680. From 10 it reached
+    0.88; from 3, with the clicks every 1,000 frames, 0.73.
+  - The DefSats attacked first: both destroyed by 90,000, Mac Arthur
+    and Powell left. Bombarding the base alone from there at 6 or 12,
+    with the clicks, took it only to 0.92 or 0.95 before both were
+    lost, by 93,270. Not won.
 - **Insurrection** (`Uni_X1M1FInsurrection`), Smuggler's Blues' other
   branch: Smuggler's end reads the outcome and names `Uni_X1M2Trial` for
   0 or 1, `Uni_X1M1FInsurrection` for anything else (0x10002f30 in
