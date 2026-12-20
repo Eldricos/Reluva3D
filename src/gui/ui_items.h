@@ -35,4 +35,13 @@ std::vector<Item> takeItems();
 /** `label` as shown: without its "##" or "###" part. */
 std::string shownLabel(const std::string &label);
 
+/**
+ * The id ImGui gives a control, for one drawn with no label it reports (a
+ * combo box's, say): its window's title, then each ID pushed, then its
+ * own label, as ImGui hashes them.
+ *
+ * @param path {"###mods", "##profile"}, say.
+ */
+uint32_t itemId(const std::vector<std::string> &path);
+
 } // namespace reluva::ui

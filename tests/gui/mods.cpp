@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Tests for the launcher's Mods window and its profiles' windows: each
+// control clicked as a player would (tests/gui/screen.h), and the content
+// system's own files read after, by a manager of their own.
+
+#include "engines/registry.h"
+#include "engines/registry.h"
+#include "tests/gui/screen.h"
+#include "tests/support/content_fixture.h"
+#include "tests/support/test.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace {
+
+using namespace reluva;
+using test::ContentFixture;
+using test::Screen;
+
+// The launcher with the fixture's game selected and its Mods window open.
+std::unique_ptr<Screen> openMods(ContentFixture &fixture) {
+    {
+        Config config;
+        CHECK(!config.load(fixture.main));
+        config.set(Config::kGlobalSection, "last_target", fixture.target);
+        config.set(fixture.target, "description", fixture.target);
+        CHECK(!config.save());
+    }
+    auto screen = std::make_unique<Screen>(fixture.main);
+    screen->launcher->setContentStorage({fixture.data, fixture.data, fixture.data, fixture.data}, fixture.main);
+    screen->frame();
+    CHECK(screen->click("Mods..."));
+    CHECK(screen->find("Add Mod Folder...") != nullptr);
+    return screen;
+}
+
+// The content system's files as they are now.
+ContentManager &reread(ContentFixture &fixture) {
+    CHECK(test::succeeded(fixture.manager.refresh()));
+    return fixture.manager;
+}
+
+const ContentProfileInventoryEntry *profileNamed(const ContentManager &manager, const std::string &name) {
+    for (const ContentProfileInventoryEntry &entry : manager.profiles())
+        if (entry.profile.name == name)
+            return &entry;
+    return nullptr;
+}
+
+const std::vector<std::string> &enabled(ContentFixture &fixture) {
+    static const std::vector<std::string> kNone;
+    const ContentSelection &selection = reread(fixture).selection();
+    const StoredContentProfile *profile = fixture.manager.findProfile(selection.profile.profileId);
+    return selection.state == ContentSelectionState::kSelected && profile ? profile->choices.enabledMods : kNone;
+}
+
+const RegisteredModObservation *modIn(const ContentManager &manager, const std::string &id) {
+    for (const RegisteredModObservation &mod : manager.mods())
+        if (mod.record.id == id)
+            return &mod;
+    return nullptr;
+}
+
+bool sameFolder(const std::filesystem::path &a, const std::filesystem::path &b) {
+    std::error_code error;
+    return std::filesystem::equivalent(a, b, error);
+}
+
+// The profile box: playing without mods, then the profile again.
+void testSelect(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (no mods)"));
+    CHECK(reread(fixture).selection().state != ContentSelectionState::kSelected);
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Main"));
+    CHECK(reread(fixture).selection().state == ContentSelectionState::kSelected);
+    CHECK(fixture.manager.selection().profile.profileId == fixture.profile);
+}
+
+// New..., Rename... and Duplicate...: each asks a name, and the profile
+// it makes is the one selected after.
+void testNames(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+
+    CHECK(screen->click("New..."));
+    CHECK(screen->find("OK") && screen->find("OK")->disabled);
+    screen->type("Second");
+    CHECK(screen->click("OK"));
+    const ContentProfileInventoryEntry *second = profileNamed(reread(fixture), "Second");
+    CHECK(second && second->profile.choices.enabledMods.empty());
+    CHECK(second && fixture.manager.selection().profile.profileId == second->profile.profileId);
+
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Main"));
+    CHECK(screen->click("Rename..."));
+    // The name it had, all of it selected, so what is typed replaces it.
+    screen->type("Renamed");
+    screen->press(SDLK_RETURN, SDL_SCANCODE_RETURN);
+    screen->frame();
+    const ContentProfileInventoryEntry *renamed = profileNamed(reread(fixture), "Renamed");
+    CHECK(renamed && renamed->profile.profileId == fixture.profile && !profileNamed(fixture.manager, "Main"));
+
+    CHECK(screen->click("Duplicate..."));
+    CHECK(screen->click("Cancel"));
+    CHECK(!profileNamed(reread(fixture), "Renamed copy"));
+    CHECK(screen->click("Duplicate..."));
+    CHECK(screen->click("OK"));
+    const ContentProfileInventoryEntry *copy = profileNamed(reread(fixture), "Renamed copy");
+    CHECK(copy && copy->profile.choices.enabledMods == (std::vector<std::string>{fixture.alpha, fixture.beta}));
+    CHECK(copy && fixture.manager.selection().profile.profileId == copy->profile.profileId);
+}
+
+// Retire...: only once a profile isn't in use.
+void testRetire(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    CHECK(!screen->find("Retire..."));
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (no mods)"));
+    CHECK(screen->choose(screen->find("Retire..."), "Main"));
+    const ContentProfileInventoryEntry *main = profileNamed(reread(fixture), "Main");
+    CHECK(!main || main->state == ContentProfileLifecycle::kRetired);
+    CHECK(!screen->find("Retire..."));
+}
+
+// The list's boxes enable and disable a mod in the profile shown.
+void testEnable(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    CHECK(screen->click(screen->inRow("Unused", "##on")));
+    CHECK(enabled(fixture) == (std::vector<std::string>{fixture.alpha, fixture.beta, fixture.unused}));
+    CHECK(screen->click(screen->inRow("Alpha", "##on")));
+    CHECK(enabled(fixture) == (std::vector<std::string>{fixture.beta, fixture.unused}));
+
+    // Without a profile, there is nothing to enable them in.
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (no mods)"));
+    const ui::Item *box = screen->inRow("Beta", "##on");
+    CHECK(box && box->disabled);
+}
+
+// The load order's arrows, a native mod run as the game, and the order
+// the mods' own requirements suggest.
+void testOrder(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    test::writeFile(fixture.mods / "first" / "reluva.mod.ini", "[mod]\nschema=1\nid=first\nname=First\n");
+    test::writeFile(fixture.mods / "second" / "reluva.mod.ini",
+                    "[mod]\nschema=1\nid=second\nname=Second\n[ordering]\nafter=first\n");
+    std::string first;
+    std::string second;
+    CHECK(test::succeeded(fixture.manager.addModFolder(fixture.mods / "first", first)));
+    CHECK(test::succeeded(fixture.manager.addModFolder(fixture.mods / "second", second)));
+    auto screen = openMods(fixture);
+
+    // Highest first: Beta, whose up arrow can't be used, then Alpha.
+    CHECK(screen->click(screen->findUsable("##up")));
+    CHECK(enabled(fixture) == (std::vector<std::string>{fixture.beta, fixture.alpha}));
+    CHECK(screen->click(screen->findUsable("##down")));
+    CHECK(enabled(fixture) == (std::vector<std::string>{fixture.alpha, fixture.beta}));
+
+    CHECK(!screen->find("Runs as the game"));
+    CHECK(screen->click(screen->inRow("Campaign", "##on")));
+    CHECK(screen->click("Runs as the game"));
+    CHECK(reread(fixture).findProfile(fixture.profile)->choices.nativeMod == fixture.campaign);
+    CHECK(screen->click("Run the base game instead"));
+    CHECK(reread(fixture).findProfile(fixture.profile)->choices.nativeMod.empty());
+    CHECK(screen->click(screen->inRow("Campaign", "##on")));
+
+    // Second after First, as Second asks, though enabled before it.
+    CHECK(!screen->find("Use this order"));
+    CHECK(screen->click(screen->inRow("Second", "##on")));
+    CHECK(screen->click(screen->inRow("First", "##on")));
+    std::vector<std::string> order = enabled(fixture);
+    const auto at = [&](const std::string &id) { return std::find(order.begin(), order.end(), id) - order.begin(); };
+    CHECK(at(second) < at(first));
+    CHECK(screen->click("Use this order"));
+    order = enabled(fixture);
+    CHECK(at(first) < at(second) && order.size() == 4);
+    CHECK(!screen->find("Use this order"));
+}
+
+// Conflicts: which mod, or the game, supplies a file both mods have.
+void testConflicts(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    const ui::Item *header = screen->findIf([](const ui::Item &item) { return item.label.starts_with("Conflicts ("); });
+    CHECK(screen->click(header));
+    const auto chosen = [&] { return reread(fixture).findProfile(fixture.profile)->choices.resourceChoices; };
+    CHECK(chosen().empty());
+    CHECK(screen->choose(screen->byId({"###mods", "asset", "##from"}), "Alpha"));
+    CHECK(chosen().size() == 1 && chosen().begin()->second == fixture.alpha);
+    CHECK(screen->choose(screen->byId({"###mods", "asset", "##from"}), "The game's own"));
+    CHECK(chosen().size() == 1 && chosen().begin()->second.empty());
+    CHECK(screen->click(screen->byId({"###mods", "asset", "##from"})));
+    const ui::Item *order = screen->findIf([](const ui::Item &item) { return item.label.starts_with("The order ("); });
+    CHECK(screen->click(order));
+    CHECK(chosen().empty());
+}
+
+// A mod's details: Remove from List forgets it, its folder kept.
+void testRemove(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    CHECK(!screen->find("Remove from List"));
+    CHECK(screen->click("Unused"));
+    CHECK(screen->click("Remove from List"));
+    CHECK(!modIn(reread(fixture), fixture.unused) && !screen->find("Unused"));
+    CHECK(std::filesystem::exists(fixture.mods / "unused" / "secret"));
+    CHECK(modIn(fixture.manager, fixture.alpha));
+}
+
+// A mod's folder moved: Refresh finds it gone, and Find... where it went.
+void testFind(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    CHECK(!screen->find("Find..."));
+    std::filesystem::rename(fixture.mods / "unused", fixture.mods / "moved");
+    CHECK(screen->click("Refresh"));
+    CHECK(screen->find("Find..."));
+    screen->answer = (fixture.mods / "moved").string();
+    CHECK(screen->click("Find..."));
+    screen->frame();
+    CHECK(screen->asked.size() == 1 && screen->asked[0] == LauncherDialog::kOpenFolder);
+    const RegisteredModObservation *mod = modIn(reread(fixture), fixture.unused);
+    CHECK(mod && sameFolder(mod->record.folder, fixture.mods / "moved"));
+    CHECK(mod && mod->folderState == LocalModFolderState::kAvailable);
+    CHECK(!screen->find("Find..."));
+}
+
+// A profile whose mods can't all be found is used only when the player
+// says so.
+void testMissing(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (no mods)"));
+    std::filesystem::rename(fixture.mods / "alpha", fixture.mods / "gone");
+    CHECK(screen->click("Refresh"));
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Main"));
+    CHECK(screen->click("Cancel"));
+    CHECK(reread(fixture).selection().state != ContentSelectionState::kSelected);
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Main"));
+    CHECK(screen->click("Use Anyway"));
+    CHECK(reread(fixture).selection().state == ContentSelectionState::kSelected);
+    CHECK(fixture.manager.selection().profile.profileId == fixture.profile);
+}
+
+// Add-ons in the game's own folder (Midtown Madness 2's archives): taken
+// as mods, copied, the folder left as it was.
+void testAddOns(const std::filesystem::path &tmp) {
+    if (!findEngine("age"))
+        return;
+    ContentFixture fixture(tmp, "age", "mm2", "Midtown Madness 2");
+    test::writeFile(fixture.game / "zz-car.ar", "an add-on");
+    auto screen = openMods(fixture);
+    CHECK(screen->click("Take them as mods"));
+    CHECK(!screen->find("Take them as mods"));
+    bool taken = false;
+    for (const RegisteredModObservation &mod : reread(fixture).mods())
+        taken = taken || std::filesystem::exists(mod.record.folder / "zz-car.ar");
+    CHECK(taken);
+    std::ifstream left(fixture.game / "zz-car.ar");
+    CHECK(std::string(std::istreambuf_iterator<char>(left), {}) == "an add-on");
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("gui.unit.mods", {
+                                                             {"select", testSelect},
+                                                             {"names", testNames},
+                                                             {"retire", testRetire},
+                                                             {"enable", testEnable},
+                                                             {"order", testOrder},
+                                                             {"conflicts", testConflicts},
+                                                             {"remove", testRemove},
+                                                             {"find", testFind},
+                                                             {"missing", testMissing},
+                                                             {"add-ons", testAddOns},
+                                                         });

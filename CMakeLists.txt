@@ -279,8 +279,8 @@ reluva_add_tests(devtools
     TOPICS unit.test_runs)
 # The launcher (src/gui/), drawn without a display.
 reluva_add_tests(gui
-    SOURCES ${PROJECT_SOURCE_DIR}/tests/gui/launcher.cpp
-    TOPICS unit.launcher)
+    SOURCES ${PROJECT_SOURCE_DIR}/tests/gui/launcher.cpp ${PROJECT_SOURCE_DIR}/tests/gui/mods.cpp
+    TOPICS unit.launcher unit.mods)
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
     # liblzma's encoders make the LZMA in the Inno Setup installers tests/common/inno.cpp builds.

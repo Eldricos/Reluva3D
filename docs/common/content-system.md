@@ -3816,7 +3816,7 @@ So P8.2's and P8.4's parts:
 | Part | What | State |
 |---|---|---|
 | P8.2a | The launcher a frame at a time, its controls found by label (Dear ImGui's test hooks), the file dialogs asked through one function, `reluva_gui` in the tests | done: `tests/gui/launcher.cpp`, three cases (an empty list and Quit, a dialog cancelled, the Mods window and Add Mod Folder...) |
-| P8.2b | The Mods window and the profiles' windows, with a test game: each control, and the content system's files after | to do |
+| P8.2b | The Mods window and the profiles' windows, with a test game: each control, and the content system's files after | done: `tests/gui/mods.cpp`, ten cases: the profile box, New, Rename, Duplicate and Retire, the boxes that enable mods, the load order's arrows, a native mod run as the game, the order mods ask for, a conflict's choices, Remove from List, Refresh and Find..., a profile with mods missing, and a game's add-ons taken. The release box and *Keep them as releases* need a game's own patch files, so they wait for P8.3; Share Identical Files, Open Folder and the unfinished imports go with P8.2c |
 | P8.2c | Packages and their layouts, the signer, sharing profiles (import, export), captures, a mod's details and its script's settings | to do |
 | P8.2d | A start's questions: the warnings, the code and the scripts' levels, safe mode's | to do |
 | P8.4a | What an engine's start gives its game, made one step each engine's `run` and content check share, tested with a session: the layers, patches, scripts, settings and save folders | to do |

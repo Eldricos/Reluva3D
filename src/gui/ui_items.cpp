@@ -56,6 +56,14 @@ std::string shownLabel(const std::string &label) {
     return label.substr(0, label.find("##"));
 }
 
+uint32_t itemId(const std::vector<std::string> &path) {
+    // A window's id is its title's hash; each part after, seeded with the last.
+    ImGuiID id = 0;
+    for (const std::string &part : path)
+        id = ImHashStr(part.c_str(), part.size(), id);
+    return id;
+}
+
 } // namespace reluva::ui
 
 // The hooks' names and signatures are Dear ImGui's (imgui_internal.h).

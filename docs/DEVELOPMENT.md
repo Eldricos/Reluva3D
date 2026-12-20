@@ -285,7 +285,8 @@ unreal engines have theirs).
   find its controls by label, as Dear ImGui drew them in the last frame
   (`src/gui/ui_items.h`, through ImGui's test-engine hooks), click them
   with SDL's mouse events, and answer its file dialogs through
-  `Launcher::setChooser`.
+  `Launcher::setChooser` (`tests/gui/screen.h`). A control ImGui reports
+  no label for, as a combo box, is found by its id (`ui::itemId`).
 - **From a window.** `reluva-viewer`'s **Tests...** button opens a
   window of the build's tests, the game-files steps beside the games in
   the launcher's list (see [below](#the-tests-window)).
