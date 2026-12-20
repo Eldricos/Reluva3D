@@ -131,6 +131,11 @@ when nothing is missing.
   is missing.
 - `addToImport(plan, file, message)`: adds a patch or a disc to a plan,
   or says why the file isn't one the engine knows.
+- `addFolderToImport(plan, from, to, skip, take)` (`common/detection.h`)
+  adds a folder's files, keeping the spelling of folders the plan has
+  already, for an install and its CD merged into one folder. The games
+  using it are in
+  [Import for more games](gameplay-integration.md#import-for-more-games).
 - `addons(gameId, dir)`: whether the latest official patch and the
   expansion are `kUnsupported`, `kAvailable` or `kInstalled`, from the
   files' signatures, never from settings or descriptions, and checked

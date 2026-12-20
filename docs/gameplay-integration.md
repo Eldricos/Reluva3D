@@ -2186,6 +2186,53 @@ be recorded where an install has it, not guessed.
   now covers the four games, and Readme was seen listed in the details
   panel for a made-up Orient Express folder.
 
+## Import for more games
+
+*Import Game...* copies a game into Reluva's library folder from its CD
+and install, so the entry plays from one folder of its own. Four more
+games have it, each copying only files recorded in its docs. The folder
+copy they share (`addFolderToImport`, `common/detection.h`) keeps the
+spelling of a folder already in the plan, so a CD in capitals merged
+into a mixed-case install makes one folder, not two, and drops the CD's
+`;1` versions.
+
+- **Midtown Madness 2:** its CD's `GAME` folder, or the installed
+  folder, copied whole; the CD's setup is left out. Either alone has
+  everything the game needs ([mm2](engines/age/games/mm2/README.md)).
+- **LEGO Alpha Team:** the install (the setup's cabinets aren't read, so
+  the CD alone can't be imported), and from the CD its `lmiintro.avi`,
+  `readme.txt` and `license.txt`, which the setup leaves there. The plan
+  is incomplete without `LEGOATeam.exe`; the import then offers the
+  readme and licence under Manual and Documents
+  ([legoalphateam](engines/netimmerse/games/legoalphateam/README.md)).
+- **Need for Speed II SE and III:** the install, then the CD whole but
+  for its `SETUP`, `REDIST` and `DIRECTX` folders, files the install has
+  already left out. The CD plays alone, so the plan is complete once
+  any of its music (`GameData/Audio/pc/*.mus`) is in it, and an install
+  alone is incomplete. The imported folder is its own CD
+  ([nfs2se](engines/nfs/games/nfs2se/README.md),
+  [nfs3](engines/nfs/games/nfs3/README.md)). Another game's CD is
+  refused.
+- **Birth of the Federation:** the install, and from the CD what a
+  minimum install leaves on it: `music.snd`, and in the install's
+  language folder (`Stbof.ini`'s `LANGUAGE`) the movies and the
+  end-of-game narration ([game-files.md](engines/botf/systems/game-files.md)).
+  The game finds them beside it, so Missing Content goes. The CD alone
+  is incomplete (Reluva doesn't install the game); an install alone
+  isn't, as it plays silent, but its note asks for the CD.
+- **Not added: The Fallen.** Which of its files are on the CD only, and
+  where, isn't recorded, so there's nothing to copy that wouldn't be a
+  guess.
+- **Shown** as every import: the Import Game window, with *Add CD or
+  Installed Game...* for the other part, the notes saying what's there
+  and what's missing.
+- **Tested** by common.unit.files' "folder into an import" (the merged
+  spelling, `;1`, a folder skipped), age.unit.detection's "import",
+  netimmerse.unit.import, nfs.unit.detection's "import" and
+  botf.unit.detection's "import": each with made-up files, from the
+  install and the CD apart and together, then imported and found again.
+  None has been tried with a real CD.
+
 ## Settings For: engines with several games
 
 Settings' *Settings For* list had *All <engine> Games* for every engine,

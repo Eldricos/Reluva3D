@@ -13,6 +13,47 @@ using namespace reluva::nfs::testing;
 
 namespace {
 
+bool imports(const ImportPlan &plan, const std::string &to) {
+    return std::any_of(plan.files.begin(), plan.files.end(), [&](const ImportPlan::File &f) { return f.to == to; });
+}
+
+// NFS III's install, then its CD added: one folder, the CD's lower-case
+// folders joining the install's, its installer left out; found again as
+// the game with its CD's files in the install.
+void testImport(const stdfs::path &tmp) {
+    const MetaEngine *engine = findEngine("nfs");
+    if (!engine)
+        return test::fail("nfs isn't registered");
+    makeInstall(tmp / "install");
+    makeCd(tmp / "cd");
+    touch(tmp / "cd" / "setup" / "setup.exe");
+    std::vector<ImportPlan> found = engine->planImport(tmp / "install");
+    CHECK(found.size() == 1);
+    if (found.empty())
+        return;
+    ImportPlan &plan = found[0];
+    CHECK(plan.game.gameId == "nfs3" && !plan.incomplete.empty());
+    std::string message;
+    CHECK(engine->addToImport(plan, tmp / "cd", message));
+    CHECK(plan.incomplete.empty() && imports(plan, "GameData/audio/pc/alpirock.mus"));
+    CHECK(imports(plan, "GameData/Tracks/trk000/tr00.frd") && !imports(plan, "gamedata/tracks/trk000/tr00.frd"));
+    CHECK(imports(plan, "fedata/movies/titleav.mad") && !imports(plan, "setup/setup.exe"));
+    CHECK(std::count_if(plan.files.begin(), plan.files.end(),
+                        [](const ImportPlan::File &f) { return f.to == "nfs3.exe"; }) == 1);
+    CHECK(!engine->addToImport(plan, tmp / "cd", message) && message.find("already") != std::string::npos);
+    CHECK(!runImport(plan, tmp / "game", nullptr));
+    CHECK(engine->detect(tmp / "game").size() == 1 && findFolders(tmp / "game", {}, "nfs3.exe").cd == tmp / "game");
+
+    // The CD alone is the whole game; another game's CD isn't taken.
+    std::vector<ImportPlan> cd = engine->planImport(tmp / "cd");
+    CHECK(cd.size() == 1 && cd[0].incomplete.empty());
+    touch(tmp / "nfs2" / "nfs2sen.exe");
+    touch(tmp / "nfs2" / "GameData/Sim/CarData/cardata.viv");
+    if (!cd.empty())
+        CHECK(!engine->addToImport(cd[0], tmp / "nfs2", message));
+    CHECK(engine->planImport(tmp / "missing").empty());
+}
+
 void testDetection(const stdfs::path &tmp) {
     const stdfs::path install = tmp / "detect/Need For Speed III";
     makeInstall(install);
@@ -285,6 +326,7 @@ void testNfs2seListings(const stdfs::path &tmp) {
 static const reluva::test::Suite
     kSuite("nfs.unit.detection", {
                                      {"detection", [](const stdfs::path &tmp) { testDetection(tmp); }},
+                                     {"import", [](const stdfs::path &tmp) { testImport(tmp); }},
                                      {"folders", [](const stdfs::path &tmp) { testFolders(tmp); }},
                                      {"listings", [](const stdfs::path &tmp) { testListings(tmp); }},
                                      {"game files", [](const stdfs::path &tmp) { testGameFiles(tmp); }},

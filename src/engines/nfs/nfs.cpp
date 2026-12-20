@@ -17,6 +17,8 @@
 // (pages/viewer.cpp).
 
 #include "common/config.h"
+#include "common/detection.h"
+#include "common/fs.h"
 #include "common/verify.h"
 #include "common/native_binding_sync.h"
 #include "engines/engine.h"
@@ -105,6 +107,45 @@ private:
     const GameInfo &_game;
 };
 
+// An install and a copy of its CD, in a folder or the folders directly in
+// it, the first of each; the CD is the one with its music
+// (nfs::hasCdFiles), and holds the game's program too.
+struct NfsParts {
+    std::vector<DetectedGame> game;
+    std::filesystem::path install;
+    std::filesystem::path cd;
+};
+
+// The CDs' installers and DirectX, which the game doesn't read
+// (nfs2se research/first-survey.md).
+const std::vector<std::string> kCdSkipped = {"SETUP", "REDIST", "DIRECTX"};
+
+void addNfsPart(ImportPlan &plan, const NfsParts &parts) {
+    // The install first, so its spelling of each folder is the one kept.
+    if (!parts.install.empty())
+        addFolderToImport(plan, parts.install);
+    if (!parts.cd.empty())
+        addFolderToImport(plan, parts.cd, {}, kCdSkipped);
+}
+
+// The CD's files where the game finds them in its own folder
+// (nfs::findFolders): without them it can't race.
+void noteNfsImport(ImportPlan &plan) {
+    const bool cd = std::any_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
+        const std::string to = fs::toLower(f.to);
+        return to.rfind("gamedata/audio/pc/", 0) == 0 && to.size() > 4 && to.substr(to.size() - 4) == ".mus";
+    });
+    plan.notes.clear();
+    plan.incomplete.clear();
+    if (cd) {
+        plan.notes.push_back("The game and its CD's files, in one folder: everything the game needs.");
+        return;
+    }
+    plan.notes.push_back("Add the game's CD too (Add CD or Installed Game...): the game reads its music, movies "
+                         "and, for NFS II SE, its tracks from it.");
+    plan.incomplete = "Add the game's CD (or a copy of it) to import it: the game can't race without it.";
+}
+
 class NfsMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "nfs"; }
@@ -119,6 +160,33 @@ public:
     }
     bool runsSeveralGames() const override { return true; }
 
+    // One game's install and CD, in `dir` or the folders directly in it.
+    NfsParts findParts(const std::filesystem::path &dir) const {
+        NfsParts parts;
+        std::vector<std::filesystem::path> folders = {dir};
+        std::vector<std::filesystem::path> children;
+        std::error_code ec;
+        for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
+            if (entry.is_directory(ec))
+                children.push_back(entry.path());
+        std::sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
+            return fs::windowsNameLess(a.filename().string(), b.filename().string());
+        });
+        folders.insert(folders.end(), children.begin(), children.end());
+        for (const auto &folder : folders) {
+            const std::vector<DetectedGame> found = detect(folder);
+            if (found.empty() || (!parts.game.empty() && found.front().gameId != parts.game.front().gameId))
+                continue;
+            std::filesystem::path &part = nfs::hasCdFiles(folder) ? parts.cd : parts.install;
+            if (!part.empty())
+                continue;
+            part = folder;
+            if (parts.game.empty() || &part == &parts.install)
+                parts.game = found;
+        }
+        return parts;
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), nfs::detectionTable(), dir);
         if (found.empty())
@@ -129,6 +197,39 @@ public:
             if (found[i].gameId == found[i - 1].gameId)
                 found.erase(found.begin() + static_cast<std::ptrdiff_t>(i--));
         return found;
+    }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        const NfsParts parts = findParts(source);
+        if (parts.game.empty())
+            return {};
+        ImportPlan plan;
+        plan.game = parts.game.front();
+        addNfsPart(plan, parts);
+        noteNfsImport(plan);
+        plan.addPatchLabel.clear(); // the patches known are on the CD, copied with it
+        plan.addFolderLabel = "Add CD or Installed Game...";
+        plan.addFolderTooltip = "Copy the game's CD too (or a copy of it), or the folder it was installed to";
+        return {plan};
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        const NfsParts parts = findParts(file);
+        if (parts.game.empty() || parts.game.front().gameId != plan.game.gameId) {
+            message = "not " + plan.game.description + "'s CD, nor the folder it was installed to";
+            return false;
+        }
+        const size_t before = plan.files.size();
+        addNfsPart(plan, parts);
+        if (plan.files.size() == before) {
+            message = "its files are being copied already";
+            return false;
+        }
+        // The install's release, where it's known, over the CD's.
+        if (!parts.install.empty())
+            plan.game = parts.game.front();
+        noteNfsImport(plan);
+        return true;
     }
 
     // NFS III's one known release is the Classics re-release: that is its version.

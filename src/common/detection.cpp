@@ -13,6 +13,56 @@
 
 namespace reluva {
 
+size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, const std::string &to,
+                         const std::vector<std::string> &skip,
+                         const std::function<bool(const std::string &relative)> &take) {
+    // The plan's folders and files by their lower-case paths, as it spells them.
+    std::map<std::string, std::string> folders;
+    std::set<std::string> files;
+    for (const ImportPlan::File &f : plan.files) {
+        files.insert(fs::toLower(f.to));
+        for (size_t slash = f.to.find('/'); slash != std::string::npos; slash = f.to.find('/', slash + 1))
+            folders.emplace(fs::toLower(f.to.substr(0, slash)), f.to.substr(0, slash));
+    }
+    std::vector<std::pair<std::string, std::filesystem::path>> found;
+    std::error_code ec;
+    for (std::filesystem::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string rel = it->path().lexically_relative(from).generic_string();
+        if (it->is_directory(ec)) {
+            if (it.depth() == 0 && std::any_of(skip.begin(), skip.end(), [&](const std::string &name) {
+                    return fs::toLower(name) == fs::toLower(rel);
+                }))
+                it.disable_recursion_pending();
+            continue;
+        }
+        if (it->is_regular_file(ec) && (!take || take(rel)))
+            found.emplace_back(rel, it->path());
+    }
+    std::sort(found.begin(), found.end(),
+              [](const auto &a, const auto &b) { return fs::windowsNameLess(a.first, b.first); });
+    size_t added = 0;
+    for (const auto &[rel, path] : found) {
+        // The path in the import, one part at a time, each folder as the plan spells it.
+        std::string out;
+        std::string whole = to.empty() ? rel : to + "/" + rel;
+        size_t start = 0;
+        for (size_t slash = whole.find('/'); slash != std::string::npos; slash = whole.find('/', start)) {
+            const std::string folder = out + (out.empty() ? "" : "/") + whole.substr(start, slash - start);
+            const auto spelt = folders.emplace(fs::toLower(folder), folder).first->second;
+            out = spelt;
+            start = slash + 1;
+        }
+        out += (out.empty() ? "" : "/") + std::string(fs::withoutIsoVersion(whole.substr(start)));
+        if (!files.insert(fs::toLower(out)).second)
+            continue;
+        std::error_code sizeError;
+        const uint64_t size = std::filesystem::file_size(path, sizeError);
+        plan.files.push_back({path, out, sizeError ? 0 : size, std::nullopt, std::nullopt});
+        added++;
+    }
+    return added;
+}
+
 std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans) {
     if (plans.empty() || plans.front().game.language.empty())
         return {};

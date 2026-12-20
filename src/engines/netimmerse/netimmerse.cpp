@@ -16,6 +16,7 @@
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "engines/netimmerse/pointer_input.h"
 #include "audio/mixer.h"
+#include "common/detection.h"
 #include "common/fs.h"
 #include "common/settings.h"
 #include "common/verify.h"
@@ -206,6 +207,76 @@ private:
     bool _audioOut = false;
 };
 
+// The CD's files an install doesn't have: the intro movie, played when
+// it's beside the program, and the text the installer leaves on the CD
+// (docs/engines/netimmerse/games/legoalphateam/formats/install.md).
+constexpr const char *kCdOnly[] = {"lmiintro.avi", "readme.txt", "license.txt"};
+
+// The installer's cabinets mark the CD; the install already holds what
+// they unpack, so they aren't copied.
+bool isAlphaTeamCd(const std::filesystem::path &dir) {
+    return fs::findFile(dir, "data1.hdr") && fs::findFile(dir, "lmiintro.avi");
+}
+
+// An install and the CD, in `dir` or the folders directly in it, the first
+// of each; either may be empty.
+struct AlphaTeamParts {
+    std::filesystem::path install;
+    std::filesystem::path cd;
+};
+
+AlphaTeamParts findAlphaTeamParts(const std::filesystem::path &dir) {
+    AlphaTeamParts parts;
+    std::vector<std::filesystem::path> folders = {dir};
+    std::vector<std::filesystem::path> children;
+    std::error_code ec;
+    for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
+        if (entry.is_directory(ec))
+            children.push_back(entry.path());
+    std::sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
+        return fs::windowsNameLess(a.filename().string(), b.filename().string());
+    });
+    folders.insert(folders.end(), children.begin(), children.end());
+    for (const auto &folder : folders) {
+        if (parts.install.empty() && !detectFromTable("netimmerse", kFallback, folder).empty())
+            parts.install = folder;
+        else if (parts.cd.empty() && isAlphaTeamCd(folder))
+            parts.cd = folder;
+    }
+    return parts;
+}
+
+void addAlphaTeamCd(ImportPlan &plan, const std::filesystem::path &cd) {
+    for (const char *name : kCdOnly)
+        if (const auto file = fs::findFile(cd, name)) {
+            std::error_code ec;
+            const uint64_t size = std::filesystem::file_size(*file, ec);
+            const bool planned = std::any_of(plan.files.begin(), plan.files.end(),
+                                             [&](const ImportPlan::File &f) { return fs::toLower(f.to) == name; });
+            if (!planned)
+                plan.files.push_back({*file, name, ec ? 0 : size, std::nullopt, std::nullopt});
+        }
+}
+
+void noteAlphaTeamImport(ImportPlan &plan) {
+    const auto has = [&](const char *name) {
+        return std::any_of(plan.files.begin(), plan.files.end(),
+                           [&](const ImportPlan::File &f) { return fs::toLower(f.to) == fs::toLower(name); });
+    };
+    plan.notes.clear();
+    plan.incomplete.clear();
+    if (!has("LEGOATeam.exe")) {
+        plan.notes.push_back("The installed game isn't here: install it with its own setup, then add its folder "
+                             "(the one with LEGOATeam.exe). Reluva doesn't install it from the CD.");
+        plan.incomplete = "Add the installed game's folder (the one with LEGOATeam.exe) to import it.";
+    }
+    if (!has("lmiintro.avi"))
+        plan.notes.push_back("Add the CD too (Add CD or Installed Game...) for the intro movie and the readme: the "
+                             "game plays without them.");
+    if (plan.notes.empty())
+        plan.notes.push_back("The installed game, and the CD's intro movie and readme: everything the game has.");
+}
+
 class NetImmerseMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "netimmerse"; }
@@ -223,6 +294,56 @@ public:
 
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
         return {gameId == "legoalphateam" ? "LEGO Alpha Team" : "", "", "", ""};
+    }
+
+    // Left on the CD by the installer; an import copies them in.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "legoalphateam")
+            return {};
+        return {{"readme.txt", "Readme", ""}, {"license.txt", "License", ""}};
+    }
+
+    // The install, as it is, with the CD's files beside the program.
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        const AlphaTeamParts parts = findAlphaTeamParts(source);
+        if (parts.install.empty() && parts.cd.empty())
+            return {};
+        ImportPlan plan;
+        plan.game = DetectedGame{id(), "legoalphateam", "LEGO Alpha Team", "en", "windows"};
+        if (!parts.install.empty()) {
+            if (const auto found = detect(parts.install); !found.empty())
+                plan.game = found.front();
+            addFolderToImport(plan, parts.install);
+        }
+        if (!parts.cd.empty())
+            addAlphaTeamCd(plan, parts.cd);
+        noteAlphaTeamImport(plan);
+        plan.addPatchLabel.clear(); // no patch is known
+        plan.addFolderLabel = "Add CD or Installed Game...";
+        plan.addFolderTooltip = "Copy the game's CD too (or a copy of it), or the folder it was installed to";
+        return {plan};
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        const AlphaTeamParts parts = findAlphaTeamParts(file);
+        if (parts.install.empty() && parts.cd.empty()) {
+            message = "not LEGO Alpha Team's CD, nor the folder it was installed to";
+            return false;
+        }
+        const size_t before = plan.files.size();
+        if (!parts.install.empty()) {
+            if (const auto found = detect(parts.install); !found.empty())
+                plan.game = found.front();
+            addFolderToImport(plan, parts.install);
+        }
+        if (!parts.cd.empty())
+            addAlphaTeamCd(plan, parts.cd);
+        if (plan.files.size() == before) {
+            message = "its files are being copied already";
+            return false;
+        }
+        noteAlphaTeamImport(plan);
+        return true;
     }
 
     // The release's files; the DLLs the program loads; and the archives its

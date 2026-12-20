@@ -39,7 +39,9 @@ The opening movie, `logos.avi` (Indeo 5), is played by Reluva's own Indeo
 ## Using it
 
 - Add the game's install folder (the one holding `Midtown2.exe` and
-  `mm2core.ar`) in the launcher, or import it from the CD.
+  `mm2core.ar`) in the launcher, or import it (*Import Game...*): from
+  the CD, its `GAME` folder is copied whole, or from the install, the
+  folder.
 - The game needs Reluva's 3D renderer: without a GPU the race screen
   says so.
 - The keys are the game's, changeable in its Options (Control): the
