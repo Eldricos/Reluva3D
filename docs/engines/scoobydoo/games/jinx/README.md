@@ -112,8 +112,8 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   opens the Suspects and Clues board, and its diary the diary, played
   as the game plays them, as is the dig site's large map
   ([systems/screens.md](systems/screens.md)). **Backspace** is the
-  game's Escape, as the viewer quits on Escape: it ends help mode and
-  closes the diary and the map. The
+  game's Escape, as the viewer quits on Escape: it ends help mode,
+  closes the diary and the map, and skips the main menu button's wait. The
   pointer is the game's cursor for what is under it, or for the item
   held, and hidden while a sequence plays ([systems/scripts.md](systems/scripts.md#the-cursor)). The
   info line names the scene and the sequence, and what the sequence did

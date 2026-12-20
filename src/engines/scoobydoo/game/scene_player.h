@@ -22,11 +22,14 @@
 
 namespace reluva::scoobydoo {
 
+/** The speaker of a sound no one says, as the main menu button's. */
+constexpr uint16_t kNoSpeaker = 0xffff;
+
 /** A line a sequence has spoken: which, who says it, and when it starts. */
 struct SceneLine {
-    ResourceRef line; // the sound and its file
-    uint16_t speaker = 0;
-    uint32_t at = 0; // in milliseconds since the scene opened
+    ResourceRef line;     // the sound and its file
+    uint16_t speaker = 0; // kNoSpeaker for a sound of the scene's own
+    uint32_t at = 0;      // in milliseconds since the scene opened
 };
 
 /** A film a sequence has played: which, and when it starts. */
@@ -222,6 +225,14 @@ public:
     void setHelping(bool on) { _helping = on; }
     bool helping() const { return _helping; }
     /**
+     * The game's Escape, its command 5 to the scene's state (0x437130): out
+     * of help mode (0x43e300), or, while the main menu button's sound
+     * plays, to the menu at once (0x43fe80).
+     */
+    void escape();
+    /** Whether the main menu button's sound is playing, the menu to come once it ends. */
+    bool leavingForMenu() const { return _toMenuIn.has_value(); }
+    /**
      * Has the gang say the scene's next wrong-item line, in turn from where
      * the scene started (0x437fd0), as when an item is used where no rule
      * takes it; while a line is said, once it ends (0x43f8c0, 0x43fc80).
@@ -288,6 +299,7 @@ private:
     void fidget();
     // Has player `who` play their next idle part, if they have any.
     void fidgetOne(size_t who);
+    void goToMenu();
     // Plays the next part of what can be clicked, layout actor `actor`,
     // unless its part is still playing (0x431cf0).
     void playClickable(size_t actor);
@@ -443,7 +455,8 @@ private:
     uint32_t _filmTime = 0;           // into it, in milliseconds
     uint32_t _filmLeft = 0;           // of it, in milliseconds
     std::vector<SceneFilm> _films;
-    std::optional<uint32_t> _goTo; // as takePlace() gives it
+    std::optional<uint32_t> _goTo;     // as takePlace() gives it
+    std::optional<uint32_t> _toMenuIn; // milliseconds of the main menu button's sound left
     std::vector<std::string> _notes;
     std::vector<SceneLine> _lines;
 };

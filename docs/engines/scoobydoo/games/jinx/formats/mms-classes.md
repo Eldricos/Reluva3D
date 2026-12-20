@@ -599,7 +599,7 @@ Read by `CommonStage`'s constructor (0x43c7d5 to 0x43c868).
 |---|---|---|
 | 0 | 4 | No-Snack sound pool, a reference (0x43c7d9) *(from the code)*; documented |
 | 4, 8, 12 | 4 each | Fright chances 5, 10, 20 (0x43c826 to 0x43c846, to +0x4f0..+0x4f8) *(from the code)*; documented |
-| 16 | 4 | **The main menu button's sound**, sound and file, u32, to stage +0x500 (0x43c863): 961 in Mummy.MMA, `SignIn_ButtonQuit.AIF` *(from the code)*; the name from `mmfw-list`. On a click on the toolbar's button 0 (0x43e9e6, table 0x43ec04), if it isn't -1 the scene sets its leaving state's scene to 8 and calls 0x435140, which plays the sound on the scene's own channel (0x4352b6) and then moves to that state; with -1 the stage goes to scene 8 at once (0x43eacc) *(from the code)*. That the menu comes once the sound ends is *(inferred)* |
+| 16 | 4 | **The main menu button's sound**, sound and file, u32, to stage +0x500 (0x43c863): 961 in Mummy.MMA, `SignIn_ButtonQuit.AIF` *(from the code)*; the name from `mmfw-list`. On a click on the toolbar's button 0 (0x43e9e6, table 0x43ec04), if it isn't -1 the scene sets its leaving state's scene to 8 and calls 0x435140, which plays the sound on the scene's own channel (0x4352b6) and then moves to that state, a `WaitForSoundToFinishState` (0x434c1a), which goes to scene 8 when the sound's channel says it has ended (0x41c4f0, 0x43fea0), or on Escape (0x43fe80); with -1 the stage goes to scene 8 at once (0x43eacc) *(from the code)*. Seen in the game: the menu comes 2.4 s after the click *(confirmed)* |
 
 Not determined: what 0x435140's last argument (1) chooses; it picks dialog (5) or effects (6) volume for the sound (0x435225, 0x435246).
 

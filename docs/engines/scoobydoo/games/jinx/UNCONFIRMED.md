@@ -26,6 +26,11 @@ None yet.
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
 
+- **The main menu comes once its button's sound ends** (December 2026),
+  by `WaitForSoundToFinishState`'s code and a run of the game: the
+  menu's wipe began 2.4 s after the click, and at once on Escape
+  ([systems/scripts.md](systems/scripts.md#the-main-menu-button)).
+
 - **What the scripts' records mean** (December 2026): each class's
   fields were traced to the code that reads them
   ([formats/mms-classes.md](formats/mms-classes.md)). Most held as the

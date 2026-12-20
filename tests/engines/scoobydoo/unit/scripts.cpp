@@ -1147,6 +1147,32 @@ void testToolbar(const stdfs::path &tmp) {
     CHECK(find(480, 90 + 17, 410));
     scene.advance(80);
     CHECK(find(482, 90 + 17, 410));
+
+    // The main menu's button plays its sound, 961, and the menu, place 8,
+    // comes once it ends; till then the cursor is hidden and clicks do
+    // nothing. Escape goes at once.
+    scene.advance(2000);
+    // This toolbar has no main menu button; the hit stands for one.
+    ToolbarHit menu;
+    menu.part = ToolbarHit::kMainMenu;
+    (void)scene.takeNotes();
+    (void)scene.takeLines();
+    (void)scene.takePlace();
+    (void)scene.clickToolbar(menu, std::nullopt);
+    const std::vector<SceneLine> sound = scene.takeLines();
+    CHECK(sound.size() == 1 && sound[0].line.index == 961 && sound[0].speaker == kNoSpeaker);
+    CHECK(scene.leavingForMenu() && scene.cursorAt(300, 200, pictureOf) == kNoCursor);
+    CHECK(!scene.takePlace());
+    (void)scene.clickToolbar(menu, std::nullopt);
+    CHECK(scene.takeLines().empty());
+    scene.advance(990);
+    CHECK(!scene.takePlace());
+    scene.advance(10);
+    CHECK(scene.takePlace() == 8u && !scene.leavingForMenu());
+    (void)scene.clickToolbar(menu, std::nullopt);
+    scene.advance(100);
+    scene.escape();
+    CHECK(scene.takePlace() == 8u && !scene.leavingForMenu());
 }
 
 // The van slides the toolbar down and up, 15 pixels each 30 ms, the van

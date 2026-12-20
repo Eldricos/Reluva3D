@@ -207,7 +207,7 @@ of its states sets it on starting *(from the code)*:
 | Holds an item | `InventoryState` (0x43eea4, 0x43cb00) | The item's, 138 and the item's number, over every visual alike |
 | Holds a [Scooby Snack](#scooby-snacks) | `ScoobySnackState` (0x43fa5f) | 150, the Scooby Snack, alike |
 | Help | `HelpState` (0x43f0c1, 0x43cac0) | 160 over a visual whose maker says it has [help](#help-mode), else 101 |
-| Plays a sequence, or waits for a menu's sound | `SequencePlayState`, `WaitForMenuSoundToFinishState` (0x43f021, 0x43fee4, 0x43cb30) | None |
+| Plays a sequence, or waits for a menu's sound or the main menu button's | `SequencePlayState`, `WaitForMenuSoundToFinishState`, `WaitForSoundToFinishState` (0x43f021, 0x43fee4, 0x43fc50, 0x43cb30) | None |
 
 A visual's own cursor is:
 
@@ -260,7 +260,9 @@ The Escape key ends help mode too. The game makes Escape its command 5
 ([screens.md](screens.md#the-escape-key)), which a place's scene passes
 to its state's slot 3 (0x437130). Help mode's goes back to the state it
 came from (0x43e300); the normal state's does nothing (0x404410)
-*(from the code)*. On the viewer's Scenes page, Backspace stands for
+*(from the code)*. While the main menu button's sound plays, it goes
+to the menu at once ([below](#the-main-menu-button)). On the viewer's
+Scenes page, Backspace stands for
 Escape, which the viewer keeps for itself.
 
 ### Scooby Snacks
@@ -355,7 +357,7 @@ In the normal state its buttons are numbered (0x43e820, its table at
 
 | Button | What it does |
 |---|---|
-| 0 | The main menu, the toolbar's record 1 (0x44447a): it plays `theCommonApplicationData`'s sound 961, `SignIn_ButtonQuit.AIF`, and the game goes to place 8, the main menu (0x43e9e6, 0x435140) *(from the code)*; that it goes once the sound ends is *(inferred)* |
+| 0 | The main menu, the toolbar's record 1 (0x44447a): it plays `theCommonApplicationData`'s sound 961, `SignIn_ButtonQuit.AIF`, and the game goes to place 8, the main menu, once the sound ends ([below](#the-main-menu-button)) |
 | 1 | Scrappy: [help mode](#help-mode) |
 | 2 | The Snack box: [a Snack](#scooby-snacks) |
 | 3 | The *Wanted* poster, record 2 (0x4444c6): the Suspects and Clues board, place 10 |
@@ -434,6 +436,28 @@ What slides it *(from the code)*:
 
 Taking an item away fills the toolbar at once, wherever it is
 (0x4020c0).
+
+### The main menu button
+
+The toolbar's main menu button plays `theCommonApplicationData`'s sound
+961, `SignIn_ButtonQuit.AIF`, two seconds long, on the scene's own
+channel, and puts the scene in its `WaitForSoundToFinishState`, holding
+place 8, the main menu (0x43e9e6, 0x435140, 0x434c1a) *(from the code)*:
+
+- **The cursor** is hidden as it starts (0x43fc50, 0x43cb30)
+  *(from the code)*.
+- **A click** does nothing: the state's table has no slots for one
+  *(inferred)*.
+- **When the sound ends**, its channel tells the state (0x41c4f0,
+  0x40eaa0), which goes to place 8 (0x43fea0, 0x42e4f0)
+  *(from the code)*.
+- **Escape** goes there at once (0x43fe80) *(from the code)*.
+
+Without the sound (-1) the game goes at once (0x43eacc)
+*(from the code)*. In the game, clicked at 118.0 seconds, the main menu began
+its wipe at 120.4, and with Escape at 118.5, at 118.7: the sound's two
+seconds, then a fifth of a second to make the menu; the paw over the
+button was gone from the click on *(confirmed)*.
 
 ### Using an item
 
@@ -1081,6 +1105,10 @@ Scrappy's wiggle while it is up.
 - **The animations' pictures and sounds:** their numbers looked up in
   the resource files with `mmfw-list`, and every animation read by
   `mms-animation` without an error.
+- **The main menu button:** clicked in the game by `play` on a fixed
+  clock, after the statue is taken, with pictures every 50 ms over the
+  next three seconds, once on its own and once with Escape half a
+  second after; the sound's length from `mma-sound`.
 - **The scenes' stills:** the dig site drawn by `mms-scene` and the
   game's own frame there, from a save, compared by eye; the camp, the
   market, the pizzeria and the Sphinx's rear drawn and looked at.

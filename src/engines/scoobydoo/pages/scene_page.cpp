@@ -443,8 +443,11 @@ private:
         if (_shown) {
             _shown->escape();
             takeFromScreen();
+        } else if (_player.leavingForMenu()) {
+            _player.escape();
+            takeWhatStarted();
         } else if (_player.helping()) {
-            _player.setHelping(false);
+            _player.escape();
             _note = "help ends";
         }
     }

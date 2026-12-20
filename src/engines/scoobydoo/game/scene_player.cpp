@@ -113,6 +113,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _filmTime = _filmLeft = 0;
     _films.clear();
     _goTo.reset();
+    _toMenuIn.reset();
     _random.seed(seed);
     _sinceFidget = 0;
     _idleTicks = _idlesPlayed = 0;
@@ -464,11 +465,30 @@ void ScenePlayer::startPart(size_t actor, uint16_t mark) {
     }
 }
 
+void ScenePlayer::escape() {
+    if (_toMenuIn)
+        goToMenu();
+    else
+        _helping = false;
+}
+
+void ScenePlayer::goToMenu() {
+    _toMenuIn.reset();
+    note("goes to place " + std::to_string(kMainMenuPlace));
+    _goTo = kMainMenuPlace;
+}
+
 void ScenePlayer::advance(uint32_t ms) {
     while (ms > 0) {
         uint32_t slice = std::min(ms, kFidgetEvery - _sinceFidget);
         if (running() || _lipsPlayer >= 0 || _film)
             slice = std::min(slice, kSlice);
+        if (_toMenuIn) {
+            slice = std::min(slice, *_toMenuIn);
+            *_toMenuIn -= slice;
+            if (*_toMenuIn == 0)
+                goToMenu();
+        }
         const int scooby = personPlayer(kScooby);
         for (size_t i = 0; i < _players.size(); ++i) {
             AnimationPlayer &p = _players[i];
@@ -796,7 +816,8 @@ SceneEvent ScenePlayer::hit(int x, int y, const PictureOf &pictureOf) const {
 }
 
 bool ScenePlayer::clickAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item) {
-    if (running())
+    // The state waiting for the main menu's sound takes no clicks.
+    if (running() || _toMenuIn)
         return false;
     SceneEvent event = hit(x, y, pictureOf);
     if (_helping) {
@@ -896,7 +917,7 @@ void ScenePlayer::clickPerson(size_t actor) {
 }
 
 uint32_t ScenePlayer::cursorAt(int x, int y, const PictureOf &pictureOf, std::optional<uint32_t> item) const {
-    if (running())
+    if (running() || _toMenuIn)
         return kNoCursor;
     // The toolbar's buttons have no help, and show the paw (seen in the game).
     const bool onToolbar = toolbarAt(x, y, pictureOf).part != ToolbarHit::kNone;
@@ -1454,7 +1475,7 @@ ToolbarHit ScenePlayer::toolbarAt(int x, int y, const PictureOf &pictureOf) cons
 }
 
 std::optional<uint32_t> ScenePlayer::clickToolbar(const ToolbarHit &hit, std::optional<uint32_t> item) {
-    if (running() || hit.part == ToolbarHit::kNone)
+    if (running() || _toMenuIn || hit.part == ToolbarHit::kNone)
         return item;
     if (_helping || _snackHeld || item) {
         _helping = false;
@@ -1472,13 +1493,21 @@ std::optional<uint32_t> ScenePlayer::clickToolbar(const ToolbarHit &hit, std::op
         return hit.item;
     // The main menu's button plays theCommonApplicationData's sound, then
     // goes to the menu, place 8 (0x43e9e6, 0x435140).
-    case ToolbarHit::kMainMenu:
-        if (_mainMenuSound)
+    // It waits in WaitForSoundToFinishState, the cursor hidden (0x43fc50),
+    // until the sound's channel says it has ended (0x41c4f0, 0x43fea0).
+    case ToolbarHit::kMainMenu: {
+        const LineInfo &info = _lineInfo ? _lineInfo : _sceneLineInfo;
+        const uint32_t ms = _mainMenuSound && info ? info(*_mainMenuSound).milliseconds : 0;
+        if (_mainMenuSound) {
+            _lines.push_back({*_mainMenuSound, kNoSpeaker, _clock});
             note("plays sound " + std::to_string(_mainMenuSound->index) + " in file " +
                  std::to_string(_mainMenuSound->file));
-        note("goes to place " + std::to_string(kMainMenuPlace));
-        _goTo = kMainMenuPlace;
+        }
+        _toMenuIn = ms;
+        if (ms == 0)
+            goToMenu();
         break;
+    }
     // The poster and the diary are buttons 3 and 8, which go to the
     // board's place and the diary's, as an exit does (0x404020, 0x43ca30).
     case ToolbarHit::kSuspectsAndClues:
