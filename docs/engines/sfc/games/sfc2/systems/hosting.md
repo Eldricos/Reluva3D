@@ -3864,6 +3864,59 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     ship past its top speed shown, to some 1.8 a frame, and run it off
     the map if not taken back *(seen, not traced)*.
 
+Romulan vs the ISC (eighth on the New Campaign list, at (146, 292)) was
+begun the same way: the frigate RIS Shikra and 50 prestige, raised to
+30,000 with `sfc campaign`, and Peace In Our Times' chance raised to
+1,000 *(confirmed)*.
+
+- **The shipyard:** the start hex has one. The R-RGK heavy battle
+  cruiser (BPV 179, 2,416 prestige) was bought from the list's second
+  row, as RIS Galea ex Rea. The list then moved under the next click:
+  one run's second buy was an R-KVL, another's an R-WB+ (RIS Jaeih
+  Heart), so the fleet was the R-RGK and the R-WB+ once the frigate
+  was traded in.
+- **Each run its own copy of the save:** a run writes its purchases
+  into its save folder, and LOAD GAME in the next run found them
+  there. Three runs on one folder had left a dreadnought and a
+  battleship in the fleet. The base save is copied afresh for each run.
+- **Offered:** moves down and left, right, and up and right offered
+  nothing; up and left, to (350, 230), offered Peace In Our Times.
+  Accepted (544, 203), READY (598, 501), the battle runs by frame
+  24,000. Organia is at (0, 0), the fleet at (-1100, 0), and the
+  three delegates are neutral (relation 5).
+- **Range:** the HUD's range to Organia is to its surface, about a
+  twelfth of the survey's distance less 13. It read 94 at 1,100 and 8
+  at 251; the diplomat went down at 4 to 5, about 210 from the middle.
+  Followed with the keypad's * and S pressed twenty times, the R-RGK
+  covered about 0.18 a frame *(confirmed)*.
+- **The blast:** each time the diplomat went down on the way in, the
+  R-RGK was lost within about 300 frames, before the ISC appeared.
+  This happened at full speed, slowed with A, or with the HET pressed
+  just after. The game's own orbit (the keypad's period) held at 270,
+  too far to beam from *(confirmed)*.
+- **The HET's delay:** pressed far from the planet, the keypad's +
+  turned the ship round between 100 and 400 frames later, the
+  HIGH-ENERGY TURN POWER bar filling first. Pressed 70 frames after the
+  delivery, it came too late, and the ship flew into the planet
+  *(confirmed)*.
+- **How it was won:** the HET pressed at frame 30,100, about 233 out
+  and before the beaming range. The ship dipped to 196, turned, and was
+  outbound when BEAM OUT and ENERGIZE, clicked every 40 frames from
+  30,450, sent the diplomat down. It was at 310 by 31,000 and lived.
+  The ISC who came were DN-2 COMMISSIONER and CA-8 Sheriff, at
+  (-700, 0) and (-700, 200), with "Organian" at (-600, 100). From a
+  snapshot at 32,000, the pilot attacked the dreadnought first. The
+  R-RGK was lost at about 38,000 at range 2 from it, and the
+  dreadnought, at 0.98, was gone from the battle at the same time
+  *(seen, not traced)*. The frigate fought the cruiser from 0.99 down
+  to 0.45, and the battle ended at 45,600: "Victory" ("Just what we
+  needed, a new player in galactic politics"), 12:44, 225 prestige,
+  enemy losses 465, ours 179. With the cruiser attacked first, both of
+  our ships were lost at 37,890 *(confirmed)*.
+- Left alone after the delivery, the R-RGK kept the follow's heading
+  west and was off the map, at (-4219, -13), by 37,000. The pilot is
+  needed from the start of the fight *(confirmed)*.
+
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
 time it finds no DirectPlay object, and goes on. As it starts it calls
