@@ -532,10 +532,12 @@ edits through `ContentManager`:
   managed writer leaves lock and backup files beside its output, so it
   writes inside RMS storage and only the finished file is copied out.
   **Import...** reads one for the same engine and game and asks for the
-  player's copy of each mod; a single exact match is filled in, but
-  every slot still needs the **Import** button, and a mod without a
-  package ID can be matched to any of the game's mods. The result is a
-  new profile, selected once made.
+  player's copy of each mod; a single match is filled in (for a mod
+  without a package ID, the one mod by its name or from its package),
+  but the profile is made only with the **Import** button, and a mod
+  without a package ID can be matched to any of the game's mods. The
+  result is a new profile, selected once made; beside one of the same
+  name it is numbered, "Main (2)".
 - A mod the import names but that isn't installed is greyed out, with
   **Locate...** to add its folder (filled in only if it is that mod),
   and a warning names every missing mod. **Import** stays disabled

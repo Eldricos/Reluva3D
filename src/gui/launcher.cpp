@@ -2133,11 +2133,17 @@ void Launcher::drawImportSource(size_t i) {
 }
 
 void Launcher::openImport(ContentProfileImport import, std::vector<std::string> selected) {
-    // A single exact match is filled in, unless it's known to be from another package; the player still confirms it.
+    // A single match is filled in, unless it's known to be from another
+    // package; the player still confirms it. For a mod without a package
+    // ID that is the one mod of the player's by its name or from its
+    // package: their own profile, shared and taken back, needs no choices.
     selected.resize(import.matches.size());
     for (size_t i = 0; i < import.matches.size(); ++i)
-        if (selected[i].empty() && import.matches[i].state == PortableMatchState::kUnique &&
-            import.matches[i].sources.front().package != PortableSourceMatch::kDifferent)
+        if (const PortableMatchProposal &match = import.matches[i];
+            selected[i].empty() &&
+            (match.state == PortableMatchState::kUnique ||
+             (match.state == PortableMatchState::kManifestless && match.candidates.size() == 1)) &&
+            match.sources.front().package != PortableSourceMatch::kDifferent)
             selected[i] = import.matches[i].candidates.front();
     _importChoice = std::move(selected);
     _profileImport = std::move(import);

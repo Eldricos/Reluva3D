@@ -89,16 +89,29 @@ void testRoundTrip(const std::filesystem::path &tmp) {
     CHECK(screen->click("Cancel"));
     CHECK(test::succeeded(fixture.manager.refresh()) && fixture.manager.profiles().size() == 1);
 
+    // Alpha and Beta, the player's only mods by those names, filled in.
     CHECK(importFrom(*screen, file));
     const ui::Item *import = screen->find("Import");
-    CHECK(import && import->disabled);
-    CHECK(chooseCopies(*screen, {"Alpha", "Beta"}));
+    CHECK(import && !import->disabled);
     CHECK(screen->click("Import"));
     CHECK(test::succeeded(fixture.manager.refresh()) && fixture.manager.profiles().size() == 2);
     const ContentSelection &now = fixture.manager.selection();
     CHECK(now.state == ContentSelectionState::kSelected && now.profile.profileId != fixture.profile);
     const StoredContentProfile *imported = fixture.manager.findProfile(now.profile.profileId);
     CHECK(imported && imported->choices.enabledMods == (std::vector<std::string>{fixture.alpha, fixture.beta}));
+    CHECK(imported && imported->name == "Main (2)");
+
+    // With two mods called Alpha, the player says which.
+    test::writeFile(tmp / "mods" / "second alpha" / "reluva.mod.ini", "[mod]\nschema=1\nname=Alpha\n");
+    std::string second;
+    CHECK(test::succeeded(fixture.manager.addModFolder(tmp / "mods" / "second alpha", second)));
+    CHECK(screen->click("Refresh"));
+    CHECK(importFrom(*screen, file));
+    import = screen->find("Import");
+    CHECK(import && import->disabled);
+    CHECK(chooseCopies(*screen, {"Alpha", "Beta"}));
+    import = screen->find("Import");
+    CHECK(import && !import->disabled);
 }
 
 // A mod the player hasn't got: located where it is, then imported.
