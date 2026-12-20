@@ -53,6 +53,9 @@
 #             a 3-round Normal Game a computer player wins ahead of the
 #             one person, with no Bonus Round, the person shown as
 #             WINNER; a frame kept each 10 seconds
+#   computer-solves
+#             the same game with a computer player solving the last
+#             puzzle, named WINNER; a frame kept each 10 seconds
 #   computer-tie
 #             the same game with the person tied with that computer
 #             player: the person wins and plays the Bonus Round; a frame
@@ -276,6 +279,17 @@ elseif(STEP STREQUAL "computer-ahead")
                 -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
                 -click 849 557 382 -type 851 gttggdghtp -key 856 enter
                 -click 982 557 382 -type 984 juniorcoege -key 989 enter)
+elseif(STEP STREQUAL "computer-solves")
+    # computer-ahead's game with round 3 left to the computers: the
+    # second solves it on its own turn at about 1340 s. TOM $500,
+    # COMPUTER $0, COMPUTER $3,700; the WINNER box names the player whose
+    # turn it was (0x4a53b0, 0x4086b4), here the winner too, and there's
+    # no Bonus Round; the main menu by 1386 s.
+    set(TOOL_TIMEOUT 3600)
+    record_game(computer-solves -seconds 1395 -every 10
+                -click 22 400 230 -click 30 232 337 -click 36 555 275 -click 38 555 275 -click 41 400 430
+                -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
+                -click 849 557 382 -type 851 gttggdghtp -key 856 enter)
 elseif(STEP STREQUAL "computer-tie")
     # computer-ahead's game to round 3, where Tom makes $1,600 for a tie
     # on $2,100. Each spin lands where rand()'s next call says, modulo

@@ -74,16 +74,21 @@ COMPUTER $2,100, Tom was WINNER with $1,000, and no Bonus Round was
 played: the main menu came straight after, and `wheel.ini` kept his
 $1,000.
 
-The computer was the winner, and the program shows the person instead.
-Once the last round is played (0x4a521c, set at 0x41b63c), a winner
+The computer was the winner, and the program shows Tom, whose turn it
+was, instead. Once the last round is played (0x4a521c, set at 0x41b63c), a winner
 whose seat is a computer's (its number at 0x4a53d0, 0 for a person) is
 taken at 0x41ede8, which marks it (0x4a5230) and moves to the computer's
 win (state 13, 0x408580) *(from the code)*. That plays `win_in.avi` and
 one of four of Vanna's movies for the winning seat (0x47a2c4, `vms291`
 to `vms303`), then puts in the winner's place the player whose turn it
 was (0x4a53b0, at 0x4086b4) and draws the WINNER box for them *(from
-the code)*. That this is the player whose turn it was is inferred: here
-Tom, who solved the last puzzle. The game screen passes its events to
+the code)*. 0x4a53b0 is set as each turn starts, by event 0x2e
+(0x41fac0; 0 throughout a Solo Game), and by events 0x3d and 0x3f
+(0x418910, 0x41b1b8), all three carrying the player the turns are on
+(0x4a5868, sent at 0x42182f) *(from the code)*. A solve keeps the
+turn, so at the end it's whoever solved the last puzzle. A run
+watching it saw it follow each turn through rounds 2 and 3 and stay on
+Tom from his last turn, at 975 seconds, to the end. The game screen passes its events to
 the Bonus Round's handler (0x41bae0) only while 0x4a5230 is clear
 (0x4185b1), so there's no Bonus Round *(from the code)*. The run
 watching the program saw the winner as the second computer (2) and
@@ -91,6 +96,13 @@ watching the program saw the winner as the second computer (2) and
 moment later. In the two-person game the winner, a person, went through
 0x41edc8 instead, and the round number (0x4a53ac) went to 6 for the
 Bonus Round.
+
+When the computer solves the last puzzle itself, it's named. The same
+game with Tom leaving round 3 alone: the second computer player solved
+it at about 1,340 seconds, on its own turn, and with TOM $500, COMPUTER
+$0 and COMPUTER $3,700 the box read WINNER, COMPUTER, $3,700; there
+was no Bonus Round, and the main menu came by 1,386. Watched, 0x4a53b0
+was 2, that player's seat, as the game ended.
 
 A person tied with that computer player wins. The same game to round
 3, where Tom, instead of solving at once, spun $900 and called N, spun
@@ -627,9 +639,9 @@ the game-files test's `match` step.
   each started from the save the last left.
 - Two or three people, and a computer ahead: the code at the addresses
   given, and 3-round games played by two people and by three through to
-  the Bonus Round, by one person behind a computer player and by one
-  tied with it, one of them run again watching the program's own
-  variables.
+  the Bonus Round, by one person behind a computer player, with the
+  last puzzle solved by each, and by one tied with it, some run again
+  watching the program's own variables.
 - Exit's question and the closing: the code at the addresses given,
   and runs answering NO and YES, and with input during the movies and
   the credits.
@@ -648,8 +660,8 @@ the game-files test's `match` step.
 - Why the 15-minute game's timer runs for 19.2 minutes, and whether
   the original pauses it anywhere.
 - The Hurry-up Round played by more than one player.
-- Whether the original shows the person whose turn it was as WINNER
-  when a computer player wins, as here, or something else.
+- Whether the original also shows the player whose turn it was as
+  WINNER when a computer player wins, though another player is ahead.
 - How long the Contestant Exam's timer's tick is, and what its
   introduction says.
 - Whether the original also loses a typed name's past games, or the

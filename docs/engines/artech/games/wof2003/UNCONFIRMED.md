@@ -42,11 +42,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Inferred
 
-- **A computer player's win names whoever's turn it was:** the code
-  puts 0x4a53b0 in the winner's place (0x4086b4) and draws the WINNER
-  box for it; that 0x4a53b0 is the player whose turn it was fits the
-  one run, where Tom solved the last puzzle, but isn't traced
-  ([play.md](systems/play.md#two-or-three-people)).
 - **The Options aren't kept:** `wheel.ini` has no key for them and the
   program sets them once as it starts; a run's save had nothing new
   after they were changed. Whether a second start has them back at 15
@@ -98,6 +93,12 @@ None yet.
 
 ## Settled
 
+- **A computer player's win names whoever's turn it was:** the code
+  puts 0x4a53b0 in the winner's place (0x4086b4), and 0x4a53b0 is set
+  to the turn's player as each turn starts (0x41fac0, from 0x4a5868); a
+  run watching it saw it follow the turns, and Tom named when he solved
+  the last puzzle, a computer player when it did
+  ([play.md](systems/play.md#two-or-three-people)).
 - **What skips the Bonus Round when a computer player ends ahead:** the
   winner is chosen from all three seats (0x41ece8, 0x4a5394 set to the
   seats filled at 0x41874d), and a computer's win marks 0x4a5230

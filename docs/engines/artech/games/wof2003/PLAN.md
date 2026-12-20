@@ -85,7 +85,7 @@ Each phase ends with something that runs, is tested and is committed.
    game's records kept in `wheel.ini`; and a second, short match that
    lands on $10,000 and Bankrupt, answers a Bonus Question wrong and
    loses the Bonus Round; 3-round games for two
-   people and for three, the last a tie, one a computer player ends
+   people and for three, the last a tie, two a computer player ends
    ahead, and one it ends tied with the person; a Solo Game
    played through, and
    one left until its free spins run out; a tournament played to its
