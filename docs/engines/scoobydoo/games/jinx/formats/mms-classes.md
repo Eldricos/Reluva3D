@@ -589,7 +589,11 @@ The fruit stall's Scooby and fruit. Read by `PhysicsAnimation`'s constructor
 | 20 | 4 | Sideways speed, least, u32 (0x44add1) *(from the code)*: 5, Scooby 2 |
 | 24 | 4 | Sideways speed, most (0x44addd): 10, Scooby 2. A random value between them (0x42b950), +0x94, is pixels per tick times the direction, -1, 0 or 1 (0x44afa7) *(from the code)* |
 
-Not determined: where the direction (+0x90) is first set for a thrown fruit.
+A thrown fruit's direction (+0x90) is its crow's, +1 for the left crow
+and −1 for the right, set as it is thrown (0x44d65e to 0x44d72e) *(from the code)*.
+How it plays: [activities.md](../systems/activities.md#the-fruit-stall).
+
+Not determined: nothing.
 
 #### CommonApplicationData (20 bytes, 1 entry)
 

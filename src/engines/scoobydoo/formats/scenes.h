@@ -598,4 +598,61 @@ struct PulleyPuzzle {
  */
 Error readPulleyPuzzle(const ScriptFile &scripts, uint32_t level, uint32_t set, PulleyPuzzle &out);
 
+/** An animation placed on the stage (`AnimationInstance`). */
+struct PlacedAnimation {
+    int animation = -1;
+    ScreenPoint at; // added to its layers' points
+    uint16_t depth = 0;
+};
+
+/**
+ * Scooby or a fruit in the fruit stall's game (`PhysicsAnimationInstance`,
+ * 0x44ad10): its animation, and the ranges its speeds are drawn from.
+ */
+struct Thrown {
+    PlacedAnimation look;
+    int32_t risingLeast = 0; // pixels a second, negative upward
+    int32_t risingMost = 0;
+    ScreenPoint boxFrom; // its box, from its point
+    ScreenPoint boxTo;
+    uint32_t sidewaysLeast = 0; // pixels a 20 ms tick
+    uint32_t sidewaysMost = 0;
+};
+
+/**
+ * The fruit stall's catching game (`theFoodFightScene`, place 19,
+ * 0x44bc40), for one level: Scooby with his basket, the crows that
+ * throw the fruit, and those on the ropes that time it.
+ */
+struct FruitStall {
+    ResourceRef background;
+    std::optional<ResourceRef> music;
+    ScenePiece foreground; // over the fruit
+    uint32_t backTo = 0;
+    Thrown scooby;
+    float speed = 0; // Scooby's, pixels a millisecond
+    std::vector<Thrown> fruit;
+    ScreenPoint throwRight; // where the left crow, flying right, throws from
+    ScreenPoint throwLeft;
+    PlacedAnimation leftCrow;
+    PlacedAnimation rightCrow;
+    std::vector<PlacedAnimation> timerCrows;
+    uint32_t timerMs = 0; // between the timer crows' turns, at the level
+    float gravity = 0;    // pixels a second a second
+    uint32_t tickMs = 0;
+    ScreenPoint basketFrom; // the basket's box, from Scooby's point
+    ScreenPoint basketTo;
+    std::vector<ResourceRef> digits; // the counter's, 0 to 9
+    ScreenPoint tensAt;
+    ScreenPoint unitsAt;
+    uint32_t flightGapMs = 0; // the least time between two crows' flights, at the level
+    std::vector<ResourceRef> catchLines;
+    std::vector<ResourceRef> catchSounds;
+    std::optional<ResourceRef> firstLine;
+    std::vector<ScreenButton> buttons;
+};
+
+/** Reads the fruit stall's game at level `level`, 0 to 2, as variable 3 is (0x44c62c). */
+Error readFruitStall(const ScriptFile &scripts, uint32_t level, FruitStall &out);
+
 } // namespace reluva::scoobydoo

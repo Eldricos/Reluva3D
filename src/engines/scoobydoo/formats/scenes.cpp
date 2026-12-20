@@ -1308,4 +1308,168 @@ Error readPulleyPuzzle(const ScriptFile &scripts, uint32_t level, uint32_t set, 
     return {};
 }
 
+namespace {
+
+Error placed(const ScriptFile &scripts, int index, PlacedAnimation &out) {
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (index < 0)
+        return Error::fail("no AnimationInstance");
+    if (Error e = records(scripts, size_t(index), "AnimationInstance", bytes, size))
+        return e;
+    if (bytes.size() < 10)
+        return Error::fail("an AnimationInstance is too short");
+    out = {scripts.entryNamed(le32(bytes, 0)), point(bytes, 4), le16(bytes, 8)};
+    return {};
+}
+
+Error thrown(const ScriptFile &scripts, int index, Thrown &out) {
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (index < 0)
+        return Error::fail("no PhysicsAnimationInstance");
+    if (Error e = records(scripts, size_t(index), "PhysicsAnimationInstance", bytes, size))
+        return e;
+    if (bytes.size() < 28)
+        return Error::fail("a PhysicsAnimationInstance is too short");
+    out.risingLeast = int32_t(le32(bytes, 4));
+    out.risingMost = int32_t(le32(bytes, 8));
+    out.boxFrom = point(bytes, 12);
+    out.boxTo = point(bytes, 16);
+    out.sidewaysLeast = le32(bytes, 20);
+    out.sidewaysMost = le32(bytes, 24);
+    return placed(scripts, scripts.entryNamed(le32(bytes, 0)), out.look);
+}
+
+// The references in a list of kind-and-value rows, each at 2 (0x419e30).
+Error keyedRefs(const ScriptFile &scripts, int index, const char *className, std::vector<uint32_t> &out) {
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (index < 0)
+        return Error::fail(std::string("no ") + className);
+    if (Error e = records(scripts, size_t(index), className, bytes, size))
+        return e;
+    for (size_t r = 0; r + 6 <= bytes.size(); r += size)
+        out.push_back(le32(bytes, r + 2));
+    return {};
+}
+
+} // namespace
+
+Error readFruitStall(const ScriptFile &scripts, uint32_t level, FruitStall &out) {
+    out = {};
+    const int index = scripts.find("theFoodFightScene");
+    if (index < 0)
+        return Error::fail("no theFoodFightScene");
+    std::vector<uint8_t> rows;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "FoodFightScene", rows, size))
+        return e;
+    const size_t byLevel = 2 + 2 * std::min(level, 2u);
+    for (size_t r = 0; r + 10 <= rows.size() && r + size <= rows.size(); r += size) {
+        const size_t v = r + 2;
+        const int named = scripts.entryNamed(le32(rows, v));
+        Error e;
+        // Kinds by the constructor's switch (0x44cebc).
+        switch (le16(rows, r)) {
+        case 0:
+            out.background = ref(rows, v);
+            break;
+        case 1:
+            out.music = line(rows, v);
+            break;
+        case 2:
+            e = picture(scripts, named, out.foreground);
+            break;
+        case 3:
+            out.backTo = le32(rows, v);
+            break;
+        case 4:
+            e = thrown(scripts, named, out.scooby);
+            break;
+        case 5:
+            out.speed = leFloat(rows, v);
+            break;
+        case 6: {
+            std::vector<uint32_t> fruit;
+            e = keyedRefs(scripts, named, "FruitList", fruit);
+            for (const uint32_t f : fruit)
+                if (!e)
+                    e = thrown(scripts, scripts.entryNamed(f), out.fruit.emplace_back());
+            break;
+        }
+        case 7:
+            out.throwRight = point(rows, v);
+            break;
+        case 8:
+            out.throwLeft = point(rows, v);
+            break;
+        case 9:
+            e = placed(scripts, named, out.leftCrow);
+            break;
+        case 10:
+            e = placed(scripts, named, out.rightCrow);
+            break;
+        case 11: {
+            std::vector<uint32_t> crows;
+            e = keyedRefs(scripts, named, "TimerBirdList", crows);
+            for (const uint32_t c : crows)
+                if (!e)
+                    e = placed(scripts, scripts.entryNamed(c), out.timerCrows.emplace_back());
+            break;
+        }
+        case 12:
+            out.timerMs = le16(rows, r + byLevel);
+            break;
+        case 13:
+            out.gravity = float(le32(rows, v));
+            break;
+        case 14:
+            out.tickMs = le32(rows, v);
+            break;
+        case 15:
+            out.basketFrom = point(rows, v);
+            out.basketTo = point(rows, v + 4);
+            break;
+        case 16: {
+            std::vector<uint8_t> digits;
+            size_t one = 0;
+            if (named < 0)
+                return Error::fail("no counter pictures");
+            e = records(scripts, size_t(named), "RawPictureList", digits, one);
+            for (size_t d = 0; !e && d + 6 <= digits.size(); d += one)
+                out.digits.push_back(ref(digits, d + 2));
+            break;
+        }
+        case 17:
+            out.tensAt = point(rows, v);
+            out.unitsAt = point(rows, v + 4);
+            break;
+        case 18:
+            out.flightGapMs = le16(rows, r + byLevel);
+            break;
+        case 19:
+            e = sounds(scripts, named, out.catchLines);
+            break;
+        case 20:
+            e = sounds(scripts, named, out.catchSounds);
+            break;
+        case 23:
+            out.firstLine = line(rows, v);
+            break;
+        case 24:
+            e = screenButtons(scripts, named, out.buttons);
+            break;
+        default:
+            // 21 and 22, Shaggy's lines and a time, which the scene keeps and never uses.
+            break;
+        }
+        if (e)
+            return e;
+    }
+    if (out.fruit.empty() || out.digits.size() < 10 || out.tickMs == 0 || out.scooby.look.animation < 0)
+        return Error::fail("the fruit stall names no fruit, digits, tick or Scooby");
+    return {};
+}
+
 } // namespace reluva::scoobydoo

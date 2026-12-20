@@ -10,11 +10,14 @@ soda fountain, the prize machine, the rug game, the pulley puzzle at the
 dock and the mini computer. Each names an `ActivityScene`
 ([mms-classes.md](../formats/mms-classes.md#activityscene-10-bytes-7-entries)):
 its background, its music, its buttons and the place it goes back to.
-The stage makes each as it makes any place (0x4027c0).
+The stage makes each as it makes any place (0x4027c0). The fruit
+stall's catching game, place 19, is a seventh, with no `ActivityScene`:
+its own record names all it has.
 
-So far Reluva plays the Sphinx's door, the bottle game, the mini
-computer, the rug game, the prize machine and the pulley puzzle. The others play only in the hosted game
-([running.md](running.md)).
+Reluva plays all seven: the Sphinx's door, the bottle game, the mini
+computer, the rug game, the prize machine, the pulley puzzle and the
+fruit stall, on the viewer's Scenes page. How they went in the hosted
+game is in [running.md](running.md).
 
 ## How it works
 
@@ -321,6 +324,48 @@ Escape, the game's event 5, cuts the line short in state 0, goes back
 to the dock in 1 and 2, and wins at once in 3 and 4 (0x448810,
 0x4487f0, 0x448b70).
 
+### The fruit stall
+
+Place 19, `SceneFoodFight`, made at 0x403984; its record,
+`theFoodFightScene`, a row of each kind, is read by 0x44bc40
+([mms-classes.md](../formats/mms-classes.md#foodfightscene-10-bytes-1-entry)).
+From the market, place 21. Scooby walks after the pointer with a
+basket on his head while two crows throw fruit at him from the stall's
+awning; each caught is a Scooby Snack. It has a single state: a 20 ms
+tick runs it all, and the animations' cues (0x44d240).
+
+- **The opening line**, 345, plays as it starts; Scooby already
+  follows the pointer, but no crow flies till it ends or Escape cuts it
+  short (0x44d750).
+- **Scooby** walks toward the pointer's x, his left edge to it, kept
+  on the screen, 0.3 pixels a millisecond; his y never changes. Once
+  set off he walks the whole distance, unless the pointer goes the
+  other way; close enough, he stops on it. His parts: 2 standing, 60
+  walking left and 61 right, each replayed by his way at its end
+  (0x44b180, 0x44b340).
+- **The crows** take turns, left then right, with no chance in it: one
+  flies once the last flight is at least 4, 3 or 2 s ago by the level,
+  if it isn't still flying (0x44d3b2). At its flight part's end (part
+  49 for the left, 1660 ms; 47 for the right, 2241 ms) it throws the
+  next fruit of eight, in turn, from 249,152 or 402,136, and flies off.
+- **A fruit** gets a speed upward of 300 to 500 pixels a second and
+  one sideways of 5 to 10, or 2 to 8, pixels a tick, at random, and
+  falls under gravity of 1000 pixels a second a second; off the
+  screen's sides it bounces (0x44aef0). On the ground it splats, part
+  57, with its sound, and goes.
+- **Catching.** Each tick, a fruit whose box overlaps the basket's, 5,
+  10 to 60, 30 from Scooby's point, is caught, flying or splatting:
+  variable 0 goes up by one, at most 99, and the counter shows it; a
+  catch line plays, the next of six, if no line is playing, and the
+  next of three sounds if none of them is (0x44d294 to 0x44d569). A
+  miss costs nothing.
+- **The end.** The five crows on the ropes take a turn each 10, 7.5 or
+  5 s by the level: the first flies off with part 62, and at its next
+  turn goes, so two turns a crow. With the last gone, the game goes
+  back to place 21 (0x44bad0): 100, 75 or 50 s of play. The jar and
+  Escape, once playing, go back at once. Nothing but variable 0 is
+  kept; no flag, and not the scenes seen.
+
 ## In Reluva
 
 `readDoorPuzzle()`, `readBottleGame()` and `readMiniComputer()` read
@@ -368,6 +413,10 @@ every basket but its own and every barrel too heavy refuse it: what
 the *Spookier* run saw as the puzzle no longer taking clicks
 ([running.md](running.md)) *(inferred)*.
 
+`FruitStallPlayer` plays the fruit stall, opened on the Scenes page by
+a sequence going to place 19, Scooby following the page's pointer. It
+runs the game's 20 ms tick on the page's time.
+
 ## Sources and checks
 
 - **The code:** the door's reader (0x45b5b0 to 0x45b9ff), its state's
@@ -378,7 +427,8 @@ the *Spookier* run saw as the puzzle no longer taking clicks
   game's reader (0x458af0), its rugs (0x458640) and its four states.
   The prize machine's reader (0x4560a0) and its ten states. The pulley
   puzzle's reader (0x447f80), its baskets, barrels and rope, and its
-  six states.
+  six states. The fruit stall's reader (0x44bc40) and its tick
+  (0x44d240), Scooby's walk, the fruit's flight and the timer.
 - **The data:** `theSphinxDoorPuzzleScene`, `thePizzeriaFountainScene`
   and their records in `Mummy.mms`, read with `mms-dump`.
 - **Drawn on the Scenes page:** the puzzle opened from the Sphinx's rear
@@ -401,9 +451,13 @@ the *Spookier* run saw as the puzzle no longer taking clicks
   and 4 drawn, puts its 22 fish in the barrels, which go down
   balanced one by one as the rope lifts Ishmael, who climbs out; then
   variable 23, and on to place 27.
+  The fruit stall, at *Spooky*, says its line, then over 100 s of
+  crows throws its fruit, ten caught with Scooby kept under the first
+  in the air, and goes back to place 21 with the last crow on the
+  ropes gone.
 - **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle*,
-  *bottle game*, *mini computer*, *rug game*, *prize machine* and
-  *pulley puzzle*, on scripts built in the test.
+  *bottle game*, *mini computer*, *rug game*, *prize machine*,
+  *pulley puzzle* and *fruit stall*, on scripts built in the test.
 
 ## Open questions
 
@@ -423,4 +477,6 @@ the *Spookier* run saw as the puzzle no longer taking clicks
   starts with the light.
 - Whether a basket's fish are stacked counting those taken out: the
   game keeps every fish in its basket's list.
-- The fruit stall, which Reluva doesn't play yet.
+- What the fruit stall's cursor is outside its top band, which an
+  `InvisibleHotspot` gives the arrow (0x44ce33); what its parts 1 and
+  55 show.

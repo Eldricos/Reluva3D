@@ -87,6 +87,7 @@ int ScreenPlayer::buttonAt(int x, int y, const PictureOf &pictureOf) const {
 }
 
 void ScreenPlayer::moveTo(int x, int y, const PictureOf &pictureOf) {
+    _pointer = {int16_t(x), int16_t(y)};
     const int now = buttonAt(x, y, pictureOf);
     if (now == _over)
         return;
@@ -1904,6 +1905,342 @@ std::vector<ScenePiece> PulleyPuzzlePlayer::shownOnly() const {
         out.push_back({l.picture, l.x + _ishmaelAt.x, l.y + _ishmaelAt.y, kRopeDepth, _ishmaelAnimation.name});
     out.push_back({_game.ropeMask, _game.ropeMaskAt.x, _game.ropeMaskAt.y, kRopeMaskDepth, "rope mask"});
     out.push_back({_game.cloth, _game.clothAt.x, _game.clothAt.y, kClothDepth, "cloth"});
+    return out;
+}
+
+namespace {
+
+// The crows' parts: flying in to throw, then away, the left crow's and the right's (0x44c311, 0x44c3e9).
+constexpr uint16_t kLeftCrowFlies = 49;
+constexpr uint16_t kLeftCrowLeaves = 50;
+constexpr uint16_t kRightCrowFlies = 47;
+constexpr uint16_t kRightCrowLeaves = 48;
+// Scooby's: standing, walking left and right, each ending with cue 0 (0x44b340).
+constexpr uint16_t kScoobyStands = 2;
+constexpr uint16_t kScoobyWalksLeft = 60;
+constexpr uint16_t kScoobyWalksRight = 61;
+// A fruit's: spinning, and splatting with cue 1 at its end (0x44b5c0, 0x44b578, 0x44b5d0).
+constexpr uint16_t kFruitSpins = 56;
+constexpr uint16_t kFruitSplats = 57;
+// A timer crow's: sitting, and flying off (0x44ba70, 0x44bad0).
+constexpr uint16_t kTimerCrowSits = 2;
+constexpr uint16_t kTimerCrowFlies = 62;
+constexpr int kStageWidth = 640;
+constexpr int kStageHeight = 480;
+
+} // namespace
+
+Error FruitStallPlayer::open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo, uint32_t seed) {
+    _scene = &game;
+    _lineInfo = std::move(lineInfo);
+    _random.seed(seed);
+    const uint32_t level = uint32_t(std::clamp(game.variable(kLevelVariable), 0, 2));
+    if (Error e = readFruitStall(scripts, level, _game))
+        return e;
+    const auto read = [&scripts](int index, ScriptAnimation &out) {
+        return index < 0 ? Error::fail("the fruit stall names no animation")
+                         : scripts.readAnimation(size_t(index), out);
+    };
+    if (Error e = read(_game.scooby.look.animation, _scoobyAnimation))
+        return e;
+    _fruitAnimations.assign(_game.fruit.size(), {});
+    for (size_t f = 0; f < _game.fruit.size(); ++f)
+        if (Error e = read(_game.fruit[f].look.animation, _fruitAnimations[f]))
+            return e;
+    if (Error e = read(_game.leftCrow.animation, _crowAnimation))
+        return e;
+    _timerCrows.clear();
+    for (const PlacedAnimation &c : _game.timerCrows) {
+        if (_timerCrows.empty())
+            if (Error e = read(c.animation, _timerAnimation))
+                return e;
+        TimerCrow &crow = _timerCrows.emplace_back();
+        crow.at = c;
+        crow.player = std::make_unique<AnimationPlayer>(_timerAnimation);
+        if (Error e = crow.player->play(kTimerCrowSits))
+            return e;
+    }
+    _scooby = std::make_unique<AnimationPlayer>(_scoobyAnimation);
+    if (Error e = _scooby->play(kScoobyStands))
+        return e;
+    _x = _game.scooby.look.at.x;
+    _direction = _walk = 0;
+    // The pointer starts at Scooby, so he stands till it moves (0x44c1e6).
+    _pointer = _game.scooby.look.at;
+    const uint16_t parts[2][2] = {{kLeftCrowFlies, kLeftCrowLeaves}, {kRightCrowFlies, kRightCrowLeaves}};
+    for (size_t c = 0; c < 2; ++c) {
+        _crows[c].player = std::make_unique<AnimationPlayer>(_crowAnimation);
+        _crows[c].flight = parts[c][0];
+        _crows[c].leaving = parts[c][1];
+        _crows[c].direction = c == 0 ? 1 : -1;
+        _crows[c].flying = false;
+    }
+    _fruit.clear();
+    _nextFruit = _nextCrow = _nextLine = _nextSound = 0;
+    _sinceTick = _sinceTimer = _saying = _sounding = 0;
+    _buttons = _game.buttons;
+    _on.assign(_buttons.size(), true);
+    // The opening line; Scooby moves meanwhile, but no crow flies till it ends (0x44ccdb).
+    _playing = false;
+    say(_game.firstLine, _saying);
+    if (_saying == 0)
+        start();
+    return {};
+}
+
+// The crows and the timer set going, the first crow on the next tick (0x44d750).
+void FruitStallPlayer::start() {
+    _playing = true;
+    _sinceFlight = _game.flightGapMs + 1;
+    _sinceTimer = 0;
+}
+
+std::vector<ScreenPoint> FruitStallPlayer::fruit() const {
+    std::vector<ScreenPoint> out;
+    for (const Fruit &f : _fruit)
+        if (!f.done)
+            out.push_back({int16_t(f.x), int16_t(f.y)});
+    return out;
+}
+
+// Toward the pointer's x, walking a whole distance once set off (0x44b180).
+void FruitStallPlayer::moveScooby(uint32_t ms) {
+    const int width = _game.scooby.boxTo.x - _game.scooby.boxFrom.x;
+    const int target = std::clamp(int(_pointer.x), 0, kStageWidth - width);
+    if ((_direction > 0 && target < _x) || (_direction < 0 && target > _x))
+        _walk = 0;
+    const int step = int(std::lround(float(_direction) * _game.speed * float(ms)));
+    const bool close = std::abs(target - _x) <= std::abs(step);
+    if (_walk == 0) {
+        if (!close && target != _x) {
+            const int way = target > _x ? 1 : -1;
+            _walk = std::abs(target - _x);
+            if (_direction != way) {
+                _direction = way;
+                (void)_scooby->play(way > 0 ? kScoobyWalksRight : kScoobyWalksLeft);
+            }
+        } else if (_direction != 0) {
+            _x = target;
+            _direction = 0;
+        }
+        return;
+    }
+    _walk = std::max(0, _walk - std::abs(step));
+    _x = std::clamp(_x + step, 0, kStageWidth - width);
+}
+
+void FruitStallPlayer::throwFruit(const Crow &crow) {
+    const size_t row = _nextFruit;
+    _nextFruit = (_nextFruit + 1) % _game.fruit.size();
+    const Thrown &kind = _game.fruit[row];
+    Fruit &f = _fruit.emplace_back();
+    f.row = row;
+    f.player = std::make_unique<AnimationPlayer>(_fruitAnimations[row]);
+    const ScreenPoint from = crow.direction > 0 ? _game.throwRight : _game.throwLeft;
+    f.x = from.x;
+    f.y = from.y;
+    // Both drawn each throw, both ends included (0x44ae16, 0x44add1).
+    f.rising = float(std::uniform_int_distribution<int32_t>(kind.risingLeast, kind.risingMost)(_random));
+    f.sideways = int(std::uniform_int_distribution<uint32_t>(kind.sidewaysLeast, kind.sidewaysMost)(_random));
+    f.direction = crow.direction;
+    f.floor = float(kStageHeight - (kind.boxTo.y - kind.boxFrom.y));
+    (void)f.player->play(kFruitSpins);
+}
+
+// One more Snack, and a line and a sound for it, each if its channel is free (0x44d450 to 0x44d569).
+void FruitStallPlayer::caught() {
+    _scene->setVariable(0, std::min(_scene->variable(0) + 1, 99));
+    note("variable 0 = " + std::to_string(_scene->variable(0)));
+    if (_saying == 0 && !_game.catchLines.empty()) {
+        say(_game.catchLines[_nextLine], _saying);
+        _nextLine = (_nextLine + 1) % _game.catchLines.size();
+    }
+    if (_sounding == 0 && !_game.catchSounds.empty()) {
+        const ResourceRef s = _game.catchSounds[_nextSound];
+        sound(s);
+        _sounding = _lineInfo ? _lineInfo(s).milliseconds : 0;
+        _nextSound = (_nextSound + 1) % _game.catchSounds.size();
+    }
+}
+
+// The first crow left on the ropes flies off; once it has, the next turn takes it away (0x44bad0).
+void FruitStallPlayer::timer() {
+    if (_timerCrows.empty())
+        return;
+    TimerCrow &first = _timerCrows.front();
+    if (!first.flown) {
+        first.flown = true;
+        (void)first.player->play(kTimerCrowFlies);
+        return;
+    }
+    _timerCrows.erase(_timerCrows.begin());
+    if (_timerCrows.empty())
+        leave(_game.backTo);
+}
+
+void FruitStallPlayer::tick(uint32_t ms) {
+    moveScooby(ms);
+    const ScreenPoint at = scooby();
+    const int left = at.x + _game.basketFrom.x;
+    const int top = at.y + _game.basketFrom.y;
+    const int right = at.x + _game.basketTo.x;
+    const int bottom = at.y + _game.basketTo.y;
+    const float t = float(ms) * 0.001f;
+    for (Fruit &f : _fruit) {
+        if (f.done)
+            continue;
+        const Thrown &kind = _game.fruit[f.row];
+        if (!f.landed) {
+            f.y += f.rising * t + _game.gravity * t * t / 2;
+            f.rising += _game.gravity * t;
+            f.x += float(f.sideways * f.direction);
+            // Off the screen's sides it bounces, not held back that tick (0x44afc7).
+            const int w = kind.boxTo.x - kind.boxFrom.x;
+            if (f.x <= 0 || f.x >= float(kStageWidth - w))
+                f.direction = -f.direction;
+            if (f.y >= f.floor) {
+                f.y = f.floor;
+                f.rising = 0;
+                f.landed = true;
+                (void)f.player->play(kFruitSplats);
+            }
+        }
+        // In the basket if their boxes overlap at all, flying or splatting (0x44d7f0, 0x44d830).
+        const int fx = int(f.x);
+        const int fy = int(f.y);
+        const int fr = fx + kind.boxTo.x - kind.boxFrom.x;
+        const int fb = fy + kind.boxTo.y - kind.boxFrom.y;
+        if (fx < right && left < fr && fy < bottom && top < fb) {
+            f.done = true;
+            caught();
+        }
+    }
+    // One fruit done is taken away a tick (0x44d36f).
+    for (auto it = _fruit.begin(); it != _fruit.end(); ++it)
+        if (it->done) {
+            _fruit.erase(it);
+            break;
+        }
+    if (!_playing)
+        return;
+    // The crows take turns, each when the other's flight is long enough ago (0x44d3b2).
+    _sinceFlight += ms;
+    Crow &crow = _crows[_nextCrow];
+    if (!crow.flying && _sinceFlight > _game.flightGapMs) {
+        crow.flying = !crow.player->play(crow.flight);
+        _sinceFlight = 0;
+        _nextCrow = (_nextCrow + 1) % 2;
+    }
+    _sinceTimer += ms;
+    if (_sinceTimer >= _game.timerMs && _game.timerMs > 0) {
+        _sinceTimer -= _game.timerMs;
+        timer();
+    }
+}
+
+void FruitStallPlayer::advance(uint32_t ms) {
+    const uint32_t tickMs = std::max(_game.tickMs, 1u);
+    while (ms > 0 && !leaving()) {
+        const uint32_t step = std::min(ms, tickMs - _sinceTick);
+        ms -= step;
+        _sinceTick += step;
+        if (_saying > 0) {
+            _saying -= std::min(_saying, step);
+            if (_saying == 0 && !_playing)
+                start();
+        }
+        _sounding -= std::min(_sounding, step);
+        _scooby->advance(step);
+        for (const uint16_t cue : _scooby->takeCues())
+            if (cue == 0)
+                (void)_scooby->play(_direction > 0   ? kScoobyWalksRight
+                                    : _direction < 0 ? kScoobyWalksLeft
+                                                     : kScoobyStands);
+        for (Crow &crow : _crows) {
+            if (!crow.flying)
+                continue;
+            crow.player->advance(step);
+            for (const ResourceRef &s : crow.player->takeSounds())
+                sound(s);
+            for (const uint16_t cue : crow.player->takeCues())
+                if (cue == 0 && crow.player->mark() == crow.flight) {
+                    throwFruit(crow);
+                    (void)crow.player->play(crow.leaving);
+                } else if (cue == 1) {
+                    crow.flying = false;
+                }
+            if (crow.player->finished())
+                crow.flying = false;
+        }
+        for (Fruit &f : _fruit) {
+            f.player->advance(step);
+            for (const ResourceRef &s : f.player->takeSounds())
+                sound(s);
+            for (const uint16_t cue : f.player->takeCues())
+                if (cue == 0 && !f.landed)
+                    (void)f.player->play(kFruitSpins);
+                else if (cue == 1 && f.landed)
+                    f.done = true;
+        }
+        for (TimerCrow &crow : _timerCrows) {
+            crow.player->advance(step);
+            for (const ResourceRef &s : crow.player->takeSounds())
+                sound(s);
+            for (const uint16_t cue : crow.player->takeCues())
+                if (cue == 0 && !crow.flown)
+                    (void)crow.player->play(kTimerCrowSits);
+                else if (cue == 0)
+                    crow.gone = true;
+        }
+        if (_sinceTick >= tickMs) {
+            _sinceTick = 0;
+            tick(tickMs);
+        }
+    }
+}
+
+void FruitStallPlayer::escape() {
+    if (leaving())
+        return;
+    // Event 5: the line cut short and play started, or out (0x44d1e0).
+    if (!_playing) {
+        silence();
+        _saying = 0;
+        start();
+        return;
+    }
+    leave(_game.backTo);
+}
+
+void FruitStallPlayer::clicked(size_t /*index*/) {
+    // The jar, the only button, at any time (0x44bc00).
+    leave(_game.backTo);
+}
+
+std::vector<ScenePiece> FruitStallPlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    const auto add = [&out](const AnimationPlayer &player, int x, int y, uint16_t depth, const std::string &from) {
+        for (const ShownLayer &l : player.shown())
+            out.push_back({l.picture, l.x + x, l.y + y, depth, from});
+    };
+    const ScreenPoint at = scooby();
+    add(*_scooby, at.x, at.y, _game.scooby.look.depth, _scoobyAnimation.name);
+    for (const Fruit &f : _fruit)
+        if (!f.done)
+            add(*f.player, int(f.x), int(f.y), _game.fruit[f.row].look.depth, _fruitAnimations[f.row].name);
+    const PlacedAnimation *const crows[2] = {&_game.leftCrow, &_game.rightCrow};
+    for (size_t c = 0; c < 2; ++c)
+        if (_crows[c].flying)
+            add(*_crows[c].player, crows[c]->at.x, crows[c]->at.y, crows[c]->depth, _crowAnimation.name);
+    for (const TimerCrow &crow : _timerCrows)
+        if (!crow.gone)
+            add(*crow.player, crow.at.at.x, crow.at.at.y, crow.at.depth, _timerAnimation.name);
+    out.push_back(_game.foreground);
+    // The Snacks on the counter, at the counter's depth (0x44cc38).
+    constexpr uint16_t kCounterDepth = 1201;
+    const int snacks = std::clamp(_scene->variable(0), 0, 99);
+    out.push_back({_game.digits[size_t(snacks / 10)], _game.tensAt.x, _game.tensAt.y, kCounterDepth, "counter"});
+    out.push_back({_game.digits[size_t(snacks % 10)], _game.unitsAt.x, _game.unitsAt.y, kCounterDepth, "counter"});
     return out;
 }
 

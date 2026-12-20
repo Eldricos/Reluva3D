@@ -103,6 +103,7 @@ protected:
     std::vector<ScreenButton> _buttons;
     std::vector<bool> _on; // off, a button is neither shown nor clicked (0x4117d0)
     int _over = -1;
+    ScreenPoint _pointer;       // where moveTo() last put the pointer
     bool _cursorHidden = false; // the stage's cursor hidden, as while a puzzle shows its tune (0x43cb30)
     LineInfo _lineInfo;
 
@@ -607,6 +608,93 @@ private:
     uint32_t _putDown = 0; // fish put down, to every fifth
     uint32_t _idle = 0;
     uint32_t _saying = 0;
+};
+
+/**
+ * The fruit stall's catching game, place 19 (`SceneFoodFight`,
+ * 0x44bc40): Scooby walks after the pointer with a basket while two
+ * crows take turns throwing fruit; each caught is a Scooby Snack. The
+ * crows on the ropes fly off one by one, and with the last gone the
+ * game ends. It has no states: a 20 ms tick runs it all (0x44d240).
+ */
+class FruitStallPlayer : public ScreenPlayer {
+public:
+    /** @param seed Draws the fruit's speeds. */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo = {}, uint32_t seed = 0);
+    std::optional<ResourceRef> background() const override { return _game.background; }
+    bool setsMusic() const override { return true; }
+    std::optional<ResourceRef> music() const override { return _game.music; }
+    void advance(uint32_t ms) override;
+    void escape() override;
+    /** Whether the crows fly, the opening line said or cut short. */
+    bool playing() const { return _playing; }
+    /** Scooby's point: his left edge, and his top. */
+    ScreenPoint scooby() const { return {int16_t(_x), _game.scooby.look.at.y}; }
+    /** The fruit in the air or splatting, by their points. */
+    std::vector<ScreenPoint> fruit() const;
+    /** How many of the crows on the ropes are left. */
+    size_t timerCrows() const { return _timerCrows.size(); }
+
+private:
+    struct Fruit {
+        size_t row = 0; // of the stall's fruit
+        std::unique_ptr<AnimationPlayer> player;
+        float x = 0;
+        float y = 0;
+        float rising = 0; // pixels a second
+        int sideways = 0; // pixels a tick
+        int direction = 1;
+        float floor = 0;
+        bool landed = false;
+        bool done = false;
+    };
+    struct Crow {
+        std::unique_ptr<AnimationPlayer> player;
+        uint16_t flight = 0;
+        uint16_t leaving = 0;
+        int direction = 1;
+        bool flying = false; // till the leaving part's end
+    };
+    struct TimerCrow {
+        PlacedAnimation at;
+        std::unique_ptr<AnimationPlayer> player;
+        bool flown = false;
+        bool gone = false;
+    };
+
+    void clicked(size_t index) override;
+    std::vector<ScenePiece> shownOnly() const override;
+    void tick(uint32_t ms);
+    void moveScooby(uint32_t ms);
+    void throwFruit(const Crow &crow);
+    void start();
+    void caught();
+    void timer();
+
+    FruitStall _game;
+    ScenePlayer *_scene = nullptr;
+    std::mt19937 _random;
+    ScriptAnimation _scoobyAnimation;
+    std::vector<ScriptAnimation> _fruitAnimations;
+    ScriptAnimation _crowAnimation;
+    ScriptAnimation _timerAnimation;
+    std::unique_ptr<AnimationPlayer> _scooby;
+    std::vector<Fruit> _fruit;
+    std::array<Crow, 2> _crows;
+    std::vector<TimerCrow> _timerCrows;
+    bool _playing = false;
+    int _x = 0;
+    int _direction = 0;
+    int _walk = 0; // pixels still to walk this way
+    size_t _nextFruit = 0;
+    size_t _nextCrow = 0;
+    size_t _nextLine = 0;
+    size_t _nextSound = 0;
+    uint32_t _sinceFlight = 0;
+    uint32_t _sinceTimer = 0;
+    uint32_t _sinceTick = 0;
+    uint32_t _saying = 0;
+    uint32_t _sounding = 0;
 };
 
 } // namespace reluva::scoobydoo

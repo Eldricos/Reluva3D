@@ -116,7 +116,8 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   ([systems/screens.md](systems/screens.md)), and the Sphinx's door
   puzzle, from the rear's hieroglyphs with the Poinsettia Stone held,
   the pizzeria's bottle game and prize machine, Starry's mini
-  computer, Joseph's rug game and the dock's pulley puzzle
+  computer, Joseph's rug game, the dock's pulley puzzle and the
+  fruit stall
   ([systems/activities.md](systems/activities.md)). **Backspace** is the
   game's Escape, as the viewer quits on Escape: it ends help mode,
   closes the diary and the map, and skips the main menu button's wait. The

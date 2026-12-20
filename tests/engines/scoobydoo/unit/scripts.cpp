@@ -2888,6 +2888,218 @@ void testPulleyPuzzle(const stdfs::path &tmp) {
     CHECK(again.leaving() && again.leavingTo() == 28u);
 }
 
+// The fruit stall, cut down: Scooby at 300,200 with his basket 5,10
+// to 60,30 from there; one fruit, 20 by 20, thrown straight up at 100
+// pixels a second; the left crow throws it from 300,100 half a second
+// into its flight, the right crow from 100,100; flights at least 3 s
+// apart, and two crows on the ropes, each turn 2 s.
+std::vector<uint8_t> fruitStall() {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {{"MummyApplication", 4},
+                                                                   {"FoodFightScene", 10},
+                                                                   {"Picture", 10},
+                                                                   {"PhysicsAnimationInstance", 28},
+                                                                   {"AnimationInstance", 10},
+                                                                   {"FruitList", 10},
+                                                                   {"TimerBirdList", 10},
+                                                                   {"RawPictureList", 10},
+                                                                   {"Sound", 4},
+                                                                   {"ThreeStateButton", 26},
+                                                                   {"Animation", 10}};
+    const auto row = [](uint16_t kind, std::vector<std::pair<int, uint32_t>> values) {
+        int bytes = 0;
+        for (const auto &v : values)
+            bytes += v.first / 8;
+        for (; bytes < 8; bytes += 2)
+            values.push_back({16, 0});
+        values.insert(values.begin(), {16, kind});
+        return fields(values);
+    };
+    std::vector<uint8_t> scene;
+    for (const std::vector<uint8_t> &r : {row(0, {{32, 15}}),
+                                          row(1, {{32, 1152}}),
+                                          row(2, {{32, ref(2)}}),
+                                          row(3, {{32, 21}}),
+                                          row(4, {{32, ref(3)}}),
+                                          row(5, {{32, 0x3e99999a}}),
+                                          row(6, {{32, ref(5)}}),
+                                          row(7, {{16, 300}, {16, 100}}),
+                                          row(8, {{16, 100}, {16, 100}}),
+                                          row(9, {{32, ref(8)}}),
+                                          row(10, {{32, ref(9)}}),
+                                          row(11, {{32, ref(10)}}),
+                                          row(12, {{16, 2000}, {16, 1500}, {16, 1000}}),
+                                          row(13, {{32, 1000}}),
+                                          row(14, {{32, 20}}),
+                                          row(15, {{16, 5}, {16, 10}, {16, 60}, {16, 30}}),
+                                          row(16, {{32, ref(13)}}),
+                                          row(17, {{16, 64}, {16, 128}, {16, 74}, {16, 128}}),
+                                          row(18, {{16, 3000}, {16, 3000}, {16, 2000}}),
+                                          row(19, {{32, ref(14)}}),
+                                          row(20, {{32, ref(15)}}),
+                                          row(21, {{32, ref(15)}}),
+                                          row(22, {{32, 4300}}),
+                                          row(23, {{32, 345}}),
+                                          row(24, {{32, ref(16)}})})
+        scene.insert(scene.end(), r.begin(), r.end());
+    const auto instance = [](const std::string &name, uint32_t animation, uint16_t x, uint16_t y, uint16_t depth) {
+        return Entry{name, 4, 1, fields({{32, ref(animation)}, {16, x}, {16, y}, {16, depth}})};
+    };
+    const auto keyed = [](const std::string &name, uint16_t cls, const std::vector<uint32_t> &entries) {
+        std::vector<uint8_t> out;
+        for (const uint32_t e : entries) {
+            const std::vector<uint8_t> r = fields({{16, 0}, {32, ref(e)}, {32, 0}});
+            out.insert(out.end(), r.begin(), r.end());
+        }
+        return Entry{name, cls, uint32_t(entries.size()), out};
+    };
+    std::vector<uint8_t> digits;
+    for (uint32_t d = 0; d < 10; ++d) {
+        const std::vector<uint8_t> r = fields({{16, 0}, {16, 1166 + d}, {16, 0}, {32, 0}});
+        digits.insert(digits.end(), r.begin(), r.end());
+    }
+    const auto anim = [](const std::string &name, std::vector<std::vector<uint16_t>> records) {
+        records.insert(records.begin(), {{0}, {1, 1}, {2}, {3}});
+        records.push_back({5, 32767, 65535});
+        Entry e = animation(name, records);
+        e.cls = 10;
+        return e;
+    };
+    // A part of one picture for `ms`, then a held frame with its cue.
+    const auto part = [](std::vector<std::vector<uint16_t>> &out, uint16_t mark, uint16_t ms, uint16_t picture,
+                         uint16_t cue, uint16_t sound = 0) {
+        out.insert(out.end(), {{5, mark, ms}, {6, 0, 1, 0, 0}, {7, picture, 0}});
+        if (sound)
+            out.push_back({9, sound, 0});
+        out.insert(out.end(), {{5, 0, 65535}, {10, cue}});
+    };
+    std::vector<std::vector<uint16_t>> scooby;
+    part(scooby, 2, 100, 900, 0);
+    part(scooby, 60, 100, 901, 0);
+    part(scooby, 61, 100, 902, 0);
+    std::vector<std::vector<uint16_t>> fruit;
+    part(fruit, 56, 100, 910, 0);
+    part(fruit, 57, 100, 911, 1, 1175);
+    std::vector<std::vector<uint16_t>> birds;
+    part(birds, 49, 500, 920, 0);
+    part(birds, 50, 500, 921, 1);
+    part(birds, 47, 500, 922, 0);
+    part(birds, 48, 500, 923, 1);
+    std::vector<std::vector<uint16_t>> timer;
+    part(timer, 2, 100, 930, 0);
+    timer.insert(
+        timer.end(),
+        {{5, 62, 200}, {6, 0, 1, 0, 0}, {7, 931, 0}, {9, 1177, 0}, {5, 0, 100}, {6, 0, 65535}, {10, 0}, {5, 0, 65535}});
+    const std::vector<Entry> entries = {
+        {"theMummyApplication", 0, 1, fields({{32, 0}})},
+        {"theFoodFightScene", 1, 25, scene},
+        {"theForegroundPicture", 2, 1, fields({{16, 100}, {16, 0}, {16, 0}, {16, 0}, {16, 1101}})},
+        {"scoobyPhysicsInstance", 3, 1,
+         fields({{32, ref(4)}, {32, 0}, {32, 0}, {16, 0}, {16, 0}, {16, 85}, {16, 225}, {32, 2}, {32, 2}})},
+        instance("scoobyAnimationInstance", 17, 300, 200, 501),
+        keyed("theThrownFruit", 5, {6}),
+        {"fruit01PhysicsInstance", 3, 1,
+         fields({{32, ref(7)},
+                 {32, uint32_t(-100)},
+                 {32, uint32_t(-100)},
+                 {16, 0},
+                 {16, 0},
+                 {16, 20},
+                 {16, 20},
+                 {32, 0},
+                 {32, 0}})},
+        instance("fruit01AnimationInstance", 18, 0, 0, 301),
+        instance("birdLeftAnimationInstance", 19, 0, 0, 401),
+        instance("birdRightAnimationInstance", 19, 0, 0, 401),
+        keyed("theTimerBirds", 6, {11, 12}),
+        instance("timerBird01AnimationInstance", 20, 526, 123, 201),
+        instance("timerBird02AnimationInstance", 20, 546, 123, 201),
+        {"theCounterPictures", 7, 10, digits},
+        {"theCatchDialogSounds", 8, 2, fields({{16, 361}, {16, 0}, {16, 357}, {16, 0}})},
+        {"theCatchEffectSounds", 8, 1, fields({{16, 1171}, {16, 0}})},
+        {"theFoodFightButtons", 9, 1,
+         fields({{32, 0},
+                 {16, 1201},
+                 {16, 587},
+                 {16, 4},
+                 {16, 1454},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {32, 157}})},
+        anim("FFscooby", scooby),
+        anim("FFfruit_01", fruit),
+        anim("FFbirds", birds),
+        anim("FFtimerBird", timer),
+    };
+    return makeScripts(classes, entries);
+}
+
+void testFruitStall(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", fruitStall()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    FruitStall read;
+    CHECK(!readFruitStall(file, 1, read));
+    CHECK(read.background.index == 15 && read.music->index == 1152 && read.backTo == 21);
+    CHECK(read.foreground.picture.index == 100 && read.foreground.depth == 1101 && read.buttons.size() == 1);
+    CHECK(read.scooby.look.at.x == 300 && read.scooby.look.depth == 501 && read.scooby.boxTo.x == 85);
+    CHECK(read.speed > 0.29f && read.speed < 0.31f && read.gravity == 1000.0f && read.tickMs == 20);
+    CHECK(read.fruit.size() == 1 && read.fruit[0].risingLeast == -100 && read.fruit[0].boxTo.y == 20);
+    CHECK(read.throwRight.x == 300 && read.throwLeft.x == 100 && read.timerCrows.size() == 2);
+    CHECK(read.timerMs == 1500 && read.flightGapMs == 3000 && read.basketTo.x == 60 && read.digits.size() == 10);
+    CHECK(read.tensAt.x == 64 && read.unitsAt.x == 74 && read.catchLines.size() == 2 && read.firstLine->index == 345);
+
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    const auto has = [](const std::vector<ResourceRef> &sounds, uint16_t index) {
+        return std::any_of(sounds.begin(), sounds.end(), [index](const ResourceRef &s) { return s.index == index; });
+    };
+
+    // The opening line; Escape cuts it short, and the crows start.
+    ScenePlayer game;
+    FruitStallPlayer stall;
+    CHECK(!stall.open(file, game, second, 1));
+    CHECK(stall.setsMusic() && heard(stall.takeLines(), 345) && !stall.playing());
+    CHECK(shows(stall, 900, 300, 200) && shows(stall, 1166, 64, 128) && shows(stall, 930, 526, 123));
+    stall.escape();
+    CHECK(stall.playing() && !stall.leaving());
+    // The left crow flies, throws its fruit from its point, and it falls into the basket.
+    stall.advance(20);
+    CHECK(shows(stall, 920, 0, 0));
+    stall.advance(600);
+    CHECK(stall.fruit().size() == 1 && shows(stall, 921, 0, 0));
+    stall.advance(700);
+    CHECK(stall.fruit().empty() && game.variable(0) == 1 && heard(stall.takeLines(), 361));
+    CHECK(has(stall.takeSounds(), 1171) && shows(stall, 1167, 74, 128));
+    // Scooby walks after the pointer; a fruit missed splats.
+    stall.moveTo(100, 300, pictureOf);
+    stall.advance(200);
+    CHECK(stall.scooby().x < 300 && shows(stall, 901, stall.scooby().x, 200));
+    stall.advance(520);
+    CHECK(stall.timerCrows() == 2 && has(stall.takeSounds(), 1177));
+    stall.moveTo(600, 300, pictureOf);
+    stall.advance(2500);
+    CHECK(stall.timerCrows() == 1 && stall.fruit().size() == 1);
+    stall.advance(1000);
+    CHECK(has(stall.takeSounds(), 1175) && stall.fruit().empty() && game.variable(0) == 1);
+    // The last crow on the ropes gone, two turns of 2 s later, the game ends.
+    stall.advance(2000);
+    CHECK(!stall.leaving());
+    stall.advance(1500);
+    CHECK(stall.leaving() && stall.leavingTo() == 21u);
+
+    // The jar leaves at any time.
+    FruitStallPlayer again;
+    CHECK(!again.open(file, game, second, 2));
+    again.clickAt(590, 8, pictureOf);
+    CHECK(again.leaving() && again.leavingTo() == 21u);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -2919,5 +3131,6 @@ static const reluva::test::Suite
                {"rug game", [](const stdfs::path &tmp) { testRugGame(tmp); }},
                {"prize machine", [](const stdfs::path &tmp) { testPrizeMachine(tmp); }},
                {"pulley puzzle", [](const stdfs::path &tmp) { testPulleyPuzzle(tmp); }},
+               {"fruit stall", [](const stdfs::path &tmp) { testFruitStall(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

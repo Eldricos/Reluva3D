@@ -44,6 +44,7 @@ constexpr uint32_t kBoardPlace = 10;
 constexpr uint32_t kDiaryPlace = 11;
 constexpr uint32_t kMapPlace = 38;
 // The puzzles, by their MummyApplication offsets.
+constexpr uint32_t kFruitStallPlace = 19;
 constexpr uint32_t kRugGamePlace = 23;
 constexpr uint32_t kBottleGamePlace = 25;
 constexpr uint32_t kPrizeMachinePlace = 26;
@@ -462,6 +463,13 @@ private:
                 _data.scripts(), _player, [this](const ResourceRef &picture) { return _data.picture(picture); },
                 [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
             screen = std::move(pulleys);
+        } else if (place == kFruitStallPlace) {
+            _placesSeen.insert(place);
+            auto stall = std::make_unique<FruitStallPlayer>();
+            e = stall->open(
+                _data.scripts(), _player, [this](const ResourceRef &line) { return _data.lineSound(line); },
+                _puzzleSeed++);
+            screen = std::move(stall);
         } else if (place == kRugGamePlace) {
             auto rugs = std::make_unique<RugGamePlayer>();
             e = rugs->open(
