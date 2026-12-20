@@ -5,9 +5,11 @@
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstring>
 #include <deque>
 #include <unordered_map>
+#include <vector>
 
 namespace reluva {
 
@@ -128,6 +130,7 @@ public:
         SDL_GPUCommandBuffer *c = cmd();
         if (uniforms && uniformBytes)
             SDL_PushGPUComputeUniformData(c, 0, uniforms, uniformBytes);
+        ++_times.dispatches;
         SDL_GPUComputePass *pass = SDL_BeginGPUComputePass(c, nullptr, 0, rw.data(), uint32_t(rw.size()));
         SDL_BindGPUComputePipeline(pass, k->second);
         if (!ro.empty())
@@ -153,6 +156,21 @@ public:
             _readBackBytes = bytes;
         }
         SDL_GPUTransferBuffer *t = _readBack;
+        const auto start = std::chrono::steady_clock::now();
+        if (_timing) {
+            // The work sent and recorded before, waited for on its own.
+            if (_cmd) {
+                if (SDL_GPUFence *work = SDL_SubmitGPUCommandBufferAndAcquireFence(_cmd))
+                    _inFlight.push_back(work);
+                _cmd = nullptr;
+            }
+            if (!_inFlight.empty()) {
+                std::vector<SDL_GPUFence *> all(_inFlight.begin(), _inFlight.end());
+                SDL_WaitForGPUFences(_device, true, all.data(), uint32_t(all.size()));
+            }
+            releaseFences();
+        }
+        const auto worked = std::chrono::steady_clock::now();
         SDL_GPUCopyPass *pass = SDL_BeginGPUCopyPass(cmd());
         SDL_GPUBufferRegion from{it->second, offset, bytes};
         SDL_GPUTransferBufferLocation to{t, 0};
@@ -161,16 +179,27 @@ public:
         SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(_cmd);
         _cmd = nullptr;
         Error err;
+        auto copied = worked;
         if (!fence || !SDL_WaitForGPUFences(_device, true, &fence, 1)) {
             err = Error::fail(std::string("The GPU's work failed: ") + SDL_GetError());
             releaseReadBack(); // the GPU may still be writing it
         } else if (const void *p = SDL_MapGPUTransferBuffer(_device, t, false)) {
+            copied = std::chrono::steady_clock::now();
             std::memcpy(out, p, bytes);
             SDL_UnmapGPUTransferBuffer(_device, t);
         }
         if (fence)
             SDL_ReleaseGPUFence(_device, fence);
         releaseFences(); // sent before, so done too
+        if (_timing) {
+            const auto done = std::chrono::steady_clock::now();
+            _times.work += ns(worked - start);
+            _times.copy += ns(copied - worked);
+            _times.mapped += ns(done - copied);
+            _times.bytesRead += bytes;
+            if (++_times.readBacks % gfx::ComputeTimes::kEmptyEvery == 0)
+                timeEmptyWait();
+        }
         return err;
     }
 
@@ -183,18 +212,44 @@ public:
         // for each batch, with no wait before the frame's read-back, made
         // hundreds.
         if (_inFlight.size() >= kInFlight) {
+            const auto start = std::chrono::steady_clock::now();
             SDL_GPUFence *oldest = _inFlight.front();
             _inFlight.pop_front();
             SDL_WaitForGPUFences(_device, true, &oldest, 1);
             SDL_ReleaseGPUFence(_device, oldest);
+            if (_timing)
+                _times.flushWait += ns(std::chrono::steady_clock::now() - start);
         }
+        ++_times.flushes;
         if (SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(_cmd))
             _inFlight.push_back(fence);
         _cmd = nullptr;
     }
 
+    void timeWork(bool on) override { _timing = on; }
+    gfx::ComputeTimes times() const override { return _timing ? _times : gfx::ComputeTimes{}; }
+
 private:
     static constexpr size_t kInFlight = 3;
+
+    static uint64_t ns(std::chrono::steady_clock::duration d) {
+        return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(d).count());
+    }
+
+    // A command buffer with nothing in it, sent and waited for: what a wait
+    // costs with no work.
+    void timeEmptyWait() {
+        const auto start = std::chrono::steady_clock::now();
+        SDL_GPUCommandBuffer *c = SDL_AcquireGPUCommandBuffer(_device);
+        if (!c)
+            return;
+        if (SDL_GPUFence *f = SDL_SubmitGPUCommandBufferAndAcquireFence(c)) {
+            SDL_WaitForGPUFences(_device, true, &f, 1);
+            SDL_ReleaseGPUFence(_device, f);
+        }
+        _times.emptyWait += ns(std::chrono::steady_clock::now() - start);
+        ++_times.emptyWaits;
+    }
 
     void releaseFences() {
         for (SDL_GPUFence *f : _inFlight)
@@ -218,6 +273,8 @@ private:
     SDL_GPUDevice *_device;
     SDL_GPUCommandBuffer *_cmd = nullptr;
     std::deque<SDL_GPUFence *> _inFlight; // flushed, oldest first
+    bool _timing = false;
+    gfx::ComputeTimes _times;
     SDL_GPUTransferBuffer *_readBack = nullptr;
     uint32_t _readBackBytes = 0;
     uint32_t _next = 1;

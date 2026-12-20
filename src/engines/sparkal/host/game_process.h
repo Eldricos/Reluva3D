@@ -13,6 +13,7 @@
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/opengl/opengl_x86.h"
 #include "emulation/x86/win32.h"
+#include "graphics/gpu_compute.h"
 #include "graphics/glide/gpu_renderer.h"
 
 #include <atomic>
@@ -85,6 +86,8 @@ public:
     bool drawGlideOnGpu(std::string &error, std::function<void(const glide::FrameComparison &)> onComparison = {});
     /** What draws Glide's pixels: "the processor", or the GPU and its name. */
     const std::string &glideDrawnBy() const { return _glideDrawnBy; }
+    /** The GPU drawing Glide's pixels (drawGlideOnGpu), or null; the Glide renderer's, while it is installed. */
+    gfx::Compute *glideGpu() const { return _glideGpu; }
     /** The OpenGL stand-in, or null unless the game draws with OpenGL. */
     gl::OpenGLDll *openGl() { return _openGl.get(); }
     ///@}
@@ -109,6 +112,7 @@ private:
     std::atomic<bool> _mirrorSet{false}; // the drive's view made, its mirror on
     std::unique_ptr<glide::Glide2Dll> _glide;
     std::string _glideDrawnBy = "the processor";
+    gfx::Compute *_glideGpu = nullptr; // owned by the Glide renderer
     std::unique_ptr<gl::OpenGLDll> _openGl;
     const x86::Win32Process::Module *_exe = nullptr;
 };

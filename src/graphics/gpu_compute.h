@@ -49,6 +49,25 @@ using ComputeBuffer = uint32_t;
 using ComputeKernel = uint32_t;
 ///@}
 
+/**
+ * Where a device's time went, in nanoseconds on the host's clock, while
+ * timed (Compute::timeWork). The GPU's own clock isn't read: a backend
+ * may have none to give.
+ */
+struct ComputeTimes {
+    uint64_t readBacks = 0;
+    uint64_t work = 0;      // a read-back waiting for the work recorded before it, sent alone
+    uint64_t copy = 0;      // then its copy, sent and waited for alone
+    uint64_t mapped = 0;    // then copying out of the GPU's memory
+    uint64_t emptyWait = 0; // nothing sent and waited for, every kEmptyEvery read-backs
+    uint64_t emptyWaits = 0;
+    uint64_t flushWait = 0; // flush() waiting for a batch sent before
+    uint64_t flushes = 0;
+    uint64_t dispatches = 0;
+    uint64_t bytesRead = 0;
+    static constexpr uint64_t kEmptyEvery = 8;
+};
+
 /** A GPU device for compute work (this file's opening comment says how it runs). */
 class Compute {
 public:
@@ -81,6 +100,14 @@ public:
     virtual Error download(ComputeBuffer buffer, uint32_t offset, void *out, uint32_t bytes) = 0;
     /** Sends what's recorded to the GPU without waiting. */
     virtual void flush() = 0;
+    /**
+     * Whether to time the work (times()). Timed, a read-back sends the
+     * work before it and its copy apart, to time each, and every few
+     * waits for nothing besides: it takes longer than untimed.
+     */
+    virtual void timeWork(bool on) { (void)on; }
+    /** The time taken while timed; all 0 where the device can't time. */
+    virtual ComputeTimes times() const { return {}; }
 };
 
 /** Makes a device, or gives null with `error` set. */

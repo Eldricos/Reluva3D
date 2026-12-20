@@ -124,8 +124,8 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   by more than 24, the largest), as NFS's tool does. The run says what
   drew, and with a comparison ends with its mean. `-glidetimes` ends
   with where a frame's time went, from the first buffer swap to the
-  last: in each Glide function, in the renderer within them, and
-  outside Glide
+  last: in each Glide function, in the renderer within them, outside
+  Glide, and on a GPU what its read-backs waited for
   ([common/graphics/glide.md](../../../../../common/graphics/glide.md#timing-a-frame)).
 - **The speed:** about 15 Glide frames a second on the processor, on
   the machine it was first tried on, against 30 to 60 in software. The
@@ -173,10 +173,14 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     pipeline, and 1.0 for the GPU backend to pack. With the values the
     pixels share loaded once, and the see-through half dropped before
     it's set up, the set-up took 0.43 ms and the packing 0.66, and the
-    unlocks went from 11.1 ms a frame to 7.4 *(confirmed)*; not yet
-    timed on the RTX 2080. A lock is
-    its sync: what the GPU drew waited for and read back, about 2.5 ms
-    each. Outside Glide, the program on the emulated processor takes
+    unlocks went from 11.1 ms a frame to 7.4 *(confirmed)*. On the
+    RTX 2080 they went from 15.1 ms to 10.1, but the locks from 9.9 to
+    15.3, and a frame only from 68.7 ms to 65.7, about 15.2 frames a
+    second *(confirmed)*: the time in Glide was the same. A lock is its
+    sync, what the GPU drew waited for and read back, and it seems the
+    processor now reaches the lock before the GPU is done *(inferred)*.
+    `-glidetimes` now splits a read-back's wait from its copy, to see
+    whether it's the GPU's work or the wait itself. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
     a second.
   - **The renderer is synced** 4,700 to 5,800 times a frame, most with

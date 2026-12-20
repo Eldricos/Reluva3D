@@ -1008,7 +1008,7 @@ above).
 
 ### Timing a frame
 
-To see where a frame's time goes, two timers, off unless asked for:
+To see where a frame's time goes, three timers, off unless asked for:
 
 - **Each export's calls:** `GlideDll::timeCalls(true)` adds each call's
   time to `callTimes()`, by function, in nanoseconds. Reading the clock
@@ -1023,9 +1023,19 @@ To see where a frame's time goes, two timers, off unless asked for:
   `Pipeline::setRenderer` returns the renderer it replaces, so the one
   drawing can be wrapped; done before anything is drawn, it draws on as
   before.
+- **The GPU's waits:** `gfx::Compute::timeWork(true)` adds to
+  `times()` what the device's read-backs waited for, on the host's
+  clock: SDL's GPU API reads no clock on the GPU. Timed, a read-back
+  sends the work recorded before it on its own and waits for that,
+  then its copy, then copies out of the GPU's memory, each timed; every
+  eighth one also sends nothing and waits, what a wait costs with no
+  work. It counts the dispatches, the batches sent and what sending one
+  waited for (three at most in flight), and the bytes read. Sending the
+  work and the copy apart adds a wait a read-back, so the timed run is
+  a little slower.
 
 The renderer's work is within the export that asked for it, so the
-second splits the first: a lock's time, for one, is mostly its sync, the
+second splits the first, and the third the renderer's syncs: a lock's time, for one, is mostly its sync, the
 GPU's frame waited for and read back. What's left of a frame outside
 the exports is the program's and the other stand-ins'. Streets of
 SimCity's host tool prints both per frame with `-glidetimes`

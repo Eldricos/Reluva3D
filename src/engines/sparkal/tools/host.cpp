@@ -155,6 +155,7 @@ struct GlideTimes {
     std::map<std::string, uint64_t> calls; // nanoseconds in each function
     std::map<std::string, uint64_t> counts;
     glide::RendererTimes renderer;
+    gfx::ComputeTimes gpu;
 };
 
 // Between two swaps, `frames` apart: a frame's time, how much of it was in
@@ -192,6 +193,20 @@ void printGlideTimes(const GlideTimes &from, const GlideTimes &to, uint64_t fram
                 ms(r.drawing - f.drawing), ms(r.sync - f.sync), double(r.syncs - f.syncs) / n,
                 ms(r.syncBuffer - f.syncBuffer), double(r.syncBuffers - f.syncBuffers) / n,
                 ms(r.hostWrote - f.hostWrote), ms(r.textures - f.textures), ms(r.swapped - f.swapped));
+    const gfx::ComputeTimes &g = to.gpu;
+    const gfx::ComputeTimes &h = from.gpu;
+    if (g.readBacks == h.readBacks)
+        return;
+    const uint64_t readBacks = g.readBacks - h.readBacks;
+    const uint64_t empties = g.emptyWaits - h.emptyWaits;
+    std::printf("[glide times]   the GPU: %.1f read-backs (%.0f KB each), waiting for the work before %.2f ms, "
+                "the copy %.2f ms, copying out %.2f ms; %.1f dispatches; %.1f batches sent, waiting %.2f ms; "
+                "a wait for nothing %.3f ms\n",
+                double(readBacks) / n, double(g.bytesRead - h.bytesRead) / 1024.0 / double(readBacks),
+                ms(g.work - h.work), ms(g.copy - h.copy), ms(g.mapped - h.mapped),
+                double(g.dispatches - h.dispatches) / n, double(g.flushes - h.flushes) / n,
+                ms(g.flushWait - h.flushWait),
+                empties ? double(g.emptyWait - h.emptyWait) / 1e6 / double(empties) : 0.0);
 }
 
 // Loads the program and runs it for up to the seconds given, saying what it
@@ -313,6 +328,8 @@ int cmdHost(int argc, char **argv) {
         // Before the game starts, so the renderer inside has drawn nothing yet.
         std::unique_ptr<glide::Renderer> drawing = p.setRenderer(glide::makeSoftwareRenderer());
         p.setRenderer(glide::makeTimedRenderer(std::move(drawing), rendererTimes));
+        if (gfx::Compute *gpu = game.glideGpu())
+            gpu->timeWork(true);
     }
     if (network) {
         // Network play over this machine's network: sessions looked for on
@@ -418,7 +435,8 @@ int cmdHost(int argc, char **argv) {
                             static_cast<unsigned long long>(cpu.executed()));
             if (glideTimes) {
                 GlideTimes &t = n == 1 ? firstSwap : lastSwap;
-                t = {std::chrono::steady_clock::now(), g->callTimes(), g->calls(), rendererTimes};
+                t = {std::chrono::steady_clock::now(), g->callTimes(), g->calls(), rendererTimes,
+                     game.glideGpu() ? game.glideGpu()->times() : gfx::ComputeTimes{}};
             }
             g->core().pipeline().present(glideFrame);
             if (shots.empty() || (n - 1) % every != 0 || glideFrame.w <= 0)

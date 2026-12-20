@@ -7,8 +7,8 @@
 // textures (point, bilinear, mipmapped, palette, NCC, two TMUs), blending,
 // chroma-key, alpha test, z and w buffering, table fog, clears in a clip
 // window, lines, points, a lower-left origin, and linear frame buffer
-// writes between draws, a lock's pixels written together, and what
-// locks between draws see; Glide 3's
+// writes between draws, a lock's pixels written together, what locks
+// between draws see, and the same timed; Glide 3's
 // extensions where the board has them (mirrored textures, chroma range,
 // the 6666 palette on a Voodoo3).
 // Without a GPU (none in the build, or no device) the suite says so and
@@ -17,6 +17,7 @@
 #include "backends/graphics/sdl3/sdl_compute.h"
 #include "graphics/glide/glide2.h"
 #include "graphics/glide/gpu_renderer.h"
+#include "graphics/gpu_compute.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
@@ -432,6 +433,33 @@ static void runLocksBetweenDraws() {
     CHECK(diff == 0);
 }
 
+// Timed (gfx::Compute::timeWork), the GPU draws the same, and says what
+// its read-backs waited for.
+static void runTimed() {
+    std::string error;
+    auto gpu = reluva::makeSdlCompute(error);
+    reluva::gfx::Compute *const compute = gpu.get();
+    std::unique_ptr<Renderer> renderer = gpu ? makeGpuRenderer(std::move(gpu), error) : nullptr;
+    if (!renderer) {
+        std::printf("glide_gpu: no GPU here (%s); skipped\n", error.c_str());
+        return;
+    }
+    CHECK(compute->times().readBacks == 0);
+    compute->timeWork(true);
+    std::unique_ptr<Renderer> none;
+    const std::vector<uint16_t> sw = locksBetweenDraws(none);
+    const std::vector<uint16_t> hw = locksBetweenDraws(renderer);
+    int maxChannel = 0;
+    CHECK(differing(sw, hw, maxChannel) == 0);
+    const reluva::gfx::ComputeTimes t = compute->times();
+    std::printf("glide_gpu: timed: %llu read-backs, %llu dispatches, %llu waits for nothing\n",
+                static_cast<unsigned long long>(t.readBacks), static_cast<unsigned long long>(t.dispatches),
+                static_cast<unsigned long long>(t.emptyWaits));
+    CHECK(t.readBacks > 0 && t.dispatches > 0 && t.work > 0 && t.copy > 0);
+    CHECK(t.emptyWaits == t.readBacks / reluva::gfx::ComputeTimes::kEmptyEvery);
+    CHECK(t.bytesRead > 0 && t.bytesRead % 4 == 0);
+}
+
 // The GPU draws a lock's pixels as the software reference does, to the
 // bit: they're single pixels, with no plane to evaluate, over flat
 // triangles.
@@ -544,4 +572,5 @@ static const reluva::test::Suite
                {"all", [](const std::filesystem::path &) { runAll(); }},
                {"lock pixels", [](const std::filesystem::path &) { runLockPixels(); }},
                {"locks between draws", [](const std::filesystem::path &) { runLocksBetweenDraws(); }},
+               {"timed", [](const std::filesystem::path &) { runTimed(); }},
            });

@@ -116,10 +116,12 @@ bool GameProcess::drawGlideOnGpu(std::string &error, std::function<void(const gl
     if (!gpu)
         return false;
     const std::string device = gpu->deviceName();
+    gfx::Compute *const compute = gpu.get();
     std::unique_ptr<glide::Renderer> renderer = glide::makeGpuRenderer(std::move(gpu), error);
     if (!renderer)
         return false;
     _glideDrawnBy = "the GPU (" + device + ")";
+    _glideGpu = compute;
     if (onComparison) {
         renderer = glide::makeComparingRenderer(std::move(renderer), std::move(onComparison));
         _glideDrawnBy += ", compared with software";
