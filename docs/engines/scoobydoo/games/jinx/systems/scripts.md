@@ -446,8 +446,11 @@ place 8, the main menu (0x43e9e6, 0x435140, 0x434c1a) *(from the code)*:
 
 - **The cursor** is hidden as it starts (0x43fc50, 0x43cb30)
   *(from the code)*.
-- **A click** does nothing: the state's table has no slots for one
-  *(inferred)*.
+- **A click** does nothing: the state's table has no slots for one.
+  In the game, the Wanted poster clicked half a second and a second
+  after the button, and the gang after a second and a half, did
+  nothing, and the menu came when it would have; the poster clicked
+  alone opened the board within half a second *(confirmed)*.
 - **When the sound ends**, its channel tells the state (0x41c4f0,
   0x40eaa0), which goes to place 8 (0x43fea0, 0x42e4f0)
   *(from the code)*.
@@ -1107,8 +1110,10 @@ Scrappy's wiggle while it is up.
   `mms-animation` without an error.
 - **The main menu button:** clicked in the game by `play` on a fixed
   clock, after the statue is taken, with pictures every 50 ms over the
-  next three seconds, once on its own and once with Escape half a
-  second after; the sound's length from `mma-sound`.
+  next three seconds, once on its own, once with Escape half a second
+  after, and once with clicks on the poster and the gang during the
+  wait, against a run clicking the poster alone; the sound's length
+  from `mma-sound`.
 - **The scenes' stills:** the dig site drawn by `mms-scene` and the
   game's own frame there, from a save, compared by eye; the camp, the
   market, the pizzeria and the Sphinx's rear drawn and looked at.
