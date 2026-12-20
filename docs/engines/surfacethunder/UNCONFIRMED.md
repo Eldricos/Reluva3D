@@ -92,6 +92,13 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's eleventh mission
+  ([running.md](systems/running.md#arcades-eleventh-mission)): how near
+  the ship has to pass a raft to take it, by the rafts taken and left;
+  what the turbo crate does to the throttle, by the throttle read
+  after it; the port's distance measured from a point ahead of the
+  ship, read in the code but its length for the kind not read. The code
+  that takes a raft and runs the crates would settle them.
 - Arcade's tenth mission
   ([running.md](systems/running.md#arcades-tenth-mission)): the gates
   shut by an enemy ship or met at a switch, by the radii read at +0xe4

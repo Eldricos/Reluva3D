@@ -956,6 +956,70 @@ left. What follows was seen in those runs
 - The game-files test's `arcade10` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's eleventh mission
+
+"Big Rescue" (`msn10-00`, objective "Collect a minimum of 85 life rafts
+to exit.", hint "Collect all of the rafts and receive a reward.") was
+played to its exit on the run command, from the main menu with the save
+the tenth left. What follows was seen in those runs
+([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- The ship (`Battleship0`, object 2) starts at (13.97, -81.95), just
+  south of the exit's gate (`Gate1`, object 103, at (14, -74)), with
+  the whirlpool (object 106) behind it at (14, -69.8). The gate's
+  script, `GateopenLR95`, opens it once more than 84 rafts are
+  delivered (`MAX RESCUE 84`); the trigger `Reward91` shows group 300
+  once more than 90 are (`SHOWGRP`).
+- The 96 rafts lie round a ring of channels about the middle of the
+  map, with seven ports (kind 311, 5000 health) on it: (82, -74),
+  (98, -42), (102, 46), (22, 66), (-106, 22), (-10, -70) and (38, -18).
+  The ring is guarded by about 54 `RegularTurret`s, eight
+  `RangingTurret`s (six of them about (84 to 104, -7 to 8)), two
+  `FlameTurret`s, 19 bombers (`Bomber`, 2000) and four destroyers
+  (`Destroyer1`, 12000, `WptloopChase`).
+- At most 15 rafts are aboard at once, as in the second mission. A raft
+  passed 1.06 from the ship's middle was left, so the second mission's
+  1.5 doesn't hold for every raft *(inferred)*. Steered through each
+  raft, on a curve sampled every 3 (the run command counts a place met
+  from 2.5 away), the ship took every raft it was steered over.
+- A port takes rafts in the code at 0x403640. It measures from the port
+  to a point ahead of the ship: its place plus its heading's direction
+  times a length for its kind (0x427740, by 0x428060). Within the
+  radius at 0xbb3430, 6.0, it takes one raft each time the clock
+  (0xbb4188, in milliseconds) has moved on more than the 250 at
+  0xbb3434 since the port's last (+0x1dc), and adds the 5000 at
+  0xbb3438 to the score. So a ship passing a port at speed hands over
+  only a few, and only while closing on it: four passing the port at
+  (102, 46) at full speed. Stopped with its bow at the port, the ship
+  handed over 15 in about 120 frames, and docked against a pier,
+  12 in about 90.
+- A ship docked against a pier stays stuck: Down held 10 frames took
+  the throttle to -5714, astern, and backed it off.
+- `CrateTurbo` took the throttle to 20000 for about 650 frames (frames
+  1800 to 2450). At that speed the ship couldn't make a U-turn in the
+  middle's south end, about 18 across; on a wider arc it did.
+- Passing between the six ranging turrets, the ship took two hits of
+  about 5900; firing every way as it went took little from them, so the
+  route kept clear of them and left the two rafts among them. A
+  destroyer that caught up with the ship stopped by a port took 16200
+  from it in 300 frames (frames 5600 to 5900).
+- The route took six loads: the south-east pocket's 15 to the port at
+  (82, -74), three to the one at (98, -42), twelve from the east bay and
+  one beside the port to the one at (102, 46), 14 from the north-east channel and the north to
+  the one at (22, 66), the north-west channel's 15 to the one at
+  (-106, 22), 14 from the south-west channel to the one at (-10, -70),
+  and the middle's 15 to the one at (38, -18). The gate stood open
+  when the ship came back to it.
+- The ship sank twice: at frame 9070 in the south-west channel and at
+  11920 in the middle. Each time it came back where it sank, whole,
+  with the rafts aboard.
+- It went into the whirlpool by frame 13200. The results read
+  "SUCCESSFUL MISSION", time 6:48, ships 0, air units 0, turrets 7,
+  structures 0, life rafts "89 out of 96"; the score was 452000, with
+  one ship left.
+- The game-files test's `arcade11` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1108,3 +1172,6 @@ sound hasn't been listened to.
   from a crate took it only when it moved; what group 2000, which
   opens `TempGate3` for good, holds; and why the sub couldn't go north
   out of the switch's pocket.
+- How near the eleventh mission's ship has to pass a raft to take it,
+  measured from where on the ship; and what the turbo crate does to
+  the throttle's limit, by which Down held 10 frames still left 18000.

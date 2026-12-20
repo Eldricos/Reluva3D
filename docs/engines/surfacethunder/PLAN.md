@@ -69,14 +69,15 @@ Each phase ends with something that runs, is tested and is committed.
    three carriers sunk; the eighth, "Guns-a-Blazing", its gates opened
    in turn and the shipyard by its exit sunk; the ninth, "Smokescreen",
    its chain of eight gates and the enemy base; the tenth, "Periscope
-   Up", its four oil rigs torpedoed from a chain of submarines. Still to do: the rest of the missions
+   Up", its four oil rigs torpedoed from a chain of submarines; the
+   eleventh, "Big Rescue", 89 of its 96 life rafts rescued. Still to do: the rest of the missions
    ([systems/running.md](systems/running.md#how-far-it-gets)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
    the DirectPlay stand-in ([dplay.md](../../common/x86/dplay.md)).
 9. **The game-files test** and a playthrough checklist in
    [TESTING.md](TESTING.md) (started, December 2026): the release, the
    archives, the menus in both renderers, a game won against the
-   computer, one in Hotseat, and Arcade's first ten missions to their
+   computer, one in Hotseat, and Arcade's first eleven missions to their
    ends, each run repeating to the frame. Still to do: steps for what's added
    later (the other missions, network play).
 
