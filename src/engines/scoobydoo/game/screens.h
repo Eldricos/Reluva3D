@@ -83,6 +83,8 @@ protected:
     virtual std::vector<ScenePiece> shownOnly() const { return {}; }
     // Whether button `index` is drawn; one that isn't still takes clicks where its picture would be.
     virtual bool drawsButton(size_t /*index*/) const { return true; }
+    // A cursor shown over everything, as one for an item held, or none for the buttons' own.
+    virtual std::optional<uint32_t> cursorOverAll() const { return std::nullopt; }
     // The button frontmost at (x, y), or -1: a button with no picture is
     // the whole screen behind the rest.
     int buttonAt(int x, int y, const PictureOf &pictureOf) const;
@@ -308,6 +310,71 @@ private:
     State _state = State::kFirstLine;
     size_t _at = 0;
     uint32_t _saying = 0; // what's left of the line or the song, in milliseconds
+    std::mt19937 _random;
+};
+
+/**
+ * The mini computer in the Sphinx's hidden chamber, place 37
+ * (`SceneMiniComputerGame`, 0x450e40): eight of the level's ten
+ * landmarks, drawn at random each visit, to be put in the eight boxes in
+ * their order, shown one at a time and paged through with the arrows.
+ * *Test Data* locks the boxes right and empties the wrong ones; all
+ * right sets variable 22 and goes back after Starry's line. The jar
+ * plays its sound and goes back (`MiniComputer`'s six states, 0x452420
+ * to 0x4525d0).
+ */
+class MiniComputerPlayer : public ScreenPlayer {
+public:
+    /**
+     * @param firstVisit Whether the save's scenes seen don't yet have
+     *                   place 37, which the game then sets (0x451762).
+     * @param pictureOf The pictures, to centre the landmark shown.
+     * @param seed Draws the landmarks and picks the lines.
+     */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, bool firstVisit, const PictureOf &pictureOf,
+               LineInfo lineInfo = {}, uint32_t seed = 0);
+    std::optional<ResourceRef> background() const override { return _game.activity.background; }
+    bool setsMusic() const override { return true; }
+    std::optional<ResourceRef> music() const override { return _game.activity.music; }
+    void advance(uint32_t ms) override;
+    void escape() override;
+    /** Whether the player plays now, the first line said. */
+    bool playing() const { return _state == State::kPlaying || _state == State::kHolding; }
+    /** The landmarks drawn, as rows of the level's ten, in the order drawn. */
+    const std::vector<uint32_t> &landmarks() const { return _drawn; }
+    /** Which of landmarks() each box holds, or -1. */
+    const std::vector<int> &boxes() const { return _inBox; }
+    /** Which of landmarks() is shown. */
+    size_t shown() const { return _shown; }
+    /** The place in the order of landmarks()'s `index`, 0 to 7: the box it belongs in. */
+    uint32_t rankOf(size_t index) const { return _rank[index]; }
+
+private:
+    enum class State { kComingIn, kPlaying, kHolding, kSolved, kQuitting };
+
+    void clicked(size_t index) override;
+    bool drawsButton(size_t index) const override;
+    std::vector<ScenePiece> shownOnly() const override;
+    std::optional<uint32_t> cursorOverAll() const override;
+    void enter(State state);
+    void showLandmark();
+    void put(size_t box);
+    void testData();
+
+    MiniComputer _game;
+    ScenePlayer *_scene = nullptr;
+    PictureOf _pictureOf;
+    std::vector<uint32_t> _drawn;
+    std::vector<uint32_t> _rank;
+    std::vector<int> _inBox;     // by box: which of _drawn, or -1
+    std::vector<int> _boxOf;     // by drawn: its box, or -1
+    std::vector<bool> _locked;   // by box: right at a test, so taking no more clicks
+    std::optional<size_t> _held; // of _drawn
+    size_t _shown = 0;
+    size_t _firstBox = 0; // the boxes' buttons, then the landmark shown's
+    State _state = State::kComingIn;
+    uint32_t _saying = 0;
+    uint32_t _idle = 0; // till an idle line, in milliseconds
     std::mt19937 _random;
 };
 

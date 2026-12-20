@@ -46,6 +46,7 @@ constexpr uint32_t kMapPlace = 38;
 // The puzzles, by their MummyApplication offsets.
 constexpr uint32_t kBottleGamePlace = 25;
 constexpr uint32_t kDoorPuzzlePlace = 32;
+constexpr uint32_t kMiniComputerPlace = 37;
 
 // How many characters two names start with alike.
 size_t alike(const std::string &a, const std::string &b) {
@@ -437,6 +438,13 @@ private:
                 _data.scripts(), _player, _placesSeen.insert(place).second,
                 [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
             screen = std::move(bottles);
+        } else if (place == kMiniComputerPlace) {
+            auto computer = std::make_unique<MiniComputerPlayer>();
+            e = computer->open(
+                _data.scripts(), _player, _placesSeen.insert(place).second,
+                [this](const ResourceRef &p) { return _data.picture(p); },
+                [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
+            screen = std::move(computer);
         } else {
             (void)goToPlace(place, placeOf(_data.scripts(), _scenes[size_t(_scene)]));
             return;

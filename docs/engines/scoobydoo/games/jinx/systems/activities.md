@@ -12,8 +12,9 @@ dock and the mini computer. Each names an `ActivityScene`
 its background, its music, its buttons and the place it goes back to.
 The stage makes each as it makes any place (0x4027c0).
 
-So far Reluva plays the Sphinx's door and the bottle game. The others
-play only in the hosted game ([running.md](running.md)).
+So far Reluva plays the Sphinx's door, the bottle game and the mini
+computer. The others play only in the hosted game
+([running.md](running.md)).
 
 ## How it works
 
@@ -108,10 +109,62 @@ Back at the pizzeria with variable 21 at 1, its sequence for coming in
 from the game gives the clue and sets the variable to 2
 ([sav.md](../formats/sav.md#the-variables)).
 
+### The mini computer
+
+Place 37, `SceneMiniComputerGame`, made at 0x403443; its record is read
+by 0x4515e0
+([mms-classes.md](../formats/mms-classes.md#minicomputergamescene-72-bytes-1-entry)).
+At the Sphinx's rear, clicking Starry runs
+`theSphinxRearSequenceClickOnStarry`, which goes to place 37. The
+player puts eight landmarks in the eight boxes, tallest at the left.
+
+- **The landmarks.** Variable 3 picks a row of `mcLevels`, ten
+  landmarks. Eight are drawn at random, none twice, on every visit,
+  and ranked 0 to 7 in the order of their records' ranks: rank *n*
+  goes in box *n* (0x451883 to 0x451a01). Nothing of it is kept.
+- **The screen.** The landmark shown, the first drawn to start, is
+  centred on 316,220 at depth 201, and takes a click (event 8, cursor
+  159). The arrows, 9 and 10, show the one before or after, round from
+  the last to the first, with 1197 or 1201. A box, events 0 to 7,
+  shows its highlight, 615, at depth 301 while the pointer is over it,
+  and takes clicks over that picture's whole box (0x4512f0, 0x451340).
+- **Picking up.** A click on the landmark shown, or on a box with one
+  in it, picks it up with 1198; the cursor becomes the landmark's,
+  108 to 137 (0x4529fc, 0x452a65). Taken from the screen, it stays in
+  its box till put elsewhere.
+- **Putting down** in a box (0x4520d0), with 1199: the landmark leaves
+  the box it was in. What was in the new box is pushed right, round
+  from the last to the first and past the locked boxes, and on along
+  till one is free or the walk comes back round.
+- ***Test Data***, 11, with 1202: each box holding its own rank is
+  locked, taking no more clicks; each holding another is emptied; an
+  empty box fails too (0x452ba5 to 0x452bce). All right is solved;
+  else one of lines 33 and 35, picked at random, and play goes on.
+- **Idle lines.** With no click for 30 seconds, line 32 or 34 at random,
+  over whatever is being said (0x4528e0): a counter of 30000 less 30 an
+  update, the 30 seconds *(inferred)* from an update each 30 ms.
+
+The game's six states (0x452420 to 0x4525d0):
+
+| State | On entering | Then |
+|---|---|---|
+| 0 | Hides the pointer; a picture over the whole screen takes the clicks. On the first visit, the save's scenes seen not having place 37, says line 31 (0x452820) | Once it ends, or at once, 1 |
+| 1 | Playing, nothing held; the idle count starts again (0x452990) | Clicks as above |
+| 2 | Holding a landmark, with 1198 (0x452c90) | A box puts it down, back to 1; the arrows and *Test Data* do nothing |
+| 3 | Hides the pointer, the clicks taken again; says line 36, and sets variable 22 to 1 if it is 0 (0x452d60) | Once it ends, 5 |
+| 4 | Plays 1200, the jar's, on the lines' channel (0x452df0) | Once it ends, 5 |
+| 5 | Goes back to place 33 (0x452690) | |
+
+The jar, 12, goes to 4 from every state but 4. Escape, the game's
+command 5, leaves at once in states 1 and 2, and cuts the line or the
+sound short in 0, 3 and 4, which then go on (0x452650, 0x452640).
+Back at the Sphinx's rear, its sequence gives the patch and sets
+variable 22 to 2 ([sav.md](../formats/sav.md#the-variables)).
+
 ## In Reluva
 
-`readDoorPuzzle()` and `readBottleGame()` read the door puzzle and the
-bottle game, with their `ActivityScene`s, for a level.
+`readDoorPuzzle()`, `readBottleGame()` and `readMiniComputer()` read
+the three, with their `ActivityScene`s, for a level.
 `DoorPuzzlePlayer` plays the door, keeping the flags, the item and
 the groups drawn in the scene player it is opened from. On the viewer's
 Scenes page, a sequence going to place 32 opens it, with its music; its
@@ -132,21 +185,29 @@ first visit. A bottle is clicked where its animation's first picture
 shows when struck *(inferred)*: the game's area for it, from the
 animation (0x42fab0), wasn't traced further.
 
+`MiniComputerPlayer` plays the mini computer, opened on the Scenes page
+by a sequence going to place 37, as clicking Starry at the Sphinx's
+rear does. The idle lines come after 30 seconds of the page's time.
+
 ## Sources and checks
 
 - **The code:** the door's reader (0x45b5b0 to 0x45b9ff), its state's
   click handler (0x45c4d0) and its next states (0x45c660, 0x45c680).
   The bottle game's reader (0x454280), its bottles (0x454010) and its
   ten states (0x454b20 to 0x4550a0, by their tables from 0x4799e0).
+  The mini computer's reader (0x4515e0) and its six states.
 - **The data:** `theSphinxDoorPuzzleScene`, `thePizzeriaFountainScene`
   and their records in `Mummy.mms`, read with `mms-dump`.
 - **Drawn on the Scenes page:** the puzzle opened from the Sphinx's rear
   by `theSphinxRearSequenceHieroglyphClickWithPoinsetta` shows its wall,
   its stone and its jar where the game's records put them. The bottle
   game, opened from the pizzeria's exit, says its line, plays the tune
-  and strikes it, and played back at *Spooky* sets variable 21.
-- **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle* and
-  *bottle game*, on scripts built in the test.
+  and strikes it, and played back at *Spooky* sets variable 21. The
+  mini computer, opened by clicking Starry, shows its landmarks and
+  boxes as the game does; played at *Spookier*, the boxes fill tallest
+  at the left, a test with two boxes swapped empties just those two.
+- **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle*,
+  *bottle game* and *mini computer*, on scripts built in the test.
 
 ## Open questions
 
@@ -156,4 +217,7 @@ animation (0x42fab0), wasn't traced further.
 - What sends the bottle game's event 6, which no button does: perhaps
   the Escape key.
 - The bottles' depth, and their area for clicks.
-- The other four puzzles, which Reluva doesn't play yet.
+- Which of the mini computer's lines 33 and 35 is "Sorry. That's not it.
+  Try again."; what its attributes' +0xcc, set as states 1 and 2 end, is
+  for; the update rate behind its 30 seconds.
+- The other three puzzles, which Reluva doesn't play yet.

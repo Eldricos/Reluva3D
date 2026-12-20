@@ -282,6 +282,9 @@ struct ScreenButton {
     std::optional<ResourceRef> hover;
     std::optional<ResourceRef> pressed;
     uint32_t cursor = kArrowCursor;
+    // Takes clicks over its picture's whole box, not only where it
+    // shows, as the mini computer's boxes do (0x4512f0).
+    bool wholeBox = false;
 };
 
 /** A suspect on the Suspects and Clues board (`SuspectInformation`). */
@@ -416,5 +419,47 @@ struct BottleGame {
 
 /** Reads the bottle game at level `level`, 0 to 2, as variable 3 is (0x454324). */
 Error readBottleGame(const ScriptFile &scripts, uint32_t level, BottleGame &out);
+
+/** A landmark on the mini computer (`MiniComputerGameLandmark`, 0x451925). */
+struct Landmark {
+    ResourceRef large;   // shown on the screen, centred on its point
+    ResourceRef small;   // in a box
+    uint32_t cursor = 0; // while it is held, 108 to 137
+    uint32_t rank = 0;   // its place in the order, among the level's ten
+};
+
+/** One of the mini computer's eight boxes (`MiniComputerGameSlot`, 0x450fb0). */
+struct LandmarkBox {
+    ScreenPoint at;          // where a landmark's small picture goes
+    ScreenPoint highlightAt; // where its highlight shows, and its area for clicks
+};
+
+/**
+ * The mini computer in the Sphinx's hidden chamber
+ * (`theMiniComputerGameScene`, place 37, 0x4515e0), at one level: the
+ * level's ten landmarks, the arrows and *Test Data*, the eight boxes,
+ * and the lines and sounds.
+ */
+struct MiniComputer {
+    ActivityScene activity;
+    ScreenPoint centre; // of the landmark shown
+    std::vector<Landmark> landmarks;
+    std::vector<ScreenButton> gameButtons; // the arrows, 9 and 10, and Test Data, 11
+    std::vector<LandmarkBox> boxes;
+    std::optional<ResourceRef> highlight;
+    std::optional<ResourceRef> firstLine; // on the first visit
+    std::vector<ResourceRef> idleLines;
+    std::vector<ResourceRef> wrongLines; // one after a test that fails
+    std::optional<ResourceRef> solvedLine;
+    std::optional<ResourceRef> pickUp; // the sounds, as their names say
+    std::optional<ResourceRef> putDown;
+    std::optional<ResourceRef> left;
+    std::optional<ResourceRef> right;
+    std::optional<ResourceRef> test;
+    std::optional<ResourceRef> quit;
+};
+
+/** Reads the mini computer at level `level`, 0 to 2, as variable 3 is (0x4517a2). */
+Error readMiniComputer(const ScriptFile &scripts, uint32_t level, MiniComputer &out);
 
 } // namespace reluva::scoobydoo

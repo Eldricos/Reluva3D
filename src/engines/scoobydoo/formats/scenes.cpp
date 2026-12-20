@@ -989,4 +989,75 @@ Error readBottleGame(const ScriptFile &scripts, uint32_t level, BottleGame &out)
     return {};
 }
 
+Error readMiniComputer(const ScriptFile &scripts, uint32_t level, MiniComputer &out) {
+    out = {};
+    const int index = scripts.find("theMiniComputerGameScene");
+    if (index < 0)
+        return Error::fail("no theMiniComputerGameScene");
+    std::vector<uint8_t> scene;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "MiniComputerGameScene", scene, size))
+        return e;
+    if (scene.size() < 72)
+        return Error::fail("theMiniComputerGameScene is too short");
+    if (Error e = activity(scripts, scripts.entryNamed(le32(scene, 0)), out.activity))
+        return e;
+    out.centre = {int16_t(le16(scene, 4)), int16_t(le16(scene, 6))};
+    out.highlight = line(scene, 20);
+    // Offset 24, the background again, has no reader.
+    out.firstLine = line(scene, 28);
+    for (size_t at : {32, 36})
+        if (const std::optional<ResourceRef> l = line(scene, at))
+            out.idleLines.push_back(*l);
+    out.solvedLine = line(scene, 44);
+    out.pickUp = line(scene, 48);
+    out.putDown = line(scene, 52);
+    out.left = line(scene, 56);
+    out.right = line(scene, 60);
+    out.test = line(scene, 64);
+    out.quit = line(scene, 68);
+
+    std::vector<uint8_t> wrong;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(scene, 40))), "Sound", wrong, size))
+        return e;
+    for (size_t r = 0; r + 4 <= wrong.size(); r += size)
+        if (const std::optional<ResourceRef> l = line(wrong, r))
+            out.wrongLines.push_back(*l);
+
+    std::vector<uint8_t> levels;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(scene, 8))), "MiniComputerGameLevel", levels, size))
+        return e;
+    if ((level + 1) * size > levels.size() || size < 4)
+        return Error::fail("mcLevels has no level " + std::to_string(level));
+    std::vector<uint8_t> list;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(levels, level * size))),
+                          "MiniComputerGameLandmarkList", list, size))
+        return e;
+    for (size_t r = 0; r + 4 <= list.size(); r += size) {
+        std::vector<uint8_t> l;
+        size_t lSize = 0;
+        if (Error e = records(scripts, size_t(scripts.entryNamed(le32(list, r))), "MiniComputerGameLandmark", l, lSize))
+            return e;
+        if (l.size() < 16)
+            return Error::fail("a MiniComputerGameLandmark is too short");
+        out.landmarks.push_back({ref(l, 0), ref(l, 4), le32(l, 8), le32(l, 12)});
+    }
+
+    // Every row of the list is a button (0x451cbc to 0x451d82).
+    std::vector<uint8_t> buttons;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(scene, 12))), "ThreeStateButtonList", buttons, size))
+        return e;
+    for (size_t r = 0; r + 4 <= buttons.size(); r += size)
+        if (Error e = screenButtons(scripts, scripts.entryNamed(le32(buttons, r)), out.gameButtons))
+            return e;
+
+    std::vector<uint8_t> boxes;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(scene, 16))), "MiniComputerGameSlot", boxes, size))
+        return e;
+    for (size_t r = 0; r + 8 <= boxes.size(); r += size)
+        out.boxes.push_back({{int16_t(le16(boxes, r)), int16_t(le16(boxes, r + 2))},
+                             {int16_t(le16(boxes, r + 4)), int16_t(le16(boxes, r + 6))}});
+    return {};
+}
+
 } // namespace reluva::scoobydoo

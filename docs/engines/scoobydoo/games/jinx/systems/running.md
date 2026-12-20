@@ -972,7 +972,10 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
   Aya Sofya, the Leaning Tower of Pisa, the Meenakshi Temple, the
   Colosseum, a castle at 151, the Pyramid of the Magician (128) and
   Borobudur: with our game's eight, the level's ten. A wrong *Test
-  Data* gives "Sorry. That's not it. Try again." and empties the boxes.
+  Data* gives "Sorry. That's not it. Try again." and empties the boxes;
+  by the code only the wrong ones are emptied and the right ones locked
+  (0x452ba5 to 0x452bce), so that run had none right
+  ([activities.md](activities.md#the-mini-computer)).
 - **The fruit stall** begins with Shaggy and Scooby knocked into the
   fruit, and the crows on the tents' ropes at the right fly over the
   stall, dropping fruit as they go; Scooby catches it in the basket.

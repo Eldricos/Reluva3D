@@ -37,10 +37,10 @@ constexpr uint32_t kMapVariable = 15;
 // The diary's button that turns the page; any other closes it (0x449bc0).
 constexpr uint32_t kTurnButton = 1;
 
-bool covers(const ScenePiece &p, int x, int y, const ScreenPlayer::PictureOf &pictureOf) {
+bool covers(const ScenePiece &p, int x, int y, const ScreenPlayer::PictureOf &pictureOf, bool wholeBox = false) {
     const image::Image *picture = pictureOf ? pictureOf(p.picture) : nullptr;
     return picture && x >= p.x && y >= p.y && x < p.x + picture->w && y < p.y + picture->h &&
-           picture->pixel(x - p.x, y - p.y)[3] != 0;
+           (wholeBox || picture->pixel(x - p.x, y - p.y)[3] != 0);
 }
 
 } // namespace
@@ -70,7 +70,7 @@ int ScreenPlayer::buttonAt(int x, int y, const PictureOf &pictureOf) const {
         const int depth = b.normal ? b.depth : -1;
         if (depth < bestDepth)
             continue;
-        if (b.normal && !covers({*b.normal, b.x, b.y, b.depth, {}}, x, y, pictureOf))
+        if (b.normal && !covers({*b.normal, b.x, b.y, b.depth, {}}, x, y, pictureOf, b.wholeBox))
             continue;
         best = int(i);
         bestDepth = depth;
@@ -94,6 +94,8 @@ void ScreenPlayer::moveTo(int x, int y, const PictureOf &pictureOf) {
 uint32_t ScreenPlayer::cursorAt(int x, int y, const PictureOf &pictureOf) const {
     if (_cursorHidden)
         return kNoCursor;
+    if (const std::optional<uint32_t> all = cursorOverAll())
+        return *all;
     const int b = buttonAt(x, y, pictureOf);
     return b < 0 ? kArrowCursor : _buttons[size_t(b)].cursor;
 }
@@ -674,6 +676,260 @@ void BottleGamePlayer::clicked(size_t index) {
     }
     note("bottle " + std::to_string(id) + " is wrong");
     enter(State::kRingingWrong);
+}
+
+namespace {
+
+constexpr uint32_t kMiniComputerWonVariable = 22;
+constexpr size_t kLandmarksDrawn = 8;
+// The buttons' ids: the boxes from 0, the landmark shown, the arrows,
+// Test Data and the jar (0x452c5c).
+constexpr uint32_t kLandmarkShown = 8;
+constexpr uint32_t kLeftArrow = 9;
+constexpr uint32_t kRightArrow = 10;
+constexpr uint32_t kTestData = 11;
+constexpr uint32_t kComputerJar = 12;
+constexpr uint16_t kLandmarkDepth = 201;
+constexpr uint16_t kHighlightDepth = 301;
+// 30000 less 30 an update (0x4528e0), at an update each 30 ms.
+constexpr uint32_t kIdleEvery = 30000;
+
+} // namespace
+
+Error MiniComputerPlayer::open(const ScriptFile &scripts, ScenePlayer &game, bool firstVisit,
+                               const PictureOf &pictureOf, LineInfo lineInfo, uint32_t seed) {
+    _scene = &game;
+    _pictureOf = pictureOf;
+    _lineInfo = std::move(lineInfo);
+    _random.seed(seed);
+    const uint32_t level = uint32_t(std::clamp(game.variable(kLevelVariable), 0, 2));
+    if (Error e = readMiniComputer(scripts, level, _game))
+        return e;
+    if (_game.landmarks.size() < kLandmarksDrawn || _game.boxes.size() < kLandmarksDrawn)
+        return Error::fail("the mini computer has too few landmarks or boxes");
+    // Eight of the ten, none twice, in the order drawn (0x451883 to 0x4519c2).
+    std::vector<uint32_t> rows(_game.landmarks.size());
+    for (uint32_t r = 0; r < rows.size(); ++r)
+        rows[r] = r;
+    std::shuffle(rows.begin(), rows.end(), _random);
+    _drawn.assign(rows.begin(), rows.begin() + kLandmarksDrawn);
+    // Ranked 0 to 7 in the order of the records' ranks (0x4519ce to 0x451a01).
+    std::vector<size_t> byRank(kLandmarksDrawn);
+    for (size_t i = 0; i < byRank.size(); ++i)
+        byRank[i] = i;
+    std::stable_sort(byRank.begin(), byRank.end(), [this](size_t a, size_t b) {
+        return _game.landmarks[_drawn[a]].rank < _game.landmarks[_drawn[b]].rank;
+    });
+    _rank.assign(kLandmarksDrawn, 0);
+    for (uint32_t k = 0; k < byRank.size(); ++k)
+        _rank[byRank[k]] = k;
+    _inBox.assign(kLandmarksDrawn, -1);
+    _boxOf.assign(kLandmarksDrawn, -1);
+    _locked.assign(kLandmarksDrawn, false);
+
+    _buttons = _game.activity.buttons;
+    _buttons.insert(_buttons.end(), _game.gameButtons.begin(), _game.gameButtons.end());
+    _firstBox = _buttons.size();
+    // A box is clicked on its highlight's picture, shown only with the pointer over it (0x4512f0, 0x451340).
+    for (size_t b = 0; b < kLandmarksDrawn; ++b)
+        _buttons.push_back({uint32_t(b), kHighlightDepth, _game.boxes[b].highlightAt.x, _game.boxes[b].highlightAt.y,
+                            _game.highlight, _game.highlight, std::nullopt, kArrowCursor, true});
+    _buttons.push_back({kLandmarkShown, kLandmarkDepth, 0, 0, std::nullopt, std::nullopt, std::nullopt, kPawCursor});
+    _on.assign(_buttons.size(), true);
+    _shown = 0;
+    showLandmark();
+    if (firstVisit) {
+        enter(State::kComingIn);
+        say(_game.firstLine, _saying);
+    } else {
+        enter(State::kPlaying);
+    }
+    return {};
+}
+
+// The landmark shown, centred on the screen's point (0x4522a0).
+void MiniComputerPlayer::showLandmark() {
+    ScreenButton &b = _buttons.back();
+    const ResourceRef &picture = _game.landmarks[_drawn[_shown]].large;
+    const image::Image *image = _pictureOf ? _pictureOf(picture) : nullptr;
+    b.normal = b.hover = picture;
+    b.x = _game.centre.x - (image ? image->w / 2 : 0);
+    b.y = _game.centre.y - (image ? image->h / 2 : 0);
+}
+
+bool MiniComputerPlayer::drawsButton(size_t index) const {
+    return index < _firstBox || index >= _firstBox + kLandmarksDrawn || int(index) == _over;
+}
+
+std::vector<ScenePiece> MiniComputerPlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    for (size_t b = 0; b < kLandmarksDrawn; ++b)
+        if (_inBox[b] >= 0)
+            out.push_back({_game.landmarks[_drawn[size_t(_inBox[b])]].small, _game.boxes[b].at.x, _game.boxes[b].at.y,
+                           kLandmarkDepth, "box " + std::to_string(b)});
+    return out;
+}
+
+std::optional<uint32_t> MiniComputerPlayer::cursorOverAll() const {
+    if (_held)
+        return _game.landmarks[_drawn[*_held]].cursor;
+    return std::nullopt;
+}
+
+void MiniComputerPlayer::enter(State state) {
+    _state = state;
+    switch (state) {
+    case State::kComingIn:
+        _cursorHidden = true;
+        break;
+    case State::kPlaying:
+    case State::kHolding:
+        _cursorHidden = false;
+        _idle = kIdleEvery;
+        if (state == State::kHolding)
+            sound(_game.pickUp);
+        break;
+    case State::kSolved:
+        _cursorHidden = true;
+        if (_scene->variable(kMiniComputerWonVariable) == 0) {
+            _scene->setVariable(kMiniComputerWonVariable, 1);
+            note("variable " + std::to_string(kMiniComputerWonVariable) + " = 1");
+        }
+        say(_game.solvedLine, _saying);
+        break;
+    case State::kQuitting:
+        // On the lines' channel, so the state waits on it (0x452df9).
+        say(_game.quit, _saying);
+        break;
+    }
+}
+
+void MiniComputerPlayer::advance(uint32_t ms) {
+    if (leaving())
+        return;
+    if (_state == State::kPlaying || _state == State::kHolding) {
+        _saying -= std::min(_saying, ms);
+        while (ms > 0) {
+            const uint32_t step = std::min(ms, _idle);
+            _idle -= step;
+            ms -= step;
+            if (_idle > 0)
+                break;
+            // Played over whatever is said (0x4528e0).
+            _idle = kIdleEvery;
+            if (!_game.idleLines.empty())
+                say(_game.idleLines[std::uniform_int_distribution<size_t>(0, _game.idleLines.size() - 1)(_random)],
+                    _saying);
+        }
+        return;
+    }
+    _saying -= std::min(_saying, ms);
+    if (_saying > 0)
+        return;
+    if (_state == State::kComingIn)
+        enter(State::kPlaying);
+    else
+        leave(_game.activity.backTo);
+}
+
+void MiniComputerPlayer::escape() {
+    if (leaving())
+        return;
+    // In play it leaves at once; else it cuts the line short (0x452690, 0x452640).
+    if (playing()) {
+        leave(_game.activity.backTo);
+        return;
+    }
+    silence();
+    _saying = 0;
+    advance(0);
+}
+
+void MiniComputerPlayer::put(size_t box) {
+    if (!_held || _locked[box])
+        return;
+    sound(_game.putDown);
+    const size_t held = *_held;
+    _held.reset();
+    if (_boxOf[held] >= 0)
+        _inBox[size_t(_boxOf[held])] = -1;
+    // What was there is pushed right, past the locked boxes, till a box
+    // is free or the walk comes back round (0x4521c1 to 0x452239).
+    int carried = _inBox[box];
+    _inBox[box] = int(held);
+    _boxOf[held] = int(box);
+    for (size_t at = (box + 1) % kLandmarksDrawn; carried >= 0 && at != box; at = (at + 1) % kLandmarksDrawn) {
+        if (_locked[at])
+            continue;
+        std::swap(carried, _inBox[at]);
+        _boxOf[size_t(_inBox[at])] = int(at);
+    }
+    if (carried >= 0)
+        _boxOf[size_t(carried)] = -1;
+    enter(State::kPlaying);
+}
+
+void MiniComputerPlayer::testData() {
+    sound(_game.test);
+    bool right = true;
+    for (size_t b = 0; b < kLandmarksDrawn; ++b) {
+        if (_inBox[b] < 0) {
+            right = false;
+        } else if (_rank[size_t(_inBox[b])] == b) {
+            _locked[b] = true;
+            _on[_firstBox + b] = false;
+        } else {
+            _boxOf[size_t(_inBox[b])] = -1;
+            _inBox[b] = -1;
+            right = false;
+        }
+    }
+    if (right) {
+        enter(State::kSolved);
+        return;
+    }
+    note("the test fails: the wrong boxes emptied");
+    if (!_game.wrongLines.empty())
+        say(_game.wrongLines[std::uniform_int_distribution<size_t>(0, _game.wrongLines.size() - 1)(_random)], _saying);
+    enter(State::kPlaying);
+}
+
+void MiniComputerPlayer::clicked(size_t index) {
+    // In states 0 and 3 a screen-wide picture in front takes every click
+    // (0x452847, 0x452d87).
+    if (!playing())
+        return;
+    const uint32_t id = _buttons[index].id;
+    _idle = kIdleEvery;
+    if (id == kComputerJar && index < _firstBox) {
+        enter(State::kQuitting);
+        return;
+    }
+    const bool isBox = index >= _firstBox && index < _firstBox + kLandmarksDrawn;
+    if (_state == State::kHolding) {
+        if (isBox)
+            put(id);
+        return;
+    }
+    if (isBox) {
+        if (_inBox[id] < 0 || _locked[id])
+            return;
+        _held = size_t(_inBox[id]);
+        _boxOf[*_held] = -1;
+        _inBox[id] = -1;
+        enter(State::kHolding);
+    } else if (id == kLandmarkShown) {
+        if (_boxOf[_shown] >= 0 && _locked[size_t(_boxOf[_shown])])
+            return;
+        _held = _shown;
+        enter(State::kHolding);
+    } else if (id == kLeftArrow || id == kRightArrow) {
+        _shown = (_shown + (id == kLeftArrow ? kLandmarksDrawn - 1 : 1)) % kLandmarksDrawn;
+        sound(id == kLeftArrow ? _game.left : _game.right);
+        showLandmark();
+    } else if (id == kTestData) {
+        testData();
+    }
 }
 
 } // namespace reluva::scoobydoo

@@ -2084,6 +2084,201 @@ void testBottleGame(const stdfs::path &tmp) {
     CHECK(again.leaving() && again.leavingTo() == 24u);
 }
 
+// The mini computer, cut down: ten landmarks, 0 to 9, ranked 9 down to
+// 0, their large pictures 600 + n and small 650 + n; the arrows at 65
+// and 506, Test Data at 50,328, the jar at 515,329, and eight boxes
+// 20 apart from 100,400.
+std::vector<uint8_t> miniComputer() {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {{"MummyApplication", 4},
+                                                                   {"MiniComputerGameScene", 72},
+                                                                   {"ActivityScene", 10},
+                                                                   {"ThreeStateButton", 26},
+                                                                   {"ThreeStateButtonList", 4},
+                                                                   {"MiniComputerGameLevel", 4},
+                                                                   {"MiniComputerGameLandmarkList", 4},
+                                                                   {"MiniComputerGameLandmark", 16},
+                                                                   {"MiniComputerGameSlot", 8},
+                                                                   {"Sound", 4}};
+    const auto activity = [](uint16_t kind, uint32_t value) {
+        return fields({{16, kind}, {32, value}, {16, 0}, {16, 0}});
+    };
+    const auto button = [](uint32_t id, uint32_t x, uint32_t y, uint32_t picture) {
+        return fields({{32, id},
+                       {16, 201},
+                       {16, x},
+                       {16, y},
+                       {16, picture},
+                       {16, 0},
+                       {16, picture + 2},
+                       {16, 0},
+                       {16, picture + 1},
+                       {16, 0},
+                       {32, 159}});
+    };
+    std::vector<uint8_t> scene = activity(0, ref(3));
+    for (const std::vector<uint8_t> &r : {activity(1, 22), activity(2, 1153), activity(3, 33)})
+        scene.insert(scene.end(), r.begin(), r.end());
+    std::vector<uint8_t> list;
+    std::vector<uint8_t> boxes;
+    for (uint32_t n = 0; n < 10; ++n) {
+        const std::vector<uint8_t> r = fields({{32, ref(12 + n)}});
+        list.insert(list.end(), r.begin(), r.end());
+    }
+    for (uint32_t b = 0; b < 8; ++b) {
+        const std::vector<uint8_t> r = fields({{16, 100 + 20 * b}, {16, 400}, {16, 100 + 20 * b}, {16, 400}});
+        boxes.insert(boxes.end(), r.begin(), r.end());
+    }
+    std::vector<Entry> entries = {
+        {"theMummyApplication", 0, 1, fields({{32, 0}})},
+        {"theMiniComputerGameScene", 1, 1,
+         fields({{32, ref(2)},
+                 {16, 316},
+                 {16, 220},
+                 {32, ref(10)},
+                 {32, ref(7)},
+                 {32, ref(9)},
+                 {32, 615},
+                 {32, 22},
+                 {32, 31},
+                 {32, 32},
+                 {32, 34},
+                 {32, ref(8)},
+                 {32, 36},
+                 {32, 1198},
+                 {32, 1199},
+                 {32, 1197},
+                 {32, 1201},
+                 {32, 1202},
+                 {32, 1200}})},
+        {"mcActivityScene", 2, 4, scene},
+        {"mcButtons", 3, 1, button(12, 515, 329, 679)},
+        {"mcLeftArrow", 3, 1, button(9, 65, 215, 616)},
+        {"mcRightArrow", 3, 1, button(10, 506, 214, 682)},
+        {"mcTestData", 3, 1, button(11, 50, 328, 685)},
+        {"mcGameButtons", 4, 3, fields({{32, ref(4)}, {32, ref(5)}, {32, ref(6)}})},
+        {"mcIncorrectSounds", 9, 2, fields({{32, 33}, {32, 35}})},
+        {"mcSlots", 8, 8, boxes},
+        {"mcLevels", 5, 1, fields({{32, ref(11)}})},
+        {"mcSpookyLandmarks", 6, 10, list},
+    };
+    for (uint32_t n = 0; n < 10; ++n)
+        entries.push_back({"mcLandmark" + std::to_string(n), 7, 1,
+                           fields({{32, 600 + n}, {32, 650 + n}, {32, 108 + n}, {32, 9 - n}})});
+    return makeScripts(classes, entries);
+}
+
+void testMiniComputer(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", miniComputer()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    MiniComputer read;
+    CHECK(!readMiniComputer(file, 0, read));
+    CHECK(read.activity.background.index == 22 && read.activity.backTo == 33 && read.centre.x == 316);
+    CHECK(read.landmarks.size() == 10 && read.landmarks[2].small.index == 652 && read.landmarks[2].rank == 7);
+    CHECK(read.gameButtons.size() == 3 && read.gameButtons[2].id == 11 && read.boxes.size() == 8);
+    CHECK(read.wrongLines.size() == 2 && read.idleLines.size() == 2 && read.quit->index == 1200);
+
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    // The first visit's line, with the pointer hidden and clicks taken by nothing.
+    ScenePlayer game;
+    MiniComputerPlayer computer;
+    CHECK(!computer.open(file, game, true, pictureOf, second, 3));
+    CHECK(heard(computer.takeLines(), 31) && !computer.playing());
+    CHECK(computer.cursorAt(316, 220, pictureOf) == kNoCursor);
+    computer.clickAt(520, 335, pictureOf);
+    CHECK(!computer.leaving());
+    computer.advance(1000);
+    CHECK(computer.playing() && computer.landmarks().size() == 8);
+    // Eight different, ranked 0 to 7 by their records' ranks, the first shown.
+    std::vector<uint32_t> ranks;
+    for (size_t i = 0; i < 8; ++i)
+        ranks.push_back(computer.rankOf(i));
+    std::sort(ranks.begin(), ranks.end());
+    CHECK(ranks == std::vector<uint32_t>({0, 1, 2, 3, 4, 5, 6, 7}));
+    CHECK(computer.shown() == 0 && shows(computer, uint16_t(600 + computer.landmarks()[0]), 311, 215));
+
+    // The landmark shown taken, its cursor held; put in box 1.
+    computer.clickAt(316, 220, pictureOf);
+    CHECK(computer.cursorAt(10, 10, pictureOf) == 108 + computer.landmarks()[0]);
+    computer.clickAt(125, 405, pictureOf);
+    const std::vector<ResourceRef> taken = computer.takeSounds();
+    CHECK(computer.boxes()[1] == 0 && taken.size() == 2 && taken[0].index == 1198 && taken[1].index == 1199);
+    // The arrows page through, round from the first to the last.
+    computer.clickAt(70, 220, pictureOf);
+    CHECK(computer.shown() == 7);
+    computer.clickAt(510, 220, pictureOf);
+    CHECK(computer.shown() == 0);
+    // Put in box 1 again from the screen: the one there moves out of its old box.
+    computer.clickAt(316, 220, pictureOf);
+    computer.clickAt(165, 405, pictureOf);
+    CHECK(computer.boxes()[1] == -1 && computer.boxes()[3] == 0);
+    // Another put in box 3 pushes it on to box 4.
+    computer.clickAt(510, 220, pictureOf);
+    computer.clickAt(316, 220, pictureOf);
+    computer.clickAt(165, 405, pictureOf);
+    CHECK(computer.boxes()[3] == 1 && computer.boxes()[4] == 0);
+
+    // Each in its own box but the first and last swapped: the test locks
+    // those right and empties the rest.
+    MiniComputerPlayer tested;
+    CHECK(!tested.open(file, game, false, pictureOf, second, 3));
+    for (size_t box = 0; box < 8; ++box) {
+        size_t want = 0;
+        for (size_t i = 0; i < 8; ++i)
+            if (tested.rankOf(i) == box)
+                want = i;
+        while (tested.shown() != want)
+            tested.clickAt(510, 220, pictureOf);
+        tested.clickAt(316, 220, pictureOf);
+        tested.clickAt(int(105 + 20 * (box == 0 ? 7 : box == 7 ? 0 : box)), 405, pictureOf);
+    }
+    tested.clickAt(55, 333, pictureOf);
+    CHECK(tested.boxes()[0] == -1 && tested.boxes()[7] == -1 && tested.boxes()[1] >= 0);
+    const std::vector<ResourceRef> wrong = tested.takeLines();
+    CHECK(wrong.size() == 1 && (wrong[0].index == 33 || wrong[0].index == 35));
+    // A box locked takes no click; the two left put right, it is solved.
+    const int locked = tested.boxes()[1];
+    tested.clickAt(125, 405, pictureOf);
+    CHECK(tested.boxes()[1] == locked && tested.playing());
+    for (size_t box : {0, 7}) {
+        size_t want = 0;
+        for (size_t i = 0; i < 8; ++i)
+            if (tested.rankOf(i) == box)
+                want = i;
+        while (tested.shown() != want)
+            tested.clickAt(510, 220, pictureOf);
+        tested.clickAt(316, 220, pictureOf);
+        tested.clickAt(int(105 + 20 * box), 405, pictureOf);
+    }
+    tested.clickAt(55, 333, pictureOf);
+    CHECK(!tested.playing() && game.variable(22) == 1 && heard(tested.takeLines(), 36));
+    tested.advance(1000);
+    CHECK(tested.leaving() && tested.leavingTo() == 33u);
+
+    // Later visits start in play; an idle line after 30 seconds; the jar plays its sound and goes.
+    MiniComputerPlayer again;
+    CHECK(!again.open(file, game, false, pictureOf, second, 4));
+    CHECK(again.playing() && again.takeLines().empty());
+    again.advance(29999);
+    CHECK(again.takeLines().empty());
+    again.advance(1);
+    const std::vector<ResourceRef> idle = again.takeLines();
+    CHECK(idle.size() == 1 && (idle[0].index == 32 || idle[0].index == 34));
+    again.clickAt(520, 335, pictureOf);
+    CHECK(heard(again.takeLines(), 1200) && !again.leaving());
+    again.advance(1000);
+    CHECK(again.leaving() && again.leavingTo() == 33u);
+    // Escape in play leaves at once.
+    MiniComputerPlayer escaped;
+    CHECK(!escaped.open(file, game, false, pictureOf, second, 5));
+    escaped.escape();
+    CHECK(escaped.leaving() && escaped.leavingTo() == 33u);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -2111,5 +2306,6 @@ static const reluva::test::Suite
                {"diary and map", [](const stdfs::path &tmp) { testDiaryAndMap(tmp); }},
                {"door puzzle", [](const stdfs::path &tmp) { testDoorPuzzle(tmp); }},
                {"bottle game", [](const stdfs::path &tmp) { testBottleGame(tmp); }},
+               {"mini computer", [](const stdfs::path &tmp) { testMiniComputer(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

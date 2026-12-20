@@ -649,7 +649,7 @@ offset 12; each row's button is then read at 0x451470.
 
 | Offset | Size | What it is |
 |---|---|---|
-| 0 | 4 | A `ThreeStateButton` entry, of which only row 0 is read (0x451ce6) *(from the code)* |
+| 0 | 4 | A `ThreeStateButton` entry; every row is read, each a button (0x451cbc to 0x451d82) *(from the code)* |
 
 Not determined: nothing.
 
@@ -1155,7 +1155,7 @@ Not determined: nothing.
 | 16 | 4 | The slots, `mcSlots` (0x451b42) *(from the code)* |
 | 20 | 4 | The slots' highlight picture: 615, `MCslotHL.PICT` (0x451b5a) *(from the code)* |
 | 24 | 4 | 22, which is `BKGD_MiniComputer.PICT`'s number, as the activity scene's background; no reader found *(from the code)* |
-| 28 | 4 | The first-visit instructions: sound 31, `40_9_01_st.aif` (Starry), played on entering while variable 37 is 0, which is then set (0x451762, 0x452859) *(from the code)* |
+| 28 | 4 | The first-visit instructions: sound 31, `40_9_01_st.aif` (Starry), played on entering while the save's scenes seen don't have place 37, its own, which is then set (0x451762, 0x430f50, 0x452859) *(from the code)* |
 | 32 | 4 | An idle line: 32, `40_9_02_1_st.aif` (0x452957) *(from the code)* |
 | 36 | 4 | The other idle line: 34, `40_9_03_2_st.aif`; one of the two is played at random after 30 s of no play (counter 0x7530 less 30 a tick, 0x4528e0) *(from the code)* |
 | 40 | 4 | The wrong-order lines, `mcIncorrectSounds` (33, 35), one at random after a failed *Test Data* (0x451635, 0x452bea) *(from the code)* |
@@ -1169,8 +1169,10 @@ Not determined: nothing.
 
 Not determined:
 - Offset 24 has no reader.
-- Which of the two sound channels (scene+4, +8) is the voice one is from their use
-  only *(inferred)*.
+- Nothing else: the channels are told apart by their volumes, +4 at
+  variable 5, the lines', and +8 at variable 6, the effects' (0x451d8a,
+  0x451d9a) *(from the code)*. How it plays:
+  [activities.md](../systems/activities.md#the-mini-computer).
 
 #### RedemptionGamePrize (16 bytes, 5 entries)
 
