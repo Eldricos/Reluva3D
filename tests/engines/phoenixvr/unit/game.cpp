@@ -940,6 +940,8 @@ const char *const kListeners = "[var]:DONE\r\n"
                                "\tDONE = 5\r\n"
                                "\tListen_Anim(DONE, 7)\r\n"
                                "\tListen_Anim(DONE, 8)\r\n"
+                               "\tListen_Anim(DONE, 9)\r\n"
+                               "\tStop_Listen_Anim(DONE)\r\n"
                                "\tListen_Anim(GONE, 8)\r\n"
                                "\tStop_Listen_Anim(GONE)\r\n"
                                "\tListen_Anim(DONE)\r\n"
@@ -948,7 +950,9 @@ const char *const kListeners = "[var]:DONE\r\n"
                                "[test]:7\r\n"
                                "\tadd(EV, EV, 1)\r\n"
                                "[test]:8\r\n"
-                               "\tadd(EV, EV, 10)\r\n";
+                               "\tadd(EV, EV, 10)\r\n"
+                               "[test]:9\r\n"
+                               "\tadd(EV, EV, 100)\r\n";
 
 void testListeners(const std::filesystem::path &tmp) {
     const std::filesystem::path game = tmp / "game";
@@ -964,7 +968,7 @@ void testListeners(const std::filesystem::path &tmp) {
     CHECK(in.variable("DONE") == 0.0f);
     g.step(false);
     CHECK(in.variable("EV") == 0.0f);
-    // One a frame, first first; the one stopped never runs.
+    // One a frame, first first; those stopped, the last of their names, never run, as the original ran.
     in.setVariable("DONE", 1);
     in.setVariable("GONE", 1);
     g.step(false);

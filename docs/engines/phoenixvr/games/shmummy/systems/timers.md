@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the gauge and the timers
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/timers.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code; the scripts · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/timers.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code; the scripts; game.exe run under emulation with a script changed · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -135,8 +135,13 @@ sets their variables at their end. Level 5's fan in `warpAl` is the only
 one at work: each turn of it halves `STEAM`, below 0.2 made 0, and plays
 it again while `STEAM` is above 0, so it slows and stops. Level 4's
 scorpion in `warpccb` would listen only from its own event 33, which
-nothing runs. With never more than one listening, the original running
-can't show that they're taken one a frame.
+nothing runs. No script has more than one listening, so the original
+was run under emulation with `logos.lst` changed to listen to two
+variables and set both at once: `Event(1, 2)` ran on one frame and
+`Event(2, 2)` on the next (0x438fd0 from 0x402aeb), in the order they
+were added. With a third listening to the first's variable and then
+stopped, its event never ran: the last of the name is the one taken
+out.
 
 ## In Reluva
 
@@ -166,7 +171,8 @@ callback is in `src/engines/phoenixvr/game/items.cpp`.
   menu, full once; the timers up and down, their events in order, one at
   its target, one stopped, one started by an event; in a script, the
   gauge's event 1000, its slot emptied, and a save and load of it; the
-  listeners, one a frame in order, one stopped never run. In
+  listeners, one a frame in order, the last of a name stopped never
+  run, as the original ran them under emulation. In
   Reluva: a save of level 1's hall given a gauge of 20 seconds by hand,
   loaded from the main menu: the capsule on the right edge, emptying as
   the seconds went. In the window: level 4's gauge run out in real time

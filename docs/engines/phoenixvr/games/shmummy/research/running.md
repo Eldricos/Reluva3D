@@ -227,6 +227,13 @@ Each against Reluva's run of the same, compared in 5-6-5.
   written. A `.tst` that isn't there, as every menu's: reported missing
   by the file log, and nothing else.
 
+- **The listeners.** `logos.lst` changed to `Listen_Anim(V1,1)`,
+  `Listen_Anim(V1,3)`, `Listen_Anim(V2,2)`, `Stop_Listen_Anim(V1)`,
+  then `V1=1` and `V2=1`: `Event` (0x438fd0) called from the listeners'
+  loop (0x402aeb) with 1 on frame 1 and 2 on frame 2, never with 3. The
+  count at 0x48b580 was 1 after the first's frame and 0 after the
+  second's.
+
 - **A message's count in a save.** Level 1's `msgs.txt` changed to give
   line 13, the hall's first message, `&3` and line 20 `&5`: the save
   made from the general menu after the message was shown kept 2 and 5
@@ -244,4 +251,4 @@ Each against Reluva's run of the same, compared in 5-6-5.
 
 ## Not done yet
 
-The listeners taken one a frame ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+None.

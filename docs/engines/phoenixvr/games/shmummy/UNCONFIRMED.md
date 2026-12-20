@@ -4,13 +4,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **The listeners, one a frame.** Read from game.exe's code; in Reluva,
-  level 5's fan slowed to a stop without a window
-  ([timers.md](systems/timers.md#the-listeners)). No script has two
-  listening at once, so the game's own levels can't show that one is
-  taken a frame; level 5's fan, the only one at work, can be seen
-  slowing to a stop in the original.
-
 - **The 32-bit pictures with no alpha declared.** game.exe's reader
   keeps their fourth byte as alpha, as for the rest, and Reluva does the
   same ([tga-wav.md](formats/tga-wav.md#behaviour)). None of the 51 has
@@ -61,6 +54,10 @@ None.
 How each was settled is in [research/running.md](research/running.md):
 `game.exe` run in Reluva's x86 emulator.
 
+- **The listeners, one a frame** (2026-12-20). With `logos.lst` changed
+  to listen to two variables and set both, their events ran on two
+  frames running, first added first; a third stopped by its name, the
+  last of it, never ran ([timers.md](systems/timers.md#the-listeners)).
 - **A message's count in a saved game** (2026-12-20). With level 1's
   `msgs.txt` changed to give the hall's first message `&3` and another
   `&5`, a save made after the first was shown kept 2 and 5 for them and
