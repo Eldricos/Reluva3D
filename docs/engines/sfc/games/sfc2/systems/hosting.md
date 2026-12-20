@@ -3710,6 +3710,39 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
 
       Not won: the dreadnoughts kill faster, but whichever attackers are
       left free still reach the northern platform.
+    - The two I-DNs and the I-CC again, with the same orders, the
+      flagship held to a speed so its phasers kept their charge
+      ([battle.md](battle.md#where-the-phasers-charge-goes)):
+      - Held to 10, 14 or 18 from 20,070, the fleet destroyed two or
+        three attackers and was lost by 23,000 to 24,500
+        *(confirmed)*.
+      - At full speed through (60,-160) and held to 8 from 20,600,
+        the fleet destroyed Sergei, Ivanov, Grochenko and War Sword by
+        23,500, with both I-DNs at 0.99 health. Blade was destroyed at
+        about 24,150, and Broadsword was at 0.43 health at range 1 when
+        the last platform fell. Both lines then played: "Both defense
+        platforms down... Our mission has failed", then "The enemy
+        fleet has been stopped. Mission accomplished". The debriefing
+        gave Devastating Defeat at 4:28, -75 prestige and 125 bonus, so
+        the first of the two decides *(confirmed)*. Held to 7 or 9, or
+        to 8 from 20,500 or 20,700, the fleet did worse *(confirmed)*.
+      - From that fight at 23,000, five more ways all lost the platform
+        between 24,250 and 24,700: other orders of attack, held to 8 or
+        12, or at full speed *(confirmed)*. The agent's panel didn't
+        open on Blade or Broadsword then *(confirmed)*.
+      - Broadsword attacked second (Sergei, Broadsword, Ivanov, Blade,
+        Grochenko, War Sword), held to 8 from 20,600: Broadsword was
+        destroyed in the west by 22,000. Blade and War Sword were gone
+        by 22,500, while the fleet was still at (-410,-250) *(seen, not
+        traced)*. No ship was lost, but Ivanov took the northern platform
+        by 23,460: Devastating Defeat at 3:57, -75 prestige and 125
+        bonus *(confirmed)*. From 22,500 the fleet was at range 72, and
+        the platform fell by 23,700 in four ways. From 22,000 at full
+        speed, Blade and War Sword stayed, and it fell by 23,500
+        *(confirmed)*.
+
+      Not won: the platform falls within about 100 to 300 frames of the
+      last attacker's end.
   - **Diplomatic Immunity** (`ISC_6Immunity`): a starbase at
     (-400,300), three ships about it (GCS Final Strike, HMS Juxirr,
     Wolverine), the fleet at (800,-700). Sent to board it alone
@@ -4122,7 +4155,9 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   `-frame`, `-watch` and the others that trace, which run that request
   traced; `-limit` counts from the start, looked at each frame), save
   the pilot and its orders (`-pilot`, `-hold`, `-via`, `-board` and the
-  rest) and `-target` and `-follow`, which are the request's alone:
+  rest), `-target`, `-follow` and `-until`, which are the request's alone
+  (a snapshot taken by a request at its own `-until` frame stopped every
+  request on it at once):
   given for the battle that led to the snapshot, carried on, a hold
   kept the pilot's hands off the next mission's, and a place to pass
   steered it there; a target never reached (Promises to Keep's DefSat)

@@ -583,6 +583,10 @@ int cmdHost(int argc, char **argv) {
             game.setSaveFolder(saveFolder);
             clockFile = saveFolder / "reluva-clock.txt";
             limitGiven = false;
+            // A snapshot taken by a request at its own -until frame would
+            // otherwise stop every request on it at once.
+            untilFrame = 0;
+            untilDebriefing = false;
             const size_t stepsBefore = steps.size();
             // The pilot and its orders are the request's own: those given for
             // the battle that led to the snapshot would otherwise fly the next.
