@@ -1184,13 +1184,16 @@ A prize in the prize machine. Read by `RedemptionGameAttributesDescription`
 
 | Offset | Size | What it is |
 |---|---|---|
-| 0 | 4 | Its place, 0 to 3 (to +0x14, 0x456368); 0 adds six Snacks, 3 sets flag 84 (0x457d1e, 0x457d39) *(from the code)* |
+| 0 | 4 | Its kind, 0 to 3 (to +0x14, 0x456368): 0 adds six Snacks, 3 sets flag 84 and leaves, 1 and 2 do nothing more (0x457d1e, 0x457d39) *(from the code)*. Not its window: that is by the scene's offset it comes from, below |
 | 4 | 4 | The picture in its window: 1189 `RGprizeScarab.PICT` (0x45630b) *(from the code)* |
 | 8 | 4 | The point the picture is drawn at, depth 201: 250,118 (0x456327, 0x411a70) *(from the code)* |
 | 12 | 4 | The animation played when it is won: `RGprizeScarab` (to +0x18, 0x456378) *(from the code)* |
 
-Its flag is given by the scene's offset it comes from, not by the record: 80 for
-offset 4, 81 for 8, 82 for 16 or 20, 83 for 12 (0x45638e, 0x4566aa) *(from the code)*.
+Its window and its flag are given by the scene's offset it comes from, not by the
+record: the top left and 80 for offset 4, the top right and 81 for 8, the bottom
+right and 82 for 16 or 20, the bottom left and 83 for 12 (0x45638e, 0x4563e8,
+0x456575, 0x4566aa, 0x45687f) *(from the code)*. How it plays:
+[activities.md](../systems/activities.md#the-prize-machine).
 
 Not determined: nothing.
 
@@ -1222,19 +1225,19 @@ the rest, 0x4560a0 to 0x456bc0.
 | 76 | 4 | The coin sign, `RGinsertCoin` (overlay `RGinsertCoin_Overlay.PICT` at 205,348) (0x458460) *(from the code)* |
 | 80 | 4 | 14 in `HD.MMA`, `Saloon_390A2_2_SHAGGY.AIF`, on the voice channel when neither channel is busy, on event 0 (0x4579a0) *(from the code)*; Shaggy saying there's no coin *(guessed)* |
 | 84 | 4 | 1256, `RGmachineIdle.AIF`; no reader found *(from the code)* |
-| 88 | 4 | 28, `40_8_01_1_sc.aif` (Scooby), on entering a state (0x4577bf) and again after each 30 s of no play (0x457c11) *(from the code)* |
+| 88 | 4 | 28, `40_8_01_1_sc.aif` (Scooby), as the coin goes in (0x4577bf) and again after each 33 s of no play (0x457c11) *(from the code)* |
 | 92 | 4 | 1254, `RGcoinDrop.AIF`, as the coin goes in (0x457921) *(from the code)* |
 | 96 | 4 | 1243, `RGbuttonHit.AIF`, *Stop* pressed (0x457b0e) *(from the code)* |
 | 100 | 4 | 1255, `RGloseGame.aif`, a miss (0x457c59) *(from the code)* |
 
 The lights' cues 1 to 5 are each tied to the scene's callback 0x4299e0 with 0 to 4
-(0x456a06 to 0x456aea) *(from the code)*. Variable 26 is tested and set on the first
-visit (0x456268, kept at +0x100) *(from the code)*; what it changes was not traced.
+(0x456a06 to 0x456aea) *(from the code)*. The save's scenes seen for place 26, its
+own, is tested and set as a first visit (0x456268, kept at +0x100), but nothing in
+the scene reads it after *(from the code)*.
 
 Not determined:
 - Offset 84 has no reader.
-- What the first-visit flag (variable 26) changes.
-- Which state plays offset 88 first (an instructions state is likely *(guessed)*).
+- The depth of the lights and the coin sign, which the scene doesn't set.
 
 ### The bottle game, the rug game, the Sphinx's door and the pulley puzzle
 

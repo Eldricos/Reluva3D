@@ -46,6 +46,7 @@ constexpr uint32_t kMapPlace = 38;
 // The puzzles, by their MummyApplication offsets.
 constexpr uint32_t kRugGamePlace = 23;
 constexpr uint32_t kBottleGamePlace = 25;
+constexpr uint32_t kPrizeMachinePlace = 26;
 constexpr uint32_t kDoorPuzzlePlace = 32;
 constexpr uint32_t kMiniComputerPlace = 37;
 
@@ -446,6 +447,13 @@ private:
                 [this](const ResourceRef &p) { return _data.picture(p); },
                 [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
             screen = std::move(computer);
+        } else if (place == kPrizeMachinePlace) {
+            _placesSeen.insert(place);
+            auto machine = std::make_unique<PrizeMachinePlayer>();
+            e = machine->open(
+                _data.scripts(), _player, [this](const ResourceRef &line) { return _data.lineSound(line); },
+                _puzzleSeed++);
+            screen = std::move(machine);
         } else if (place == kRugGamePlace) {
             auto rugs = std::make_unique<RugGamePlayer>();
             e = rugs->open(

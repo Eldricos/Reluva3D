@@ -945,10 +945,11 @@ The code that sets up the mystery chooses them so (0x401557 to
 ### The prize machine and the bottle game
 
 `theRedemptionGameScene` names its five prizes (`RedemptionGamePrize`),
-each a place on the board, the picture shown in its window (in
-`Mummy.MMP`), a point and the animation played as it is won:
+each a kind, the picture shown in its window (in `Mummy.MMP`), a point
+and the animation played as it is won
+([activities.md](activities.md#the-prize-machine)):
 
-| Prize | Place | Picture | Point | Animation |
+| Prize | Kind | Picture | Point | Animation |
 |---|---|---|---|---|
 | `rgScoobySnacks` | 0 | 1190, `RGprizeSnack` | 250, 206 | `RGprizeSSnacks` |
 | `rgCheeseburger` | 1 | 1186, `RGprizeBurger` | 368, 118 | `RGprizeBurger` |
@@ -961,7 +962,7 @@ The pictures are those the windows showed *(confirmed)*. Two more,
 no prize names them *(from the code)*.
 
 The scarab's point is the board's top left, where the light stopped
-when it was won *(confirmed)*. Of the two in place 2, the machine
+when it was won *(confirmed)*. Of the two of kind 2, the machine
 shows one, chosen by a random number each time it is set up (0x4565dd)
 *(from the code)*: a recording at *Spookier* showed the sand statue
 there on two visits and the sandburger on a later one, in one game
@@ -975,9 +976,9 @@ seen going each way at *Spookier* *(confirmed)*. As the light comes to
 a corner, its cue tells the scene which: 1 the top left, 2 the top
 right, 3 the bottom right and 4 the bottom left; 5, on the bulb after
 each corner, is between them. Each sets the machine's prize to its cue
-less one (0x456a1c, 0x4299e0) *(from the code)*; that *Stop* gives the
-prize at the corner the light is on, and none between, is
-*(inferred)*.
+less one (0x456a1c, 0x4299e0), and *Stop* gives the prize in the
+window at the corner the light is on, and none between (0x457af0,
+0x457c90) *(from the code)*.
 
 `thePizzeriaFountainScene` names its levels (`pfLevels`), each a set of
 six bottles, a tune and the whole tune's sound:

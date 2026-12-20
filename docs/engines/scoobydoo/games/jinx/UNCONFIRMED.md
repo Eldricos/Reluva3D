@@ -28,6 +28,12 @@ None yet.
 
 ## Guessed
 
+- **The prize machine's lights and coin sign are drawn behind its
+  prizes, at depth 101.** Rests on nothing traced: the scene sets no
+  depth for them (0x4569e4, 0x456b6c), and they don't overlap the
+  windows on screen. Where the animation's own depth comes from, traced
+  through 0x405f10, would settle it
+  ([systems/activities.md](systems/activities.md#in-reluva)).
 - **The door puzzle takes no presses while its two lines on coming in
   play.** Rests on nothing traced: the states that play the lines
   weren't read for clicks. A click on a group during the lines, in the

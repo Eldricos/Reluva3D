@@ -9,6 +9,7 @@
 #include "engines/scoobydoo/game/animation_player.h"
 #include "engines/scoobydoo/game/scene_player.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -442,6 +443,75 @@ private:
     size_t _firstRug = 0;
     State _state = State::kComingIn;
     uint32_t _saying = 0;
+};
+
+/**
+ * The prize machine at the pizzeria, place 26 (`SceneRedemptionGame`,
+ * 0x455f20): a coin, item 3, starts the light going round; *Stop* with
+ * it on a corner whose window still holds a prize wins that prize.
+ * With all four won the machine breaks down (`RedemptionGame`'s ten
+ * states, 0x4570e0).
+ */
+class PrizeMachinePlayer : public ScreenPlayer {
+public:
+    /** @param seed Picks the sand prize, the lights' parts and their way round. */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo = {}, uint32_t seed = 0);
+    std::optional<ResourceRef> background() const override { return _game.activity.background; }
+    bool setsMusic() const override { return true; }
+    std::optional<ResourceRef> music() const override { return _game.activity.music; }
+    void advance(uint32_t ms) override;
+    void escape() override;
+    /** Whether the light goes round, waiting for *Stop*. */
+    bool playing() const { return _state == State::kPlaying; }
+    /** The corner the light is on, 0 to 3 from the top left clockwise, or 4 between them. */
+    uint32_t lightAt() const { return _at; }
+    /** Whether window `window`, 0 to 3 as lightAt() numbers them, still holds a prize. */
+    bool holds(size_t window) const { return _windows[window].has_value(); }
+
+private:
+    enum class State {
+        kInstructions,
+        kNoCoin,
+        kInsertCoin,
+        kStarting,
+        kPlaying,
+        kMissed,
+        kWon,
+        kGettingPrize,
+        kBreakingDown,
+        kLeaving,
+    };
+
+    void clicked(size_t index) override;
+    std::vector<ScenePiece> shownOnly() const override;
+    void enter(State state);
+    void update(uint32_t ms);
+    void lights(uint16_t part);
+    void showAttract();
+    void coinIn();
+    bool lightsWait() const;
+
+    PrizeMachine _game;
+    ScenePlayer *_scene = nullptr;
+    std::mt19937 _random;
+    ScriptAnimation _lightsAnimation;
+    ScriptAnimation _signAnimation;
+    std::array<ScriptAnimation, 4> _prizeAnimations;
+    std::array<std::optional<MachinePrize>, 4> _windows; // the prizes not yet won, by corner
+    std::unique_ptr<AnimationPlayer> _lights;
+    std::unique_ptr<AnimationPlayer> _sign;
+    std::unique_ptr<AnimationPlayer> _prize;
+    bool _lightsOn = false;
+    bool _signOn = false;
+    bool _frozen = false;     // the light stopped by *Stop*, where it is
+    bool _stopCovered = true; // a picture in front of *Stop* takes its clicks (0x456cbb)
+    State _state = State::kNoCoin;
+    State _afterPrize = State::kStarting;
+    uint32_t _at = 4;
+    uint32_t _saying = 0;
+    uint32_t _idle = 0;
+    size_t _slot = 0; // the coin slot's button
+    size_t _stop = 0;
 };
 
 } // namespace reluva::scoobydoo

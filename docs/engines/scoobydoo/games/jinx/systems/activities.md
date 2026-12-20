@@ -13,7 +13,7 @@ its background, its music, its buttons and the place it goes back to.
 The stage makes each as it makes any place (0x4027c0).
 
 So far Reluva plays the Sphinx's door, the bottle game, the mini
-computer and the rug game. The others play only in the hosted game
+computer, the rug game and the prize machine. The others play only in the hosted game
 ([running.md](running.md)).
 
 ## How it works
@@ -205,6 +205,67 @@ state 0 and leaves in state 1 (0x4594f0, 0x459970). No line plays for
 a match, a miss or the win. Back at the tent, its sequence gives the
 clue and sets variable 24 to 2 ([sav.md](../formats/sav.md#the-variables)).
 
+### The prize machine
+
+Place 26, `SceneRedemptionGame`, made at 0x403146; its record is read
+by 0x4560a0
+([mms-classes.md](../formats/mms-classes.md#redemptiongamescene-104-bytes-1-entry)).
+From the pizzeria, place 24. A coin starts the light going round the
+board's 28 bulbs; *Stop* with it on a corner wins the prize in that
+corner's window.
+
+- **The windows.** The scarab at the top left, the cheeseburger at the
+  top right, the sandburger or the sand statue, one at random each
+  set-up, at the bottom right, and the Scooby Snacks at the bottom
+  left, each drawn at its point at depth 201 unless its flag, 80 to 83
+  in that order, says it was won (0x4562b8 to 0x45687f).
+- **The coin**, item 3, goes in by a click in the slot's box, 128,340
+  to 286,402, which shows the coin's cursor, 141, while it is held.
+  With 1254 it is taken and flag 89 set, and from then on every visit
+  starts with the light, coin or none (0x457900, 0x4574d5). With no
+  coin and none spent, the slot's cursor is 159, the coin sign blinks
+  with part 178, and a click there has Shaggy say 14 in `HD.MMA`, when
+  nothing is being said (0x4579a0).
+- **The light.** Variable 3 picks the lights: `RGlightsSpooky`,
+  `...Spookier` or `...Spooktacular`, 125, 83 or 71 ms a bulb. A game
+  starts with part 191's flashing, then goes round with 179 or 180, a
+  way at random each time (0x457a90). Its cues tell the scene where it
+  is: 1 to 4 the corners from the top left clockwise, 5 the bulb after
+  each, between two (0x456a06, 0x4299e0).
+- ***Stop***, with 1243, holds the light where it is (0x457af0). On a
+  corner whose window still holds its prize the lights flash with 189
+  and the prize is won; between two, or at an empty window, 1255 and a
+  new game. A prize won sets its flag; the Snacks add six to variable
+  0, at most 99; the scarab sets flag 84 and goes back. Its animation
+  plays at depth 1201, the pointer hidden till it ends; Escape cuts it
+  short (0x457cc0, 0x457e20).
+- **All four won**, the scarab last or not: *Stop* is taken away, flag
+  85 set, and the lights play 190 before the game goes back (0x457e70).
+- **Idle.** With no event for 1000 of its 33 ms updates, about 33
+  seconds, Scooby says 28 again (0x457bf0).
+
+The game's ten states (0x4571a3 to 0x4574d3):
+
+| State | On entering | Then |
+|---|---|---|
+| 0 | Hides the pointer, everything covered; Scooby says 28 | The lights' parts at random; once the line ends, 3 |
+| 1 | No coin: the slot's cursor 159, the sign blinking | The lights' parts at random |
+| 2 | The coin held: the slot's cursor 141, the sign blinking | A click in the slot, 0; leaving it, the coin goes in |
+| 3 | The lights play 191 | Once it waits, 179 or 180, and 4 |
+| 4 | *Stop* takes clicks | *Stop*: 5 between corners, else 6 |
+| 5 | 1255 | 3 |
+| 6 | The lights play 189, or with the window empty, 5 | 7 |
+| 7 | Hides the pointer; the prize given, its animation played | Once it ends: 9 for the scarab, 8 for the fourth, else 3 |
+| 8 | Takes *Stop* away; flag 85; the lights play 190 | Once it waits, 9 |
+| 9 | Goes back to place 24 | |
+
+The jar, 2, goes back from every state but 0, 7 and 8, which a picture
+over the whole screen covers. Escape, the game's event 3, cuts the
+line short in 0, 2, 5 and 6, the prize's animation in 7, and goes back
+in the others (0x457570). No state reads the first visit. In 5 and 6
+the lights' 1255 or 189 play on, the line not waiting for them
+(0x4545a0).
+
 ## In Reluva
 
 `readDoorPuzzle()`, `readBottleGame()` and `readMiniComputer()` read
@@ -238,6 +299,11 @@ sequence going to place 23, as the tent's way behind Joseph does. A
 rug is clicked where its animation's first picture shows *(inferred)*:
 its area for clicks wasn't traced.
 
+`PrizeMachinePlayer` plays the prize machine, opened on the Scenes page
+by a sequence going to place 26. The lights and the coin sign are drawn
+at depth 101 *(guessed)*, behind the prizes' windows, as the scene sets
+no depth for them.
+
 ## Sources and checks
 
 - **The code:** the door's reader (0x45b5b0 to 0x45b9ff), its state's
@@ -246,6 +312,7 @@ its area for clicks wasn't traced.
   ten states (0x454b20 to 0x4550a0, by their tables from 0x4799e0).
   The mini computer's reader (0x4515e0) and its six states. The rug
   game's reader (0x458af0), its rugs (0x458640) and its four states.
+  The prize machine's reader (0x4560a0) and its ten states.
 - **The data:** `theSphinxDoorPuzzleScene`, `thePizzeriaFountainScene`
   and their records in `Mummy.mms`, read with `mms-dump`.
 - **Drawn on the Scenes page:** the puzzle opened from the Sphinx's rear
@@ -260,9 +327,13 @@ its area for clicks wasn't traced.
   two over to their faces and back, and with all six pairs found
   stacks them on one pile at the bottom, sets variable 24 and goes
   back to place 22.
+  The prize machine, at *Spookier* with the coin held, takes it, and
+  stopped as the light came to each corner gives its four prizes: the
+  Snacks, the sand statue, the cheeseburger and the scarab, each with
+  its animation, then breaks down and goes back to place 24.
 - **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle*,
-  *bottle game*, *mini computer* and *rug game*, on scripts built in
-  the test.
+  *bottle game*, *mini computer*, *rug game* and *prize machine*, on
+  scripts built in the test.
 
 ## Open questions
 
@@ -277,5 +348,7 @@ its area for clicks wasn't traced.
   for; the update rate behind its 30 seconds.
 - Whether the rug game's cover over the screen in state 0 takes the
   jar's clicks too; the rugs' area for clicks.
-- The other two puzzles and the prize machine, which Reluva doesn't
-  play yet.
+- The prize machine's lights' depth; whether its slot takes a click or
+  only the coin dropped on it; where *Stop*'s cover is when the game
+  starts with the light.
+- The other two puzzles, which Reluva doesn't play yet.

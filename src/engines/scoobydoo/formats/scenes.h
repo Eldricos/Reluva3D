@@ -285,6 +285,10 @@ struct ScreenButton {
     // Takes clicks over its picture's whole box, not only where it
     // shows, as the mini computer's boxes do (0x4512f0).
     bool wholeBox = false;
+    // With no picture, the box from x, y it takes clicks in, as the
+    // prize machine's coin slot (0x433720); 0 by 0 is the whole screen.
+    int width = 0;
+    int height = 0;
 };
 
 /** A suspect on the Suspects and Clues board (`SuspectInformation`). */
@@ -490,5 +494,46 @@ struct RugGame {
 
 /** Reads the rug game at level `level`, 0 to 2, as variable 3 is (0x458b72). */
 Error readRugGame(const ScriptFile &scripts, uint32_t level, RugGame &out);
+
+/** A prize in the prize machine (`RedemptionGamePrize`, 0x4560a0). */
+struct MachinePrize {
+    uint32_t kind = 0; // what winning it does: 0 six Scooby Snacks, 3 the scarab's flag 84
+    ResourceRef picture;
+    ScreenPoint at;
+    int animation = -1; // played as it is won, or -1 if it names none
+};
+
+/**
+ * The prize machine at the pizzeria (`theRedemptionGameScene`, place
+ * 26, 0x4560a0), with its lights for one level.
+ */
+struct PrizeMachine {
+    ActivityScene activity;
+    MachinePrize scarab;     // top left, flag 80
+    MachinePrize burger;     // top right, flag 81
+    MachinePrize snacks;     // bottom left, flag 83
+    MachinePrize sandburger; // bottom right with the statue, flag 82
+    MachinePrize statue;
+    std::vector<uint16_t> demos; // the lights' parts played while nobody plays
+    uint16_t starting = 0;       // the lights' parts: flashing as a game starts,
+    uint16_t anticlockwise = 0;  // going round each way,
+    uint16_t clockwise = 0;
+    uint16_t won = 0;        // flashing for a prize,
+    uint16_t brokenDown = 0; // and the last, all four won
+    int lights = -1;
+    ScreenPoint slotFrom; // the coin slot's box
+    ScreenPoint slotTo;
+    uint16_t coinBlinks = 0; // the coin sign's parts
+    uint16_t coinIn = 0;
+    int coinSign = -1;
+    std::optional<ResourceRef> noCoin; // Shaggy, the slot clicked with no coin
+    std::optional<ResourceRef> instructions;
+    std::optional<ResourceRef> coinDrop;
+    std::optional<ResourceRef> stopHit;
+    std::optional<ResourceRef> lose;
+};
+
+/** Reads the prize machine with its lights at level `level`, 0 to 2, as variable 3 is (0x456990). */
+Error readPrizeMachine(const ScriptFile &scripts, uint32_t level, PrizeMachine &out);
 
 } // namespace reluva::scoobydoo

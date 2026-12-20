@@ -1103,4 +1103,68 @@ Error readRugGame(const ScriptFile &scripts, uint32_t level, RugGame &out) {
     return points(scripts, scripts.entryNamed(le32(levels, row + 12)), "Offset", out.places);
 }
 
+namespace {
+
+Error machinePrize(const ScriptFile &scripts, int index, MachinePrize &out) {
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (index < 0)
+        return Error::fail("the prize machine names no prize");
+    if (Error e = records(scripts, size_t(index), "RedemptionGamePrize", bytes, size))
+        return e;
+    if (bytes.size() < 16)
+        return Error::fail("a RedemptionGamePrize is too short");
+    out = {le32(bytes, 0),
+           ref(bytes, 4),
+           {int16_t(le16(bytes, 8)), int16_t(le16(bytes, 10))},
+           scripts.entryNamed(le32(bytes, 12))};
+    return {};
+}
+
+} // namespace
+
+Error readPrizeMachine(const ScriptFile &scripts, uint32_t level, PrizeMachine &out) {
+    out = {};
+    const int index = scripts.find("theRedemptionGameScene");
+    if (index < 0)
+        return Error::fail("no theRedemptionGameScene");
+    std::vector<uint8_t> scene;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "RedemptionGameScene", scene, size))
+        return e;
+    if (scene.size() < 104)
+        return Error::fail("theRedemptionGameScene is too short");
+    if (Error e = activity(scripts, scripts.entryNamed(le32(scene, 0)), out.activity))
+        return e;
+    MachinePrize *const prizes[] = {&out.scarab, &out.burger, &out.snacks, &out.sandburger, &out.statue};
+    for (size_t p = 0; p < 5; ++p)
+        if (Error e = machinePrize(scripts, scripts.entryNamed(le32(scene, 4 + 4 * p)), *prizes[p]))
+            return e;
+    std::vector<uint8_t> demos;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(scene, 24))), "Label", demos, size))
+        return e;
+    for (size_t r = 0; r + 2 <= demos.size(); r += size)
+        out.demos.push_back(le16(demos, r));
+    out.starting = le16(scene, 28);
+    out.anticlockwise = le16(scene, 32);
+    out.clockwise = le16(scene, 36);
+    out.won = le16(scene, 40);
+    out.brokenDown = le16(scene, 44);
+    out.lights = scripts.entryNamed(le32(scene, 48 + 4 * std::min(level, 2u)));
+    out.slotFrom = {int16_t(le16(scene, 60)), int16_t(le16(scene, 62))};
+    out.slotTo = {int16_t(le16(scene, 64)), int16_t(le16(scene, 66))};
+    out.coinBlinks = le16(scene, 68);
+    out.coinIn = le16(scene, 72);
+    out.coinSign = scripts.entryNamed(le32(scene, 76));
+    // Offset 84, the machine's idle sound, has no reader.
+    out.noCoin = line(scene, 80);
+    out.instructions = line(scene, 88);
+    out.coinDrop = line(scene, 92);
+    out.stopHit = line(scene, 96);
+    out.lose = line(scene, 100);
+    if (out.lights < 0 || out.coinSign < 0 || out.demos.empty())
+        return Error::fail("the prize machine names no lights, coin sign or parts to show");
+    return {};
+}
+
 } // namespace reluva::scoobydoo

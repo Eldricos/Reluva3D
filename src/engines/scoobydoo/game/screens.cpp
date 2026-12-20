@@ -67,10 +67,13 @@ int ScreenPlayer::buttonAt(int x, int y, const PictureOf &pictureOf) const {
         const ScreenButton &b = _buttons[i];
         if (!_on[i])
             continue;
-        const int depth = b.normal ? b.depth : -1;
+        const bool box = !b.normal && b.width > 0;
+        const int depth = b.normal || box ? b.depth : -1;
         if (depth < bestDepth)
             continue;
         if (b.normal && !covers({*b.normal, b.x, b.y, b.depth, {}}, x, y, pictureOf, b.wholeBox))
+            continue;
+        if (box && (x < b.x || y < b.y || x >= b.x + b.width || y >= b.y + b.height))
             continue;
         best = int(i);
         bestDepth = depth;
@@ -1143,6 +1146,347 @@ void RugGamePlayer::clicked(size_t index) {
         _first.reset();
     }
     showRugs();
+}
+
+namespace {
+
+constexpr uint32_t kCoinItem = 3;
+constexpr uint32_t kCoinCursor = 141; // the coin's own, 138 and its item (0x4578c0)
+constexpr uint32_t kCoinSpentFlag = 89;
+constexpr uint32_t kFirstPrizeFlag = 80; // 80 to 83, by window
+constexpr uint32_t kScarabFlag = 84;
+constexpr uint32_t kBrokenDownFlag = 85;
+constexpr uint32_t kSnacksVariable = 0;
+constexpr int32_t kSnacksWon = 6;
+constexpr int32_t kMostSnacks = 99;
+// What each prize's kind does (0x457d07, 0x457d39).
+constexpr uint32_t kSnacksPrize = 0;
+constexpr uint32_t kScarabPrize = 3;
+// The buttons' events: the coin slot's box, Stop and the jar (0x4568e6).
+constexpr uint32_t kSlotEvent = 0;
+constexpr uint32_t kStopButton = 1;
+constexpr uint32_t kMachineJar = 2;
+constexpr uint32_t kNoCorner = 4;
+constexpr uint16_t kSlotDepth = 32767;
+constexpr uint16_t kWindowDepth = 201;
+constexpr uint16_t kPrizeDepth = 1201;
+// The lights' and the coin sign's depth is not set by the scene.
+constexpr uint16_t kLightsDepth = 101;
+// The game's updates come every 33 ms, each taking 30 from 30000: a
+// line after 1000 updates with no event (0x457bf0).
+constexpr uint32_t kIdleMs = 33000;
+
+} // namespace
+
+Error PrizeMachinePlayer::open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo, uint32_t seed) {
+    _scene = &game;
+    _lineInfo = std::move(lineInfo);
+    _random.seed(seed);
+    const uint32_t level = uint32_t(std::clamp(game.variable(kLevelVariable), 0, 2));
+    if (Error e = readPrizeMachine(scripts, level, _game))
+        return e;
+    if (Error e = scripts.readAnimation(size_t(_game.lights), _lightsAnimation))
+        return e;
+    if (Error e = scripts.readAnimation(size_t(_game.coinSign), _signAnimation))
+        return e;
+    // Each window's prize, unless its flag says it was won; the sand
+    // prize is one of two at random (0x4562b8 to 0x45687f).
+    const bool sandburger = std::uniform_int_distribution<int>(0, 1)(_random) == 1;
+    const MachinePrize *const byWindow[] = {&_game.scarab, &_game.burger,
+                                            sandburger ? &_game.sandburger : &_game.statue, &_game.snacks};
+    for (size_t w = 0; w < 4; ++w) {
+        _windows[w].reset();
+        if (game.flag(kFirstPrizeFlag + uint32_t(w)))
+            continue;
+        if (byWindow[w]->animation < 0)
+            return Error::fail("a prize names no animation");
+        if (Error e = scripts.readAnimation(size_t(byWindow[w]->animation), _prizeAnimations[w]))
+            return e;
+        _windows[w] = *byWindow[w];
+    }
+    _lights = std::make_unique<AnimationPlayer>(_lightsAnimation);
+    _sign = std::make_unique<AnimationPlayer>(_signAnimation);
+    _prize.reset();
+    _lightsOn = _signOn = _frozen = false;
+    _stopCovered = true;
+    _state = State::kNoCoin;
+    _at = kNoCorner;
+    _saying = 0;
+
+    _buttons = _game.activity.buttons;
+    _stop = _buttons.size();
+    for (size_t i = 0; i < _buttons.size(); ++i)
+        if (_buttons[i].id == kStopButton)
+            _stop = i;
+    _slot = _buttons.size();
+    ScreenButton slot;
+    slot.id = kSlotEvent;
+    slot.depth = kSlotDepth;
+    slot.x = _game.slotFrom.x;
+    slot.y = _game.slotFrom.y;
+    slot.width = _game.slotTo.x - _game.slotFrom.x;
+    slot.height = _game.slotTo.y - _game.slotFrom.y;
+    _buttons.push_back(slot);
+    _on.assign(_buttons.size(), true);
+    // The coin held, it goes in; spent before, the game starts (0x4574d5).
+    if (game.hasItem(kCoinItem))
+        enter(State::kInsertCoin);
+    else if (game.flag(kCoinSpentFlag))
+        enter(State::kStarting);
+    else
+        enter(State::kNoCoin);
+    return {};
+}
+
+void PrizeMachinePlayer::lights(uint16_t part) {
+    _frozen = false;
+    _lightsOn = !_lights->play(part);
+}
+
+bool PrizeMachinePlayer::lightsWait() const {
+    return !_lightsOn || _frozen || _lights->finished() || _lights->held();
+}
+
+// While nobody plays, a part chosen at random each time one ends (0x457720).
+void PrizeMachinePlayer::showAttract() {
+    if (lightsWait())
+        lights(_game.demos[std::uniform_int_distribution<size_t>(0, _game.demos.size() - 1)(_random)]);
+}
+
+// Leaving the coin state: the coin goes in (0x457900).
+void PrizeMachinePlayer::coinIn() {
+    _buttons[_slot].cursor = kArrowCursor;
+    sound(_game.coinDrop);
+    _signOn = !_sign->play(_game.coinIn);
+    _scene->setItem(kCoinItem, false);
+    _scene->setFlag(kCoinSpentFlag, true);
+    note("item 3 taken, flag 89 set");
+}
+
+void PrizeMachinePlayer::enter(State state) {
+    if (_state == State::kInsertCoin && state != State::kInsertCoin)
+        coinIn();
+    if (_state == State::kGettingPrize) {
+        _cursorHidden = false;
+        _prize.reset();
+    }
+    _state = state;
+    if (state == State::kInstructions || state == State::kNoCoin || state == State::kMissed)
+        _stopCovered = true;
+    else if (state == State::kPlaying)
+        _stopCovered = false;
+    switch (state) {
+    case State::kInstructions:
+        // Everything covered, the pointer hidden, while Scooby says how to play (0x457780).
+        _cursorHidden = true;
+        say(_game.instructions, _saying);
+        break;
+    case State::kNoCoin:
+        _buttons[_slot].cursor = kPawCursor;
+        _signOn = !_sign->play(_game.coinBlinks);
+        break;
+    case State::kInsertCoin:
+        _buttons[_slot].cursor = kCoinCursor;
+        _signOn = !_sign->play(_game.coinBlinks);
+        break;
+    case State::kStarting:
+        _cursorHidden = false;
+        lights(_game.starting);
+        break;
+    case State::kPlaying:
+        _idle = kIdleMs;
+        _cursorHidden = false;
+        break;
+    case State::kMissed:
+        sound(_game.lose);
+        break;
+    case State::kWon:
+        if (!_windows[_at]) {
+            enter(State::kMissed);
+            return;
+        }
+        lights(_game.won);
+        break;
+    case State::kGettingPrize: {
+        _cursorHidden = true;
+        const MachinePrize prize = *_windows[_at];
+        _scene->setFlag(kFirstPrizeFlag + _at, true);
+        note("flag " + std::to_string(kFirstPrizeFlag + _at) + " set");
+        _afterPrize = State::kStarting;
+        if (prize.kind == kSnacksPrize) {
+            _scene->setVariable(kSnacksVariable, std::min(_scene->variable(kSnacksVariable) + kSnacksWon, kMostSnacks));
+            note("variable 0 = " + std::to_string(_scene->variable(kSnacksVariable)));
+        } else if (prize.kind == kScarabPrize) {
+            _scene->setFlag(kScarabFlag, true);
+            note("flag 84 set");
+            _afterPrize = State::kLeaving;
+        }
+        // All four won breaks the machine, the scarab's leaving or not (0x457d50).
+        bool all = true;
+        for (uint32_t w = 0; w < 4; ++w)
+            all = all && _scene->flag(kFirstPrizeFlag + w);
+        if (all)
+            _afterPrize = State::kBreakingDown;
+        _prize = std::make_unique<AnimationPlayer>(_prizeAnimations[_at]);
+        if (_prize->play(1))
+            (void)_prize->play(0);
+        _windows[_at].reset();
+        break;
+    }
+    case State::kBreakingDown:
+        if (_stop < _buttons.size())
+            _on[_stop] = false;
+        _scene->setFlag(kBrokenDownFlag, true);
+        note("flag 85 set");
+        _cursorHidden = true;
+        lights(_game.brokenDown);
+        break;
+    case State::kLeaving:
+        _cursorHidden = false;
+        leave(_game.activity.backTo);
+        break;
+    }
+    if (_stop < _buttons.size())
+        _buttons[_stop].cursor = _stopCovered ? kArrowCursor : kPawCursor;
+}
+
+void PrizeMachinePlayer::update(uint32_t ms) {
+    switch (_state) {
+    case State::kInstructions:
+        showAttract();
+        if (_saying == 0)
+            enter(State::kStarting);
+        break;
+    case State::kNoCoin:
+    case State::kInsertCoin:
+        showAttract();
+        break;
+    case State::kStarting:
+        if (lightsWait()) {
+            // A way round at random each time (0x457a90).
+            lights(std::uniform_int_distribution<int>(0, 1)(_random) == 0 ? _game.anticlockwise : _game.clockwise);
+            enter(State::kPlaying);
+        }
+        break;
+    case State::kPlaying:
+        _idle -= std::min(_idle, ms);
+        if (_idle == 0) {
+            _idle = kIdleMs;
+            say(_game.instructions, _saying);
+        }
+        break;
+    case State::kMissed:
+        if (_saying == 0)
+            enter(State::kStarting);
+        break;
+    case State::kWon:
+        if (_saying == 0)
+            enter(State::kGettingPrize);
+        break;
+    case State::kGettingPrize:
+        if (!_prize || _prize->finished() || _prize->held())
+            enter(_afterPrize);
+        break;
+    case State::kBreakingDown:
+        if (lightsWait())
+            enter(State::kLeaving);
+        break;
+    case State::kLeaving:
+        break;
+    }
+}
+
+void PrizeMachinePlayer::advance(uint32_t ms) {
+    constexpr uint32_t kStep = 10;
+    while (ms > 0 && !leaving()) {
+        const uint32_t step = std::min(ms, kStep);
+        ms -= step;
+        _saying -= std::min(_saying, step);
+        if (_lightsOn && !_frozen) {
+            _lights->advance(step);
+            for (const ResourceRef &s : _lights->takeSounds())
+                sound(s);
+            // Cues 1 to 5 say where the light is: the corners, then none (0x456a06, 0x4299e0).
+            for (const uint16_t cue : _lights->takeCues())
+                if (cue >= 1 && cue <= 5)
+                    _at = cue - 1u;
+        }
+        if (_signOn)
+            _sign->advance(step);
+        if (_prize) {
+            _prize->advance(step);
+            for (const ResourceRef &s : _prize->takeSounds())
+                sound(s);
+        }
+        update(step);
+    }
+}
+
+void PrizeMachinePlayer::escape() {
+    if (leaving())
+        return;
+    // The game's event 3 (0x457570).
+    switch (_state) {
+    case State::kInstructions:
+    case State::kInsertCoin:
+    case State::kMissed:
+    case State::kWon:
+        silence();
+        _saying = 0;
+        break;
+    case State::kGettingPrize:
+        if (_prize)
+            _prize.reset();
+        break;
+    case State::kPlaying:
+        _idle = kIdleMs;
+        [[fallthrough]];
+    default:
+        leave(_game.activity.backTo);
+    }
+}
+
+void PrizeMachinePlayer::clicked(size_t index) {
+    // A picture over the whole stage takes the clicks while Scooby
+    // explains, a prize is given and the machine breaks (0x456d0b).
+    if (leaving() || _cursorHidden)
+        return;
+    const uint32_t id = _buttons[index].id;
+    if (_state == State::kPlaying)
+        _idle = kIdleMs;
+    if (index == _slot) {
+        if (_state == State::kNoCoin && _saying == 0)
+            say(_game.noCoin, _saying);
+        else if (_state == State::kInsertCoin)
+            enter(State::kInstructions);
+        return;
+    }
+    if (id == kMachineJar) {
+        leave(_game.activity.backTo);
+        return;
+    }
+    if (id == kStopButton && _state == State::kPlaying && !_stopCovered) {
+        sound(_game.stopHit);
+        _frozen = true;
+        enter(_at == kNoCorner ? State::kMissed : State::kWon);
+    }
+}
+
+std::vector<ScenePiece> PrizeMachinePlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    for (const std::optional<MachinePrize> &w : _windows)
+        if (w)
+            out.push_back({w->picture, w->at.x, w->at.y, kWindowDepth, "prize"});
+    const auto add = [&out](const AnimationPlayer &player, bool on, uint16_t depth, const std::string &from) {
+        if (on)
+            for (const ShownLayer &l : player.shown())
+                out.push_back({l.picture, l.x, l.y, depth, from});
+    };
+    add(*_lights, _lightsOn, kLightsDepth, _lightsAnimation.name);
+    add(*_sign, _signOn, kLightsDepth, _signAnimation.name);
+    if (_prize)
+        add(*_prize, true, kPrizeDepth, "prize won");
+    return out;
 }
 
 } // namespace reluva::scoobydoo

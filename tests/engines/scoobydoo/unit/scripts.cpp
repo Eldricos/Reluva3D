@@ -2444,6 +2444,205 @@ void testRugGame(const stdfs::path &tmp) {
     CHECK(again.leaving() && again.leavingTo() == 22u);
 }
 
+// The prize machine, cut down: the lights go round in eight bulbs of
+// 100 ms, the corners cueing 1 to 4 and between them 5; a game starts
+// with 300 ms of flashing, a prize flashes 200 ms and the machine
+// breaks down in 300. Each prize's animation takes 500 ms. The slot is
+// 128,340 to 286,402, Stop at 287,300 and the jar at 587,4.
+std::vector<uint8_t> prizeMachine() {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {
+        {"MummyApplication", 4},  {"RedemptionGameScene", 104}, {"ActivityScene", 10},
+        {"ThreeStateButton", 26}, {"RedemptionGamePrize", 16},  {"Label", 4},
+        {"Animation", 10}};
+    const auto activity = [](uint16_t kind, uint32_t value) {
+        return fields({{16, kind}, {32, value}, {16, 0}, {16, 0}});
+    };
+    std::vector<uint8_t> scene = activity(1, 31);
+    for (const std::vector<uint8_t> &r : {activity(2, 1151), activity(0, ref(3)), activity(3, 24)})
+        scene.insert(scene.end(), r.begin(), r.end());
+    const auto button = [](uint32_t id, uint32_t x, uint32_t y, uint32_t picture, uint32_t cursor) {
+        return fields({{32, id},
+                       {16, 201},
+                       {16, x},
+                       {16, y},
+                       {16, picture},
+                       {16, 0},
+                       {16, picture},
+                       {16, 0},
+                       {16, picture},
+                       {16, 0},
+                       {32, cursor}});
+    };
+    std::vector<uint8_t> buttons = button(2, 587, 4, 1454, 157);
+    const std::vector<uint8_t> stop = button(1, 287, 300, 1134, 159);
+    buttons.insert(buttons.end(), stop.begin(), stop.end());
+    const auto prize = [](const std::string &name, uint32_t kind, uint32_t picture, uint32_t x, uint32_t y) {
+        return Entry{name, 4, 1, fields({{32, kind}, {16, picture}, {16, 0}, {16, x}, {16, y}, {32, ref(12)}})};
+    };
+    // The lights' parts, one bulb at a time with its cue, round and back again.
+    std::vector<std::vector<uint16_t>> lights = {{0}, {1, 1}, {2}, {3}};
+    const auto part = [&lights](uint16_t mark, uint16_t ms, uint16_t picture) {
+        lights.push_back({5, mark, ms});
+        lights.push_back({6, 0, 1, 0, 0});
+        lights.push_back({7, picture, 0});
+        lights.push_back({5, 0, 65535});
+    };
+    part(181, 200, 950);
+    part(182, 200, 951);
+    part(191, 300, 952);
+    part(189, 200, 953);
+    part(190, 300, 954);
+    const std::vector<uint16_t> clockwise = {1, 5, 2, 5, 3, 5, 4, 5};
+    for (const uint16_t mark : {179, 180})
+        for (size_t b = 0; b < 8; ++b) {
+            const uint16_t cue = mark == 179 ? clockwise[b] : clockwise[7 - b];
+            lights.push_back({5, uint16_t(b == 0 ? mark : 0), 100});
+            lights.push_back({6, 0, 1, uint16_t(10 * b), 0});
+            lights.push_back({7, uint16_t(900 + cue), 0});
+            lights.push_back({10, cue});
+            if (b == 7)
+                lights.push_back({11, mark});
+        }
+    lights.push_back({5, 32767, 65535});
+    Entry lightsEntry = animation("RGlightsSpooky", lights);
+    lightsEntry.cls = 6;
+    Entry sign = animation("RGinsertCoin", {{0},
+                                            {1, 1},
+                                            {2},
+                                            {3},
+                                            {5, 178, 250},
+                                            {6, 0, 1, 205, 348},
+                                            {7, 1131, 0},
+                                            {5, 0, 250},
+                                            {6, 0, 65535},
+                                            {11, 178},
+                                            {5, 177, 125},
+                                            {6, 0, 1, 205, 348},
+                                            {7, 1131, 0},
+                                            {5, 0, 65535},
+                                            {5, 32767, 65535}});
+    sign.cls = 6;
+    Entry won =
+        animation("RGprizeWon",
+                  {{0}, {1, 1}, {2}, {3}, {5, 1, 500}, {6, 0, 1, 0, 0}, {7, 800, 0}, {9, 1251, 0}, {5, 32767, 65535}});
+    won.cls = 6;
+    const std::vector<Entry> entries = {
+        {"theMummyApplication", 0, 1, fields({{32, 0}})},
+        {"theRedemptionGameScene", 1, 1,
+         fields({{32, ref(2)},  {32, ref(4)},  {32, ref(5)},  {32, ref(6)},  {32, ref(7)}, {32, ref(8)},
+                 {32, ref(9)},  {32, 191},     {32, 180},     {32, 179},     {32, 189},    {32, 190},
+                 {32, ref(10)}, {32, ref(10)}, {32, ref(10)}, {16, 128},     {16, 340},    {16, 286},
+                 {16, 402},     {32, 178},     {32, 177},     {32, ref(11)}, {16, 14},     {16, 10000},
+                 {32, 1256},    {32, 28},      {32, 1254},    {32, 1243},    {32, 1255}})},
+        {"rgActivityScene", 2, 4, scene},
+        {"theRedemptionGameButtons", 3, 2, buttons},
+        prize("rgScarab", 3, 1189, 250, 118),
+        prize("rgCheeseburger", 1, 1186, 368, 118),
+        prize("rgScoobySnacks", 0, 1190, 250, 206),
+        prize("rgSandburger", 2, 1188, 368, 206),
+        prize("rgSandStatue", 2, 1192, 368, 206),
+        {"rgDemoAnimations", 5, 2, fields({{32, 181}, {32, 182}})},
+        lightsEntry,
+        sign,
+        won,
+    };
+    return makeScripts(classes, entries);
+}
+
+void testPrizeMachine(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", prizeMachine()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    PrizeMachine read;
+    CHECK(!readPrizeMachine(file, 2, read));
+    CHECK(read.activity.background.index == 31 && read.activity.backTo == 24 && read.activity.buttons.size() == 2);
+    CHECK(read.scarab.kind == 3 && read.scarab.picture.index == 1189 && read.scarab.at.x == 250);
+    CHECK(read.statue.picture.index == 1192 && read.snacks.at.y == 206 && read.snacks.animation == 12);
+    CHECK(read.demos == std::vector<uint16_t>({181, 182}) && read.starting == 191 && read.clockwise == 179);
+    CHECK(read.lights == 10 && read.slotTo.x == 286 && read.coinBlinks == 178 && read.coinSign == 11);
+    CHECK(read.noCoin->index == 14 && read.noCoin->file == 10000 && read.lose->index == 1255);
+
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    // Waits for the light to come to `corner`, 4 for between two.
+    const auto waitFor = [](PrizeMachinePlayer &machine, uint32_t corner) {
+        for (int ms = 0; ms < 10000 && !(machine.playing() && machine.lightAt() == corner); ms += 10)
+            machine.advance(10);
+        return machine.playing() && machine.lightAt() == corner;
+    };
+    const auto press = [&](PrizeMachinePlayer &machine) { machine.clickAt(290, 303, pictureOf); };
+
+    // No coin: the sign blinks and Shaggy says so; Stop takes no click.
+    ScenePlayer poor;
+    PrizeMachinePlayer empty;
+    CHECK(!empty.open(file, poor, second, 1));
+    CHECK(empty.setsMusic() && empty.music()->index == 1151 && !empty.playing());
+    CHECK(empty.cursorAt(200, 370, pictureOf) == 159 && empty.cursorAt(290, 303, pictureOf) == 100);
+    CHECK(shows(empty, 1131, 205, 348) && shows(empty, 1189, 250, 118) && shows(empty, 1190, 250, 206));
+    empty.clickAt(200, 370, pictureOf);
+    const std::vector<ResourceRef> shaggy = empty.takeLines();
+    CHECK(shaggy.size() == 1 && shaggy[0].index == 14 && shaggy[0].file == 10000);
+    empty.clickAt(590, 8, pictureOf);
+    CHECK(empty.leaving() && empty.leavingTo() == 24u);
+
+    // The coin goes in, Scooby says how to play, and the light goes round.
+    ScenePlayer game;
+    game.setItem(3, true);
+    PrizeMachinePlayer machine;
+    CHECK(!machine.open(file, game, second, 2));
+    CHECK(machine.cursorAt(200, 370, pictureOf) == 141);
+    machine.clickAt(200, 370, pictureOf);
+    CHECK(heard(machine.takeSounds(), 1254) && heard(machine.takeLines(), 28));
+    CHECK(!game.hasItem(3) && game.flag(89) && machine.cursorAt(200, 370, pictureOf) == kNoCursor);
+    // A miss: Stop between two corners.
+    CHECK(waitFor(machine, 4) && machine.cursorAt(290, 303, pictureOf) == 159);
+    (void)machine.takeSounds();
+    press(machine);
+    const std::vector<ResourceRef> missed = machine.takeSounds();
+    CHECK(missed.size() == 2 && missed[0].index == 1243 && missed[1].index == 1255 && !machine.playing());
+    // The bottom left's Snacks: six more, the prize's animation, and on.
+    CHECK(waitFor(machine, 3));
+    press(machine);
+    machine.advance(10);
+    CHECK(game.flag(83) && game.variable(0) == 6 && !machine.holds(3) && !shows(machine, 1190, 250, 206));
+    CHECK(shows(machine, 800, 0, 0) && machine.cursorAt(290, 303, pictureOf) == kNoCursor);
+    machine.advance(600);
+    CHECK(!shows(machine, 800, 0, 0) && !machine.leaving());
+    // An empty window is a miss.
+    CHECK(waitFor(machine, 3));
+    press(machine);
+    CHECK(!machine.playing() && !shows(machine, 800, 0, 0));
+    machine.escape();
+    CHECK(!machine.leaving());
+    CHECK(waitFor(machine, 1));
+    machine.escape();
+    CHECK(machine.leaving() && machine.leavingTo() == 24u);
+
+    // The scarab: flag 84, and out with it.
+    PrizeMachinePlayer again;
+    CHECK(!again.open(file, game, second, 3));
+    CHECK(!again.holds(3) && again.holds(0) && waitFor(again, 0));
+    press(again);
+    again.advance(600);
+    CHECK(game.flag(80) && game.flag(84) && again.leaving() && again.leavingTo() == 24u && !game.flag(85));
+
+    // The last two won: the machine breaks down, flag 85, and back.
+    PrizeMachinePlayer last;
+    CHECK(!last.open(file, game, second, 4));
+    CHECK(waitFor(last, 1));
+    press(last);
+    last.advance(600);
+    CHECK(game.flag(81) && !last.leaving() && waitFor(last, 2));
+    press(last);
+    last.advance(600);
+    CHECK(game.flag(82) && game.flag(85) && !last.leaving() && shows(last, 954, 0, 0));
+    last.advance(400);
+    CHECK(last.leaving() && last.leavingTo() == 24u);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -2473,5 +2672,6 @@ static const reluva::test::Suite
                {"bottle game", [](const stdfs::path &tmp) { testBottleGame(tmp); }},
                {"mini computer", [](const stdfs::path &tmp) { testMiniComputer(tmp); }},
                {"rug game", [](const stdfs::path &tmp) { testRugGame(tmp); }},
+               {"prize machine", [](const stdfs::path &tmp) { testPrizeMachine(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });
