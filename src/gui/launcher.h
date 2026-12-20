@@ -92,6 +92,8 @@ public:
 
     /** Shown in the status bar next time the launcher appears. */
     void setStatus(std::string message) { _status = std::move(message); }
+    /** What the status bar shows: what the last action did, or why it failed. */
+    const std::string &status() const { return _status; }
     /** Where imported games go by default (a folder each). */
     void setLibraryDir(std::filesystem::path dir) { _libraryDir = std::move(dir); }
     /**

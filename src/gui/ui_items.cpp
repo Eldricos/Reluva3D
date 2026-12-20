@@ -56,11 +56,16 @@ std::string shownLabel(const std::string &label) {
     return label.substr(0, label.find("##"));
 }
 
-uint32_t itemId(const std::vector<std::string> &path) {
-    // A window's id is its title's hash; each part after, seeded with the last.
+uint32_t itemId(const std::vector<std::variant<std::string, int>> &path) {
+    // A window's id is its title's hash; each part after, seeded with the
+    // last, a number by its bytes as PushID(int) hashes it.
     ImGuiID id = 0;
-    for (const std::string &part : path)
-        id = ImHashStr(part.c_str(), part.size(), id);
+    for (const auto &part : path) {
+        if (const auto *text = std::get_if<std::string>(&part))
+            id = ImHashStr(text->c_str(), text->size(), id);
+        else
+            id = ImHashData(&std::get<int>(part), sizeof(int), id);
+    }
     return id;
 }
 

@@ -12,16 +12,20 @@
 #include "backends/platform/sdl3/sdl_system.h"
 #include "gui/launcher.h"
 #include "gui/ui_items.h"
+#include "tests/support/content_fixture.h"
 #include "tests/support/test.h"
+#include "tests/support/zip_writer.h"
 
 #include <SDL3/SDL.h>
 
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace reluva::test {
@@ -75,9 +79,17 @@ struct Screen {
     }
 
     /** The last control drawn with the id ui::itemId gives `path`. */
-    const ui::Item *byId(const std::vector<std::string> &path) const {
+    const ui::Item *byId(const std::vector<std::variant<std::string, int>> &path) const {
         const uint32_t id = ui::itemId(path);
         return findIf([&](const ui::Item &item) { return item.id == id; });
+    }
+
+    /** The control drawn just after `item`: a combo box beside a text box, say. */
+    const ui::Item *after(const ui::Item *item) const {
+        for (size_t i = 0; item && i + 1 < items.size(); ++i)
+            if (&items[i] == item)
+                return &items[i + 1];
+        return nullptr;
     }
 
     /** The first control drawn with `label` as given to ImGui ("##on"), that can be used. */
@@ -169,5 +181,46 @@ private:
 
     std::string _typed;
 };
+
+/**
+ * The launcher with `fixture`'s game selected and its Mods window open.
+ *
+ * @param library Where the launcher keeps the games it imported; the
+ *                fixture's game is one when it is inside.
+ */
+inline std::unique_ptr<Screen> openMods(ContentFixture &fixture, const std::filesystem::path &library = {}) {
+    {
+        Config config;
+        CHECK(!config.load(fixture.main));
+        config.set(Config::kGlobalSection, "last_target", fixture.target);
+        config.set(fixture.target, "description", fixture.target);
+        CHECK(!config.save());
+    }
+    auto screen = std::make_unique<Screen>(fixture.main);
+    screen->launcher->setContentStorage({fixture.data, fixture.data, fixture.data, fixture.data}, fixture.main);
+    if (!library.empty())
+        screen->launcher->setLibraryDir(library);
+    screen->frame();
+    CHECK(screen->click("Mods..."));
+    CHECK(screen->find("Add Mod Folder...") != nullptr);
+    return screen;
+}
+
+/** A zip of `files` (name, text) at `path`. */
+inline std::filesystem::path writeZip(const std::filesystem::path &path,
+                                      const std::vector<std::pair<std::string, std::string>> &files) {
+    std::vector<ZipFile> entries;
+    for (const auto &[name, text] : files) {
+        ZipFile entry;
+        entry.name = name;
+        entry.data = toBytes(text);
+        entries.push_back(std::move(entry));
+    }
+    const std::vector<uint8_t> bytes = buildZip(entries);
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary)
+        .write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    return path;
+}
 
 } // namespace reluva::test

@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace reluva::ui {
@@ -37,11 +38,11 @@ std::string shownLabel(const std::string &label);
 
 /**
  * The id ImGui gives a control, for one drawn with no label it reports (a
- * combo box's, say): its window's title, then each ID pushed, then its
- * own label, as ImGui hashes them.
+ * combo box's, say): its window's title, then each ID pushed, a text or a
+ * number, then its own label, as ImGui hashes them.
  *
- * @param path {"###mods", "##profile"}, say.
+ * @param path {"###mods", "##profile"}, or {"Import profile", 0, "##copy"}.
  */
-uint32_t itemId(const std::vector<std::string> &path);
+uint32_t itemId(const std::vector<std::variant<std::string, int>> &path);
 
 } // namespace reluva::ui

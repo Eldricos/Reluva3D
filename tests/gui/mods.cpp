@@ -27,23 +27,7 @@ namespace {
 using namespace reluva;
 using test::ContentFixture;
 using test::Screen;
-
-// The launcher with the fixture's game selected and its Mods window open.
-std::unique_ptr<Screen> openMods(ContentFixture &fixture) {
-    {
-        Config config;
-        CHECK(!config.load(fixture.main));
-        config.set(Config::kGlobalSection, "last_target", fixture.target);
-        config.set(fixture.target, "description", fixture.target);
-        CHECK(!config.save());
-    }
-    auto screen = std::make_unique<Screen>(fixture.main);
-    screen->launcher->setContentStorage({fixture.data, fixture.data, fixture.data, fixture.data}, fixture.main);
-    screen->frame();
-    CHECK(screen->click("Mods..."));
-    CHECK(screen->find("Add Mod Folder...") != nullptr);
-    return screen;
-}
+using test::openMods;
 
 // The content system's files as they are now.
 ContentManager &reread(ContentFixture &fixture) {
