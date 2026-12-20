@@ -16,8 +16,8 @@
 // it instead (nfs2se/status_page.h). The data viewer is reluva-viewer's
 // (pages/viewer.cpp).
 
-#include "common/content_fingerprint.h"
 #include "common/log.h"
+#include "engines/content_network.h"
 #include "engines/engine.h"
 #include "engines/nfs/folders.h"
 #include "engines/nfs/games.h"
@@ -34,6 +34,17 @@ namespace reluva {
 namespace {
 
 using nfs::GameInfo;
+
+// The *same files* option, a list: as engineOptions shows it and run reads it.
+GameOption sameFilesOption() {
+    GameOption o;
+    o.key = kSameFilesOption;
+    o.label = "Network play: only players with the same files";
+    o.tooltip = "Players with other mods, another order of them or another release of the game are told "
+                "of it; with this on, they're cut off. Only copies of Reluva can tell.";
+    o.choices = {{"off", "Off"}, {"on", "On"}};
+    return o;
+}
 
 class NfsEngine : public Engine {
 public:
@@ -52,15 +63,14 @@ public:
             folders.layers = content.layers;
             folders.patches = content.patches;
             std::vector<std::unique_ptr<nfs::Page>> pages;
-            const auto same = _target.settings.find("same_files");
-            const bool sameOnly = same != _target.settings.end() && same->second == "on";
+            const ContentNetwork network = contentNetwork(_target, sameFilesOption());
             if (_game.game == nfs::Game::kNfs3) {
                 auto play = nfs::makePlayPage(folders, _target.savePath, mixer, _target.settings);
-                play->setContent([this] { return fingerprint(); }, sameOnly);
+                play->setContent(network.fingerprint, network.sameFilesOnly);
                 pages.push_back(std::move(play));
             } else if (const auto program = nfs::nfs2se::playProgram(folders, glideChosen()); !program.empty()) {
                 auto play = nfs::makePlayPage(folders, _target.savePath, mixer, _target.settings, program);
-                play->setContent([this] { return fingerprint(); }, sameOnly);
+                play->setContent(network.fingerprint, network.sameFilesOnly);
                 pages.push_back(std::move(play));
             } else
                 pages.push_back(std::make_unique<nfs::nfs2se::StatusPage>(folders));
@@ -70,22 +80,6 @@ public:
     }
 
 private:
-    // What the game plays (P6.3): the profile's layers, mods, choices and
-    // approved code, or without one its official layers; empty, and said,
-    // if it can't be worked out. On the exchange's thread: _target isn't
-    // changed while the game runs.
-    std::string fingerprint() const {
-        ContentFingerprint print;
-        const Error err = _target.content
-                              ? fingerprintContentSession(*_target.content, print)
-                              : fingerprintGameContent(_target.engineId, _target.gameId, _target.official, {}, print);
-        if (err) {
-            log::warning("The game's files can't be compared in network play: %s", err.message.c_str());
-            return {};
-        }
-        return print.digest;
-    }
-
     // reluva.ini's renderer=glide: for NFS II SE, its 3dfx program.
     bool glideChosen() const {
         const auto it = _target.settings.find("renderer");
@@ -184,10 +178,7 @@ public:
                    {{"on", "On"}, {"off", "Off"}}),
             choice("network", "Network play", "The game's network play over the machine's network.",
                    {{"on", "On"}, {"off", "Off"}}),
-            choice("same_files", "Network play: only players with the same files",
-                   "Players with other mods, another order of them or another release of the game are told "
-                   "of it; with this on, they're cut off. Only copies of Reluva can tell.",
-                   {{"off", "Off"}, {"on", "On"}}),
+            sameFilesOption(),
             choice("positionalupdates", "Positional updates",
                    "Network races with the game's positional updates (for slow links); every player needs the "
                    "same.",

@@ -21,8 +21,6 @@
 
 namespace reluva::clue {
 
-/** The launcher's option for network play with only the same files. */
-inline constexpr const char *kSameFilesOption = "same_files";
 /** The file the game's preferences are kept in, in the save folder. */
 inline constexpr const char *kPreferencesFile = "preferences.ini";
 
@@ -36,13 +34,6 @@ inline constexpr const char *kPreferencesFile = "preferences.ini";
  */
 Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers,
                    std::vector<std::string> *unmet = nullptr, std::vector<std::string> *log = nullptr);
-
-/**
- * What the target plays, for comparing in network play (P6.3): the
- * profile's mods, choices and code, or without one the release alone;
- * empty, and said, if it can't be worked out.
- */
-std::string contentFingerprint(const GameTarget &target);
 
 /** What a mod's script may use (P6.8): no program of the game's runs, so never a script of its own. */
 ContentScriptLimits scriptLimits();

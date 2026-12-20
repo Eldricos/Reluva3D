@@ -20,6 +20,7 @@
 #include "common/settings.h"
 #include "engines/clue/content.h"
 #include "engines/clue/ui/frontend.h"
+#include "engines/content_network.h"
 #include "engines/engine.h"
 
 #include <optional>
@@ -27,6 +28,17 @@
 namespace reluva {
 
 namespace {
+
+// The *same files* option, a checkbox: as options() shows it and run reads it.
+GameOption sameFilesOption() {
+    return {kSameFilesOption,
+            "Network play: only players with the same files",
+            "Hosting, let in only players whose copies of Reluva play the same files: the same\n"
+            "mods in the same order, the same choices and the same code. Off, anyone is let in,\n"
+            "and both sides are told when the files differ.",
+            false,
+            {}};
+}
 
 // Detection. Clue.exe tells the version (the 2.2 patch replaces it): its
 // signature (the size and the MD5 of the first kDetectionHashBytes bytes,
@@ -80,9 +92,8 @@ public:
         clue::FrontEnd game(_sys, _screen, _data, audioOut ? &mixer : nullptr,
                             _target.savePath.empty() ? std::filesystem::path()
                                                      : _target.savePath / clue::kPreferencesFile);
-        const auto same = _target.settings.find(clue::kSameFilesOption);
-        game.setContent([this] { return clue::contentFingerprint(_target); },
-                        same != _target.settings.end() && same->second == "1");
+        const ContentNetwork network = contentNetwork(_target, sameFilesOption());
+        game.setContent(network.fingerprint, network.sameFilesOnly);
         if (Error err = game.open())
             return err;
 
@@ -143,13 +154,7 @@ public:
 
     std::vector<GameOption> options(const std::string & /*gameId*/,
                                     const std::filesystem::path & /*dir*/) const override {
-        return {{clue::kSameFilesOption,
-                 "Network play: only players with the same files",
-                 "Hosting, let in only players whose copies of Reluva play the same files: the same\n"
-                 "mods in the same order, the same choices and the same code. Off, anyone is let in,\n"
-                 "and both sides are told when the files differ.",
-                 false,
-                 {}}};
+        return {sameFilesOption()};
     }
 
     // Mods are folders of files found before the game's: it has no mods of

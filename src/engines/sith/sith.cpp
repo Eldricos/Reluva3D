@@ -6,11 +6,11 @@
 // program (JK.EXE, JKM.EXE) in the x86 emulator (host/player.h).
 
 #include "audio/mixer.h"
-#include "common/content_fingerprint.h"
 #include "common/content_patch.h"
 #include "common/content_script.h"
 #include "common/log.h"
 #include "common/settings.h"
+#include "engines/content_network.h"
 #include "engines/engine.h"
 #include "engines/sith/content.h"
 #include "engines/sith/folders.h"
@@ -33,6 +33,17 @@
 namespace reluva::sith {
 
 namespace {
+
+// The *same files* option, a list: as engineOptions shows it and network reads it.
+GameOption sameFilesOption() {
+    GameOption o;
+    o.key = kSameFilesOption;
+    o.label = "Network play: only players with the same files";
+    o.tooltip = "Players with other mods, another order of them or another release of the game are "
+                "told of; with this on, they're turned away. Only copies of Reluva can tell.";
+    o.choices = {{"off", "Off"}, {"on", "On"}};
+    return o;
+}
 
 /**
  * The game running: its program on a thread of its own, its frames shown in the
@@ -258,9 +269,9 @@ private:
         n.search.push_back({0x7f000001, x86::kDirectPlayPort});
         // What this copy plays, in its joins (P6.3): a player with other
         // files is told of, over the picture; with same_files, turned away.
-        n.fingerprint = [this] { return fingerprint(); };
-        const auto same = _target.settings.find("same_files");
-        n.sameFilesOnly = same != _target.settings.end() && same->second == "on";
+        const ContentNetwork content = contentNetwork(_target, sameFilesOption());
+        n.fingerprint = content.fingerprint;
+        n.sameFilesOnly = content.sameFilesOnly;
         n.otherFiles = [this](const std::string &line) {
             log::warning("Network play: %s", line.c_str());
             const std::lock_guard lock(_noticeMutex);
@@ -274,21 +285,6 @@ private:
                 n.search.push_back({ip, port});
         }
         return n;
-    }
-
-    // What the game plays (P6.3): the profile's layers, mods, choices and
-    // approved code, or without one its official layers; empty, and said,
-    // if it can't be worked out. On the game's thread, as it hosts or joins.
-    std::string fingerprint() const {
-        ContentFingerprint print;
-        const Error err = _target.content
-                              ? fingerprintContentSession(*_target.content, print)
-                              : fingerprintGameContent(_target.engineId, _target.gameId, _target.official, {}, print);
-        if (err) {
-            log::warning("The game's files can't be compared in network play: %s", err.message.c_str());
-            return {};
-        }
-        return print.digest;
     }
 
     // The notice of another player's files, on a band at the top of the
@@ -429,12 +425,6 @@ public:
                              "Direct3D; in software, by the game's own renderer, or through Direct3D if its Setup's "
                              "3D acceleration is on.";
         widescreen.choices = {{"off", "Off (4:3)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}};
-        GameOption sameFiles;
-        sameFiles.key = "same_files";
-        sameFiles.label = "Network play: only players with the same files";
-        sameFiles.tooltip = "Players with other mods, another order of them or another release of the game are "
-                            "told of; with this on, they're turned away. Only copies of Reluva can tell.";
-        sameFiles.choices = {{"off", "Off"}, {"on", "On"}};
         GameOption levels;
         levels.key = "levelselect";
         levels.label = "Level select";
@@ -442,7 +432,7 @@ public:
                          "to start any level of any episode; Setup's Advanced display settings; in Mysteries of "
                          "the Sith, the Cutscenes button.";
         levels.choices = {{"off", "Off"}, {"on", "On"}};
-        return {joystick, drawing, size, smoothing, rate, widescreen, levels, sameFiles};
+        return {joystick, drawing, size, smoothing, rate, widescreen, levels, sameFilesOption()};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

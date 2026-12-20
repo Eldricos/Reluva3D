@@ -12,13 +12,13 @@
 
 #include "audio/mixer.h"
 #include "common/content_code.h"
-#include "common/content_fingerprint.h"
 #include "common/log.h"
 #include "common/settings.h"
 #include "engines/age/filesystem.h"
 #include "engines/age/game/options.h"
 #include "engines/age/games.h"
 #include "engines/age/ui/screen.h"
+#include "engines/content_network.h"
 #include "engines/engine.h"
 #include "video/movie.h"
 
@@ -33,8 +33,16 @@ namespace {
 
 using namespace age;
 
-// The launcher's setting (GameOption) for a host to let in only players with its files.
-constexpr const char *kSameFilesOption = "same_files";
+// The *same files* option, a checkbox: as options() shows it and run reads it.
+GameOption sameFilesOption() {
+    return {kSameFilesOption,
+            "Network play: only players with the same files",
+            "Hosting, let in only players whose copies of Reluva play the same files: the same\n"
+            "release, the same mods in the same order, the same choices and the same code. Off,\n"
+            "anyone is let in, and both sides are told when the files differ.",
+            false,
+            {}};
+}
 
 // The game folder's file of that name, in any letter case; empty if none.
 std::filesystem::path findInFolder(const std::filesystem::path &dir, const std::string &name) {
@@ -92,30 +100,15 @@ public:
 
         ScreenContext ctx{_sys, _screen, _files, _game, warnings, audioOut ? &mixer : nullptr, _target.savePath};
         ctx.openingPlayed = opening;
-        ctx.contentFingerprint = [this] { return fingerprint(); };
-        const auto same = _target.settings.find(kSameFilesOption);
-        ctx.sameContentOnly = same != _target.settings.end() && same->second == "1";
+        const ContentNetwork network = contentNetwork(_target, sameFilesOption());
+        ctx.contentFingerprint = network.fingerprint;
+        ctx.sameContentOnly = network.sameFilesOnly;
         std::vector<std::unique_ptr<Page>> pages;
         pages.push_back(std::make_unique<RaceScreen>(ctx));
         return runPages(_sys, _screen, pages, false);
     }
 
 private:
-    // What the game plays (P6.3): the profile's layers, mods, choices and
-    // approved code, or without one its official layers; empty, and said,
-    // if it can't be worked out.
-    std::string fingerprint() const {
-        ContentFingerprint print;
-        const Error err = _target.content
-                              ? fingerprintContentSession(*_target.content, print)
-                              : fingerprintGameContent(_target.engineId, _target.gameId, _target.official, {}, print);
-        if (err) {
-            log::warning("The game's files can't be compared in network play: %s", err.message.c_str());
-            return {};
-        }
-        return print.digest;
-    }
-
     System &_sys;
     GameTarget _target;
     const GameInfo &_game;
@@ -154,13 +147,7 @@ public:
     std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
         if (gameId != "mm2")
             return {};
-        return {{kSameFilesOption,
-                 "Network play: only players with the same files",
-                 "Hosting, let in only players whose copies of Reluva play the same files: the same\n"
-                 "release, the same mods in the same order, the same choices and the same code. Off,\n"
-                 "anyone is let in, and both sides are told when the files differ.",
-                 false,
-                 {}}};
+        return {sameFilesOption()};
     }
     std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
         return age::officialFiles(gameId);

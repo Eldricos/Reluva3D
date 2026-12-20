@@ -9,6 +9,7 @@
 
 #include "engines/clue/content.h"
 #include "engines/clue/game_data.h"
+#include "engines/content_network.h"
 #include "engines/content_start.h"
 #include "engines/registry.h"
 
@@ -161,7 +162,7 @@ void testLayout(const stdfs::path &tmp) {
     other.gameId = "other";
     CHECK(meta && !meta->contentLayout(other));
     const auto options = meta ? meta->options("clue", fixture.game) : std::vector<GameOption>{};
-    CHECK(options.size() == 1 && options[0].key == clue::kSameFilesOption && !options[0].defaultOn);
+    CHECK(options.size() == 1 && options[0].key == kSameFilesOption && !options[0].defaultOn);
 }
 
 // The fingerprint: a profile's differs from the release alone's, and the
@@ -169,11 +170,11 @@ void testLayout(const stdfs::path &tmp) {
 void testFingerprint(const stdfs::path &tmp) {
     ContentFixture fixture = makeFixture(tmp);
     GameTarget target = makeTarget(fixture);
-    const std::string plain = clue::contentFingerprint(target);
+    const std::string plain = targetFingerprint(target);
     target.content = fixture.start({true, false});
-    const std::string modded = clue::contentFingerprint(target);
+    const std::string modded = targetFingerprint(target);
     CHECK(plain.size() == 64 && modded.size() == 64 && plain != modded);
-    CHECK(clue::contentFingerprint(target) == modded);
+    CHECK(targetFingerprint(target) == modded);
 }
 
 const std::string kScript = R"(-- reluva-script 1

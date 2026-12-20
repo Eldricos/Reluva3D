@@ -3,9 +3,7 @@
 
 #include "engines/clue/content.h"
 
-#include "common/content_fingerprint.h"
 #include "common/content_folders.h"
-#include "common/log.h"
 
 #include <algorithm>
 #include <system_error>
@@ -37,18 +35,6 @@ Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &la
         log->insert(log->end(), printed.begin(), printed.end());
     layers = std::move(found);
     return Error::success();
-}
-
-std::string contentFingerprint(const GameTarget &target) {
-    ContentFingerprint print;
-    const Error err = target.content
-                          ? fingerprintContentSession(*target.content, print)
-                          : fingerprintGameContent(target.engineId, target.gameId, target.official, {}, print);
-    if (err) {
-        log::warning("The game's files can't be compared in network play: %s", err.message.c_str());
-        return {};
-    }
-    return print.digest;
 }
 
 ContentScriptLimits scriptLimits() {
