@@ -15,7 +15,11 @@ None yet.
 
 ## Inferred
 
-None yet.
+- **A bottle in the bottle game is clicked where its first struck
+  picture shows.** Rests on the game making each bottle's clickable from
+  its animation (0x454173, 0x42fab0), not traced further. Clicks at a
+  bottle's edges in the hosted game would settle it
+  ([systems/activities.md](systems/activities.md#in-reluva)).
 
 ## Guessed
 

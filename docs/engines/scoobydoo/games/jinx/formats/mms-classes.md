@@ -1310,10 +1310,12 @@ Not determined:
 |---|---|---|
 | 0 | 4 | The scene's `ActivityScene`, `pfActivityScene` (0x453e9d) *(from the code)* |
 | 4 | 4 | The levels, `pfLevels` (0x454331) *(from the code)* |
-| 8 | 4 | The first visit's line, 9 `40_4_01_1_b.aif`. Played only while flag 25 is clear, and the game then sets the flag (0x4544bf, 0x454b57) *(from the code)* |
+| 8 | 4 | The first visit's line, 9 `40_4_01_1_b.aif`. Played only while the save's scenes seen don't have place 25, which the game then sets (0x4544bf, 0x430f50, 0x454b57) *(from the code)* |
 | 12 | 4 | The line after a wrong bottle, 11 `40_4_03_1_e.aif`; the tune is then shown again (0x454e9d, state 5 goes to 2) *(from the code)* |
 | 16 | 4 | The line on winning, 10 `40_4_02_1_e.aif`, after variable 21 is set to 1; the game then leaves (0x454ed0, 0x454f77) *(from the code)* |
 | 20, 24 | 4, 4 | Two lines, 636 `15_31_01_1_V.aif` and 637 `15_31_02_1_e.aif`: one is picked at random when the player clicks the way out (button 7), and the game leaves when it ends (0x454fb0, 0x455070) *(from the code)* |
+
+How it plays: [activities.md](../systems/activities.md#the-bottle-game).
 
 The speakers, from the files' last letters (b, e for the Turnbuckles, V
 for Velma), are *(guessed)*.

@@ -50,7 +50,7 @@ std::vector<ScenePiece> ScreenPlayer::pieces() const {
     for (size_t i = 0; i < _buttons.size(); ++i) {
         const ScreenButton &b = _buttons[i];
         const std::optional<ResourceRef> &picture = int(i) == _over && b.hover ? b.hover : b.normal;
-        if (_on[i] && picture)
+        if (_on[i] && picture && drawsButton(i))
             out.push_back({*picture, b.x, b.y, b.depth, "button " + std::to_string(b.id)});
     }
     for (std::vector<ScenePiece> more : {drawn(), shownOnly()})
@@ -92,6 +92,8 @@ void ScreenPlayer::moveTo(int x, int y, const PictureOf &pictureOf) {
 }
 
 uint32_t ScreenPlayer::cursorAt(int x, int y, const PictureOf &pictureOf) const {
+    if (_cursorHidden)
+        return kNoCursor;
     const int b = buttonAt(x, y, pictureOf);
     return b < 0 ? kArrowCursor : _buttons[size_t(b)].cursor;
 }
@@ -464,6 +466,215 @@ std::vector<ScenePiece> DoorPuzzlePlayer::shownOnly() const {
         out.push_back({_puzzle.hieroglyphs[_drawn[k]].onStone, _puzzle.stone.x + _puzzle.stoneOffsets[k].x,
                        _puzzle.stone.y + _puzzle.stoneOffsets[k].y, kStoneDepth, "stone " + std::to_string(k)});
     return out;
+}
+
+namespace {
+
+// The save's: the bottle game won (formats/sav.md).
+constexpr uint32_t kBottleGameWonVariable = 21;
+constexpr uint32_t kLevelVariable = 3;
+// The jar's id, which has a line said before going (0x454bf0, 0x454dfb).
+constexpr uint32_t kBottleJar = 7;
+// A bottle's parts: standing, and struck (0x4541cc, 0x454c21).
+constexpr uint16_t kBottleStands = 1;
+constexpr uint16_t kBottleStruck = 137;
+constexpr uint32_t kBottleCursor = 102;
+// Drawn over the background; the game makes them at a depth not
+// traced, and nothing else is where they are.
+constexpr uint16_t kBottleDepth = 101;
+
+} // namespace
+
+Error BottleGamePlayer::open(const ScriptFile &scripts, ScenePlayer &game, bool firstVisit, LineInfo lineInfo,
+                             uint32_t seed) {
+    _scene = &game;
+    _lineInfo = std::move(lineInfo);
+    _random.seed(seed);
+    const uint32_t level = uint32_t(std::clamp(game.variable(kLevelVariable), 0, 2));
+    if (Error e = readBottleGame(scripts, level, _game))
+        return e;
+    _animations.assign(_game.bottles.size(), {});
+    for (size_t b = 0; b < _game.bottles.size(); ++b) {
+        if (_game.bottles[b].animation < 0)
+            return Error::fail("a bottle names no animation");
+        if (Error e = scripts.readAnimation(size_t(_game.bottles[b].animation), _animations[b]))
+            return e;
+    }
+    _players.clear();
+    _buttons = _game.activity.buttons;
+    _firstBottle = _buttons.size();
+    for (size_t b = 0; b < _game.bottles.size(); ++b) {
+        _players.emplace_back(_animations[b]);
+        if (Error e = _players.back().play(kBottleStands))
+            return e;
+        // Standing, the bottle is the background's and the animation shows
+        // nothing; it is clicked where its first picture shows when struck.
+        ScreenButton button{
+            _game.bottles[b].number, kBottleDepth, 0, 0, std::nullopt, std::nullopt, std::nullopt, kBottleCursor};
+        for (const AnimationFrame &f : _animations[b].frames)
+            for (const AnimationLayerChange &l : f.layers)
+                if (!button.normal && l.shown && l.newPicture) {
+                    button.normal = button.hover = l.picture;
+                    button.x = l.x;
+                    button.y = l.y;
+                }
+        _buttons.push_back(button);
+    }
+    _on.assign(_buttons.size(), true);
+    _ringing.assign(_game.bottles.size(), 0);
+    _cursorHidden = true;
+    if (firstVisit)
+        enter(State::kFirstLine);
+    else
+        enter(State::kSong);
+    return {};
+}
+
+bool BottleGamePlayer::drawsButton(size_t index) const {
+    return index < _firstBottle;
+}
+
+std::vector<ScenePiece> BottleGamePlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    for (size_t b = 0; b < _players.size(); ++b)
+        for (const ShownLayer &l : _players[b].shown())
+            out.push_back({l.picture, l.x, l.y, kBottleDepth, _animations[b].name});
+    return out;
+}
+
+bool BottleGamePlayer::ringing() const {
+    return std::any_of(_ringing.begin(), _ringing.end(), [](uint32_t left) { return left > 0; });
+}
+
+void BottleGamePlayer::strike(size_t bottle) {
+    if (bottle >= _players.size())
+        return;
+    (void)_players[bottle].play(kBottleStruck);
+    const std::optional<ResourceRef> &n = _game.bottles[bottle].note;
+    sound(n);
+    _ringing[bottle] = n && _lineInfo ? _lineInfo(*n).milliseconds : 0;
+}
+
+void BottleGamePlayer::enter(State state) {
+    _state = state;
+    switch (state) {
+    case State::kFirstLine:
+        say(_game.firstLine, _saying);
+        break;
+    case State::kSong:
+        _cursorHidden = true;
+        say(_game.song, _saying);
+        break;
+    case State::kShowing:
+        // Struck by its number, as the bottle's place in the list (0x454c2c).
+        _at = 0;
+        if (_game.tune.empty())
+            enter(State::kPlaying);
+        else
+            strike(_game.tune[0]);
+        break;
+    case State::kPlaying:
+        _at = 0;
+        _cursorHidden = false;
+        note("the player strikes the bottles");
+        break;
+    case State::kRingingWrong:
+        _cursorHidden = true;
+        break;
+    case State::kWrongLine:
+        say(_game.wrongLine, _saying);
+        break;
+    case State::kRingingWon:
+        _cursorHidden = true;
+        if (_scene->variable(kBottleGameWonVariable) == 0) {
+            _scene->setVariable(kBottleGameWonVariable, 1);
+            note("variable " + std::to_string(kBottleGameWonVariable) + " = 1");
+        }
+        break;
+    case State::kWinLine:
+        say(_game.winLine, _saying);
+        break;
+    case State::kLeaveLine:
+        _cursorHidden = true;
+        if (!_game.leaveLines.empty())
+            say(_game.leaveLines[std::uniform_int_distribution<size_t>(0, _game.leaveLines.size() - 1)(_random)],
+                _saying);
+        break;
+    }
+}
+
+void BottleGamePlayer::advance(uint32_t ms) {
+    // The game looks each frame for the line or the notes to have ended
+    // (0x4545a0, 0x454c70); here each end is met as it comes.
+    for (;;) {
+        if (leaving())
+            return;
+        const bool waitsOnLine = _state == State::kFirstLine || _state == State::kSong || _state == State::kWrongLine ||
+                                 _state == State::kWinLine || _state == State::kLeaveLine;
+        const bool waitsOnBottles =
+            _state == State::kShowing || _state == State::kRingingWrong || _state == State::kRingingWon;
+        if (waitsOnLine && _saying == 0) {
+            switch (_state) {
+            case State::kFirstLine:
+                enter(State::kSong);
+                break;
+            case State::kSong:
+            case State::kWrongLine:
+                enter(State::kShowing);
+                break;
+            default:
+                leave(_game.activity.backTo);
+                break;
+            }
+            continue;
+        }
+        if (waitsOnBottles && !ringing()) {
+            if (_state == State::kShowing) {
+                if (++_at < _game.tune.size())
+                    strike(_game.tune[_at]);
+                else
+                    enter(State::kPlaying);
+            } else {
+                enter(_state == State::kRingingWrong ? State::kWrongLine : State::kWinLine);
+            }
+            continue;
+        }
+        if (ms == 0)
+            return;
+        uint32_t step = ms;
+        if (waitsOnLine)
+            step = std::min(step, _saying);
+        for (uint32_t left : _ringing)
+            if (left > 0)
+                step = std::min(step, left);
+        _saying -= std::min(_saying, step);
+        for (uint32_t &left : _ringing)
+            left -= std::min(left, step);
+        for (AnimationPlayer &p : _players)
+            p.advance(step);
+        ms -= step;
+    }
+}
+
+void BottleGamePlayer::clicked(size_t index) {
+    const uint32_t id = _buttons[index].id;
+    if (id == kBottleJar) {
+        if (_state != State::kLeaveLine)
+            enter(State::kLeaveLine);
+        return;
+    }
+    if (_state != State::kPlaying || index < _firstBottle)
+        return;
+    strike(index - _firstBottle);
+    // Right while it is the tune's next; the whole tune wins (0x454d8b to 0x454dc5).
+    if (_at < _game.tune.size() && _game.tune[_at] == id) {
+        note("bottle " + std::to_string(id) + " is right");
+        if (++_at == _game.tune.size())
+            enter(State::kRingingWon);
+        return;
+    }
+    note("bottle " + std::to_string(id) + " is wrong");
+    enter(State::kRingingWrong);
 }
 
 } // namespace reluva::scoobydoo

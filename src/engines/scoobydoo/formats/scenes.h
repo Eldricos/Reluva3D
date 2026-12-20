@@ -391,4 +391,30 @@ struct DoorPuzzle {
 /** Reads the Sphinx's door at level `level`, 0 to 2, as variable 3 is (0x45b6a1). */
 Error readDoorPuzzle(const ScriptFile &scripts, uint32_t level, DoorPuzzle &out);
 
+/** A bottle at the soda fountain (`PizzeriaFountainBottle`, 0x454010). */
+struct FountainBottle {
+    uint32_t number = 0; // 0 to 5 from the left, as the tune names it
+    int animation = -1;  // its entry, or -1 if it names none
+    std::optional<ResourceRef> note;
+};
+
+/**
+ * The bottle game at the pizzeria's soda fountain
+ * (`thePizzeriaFountainScene`, place 25, 0x454280), at one level: six
+ * bottles, the tune to play back on them and its sound, and the lines.
+ */
+struct BottleGame {
+    ActivityScene activity;
+    std::vector<FountainBottle> bottles;
+    std::vector<uint32_t> tune;           // bottles' numbers, in order
+    std::optional<ResourceRef> song;      // the whole tune, played before it is struck
+    std::optional<ResourceRef> firstLine; // said on the first visit only
+    std::optional<ResourceRef> wrongLine;
+    std::optional<ResourceRef> winLine;
+    std::vector<ResourceRef> leaveLines; // one said on clicking the way out
+};
+
+/** Reads the bottle game at level `level`, 0 to 2, as variable 3 is (0x454324). */
+Error readBottleGame(const ScriptFile &scripts, uint32_t level, BottleGame &out);
+
 } // namespace reluva::scoobydoo

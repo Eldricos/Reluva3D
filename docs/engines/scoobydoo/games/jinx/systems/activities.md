@@ -12,8 +12,8 @@ dock and the mini computer. Each names an `ActivityScene`
 its background, its music, its buttons and the place it goes back to.
 The stage makes each as it makes any place (0x4027c0).
 
-So far Reluva plays the Sphinx's door. The others play only in the
-hosted game ([running.md](running.md)).
+So far Reluva plays the Sphinx's door and the bottle game. The others
+play only in the hosted game ([running.md](running.md)).
 
 ## How it works
 
@@ -64,10 +64,54 @@ symbols, the wall's places, and the Rosetta stone (0x45b6a1).
   the Sphinx's rear (0x45c680). There flag 63 picks the open door.
 - **The jar**, button 6, goes back to place 33 as it is (0x45c660).
 
+### The bottle game
+
+Place 25, `ScenePizzeriaFountain`, made at 0x402e81 and read from
+`thePizzeriaFountainScene` by 0x454280
+([mms-classes.md](../formats/mms-classes.md#pizzeriafountainscene-28-bytes-1-entry)).
+The pizzeria's exit to it, the soda fountain behind the counter, is
+there only while the Turnbuckles are; the first time, its exit sequence
+has them tell the gang about it first.
+
+The level, variable 3, picks a row of `pfLevels`: six bottles, the tune
+and the whole tune's sound. The tune is 5, 7 and 9 notes long by level.
+Six bottles stand on the counter; the background has them, and each
+bottle's animation shows nothing till it is struck, its part 137, with
+its note (0x454c21). The pointer over a bottle is cursor 102
+(0x454173). The music stops: `pfActivityScene` names none.
+
+The game is ten states of `BottleGameStateDescription`, each a small
+class, in this order (their tables from 0x4799e0):
+
+| State | On entering | Then |
+|---|---|---|
+| 0 | Hides the pointer. On the first visit, the save's scenes seen not having place 25, says line 9 (0x454b20) | Once the line ends, or at once, 1 |
+| 1 | Plays the whole tune's sound (0x454ba0) | Once it ends, 2 |
+| 2 | Strikes the tune's first bottle (0x454c10) | Once no bottle rings, the next, by its number in the list; after the last, 3 (0x454c70) |
+| 3 | Shows the pointer (0x454d10) | A bottle clicked is struck: the tune's next goes on, the last to 6; any other to 4 (0x454d30) |
+| 4 | Hides the pointer (0x454e20) | Once no bottle rings, 5 (0x454e40) |
+| 5 | Says line 11 (0x454e80) | Once it ends, 2: the tune is struck again |
+| 6 | Sets variable 21 to 1 if it is 0, the game won; hides the pointer (0x454ed0) | Once no bottle rings, 7 (0x454f20) |
+| 7 | Says line 10 (0x454f60) | Once it ends, 9 |
+| 8 | Says line 636 or 637, picked at random (0x454fb0) | Once it ends, goes back to place 24 (0x455070) |
+| 9 | Goes back to place 24 (0x4550a0) | |
+
+The jar, button 7, goes to state 8 from every other state (0x454bf0,
+0x454520, 0x454560, 0x454dfb). An event 6, which no button sends, stops
+the line or the sound in the states that wait on one, and so goes on
+(0x454560, 0x455050). In states 3, 4, 6 and 9 it leaves at once
+(0x454dd7, 0x454520), and while the tune is struck it does nothing
+(0x454bf0).
+
+Back at the pizzeria with variable 21 at 1, its sequence for coming in
+from the game gives the clue and sets the variable to 2
+([sav.md](../formats/sav.md#the-variables)).
+
 ## In Reluva
 
-`readDoorPuzzle()` reads the door puzzle, with its `ActivityScene`, for
-a level. `DoorPuzzlePlayer` plays it, keeping the flags, the item and
+`readDoorPuzzle()` and `readBottleGame()` read the door puzzle and the
+bottle game, with their `ActivityScene`s, for a level.
+`DoorPuzzlePlayer` plays the door, keeping the flags, the item and
 the groups drawn in the scene player it is opened from. On the viewer's
 Scenes page, a sequence going to place 32 opens it, with its music; its
 sounds play as effects. Leaving goes to place 33's scene, as the game
@@ -79,21 +123,36 @@ Clicks on the groups before the two lines on coming in have ended are
 ignored *(guessed)*: the states that play the lines weren't traced for
 clicks.
 
+`BottleGamePlayer` plays the bottle game as its states do, waiting on
+each line and note for as long as its sound lasts. A sequence going to
+place 25 opens it on the Scenes page, as the pizzeria's exit to the
+fountain does; the page's own record of the places seen tells it the
+first visit. A bottle is clicked where its animation's first picture
+shows when struck *(inferred)*: the game's area for it, from the
+animation (0x42fab0), wasn't traced further.
+
 ## Sources and checks
 
-- **The code:** the puzzle's reader (0x45b5b0 to 0x45b9ff), its state's
+- **The code:** the door's reader (0x45b5b0 to 0x45b9ff), its state's
   click handler (0x45c4d0) and its next states (0x45c660, 0x45c680).
-- **The data:** `theSphinxDoorPuzzleScene` and its records in
-  `Mummy.mms`, read with `mms-dump`.
+  The bottle game's reader (0x454280), its bottles (0x454010) and its
+  ten states (0x454b20 to 0x4550a0, by their tables from 0x4799e0).
+- **The data:** `theSphinxDoorPuzzleScene`, `thePizzeriaFountainScene`
+  and their records in `Mummy.mms`, read with `mms-dump`.
 - **Drawn on the Scenes page:** the puzzle opened from the Sphinx's rear
   by `theSphinxRearSequenceHieroglyphClickWithPoinsetta` shows its wall,
-  its stone and its jar where the game's records put them.
-- **Unit tests:** `scoobydoo.unit.scripts`, case *door puzzle*, on
-  scripts built in the test.
+  its stone and its jar where the game's records put them. The bottle
+  game, opened from the pizzeria's exit, says its line, plays the tune
+  and strikes it, and played back at *Spooky* sets variable 21.
+- **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle* and
+  *bottle game*, on scripts built in the test.
 
 ## Open questions
 
 - Whether the game takes a press while its two lines on coming in play.
 - What variable 11 is for: the puzzle reads it as it is set up
   (0x45b69c).
-- The other five puzzles, which Reluva doesn't play yet.
+- What sends the bottle game's event 6, which no button does: perhaps
+  the Escape key.
+- The bottles' depth, and their area for clicks.
+- The other four puzzles, which Reluva doesn't play yet.

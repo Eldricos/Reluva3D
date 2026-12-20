@@ -939,4 +939,54 @@ Error readDoorPuzzle(const ScriptFile &scripts, uint32_t level, DoorPuzzle &out)
     return points(scripts, scripts.entryNamed(le32(stone, 4)), "Offset", out.stoneOffsets);
 }
 
+Error readBottleGame(const ScriptFile &scripts, uint32_t level, BottleGame &out) {
+    out = {};
+    const int index = scripts.find("thePizzeriaFountainScene");
+    if (index < 0)
+        return Error::fail("no thePizzeriaFountainScene");
+    std::vector<uint8_t> scene;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "PizzeriaFountainScene", scene, size))
+        return e;
+    if (scene.size() < 28)
+        return Error::fail("thePizzeriaFountainScene is too short");
+    if (Error e = activity(scripts, scripts.entryNamed(le32(scene, 0)), out.activity))
+        return e;
+    out.firstLine = line(scene, 8);
+    out.wrongLine = line(scene, 12);
+    out.winLine = line(scene, 16);
+    for (size_t at : {20, 24})
+        if (const std::optional<ResourceRef> l = line(scene, at))
+            out.leaveLines.push_back(*l);
+
+    std::vector<uint8_t> levels;
+    if (Error e = records(scripts, size_t(scripts.entryNamed(le32(scene, 4))), "PizzeriaFountainLevel", levels, size))
+        return e;
+    if ((level + 1) * size > levels.size() || size < 12)
+        return Error::fail("pfLevels has no level " + std::to_string(level));
+    const size_t row = level * size;
+    out.song = line(levels, row + 8);
+    std::vector<uint8_t> list;
+    if (Error e =
+            records(scripts, size_t(scripts.entryNamed(le32(levels, row))), "PizzeriaFountainBottleList", list, size))
+        return e;
+    // Six, whatever the list holds (0x45441c).
+    for (size_t r = 0; r + 4 <= list.size() && out.bottles.size() < 6; r += size) {
+        std::vector<uint8_t> b;
+        size_t bSize = 0;
+        if (Error e = records(scripts, size_t(scripts.entryNamed(le32(list, r))), "PizzeriaFountainBottle", b, bSize))
+            return e;
+        if (b.size() < 12)
+            return Error::fail("a PizzeriaFountainBottle is too short");
+        out.bottles.push_back({le32(b, 0), scripts.entryNamed(le32(b, 4)), line(b, 8)});
+    }
+    std::vector<uint8_t> tune;
+    if (Error e =
+            records(scripts, size_t(scripts.entryNamed(le32(levels, row + 4))), "PizzeriaFountainSequence", tune, size))
+        return e;
+    for (size_t r = 0; r + 4 <= tune.size(); r += size)
+        out.tune.push_back(le32(tune, r));
+    return {};
+}
+
 } // namespace reluva::scoobydoo

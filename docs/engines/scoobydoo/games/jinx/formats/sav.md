@@ -205,7 +205,8 @@ our runs hold 0, 1 and 2, and never 3 or 4 *(confirmed)*.
 A byte a scene, by its number: 1 once the player has been there
 *(inferred)*. On entering a scene not yet seen, the game plays its
 first-arrival sequence, if it has one ([kind 6](../systems/scripts.md#the-application-and-its-scenes))
-(0x437230, 0x430f50 reads the byte, 0x430f30 sets it) *(from the code)*. A new game's first save has none set; by the market's,
+(0x437230, 0x430f50 reads the byte, 0x430f30 sets it) *(from the code)*. The bottle game reads and sets its own, 25, for
+its first visit's line (0x4544bf) *(from the code)*. A new game's first save has none set; by the market's,
 the camp (12), the town (21), the Sphinx's front (34) and rear (33) and
 the mini computer (37) are. Scenes the game never puts the player in,
 such as the Sign In screen, are never set.

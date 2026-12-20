@@ -43,7 +43,9 @@ constexpr uint64_t kLongestStep = 200;
 constexpr uint32_t kBoardPlace = 10;
 constexpr uint32_t kDiaryPlace = 11;
 constexpr uint32_t kMapPlace = 38;
-constexpr uint32_t kDoorPuzzlePlace = 32; // SceneSphinxDoorPuzzle, by its MummyApplication offset
+// The puzzles, by their MummyApplication offsets.
+constexpr uint32_t kBottleGamePlace = 25;
+constexpr uint32_t kDoorPuzzlePlace = 32;
 
 // How many characters two names start with alike.
 size_t alike(const std::string &a, const std::string &b) {
@@ -429,6 +431,12 @@ private:
                 _data.scripts(), _player, [this](const ResourceRef &line) { return _data.lineSound(line); },
                 _puzzleSeed++);
             screen = std::move(door);
+        } else if (place == kBottleGamePlace) {
+            auto bottles = std::make_unique<BottleGamePlayer>();
+            e = bottles->open(
+                _data.scripts(), _player, _placesSeen.insert(place).second,
+                [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
+            screen = std::move(bottles);
         } else {
             (void)goToPlace(place, placeOf(_data.scripts(), _scenes[size_t(_scene)]));
             return;

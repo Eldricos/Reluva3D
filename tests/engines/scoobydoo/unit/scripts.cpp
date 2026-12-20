@@ -1958,6 +1958,132 @@ void testDoorPuzzle(const stdfs::path &tmp) {
     CHECK(again.leaving() && again.leavingTo() == 33u);
 }
 
+// The bottle game, cut down to two bottles, 0 at x 10 and 1 at 110, each
+// showing only when struck; the tune strikes 1 then 0. Its jar is
+// button 7.
+std::vector<uint8_t> bottleGame() {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {
+        {"MummyApplication", 4},        {"PizzeriaFountainScene", 28},   {"ActivityScene", 10},
+        {"ThreeStateButton", 26},       {"PizzeriaFountainLevel", 12},   {"PizzeriaFountainBottleList", 4},
+        {"PizzeriaFountainBottle", 12}, {"PizzeriaFountainSequence", 4}, {"Animation", 10}};
+    const auto activity = [](uint16_t kind, uint32_t value) {
+        return fields({{16, kind}, {32, value}, {16, 0}, {16, 0}});
+    };
+    std::vector<uint8_t> scene = activity(1, 34);
+    for (const std::vector<uint8_t> &r : {activity(2, 0xffffffffu), activity(0, ref(3)), activity(3, 24)})
+        scene.insert(scene.end(), r.begin(), r.end());
+    const auto bottle = [](uint16_t number) {
+        Entry e = animation("PSFbottle0" + std::to_string(number + 1), {{0},
+                                                                        {1, 1},
+                                                                        {2},
+                                                                        {3},
+                                                                        {5, 1, 65535},
+                                                                        {6, 0, 65535},
+                                                                        {5, 137, 100},
+                                                                        {6, 0, 1, uint16_t(10 + 100 * number), 50},
+                                                                        {7, uint16_t(900 + number), 0},
+                                                                        {5, 32767, 65535},
+                                                                        {6, 0, 65535}});
+        e.cls = 8;
+        return e;
+    };
+    const std::vector<Entry> entries = {
+        {"theMummyApplication", 0, 1, fields({{32, 0}})},
+        {"thePizzeriaFountainScene", 1, 1,
+         fields({{32, ref(2)}, {32, ref(4)}, {32, 9}, {32, 11}, {32, 10}, {32, 636}, {32, 637}})},
+        {"pfActivityScene", 2, 4, scene},
+        {"thePizzeriaFountainButtons", 3, 1,
+         fields({{32, 7},
+                 {16, 201},
+                 {16, 587},
+                 {16, 4},
+                 {16, 1454},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {32, 157}})},
+        {"pfLevels", 4, 1, fields({{32, ref(5)}, {32, ref(8)}, {32, 1225}})},
+        {"pfBottles", 5, 2, fields({{32, ref(6)}, {32, ref(7)}})},
+        {"pfBottle01", 6, 1, fields({{32, 0}, {32, ref(9)}, {32, 1217}})},
+        {"pfBottle02", 6, 1, fields({{32, 1}, {32, ref(10)}, {32, 1218}})},
+        {"pfSequence", 7, 2, fields({{32, 1}, {32, 0}})},
+        bottle(0),
+        bottle(1),
+    };
+    return makeScripts(classes, entries);
+}
+
+bool heard(std::vector<ResourceRef> sounds, uint16_t index) {
+    return sounds.size() == 1 && sounds[0].index == index;
+}
+
+void testBottleGame(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", bottleGame()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    BottleGame read;
+    CHECK(!readBottleGame(file, 0, read));
+    CHECK(read.activity.background.index == 34 && !read.activity.music && read.activity.backTo == 24);
+    CHECK(read.bottles.size() == 2 && read.bottles[1].number == 1 && read.bottles[1].animation == 10);
+    CHECK(read.bottles[1].note->index == 1218 && read.tune == std::vector<uint32_t>({1, 0}));
+    CHECK(read.song->index == 1225 && read.firstLine->index == 9 && read.leaveLines.size() == 2);
+    CHECK(bool(readBottleGame(file, 1, read)));
+
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    // The first visit's line, then the song, then the tune struck, each
+    // once the one before has ended; the pointer hidden till then.
+    ScenePlayer game;
+    BottleGamePlayer bottles;
+    CHECK(!bottles.open(file, game, true, second, 1));
+    CHECK(bottles.setsMusic() && !bottles.music() && bottles.background()->index == 34);
+    CHECK(heard(bottles.takeLines(), 9) && bottles.cursorAt(15, 55, pictureOf) == kNoCursor);
+    CHECK(bottles.pieces().size() == 1); // only the jar: the bottles are the background's
+    bottles.advance(1000);
+    CHECK(heard(bottles.takeLines(), 1225) && bottles.takeSounds().empty());
+    bottles.advance(1000);
+    CHECK(heard(bottles.takeSounds(), 1218) && shows(bottles, 901, 110, 50));
+    bottles.advance(999);
+    CHECK(bottles.takeSounds().empty());
+    bottles.advance(1);
+    CHECK(heard(bottles.takeSounds(), 1217) && !bottles.playing());
+    bottles.advance(1000);
+    CHECK(bottles.playing() && bottles.cursorAt(15, 55, pictureOf) == 102);
+
+    // The wrong bottle: it rings, the line for it, and the tune again.
+    bottles.clickAt(15, 55, pictureOf);
+    CHECK(heard(bottles.takeSounds(), 1217) && !bottles.playing());
+    bottles.advance(1000);
+    CHECK(heard(bottles.takeLines(), 11));
+    bottles.advance(1000);
+    CHECK(heard(bottles.takeSounds(), 1218));
+    bottles.advance(2000);
+    CHECK(bottles.playing());
+    // The tune played back: variable 21, the line for it, and back.
+    bottles.clickAt(115, 55, pictureOf);
+    bottles.clickAt(15, 55, pictureOf);
+    CHECK(bottles.struck() == 2 && game.variable(21) == 1 && bottles.takeSounds().size() == 3);
+    bottles.advance(1000);
+    CHECK(heard(bottles.takeLines(), 10) && !bottles.leaving());
+    bottles.advance(1000);
+    CHECK(bottles.leaving() && bottles.leavingTo() == 24u);
+
+    // Seen before, it starts with the song; the jar says a line and goes.
+    BottleGamePlayer again;
+    CHECK(!again.open(file, game, false, second, 2));
+    CHECK(heard(again.takeLines(), 1225));
+    again.clickAt(590, 8, pictureOf);
+    const std::vector<ResourceRef> lines = again.takeLines();
+    CHECK(lines.size() == 1 && (lines[0].index == 636 || lines[0].index == 637));
+    again.advance(1000);
+    CHECK(again.leaving() && again.leavingTo() == 24u);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1984,5 +2110,6 @@ static const reluva::test::Suite
                {"board", [](const stdfs::path &tmp) { testBoard(tmp); }},
                {"diary and map", [](const stdfs::path &tmp) { testDiaryAndMap(tmp); }},
                {"door puzzle", [](const stdfs::path &tmp) { testDoorPuzzle(tmp); }},
+               {"bottle game", [](const stdfs::path &tmp) { testBottleGame(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

@@ -114,7 +114,8 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   opens the Suspects and Clues board, and its diary the diary, played
   as the game plays them, as is the dig site's large map
   ([systems/screens.md](systems/screens.md)), and the Sphinx's door
-  puzzle, from the rear's hieroglyphs with the Poinsettia Stone held
+  puzzle, from the rear's hieroglyphs with the Poinsettia Stone held,
+  and the pizzeria's bottle game
   ([systems/activities.md](systems/activities.md)). **Backspace** is the
   game's Escape, as the viewer quits on Escape: it ends help mode,
   closes the diary and the map, and skips the main menu button's wait. The

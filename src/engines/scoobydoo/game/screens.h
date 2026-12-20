@@ -81,6 +81,8 @@ protected:
     virtual std::vector<ScenePiece> drawn() const { return {}; }
     // Pictures that are only shown, taking no click.
     virtual std::vector<ScenePiece> shownOnly() const { return {}; }
+    // Whether button `index` is drawn; one that isn't still takes clicks where its picture would be.
+    virtual bool drawsButton(size_t /*index*/) const { return true; }
     // The button frontmost at (x, y), or -1: a button with no picture is
     // the whole screen behind the rest.
     int buttonAt(int x, int y, const PictureOf &pictureOf) const;
@@ -96,6 +98,7 @@ protected:
     std::vector<ScreenButton> _buttons;
     std::vector<bool> _on; // off, a button is neither shown nor clicked (0x4117d0)
     int _over = -1;
+    bool _cursorHidden = false; // the stage's cursor hidden, as while a puzzle shows its tune (0x43cb30)
     LineInfo _lineInfo;
 
 private:
@@ -235,6 +238,69 @@ private:
     std::vector<bool> _down; // by wall place: pressed, so taking no clicks till all are let go
     int _intro = 0;          // 0, 1: saying the first or second line; 2: the player presses
     uint32_t _saying = 0;    // what's left of the line, in milliseconds
+    std::mt19937 _random;
+};
+
+/**
+ * The bottle game at the pizzeria's soda fountain, place 25
+ * (`ScenePizzeriaFountain`, 0x453e90): six bottles, struck to play a
+ * tune back. The Turnbuckles' line on the first visit, as the save's
+ * scenes seen tell;
+ * the whole tune's sound; the tune struck on the bottles in turn, each
+ * once the notes before have rung out; then the player strikes them. A
+ * wrong bottle has the line for it said and the tune struck again; the
+ * whole tune sets variable 21 and leaves after the line for it; the
+ * jar, button 7, says one of two lines and leaves (0x454b20 to
+ * 0x4550a0, the states of `BottleGameStateDescription`).
+ */
+class BottleGamePlayer : public ScreenPlayer {
+public:
+    /**
+     * @param firstVisit Whether the save's scenes seen don't yet have
+     *                   place 25, which the game then sets (0x4544bf).
+     * @param lineInfo How long each line and note lasts, which the game
+     *                 waits on.
+     */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, bool firstVisit, LineInfo lineInfo = {},
+               uint32_t seed = 0);
+    std::optional<ResourceRef> background() const override { return _game.activity.background; }
+    bool setsMusic() const override { return true; }
+    std::optional<ResourceRef> music() const override { return _game.activity.music; }
+    void advance(uint32_t ms) override;
+    /** Whether the player strikes the bottles now, the tune shown. */
+    bool playing() const { return _state == State::kPlaying; }
+    /** How many of the tune's notes have been struck, by the game showing it or by the player. */
+    size_t struck() const { return _at; }
+
+private:
+    enum class State {
+        kFirstLine,
+        kSong,
+        kShowing,
+        kPlaying,
+        kRingingWrong,
+        kWrongLine,
+        kRingingWon,
+        kWinLine,
+        kLeaveLine,
+    };
+
+    void clicked(size_t index) override;
+    bool drawsButton(size_t index) const override;
+    std::vector<ScenePiece> shownOnly() const override;
+    void enter(State state);
+    void strike(size_t bottle);
+    bool ringing() const;
+
+    BottleGame _game;
+    ScenePlayer *_scene = nullptr;
+    std::vector<ScriptAnimation> _animations;
+    std::vector<AnimationPlayer> _players; // a bottle each, as _game.bottles
+    std::vector<uint32_t> _ringing;        // what's left of each bottle's note, in milliseconds
+    size_t _firstBottle = 0;               // where the bottles' buttons start in _buttons
+    State _state = State::kFirstLine;
+    size_t _at = 0;
+    uint32_t _saying = 0; // what's left of the line or the song, in milliseconds
     std::mt19937 _random;
 };
 
