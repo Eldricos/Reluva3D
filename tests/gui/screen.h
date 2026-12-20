@@ -165,7 +165,7 @@ struct Screen {
     }
 
 private:
-    SDL_WindowID window() { return SDL_GetWindowID(sys.window()); }
+    SDL_WindowID window() const { return SDL_GetWindowID(sys.window()); }
 
     std::string _typed;
 };
