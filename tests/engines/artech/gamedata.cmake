@@ -79,6 +79,9 @@
 #             a tournament of three past winners played to its end: the
 #             timer's Hurry-up Round and the Bonus Round won; a frame
 #             kept each 6 seconds
+#   tournament-lost
+#             the same tournament, its Bonus Round lost on time; a frame
+#             kept each 10 seconds from 1390 s
 #   exam      the Contestant Exam passed with 12 of its 16 puzzles, the
 #             fewest that pass; a frame kept each 2 seconds from 24 s
 #   exam-fail the Contestant Exam failed with 11; a frame kept each 2
@@ -167,6 +170,26 @@ endfunction()
 
 # A Solo Game's set-up: the 5-round game, "tom", Hawaii; and the input
 # that plays it through (solo).
+# A tournament's three past winners (0x4108a0: $50,000 or more), and its
+# game to the Bonus Round's letters, shared by tournament and
+# tournament-lost.
+set(tournament_save "")
+set(slot 0)
+foreach(winner ann bob cal)
+    math(EXPR slot "${slot} + 1")
+    string(APPEND tournament_save "[Player ${slot}]\nName=${winner}\n"
+           "Winnings By Format=0 0 0 0 0 60000\nGames Completed By Format=0 0 0 0 0 1\n")
+endforeach()
+set(tournament_play
+    -click 25 395 312 -click 33 380 274 -click 42 380 274 -click 51 380 274
+    -click 62 400 432
+    -click 112.5 557 382 -type 115 modelannanicolesmith -key 123.5 enter
+    -click 199.5 557 382 -type 202 nowshowingintheaterseverywhere -key 214 enter
+    -click 301 557 382 -type 303.5 jeeperscreepers -key 311 enter
+    -click 391 557 382 -type 393.5 lemonlimesoranges -key 401 enter
+    -click 500.5 557 382 -type 503 minorityreport -key 509.5 enter
+    -key 1280 r -type 1285.5 chaliebown -key 1292 enter
+    -key 1400 w -key 1401.5 d -key 1403 b -key 1404.5 a)
 set(solo_setup -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
                -key 42 t -key 43 o -key 44 m -key 46 enter -click 52 400 430)
 set(solo_play
@@ -388,23 +411,15 @@ elseif(STEP STREQUAL "tournament")
     # score screens show for about 4 seconds; a frame each 6 seconds
     # catches those after rounds 1, 2, 3 and 5.
     set(TOOL_TIMEOUT 3600)
-    set(winners "")
-    set(slot 0)
-    foreach(winner ann bob cal)
-        math(EXPR slot "${slot} + 1")
-        string(APPEND winners "[Player ${slot}]\nName=${winner}\n"
-               "Winnings By Format=0 0 0 0 0 60000\nGames Completed By Format=0 0 0 0 0 1\n")
-    endforeach()
-    record_game(tournament SAVE "${winners}" -seconds 1470 -every 6
-                -click 25 395 312 -click 33 380 274 -click 42 380 274 -click 51 380 274
-                -click 62 400 432
-                -click 112.5 557 382 -type 115 modelannanicolesmith -key 123.5 enter
-                -click 199.5 557 382 -type 202 nowshowingintheaterseverywhere -key 214 enter
-                -click 301 557 382 -type 303.5 jeeperscreepers -key 311 enter
-                -click 391 557 382 -type 393.5 lemonlimesoranges -key 401 enter
-                -click 500.5 557 382 -type 503 minorityreport -key 509.5 enter
-                -key 1280 r -type 1285.5 chaliebown -key 1292 enter
-                -key 1400 w -key 1401.5 d -key 1403 b -key 1404.5 a -type 1409 o -key 1412.5 enter)
+    record_game(tournament SAVE "${tournament_save}" -seconds 1470 -every 6 ${tournament_play}
+                -type 1409 o -key 1412.5 enter)
+elseif(STEP STREQUAL "tournament-lost")
+    # The tournament again, its Bonus Round's letters picked and no answer
+    # typed: the board waits about 40 seconds, then shows WARDROBE, the
+    # prize's box dark, and WINNER with ann's $2,100 from the rounds; the
+    # main menu by 1480 s, and wheel.ini keeps that.
+    set(TOOL_TIMEOUT 3600)
+    record_game(tournament-lost SAVE "${tournament_save}" -seconds 1490 -every 10 -from 1390 ${tournament_play})
 elseif(STEP STREQUAL "career")
     # Career Statistics from a save of twelve players: ann with a game of
     # each length, bob and cal as after a Solo Game and a tournament, and

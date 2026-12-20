@@ -45,4 +45,4 @@ reluva_add_gamedata_test(artech
     GAME wof2003
     ENV RELUVA_WOF2003
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives puzzles movies start intro-click intro-key opening options options-game help exit exit-key scores match ten-thousand computer-ahead computer-solves computer-tie two-people three-people solo solo-out tournament career exam exam-fail exam-timeout exam-intro)
+    STEPS release archives puzzles movies start intro-click intro-key opening options options-game help exit exit-key scores match ten-thousand computer-ahead computer-solves computer-tie two-people three-people solo solo-out tournament tournament-lost career exam exam-fail exam-timeout exam-intro)

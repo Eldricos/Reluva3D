@@ -56,6 +56,7 @@ frames a run keeps, against a record
 | `exam-timeout` | `run -fixed-clock 80000` for 350 seconds, a frame each 4 from 24 s: the same 12 typed in, Done not clicked; the clock runs out to 0:00 at about 328 s, and the exam is passed as with Done: Vanna beside the address panel, then the main menu |
 | `exam-intro` | `run -fixed-clock 80000` for 44 seconds, a frame each 2 from 24 s, its sound kept: the Contestant Exam's title, and over it Charlie's introduction, `menus.dat`'s entry 1862, from about 29.3 s; at its end the 5:00 clock |
 | `tournament` | `run -fixed-clock 80000` for 1,470 seconds, a frame each 6, from a `wheel.ini` written with three past winners of $60,000 (ann, bob and cal): Tournament, the three picked, Hawaii; its movie; ann, bob, cal and ann solve rounds 1 to 4 at once, and the score screens show $500 each after round 3; in round 5 bob's and cal's clocks run out and ann solves. Round 6 goes round until the game's timer sounds; in the Hurry-up Round ($300) ann's R pays $600 and she solves. Her Bonus Round (WARDROBE) won, $15,000, its movie the train; WINNER with $17,100; `wheel.ini` with the three's games in the second length |
+| `tournament-lost` | `run -fixed-clock 80000` for 1,490 seconds, a frame each 10 from 1,390, from the same `wheel.ini`: the tournament again, ann's Bonus Round letters picked and no answer typed; WARDROBE shown, WINNER with $2,100, and `wheel.ini` keeping that |
 | `ten-thousand` | `run -fixed-clock 80000` for 960 seconds, a frame each 10: the same game's set-up; Tom solves round 1 at once, which brings round 2 on early enough that his first spin lands on $10,000 (T), and he solves it; the score screen with his $11,000. Round 3, the Jackpot round: $300 (R), $300 (T), an A bought, then Bankrupt, his $650 lost; on his next turn he solves, and the score screen shows $11,500, the first two rounds' money kept. Round 4, a Who is it? puzzle: Tom solves at once, and answers the Bonus Question wrong (A); the score screen shows $12,000, the round's $500 and nothing for the answer. Round 5, a Slogan: solved at once, no Bonus Question. The Bonus Round lost (HE WON'T BUDGE, JUDGE given), back at the main menu; `wheel.ini` |
 | `computer-ahead` | `run -fixed-clock 80000` for 1,035 seconds, a frame each 10: a 3 Round Normal Game, one person, tom; a computer player wins round 1, $2,100, and tom rounds 2 and 3, $1,000; the computer the winner, tom shown as WINNER, and no Bonus Round |
 | `computer-solves` | `run -fixed-clock 80000` for 1,395 seconds, a frame each 10: the same game, round 3 left to the computers, the second solving it; COMPUTER named WINNER with $3,700, and no Bonus Round |
@@ -87,7 +88,8 @@ and for three are played through, each solving, three ending level,
 two a computer player ends ahead, and one it ends tied with the
 person; a Solo Game is played
 through, and another left until its free spins run out; a tournament is played
-to its end, through the timer's Hurry-up Round; Career
+to its end, through the timer's Hurry-up Round, its Bonus Round won and,
+in another, lost on time; Career
 Statistics is shown, and the Contestant Exam passed with 12 right,
 failed with 11, and passed again when its time runs out, its
 introduction's sound kept; and their frames are compared
@@ -184,7 +186,7 @@ compared on so far:
   Question, the Bonus Round won, and a game ended by its free spins
   running out. A tournament's set-up from three
   past winners, its movie, six rounds, the Hurry-up Round when its
-  timer runs out, and the Bonus Round won.
+  timer runs out, and the Bonus Round won, and lost on time.
 - [ ] Vanna's voice, the sound effects and the music. Not compared yet.
   In Reluva: the Contestant Exam's introduction found in a run's sound,
   as the archive holds it.
@@ -232,3 +234,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | What skips the Bonus Round found: `computer-ahead` and `two-people` run again with a watch on the program's variables (a change to `run` not kept), the computer chosen as winner from all three seats (0x41ece8), its win marked (0x4a5230) and the Bonus Round's handler passed over (0x4185b1), and tom put in the winner's place (0x4086b4) |
 | December 2026 | English CD, imported | Linux | A `computer-tie` step added and recorded, then passed: round 3's spins planned from the count of calls to `rand()` (a change to `run` not kept) for a tie on $2,100 with a computer player, the person the winner as the code's first with the most says (0x41ece8), and the Bonus Round played and won. Its frames looked at |
 | December 2026 | English CD, imported | Linux | Who a computer player's win names found: `computer-ahead` and a game with round 3 left to the computers run with a watch on 0x4a53b0 (a change to `run` not kept), which followed each turn; a `computer-solves` step added and recorded, then passed, its WINNER box naming the computer player that solved. Its frames looked at |
+| December 2026 | English CD, imported | Linux | A `tournament-lost` step added and recorded, then passed, the tournament's input shared with `tournament`, which passed again: the Bonus Round's answer left untyped, the board waiting about 40 seconds before showing it. Its frames looked at |

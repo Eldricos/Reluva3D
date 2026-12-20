@@ -272,7 +272,12 @@ until the game's timer ended it, and the Hurry-up Round followed
 cal's $500, played the Bonus Round: WARDROBE, won, $15,000; WINNER with
 $17,100, and the main menu. `wheel.ini` then had each of the three's
 game in the second length, with what each won there: ann $17,100, bob
-and cal $500 ([What it keeps](#what-it-keeps)).
+and cal $500 ([What it keeps](#what-it-keeps)). Played again with her
+letters picked and no answer typed, it was lost on time: no clock
+shows, the cursor waited on the first blank square, and about 40
+seconds after the letters went in the board showed WARDROBE; then the
+prize's box, dark, WINNER with her $2,100 from the rounds, and the main
+menu by 1,480 seconds, `wheel.ini` keeping $2,100.
 
 ### Career Statistics
 
@@ -461,7 +466,9 @@ typed while the B was still going in *(inferred)*, and 1.5 seconds apart
 lost none), shown where they are, then the rest is typed as in a round,
 Enter to give it (JUNKYARD here, Place, with N and R shown and A
 picked: J, U, K, Y and D typed; WINNERS and TOKYO in earlier matches).
-Enter before then gives up: the answer is shown, the prize lost. Won,
+Enter before then gives up: the answer is shown, the prize lost; so
+does typing nothing, after about 40 seconds
+([Tournament](#tournament)). Won,
 the prize's movie plays (a train trip, its movie ending on $28,300,
 though $15,000 is paid, [below](#the-bonus-rounds-prizes); a
 hang-gliding trip, $15,400, and a cruise, $80,000, in the earlier
