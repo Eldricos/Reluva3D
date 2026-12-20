@@ -3793,21 +3793,19 @@ draws its list until stopped. What a test needs besides:
 its session, its save folders and the approved patches, and the
 engine's `run` hands them to the game: the layers, the patches, the
 scripts, the fingerprint and *Network play: only players with the same
-files*, and the settings a profile starts with. The steps are tested,
-each helper on its own, but no test runs an engine's `run` with a
-session, and the content checks of Midtown Madness 2, NFS, Jedi Knight,
-Elite Force, Ultimate Yahtzee and the LEGO games take the same steps in
-their own code rather than call `run`:
+files*, and the settings a profile starts with. Since P8.4a each engine
+has one step for what its start gives its game, which its `run` and
+its content check both call, and its unit tests call with a session:
 
-| Engine | Tested only through a content check that calls `run` | Tested nowhere |
+| Engine | The shared step, and what it gives | Tested nowhere |
 |---|---|---|
-| Midtown Madness 2 | | `run`'s order (scripts, mount, settings); the fingerprint and *same files* to the network (`age.cpp`) |
-| Need for Speed III, II SE | | the patches to the host; the fingerprint and *same files* to the Play page (`nfs.cpp`) |
-| Jedi Knight, Mysteries of the Sith | | the patches to the host; the fingerprint and *same files* to DirectPlay (`sith.cpp`) |
-| Elite Force | | `Session::run` as a whole: the patches to single player's DLLs, the fingerprint, the settings started |
-| Ultimate Yahtzee, LEGO Island, LEGO Alpha Team | | the patches to the host |
-| Generations, Harbinger, The Fallen, Orient Express | `run` giving the files its layers, and the settings and save folders | |
-| Clue | `run` giving `GameData` its layers | the fingerprint and *same files* to the front end |
+| Midtown Madness 2 | `age::startContent`: the scripts, the files mounted, the settings copied for the profile | the fingerprint and *same files* to the network (`age.cpp`) |
+| Need for Speed III, II SE | `nfs::startContent` into a `ContentFolderStart`: the layers and the patches | the fingerprint and *same files* to the Play page (`nfs.cpp`) |
+| Jedi Knight, Mysteries of the Sith | `sith::startContent`, the same | the fingerprint and *same files* to DirectPlay (`sith.cpp`) |
+| Elite Force | `idtech3::startContent` into a `ContentGameStart`, and `mountStarted`: the profile bound, the scripts, the mod, the Expansion Pack's pak left out, single player's code and the patches to its DLLs | the fingerprint; the settings, which `Session::run` reads from `settingsFolder`, tested on its own |
+| Ultimate Yahtzee, LEGO Island, LEGO Alpha Team | each engine's `startContent`, the same as NFS's | |
+| Generations, Harbinger, The Fallen, Orient Express | `run` giving the files its layers, and the settings and save folders, through a content check that calls `run` | |
+| Clue | `run` giving `GameData` its layers, the same | the fingerprint and *same files* to the front end |
 
 Each engine reads *same files* as its own option keeps it: `"1"` for
 Midtown Madness 2's and Clue's, which are checkboxes, `"on"` for the
@@ -3821,7 +3819,7 @@ So P8.2's and P8.4's parts:
 | P8.2b | The Mods window and the profiles' windows, with a test game: each control, and the content system's files after | done: `tests/gui/mods.cpp`, ten cases: the profile box, New, Rename, Duplicate and Retire, the boxes that enable mods, the load order's arrows, a native mod run as the game, the order mods ask for, a conflict's choices, Remove from List, Refresh and Find..., a profile with mods missing, and a game's add-ons taken. The release box and *Keep them as releases* need a game's own patch files, so they wait for P8.3; Share Identical Files, Open Folder and the unfinished imports go with P8.2c |
 | P8.2c | Packages and their layouts, the signer, sharing profiles (import, export), captures, a mod's details and its script's settings | done: `tests/gui/packages.cpp` and `tests/gui/sharing.cpp`, fifteen cases: a package laid out for Reluva; Need for Speed III's car slots, a new car, one named by the player and one in place of the game's; a choice of layouts; a package refused for its programs; a new signer told and accepted; the player's note; a script's settings kept for the profile; a patched copy's changes kept; Share Identical Files; Export... and Import... of a profile; a missing mod located, or its package added, from the import window; imported without it; imports saved, continued and discarded; a file that isn't a profile. They found two faults, now fixed: Accept New Signer freed the record it was drawing, and crashed the launcher; and Refresh and Share Identical Files were past the Mods window's edge at its first size. Open Folder and a shared profile's Open link start the system's own programs, so they're left untested |
 | P8.2d | A start's questions: the warnings, the code and the scripts' levels, safe mode's | done: `tests/gui/start.cpp`, eight cases: a start with no question; Start in Safe Mode; after a start that didn't end, Cancel, Safe Mode and Start With the Mods; the warnings, cancelled and agreed to; the mods' code cancelled, left out and run, and code refused for want of a version; a script let do all, files only or nothing; warnings then code in turn; mods that can't be used together, refused with the reason. What starts is checked, not the game run: whether it has its session, what code it may run, and each script's level |
-| P8.4a | What an engine's start gives its game, made one step each engine's `run` and content check share, tested with a session: the layers, patches, scripts, settings and save folders | to do |
+| P8.4a | What an engine's start gives its game, made one step each engine's `run` and content check share, tested with a session: the layers, patches, scripts, settings and save folders | done: the hosted engines' `startContent` give their patches with their layers, in one `ContentFolderStart`, so the host takes its patches from the step too; Midtown Madness 2's `age::startContent` runs the scripts, mounts the files and copies the settings, in `run`'s order; Elite Force's `startContent` and `mountStarted` start what `Session::run` started in its own code. Each engine's unit tests take what the host gets from the step, and the content checks of NFS III and II SE, Jedi Knight and MotS, Elite Force's three releases, Midtown Madness 2, Ultimate Yahtzee, the LEGO games and Clue's three copies pass through it. Elite Force's settings are still read in `Session::run` |
 | P8.4b | The fingerprint and *same files* from each engine's settings to its network code, with each option's own values | to do |
 
 ### Later phases
