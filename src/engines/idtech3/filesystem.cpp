@@ -3,10 +3,12 @@
 
 #include "engines/idtech3/filesystem.h"
 
+#include "common/content_fingerprint.h"
 #include "common/content_generated.h"
 #include "common/content_patch.h"
 #include "common/content_search.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/mod_directory_archive.h"
 #include "engines/idtech3/games.h"
 #include "common/zip.h"
@@ -471,6 +473,23 @@ Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &gam
         return mountContentGame(set, target.path, target.savePath, game.baseDir, start.content, warnings, start.skip,
                                 start.scripts);
     return mountGame(set, target.path, target.savePath, game.baseDir, mod, warnings, start.skip, target.official);
+}
+
+std::string startedFingerprint(const GameTarget &target, const ContentGameStart &start, std::string_view mod) {
+    ContentFingerprint fingerprint;
+    Error err;
+    if (start.content.active()) {
+        err = fingerprintContentSession(*start.content.session(), fingerprint);
+    } else {
+        std::vector<ContentFingerprintFolder> mods;
+        // Its folder in the install, as mountGame finds it.
+        if (const auto folder = mod.empty() ? std::nullopt : fs::findDirectory(target.path, mod))
+            mods.push_back({std::string(mod), ContentKind::kNativeMod, *folder});
+        err = fingerprintGameContent(target.engineId, target.gameId, target.official, mods, fingerprint);
+    }
+    if (err)
+        log::warning("Can't tell what the game's files are, to compare with other players': %s", err.message.c_str());
+    return fingerprint.digest;
 }
 
 std::string switchedMod(NativeContentBridge &content, std::string_view value, std::string_view baseDir,

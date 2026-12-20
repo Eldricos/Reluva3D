@@ -5,6 +5,7 @@
 // session (mountContentGame, fs_game names, the Mods screens' list).
 
 #include "engines/content_start.h"
+#include "common/content_fingerprint.h"
 #include "common/content_patch.h"
 #include "common/content_script.h"
 #include "common/sha256.h"
@@ -1056,6 +1057,38 @@ void testScripts(const std::filesystem::path &tmp) {
           failure == "Scripted's script: reluva.mod.lua:8: asked to fail");
 }
 
+// What the started game compares in network play (P8.4b): its profile's
+// files, else the release's and the mod played, whose folder is in the
+// install.
+void testStartedFingerprint(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    const GameInfo *info = findGame("stvef");
+    CHECK(info != nullptr);
+    if (!info)
+        return;
+    GameTarget target;
+    target.engineId = "idtech3";
+    target.gameId = "stvef";
+    target.path = fixture.game;
+    ContentGameStart start;
+    std::vector<std::string> printed;
+    CHECK(succeeded(startContent(target, *info, start, printed)));
+    ContentFingerprint release;
+    CHECK(succeeded(fingerprintGameContent("idtech3", "stvef", {}, {}, release)));
+    const std::string plain = startedFingerprint(target, start, "");
+    CHECK(plain == release.digest && plain.size() == 64);
+    const std::string modded = startedFingerprint(target, start, "othermod");
+    CHECK(modded.size() == 64 && modded != plain);
+    CHECK(startedFingerprint(target, start, "missing") == plain);
+
+    target.content = fixture.start();
+    CHECK(target.content && succeeded(startContent(target, *info, start, printed)));
+    ContentFingerprint profile;
+    CHECK(target.content && succeeded(fingerprintContentSession(*target.content, profile)));
+    CHECK(startedFingerprint(target, start, "othermod") == profile.digest && profile.digest != modded);
+}
+
 // A game folder's paks, its loose files and a script's files each have a
 // rank in the folder's span: 997 paks fit, 998 don't.
 void testPakSpan(const std::filesystem::path &tmp) {
@@ -1129,4 +1162,5 @@ static const reluva::test::Suite kSuite("idtech3.unit.content",
                                             {"single player's patches", testSinglePlayerPatches},
                                             {"scripts", testScripts},
                                             {"pak span", testPakSpan},
+                                            {"started fingerprint", testStartedFingerprint},
                                         });

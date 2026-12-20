@@ -4,8 +4,6 @@
 #include "engines/idtech3/client/session.h"
 
 #include "audio/mixer.h"
-#include "common/content_fingerprint.h"
-#include "common/fs.h"
 #include "common/log.h"
 #include "common/settings.h"
 #include "common/zip.h"
@@ -171,20 +169,7 @@ Error Session::mountFiles(const std::string &mod, std::vector<std::string> &warn
 std::string Session::contentFingerprint() {
     if (_fingerprint)
         return *_fingerprint;
-    ContentFingerprint fingerprint;
-    Error err;
-    if (_start.content.active()) {
-        err = fingerprintContentSession(*_start.content.session(), fingerprint);
-    } else {
-        std::vector<ContentFingerprintFolder> mods;
-        // Its folder in the install, as mountGame finds it.
-        if (const auto folder = _mod.empty() ? std::nullopt : fs::findDirectory(_target.path, _mod))
-            mods.push_back({_mod, ContentKind::kNativeMod, *folder});
-        err = fingerprintGameContent(_target.engineId, _target.gameId, _target.official, mods, fingerprint);
-    }
-    if (err)
-        log::warning("Can't tell what the game's files are, to compare with other players': %s", err.message.c_str());
-    _fingerprint = fingerprint.digest;
+    _fingerprint = startedFingerprint(_target, _start, _mod);
     return *_fingerprint;
 }
 

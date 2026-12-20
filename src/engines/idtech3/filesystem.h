@@ -212,6 +212,12 @@ Error startContent(const GameTarget &target, const GameInfo &game, ContentGameSt
 Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &game, const ContentGameStart &start,
                    std::string_view mod, std::vector<std::string> &warnings);
 /**
+ * The digest of what `start` plays with `mod` mounted (P6.3): its
+ * profile's, or without one the official layers' and `mod`'s folder in
+ * the install. Empty, and logged, if it can't be worked out.
+ */
+std::string startedFingerprint(const GameTarget &target, const ContentGameStart &start, std::string_view mod);
+/**
  * Why a server playing `serverMod` (empty: no mod) isn't joined, or empty
  * if it may be: refused when `allowed` (the client's modAllowed) is set
  * and says no.
