@@ -7,8 +7,8 @@
 // textures (point, bilinear, mipmapped, palette, NCC, two TMUs), blending,
 // chroma-key, alpha test, z and w buffering, table fog, clears in a clip
 // window, lines, points, a lower-left origin, and linear frame buffer
-// writes between draws, a lock's pixels written together, and locks
-// between draws read back a few rows at a time; Glide 3's
+// writes between draws, a lock's pixels written together, and what
+// locks between draws see; Glide 3's
 // extensions where the board has them (mirrored textures, chroma range,
 // the 6666 palette on a Voodoo3).
 // Without a GPU (none in the build, or no device) the suite says so and
@@ -361,11 +361,10 @@ std::vector<uint16_t> lockPixels(std::unique_ptr<Renderer> &renderer, int mode, 
     return out;
 }
 
-// Locks between draws, each reading back only what it needs: a lock's
-// copy is made from its buffer (and the depth in a mode with depth), with
-// the rows drawn since the last. The back and auxiliary buffers as each
-// lock sees them, in turn, from `renderer` (taken back) or the software
-// reference if it's null.
+// Locks between draws, of colour and of depth, with draws of a few rows
+// between them. The back and auxiliary buffers as each lock sees them, in
+// turn, from `renderer` (taken back) or the software reference if it's
+// null.
 std::vector<uint16_t> locksBetweenDraws(std::unique_ptr<Renderer> &renderer) {
     Glide2 g(voodoo2Board());
     if (renderer)
@@ -413,8 +412,8 @@ std::vector<uint16_t> locksBetweenDraws(std::unique_ptr<Renderer> &renderer) {
 
 } // namespace
 
-// What locks between draws see is the same on the GPU, read back a few
-// rows at a time, as on the software reference.
+// What locks between draws see is the same on the GPU as on the software
+// reference.
 static void runLocksBetweenDraws() {
     std::string error;
     auto gpu = reluva::makeSdlCompute(error);

@@ -229,14 +229,7 @@ private:
     int _height = 0;
     int _tmus = 0;
     uint32_t _tmuBytes = 0;
-    std::array<bool, Pipeline::kSlots> _gpuNewer{}; // drawn on the GPU since read back
-    // The buffer rows drawn on the GPU since each slot was read back: only
-    // those are read again. A lock's pixels between two locks are a few rows.
-    struct Rows {
-        int first = INT_MAX;
-        int last = -1;
-    };
-    std::array<Rows, Pipeline::kSlots> _drawnRows{};
+    std::array<bool, Pipeline::kSlots> _gpuNewer{};  // drawn on the GPU since read back
     std::array<bool, Pipeline::kSlots> _hostKnown{}; // the host's copy was read back (_snapshot is it)
     std::array<std::vector<uint16_t>, Pipeline::kSlots> _snapshot;
     bool _checkHost = false;
@@ -341,27 +334,13 @@ void GpuRenderer::download(Pipeline &p, int slot) {
     uint16_t *host = p.slotPixels(slot);
     if (!host || !_frame)
         return;
-    // The rows drawn since the last read-back; all of them while the host's
-    // copy isn't known to match the GPU's elsewhere.
-    const Rows drawn = _drawnRows[size_t(slot)];
-    const bool known = _hostKnown[size_t(slot)];
-    const int first = known ? std::max(drawn.first, 0) : 0;
-    const int last = known ? std::min(drawn.last, _height - 1) : _height - 1;
-    if (first <= last) {
-        const size_t at = size_t(first) * size_t(_width);
-        const uint32_t n = uint32_t(last - first + 1) * uint32_t(_width);
-        const uint32_t base = uint32_t(slot) * uint32_t(_width * _height);
-        _scratch.resize(n);
-        if (_gpu->download(_frame, (base + uint32_t(at)) * 4u, _scratch.data(), n * 4u))
-            return;
-        for (uint32_t i = 0; i < n; ++i)
-            host[at + i] = uint16_t(_scratch[i]);
-        if (known)
-            std::memcpy(_snapshot[size_t(slot)].data() + at, host + at, size_t(n) * 2);
-        else
-            _snapshot[size_t(slot)].assign(host, host + size_t(_width) * size_t(_height));
-    }
-    _drawnRows[size_t(slot)] = {};
+    const uint32_t pixels = uint32_t(_width * _height);
+    _scratch.resize(pixels);
+    if (_gpu->download(_frame, uint32_t(slot) * pixels * 4u, _scratch.data(), pixels * 4u))
+        return;
+    for (uint32_t i = 0; i < pixels; ++i)
+        host[i] = uint16_t(_scratch[i]);
+    _snapshot[size_t(slot)].assign(host, host + pixels);
     _hostKnown[size_t(slot)] = true;
     _gpuNewer[size_t(slot)] = false;
 }
@@ -556,15 +535,9 @@ size_t GpuRenderer::addPrim(Pipeline &p, uint32_t flags, int rowFirst, int rows,
         w[37 + k] = floatBits(dy ? dy[k] : 0.0f);
     }
     _boxes.push_back({x0, rowFirst, x1, rowFirst + rows - 1});
-    auto drawn = [&](size_t slot) {
-        _touched[slot] = true;
-        Rows &r = _drawnRows[slot];
-        r.first = std::min(r.first, rowFirst);
-        r.last = std::max(r.last, rowFirst + rows - 1);
-    };
-    drawn(size_t(std::max(0, p.slotOf(s.renderBuffer))));
+    _touched[size_t(std::max(0, p.slotOf(s.renderBuffer)))] = true;
     if (writesAux)
-        drawn(3);
+        _touched[3] = true;
     return at;
 }
 

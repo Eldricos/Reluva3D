@@ -163,10 +163,8 @@ backend gives it on a GPU device of its own (`backends/graphics/sdl3/sdl_compute
 SDL's GPU API, Vulkan or Metal), which needs no window, so `reluva-tool`
 links it too; each program registers it at start-up
 (`gfx::setComputeFactory`). It keeps one read-back transfer buffer,
-grown to the largest read-back asked for, rather than making one each
-time: a lock reads back a different number of rows each time, and it is
-a guess (*(inferred)*) that a Vulkan driver gave fresh memory for each
-new size. `gfx::Renderer3D` was not used: it draws
+grown to the largest read-back asked for, rather than making and freeing
+one for each of the several a frame. `gfx::Renderer3D` was not used: it draws
 fixed-function, into a window's frame, and can't run the Voodoo's pixel
 units, read 5:6:5 back for blending or compare 16-bit depths as the board
 does.
@@ -351,15 +349,12 @@ per-pixel work on the GPU (`gpu_renderer.cpp`, `shaders/rasterize.comp`).
   `System`), and without a wait until the frame's read-back a frame of
   many batches could put as many in flight.
 - **The linear frame buffer.** `sync()` sends the batch and reads back
-  every buffer the GPU drew into since; `syncBuffer()` (a presented frame,
-  a lock) only that one. Each buffer is read back only in the rows drawn
-  since it last was, from the first to the last; between two locks of a
-  frame that's the rows the first one's pixels were drawn in. A lock
-  syncs only its buffer, and the auxiliary buffer too in a write mode
-  with depth (`Glide2::lfbLock`): a read lock is 16-bit, and a colour
-  lock's copy holds no depth. In a Streets of SimCity drive on lavapipe
-  that halved what was read back, from 6.7 MB a Glide frame to 3.0.
-  What the host then writes into the pipeline's buffers
+  every buffer the GPU drew into since; `syncBuffer()` (a presented frame)
+  only that one. Reading back for a lock only its buffer, and only the
+  rows drawn since the last read-back, was tried: it halved the bytes on
+  lavapipe, but on an RTX 2080 the locks took 18 to 21 ms a frame against
+  9.9 *(confirmed)*, so a lock syncs every buffer again. A read-back's
+  cost there is in waiting for the GPU, not in its size *(inferred)*. What the host then writes into the pipeline's buffers
   (lock write-backs, `grLfbWriteRegion`) is found by comparing them with
   what was read back, row by row, and sent to the GPU before the next
   primitive; a direct write first syncs, so it lands on what was drawn.
@@ -405,9 +400,8 @@ bilinear) differs in 140 pixels, again single texels at the boundaries
 of a high-frequency index texture. A lock's pixels written together over
 two flat triangles, in every write mode, with and without a chroma key,
 from the top and the bottom, a pixel twice among them, are the same on
-both to the bit; so are what locks between draws see, read back a few
-rows at a time, with colour and depth locks and a pixel written straight
-in. Without a GPU device the suite says so
+both to the bit; so are what locks between draws see, with colour and
+depth locks and a pixel written straight in. Without a GPU device the suite says so
 and passes.
 
 ### The Glide 2 front end
@@ -1145,8 +1139,7 @@ interpreter with a host file reader; the boards (sizes and resolutions,
 memory and its grGet answers, `grLoadGammaTable`, `boardByName`); clip
 coordinates clipped (behind the eye, beyond the far plane, half through
 it, a line through w = 0, a point outside); a renderer timed drawing the
-same as the one inside, its drawing and syncs counted (a lock syncing
-its buffer alone).
+same as the one inside, its drawing and syncs counted.
 
 `tests/common/glide_boards.cpp` (`common.unit.glide_boards`): the Rush's
 desktop memory against the SST-96 specification's table totals, the

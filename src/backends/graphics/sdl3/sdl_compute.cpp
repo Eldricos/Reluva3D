@@ -140,9 +140,8 @@ public:
         auto it = _buffers.find(id);
         if (it == _buffers.end())
             return Error::fail("No such GPU buffer");
-        // One transfer buffer, kept and grown, for every read-back: a lock
-        // reads back a different number of rows each time, and one made to
-        // size each time cost a Vulkan driver fresh memory for each.
+        // One transfer buffer, kept and grown, for every read-back rather
+        // than one made and freed for each: there are several a frame.
         if (bytes > _readBackBytes) {
             releaseReadBack();
             SDL_GPUTransferBufferCreateInfo tinfo{};

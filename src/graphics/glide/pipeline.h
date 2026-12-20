@@ -578,8 +578,6 @@ public:
      * frames copied back), before they are read or written directly.
      */
     void sync();
-    /** The same for buffer `id` (kBufferBack...) alone, when only it is read. */
-    void syncBuffer(int id);
 
     // Output.
 
