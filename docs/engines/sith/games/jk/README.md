@@ -49,7 +49,8 @@ the uninstaller's `DeIsL1.isu`; and shortcuts.
 - **Detection:** the US release is recognised from its install; other
   releases by their files' names.
 - **The CDs:** found for an install, and told apart; *Import Game...*
-  makes an install from them. Nothing reads them yet.
+  makes an install from them. The game reads its cut scenes from them,
+  and plays their audio tracks for its music (below).
 - **The archives:** the install's `.gob` archives are read
   ([formats/gob.md](formats/gob.md)), and in them every colormap,
   picture, material, font, string table, sound, sound class, episode,

@@ -20,6 +20,7 @@ upper-case names) are both found.
 | Part | State |
 |---|---|
 | Detection | Midtown Madness 2: the English Windows release by `mm2core.ar`'s hash (install folder or the CD's `GAME` folder); other releases by file names, shown as "unknown release" |
+| Import | done: *Import Game...* copies the CD's `GAME` folder, or the install, whole, the CD's setup left out ([Import for more games](../../../../gameplay-integration.md#import-for-more-games)); not tried with a real CD |
 | Archives | done: `.ar` ([ar.md](formats/ar.md)); all 13,288 retail files read. Every `.ar` in the game folder is mounted, loose files over them (`filesystem.cpp`); `reluva-tool age ar-list` and `ar-extract` |
 | Textures | done: `.tex` in its four formats ([tex.md](formats/tex.md)); all 3,665 retail textures decode; the flags' meanings still to work out; `reluva-tool age tex-info` |
 | Models | done: `.pkg` meshes, shaders with their paint jobs, placed models, and `.mtx` part placements ([pkg.md](formats/pkg.md)); 1,034 of 1,040 retail models load (the 6 that don't are unused); `reluva-tool age pkg-info` |

@@ -10,7 +10,7 @@ the builders are in `tests/engines/nfs/fixtures.h`):
 
 | Suite | What it checks |
 |---|---|
-| `nfs.unit.detection` | Recognising the game, finding the CD's files, the listings, the game's files in archives |
+| `nfs.unit.detection` | Recognising the game, finding the CD's files, the listings, the game's files in archives; importing the install and the CD into one folder (its setup left out), the CD alone, and another game's CD refused |
 | `nfs.unit.formats` | RefPack, `.viv`, `.fsh` and the cockpit's, text, fonts, `.fce`, the sky, collision, sound banks, music, movies |
 | `nfs.unit.track` | The Tracks page's models: lighting, weather, animation, reflections, placed sounds, headlights, the road frame, particles, the cars' effects and paint |
 | `nfs.unit.computer` | The computer cars' gears, air, driving, catching up, pursuits, hits and the cops' calls |
