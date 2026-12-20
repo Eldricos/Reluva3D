@@ -536,4 +536,66 @@ struct PrizeMachine {
 /** Reads the prize machine with its lights at level `level`, 0 to 2, as variable 3 is (0x456990). */
 Error readPrizeMachine(const ScriptFile &scripts, uint32_t level, PrizeMachine &out);
 
+/** A kind of fish in the pulley puzzle (`BoatPuzzleFish`, 0x446260). */
+struct PulleyFish {
+    ResourceRef picture;
+    uint32_t cursor = 0; // while it is held
+    float weight = 0;    // in pounds
+    std::optional<ResourceRef> taken;
+    std::optional<ResourceRef> putDown;
+};
+
+/** A basket of fish of one weight (`BoatPuzzlePileOfFish`, 0x4463d0). */
+struct FishBasket {
+    float weight = 0;  // a fish dropped on it goes back only with this weight
+    ScreenPoint first; // where the first fish is drawn
+    ScreenPoint step;  // from one fish to the next
+    PulleyFish fish;
+    ResourceRef picture; // at depth 400
+    ScreenPoint at;
+    ResourceRef mask; // in front of the fish
+    ScreenPoint maskAt;
+    ResourceRef label; // its weight
+    ScreenPoint labelAt;
+    uint32_t count = 0; // how many fish it starts with, in the set drawn
+};
+
+/** A barrel on the pulleys (`BoatPuzzleBucket`, 0x446a60), with its counterweight. */
+struct PulleyBarrel {
+    int animation = -1;
+    ScreenPoint firstFish; // from its layer 4's point: the bottom middle of the first fish
+    ScreenPoint step;      // for each fish after
+    ResourceRef label;     // the counterweight's, drawn at its layer 83
+    float weight = 0;      // the counterweight's, in pounds
+};
+
+/**
+ * The pulley puzzle at the dock (`theBoatPuzzleGameScene`, place 29,
+ * 0x447f80), one set of one level: the fish to put in the barrels till
+ * each balances its counterweight, Ishmael on his rope rising a stage
+ * for each.
+ */
+struct PulleyPuzzle {
+    ActivityScene activity;
+    std::vector<FishBasket> baskets;
+    std::vector<PulleyBarrel> barrels; // as many as the set's counterweights
+    int rope = -1;
+    std::vector<uint16_t> ropeUp; // the rope's parts by the stage it leaves, 65535 for none
+    std::vector<uint16_t> ropeDown;
+    ScreenPoint ishmaelBelow; // he hangs at the rope's layer 5 less this
+    int ishmael = -1;
+    ResourceRef ropeMask; // at depth 1101
+    ScreenPoint ropeMaskAt;
+    ResourceRef cloth; // at depth 1102
+    ScreenPoint clothAt;
+    std::optional<ResourceRef> firstLine;
+};
+
+/**
+ * Reads the pulley puzzle at level `level`, 0 to 2, as variable 3 is
+ * (0x448044), with set `set` of its three, which the game draws at
+ * random (0x4480a7).
+ */
+Error readPulleyPuzzle(const ScriptFile &scripts, uint32_t level, uint32_t set, PulleyPuzzle &out);
+
 } // namespace reluva::scoobydoo

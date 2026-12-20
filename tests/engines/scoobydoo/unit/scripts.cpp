@@ -2643,6 +2643,251 @@ void testPrizeMachine(const stdfs::path &tmp) {
     CHECK(last.leaving() && last.leavingTo() == 24u);
 }
 
+// The pulley puzzle, cut down: two fish of 1 lb at 100,400 and one of
+// 2 lb at 200,400, each on its basket; two barrels whose drums, layer
+// 4, are at 300,100 and 400,100, each against 2 lb. A barrel's move
+// takes 100 ms, then its cue, and drops it 20 or lifts it; the rope's
+// layer 5 rises 50 a stage. Each of Ishmael's parts takes 200 ms and
+// says 800 and its number.
+std::vector<uint8_t> pulleyPuzzle() {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {{"MummyApplication", 4},
+                                                                   {"BoatPuzzleScene", 40},
+                                                                   {"ActivityScene", 10},
+                                                                   {"ThreeStateButton", 26},
+                                                                   {"BoatPuzzleLevelList", 4},
+                                                                   {"BoatPuzzleLevel", 12},
+                                                                   {"BoatPuzzleFishCount", 4},
+                                                                   {"BoatPuzzleCounterweightList", 4},
+                                                                   {"BoatPuzzleCounterweight", 8},
+                                                                   {"BoatPuzzleRope", 16},
+                                                                   {"Label", 4},
+                                                                   {"BoatPuzzlePileOfFishList", 4},
+                                                                   {"BoatPuzzlePileOfFish", 40},
+                                                                   {"BoatPuzzleFish", 20},
+                                                                   {"BoatPuzzleBucketList", 4},
+                                                                   {"BoatPuzzleBucket", 12},
+                                                                   {"Animation", 10}};
+    constexpr uint32_t kOne = 0x3f800000;
+    constexpr uint32_t kTwo = 0x40000000;
+    const auto activity = [](uint16_t kind, uint32_t value) {
+        return fields({{16, kind}, {32, value}, {16, 0}, {16, 0}});
+    };
+    std::vector<uint8_t> scene = activity(1, 17);
+    for (const std::vector<uint8_t> &r : {activity(2, 1140), activity(0, ref(3)), activity(3, 28)})
+        scene.insert(scene.end(), r.begin(), r.end());
+    const auto barrel = [](const std::string &name, uint16_t x) {
+        std::vector<std::vector<uint16_t>> r = {
+            {0}, {1, 84}, {2}, {3}, {5, 2, 65535}, {6, 4, 1, x, 100}, {7, 500, 0}, {6, 83, 1, x, 300}, {7, 501, 0}};
+        for (const uint16_t part : {88, 89, 90, 91, 92, 93}) {
+            const uint16_t y = part == 88 ? 140 : part == 89 || part == 91 ? 120 : 100;
+            r.insert(r.end(), {{5, part, 100},
+                               {6, 4, 1, x, y},
+                               {7, 500, 0},
+                               {6, 83, 1, x, 300},
+                               {7, 501, 0},
+                               {5, 0, 100},
+                               {10, 0},
+                               {5, 0, 65535}});
+        }
+        r.push_back({5, 32767, 65535});
+        Entry e = animation(name, r);
+        e.cls = 16;
+        return e;
+    };
+    std::vector<std::vector<uint16_t>> rope = {{0}, {1, 6}, {2}, {3}, {5, 2, 65535}, {6, 5, 1, 50, 250}, {7, 600, 0}};
+    for (const auto &[part, y] :
+         std::vector<std::pair<uint16_t, uint16_t>>{{117, 200}, {118, 150}, {121, 250}, {122, 200}})
+        rope.insert(rope.end(), {{5, part, 100}, {6, 5, 1, 50, y}, {7, 600, 0}, {9, 1193, 0}, {5, 0, 65535}});
+    rope.push_back({5, 32767, 65535});
+    Entry ropeEntry = animation("IPropesSpooky", rope);
+    ropeEntry.cls = 16;
+    std::vector<std::vector<uint16_t>> ishmael = {{0}, {1, 1}, {2}, {3}, {5, 2, 65535}, {6, 0, 1, 0, 0}, {7, 700, 0}};
+    for (const uint16_t part : {94, 95, 96, 97, 241, 242, 243})
+        ishmael.insert(ishmael.end(),
+                       {{5, part, 200}, {6, 0, 1, 0, 0}, {7, 701, 0}, {9, uint16_t(800 + part), 0}, {5, 0, 65535}});
+    ishmael.push_back({5, 32767, 65535});
+    Entry ishmaelEntry = animation("IPIshmaelDialog", ishmael);
+    ishmaelEntry.cls = 16;
+    const auto pile = [](const std::string &name, uint32_t weight, uint16_t x, uint32_t fish) {
+        return Entry{name, 12, 1,
+                     fields({{32, weight},
+                             {16, x},
+                             {16, 400},
+                             {16, 0},
+                             {16, 65535},
+                             {32, ref(fish)},
+                             {32, 408},
+                             {16, x},
+                             {16, 400},
+                             {32, 434},
+                             {16, x},
+                             {16, 420},
+                             {32, 455},
+                             {16, x},
+                             {16, 430}})};
+    };
+    const std::vector<Entry> entries = {
+        {"theMummyApplication", 0, 1, fields({{32, 0}})},
+        {"theBoatPuzzleGameScene", 1, 1,
+         fields({{32, ref(2)},
+                 {32, ref(4)},
+                 {32, ref(14)},
+                 {32, ref(19)},
+                 {32, ref(24)},
+                 {32, 432},
+                 {16, 57},
+                 {16, 0},
+                 {32, 413},
+                 {16, 26},
+                 {16, 0},
+                 {32, 22}})},
+        {"bpActivityScene", 2, 4, scene},
+        {"theBoatPuzzleGameButtons", 3, 1,
+         fields({{32, 0},
+                 {16, 1201},
+                 {16, 587},
+                 {16, 4},
+                 {16, 1454},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {16, 1453},
+                 {16, 10000},
+                 {32, 157}})},
+        {"bpLevels", 4, 1, fields({{32, ref(5)}})},
+        {"bpLevelsSpooky", 5, 3,
+         fields({{32, ref(6)},
+                 {32, ref(7)},
+                 {32, ref(10)},
+                 {32, ref(6)},
+                 {32, ref(7)},
+                 {32, ref(10)},
+                 {32, ref(6)},
+                 {32, ref(7)},
+                 {32, ref(10)}})},
+        {"bpFishCountSpooky01", 6, 2, fields({{32, 2}, {32, 1}})},
+        {"bpBucketsSpooky01", 7, 2, fields({{32, ref(8)}, {32, ref(9)}})},
+        {"bpCounterWeight2lb", 8, 1, fields({{32, 456}, {32, kTwo}})},
+        {"bpCounterWeight2lbToo", 8, 1, fields({{32, 457}, {32, kTwo}})},
+        {"bpSpookyRope", 9, 1, fields({{32, ref(23)}, {32, ref(11)}, {32, ref(12)}, {16, 35}, {16, 137}})},
+        {"bpSpookyRopeUp", 10, 3, fields({{32, 117}, {32, 118}, {32, 65535 | (65535u << 16)}})},
+        {"bpSpookyRopeDown", 10, 3, fields({{32, 65535 | (65535u << 16)}, {32, 121}, {32, 122}})},
+        {"bpUnused", 10, 1, fields({{32, 0}})},
+        {"bpPilesOfFish", 11, 2, fields({{32, ref(15)}, {32, ref(16)}})},
+        pile("bpPileOfFish1lb", kOne, 100, 17),
+        pile("bpPileOfFish2lb", kTwo, 200, 18),
+        {"bpFish1lb", 13, 1, fields({{32, 440}, {32, 106}, {32, kOne}, {32, 1190}, {32, 1191}})},
+        {"bpFish2lb", 13, 1, fields({{32, 439}, {32, 107}, {32, kTwo}, {32, 1190}, {32, 1191}})},
+        {"bpBuckets", 14, 2, fields({{32, ref(20)}, {32, ref(21)}})},
+        {"bpBucket01", 15, 1, fields({{32, ref(22)}, {16, 5}, {16, 10}, {16, 0}, {16, 65531}})},
+        {"bpBucket02", 15, 1, fields({{32, ref(25)}, {16, 5}, {16, 10}, {16, 0}, {16, 65531}})},
+        barrel("IPpulley_05", 300),
+        ropeEntry,
+        ishmaelEntry,
+        barrel("IPpulley_04", 400),
+    };
+    return makeScripts(classes, entries);
+}
+
+void testPulleyPuzzle(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", pulleyPuzzle()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    PulleyPuzzle read;
+    CHECK(!readPulleyPuzzle(file, 0, 2, read));
+    CHECK(read.activity.background.index == 17 && read.activity.backTo == 28 && read.firstLine->index == 22);
+    CHECK(read.baskets.size() == 2 && read.baskets[1].weight == 2.0f && read.baskets[0].count == 2);
+    CHECK(read.baskets[0].step.y == -1 && read.baskets[1].fish.cursor == 107 && read.baskets[0].labelAt.y == 430);
+    CHECK(read.barrels.size() == 2 && read.barrels[1].label.index == 457 && read.barrels[0].step.y == -5);
+    CHECK(read.ropeUp == std::vector<uint16_t>({117, 118, 65535}) && read.ishmaelBelow.y == 137);
+    CHECK(read.ropeMask.index == 432 && read.cloth.index == 413 && read.clothAt.x == 26);
+    CHECK(bool(readPulleyPuzzle(file, 1, 0, read)));
+
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    const auto ishmaelSays = [](std::vector<ResourceRef> sounds, uint16_t part) {
+        return std::any_of(sounds.begin(), sounds.end(),
+                           [part](const ResourceRef &s) { return s.index == 800 + part; });
+    };
+
+    // The line on coming in, the pointer hidden; Ishmael hangs below the rope.
+    ScenePlayer game;
+    PulleyPuzzlePlayer pulleys;
+    CHECK(!pulleys.open(file, game, pictureOf, second, 5));
+    CHECK(pulleys.setsMusic() && pulleys.music()->index == 1140 && heard(pulleys.takeLines(), 22));
+    CHECK(pulleys.cursorAt(105, 405, pictureOf) == kNoCursor && shows(pulleys, 500, 300, 100));
+    pulleys.clickAt(105, 405, pictureOf);
+    CHECK(!pulleys.holding());
+    pulleys.advance(1000);
+    CHECK(pulleys.playing() && shows(pulleys, 700, 15, 113) && shows(pulleys, 456, 303, 319));
+
+    // A fish of 1 lb to the second barrel: lighter than its 2 lb still.
+    pulleys.clickAt(105, 405, pictureOf);
+    CHECK(pulleys.holding() == 0u && heard(pulleys.takeSounds(), 1190));
+    CHECK(pulleys.cursorAt(0, 0, pictureOf) == 106);
+    pulleys.clickAt(405, 105, pictureOf);
+    CHECK(!pulleys.holding() && heard(pulleys.takeSounds(), 1191));
+    CHECK(pulleys.inBarrel(1) == std::vector<size_t>({0}) && shows(pulleys, 440, 400, 100));
+    // With the 2 lb fish too it goes down, too heavy, and Ishmael says so.
+    pulleys.clickAt(205, 405, pictureOf);
+    pulleys.clickAt(405, 105, pictureOf);
+    CHECK(pulleys.inBarrel(1) == std::vector<size_t>({0, 1}) && shows(pulleys, 439, 400, 95));
+    pulleys.advance(150);
+    CHECK(ishmaelSays(pulleys.takeSounds(), 94) && shows(pulleys, 500, 400, 140) && shows(pulleys, 439, 400, 135));
+    // Too heavy takes no more fish; the 2 lb fish taken out lifts it.
+    pulleys.clickAt(105, 405, pictureOf);
+    pulleys.clickAt(405, 145, pictureOf);
+    CHECK(pulleys.holding() == 0u && pulleys.inBarrel(1).size() == 2);
+    pulleys.clickAt(105, 405, pictureOf);
+    CHECK(!pulleys.holding());
+    pulleys.clickAt(405, 135, pictureOf);
+    CHECK(pulleys.holding() == 1u && pulleys.inBarrel(1) == std::vector<size_t>({0}));
+    pulleys.advance(150);
+    CHECK(shows(pulleys, 500, 400, 100));
+    // A fish goes back only to its own basket.
+    pulleys.clickAt(105, 405, pictureOf);
+    CHECK(pulleys.holding() == 1u);
+    pulleys.clickAt(205, 405, pictureOf);
+    CHECK(!pulleys.holding() && shows(pulleys, 439, 200, 400));
+
+    // The fifth fish put down, back in a basket or not, has Ishmael
+    // say a line; it balances the barrel, which he says too, and the
+    // rope rises a stage.
+    pulleys.clickAt(105, 405, pictureOf);
+    pulleys.clickAt(405, 105, pictureOf);
+    pulleys.advance(10);
+    CHECK(ishmaelSays(pulleys.takeSounds(), 95));
+    pulleys.advance(140);
+    CHECK(pulleys.balanced(1) && ishmaelSays(pulleys.takeSounds(), 96));
+    pulleys.advance(200);
+    CHECK(pulleys.ropeStage() == 1 && shows(pulleys, 600, 50, 200));
+    pulleys.clickAt(205, 405, pictureOf);
+    pulleys.clickAt(305, 105, pictureOf);
+    pulleys.advance(160);
+    CHECK(pulleys.balanced(0) && pulleys.cursorAt(0, 0, pictureOf) == kNoCursor);
+    // All balanced: the rope at the top, he climbs out, and on to the boat trip.
+    pulleys.advance(200);
+    CHECK(pulleys.ropeStage() == 2 && !pulleys.playing() && !pulleys.leaving());
+    pulleys.advance(100);
+    CHECK(shows(pulleys, 701, 0, 0) && !pulleys.leaving());
+    pulleys.advance(200);
+    CHECK(pulleys.leaving() && pulleys.leavingTo() == 27u && game.variable(23) == 1);
+
+    // Escape cuts the line short, then leaves for the dock; idle, Ishmael hints.
+    PulleyPuzzlePlayer again;
+    CHECK(!again.open(file, game, pictureOf, second, 6));
+    again.escape();
+    again.advance(10);
+    CHECK(again.playing());
+    again.advance(30010);
+    CHECK(ishmaelSays(again.takeSounds(), 241));
+    again.escape();
+    CHECK(again.leaving() && again.leavingTo() == 28u);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -2673,5 +2918,6 @@ static const reluva::test::Suite
                {"mini computer", [](const stdfs::path &tmp) { testMiniComputer(tmp); }},
                {"rug game", [](const stdfs::path &tmp) { testRugGame(tmp); }},
                {"prize machine", [](const stdfs::path &tmp) { testPrizeMachine(tmp); }},
+               {"pulley puzzle", [](const stdfs::path &tmp) { testPulleyPuzzle(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

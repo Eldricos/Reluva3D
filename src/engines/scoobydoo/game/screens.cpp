@@ -108,6 +108,8 @@ void ScreenPlayer::clickAt(int x, int y, const PictureOf &pictureOf) {
         return;
     if (const int b = buttonAt(x, y, pictureOf); b >= 0)
         clicked(size_t(b));
+    else
+        clickedOn(x, y, pictureOf);
 }
 
 void ScreenPlayer::say(const std::optional<ResourceRef> &line, uint32_t &length) {
@@ -1486,6 +1488,422 @@ std::vector<ScenePiece> PrizeMachinePlayer::shownOnly() const {
     add(*_sign, _signOn, kLightsDepth, _signAnimation.name);
     if (_prize)
         add(*_prize, true, kPrizeDepth, "prize won");
+    return out;
+}
+
+namespace {
+
+constexpr uint32_t kPulleyWonVariable = 23;
+// Ishmael's parts: hanging, and his lines (0x447880, 0x4490d4, 0x447900, 0x449150, 0x448ef9).
+constexpr uint16_t kIshmaelHangs = 2;
+constexpr uint16_t kIshmaelTooHeavy = 94;
+constexpr uint16_t kIshmaelFifthFish = 95;
+constexpr uint16_t kIshmaelBalanced = 96;
+constexpr uint16_t kIshmaelClimbsOut = 97;
+constexpr uint16_t kIshmaelFirstHint = 241;
+constexpr uint16_t kIshmaelHint = 242; // or the one after, at random
+constexpr uint32_t kFishToALine = 5;
+// The barrel's parts, hanging and moving between its three heights (0x446bbd, 0x446c2c to 0x446ef0).
+constexpr uint16_t kBarrelHangs = 2;
+constexpr uint16_t kBarrelLayer = 4;
+constexpr uint16_t kCounterweightLayer = 83;
+constexpr ScreenPoint kCounterweightLabel = {3, 19};
+constexpr uint16_t kRopeHolds = 5; // the rope's layer Ishmael hangs from
+constexpr uint16_t kNoPart = 65535;
+constexpr uint16_t kBarrelDepth = 201;
+constexpr uint16_t kRopeDepth = 301;
+constexpr uint16_t kBasketDepth = 400;
+constexpr uint16_t kRopeMaskDepth = 1101;
+constexpr uint16_t kClothDepth = 1102;
+// 30000 less 33 an update of 33 ms (0x448da0).
+constexpr uint32_t kPulleyIdleMs = 30000;
+
+} // namespace
+
+Error PulleyPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, PictureOf pictureOf, LineInfo lineInfo,
+                               uint32_t seed) {
+    _scene = &game;
+    _pictureOf = std::move(pictureOf);
+    _lineInfo = std::move(lineInfo);
+    _random.seed(seed);
+    const uint32_t level = uint32_t(std::clamp(game.variable(kLevelVariable), 0, 2));
+    const uint32_t set = std::uniform_int_distribution<uint32_t>(0, 2)(_random);
+    if (Error e = readPulleyPuzzle(scripts, level, set, _game))
+        return e;
+    if (Error e = scripts.readAnimation(size_t(_game.rope), _ropeAnimation))
+        return e;
+    if (Error e = scripts.readAnimation(size_t(_game.ishmael), _ishmaelAnimation))
+        return e;
+    _barrelAnimations.assign(_game.barrels.size(), {});
+    _barrels.clear();
+    for (size_t b = 0; b < _game.barrels.size(); ++b) {
+        if (_game.barrels[b].animation < 0)
+            return Error::fail("a barrel names no animation");
+        if (Error e = scripts.readAnimation(size_t(_game.barrels[b].animation), _barrelAnimations[b]))
+            return e;
+    }
+    for (size_t b = 0; b < _game.barrels.size(); ++b) {
+        Barrel &barrel = _barrels.emplace_back();
+        barrel.player = std::make_unique<AnimationPlayer>(_barrelAnimations[b]);
+        if (Error e = barrel.player->play(kBarrelHangs))
+            return e;
+    }
+    _fish.clear();
+    _baskets.assign(_game.baskets.size(), {});
+    for (size_t k = 0; k < _game.baskets.size(); ++k) {
+        for (uint32_t n = 0; n < _game.baskets[k].count; ++n) {
+            _baskets[k].push_back(_fish.size());
+            _fish.push_back({k, true, {}, 0});
+        }
+        stackBasket(k);
+    }
+    _rope = std::make_unique<AnimationPlayer>(_ropeAnimation);
+    _ishmael = std::make_unique<AnimationPlayer>(_ishmaelAnimation);
+    if (Error e = _rope->play(kBarrelHangs))
+        return e;
+    if (Error e = _ishmael->play(kIshmaelHangs))
+        return e;
+    _ishmaelAt = {-10000, -10000};
+    _ropeHoldsIshmael = true;
+    _ropeMoving = false;
+    _stage = 0;
+    _held.reset();
+    _firstHint = true;
+    _putDown = 0;
+    _buttons = _game.activity.buttons;
+    _on.assign(_buttons.size(), true);
+    // The line on coming in, the pointer hidden and the screen covered (0x448cf0).
+    _state = State::kComingIn;
+    _cursorHidden = true;
+    say(_game.firstLine, _saying);
+    return {};
+}
+
+std::optional<size_t> PulleyPuzzlePlayer::holding() const {
+    if (!_held)
+        return std::nullopt;
+    return _fish[*_held].basket;
+}
+
+std::vector<size_t> PulleyPuzzlePlayer::inBarrel(size_t barrel) const {
+    std::vector<size_t> out;
+    for (const size_t f : _barrels[barrel].fish)
+        out.push_back(_fish[f].basket);
+    return out;
+}
+
+bool PulleyPuzzlePlayer::balanced(size_t barrel) const {
+    return _barrels[barrel].hang == Hang::kBalanced;
+}
+
+std::optional<ShownLayer> PulleyPuzzlePlayer::layer(const Barrel &barrel, uint16_t index) const {
+    for (const ShownLayer &l : barrel.player->shown())
+        if (l.layer == index)
+            return l;
+    return std::nullopt;
+}
+
+// The basket's fish from its first point by its step, the last given the first place (0x446970).
+void PulleyPuzzlePlayer::stackBasket(size_t basket) {
+    const FishBasket &b = _game.baskets[basket];
+    const std::vector<size_t> &fish = _baskets[basket];
+    for (size_t k = 0; k < fish.size(); ++k) {
+        const int n = int(fish.size() - 1 - k);
+        _fish[fish[k]].at = {int16_t(b.first.x + b.step.x * n), int16_t(b.first.y + b.step.y * n)};
+        _fish[fish[k]].depth = uint16_t(kBasketDepth + 1 + k);
+    }
+}
+
+// Each fish centred on and standing on the barrel's point for it, one
+// above the last, in front of the barrel (0x447280).
+void PulleyPuzzlePlayer::stackBarrel(Barrel &barrel) {
+    const std::optional<ShownLayer> drum = layer(barrel, kBarrelLayer);
+    if (!drum)
+        return;
+    const PulleyBarrel &b = _game.barrels[size_t(&barrel - _barrels.data())];
+    for (size_t k = 0; k < barrel.fish.size(); ++k) {
+        Fish &fish = _fish[barrel.fish[k]];
+        const image::Image *picture = _pictureOf ? _pictureOf(_game.baskets[fish.basket].fish.picture) : nullptr;
+        const int w = picture ? picture->w : 0;
+        const int h = picture ? picture->h : 0;
+        const int x = drum->x + b.firstFish.x + b.step.x * int(k);
+        const int y = drum->y + b.firstFish.y + b.step.y * int(k);
+        fish.at = {int16_t(x - w / 2), int16_t(y - h)};
+        fish.depth = uint16_t(kBarrelDepth + 1 + k);
+    }
+}
+
+void PulleyPuzzlePlayer::ishmael(uint16_t part) {
+    // Each of his lines cuts off the one before (0x447880).
+    (void)_ishmael->play(part);
+}
+
+void PulleyPuzzlePlayer::move(Barrel &barrel, Hang to, uint16_t part) {
+    barrel.hang = Hang::kMoving;
+    barrel.after = to;
+    (void)barrel.player->play(part);
+}
+
+// After a fish in or out: the barrel moves to the height its fish give it.
+void PulleyPuzzlePlayer::weighed(Barrel &barrel) {
+    const float weight = _game.barrels[size_t(&barrel - _barrels.data())].weight;
+    const Hang to = barrel.sum < weight ? Hang::kLight : barrel.sum == weight ? Hang::kBalanced : Hang::kHeavy;
+    const Hang from = barrel.hang;
+    if (to == from)
+        return;
+    // Light to heavy and to balanced; heavy to light and to balanced; balanced to light and to heavy.
+    static constexpr uint16_t kParts[3][3] = {{0, 88, 89}, {90, 0, 91}, {92, 93, 0}};
+    move(barrel, to, kParts[int(from)][int(to)]);
+}
+
+bool PulleyPuzzlePlayer::take(const PictureOf &pictureOf, int x, int y) {
+    // The barrels are asked first, then the baskets (0x448222, 0x448f40).
+    for (Barrel &barrel : _barrels) {
+        if (barrel.hang == Hang::kMoving)
+            continue;
+        // Any fish under the point, not only the top one (0x447450).
+        for (size_t k = 0; k < barrel.fish.size(); ++k) {
+            const size_t f = barrel.fish[k];
+            const PulleyFish &kind = _game.baskets[_fish[f].basket].fish;
+            if (!covers({kind.picture, _fish[f].at.x, _fish[f].at.y, 0, {}}, x, y, pictureOf))
+                continue;
+            barrel.fish.erase(barrel.fish.begin() + std::ptrdiff_t(k));
+            barrel.sum -= kind.weight;
+            stackBarrel(barrel);
+            weighed(barrel);
+            _held = f;
+            return true;
+        }
+    }
+    for (size_t b = 0; b < _baskets.size(); ++b) {
+        const FishBasket &basket = _game.baskets[b];
+        if (!covers({basket.picture, basket.at.x, basket.at.y, 0, {}}, x, y, pictureOf))
+            continue;
+        for (const size_t f : _baskets[b])
+            if (_fish[f].shown && covers({basket.fish.picture, _fish[f].at.x, _fish[f].at.y, 0, {}}, x, y, pictureOf)) {
+                _baskets[b].erase(std::find(_baskets[b].begin(), _baskets[b].end(), f));
+                stackBasket(b);
+                _held = f;
+                return true;
+            }
+    }
+    return false;
+}
+
+bool PulleyPuzzlePlayer::put(const PictureOf &pictureOf, int x, int y) {
+    const size_t f = *_held;
+    const PulleyFish &kind = _game.baskets[_fish[f].basket].fish;
+    // The first that takes a drop there is asked to take the fish (0x449020).
+    for (Barrel &barrel : _barrels) {
+        const std::optional<ShownLayer> drum = layer(barrel, kBarrelLayer);
+        if (barrel.hang == Hang::kMoving || !drum || !covers({drum->picture, drum->x, drum->y, 0, {}}, x, y, pictureOf))
+            continue;
+        // A barrel heavier than its weight takes no more (0x447150).
+        if (barrel.hang == Hang::kHeavy)
+            return false;
+        barrel.fish.push_back(f);
+        barrel.sum += kind.weight;
+        stackBarrel(barrel);
+        weighed(barrel);
+        return true;
+    }
+    for (size_t b = 0; b < _baskets.size(); ++b) {
+        const FishBasket &basket = _game.baskets[b];
+        // Only to its own basket, by its weight (0x446930).
+        if (basket.weight != kind.weight || !covers({basket.picture, basket.at.x, basket.at.y, 0, {}}, x, y, pictureOf))
+            continue;
+        // It keeps its place in the basket's list, which a fish never leaves (0x446970).
+        _baskets[b].insert(std::lower_bound(_baskets[b].begin(), _baskets[b].end(), f), f);
+        stackBasket(b);
+        return true;
+    }
+    return false;
+}
+
+void PulleyPuzzlePlayer::clickedOn(int x, int y, const PictureOf &pictureOf) {
+    if (_state != State::kPlaying)
+        return;
+    _idle = kPulleyIdleMs;
+    if (!_held) {
+        if (!take(pictureOf, x, y))
+            return;
+        _fish[*_held].shown = false;
+        sound(_game.baskets[_fish[*_held].basket].fish.taken);
+        return;
+    }
+    const size_t f = *_held;
+    if (!put(pictureOf, x, y))
+        return;
+    _fish[f].shown = true;
+    _held.reset();
+    sound(_game.baskets[_fish[f].basket].fish.putDown);
+    // Every fifth fish put down, wherever, Ishmael has a line (0x4490a7).
+    if (++_putDown == kFishToALine) {
+        _putDown = 0;
+        ishmael(kIshmaelFifthFish);
+    }
+}
+
+void PulleyPuzzlePlayer::clicked(size_t /*index*/) {
+    // The jar, under the cover while the lines and the climb play (0x43fe00).
+    if (!_cursorHidden)
+        leave(_game.activity.backTo);
+}
+
+// The rope goes a stage up for each barrel balanced more than it is at, and down for each fewer (0x448790).
+void PulleyPuzzlePlayer::runRope() {
+    if (_ropeMoving)
+        return;
+    const size_t level = size_t(
+        std::count_if(_barrels.begin(), _barrels.end(), [](const Barrel &b) { return b.hang == Hang::kBalanced; }));
+    const auto play = [this](const std::vector<uint16_t> &parts, size_t to) {
+        if (_stage < parts.size() && parts[_stage] != kNoPart && !_rope->play(parts[_stage])) {
+            _ropeMoving = true;
+            _ropeTarget = to;
+        }
+    };
+    if (level > _stage)
+        play(_game.ropeUp, _stage + 1);
+    else if (level < _stage)
+        play(_game.ropeDown, _stage - 1);
+}
+
+void PulleyPuzzlePlayer::win() {
+    if (_scene->variable(kPulleyWonVariable) == 0) {
+        _scene->setVariable(kPulleyWonVariable, 1);
+        note("variable " + std::to_string(kPulleyWonVariable) + " = 1");
+    }
+    // Solved, the gang go on to the boat trip, not back to the dock (0x448b80).
+    leave(kBoatTripPlace);
+}
+
+void PulleyPuzzlePlayer::advance(uint32_t ms) {
+    constexpr uint32_t kStep = 10;
+    while (ms > 0 && !leaving()) {
+        const uint32_t step = std::min(ms, kStep);
+        ms -= step;
+        _saying -= std::min(_saying, step);
+        for (Barrel &barrel : _barrels) {
+            barrel.player->advance(step);
+            for (const ResourceRef &s : barrel.player->takeSounds())
+                sound(s);
+            // A move ends at its part's cue (0x447170).
+            const bool cued = !barrel.player->takeCues().empty();
+            if (barrel.hang == Hang::kMoving && cued) {
+                barrel.hang = barrel.after;
+                if (barrel.hang == Hang::kHeavy)
+                    ishmael(kIshmaelTooHeavy);
+                else if (barrel.hang == Hang::kBalanced)
+                    ishmael(kIshmaelBalanced);
+            }
+            stackBarrel(barrel);
+        }
+        _rope->advance(step);
+        for (const ResourceRef &s : _rope->takeSounds())
+            sound(s);
+        if (_ropeMoving && (_rope->finished() || _rope->held())) {
+            _ropeMoving = false;
+            _stage = _ropeTarget;
+        }
+        _ishmael->advance(step);
+        for (const ResourceRef &s : _ishmael->takeSounds())
+            sound(s);
+        (void)_ishmael->takeCues();
+        if (_ropeHoldsIshmael)
+            for (const ShownLayer &l : _rope->shown())
+                if (l.layer == kRopeHolds)
+                    _ishmaelAt = {int16_t(l.x - _game.ishmaelBelow.x), int16_t(l.y - _game.ishmaelBelow.y)};
+
+        const bool ishmaelDone = _ishmael->finished() || _ishmael->held();
+        switch (_state) {
+        case State::kComingIn:
+            if (_saying == 0) {
+                _state = State::kPlaying;
+                _cursorHidden = false;
+                _idle = kPulleyIdleMs;
+            }
+            break;
+        case State::kPlaying:
+            runRope();
+            _idle -= std::min(_idle, step);
+            if (_idle == 0) {
+                _idle = kPulleyIdleMs;
+                ishmael(_firstHint ? kIshmaelFirstHint
+                                   : uint16_t(kIshmaelHint + std::uniform_int_distribution<int>(0, 1)(_random)));
+                _firstHint = false;
+            }
+            if (std::all_of(_barrels.begin(), _barrels.end(),
+                            [](const Barrel &b) { return b.hang == Hang::kBalanced; })) {
+                _state = State::kBalanced;
+                _cursorHidden = true;
+            }
+            break;
+        case State::kBalanced:
+            runRope();
+            if (!_ropeMoving && _stage == _barrels.size() && ishmaelDone) {
+                // He climbs out on his own, the rope no longer holding him (0x449150).
+                _state = State::kClimbing;
+                _ropeHoldsIshmael = false;
+                _ishmaelAt = {0, 0};
+                ishmael(kIshmaelClimbsOut);
+            }
+            break;
+        case State::kClimbing:
+            if (ishmaelDone)
+                win();
+            break;
+        }
+    }
+}
+
+void PulleyPuzzlePlayer::escape() {
+    if (leaving())
+        return;
+    switch (_state) {
+    case State::kComingIn:
+        silence();
+        _saying = 0;
+        break;
+    case State::kPlaying:
+        leave(_game.activity.backTo);
+        break;
+    case State::kBalanced:
+    case State::kClimbing:
+        win();
+        break;
+    }
+}
+
+std::optional<uint32_t> PulleyPuzzlePlayer::cursorOverAll() const {
+    if (_held)
+        return _game.baskets[_fish[*_held].basket].fish.cursor;
+    return std::nullopt;
+}
+
+std::vector<ScenePiece> PulleyPuzzlePlayer::shownOnly() const {
+    std::vector<ScenePiece> out;
+    for (size_t b = 0; b < _barrels.size(); ++b) {
+        for (const ShownLayer &l : _barrels[b].player->shown())
+            out.push_back({l.picture, l.x, l.y, kBarrelDepth, _barrelAnimations[b].name});
+        if (const std::optional<ShownLayer> weight = layer(_barrels[b], kCounterweightLayer))
+            out.push_back({_game.barrels[b].label, weight->x + kCounterweightLabel.x, weight->y + kCounterweightLabel.y,
+                           uint16_t(kBarrelDepth + 1), "counterweight"});
+    }
+    for (size_t k = 0; k < _game.baskets.size(); ++k) {
+        const FishBasket &b = _game.baskets[k];
+        out.push_back({b.picture, b.at.x, b.at.y, kBasketDepth, "basket"});
+        out.push_back({b.mask, b.maskAt.x, b.maskAt.y, uint16_t(kBasketDepth + 2 + b.count), "basket"});
+        out.push_back({b.label, b.labelAt.x, b.labelAt.y, uint16_t(kBasketDepth + 3 + b.count), "basket"});
+    }
+    for (const Fish &f : _fish)
+        if (f.shown)
+            out.push_back({_game.baskets[f.basket].fish.picture, f.at.x, f.at.y, f.depth, "fish"});
+    for (const ShownLayer &l : _rope->shown())
+        out.push_back({l.picture, l.x, l.y, kRopeDepth, _ropeAnimation.name});
+    for (const ShownLayer &l : _ishmael->shown())
+        out.push_back({l.picture, l.x + _ishmaelAt.x, l.y + _ishmaelAt.y, kRopeDepth, _ishmaelAnimation.name});
+    out.push_back({_game.ropeMask, _game.ropeMaskAt.x, _game.ropeMaskAt.y, kRopeMaskDepth, "rope mask"});
+    out.push_back({_game.cloth, _game.clothAt.x, _game.clothAt.y, kClothDepth, "cloth"});
     return out;
 }
 

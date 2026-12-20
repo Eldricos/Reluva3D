@@ -13,7 +13,7 @@ its background, its music, its buttons and the place it goes back to.
 The stage makes each as it makes any place (0x4027c0).
 
 So far Reluva plays the Sphinx's door, the bottle game, the mini
-computer, the rug game and the prize machine. The others play only in the hosted game
+computer, the rug game, the prize machine and the pulley puzzle. The others play only in the hosted game
 ([running.md](running.md)).
 
 ## How it works
@@ -266,6 +266,61 @@ in the others (0x457570). No state reads the first visit. In 5 and 6
 the lights' 1255 or 189 play on, the line not waiting for them
 (0x4545a0).
 
+### The pulley puzzle
+
+Place 29, `SceneBoatPuzzle`, made at 0x446020; its record is read by
+0x447f80
+([mms-classes.md](../formats/mms-classes.md#boatpuzzlescene-40-bytes-1-entry)).
+At the dock, place 28, Ishmael is down in the hold: the player puts
+fish from four baskets in the barrels till each balances its
+counterweight, and the rope lifts him a stage for each.
+
+- **The set.** Variable 3 picks a row of `bpLevels`, and one of its
+  three sets is drawn at random each time (0x4480a7): the fish in each
+  basket, ¼, ½, 1 and 2 lb, and the counterweights, one barrel for
+  each, 3 to 5. In every set the fish weigh just what the
+  counterweights do, so every fish is needed. The first visit, the
+  save's scenes seen for place 29, changes nothing.
+- **Taking a fish.** A click asks the barrels, then the baskets, for a
+  fish under the pointer: in a barrel any fish there, not only the top
+  one; in a basket one that is on the basket's picture too
+  (0x448f40, 0x447450, 0x4468d0). It plays 1190, and the cursor is the
+  fish's own, 104 to 107, its picture hidden.
+- **Putting it down.** A click on a barrel's drum, layer 4 of its
+  animation, puts it in, with 1191, stacked up from the drum's point
+  by 5 a fish, centred and standing on it; a fish goes back to a
+  basket only of its own weight (0x449020, 0x447280, 0x446930). A
+  barrel heavier than its counterweight takes no more, and the fish
+  stays held. Every fifth fish put down, wherever, Ishmael says line
+  25, part 95.
+- **The barrels** have three heights, lighter, balanced and heavier,
+  not one a pound. Each fish in or out compares the barrel's fish with
+  its counterweight, and a change plays one of its parts, 88 to 93;
+  the barrel takes no clicks till the part's cue at its end
+  (0x447170). Coming to heavier, Ishmael says line 24, part 94;
+  coming to balanced, line 27, part 96. The barrel's fish and its
+  counterweight's label, at layer 83 and 3, 19 on, move with it.
+- **The rope** goes up a stage for each barrel balanced more than it
+  is at, and down for each fewer, a part each, from its `Label` lists
+  (0x448790). Ishmael hangs from its layer 5, 35, 137 below.
+- **Idle.** With no click for 30 seconds, Ishmael gives a hint: part
+  241 the first time, then 242 or 243 at random (0x448ef9).
+
+The game's six states (0x4488ea to 0x448a96):
+
+| State | On entering | Then |
+|---|---|---|
+| 0 | Hides the pointer; a picture over the whole screen; says line 22 | Once it ends, 1 |
+| 1, 2 | Nothing held, or a fish held; the idle count starts again | Clicks as above; all balanced, 3 |
+| 3 | Hides the pointer, the screen covered | Once the rope is at the top and Ishmael's part has ended, 4 |
+| 4 | Ishmael, let go by the rope, climbs out with part 97 | Once it ends, 5 |
+| 5 | Sets variable 23 to 1 if it is 0, and goes to place 27, the boat trip (0x448b80) | |
+
+The jar, 0, goes back to the dock, place 28, setting nothing.
+Escape, the game's event 5, cuts the line short in state 0, goes back
+to the dock in 1 and 2, and wins at once in 3 and 4 (0x448810,
+0x4487f0, 0x448b70).
+
 ## In Reluva
 
 `readDoorPuzzle()`, `readBottleGame()` and `readMiniComputer()` read
@@ -304,6 +359,15 @@ by a sequence going to place 26. The lights and the coin sign are drawn
 at depth 101 *(guessed)*, behind the prizes' windows, as the scene sets
 no depth for them.
 
+`PulleyPuzzlePlayer` plays the pulley puzzle, opened on the Scenes
+page by a sequence going to place 29. The game reads the mouse button
+each 33 ms, taking it down after it was seen up as a click (0x448da0);
+the page takes its clicks as they come, so none is lost between two
+reads. In the game, a drop lost so leaves the fish held, and then
+every basket but its own and every barrel too heavy refuse it: what
+the *Spookier* run saw as the puzzle no longer taking clicks
+([running.md](running.md)) *(inferred)*.
+
 ## Sources and checks
 
 - **The code:** the door's reader (0x45b5b0 to 0x45b9ff), its state's
@@ -312,7 +376,9 @@ no depth for them.
   ten states (0x454b20 to 0x4550a0, by their tables from 0x4799e0).
   The mini computer's reader (0x4515e0) and its six states. The rug
   game's reader (0x458af0), its rugs (0x458640) and its four states.
-  The prize machine's reader (0x4560a0) and its ten states.
+  The prize machine's reader (0x4560a0) and its ten states. The pulley
+  puzzle's reader (0x447f80), its baskets, barrels and rope, and its
+  six states.
 - **The data:** `theSphinxDoorPuzzleScene`, `thePizzeriaFountainScene`
   and their records in `Mummy.mms`, read with `mms-dump`.
 - **Drawn on the Scenes page:** the puzzle opened from the Sphinx's rear
@@ -331,9 +397,13 @@ no depth for them.
   stopped as the light came to each corner gives its four prizes: the
   Snacks, the sand statue, the cheeseburger and the scarab, each with
   its animation, then breaks down and goes back to place 24.
+  The pulley puzzle, at *Spookier* with the counterweights 5½, 8, 7½
+  and 4 drawn, puts its 22 fish in the barrels, which go down
+  balanced one by one as the rope lifts Ishmael, who climbs out; then
+  variable 23, and on to place 27.
 - **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle*,
-  *bottle game*, *mini computer*, *rug game* and *prize machine*, on
-  scripts built in the test.
+  *bottle game*, *mini computer*, *rug game*, *prize machine* and
+  *pulley puzzle*, on scripts built in the test.
 
 ## Open questions
 
@@ -351,4 +421,6 @@ no depth for them.
 - The prize machine's lights' depth; whether its slot takes a click or
   only the coin dropped on it; where *Stop*'s cover is when the game
   starts with the light.
-- The other two puzzles, which Reluva doesn't play yet.
+- Whether a basket's fish are stacked counting those taken out: the
+  game keeps every fish in its basket's list.
+- The fruit stall, which Reluva doesn't play yet.

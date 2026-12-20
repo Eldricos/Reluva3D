@@ -7,6 +7,7 @@
 #include "engines/scoobydoo/formats/scenes.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 
 namespace reluva::scoobydoo {
@@ -1164,6 +1165,146 @@ Error readPrizeMachine(const ScriptFile &scripts, uint32_t level, PrizeMachine &
     out.lose = line(scene, 100);
     if (out.lights < 0 || out.coinSign < 0 || out.demos.empty())
         return Error::fail("the prize machine names no lights, coin sign or parts to show");
+    return {};
+}
+
+namespace {
+
+float leFloat(const std::vector<uint8_t> &bytes, size_t at) {
+    return std::bit_cast<float>(le32(bytes, at));
+}
+
+ScreenPoint point(const std::vector<uint8_t> &bytes, size_t at) {
+    return {int16_t(le16(bytes, at)), int16_t(le16(bytes, at + 2))};
+}
+
+// The entry `bytes` names at `at`, read as one record of `className`.
+Error named(const ScriptFile &scripts, const std::vector<uint8_t> &bytes, size_t at, const char *className,
+            std::vector<uint8_t> &out, size_t &size) {
+    const int index = scripts.entryNamed(le32(bytes, at));
+    if (index < 0)
+        return Error::fail(std::string("no ") + className);
+    return records(scripts, size_t(index), className, out, size);
+}
+
+Error labels(const ScriptFile &scripts, const std::vector<uint8_t> &bytes, size_t at, std::vector<uint16_t> &out) {
+    std::vector<uint8_t> list;
+    size_t size = 0;
+    if (Error e = named(scripts, bytes, at, "Label", list, size))
+        return e;
+    for (size_t r = 0; r + 2 <= list.size(); r += size)
+        out.push_back(le16(list, r));
+    return {};
+}
+
+} // namespace
+
+Error readPulleyPuzzle(const ScriptFile &scripts, uint32_t level, uint32_t set, PulleyPuzzle &out) {
+    out = {};
+    const int index = scripts.find("theBoatPuzzleGameScene");
+    if (index < 0)
+        return Error::fail("no theBoatPuzzleGameScene");
+    std::vector<uint8_t> scene;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "BoatPuzzleScene", scene, size))
+        return e;
+    if (scene.size() < 40)
+        return Error::fail("theBoatPuzzleGameScene is too short");
+    if (Error e = activity(scripts, scripts.entryNamed(le32(scene, 0)), out.activity))
+        return e;
+    out.ishmael = scripts.entryNamed(le32(scene, 16));
+    out.ropeMask = ref(scene, 20);
+    out.ropeMaskAt = point(scene, 24);
+    out.cloth = ref(scene, 28);
+    out.clothAt = point(scene, 32);
+    out.firstLine = line(scene, 36);
+
+    std::vector<uint8_t> levels;
+    if (Error e = named(scripts, scene, 4, "BoatPuzzleLevelList", levels, size))
+        return e;
+    if ((level + 1) * size > levels.size())
+        return Error::fail("bpLevels has no level " + std::to_string(level));
+    std::vector<uint8_t> sets;
+    if (Error e = named(scripts, levels, level * size, "BoatPuzzleLevel", sets, size))
+        return e;
+    if ((set + 1) * size > sets.size() || size < 12)
+        return Error::fail("a BoatPuzzleLevel has no set " + std::to_string(set));
+    const size_t row = set * size;
+    std::vector<uint8_t> counts;
+    size_t countSize = 0;
+    if (Error e = named(scripts, sets, row, "BoatPuzzleFishCount", counts, countSize))
+        return e;
+    std::vector<uint8_t> weights;
+    size_t weightSize = 0;
+    if (Error e = named(scripts, sets, row + 4, "BoatPuzzleCounterweightList", weights, weightSize))
+        return e;
+    // Only the first set's rope is read; the three name the same (0x4483c5).
+    std::vector<uint8_t> rope;
+    if (Error e = named(scripts, sets, 8, "BoatPuzzleRope", rope, size))
+        return e;
+    if (rope.size() < 16)
+        return Error::fail("a BoatPuzzleRope is too short");
+    out.rope = scripts.entryNamed(le32(rope, 0));
+    if (Error e = labels(scripts, rope, 4, out.ropeUp))
+        return e;
+    if (Error e = labels(scripts, rope, 8, out.ropeDown))
+        return e;
+    out.ishmaelBelow = point(rope, 12);
+
+    std::vector<uint8_t> piles;
+    if (Error e = named(scripts, scene, 8, "BoatPuzzlePileOfFishList", piles, size))
+        return e;
+    for (size_t r = 0; r + 4 <= piles.size(); r += size) {
+        std::vector<uint8_t> pile;
+        size_t pileSize = 0;
+        if (Error e = named(scripts, piles, r, "BoatPuzzlePileOfFish", pile, pileSize))
+            return e;
+        std::vector<uint8_t> fish;
+        size_t fishSize = 0;
+        if (pile.size() < 40)
+            return Error::fail("a BoatPuzzlePileOfFish is too short");
+        if (Error e = named(scripts, pile, 12, "BoatPuzzleFish", fish, fishSize))
+            return e;
+        if (fish.size() < 20)
+            return Error::fail("a BoatPuzzleFish is too short");
+        FishBasket &b = out.baskets.emplace_back();
+        b.weight = leFloat(pile, 0);
+        b.first = point(pile, 4);
+        b.step = point(pile, 8);
+        b.fish = {ref(fish, 0), le32(fish, 4), leFloat(fish, 8), line(fish, 12), line(fish, 16)};
+        b.picture = ref(pile, 16);
+        b.at = point(pile, 20);
+        b.mask = ref(pile, 24);
+        b.maskAt = point(pile, 28);
+        b.label = ref(pile, 32);
+        b.labelAt = point(pile, 36);
+        const size_t n = out.baskets.size() - 1;
+        b.count = (n + 1) * countSize <= counts.size() ? le32(counts, n * countSize) : 0;
+    }
+
+    std::vector<uint8_t> buckets;
+    size_t bucketsSize = 0;
+    if (Error e = named(scripts, scene, 12, "BoatPuzzleBucketList", buckets, bucketsSize))
+        return e;
+    // A barrel for each counterweight, row by row (0x44814f to 0x448265).
+    for (size_t r = 0; r + 4 <= weights.size(); r += weightSize) {
+        const size_t n = r / weightSize;
+        if ((n + 1) * bucketsSize > buckets.size())
+            return Error::fail("more counterweights than barrels");
+        std::vector<uint8_t> bucket;
+        std::vector<uint8_t> weight;
+        size_t one = 0;
+        if (Error e = named(scripts, buckets, n * bucketsSize, "BoatPuzzleBucket", bucket, one))
+            return e;
+        if (Error e = named(scripts, weights, r, "BoatPuzzleCounterweight", weight, one))
+            return e;
+        if (bucket.size() < 12 || weight.size() < 8)
+            return Error::fail("a barrel or its counterweight is too short");
+        out.barrels.push_back({scripts.entryNamed(le32(bucket, 0)), point(bucket, 4), point(bucket, 8), ref(weight, 0),
+                               leFloat(weight, 4)});
+    }
+    if (out.rope < 0 || out.ishmael < 0 || out.barrels.empty())
+        return Error::fail("the pulley puzzle names no rope, Ishmael or barrels");
     return {};
 }
 

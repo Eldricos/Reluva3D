@@ -1670,11 +1670,12 @@ Not determined:
 | 36 | 4 | The line as the puzzle starts, 22 `40_7_01_1_i.aif` in `Mummy.MMA`, played each time by the first state, with the wait cursor (0x447fae, 0x448cf0) *(from the code)*; Ishmael's, by the i, is *(guessed)* |
 
 The game also tests the save's scenes seen for place 29, its own, and
-sets it, as a first visit (0x447ffc, 0x44800f)
-*(from the code)*.
+sets it, as a first visit (0x447ffc, 0x44800f), but nothing in the
+puzzle reads it after *(from the code)*. How it plays:
+[activities.md](../systems/activities.md#the-pulley-puzzle).
 
 Not determined:
-- What the first visit changes.
+- Nothing.
 
 ## In Reluva
 

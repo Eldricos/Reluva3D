@@ -47,6 +47,7 @@ constexpr uint32_t kMapPlace = 38;
 constexpr uint32_t kRugGamePlace = 23;
 constexpr uint32_t kBottleGamePlace = 25;
 constexpr uint32_t kPrizeMachinePlace = 26;
+constexpr uint32_t kPulleyPuzzlePlace = 29;
 constexpr uint32_t kDoorPuzzlePlace = 32;
 constexpr uint32_t kMiniComputerPlace = 37;
 
@@ -454,6 +455,13 @@ private:
                 _data.scripts(), _player, [this](const ResourceRef &line) { return _data.lineSound(line); },
                 _puzzleSeed++);
             screen = std::move(machine);
+        } else if (place == kPulleyPuzzlePlace) {
+            _placesSeen.insert(place);
+            auto pulleys = std::make_unique<PulleyPuzzlePlayer>();
+            e = pulleys->open(
+                _data.scripts(), _player, [this](const ResourceRef &picture) { return _data.picture(picture); },
+                [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
+            screen = std::move(pulleys);
         } else if (place == kRugGamePlace) {
             auto rugs = std::make_unique<RugGamePlayer>();
             e = rugs->open(

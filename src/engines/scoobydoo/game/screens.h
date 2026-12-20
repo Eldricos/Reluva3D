@@ -76,6 +76,8 @@ public:
 protected:
     // Takes a click on button `index`, of _buttons.
     virtual void clicked(size_t index) = 0;
+    // Takes a click at (x, y) on no button, for a screen that finds what's there itself.
+    virtual void clickedOn(int /*x*/, int /*y*/, const PictureOf & /*pictureOf*/) {}
     // The pointer has come over button `index`, or off them all for -1.
     virtual void over(int /*index*/) {}
     // Pictures that are not buttons: drawn, and in front of the buttons below them, taking their clicks.
@@ -512,6 +514,99 @@ private:
     uint32_t _idle = 0;
     size_t _slot = 0; // the coin slot's button
     size_t _stop = 0;
+};
+
+/**
+ * The pulley puzzle at the dock, place 29 (`SceneBoatPuzzle`,
+ * 0x446020): fish from the baskets go in the barrels till each
+ * balances its counterweight. A barrel has three heights, lighter,
+ * balanced and heavier, and moves between them by its animation's
+ * parts; the rope lifts Ishmael a stage for each barrel balanced, and
+ * all balanced, he climbs out (`BoatPuzzle`'s six states, 0x448820,
+ * and each barrel's ten, 0x446a60).
+ */
+class PulleyPuzzlePlayer : public ScreenPlayer {
+public:
+    /**
+     * @param pictureOf Gives the fish's sizes, which place them in the barrels.
+     * @param seed Draws the set and Ishmael's idle lines.
+     */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, PictureOf pictureOf, LineInfo lineInfo = {},
+               uint32_t seed = 0);
+    std::optional<ResourceRef> background() const override { return _game.activity.background; }
+    bool setsMusic() const override { return true; }
+    std::optional<ResourceRef> music() const override { return _game.activity.music; }
+    void advance(uint32_t ms) override;
+    void escape() override;
+    /** Whether the player moves fish now, the line on coming in said. */
+    bool playing() const { return _state == State::kPlaying; }
+    /** The set drawn, and what it holds. */
+    const PulleyPuzzle &puzzle() const { return _game; }
+    /** Whether a fish is held, from basket `basket` of the puzzle's. */
+    std::optional<size_t> holding() const;
+    /** The fish in barrel `barrel`, by their baskets, bottom first. */
+    std::vector<size_t> inBarrel(size_t barrel) const;
+    /** Whether barrel `barrel` balances its counterweight and has stopped moving. */
+    bool balanced(size_t barrel) const;
+    /** The stage the rope is at: how many barrels it has risen for. */
+    size_t ropeStage() const { return _stage; }
+
+private:
+    enum class State { kComingIn, kPlaying, kBalanced, kClimbing };
+    // A barrel's states: 0 to 3 at rest, 4 to 9 moving to another (0x446c2c).
+    enum class Hang { kLight, kHeavy, kBalanced, kMoving };
+    struct Fish {
+        size_t basket = 0;
+        bool shown = true;
+        ScreenPoint at;
+        uint16_t depth = 0;
+    };
+    struct Barrel {
+        std::unique_ptr<AnimationPlayer> player;
+        std::vector<size_t> fish; // of _fish, bottom first
+        float sum = 0;
+        Hang hang = Hang::kLight;
+        Hang after = Hang::kLight; // where it is moving to
+    };
+
+    void clickedOn(int x, int y, const PictureOf &pictureOf) override;
+    void clicked(size_t index) override;
+    std::vector<ScenePiece> shownOnly() const override;
+    std::optional<uint32_t> cursorOverAll() const override;
+    std::optional<ShownLayer> layer(const Barrel &barrel, uint16_t index) const;
+    void stackBasket(size_t basket);
+    void stackBarrel(Barrel &barrel);
+    void move(Barrel &barrel, Hang to, uint16_t part);
+    void weighed(Barrel &barrel);
+    void ishmael(uint16_t part);
+    bool take(const PictureOf &pictureOf, int x, int y);
+    bool put(const PictureOf &pictureOf, int x, int y);
+    void runRope();
+    void win();
+
+    PulleyPuzzle _game;
+    ScenePlayer *_scene = nullptr;
+    PictureOf _pictureOf;
+    std::mt19937 _random;
+    ScriptAnimation _ropeAnimation;
+    ScriptAnimation _ishmaelAnimation;
+    std::vector<ScriptAnimation> _barrelAnimations;
+    std::vector<Fish> _fish;
+    std::vector<std::vector<size_t>> _baskets; // the fish in each, by _fish
+    std::vector<Barrel> _barrels;
+    std::unique_ptr<AnimationPlayer> _rope;
+    std::unique_ptr<AnimationPlayer> _ishmael;
+    std::optional<size_t> _held; // of _fish
+    State _state = State::kComingIn;
+    size_t _stage = 0;
+    size_t _ropeTarget = 0;
+    bool _ropeMoving = false;
+    bool _ropeHoldsIshmael = true;
+    ScreenPoint _ishmaelAt;
+    bool _firstHint = true;
+    uint32_t _putDown = 0; // fish put down, to every fifth
+    uint32_t _idle = 0;
+    uint32_t _saying = 0;
 };
 
 } // namespace reluva::scoobydoo
