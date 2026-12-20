@@ -90,7 +90,11 @@ turn, so at the end it's whoever solved the last puzzle. A run
 watching it saw it follow each turn through rounds 2 and 3 and stay on
 Tom from his last turn, at 975 seconds, to the end. The game screen passes its events to
 the Bonus Round's handler (0x41bae0) only while 0x4a5230 is clear
-(0x4185b1), so there's no Bonus Round *(from the code)*. The run
+(0x4185b1), so there's no Bonus Round *(from the code)*. A computer
+player never plays one: that call (0x4185ba) is the only way into the
+Bonus Round's handler, and every computer win sets 0x4a5230 first; it's
+cleared only at 0x4186f7, as event 0x32 sets up a game *(from the
+code)*. The run
 watching the program saw the winner as the second computer (2) and
 0x4a5230 set at about 1014 seconds, then the winner changed to Tom (0) a
 moment later. In the two-person game the winner, a person, went through
