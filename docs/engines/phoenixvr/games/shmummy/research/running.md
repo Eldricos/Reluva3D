@@ -32,7 +32,7 @@ frame is shown:
 | `press`, `release` | The left button |
 | `key k`, `keydown k`, `keyup k` | A key: `key` held 3 frames, as the game reads the keys' state once a frame |
 | `shot file.png` | The screen |
-| `where`, `peek hex...` | The pointer's place; words of memory |
+| `where`, `peek hex...` | The pointer's place, as a pixel and as its own two numbers, −1 to 1; words of memory |
 | `face yaw pitch` | The view turned there, in degrees: the floats at the engine's +0x48 and +0x4c (0x438d1f) |
 | `nudge dx dy n` | The same move of the mouse, from the screen's middle, each of n frames |
 | `watch n` | Each of n frames: the view, the pointer (+0x94a4, +0x94a8), mode 2's speeds (+0x54, +0x58) and the mode (+0x94c8) |
@@ -217,6 +217,30 @@ Each against Reluva's run of the same, compared in 5-6-5.
 
 - **The item in the hand.** Level 3's hammer carried, in the same place
   against the hand pointer in the original and in Reluva: by its middle.
+
+- **A game folder changed.** For what no file of the release has, the
+  game was run on a copy of its folder made of links, the one file
+  changed written in place of its link. `logos.lst` with a line in no
+  test, before any warp and after one: passed over, its movie never
+  opened, no report (0x438750). With an `[ifand]` left open: the lines
+  before it run, it and the rest of its test never, the other tests as
+  written. A `.tst` that isn't there, as every menu's: reported missing
+  by the file log, and nothing else.
+
+- **A message's count in a save.** Level 1's `msgs.txt` changed to give
+  line 13, the hall's first message, `&3` and line 20 `&5`: the save
+  made from the general menu after the message was shown kept 2 and 5
+  for them, −1 for the other 69; Reluva's save, made the same way,
+  kept the same.
+
+- **A still's pointer.** Level 1's safe, reached from a new game by
+  `face` and clicks: the pointer moved to 15 places over and beside its
+  keys, each shot and its place read (`where`). Reluva's pointer put at
+  those places, the shots the same at every pixel, the hand over a key
+  and the pipe beside it alike. Asked for the place, the original's
+  pointer lands up to a pixel off, the mouse moving it 1.6 pixels across
+  and 1.2 down a count; put at the place asked instead, Reluva's
+  differed at 8 of them by that pixel, 2 of those over a key's edge.
 
 ## Not done yet
 

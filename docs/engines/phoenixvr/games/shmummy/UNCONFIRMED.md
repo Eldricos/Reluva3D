@@ -11,16 +11,23 @@ What Reluva does that hasn't been checked against the running original.
   taken a frame; level 5's fan, the only one at work, can be seen
   slowing to a stop in the original.
 
+- **The 32-bit pictures with no alpha declared.** game.exe's reader
+  keeps their fourth byte as alpha, as for the rest, and Reluva does the
+  same ([tga-wav.md](formats/tga-wav.md#behaviour)). None of the 51 has
+  been drawn under emulation: level 1's newspaper or matches, carried in
+  the hand, would show it.
+
 ## Seen running, not traced in the code
 
-None.
+- **The script lines the game passes over.** A line in no test, and an
+  `[ifand]` left open with the lines after it in its test, were seen
+  passed over under emulation, with `logos.lst` changed to have them
+  ([script.md](formats/script.md#lines)); which of the reader's passes
+  drops them wasn't traced. Reluva does the same. No script of the
+  release has either.
 
 ## Inferred
 
-- **A message's count is the column a saved game keeps.** The save
-  writes each message's second column and `Load_Context` writes it back
-  (0x410007, 0x42e270); that it's the count `display_message` counts down
-  is read from both, not seen in a save ([text.md](formats/text.md#behaviour)).
 - **An install needs nothing from the CD.** An install holds all five
   levels, so the import copies the game's folder and nothing else; an
   install's `sh.ini`, `install=2`, has the game read everything from its
@@ -54,6 +61,11 @@ None.
 How each was settled is in [research/running.md](research/running.md):
 `game.exe` run in Reluva's x86 emulator.
 
+- **A message's count in a saved game** (2026-12-20). With level 1's
+  `msgs.txt` changed to give the hall's first message `&3` and another
+  `&5`, a save made after the first was shown kept 2 and 5 for them and
+  −1 for the rest, as Reluva's does
+  ([text.md](formats/text.md#behaviour)).
 - **A saved game's layout** (2026-12-19). A save made by the original
   in level 1 and one by Reluva are the same to the byte but for what the
   game leaves unset, its own folder and the time; each loads in the other

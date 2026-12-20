@@ -275,7 +275,11 @@ int cmdOriginal(int argc, char **argv) {
                     std::printf("  ! couldn't write %s\n", m.words[0].c_str());
             } else if (m.verb == "where") {
                 const auto at = pointer();
-                std::printf("  the pointer at (%d, %d), the cursor at (%d, %d)\n", at[0], at[1], process.cursorX,
+                // Its own place too, -1 to 1 each way (+0x94a4, +0x94a8): the pixel alone hides where in it.
+                const uint32_t engine = cpu.read32(0x48c048);
+                std::printf("  the pointer at (%d, %d) (%.6f, %.6f), the cursor at (%d, %d)\n", at[0], at[1],
+                            double(std::bit_cast<float>(cpu.read32(engine + 0x94a4))),
+                            double(std::bit_cast<float>(cpu.read32(engine + 0x94a8))), process.cursorX,
                             process.cursorY);
             } else if (m.verb == "peek") {
                 for (const std::string &w : m.words) {

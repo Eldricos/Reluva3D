@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the panorama view
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/render/panorama.cpp`, `src/engines/phoenixvr/game/look.cpp` · **Checked against:** game.exe's code; its software drawer run under emulation, pixel for pixel; recordings of the original's first views; level 1's hall drawn and its hot spots laid over it · **Confidence:** confirmed for the drawing and mode 2, run against the original under emulation; modes 1 and 3 read from the code
+> **Status:** partial · **Code:** `src/engines/phoenixvr/render/panorama.cpp`, `src/engines/phoenixvr/game/look.cpp` · **Checked against:** game.exe's code; its software drawer run under emulation, pixel for pixel; recordings of the original's first views; level 1's hall drawn and its hot spots laid over it · **Confidence:** confirmed for the drawing and modes 1 and 2, run against the original under emulation; mode 3 read from the code
 
 ## Overview
 
@@ -132,7 +132,13 @@ puts the pointer in the middle, looking where the view does.
   0x44b320 in all three renderers' tables); the view stays. A still's
   hot spots are so tested as a panorama's: going to a still puts the
   view at yaw 0 and pitch π/2 and moves the pointer's angles with it
-  (0x438d1f to 0x438d45), the zoom kept.
+  (0x438d1f to 0x438d45), the zoom kept. Run under emulation, level 1's
+  safe, a still, drawn with the pointer at 15 places over and beside its
+  keys' hot spots, was the same as Reluva's at every pixel, the pointer's
+  look over a hot spot or not included, once Reluva's pointer was put at
+  the original's own place: the emulator's mouse moves it in steps of
+  0.005, 1.6 pixels across and 1.2 down, so it lands up to a pixel from
+  the place asked.
 - **2, bound** (0x43e56f): the same, then the edges. Past −0.98 or 0.98
   (0x476444, 0x476438) the turning speed that way (+0x54 for the yaw,
   +0x58 for the pitch, in sixteenths of a degree, 0x476468) grows by 4
@@ -299,5 +305,6 @@ the hot spot under the pointer, the game's own pointer drawn there
 - Whether every machine of its day stepped at 60: one on a display at
   another refresh rate, or with the wait for it off, would have turned
   at another speed.
-- Modes 1 and 3 against the original: the levels' warps take mode 2, a
-  still mode 1, and mode 3 only by the developer's M key.
+- Mode 3 against the original: no warp takes it, only the developer's
+  M key, which Reluva leaves out
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).

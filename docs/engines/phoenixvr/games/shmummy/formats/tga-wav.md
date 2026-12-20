@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: pictures (`.tga`) and sounds (`.wav`)
 
-> **Status:** decoded · **Code:** `src/image/image.cpp`, `src/audio/wav.cpp` · **Checked on:** the English release's 429 `.tga` and 365 `.wav` files · **Confidence:** confirmed for every file of the release
+> **Status:** decoded · **Code:** `src/image/image.cpp`, `src/audio/wav.cpp` · **Checked on:** the English release's 429 `.tga` and 365 `.wav` files · **Confidence:** layout confirmed for every file of the release; behaviour from the code
 
 ## Overview
 
@@ -35,25 +35,37 @@ are WAV files.
 ## Behaviour
 
 `game.exe` takes each picture to the display's 16-bit colour as it reads
-it, with error diffusion ([colour.md](../systems/colour.md)). How it
-draws the pictures (which colour is see-through in the 32-bit files with
-no alpha declared, how the fonts' glyphs are laid out) and plays the
-sounds is for the interpreter ([PLAN.md](../PLAN.md), phase 7).
+it, with error diffusion ([colour.md](../systems/colour.md)).
+
+- **Depth:** the reader goes by the bits per pixel alone, 16, 24 or 32
+  (0x44b8d5); the descriptor's alpha bits are never read.
+- **Alpha:** a 32-bit picture keeps its fourth byte as each pixel's
+  alpha (0x44b96f), so the 51 with no alpha declared are drawn with it
+  like the rest.
+- **Rows:** the only other header field the row reader looks at is the
+  descriptor's top-down bit (0x20); without it the rows are read bottom
+  up (0x457b70).
+
+How the pictures are drawn is in [sprites.md](../systems/sprites.md)
+and [menus.md](../systems/menus.md), how the sounds are played in
+[sound.md](../systems/sound.md).
 
 ## In Reluva
 
 The shared readers decode both: `image::decode` the pictures (through
-stb_image), `audio::decodeWav` the sounds. `reluva-tool phoenixvr
+stb_image), `audio::decodeWav` the sounds. stb_image, as the game,
+keeps a 32-bit picture's fourth byte whatever alpha bits its header
+declares. `reluva-tool phoenixvr
 files-check <game folder>` reads every one.
 
 ## Sources and checks
 
 - **Where the facts come from:** the files' own headers, counted over
-  the whole release *(confirmed)*.
+  the whole release *(confirmed)*; how `game.exe` reads them, from its
+  code (0x44b8d5, 0x44b96f, 0x457b70), not seen running.
 - **How it was checked:** `files-check` on the English release: 429
   pictures and 365 sounds, none failed.
 
 ## Open questions
 
-- The 51 32-bit pictures with no alpha declared: whether the game uses
-  their fourth byte as alpha, as its values suggest.
+None.
