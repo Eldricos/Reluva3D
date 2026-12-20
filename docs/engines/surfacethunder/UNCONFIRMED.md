@@ -92,6 +92,14 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's tenth mission
+  ([running.md](systems/running.md#arcades-tenth-mission)): the gates
+  shut by an enemy ship or met at a switch, by the radii read at +0xe4
+  and +0xe8 and where the ship stopped; the sub passed over by the
+  gate's search, by the sub going through; where the battleship comes
+  back when the sub's air runs out, by the places it came back; a crate
+  taken only once the ship moves, by when it was taken. The code that
+  brings the ship back and takes the crates would settle them.
 - Arcade's sixth mission
   ([running.md](systems/running.md#arcades-sixth-mission)): the bar
   under the health as the sub's air and +0x1cc as its value, by its

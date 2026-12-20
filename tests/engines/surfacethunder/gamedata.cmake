@@ -59,6 +59,10 @@
 #             eighth left (the first eight played again, unrecorded):
 #             its gates opened in turn and the enemy base destroyed,
 #             through its exit, to its results
+#   arcade10  the tenth mission, "Periscope Up", from the officer the
+#             ninth left (the first nine played again, unrecorded): the
+#             gate tower destroyed, the four oil rigs torpedoed by a chain
+#             of subs, through its exit, to its results
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -291,7 +295,7 @@ function(press_every var key from to step)
     set(${var} "${out}" PARENT_SCOPE)
 endfunction()
 
-if(STEP MATCHES "^arcade[2-9]?$")
+if(STEP MATCHES "^arcade([2-9]|10)?$")
     # Arcade Battleship from the main menu; a new officer, "eld", typed and
     # accepted; mission select's OK and the first mission's briefing; the
     # objective's box closed.
@@ -328,7 +332,7 @@ endif()
 # The second mission, "All Ahead Full", from the officer the first left:
 # its 20 rafts rescued and through its exit, to its results. The places
 # are the game's (x, z); running.md says what is there.
-if(STEP MATCHES "^arcade[2-9]$")
+if(STEP MATCHES "^arcade([2-9]|10)$")
     set(dir "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${dir}/save")
     file(MAKE_DIRECTORY "${dir}/save")
@@ -397,7 +401,7 @@ endif()
 # The third mission, "Splashdown", from the officer the second left (its
 # route played again first, unrecorded): its three zeppelins shot down
 # with air rockets and through its exit, to its results.
-if(STEP MATCHES "^arcade[3-9]$")
+if(STEP MATCHES "^arcade([3-9]|10)$")
     run_tool(second surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 8100 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -437,7 +441,7 @@ endif()
 # The fourth mission, "Be Mine", from the officer the third left (the
 # first three played again, unrecorded): the destroyer and the radar
 # station destroyed and through the exit, to its results.
-if(STEP MATCHES "^arcade[4-9]$")
+if(STEP MATCHES "^arcade([4-9]|10)$")
     run_tool(third surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -485,7 +489,7 @@ endif()
 # The fifth mission, "No Time to Spare", from the officer the fourth left
 # (the first four played again, unrecorded): nine rafts rescued and out
 # through the exit before its time runs out, to its results.
-if(STEP MATCHES "^arcade[5-9]$")
+if(STEP MATCHES "^arcade([5-9]|10)$")
     run_tool(fourth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4800 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -529,7 +533,7 @@ endif()
 # back to the battleship where it stops. Only the battleship picks crates
 # up, and it holds one, so each sub stops on the next crate and waits out
 # its air for the battleship to take it.
-if(STEP MATCHES "^arcade[6-9]$")
+if(STEP MATCHES "^arcade([6-9]|10)$")
     run_tool(fifth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -598,7 +602,7 @@ endif()
 # each opens when something behind the last falls (running.md). Three of
 # the ship's lives go on the way (one as the sub), the most it can lose
 # and go on; each time it comes back where it sank, whole.
-if(STEP MATCHES "^arcade[7-9]$")
+if(STEP MATCHES "^arcade([7-9]|10)$")
     run_tool(sixth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 7400 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -716,7 +720,7 @@ endif()
 # gate tower destroyed for the gates they hold shut, the shipyard by the
 # exit sunk, and out through the exit, to its results (running.md). Three
 # of the ship's lives go on the way.
-if(STEP MATCHES "^arcade[89]$")
+if(STEP MATCHES "^arcade([89]|10)$")
     run_tool(seventh surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 15300 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -830,7 +834,7 @@ endif()
 # it, the enemy base destroyed for the gate its script keeps shut, and
 # out through the exit, to its results (running.md). Five of the ship's
 # lives go on the way, the two extra-life crates' among them.
-if(STEP STREQUAL "arcade9")
+if(STEP MATCHES "^arcade(9|10)$")
     run_tool(eighth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 14100 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -914,8 +918,106 @@ if(STEP STREQUAL "arcade9")
     list(APPEND input -sail 13525@ -key 13532@up,8)
     course(input 13532 -31,46/-28,52/-26,56/-26,62/-26,68/-26,74/-26,80/-26.2,86/-26.2,95)
     list(APPEND input -sail 14045@)
+endif()
+if(STEP STREQUAL "arcade9")
     set(keep_save TRUE)
     record_game(arcade9 14600 2 -every 200 ${input})
+endif()
+
+# The tenth mission, "Periscope Up", from the officer the ninth left (the
+# first nine played again, unrecorded): out of the start's pocket the
+# long way round, the gate tower that holds the north-east gate
+# destroyed, and into the middle under water in a chain of subs, each
+# parked on the next sub crate, that torpedo the four oil rigs; out
+# through the exit their fall opens, to its results (running.md). Two of
+# the ship's lives go on the way, one as a sub.
+if(STEP STREQUAL "arcade10")
+    run_tool(ninth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 14600 -save "${dir}/save"
+             ${input})
+    set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
+              -click 560@578,433 -key 860@return,3)
+    # The gate west of the start shuts while the ship is within 5 of it,
+    # and the switch for the other is behind it. Full ahead north over
+    # the speed crate, firing every way, past the start's turrets (the
+    # ship sinks by (90, 6) and comes back whole), and stopped with the
+    # gate tower at (80.02, 56.1) to port: its fall opens the gate at
+    # (70, 66).
+    press_every(input up,5 900 2540 150)
+    course(input 905 69,-70/68,-63/70,-50/76,-44/82,-38/86,-26/88,-5/91,14/92,36/88,44/87,50/87,62)
+    fire_around(input 950 2540)
+    list(APPEND input -key 2541@down,6 -sail 2541@)
+    press_every(input a,2 2544 3198 3)
+    # Through it over a second speed crate, west along the north
+    # channel over its three invincibility crates, to the north-west's
+    # sub, armour and health crates, then south down the west channel
+    # over a health crate at (-46.9, 5.8).
+    press_every(input up,6 3201 4440 150)
+    course(input 3201 84,58/77.7,61.4/74,65/66,66/60,67/53.5,68.5/48,73/43.8,74.4/42,80/34,82/26,84/14,88/4,88.5
+           /-2.5,88.1/-12,88/-20,88/-27.4,88/-40,88/-59.25,88.5/-70,88)
+    fire_around(input 3205 4440)
+    press_every(input up,6 4445 5900 150)
+    course(input 4445 -76,86/-82,83/-88,81/-93.8,80.7/-96.8,80.67/-99.2,80.5/-97,76/-94,66/-94,56/-93,46/-93,36
+           /-97,26/-96,16/-88,12/-76,10/-66,10/-60,6/-52,4/-46.9,5.8/-39.4,5.2/-44,-2/-48,-10/-46,-15)
+    fire_around(input 4443 5945)
+    # The sub (Q, then E), unseen by the turrets, south past the
+    # gauntlet at x -35 and east along the south channel, stopped in the
+    # switch's pocket by (46.5, -81.2): when its air runs out the
+    # battleship comes back where it stopped.
+    list(APPEND input -key 5950@q,2 -key 5960@e,2 -key 5970@up,8 -key 6120@up,8 -key 6270@up,8)
+    course(input 5970 -44,-18/-39,-23/-36,-28/-35,-36/-35,-46/-33,-54/-29,-62/-26,-70/-22,-78/-14,-82/-4,-82
+           /3.5,-84.6/14,-84/30,-83/42,-82/50,-81)
+    list(APPEND input -key 6885@down,8 -sail 6886@)
+    press_every(input w,2 5975 6870 10)
+    # Over the health crate, the switch (which opens the gate east of it)
+    # and a sub crate. The sub east through that gate, up the start's
+    # channel and west through the other gate, which a sub doesn't shut,
+    # to stop on the sub crate at (42, -58.92).
+    list(APPEND input -key 7000@up,3)
+    course(input 7000 48.5,-81.9/49.33,-81.75/50.3,-80/50.58,-79.08)
+    list(APPEND input -sail 7044@ -key 7045@q,2 -key 7055@e,2 -key 7065@up,8)
+    course(input 7068 52,-81/56,-82/60,-81.5/63,-78/63,-74/61,-70/56,-68.5/48,-68/41,-66/40,-61.5/42,-58.92/44,-56)
+    list(APPEND input -key 7418@down,8)
+    # The battleship takes it; that sub stopped 6.5 east of the oil rig
+    # at (26.8, -51.3), torpedoes (W) until it falls, then round to stop
+    # on the sub crate at (39.25, -64.25).
+    list(APPEND input -sail 8072@ -key 8075@q,2 -key 8085@e,2 -key 8095@up,8)
+    course(input 8098 40,-55.5/36,-53/33,-52/20,-51.5)
+    list(APPEND input -key 8184@down,8)
+    press_every(input w,2 8100 8590 5)
+    list(APPEND input -key 8595@down,1)
+    course(input 8595 37,-60/39.25,-64.25/40,-68)
+    list(APPEND input -key 8680@up,8 -key 8848@down,7)
+    # The battleship takes a crate only under way: ahead a little, then
+    # the next sub north to the rig at (31.9, -34.2), and on to stop on
+    # the crate at (42.87, -24.04).
+    list(APPEND input -sail 9105@ -key 9112@up,3 -key 9135@q,2 -key 9145@e,2 -key 9155@up,8)
+    course(input 9158 34,-60/37,-56.5/42.5,-54/45,-51/43.5,-47/42,-42/41,-37/38.5,-34.3/30,-34.2)
+    list(APPEND input -key 9452@down,8)
+    press_every(input w,2 9455 9866 5)
+    list(APPEND input -key 9872@down,1)
+    course(input 9872 40,-30/42.87,-24.04/44,-20)
+    list(APPEND input -key 9920@up,8 -key 10070@down,7)
+    # The next round the north to the rig at (26.6, -20.2), then west to
+    # stop on the crate at (11.37, -21.04).
+    list(APPEND input -sail 10170@ -key 10180@up,3 -key 10198@q,2 -key 10208@e,2 -key 10218@up,8)
+    course(input 10221 45,-17/47,-12/42,-8.5/36,-10/32,-11/28,-11.5/26.6,-14/26.6,-26)
+    list(APPEND input -key 10484@down,8)
+    press_every(input w,2 10488 10895 5)
+    list(APPEND input -key 10902@up,8)
+    course(input 10902 24,-15.5/19,-12.5/15,-8.5/8,-8.5/6,-12/7,-15/9,-18/11.37,-21.04/13,-23)
+    list(APPEND input -key 11163@down,8)
+    # The last south to the rig at (20.7, -37.6), sunk by depth charges
+    # by it; the battleship comes back there and its forward guns finish
+    # the rig, which opens the exit's gate at (2, -38). West through it
+    # into the whirlpool, the steering let go before the end.
+    list(APPEND input -sail 11225@ -key 11235@up,3 -key 11255@q,2 -key 11265@e,2 -key 11275@up,8)
+    course(input 11278 10,-28/11,-34/13.5,-37.4/25,-37.6)
+    press_every(input w,2 11300 11970 5)
+    list(APPEND input -sail 11950@ -key 11975@up,2)
+    course(input 11976 14,-35/10,-37/6,-38/2,-38/-2,-36/-5.8,-34.2)
+    list(APPEND input -key 12060@up,4 -sail 12232@)
+    set(keep_save TRUE)
+    record_game(arcade10 12800 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")

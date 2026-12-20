@@ -869,6 +869,93 @@ in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are
 - The game-files test's `arcade9` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's tenth mission
+
+"Periscope Up" (`msn09-00`, objective "Destroy the 4 enemy oil rigs
+located in the center. CAUTION - they are heavily guarded by ships and
+guns.", hint "Use the submarine to sneak into the area.") was played to
+its exit on the run command, from the main menu with the save the ninth
+left. What follows was seen in those runs
+([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- The ship (`Battleship0`, object 28) starts at (70.5, -82.7), in a
+  channel at the south-east. The mission's targets are the four oil
+  rigs (objects 30 to 33, 50000 each) in the middle of the map, at
+  (26.6, -20.2), (31.9, -34.2), (26.8, -51.3) and (20.7, -37.6), among
+  about forty regular turrets and eight destroyers (objects 37 to 44,
+  12000). The exit is the whirlpool (object 29) at (-5.8, -34.2),
+  behind the gate at (2, -38) (object 20, `GateObject`), which opened on
+  the frame the last rig fell.
+- The two gates west of the start keep the ship out of the middle:
+  - (58, -70), object 16, `TempGate3`: shut while an enemy ship is
+    near it and open again once it is gone, for good once group 2000 is
+    dead. `SEARCH` (0x405880) finds the nearest enemy within the
+    radius at +0xe4 of the searching object, 5 for this gate; the gate
+    shut as the ship came within 5, and the ship stopped on it, at x
+    61. Its test of each object (0x402bb0) passes over one flagged
+    0x100, which the sub is while under water: the sub went through
+    with the gate open.
+  - (58, -82), object 24: the switch at (52.4, -82) behind it (object
+    23, `switchtoggle`). `ENCOUNTER` (0x406810) looks within the radius
+    at +0xe8, 5 for the switch; the ship stopped on the shut gate was
+    8.6 from it. Shells fired over the gate took nothing from the
+    switch, the three sub crates by it or the gates.
+- So the ship went the long way round, about 690: north up its
+  channel, east and north up the east channel, and west through the
+  gate at (70, 66) (object 0, `OpenGate_360`), which opened on the
+  frame the `GateTower` at (80.02, 56.1) (second table 125, id 360,
+  35000) fell; along the north channel, down the west channel and east
+  along the south.
+- PT boats came out of the enemy dock at (38, -70) about every 150
+  frames, through the gate at (58, -70) while it was open, their
+  torpedoes about 4000 a hit; the flame turret at (67.92, -60) stands in
+  the start's channel. Stopped by them, the ship sank in 300 frames.
+  Under way it lost about 50 a frame there.
+- The speed crates at (68.08, -63.17) and (77.67, 61.42) took the
+  ship's full throttle to 12500, then 15000. Its health held at 2121
+  from frame 3990 to 4690, along the north channel, over its three
+  invincibility crates, at (-2.5, 88.12), (-27.38, 88) and
+  (-59.25, 88.5). The north-west's sub, armour and health crates took
+  it to 40000; the two battleships in the west channel (`Battleship1`,
+  25000, `WptloopChase`) wore it down; the health crate at
+  (-46.88, 5.83) took it back to 40000.
+- The tower fell to the ship stopped with it to port: at
+  (86.93, 53.13), heading 103.3, the throttle at 500, it lost about 130
+  a frame. Stopped at (87.2, 53.6), heading 79, the broadsides missed
+  it.
+- The gauntlet of nine turrets south of (-40, -25) and the south
+  channel were passed as a sub, which took no damage on the way: from
+  (-48.45, -13.93) to the switch's pocket in about 900 frames, at a
+  throttle of 17000, with the speed crates. The switch's pocket opens
+  north only into shallows: the sub, heading north from (50, -78),
+  slid east along the bank and stuck at (56, -78).
+- When a sub's air ran out, about 1015 frames after E, the battleship
+  came back where the sub was: where it was stopped, at
+  (46.5, -81.24), and once still under way, at (16.47, -26). Once, with
+  the sub stuck at (55.98, -81.65) by the gate at (58, -82), it came
+  back where it had been left instead.
+- The battleship holds one sub at a time and took another crate only
+  once the one held was used. Come back 0.23 from a crate, it took it
+  only when it moved, which a sub (Q, then E) has to wait for.
+- So the middle was taken by a chain of subs, each stopped on the next
+  sub crate, at (42, -58.92), (39.25, -64.25), (42.87, -24.04) and
+  (11.37, -21.04), for the battleship to come back on. A sub stopped
+  about 6 from a rig, facing it, with W every 5 frames, took it from
+  50000 in about 410 frames, 3000 a hit. The fallen rigs' wrecks stay
+  where they were: a sub pressed against one couldn't go on.
+- The destroyers hunt the sub: at the rig at (31.9, -34.2) it lost 13000
+  in 450 frames. The fourth sub sank at (17.93, -37.01), with the rig
+  there at 5000. The battleship came back there, whole, 200 frames
+  later; its forward guns (W) took the rest, and the gate at (2, -38)
+  opened on that frame, 11970.
+- On the route played the ship sank twice: at frame 1810, by (90, 6),
+  and as the sub. It went into the whirlpool at about frame 12300, and
+  the results were up by 12450: "SUCCESSFUL MISSION", time 6:22, ships
+  1, air units 0, turrets 0, structures 6, life rafts "0 out of 0"; the
+  score was 15000, with one ship left.
+- The game-files test's `arcade10` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1015,3 +1102,9 @@ sound hasn't been listened to.
   until every key was let go, and why it stuck when it came back in a
   gate's gap; what its `CrateHalfHealth` halves; and what sets byte
   +0xd4's bit 4, which `ANYMSN` counts.
+- What decides where the battleship comes back when the tenth
+  mission's sub's air runs out: it came back where the sub was but
+  once, with the sub stuck by a gate; why the battleship come back 0.23
+  from a crate took it only when it moved; what group 2000, which
+  opens `TempGate3` for good, holds; and why the sub couldn't go north
+  out of the switch's pocket.
