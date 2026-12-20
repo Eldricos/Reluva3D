@@ -3799,17 +3799,29 @@ its content check both call, and its unit tests call with a session:
 
 | Engine | The shared step, and what it gives | Tested nowhere |
 |---|---|---|
-| Midtown Madness 2 | `age::startContent`: the scripts, the files mounted, the settings copied for the profile | the fingerprint and *same files* to the network (`age.cpp`) |
-| Need for Speed III, II SE | `nfs::startContent` into a `ContentFolderStart`: the layers and the patches | the fingerprint and *same files* to the Play page (`nfs.cpp`) |
-| Jedi Knight, Mysteries of the Sith | `sith::startContent`, the same | the fingerprint and *same files* to DirectPlay (`sith.cpp`) |
-| Elite Force | `idtech3::startContent` into a `ContentGameStart`, and `mountStarted`: the profile bound, the scripts, the mod, the Expansion Pack's pak left out, single player's code and the patches to its DLLs | the fingerprint; the settings, which `Session::run` reads from `settingsFolder`, tested on its own |
+| Midtown Madness 2 | `age::startContent`: the scripts, the files mounted, the settings copied for the profile | |
+| Need for Speed III, II SE | `nfs::startContent` into a `ContentFolderStart`: the layers and the patches | |
+| Jedi Knight, Mysteries of the Sith | `sith::startContent`, the same | |
+| Elite Force | `idtech3::startContent` into a `ContentGameStart`, and `mountStarted`: the profile bound, the scripts, the mod, the Expansion Pack's pak left out, single player's code and the patches to its DLLs | the settings, which `Session::run` reads from `settingsFolder`, tested on its own |
 | Ultimate Yahtzee, LEGO Island, LEGO Alpha Team | each engine's `startContent`, the same as NFS's | |
 | Generations, Harbinger, The Fallen, Orient Express | `run` giving the files its layers, and the settings and save folders, through a content check that calls `run` | |
-| Clue | `run` giving `GameData` its layers, the same | the fingerprint and *same files* to the front end |
+| Clue | `run` giving `GameData` its layers, the same | |
 
-Each engine reads *same files* as its own option keeps it: `"1"` for
-Midtown Madness 2's and Clue's, which are checkboxes, `"on"` for the
-others', which are lists. That holds, but no test holds it.
+What network play compares (P8.4b) comes from one step too,
+`contentNetwork` (`src/engines/content_network.h`): the fingerprint of
+what the target plays, on a copy of the target so the network's thread
+may ask for it, and *Network play: only players with the same files*,
+read with the engine's own option as the launcher shows it: Midtown
+Madness 2's and Clue's are checkboxes, on unless `"0"`; NFS's and Jedi
+Knight's are lists, on at `"on"`. Each engine makes that option in one
+function, which its options and its `run` both call. Elite Force has
+no *same files*, only the notice of other files; its fingerprint, of
+the mod played as well, is `startedFingerprint`, beside its start
+step. `engines.unit.network` holds each engine's option against the
+values it is set to, and the fingerprint with a profile and without;
+`idtech3.unit.content` holds Elite Force's. What is left untested is
+one line in each `run`, the step's two values to its network code,
+whose own tests take them from there.
 
 So P8.2's and P8.4's parts:
 
@@ -3820,7 +3832,7 @@ So P8.2's and P8.4's parts:
 | P8.2c | Packages and their layouts, the signer, sharing profiles (import, export), captures, a mod's details and its script's settings | done: `tests/gui/packages.cpp` and `tests/gui/sharing.cpp`, fifteen cases: a package laid out for Reluva; Need for Speed III's car slots, a new car, one named by the player and one in place of the game's; a choice of layouts; a package refused for its programs; a new signer told and accepted; the player's note; a script's settings kept for the profile; a patched copy's changes kept; Share Identical Files; Export... and Import... of a profile; a missing mod located, or its package added, from the import window; imported without it; imports saved, continued and discarded; a file that isn't a profile. They found two faults, now fixed: Accept New Signer freed the record it was drawing, and crashed the launcher; and Refresh and Share Identical Files were past the Mods window's edge at its first size. Open Folder and a shared profile's Open link start the system's own programs, so they're left untested |
 | P8.2d | A start's questions: the warnings, the code and the scripts' levels, safe mode's | done: `tests/gui/start.cpp`, eight cases: a start with no question; Start in Safe Mode; after a start that didn't end, Cancel, Safe Mode and Start With the Mods; the warnings, cancelled and agreed to; the mods' code cancelled, left out and run, and code refused for want of a version; a script let do all, files only or nothing; warnings then code in turn; mods that can't be used together, refused with the reason. What starts is checked, not the game run: whether it has its session, what code it may run, and each script's level |
 | P8.4a | What an engine's start gives its game, made one step each engine's `run` and content check share, tested with a session: the layers, patches, scripts, settings and save folders | done: the hosted engines' `startContent` give their patches with their layers, in one `ContentFolderStart`, so the host takes its patches from the step too; Midtown Madness 2's `age::startContent` runs the scripts, mounts the files and copies the settings, in `run`'s order; Elite Force's `startContent` and `mountStarted` start what `Session::run` started in its own code. Each engine's unit tests take what the host gets from the step, and the content checks of NFS III and II SE, Jedi Knight and MotS, Elite Force's three releases, Midtown Madness 2, Ultimate Yahtzee, the LEGO games and Clue's three copies pass through it. Elite Force's settings are still read in `Session::run` |
-| P8.4b | The fingerprint and *same files* from each engine's settings to its network code, with each option's own values | to do |
+| P8.4b | The fingerprint and *same files* from each engine's settings to its network code, with each option's own values | done: `contentNetwork` for Midtown Madness 2, NFS III and II SE, Jedi Knight and MotS and Clue, in place of four copies of the fingerprint and four readings of the option; Elite Force's fingerprint as `startedFingerprint`. Tested in `engines.unit.network` and `idtech3.unit.content`. Found: Midtown Madness 2 and Clue took their checkbox as on only at `"1"`, where the launcher shows any value but `"0"` as on, so a `reluva.ini` written by hand could show the option on and play it off; they now read it as the launcher does |
 
 ### Later phases
 
