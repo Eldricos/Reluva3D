@@ -83,8 +83,9 @@ public:
             return Error::success();
         if (text.front() == '[')
             return mark(text);
+        // The game passes over a line in no test, before any warp or a warp's first, unreported, as runs showed.
         if (!_part)
-            return fail("a line outside a test");
+            return Error::success();
         Statement st;
         st.line = _line;
         if (const size_t paren = text.find('(');
@@ -108,7 +109,7 @@ public:
         return Error::success();
     }
 
-    Error finish() { return closeTest(); }
+    void finish() { closeTest(); }
 
 private:
     struct Open {
@@ -127,12 +128,13 @@ private:
         return top.inElse ? top.statement->otherwise : top.statement->then;
     }
 
-    Error closeTest() {
+    // An [ifand] still open at the end of its test goes, with every line after it, unreported, as a run showed;
+    // the lines before it stay. Nothing outside it was added since, so it is still its part's last.
+    void closeTest() {
         if (!_open.empty())
-            return Error::fail("script line " + std::to_string(_open.back().statement->line) +
-                               ": an [ifand] not closed by the end of its test");
+            _part->pop_back();
+        _open.clear();
         _part = nullptr;
-        return Error::success();
     }
 
     Error mark(std::string_view text) {
@@ -157,8 +159,7 @@ private:
             return Error::success();
         }
         if (name == "warp") {
-            if (Error err = closeTest())
-                return err;
+            closeTest();
             const std::vector<std::string> files = splitList(value);
             if (files.empty() || files[0].empty())
                 return fail("a warp without its picture");
@@ -171,8 +172,7 @@ private:
             return Error::success();
         }
         if (name == "test" || name == "stest") {
-            if (Error err = closeTest())
-                return err;
+            closeTest();
             if (_out.warps.empty())
                 return fail("a test before any warp");
             Test t;
@@ -264,7 +264,8 @@ Error parseScript(std::string_view text, Script &out) {
             break;
         text.remove_prefix(end + 1);
     }
-    return parser.finish();
+    parser.finish();
+    return Error::success();
 }
 
 } // namespace reluva::phoenixvr

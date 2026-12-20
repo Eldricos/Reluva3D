@@ -95,9 +95,10 @@ struct Script {
 /**
  * Reads a script. Its keywords and names are in any case, `;` and `//`
  * start a comment, lines end in CR LF or LF. Fails, naming the line, on
- * what it can't read: an unknown mark, a line outside a test, an
- * `[endif]` or `[else]` with no `[ifand]` open, or an `[ifand]` not closed
- * by the end of its test.
+ * what it can't read: an unknown mark, or an `[endif]` or `[else]` with no
+ * `[ifand]` open. As the game, it passes over a line in no test, and
+ * leaves out an `[ifand]` not closed by the end of its test with the
+ * lines after it.
  */
 Error parseScript(std::string_view text, Script &out);
 

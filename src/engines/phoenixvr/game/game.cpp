@@ -1739,6 +1739,7 @@ bool Game::goTo(const std::string &picture) {
         _picture = {};
         _vr = {};
     }
+    // A .tst that isn't there, as the menus' warps name, leaves the warp no hot spots, unreported (0x446c80).
     if (!to->hotSpots.empty())
         if (const std::optional<std::filesystem::path> tst = fs::findFile(_level, to->hotSpots);
             tst && readFile(*tst, bytes))

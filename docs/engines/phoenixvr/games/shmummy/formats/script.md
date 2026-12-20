@@ -33,7 +33,7 @@ and a value.
 | Mark | Value | What it starts |
 |---|---|---|
 | `[var]` | `name` or `name = value` | A variable, with its value at the start (a whole number, or one with a fraction, `0.5`) or none |
-| `[warp]` | `picture.vr, hotspots.tst` | A place: its picture ([vr.md](vr.md)) and its hot spots ([tst.md](tst.md)); the menus' warps name a `.tst` that isn't there |
+| `[warp]` | `picture.vr, hotspots.tst` | A place: its picture ([vr.md](vr.md)) and its hot spots ([tst.md](tst.md)); the menus' warps name a `.tst` that isn't there, so have no hot spots ([tst.md](tst.md#layout)) |
 | `[test]` | a number | The script of hot spot *n* (from 0, in the `.tst`'s order); test -1 is run on entering the warp. Its lines before any of `[clic]`, `[in]` and `[out]` are what a click does if it has none of them, or what entering does for test -1 without an `[in]` ([interpreter.md](../systems/interpreter.md#when-a-test-runs)) |
 | `[stest]` | a number | The script of the sprite in warp slot *n*: its `[in]`, `[out]` and `[clic]` run as the pointer comes over it, leaves and clicks it ([sprites.md](../systems/sprites.md#its-script-stest)) |
 | `[clic]` | (`:` and nothing, or nothing) | The test's lines a click runs |
@@ -58,6 +58,16 @@ Between marks, each line is one of:
   file names, and constants with a leading `_` (`_ON_TEST`,
   `_CURSOR_BOUND`);
 - **an assignment:** `name = value`, the value a number or a variable.
+
+No script of the release has a line in no test or an `[ifand]` left
+open. Run under emulation with `logos.lst` changed to have them, the
+game says nothing of either and reads on:
+
+- a line before the first warp, or after a warp and before its first
+  test, is passed over;
+- an `[ifand]` still open at the end of its test is left out, with every
+  line after it in that test; the lines before it run, and the other
+  tests are as written. Only a single `[ifand]` left open was tried.
 
 ### The commands
 
@@ -95,7 +105,8 @@ there is so far.
 
 `src/engines/phoenixvr/formats/script.cpp` reads a script into its
 variables, warps, tests and their lines, the conditions nested
-(`parseScript`), and fails, naming the line, on anything else;
+(`parseScript`), passing over and leaving out what the game does, and
+fails, naming the line, on anything else;
 `game/interpreter.cpp` runs them ([interpreter.md](../systems/interpreter.md)).
 `reluva-tool phoenixvr script <script.lst>` prints a script as it was
 read, and `reluva-tool phoenixvr script-check <game folder>` reads every
@@ -107,10 +118,12 @@ among those declared, and counts the commands.
 - **Where the facts come from:** the scripts themselves, read as text.
 - **How it was checked:** `reluva-tool phoenixvr script-check` reads
   every script of the English release without an error; the unit tests
-  (`phoenixvr.unit.script`) cover each mark, both comments and the errors.
+  (`phoenixvr.unit.script`) cover each mark, both comments, the errors
+  and the lines passed over; the lines passed over were seen in
+  `game.exe` under emulation, which opened no movie from them and made
+  no report (0x438750).
 
 ## Open questions
 
-- Whether the game's reader takes the forms Reluva's rejects (a line
-  outside a test, an `[ifand]` not closed): no script has them.
-- What the menus' warps do for hot spots, having no `.tst`.
+- Which lines go when an `[ifand]` inside another is left open: only a
+  single one was tried.

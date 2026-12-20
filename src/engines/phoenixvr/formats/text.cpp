@@ -24,6 +24,13 @@ std::vector<std::string> parseTextList(const std::vector<uint8_t> &data) {
                 break;
             line += c;
         }
+        // A line with no part between its '&'s, or whose first part starts with the comment mark, adds no entry,
+        // so the numbers after it move up; an empty one holds its place (0x42e910, 0x42e9f2, 0x42eabb).
+        if (!line.empty()) {
+            const size_t first = line.find_first_not_of('&');
+            if (first == std::string::npos || line.compare(first, 2, "//") == 0)
+                continue;
+        }
         lines.push_back(std::move(line));
     }
     return lines;

@@ -35,6 +35,9 @@ void testLines() {
     const std::vector<std::string> mixed = parseTextList(bytes("a\nb\rxc"));
     CHECK(mixed.size() == 3 && mixed[0] == "a" && mixed[1] == "b" && mixed[2] == "c");
     CHECK(parseTextList({}).empty());
+    // A comment, and a line of separators alone, add no entry; an empty line holds its place.
+    const std::vector<std::string> skipped = parseTextList(bytes("a\r\n// note\r\n&&//also\r\n&&\r\n\r\nb /\r\n/x"));
+    CHECK(skipped.size() == 4 && skipped[0] == "a" && skipped[1].empty() && skipped[2] == "b /" && skipped[3] == "/x");
 }
 
 void testMessages() {

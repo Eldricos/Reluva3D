@@ -30,7 +30,10 @@ shown. 36 of levels 3 and 4's messages end in `&1`, thoughts said once
 
 - **The numbers start at 1.** `display_message(n)` shows line *n*, as
   `add_item` names line *n* of `items.txt`; `display_message(0)` takes
-  the text away.
+  the text away. An item's line is shown only as its name in the
+  inventory, under the grid, for the item in the hand; its picture is
+  the sprite of its variable's name, not chosen by the number
+  ([inventory.md](../systems/inventory.md#an-item)).
 - **`display_message(n, seconds, ...)`**: the time is a float, 5 when
   it's left out; up to five more numbers can follow: the colour, the
   font and the place ([messages.md](../systems/messages.md)).
@@ -40,11 +43,22 @@ shown. 36 of levels 3 and 4's messages end in `&1`, thoughts said once
   last leaving −1, not 0; at −1 the message does nothing, as one past
   the end. 0, or no `&`, is always. The count is kept in the list, as
   text, in memory (0x42e270), and a saved game keeps each line's that
-  has one, −1 for the others (0x410007, [save.md](save.md))
-  *(inferred: that this column is the count was read from the save's code
-  and `display_message`'s, not seen in a save)*.
+  has one, −1 for the others (0x410007, [save.md](save.md)). Run under
+  emulation with the hall's first message given `&3`, a save made after
+  it was shown kept 2 for it.
 - **Line ends:** a CR ends a line, and the byte after it is skipped
-  whatever it is; an LF alone ends one too.
+  whatever it is; an LF alone ends one too. A line is read into a buffer
+  of 4,096 bytes (0x42e8c0), which a longer one would overrun; the
+  release's longest is far shorter.
+- **Comments:** each line is split at the separator with `strtok`, and
+  one whose first part starts with `//`, or that has no part, only
+  `&`s, adds no entry, so the numbers after it move up (0x42e9e8 to
+  0x42ea01, 0x42eabb); an empty line keeps its place (0x42e910). Every
+  list the game makes, its messages', `items.txt` and the rest, is given
+  the same settings: `&` to split, `//` to skip, and no part lowercased
+  (the flag for that, +0x22, set and then overwritten by the comment
+  mark's ending zero; 0x407ff0, 0x40804f, 0x41e42d). No line of the
+  release starts with `//`.
 
 ## In Reluva
 
@@ -52,7 +66,8 @@ shown. 36 of levels 3 and 4's messages end in `&1`, thoughts said once
 (`parseTextList`) and finds the one a script names (`textEntry`); a
 level's messages are read with their counts (`parseMessages`) and
 shown as `display_message` shows them (`showMessage`).
-`reluva-tool phoenixvr text <file.txt>` lists them numbered;
+`parseTextList` leaves out the comments and the lines of `&`s alone, as
+the game does. `reluva-tool phoenixvr text <file.txt>` lists them numbered;
 `reluva-tool phoenixvr files-check <game folder>` reads every list,
 picture and sound.
 
@@ -78,13 +93,4 @@ written as −1 *(confirmed)*. The scripts agree: using
 
 ## Open questions
 
-- Whether the messages' counts are saved with a game, or start again
-  when a level is loaded: settled with the saves.
-- The list reader can also skip lines that start with a comment mark
-  (`//` is set for the messages, 0x407fe6) and is given other settings
-  for each list; no line of the release starts with `//`, and the other
-  lists' settings are not traced.
-- A line longer than 4,095 bytes would overrun the reader's buffer in
-  the game (0x42e8c0); none is near that long.
-- Where `items.txt`'s names are shown, and whether the same number also
-  picks the thing's picture.
+None.

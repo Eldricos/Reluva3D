@@ -86,16 +86,29 @@ void testScript() {
 
 void testErrors() {
     Script s;
-    CHECK(parseScript("[warp]:a.vr, a.tst\n[test]:0\n[ifand]:A=1\n[test]:1\n", s));
     CHECK(parseScript("[warp]:a.vr\n[test]:0\n[endif]\n", s));
     CHECK(parseScript("[warp]:a.vr\n[test]:0\n[ifand]:A=1\n[else]\n[else]\n[endif]\n", s));
-    CHECK(parseScript("Display(0)\n", s));
     CHECK(parseScript("[warp]:a.vr\n[test]:0\n[goto]\n", s));
     CHECK(parseScript("[warp]:a.vr\n[test]:x\n", s));
     CHECK(parseScript("[warp]:a.vr\n[test]:0\n[ifand]:A=<1\n[endif]\n", s));
     CHECK(parseScript("[warp]:a.vr\n[test]:0\n[ifand]:A=\n[endif]\n", s));
     const Error err = parseScript("[warp]:a.vr\n[test]:0\n\nnot a line\n", s);
     CHECK(err && err.message.find("line 4") != std::string::npos);
+}
+
+void testPassedOver() {
+    // As the game: a line in no test is passed over, and an [ifand] left open goes with the lines after it.
+    Script s;
+    CHECK(!parseScript("Display(0)\n[warp]:a.vr\nDisplay(1)\n[test]:0\nA=1\n[ifand]:A=1\nB=1\n[ifand]:B=1\n[endif]\n"
+                       "C=1\n[test]:1\nD=1\n",
+                       s));
+    CHECK(s.warps.size() == 1 && s.warps[0].tests.size() == 2);
+    if (s.warps.size() != 1 || s.warps[0].tests.size() != 2)
+        return;
+    const std::vector<Statement> &first = s.warps[0].tests[0].lines;
+    CHECK(first.size() == 1 && first[0].name == "A");
+    const std::vector<Statement> &second = s.warps[0].tests[1].lines;
+    CHECK(second.size() == 1 && second[0].name == "D");
 }
 
 std::vector<uint8_t> floats(std::initializer_list<float> values) {
@@ -134,5 +147,6 @@ static const reluva::test::Suite kSuite("phoenixvr.unit.script",
                                         {
                                             {"script", [](const std::filesystem::path &) { testScript(); }},
                                             {"errors", [](const std::filesystem::path &) { testErrors(); }},
+                                            {"passed over", [](const std::filesystem::path &) { testPassedOver(); }},
                                             {"hot spots", [](const std::filesystem::path &) { testHotSpots(); }},
                                         });

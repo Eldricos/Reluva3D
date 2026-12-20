@@ -14,8 +14,10 @@ namespace reluva::phoenixvr {
 /**
  * Reads a text list: one entry per line, empty lines kept, as the game
  * splits them (0x42e860). A CR ends a line and takes the byte after it
- * with it; an LF alone ends one too. No bytes are dropped or changed
- * otherwise, trailing spaces included.
+ * with it; an LF alone ends one too. A line of only '&'s, or one whose
+ * first part starts with `//`, the lists' comment mark (0x407fe6), is
+ * left out. No bytes are dropped or changed otherwise, trailing spaces
+ * included.
  */
 std::vector<std::string> parseTextList(const std::vector<uint8_t> &data);
 

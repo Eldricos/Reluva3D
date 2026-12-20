@@ -34,12 +34,21 @@ pointer's angles are found as for a panorama's view
 ([panorama.md](../systems/panorama.md#the-pointers-modes), 0x438d1f to
 0x438d45).
 
+The game reads every warp's `.tst` once the script is read (0x43aa5f,
+0x44a3f0): as many records as there are whole 16 bytes, the rest left
+(0x446c80). A file it can't open gives the warp no hot spots and no
+message, as for the menus' warps, whose `.tst` isn't there; their
+buttons are the program's panels ([menus.md](../systems/menus.md)).
+
 ## In Reluva
 
 `src/engines/phoenixvr/formats/hotspots.cpp` reads the records
 (`parseHotSpots`) and says whether a direction is in one
 (`HotSpot::contains`). `reluva-tool phoenixvr hotspots <file.tst>` prints
-them in degrees.
+them in degrees. It turns down a file whose size isn't a whole number
+of records, which the game reads up to its last whole one; no file of
+the release has a part record. A warp whose `.tst` isn't there has no
+hot spots, as in the game.
 
 ## Sources and checks
 
