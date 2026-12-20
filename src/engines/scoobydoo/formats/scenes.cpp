@@ -16,6 +16,7 @@ namespace {
 // A CommonInteractionScene's records: a kind, then a number or an entry.
 enum SceneRecord : uint16_t {
     kBackground = 0,
+    kMusic = 1,
     kExits = 2,
     kCharacters = 3,
     kEntrances = 4,
@@ -322,6 +323,10 @@ Error readSceneLayout(const ScriptFile &scripts, size_t index, SceneLayout &out)
         if (kind == kBackground) {
             out.background = {le16(scene, at + 2), le16(scene, at + 4)};
             hasBackground = true;
+            continue;
+        }
+        if (kind == kMusic) {
+            out.music = ResourceRef{le16(scene, at + 2), le16(scene, at + 4)};
             continue;
         }
         if (kind == kToolbar) {

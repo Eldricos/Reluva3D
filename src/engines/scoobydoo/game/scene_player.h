@@ -32,6 +32,12 @@ struct SceneLine {
     uint32_t at = 0;      // in milliseconds since the scene opened
 };
 
+/** A change of the music: what plays from then on, looping, or none, and when. */
+struct SceneMusic {
+    std::optional<ResourceRef> music; // the sound and its file, or none: stopped
+    uint32_t at = 0;                  // in milliseconds since the scene opened
+};
+
 /** A film a sequence has played: which, and when it starts. */
 struct SceneFilm {
     ResourceRef film; // the film and its file
@@ -271,6 +277,12 @@ public:
     /** The films started since the last call, to be heard from their times. */
     std::vector<SceneFilm> takeFilms();
     /**
+     * The music's changes since the last call: a scene opened with other
+     * music than the last one's, which plays on through one with the same
+     * (0x4356f2, 0x436990, 0x43cb90), and steps 15 and 16.
+     */
+    std::vector<SceneMusic> takeMusic();
+    /**
      * The place a sequence's step 9 or the toolbar's poster or diary has
      * said to go to since the last call, if any: the player stays in the
      * scene, and whoever plays it goes there.
@@ -462,6 +474,8 @@ private:
     std::optional<uint32_t> _goTo;      // as takePlace() gives it
     std::optional<uint32_t> _toMenuIn;  // milliseconds of the main menu button's sound left
     std::optional<uint32_t> _leavingTo; // the exit's place, gone to once its sequence ends
+    std::optional<ResourceRef> _music;  // the stage's, kept from one scene to the next, played or stopped
+    std::vector<SceneMusic> _musicChanges;
     std::vector<std::string> _notes;
     std::vector<SceneLine> _lines;
 };

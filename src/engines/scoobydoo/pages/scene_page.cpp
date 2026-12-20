@@ -76,6 +76,13 @@ public:
         _player.setVariable(0, 1);
     }
 
+    ~ScenePage() override {
+        stopSounds();
+        playMusic(std::nullopt);
+    }
+    ScenePage(const ScenePage &) = delete;
+    ScenePage &operator=(const ScenePage &) = delete;
+
     const char *name() const override { return "scenes"; }
     size_t count() const override { return _scenes.size(); }
 
@@ -378,6 +385,8 @@ private:
             auto sound = std::make_shared<audio::Sound>();
             play(_data.decodeSound(line.line, *sound), sound, audio::SoundType::kSpeech);
         }
+        for (const SceneMusic &change : _player.takeMusic())
+            playMusic(change.music);
         for (const SceneFilm &film : _player.takeFilms()) {
             const FilmInfo *info = nullptr;
             std::vector<uint8_t> bytes;
@@ -545,6 +554,26 @@ private:
         for (audio::SoundHandle h : _sounds)
             if (_mixer->isPlaying(h))
                 _mixer->setPaused(h, paused);
+        if (_music != audio::kNoSound && _mixer->isPlaying(_music))
+            _mixer->setPaused(_music, paused);
+    }
+
+    // The scene's music, looping, in place of what played; none stops it.
+    // It plays on through the lines, the films and the screens.
+    void playMusic(const std::optional<ResourceRef> &music) {
+        if (!_mixer)
+            return;
+        if (_music != audio::kNoSound)
+            _mixer->stop(_music);
+        _music = audio::kNoSound;
+        if (!music)
+            return;
+        auto sound = std::make_shared<audio::Sound>();
+        if (Error e = _data.decodeSound(*music, *sound)) {
+            _note = e.message;
+            return;
+        }
+        _music = _mixer->play(std::move(sound), audio::SoundType::kMusic, audio::kMaxVolume, 0, true);
     }
 
     // A cursor's sound plays while it is up (0x445d90, 0x445e80).
@@ -634,6 +663,7 @@ private:
     std::vector<GameCursor> _cursors;
     uint32_t _cursorShown = kNoCursor;
     audio::SoundHandle _cursorSound = audio::kNoSound;
+    audio::SoundHandle _music = audio::kNoSound;
     std::map<std::pair<uint32_t, size_t>, Cursor> _cursorPictures; // by cursor and picture, made when first shown
     int _mouseX = -1;                                              // where the pointer is, or -1 before it has moved
     int _mouseY = -1;

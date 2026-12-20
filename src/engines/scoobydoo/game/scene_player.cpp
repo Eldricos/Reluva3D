@@ -34,6 +34,11 @@ constexpr uint16_t kSnackOutMark = 232;
 constexpr uint32_t kSuspectsAndCluesPlace = 10;
 constexpr uint32_t kDiaryPlace = 11;
 constexpr uint32_t kMainMenuPlace = 8;
+// The save's: a clue not yet looked at, and the six clues found, from 67
+// (formats/sav.md).
+constexpr uint32_t kNewClueFlag = 66;
+constexpr uint32_t kFirstClueFlag = 67;
+constexpr uint32_t kClues = 6;
 // The van's parts: standing, starting with its horn then driving, and braking (0x444d53, 0x4452c2,
 // 0x444c68).
 constexpr uint16_t kVanStandingMark = 226;
@@ -120,8 +125,17 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _idleTicks = _idlesPlayed = 0;
     _heldIdle.reset();
     _clock = 0;
+    _musicChanges.clear();
     if (Error e = readSceneLayout(scripts, index, _layout))
         return e;
+    // The stage keeps the music it last asked for, and the same music
+    // asked for again plays on as it was (0x43cb90).
+    const bool same = _music.has_value() == _layout.music.has_value() &&
+                      (!_music || (_music->index == _layout.music->index && _music->file == _layout.music->file));
+    if (!same) {
+        _music = _layout.music;
+        _musicChanges.push_back({_music, 0});
+    }
     // The wrong-item lines start at one drawn as the scene is read (0x436598).
     _nextWrongItem = _layout.wrongItemLines.empty() ? 0 : draw(0, uint32_t(_layout.wrongItemLines.size() - 1));
     _wrongItemWaits = false;
@@ -209,6 +223,12 @@ std::vector<std::string> ScenePlayer::takeNotes() {
 std::optional<uint32_t> ScenePlayer::takePlace() {
     std::optional<uint32_t> out;
     out.swap(_goTo);
+    return out;
+}
+
+std::vector<SceneMusic> ScenePlayer::takeMusic() {
+    std::vector<SceneMusic> out;
+    out.swap(_musicChanges);
     return out;
 }
 
@@ -313,9 +333,21 @@ void ScenePlayer::step() {
             note("shows the Scooby Snacks again");
             onceUp(OnceUp::kHideCount);
             break;
-        case kClueGiven:
+        // The first of the clues' flags not yet set, unless all six are,
+        // and the board's "a clue not yet looked at" (0x438230, 0x401a60).
+        case kClueGiven: {
             note("gives the next clue");
+            uint32_t clue = kFirstClueFlag;
+            while (clue < kFirstClueFlag + kClues && flag(clue))
+                ++clue;
+            if (clue < kFirstClueFlag + kClues) {
+                setFlag(clue, true);
+                note("flag " + std::to_string(clue) + " = 1");
+            }
+            setFlag(kNewClueFlag, true);
+            note("flag " + std::to_string(kNewClueFlag) + " = 1");
             break;
+        }
         case kDiaryShown:
             if (!flag(4)) {
                 setFlag(4, true);
@@ -341,11 +373,19 @@ void ScenePlayer::step() {
                 note("object " + std::to_string(s.value) + " has no part " + std::to_string(mark));
             break;
         }
+        // From its start, looping, or stopped; the music kept stays the
+        // scene's (0x43cc30, 0x43cc50).
         case kMusicOn:
-            note("plays the music again");
+            if (_music) {
+                _musicChanges.push_back({_music, _clock});
+                note("plays the music again");
+            }
             break;
         case kMusicOff:
-            note("stops the music");
+            if (_music) {
+                _musicChanges.push_back({std::nullopt, _clock});
+                note("stops the music");
+            }
             break;
         case kAddIdle:
             _layout.idleSequences.push_back(s.value);

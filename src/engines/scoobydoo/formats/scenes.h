@@ -163,6 +163,7 @@ struct Toolbar {
 /** What a scene's records put on the screen, before anything moves, and what it plays while it waits. */
 struct SceneLayout {
     ResourceRef background;
+    std::optional<ResourceRef> music;        // played looping as the scene is made, or none to stop it (kind 1)
     std::vector<SceneActor> actors;          // in the order the scene lists them
     std::vector<SceneExit> exits;            // kind 2
     std::vector<IdleLine> idleLines;         // the scene's own (kind 16)
@@ -178,7 +179,7 @@ struct SceneLayout {
     std::vector<LogicStatement> logic;       // tried on entering, clicking and using an item (kind 19)
     std::vector<LogicStatement> startup;     // all tried on entering (kind 20)
     std::optional<uint32_t> firstArrival;    // the sequence played on the first visit ever, by number (kind 6)
-    std::optional<uint32_t> fright;          // the sequence that may play in place of an exit, by number (kind 7)
+    std::optional<uint32_t> fright;          // may play in place of a click on what can be clicked, by number (kind 7)
     std::optional<Toolbar> toolbar;          // kind 9; the activity screens have none
 };
 
@@ -196,7 +197,7 @@ struct GameCursor {
     std::optional<ResourceRef> sound;
 };
 
-/** How likely a fright is to play when an exit is taken, in percent, at *Spooky*, *Spookier* and *Spooktacular*. */
+/** How likely a fright is to play as what can be clicked is clicked, in percent, at *Spooky*, *Spookier* and *Spooktacular*. */
 using FrightChances = std::array<uint32_t, 3>;
 
 /** The part of a character's animation that has them standing still. */

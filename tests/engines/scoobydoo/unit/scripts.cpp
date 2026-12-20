@@ -279,7 +279,9 @@ uint32_t ref(uint32_t entry) {
 // with the film's; its exit to 27 is a box along the bottom, and it has
 // three lines for an item that does nothing. Its logic statements: a click on object 9 picks up the
 // charcoal, and going to 27 with item 2 plays the film; with flag 3 set,
-// the objects' sequence runs on entering.
+// the objects' sequence runs on entering. With `object`, its music is
+// 1142. The film's sequence stops the music, plays the film, sets flag 3,
+// gives the next clue and plays the music again, as the frights do.
 std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
     const std::vector<std::pair<std::string, uint16_t>> classes = {{"GenericScene", 4},
                                                                    {"Animation", 10},
@@ -337,13 +339,14 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
     std::vector<Entry> entries = {
         {"theDigSiteScene", 0, 1, fields({{32, ref(2)}})},
         animation("Daphne_A", daphne),
-        {"theDigSiteCommonInfo", 2, uint16_t(object ? 17 : 5),
+        {"theDigSiteCommonInfo", 2, uint16_t(object ? 18 : 5),
          fields({{16, 0}, {16, 42}, {16, 0},       {32, 0}, {16, 3},  {32, ref(3)},  {32, 0}, {16, 8},  {32, ref(5)},
                  {32, 0}, {16, 10}, {32, ref(7)},  {32, 0}, {16, 16}, {32, ref(13)}, {32, 0}, {16, 11}, {32, ref(15)},
                  {32, 0}, {16, 23}, {32, ref(17)}, {32, 0}, {16, 6},  {32, 1},       {32, 0}, {16, 7},  {32, 2},
                  {32, 0}, {16, 4},  {32, ref(19)}, {32, 0}, {16, 5},  {32, ref(20)}, {32, 0}, {16, 22}, {32, ref(21)},
                  {32, 0}, {16, 19}, {32, ref(22)}, {32, 0}, {16, 20}, {32, ref(23)}, {32, 0}, {16, 2},  {32, ref(27)},
-                 {32, 0}, {16, 12}, {32, ref(28)}, {32, 0}, {16, 9},  {32, ref(34)}, {32, 0}})},
+                 {32, 0}, {16, 12}, {32, ref(28)}, {32, 0}, {16, 9},  {32, ref(34)}, {32, 0}, {16, 1},  {16, 1142},
+                 {16, 0}, {32, 0}})},
         {"theDigSiteAvatarInstances", 3, 1, fields({{32, ref(4)}, {16, 423}, {16, 200}, {16, 301}, {32, 0}})},
         // Her mouth moves every 80 ms, in layer 1.
         // Her help line is 464.
@@ -368,8 +371,26 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false) {
         {"daphneALips1", 8, 1, fields({{16, 481}, {16, 10000}, {16, 0x0606}})},
         {"daphneALips2", 8, 1, fields({{16, 482}, {16, 10000}, {16, 0x0a0a}})},
         // Film 5 in file 1000, then flag 3 is set.
-        {"theDigSiteSequenceFilm", 7, 3,
-         fields({{16, 4}, {16, 5}, {16, 1000}, {32, 0}, {16, 31}, {32, 3}, {32, 0}, {16, 32}, {32, 1}, {32, 0}})},
+        {"theDigSiteSequenceFilm", 7, 6,
+         fields({{16, 16},
+                 {32, 0},
+                 {32, 0},
+                 {16, 4},
+                 {16, 5},
+                 {16, 1000},
+                 {32, 0},
+                 {16, 31},
+                 {32, 3},
+                 {32, 0},
+                 {16, 32},
+                 {32, 1},
+                 {32, 0},
+                 {16, 11},
+                 {32, 0},
+                 {32, 0},
+                 {16, 15},
+                 {32, 0},
+                 {32, 0}})},
         // Her one idle line: line 331.
         {"theDigSiteTimeoutStatements", 9, 1, fields({{16, person}, {16, 0}, {16, 331}, {16, 0}})},
         // The tent over the whole screen, then flag 3 is set.
@@ -674,11 +695,25 @@ void testScene(const stdfs::path &tmp) {
     scene.advance(200);
     CHECK(!scene.film() && !scene.running());
     const std::vector<std::string> filmNotes = scene.takeNotes();
-    CHECK(filmNotes.size() == 3);
-    if (filmNotes.size() == 3)
-        CHECK(filmNotes[1] == "11.0 s: plays film 5 in file 1000" && filmNotes[2] == "11.5 s: flag 3 = 1");
+    // Then the next clue, the first of flags 67 to 72, and flag 66; with
+    // no music, steps 15 and 16 do nothing.
+    CHECK(filmNotes.size() == 6);
+    if (filmNotes.size() == 6)
+        CHECK(filmNotes[1] == "11.0 s: plays film 5 in file 1000" && filmNotes[2] == "11.5 s: flag 3 = 1" &&
+              filmNotes[3] == "11.5 s: gives the next clue" && filmNotes[4] == "11.5 s: flag 67 = 1" &&
+              filmNotes[5] == "11.5 s: flag 66 = 1");
     const std::vector<SceneFilm> films = scene.takeFilms();
     CHECK(films.size() == 1 && films[0].film.file == 1000 && films[0].at == 11010);
+    // With all six clues found, only flag 66 is set.
+    CHECK(scene.takeMusic().empty());
+    for (uint32_t clue = 68; clue <= 72; ++clue)
+        scene.setFlag(clue, true);
+    scene.setFlag(66, false);
+    CHECK(!scene.run(12));
+    const std::vector<std::string> allFound = scene.takeNotes();
+    CHECK(allFound.size() == 5 && allFound[3] == "11.5 s: gives the next clue" &&
+          allFound[4] == "11.5 s: flag 66 = 1" && scene.flag(66));
+    (void)scene.takeFilms();
     // Without a length it takes no time.
     CHECK(!scene.run(12));
     CHECK(!scene.film() && !scene.running());
@@ -787,6 +822,16 @@ void testArrivalsAndExits(const stdfs::path &tmp) {
     ScenePlayer scene;
     CHECK(!scene.open(file, 0));
     CHECK(scene.layout().firstArrival == 1u && scene.layout().fright == 2u);
+    // Its music starts as it opens, and plays on as it opens again; the
+    // film's sequence stops it, then plays it again from its start.
+    std::vector<SceneMusic> music = scene.takeMusic();
+    CHECK(music.size() == 1 && music[0].music && music[0].music->index == 1142 && music[0].music->file == 0);
+    CHECK(!scene.open(file, 0) && scene.takeMusic().empty());
+    CHECK(!scene.run(12));
+    music = scene.takeMusic();
+    CHECK(music.size() == 2 && !music[0].music && music[1].music && music[1].music->index == 1142);
+    CHECK(!scene.open(file, 0) && scene.takeMusic().empty());
+    scene.setFlag(3, false);
     CHECK(scene.layout().entrances.size() == 2 && scene.layout().departures.size() == 3);
     CHECK(scene.layout().firstDepartures.size() == 1 && scene.layout().firstDepartures[0].flag == 15);
     CHECK(!scene.arrive(std::nullopt, false) && !scene.running());

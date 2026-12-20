@@ -31,7 +31,7 @@ Its records are pairs: a kind, and a number or an entry.
 | Kind | What it is |
 |---|---|
 | 0 | Its background: a picture, as 42 in `Mummy.MMP` is `BKGD_Digsite.pict` |
-| 1 | Its music: a sound in `Mummy.MMA`, as 1142 is `DigSite.aif` and 1144 `GameCenter.aif` |
+| 1 | Its music: a sound in `Mummy.MMA`, as 1142 is `DigSite.aif` and 1144 `GameCenter.aif`, played looping as the scene is made (0x4356f2). The stage keeps the music last asked for: a scene with the same music lets it play on, and one with none stops it (0x436990, 0x43cb90) *(from the code)* |
 | 2 | Its exits (`ExitMolecule`) |
 | 3 | The gang and others in it (`AvatarInstance`), each at a point |
 | 4, 5 | The sequences played on coming in and going out (`ExitSequenceSet`): a place and a sequence's number, as the dig site's `28` coming from the boat, 27, and `43` to `47` going back to it. Which plays is [picked by place](#coming-in-and-going-out) (0x435b75, 0x435d4d, 0x437bb0) *(from the code)* |
@@ -537,10 +537,10 @@ A `Sequence` is a list of steps, an operation and its numbers:
 | 7, 8 | An item given, or taken away, through the scene's slots 14 and 15 (0x4407cf, 0x4407f5, 0x401ec0, 0x4020c0); one given brings [the toolbar](#up-and-down) up *(from the code)* |
 | 9 | Going to a place |
 | 10 | The toolbar brought up, and the Snack box shaken, its count hidden while it plays; its number always 0. It follows Snacks given or taken (0x44078d, the scene's 0x402270, 0x442910) *(from the code)* |
-| 11 | The mystery's next clue given, its number always 0: every sequence that hands over a clue has it (0x440799, 0x438230, then 0x401a60) *(from the code)* |
+| 11 | The mystery's next clue given, its number always 0: every sequence that hands over a clue has it. It sets the first of flags 67 to 72, the board's clues found, that isn't set, unless all are, and flag 66, a clue not yet looked at (0x440799, 0x438230, 0x401a60) *(from the code)* |
 | 12 | Flag 4 set the first time and the toolbar filled again, brought up first if it is down, its number always 0: only the servants' chamber's two diary sequences have it (0x4407a5, 0x402140) ([formats/sav.md](../formats/sav.md#the-flags)) *(from the code)* |
 | 14 | The same, hidden: the charcoal picked up, the sparkle once the statue is had (0x440825) *(from the code)* |
-| 15, 16 | The scene's music played again, looping, or stopped: 16 comes before films and the gang's frights, and 15 after them (0x440d84, 0x440d94, 0x43cc30, 0x43cc50) *(from the code)* |
+| 15, 16 | The scene's music played again from its start, looping, or stopped: 16 comes before films and the gang's frights, and 15 after them (0x440d84, 0x440d94, 0x43cc30, 0x43cc50). The music stays the one kept, so a scene entered after a 16 with the same music stays silent until a 15 (0x43cb90) *(from the code)* |
 | 17, 18 | A sequence, by its number in the scene's set, added to the scene's own idle sequences, or taken from them: the servants' chamber's 229 to 236, the dig site's 30 to 32 (0x44084c, 0x440872, 0x438320, 0x438420) *(from the code)*. No sequence has an 18 |
 | 19 | The scene's own idle sequences emptied, its number always 0: the dig site's `...Add...Timeout` sequences have it before their 17s, so they replace them (0x440898, 0x438490) *(from the code)* |
 | 28 | A picture object, named as an entry: the boat dock's hook and rope |
@@ -823,10 +823,9 @@ The speakers' numbers are the gang's: 1 Scooby, 2 Fred, 3 Daphne,
 initials (`22_14_01_1_sh.aif` said by person 4) *(inferred)*.
 
 On the viewer's Scenes page, going to a place (step 9) opens it, as
-[In Reluva](#in-reluva) says. What Reluva doesn't do yet: the next clue (11) and the music stopped
-and started (15, 16) are only noted too. The
-other steps are played, the items, flags and variables kept
-([In Reluva](#in-reluva)).
+[In Reluva](#in-reluva) says. The other steps are played, the items,
+flags and variables kept, the clues given and the music played and
+stopped ([In Reluva](#in-reluva)).
 
 ### Lips
 
@@ -1055,6 +1054,13 @@ sequence and later times the others. On the viewer's Scenes page, A
 plays the first arrival, E the entrance from each of the scene's places
 in turn, X the exit to each, and F the fright; X only plays the exit's
 sequence, and stays.
+
+The viewer's Scenes page plays the scene's music, looping, from when
+it opens, and lets it play on into a scene with the same music, through
+the lines, the films and the screens, as the game does; steps 15 and 16
+play it again and stop it, and step 11 sets the next clue's flags.
+`mms-scene-play` writes only the lines and films into `sound.wav`, not
+the music.
 
 An exit taken, by a click or `to-27`, goes to its place once its
 sequence ends, as does a sequence's step 9, and the viewer's Scenes
