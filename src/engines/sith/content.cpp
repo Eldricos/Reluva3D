@@ -119,10 +119,11 @@ ContentLayout contentLayout(const GameInfo &game) {
     return layout;
 }
 
-Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *unmet) {
-    layers.clear();
+Error startContent(const GameTarget &target, ContentFolderStart &out, std::vector<std::string> *unmet) {
+    out = {};
     if (!target.content)
         return Error::success();
+    std::vector<ContentFolderLayer> &layers = out.layers;
     const GameInfo *installed = gameInstalled(target.path);
     const GameInfo &game = installed ? *installed : games().front();
     if (Error e = contentLayers(*target.content, game, target.path, layers, unmet))
@@ -147,6 +148,7 @@ Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &la
         stdfs::create_directories(target.savePath, ec);
         stdfs::copy_file(shared, own, ec);
     }
+    out.patches = target.content->approvedPatches();
     return Error::success();
 }
 

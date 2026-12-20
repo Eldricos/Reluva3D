@@ -11,6 +11,7 @@
 #include "common/content_code.h"
 #include "common/detection.h"
 #include "common/content_folder_layer.h"
+#include "common/content_folders.h"
 #include "common/content_layout.h"
 #include "common/content_script.h"
 #include "common/content_session.h"
@@ -92,12 +93,12 @@ std::vector<std::string> secretFiles(std::string_view gameId);
  * A start under a mod profile (`target.content`): the folders read over
  * the game (contentLayers), its scripts' files placed among them
  * (runContentFolderScripts), then the archives rebuilt over them
- * (generatedLayers), all kept in the profile's folder. Nothing without a
- * profile. The profile's settings and progress (`Game.txt`) are its own,
+ * (generatedLayers), all kept in the profile's folder; and the patches
+ * agreed to for its program. Nothing without a profile. The profile's settings and progress (`Game.txt`) are its own,
  * a new one starting with none.
  * @param log Where the scripts' printing goes, if given.
  */
-Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers,
-                   std::vector<std::string> *unmet = nullptr, std::vector<std::string> *log = nullptr);
+Error startContent(const GameTarget &target, ContentFolderStart &out, std::vector<std::string> *unmet = nullptr,
+                   std::vector<std::string> *log = nullptr);
 
 } // namespace reluva::netimmerse::alphateam

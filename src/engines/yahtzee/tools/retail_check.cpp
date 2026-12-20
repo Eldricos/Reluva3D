@@ -1909,18 +1909,17 @@ int fail(const Error &err) {
     return 1;
 }
 
-// The game's folders under `target` and its profile's layers, as the
-// engine's start gives them to the host.
+// The game's folders under `target` and what its start gave from the
+// profile, as the engine's run gives them to the host.
 yahtzee::HostOptions profileOptions(const yahtzee::HostOptions &edition, const GameTarget &target,
-                                    const std::vector<ContentFolderLayer> &layers) {
+                                    const ContentFolderStart &content) {
     yahtzee::HostOptions options = edition;
     options.game = yahtzee::gameFolder(target.path);
     options.disc = yahtzee::discFolder(options.game);
     options.saves = target.savePath;
-    options.gameLayers = yahtzee::driveLayers(layers, target.path, options.game);
-    options.discLayers = yahtzee::driveLayers(layers, target.path, options.disc);
-    if (target.content)
-        options.patches = target.content->approvedPatches();
+    options.gameLayers = yahtzee::driveLayers(content.layers, target.path, options.game);
+    options.discLayers = yahtzee::driveLayers(content.layers, target.path, options.disc);
+    options.patches = content.patches;
     return options;
 }
 
@@ -2112,14 +2111,14 @@ int cmdContentCheck(int argc, char **argv) {
     const tool::FileDigests modsBefore = tool::digestFiles(scratch / "mods");
     for (const bool withMod : {false, true}) {
         GameTarget target;
-        std::vector<ContentFolderLayer> layers;
+        ContentFolderStart content;
         std::vector<std::string> log;
         if (Error err = check.launch(*meta, withMod, target);
-            err || (err = yahtzee::startContent(target, layers, nullptr, &log)))
+            err || (err = yahtzee::startContent(target, content, nullptr, &log)))
             return fail(err);
         for (const std::string &line : log)
             std::printf("  script: %s\n", line.c_str());
-        const yahtzee::HostOptions options = profileOptions(edition, target, layers);
+        const yahtzee::HostOptions options = profileOptions(edition, target, content);
         const size_t patches = withMod && !patch.empty() ? 1 : 0;
         if (options.patches.size() != patches) {
             std::printf("  %zu patch(es) agreed to\n", options.patches.size());
@@ -2209,10 +2208,10 @@ int cmdContentCheck(int argc, char **argv) {
         GameTarget target;
         if (Error err = check.launchSafe(*meta, target))
             return fail(err);
-        std::vector<ContentFolderLayer> layers;
-        if (Error err = yahtzee::startContent(target, layers))
+        ContentFolderStart content;
+        if (Error err = yahtzee::startContent(target, content))
             return fail(err);
-        const yahtzee::HostOptions options = profileOptions(edition, target, layers);
+        const yahtzee::HostOptions options = profileOptions(edition, target, content);
         problems +=
             tool::compareDigests(vanilla, driveFiles(options, problems), "the game's files in safe mode, against none");
         if (target.content || target.savePath != sharedSavePath(target) || !options.patches.empty()) {

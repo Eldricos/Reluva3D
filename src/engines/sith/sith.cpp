@@ -59,12 +59,13 @@ public:
         // A mod profile's folders, over the install as drive C.
         GameFolders folders = findFolders(_target.path, _target.settings);
         std::vector<std::string> unmet;
-        if (Error e = startContent(_target, folders.layers, &unmet))
+        ContentFolderStart content;
+        if (Error e = startContent(_target, content, &unmet))
             return e;
         for (const std::string &line : unmet)
             log::warning("Mod profile: %s", line.c_str());
-        if (_target.content)
-            folders.patches = _target.content->approvedPatches();
+        folders.layers = std::move(content.layers);
+        folders.patches = std::move(content.patches);
         // What follows the program's name, as a shortcut on Windows would
         // give it: `commandline` (reluva.ini; -windowGUI...), and the level
         // select's -devMode.

@@ -9,6 +9,7 @@
 
 #include "common/content_code.h"
 #include "common/content_folder_layer.h"
+#include "common/content_folders.h"
 #include "common/content_layout.h"
 #include "common/content_script.h"
 #include "common/content_session.h"
@@ -78,10 +79,11 @@ ContentLayout contentLayout(const std::filesystem::path &release);
  * (runContentFolderScripts, kept in the profile's folder), and the
  * profile's settings started as the game's: the files of `WINDOWS` (its
  * .INI) in the save folder played without a profile, each copied where
- * the profile has none of its own. Nothing without a profile.
+ * the profile has none of its own; and the patches agreed to for its
+ * program. Nothing without a profile.
  * @param log Where the scripts' printing goes, if given.
  */
-Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers,
-                   std::vector<std::string> *unmet = nullptr, std::vector<std::string> *log = nullptr);
+Error startContent(const GameTarget &target, ContentFolderStart &out, std::vector<std::string> *unmet = nullptr,
+                   std::vector<std::string> *log = nullptr);
 
 } // namespace reluva::yahtzee

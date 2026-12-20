@@ -40,14 +40,14 @@ void names(const stdfs::path &root, std::set<std::string> &out) {
 
 // What the program finds by each name the game folder or a layer has, with
 // its bytes' SHA-256; a name it finds and can't read is counted in `problems`.
-FileDigests seenFiles(const FolderContentGame &game, const GameTarget &target,
-                      const std::vector<ContentFolderLayer> &layers, int &problems) {
+FileDigests seenFiles(const FolderContentGame &game, const GameTarget &target, const ContentFolderStart &content,
+                      int &problems) {
     std::set<std::string> all;
     names(target.path, all);
-    for (const ContentFolderLayer &layer : layers)
+    for (const ContentFolderLayer &layer : content.layers)
         names(layer.folder, all);
     FileDigests out;
-    for (const auto &[name, file] : game.find(target, layers, all)) {
+    for (const auto &[name, file] : game.find(target, content, all)) {
         std::vector<uint8_t> bytes;
         if (!readFile(file, bytes)) {
             std::printf("  found, not read: %s\n", name.c_str());
@@ -128,32 +128,32 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
         (err = check.addMod("unused", {{"reluva-check.txt", marker}, {copies.copied, marker}}, false)))
         return fail(err);
     const FileDigests modsBefore = digestFiles(scratch / "mods");
-    const auto readCopy = [&](const FolderRun &run, const std::vector<ContentFolderLayer> &layers) {
-        return game.readCopy ? game.readCopy(run, check, copies, layers)
+    const auto readCopy = [&](const FolderRun &run, const ContentFolderStart &content) {
+        return game.readCopy ? game.readCopy(run, check, copies, content)
                              : openedFrom(run, check.modFolder("test")).count(fs::toLower(copies.copied)) != 0;
     };
-    const auto readRival = [&](const FolderRun &run, const std::vector<ContentFolderLayer> &layers) {
-        return game.readRival ? game.readRival(run, check, copies, layers)
+    const auto readRival = [&](const FolderRun &run, const ContentFolderStart &content) {
+        return game.readRival ? game.readRival(run, check, copies, content)
                               : openedFrom(run, check.modFolder("rival")).count(fs::toLower(copies.rivalled)) != 0;
     };
     for (const bool withMod : {false, true}) {
         GameTarget target;
-        std::vector<ContentFolderLayer> layers;
+        ContentFolderStart content;
         std::vector<std::string> log;
-        if (Error err = check.launch(*game.meta, withMod, target); err || (err = game.start(target, layers, log)))
+        if (Error err = check.launch(*game.meta, withMod, target); err || (err = game.start(target, content, log)))
             return fail(err);
         for (const std::string &line : log)
             std::printf("  script: %s\n", line.c_str());
         const size_t patches = withMod && !patch.empty() ? 1 : 0;
-        if (target.content->approvedPatches().size() != patches) {
-            std::printf("  %zu patch(es) agreed to\n", target.content->approvedPatches().size());
+        if (content.patches.size() != patches) {
+            std::printf("  %zu patch(es) agreed to\n", content.patches.size());
             ++problems;
         }
         if (target.content->approvedScripts().size() != (withMod ? 1u : 0u)) {
             std::printf("  %zu script(s) agreed to\n", target.content->approvedScripts().size());
             ++problems;
         }
-        const FileDigests seen = seenFiles(game, target, layers, problems);
+        const FileDigests seen = seenFiles(game, target, content, problems);
         if (!withMod) {
             problems += compareDigests(vanilla, seen, "the game's files with an empty profile, against none");
             continue;
@@ -183,7 +183,7 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
         }
         if (!patch.empty()) {
             uint8_t byte = 0;
-            const Error e = game.loadedByte(target, layers, patchedAt, byte);
+            const Error e = game.loadedByte(target, content, patchedAt, byte);
             const bool patched = !e && byte == patchedTo;
             std::printf("%s as loaded: %s\n", game.program.c_str(),
                         e         ? e.message.c_str()
@@ -192,18 +192,18 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
             problems += patched ? 0 : 1;
         }
         // The program itself under the profile: whether what it read came from the mods.
-        const FolderRun run = game.run(target, layers, game.frames);
+        const FolderRun run = game.run(target, content, game.frames);
         std::printf("the game run with the test mod: %s\n", run.passed ? "ok" : "failed");
         problems += run.passed ? 0 : 1;
         for (const std::string &name : openedFrom(run, check.modFolder("test")))
             std::printf("  opened from the test mod: %s\n", name.c_str());
         for (const std::string &name : openedFrom(run, target.savePath))
             std::printf("  opened from the profile's folder: %s\n", name.c_str());
-        if (!readCopy(run, layers)) {
+        if (!readCopy(run, content)) {
             std::printf("  the test mod's %s wasn't read\n", copies.copied.c_str());
             ++problems;
         }
-        if (readRival(run, layers)) {
+        if (readRival(run, content)) {
             std::printf("  the rival's %s was read\n", copies.rivalled.c_str());
             ++problems;
         }
@@ -221,13 +221,14 @@ int folderContentCheck(const FolderContentGame &game, const stdfs::path &scratch
             return fail(err);
         const FileDigests dataBefore = digestFiles(check.dataFolder());
         GameTarget target;
-        std::vector<ContentFolderLayer> layers;
+        ContentFolderStart content;
         std::vector<std::string> log;
-        if (Error err = check.launchSafe(*game.meta, target); err || (err = game.start(target, layers, log)))
+        if (Error err = check.launchSafe(*game.meta, target); err || (err = game.start(target, content, log)))
             return fail(err);
-        problems += compareDigests(vanilla, seenFiles(game, target, layers, problems),
+        problems += compareDigests(vanilla, seenFiles(game, target, content, problems),
                                    "the game's files in safe mode, against none");
-        if (target.content || !layers.empty() || target.savePath != sharedSavePath(target)) {
+        if (target.content || !content.layers.empty() || !content.patches.empty() ||
+            target.savePath != sharedSavePath(target)) {
             std::printf("  safe mode isn't the game without a profile\n");
             ++problems;
         }

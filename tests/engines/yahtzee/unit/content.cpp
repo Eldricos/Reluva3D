@@ -236,12 +236,14 @@ void testPatches(const stdfs::path &tmp) {
             fail(error.message);
         return said;
     };
+    // The patches as the start gives them to the host.
+    ContentFolderStart content;
+    CHECK(succeeded(yahtzee::startContent(*launched, content)) && content.patches.size() == 1);
     uint32_t result = 0;
     CHECK(ran({}, result).empty() && result == 1);
-    CHECK(ran(launched->content->approvedPatches(), result) == "patched by Patching: yahtzee.exe.rpatch\n" &&
-          result == 2);
+    CHECK(ran(content.patches, result) == "patched by Patching: yahtzee.exe.rpatch\n" && result == 2);
     // Agreed to with another program: the load fails.
-    auto other = launched->content->approvedPatches();
+    auto other = content.patches;
     other[0].patch.edits[0].before = {5};
     CHECK(ran(other, result) == "(not loaded)");
 }
@@ -279,9 +281,10 @@ void testScripts(const stdfs::path &tmp) {
     const auto launched = start.take();
     if (!launched || !launched->content)
         return;
-    std::vector<ContentFolderLayer> layers;
+    ContentFolderStart content;
     std::vector<std::string> log;
-    CHECK(succeeded(yahtzee::startContent(*launched, layers, nullptr, &log)));
+    CHECK(succeeded(yahtzee::startContent(*launched, content, nullptr, &log)));
+    const std::vector<ContentFolderLayer> &layers = content.layers;
     CHECK(log == std::vector<std::string>{"Alpha: made"});
     // alpha, its script's files, beta.
     CHECK(layers.size() == 3 && layers[1].folder.parent_path() == launched->savePath / ".reluva-cache");
@@ -308,16 +311,21 @@ void testContentStart(const stdfs::path &tmp) {
     if (!launched)
         return;
     writeFile(launched->gameSavePath / "WINDOWS" / "FYAHTZEE.INI", "game settings");
-    std::vector<ContentFolderLayer> layers{{tmp / "stale", {}}};
-    CHECK(succeeded(yahtzee::startContent(*launched, layers)));
+    ContentFolderStart content;
+    content.layers = {{tmp / "stale", {}}};
+    content.patches.resize(1);
+    CHECK(succeeded(yahtzee::startContent(*launched, content)));
+    CHECK(content.patches.empty());
+    const std::vector<ContentFolderLayer> &layers = content.layers;
     CHECK(layers == sessionLayers(*launched->content, launched->path) && layers.size() == 2);
     CHECK(fileText(launched->savePath / "WINDOWS" / "FYAHTZEE.INI") == "game settings");
     // Never over the profile's own.
     writeFile(launched->savePath / "WINDOWS" / "FYAHTZEE.INI", "profile settings");
-    CHECK(succeeded(yahtzee::startContent(*launched, layers)));
+    CHECK(succeeded(yahtzee::startContent(*launched, content)));
     CHECK(fileText(launched->savePath / "WINDOWS" / "FYAHTZEE.INI") == "profile settings");
     GameTarget plain = makeTarget(fixture);
-    CHECK(succeeded(yahtzee::startContent(plain, layers)) && layers.empty());
+    content.patches.resize(1);
+    CHECK(succeeded(yahtzee::startContent(plain, content)) && content.layers.empty() && content.patches.empty());
 }
 
 // Where a package's files go: an import's YAHTZEE and movies, or a game

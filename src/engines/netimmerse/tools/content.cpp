@@ -45,11 +45,10 @@ bool findGame(const stdfs::path &folder, const std::string &purpose, GameTarget 
 }
 
 // The program for `target` as the engine's player sets it up.
-void setUp(GameProcess &game, const GameTarget &target, const std::vector<ContentFolderLayer> &layers) {
+void setUp(GameProcess &game, const GameTarget &target, const ContentFolderStart &content) {
     game.setSaveFolder(target.savePath);
-    game.setLayers(layers);
-    if (target.content)
-        game.setPatches(target.content->approvedPatches());
+    game.setLayers(content.layers);
+    game.setPatches(content.patches);
 }
 
 // Whether a run opened an archive from one of `layers` (one rebuilt over
@@ -88,13 +87,12 @@ int cmdContentCheck(int argc, char **argv) {
     game.program = "LEGOATeam.exe";
     // It shows its first frames within seconds; the frames after are its intro.
     game.frames = 300;
-    game.start = [](const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> &log) {
-        return startContent(target, layers, nullptr, &log);
+    game.start = [](const GameTarget &target, ContentFolderStart &content, std::vector<std::string> &log) {
+        return startContent(target, content, nullptr, &log);
     };
-    game.find = [](const GameTarget &target, const std::vector<ContentFolderLayer> &layers,
-                   const std::set<std::string> &names) {
+    game.find = [](const GameTarget &target, const ContentFolderStart &content, const std::set<std::string> &names) {
         GameProcess process(target.path, 64);
-        setUp(process, target, layers);
+        setUp(process, target, content);
         std::map<std::string, stdfs::path> out;
         for (const std::string &name : names) {
             std::string windows = name;
@@ -104,19 +102,18 @@ int cmdContentCheck(int argc, char **argv) {
         }
         return out;
     };
-    game.loadedByte = [](const GameTarget &target, const std::vector<ContentFolderLayer> &layers, uint32_t address,
-                         uint8_t &out) {
+    game.loadedByte = [](const GameTarget &target, const ContentFolderStart &content, uint32_t address, uint8_t &out) {
         GameProcess process(target.path);
-        setUp(process, target, layers);
+        setUp(process, target, content);
         if (Error e = process.load())
             return e;
         out = process.cpu().read8(address);
         return Error::success();
     };
-    game.run = [](const GameTarget &target, const std::vector<ContentFolderLayer> &layers, uint64_t frames) {
+    game.run = [](const GameTarget &target, const ContentFolderStart &content, uint64_t frames) {
         tool::FolderRun out;
         GameProcess process(target.path);
-        setUp(process, target, layers);
+        setUp(process, target, content);
         process.process().output = [](const std::string &) {};
         std::set<stdfs::path> seen;
         process.process().fileOpened = [&](const std::string &path, bool found) {
@@ -168,12 +165,12 @@ int cmdContentCheck(int argc, char **argv) {
     // The program reads only whole archives: the copy and the marker are
     // read, or not, as members of the archives rebuilt in the profile's folder.
     game.readCopy = [](const tool::FolderRun &run, const tool::ContentCheck &, const tool::FolderCopies &copies,
-                       const std::vector<ContentFolderLayer> &layers) {
-        return readMember(run, layers, copies.copied, copies.copiedBytes);
+                       const ContentFolderStart &content) {
+        return readMember(run, content.layers, copies.copied, copies.copiedBytes);
     };
     game.readRival = [](const tool::FolderRun &run, const tool::ContentCheck &, const tool::FolderCopies &copies,
-                        const std::vector<ContentFolderLayer> &layers) {
-        return readMember(run, layers, copies.rivalled, "RELUVA-UNUSED-MOD-MARKER");
+                        const ContentFolderStart &content) {
+        return readMember(run, content.layers, copies.rivalled, "RELUVA-UNUSED-MOD-MARKER");
     };
     return tool::folderContentCheck(game, scratch);
 }

@@ -212,13 +212,15 @@ void testPatches(const stdfs::path &tmp) {
         }
         return said;
     };
+    // The patches as the start gives them to the host.
+    ContentFolderStart content;
+    CHECK(succeeded(legoisland::startContent(*launched, content)) && content.patches.size() == 1);
     uint32_t result = 0;
     CHECK(ran({}, result).empty() && result == 11);
     result = 0;
-    CHECK(ran(launched->content->approvedPatches(), result) == "patched by Patching: isle.exe.rpatch\n" &&
-          result == 12);
+    CHECK(ran(content.patches, result) == "patched by Patching: isle.exe.rpatch\n" && result == 12);
     // Agreed to with another program: the load fails.
-    auto other = launched->content->approvedPatches();
+    auto other = content.patches;
     other[0].patch.edits[0].before = {5};
     CHECK(ran(other, result) == "(not loaded)");
 }
@@ -256,9 +258,10 @@ void testScripts(const stdfs::path &tmp) {
     const auto launched = start.take();
     if (!launched || !launched->content)
         return;
-    std::vector<ContentFolderLayer> layers;
+    ContentFolderStart content;
     std::vector<std::string> log;
-    CHECK(succeeded(legoisland::startContent(*launched, layers, nullptr, &log)));
+    CHECK(succeeded(legoisland::startContent(*launched, content, nullptr, &log)));
+    const std::vector<ContentFolderLayer> &layers = content.layers;
     CHECK(log == std::vector<std::string>{"Alpha: made"});
     // alpha, its script's files, beta.
     CHECK(layers.size() == 3 && layers[1].folder.parent_path() == launched->savePath / ".reluva-cache");
@@ -283,11 +286,16 @@ void testContentStart(const stdfs::path &tmp) {
     CHECK(launched && launched->content && launched->content->plan().mountedMods().size() == 2);
     if (!launched)
         return;
-    std::vector<ContentFolderLayer> layers{{tmp / "stale", {}}};
-    CHECK(succeeded(legoisland::startContent(*launched, layers)));
+    ContentFolderStart content;
+    content.layers = {{tmp / "stale", {}}};
+    content.patches.resize(1);
+    CHECK(succeeded(legoisland::startContent(*launched, content)));
+    CHECK(content.patches.empty());
+    const std::vector<ContentFolderLayer> &layers = content.layers;
     CHECK(layers == sessionLayers(*launched->content, launched->path) && layers.size() == 2);
     GameTarget plain = makeTarget(fixture);
-    CHECK(succeeded(legoisland::startContent(plain, layers)) && layers.empty());
+    content.patches.resize(1);
+    CHECK(succeeded(legoisland::startContent(plain, content)) && content.layers.empty() && content.patches.empty());
 }
 
 // Where a package's files go: the game's lego folder, as it's spelled.

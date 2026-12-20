@@ -323,10 +323,11 @@ stdfs::path cdFolder(const GameTarget &target) {
     return cd;
 }
 
-Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *unmet) {
-    layers.clear();
+Error startContent(const GameTarget &target, ContentFolderStart &out, std::vector<std::string> *unmet) {
+    out = {};
     if (!target.content)
         return Error::success();
+    std::vector<ContentFolderLayer> &layers = out.layers;
     const stdfs::path cd = cdFolder(target);
     std::vector<ContentFolderLayer> generated;
     if (Error err = contentLayers(*target.content, target.path, cd, layers, unmet))
@@ -341,6 +342,7 @@ Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &la
         return err;
     layers.insert(layers.end(), generated.begin(), generated.end());
     startSettingsFrom(target.savePath, target.gameSavePath);
+    out.patches = target.content->approvedPatches();
     return Error::success();
 }
 

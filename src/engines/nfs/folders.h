@@ -5,6 +5,7 @@
 
 #include "common/content_code.h"
 #include "common/content_folder_layer.h"
+#include "common/content_folders.h"
 #include "common/content_layout.h"
 #include "common/content_session.h"
 #include "common/types.h"
@@ -124,12 +125,11 @@ std::filesystem::path cdFolder(const GameTarget &target);
 /**
  * A start under a mod profile (`target.content`): the folders read over
  * the install (contentLayers, its scripts' (scriptLayers), then
- * generatedLayers', kept in the profile's folder), and the profile's
- * settings started as the game's (startSettingsFrom). Nothing without a
- * profile.
+ * generatedLayers', kept in the profile's folder), the profile's settings
+ * started as the game's (startSettingsFrom), and the patches agreed to
+ * for its programs. Nothing without a profile.
  */
-Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers,
-                   std::vector<std::string> *unmet = nullptr);
+Error startContent(const GameTarget &target, ContentFolderStart &out, std::vector<std::string> *unmet = nullptr);
 
 /**
  * Where Need for Speed III's mods put their files (P6.9d): under its

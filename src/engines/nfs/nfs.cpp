@@ -42,16 +42,15 @@ public:
 
     Error run() override {
         // A mod profile's folders, over the install for the game itself.
-        std::vector<ContentFolderLayer> layers;
+        ContentFolderStart content;
         std::vector<std::string> unmet;
-        if (Error err = nfs::startContent(_target, layers, &unmet))
+        if (Error err = nfs::startContent(_target, content, &unmet))
             return err;
         for (const std::string &line : unmet)
             log::warning("Mod profile: %s", line.c_str());
-        auto makePages = [this, &layers](nfs::GameFolders folders, audio::Mixer *mixer) {
-            folders.layers = layers;
-            if (_target.content)
-                folders.patches = _target.content->approvedPatches();
+        auto makePages = [this, &content](nfs::GameFolders folders, audio::Mixer *mixer) {
+            folders.layers = content.layers;
+            folders.patches = content.patches;
             std::vector<std::unique_ptr<nfs::Page>> pages;
             const auto same = _target.settings.find("same_files");
             const bool sameOnly = same != _target.settings.end() && same->second == "on";

@@ -34,6 +34,18 @@ using ContentRelease = std::vector<std::filesystem::path>;
 using ContentFolderSupplies = std::function<bool(const std::filesystem::path &folder, std::string_view name)>;
 
 /**
+ * What a hosted game's start takes from its mod profile, in the one step
+ * its engine's run and content check share (each engine's startContent):
+ * both empty without a profile.
+ */
+struct ContentFolderStart {
+    /** Read over the release, lowest first. */
+    std::vector<ContentFolderLayer> layers;
+    /** To the game's programs, as the player agreed to them. */
+    std::vector<ContentApprovedPatch> patches;
+};
+
+/**
  * The folders `session`'s mods are read as, over `release`, lowest
  * first, each with the names the profile's per-resource choices leave out
  * of it (applyResourceChoices; the release's file is any of its folders').

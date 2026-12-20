@@ -426,19 +426,18 @@ public:
             options.displayBits = 16;
         options.disc = discFolder(options.game);
         // A mod profile's folders, over the game as drive C and the disc as D.
-        std::vector<ContentFolderLayer> layers;
+        ContentFolderStart content;
         std::vector<std::string> unmet;
         std::vector<std::string> printed;
-        if (Error e = startContent(_target, layers, &unmet, &printed))
+        if (Error e = startContent(_target, content, &unmet, &printed))
             return e;
         for (const std::string &line : unmet)
             log::warning("Mod profile: %s", line.c_str());
         for (const std::string &line : printed)
             log::warning("Mod script, %s", line.c_str());
-        options.gameLayers = driveLayers(layers, _target.path, options.game);
-        options.discLayers = driveLayers(layers, _target.path, options.disc);
-        if (_target.content)
-            options.patches = _target.content->approvedPatches();
+        options.gameLayers = driveLayers(content.layers, _target.path, options.game);
+        options.discLayers = driveLayers(content.layers, _target.path, options.disc);
+        options.patches = std::move(content.patches);
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         const bool audioOut = !audio::startMixerOutput(_sys, mixer);

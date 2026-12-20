@@ -353,12 +353,14 @@ int cmdContentCheck(int argc, char **argv) {
     const FileDigests modsBefore = tool::digestFiles(scratch / "mods");
     for (const bool withMod : {false, true}) {
         GameTarget target;
-        std::vector<ContentFolderLayer> layers;
-        if (Error err = check.launch(*meta, withMod, target); err || (err = nfs::startContent(target, layers)))
+        ContentFolderStart content;
+        if (Error err = check.launch(*meta, withMod, target); err || (err = nfs::startContent(target, content)))
             return fail(err);
+        // As the engine's run takes them.
+        const std::vector<ContentFolderLayer> &layers = content.layers;
         nfs::GameFolders profile = folders;
         profile.layers = layers;
-        profile.patches = target.content->approvedPatches();
+        profile.patches = content.patches;
         if (profile.patches.size() != (withMod ? patches : 0u)) {
             std::printf("  %zu patch(es) agreed to\n", profile.patches.size());
             ++problems;

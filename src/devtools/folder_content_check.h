@@ -12,6 +12,7 @@
 #pragma once
 
 #include "common/content_folder_layer.h"
+#include "common/content_folders.h"
 #include "common/types.h"
 #include "devtools/content_check.h"
 #include "engines/engine.h"
@@ -49,33 +50,33 @@ struct FolderContentGame {
     GameTarget base;
     /** The program, as its name in the game folder ("isle.exe"), for the patch; none for a game none of whose code runs. */
     std::string program;
-    /** The engine's start: the folders over the game folder for `target`, the scripts' printing in `log`. */
-    std::function<Error(const GameTarget &target, std::vector<ContentFolderLayer> &layers,
-                        std::vector<std::string> &log)>
-        start;
+    /**
+     * The engine's start: the folders over the game folder for `target`
+     * and the patches agreed to, as its run takes them; the scripts'
+     * printing in `log`. Each of the others is given what it gave.
+     */
+    std::function<Error(const GameTarget &target, ContentFolderStart &content, std::vector<std::string> &log)> start;
     /**
      * Where the program finds each of `names` of the game folder's ('/'),
      * as the engine sets it up for `target`; a name it doesn't find left out.
      */
     std::function<std::map<std::string, std::filesystem::path>(
-        const GameTarget &target, const std::vector<ContentFolderLayer> &layers, const std::set<std::string> &names)>
+        const GameTarget &target, const ContentFolderStart &content, const std::set<std::string> &names)>
         find;
     /** The program loaded for `target`, patches applied: its byte at `address`. */
-    std::function<Error(const GameTarget &target, const std::vector<ContentFolderLayer> &layers, uint32_t address,
-                        uint8_t &out)>
+    std::function<Error(const GameTarget &target, const ContentFolderStart &content, uint32_t address, uint8_t &out)>
         loadedByte;
     /** The program run for `target` until it shows `frames` frames. */
-    std::function<FolderRun(const GameTarget &target, const std::vector<ContentFolderLayer> &layers, uint64_t frames)>
-        run;
+    std::function<FolderRun(const GameTarget &target, const ContentFolderStart &content, uint64_t frames)> run;
     /** What the test and rival mods take, from the files a run without a profile read ('/' from the game folder). */
     std::function<Error(const std::vector<std::string> &read, FolderCopies &out)> copies;
     /** Whether a run read the test mod's copy; by default, opened from its mod's folder. */
     std::function<bool(const FolderRun &run, const ContentCheck &check, const FolderCopies &copies,
-                       const std::vector<ContentFolderLayer> &layers)>
+                       const ContentFolderStart &content)>
         readCopy;
     /** Whether a run read the rival's marker; by default, opened from its mod's folder. */
     std::function<bool(const FolderRun &run, const ContentCheck &check, const FolderCopies &copies,
-                       const std::vector<ContentFolderLayer> &layers)>
+                       const ContentFolderStart &content)>
         readRival;
     /** How long each run is. */
     uint64_t frames = 600;

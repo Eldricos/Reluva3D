@@ -127,9 +127,9 @@ std::vector<ContentFolderLayer> startLayers(const ContentFixture &fixture,
                                             const std::shared_ptr<const ContentSession> &session) {
     GameTarget target = makeTarget(fixture);
     target.content = session;
-    std::vector<ContentFolderLayer> layers;
-    CHECK(succeeded(alphateam::startContent(target, layers)));
-    return layers;
+    ContentFolderStart content;
+    CHECK(succeeded(alphateam::startContent(target, content)));
+    return content.layers;
 }
 
 // The writer: the game's layout, read back by the reader.
@@ -361,12 +361,14 @@ void testPatches(const stdfs::path &tmp) {
             fail(error.message);
         return said;
     };
+    // The patches as the start gives them to the host.
+    ContentFolderStart content;
+    CHECK(succeeded(alphateam::startContent(*launched, content)) && content.patches.size() == 1);
     uint32_t result = 0;
     CHECK(ran({}, result).empty() && result == 1);
-    CHECK(ran(launched->content->approvedPatches(), result) == "patched by Patching: legoateam.exe.rpatch\n" &&
-          result == 2);
+    CHECK(ran(content.patches, result) == "patched by Patching: legoateam.exe.rpatch\n" && result == 2);
     // Agreed to with another program: the load fails.
-    auto other = launched->content->approvedPatches();
+    auto other = content.patches;
     other[0].patch.edits[0].before = {5};
     CHECK(ran(other, result) == "(not loaded)");
 }
@@ -406,9 +408,10 @@ void testScripts(const stdfs::path &tmp) {
     const auto launched = start.take();
     if (!launched || !launched->content)
         return;
-    std::vector<ContentFolderLayer> layers;
+    ContentFolderStart content;
     std::vector<std::string> log;
-    CHECK(succeeded(alphateam::startContent(*launched, layers, nullptr, &log)));
+    CHECK(succeeded(alphateam::startContent(*launched, content, nullptr, &log)));
+    const std::vector<ContentFolderLayer> &layers = content.layers;
     CHECK(log == std::vector<std::string>{"Alpha: made"});
     // alpha, its script's files, beta, then Etc.pac rebuilt.
     CHECK(layers.size() == 4 && layers[1].folder.parent_path() == launched->savePath / ".reluva-cache");
@@ -433,14 +436,19 @@ void testContentStart(const stdfs::path &tmp) {
     CHECK(launched && launched->content && launched->content->plan().mountedMods().size() == 2);
     if (!launched)
         return;
-    std::vector<ContentFolderLayer> layers{{tmp / "stale", {}}};
-    CHECK(succeeded(alphateam::startContent(*launched, layers)));
+    ContentFolderStart content;
+    content.layers = {{tmp / "stale", {}}};
+    content.patches.resize(1);
+    CHECK(succeeded(alphateam::startContent(*launched, content)));
+    CHECK(content.patches.empty());
+    const std::vector<ContentFolderLayer> &layers = content.layers;
     // alpha, beta, and Etc.pac rebuilt: beta's whole Map.pac needs none.
     CHECK(layers.size() == 3);
     if (layers.size() == 3)
         CHECK(member(layers[2].folder / "Etc.pac", "NEW.TXT") == "alpha new");
     GameTarget plain = makeTarget(fixture);
-    CHECK(succeeded(alphateam::startContent(plain, layers)) && layers.empty());
+    content.patches.resize(1);
+    CHECK(succeeded(alphateam::startContent(plain, content)) && content.layers.empty() && content.patches.empty());
 }
 
 // Where a package's files go: the archives, whole or as members, or the

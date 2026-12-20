@@ -55,18 +55,17 @@ public:
 private:
     Error play() {
         // A mod profile's folders, over the game folder.
-        std::vector<ContentFolderLayer> layers;
+        ContentFolderStart content;
         std::vector<std::string> unmet;
         std::vector<std::string> printed;
-        if (Error e = startContent(_target, layers, &unmet, &printed))
+        if (Error e = startContent(_target, content, &unmet, &printed))
             return e;
         for (const std::string &line : unmet)
             log::warning("Mod profile: %s", line.c_str());
         for (const std::string &line : printed)
             log::warning("Mod script, %s", line.c_str());
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
-        player.setContent(std::move(layers),
-                          _target.content ? _target.content->approvedPatches() : std::vector<ContentApprovedPatch>{});
+        player.setContent(std::move(content.layers), std::move(content.patches));
         const PlaySettings settings = playSettings(_target.settings);
         player.setFrameRate(settings.frameRate);
         player.setTurningByTime(settings.turningByTime);

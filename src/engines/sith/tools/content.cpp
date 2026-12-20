@@ -309,9 +309,12 @@ int cmdContentCheck(int argc, char **argv) {
     for (const bool withMod : {false, true}) {
         GameTarget target;
         sith::GameFolders profile = folders;
-        if (Error err = check.launch(*meta, withMod, target); err || (err = sith::startContent(target, profile.layers)))
+        ContentFolderStart content;
+        if (Error err = check.launch(*meta, withMod, target); err || (err = sith::startContent(target, content)))
             return fail(err);
-        profile.patches = target.content->approvedPatches();
+        // As the engine's run takes them.
+        profile.layers = std::move(content.layers);
+        profile.patches = std::move(content.patches);
         const size_t patches = withMod && !patch.empty() ? 1 : 0;
         if (profile.patches.size() != patches) {
             std::printf("  %zu patch(es) agreed to\n", profile.patches.size());

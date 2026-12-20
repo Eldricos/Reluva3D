@@ -374,12 +374,16 @@ void testContentStart(const stdfs::path &tmp) {
     const stdfs::path settings = stdfs::path("game") / "FeData" / "config" / "config.dat";
     writeFile(launched->gameSavePath / settings, "game settings");
     // What the engine's start does with the launcher's target.
-    std::vector<ContentFolderLayer> layers{{tmp / "stale", {}}};
-    CHECK(succeeded(nfs::startContent(*launched, layers)));
-    CHECK(layers == sessionLayers(*launched->content, launched->path) && layers.size() == 2);
+    ContentFolderStart content;
+    content.layers = {{tmp / "stale", {}}};
+    content.patches.resize(1);
+    CHECK(succeeded(nfs::startContent(*launched, content)));
+    CHECK(content.layers == sessionLayers(*launched->content, launched->path) && content.layers.size() == 2);
+    CHECK(content.patches.empty());
     CHECK(fileText(launched->savePath / settings) == "game settings");
     GameTarget plain = target;
-    CHECK(succeeded(nfs::startContent(plain, layers)) && layers.empty());
+    content.patches.resize(1);
+    CHECK(succeeded(nfs::startContent(plain, content)) && content.layers.empty() && content.patches.empty());
     writeFile(launched->savePath / settings, "profile settings");
     nfs::startSettingsFrom(launched->savePath, launched->gameSavePath);
     CHECK(fileText(launched->savePath / settings) == "profile settings");
@@ -559,9 +563,10 @@ void testGeneratedStart(const stdfs::path &tmp) {
     target.content = fixture.start({true, false});
     if (!target.content)
         return;
-    std::vector<ContentFolderLayer> layers;
+    ContentFolderStart content;
     std::vector<std::string> unmet;
-    CHECK(succeeded(nfs::startContent(target, layers, &unmet)));
+    CHECK(succeeded(nfs::startContent(target, content, &unmet)));
+    const std::vector<ContentFolderLayer> &layers = content.layers;
     CHECK(unmet.empty() && layers.size() == 3 && layers[2].folder.parent_path() == tmp / "profile" / "cache");
     Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
     CHECK((members(guest.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
@@ -633,7 +638,10 @@ void testPatches(const stdfs::path &tmp) {
         failure = e.message;
         return !e && !host.cpu().call(0x401000, {}, result);
     };
-    const auto &approved = launched->content->approvedPatches();
+    // The patches as the start gives them to the host.
+    ContentFolderStart content;
+    CHECK(succeeded(nfs::startContent(*launched, content)) && content.patches.size() == 1);
+    const auto &approved = content.patches;
     uint32_t result = 0;
     CHECK(loaded({}, result) && result == 1);
     CHECK(loaded(approved, result) && result == 2);
@@ -737,7 +745,9 @@ void testScripts(const stdfs::path &tmp) {
             return false;
         if (saves)
             *saves = launched->savePath;
-        const Error e = nfs::startContent(*launched, layers);
+        ContentFolderStart content;
+        const Error e = nfs::startContent(*launched, content);
+        layers = content.layers;
         failure = e.message;
         // So a failure that wasn't expected says why.
         if (e)
@@ -905,9 +915,9 @@ void testCd(const stdfs::path &tmp) {
     if (!launched || !launched->content)
         return;
     CHECK(launched->content->approvedPatches().size() == 1);
-    std::vector<ContentFolderLayer> started;
-    CHECK(succeeded(nfs::startContent(*launched, started)));
-    Guest guest(fixture.game, cd, started, tmp / "saves4");
+    ContentFolderStart started;
+    CHECK(succeeded(nfs::startContent(*launched, started)) && started.patches.size() == 1);
+    Guest guest(fixture.game, cd, started.layers, tmp / "saves4");
     CHECK(guest.read("C:\\heard.txt") == "music");
     // The start's choices and rebuilt archives know the CD too.
     CHECK(guest.read("D:\\GameData\\Tracks\\se\\tr00.trk") == "cd track");

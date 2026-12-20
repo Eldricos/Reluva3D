@@ -312,11 +312,14 @@ void testPatches(const stdfs::path &tmp) {
         CHECK(!guest.game->cpu().call(0x401000, {}, result));
         return said;
     };
+    // The patches as the start gives them to the host.
+    ContentFolderStart content;
+    CHECK(succeeded(sith::startContent(*launched, content)) && content.patches.size() == 1);
     uint32_t result = 0;
     CHECK(ran({}, result).empty() && result == 1);
-    CHECK(ran(launched->content->approvedPatches(), result) == "patched by Patching: jk.exe.rpatch\n" && result == 2);
+    CHECK(ran(content.patches, result) == "patched by Patching: jk.exe.rpatch\n" && result == 2);
     // Agreed to with another program: the load fails.
-    auto other = launched->content->approvedPatches();
+    auto other = content.patches;
     other[0].patch.edits[0].before = {5};
     CHECK(ran(other, result) == "(not loaded)");
 }
@@ -360,8 +363,9 @@ void testScripts(const stdfs::path &tmp) {
     const auto launched = start.take();
     if (!launched || !launched->content)
         return;
-    std::vector<ContentFolderLayer> layers;
-    CHECK(succeeded(sith::startContent(*launched, layers)));
+    ContentFolderStart content;
+    CHECK(succeeded(sith::startContent(*launched, content)));
+    const std::vector<ContentFolderLayer> &layers = content.layers;
     // alpha, its script's files, beta.
     CHECK(layers.size() == 3 && layers[1].folder.parent_path() == launched->savePath / ".reluva-cache");
     // The save folder is C:'s writable copy: the cache in it isn't the game's.
@@ -395,16 +399,20 @@ void testContentStart(const stdfs::path &tmp) {
     if (!launched)
         return;
     writeFile(launched->gameSavePath / "registry.txt", "game settings");
-    std::vector<ContentFolderLayer> layers{{tmp / "stale", {}}};
-    CHECK(succeeded(sith::startContent(*launched, layers)));
-    CHECK(layers == sessionLayers(*launched->content, launched->path) && layers.size() == 2);
+    ContentFolderStart content;
+    content.layers = {{tmp / "stale", {}}};
+    content.patches.resize(1);
+    CHECK(succeeded(sith::startContent(*launched, content)));
+    CHECK(content.layers == sessionLayers(*launched->content, launched->path) && content.layers.size() == 2);
+    CHECK(content.patches.empty());
     CHECK(fileText(launched->savePath / "registry.txt") == "game settings");
     // Never over the profile's own.
     writeFile(launched->savePath / "registry.txt", "profile settings");
-    CHECK(succeeded(sith::startContent(*launched, layers)));
+    CHECK(succeeded(sith::startContent(*launched, content)));
     CHECK(fileText(launched->savePath / "registry.txt") == "profile settings");
     GameTarget plain = target;
-    CHECK(succeeded(sith::startContent(plain, layers)) && layers.empty());
+    content.patches.resize(1);
+    CHECK(succeeded(sith::startContent(plain, content)) && content.layers.empty() && content.patches.empty());
 }
 
 // A package's files as a mod's folder takes them.

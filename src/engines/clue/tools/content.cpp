@@ -54,16 +54,16 @@ int cmdContentCheck(int argc, char **argv) {
     if (!findGame(argv[2], "content check", game.base))
         return 1;
     // None of the game's code runs, so there's no program to patch.
-    game.start = [](const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> &log) {
-        return startContent(target, layers, nullptr, &log);
+    // Nothing of the game's runs, so it has no patches.
+    game.start = [](const GameTarget &target, ContentFolderStart &content, std::vector<std::string> &log) {
+        return startContent(target, content.layers, nullptr, &log);
     };
     // GameData takes each file by its name alone, from the first folder
     // that has it: a name's file is the one it takes by the name's last part.
-    game.find = [](const GameTarget &target, const std::vector<ContentFolderLayer> &layers,
-                   const std::set<std::string> &names) {
+    game.find = [](const GameTarget &target, const ContentFolderStart &content, const std::set<std::string> &names) {
         std::map<std::string, stdfs::path> out;
         GameData data;
-        if (data.open(target.path, languageOf(target), layers))
+        if (data.open(target.path, languageOf(target), content.layers))
             return out;
         for (const std::string &name : names)
             if (const stdfs::path *file = data.find(stdfs::path(name).filename().string()))
@@ -72,11 +72,10 @@ int cmdContentCheck(int argc, char **argv) {
     };
     // What a run opens is what GameData takes, every file of it; the run
     // itself goes to the game's title and menus.
-    game.run = [meta = game.meta](const GameTarget &target, const std::vector<ContentFolderLayer> &layers,
-                                  uint64_t frames) {
+    game.run = [meta = game.meta](const GameTarget &target, const ContentFolderStart &content, uint64_t frames) {
         tool::FolderRun out;
         GameData data;
-        if (data.open(target.path, languageOf(target), layers))
+        if (data.open(target.path, languageOf(target), content.layers))
             return out;
         for (const auto &[name, file] : data.files())
             out.opened.push_back(file);

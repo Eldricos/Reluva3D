@@ -201,11 +201,12 @@ ContentLayout contentLayout(const stdfs::path &release) {
     return layout;
 }
 
-Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *unmet,
+Error startContent(const GameTarget &target, ContentFolderStart &out, std::vector<std::string> *unmet,
                    std::vector<std::string> *log) {
-    layers.clear();
+    out = {};
     if (!target.content)
         return Error::success();
+    out.patches = target.content->approvedPatches();
     std::vector<ContentFolderLayer> found;
     if (Error e = contentLayers(*target.content, target.path, found, unmet))
         return e;
@@ -220,7 +221,7 @@ Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &la
     if (Error e = generatedLayers(target.path, found, cache, generated))
         return e;
     found.insert(found.end(), generated.begin(), generated.end());
-    layers = std::move(found);
+    out.layers = std::move(found);
     if (log)
         log->insert(log->end(), printed.begin(), printed.end());
     return Error::success();
