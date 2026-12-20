@@ -607,4 +607,200 @@ Error readFrightChances(const ScriptFile &scripts, FrightChances &out) {
     return {};
 }
 
+namespace {
+
+// A `ThreeStateButton` list's buttons: an id, a depth, a point, three
+// pictures, and a cursor (0x43871e).
+Error screenButtons(const ScriptFile &scripts, int index, std::vector<ScreenButton> &out) {
+    if (index < 0)
+        return Error::fail("a screen names no buttons");
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "ThreeStateButton", bytes, size))
+        return e;
+    if (size < 26)
+        return Error::fail("ThreeStateButton records are too short");
+    for (size_t r = 0; r + size <= bytes.size(); r += size) {
+        ScreenButton &b = out.emplace_back();
+        b.id = le32(bytes, r);
+        b.depth = le16(bytes, r + 4);
+        b.x = int16_t(le16(bytes, r + 6));
+        b.y = int16_t(le16(bytes, r + 8));
+        // Normal, pressed, then over it (0x431d30).
+        b.normal = line(bytes, r + 10);
+        b.pressed = line(bytes, r + 14);
+        b.hover = line(bytes, r + 18);
+        b.cursor = le32(bytes, r + 22);
+    }
+    return {};
+}
+
+// The entries a `SuspectList` or a `ClueList` names, each at its records' second byte.
+Error listed(const ScriptFile &scripts, const char *name, const char *className, std::vector<int> &out) {
+    const int index = scripts.find(name);
+    if (index < 0)
+        return Error::fail(std::string("no ") + name);
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), className, bytes, size))
+        return e;
+    for (size_t r = 0; r + 6 <= bytes.size() && r + size <= bytes.size(); r += size)
+        out.push_back(scripts.entryNamed(le32(bytes, r + 2)));
+    return {};
+}
+
+Error sounds(const ScriptFile &scripts, int index, std::vector<ResourceRef> &out) {
+    if (index < 0)
+        return {};
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "Sound", bytes, size))
+        return e;
+    for (size_t r = 0; r + size <= bytes.size(); r += size)
+        out.push_back({le16(bytes, r), le16(bytes, r + 2)});
+    return {};
+}
+
+// A `Picture`: a picture and its file, a point and a depth.
+Error picture(const ScriptFile &scripts, int index, ScenePiece &out) {
+    if (index < 0)
+        return Error::fail("a screen names no picture");
+    std::vector<uint8_t> t;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "Picture", t, size))
+        return e;
+    if (t.size() < 10)
+        return Error::fail(scripts.entries()[size_t(index)].name + " is too short");
+    out = {{le16(t, 0), le16(t, 2)},
+           int16_t(le16(t, 4)),
+           int16_t(le16(t, 6)),
+           le16(t, 8),
+           scripts.entries()[size_t(index)].name};
+    return {};
+}
+
+} // namespace
+
+Error readSuspectsAndClues(const ScriptFile &scripts, SuspectsAndClues &out) {
+    out = {};
+    const int index = scripts.find("theSuspectsAndCluesScene");
+    if (index < 0)
+        return Error::fail("no theSuspectsAndCluesScene");
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "SuspectsAndCluesScene", bytes, size))
+        return e;
+    if (bytes.size() < 32)
+        return Error::fail("theSuspectsAndCluesScene is too short");
+    // Its background, its music, which the board doesn't play, its two
+    // lines on coming in, its buttons, its idle lines, and how long it
+    // waits to say one (0x45d621, 0x45e427, 0x45e2c4, 0x45e461, 0x45e4ca).
+    out.background = {le16(bytes, 0), le16(bytes, 2)};
+    out.enterLine = line(bytes, 8);
+    out.finaleLine = line(bytes, 12);
+    if (Error e = screenButtons(scripts, scripts.entryNamed(le32(bytes, 16)), out.buttons))
+        return e;
+    if (Error e = sounds(scripts, scripts.entryNamed(le32(bytes, 20)), out.idleLines))
+        return e;
+    if (Error e = sounds(scripts, scripts.entryNamed(le32(bytes, 24)), out.finalIdleLines))
+        return e;
+    out.idleEvery = le32(bytes, 28);
+
+    std::vector<int> entries;
+    if (Error e = listed(scripts, "theSuspects", "SuspectList", entries))
+        return e;
+    for (const int entry : entries) {
+        std::vector<uint8_t> s;
+        if (entry < 0)
+            continue;
+        if (Error e = records(scripts, size_t(entry), "SuspectInformation", s, size))
+            return e;
+        if (s.size() < 12)
+            return Error::fail(scripts.entries()[size_t(entry)].name + " is too short");
+        out.suspects.push_back({le32(s, 0), le32(s, 4), line(s, 8)});
+    }
+
+    entries.clear();
+    if (Error e = listed(scripts, "theClues", "ClueList", entries))
+        return e;
+    for (const int entry : entries) {
+        std::vector<uint8_t> c;
+        if (entry < 0)
+            continue;
+        if (Error e = records(scripts, size_t(entry), "ClueInformation", c, size))
+            return e;
+        if (c.size() < 28)
+            return Error::fail(scripts.entries()[size_t(entry)].name + " is too short");
+        // Its id, its suspect, its pictures as a button's, its text, and
+        // its line (0x45daab, 0x45e920, 0x45e851).
+        Clue &clue = out.clues.emplace_back();
+        clue.id = le32(c, 0);
+        clue.suspect = le32(c, 4);
+        clue.normal = line(c, 8);
+        clue.pressed = line(c, 12);
+        clue.hover = line(c, 16);
+        clue.line = line(c, 24);
+        if (Error e = picture(scripts, scripts.entryNamed(le32(c, 20)), clue.text))
+            return e;
+    }
+    return {};
+}
+
+Error readDiary(const ScriptFile &scripts, Diary &out) {
+    out = {};
+    const int index = scripts.find("theDiaryScene");
+    if (index < 0)
+        return Error::fail("no theDiaryScene");
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "DiaryScene", bytes, size))
+        return e;
+    if (bytes.size() < 16)
+        return Error::fail("theDiaryScene is too short");
+    // Its first number isn't read; then its buttons, its book, and its
+    // pages (0x449e88, 0x449fd9, 0x449fc5).
+    if (Error e = screenButtons(scripts, scripts.entryNamed(le32(bytes, 4)), out.buttons))
+        return e;
+    SceneActor book;
+    const int instance = scripts.entryNamed(le32(bytes, 8));
+    if (instance < 0)
+        return Error::fail("theDiaryScene names no book");
+    if (Error e = toolbarAnimation(scripts, instance, {}, book))
+        return e;
+    out.animation = book.animation;
+    out.x = book.x;
+    out.y = book.y;
+    out.depth = book.depth;
+    const int pages = scripts.entryNamed(le32(bytes, 12));
+    std::vector<uint8_t> p;
+    if (pages < 0)
+        return Error::fail("theDiaryScene names no pages");
+    if (Error e = records(scripts, size_t(pages), "PageSetList", p, size))
+        return e;
+    // Each record's second number is its spread's mark (0x449d55); the rest aren't read.
+    for (size_t r = 0; r + size <= p.size(); r += size)
+        out.pages.push_back(le16(p, r + 2));
+    if (out.pages.empty())
+        return Error::fail("theDiaryScene has no pages");
+    return {};
+}
+
+Error readLargeMap(const ScriptFile &scripts, LargeMap &out) {
+    out = {};
+    const int index = scripts.find("theMapScene");
+    if (index < 0)
+        return Error::fail("no theMapScene");
+    std::vector<uint8_t> bytes;
+    size_t size = 0;
+    if (Error e = records(scripts, size_t(index), "MapScene", bytes, size))
+        return e;
+    if (bytes.size() < 24)
+        return Error::fail("theMapScene is too short");
+    // Its five maps, then its buttons (0x44a203).
+    for (size_t m = 0; m < out.maps.size(); ++m)
+        if (Error e = picture(scripts, scripts.entryNamed(le32(bytes, m * 4)), out.maps[m]))
+            return e;
+    return screenButtons(scripts, scripts.entryNamed(le32(bytes, 20)), out.buttons);
+}
+
 } // namespace reluva::scoobydoo

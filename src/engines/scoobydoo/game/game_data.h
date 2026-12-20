@@ -62,6 +62,8 @@ public:
     const image::Image *picture(const ResourceRef &ref, Error *why = nullptr);
     /** The background with the pieces over it, in their order. */
     Error drawScene(const ResourceRef &background, const std::vector<ScenePiece> &pieces, image::Image &out);
+    /** As drawScene(), over a picture already had. */
+    Error drawOver(const image::Image &background, const std::vector<ScenePiece> &pieces, image::Image &out);
 
     /** How long a line lasts, and its lips; nothing if it can't be read. */
     ScenePlayer::LineSound lineSound(const ResourceRef &line) const;

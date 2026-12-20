@@ -109,9 +109,14 @@ Error GameData::drawScene(const ResourceRef &background, const std::vector<Scene
     const image::Image *back = picture(background, &why);
     if (!back)
         return why;
+    return drawOver(*back, pieces, out);
+}
+
+Error GameData::drawOver(const image::Image &back, const std::vector<ScenePiece> &pieces, image::Image &out) {
+    Error why;
     Surface screen;
-    screen.create(back->w, back->h, PixelFormat::kRGBA32);
-    image::blit(screen, *back, 0, 0);
+    screen.create(back.w, back.h, PixelFormat::kRGBA32);
+    image::blit(screen, back, 0, 0);
     for (const ScenePiece &p : pieces) {
         const image::Image *img = picture(p.picture, &why);
         if (!img)

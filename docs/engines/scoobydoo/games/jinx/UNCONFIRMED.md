@@ -22,7 +22,13 @@ None yet.
 
 ## Guessed
 
-None yet.
+- **A picture in front of a screen's button with no picture takes the
+  click,** so a click on the diary's book or on the large map does
+  nothing, and one elsewhere closes it. The recording closed the diary
+  with a click outside the book; the hit test of the diary's and the
+  map's button 0 isn't traced. Settled by tracing it, or by a recording
+  of a click on the book
+  ([systems/screens.md](systems/screens.md#in-reluva)).
 
 ## Settled
 

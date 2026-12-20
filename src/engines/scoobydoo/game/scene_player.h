@@ -252,6 +252,12 @@ public:
     std::vector<SceneLine> takeLines();
     /** The films started since the last call, to be heard from their times. */
     std::vector<SceneFilm> takeFilms();
+    /**
+     * The place a sequence's step 9 or the toolbar's poster or diary has
+     * said to go to since the last call, if any: the player stays in the
+     * scene, and whoever plays it goes there.
+     */
+    std::optional<uint32_t> takePlace();
     /** The film playing over the whole screen, or null: what's drawn in place of the scene. */
     const ResourceRef *film() const { return _film ? &*_film : nullptr; }
     /** How far into the film playing it is, in milliseconds. */
@@ -423,6 +429,7 @@ private:
     uint32_t _filmTime = 0;           // into it, in milliseconds
     uint32_t _filmLeft = 0;           // of it, in milliseconds
     std::vector<SceneFilm> _films;
+    std::optional<uint32_t> _goTo; // as takePlace() gives it
     std::vector<std::string> _notes;
     std::vector<SceneLine> _lines;
 };

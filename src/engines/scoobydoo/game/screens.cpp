@@ -1,0 +1,331 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// The Suspects and Clues board, the diary and the large map
+// (docs/engines/scoobydoo/games/jinx/systems/screens.md).
+
+#include "engines/scoobydoo/game/screens.h"
+
+#include <algorithm>
+
+namespace reluva::scoobydoo {
+
+namespace {
+
+// The board's buttons (0x45d2c0): the jar, the posters from 1, and the
+// six slots from 6, the treasure's last, on the post.
+constexpr uint32_t kJar = 0;
+constexpr uint32_t kFirstPoster = 1;
+constexpr uint32_t kFirstSlot = 6;
+constexpr size_t kSlots = 6;
+// The save's (formats/sav.md): a clue found not yet looked at, the
+// slots' clues found, from 67, the suspects met, from 73, and the
+// treasure's clue found, which makes the board the finale's.
+constexpr uint32_t kNewClueFlag = 66;
+constexpr uint32_t kFirstFoundFlag = 67;
+constexpr uint32_t kFirstMetFlag = 73;
+constexpr uint32_t kFinaleFlag = 72;
+// The suspect named, and the slots' clues, from 9 (0x45d43a, 0x45d919).
+constexpr uint32_t kCulpritVariable = 8;
+constexpr uint32_t kFirstClueVariable = 9;
+// The places the jar goes to from the boat trip, and a poster at the finale (0x45d340, 0x45d453).
+constexpr uint32_t kBoatTripPlace = 27;
+constexpr uint32_t kDigSitePlace = 31;
+constexpr uint32_t kFinalePlace = 6;
+// Which of the large maps shows (0x44a33d).
+constexpr uint32_t kMapVariable = 15;
+// The diary's button that turns the page; any other closes it (0x449bc0).
+constexpr uint32_t kTurnButton = 1;
+
+bool covers(const ScenePiece &p, int x, int y, const ScreenPlayer::PictureOf &pictureOf) {
+    const image::Image *picture = pictureOf ? pictureOf(p.picture) : nullptr;
+    return picture && x >= p.x && y >= p.y && x < p.x + picture->w && y < p.y + picture->h &&
+           picture->pixel(x - p.x, y - p.y)[3] != 0;
+}
+
+} // namespace
+
+std::vector<ScenePiece> ScreenPlayer::pieces() const {
+    std::vector<ScenePiece> out;
+    for (size_t i = 0; i < _buttons.size(); ++i) {
+        const ScreenButton &b = _buttons[i];
+        const std::optional<ResourceRef> &picture = int(i) == _over && b.hover ? b.hover : b.normal;
+        if (_on[i] && picture)
+            out.push_back({*picture, b.x, b.y, b.depth, "button " + std::to_string(b.id)});
+    }
+    for (std::vector<ScenePiece> more : {drawn(), shownOnly()})
+        out.insert(out.end(), more.begin(), more.end());
+    std::stable_sort(out.begin(), out.end(),
+                     [](const ScenePiece &a, const ScenePiece &b) { return a.depth < b.depth; });
+    return out;
+}
+
+int ScreenPlayer::buttonAt(int x, int y, const PictureOf &pictureOf) const {
+    int best = -1;
+    int bestDepth = -1;
+    for (size_t i = 0; i < _buttons.size(); ++i) {
+        const ScreenButton &b = _buttons[i];
+        if (!_on[i])
+            continue;
+        const int depth = b.normal ? b.depth : -1;
+        if (depth < bestDepth)
+            continue;
+        if (b.normal && !covers({*b.normal, b.x, b.y, b.depth, {}}, x, y, pictureOf))
+            continue;
+        best = int(i);
+        bestDepth = depth;
+    }
+    if (best < 0)
+        return -1;
+    for (const ScenePiece &p : drawn())
+        if (int(p.depth) >= bestDepth && covers(p, x, y, pictureOf))
+            return -1;
+    return best;
+}
+
+void ScreenPlayer::moveTo(int x, int y, const PictureOf &pictureOf) {
+    const int now = buttonAt(x, y, pictureOf);
+    if (now == _over)
+        return;
+    _over = now;
+    over(now);
+}
+
+uint32_t ScreenPlayer::cursorAt(int x, int y, const PictureOf &pictureOf) const {
+    const int b = buttonAt(x, y, pictureOf);
+    return b < 0 ? kArrowCursor : _buttons[size_t(b)].cursor;
+}
+
+void ScreenPlayer::clickAt(int x, int y, const PictureOf &pictureOf) {
+    if (_leaving)
+        return;
+    if (const int b = buttonAt(x, y, pictureOf); b >= 0)
+        clicked(size_t(b));
+}
+
+void ScreenPlayer::say(const std::optional<ResourceRef> &line, uint32_t &length) {
+    length = 0;
+    if (!line)
+        return;
+    _lines.push_back(*line);
+    if (_lineInfo)
+        length = _lineInfo(*line).milliseconds;
+}
+
+void ScreenPlayer::leave(std::optional<uint32_t> to) {
+    _leaving = true;
+    _leavingTo = to;
+    note(to ? "goes to place " + std::to_string(*to) : std::string("goes back"));
+}
+
+std::vector<ResourceRef> ScreenPlayer::takeLines() {
+    std::vector<ResourceRef> out;
+    out.swap(_lines);
+    return out;
+}
+
+std::vector<std::string> ScreenPlayer::takeNotes() {
+    std::vector<std::string> out;
+    out.swap(_notes);
+    return out;
+}
+
+Error BoardPlayer::open(const ScriptFile &scripts, ScenePlayer &game, std::optional<uint32_t> from, LineInfo lineInfo) {
+    if (Error e = readSuspectsAndClues(scripts, _board))
+        return e;
+    _game = &game;
+    _from = from;
+    _lineInfo = std::move(lineInfo);
+    _buttons = _board.buttons;
+    _on.assign(_buttons.size(), true);
+    _finale = game.flag(kFinaleFlag);
+
+    // A clue goes to the first slot whose variable names it (0x45d919).
+    _slotClues.assign(kSlots, -1);
+    for (size_t c = 0; c < _board.clues.size(); ++c)
+        for (size_t s = 0; s < kSlots; ++s)
+            if (uint32_t(game.variable(kFirstClueVariable + uint32_t(s))) == _board.clues[c].id) {
+                if (_slotClues[s] < 0)
+                    _slotClues[s] = int(c);
+                break;
+            }
+    std::optional<size_t> lastSlot;
+    for (size_t i = 0; i < _buttons.size(); ++i) {
+        ScreenButton &b = _buttons[i];
+        if (b.id == kJar) {
+            _on[i] = !_finale; // 0x45e34e
+        } else if (b.id < kFirstSlot) {
+            // A suspect not yet met is the background's shadow (0x45d6eb).
+            const auto s = std::find_if(_board.suspects.begin(), _board.suspects.end(),
+                                        [&](const Suspect &x) { return x.button == b.id; });
+            _on[i] = s != _board.suspects.end() && game.flag(kFirstMetFlag + s->number);
+        } else if (b.id < kFirstSlot + kSlots) {
+            // A slot shows its clue once found (0x45da82).
+            const size_t slot = b.id - kFirstSlot;
+            const int clue = _slotClues[slot];
+            _on[i] = clue >= 0 && game.flag(kFirstFoundFlag + uint32_t(slot));
+            if (_on[i]) {
+                const Clue &c = _board.clues[size_t(clue)];
+                b.normal = c.normal;
+                b.hover = c.hover;
+                b.pressed = c.pressed;
+                lastSlot = i;
+            }
+        }
+    }
+
+    // The clue newly found is taken as the last slot shown, and said as a
+    // click on it would say it once the line coming in ends (0x45dcf2,
+    // 0x45ddff, 0x45e690); at the finale nothing clicks it.
+    _newClue.reset();
+    if (game.flag(kNewClueFlag) && lastSlot) {
+        game.setFlag(kNewClueFlag, false);
+        if (!_finale)
+            _newClue = lastSlot;
+    }
+    sayLine(_finale ? _board.finaleLine : _board.enterLine);
+    _idleLeft = _board.idleEvery;
+    _nextIdle = 0;
+    return {};
+}
+
+void BoardPlayer::sayLine(const std::optional<ResourceRef> &line) {
+    say(line, _lineLeft);
+}
+
+void BoardPlayer::clicked(size_t index) {
+    // A click's line takes the place of the clue to be said (0x435377).
+    _newClue.reset();
+    _idleLeft = _board.idleEvery; // 0x45d2e5
+    const ScreenButton &b = _buttons[index];
+    if (b.id == kJar) {
+        leave(_from && *_from == kBoatTripPlace ? std::optional<uint32_t>(kDigSitePlace) : _from);
+        return;
+    }
+    if (b.id >= kFirstSlot) {
+        const int clue = _slotClues[b.id - kFirstSlot];
+        if (clue >= 0)
+            sayLine(_board.clues[size_t(clue)].line);
+        return;
+    }
+    const auto s = std::find_if(_board.suspects.begin(), _board.suspects.end(),
+                                [&](const Suspect &x) { return x.button == b.id; });
+    if (s == _board.suspects.end())
+        return;
+    if (!_finale) {
+        sayLine(s->line);
+        return;
+    }
+    // The save is deleted as the culprit is named (0x43cdf0).
+    _game->setVariable(kCulpritVariable, int32_t(s->number));
+    note("names suspect " + std::to_string(s->number) + ", and the save is deleted");
+    leave(kFinalePlace);
+}
+
+void BoardPlayer::over(int index) {
+    _text.reset();
+    if (index < 0 || _buttons[size_t(index)].id < kFirstSlot)
+        return;
+    const int clue = _slotClues[_buttons[size_t(index)].id - kFirstSlot];
+    if (clue >= 0)
+        _text = _board.clues[size_t(clue)].text; // 0x45e920, 0x45ebd0
+}
+
+std::vector<ScenePiece> BoardPlayer::shownOnly() const {
+    if (_text)
+        return {*_text};
+    return {};
+}
+
+void BoardPlayer::advance(uint32_t ms) {
+    if (leaving())
+        return;
+    if (_lineLeft > 0) {
+        _lineLeft = ms >= _lineLeft ? 0 : _lineLeft - ms;
+        if (_lineLeft == 0 && _newClue) {
+            const size_t clue = *_newClue;
+            clicked(clue);
+        }
+    }
+    const std::vector<ResourceRef> &idle = _finale ? _board.finalIdleLines : _board.idleLines;
+    if (_board.idleEvery == 0 || idle.empty())
+        return;
+    if (ms < _idleLeft) {
+        _idleLeft -= ms;
+        return;
+    }
+    // In turn, from the first (0x45d4c0).
+    _idleLeft = _board.idleEvery;
+    sayLine(idle[_nextIdle++ % idle.size()]);
+}
+
+Error DiaryPlayer::open(const ScriptFile &scripts, std::optional<uint32_t> from) {
+    if (Error e = readDiary(scripts, _diary))
+        return e;
+    if (Error e = scripts.readAnimation(size_t(_diary.animation), _animation))
+        return e;
+    _from = from;
+    _buttons = _diary.buttons;
+    _on.assign(_buttons.size(), true);
+    _book = std::make_unique<AnimationPlayer>(_animation);
+    _page = 0;
+    return _book->play(_diary.pages[0]); // 0x449da0
+}
+
+void DiaryPlayer::turn() {
+    _page = (_page + 1) % _diary.pages.size(); // 0x44a690
+    if (Error e = _book->play(_diary.pages[_page]))
+        note(e.message);
+}
+
+void DiaryPlayer::clicked(size_t index) {
+    if (_buttons[index].id == kTurnButton)
+        turn();
+    else
+        leave(_from);
+}
+
+void DiaryPlayer::advance(uint32_t ms) {
+    if (leaving())
+        return;
+    _book->advance(ms);
+    // The part's held frame, with cue 0, is where the spread stays (0x449ccf).
+    (void)_book->takeCues();
+    uint32_t length = 0;
+    for (const ResourceRef &s : _book->takeSounds())
+        say(s, length);
+}
+
+std::vector<ScenePiece> DiaryPlayer::drawn() const {
+    std::vector<ScenePiece> out;
+    for (const ShownLayer &l : _book->shown())
+        out.push_back({l.picture, l.x + _diary.x, l.y + _diary.y, _diary.depth, _animation.name});
+    return out;
+}
+
+Error MapPlayer::open(const ScriptFile &scripts, const ScenePlayer &game, std::optional<uint32_t> from) {
+    if (Error e = readLargeMap(scripts, _map))
+        return e;
+    _from = from;
+    _buttons = _map.buttons;
+    _on.assign(_buttons.size(), true);
+    _shown.reset();
+    const int32_t which = game.variable(kMapVariable);
+    if (which >= 0 && size_t(which) < _map.maps.size())
+        _shown = _map.maps[size_t(which)];
+    else
+        note("variable 15 is " + std::to_string(which) + ", which names no map");
+    return {};
+}
+
+void MapPlayer::clicked(size_t /*index*/) {
+    leave(_from); // 0x44a1d0
+}
+
+std::vector<ScenePiece> MapPlayer::drawn() const {
+    if (_shown)
+        return {*_shown};
+    return {};
+}
+
+} // namespace reluva::scoobydoo

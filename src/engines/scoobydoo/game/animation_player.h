@@ -26,7 +26,8 @@ struct ShownLayer {
  * with kind 11 goes on to the frame with that mark instead of the next;
  * a held frame stays until release(); the part ends on reaching another
  * part's first frame, or the last frame, and its layers are left as they
- * were. The cues of the frames it shows are kept for takeCues().
+ * were. The cues and sounds of the frames it shows are kept for
+ * takeCues() and takeSounds().
  */
 class AnimationPlayer {
 public:
@@ -52,6 +53,8 @@ public:
      * value (0x406ef1, 0x4072e0).
      */
     std::vector<uint16_t> takeCues();
+    /** The sounds (kind 9) of the frames shown since the last call, in order. */
+    std::vector<ResourceRef> takeSounds();
 
     /** The layers shown now, from layer 0 up, each picture and point as the animation gives it. */
     std::vector<ShownLayer> shown() const;
@@ -76,6 +79,7 @@ private:
     bool _released = false;
     bool _finished = true;
     std::vector<uint16_t> _cues;
+    std::vector<ResourceRef> _sounds;
 };
 
 } // namespace reluva::scoobydoo

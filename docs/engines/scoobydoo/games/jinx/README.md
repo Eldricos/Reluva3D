@@ -108,7 +108,10 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   given, the Snacks and Scrappy, down as a scene starts, and a click on
   it works its buttons: the van, which slides it up or down, Scrappy,
   the Snack box, and a slot, whose item it holds
-  ([systems/scripts.md](systems/scripts.md#the-toolbar)). The
+  ([systems/scripts.md](systems/scripts.md#the-toolbar)). Its poster
+  opens the Suspects and Clues board, and its diary the diary, played
+  as the game plays them, as is the dig site's large map
+  ([systems/screens.md](systems/screens.md)). The
   pointer is the game's cursor for what is under it, or for the item
   held, and hidden while a sequence plays ([systems/scripts.md](systems/scripts.md#the-cursor)). The
   info line names the scene and the sequence, and what the sequence did
@@ -141,7 +144,7 @@ page shows it.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md), [pictures](formats/mmp.md), [sounds](formats/mma.md), [films](formats/mmf.md), [scripts](formats/mms.md), [EPAC, the sounds' codec](formats/epac.md), [saved games](formats/sav.md) |
-| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md) |
+| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md), [the board, the diary and the map](systems/screens.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

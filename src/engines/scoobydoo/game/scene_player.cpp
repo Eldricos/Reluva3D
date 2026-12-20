@@ -111,6 +111,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _film.reset();
     _filmTime = _filmLeft = 0;
     _films.clear();
+    _goTo.reset();
     _random.seed(seed);
     _sinceFidget = 0;
     _idleTicks = _idlesPlayed = 0;
@@ -196,6 +197,12 @@ void ScenePlayer::note(std::string text) {
 std::vector<std::string> ScenePlayer::takeNotes() {
     std::vector<std::string> out;
     out.swap(_notes);
+    return out;
+}
+
+std::optional<uint32_t> ScenePlayer::takePlace() {
+    std::optional<uint32_t> out;
+    out.swap(_goTo);
     return out;
 }
 
@@ -294,6 +301,7 @@ void ScenePlayer::step() {
             break;
         case kGoTo:
             note("goes to place " + std::to_string(s.value));
+            _goTo = s.value;
             break;
         case kSnacksShown:
             note("shows the Scooby Snacks again");
@@ -1408,12 +1416,14 @@ std::optional<uint32_t> ScenePlayer::clickToolbar(const ToolbarHit &hit, std::op
     // board's place and the diary's, as an exit does (0x404020, 0x43ca30).
     case ToolbarHit::kSuspectsAndClues:
         note("goes to place " + std::to_string(kSuspectsAndCluesPlace));
+        _goTo = kSuspectsAndCluesPlace;
         break;
     case ToolbarHit::kMysteryMachine:
         slideToolbar();
         break;
     case ToolbarHit::kDiary:
         note("goes to place " + std::to_string(kDiaryPlace));
+        _goTo = kDiaryPlace;
         break;
     case ToolbarHit::kNone:
         break;

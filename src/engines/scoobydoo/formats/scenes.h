@@ -259,4 +259,84 @@ Error readSequence(const ScriptFile &scripts, size_t index, std::vector<Sequence
 /** A scene's layout drawn as a still, each animation at the first frame of its part that shows anything. */
 Error readSceneStill(const ScriptFile &scripts, size_t index, SceneStill &out);
 
+/**
+ * A `ThreeStateButton`: a button of a screen that isn't a place, as the
+ * board's and the diary's. Its pictures are shown as the pointer is off it,
+ * over it, and holding it down (0x43871e, 0x431d30, 0x4346d0).
+ */
+struct ScreenButton {
+    uint32_t id = 0;
+    uint16_t depth = 0;
+    int x = 0;
+    int y = 0;
+    std::optional<ResourceRef> normal; // none for a slot the screen fills
+    std::optional<ResourceRef> hover;
+    std::optional<ResourceRef> pressed;
+    uint32_t cursor = kArrowCursor;
+};
+
+/** A suspect on the Suspects and Clues board (`SuspectInformation`). */
+struct Suspect {
+    uint32_t number = 0; // as variable 8 names them at the finale
+    uint32_t button = 0; // their poster's, on the board
+    std::optional<ResourceRef> line;
+};
+
+/** A clue (`ClueInformation`), as the board shows it once found. */
+struct Clue {
+    uint32_t id = 0; // as variables 9 to 14 name it
+    uint32_t suspect = 0;
+    std::optional<ResourceRef> normal;
+    std::optional<ResourceRef> hover;
+    std::optional<ResourceRef> pressed;
+    ScenePiece text; // what it says, shown on the scroll while the pointer is over it
+    std::optional<ResourceRef> line;
+};
+
+/**
+ * The Suspects and Clues board (`theSuspectsAndCluesScene`, place 10),
+ * its suspects (`theSuspects`) and its clues (`theClues`)
+ * (docs/engines/scoobydoo/games/jinx/systems/screens.md).
+ */
+struct SuspectsAndClues {
+    ResourceRef background;
+    std::optional<ResourceRef> enterLine;  // said on coming in (0x45e427)
+    std::optional<ResourceRef> finaleLine; // said in its place once flag 72 is set (0x45e2c4)
+    std::vector<ScreenButton> buttons;     // 0 the jar, 1 to 5 the posters, 6 to 11 the clues' slots
+    std::vector<ResourceRef> idleLines;    // said in turn while nothing is clicked
+    std::vector<ResourceRef> finalIdleLines;
+    uint32_t idleEvery = 0; // in milliseconds
+    std::vector<Suspect> suspects;
+    std::vector<Clue> clues;
+};
+
+/** Reads the Suspects and Clues board, its suspects and its clues. */
+Error readSuspectsAndClues(const ScriptFile &scripts, SuspectsAndClues &out);
+
+/**
+ * The diary (`theDiaryScene`, place 11): a book, an animation with a part
+ * for each spread of its pages, and its buttons
+ * (docs/engines/scoobydoo/games/jinx/systems/screens.md).
+ */
+struct Diary {
+    std::vector<ScreenButton> buttons; // 0 the rest of the screen, which closes it; 1 the pages' edge, which turns them
+    int animation = -1;                // the book's, by entry
+    int x = 0;                         // where its points are from
+    int y = 0;
+    uint16_t depth = 0;
+    std::vector<uint16_t> pages; // each spread's part, by mark, in the order they're turned to
+};
+
+/** Reads the diary. */
+Error readDiary(const ScriptFile &scripts, Diary &out);
+
+/** The large map (`theMapScene`, place 38): one of five pictures, and its button. */
+struct LargeMap {
+    std::array<ScenePiece, 5> maps{}; // by variable 15
+    std::vector<ScreenButton> buttons;
+};
+
+/** Reads the large map. */
+Error readLargeMap(const ScriptFile &scripts, LargeMap &out);
+
 } // namespace reluva::scoobydoo

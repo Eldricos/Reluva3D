@@ -3,7 +3,8 @@
 
 // Scooby-Doo's unit tests: the script file's table of classes and
 // entries, its references and its animations, a scene drawn and played
-// from them, and the data viewer's pages showing it, on files built here.
+// from them, the board, the diary and the map, and the data viewer's
+// pages showing it, on files built here.
 //
 //   reluva-tests scoobydoo.unit.scripts
 
@@ -12,6 +13,7 @@
 #include "engines/scoobydoo/formats/scripts.h"
 #include "engines/scoobydoo/game/game_data.h"
 #include "engines/scoobydoo/game/scene_player.h"
+#include "engines/scoobydoo/game/screens.h"
 #include "engines/scoobydoo/pages/pages.h"
 #include "engines/viewer_registry.h"
 
@@ -1370,6 +1372,269 @@ void testPages(const stdfs::path &tmp) {
     CHECK(findViewer("scoobydoo") != nullptr);
 }
 
+// The board, the diary and the map, cut down: two suspects' posters, the
+// jar, the first clue slot and the treasure's post; two clues, both with
+// the same text; a book of two spreads, each with its line; and the five
+// maps.
+std::vector<uint8_t> screens() {
+    const std::vector<std::pair<std::string, uint16_t>> classes = {{"SuspectsAndCluesScene", 32},
+                                                                   {"ThreeStateButton", 26},
+                                                                   {"Sound", 4},
+                                                                   {"SuspectInformation", 12},
+                                                                   {"SuspectList", 10},
+                                                                   {"Picture", 10},
+                                                                   {"ClueInformation", 32},
+                                                                   {"ClueList", 10},
+                                                                   {"DiaryScene", 16},
+                                                                   {"AnimationInstance", 10},
+                                                                   {"Animation", 10},
+                                                                   {"PageSetList", 10},
+                                                                   {"MapScene", 24}};
+    const auto button = [](uint32_t id, uint32_t depth, uint32_t x, uint32_t y, uint32_t picture, uint32_t file,
+                           uint32_t cursor) {
+        const uint32_t hover = picture == 65535 ? 65535 : picture + 1;
+        return fields({{32, id},
+                       {16, depth},
+                       {16, x},
+                       {16, y},
+                       {16, picture},
+                       {16, file},
+                       {16, hover},
+                       {16, file},
+                       {16, hover},
+                       {16, file},
+                       {32, cursor}});
+    };
+    const auto join = [](std::initializer_list<std::vector<uint8_t>> parts) {
+        std::vector<uint8_t> out;
+        for (const std::vector<uint8_t> &p : parts)
+            out.insert(out.end(), p.begin(), p.end());
+        return out;
+    };
+    const auto listing = [&](std::initializer_list<uint32_t> entries) {
+        std::vector<uint8_t> out;
+        for (const uint32_t e : entries)
+            out = join({out, fields({{16, 0}, {32, ref(e)}, {16, 0}, {16, 0}})});
+        return out;
+    };
+    const auto clue = [](uint32_t id, uint32_t suspect, uint32_t picture, uint32_t line) {
+        return fields({{32, id},
+                       {32, suspect},
+                       {16, picture},
+                       {16, 0},
+                       {16, picture},
+                       {16, 0},
+                       {16, picture},
+                       {16, 0},
+                       {32, ref(7)},
+                       {16, line},
+                       {16, 0},
+                       {32, 0}});
+    };
+    const auto map = [](uint32_t picture) { return fields({{16, picture}, {16, 0}, {16, 104}, {16, 81}, {16, 201}}); };
+    Entry book = animation("TDdiary", {{0},
+                                       {1, 1},
+                                       {2, 1},
+                                       {3},
+                                       {5, 3, 100},
+                                       {6, 0, 1, 47, 39},
+                                       {7, 1998, 0},
+                                       {5, 0, 100},
+                                       {9, 1134, 0},
+                                       {5, 0, 65535},
+                                       {10, 0},
+                                       {5, 4, 100},
+                                       {6, 0, 1, 47, 39},
+                                       {7, 2006, 0},
+                                       {5, 0, 100},
+                                       {9, 1135, 0},
+                                       {5, 0, 65535},
+                                       {10, 0},
+                                       {5, 32767, 65535}});
+    book.cls = 10;
+    const std::vector<Entry> entries = {
+        {"theSuspectsAndCluesScene", 0, 1,
+         fields({{16, 39},
+                 {16, 0},
+                 {16, 1144},
+                 {16, 0},
+                 {16, 676},
+                 {16, 0},
+                 {16, 165},
+                 {16, 0},
+                 {32, ref(1)},
+                 {32, ref(2)},
+                 {32, ref(3)},
+                 {32, 30000}})},
+        {"theSuspectAndCluesButtons", 1, 5,
+         join({button(0, 301, 587, 422, 1453, 10000, 152), button(1, 201, 135, 23, 1316, 0, 159),
+               button(2, 201, 9, 23, 1318, 0, 159), button(6, 201, 1, 147, 65535, 65535, 159),
+               button(11, 201, 492, 109, 65535, 65535, 159)})},
+        {"theSuspectAndCluesRegularTimeouts", 2, 1, fields({{16, 675}, {16, 0}})},
+        {"theSuspectAndCluesFinalTimeouts", 2, 2, fields({{16, 166}, {16, 0}, {16, 167}, {16, 0}})},
+        {"helmutSuspect", 3, 1, fields({{32, 0}, {32, 1}, {16, 160}, {16, 0}})},
+        {"starrySuspect", 3, 1, fields({{32, 1}, {32, 2}, {16, 158}, {16, 0}})},
+        {"theSuspects", 4, 2, listing({4, 5})},
+        {"alienKeyChainText", 5, 1, fields({{16, 1243}, {16, 0}, {16, 121}, {16, 413}, {16, 201}})},
+        {"nasaPatchClue", 6, 1, clue(16, 1, 1300, 228)},
+        {"finalTreasureClue", 6, 1, clue(8, 5, 1301, 229)},
+        {"theClues", 7, 2, listing({8, 9})},
+        {"theDiaryScene", 8, 1, fields({{32, 0xffffffffu}, {32, ref(12)}, {32, ref(13)}, {32, ref(15)}})},
+        {"theDiaryButtons", 1, 2, join({button(0, 0, 0, 0, 65535, 65535, 154), button(1, 301, 538, 58, 1989, 0, 159)})},
+        {"theDiaryAnimation", 9, 1, fields({{32, ref(14)}, {16, 0}, {16, 0}, {16, 201}})},
+        book,
+        {"theDiaryPages", 11, 2,
+         join({fields({{16, 0}, {16, 3}, {32, 0}, {16, 0}}), fields({{16, 0}, {16, 4}, {32, 0}, {16, 0}})})},
+        {"theMapScene", 12, 1,
+         fields({{32, ref(17)}, {32, ref(18)}, {32, ref(19)}, {32, ref(20)}, {32, ref(21)}, {32, ref(22)}})},
+        {"firstLargeMapPicture", 5, 1, map(96)},
+        {"secondLargeMapPicture", 5, 1, map(98)},
+        {"thirdLargeMapPicture", 5, 1, map(95)},
+        {"fourthLargeMapPicture", 5, 1, map(97)},
+        {"fifthLargeMapPicture", 5, 1, map(99)},
+        {"theMapButtons", 1, 1, button(0, 0, 0, 0, 65535, 65535, 154)},
+    };
+    return makeScripts(classes, entries);
+}
+
+bool shows(const ScreenPlayer &screen, uint16_t picture, int x, int y) {
+    for (const ScenePiece &p : screen.pieces())
+        if (p.picture.index == picture && p.x == x && p.y == y)
+            return true;
+    return false;
+}
+
+void testBoard(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", screens()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    SuspectsAndClues read;
+    CHECK(!readSuspectsAndClues(file, read));
+    CHECK(read.background.index == 39 && read.enterLine->index == 676 && read.finaleLine->index == 165);
+    CHECK(read.buttons.size() == 5 && read.buttons[0].normal->index == 1453 && read.buttons[0].hover->index == 1454);
+    CHECK(read.buttons[0].normal->file == 10000 && read.buttons[0].cursor == 152 && !read.buttons[3].normal);
+    CHECK(read.idleLines.size() == 1 && read.finalIdleLines.size() == 2 && read.idleEvery == 30000);
+    CHECK(read.suspects.size() == 2 && read.suspects[1].number == 1 && read.suspects[1].button == 2);
+    CHECK(read.clues.size() == 2 && read.clues[0].id == 16 && read.clues[0].line->index == 228);
+    CHECK(read.clues[0].text.picture.index == 1243 && read.clues[0].text.x == 121 && read.clues[0].text.depth == 201);
+
+    // Starry met, the patch found in the first slot, not yet looked at;
+    // each line lasts a second.
+    ScenePlayer game;
+    game.setFlag(74, true);
+    game.setFlag(67, true);
+    game.setFlag(66, true);
+    game.setVariable(9, 16);
+    game.setVariable(14, 8);
+    const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
+    BoardPlayer board;
+    CHECK(!board.open(file, game, 21, second));
+    CHECK(!board.finale() && !game.flag(66) && board.background()->index == 39);
+    CHECK(shows(board, 1318, 9, 23) && !shows(board, 1316, 135, 23)); // Helmut not met
+    CHECK(shows(board, 1300, 1, 147) && !shows(board, 1301, 492, 109) && shows(board, 1453, 587, 422));
+    std::vector<ResourceRef> lines = board.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 676);
+    // The patch is said once the line ends.
+    board.advance(999);
+    CHECK(board.takeLines().empty());
+    board.advance(1);
+    lines = board.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 228);
+
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    // Over the patch, its text is on the scroll, and the paw shows.
+    board.moveTo(3, 150, pictureOf);
+    CHECK(shows(board, 1243, 121, 413) && board.cursorAt(3, 150, pictureOf) == kPawCursor);
+    board.moveTo(300, 300, pictureOf);
+    CHECK(!shows(board, 1243, 121, 413) && board.cursorAt(300, 300, pictureOf) == kArrowCursor);
+    board.moveTo(590, 425, pictureOf);
+    CHECK(shows(board, 1454, 587, 422));
+    // A poster says the suspect's line; 30 seconds of nothing, the idle line.
+    board.clickAt(12, 25, pictureOf);
+    lines = board.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 158);
+    board.advance(29999);
+    CHECK(board.takeLines().empty());
+    board.advance(1);
+    lines = board.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 675);
+    // The jar goes back where the board came from.
+    board.clickAt(590, 425, pictureOf);
+    CHECK(board.leaving() && board.leavingTo() == 21u);
+
+    // From the boat trip, the jar goes to the dig site.
+    BoardPlayer fromBoat;
+    CHECK(!fromBoat.open(file, game, 27));
+    fromBoat.clickAt(590, 425, pictureOf);
+    CHECK(fromBoat.leavingTo() == 31u);
+
+    // The treasure found, a poster names the culprit; the jar is gone.
+    game.setFlag(72, true);
+    game.setFlag(66, true);
+    BoardPlayer finale;
+    CHECK(!finale.open(file, game, 21, second));
+    CHECK(finale.finale() && !shows(finale, 1453, 587, 422) && shows(finale, 1301, 492, 109) && !game.flag(66));
+    lines = finale.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 165);
+    finale.advance(1000);
+    CHECK(finale.takeLines().empty()); // the new clue isn't said at the finale
+    finale.advance(30000);
+    finale.advance(30000);
+    lines = finale.takeLines();
+    CHECK(lines.size() == 2 && lines[0].index == 166 && lines[1].index == 167);
+    finale.clickAt(12, 25, pictureOf);
+    CHECK(finale.leavingTo() == 6u && game.variable(8) == 1);
+}
+
+void testDiaryAndMap(const stdfs::path &tmp) {
+    CHECK(writeFile(tmp / "Mummy.mms", screens()));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    Diary read;
+    CHECK(!readDiary(file, read));
+    CHECK(read.buttons.size() == 2 && read.depth == 201 && read.pages == std::vector<uint16_t>({3, 4}));
+
+    image::Image square;
+    square.w = square.h = 10;
+    square.rgba.assign(10 * 10 * 4, 255);
+    const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
+    DiaryPlayer diary;
+    CHECK(!diary.open(file, 21));
+    CHECK(!diary.background() && shows(diary, 1998, 47, 39) && shows(diary, 1989, 538, 58));
+    diary.advance(100);
+    std::vector<ResourceRef> lines = diary.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 1134);
+    // The edge turns the page; the book takes a click and does nothing.
+    CHECK(diary.cursorAt(540, 60, pictureOf) == kPawCursor && diary.cursorAt(50, 40, pictureOf) == kArrowCursor);
+    diary.clickAt(50, 40, pictureOf);
+    CHECK(!diary.leaving());
+    diary.clickAt(540, 60, pictureOf);
+    CHECK(diary.page() == 1 && shows(diary, 2006, 47, 39));
+    diary.advance(100);
+    lines = diary.takeLines();
+    CHECK(lines.size() == 1 && lines[0].index == 1135);
+    // After the last, the first; off the book, back.
+    diary.clickAt(540, 60, pictureOf);
+    CHECK(diary.page() == 0);
+    CHECK(diary.cursorAt(10, 300, pictureOf) == 154);
+    diary.clickAt(10, 300, pictureOf);
+    CHECK(diary.leaving() && diary.leavingTo() == 21u);
+
+    ScenePlayer game;
+    game.setVariable(15, 2);
+    MapPlayer map;
+    CHECK(!map.open(file, game, 31));
+    CHECK(shows(map, 95, 104, 81));
+    map.clickAt(10, 10, pictureOf);
+    CHECK(map.leaving() && map.leavingTo() == 31u);
+    game.setVariable(15, 5);
+    MapPlayer none;
+    CHECK(!none.open(file, game, 31) && none.pieces().empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1391,5 +1656,7 @@ static const reluva::test::Suite
                {"snack", [](const stdfs::path &tmp) { testSnack(tmp); }},
                {"toolbar", [](const stdfs::path &tmp) { testToolbar(tmp); }},
                {"toolbar slide", [](const stdfs::path &tmp) { testToolbarSlide(tmp); }},
+               {"board", [](const stdfs::path &tmp) { testBoard(tmp); }},
+               {"diary and map", [](const stdfs::path &tmp) { testDiaryAndMap(tmp); }},
                {"pages", [](const stdfs::path &tmp) { testPages(tmp); }},
            });

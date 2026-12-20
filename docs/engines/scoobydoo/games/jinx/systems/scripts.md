@@ -333,6 +333,7 @@ takes them first (`MummyNormalState`, 0x404020), and sends the game to
 place 10 or 11, which the stage makes as `SceneSuspectsAndClues` and
 `SceneDiary` (0x40364a, 0x403690). It goes there as an exit's place is
 gone to, keeping the place it came from (0x43ca30) *(from the code)*.
+What those screens do is in [screens.md](screens.md).
 In help mode, and with a
 Snack or an item held, a click on the toolbar does nothing but go back
 to the state the game came from (0x43e310, each state's slot 13)
@@ -745,8 +746,10 @@ The speakers' numbers are the gang's: 1 Scooby, 2 Fred, 3 Daphne,
 4 Shaggy, 5 Velma, as the lines' sounds' names end in each one's
 initials (`22_14_01_1_sh.aif` said by person 4) *(inferred)*.
 
-What Reluva doesn't do yet: going to a place (step 9), the next clue
-(11) and the music stopped and started (15, 16) are only noted. The
+What Reluva doesn't do yet: going to a place (step 9) is only noted,
+but for the large map, place 38, which the viewer opens
+([screens.md](screens.md)). The next clue (11) and the music stopped
+and started (15, 16) are only noted too. The
 other steps are played, the items, flags and variables kept
 ([In Reluva](#in-reluva)).
 
@@ -1022,8 +1025,9 @@ the Snack count, `variable-0-3`, the diary with `flag-4`, and Scrappy
 speaking; `toolbar-up` starts with it up. On the viewer's Scenes page,
 a click on it works its buttons: the van slides it, Scrappy starts help
 mode, the Snack box takes a Snack, a full slot holds its item; with any
-of those, a click on the toolbar ends it. The poster and the diary note
-the place they go to, 10 or 11, which the player doesn't draw. After
+of those, a click on the toolbar ends it. The poster and the diary go
+to their places, 10 and 11, which the Scenes page opens as the board
+and the diary ([screens.md](screens.md)). After
 the Snack box's shake, its count shows again. The help cursor plays
 Scrappy's wiggle while it is up.
 

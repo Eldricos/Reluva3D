@@ -14,8 +14,13 @@
 //   H: help mode, as Scrappy's button starts it, or out of it
 //   S: a Scooby Snack held, as the Snack box gives one, or put back
 // The pointer is the game's cursor for what it is over, or for the item
-// held, and hidden while a sequence runs.
+// held, and hidden while a sequence runs. The toolbar's poster opens the
+// Suspects and Clues board, its diary the diary, and the dig site's map
+// the large map, each played as the game plays it, over the scene at
+// half its brightness for the diary and the map; leaving one comes back
+// into the scene from it.
 
+#include "engines/scoobydoo/game/screens.h"
 #include "engines/scoobydoo/pages/pages.h"
 
 #include "common/events.h"
@@ -30,6 +35,10 @@ namespace {
 
 constexpr uint64_t kDrawEvery = 40; // milliseconds
 constexpr uint64_t kLongestStep = 200;
+// The places the screens are, which the page opens in place of the scene (0x403d30).
+constexpr uint32_t kBoardPlace = 10;
+constexpr uint32_t kDiaryPlace = 11;
+constexpr uint32_t kMapPlace = 38;
 
 // How many characters two names start with alike.
 size_t alike(const std::string &a, const std::string &b) {
@@ -82,6 +91,12 @@ public:
         _paused = false;
         _last = nowMs;
         const auto pictureOf = [this](const ResourceRef &p) { return _data.picture(p); };
+        if (_shown) {
+            _shown->clickAt(x, y, pictureOf);
+            takeFromScreen();
+            draw(nowMs);
+            return;
+        }
         if (const ToolbarHit hit = _player.toolbarAt(x, y, pictureOf); hit.part != ToolbarHit::kNone) {
             _held = _player.clickToolbar(hit, _held);
             _note = _player.helping()     ? std::string("help: click what Scrappy is to say")
@@ -102,14 +117,17 @@ public:
     void handleMove(int x, int y) override {
         _mouseX = x;
         _mouseY = y;
+        if (_shown)
+            _shown->moveTo(x, y, [this](const ResourceRef &p) { return _data.picture(p); });
     }
 
     const Cursor *cursor(uint64_t nowMs) override {
         if (!_error.empty() || _mouseX < 0 || _mouseY < 0 || _mouseX >= kPageW || _mouseY >= kPictureH)
             return nullptr;
-        const uint32_t number = _player.cursorAt(
-            _mouseX, _mouseY, [this](const ResourceRef &p) { return _data.picture(p); },
-            _held ? std::optional<uint32_t>(*_held) : std::nullopt);
+        const auto pictureOf = [this](const ResourceRef &p) { return _data.picture(p); };
+        const uint32_t number = _shown ? _shown->cursorAt(_mouseX, _mouseY, pictureOf)
+                                       : _player.cursorAt(_mouseX, _mouseY, pictureOf,
+                                                          _held ? std::optional<uint32_t>(*_held) : std::nullopt);
         // The game's own pointer hidden, not the system's shown.
         static const Cursor kHidden{1, 1, 0, 0, std::vector<uint8_t>(4, 0)};
         if (number == kNoCursor)
@@ -135,6 +153,9 @@ public:
     void handleKey(uint32_t key, uint64_t nowMs) override {
         const int scenes = int(_scenes.size());
         const int sequences = int(_sequences.size());
+        // On a screen, only the keys that leave the scene's own are taken.
+        if (_shown && key != key::kRight && key != key::kLeft && key != 'r' && key != key::kSpace)
+            return;
         switch (key) {
         case key::kRight:
         case key::kLeft:
@@ -209,7 +230,10 @@ public:
         // A long wait, as for a window dragged, isn't played through at once.
         const uint64_t step = std::min(nowMs - _last, kLongestStep);
         _last = nowMs;
-        if (!_paused && _error.empty()) {
+        if (!_paused && _error.empty() && _shown) {
+            _shown->advance(uint32_t(step));
+            takeFromScreen();
+        } else if (!_paused && _error.empty()) {
             _player.advance(uint32_t(step));
             takeWhatStarted();
         }
@@ -228,6 +252,7 @@ public:
 private:
     void openScene(uint64_t nowMs) {
         stopSounds();
+        _shown.reset();
         _opened = true;
         _paused = false;
         _note.clear();
@@ -350,6 +375,86 @@ private:
             auto sound = std::make_shared<audio::Sound>();
             play(_data.decodeFilmSound(film.film, *sound), sound, audio::SoundType::kEffects);
         }
+        if (const std::optional<uint32_t> place = _player.takePlace())
+            openPlace(*place);
+    }
+
+    // Opens the screen at `place`, if it is one; the other places are only noted.
+    void openPlace(uint32_t place) {
+        std::unique_ptr<ScreenPlayer> screen;
+        Error e;
+        if (place == kBoardPlace) {
+            auto board = std::make_unique<BoardPlayer>();
+            e = board->open(_data.scripts(), _player, std::nullopt,
+                            [this](const ResourceRef &line) { return _data.lineSound(line); });
+            screen = std::move(board);
+        } else if (place == kDiaryPlace) {
+            auto diary = std::make_unique<DiaryPlayer>();
+            e = diary->open(_data.scripts(), std::nullopt);
+            screen = std::move(diary);
+        } else if (place == kMapPlace) {
+            auto map = std::make_unique<MapPlayer>();
+            e = map->open(_data.scripts(), _player, std::nullopt);
+            screen = std::move(map);
+        } else {
+            return;
+        }
+        if (e) {
+            _note = e.message;
+            return;
+        }
+        // The place behind the diary and the map is the screen as it was
+        // left, toolbar and all, at half its brightness (0x402790, 0x43d020).
+        _backdrop = {};
+        if (!screen->background()) {
+            if (Error d = _data.drawScene(_player.background(),
+                                          _player.pieces([this](const ResourceRef &p) { return _data.picture(p); }),
+                                          _backdrop))
+                _note = d.message;
+            for (size_t i = 0; i + 3 < _backdrop.rgba.size(); i += 4)
+                for (size_t c = 0; c < 3; ++c)
+                    _backdrop.rgba[i + c] = uint8_t(_backdrop.rgba[i + c] / 2);
+        }
+        stopSounds();
+        _held.reset();
+        _player.setHelping(false);
+        _player.dropSnack();
+        _shown = std::move(screen);
+        _shownPlace = place;
+        _note = "place " + std::to_string(place);
+        if (_mouseX >= 0)
+            _shown->moveTo(_mouseX, _mouseY, [this](const ResourceRef &p) { return _data.picture(p); });
+        takeFromScreen();
+    }
+
+    // Plays the screen's lines, each in place of the one before, and comes
+    // back into the scene once it is left.
+    void takeFromScreen() {
+        for (std::string &n : _shown->takeNotes())
+            _note = std::move(n);
+        for (const ResourceRef &line : _shown->takeLines()) {
+            stopSounds();
+            auto sound = std::make_shared<audio::Sound>();
+            play(_data.decodeSound(line, *sound), sound, audio::SoundType::kSpeech);
+        }
+        if (!_shown->leaving())
+            return;
+        const std::optional<uint32_t> to = _shown->leavingTo();
+        _shown.reset();
+        stopSounds();
+        // The game makes the place anew, come into from the screen's.
+        const size_t index = _scenes[size_t(_scene)];
+        if (Error e = _player.open(_data.scripts(), index)) {
+            _error = e.message;
+            return;
+        }
+        _player.setSounds([this](const ResourceRef &line) { return _data.lineSound(line); },
+                          [this](const ResourceRef &film) { return _data.filmLength(film); });
+        _player.arrive(_shownPlace, false);
+        _note = to ? "back from place " + std::to_string(_shownPlace) + ", which goes to place " + std::to_string(*to) +
+                         ": this scene is played in its place"
+                   : "back from place " + std::to_string(_shownPlace);
+        takeWhatStarted();
     }
 
     // Plays a sound, unless decoding it failed.
@@ -399,7 +504,19 @@ private:
         const ScriptFile &file = _data.scripts();
         std::string state = _error;
         if (_error.empty()) {
-            if (_player.film()) {
+            if (_shown) {
+                image::Image picture;
+                Error e;
+                if (const std::optional<ResourceRef> back = _shown->background()) {
+                    e = _data.drawScene(*back, _shown->pieces(), picture);
+                } else {
+                    e = _data.drawOver(_backdrop, _shown->pieces(), picture);
+                }
+                if (e)
+                    state = e.message;
+                else
+                    image::blit(_screen, picture, 0, 0);
+            } else if (_player.film()) {
                 if (Error e = _film.seek(_player.filmTime()))
                     state = e.message;
                 if (_film.frame().w > 0)
@@ -449,6 +566,9 @@ private:
     int _mouseX = -1;                                              // where the pointer is, or -1 before it has moved
     int _mouseY = -1;
     FilmPlayer _film;
+    std::unique_ptr<ScreenPlayer> _shown; // the board, the diary or the map, in place of the scene
+    uint32_t _shownPlace = 0;
+    image::Image _backdrop; // the scene behind the screen, at half its brightness
     bool _paused = false;
     std::string _note;                       // what the sequence did last
     std::string _error;                      // why the scene can't be played

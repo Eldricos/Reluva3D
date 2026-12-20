@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "engines/scoobydoo/formats/scenes.h"
+#include "engines/scoobydoo/formats/scripts.h"
+#include "engines/scoobydoo/game/animation_player.h"
+#include "engines/scoobydoo/game/scene_player.h"
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace reluva::scoobydoo {
+
+/**
+ * Plays one of the screens the toolbar and the large map open over a
+ * place, which are not places with the gang in them: the Suspects and
+ * Clues board, the diary and the large map
+ * (docs/engines/scoobydoo/games/jinx/systems/screens.md). Each has
+ * buttons, each with a picture as the pointer is off it and over it, and
+ * keeps the game's flags and variables in the scene player it is opened
+ * from.
+ */
+class ScreenPlayer {
+public:
+    using PictureOf = ScenePlayer::PictureOf;
+    using LineInfo = ScenePlayer::LineInfo;
+
+    virtual ~ScreenPlayer() = default;
+
+    /** The screen's own background, or none for the place it is opened over, at half its brightness (0x43d020). */
+    virtual std::optional<ResourceRef> background() const { return std::nullopt; }
+    /** What's drawn over the background, by depth, then in the order the screen makes it. */
+    std::vector<ScenePiece> pieces() const;
+    /** The pointer moved to (x, y): the button under it shows its picture for being over it. */
+    void moveTo(int x, int y, const PictureOf &pictureOf);
+    /** The cursor shown with the pointer at (x, y): its button's, or the arrow (0x45e1a9, 0x449ed5). */
+    uint32_t cursorAt(int x, int y, const PictureOf &pictureOf) const;
+    /** Clicks at (x, y): on the frontmost button there, if a picture in front of it doesn't take the click. */
+    void clickAt(int x, int y, const PictureOf &pictureOf);
+    /** Moves the screen on by `ms` milliseconds. */
+    virtual void advance(uint32_t ms) = 0;
+
+    /** The lines started since the last call, in order; each cuts off the one before (0x41c9c0). */
+    std::vector<ResourceRef> takeLines();
+    /** What the screen did that isn't drawn or heard, since the last call. */
+    std::vector<std::string> takeNotes();
+    /** Whether a click has left the screen, for leavingTo(). */
+    bool leaving() const { return _leaving; }
+    /** The place it leaves for, or none for the place it was opened from, if that isn't known. */
+    std::optional<uint32_t> leavingTo() const { return _leavingTo; }
+
+protected:
+    // Takes a click on button `index`, of _buttons.
+    virtual void clicked(size_t index) = 0;
+    // The pointer has come over button `index`, or off them all for -1.
+    virtual void over(int /*index*/) {}
+    // Pictures that are not buttons: drawn, and in front of the buttons below them, taking their clicks.
+    virtual std::vector<ScenePiece> drawn() const { return {}; }
+    // Pictures that are only shown, taking no click.
+    virtual std::vector<ScenePiece> shownOnly() const { return {}; }
+    // The button frontmost at (x, y), or -1: a button with no picture is
+    // the whole screen behind the rest.
+    int buttonAt(int x, int y, const PictureOf &pictureOf) const;
+    void say(const std::optional<ResourceRef> &line, uint32_t &length);
+    void leave(std::optional<uint32_t> to);
+    void note(std::string text) { _notes.push_back(std::move(text)); }
+
+    std::vector<ScreenButton> _buttons;
+    std::vector<bool> _on; // off, a button is neither shown nor clicked (0x4117d0)
+    int _over = -1;
+    LineInfo _lineInfo;
+
+private:
+    std::vector<ResourceRef> _lines;
+    std::vector<std::string> _notes;
+    bool _leaving = false;
+    std::optional<uint32_t> _leavingTo;
+};
+
+/**
+ * The Suspects and Clues board, place 10 (`SceneSuspectsAndClues`): the
+ * suspects met, the clues found on their tags, each clue's text on the
+ * scroll while the pointer is over it, and the jar, which goes back
+ * (0x45d520). Once flag 72 is set, the treasure's clue found, a poster
+ * clicked names the culprit, and the game goes to the finale (0x45d38a).
+ */
+class BoardPlayer : public ScreenPlayer {
+public:
+    /**
+     * Sets the board up from the game's flags and variables in `game`,
+     * and starts its line, as it comes in from place `from`, if known.
+     * A clue newly found, flag 66, is said once that line ends, and the
+     * flag cleared (0x45dcf2).
+     */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, std::optional<uint32_t> from, LineInfo lineInfo = {});
+    void advance(uint32_t ms) override;
+    std::optional<ResourceRef> background() const override { return _board.background; }
+    /** Whether flag 72 was set as it opened, so that a poster names the culprit. */
+    bool finale() const { return _finale; }
+
+private:
+    void clicked(size_t index) override;
+    void over(int index) override;
+    std::vector<ScenePiece> shownOnly() const override;
+    void sayLine(const std::optional<ResourceRef> &line);
+
+    SuspectsAndClues _board;
+    ScenePlayer *_game = nullptr;
+    std::optional<uint32_t> _from;
+    bool _finale = false;
+    std::vector<int> _slotClues;    // for each of the six slots, the clue on it, of _board's, or -1
+    std::optional<size_t> _newClue; // the button clicked once the line coming in ends
+    uint32_t _lineLeft = 0;         // of the line being said, in milliseconds
+    uint32_t _idleLeft = 0;         // until the next idle line
+    size_t _nextIdle = 0;
+    std::optional<ScenePiece> _text; // the scroll's, while the pointer is over a clue
+};
+
+/**
+ * The diary, place 11 (`SceneDiary`): the book open over the place it
+ * was opened from, at a spread, its line read. A click on the pages'
+ * edge turns to the next spread, the last to the first; anywhere off the
+ * book goes back (0x449e70, 0x449bc0).
+ */
+class DiaryPlayer : public ScreenPlayer {
+public:
+    Error open(const ScriptFile &scripts, std::optional<uint32_t> from);
+    void advance(uint32_t ms) override;
+    /** The spread shown, of the diary's, from 0. */
+    size_t page() const { return _page; }
+
+private:
+    void clicked(size_t index) override;
+    std::vector<ScenePiece> drawn() const override;
+    void turn();
+
+    Diary _diary;
+    ScriptAnimation _animation;
+    std::unique_ptr<AnimationPlayer> _book;
+    std::optional<uint32_t> _from;
+    size_t _page = 0;
+};
+
+/**
+ * The large map, place 38 (`SceneMap`): the map variable 15 picks, over
+ * the place it was opened from; a click off it goes back (0x44a1f0).
+ */
+class MapPlayer : public ScreenPlayer {
+public:
+    Error open(const ScriptFile &scripts, const ScenePlayer &game, std::optional<uint32_t> from);
+    void advance(uint32_t /*ms*/) override {}
+
+private:
+    void clicked(size_t index) override;
+    std::vector<ScenePiece> drawn() const override;
+
+    LargeMap _map;
+    std::optional<ScenePiece> _shown; // none for a variable 15 past the five
+    std::optional<uint32_t> _from;
+};
+
+} // namespace reluva::scoobydoo
