@@ -36,33 +36,14 @@ Session::Session(System &system, GameTarget target)
 
 Error Session::run() {
     std::vector<std::string> warnings;
-    // The Expansion Pack, unless this game's entry says to leave it out.
-    const auto setting = _target.settings.find("expansion");
-    const bool expansion = setting == _target.settings.end() || setting->second != "0";
-    const std::vector<std::string> skip =
-        expansion ? std::vector<std::string>{} : std::vector<std::string>{kExpansionPak};
-    // The mod the entry plays (as the original's +set fs_game), if any; with
-    // a mod profile, the profile's instead.
-    if (_target.content) {
-        if (Error err = _content.bind(_target.content, nativeModNamer(_game.baseDir)))
-            return err;
-        std::vector<std::string> printed;
-        if (Error err = runContentScripts(_content, _target.path, _target.savePath, _game.baseDir,
-                                          _target.savePath / "cache", _scripts, printed))
-            return err;
-        for (const std::string &line : printed)
-            log::warning("Mod script, %s", line.c_str());
-    }
-    const auto modSetting = _target.settings.find("mod");
-    std::string mod =
-        startingMod(_content, modSetting == _target.settings.end() ? "" : modSetting->second, _game.baseDir);
-    if (Error err = mountFiles(mod, skip, warnings))
-        return err;
-    // Single player's code: the official layers' own, when they name it.
-    std::filesystem::path singlePlayer;
-    if (Error err =
-            playedSinglePlayerDir(_target.content ? _target.content->plan().officialContent() : _target.official,
-                                  _target.path, _game, expansion, singlePlayer))
+    std::vector<std::string> printed;
+    const Error started = startContent(_target, _game, _start, printed);
+    for (const std::string &line : printed)
+        log::warning("Mod script, %s", line.c_str());
+    if (started)
+        return started;
+    std::string mod = _start.mod;
+    if (Error err = mountFiles(mod, warnings))
         return err;
 
     if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
@@ -96,7 +77,7 @@ Error Session::run() {
                     _target.path,
                     false,
                     {},
-                    singlePlayer,
+                    _start.singlePlayer,
                     mod,
                     _target.savePath};
     // A pak just downloaded: in the search path at once, above the
@@ -109,21 +90,20 @@ Error Session::run() {
         std::unique_ptr<Archive> pak = std::move(zip);
         // Under a mod profile its game code waits for the player's word
         // at the next start (reviewGameCode).
-        if (_content.active()) {
+        if (_start.content.active()) {
             const std::string container = homeCodeContainer(_target.savePath, *pak);
-            pak = gateContentCode(std::move(pak), *_content.session(), container, isGameCode);
+            pak = gateContentCode(std::move(pak), *_start.content.session(), container, isGameCode);
         }
         _files.add(std::move(pak), kDownloadPriority + ++added);
         _shaders.load(_files, nullptr);
         return Error::success();
     };
     ctx.gamePath = sharedSavePath(_target);
-    if (_target.content)
-        ctx.codePatches = _target.content->approvedPatches();
+    ctx.codePatches = _start.patches;
     ctx.contentFingerprint = [this] { return contentFingerprint(); };
-    if (_content.active()) {
-        ctx.modList = listContentMods(_content);
-        ctx.modAllowed = [this](const std::string &name) { return _content.allows(name); };
+    if (_start.content.active()) {
+        ctx.modList = listContentMods(_start.content);
+        ctx.modAllowed = [this](const std::string &name) { return _start.content.allows(name); };
     }
     startSettings(ctx);
     struct SaveConfig { // keeps settings changed while running, however it ends
@@ -144,12 +124,12 @@ Error Session::run() {
         // fs_game changed and vid_restart run: the files mounted again
         // for the mod (or none), its own settings, and the menus over.
         std::string refused;
-        const std::string next = switchedMod(_content, ctx.cvars.string("fs_game"), _game.baseDir, refused);
+        const std::string next = switchedMod(_start.content, ctx.cvars.string("fs_game"), _game.baseDir, refused);
         if (!refused.empty())
             log::warning("Not switching to %s: %s", ctx.cvars.string("fs_game").c_str(), refused.c_str());
         saveConfig(ctx);
         warnings.clear();
-        if (Error err = mountFiles(next, skip, warnings))
+        if (Error err = mountFiles(next, warnings))
             return err;
         added = 0;
         ctx.gameDir = next;
@@ -175,13 +155,9 @@ void Session::switched(size_t /*from*/, size_t /*to*/) {
 // Damaged archives or scripts don't stop the game; they're kept in
 // `warnings` (the viewer's Files page lists them) and logged, so they're
 // seen in reluva too.
-Error Session::mountFiles(const std::string &mod, const std::vector<std::string> &skip,
-                          std::vector<std::string> &warnings) {
+Error Session::mountFiles(const std::string &mod, std::vector<std::string> &warnings) {
     const size_t before = warnings.size();
-    if (Error err = _content.active() ? mountContentGame(_files, _target.path, _target.savePath, _game.baseDir,
-                                                         _content, warnings, skip, _scripts)
-                                      : mountGame(_files, _target.path, _target.savePath, _game.baseDir, mod, warnings,
-                                                  skip, _target.official))
+    if (Error err = mountStarted(_files, _target, _game, _start, mod, warnings))
         return err;
     _mod = mod;
     _fingerprint.reset();
@@ -197,8 +173,8 @@ std::string Session::contentFingerprint() {
         return *_fingerprint;
     ContentFingerprint fingerprint;
     Error err;
-    if (_content.active()) {
-        err = fingerprintContentSession(*_content.session(), fingerprint);
+    if (_start.content.active()) {
+        err = fingerprintContentSession(*_start.content.session(), fingerprint);
     } else {
         std::vector<ContentFingerprintFolder> mods;
         // Its folder in the install, as mountGame finds it.

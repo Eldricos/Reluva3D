@@ -9,6 +9,7 @@
 #include "common/content_script.h"
 #include "common/content_search.h"
 #include "common/types.h"
+#include "engines/engine.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -176,6 +177,40 @@ std::string startingMod(const NativeContentBridge &content, std::string_view set
  */
 std::string switchedMod(NativeContentBridge &content, std::string_view value, std::string_view baseDir,
                         std::string &refused);
+/**
+ * What an Elite Force start gives its game (P8.4a), as the client's
+ * Session and the content check both take it.
+ */
+struct ContentGameStart {
+    /** Bound to the target's profile; inactive without one. */
+    NativeContentBridge content;
+    /** What its mods' scripts wrote. */
+    ScriptFolders scripts;
+    /** startingMod's. */
+    std::string mod;
+    /** False when the entry's *expansion* setting is "0". */
+    bool expansion = true;
+    /** Paks left out: the Expansion Pack's, without it. */
+    std::vector<std::string> skip;
+    /** Single player's code (playedSinglePlayerDir). */
+    std::filesystem::path singlePlayer;
+    /** To single player's and the game's code, as the player agreed to them. */
+    std::vector<ContentApprovedPatch> patches;
+};
+/**
+ * Start `target` of `game`: bind its profile, if it has one, and run its
+ * mods' scripts (their cache in the save folder's "cache"), then find its
+ * mod and single player's code. `out` is cleared first.
+ * @param log Where the scripts' printing goes.
+ */
+Error startContent(const GameTarget &target, const GameInfo &game, ContentGameStart &out,
+                   std::vector<std::string> &log);
+/**
+ * Mount what `start` started, playing `mod` (start.mod, or one switched
+ * to): mountContentGame with a profile, else mountGame.
+ */
+Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &game, const ContentGameStart &start,
+                   std::string_view mod, std::vector<std::string> &warnings);
 /**
  * Why a server playing `serverMod` (empty: no mod) isn't joined, or empty
  * if it may be: refused when `allowed` (the client's modAllowed) is set

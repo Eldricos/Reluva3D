@@ -166,24 +166,23 @@ std::string singlePlayerPatch(const Bytes &dll) {
     return {};
 }
 
-// The game as `target` plays it: with a session as the engine mounts one
-// (its client's Session), its mods' scripts run first, else as the game
-// is. `scripts` is how many of them wrote files.
+// The game as `target` plays it, started and mounted as the engine's run
+// does (its client's Session): with a session, its mods' scripts run
+// first. `started` is what the start gave it.
 Error mountTarget(const GameTarget &target, SearchSet &set, std::vector<std::string> &warnings,
-                  size_t *scripts = nullptr) {
+                  idtech3::ContentGameStart *started = nullptr) {
     set.clear();
-    if (!target.content)
-        return idtech3::mountGame(set, target.path, target.savePath, kBaseDir, "", warnings, {}, target.official);
-    NativeContentBridge content;
-    idtech3::ScriptFolders written;
+    const idtech3::GameInfo *game = idtech3::findGame(target.gameId);
+    if (!game)
+        return Error::fail("No game " + target.gameId);
+    idtech3::ContentGameStart start;
     std::vector<std::string> printed;
-    if (Error err = content.bind(target.content, idtech3::nativeModNamer(kBaseDir));
-        err || (err = idtech3::runContentScripts(content, target.path, target.savePath, kBaseDir,
-                                                 target.savePath / "cache", written, printed)))
+    if (Error err = idtech3::startContent(target, *game, start, printed);
+        err || (err = idtech3::mountStarted(set, target, *game, start, start.mod, warnings)))
         return err;
-    if (scripts)
-        *scripts = written.size();
-    return idtech3::mountContentGame(set, target.path, target.savePath, kBaseDir, content, warnings, {}, written);
+    if (started)
+        *started = std::move(start);
+    return Error::success();
 }
 
 std::string shortDigest(const ContentFingerprint &fingerprint) {
@@ -346,18 +345,24 @@ int cmdContentCheck(int argc, char **argv) {
     ContentFingerprint moddedPrint;
     for (const bool withMod : {false, true}) {
         GameTarget target;
-        size_t scripts = 0;
+        idtech3::ContentGameStart started;
         if (Error err = check.launch(*meta, withMod, target);
-            err || (err = mountTarget(target, set, warnings, &scripts)))
+            err || (err = mountTarget(target, set, warnings, &started)))
             return fail(err);
+        const size_t scripts = started.scripts.size();
         if (target.content->approvedScripts().size() != (withMod ? 1u : 0u) || scripts != (withMod ? 1u : 0u)) {
             std::printf("  %zu script(s) agreed to, %zu wrote files\n", target.content->approvedScripts().size(),
                         scripts);
             ++problems;
         }
+        if (started.singlePlayer != spDir) {
+            std::printf("  single player's code from %s, not %s\n", started.singlePlayer.string().c_str(),
+                        spDir.string().c_str());
+            ++problems;
+        }
         const FileDigests played = playedFiles(set);
         const std::string run = runHolomatch(set);
-        const std::string sp = runSinglePlayer(set, spDll, target.content->approvedPatches());
+        const std::string sp = runSinglePlayer(set, spDll, started.patches);
         std::printf("single player %s: \"%s\"\n", withMod ? "with the test mod's patch" : "with an empty profile",
                     sp.c_str());
         std::string patched(kSpLine);

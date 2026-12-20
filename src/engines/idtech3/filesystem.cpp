@@ -443,6 +443,36 @@ std::string startingMod(const NativeContentBridge &content, std::string_view set
     return content.active() ? content.current() : modFolderName(setting, baseDir);
 }
 
+Error startContent(const GameTarget &target, const GameInfo &game, ContentGameStart &out,
+                   std::vector<std::string> &log) {
+    out = {};
+    const auto expansion = target.settings.find("expansion");
+    out.expansion = expansion == target.settings.end() || expansion->second != "0";
+    if (!out.expansion)
+        out.skip = {kExpansionPak};
+    if (target.content) {
+        if (Error err = out.content.bind(target.content, nativeModNamer(game.baseDir));
+            err || (err = runContentScripts(out.content, target.path, target.savePath, game.baseDir,
+                                            target.savePath / "cache", out.scripts, log))) {
+            out = {};
+            return err;
+        }
+        out.patches = target.content->approvedPatches();
+    }
+    const auto mod = target.settings.find("mod");
+    out.mod = startingMod(out.content, mod == target.settings.end() ? "" : mod->second, game.baseDir);
+    return playedSinglePlayerDir(target.content ? target.content->plan().officialContent() : target.official,
+                                 target.path, game, out.expansion, out.singlePlayer);
+}
+
+Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &game, const ContentGameStart &start,
+                   std::string_view mod, std::vector<std::string> &warnings) {
+    if (start.content.active())
+        return mountContentGame(set, target.path, target.savePath, game.baseDir, start.content, warnings, start.skip,
+                                start.scripts);
+    return mountGame(set, target.path, target.savePath, game.baseDir, mod, warnings, start.skip, target.official);
+}
+
 std::string switchedMod(NativeContentBridge &content, std::string_view value, std::string_view baseDir,
                         std::string &refused) {
     refused.clear();

@@ -825,10 +825,30 @@ void testSinglePlayerPatches(const std::filesystem::path &tmp) {
         CHECK(other.refused()[0] == "Patching, efgamex86.dll.rpatch: made for another version of efgamex86.dll");
     ContentSession approved;
     CHECK(succeeded(approveContentCode(review, *session, approved)));
-    const auto patches = approved.approvedPatches();
-    CHECK(patches.size() == 1);
+    // The patches, the paks and single player's code as the start gives
+    // them to the game (P8.4a): the Expansion Pack left out, as set.
+    const GameInfo *info = findGame("stvef");
+    CHECK(info != nullptr);
+    if (!info)
+        return;
+    target.settings["expansion"] = "0";
+    target.content = std::make_shared<ContentSession>(approved);
+    ContentGameStart start;
+    std::vector<std::string> printed;
+    CHECK(succeeded(startContent(target, *info, start, printed)) && start.content.active() && !start.expansion);
+    CHECK(start.skip == std::vector<std::string>{kExpansionPak} &&
+          start.singlePlayer == singlePlayerDir(fixture.game, *info, false));
+    const auto patches = start.patches;
+    CHECK(patches.size() == 1 && printed.empty());
     if (patches.size() != 1)
         return;
+    // Without a profile: the install's, the entry's mod, and nothing agreed to.
+    GameTarget plain = target;
+    plain.content.reset();
+    plain.settings = {{"mod", "MyMod"}};
+    CHECK(succeeded(startContent(plain, *info, start, printed)) && !start.content.active() && start.expansion);
+    CHECK(start.skip.empty() && start.patches.empty() && start.scripts.empty() && start.mod == "MyMod" &&
+          start.singlePlayer == singlePlayerDir(fixture.game, *info, true));
 
     std::string said;
     std::string failure;
@@ -973,16 +993,17 @@ void testScripts(const std::filesystem::path &tmp) {
             return false;
         if (saves)
             *saves = launched->savePath;
-        NativeContentBridge content;
-        CHECK(succeeded(content.bind(launched->content, nativeModNamer("baseEF"))) && content.current() == "campaign");
         writeFile(launched->savePath / "campaign" / "downloaded.txt", "downloaded");
-        ScriptFolders scripts;
+        // As the engine's run starts it (P8.4a).
+        ContentGameStart content;
         std::vector<std::string> printed;
         std::vector<std::string> warnings;
-        Error e = runContentScripts(content, launched->path, launched->savePath, "baseEF", launched->savePath / "cache",
-                                    scripts, printed);
-        if (!e)
-            e = mountContentGame(set, launched->path, launched->savePath, "baseEF", content, warnings, {}, scripts);
+        const GameInfo *info = findGame("stvef");
+        Error e = info ? startContent(*launched, *info, content, printed) : Error::fail("No Elite Force");
+        if (!e) {
+            CHECK(content.mod == "campaign");
+            e = mountStarted(set, *launched, *info, content, content.mod, warnings);
+        }
         failure = e.message;
         // So a failure that wasn't expected says why.
         if (e)
