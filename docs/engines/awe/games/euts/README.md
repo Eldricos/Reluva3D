@@ -8,6 +8,7 @@ Game id `euts`, on the [AWE engine](../../README.md); its own code is in
 | Release | Recognised by | State |
 |---|---|---|
 | English retail, three CDs (`euts.exe`, 27 September 2007) | `euts.exe` and `Text/itemlist.txt` | Playable from a new game to the credits |
+| English with patch 1 (January 2008; `euts.exe` 5 December 2007) | its `euts.exe` and the same `Text/itemlist.txt` | The retail release's files but the executable, so as the retail ([systems/releases.md](systems/releases.md)) |
 | Any other | the same files, whatever their contents | as the English, untried |
 
 ## Where it stands
@@ -67,6 +68,7 @@ disc...* for each of the other two.
 | [systems/saves.md](systems/saves.md) | Saved games, the save and load screens |
 | [systems/menus.md](systems/menus.md) | The main and in-game menus, the options screen, the settings |
 | [systems/developers.md](systems/developers.md) | The developers' mode: the code's box, the frame rate, the lists |
+| [systems/releases.md](systems/releases.md) | The releases, and what patch 1 changes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

@@ -120,11 +120,12 @@ the order they were first set; and what the code's answer calls besides
 the switch (`0x436280`) isn't followed
 ([systems/developers.md](systems/developers.md)).
 
-### Only one release checked
+### Only English releases checked
 
-Everything was worked out and checked on the English 1.0 install, the
-only release we have. Other languages and patched releases haven't been
-tried: they wait for someone who owns one. Reluva finds such a release
+Everything was worked out and checked on the English 1.0 install; the
+English install with patch 1 was compared with it file by file and
+passes the same steps ([systems/releases.md](systems/releases.md)).
+Other languages haven't been tried: they wait for someone who owns one. Reluva finds such a release
 by the fallback (the same files, whatever their contents), and the
 game-files test makes it a record of its own (`unknown-release`); its
 steps run as for English 1.0 ([TESTING.md](TESTING.md#the-game-files-test-with-your-own-copy-of-the-game)),

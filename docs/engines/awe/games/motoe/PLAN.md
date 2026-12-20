@@ -89,7 +89,8 @@ AWE's objects used for both scene data and saves, and would explain
 ### Questions once open, now answered
 
 - **The release:** the English retail release, 1.0, its files dated
-  2006-11-05. Other languages and patched releases haven't been tried.
+  2006-11-05. Patch 1 is compared in systems/releases.md; other
+  languages haven't been tried.
 - **The resolution:** 1024×768 only. The device's back buffer is set to
   1024 by 768 (`0x401d99`, `0x401db2`) and the display modes are
   searched for 1024×768 alone (`0x401e0d`); the options offer no other.

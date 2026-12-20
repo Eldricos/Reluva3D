@@ -7,6 +7,7 @@ Game id `motoe`, the first game on the [AWE engine](../../README.md).
 | Release | Recognised by | State |
 |---|---|---|
 | English 1.0 (retail, Windows) | `motoe.exe` and `Text/itemlist.txt` | Plays from a new game to the end credits |
+| English 1.0 with patch 1 (January 2007) | its `motoe.exe` and the same `Text/itemlist.txt` | Plays from a new game to the end credits ([systems/releases.md](systems/releases.md)) |
 | Other releases | The same files, whatever their contents (a fallback) | Not tried |
 
 ## Where it stands
@@ -233,7 +234,7 @@ into `reluva-viewer` and `reluva-tool` only, not `reluva`.
 |---|---|
 | This page | Where it stands, how to use it |
 | [formats/](formats/) | The game's files: [scenes (`.ac2`)](formats/ac2.md), [text files and script commands](formats/text.md); Granny 2 is the engine's ([gr2.md](../../formats/gr2.md)) |
-| [systems/](systems/) | How the game behaves: [acts and scenes](systems/acts.md), [the script runner](systems/script.md), [dialogue](systems/dialogue.md), [characters](systems/characters.md), [lighting](systems/lighting.md), [shadows](systems/shadows.md), [the interface](systems/interface.md), [puzzles](systems/puzzles.md), [options](systems/options.md), [saved games](systems/saves.md), [movies and video loops](systems/movies.md), [the developers' mode](systems/developers.md) |
+| [systems/](systems/) | How the game behaves: [acts and scenes](systems/acts.md), [the script runner](systems/script.md), [dialogue](systems/dialogue.md), [characters](systems/characters.md), [lighting](systems/lighting.md), [shadows](systems/shadows.md), [the interface](systems/interface.md), [puzzles](systems/puzzles.md), [options](systems/options.md), [saved games](systems/saves.md), [movies and video loops](systems/movies.md), [the developers' mode](systems/developers.md), [the releases and patch 1](systems/releases.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What's read from the code or inferred but not seen running |
 | [TESTING.md](TESTING.md) | The automated checks, and a playthrough by hand |

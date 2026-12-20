@@ -20,6 +20,15 @@ const GameInfo &game() {
                       "en",
                       "windows",
                       {{"motoe.exe", "cdfcba4e6c8c7cee637959bc78bd46e7", 684032},
+                       {"Text/itemlist.txt", "a2a0d2cd331a6fb36ffa79dced219aa5", 37328}}},
+                     // Its patch 1 (January 2007): one instruction in the
+                     // executable and three scenes' and tables' scripts
+                     // (systems/releases.md).
+                     {"motoe",
+                      "Agatha Christie: Murder on the Orient Express, patch 1",
+                      "en",
+                      "windows",
+                      {{"motoe.exe", "594e7249cf21285aa650b3d5b3ac68bb", 684032},
                        {"Text/itemlist.txt", "a2a0d2cd331a6fb36ffa79dced219aa5", 37328}}}},
         .fallback = {{"motoe",
                       "Agatha Christie: Murder on the Orient Express (unknown release)",
