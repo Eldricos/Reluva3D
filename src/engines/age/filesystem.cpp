@@ -8,6 +8,7 @@
 #include "common/fs.h"
 #include "common/mod_directory_archive.h"
 #include "engines/age/formats/ar_archive.h"
+#include "engines/age/game/options.h"
 
 #include <algorithm>
 #include <array>
@@ -100,6 +101,22 @@ bool ownArchive(std::string_view name) {
     constexpr std::array<std::string_view, 4> kOwn = {"mm2core.ar", "mm2tex.ar", "mm2aud.ar", "mm2audex.ar"};
     const std::string lower = fs::toLower(name);
     return std::find(kOwn.begin(), kOwn.end(), lower) != kOwn.end();
+}
+
+Error startContent(const GameTarget &target, SearchSet &set, std::vector<std::string> &warnings,
+                   std::vector<std::string> &log, ScriptFolders *scripts) {
+    if (!target.content)
+        return mountGame(set, target.path, warnings);
+    ScriptFolders written;
+    if (Error err =
+            runContentScripts(*target.content, target.path, target.savePath, target.savePath / "cache", written, log))
+        return err;
+    if (Error err = mountContentGame(set, target.path, *target.content, warnings, written))
+        return err;
+    startOptionsFrom(target.savePath, target.gameSavePath);
+    if (scripts)
+        *scripts = std::move(written);
+    return Error::success();
 }
 
 ContentLayout mm2ContentLayout() {

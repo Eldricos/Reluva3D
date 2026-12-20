@@ -55,20 +55,12 @@ public:
 
     Error run() override {
         std::vector<std::string> warnings;
-        ScriptFolders scripts;
-        if (_target.content) {
-            std::vector<std::string> printed;
-            if (Error err = runContentScripts(*_target.content, _target.path, _target.savePath,
-                                              _target.savePath / "cache", scripts, printed))
-                return err;
-            for (const std::string &line : printed)
-                log::warning("Mod script, %s", line.c_str());
-        }
-        if (Error err = _target.content ? mountContentGame(_files, _target.path, *_target.content, warnings, scripts)
-                                        : mountGame(_files, _target.path, warnings))
-            return err;
-        if (_target.content)
-            startOptionsFrom(_target.savePath, _target.gameSavePath);
+        std::vector<std::string> printed;
+        const Error started = startContent(_target, _files, warnings, printed);
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+        if (started)
+            return started;
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
         _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);

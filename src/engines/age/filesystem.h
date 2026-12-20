@@ -10,6 +10,7 @@
 #include "common/content_session.h"
 #include "common/content_set_scripts.h"
 #include "common/types.h"
+#include "engines/engine.h"
 
 #include <filesystem>
 #include <map>
@@ -91,6 +92,20 @@ ContentScriptLimits scriptLimits();
 Error runContentScripts(const ContentSession &session, const std::filesystem::path &install,
                         const std::filesystem::path &savePath, const std::filesystem::path &cache, ScriptFolders &out,
                         std::vector<std::string> &log);
+
+/**
+ * The game's files as its start mounts them for `target`, in the one step
+ * the engine's run and its content check share. Under a mod profile its
+ * mods' scripts run first (runContentScripts, their files under the save
+ * folder's `cache`), the files are mounted with theirs (mountContentGame),
+ * and the profile's options start as the game's (startOptionsFrom);
+ * without one, the install as it is (mountGame). On failure `set` is left
+ * as it was.
+ * @param log Where the scripts' printing goes, each line with its mod.
+ * @param scripts The folders the scripts wrote, if given.
+ */
+Error startContent(const GameTarget &target, SearchSet &set, std::vector<std::string> &warnings,
+                   std::vector<std::string> &log, ScriptFolders *scripts = nullptr);
 
 /**
  * Where Midtown Madness 2's mods put their files (P6.9d): archives at the

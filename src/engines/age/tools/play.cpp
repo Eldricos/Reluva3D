@@ -286,9 +286,8 @@ int cmdContentCheck(int argc, char **argv) {
         set.clear();
         age::ScriptFolders scripts;
         std::vector<std::string> printed;
-        if (Error err = age::runContentScripts(*target.content, gameDir, target.savePath, target.savePath / "cache",
-                                               scripts, printed);
-            err || (err = age::mountContentGame(set, gameDir, *target.content, warnings, scripts))) {
+        // As the engine's run starts it.
+        if (Error err = age::startContent(target, set, warnings, printed, &scripts)) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }

@@ -246,6 +246,30 @@ void testContentStart(const std::filesystem::path &tmp) {
     const auto launched = start.take();
     CHECK(launched && launched->content && launched->content->plan().mountedMods().size() == 2);
     CHECK(launched && launched->savePath == tmp / "games" / "Midtown Madness 2" / "profiles" / fixture.profile);
+    if (!launched || !launched->content)
+        return;
+
+    // What the engine's start gives the game: the profile's files, and its
+    // options started from the game's.
+    writeFile(launched->gameSavePath / GameOptions::kFileName, "game options");
+    SearchSet set;
+    std::vector<std::string> warnings;
+    std::vector<std::string> printed;
+    CHECK(succeeded(startContent(*launched, set, warnings, printed)) && warnings.empty() && printed.empty());
+    CHECK(readFile(set, "tune/a.txt") == "alpha archive" && readFile(set, "asset") == "beta");
+    CHECK(!set.has("tune/unused.txt"));
+    CHECK(fileText(launched->savePath / GameOptions::kFileName) == "game options");
+    // A failed start leaves the files as they were.
+    GameTarget broken = *launched;
+    broken.path = tmp / "none";
+    CHECK(startContent(broken, set, warnings, printed));
+    CHECK(readFile(set, "asset") == "beta");
+    // Without a profile, the install as it is, and its options its own.
+    GameTarget plain = makeTarget(fixture);
+    setSavePaths(plain, tmp / "games");
+    CHECK(succeeded(startContent(plain, set, warnings, printed)));
+    CHECK(readFile(set, "tune/a.txt") == "tex" && readFile(set, "asset") == "base");
+    CHECK(fileText(plain.savePath / GameOptions::kFileName) == "game options");
 }
 
 // Safe mode (P6.2): asked for, or offered after the profile's last start
@@ -529,13 +553,9 @@ void testScripts(const std::filesystem::path &tmp) {
             return false;
         if (saves)
             *saves = launched->savePath;
-        ScriptFolders scripts;
         std::vector<std::string> printed;
         std::vector<std::string> warnings;
-        Error e = runContentScripts(*launched->content, launched->path, launched->savePath,
-                                    launched->savePath / "cache", scripts, printed);
-        if (!e)
-            e = mountContentGame(set, launched->path, *launched->content, warnings, scripts);
+        const Error e = startContent(*launched, set, warnings, printed);
         failure = e.message;
         // So a failure that wasn't expected says why.
         if (e)
