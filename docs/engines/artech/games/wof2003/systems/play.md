@@ -61,7 +61,7 @@ set-up (0x41674d), but each seat that then joins the game, person or
 computer, sets it to the seats filled (0x41874d), so in play it's 3
 *(from the code)*. A run watching it saw 1, then 3 once play began. The
 people take the first seats, so a person tied with a computer player
-is the winner *(inferred)*.
+is the winner, as a run showed (below).
 
 A computer player can end ahead, and then there's no Bonus Round. One person, tom, in a 3
 Round Game: he let round 1 go by, and the second computer player solved
@@ -91,6 +91,19 @@ watching the program saw the winner as the second computer (2) and
 moment later. In the two-person game the winner, a person, went through
 0x41edc8 instead, and the round number (0x4a53ac) went to 6 for the
 Bonus Round.
+
+A person tied with that computer player wins. The same game to round
+3, where Tom, instead of solving at once, spun $900 and called N, spun
+$600 and called R, spun $600 again and called C, then bought U and I,
+$1,600, and solved: TOM $2,100, COMPUTER $0, COMPUTER $2,100. Tom,
+first of the two on the most, was the winner, played the Bonus Round
+(FLOWER, Bonus.bin 351: B, C, D and A called, none in it, then solved),
+won a trip of $20,000, and was WINNER with $22,100; `wheel.ini` kept
+it. The spins were planned from the count of calls to `rand()` (see
+[The wheel](#the-wheel)). Each of Tom's spins made three calls as it
+began, its landing from the first, and one more as it landed, and
+each letter called made two. The turn's waiting pick came about 8
+seconds after a letter, so a spin made sooner kept it out.
 
 A solve with too few letters in it is wrong: bob's, Enter pressed
 before the last of 26 letters was typed, had them taken off the board
@@ -614,8 +627,9 @@ the game-files test's `match` step.
   each started from the save the last left.
 - Two or three people, and a computer ahead: the code at the addresses
   given, and 3-round games played by two people and by three through to
-  the Bonus Round, and by one person behind a computer player, one of
-  them run again watching the program's own variables.
+  the Bonus Round, by one person behind a computer player and by one
+  tied with it, one of them run again watching the program's own
+  variables.
 - Exit's question and the closing: the code at the addresses given,
   and runs answering NO and YES, and with input during the movies and
   the credits.

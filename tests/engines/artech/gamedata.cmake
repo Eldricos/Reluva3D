@@ -50,9 +50,13 @@
 #             Bankrupt, a Bonus Question answered wrong, and the Bonus
 #             Round lost; a frame kept each 10 seconds
 #   computer-ahead
-#             a 3-round Normal Game a computer player ends ahead of the
-#             one person, who is named winner, with no Bonus Round; a
-#             frame kept each 10 seconds
+#             a 3-round Normal Game a computer player wins ahead of the
+#             one person, with no Bonus Round, the person shown as
+#             WINNER; a frame kept each 10 seconds
+#   computer-tie
+#             the same game with the person tied with that computer
+#             player: the person wins and plays the Bonus Round; a frame
+#             kept each 10 seconds
 #   two-people
 #             a 3-round Normal Game for two people and the computer, each
 #             person solving, and the winner's Bonus Round; a frame kept
@@ -272,6 +276,26 @@ elseif(STEP STREQUAL "computer-ahead")
                 -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
                 -click 849 557 382 -type 851 gttggdghtp -key 856 enter
                 -click 982 557 382 -type 984 juniorcoege -key 989 enter)
+elseif(STEP STREQUAL "computer-tie")
+    # computer-ahead's game to round 3, where Tom makes $1,600 for a tie
+    # on $2,100. Each spin lands where rand()'s next call says, modulo
+    # 72; a spin takes 3 calls, its landing another, and a letter 2, so
+    # these land on $900 (N), $600 (R) and, spun at once before the
+    # turn's next pick, $600 again (C); U and I bought take it to $1,600.
+    # TOM $2,100, COMPUTER $0, COMPUTER $2,100: the first with the most
+    # wins (0x41ece8), Tom, and plays the Bonus Round (FLOWER, Bonus.bin
+    # 351), solved with B, C, D and A called, for a $20,000 trip; WINNER
+    # with $22,100, the main menu by 1249 s.
+    set(TOOL_TIMEOUT 3600)
+    record_game(computer-tie -seconds 1260 -every 10
+                -click 22 400 230 -click 30 232 337 -click 36 555 275 -click 38 555 275 -click 41 400 430
+                -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
+                -click 849 557 382 -type 851 gttggdghtp -key 856 enter
+                -click 990 400 337 -key 1006 n -click 1014 400 337 -key 1030 r
+                -click 1035 400 337 -key 1051 c
+                -click 1057 250 380 -key 1061 u -click 1067 250 380 -key 1071 i
+                -click 1077 557 382 -type 1079 jooege -key 1083 enter
+                -key 1190 b -key 1191.5 c -key 1193 d -key 1194.5 a -type 1199 fow -key 1202.5 enter)
 elseif(STEP STREQUAL "two-people")
     # Normal Game for two people (the middle of the three buttons,
     # 0x416740), the 3 Round Game (twice right of Standard), "ann" and

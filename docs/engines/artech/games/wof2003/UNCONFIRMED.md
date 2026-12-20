@@ -45,9 +45,8 @@ What Reluva does that hasn't been checked against the running original.
 - **A computer player's win names whoever's turn it was:** the code
   puts 0x4a53b0 in the winner's place (0x4086b4) and draws the WINNER
   box for it; that 0x4a53b0 is the player whose turn it was fits the
-  one run, where Tom solved the last puzzle, but isn't traced. That a
-  person tied with a computer wins rests on the people taking the first
-  seats ([play.md](systems/play.md#two-or-three-people)).
+  one run, where Tom solved the last puzzle, but isn't traced
+  ([play.md](systems/play.md#two-or-three-people)).
 - **The Options aren't kept:** `wheel.ini` has no key for them and the
   program sets them once as it starts; a run's save had nothing new
   after they were changed. Whether a second start has them back at 15
