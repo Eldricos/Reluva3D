@@ -1672,8 +1672,11 @@ the fields the scene player and the screens use. From this page:
   idle parts as well, a coin is tossed between a line and an idle part,
   and while a line is said they fidget.
 - **Logic statement kind 12** is whether its number isn't 0.
-- **The main menu's button** notes the sound it plays and the place it
-  goes to, 8; the viewer doesn't go there.
+- **The main menu's button** plays its sound, and once it ends goes to
+  place 8, which the viewer notes but doesn't play.
+- **`MummyApplication`'s scenes:** `game/places.cpp` picks the scene for
+  a place, as the stage's maker does, and the viewer opens it when an
+  exit or a sequence goes there.
 
 The menus and the activity games are played by the game's own program,
 in the interpreter ([running.md](../systems/running.md)), so their

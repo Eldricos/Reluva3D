@@ -18,6 +18,7 @@ reluva_add_engine(scoobydoo
         formats/sounds.cpp
         game/animation_player.cpp
         game/game_data.cpp
+        game/places.cpp
         game/scene_player.cpp
         game/screens.cpp
         host/game_process.cpp

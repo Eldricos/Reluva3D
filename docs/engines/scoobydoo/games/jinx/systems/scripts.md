@@ -102,8 +102,14 @@ this order, the first it finds *(from the code)*:
 Then it tries its start-up logic (kind 20) in any case.
 
 Clicking an exit (0x43e3f0) plays a sequence the exit's logic
-statements pick, or else the exit sequence to its place (kind 5), and
-the game goes there after *(from the code)*. It rolls for no fright:
+statements pick, after which the scene goes on as before: the sequence
+hands back to the normal state (0x43e47b). Or else it plays the exit
+sequence to its place (kind 5), handing on to the scene's
+`EndSceneState` (0x43e4e6, made at 0x436af4), which holds the exit's
+place and has the stage go there as it starts (0x43fc20, the stage's
+slot 0x6c); with no exit sequence, it goes to that state at once
+(0x43e55a) *(from the code)*. The exit sequences have no step 9: the
+dig site's to the boat end in their lines and parts. It rolls for no fright:
 that is a click on what can be clicked ([below](#what-a-click-is-on)).
 
 An entrance or exit sequence is picked by place (0x437af0, 0x437bb0)
@@ -816,9 +822,8 @@ The speakers' numbers are the gang's: 1 Scooby, 2 Fred, 3 Daphne,
 4 Shaggy, 5 Velma, as the lines' sounds' names end in each one's
 initials (`22_14_01_1_sh.aif` said by person 4) *(inferred)*.
 
-What Reluva doesn't do yet: going to a place (step 9) is only noted,
-but for the large map, place 38, which the viewer opens
-([screens.md](screens.md)). The next clue (11) and the music stopped
+On the viewer's Scenes page, going to a place (step 9) opens it, as
+[In Reluva](#in-reluva) says. What Reluva doesn't do yet: the next clue (11) and the music stopped
 and started (15, 16) are only noted too. The
 other steps are played, the items, flags and variables kept
 ([In Reluva](#in-reluva)).
@@ -1048,7 +1053,22 @@ flags from one scene to the next, as its sequences and first visits set
 them, so the first time it goes out to a place plays that place's first
 sequence and later times the others. On the viewer's Scenes page, A
 plays the first arrival, E the entrance from each of the scene's places
-in turn, X the exit to each, and F the fright.
+in turn, X the exit to each, and F the fright; X only plays the exit's
+sequence, and stays.
+
+An exit taken, by a click or `to-27`, goes to its place once its
+sequence ends, as does a sequence's step 9, and the viewer's Scenes
+page then opens the scene the game would make for the place
+(`src/engines/scoobydoo/game/places.cpp`, from `MummyApplication`'s
+references, [the classes](../formats/mms-classes.md#mummyapplication-204-bytes-1-entry)),
+chosen as the game chooses by the flags, items and variables kept, and
+comes into it from the place left: its first arrival the first time the
+page goes there, as the save's scenes seen are kept by place
+([saves](../formats/sav.md#the-scenes-seen)). Leaving the board, the
+diary or the map for a place goes there too. A place whose scene the
+page doesn't play, as the puzzles, the menus and the films, is only
+noted. Clicking the camp's way to the town plays Fred's line 393, then
+the town's first arrival, its film.
 
 The player also tries the scene's logic statements, as the game does,
 coming in, at start-up and on taking an exit, and keeps the items the

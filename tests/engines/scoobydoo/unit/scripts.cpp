@@ -12,6 +12,7 @@
 #include "engines/scoobydoo/formats/scenes.h"
 #include "engines/scoobydoo/formats/scripts.h"
 #include "engines/scoobydoo/game/game_data.h"
+#include "engines/scoobydoo/game/places.h"
 #include "engines/scoobydoo/game/scene_player.h"
 #include "engines/scoobydoo/game/screens.h"
 #include "engines/scoobydoo/pages/pages.h"
@@ -734,10 +735,51 @@ bool ran(const std::vector<std::string> &notes, const std::string &name) {
                        [&name](const std::string &n) { return n == "0.0 s: runs " + name; });
 }
 
-// The first arrival plays only on the first visit, and the fright in
-// place of an exit as the level's chance has it. The entrances and exits
-// go by place, and an exit's first time by its flag, which the next
-// scene keeps.
+// The scene the game makes for a place, by the game's state: the camp's
+// one, the souvenir stall's two by flag 86, the boat dock's three by the
+// scarab held, flag 2 and variable 23; and the place of each.
+void testPlaces(const stdfs::path &tmp) {
+    std::vector<uint8_t> app(204, 0);
+    const auto at = [&app](size_t offset, uint32_t value) {
+        for (size_t b = 0; b < 4; ++b)
+            app[offset + b] = uint8_t(value >> (8 * b));
+    };
+    at(0x00, ref(2));
+    at(0x08, ref(3));
+    at(0x0c, ref(4));
+    at(0x54, ref(5));
+    at(0x58, ref(6));
+    at(0x5c, ref(7));
+    CHECK(writeFile(tmp / "Mummy.mms", makeScripts({{"MummyApplication", 204}, {"GenericScene", 4}},
+                                                   {{"theMummyApplication", 0, 1, app},
+                                                    {"Daphne_A", 1, 1, fields({{32, 0}})},
+                                                    {"theGameCenterScene", 1, 1, fields({{32, 0}})},
+                                                    {"theSouvenirWithJosephScene", 1, 1, fields({{32, 0}})},
+                                                    {"theSouvenirWithoutJosephScene", 1, 1, fields({{32, 0}})},
+                                                    {"theBoatDockNoPullyScene", 1, 1, fields({{32, 0}})},
+                                                    {"theBoatDockPullyCompletedScene", 1, 1, fields({{32, 0}})},
+                                                    {"theBoatDockEmptyScene", 1, 1, fields({{32, 0}})}})));
+    ScriptFile file;
+    CHECK(!file.open(tmp / "Mummy.mms"));
+    ScenePlayer game;
+    CHECK(placeScene(file, 12, game) == 2 && placeScene(file, 13, game) == 3);
+    game.setFlag(86, true);
+    CHECK(placeScene(file, 13, game) == 4);
+    CHECK(placeScene(file, 28, game) == 7);
+    game.setItem(0, true);
+    CHECK(placeScene(file, 28, game) == 5);
+    game.setVariable(23, 1);
+    CHECK(placeScene(file, 28, game) == 6);
+    game.setFlag(2, true);
+    CHECK(placeScene(file, 28, game) == 7);
+    CHECK(placeScene(file, 30, game) == -1 && placeScene(file, 99, game) == -1);
+    CHECK(placeOf(file, 2) == 12u && placeOf(file, 4) == 13u && placeOf(file, 6) == 28u && !placeOf(file, 1));
+}
+
+// The first arrival plays only on the first visit, and the fright as
+// the level's chance has it. The entrances and exits go by place, and an
+// exit's first time by its flag, which the next scene keeps; the game
+// goes out once an exit's sequence ends.
 void testArrivalsAndExits(const stdfs::path &tmp) {
     CHECK(writeFile(tmp / "Mummy.mms", digSite(3, true)));
     ScriptFile file;
@@ -770,8 +812,18 @@ void testArrivalsAndExits(const stdfs::path &tmp) {
         CHECK(!scene.open(file, 0) && scene.flag(15) && scene.leave(27));
         CHECK(first() == "0.0 s: runs theDigSiteSequenceTent");
     }
-    CHECK(scene.leave(5) && first() == "0.0 s: runs theDigSiteSequenceFilm");
-    CHECK(!scene.leave(9) && !scene.arrive(9, false));
+    // The game goes out to the exit's place once its sequence ends, or at
+    // once without one; only a look at the sequence, it stays.
+    CHECK(!scene.takePlace());
+    scene.advance(5000);
+    CHECK(!scene.running() && scene.takePlace() == 27u);
+    CHECK(!scene.open(file, 0) && scene.leave(27, false));
+    scene.advance(5000);
+    CHECK(!scene.takePlace());
+    CHECK(!scene.open(file, 0) && scene.leave(5) && first() == "0.0 s: runs theDigSiteSequenceFilm");
+    scene.advance(5000);
+    CHECK(scene.takePlace() == 5u);
+    CHECK(!scene.leave(9) && scene.takePlace() == 9u && !scene.arrive(9, false));
     // Clearing the flag makes the next exit to 27 the first again.
     scene.setFlag(15, false);
     CHECK(!scene.open(file, 0) && scene.leave(27));
@@ -1736,6 +1788,7 @@ static const reluva::test::Suite
                {"scooby waits", [](const stdfs::path &tmp) { testScoobyWaits(tmp); }},
                {"objects", [](const stdfs::path &tmp) { testObjects(tmp); }},
                {"arrivals and exits", [](const stdfs::path &tmp) { testArrivalsAndExits(tmp); }},
+               {"places", [](const stdfs::path &tmp) { testPlaces(tmp); }},
                {"logic", [](const stdfs::path &tmp) { testLogic(tmp); }},
                {"clicks", [](const stdfs::path &tmp) { testClicks(tmp); }},
                {"clickables", [](const stdfs::path &tmp) { testClickables(tmp); }},

@@ -126,11 +126,14 @@ public:
     bool tryFright(uint8_t level);
     /**
      * Takes an exit to place `to`: plays what the scene's logic statements
-     * pick for a click on it, or else its exit sequence to it, as
-     * pickByPlace() picks it, after which the game goes there (0x43e3f0).
+     * pick for a click on it, after which the scene goes on (0x43e47b); or
+     * else its exit sequence to it, as pickByPlace() picks it, after which
+     * the game goes there, as takePlace() gives it, or at once with none
+     * (0x43e4e6, `EndSceneState`, 0x43fc20).
+     * @param go Whether to go there: without, only the sequence plays.
      * @return Whether a sequence played.
      */
-    bool leave(uint32_t to);
+    bool leave(uint32_t to, bool go = true);
     /**
      * Clicks person, object or exit `number`, or uses `item` on it when
      * `what` is an item used, and plays what the scene's logic statements
@@ -300,6 +303,7 @@ private:
     // Has player `who` play their next idle part, if they have any.
     void fidgetOne(size_t who);
     void goToMenu();
+    void goOut();
     // Plays the next part of what can be clicked, layout actor `actor`,
     // unless its part is still playing (0x431cf0).
     void playClickable(size_t actor);
@@ -455,8 +459,9 @@ private:
     uint32_t _filmTime = 0;           // into it, in milliseconds
     uint32_t _filmLeft = 0;           // of it, in milliseconds
     std::vector<SceneFilm> _films;
-    std::optional<uint32_t> _goTo;     // as takePlace() gives it
-    std::optional<uint32_t> _toMenuIn; // milliseconds of the main menu button's sound left
+    std::optional<uint32_t> _goTo;      // as takePlace() gives it
+    std::optional<uint32_t> _toMenuIn;  // milliseconds of the main menu button's sound left
+    std::optional<uint32_t> _leavingTo; // the exit's place, gone to once its sequence ends
     std::vector<std::string> _notes;
     std::vector<SceneLine> _lines;
 };

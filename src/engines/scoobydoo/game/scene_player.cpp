@@ -114,6 +114,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _films.clear();
     _goTo.reset();
     _toMenuIn.reset();
+    _leavingTo.reset();
     _random.seed(seed);
     _sinceFidget = 0;
     _idleTicks = _idlesPlayed = 0;
@@ -591,6 +592,8 @@ void ScenePlayer::advance(uint32_t ms) {
             idleTick();
         }
         step();
+        if (_leavingTo && !running())
+            goOut();
     }
 }
 
@@ -736,17 +739,29 @@ bool ScenePlayer::tryFright(uint8_t level) {
     return true;
 }
 
-bool ScenePlayer::leave(uint32_t to) {
+bool ScenePlayer::leave(uint32_t to, bool go) {
     SceneEvent click;
     click.target = SceneEvent::kExit;
     click.place = to;
-    int64_t number = firstHolding(_layout.logic, click);
-    if (number < 0)
-        number = pickByPlace(_layout.departures, _layout.firstDepartures, to);
-    if (number < 0)
-        return false;
-    runNumber(uint32_t(number));
-    return true;
+    if (const int64_t number = firstHolding(_layout.logic, click); number >= 0) {
+        runNumber(uint32_t(number));
+        return true;
+    }
+    const int64_t number = pickByPlace(_layout.departures, _layout.firstDepartures, to);
+    if (number >= 0)
+        runNumber(uint32_t(number));
+    if (go) {
+        _leavingTo = to;
+        if (!running())
+            goOut();
+    }
+    return number >= 0;
+}
+
+void ScenePlayer::goOut() {
+    note("goes to place " + std::to_string(*_leavingTo));
+    _goTo = *_leavingTo;
+    _leavingTo.reset();
 }
 
 bool ScenePlayer::happen(const SceneEvent &event) {

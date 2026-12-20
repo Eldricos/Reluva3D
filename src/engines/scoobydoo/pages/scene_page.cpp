@@ -22,6 +22,7 @@
 // half its brightness for the diary and the map; leaving one comes back
 // into the scene from it.
 
+#include "engines/scoobydoo/game/places.h"
 #include "engines/scoobydoo/game/screens.h"
 #include "engines/scoobydoo/pages/pages.h"
 
@@ -30,6 +31,7 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <set>
 
 namespace reluva::scoobydoo {
 
@@ -273,10 +275,16 @@ private:
             _error = e.message;
             return;
         }
+        if (const std::optional<uint32_t> place = placeOf(_data.scripts(), index))
+            _placesSeen.insert(*place);
         _player.setSounds([this](const ResourceRef &line) { return _data.lineSound(line); },
                           [this](const ResourceRef &film) { return _data.filmLength(film); });
-        // The sequence whose name is most like the scene's, as the
-        // sequences are named for the places they're run in.
+        pickSequence(index);
+    }
+
+    // The sequence whose name is most like scene `index`'s, as the
+    // sequences are named for the places they're run in.
+    void pickSequence(size_t index) {
         const std::string &sceneName = _data.scripts().entries()[index].name;
         size_t best = 0;
         for (size_t s = 0; s < _sequences.size(); ++s) {
@@ -339,7 +347,7 @@ private:
         const uint32_t place = places[next++ % places.size()];
         stopSounds();
         _paused = false;
-        const bool played = entrance ? _player.arrive(place, false) : _player.leave(place);
+        const bool played = entrance ? _player.arrive(place, false) : _player.leave(place, false);
         if (!played)
             _note = std::string("no sequence ") + (entrance ? "from" : "to") + " place " + std::to_string(place);
         takeWhatStarted();
@@ -387,7 +395,8 @@ private:
             openPlace(*place);
     }
 
-    // Opens the screen at `place`, if it is one; the other places are only noted.
+    // Opens the screen at `place`, or else the place's scene, if this page
+    // plays it.
     void openPlace(uint32_t place) {
         std::unique_ptr<ScreenPlayer> screen;
         Error e;
@@ -405,6 +414,7 @@ private:
             e = map->open(_data.scripts(), _player, std::nullopt);
             screen = std::move(map);
         } else {
+            (void)goToPlace(place, placeOf(_data.scripts(), _scenes[size_t(_scene)]));
             return;
         }
         if (e) {
@@ -469,6 +479,8 @@ private:
         const std::optional<uint32_t> to = _shown->leavingTo();
         _shown.reset();
         stopSounds();
+        if (to && goToPlace(*to, _shownPlace))
+            return;
         // The game makes the place anew, come into from the screen's.
         const size_t index = _scenes[size_t(_scene)];
         if (Error e = _player.open(_data.scripts(), index)) {
@@ -478,10 +490,43 @@ private:
         _player.setSounds([this](const ResourceRef &line) { return _data.lineSound(line); },
                           [this](const ResourceRef &film) { return _data.filmLength(film); });
         _player.arrive(_shownPlace, false);
-        _note = to ? "back from place " + std::to_string(_shownPlace) + ", which goes to place " + std::to_string(*to) +
-                         ": this scene is played in its place"
-                   : "back from place " + std::to_string(_shownPlace);
+        if (!to)
+            _note = "back from place " + std::to_string(_shownPlace);
         takeWhatStarted();
+    }
+
+    // Goes to `place`'s scene, as the game makes it for the game's state
+    // now, and comes into it from `from`: on the first visit to the place,
+    // as the save's scenes seen tell (formats/sav.md), its first arrival.
+    // A place this page doesn't play, as a puzzle or a menu, is only noted.
+    // @return Whether it went.
+    bool goToPlace(uint32_t place, std::optional<uint32_t> from) {
+        const int entry = placeScene(_data.scripts(), place, _player);
+        const auto at = std::find(_scenes.begin(), _scenes.end(), size_t(entry));
+        if (entry < 0 || at == _scenes.end()) {
+            _note =
+                "goes to place " + std::to_string(place) +
+                (entry < 0 ? std::string(", which has no scene")
+                           : ", " + _data.scripts().entries()[size_t(entry)].name + ", which this page doesn't play");
+            return false;
+        }
+        stopSounds();
+        _shown.reset();
+        _held.reset();
+        _nextEntrance = _nextDeparture = 0;
+        _scene = int(at - _scenes.begin());
+        if (Error e = _player.open(_data.scripts(), size_t(entry))) {
+            _error = e.message;
+            return true;
+        }
+        _player.setSounds([this](const ResourceRef &line) { return _data.lineSound(line); },
+                          [this](const ResourceRef &film) { return _data.filmLength(film); });
+        pickSequence(size_t(entry));
+        const bool first = _placesSeen.insert(place).second;
+        _player.arrive(from, first);
+        _note = "place " + std::to_string(place) + ", " + _data.scripts().entries()[size_t(entry)].name;
+        takeWhatStarted();
+        return true;
     }
 
     // Plays a sound, unless decoding it failed.
@@ -595,7 +640,8 @@ private:
     FilmPlayer _film;
     std::unique_ptr<ScreenPlayer> _shown; // the board, the diary or the map, in place of the scene
     uint32_t _shownPlace = 0;
-    image::Image _backdrop; // the scene behind the screen, at half its brightness
+    std::set<uint32_t> _placesSeen; // as the save's scenes seen, for this page's visits
+    image::Image _backdrop;         // the scene behind the screen, at half its brightness
     bool _paused = false;
     std::string _note;                       // what the sequence did last
     std::string _error;                      // why the scene can't be played
