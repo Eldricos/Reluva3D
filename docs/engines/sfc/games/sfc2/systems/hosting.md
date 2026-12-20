@@ -3294,6 +3294,30 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       speed only 0.5 power was over, so the capacitor refilled at
       0.0005 a frame against 0.01 slow. Damage then cut the power
       from 44 to 23 *(confirmed)*.
+    - **Won** with what that showed. Joinder was held to speed 20 from
+      the start (`-speed 19950 20`), by (-700, -300), with `-attack
+      'IKF Kargo'`. It met the freighter at frame 30,838 with charge
+      to spare and had it at 0.44, slowed to speed 3, by 31,900. Its
+      plasma torpedoes did that, not the phasers: an R from 0.44 to
+      0.25, a G from 0.25 to 0.08. A phaser hit took 0.02, and the
+      freighter repaired it.
+    - Snapshotted there, every finish that kept fighting stalled at
+      0.06 to 0.10. Slowing to 5, 8, 12 or 15, or bombarding from 1 to
+      3, left the phasers at 7 of 11, short of the pilot's volley.
+      Fired anyway, they didn't wear the freighter down. At frame
+      33,090 it came within about 30 of Organia, every side turned to
+      relation 3, and the Organians ended it: "The enemy were able to
+      get to Organia", -75. Slowing to 5 to 12 at 30,710 instead let
+      the freighter get away at 0.5 or more.
+    - Tractored from 31,910 at speed 8 (`-speed 31910 8 -capture
+      'IKF Kargo'`), with Z pressed every 45 frames from 32,001
+      (`-key`), the plasmas fired as they armed. The beam kept the
+      freighter out of Organia's reach. It fell from 0.25 to 0.10 at
+      32,170 and was destroyed at 32,755, still hostile. The
+      debriefing (6:54): "Congratulations. You successfully kept the
+      enemy from capturing the Organians", 300 prestige, no ship lost.
+      The same run from a second snapshot server ended the same
+      *(confirmed)*.
 - **Temple In The Sky** (`ISC_X3M1BTemple`), named in another copy,
   the Federation's mission from the other side: the three ships at
   (-400,-1000), "Dr. Sevrin" (slot 1, relation 3) at (0,944), the
