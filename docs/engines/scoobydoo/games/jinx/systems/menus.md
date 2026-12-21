@@ -74,7 +74,26 @@ variables 4, 5 and 6:
   (0x45ae70).
 
 Each slider's record gives its track's ends and its knob's picture,
-1834 `SOscarabSlider` (0x433150). The jar, its one button, goes back to
+1834 `SOscarabSlider` (0x433150). Only the knob takes the mouse
+(0x433216, 0x441230), with a handler of three steps (0x4412b0), each
+calling the slider (0x4333e0, 0x433420, 0x433480) *(from the code)*:
+
+- **A press** keeps how far the knob's point is from the pointer, so the
+  knob moves with the pointer from where it was taken hold of, without
+  jumping under it.
+- **Moving, the button held,** puts the knob at the pointer's x plus
+  that, on the track's line, kept between its ends, and tells the
+  slider's first call back.
+- **Letting go** tells its second.
+
+The Music slider is given its call back as the first, so the music's
+volume follows the knob; Dialog's and Sound Effects' are given theirs
+as the second, so they are set, and sound, only as the knob is let go
+(0x45a938, 0x45aa47, 0x45ab88). Like any picture's, the knob's handler
+hears the mouse only while the pointer is on it (0x40d4e6). Unlike a
+button's, it does nothing as the pointer goes off it (its slot 4,
+0x4412a0), so it isn't let go: a knob let go off it is let go the next
+time the pointer comes over it with the button up *(from the code)*. The jar, its one button, goes back to
 the main menu (0x45a7f2). What the volumes do to the
 sound is in [running.md](running.md#scoobyini-and-the-sound-screen).
 
@@ -191,11 +210,16 @@ bar chooses it, and a click on the row chosen plays
 click. Backspace, the game's Escape, ends the wait for Play's or
 Quit's line.
 
-The page takes clicks, not drags, so a click on a slider's track puts
-its knob's middle under the pointer *(guessed)*. The knob is drawn
-with its corner at the track's point for the value *(inferred)*, as
-the record gives that point for its picture. The Music slider's change
-is only noted, not given to the mixer.
+The page takes the mouse button going down and up, so the buttons show
+their held pictures and click as they are let go, and the sliders'
+knobs are dragged. The knob is drawn with its corner at the track's
+point for the value *(inferred)*, as the record gives that point for
+its picture. The volumes reach the mixer as (*v* / 1,024)^5/3 of its
+full volume, the curve DirectSound was seen given
+([running.md](running.md#scoobyini-and-the-sound-screen)) *(inferred)*:
+Music the scene's music, as its slider moves; Dialog the lines; Sound
+Effects the screens' sounds and the cursors'. The films' sound plays at
+full volume: which of the game's channels it goes to wasn't traced.
 
 ## Sources and checks
 
@@ -223,4 +247,3 @@ is only noted, not given to the mixer.
 ## Open questions
 
 - What calls the scroll's two row handlers, 0x44fbd0 and 0x44fc60.
-- How a slider's knob follows the mouse (0x441230).

@@ -33,6 +33,7 @@
 #include "common/stream.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -50,6 +51,11 @@ constexpr uint32_t kDiaryPlace = 11;
 constexpr uint32_t kMapPlace = 38;
 // SCENE_EXIT_GAME, where the program ends, as Yes on the Quit screen goes (0x455de0).
 constexpr uint32_t kExitPlace = 50;
+// The Sound screen's three volumes, 0 to 1,024 (0x4334a0).
+constexpr uint32_t kMusicVolume = 4;
+constexpr uint32_t kDialogVolume = 5;
+constexpr uint32_t kEffectsVolume = 6;
+constexpr double kVolumeTop = 1024;
 // The menus.
 constexpr uint32_t kLevelPlace = 3;
 constexpr uint32_t kQuitPlace = 4;
@@ -130,7 +136,7 @@ public:
         _last = nowMs;
         const auto pictureOf = [this](const ResourceRef &p) { return _data.picture(p); };
         if (_shown) {
-            _shown->clickAt(x, y, pictureOf);
+            _shown->pressAt(x, y, pictureOf);
             takeFromScreen();
             draw(nowMs);
             return;
@@ -152,11 +158,23 @@ public:
         draw(nowMs);
     }
 
+    // A screen's buttons are clicked as they are let go; the scene takes a click as it is pressed.
+    void handleRelease(int x, int y, uint64_t nowMs) override {
+        if (!_error.empty() || !_shown)
+            return;
+        _last = nowMs;
+        _shown->releaseAt(x, y, [this](const ResourceRef &p) { return _data.picture(p); });
+        takeFromScreen();
+        draw(nowMs);
+    }
+
     void handleMove(int x, int y) override {
         _mouseX = x;
         _mouseY = y;
-        if (_shown)
+        if (_shown) {
             _shown->moveTo(x, y, [this](const ResourceRef &p) { return _data.picture(p); });
+            takeFromScreen();
+        }
     }
 
     const Cursor *cursor(uint64_t nowMs) override {
@@ -417,7 +435,7 @@ private:
             }
             auto sound = std::make_shared<audio::Sound>();
             const size_t before = _sounds.size();
-            play(_data.decodeSound(line.line, *sound), sound, audio::SoundType::kSpeech);
+            play(_data.decodeSound(line.line, *sound), sound, audio::SoundType::kSpeech, volume(kDialogVolume));
             if (_sounds.size() > before)
                 _voices[line.speaker] = before;
         }
@@ -604,12 +622,15 @@ private:
         for (const ResourceRef &line : _shown->takeLines()) {
             stopSounds();
             auto sound = std::make_shared<audio::Sound>();
-            play(_data.decodeSound(line, *sound), sound, audio::SoundType::kSpeech);
+            play(_data.decodeSound(line, *sound), sound, audio::SoundType::kSpeech, volume(kDialogVolume));
         }
         for (const ResourceRef &effect : _shown->takeSounds()) {
             auto sound = std::make_shared<audio::Sound>();
-            play(_data.decodeSound(effect, *sound), sound, audio::SoundType::kEffects);
+            play(_data.decodeSound(effect, *sound), sound, audio::SoundType::kEffects, volume(kEffectsVolume));
         }
+        // The Music slider sets the music's volume as it moves (0x45ade0, 0x43d820).
+        if (_mixer && _music != audio::kNoSound)
+            _mixer->setVolume(_music, volume(kMusicVolume));
         if (!_shown->leaving())
             return;
         const std::optional<uint32_t> to = _shown->leavingTo();
@@ -751,13 +772,21 @@ private:
     }
 
     // Plays a sound, unless decoding it failed.
-    void play(const Error &decoded, std::shared_ptr<audio::Sound> sound, audio::SoundType type) {
+    void play(const Error &decoded, std::shared_ptr<audio::Sound> sound, audio::SoundType type,
+              int loudness = audio::kMaxVolume) {
         if (decoded) {
             _note = decoded.message;
             return;
         }
         if (_mixer)
-            _sounds.push_back(_mixer->play(std::move(sound), type));
+            _sounds.push_back(_mixer->play(std::move(sound), type, loudness));
+    }
+
+    // The mixer's volume for the player's volume variable `variable`. The game gives DirectSound
+    // about 3,333 log10(v / 1,024) hundredths of a decibel (0x440ffe), which is (v / 1,024)^(5/3).
+    int volume(uint32_t variable) const {
+        const double v = std::clamp(double(_player.variable(variable)), 0.0, kVolumeTop) / kVolumeTop;
+        return int(std::lround(audio::kMaxVolume * std::pow(v, 5.0 / 3.0)));
     }
 
     void setPaused(bool paused) {
@@ -785,7 +814,7 @@ private:
             _note = e.message;
             return;
         }
-        _music = _mixer->play(std::move(sound), audio::SoundType::kMusic, audio::kMaxVolume, 0, true);
+        _music = _mixer->play(std::move(sound), audio::SoundType::kMusic, volume(kMusicVolume), 0, true);
     }
 
     // A cursor's sound plays while it is up (0x445d90, 0x445e80).
@@ -801,7 +830,7 @@ private:
             _note = e.message;
             return;
         }
-        _cursorSound = _mixer->play(std::move(sound), audio::SoundType::kEffects);
+        _cursorSound = _mixer->play(std::move(sound), audio::SoundType::kEffects, volume(kEffectsVolume));
     }
 
     void stopSounds() {

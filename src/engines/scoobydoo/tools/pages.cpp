@@ -48,6 +48,7 @@ int cmdPage(int argc, char **argv) {
                              "  -saves: the folder that is the game's drive C, whose save folder the menus use\n"
                              "  keys: left right up down pgup pgdn home end enter space back, or a letter;\n"
                              "  wait<ms> plays the page on for that long, at<x>,<y> clicks there,\n"
+                             "  down<x>,<y> and up<x>,<y> press and let go the button there,\n"
                              "  move<x>,<y> puts the pointer there, drawn as the page shows it\n");
         return 2;
     }
@@ -91,6 +92,17 @@ int cmdPage(int argc, char **argv) {
         char end = 0;
         if (std::sscanf(arg.c_str(), "at%d,%d%c", &x, &y, &end) == 2) {
             page->handleClick(x, y, now);
+            page->handleRelease(x, y, now);
+            page->update(now);
+            continue;
+        }
+        if (std::sscanf(arg.c_str(), "down%d,%d%c", &x, &y, &end) == 2) {
+            page->handleClick(x, y, now);
+            page->update(now);
+            continue;
+        }
+        if (std::sscanf(arg.c_str(), "up%d,%d%c", &x, &y, &end) == 2) {
+            page->handleRelease(x, y, now);
             page->update(now);
             continue;
         }

@@ -2039,18 +2039,35 @@ void testDoorPuzzle(const stdfs::path &tmp) {
     door.moveTo(rightX, 55, pictureOf);
     std::vector<ResourceRef> sounds = door.takeSounds();
     CHECK(sounds.size() == 1 && sounds[0].index == 1273);
-    door.clickAt(otherX, 55, pictureOf);
-    CHECK(door.pressed() == 0 && shows(door, uint16_t(100 + 10 * door.atPlace(1 - right)), otherX - 5, 50));
+    // Held, a group shows its held picture; let go, it is under the
+    // pointer again.
+    door.pressAt(otherX, 55, pictureOf);
+    CHECK(shows(door, uint16_t(100 + 10 * door.atPlace(1 - right) + 1), otherX - 5, 50));
+    door.releaseAt(otherX, 55, pictureOf);
+    CHECK(door.pressed() == 0 && shows(door, uint16_t(100 + 10 * door.atPlace(1 - right) + 2), otherX - 5, 50));
     sounds = door.takeSounds();
-    CHECK(sounds.size() == 1 && sounds[0].index == 1271);
+    CHECK(sounds.size() == 2 && sounds[0].index == 1273 && sounds[1].index == 1271);
     lines = door.takeLines();
     CHECK(lines.size() == 1 && lines[0].index == 1005);
     // A right one stays down, taking no more clicks; in order, the door
     // opens and the stone is taken.
     door.clickAt(rightX, 55, pictureOf);
     CHECK(door.pressed() == 1 && shows(door, uint16_t(100 + 10 * first + 1), rightX - 5, 50));
+    CHECK(door.takeSounds().size() == 2);
+    // Let go off the group, a press on it is no click.
+    door.pressAt(otherX, 55, pictureOf);
+    door.moveTo(0, 0, pictureOf);
+    door.releaseAt(otherX + 40, 55, pictureOf);
+    CHECK(door.pressed() == 1);
+    door.pressAt(otherX, 55, pictureOf);
+    door.moveTo(otherX + 40, 55, pictureOf);
+    door.moveTo(otherX, 55, pictureOf);
+    door.releaseAt(otherX, 55, pictureOf);
+    CHECK(door.pressed() == 1);
+    // A group down is no button, and plays nothing coming over it.
+    (void)door.takeSounds();
     door.clickAt(rightX, 55, pictureOf);
-    CHECK(door.pressed() == 1 && door.takeSounds().size() == 1);
+    CHECK(door.pressed() == 1 && door.takeSounds().empty());
     door.clickAt(otherX, 55, pictureOf);
     CHECK(door.leaving() && door.leavingTo() == 33u && game.flag(63) && !game.hasItem(11));
 
@@ -3391,18 +3408,42 @@ void testMenus(const stdfs::path &tmp) {
     std::vector<SaveRequest> saves = levels.takeSaves();
     CHECK(saves.size() == 1 && saves[0].what == SaveRequest::kWrite);
 
-    // The Sound screen: the knobs from variables 4 to 6, and a click on a track moving one.
+    // The Sound screen: the knobs from variables 4 to 6. Only a knob takes
+    // the mouse, followed while the pointer is on it, a step at a time as
+    // a mouse moves.
     SoundPlayer sound;
     game.setVariable(4, 512);
     CHECK(!sound.open(file, game, pictureOf, second));
     CHECK(sound.knobAt(0) == 405 && sound.knobAt(2) == 305);
+    const auto slide = [&](int from, int to, int y) {
+        sound.pressAt(from, y, pictureOf);
+        for (int x = from; to > from ? x < to : x > to; x += to > from ? 2 : -2)
+            sound.moveTo(x, y, pictureOf);
+        sound.moveTo(to, y, pictureOf);
+    };
     sound.clickAt(305 + 100 + 10, 355, pictureOf);
-    CHECK(game.variable(6) == 512 && sound.knobAt(2) == 405);
+    CHECK(game.variable(6) == 0 && sound.knobAt(2) == 305 && sound.takeSounds().empty());
+    // Taken hold of 5 past its edge, it keeps there; Sound Effects is set,
+    // and sounds, only as it is let go.
+    slide(310, 410, 355);
+    CHECK(sound.knobAt(2) == 405 && game.variable(6) == 0 && sound.takeSounds().empty());
+    sound.releaseAt(410, 355, pictureOf);
     std::vector<ResourceRef> sounds = sound.takeSounds();
-    CHECK(sounds.size() == 1 && sounds[0].index == 1243);
-    sound.clickAt(505 + 19, 425, pictureOf);
+    CHECK(game.variable(6) == 512 && sound.knobAt(2) == 405 && sounds.size() == 1 && sounds[0].index == 1243);
+    // Music is set as its knob moves, and stops at the track's end.
+    slide(415, 600, 285);
+    CHECK(game.variable(4) == 1024 && sound.knobAt(0) == 505);
+    sound.releaseAt(600, 285, pictureOf);
+    CHECK(game.variable(4) == 1024 && sound.takeSounds().empty() && sound.takeLines().empty());
+    // Let go off the knob, it is let go the next time the pointer is over
+    // it: Dialog says its line then.
+    slide(310, 410, 425);
+    sound.moveTo(410, 600, pictureOf);
+    sound.releaseAt(410, 600, pictureOf);
+    CHECK(game.variable(5) == 0 && sound.knobAt(1) == 405 && sound.takeLines().empty());
+    sound.moveTo(410, 425, pictureOf);
     lines = sound.takeLines();
-    CHECK(game.variable(5) == 1024 && lines.size() == 1 && lines[0].index == 497);
+    CHECK(game.variable(5) == 512 && lines.size() == 1 && lines[0].index == 497);
     sound.clickAt(at(0), 10, pictureOf);
     CHECK(sound.leavingTo() == 8u);
 

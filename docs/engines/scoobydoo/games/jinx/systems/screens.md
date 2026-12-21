@@ -42,7 +42,13 @@ The button keeps its three pictures by state, 0 off, 1 over and 2 held
 mouse code puts the button in state 1 as the pointer comes over it, and
 in state 2 while it is held. A click is taken when the button is let go
 over it. Going off the button puts it back in state 0 (0x434712 to
-0x434790).
+0x434790). Its handler (0x4346d0) keeps a flag, set by a press on it
+(the event's bit 2), and shows state 2 while the button is held (bit 1)
+with the flag set. A release with the flag set clears it, and clicks if
+the point is still on the button. Going off the button clears the flag
+too (0x4346b0), so a button pressed, left and come back to with the
+mouse button still down shows state 1 and doesn't click as it is let go
+*(from the code)*.
 
 A screen can turn a button off (0x4117d0, 0x40a6e0). That passes to
 the button's picture (0x424a40, 0x424b60, its +0xc), which is then
@@ -283,8 +289,12 @@ A poster named at the finale deletes the save and goes to the finale,
 6, which plays on through the credits, 7, and the brand, 51, to Sign
 In.
 
-The page takes clicks, not the mouse button going down and up, so a
-button never shows its held picture. A button with no picture, as the
+The page takes the mouse button going down and up, as the game does: a
+button pressed shows its held picture while the pointer stays on it,
+and is clicked if it is let go there. Going off it lets go of it. A
+press on what isn't a button, as the pulley puzzle's fish and the Sign
+In scroll, is taken as it is pressed, as the page did all clicks
+before *(guessed)*: their handlers weren't read for it. A button with no picture, as the
 diary's button 0, covers the whole screen, behind everything, as the
 place's picture does in the game. The book and the map take a click
 and do nothing. Turning a page stops the reading. On the Scenes page,

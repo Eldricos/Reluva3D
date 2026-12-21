@@ -50,7 +50,9 @@ std::vector<ScenePiece> ScreenPlayer::pieces() const {
     std::vector<ScenePiece> out;
     for (size_t i = 0; i < _buttons.size(); ++i) {
         const ScreenButton &b = _buttons[i];
-        const std::optional<ResourceRef> &picture = int(i) == _over && b.hover ? b.hover : b.normal;
+        // State 2 while held, 1 while the pointer is over it, else 0 (0x431d30, 0x4346d0).
+        const bool held = int(i) == _holding && int(i) == _over && b.pressed;
+        const std::optional<ResourceRef> &picture = held ? b.pressed : int(i) == _over && b.hover ? b.hover : b.normal;
         if (_on[i] && picture && drawsButton(i))
             out.push_back({*picture, b.x, b.y, b.depth, "button " + std::to_string(b.id)});
     }
@@ -88,12 +90,20 @@ int ScreenPlayer::buttonAt(int x, int y, const PictureOf &pictureOf) const {
 }
 
 void ScreenPlayer::moveTo(int x, int y, const PictureOf &pictureOf) {
+    pointAt(x, y, pictureOf);
+    movedTo(x, y, pictureOf);
+}
+
+void ScreenPlayer::pointAt(int x, int y, const PictureOf &pictureOf) {
     _pointer = {int16_t(x), int16_t(y)};
     const int now = buttonAt(x, y, pictureOf);
-    if (now == _over)
-        return;
-    _over = now;
-    over(now);
+    if (now != _over) {
+        // Going off a button lets go of it: back on, the button held, it is only under the pointer (0x4346b0).
+        if (_over == _holding)
+            _holding = -1;
+        _over = now;
+        over(now);
+    }
 }
 
 uint32_t ScreenPlayer::cursorAt(int x, int y, const PictureOf &pictureOf) const {
@@ -105,14 +115,33 @@ uint32_t ScreenPlayer::cursorAt(int x, int y, const PictureOf &pictureOf) const 
     return b < 0 ? kArrowCursor : _buttons[size_t(b)].cursor;
 }
 
-void ScreenPlayer::clickAt(int x, int y, const PictureOf &pictureOf) {
+void ScreenPlayer::pressAt(int x, int y, const PictureOf &pictureOf) {
+    // The press is no move: a slider's knob held from before is taken hold of again (0x4412c5).
+    pointAt(x, y, pictureOf);
+    _mouseDown = true;
     // Waiting for its line to end, a screen takes no clicks (0x434c1a).
     if (_leaving || _leaveAfter)
         return;
-    if (const int b = buttonAt(x, y, pictureOf); b >= 0)
-        clicked(size_t(b));
+    if (_over >= 0)
+        _holding = _over;
     else
         clickedOn(x, y, pictureOf);
+}
+
+void ScreenPlayer::releaseAt(int x, int y, const PictureOf &pictureOf) {
+    moveTo(x, y, pictureOf);
+    _mouseDown = false;
+    const int held = std::exchange(_holding, -1);
+    if (_leaving || _leaveAfter)
+        return;
+    if (held >= 0 && held == _over && _on[size_t(held)])
+        clicked(size_t(held));
+    releasedAt(x, y, pictureOf);
+}
+
+void ScreenPlayer::clickAt(int x, int y, const PictureOf &pictureOf) {
+    pressAt(x, y, pictureOf);
+    releaseAt(x, y, pictureOf);
 }
 
 void ScreenPlayer::say(const std::optional<ResourceRef> &line, uint32_t &length) {
@@ -135,7 +164,8 @@ void ScreenPlayer::restart() {
     _leavingTo.reset();
     _leaveAfter.reset();
     _leaveIn = 0;
-    _over = -1;
+    _over = _holding = -1;
+    _mouseDown = false;
 }
 
 void ScreenPlayer::leaveAfter(const std::optional<ResourceRef> &line, std::optional<uint32_t> to) {
@@ -2406,6 +2436,8 @@ Error SoundPlayer::open(const ScriptFile &scripts, ScenePlayer &game, PictureOf 
 }
 
 int SoundPlayer::knobAt(size_t slider) const {
+    if (_sliding == slider)
+        return _knobX;
     const Slider &s = _screen.sliders[slider];
     const int value = std::clamp(int(_game->variable(kFirstVolumeVariable + uint32_t(slider))), 0, kVolumeTop);
     return s.left + (s.right - s.left) * value / kVolumeTop;
@@ -2423,28 +2455,69 @@ void SoundPlayer::clicked(size_t /*index*/) {
     leave(kMainMenuPlace);
 }
 
+bool SoundPlayer::onKnob(size_t slider, int x, int y, const PictureOf &pictureOf) const {
+    const Slider &s = _screen.sliders[slider];
+    return covers({s.knob, knobAt(slider), s.y, s.depth, {}}, x, y, pictureOf);
+}
+
+int SoundPlayer::valueAt(size_t slider, int x) const {
+    const Slider &s = _screen.sliders[slider];
+    if (s.right <= s.left)
+        return 0;
+    return std::clamp((x - s.left) * kVolumeTop / (s.right - s.left), 0, kVolumeTop);
+}
+
+void SoundPlayer::setValue(size_t slider, int value) {
+    _game->setVariable(kFirstVolumeVariable + uint32_t(slider), value);
+    // The music's moves the music's volume; the others sound at theirs (0x45ade0, 0x45ae20, 0x45ae70).
+    if (slider == 0) {
+        note("music volume " + std::to_string(value));
+    } else if (slider == 1) {
+        uint32_t length = 0;
+        say(_screen.dialogLine, length);
+    } else {
+        sound(_screen.effectsSound);
+    }
+}
+
 void SoundPlayer::clickedOn(int x, int y, const PictureOf &pictureOf) {
+    // Only the knob takes the mouse, keeping where it was taken hold of (0x441230, 0x4333e0).
     for (size_t s = 0; s < _screen.sliders.size(); ++s) {
-        const Slider &slider = _screen.sliders[s];
-        const image::Image *knob = pictureOf ? pictureOf(slider.knob) : nullptr;
-        if (!knob || slider.right <= slider.left)
+        if (!onKnob(s, x, y, pictureOf))
             continue;
-        if (y < slider.y || y >= slider.y + knob->h || x < slider.left || x >= slider.right + knob->w)
-            continue;
-        const int value =
-            std::clamp((x - knob->w / 2 - slider.left) * kVolumeTop / (slider.right - slider.left), 0, kVolumeTop);
-        _game->setVariable(kFirstVolumeVariable + uint32_t(s), value);
-        // The music's moves the music's volume; the others sound at theirs (0x45ade0, 0x45ae20, 0x45ae70).
-        if (s == 0) {
-            note("music volume " + std::to_string(value));
-        } else if (s == 1) {
-            uint32_t length = 0;
-            say(_screen.dialogLine, length);
-        } else {
-            sound(_screen.effectsSound);
-        }
+        _knobX = knobAt(s);
+        _grip = _knobX - x;
+        _sliding = s;
         return;
     }
+}
+
+void SoundPlayer::movedTo(int x, int y, const PictureOf &pictureOf) {
+    // The knob hears the mouse only while the pointer is on it, and going off it doesn't let go: the
+    // release it missed is the next time the pointer is over it (0x4412b0, its slot 4 0x4412a0).
+    if (!_sliding || !onKnob(*_sliding, x, y, pictureOf))
+        return;
+    if (!_mouseDown) {
+        releasedAt(x, y, pictureOf);
+        return;
+    }
+    const Slider &s = _screen.sliders[*_sliding];
+    const int to = std::clamp(x + _grip, s.left, s.right);
+    if (to == _knobX)
+        return;
+    _knobX = to;
+    // Only the music's slider is told as its knob moves; the others are when it is let go (0x45a938,
+    // 0x45aa47, 0x45ab88, as 0x433150 takes them).
+    if (*_sliding == 0)
+        setValue(0, valueAt(0, _knobX));
+}
+
+void SoundPlayer::releasedAt(int x, int y, const PictureOf &pictureOf) {
+    if (!_sliding || !onKnob(*_sliding, x, y, pictureOf))
+        return;
+    const size_t s = *std::exchange(_sliding, std::nullopt);
+    if (s != 0)
+        setValue(s, valueAt(s, _knobX));
 }
 
 Error QuitPlayer::open(const ScriptFile &scripts, LineInfo lineInfo) {

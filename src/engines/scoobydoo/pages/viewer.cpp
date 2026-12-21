@@ -70,6 +70,11 @@ public:
                     _sys.setWindowTitle(pages[current]->title());
                     continue;
                 }
+                if (ev.type == EventType::kMouseUp && ev.button == MouseButton::kLeft) {
+                    pages[current]->handleRelease(ev.mouseX, ev.mouseY, _sys.getMillis());
+                    _sys.setWindowTitle(pages[current]->title());
+                    continue;
+                }
                 if (ev.type == EventType::kMouseMove) {
                     pages[current]->handleMove(ev.mouseX, ev.mouseY);
                     continue;

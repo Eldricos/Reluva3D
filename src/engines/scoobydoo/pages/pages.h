@@ -60,6 +60,12 @@ public:
         (void)y;
         (void)nowMs;
     }
+    /** The left button let go at (x, y) on the page. */
+    virtual void handleRelease(int x, int y, uint64_t nowMs) {
+        (void)x;
+        (void)y;
+        (void)nowMs;
+    }
     /** The pointer moved to (x, y) on the page. */
     virtual void handleMove(int x, int y) {
         (void)x;

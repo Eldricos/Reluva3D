@@ -376,8 +376,8 @@ Scenes page, a sequence going to place 32 opens it, with its music; its
 sounds play as effects. Leaving goes to place 33's scene, as the game
 picks it. Each time the page opens the puzzle it draws a new wall order.
 
-As on the board, the page takes clicks, not the mouse button going down
-and up, so a group shows its held picture only once pressed right.
+As on the board, a group pressed shows its held picture while held, and
+keeps it once pressed right.
 Clicks on the groups before the two lines on coming in have ended are
 ignored *(guessed)*: the states that play the lines weren't traced for
 clicks.

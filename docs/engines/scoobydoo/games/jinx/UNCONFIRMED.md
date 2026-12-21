@@ -64,17 +64,17 @@ None yet.
   it and playing (0x44fbd0, 0x44fc60), what calls them not traced. A
   click and a double click on a saved player in the hosted game would
   settle it ([systems/menus.md](systems/menus.md#in-reluva)).
-- **A click on a Sound screen slider's track puts the knob's middle
-  under the pointer.** Rests on nothing traced: the page takes clicks,
-  not drags, and the slider's mouse handler (0x441230) wasn't read.
-  Reading it would settle it
-  ([systems/menus.md](systems/menus.md#in-reluva)).
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
 
+- **How a Sound screen slider follows the mouse** (December 2026), by
+  its handler's code: only the knob takes the mouse, dragged from where
+  it was taken hold of, not a click on the track as guessed; Music is
+  set as it moves, the others as it is let go
+  ([systems/menus.md](systems/menus.md#the-sound-screen)).
 - **The main menu comes once its button's sound ends** (December 2026),
   by `WaitForSoundToFinishState`'s code and a run of the game: the
   menu's wipe began 2.4 s after the click, and at once on Escape;

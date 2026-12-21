@@ -56,7 +56,15 @@ public:
     void moveTo(int x, int y, const PictureOf &pictureOf);
     /** The cursor shown with the pointer at (x, y): its button's, or the arrow (0x45e1a9, 0x449ed5). */
     uint32_t cursorAt(int x, int y, const PictureOf &pictureOf) const;
-    /** Clicks at (x, y): on the frontmost button there, if a picture in front of it doesn't take the click. */
+    /**
+     * The mouse button pressed at (x, y). A button there is held, showing
+     * its held picture while the pointer stays on it; what isn't a button
+     * takes the press itself.
+     */
+    void pressAt(int x, int y, const PictureOf &pictureOf);
+    /** The mouse button let go at (x, y): a button held and still under the pointer is clicked (0x4346d0). */
+    void releaseAt(int x, int y, const PictureOf &pictureOf);
+    /** A press and a release at (x, y). */
     void clickAt(int x, int y, const PictureOf &pictureOf);
     /** Moves the screen on by `ms` milliseconds. */
     virtual void advance(uint32_t ms) = 0;
@@ -90,8 +98,12 @@ public:
 protected:
     // Takes a click on button `index`, of _buttons.
     virtual void clicked(size_t index) = 0;
-    // Takes a click at (x, y) on no button, for a screen that finds what's there itself.
+    // Takes a press at (x, y) on no button, for a screen that finds what's there itself.
     virtual void clickedOn(int /*x*/, int /*y*/, const PictureOf & /*pictureOf*/) {}
+    // The pointer moved to (x, y), the mouse button held or not, after the buttons have seen it.
+    virtual void movedTo(int /*x*/, int /*y*/, const PictureOf & /*pictureOf*/) {}
+    // The mouse button let go at (x, y), after the buttons have seen it.
+    virtual void releasedAt(int /*x*/, int /*y*/, const PictureOf & /*pictureOf*/) {}
     // The pointer has come over button `index`, or off them all for -1.
     virtual void over(int /*index*/) {}
     // Pictures that are not buttons: drawn, and in front of the buttons below them, taking their clicks.
@@ -105,6 +117,8 @@ protected:
     // The button frontmost at (x, y), or -1: a button with no picture is
     // the whole screen behind the rest.
     int buttonAt(int x, int y, const PictureOf &pictureOf) const;
+    // The pointer at (x, y), for the buttons alone.
+    void pointAt(int x, int y, const PictureOf &pictureOf);
     void say(const std::optional<ResourceRef> &line, uint32_t &length);
     void leave(std::optional<uint32_t> to);
     // Starts the screen afresh, as it is opened again: not leaving, the pointer over nothing.
@@ -124,6 +138,8 @@ protected:
     std::vector<ScreenButton> _buttons;
     std::vector<bool> _on; // off, a button is neither shown nor clicked (0x4117d0)
     int _over = -1;
+    int _holding = -1; // the button pressed, until let go or the pointer leaves it (0x4346b0)
+    bool _mouseDown = false;
     ScreenPoint _pointer;       // where moveTo() last put the pointer
     bool _cursorHidden = false; // the stage's cursor hidden, as while a puzzle shows its tune (0x43cb30)
     LineInfo _lineInfo;
@@ -786,11 +802,21 @@ public:
 private:
     void clicked(size_t index) override;
     void clickedOn(int x, int y, const PictureOf &pictureOf) override;
+    void movedTo(int x, int y, const PictureOf &pictureOf) override;
+    void releasedAt(int x, int y, const PictureOf &pictureOf) override;
     std::vector<ScenePiece> shownOnly() const override;
+    bool onKnob(size_t slider, int x, int y, const PictureOf &pictureOf) const;
+    // The value of slider `slider` with its knob at `x`.
+    int valueAt(size_t slider, int x) const;
+    // What a slider does as its value is set: the music's as its knob moves, the others' as it is let go.
+    void setValue(size_t slider, int value);
 
     SoundScreen _screen;
     ScenePlayer *_game = nullptr;
     PictureOf _pictureOf;
+    std::optional<size_t> _sliding; // the slider whose knob was pressed, till let go on it (0x4412b0)
+    int _grip = 0;                  // the knob's x less the pointer's, as it was pressed (0x4333e0)
+    int _knobX = 0;                 // the knob's x while it slides
 };
 
 /**
