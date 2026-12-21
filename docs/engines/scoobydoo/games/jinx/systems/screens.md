@@ -75,7 +75,12 @@ diary never gives them one (0x406440 isn't called), so a click on the
 book does nothing *(from the code)*. The map's picture has a handler
 whose click does nothing (0x42f950, 0x434310), so a click on the map
 does nothing either. The 100 it is made with is its cursor, the arrow
-(0x431890, 0x434240, 0x4341b0) *(from the code)*.
+(0x431890, 0x434240, 0x4341b0). Its -1 is its help line, none: a
+`PictureMolecule` keeps the line at its +0x18 (0x4318b3), as a picture
+object's record gives it, and tells its mouse handler only whether it
+has one (0x4318dc), which in help mode shows 160 over it if so and 101
+if not (0x4343ac). So the map shows 101 in help mode. Nothing else
+reads the +0x18 *(from the code)*.
 
 ### The Escape key
 
@@ -313,8 +318,6 @@ as in the game, since none of the three sets music of its own.
 
 ## Open questions
 
-- What a `Picture`'s last number, kept at its +0x18, is for (0x4318b3):
-  the map's is -1.
 - What becomes of a button the pointer holds as it is turned off.
   Turning it off only clears its own and its picture's on flags
   (0x4117d0, 0x410e30, 0x424a40): its state and its held flag at +0x1c,

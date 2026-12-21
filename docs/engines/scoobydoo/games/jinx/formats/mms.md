@@ -25,7 +25,7 @@ no gap; in `Mummy.mms` they start at `0x1a28`, 6930, 9056, 15720 and
 | 2 | 12, or the program refuses the file |
 | 2 | The text's code page, less 10000, a Macintosh one: `0xffff`, none ([The text](#the-text)) |
 | 2 | The Windows code page the text needs: `0xffff` |
-| 4, 4, 2 | Given with each entry `MMScriptLoader` reads (`0x4198cc`, at `0x18` to `0x20` of what it gives back): 1, 1665 and 0 |
+| 4, 4, 2 | Given with each entry `MMScriptLoader` reads (`0x4198cc`, at `0x18` to `0x20` of what it gives back): 1, 1665 and 0 ([References](#references)) |
 | 2 | The number of classes, 104 |
 | 2 × that | Each class's record size in bytes, from 4 to 204 ([The entries](#the-entries)) |
 | | The classes' names: [a name table](#the-name-tables) |
@@ -33,7 +33,9 @@ no gap; in `Mummy.mms` they start at `0x1a28`, 6930, 9056, 15720 and
 | 2 × *n* | Each entry's class, a number into the two lists above |
 | | The entries' names: a name table |
 
-1665 is *n* − 1, the last entry's number *(guessed)*.
+1665 is *n* − 1, the last entry's number *(guessed)*: the program
+copies it with each entry but never reads it
+([References](#references)) *(from the code)*.
 
 The names of the classes are those of the game's objects:
 `LogicStatement`, `Sequence`, `ExitMolecule`, `CommonInteractionScene`,
@@ -82,7 +84,8 @@ as the code reads them, are in [the classes](mms-classes.md). What was
 found by reading them:
 
 - **A reference to another entry** is a 32-bit number, minus the
-  entry's number: `0xfffffbb0` is entry 1104. −1 is entry 1,
+  entry's number: `0xfffffbb0` is entry 1104
+  ([References](#references)). −1 is entry 1,
   `Daphne_A`: `daphneAAvatar` names her animation so, and the game draws
   her at the dig site with it *(confirmed)*. As −1 also fills many fields
   that aren't references, a field not known to be one isn't taken to
@@ -99,6 +102,25 @@ found by reading them:
 - **Points and rectangles** put the horizontal first, unlike the other
   files: an exit's rectangle is left, top, right, bottom, in the
   screen's 640 by 480.
+
+### References
+
+The program reads a reference in a record at `0x419db0`, from the
+number *v* there:
+
+- **0** is no entry.
+- **Below 0**, the entry is the header's first number, 1, less *v*,
+  less 1: −*k* is entry *k*.
+- **Above 0**, it is *v* − 1.
+
+That number is split by 32,767: what's left over is the entry, and the
+times it goes into the number, plus the header's third number, 0, is
+which script file it is in. The program keeps up to eight script files
+and picks the file by it (`0x419ae2`, `0x4175e0`). So the 1 is what
+this file's own references count from, and the 0 is this file's place
+among the script files *(from the code)*. There is one script file, and
+its references are all below 0, so neither changes what a reference
+names: Reluva reads −*k* as entry *k*.
 
 ## In Reluva
 
@@ -122,9 +144,7 @@ found by reading them:
 
 ## Open questions
 
-- What the program does with the 1, 1665 and 0 it gives with each
-  entry. No code found reads them back: not the reference manager
-  (`MMStandardReferenceManager`), nor any code that reads those three
-  places together.
+- What the 1665 is for: the program copies it with each entry
+  (`0x4198d8`, `0x419ba4`) and no code found reads it.
 - The few fields still open, in
   [the classes](mms-classes.md#open-questions).
