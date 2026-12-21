@@ -61,8 +61,7 @@ the steps show as skipped.
 The search runs the first time only, and keeps the route in the build
 (`gamedata/awe/route.txt`), as it names the game's files; the record holds
 its checksum, so a search that finds another route shows. It has a step of
-its own, with two hours to run, as it can take more than the hour each
-step is given. Each step's
+its own, as it can take more than an hour. Each step's
 output is kept in the build (`gamedata/awe/<step>/`), the previous run's
 beside it, and its checksum and summary line go in the record,
 `tests/engines/awe/data/gamedata/english-1.0/<step>.txt` (made on Linux;
