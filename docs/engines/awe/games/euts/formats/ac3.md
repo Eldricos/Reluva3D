@@ -43,8 +43,12 @@ by the same code grown on. This page has what differs.
   between showings: while the object is shown, the movie's update
   (`0x4065b0`) counts them up; at that many it starts again, and if the
   object's condition holds (or it has none) shows the movie from its
-  first frame (`0x4064a0`) with its sound. At the movie's last frame it
-  hides it and stops the sound, and counts again. Hidden in between, as
+  first frame (`0x4064a0`) with its sound. Once the movie gets to its
+  last frame it hides it and stops the sound, and counts again. That
+  test (`0x40664d`) comes before the frame's step (`0x4064e0`), so the
+  last frame is never shown, and `loop` (the fifth field, +0xfdc),
+  which the step reads only at the last frame, changes nothing: each
+  showing plays once. Hidden in between, as
   it is before the first showing: it's drawn only while both shown and
   showing. Reluva's `ScenePage::advanceLoops` follows it; with 0 the
   movie plays as in Orient Express.
@@ -119,5 +123,4 @@ no variant is read as `.ac3`.
 
 ## Open questions
 
-- How `BNKX`'s sixth field meets the movie's `loop`
-  ([../PLAN.md](../PLAN.md)).
+None.

@@ -1015,8 +1015,10 @@ bool ScenePage::advanceLoops(float time) {
     for (auto &[o, loop] : _loops) {
         // Evil Under the Sun's BNKX "every" (0x4065b0): while the object is
         // shown, every that many seconds the movie, if its condition holds,
-        // is shown from its first frame; at its last frame it's hidden and
-        // the wait starts again. 0, as in all but five, plays as it is.
+        // is shown from its first frame; as it gets to its last frame,
+        // before that frame is shown, it's hidden and the wait starts
+        // again, whatever its loop (0x40664d tests it before the step,
+        // 0x4064e0). 0, as in all but five, plays as it is.
         const Ac2Record *every = o->part("BNKX");
         const int seconds = every && every->field("every") ? every->i("every") : 0;
         if (seconds > 0 && objectShown(*o)) {
@@ -1031,7 +1033,10 @@ bool ScenePage::advanceLoops(float time) {
                         loop.start = time;
                     }
                 }
-            } else if (loop.next >= loop.movie->frameCount()) { // shown its last frame
+            } else if (const bink::Movie &m = *loop.movie;
+                       !m.rateDenominator() ||
+                       double(time - loop.start) * m.rateNumerator() / m.rateDenominator() + 1 >=
+                           double(m.frameCount())) {
                 loop.showing = false;
                 loop.waited = 0;
                 loop.off = true;
