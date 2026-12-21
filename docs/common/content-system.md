@@ -3348,7 +3348,7 @@ it, and the 2.2 patch):
     `Text/acts.txt` and two scenes; its `ac.ico` and `readme.txt` are
     the CD's): 7,879. The install is the import, byte for byte, but for
     three `Thumbs.db` that Windows' Explorer wrote, which a capture
-    keeps. The patch is an InstallShield setup program that holds its
+    leaves out since P8.6. The patch is an InstallShield setup program that holds its
     cabinet as it is, each file after its name, a copy of it as
     `Disk1\<name>`, a version and its size: cut out and read by
     `unshield`, as Reluva can't import it. Its scene
@@ -3393,10 +3393,9 @@ it, and the 2.2 patch):
   the counts, each once and signed, the patches' beside the releases',
   the player's own apart). Each check was shown to fail with the code
   it guards broken.
-- Not done: Windows' `Thumbs.db`, wherever Explorer writes one, would
-  be kept in a capture as a mod's file; `secretFiles` names files, not
-  a name in any folder. Clue's saved games, in its `SaveGames`
-  folders, aren't named: no install seen holds one.
+- Not done in P7.8e, and done in P8.6: Windows' `Thumbs.db`, wherever
+  Explorer writes one, was kept in a capture as a mod's file; Clue's
+  saved games, in its `SaveGames` folders, weren't named.
 
 P7.8e, with LEGO Island (the English 1.0 CD, imported, and its
 install) and LEGO Alpha Team (the English CD, installed):
@@ -3706,7 +3705,7 @@ Not done, carried forward:
 - Code a patch can't reach: Alpha Team's `Bhvr.pac` DLLs, which its own
   loader loads, and Ultimate Yahtzee's RenderWare DLLs, below the top.
 - Windows' `Thumbs.db` is kept in a capture; Clue's saved games aren't
-  named as the player's; Orient Express's Patch 1 isn't imported by
+  named as the player's (both done in P8.6); Orient Express's Patch 1 isn't imported by
   Reluva (its files were read from its installer by hand); And Then
   There Were None not run under a profile.
 - Birth of the Federation and New Worlds not audited, as they don't
@@ -3734,7 +3733,7 @@ phase.
 | P8.3 | The launcher used with real games, a hosted one (Need for Speed III), a native one (Midtown Madness 2) and one of folders (Clue): mods added from a folder and a package, profiles made, shared and chosen, a conflict chosen, code agreed to, a capture kept, safe mode; what is awkward or wrong fixed | done: `tests/gui/gamedata.cpp` (`gui.gamedata.launcher`), one walkthrough for each, run by the game's variable (`RELUVA_NFS3`, `RELUVA_MM2`, `RELUVA_CLUE`) and skipped without it: the game added with Add Game..., a profile made, a mod from a folder with a changed copy of one of the game's files and a script with a setting, a mod from a package not laid out for Reluva (Need for Speed III's car in place of the game's first, Midtown Madness 2's tuning file, Clue's font), a patched copy's changes kept, all three enabled and the file two of them have taken from the folder mod, the script's setting saved, the profile exported and imported, the start with its code agreed to and what it hands over checked, and safe mode. And Elite Force's (`RELUVA_STVEF`), left from P8.2b: its patch and expansion kept apart as releases in a copy of its folder, and the release chosen without a profile and for one, which the start mounts. Run with NFS III, MM2, Clue's install, CD and 2.2, and Elite Force's three releases. Two awkward things found, now fixed: taking back a profile of the player's own asked for every mod without a package ID by hand, though each had one match by name; and the profile came back with the name of the one it was shared from, so the profile box showed two alike |
 | P8.4 | Each engine's start held to its session apart from the content checks: the layers, patches, scripts, fingerprint and same-files setting it gives the game | done: P8.4a and P8.4b, below |
 | P8.5 | Two real copies of the game with other files, on one machine (127.0.0.x), as NFS II SE's were in P7.9: Need for Speed III's own program, Midtown Madness 2's join, Jedi Knight's and Mysteries of the Sith's DirectPlay join, Clue's connect and Elite Force's warning | done: each game's three cases, below |
-| P8.6 | Captures: files no game owns (Windows' `Thumbs.db` and `desktop.ini`) left out by name in any folder; Clue's saved games named as the player's own | to do |
+| P8.6 | Captures: files no game owns (Windows' `Thumbs.db` and `desktop.ini`) left out by name in any folder; Clue's saved games named as the player's own | done, below |
 | P8.7 | Acceptance: each round held to the obligations, with the real games | to do |
 
 Two machines, and macOS, need the owner's hardware: P8.5's copies
@@ -3882,6 +3881,35 @@ link (Mysteries of the Sith's, here) is refused by the content storage
 on purpose, but the message, *Unsafe or inaccessible storage boundary
 ancestor*, doesn't name the folder. Its real path was used. Two
 machines, and macOS, remain the owner's to try.
+
+P8.6, what a capture leaves out by name:
+
+- **Files no game owns** (`writtenBySystem`, `src/common/content_capture.h`):
+  `Thumbs.db` and `desktop.ini`, which Windows' Explorer writes in a
+  folder it shows, and macOS's `.DS_Store`, by the last part of the
+  name in any case, in any folder. A capture lists them apart and
+  never keeps them; one the release has and the copy doesn't isn't
+  counted as missing from it.
+- **A folder of the player's own:** a name in `secretFiles` ending in
+  `/` is a folder, all of whose files are the player's but those the
+  same as an original. Clue names its two `SaveGames` folders, an
+  install's `Data/Classic/SaveGames/` and the CD's
+  `Data/LangIndepend/SaveGames/`: the program writes its saves there
+  (its `SaveGames\`, 0x45e1e8) under names it gives them, which no
+  install seen shows, so the folder is named and not the files. The
+  folder's `placeholder.txt`, the same as the CD's, stays the game's.
+- **Tested:** `common.unit.content_capture` (*survey*: a folder of the
+  player's own, its file the same as an original, a name like the
+  folder's that isn't in it; the system's files in three folders and
+  any case, a name with `thumbs.db` in it that isn't one, and one the
+  release has that the copy hasn't) and `clue.unit.content` (*saved
+  games*: one in each folder, the placeholder, and a mod's file kept).
+- **With the real games:** Orient Express's install against its import
+  (P7.8e's copy): its three `Thumbs.db` left out as the system's, the
+  three changed files kept, 0 problems. Clue's install with the 2.2
+  patch, `ui.res` changed, a file added and a saved game in
+  `Data/Classic/SaveGames`: the save left out with `Uninst.isu`, the
+  two kept, 0 problems. Both folders were unchanged after.
 
 ### Later phases
 
