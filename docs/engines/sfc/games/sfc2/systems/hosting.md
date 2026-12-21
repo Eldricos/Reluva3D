@@ -4055,8 +4055,8 @@ seen only on MISSIONS, which stays unlit when there is none:
     at 81,600: "Job well done. The enemy planet has been subdued."
     Mission time 32:10, 570 prestige, nothing lost *(confirmed)*.
 - **Shipyard Assault** (`Met_8ShipAssault`, "Destroy the enemy
-  shipyard"), named in the same save: not won. Its ACCEPT didn't crash
-  with one ship. It isn't offered in an empty hex: MISSIONS stayed
+  shipyard"), named in the same save: lost with the cruiser, won with
+  a bigger ship. Its ACCEPT didn't crash with one ship. It isn't offered in an empty hex: MISSIONS stayed
   grey after the move that offered Planetary Assault's planet, and a
   move on into the planet's hex offered it *(confirmed)*. The battle:
   the shipyard is three "Spacedock"s, at (500, 500), (400, 800) and
@@ -4073,6 +4073,20 @@ seen only on MISSIONS, which stays unlit when there is none:
     fired only with the phasers, since Z fires every armed weapon.
   - Capped at speed 12, it wore Footfall to 0.79 and was destroyed at
     34,170. Capped at 8, it took Footfall only to 0.95.
+  - Won with an R-RHK heavy battlecruiser, RIS Jaeih Heart, bought for
+    2,592 with the cruiser traded in, prestige set back to 500 after.
+    (The list's R-BS, BPV 200, is a base station.) With the bigger ship
+    the shipyard had one guard, GCS Fang, and the Klingon ally was IKV
+    Deathslayer *(confirmed)*. Why the guards were fewer is
+    *(inferred)*: set-up's ship count is the player's, and the BPV with
+    it. The offer took some 300 frames after the move to show; MISSIONS
+    clicked sooner stayed grey, and the next click on the map moved the
+    ship on. Attacking Fang, then each Spacedock, at speed 12 at most:
+    the battle ended at 79,830, the cruiser at 0.61. "Job well done.
+    The enemy shipyard has been destroyed." Mission time 27:42, 450
+    prestige, nothing lost *(confirmed)*. Bombarding the docks from 15
+    after Fang instead left the first at 0.98 by 72,000, the cruiser
+    at 0.35.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
