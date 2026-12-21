@@ -4087,6 +4087,29 @@ seen only on MISSIONS, which stays unlit when there is none:
     prestige, nothing lost *(confirmed)*. Bombarding the docks from 15
     after Fang instead left the first at 0.98 by 72,000, the cruiser
     at 0.35.
+- **Homeworld Assault** (`Met_18HomeworldAssault`, "Capture the enemy
+  homeworld"), named in the R-RHK save: not won. It asks for a
+  homeworld, yet it was offered in the empty hex the first move
+  reached, and the next move was refused: "You are unable to move. You
+  have missions that must either be played or forfeited" *(confirmed)*.
+  So a hex without the planet a mission asks for doesn't keep it from
+  being offered (see [scr.md](../formats/scr.md#where-it-may-be-played)). The
+  briefing says "You have arrived at the enemy homeworld". The battle:
+  the planet GCS Sauricon at (800, 800) and two Gorn ships both named
+  GCS Irongrip, each with two type-12 and two type-14 plasma mounts and
+  seven or eight phasers, its torpedoes part-charged from the start;
+  IKV Kolicos and IKV Relentless, Klingon frigates, on our side
+  *(confirmed)*. The battlecruiser alone lost each time:
+  - Bombarding the planet from 22 at speed 12: the pilot made for the
+    planet, not the Irongrips named to attack first, and was worn to
+    0.23 by 31,000 and destroyed. Mission time 6:28, "Unfortunately, you
+    were unsuccessful in your attempt to subdue the homeworld."
+  - Attacking the Irongrips at speed 12, then at 8: destroyed by
+    24,510 and 30,330; the first Irongrip went no lower than 0.86.
+  - Held at speed 2 near its start, so the Irongrips came to it
+    outside the planet's reach: they closed from 58 to 1 between
+    23,400 and 38,400 and the battlecruiser went from 1.00 to 0.14,
+    the Irongrip staying at 0.99. Destroyed at 39,960.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
