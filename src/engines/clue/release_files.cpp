@@ -832,8 +832,10 @@ std::vector<std::string> secretFiles(std::string_view gameId) {
     if (gameId != "clue" && gameId != "clue-uk")
         return {};
     // The installer's log of what it put where on the player's machine,
-    // which the uninstaller reads (encoded).
-    return {"uninst.isu"};
+    // which the uninstaller reads (encoded); and the saved games, in the
+    // folders the CD's placeholder.txt makes, under names the program gives
+    // them (its "SaveGames\\", 0x45e1e8).
+    return {"uninst.isu", "data/classic/savegames/", "data/langindepend/savegames/"};
 }
 
 } // namespace reluva::clue

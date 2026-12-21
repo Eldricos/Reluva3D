@@ -7,6 +7,7 @@
 //
 //   reluva-tests clue.unit.content
 
+#include "common/content_capture.h"
 #include "engines/clue/content.h"
 #include "engines/clue/game_data.h"
 #include "engines/content_network.h"
@@ -221,7 +222,8 @@ void testScripts(const stdfs::path &tmp) {
 
 // The releases' files: the CD's, an install's by the names its setup
 // gives them, and the 2.2 patch's at the top, each once, signed; two
-// clue.exe, the release's and the patch's; the uninstaller's log apart.
+// clue.exe, the release's and the patch's; the uninstaller's log and the
+// saved games apart.
 void testOfficialFiles(const std::filesystem::path &) {
     const auto files = clue::officialFiles("clue");
     CHECK(clue::officialFiles("other").empty() && clue::secretFiles("other").empty());
@@ -240,9 +242,29 @@ void testOfficialFiles(const std::filesystem::path &) {
           count("data/clueSpecific/levels/clue.lvl") == 0 && count("data/cluespecific/levels/clue.lvl") == 1);
     CHECK(count("clue.lvl") == 1 && count("data/us/ui/ui.res") == 1 && count("data/classic/ui/ui.res") == 1);
     const auto secret = clue::secretFiles("clue");
-    CHECK(secret == std::vector<std::string>{"uninst.isu"} && count("uninst.isu") == 0);
+    CHECK(secret.size() == 3 && count("uninst.isu") == 0 && namedPlayersOwn(secret, "Uninst.isu"));
     const MetaEngine *meta = findEngine("clue");
     CHECK(meta && meta->officialFiles("clue").size() == files.size() && meta->secretFiles("clue-uk") == secret);
+}
+
+// A copy with a saved game: it's the player's, in an install's folder or
+// the CD's; the folder's placeholder is the game's own.
+void testSavedGames(const std::filesystem::path &tmp) {
+    const auto put = [](const stdfs::path &path, const std::string &text) {
+        stdfs::create_directories(path.parent_path());
+        std::ofstream(path, std::ios::binary) << text;
+    };
+    const std::string placeholder = "This is just to make sure the directory gets created.\n";
+    put(tmp / "release" / "Data" / "Classic" / "SaveGames" / "placeholder.txt", placeholder);
+    put(tmp / "copy" / "Data" / "Classic" / "SaveGames" / "placeholder.txt", placeholder);
+    put(tmp / "copy" / "Data" / "Classic" / "SaveGames" / "Peacock wins", "a game");
+    put(tmp / "copy" / "Data" / "LangIndepend" / "SaveGames" / "Mustard", "another");
+    put(tmp / "copy" / "Data" / "Classic" / "UI" / "new.res", "a mod's");
+    ContentCaptureSurvey survey;
+    CHECK(succeeded(surveyContentCapture(tmp / "copy", {tmp / "release"}, {{}, clue::secretFiles("clue")}, survey)));
+    CHECK((survey.secret ==
+           std::vector<std::string>{"Data/Classic/SaveGames/Peacock wins", "Data/LangIndepend/SaveGames/Mustard"}));
+    CHECK(survey.same == 1 && survey.kept.size() == 1 && survey.kept[0].name == "Data/Classic/UI/new.res");
 }
 
 } // namespace
@@ -256,4 +278,5 @@ static const reluva::test::Suite kSuite("clue.unit.content", {
                                                                  {"fingerprint", testFingerprint},
                                                                  {"scripts", testScripts},
                                                                  {"official files", testOfficialFiles},
+                                                                 {"saved games", testSavedGames},
                                                              });

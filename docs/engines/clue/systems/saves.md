@@ -30,6 +30,13 @@ are kept as their seed and how many have been drawn, read back by drawing
 as many again: `std::mt19937`'s own text isn't the same in every standard
 library, and a save has to load on any system Reluva runs on.
 
+The original writes its saves in the install's `Data/Classic/SaveGames`
+(the CD's `Data/LangIndepend/SaveGames`), a folder its `placeholder.txt`
+is there to make; Clue.exe names the folder (`SaveGames\`, 0x45e1e8),
+not the files, and no install seen holds one. A capture of an install
+(the content system's P8.6) takes everything in those folders but the
+placeholder as the player's own, and never keeps it in a mod.
+
 ## Sources and checks
 
 - **Where the facts come from:** screenshots of the original's Load Game
