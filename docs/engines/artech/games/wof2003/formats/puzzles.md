@@ -12,23 +12,30 @@ shows, its category, and, for some, the Bonus Question asked after it.
 
 ### Header
 
+42 bytes, as its note says and the program reads it (0x41d016) *(from
+the code)*:
+
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 2 | The number of puzzles, high byte first |
-| 2 | 38 | `"\xafh/l records +reclen+37+2 BYTES"`, NULs to the end: a note from whoever wrote the file, "h/l" the count's byte order |
-
-`Regular.bin` ends with its last record; `Bonus.bin` has 2 bytes more.
+| 0 | 2 | The number of puzzles, high byte first ("h/l") |
+| 2 | 1 | A record's length: 175, 0xaf (0x41d02d) |
+| 3 | 37 | `"h/l records +reclen+37+2 BYTES"`, NULs to the end: a note from whoever wrote the file, naming the header's parts |
+| 40 | 2 | `"\r\n"` |
 
 ### Records
 
-From byte 40, 175 bytes each:
+From byte 42, 175 bytes each, read by 0x41d080 at 42 plus the number
+times the length *(from the code)*:
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 2 | 0, but `"\r\n"` in the first record of each file |
-| 2 | 52 | The board: rows of 12, 14, 14 and 12 cells, a character a cell, NUL for one left blank |
-| 54 | 1 | The category (below) |
-| 55 | 120 | The Bonus Question's answers, NUL-ended: three, split by `/`, the right one marked with a `*` before it (`ALUMINUM/EPEE/*FOIL`); empty if it has none |
+| 0 | 52 | The board: rows of 12, 14, 14 and 12 cells, a character a cell, NUL for one left blank |
+| 52 | 1 | The category (below) |
+| 53 | 120 | The Bonus Question's answers, NUL-ended: three, split by `/`, the right one marked with a `*` before it (`ALUMINUM/EPEE/*FOIL`); empty if it has none |
+| 173 | 2 | 0; not read |
+
+`Bonus.bin` ends with its last record; `Regular.bin`'s last lacks its 2
+unread bytes.
 
 The middle rows are one cell longer at each end than the top and
 bottom ones, as the show's board is. Each row holds whole words: where
@@ -38,7 +45,14 @@ one row's last cell and the next one's first both hold letters, as in
 ### Categories
 
 The names the board shows, a table of 53 in the program (0x47e3f8)
-*(from the code)*:
+*(from the code)*. The game keeps the byte as it reads the puzzle
+(0x41d0e4, at 0x4a5634), and by it loads Vanna saying the category, an
+entry of `Vanna.dat` from a table of 53 (0x47e4cc, at 0x405622), and 15
+entries a category from another (0x479344, at 0x40568c)
+*(from the code)*. A speech recogniser heard ten of Vanna's: "phrase",
+"person", "people", "title", "landmark", "place", "thing",
+"quotation", "occupation" and "family", for categories 0 to 7, 14 and
+18, the table's own names (*seen*).
 
 | | | | |
 |---|---|---|---|
@@ -66,8 +80,20 @@ Only puzzles of some categories have one: Clue (36 puzzles), Fill in the
 blank (32), Fill in the number (26), Next line please (22), Slogan (17),
 Where are we? (15), Who is it? (14), Who said it? (12), and a few
 others one each. In a Clue puzzle the board holds the clue ("A WRAP FOR
-LEFTOVERS OR A FENCING SWORD") and the answers what it describes. One
-puzzle, Regular 109, has `//`: three empty answers, none right.
+LEFTOVERS OR A FENCING SWORD") and the answers what it describes.
+
+The game splits the answers at each `/` into three of up to 80 bytes,
+and notes which one the `*` comes before, counting from 0 (0x41caa0);
+without a `*` it is the first. Two puzzles, Regular 109 (Before &
+after) and 542 (Husband & wife), have `//`: three empty answers, none
+marked. Neither category asks a question
+([play.md](../systems/play.md#the-bonus-question)), so their answers are
+never shown *(from the code)*.
+
+The game doesn't take the counts from the files: it draws among 2,499
+puzzles in `Regular.bin` and 501 in `Bonus.bin` (0x41cd56), one past the
+500 that file holds *(from the code)*. How it draws them is in
+[play.md](../systems/play.md#how-the-puzzles-are-drawn).
 
 ## In Reluva
 
@@ -77,17 +103,17 @@ lists them a line each.
 
 ## Sources and checks
 
-- **Where the facts come from:** the two files, and the program's
-  category names (0x47e3f8). The category byte is taken to index that
-  table because the categories it gives fit their puzzles throughout
-  (ALUMINUM FOIL, Around the house; the Clue puzzles' clues).
+- **Where the facts come from:** the two files; the program's reader
+  (0x41cf70, 0x41d080), its answers' splitting (0x41caa0) and its
+  category tables (0x47e3f8, 0x47e4cc, 0x479344). The categories fit
+  their puzzles throughout (ALUMINUM FOIL, Around the house; the Clue
+  puzzles' clues).
 - **How it was checked:** both files read to their ends; every board
   character printable ASCII; `artech.unit.formats` on files built in
-  the test.
+  the test; ten of Vanna's category entries put through `faster-whisper`'s
+  `small.en` model.
 
 ## Open questions
 
-- How the game chooses puzzles, and whether it notes those already
-  played.
-- What Regular 109's empty answers do in the game.
-- `Bonus.bin`'s 2 bytes after its last record.
+- What the game does when its draw lands on `Bonus.bin`'s 501st,
+  which isn't in the file: read past its end.

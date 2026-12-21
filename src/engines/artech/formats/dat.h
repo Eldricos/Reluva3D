@@ -50,8 +50,8 @@ struct DatEntry {
 
 /** An archive's header and table. */
 struct DatHeader {
-    // The u32 at 0x18, kept by the program beside the entry count; its
-    // meaning isn't known.
+    // The u32 at 0x18, kept by the program beside the entry count
+    // (0x439cf1) but never read again; its meaning isn't known.
     uint32_t unknown = 0;
     std::vector<DatEntry> entries;
 };

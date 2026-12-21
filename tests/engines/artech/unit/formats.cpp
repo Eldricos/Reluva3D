@@ -57,10 +57,10 @@ void testDat(const std::filesystem::path &tmp) {
 }
 
 void testUap() {
-    // Kind 6: index 0 clear, the rest from the palette with their alpha;
-    // rows of 3 padded to 4.
+    // Kind 6: index 0 clear, the rest from the palette with their alpha, the
+    // colours stored times it; rows of 3 padded to 4.
     artech::Sprite sprite;
-    const auto six = buildUap(6, 3, 2, 10, 20, {{255, 0, 0, 255}, {0, 0, 255, 128}}, {0, 1, 2, 2, 1, 0});
+    const auto six = buildUap(6, 3, 2, 10, 20, {{255, 0, 0, 255}, {0, 0, 128, 128}}, {0, 1, 2, 2, 1, 0});
     CHECK(!artech::decodeUap(six, sprite));
     CHECK(sprite.x == 10 && sprite.y == 20 && sprite.kind == 6 && sprite.image.w == 3 && sprite.image.h == 2);
     CHECK((std::vector<uint8_t>(sprite.image.pixel(0, 0), sprite.image.pixel(0, 0) + 12) ==
@@ -101,8 +101,11 @@ void testPuzzles() {
     CHECK(puzzles[2].choices.size() == 3 && puzzles[2].answer == -1);
     CHECK(std::strcmp(artech::puzzleCategoryName(53), "?") == 0);
 
-    // Fewer records than the count says.
-    const std::vector<uint8_t> cut(bytes.begin(), bytes.end() - 1);
+    // The last record without its 2 unread bytes, as Regular.bin's; one
+    // byte fewer is too few.
+    const std::vector<uint8_t> unended(bytes.begin(), bytes.end() - 2);
+    CHECK(!artech::parsePuzzles(unended, puzzles) && puzzles.size() == 3);
+    const std::vector<uint8_t> cut(bytes.begin(), bytes.end() - 3);
     CHECK(artech::parsePuzzles(cut, puzzles));
 }
 

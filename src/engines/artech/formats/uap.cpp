@@ -5,6 +5,7 @@
 
 #include "common/bytes.h"
 
+#include <algorithm>
 #include <array>
 
 namespace reluva::artech {
@@ -12,6 +13,15 @@ namespace reluva::artech {
 namespace {
 
 constexpr size_t kPaletteEntrySize = 8;
+
+// The game draws a colour as itself plus the screen times (255 - alpha)
+// / 255 (0x440e09), so the file's colours are already times alpha: none of
+// the archives' passes its alpha. Out comes the colour without it.
+uint8_t unpremultiply(uint8_t channel, uint32_t alpha) {
+    if (alpha == 0)
+        return 0;
+    return uint8_t(std::min<uint32_t>(255, (channel * 255u + alpha / 2) / alpha));
+}
 
 } // namespace
 
@@ -35,7 +45,8 @@ Error decodeUap(const std::vector<uint8_t> &data, Sprite &out) {
             const uint32_t alpha = readLE32(data.data() + pos + 4);
             if (alpha > 255)
                 return Error::fail("UAP sprite: a colour's alpha is past 255");
-            palette.push_back({data[pos + 2], data[pos + 1], data[pos], uint8_t(alpha)});
+            palette.push_back({unpremultiply(data[pos + 2], alpha), unpremultiply(data[pos + 1], alpha),
+                               unpremultiply(data[pos], alpha), uint8_t(alpha)});
         }
     } else if (kind == 5) {
         const uint32_t count = readLE32(data.data() + 12);
@@ -47,8 +58,8 @@ Error decodeUap(const std::vector<uint8_t> &data, Sprite &out) {
     } else {
         return Error::fail("UAP sprite of kind " + std::to_string(kind) + ", not 4, 5 or 6");
     }
-    // B, G, R order in the palette is inferred from the sprites drawn over
-    // the game's backgrounds; rows are padded to 4 bytes, as BMPs' are.
+    // B, G, R order in the palette, as the game's drawing has it (0x440e09);
+    // rows are padded to 4 bytes, as BMPs' are.
     const size_t stride = (size_t(w) + 3) & ~size_t(3);
     if (pos > data.size() || (data.size() - pos) / (stride ? stride : 1) < size_t(h))
         return Error::fail("UAP sprite: its pixels are cut short");

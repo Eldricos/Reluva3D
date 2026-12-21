@@ -13,14 +13,14 @@ three archives in its `Data` folder:
 | `menus.dat` | 10.4 MB | 1,913 | 2 BMP, 1,394 UAP, 237 Wave, 280 Chunky: the menus |
 | `Vanna.dat` | 77.0 MB | 6,234 | Wave only: Vanna's voice |
 
-An entry has no name, only a number and a type. The program numbers
-them on from one archive to the next: opening an archive adds its count
-to a running total (0x439f33), so an entry is named in the program by a
-number across all the archives it has open, in the order it opened
-them. The Contestant Exam asks for 0x20746 (0x4034e5), and what Reluva
-played then was `menus.dat`'s entry 1862, sample for sample: so
-`menus.dat`'s entries are 0x20000 and up *(inferred)*. The other
-archives' numbers are for the hosted game to show.
+An entry has no name, only a number and a type. The program names one
+by its archive's number times 0x10000 plus its place in the archive,
+from 0 (0x43a900 takes the top half as the archive, the bottom as the
+entry) *(from the code)*. The archives are numbered as they are opened
+at start-up (0x40e043 to 0x40e07b): `wheel.dat` 1, `Menus.dat` 2,
+`Vanna.dat` 3. So 0x10273 is `wheel.dat`'s entry 0x273, and the
+Contestant Exam's 0x20746 (0x4034e5) is `menus.dat`'s 1862, which is
+what Reluva played then, sample for sample (*confirmed*).
 
 ## Layout
 
@@ -38,7 +38,7 @@ Checked by the program's opener (0x439c5a–0x439d48):
 | 0x0e | 2 | 0 in every archive |
 | 0x10 | 4 | 0 in every archive |
 | 0x14 | 4 | The number of entries |
-| 0x18 | 4 | Kept beside the count; different in each archive (`0xdae35328` in `wheel.dat`), and not a CRC-32 or Adler-32 of the header or table *(seen, not traced)* |
+| 0x18 | 4 | Kept beside the count (0x439cf1), and read by none of the archive's code after: different in each archive (`0xdae35328` in `wheel.dat`); not a CRC-32 or Adler-32 of the header, the table or the data, nor the entries' Adler-32s summed or XORed *(seen, not traced)* |
 
 ### Table
 
@@ -102,8 +102,9 @@ files, the sprites as PNGs.
 ## Sources and checks
 
 - **Where the facts come from:** the program's archive opener and
-  reader (0x439c5a–0x439f7b) and its type names (0x485b40); the
-  archives themselves for the values seen.
+  reader (0x439c5a–0x439f7b), its archives opened at start-up
+  (0x40e043), an entry's lookup (0x43a900) and its type names
+  (0x485b40); the archives themselves for the values seen.
 - **How it was checked:** `reluva-tool artech dat-extract` on all three
   archives: every entry unpacks to its size, its Adler-32 matching;
   `artech.unit.formats` on archives built in the test. The numbering:
@@ -112,6 +113,5 @@ files, the sprites as PNGs.
 
 ## Open questions
 
-- The word at 0x18: what it is, and what the program does with it.
-- How the program names `wheel.dat`'s and `Vanna.dat`'s entries, and
-  so in what order it opens the archives.
+- The word at 0x18: what wrote it. The program keeps it and doesn't use
+  it, so Reluva needn't know.

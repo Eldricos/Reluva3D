@@ -807,7 +807,8 @@ on with T.
 (0x41cd30): the C library's `rand()` (0x4259cd, Microsoft's: the seed
 times 214013 plus 2531011, bits 16 to 30 returned), taken modulo the
 number of puzzles, 2,499 in `Regular.bin`, or 501 in `Bonus.bin` for the
-Bonus Round (by a flag at 0x4a521c). From the one drawn it goes on to
+Bonus Round (by a flag at 0x4a521c), both fixed in the code (0x41cd56),
+though `Bonus.bin` holds 500. From the one drawn it goes on to
 the next not yet used this game (flags at 0x4a266c) and not on a list of
 13 it never uses (0x41ceb0: 108, 403, 550, 931, 1201, 1231, 1244, 1259,
 1916, 2125, 2271, 2383, 2433); the one taken is read from the file

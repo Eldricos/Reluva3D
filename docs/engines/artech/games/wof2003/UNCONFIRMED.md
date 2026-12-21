@@ -4,11 +4,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **The puzzles' category byte names the program's table at 0x47e3f8:**
-  the categories it gives fit their puzzles throughout, but the code
-  reading the byte isn't found yet
-  ([puzzles.md](formats/puzzles.md#categories)).
-
 - **A typed name already kept loses its record:** in Reluva tom's
   $22,050 was gone once a Solo Game for "tom" had been set up, and the
   code says why (0x4175b2, 0x4110a6); it would hold for the original
@@ -59,16 +54,10 @@ What Reluva does that hasn't been checked against the running original.
   `menus.dat`'s entry 1862, played over its title; a man's voice by its
   pitch, and the help says Charlie introduces it; a speech recogniser's
   words for it fit the exam. Not heard against the original ([play.md](systems/play.md#contestant-exam)).
-- **`menus.dat`'s entries are numbered from 0x20000:** the exam's sound
-  0x20746 played as its entry 1862; how the other archives are numbered
-  isn't known ([dat.md](formats/dat.md)).
-
 - **The sprites' palettes are blue, green, red:** chosen by drawing
-  them over the backgrounds, which they fit only that way; the code
-  drawing them isn't traced ([uap.md](formats/uap.md#palette-entries)).
-- **What the sprites' fields mean:** their size, place, kind, colour
-  count and alpha are known by what they do to the picture, not from
-  the program ([uap.md](formats/uap.md)).
+  them over the backgrounds, which they fit only that way; the game's
+  drawing copies the three bytes in that order into a 24-bit screen,
+  whose order isn't traced ([uap.md](formats/uap.md#palette-entries)).
 - **A puzzle's rows hold whole words:** where two rows run edge to edge
   they are read as two words ([puzzles.md](formats/puzzles.md#records)).
 - **The original plays the train for the $15,000 prize:** the 10th
@@ -121,7 +110,19 @@ None yet.
 - **0x6000 is the $10,000 wedge:** read from where round 2's wheel puts
   it, between two thirds of Bankrupt; Tom's spin aimed at it landed on
   $10,000 ([play.md](systems/play.md#the-wheel)).
-- **How the puzzles are drawn:** `rand()` modulo the file's count as each
+- **How an archive's entries are named:** the archive's number, 1 to 3
+  in the order opened, times 0x10000 plus the entry's (0x43a900, from
+  the code); the exam's 0x20746 played as `menus.dat`'s entry 1862
+  ([dat.md](formats/dat.md)).
+- **The puzzles' category byte names the program's table:** read with
+  the puzzle (0x41d0e4) and used to pick Vanna's line for the category
+  (0x47e4cc); ten of those lines say the table's names, by a speech
+  recogniser ([puzzles.md](formats/puzzles.md#categories)).
+- **What the sprites' fields mean:** the program's drawing reads them
+  so (0x44cab7), and its blending shows the colours stored times their
+  alpha, which none of the archives' passes
+  ([uap.md](formats/uap.md)).
+- **How the puzzles are drawn:** `rand()` modulo 2,499, or 501, as each
   round starts, passing over those used and 13 never used (`0x41cd30`,
   from the code); each of a match's six draws worked out from the seed
   and the calls to `rand()` counted in a run, and the board shown the

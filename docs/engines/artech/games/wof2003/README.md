@@ -55,7 +55,7 @@ own pointer; Ctrl+F5 goes back to the launcher. What the game writes
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md), its files, recognising and importing them; [hosting.md](systems/hosting.md), its program run in the emulator; [play.md](systems/play.md), a game as it plays |
-| [formats/](formats/) | Its files' layouts: [dat.md](formats/dat.md), the data archives; [uap.md](formats/uap.md), the sprites; [puzzles.md](formats/puzzles.md), the puzzles; [sequences.md](formats/sequences.md), a first look at the sequences |
+| [formats/](formats/) | Its files' layouts: [dat.md](formats/dat.md), the data archives; [uap.md](formats/uap.md), the sprites; [puzzles.md](formats/puzzles.md), the puzzles; [sequences.md](formats/sequences.md), the sequences |
 | [research/](research/README.md) | Working notes: the first survey of the retail files |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

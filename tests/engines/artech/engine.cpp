@@ -95,7 +95,7 @@ void makeInstall(const std::filesystem::path &dir) {
     test::writeFile(
         dir / "Data" / "wheel.dat",
         buildDat({{1, buildBmp(80, 60, 30, 60, 160)},
-                  {3, buildUap(6, 4, 2, 100, 200, {{255, 220, 0, 255}, {255, 255, 255, 96}}, {1, 1, 2, 0, 0, 2, 1, 1})},
+                  {3, buildUap(6, 4, 2, 100, 200, {{255, 220, 0, 255}, {96, 96, 96, 96}}, {1, 1, 2, 0, 0, 2, 1, 1})},
                   {8, buildWav(tone)},
                   {12, std::vector<uint8_t>(12)}}));
     test::writeFile(dir / "Data" / "menus.dat", buildDat({{3, buildUap(5, 2, 2, 0, 0, {{9, 9, 9, 0}}, {0, 0, 0, 0})}}));

@@ -175,17 +175,18 @@ inline std::vector<uint8_t> buildPuzzles(const std::vector<PuzzleItem> &puzzles)
     const std::string header = "\xafh/l records +reclen+37+2 BYTES";
     out.insert(out.end(), header.begin(), header.end());
     out.resize(40);
+    out.insert(out.end(), {'\r', '\n'});
     constexpr std::array kLengths{12, 14, 14, 12};
     for (const auto &puzzle : puzzles) {
         std::vector<uint8_t> record(175);
-        size_t cell = 2;
+        size_t cell = 0;
         for (size_t row = 0; row < 4; ++row) {
             for (size_t i = 0; i < puzzle.rows[row].size(); ++i)
                 record[cell + i] = puzzle.rows[row][i] == ' ' ? 0 : uint8_t(puzzle.rows[row][i]);
             cell += size_t(kLengths[row]);
         }
-        record[54] = puzzle.category;
-        std::copy(puzzle.choices.begin(), puzzle.choices.end(), record.begin() + 55);
+        record[52] = puzzle.category;
+        std::copy(puzzle.choices.begin(), puzzle.choices.end(), record.begin() + 53);
         out.insert(out.end(), record.begin(), record.end());
     }
     return out;
