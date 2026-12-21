@@ -156,5 +156,24 @@ the same in both. This game's codes can't tell thread `z` from `0`
   it back. In the Scenes page: the main menu, New Game into 1A's
   movie, Escape to the in-game menu in 1B, a save made and named, the
   load screen listing it with its picture, and it loaded from the main
-  menu back to the entry hall. No save of the original game has been
-  read.
+  menu back to the entry hall.
+- **A save made by the game** (`slot0.ac1`, "TEST", 1D in the parlour
+  at night, 47,428 bytes, with its picture and a screenshot of the
+  moment): `awe save-check` read it and wrote it back byte for byte.
+  `awe page-shot ... start:save:slot0` loaded it, then F2 saved it
+  again: every record the same as the game's. The bytes still differ
+  in the name, date, time and timer, in what follows a name's end in
+  its fixed field (the game leaves its memory's leftovers there, `cd`
+  for the most part, Reluva zeros), and in the player's height
+  (−0.000016 in the game's, 0 in Reluva's). Before, the items used up
+  came back in slot 0 (below).
+- **What it showed:** the game's positions hold the parlour's two
+  characters twice, under `parlor01.ac1`, from when it was left for the
+  save screen, and under `save.ac1`, the save screen's own scene, at the
+  same places. Reluva keeps such entries through a load, but doesn't
+  make the second itself; no scene reads it.
+- **The thumbnail** against the screenshot, shrunk by the filter found
+  on Evil Under the Sun ([../../euts/systems/saves.md](../../euts/systems/saves.md#the-save-and-load-screens)):
+  where nothing moved between the two, 99.3 to 99.96% of the values the
+  same and the rest one level off; the rain on the windows, the
+  characters' idles and the pointer differ.

@@ -30,10 +30,13 @@ void addItem(GameState &state, const std::string &item, int st, int slot) {
     else if (cards && name.rfind("print", 0) == 0)
         st = 6;
     GameState::Item added{name, st, 0};
-    // Its slot: the one given (a saved game's), else the lowest free one
-    // (0x41bfb0); the window turns to its page.
-    if (st == 1 || st == 2)
-        added.slot = slot >= 0 ? slot : state.freeSlot();
+    // Its slot: the one given (a saved game's, whatever its state: a used
+    // one keeps the slot it had, ac.exe 0x413a30), else the lowest free
+    // one (0x41bfb0); the window turns to its page.
+    if (slot >= 0)
+        added.slot = slot;
+    else if (st == 1 || st == 2)
+        added.slot = state.freeSlot();
     state.items.push_back(added);
     if (st != 1 && st != 2)
         return;

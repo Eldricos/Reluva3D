@@ -124,7 +124,8 @@ event, or `talk narracottgen 4` without one; none says `3`.
 Express's are 1, 2, 3, 4: the code sets 3 putting an item in the bag
 (`0x417f5c`, `0x4192e7`), 4 taking it in hand (`0x419231`), 5 using it
 up (`0x419660`), and never 2. The loader gives each its state, slot and
-page as saved (`0x413a30`); a page is the panel's 12.
+page as saved (`0x413a30`); a page is the panel's 12. A used item keeps
+the slot it had: in a save of the game's, four letters share slot 8.
 
 ## In Reluva
 

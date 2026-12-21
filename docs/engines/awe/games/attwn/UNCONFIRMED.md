@@ -7,13 +7,6 @@ What Reluva does that hasn't been checked against the running original.
 - **The dialogue manager's rules** (`DialogueRules`): each read from
   `ac.exe` and played in the unit test, none seen in the running game.
   [systems/dialogue.md](systems/dialogue.md).
-- **The characters' lighting**: read from `ac.exe` (the lights, when
-  each is on, specular), the same code as Orient Express's; the night
-  pictures and Armstrong's dark room have been compared with footage,
-  a lit character hasn't. [systems/lighting.md](systems/lighting.md).
-- **The saves' layout**: read from `ac.exe`'s writer; Reluva reads back
-  what it writes, but no save made by the original game has been read.
-  [systems/saves.md](systems/saves.md).
 
 ## Seen running, not traced in the code
 
@@ -29,6 +22,15 @@ None yet.
 
 ## Settled
 
+- **The saves' layout**: a save made by the game (`slot0.ac1`, 1D in
+  the parlour at night) read and written back byte for byte, and saved
+  again by Reluva after loading it with every record the same.
+  [systems/saves.md](systems/saves.md#sources-and-checks).
+- **The characters' lighting**: the same moment drawn by Reluva against
+  a lossless screenshot of the game, the parlour's lamps lit at night:
+  Narracott's and Armstrong's mean colours within half a level of the
+  game's, the room's within a level.
+  [systems/lighting.md](systems/lighting.md#sources-and-checks).
 - **The dialogue box and its fonts**, read from `ac.exe`: two lines of
   1A's talk with Narracott measured against gameplay footage, the text
   where the footage has it (its ends within 1 to 4 pixels, rows 1 to 2

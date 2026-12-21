@@ -138,3 +138,10 @@ applied: all 930 of the install's pictures, `OLDS` and movie loops have
   entrance at night in 1A against a frame of gameplay footage: its
   pictures' colours within a few levels of the footage's. Armstrong's
   room in 2A against footage of chapter 2: dark blue in both.
+- **A lit character:** a save of the game's in the parlour at night in
+  1D, its lamps on, loaded in Reluva and drawn with `awe page-shot -3d`,
+  against a lossless screenshot of the game at that moment. Narracott's
+  mean colour (60.5, 44.4, 30.6 in the game's) within 0.3 of a level,
+  Armstrong's within 0.7; the floor's 98.9% of pixels the same. What
+  differs on them is a pixel's shift along their edges, from where
+  their idles had got to.
