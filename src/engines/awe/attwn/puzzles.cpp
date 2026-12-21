@@ -72,7 +72,7 @@ void ScenePage::bookcaseAction(const std::string &word, const std::string &arg) 
         const int book = tagValue(_state, tag, kFirstBooks[shelf]);
         if (book >= 1 && book <= 3)
             addItem(_state, kBooks[book], 1);
-        _state.tags[tag] = 0;
+        _state.setTag(tag, 0);
         retestObjects();
         return;
     }
@@ -84,11 +84,11 @@ void ScenePage::bookcaseAction(const std::string &word, const std::string &arg) 
     for (int b = 1; b <= 3; b++)
         if (arg == kBooks[b])
             book = b;
-    _state.tags[tag] = book;
+    _state.setTag(tag, book);
     retestObjects();
     if (!_state.tags.count("bookcasesolved") && tagValue(_state, "bookshelf1", -1) == 1 &&
         tagValue(_state, "bookshelf2", -1) == 2 && tagValue(_state, "bookshelf3", -1) == 3) {
-        _state.tags["bookcasesolved"] = 0;
+        _state.setTag("bookcasesolved", 0);
         retestObjects();
         playSound("sfx\\bookcase");
         return;
@@ -146,8 +146,8 @@ void ScenePage::saveDepositBox() {
         order += (i ? " " : "") + d.letters[i];
         shut += std::string(i ? " " : "") + (d.closed[i] ? "1" : "0");
     }
-    _state.texts["depositbox_order"] = order;
-    _state.texts["depositbox_visible"] = shut;
+    _state.texts.renew("depositbox_order", order);
+    _state.texts.renew("depositbox_visible", shut);
 }
 
 int ScenePage::depositSlotAt(int x, int y) const {
@@ -212,11 +212,11 @@ void ScenePage::depositUpdate(float seconds) {
     saveDepositBox();
     placeDepositLetters();
     if (depositSolved()) {
-        _state.tags["depositboxsolved"] = 0;
+        _state.setTag("depositboxsolved", 0);
         _runner->run("talk narracottgen 92, fade out, scene saferoom02 4 0, fade in, talk saferoom 11");
     } else if (!_state.tags.count("saidswapcomment")) {
         _runner->run("talk narracottgen 123");
-        _state.tags["saidswapcomment"] = 0;
+        _state.setTag("saidswapcomment", 0);
     }
 }
 

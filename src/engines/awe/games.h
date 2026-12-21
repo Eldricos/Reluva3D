@@ -294,6 +294,19 @@ struct GameFlow {
      * leaving a choice that has a goodbye (ac.exe 0x416ee3, 0x416f15).
      */
     bool keysWhenIdle = false;
+    /**
+     * A number tag set again goes to the end of the list, as a text tag
+     * does (ac.exe 0x412660); else it changes in its place (motoe.exe
+     * 0x410940, euts.exe 0x4134b0).
+     */
+    bool tagsToEnd = false;
+    /**
+     * "lastscene" is a text tag, the scene's path, set by "scene" and
+     * "gotoscene" outside the menus and so saved (euts.exe 0x40cda2,
+     * tested 0x408cf0); else the scene left last, not saved (motoe.exe
+     * 0x408383).
+     */
+    bool lastSceneTag = false;
     const char *newGame = "playover"; ///< the main menu's hotspot that starts a new game
     /**
      * An act's change: the screen fades in from black to this picture,

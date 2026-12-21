@@ -14,7 +14,8 @@ holds, so the mode doesn't show them.
 ## How it works
 
 **The switch** is `[0x48c084]`, 1 in the file, cleared by the code
-(`0x434743`, from F12 at `0x4195c2`). The box is Orient Express's, at
+(`0x434743`, from F12 at `0x4195c2`), and then the scene's objects are
+tested again (`0x437370`, Orient Express's `0x436280`). The box is Orient Express's, at
 the same places (`0x434400`, draw `0x434780`, clicks `0x434ae0`, keys
 `0x4341b0`).
 
@@ -45,6 +46,8 @@ Express's place.
 
 ## In Reluva
 
+- The lists in the order the values were first set
+  ([../../motoe/systems/saves.md](../../motoe/systems/saves.md#the-lists)).
 - `DeveloperMode` with `fpsCentred` false, `oneList` true and this
   game's build; `Story::conditions` gives the clauses and whether each
   holds, which `conditionsLeft` counts.

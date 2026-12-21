@@ -133,7 +133,9 @@ it's loaded. `GameFlow` has the menus' scene names, the main menu's
 place and whether the letter keys open menus. `GameFlow::keysWhenIdle`
 holds the keys back while the scene page can't take a click
 (`canAct`), and in a conversation passes Escape to
-`DialogueManager::escape`.
+`DialogueManager::escape`. `GameFlow::tagsToEnd` puts a number tag set
+again at the end of its list, as `ac.exe` does (`0x412660`; the lists:
+[../../motoe/systems/saves.md](../../motoe/systems/saves.md#the-lists)).
 
 The items' states are mapped to and from this game's
 ([inventory.md](inventory.md#in-a-saved-game)). `GameSaves::last` names

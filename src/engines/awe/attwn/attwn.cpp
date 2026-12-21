@@ -185,6 +185,7 @@ const GameInfo &game() {
                  .letterKeys = false,
                  .keysWaitForTalk = false,
                  .keysWhenIdle = true,
+                 .tagsToEnd = true,
                  .newGame = "newover",
                  // The act's loading step (0x416370, 0x4164f0, drawn at
                  // 0x416390): interface\loading.jpg, fonts 2 and 8.

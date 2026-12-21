@@ -382,9 +382,9 @@ void DialogueManager::saveProgress(const DialoguePart &p, const Thread &t) {
         return;
     TalkProgress rec{t.status, t.current >= 0 ? t.lines[size_t(t.current)].nestCode : -1};
     if (t.borrowed)
-        _state.talks[talkKey(t.fromName, "0", t.fromCode, t.code)] = rec;
+        _state.talks.renew(talkKey(t.fromName, "0", t.fromCode, t.code), rec);
     else
-        _state.talks[talkKey(p.name, p.act, p.code, t.code)] = rec;
+        _state.talks.renew(talkKey(p.name, p.act, p.code, t.code), rec);
 }
 
 // The first speaker of the part who isn't a player (0x43a3d0; Evil
@@ -623,7 +623,7 @@ bool DialogueManager::start(const std::string &name, int part, int thread, int n
         // message and the line's playing).
         const std::string key = fs::toLower(_host.sceneName()) + " " + p->name + " " + std::to_string(p->code);
         if (rows > 0 && _dry) {
-            _state.tags[key] = 1;
+            _state.setTag(key, 1);
             return true;
         }
         if (rows > 0) {
@@ -646,7 +646,7 @@ bool DialogueManager::start(const std::string &name, int part, int thread, int n
                 const int visit = tag == _state.tags.end() ? -99 : tag->second;
                 if (_gen && greet && part < 100 && visit > 0)
                     addRegreet(*p, std::min(visit, 2));
-                _state.tags[key] = 1;
+                _state.setTag(key, 1);
                 for (size_t i = 0; i < p->threads.size(); i++)
                     if (p->threads[i].code == kOpening && !(p->threads[i].status == 1 && p->threads[i].current < 0))
                         start = int(i);

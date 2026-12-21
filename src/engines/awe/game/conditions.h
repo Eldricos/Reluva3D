@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "engines/awe/game/name_list.h"
+
 // The conditions the game's scenes and tables test: when a scene's object
 // is shown ("moving >0"), which of an object's scripts runs ("act 04a,
 // !tag micheladmonish"), which music plays. See docs/engines/awe/games/motoe/formats/ac2.md.
@@ -64,7 +66,7 @@ struct GameState {
     const GameInfo *game = nullptr;    // its game's own condition words and verbs (games.h)
     std::string act;                   // "06a"; empty before the first
     std::map<std::string, int> values; // moving, weather, master...
-    std::map<std::string, int> tags;   // story tags: numbers set by scripts ("tag name 1")
+    NameList<int> tags;                // story tags: numbers set by scripts ("tag name 1")
     /**
      * An item of the inventory (0x49881c, its list at +0x38), which holds
      * every item Poirot has, whatever its state, in the order taken; "take"
@@ -94,12 +96,13 @@ struct GameState {
     float clock = 0;
     // Text tags: "savedscene" ("Calais.1-4_1-2.02.ac2 -1 0"), and a tag
     // per scene visited, by its file name, holding the acts it was
-    // visited in ("02a 06b").
-    std::map<std::string, std::string> texts;
+    // visited in ("02a 06b"); each set again goes to the end (0x413740).
+    NameList<std::string> texts;
     std::string scene;     // the scene shown, by its file name ("salon_01_06a.ac2")
     std::string lastScene; // the one before ("lastscene")
     // Conversations' progress, by talkKey(). Only lettered parts.
-    std::map<std::string, TalkProgress> talks;
+    // Each set again goes to the end (euts.exe 0x413ab0).
+    NameList<TalkProgress> talks;
     // "talk <name> <act> <part>": whether every line of the part not
     // marked Optional was said (the dialogue's own test, 0x439e40).
     std::function<bool(const std::string &name, const std::string &act, int part)> partTold;
@@ -130,6 +133,11 @@ struct GameState {
     Item *findItem(const std::string &name, std::initializer_list<int> states = {});
     const Item *findItem(const std::string &name, std::initializer_list<int> states = {}) const;
     ///@}
+    /**
+     * A number tag set by the story: in its place, or for a game that
+     * sets them as its text tags (GameFlow::tagsToEnd) at the end.
+     */
+    void setTag(std::string_view name, int value);
     /** The first one's state: 0 if there's none ("has `<x>`"). */
     int itemState(const std::string &item) const;
     /** Whether one is in the bag or just taken (1, 2): "has `<x>` available". */
@@ -145,7 +153,7 @@ struct GameState {
  */
 std::string visitAct(const GameState &state);
 
-/** The key of a thread's progress in GameState::talks, the name and act lower-cased. */
+/** The key of a thread's progress in GameState::talks, the name and act as given. */
 std::string talkKey(std::string_view name, std::string_view act, int part, int thread);
 
 /**

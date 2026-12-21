@@ -37,7 +37,8 @@ the yes/no popup's (`0x432930`) in its third mode: `interface.txt`'s
   than 225 pixels; Backspace and Delete take the last off.
 - The answer (`0x432c70`): the text against `semagewa` ("awegames"
   backwards), in any case. If they match, the switch is cleared and
-  the interface's `0x436280` is called (not traced).
+  the scene's objects are tested again (`0x436280`, what `update` does,
+  `0x40b4be`), so the main menu's `!master` buttons show at once.
 
 **The yes/no box's keys**, in the same function: in its yes/no mode the
 first letters of `yes` and `no` (`Y`, `N`) answer as Enter and Escape
@@ -80,9 +81,9 @@ and A to H its letter (`[0x48b08a]`).
   screenshot is Shift+F12.
 - The yes/no box takes `Y` and `N` and plays its click on Enter, as the
   game does (`YesNoLayout::initials`).
-- The lists walk Reluva's tables, which are in the order of their names:
-  the game's are in the order the values were first set.
-- What the code's answer calls (`0x436280`) is not followed.
+- The lists walk the story's lists in their order, the order the values
+  were first set ([saves.md](saves.md#the-lists)); after the code the
+  scene's objects are tested again.
 
 ## Sources and checks
 

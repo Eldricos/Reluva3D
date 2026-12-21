@@ -19,7 +19,17 @@ The records, as Orient Express's: `DESC`, `TIME`, `DATE`, `GLBT`,
 `TALK` (its act the tables' made-up `Ma`, its codes Orient Express's),
 `ITEM`. The loader (`0x4147d0`) passes over a record it doesn't know.
 The thumbnail is 256×192, 24-bit (`0x4363e0`), and the load screen reads
-the first three records alone (`0x414fd0`).
+the first three records alone (`0x414fd0`). The lists are kept and
+written as Orient Express's
+([../../motoe/systems/saves.md](../../motoe/systems/saves.md#the-lists)).
+
+**`lastscene`** is a text tag here, so it's saved: `scene` and
+`gotoscene` set it to the scene's path
+(`Locations\Poirot.Flat\Poirot.Flat_05.ac3`) before going, unless the
+scene is a menu (`0x40cda2`, the flag at +0x1524), and the condition
+reads it, failing if it isn't set (`0x408cf0`). Orient Express's
+condition reads the scene left last, which isn't saved (`motoe.exe`
+`0x408383`).
 
 `ACTI` (`0x414052`), 4,170 bytes with its tag (Orient Express's 2,634):
 
@@ -140,9 +150,9 @@ are the act's row's ([acts.md](acts.md)), saved and restored with it.
 
 A save is read and written with the layout of the game whose extension
 it has (`awe save-check`). The visits Reluva writes hold the act's number
-alone, as the game's do (`visitAct`, [acts.md](acts.md)). It writes the
-lists' names in lower case and in their names' order
-([../KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+alone, as the game's do (`visitAct`, [acts.md](acts.md)). The lists are
+in the game's order, spelt as given; `GameFlow::lastSceneTag` keeps
+`lastscene` as a text tag.
 
 ## Sources and checks
 
@@ -154,8 +164,14 @@ lists' names in lower case and in their names' order
   flat, with its picture): `awe save-check` read it and wrote it back
   byte for byte (18,046 bytes). `awe page-shot ... savedir:<folder>
   start:save:slot0` loaded it: Poirot at his desk, as its picture. F2
-  then wrote the same records, the same size; only the names' case and
-  order differ. Before, Reluva's visits held `01a`, so `beenthere` failed
+  then wrote the same records, the same size, and since the lists are
+  kept in order, byte for byte the same lists (`save-check -v` on both).
+  Before, the names came back in lower case and in their names' order.
+- **A save made by Reluva from a new game** (the route's first 60
+  actions): its visit tags in the order the scenes were entered, spelt
+  as the files are (`Poirot.Flat_01.ac3`, `Poirot.Flat_Cutshot02.ac3`,
+  `Poirot.Flat_Cutshot01.ac3`, as the game's own save has them), and
+  `lastscene` the path of the scene left last. Before, Reluva's visits held `01a`, so `beenthere` failed
   in a loaded game.
 - **A save made by Reluva, loaded by the game:** the route's first 701
   actions played (`awe game-run -play <route> -savegame`, to act 3 in the

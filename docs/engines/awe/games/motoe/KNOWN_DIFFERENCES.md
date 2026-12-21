@@ -113,13 +113,6 @@ them (the handlers are read; each one's addresses are on its page):
   `web`; logged and over at once
   ([systems/script.md](systems/script.md#verbs-nothing-uses)).
 
-### The developers' mode
-
-Its lists are in the order of the values' names, where the game's are in
-the order they were first set; and what the code's answer calls besides
-the switch (`0x436280`) isn't followed
-([systems/developers.md](systems/developers.md)).
-
 ### Only English releases checked
 
 Everything was worked out and checked on the English 1.0 install; the

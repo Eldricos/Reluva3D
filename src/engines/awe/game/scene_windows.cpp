@@ -693,7 +693,7 @@ bool ScenePage::notebookClick(int x, int y) {
             int facts = 0;
             for (const NoteRow &r : rows)
                 facts += r.shown && fs::toLower(r.name) == fs::toLower(line.opens);
-            _state.tags["read_" + fs::toLower(line.opens)] = facts;
+            _state.setTag("read_" + fs::toLower(line.opens), facts);
             _ui.entry = line.opens;
             _ui.level = 2;
             _ui.at[2] = 0;
@@ -702,7 +702,7 @@ bool ScenePage::notebookClick(int x, int y) {
         // A document full screen over the scene darkened; its Event.
         for (const NoteRow &r : rows)
             if (r.shown && r.name == line.opens) {
-                _state.tags["read_" + fs::toLower(r.entry)] = 0;
+                _state.setTag("read_" + fs::toLower(r.entry), 0);
                 _ui.zoom = "inventory/scrapbook/" + r.entry;
                 if (r.event.size() > 1)
                     _runner->run(r.event);
@@ -738,7 +738,7 @@ bool ScenePage::readDocument(const std::string &name) {
         _runner->clear();
     for (const NoteRow &r : noteRows(kNoteDocs))
         if (r.shown && r.name == name) {
-            _state.tags["read_" + fs::toLower(r.entry)] = 0;
+            _state.setTag("read_" + fs::toLower(r.entry), 0);
             _runner->run(r.event);
             break;
         }

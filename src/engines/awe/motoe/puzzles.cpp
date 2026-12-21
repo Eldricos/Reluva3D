@@ -272,9 +272,9 @@ void ScenePage::saveTornPiece(int i) {
     const PictureOverride &p = _overrides[o];
     char buf[96];
     std::snprintf(buf, sizeof buf, "%g %g %g %g", p.x, p.y, p.depth, p.roll);
-    _state.texts[fs::toLower(fileNameOf(o->text("file")))] = buf;
+    _state.texts.renew(fs::toLower(fileNameOf(o->text("file"))), buf);
     std::snprintf(buf, sizeof buf, "%g", _torn->topz);
-    _state.texts["topz"] = buf;
+    _state.texts.renew("topz", buf);
 }
 
 void ScenePage::snapTornPiece(int i) {

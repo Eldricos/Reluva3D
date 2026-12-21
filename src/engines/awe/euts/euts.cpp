@@ -112,6 +112,7 @@ const GameInfo &game() {
                  .actStepRun = "tag act4b",
                  // Play ("act"); its "playover"s are the debug buttons.
                  .lettersWithoutCtrl = true,
+                 .lastSceneTag = true,
                  .newGame = "playgameover",
                  .loadingByAct = "interface/loading/loading_act%d.jpg"},
         // The options screen (0x42d900, draw 0x42db70): its labels in the

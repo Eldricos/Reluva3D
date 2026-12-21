@@ -57,6 +57,12 @@ capture's video range read as full range. What's left after that:
   `b58`, `b68`; `SPRT`'s `dc8`; the item's `1610` and `1612`; the
   camera's `238`, `23a` and `1240`: nothing in the executable reads them, so what they
   were for can't be told. [formats/ac2.md](formats/ac2.md).
+- **The shown scene's characters in a save.** Saved while their scene is
+  shown, they keep their place in the positions' list if the scene was
+  left before, and go at the end if not. Evil Under the Sun's save shows
+  the first (the shown scene's entry first, from when it was left); the
+  code that puts them there isn't traced.
+  [systems/saves.md](systems/saves.md#in-reluva).
 
 ## Guessed
 

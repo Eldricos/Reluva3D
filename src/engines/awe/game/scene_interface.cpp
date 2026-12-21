@@ -1173,7 +1173,7 @@ void ScenePage::comparePrints() {
     const std::string b = rows[1][size_t(std::min(_ui.printAt[1], int(rows[1].size()) - 1))];
     playItemSound(a);
     if (fs::toLower(itemInfo(b).flipped) == a) {
-        _state.tags[a + "=" + b] = 0;
+        _state.setTag(a + "=" + b, 0);
         runFromInventory("talk gen_fingerprint 6", true);
     } else {
         runFromInventory("talk gen_fingerprint 7", true);
@@ -1326,7 +1326,7 @@ void ScenePage::dropClick(int slot) {
             if (scene.size() > ext.size() && fs::toLower(scene.substr(scene.size() - ext.size())) == ext)
                 scene.resize(scene.size() - ext.size());
             _runner->run("fade out, scene poirot.flat_01 1 0, fade in");
-            _state.texts["returnscene"] = scene + " -1 0";
+            _state.texts.renew("returnscene", scene + " -1 0");
         }
         break;
     }

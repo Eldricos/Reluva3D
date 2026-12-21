@@ -401,10 +401,12 @@ queued:
         return;
     // The visit, after the events: "!beenhere this" holds during the
     // first visit's.
-    std::string &acts = _state.texts[_state.scene];
+    // Set again only for a new act, which puts it last (euts.exe 0x4374ed).
+    const auto visit = _state.texts.find(_state.scene);
+    const std::string acts = visit == _state.texts.end() ? std::string() : visit->second;
     const std::string act = visitAct(_state);
     if ((" " + acts + " ").find(" " + act + " ") == std::string::npos)
-        acts += (acts.empty() ? "" : " ") + act;
+        _state.texts.renew(fileNameOf(_names[size_t(_index)]), acts + (acts.empty() ? "" : " ") + act);
 }
 
 void ScenePage::playMusic() {
@@ -2997,7 +2999,8 @@ bool ScenePage::changeScene(const std::string &name, int entry, bool walkIn) {
         else if (c.record && (!(_state.game && _state.game->flow.keepsShownPlaces) || objectShown(*c.record)))
             // The game keeps the scene, so its characters stay where they
             // are (and are saved there: POSI).
-            _npcPositions[_state.scene + "|" + fs::toLower(fileNameOf(c.name))] = {{c.x, c.y, c.z}, {0, c.rotY, 0}};
+            _npcPositions.renew(fileNameOf(_names[size_t(_index)]) + "|" + fileNameOf(c.name),
+                                {{c.x, c.y, c.z}, {0, c.rotY, 0}});
         if (!c.record || !c.actor)
             continue;
         // And as scripts left them: paused (Klaus, for the cleaver talk,
@@ -3654,11 +3657,14 @@ bool ScenePage::start(ScriptRunner &runner, const ScriptEvent &e, bool wait) {
     // shown as "scene" shows one (0x40ddd9, [0x485f04] set).
     const bool cutscene = v == "cutscene" && _ctx.game && _ctx.game->flow.actFolders;
     if (v == "scene" || v == "gotoscene" || cutscene) {
+        if (_ctx.game && _ctx.game->flow.lastSceneTag && !_names.empty() && !inMenuScene())
+            _state.texts.renew("lastscene", savedPath());
         // gotoscene: the scene "savescene" kept, its ".ac2" taken off.
         std::vector<std::string> words = e.words;
         if (v == "gotoscene") {
             words = {"scene"};
-            for (const Command &c : parseCommands(_state.texts["savedscene"]))
+            const auto saved = _state.texts.find("savedscene");
+            for (const Command &c : parseCommands(saved == _state.texts.end() ? std::string() : saved->second))
                 words.insert(words.end(), c.words.begin(), c.words.end());
             if (words.size() < 2)
                 return false;
@@ -3877,8 +3883,8 @@ bool ScenePage::start(ScriptRunner &runner, const ScriptEvent &e, bool wait) {
             if (c->player)
                 _positions[_state.scene] = {c->x, c->z, c->rotY};
             else
-                _npcPositions[_state.scene + "|" + fs::toLower(fileNameOf(c->name))] = {{c->x, c->y, c->z},
-                                                                                        {0, c->rotY, 0}};
+                _npcPositions.renew(fileNameOf(_names[size_t(_index)]) + "|" + fileNameOf(c->name),
+                                    {{c->x, c->y, c->z}, {0, c->rotY, 0}});
         }
         return false;
     }
@@ -3907,7 +3913,7 @@ bool ScenePage::start(ScriptRunner &runner, const ScriptEvent &e, bool wait) {
         // The tag hide_<name>, set or taken away (0x40ba9a): an object of
         // that name is hidden, in every scene, while it's there.
         if (v == "globalhide")
-            _state.tags["hide_" + lower(e.arg(1))] = 0;
+            _state.setTag("hide_" + lower(e.arg(1)), 0);
         else
             _state.tags.erase("hide_" + lower(e.arg(1)));
         return false;

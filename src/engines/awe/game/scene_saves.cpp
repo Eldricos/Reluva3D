@@ -110,9 +110,9 @@ SaveGame ScenePage::captureSave(const std::string &description) const {
         return it == _state.values.end() ? 0 : it->second;
     };
     s.timeOfDay = value("time"), s.weather = value("weather"), s.moving = value("moving");
-    // The scene: its path as the game writes it ("Locations\Salon\Salon_01_06a.ac2").
+    // The scene: its path as the game writes it.
     const bool inMenu = inMenuScene();
-    std::string path = inMenu ? _gameScene : (_names.empty() ? std::string() : _names[size_t(_index)]);
+    std::string path = inMenu ? _gameScene : savedPath();
     std::replace(path.begin(), path.end(), '/', '\\');
     s.scene = path;
     std::string file = fs::toLower(fileNameOf(path));
@@ -133,15 +133,21 @@ SaveGame ScenePage::captureSave(const std::string &description) const {
         s.act.weather = row->weather, s.act.timeOfDay = row->time, s.act.moving = row->moving;
     }
     // The player where it stands (or stood, saved from a menu); the
-    // characters where they are, by scene and model.
-    std::map<std::string, SaveGame::Placement> npcs = _npcPositions;
+    // characters where they are, by scene and model, the scene's own in
+    // the places they had if it was left before.
+    NameList<SaveGame::Placement> npcs = _npcPositions;
     if (!inMenu) {
         for (const Character &c : _characters) {
             SaveGame::Placement p{{c.x, c.y, c.z}, {0, c.rotY, 0}};
+            const std::string key = fileNameOf(path) + "|" + fileNameOf(c.name);
             if (c.player)
                 s.player = p;
-            else if (c.record)
-                npcs[_state.scene + "|" + fs::toLower(fileNameOf(c.name))] = p;
+            else if (!c.record)
+                continue;
+            else if (const auto kept = npcs.find(key); kept != npcs.end())
+                kept->second = p;
+            else
+                npcs.tryEmplace(key, p);
         }
     } else if (const auto kept = _positions.find(file); kept != _positions.end()) {
         s.player = SaveGame::Placement{{kept->second[0], 0, kept->second[1]}, {0, kept->second[2], 0}};
@@ -216,14 +222,14 @@ bool ScenePage::preloadData(const std::vector<uint8_t> &data, const std::string 
     _keptCharacters.clear();
     _boxOpenedHere = false;
     for (const auto &[name, v] : save->tags)
-        _state.tags[fs::toLower(name)] = v;
+        _state.tags[name] = v;
     for (const auto &[name, v] : save->timers)
         _state.timers.emplace_back(fs::toLower(name), v);
     _state.clock = save->clock;
     for (const auto &[name, v] : save->texts)
-        _state.texts[fs::toLower(name)] = v;
+        _state.texts[name] = v;
     for (const SaveGame::Talk &k : save->talks)
-        _state.talks[talkKey(k.name, k.act, k.part, k.thread)] = TalkProgress{k.status, k.nest};
+        _state.talks.tryEmplace(talkKey(k.name, k.act, k.part, k.thread), TalkProgress{k.status, k.nest});
     _state.held.clear();
     const InventoryRules rules = _ctx.game ? _ctx.game->inventory : InventoryRules{};
     for (const SaveGame::Item &i : save->items) {
@@ -242,7 +248,7 @@ bool ScenePage::preloadData(const std::vector<uint8_t> &data, const std::string 
     _state.itemPage = std::max(0, save->itemPage);
     _state.fresh.clear();
     for (const SaveGame::Position &p : save->positions)
-        _npcPositions[fs::toLower(p.scene) + "|" + fs::toLower(p.character)] = p.at;
+        _npcPositions.tryEmplace(p.scene + "|" + p.character, p.at);
     _restoring = std::move(save);
     logScript("  (saved game \"" + _restoring->description + "\": act " +
               actName(_restoring->actMajor, _restoring->actMinor) + ", " + fileNameOf(_restoring->scene) + ")");
@@ -324,6 +330,12 @@ bool ScenePage::inMenuScene() const {
     if (_state.scene.rfind("menu.", 0) == 0)
         return true;
     return !_names.empty() && fs::toLower(_names[size_t(_index)]).rfind("interface/scenes/", 0) == 0;
+}
+
+std::string ScenePage::savedPath() const {
+    std::string path = _names.empty() ? std::string() : _names[size_t(_index)];
+    std::replace(path.begin(), path.end(), '/', '\\');
+    return path;
 }
 
 bool ScenePage::atMainMenu() const {

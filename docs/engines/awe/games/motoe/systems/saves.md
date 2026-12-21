@@ -68,6 +68,28 @@ Sun's: a 6 by 6 weighted mean for each pixel, dithered by an ordered
 grid
 ([../../euts/systems/saves.md](../../euts/systems/saves.md#the-save-and-load-screens)).
 
+### The lists
+
+`TAGS`, `STAT`, `POSI` and `TALK` write the story's four lists as they
+stand, in their order. Each is a list in the order its entries were
+added, each name spelt as it was given (the scripts' and tables' words,
+the scenes' and models' files: `Poirot.Flat_01.ac3`, `MOVAct01`), and
+found in any case (`0x47fa1b`). Set again:
+
+| List | Set again | Where |
+|---|---|---|
+| Number tags | changed in its place; a new one goes at the end | `0x410940` |
+| Text tags | taken out, and added at the end | `0x410c10` |
+| Positions | the same | `0x410de4` |
+| Talks | the same | `0x410f99` |
+
+A scene's visit tag is set again only when an act is added to it.
+Evil Under the Sun's are the same functions (`euts.exe` `0x4134b0`,
+`0x413740`, `0x413910`, `0x413ab0`). And Then There Were None takes a
+number tag out and adds it at the end too (`ac.exe` `0x412660`; text
+tags `0x4127d0`). The developers' lists show the tags in this order
+([developers.md](developers.md)).
+
 ### The save and load screens
 
 The two screens are the scenes `Menu.Save` and `Menu.Load`, opened with
@@ -221,6 +243,16 @@ memory as the game does:
 
 Inventory slots and pages are numbered in the order the items were
 gained.
+
+**The lists** are `NameList`s, kept as the game keeps them: in order,
+spelt as given and found in any case (`GameState::setTag`,
+`GameFlow::tagsToEnd`). A save of the game's is read and written back
+with its lists as they were. The scene's own characters, saved while it
+is shown, keep the places they had in the list if it was left before
+and go at the end if not: inferred from a save of Evil Under the Sun's,
+the game's own code for that not traced. Names Reluva makes itself are
+in lower case, such as the "met them here" tags and `savedscene`'s
+scene; how the game spells those hasn't been seen in a save of its own.
 
 While the message shows, a key or a click only puts it away, the Scenes
 page's own keys (Left, Right, H, I...) included.

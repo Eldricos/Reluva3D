@@ -579,13 +579,13 @@ void Inventory::examineButton() {
     const std::vector<std::string> words = r ? names(r->examine) : std::vector<std::string>{};
     const std::string n = words.size() > 1 ? words[1] : std::string("0");
     if (!words.empty() && words[0] == "docs") {
-        _host.state.tags["read_" + item] = 0;
+        _host.state.setTag("read_" + item, 0);
         _host.run("sounda interface\\notebook, wait .5, talk narracottgen " + n + ", journal 2");
     } else if (!words.empty() && words[0] == "books") {
         if (_host.state.tags.count("read_" + item)) {
             _host.run("talk narracottgen 183");
         } else {
-            _host.state.tags["read_" + item] = 0;
+            _host.state.setTag("read_" + item, 0);
             _host.run("sounda interface\\notebook, wait .5, talk narracottgen " + n + ", journal 3");
         }
     } else {

@@ -139,7 +139,7 @@ bool testClause(std::string_view clause, const GameState &state) {
         bool found = false;
         std::string acts;
         for (const auto &[name, value] : state.texts)
-            if (byPart ? within(name, scene) : name == scene) {
+            if (byPart ? within(name, scene) : fs::toLower(name) == scene) {
                 found = true;
                 acts += value + " ";
             }
@@ -174,7 +174,13 @@ bool testClause(std::string_view clause, const GameState &state) {
             result = state.itemState(item) != 0;
         }
     } else if (word == "lastscene") {
-        result = within(state.lastScene, arg(1));
+        if (state.game && state.game->flow.lastSceneTag) {
+            // False if it isn't set (0x408d2c).
+            const auto it = state.texts.find("lastscene");
+            result = it != state.texts.end() && within(it->second, arg(1));
+        } else {
+            result = within(state.lastScene, arg(1));
+        }
     } else if (word == "location") {
         result = within(state.location, arg(1));
     } else if (word == "lastgame") {
@@ -296,8 +302,15 @@ std::string visitAct(const GameState &state) {
     return state.act;
 }
 
+void GameState::setTag(std::string_view name, int value) {
+    if (game && game->flow.tagsToEnd)
+        tags.renew(name, value);
+    else
+        tags[name] = value;
+}
+
 std::string talkKey(std::string_view name, std::string_view act, int part, int thread) {
-    return fs::toLower(name) + "|" + fs::toLower(act) + "|" + std::to_string(part) + "|" + std::to_string(thread);
+    return std::string(name) + "|" + std::string(act) + "|" + std::to_string(part) + "|" + std::to_string(thread);
 }
 
 bool testCondition(std::string_view condition, const GameState &state) {

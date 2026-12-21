@@ -153,7 +153,7 @@ bool verb(GameState &state, const std::vector<std::string> &words, std::string &
             value = tagOr0(state, tag) + value;
         else if (!n.empty() && n[0] == '-')
             value = tagOr0(state, tag) - value;
-        state.tags[tag] = std::clamp(value, 0, 1);
+        state.setTag(tag, std::clamp(value, 0, 1));
         return true;
     }
     if (words.empty() || fs::toLower(words[0]) != "inc")
@@ -166,7 +166,7 @@ bool verb(GameState &state, const std::vector<std::string> &words, std::string &
     if (named) {
         const bool needed = words.size() > 1 && fs::toLower(words[1]) == "needed";
         const std::string tag = fs::toLower(state.act) + (needed ? "_neededcounter" : "_possiblecounter");
-        state.tags[tag] = tagOr0(state, tag) + 1;
+        state.setTag(tag, tagOr0(state, tag) + 1);
     }
     return true;
 }

@@ -58,9 +58,33 @@ void testSaveGame() {
     CHECK(!image::decode(encodeBmp24(4, 4, rgba), img) && img.w == 4 && img.h == 4 && img.pixel(0, 0)[0] == 255);
 }
 
+// The story's lists: in order, spelt as first given, found in any case;
+// a number tag set again in its place, unless the game moves it to the
+// end as it does its text tags.
+void testNameLists() {
+    GameState st;
+    st.tags["Interface_Inventory"] = 0;
+    st.tags["apprenticeup"] = 1;
+    st.setTag("interface_inventory", 2);
+    CHECK(st.tags.begin()->first == "Interface_Inventory" && st.tags.begin()->second == 2);
+    CHECK(st.tags.count("INTERFACE_INVENTORY") == 1 && st.tags.size() == 2);
+    st.texts["Poirot.Flat_01.ac3"] = "01";
+    st.texts["lastscene"] = "a";
+    st.texts.renew("poirot.flat_01.ac3", "01 02");
+    CHECK(st.texts.begin()->first == "lastscene" && (st.texts.end() - 1)->first == "poirot.flat_01.ac3");
+    CHECK(st.texts.erase("LASTSCENE") == 1 && st.texts.find("lastscene") == st.texts.end());
+    CHECK(st.texts.find("Poirot.Flat_01.ac3")->second == "01 02");
+    GameInfo attwn;
+    attwn.flow.tagsToEnd = true;
+    st.game = &attwn;
+    st.setTag("interface_inventory", 3);
+    CHECK(st.tags.begin()->first == "apprenticeup" && (st.tags.end() - 1)->second == 3);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("awe.unit.saves",
                                         {
                                             {"save games", [](const std::filesystem::path &) { testSaveGame(); }},
+                                            {"name lists", [](const std::filesystem::path &) { testNameLists(); }},
                                         });

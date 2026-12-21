@@ -775,6 +775,8 @@ private:
     // Whether the scene is one of the game's menus, and the main menu's.
     bool inMenuScene() const;
     bool atMainMenu() const;
+    // The scene's path as the game writes it ("Locations\Salon\Salon_01_06a.ac2").
+    std::string savedPath() const;
     // Whether a character's model (its file) is the one named `who` in the item tables.
     bool isModel(const std::string &model, const std::string &who) const;
     // "movie <name> [inscene] [silent]" (0x40a725); false if there's no
@@ -1180,7 +1182,7 @@ private:
     // scenes, so they stay where they were), the game scene and the menu
     // the menus return to, the view grabbed for a thumbnail.
     std::unique_ptr<SaveGame> _restoring;
-    std::map<std::string, SaveGame::Placement> _npcPositions;
+    NameList<SaveGame::Placement> _npcPositions;
     // The puzzle box opened: the game's box object (made when its place is
     // loaded, 0x433290) keeps it, while its scenes are kept.
     bool _boxOpenedHere = false;

@@ -255,16 +255,19 @@ bool ScriptRunner::runOwn(const ScriptEvent &e) {
     const std::string &v = e.verb();
     auto number = [](const std::string &s) { return std::atoi(s.c_str()); };
     if (v == "tag") {
-        // tag name n | +n | -n (0x40b08c); an unset tag counts as 0.
-        const std::string name = fs::toLower(e.arg(1));
+        // tag name n | +n | -n (0x40b08c); an unset tag counts as 0. The
+        // name as the script spells it, if it's new.
+        const std::string &name = e.arg(1);
         const std::string &value = e.arg(2);
-        int &t = _state.tags.try_emplace(name, 0).first->second;
+        const auto it = _state.tags.find(name);
+        int t = it == _state.tags.end() ? 0 : it->second;
         if (!value.empty() && (value[0] == '+' || value[0] == '-'))
             t += value[0] == '+' ? number(value.substr(1)) : -number(value.substr(1));
         else
             t = number(value);
+        _state.setTag(name, t);
     } else if (v == "removetag") {
-        _state.tags.erase(fs::toLower(e.arg(1)));
+        _state.tags.erase(e.arg(1));
     } else if (v == "add") {
         // In the bag (0x419ca0 with state 2).
         addItem(_state, e.arg(1), 2);
@@ -356,9 +359,10 @@ bool ScriptRunner::runOwn(const ScriptEvent &e) {
     } else if (v == "savescene") {
         // savescene this|<scene> [wp] [flag] (0x40acd3): for "gotoscene".
         const std::string scene = fs::toLower(e.arg(1));
-        _state.texts["savedscene"] =
+        _state.texts.renew(
+            "savedscene",
             (scene == "this" ? fs::toLower(_state.scene) : scene + (_state.game ? _state.game->flow.scenes : ".ac2")) +
-            " " + (e.arg(2).empty() ? "-1" : e.arg(2)) + " " + (e.arg(3).empty() ? "0" : e.arg(3));
+                " " + (e.arg(2).empty() ? "-1" : e.arg(2)) + " " + (e.arg(3).empty() ? "0" : e.arg(3)));
     } else if (v == "weather") {
         _state.values["weather"] = number(e.arg(1));
     } else if (v == "advance" || v == "terminate" || v == "juncture" || v == "leavebox" || v == "nobox" ||
