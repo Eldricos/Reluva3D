@@ -4027,6 +4027,33 @@ seen only on MISSIONS, which stays unlit when there is none:
     Drakorra was gone by 30,000 without our firing. "Job well done.
     The enemy base has been destroyed." Mission time 9:42, 450
     prestige, no damage taken *(confirmed)*.
+- **Planetary Assault** (`Met_9PlanetaryAssault`, "Capture the enemy
+  planet"), named in the same one-cruiser save at 1,000 and offered on
+  the same move. It has Base Assault's six sides, the base's place taken
+  by "Planet Team". The battle: the planet "System 20x.13y 2" at
+  (800, 800), GCS Golitho, and two Klingons, IKV Dreamslayer and IKV
+  Insufferable, on our side *(confirmed)*. Won by wearing the defenders
+  down before the marines went:
+  - Boarded at once (`-board`), the cruiser flew into the planet at
+    speed 19, near 10.9 from its middle, and the battle ended.
+  - Held at 13.5 from the start, it was hit at 13.7, from 0.84 to 0.41
+    in some 20 frames, and lost. From 22 the planet never fired, and
+    our fire held it between 0.43 and 0.56. Golitho was destroyed
+    without us; the Klingons stayed near the middle.
+  - Bombarded from 22 at speed 12 to 60,000, then held at 13.5 at
+    speed 8 (a snapshot at 60,000): the planet no longer fired at
+    13.7, and the cruiser stayed at 1.00 *(confirmed)*. Its weapons
+    worn out by then is *(inferred)*.
+  - The gauge (the security strip (183, 75), then CAPTURE (45, 43))
+    gave the planet's defenders as 18. ALL MARINES (88, 217) at once
+    sent the few the cruiser had: 17 against 4 after they landed,
+    then "Transporters not ready" and none left. Held with no marines
+    sent, the defenders fell to 15 at 65,000, 10, 6, and 2 by 80,000,
+    and stayed at 2.
+  - ALL MARINES every 150 frames from 80,000: "Objective complete.
+    Target Captured", "Planet captured", 7 against 0. The battle ended
+    at 81,600: "Job well done. The enemy planet has been subdued."
+    Mission time 32:10, 570 prestige, nothing lost *(confirmed)*.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
