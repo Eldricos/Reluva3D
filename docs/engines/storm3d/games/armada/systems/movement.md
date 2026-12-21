@@ -193,7 +193,9 @@ program's group move below has it.
   root of its count rounded up, `FORMATION_SPACING` (100) apart, square
   to the map, centred on the point. Its slots are taken row by row from
   the far side, each by the ship nearest it with the grid laid from the
-  cluster's corner. With two ships both take the first row, one on the
+  cluster's corner, its least x and z (0x47c0a0, 0x47c420; the program
+  measures in three dimensions from a fixed height, Reluva across the
+  plane, the same for ships at one height). With two ships both take the first row, one on the
   point and the other 100 beside it, as the original's went.
 - **Moving:** the leader goes to its own slot by the planner; the
   others take its way, off by their slots' places from its, each flying

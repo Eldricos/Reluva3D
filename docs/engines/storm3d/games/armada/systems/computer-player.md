@@ -419,7 +419,15 @@ all (0x4142e0).
   leave that attack for the Borg guards by 47 seconds, while the
   program's keep to it; so the special ship keeps its place, holds the
   cruisers to its 45 ([movement](movement.md)), and they reach the
-  start about 25 seconds later. Why the program's stay isn't traced. Reluva tests the same grid, made at each plan. Then the least of the goals
+  start about 25 seconds later. The parting is a near tie in the
+  formation's slots ([movement](movement.md)): sent at 37.1 seconds,
+  the program's grid gives the slot beside the leader to `kcruise135`,
+  407.5 from it, over `kdestroy7` at 408, so the destroyers fly
+  beside the leader and keep ahead of `kcruise135` in the bids; in
+  Reluva, sent at 37.0 with the leader 11 further south, `kdestroy7`
+  takes that slot at 411.6 to 417, and falls behind it *(confirmed:
+  the slots worked from the positions read in the program's memory
+  give its offsets)*. Reluva tests the same grid, made at each plan. Then the least of the goals
   started and short is let go, its ships barred from it till the next
   plan (0x414780). Ships at goals left short get no new order.
 - **Orders** (0x4107e0): no goal names a target. Those further from
