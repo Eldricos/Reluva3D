@@ -88,6 +88,13 @@ Notes for developers. Building and running are covered in the
   A new file goes in the engine's `reluva_add_engine_tools` list, in its
   `CMakeLists.txt`. Helpers every command can use (`readFile`, `rd32`,
   `hexdump`) are in `src/devtools/tool.h`.
+- **Two copies of a game.** `reluva-tool run-copy <game folder>
+  <scratch folder>` runs one copy as the launcher starts it, without a
+  window, kept to one address (`-netaddr 127.0.0.2`, with
+  `-broadcast 127.0.0.3` for the other copy), its keys read from a
+  file as lines are added and its screen saved as PNG files. Two of
+  them play each other on one machine; `reluva-tool help run-copy`
+  lists the options.
 
 ## Code style
 

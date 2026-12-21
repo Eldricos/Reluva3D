@@ -3732,8 +3732,8 @@ phase.
 | P8.1 | Audit: every window and question the launcher shows for the content system (the Mods window, profiles, choices, packages and their layouts, sources and signers, the code and script questions, captures, safe mode), what each does through `ContentManager`, and how a test can draw and drive the launcher without a display; and what each engine's start hands the session (layers, patches, scripts, fingerprint) that only the content checks cover | done |
 | P8.2 | The launcher's content windows under test, headless: each window drawn, driven by its controls, and its result checked in the content system's files | done: 36 cases in `tests/gui/`, P8.2a to P8.2d below; two faults found and fixed |
 | P8.3 | The launcher used with real games, a hosted one (Need for Speed III), a native one (Midtown Madness 2) and one of folders (Clue): mods added from a folder and a package, profiles made, shared and chosen, a conflict chosen, code agreed to, a capture kept, safe mode; what is awkward or wrong fixed | done: `tests/gui/gamedata.cpp` (`gui.gamedata.launcher`), one walkthrough for each, run by the game's variable (`RELUVA_NFS3`, `RELUVA_MM2`, `RELUVA_CLUE`) and skipped without it: the game added with Add Game..., a profile made, a mod from a folder with a changed copy of one of the game's files and a script with a setting, a mod from a package not laid out for Reluva (Need for Speed III's car in place of the game's first, Midtown Madness 2's tuning file, Clue's font), a patched copy's changes kept, all three enabled and the file two of them have taken from the folder mod, the script's setting saved, the profile exported and imported, the start with its code agreed to and what it hands over checked, and safe mode. And Elite Force's (`RELUVA_STVEF`), left from P8.2b: its patch and expansion kept apart as releases in a copy of its folder, and the release chosen without a profile and for one, which the start mounts. Run with NFS III, MM2, Clue's install, CD and 2.2, and Elite Force's three releases. Two awkward things found, now fixed: taking back a profile of the player's own asked for every mod without a package ID by hand, though each had one match by name; and the profile came back with the name of the one it was shared from, so the profile box showed two alike |
-| P8.4 | Each engine's start held to its session apart from the content checks: the layers, patches, scripts, fingerprint and same-files setting it gives the game | to do |
-| P8.5 | Two real copies of the game with other files, on one machine (127.0.0.x), as NFS II SE's were in P7.9: Need for Speed III's own program, Midtown Madness 2's join, Jedi Knight's and Mysteries of the Sith's DirectPlay join, Clue's connect and Elite Force's warning | to do |
+| P8.4 | Each engine's start held to its session apart from the content checks: the layers, patches, scripts, fingerprint and same-files setting it gives the game | done: P8.4a and P8.4b, below |
+| P8.5 | Two real copies of the game with other files, on one machine (127.0.0.x), as NFS II SE's were in P7.9: Need for Speed III's own program, Midtown Madness 2's join, Jedi Knight's and Mysteries of the Sith's DirectPlay join, Clue's connect and Elite Force's warning | done: each game's three cases, below |
 | P8.6 | Captures: files no game owns (Windows' `Thumbs.db` and `desktop.ini`) left out by name in any folder; Clue's saved games named as the player's own | to do |
 | P8.7 | Acceptance: each round held to the obligations, with the real games | to do |
 
@@ -3833,6 +3833,55 @@ So P8.2's and P8.4's parts:
 | P8.2d | A start's questions: the warnings, the code and the scripts' levels, safe mode's | done: `tests/gui/start.cpp`, eight cases: a start with no question; Start in Safe Mode; after a start that didn't end, Cancel, Safe Mode and Start With the Mods; the warnings, cancelled and agreed to; the mods' code cancelled, left out and run, and code refused for want of a version; a script let do all, files only or nothing; warnings then code in turn; mods that can't be used together, refused with the reason. What starts is checked, not the game run: whether it has its session, what code it may run, and each script's level |
 | P8.4a | What an engine's start gives its game, made one step each engine's `run` and content check share, tested with a session: the layers, patches, scripts, settings and save folders | done: the hosted engines' `startContent` give their patches with their layers, in one `ContentFolderStart`, so the host takes its patches from the step too; Midtown Madness 2's `age::startContent` runs the scripts, mounts the files and copies the settings, in `run`'s order; Elite Force's `startContent` and `mountStarted` start what `Session::run` started in its own code. Each engine's unit tests take what the host gets from the step, and the content checks of NFS III and II SE, Jedi Knight and MotS, Elite Force's three releases, Midtown Madness 2, Ultimate Yahtzee, the LEGO games and Clue's three copies pass through it. Elite Force's settings are still read in `Session::run` |
 | P8.4b | The fingerprint and *same files* from each engine's settings to its network code, with each option's own values | done: `contentNetwork` for Midtown Madness 2, NFS III and II SE, Jedi Knight and MotS and Clue, in place of four copies of the fingerprint and four readings of the option; Elite Force's fingerprint as `startedFingerprint`. Tested in `engines.unit.network` and `idtech3.unit.content`. Found: Midtown Madness 2 and Clue took their checkbox as on only at `"1"`, where the launcher shows any value but `"0"` as on, so a `reluva.ini` written by hand could show the option on and play it off; they now read it as the launcher does |
+
+P8.5, two copies of each game on one machine. `reluva-tool run-copy`
+(`src/devtools/run_copy.cpp`) runs one copy as the launcher starts it,
+a profile through `ContentStart` and then the engine's own `run`,
+without a window: keys come from a file as its lines are added, and
+the screen is saved as PNG files as it goes. Its network is
+`net::BoundSockets` (`src/common/net_bound.h`, tested in
+`common.unit.net_bound`), which binds each socket to one of the
+loopback's addresses, `127.0.0.2` to `127.0.0.7`, and sends what a
+game broadcasts to the other copy's, so the two find and join each
+other as on two machines. Three cases each, A hosting and B joining:
+
+1. A with a mod and B with another: each is told the other plays other
+   files, and plays on;
+2. the host's *same files* on: B is refused, and told why;
+3. neither with mods: B joins, and neither is told anything.
+
+| Game | How the copies met | What was seen |
+|---|---|---|
+| Clue | A hosts, B connects to A's address | the three cases pass |
+| Midtown Madness 2 | A hosts a Cruise, B joins from the session list | 1: both lobbies show *... plays other files than yours*; 2: B gets *The host plays only with players who have its files: the same mods, in the same order*, and A sees no one join; 3: *Player has joined*, with no notice |
+| Need for Speed III | TCP: A hosts Client/Server, B joins A's address | 1: both show *The player at 127.0.0.x plays other files ...*; 2: A shows that it cut them off, as it plays only with players who have its files, and B is back at Connect Players; 3: joined, with no notice |
+| Jedi Knight | DirectPlay's TCP join | 1: both warned, in the log and in the level together; 2: B turned away, and both told why; 3: joined, with no notice |
+| Mysteries of the Sith | the same | the same as Jedi Knight's |
+| Elite Force | Holomatch: B connects to A's server | 1: the server's console says the player plays other files than its own, and the player's that the server does; 2 (no mods): joined, with no warning. It has no *same files*, so no refusal to try |
+
+The *same files* option is set as each engine's own kind (P8.4b):
+`same_files=1` for Midtown Madness 2's and Clue's checkboxes,
+`same_files=on` for NFS's and the Sith games' lists, where `1` is off.
+
+Found, and fixed:
+
+- In Midtown Madness 2's session list, Enter opened the host's options
+  in place of joining: it took the eighth control of the screen as
+  Join, which the meeting server's field had moved. Join is now found
+  by name.
+- Midtown Madness 2's refusal was cut at the dialog's edge; it now
+  wraps, four lines at most.
+- `run-copy`'s own faults, met on the way: it saved the black 2D
+  surface Midtown Madness 2 hands under its 3D, and Need for Speed
+  III's frames were empty until every one of the renderer's calls was
+  passed on. Need for Speed III reads the mouse's motion, not its
+  place, so a click first moves its cursor to the corner.
+
+Found, and left as it is: a game folder reached through a symbolic
+link (Mysteries of the Sith's, here) is refused by the content storage
+on purpose, but the message, *Unsafe or inaccessible storage boundary
+ancestor*, doesn't name the folder. Its real path was used. Two
+machines, and macOS, remain the owner's to try.
 
 ### Later phases
 
