@@ -841,10 +841,12 @@ NetMenus::Action NetMenus::handle(const Event &ev) {
             if (_session && !_chat.empty())
                 _session->say(_chat);
             _chat.clear();
-        } else if (item.widget == "textscroll")
-            activate(list[7], action); // join the one chosen
-        else if (_screen == Screen::kAddress || _screen == Screen::kPassword || _screen == Screen::kHostOptions ||
-                 _screen == Screen::kEject)
+        } else if (item.widget == "textscroll") {
+            for (const Item &i : list)
+                if (i.widget == "sess_jn")
+                    activate(i, action); // join the one chosen
+        } else if (_screen == Screen::kAddress || _screen == Screen::kPassword || _screen == Screen::kHostOptions ||
+                   _screen == Screen::kEject)
             activate(list.back(), action); // done
         else if (_screen == Screen::kHostRace)
             activate(list.back(), action); // done
@@ -1342,8 +1344,11 @@ void NetMenus::draw(Surface &o, uint64_t nowMs) {
     if (!_messagePicture.empty()) {
         if (const image::Image *d = _pictures.jpg(_messagePicture))
             drawPicture(o, *d, kDialogX, kMessageY);
-        if (!_message.empty())
-            font::drawText(o, kDialogX + 80, kMessageY + 30, _message.substr(0, 38), {255, 255, 255});
+        // Centred on the line the game's dialogs write on, the box holding four.
+        const auto lines = font::wrapWords(_message, 38);
+        const int top = kMessageY + 30 - (int((std::min)(lines.size(), size_t(4))) - 1) * font::kLineHeight / 2;
+        for (size_t i = 0; i < lines.size() && i < 4; ++i)
+            font::drawText(o, kDialogX + 80, top + int(i) * font::kLineHeight, lines[i], {255, 255, 255});
     }
     font::drawText(o, 4, o.h - 12, "Up/Down, Left/Right, Enter, Esc; type in the boxes", {200, 200, 200});
 }
