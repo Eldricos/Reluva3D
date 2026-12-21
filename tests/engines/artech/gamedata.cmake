@@ -674,8 +674,8 @@ elseif(STEP STREQUAL "options-game")
     # A response time of 10 seconds and the sound off, then solo-out's
     # Solo Game, 14 seconds later. A game takes both as it starts
     # (0x411169): the sound's volume goes to silence (0x447280), from the
-    # opening at about 69 s on, and the turn, at 150 tenths a second by
-    # default, gets 100, so the first is lost at about 124 s, not 130.
+    # opening at about 69 s on, and the turn gets 100 tenths of a second,
+    # as a game does when Options hasn't been opened, not the 150 of 15.
     record_game(options-game SOUND -seconds 150 -every 2 -from 20
                 -click 21 68 32
                 -click 26 570 232 -click 27.5 570 232 -click 29 570 232

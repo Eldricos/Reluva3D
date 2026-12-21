@@ -193,15 +193,30 @@ on and off.
 
 The screen keeps an index, 0 to 3, for the response time and a flag for
 the sound (0x4a1f7c, 0x4a1f80), and copies each to the game's own
-(0x49fb00, 0x49fb04) as it's clicked (0x4174e6, 0x4173d7); the game's
-held 1 and 1 before any click, and the program sets the sound and the
-turn's time once, as it starts (0x4170d1). A game takes them as it
+(0x49fb00, 0x49fb04) each time it draws them (0x4174e6, 0x4173d7): as
+the screen opens and after each click. A click sets the screen's index
+from the game's, one on, round 4 (0x41689b). The program sets the
+screen's index to 1, 15 seconds (0x412c15), the game's sound to 1 and
+the turn's time to 150 once, as it starts (0x4170d1), but not the
+game's index, which lies past the data the file holds and so starts at
+0 *(from the code)*. A game takes them as it
 starts (0x411169): the index as 100, 150, 200 or 250 for the turn's time
 (0x4a544c, 0x4a5450; tenths of a second *(inferred)*), and the flag into
 0x4a543c, which with the sound off has the game set the DirectSound
 buffer's volume to its level 0, -10,000, silence (0x417b57, 0x447280)
 *(from the code)*. Nothing is written to `wheel.ini` or anywhere else,
-so they are back to 15 and on each time the game starts *(inferred)*.
+so they are back to the program's start each time it starts
+*(inferred)*.
+
+So until Options is opened, a game gets 10 seconds a turn, though
+Options would show 15, the value RESET TO DEFAULTS puts back. Seen, with a
+change to `run` that reported the values: a Solo Game started from the
+main menu took index 0 and 100, and its first turn's clock loaded 50
+counts (0x4a544c less 50, 0x41ff8d); with Options opened and closed
+first the game's index was 1 at 22.8 seconds, as the screen opened,
+and the game after it took 150. Clicked round to 15, 25 and 10 the
+first turn's clock loaded 100, 200 and 50, and the turn was lost 4.8
+seconds later at 15 than at 10, and 14.4 at 25.
 
 Seen: set before a Solo Game left alone, 10 seconds lost its first turn
 about 6 seconds sooner than 15, and 25 about 10 seconds later, the turns
@@ -482,8 +497,8 @@ at 209.6, once the event thread was free; the game's count read 4,952
 and fell to 4,622 by 241.2 as the screen stayed. RESUME GAME, clicked
 at 240, closed it at 241.25, the count back at 4,952 so the 32 seconds
 paused didn't count, and the game went on. The screen showed RESPONSE
-TIME 10sec. though the game's was the default 15 seconds; why isn't
-traced.
+TIME 10sec.: the game was started without Options opened, so it was
+given 10 seconds, not the 15 Options shows ([Options](#options)).
 
 *(from the code)* The screen's clicks go by areas (0x40c9d0): QUIT
 GAME (331, 281)–(481, 309), RESUME GAME (310, 312)–(501, 338), the
@@ -815,9 +830,9 @@ the game-files test's `match` step.
   counts ([A timed game](#a-timed-game)), and whether the original's
   16 ms timer keeps time as Reluva's does.
 - The Hurry-up Round played by more than one player.
-- Why the PAUSED screen shows a response time of 10 seconds at the
-  default 15, and whether a game quit with money keeps it in
-  `wheel.ini`.
+- Whether a game quit with money keeps it in `wheel.ini`.
+- Whether the original also gives a turn 10 seconds until Options is
+  opened, or Reluva starts its data unlike Windows does.
 - Whether the original also shows the player whose turn it was as
   WINNER when a computer player wins, though another player is ahead.
 - How long the Contestant Exam's timer's tick is, and what its

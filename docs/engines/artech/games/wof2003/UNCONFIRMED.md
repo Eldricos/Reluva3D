@@ -44,8 +44,13 @@ What Reluva does that hasn't been checked against the running original.
 
 - **The Options aren't kept:** `wheel.ini` has no key for them and the
   program sets them once as it starts; a run's save had nothing new
-  after they were changed. Whether a second start has them back at 15
-  and on isn't run ([play.md](systems/play.md#options)).
+  after they were changed. Whether a second start has them back at 10
+  seconds until Options is opened, and on, isn't run
+  ([play.md](systems/play.md#options)).
+- **A turn gets 10 seconds until Options is opened:** the game's index
+  lies past the data the file holds, so it starts at 0 on Windows as in
+  Reluva; not checked on the original
+  ([play.md](systems/play.md#options)).
 - **The Contestant Exam's introduction is Charlie's:** a voice line,
   `menus.dat`'s entry 1862, played over its title; a man's voice by its
   pitch, and the help says Charlie introduces it. Not heard against the
