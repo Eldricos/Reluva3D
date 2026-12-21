@@ -386,8 +386,28 @@ are run by a multimedia timer every 16 ms (0x4379a9), each count six of
 its ticks (0x437780), so 96 ms: 9.6, 19.2 and 24 minutes. The
 tournament's 12,000 ran out about 1,155 seconds after round 1's board
 came up, as the counts say (*seen*, in Reluva, whose timer runs on the fixed
-clock). Its label says 15 minutes; why the counts give more isn't
-known.
+clock). Its label says 15 minutes.
+
+*(from the code)* The counts are the game's tenths of a second, and in
+those it's a 20-minute timer. The game counts every time it gives in
+the same unit: the Options' 10, 15, 20 and 25 seconds are 100, 150,
+200 and 250 counts (0x411169), and the turn's clock is 300 (0x422a33).
+So the Short 10's 6,000 is 10 minutes, but the Standard 15's 12,000 is
+20 and the Extended 20's 15,000 is 25. For 15 and 20 minutes they
+would be 9,000 and 12,000. The code holds no other count or scale for
+them: the length's index (0x47b4dc; 0, 1, 2 by the jump table at
+0x4111dc) picks 2, 1 or 0 for 0x4a5440 (0x411115..0x411139), that
+picks the count (0x4186b9), and nothing changes it until it runs out.
+Nothing slows it either. The 16 ms timer stops while the program's
+window is inactive (0x437810, from 0x44f1c0..0x44f1ff) and in a movie
+set-up (0x4372f7), and the PAUSED screen puts the counts back as they
+were when it opened ([Paused](#paused)); otherwise the count runs on
+through movies and score screens alike. On top of that, a tenth is six 16 ms
+ticks, 96 ms, so every count runs 4% short: 10 minutes is 9.6, 20 is
+19.2, and 25 is 24. The 19.2 minutes is therefore a 20-minute count,
+4% short. Why the 15- and 20-minute games were given counts for 20 and
+25 can't be told from the code: one step up from what their labels
+need, perhaps a mistake, perhaps chosen *(guessed)*.
 
 *(from the code)* Round 1 starts the timer (0x4186e3); when it runs out
 (0x437780, event 0x11), its handler stops it and sets 0x4a5254
@@ -444,6 +464,26 @@ and the solve started by itself, DONE shown: she typed the missing
 letters and Enter, and it was solved. Left alone, the DONE went after
 about 20 seconds and the turn moved on. The help says a tie goes to the
 first player in the start order.
+
+### Paused
+
+Escape during a turn opens a PAUSED screen over the game, the board
+dimmed: RESPONSE TIME and SOUND, with their values, then QUIT GAME and
+RESUME GAME (about (400, 322)). *(from the code)* Windows' key-down for
+Escape (VK 0x1b) becomes the game's key 0x1d (the table at 0x46b0d8,
+0x454d36), and the game screen opens the PAUSED screen on it (0x4182fc)
+over itself (0x423290, screen 6). Its set-up keeps the eight timers'
+counts and turns off their events (0x40bfe0); closing it puts both
+back (0x40c999). The counts go on falling meanwhile, but are put back
+as they were.
+
+Seen with Escape at 205 seconds in a computer's turn: the screen came
+at 209.6, once the event thread was free; the game's count read 4,952
+and fell to 4,622 by 241.2 as the screen stayed. RESUME GAME, clicked
+at 240, closed it at 241.25, the count back at 4,952 so the 32 seconds
+paused didn't count, and the game went on. The screen showed RESPONSE
+TIME 10sec. though the game's was the default 15 seconds; why isn't
+traced. QUIT GAME wasn't tried.
 
 ### A round
 
@@ -734,6 +774,9 @@ the game-files test's `match` step.
 - The places: the code at the addresses given, the place screen
   stepped through all ten, and a Solo Game played in each place but
   Hawaii.
+- The timer's unit and the PAUSED screen: the code at the addresses
+  given, and runs of `run` changed (not kept) to report the count, with
+  Escape and RESUME GAME.
 - The game lengths: the code at the addresses given, and Normal Games
   in the Short 10 and Extended 20 Minute Games left alone, and in the 4
   Round Game played through, the first two run again watching the
@@ -749,10 +792,12 @@ the game-files test's `match` step.
   perhaps.
 - What a right Bonus Question answer is worth in other rounds.
 - How long the solve's clock runs, if it has one of its own.
-- Why the 15-minute game's timer runs for 19.2 minutes (the 10's for
-  9.6 and the 20's for 24), and whether the original pauses it
-  anywhere.
+- Why the 15- and 20-minute games were given 20 and 25 minutes'
+  counts ([A timed game](#a-timed-game)), and whether the original's
+  16 ms timer keeps time as Reluva's does.
 - The Hurry-up Round played by more than one player.
+- Why the PAUSED screen shows a response time of 10 seconds at the
+  default 15, and what QUIT GAME does.
 - Whether the original also shows the player whose turn it was as
   WINNER when a computer player wins, though another player is ahead.
 - How long the Contestant Exam's timer's tick is, and what its

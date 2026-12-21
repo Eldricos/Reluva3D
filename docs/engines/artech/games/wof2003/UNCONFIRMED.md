@@ -75,10 +75,11 @@ What Reluva does that hasn't been checked against the running original.
   is made from the last part; seen so in Reluva, not in the original
   ([play.md](systems/play.md#the-bonus-rounds-prizes)).
 - **The timed games run 9.6, 19.2 and 24 minutes:** 6,000, 12,000 and
-  15,000 counts of 96 ms, and in Reluva the counts ran out when they
+  15,000 counts of 96 ms, the game's tenths of a second, so 10, 20 and
+  25 minutes by its own count; in Reluva the counts ran out when they
   say (the Short 10's Hurry-up Round set 8 seconds later, its event
-  waiting behind a turn's start); the original's timer may run or pause
-  differently
+  waiting behind a turn's start). Nothing in the code pauses them in a
+  game, but the original's 16 ms timer may keep time differently
   ([play.md](systems/play.md#a-timed-game)).
 - **The original stops on the Bonus Round's 11th prize:** its movie
   name is null in the code, and Reluva's interpreter stopped reading it;

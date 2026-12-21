@@ -75,6 +75,9 @@
 #   length-extended
 #             the same in the Extended 20 Minute Game: the Hurry-up Round
 #             in round 3; a frame kept each 10 seconds
+#   pause     length-short's game paused by Escape during a turn and
+#             resumed: the PAUSED screen, and the game's timer put back as
+#             it was; a frame kept each 2 seconds from 200 s
 #   length-four
 #             three-people's game in the 4 Round Game: the Bonus Round
 #             after round 4; a frame kept each 6 seconds
@@ -416,6 +419,18 @@ elseif(STEP MATCHES "^length-(short|extended)$")
     record_game(${STEP} -seconds ${seconds} -every 10
                 -click 22 400 230 -click 30 232 337 -click 36 ${arrow} 275 -click 41 400 430
                 -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430)
+elseif(STEP STREQUAL "pause")
+    # length-short's game, Escape at 205 s, during a computer's turn: the
+    # key (VK 0x1b, code 0x1d by 0x46b0d8) opens the PAUSED screen over
+    # the game (0x4182fc) once the turn's start is done, at 210 s. Its
+    # set-up keeps the eight timers' counts and stops their events
+    # (0x40bfe0); RESUME GAME, clicked at 240 s, puts them back (0x40c999),
+    # so the game's timer loses the 32 s paused, and the game goes on.
+    set(TOOL_TIMEOUT 3600)
+    record_game(pause -seconds 262 -every 2 -from 200
+                -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 41 400 430
+                -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
+                -key 205 escape -click 240 400 322)
 elseif(STEP STREQUAL "length-four")
     # three-people's game in the 4 Round Game, three arrows left of the
     # Standard 15 Minute Game (0x4a5444 = 4), its input a second later
