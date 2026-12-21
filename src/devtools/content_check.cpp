@@ -290,7 +290,8 @@ int captureCheck(const MetaEngine &meta, const GameTarget &base, const std::file
     printList("kept", kept);
     printList("official, still missing", survey.missing);
     printList("the game's own programs, changed, left out", survey.programs);
-    printList("the player's own (a CD key, their settings), left out", survey.secret);
+    printList("the player's own (a CD key, their settings, saved games), left out", survey.secret);
+    printList("written by the system in any folder, left out", survey.system);
     printList("the release's, not in the copy", survey.absent);
     int problems = 0;
     if (survey.kept.empty()) {
@@ -306,13 +307,12 @@ int captureCheck(const MetaEngine &meta, const GameTarget &base, const std::file
                 std::printf("  not kept as it was: %s\n", file.name.c_str());
                 ++problems;
             }
-        // None of the player's own files, whatever its case.
+        // None of the player's own files, whatever its case, nor the system's.
         for (const auto &[name, digest] : captured)
-            for (const std::string &secret : rules.secret)
-                if (normalizeArchiveName(name) == normalizeArchiveName(secret)) {
-                    std::printf("  the player's own file kept: %s\n", name.c_str());
-                    ++problems;
-                }
+            if (namedPlayersOwn(rules.secret, name) || writtenBySystem(name)) {
+                std::printf("  the player's own file, or the system's, kept: %s\n", name.c_str());
+                ++problems;
+            }
         ContentProvenance provenance;
         if (Error err = check.manager().provenance(id, provenance))
             return fail(err);

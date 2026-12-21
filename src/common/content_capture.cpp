@@ -160,6 +160,23 @@ bool holds(const std::filesystem::path &dir, const std::vector<ContentCaptureSur
 
 } // namespace
 
+bool namedPlayersOwn(const std::vector<std::string> &secret, std::string_view name) {
+    const std::string key = normalizeArchiveName(name);
+    return std::any_of(secret.begin(), secret.end(), [&](const std::string &entry) {
+        const std::string named = normalizeArchiveName(entry);
+        return named.ends_with('/') ? key.starts_with(named) : key == named;
+    });
+}
+
+bool writtenBySystem(std::string_view name) {
+    // Explorer's thumbnails and a folder's look, and Finder's.
+    static const std::array<std::string_view, 3> kNames = {"thumbs.db", "desktop.ini", ".ds_store"};
+    const std::string key = normalizeArchiveName(name);
+    const size_t slash = key.rfind('/');
+    const std::string_view last = slash == std::string::npos ? key : std::string_view(key).substr(slash + 1);
+    return std::find(kNames.begin(), kNames.end(), last) != kNames.end();
+}
+
 Error surveyContentCapture(const std::filesystem::path &install, const std::vector<std::filesystem::path> &originals,
                            const ContentCaptureRules &rules, ContentCaptureSurvey &out,
                            const ContentPackageLimits &limits) {
@@ -183,8 +200,14 @@ Error surveyContentCapture(const std::filesystem::path &install, const std::vect
     for (const FileSignature &signature : rules.official)
         known[normalizeArchiveName(signature.name)].push_back(&signature);
     std::set<std::string> secret;
-    for (const std::string &name : rules.secret)
-        secret.insert(normalizeArchiveName(name));
+    std::vector<std::string> secretFolders; // their files the same as an original are left to it
+    for (const std::string &name : rules.secret) {
+        std::string key = normalizeArchiveName(name);
+        if (key.ends_with('/'))
+            secretFolders.push_back(std::move(key));
+        else
+            secret.insert(std::move(key));
+    }
 
     ContentCaptureSurvey survey;
     survey.install = install;
@@ -193,6 +216,10 @@ Error surveyContentCapture(const std::filesystem::path &install, const std::vect
     for (const Found &file : files) {
         const std::string key = normalizeArchiveName(file.name);
         present.insert(key);
+        if (writtenBySystem(key)) {
+            survey.system.push_back(file.name);
+            continue;
+        }
         if (secret.contains(key)) {
             survey.secret.push_back(file.name);
             continue;
@@ -218,6 +245,11 @@ Error surveyContentCapture(const std::filesystem::path &install, const std::vect
         }
         if (same) {
             ++survey.same;
+            continue;
+        }
+        if (std::any_of(secretFolders.begin(), secretFolders.end(),
+                        [&](const std::string &folder) { return key.starts_with(folder); })) {
+            survey.secret.push_back(file.name);
             continue;
         }
         if (const auto it = known.find(key); it != known.end()) {
@@ -253,7 +285,7 @@ Error surveyContentCapture(const std::filesystem::path &install, const std::vect
         survey.kept.push_back(std::move(kept));
     }
     for (const std::string &name : release)
-        if (!present.contains(normalizeArchiveName(name)))
+        if (!present.contains(normalizeArchiveName(name)) && !writtenBySystem(name))
             survey.absent.push_back(name);
     out = std::move(survey);
     return Error::success();

@@ -2433,6 +2433,10 @@ void Launcher::drawCapture() {
         ImGui::TextWrapped("Your own files, such as a CD key: never kept in a mod:");
         names(survey.secret);
     }
+    if (!survey.system.empty()) {
+        ImGui::TextWrapped("Files Windows or macOS writes in any folder, which no game owns: never kept:");
+        names(survey.system);
+    }
     if (!survey.absent.empty()) {
         ImGui::TextWrapped("The game's own files that the copy doesn't have; a mod can't take them away:");
         names(survey.absent);

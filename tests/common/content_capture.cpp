@@ -141,6 +141,38 @@ void testSurvey(const std::filesystem::path &tmp) {
     CHECK((survey.secret == std::vector<std::string>{"Keys/CD.KEY"}) && survey.same == 1 && survey.kept.size() == 7);
     std::filesystem::remove_all(s.install / "Keys");
     std::filesystem::remove_all(s.release / "keys");
+    // A folder of them: its files but those the same as an original.
+    put(s.install / "Saves" / "one.sav", "a game");
+    put(s.install / "Saves" / "Deep" / "two.sav", "another");
+    put(s.install / "Saves" / "readme.txt", "saves go here");
+    put(s.release / "saves" / "readme.txt", "saves go here");
+    put(s.install / "Savestate.txt", "not in the folder");
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release}, {{}, {"SAVES/"}}, survey)));
+    CHECK((survey.secret == std::vector<std::string>{"Saves/Deep/two.sav", "Saves/one.sav"}) && survey.same == 2 &&
+          survey.kept.size() == 8);
+    CHECK(namedPlayersOwn({"SAVES/", "key"}, "saves/Deep/x") && namedPlayersOwn({"SAVES/", "key"}, "KEY") &&
+          !namedPlayersOwn({"SAVES/", "key"}, "Savestate.txt") && !namedPlayersOwn({"SAVES/", "key"}, "a/key") &&
+          !namedPlayersOwn({"SAVES/", "key"}, "keys.txt"));
+    std::filesystem::remove_all(s.install / "Saves");
+    std::filesystem::remove_all(s.release / "saves");
+    std::filesystem::remove(s.install / "Savestate.txt");
+    // What Windows and macOS write in any folder is no game's: never kept,
+    // nor missed when the release has it and the copy doesn't.
+    put(s.install / "Thumbs.db", "thumbnails");
+    put(s.install / "Data" / "DESKTOP.INI", "[.ShellClassInfo]");
+    put(s.install / "maps" / ".DS_Store", "Finder");
+    put(s.install / "maps" / "thumbs.dbx", "a mod's");
+    put(s.release / "Data" / "Thumbs.db", "the release's thumbnails");
+    CHECK(succeeded(surveyContentCapture(s.install, {s.release}, {}, survey)));
+    CHECK((survey.system == std::vector<std::string>{"Data/DESKTOP.INI", "Thumbs.db", "maps/.DS_Store"}) &&
+          survey.kept.size() == 8 && survey.absent.size() == 1);
+    CHECK(writtenBySystem("a/b/desktop.ini") && writtenBySystem("THUMBS.DB") && !writtenBySystem("thumbs.db/x") &&
+          !writtenBySystem("mythumbs.db"));
+    std::filesystem::remove(s.install / "Thumbs.db");
+    std::filesystem::remove(s.install / "Data" / "DESKTOP.INI");
+    std::filesystem::remove(s.install / "maps" / ".DS_Store");
+    std::filesystem::remove(s.install / "maps" / "thumbs.dbx");
+    std::filesystem::remove(s.release / "Data" / "Thumbs.db");
     // A file with another name on the disk is compared all the same: it's
     // copied, not linked, if kept.
     std::error_code ec;

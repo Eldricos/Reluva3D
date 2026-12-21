@@ -50,6 +50,12 @@ struct ContentCaptureSurvey {
      * whatever their bytes, so a mod made from an install can't carry them.
      */
     std::vector<std::string> secret;
+    /**
+     * Files no game owns, that the system writes in any folder (Windows'
+     * Thumbs.db and desktop.ini, macOS's .DS_Store): never kept, and never
+     * absent.
+     */
+    std::vector<std::string> system;
     /** Files of the game's own folder that the install doesn't have; a mod can't take them away. */
     std::vector<std::string> absent;
     /** How many of the install's files are the same as an original. */
@@ -61,9 +67,19 @@ struct ContentCaptureSurvey {
 struct ContentCaptureRules {
     /** The official files it knows (MetaEngine::officialFiles). */
     std::vector<FileSignature> official;
-    /** The player's own files (MetaEngine::secretFiles), by name, '/' between folders. */
+    /**
+     * The player's own files (MetaEngine::secretFiles), by name, '/' between
+     * folders. A name ending in '/' is a folder, all of whose files are the
+     * player's but for those the same as an original.
+     */
     std::vector<std::string> secret = {};
 };
+
+/** Whether `name` ('/' between folders, any case) is one `secret` names (ContentCaptureRules::secret). */
+bool namedPlayersOwn(const std::vector<std::string> &secret, std::string_view name);
+
+/** Whether `name`'s last part is a file the system writes in any folder (ContentCaptureSurvey::system). */
+bool writtenBySystem(std::string_view name);
 
 /**
  * Compare `install` with the originals in `originals` (the game's own

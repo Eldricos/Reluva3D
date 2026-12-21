@@ -181,7 +181,8 @@ public:
      * The player's own files in `gameId`'s folder, by name ('/' between
      * folders, any case): a CD key, or a file naming their machine or
      * holding their progress, never kept in a mod made from an install
-     * (ContentManager::surveyInstall). None by default.
+     * (ContentManager::surveyInstall). A name ending in '/' is a folder of
+     * them, such as the saved games'. None by default.
      */
     virtual std::vector<std::string> secretFiles(const std::string & /*gameId*/) const { return {}; }
     /**
