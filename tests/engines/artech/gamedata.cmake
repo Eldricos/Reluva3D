@@ -78,6 +78,12 @@
 #   pause     length-short's game paused by Escape during a turn and
 #             resumed: the PAUSED screen, and the game's timer put back as
 #             it was; a frame kept each 2 seconds from 200 s
+#   pause-quit
+#             the same, QUIT GAME and YES: the game ended, the main menu,
+#             and the game counted in wheel.ini; a frame kept each 2
+#             seconds from 236 s
+#   pause-no  QUIT GAME and NO: the game going on; a frame kept each 2
+#             seconds from 236 s
 #   length-four
 #             three-people's game in the 4 Round Game: the Bonus Round
 #             after round 4; a frame kept each 6 seconds
@@ -213,6 +219,9 @@ set(tournament_play
 set(solo_name -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
               -key 42 t -key 43 o -key 44 m -key 46 enter)
 set(solo_setup ${solo_name} -click 52 400 430)
+set(pause_play
+    -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 41 400 430
+    -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430 -key 205 escape)
 set(solo_play
     -click 93.5 557 382 -type 96 bananasplitpeasoup -key 102.5 enter
     -click 178.6 557 382 -type 181 thelandofthefree -key 187 enter
@@ -427,10 +436,22 @@ elseif(STEP STREQUAL "pause")
     # (0x40bfe0); RESUME GAME, clicked at 240 s, puts them back (0x40c999),
     # so the game's timer loses the 32 s paused, and the game goes on.
     set(TOOL_TIMEOUT 3600)
-    record_game(pause -seconds 262 -every 2 -from 200
-                -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 41 400 430
-                -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430
-                -key 205 escape -click 240 400 322)
+    record_game(pause -seconds 262 -every 2 -from 200 ${pause_play} -click 240 400 322)
+elseif(STEP MATCHES "^pause-(quit|no)$")
+    # pause's game, QUIT GAME at 240 s (0x40c323): the screen asks ARE
+    # YOU SURE YOU WANT TO QUIT GAME? (0x4947cc set), YES and NO its only
+    # answers (0x40c9e4). YES, at 245 s (0x40c410), closes it with 1, and
+    # the game screen (0x418313) ends the game: Vanna waving with the
+    # turn's $400, the main menu by 253 s, and wheel.ini with the game
+    # completed in the Short 10's place, $0. NO (0x40c469) closes it
+    # with 0, as RESUME GAME does, and the game goes on.
+    set(TOOL_TIMEOUT 3600)
+    if(STEP STREQUAL "pause-quit")
+        set(answer 343 339)
+    else()
+        set(answer 470 339)
+    endif()
+    record_game(${STEP} -seconds 262 -every 2 -from 236 ${pause_play} -click 240 400 296 -click 245 ${answer})
 elseif(STEP STREQUAL "length-four")
     # three-people's game in the 4 Round Game, three arrows left of the
     # Standard 15 Minute Game (0x4a5444 = 4), its input a second later

@@ -483,7 +483,26 @@ and fell to 4,622 by 241.2 as the screen stayed. RESUME GAME, clicked
 at 240, closed it at 241.25, the count back at 4,952 so the 32 seconds
 paused didn't count, and the game went on. The screen showed RESPONSE
 TIME 10sec. though the game's was the default 15 seconds; why isn't
-traced. QUIT GAME wasn't tried.
+traced.
+
+*(from the code)* The screen's clicks go by areas (0x40c9d0): QUIT
+GAME (331, 281)–(481, 309), RESUME GAME (310, 312)–(501, 338), the
+sound's value (476, 248)–(539, 284), and the response time's. QUIT
+GAME (0x40c323) turns the screen to a question (0x4947cc set), whose
+only areas are YES (313, 321)–(373, 357) and NO (442, 321)–(498, 357).
+YES (0x40c410) and NO (0x40c469) each close the screen (0x423330),
+which tells the game's screen by event 0x45 with 1 for YES, else 0.
+On 0 the game goes on; on 1 it's ended (0x418313..0x4184e7). The
+response time's area sets the game's own turn time (0x40c4ae, 0x4a544c),
+in a game, not the Options' choice.
+
+Seen: QUIT GAME, clicked at 240 seconds, showed ARE YOU SURE YOU WANT
+TO QUIT GAME? and YES and NO over the dimmed board, and waited on
+them. YES, at 245, ended the game: Vanna waving over the place, with
+$400 at the bottom, the round money of the yellow computer player whose
+turn it was; the main menu by 253 seconds. `wheel.ini` counted the
+game as completed in the Short 10's place, with tom's $0. NO, at 245,
+went back to the game, which carried on.
 
 ### A round
 
@@ -776,7 +795,7 @@ the game-files test's `match` step.
   Hawaii.
 - The timer's unit and the PAUSED screen: the code at the addresses
   given, and runs of `run` changed (not kept) to report the count, with
-  Escape and RESUME GAME.
+  Escape and RESUME GAME; QUIT GAME answered YES and NO.
 - The game lengths: the code at the addresses given, and Normal Games
   in the Short 10 and Extended 20 Minute Games left alone, and in the 4
   Round Game played through, the first two run again watching the
@@ -797,7 +816,8 @@ the game-files test's `match` step.
   16 ms timer keeps time as Reluva's does.
 - The Hurry-up Round played by more than one player.
 - Why the PAUSED screen shows a response time of 10 seconds at the
-  default 15, and what QUIT GAME does.
+  default 15, and whether a game quit with money keeps it in
+  `wheel.ini`.
 - Whether the original also shows the player whose turn it was as
   WINNER when a computer player wins, though another player is ahead.
 - How long the Contestant Exam's timer's tick is, and what its

@@ -76,6 +76,8 @@ frames a run keeps, against a record
 | `length-short` | `run -fixed-clock 80000` for 1,100 seconds, a frame each 10: a Normal Game of the Short 10 Minute Game (left once), one person, tom, left alone; its timer running out in round 2 (GETTING A GOOD NIGHT'S SLEEP), the Hurry-up Round played by the computers, one winning, no Bonus Round; `wheel.ini` counting the game in the first length |
 | `length-extended` | `run -fixed-clock 80000` for 1,745 seconds, a frame each 10: the same in the Extended 20 Minute Game (right once), the timer running out in round 3 (TAKING AN AFTERNOON NAP); `wheel.ini` counting the game in the third length |
 | `pause` | `run -fixed-clock 80000` for 262 seconds, a frame each 2 from 200: `length-short`'s game, Escape during a computer's turn opening the PAUSED screen at about 210 s, and RESUME GAME clicked at 240; the game going on, its timer put back as it was when paused |
+| `pause-quit` | `run -fixed-clock 80000` for 262 seconds, a frame each 2 from 236: `pause`'s game, QUIT GAME at 240 and YES at 245; Vanna waving, the main menu by 253 s, and `wheel.ini` with the game completed in the first length |
+| `pause-no` | `run -fixed-clock 80000` for 262 seconds, a frame each 2 from 236: the same, NO at 245; the game going on |
 | `length-four` | `run -fixed-clock 80000` for 605 seconds, a frame each 6: `three-people`'s game in the 4 Round Game (left 3 times), ann solving round 4 (LEMON LIMES & ORANGES) and winning her Bonus Round (RING FINGER), $15,500; all three kept in the fifth length |
 
 The runs are on the fixed clock
@@ -101,7 +103,8 @@ Jackpot, the Prize, $10,000 and Bankrupt; Normal Games for two people
 and for three are played through, each solving, three ending level,
 two a computer player ends ahead, and one it ends tied with the
 person; the Short 10 and Extended 20 Minute Games are left to their
-timers' Hurry-up Rounds, one paused and resumed, and a 4 Round Game
+timers' Hurry-up Rounds, one paused and resumed, quit and not quit,
+and a 4 Round Game
 played to its Bonus Round; a Solo Game is played
 through, and another left until its free spins run out, in each of the
 ten places too, Great Outdoors opened by a save; a tournament is played
@@ -256,3 +259,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | The other game lengths: `length-short`, `length-extended` and `length-four` steps added and recorded, then passed. The two timed games run again with a watch on the timer's flag (a change to `run` not kept): the timer started with round 1 (0x4186e3), its end setting the Hurry-up Round (0x419bd8) for the next turn (0x41fb25), 1,440 seconds on in the Extended 20, about 584 in the Short 10; the 4 Round Game's Bonus Round after round 4 (0x41b64b). Their frames looked at |
 | December 2026 | English CD, imported | Linux | Why the Short 10's Hurry-up Round was set 8 seconds late: `length-short`'s game run again with `run` changed to report the timer's count, the event queue, the threads and the event thread's stack (not kept). The count ran out on time, and its event waited in the queue while the thread finished a computer player's turn start (0x41fac0), which waits for its movies and sounds (0x435770) |
 | December 2026 | English CD, imported | Linux | Why the 15-minute game's timer runs 19.2 minutes: its 12,000 counts are the game's tenths of a second, as the turn's times are (0x411169, 0x422a33), so 20 minutes, each 96 ms. A `pause` step added and recorded, then passed, after a run with `run` changed (not kept) to report the count: Escape opening the PAUSED screen (0x4182fc), and RESUME GAME putting the timer's count back (0x40bfe0, 0x40c999). Its frames looked at |
+| December 2026 | English CD, imported | Linux | `pause-quit` and `pause-no` steps added and recorded, then passed, and `pause` again, its input shared with them: QUIT GAME's question (0x40c323), YES ending the game (0x40c410, 0x418313) and counting it in `wheel.ini`, NO going back to it (0x40c469). Their frames looked at |
