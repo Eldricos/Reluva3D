@@ -3958,6 +3958,32 @@ begun the same way: the frigate RIS Shikra and 50 prestige, raised to
     allies destroyed the ISC alone. The pilot then bombed the planet,
     and the battle ended at 179,790, mission time 1:14:10.
 
+The generic missions were tried from Hammer's win, a `Met_` script named
+in the save at 1,000 as a story mission is
+([scr.md](../formats/scr.md#how-a-story-mission-is-offered)). An offer is
+seen only on MISSIONS, which stays unlit when there is none:
+
+- **Moved at random**, nothing named: Monster was offered on the third
+  move *(confirmed)*.
+- **Deep Space Encounter, Ambush the Enemy! and Data Recovery**
+  (`Met_5FleetAction`, `Met_4Ambusher`, `Met_2HoldingAction`): offered
+  on none of six moves among the Romulans' own hexes, nor on three moves
+  east into an ISC hex beside an ISC base, MISSIONS clicked after each
+  *(confirmed)*. Their specs ask for no planet or base, so why isn't
+  known.
+- **Base Assault** (`Met_7BaseAssault`): offered on every move, alone,
+  and then no other move is allowed ("You are unable to move. You have
+  missions that must either be played or forfeited"). ACCEPT ended the
+  run with a C++ `std::out_of_range` each time, in the Romulans' hexes
+  and in the ISC base's own *(confirmed)*. It's thrown from 0x56e914, a
+  bounds check called from 0x56e706: a loop over the mission's entries
+  (0x28 bytes each) by a count kept beside them. On ACCEPT that loop ran
+  twice: a count of 2 over 3 entries, then 2 over 1, which threw on the
+  second, as `-watch` at 0x56e6c0 and 0x56e6f9 showed *(confirmed)*.
+  What the entries are isn't traced. A Base Assault the matcher picks
+  itself may get the entry this one lacks, since the named path is the
+  one story missions take *(inferred)*.
+
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
 time it finds no DirectPlay object, and goes on. As it starts it calls

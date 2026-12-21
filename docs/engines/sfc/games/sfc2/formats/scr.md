@@ -149,6 +149,13 @@ sfc campaign -mission <script> 1000`, the named mission is picked on
 every move: Tug of War, Massacre and The Battle of Claw's Edge were each
 offered on the first move from such a save *(confirmed)*.
 
+A generic mission named that way is not always offered. Base Assault
+(`Met_7BaseAssault`) was offered on every move, but its ACCEPT ended
+the run with an `std::out_of_range`. Deep Space Encounter, Ambush the
+Enemy! and Data Recovery were offered on none of the moves tried, in the
+Romulans' hexes or an ISC one *(confirmed:
+[hosting.md](../systems/hosting.md#its-missions))*.
+
 ### How a script decides the end
 
 A script is told of what happens to the battle's objects by a number,
@@ -229,6 +236,10 @@ mission by mission ([hosting.md](../systems/hosting.md#its-missions)).
 - Whether Temple In The Sky and A Thief In The Night, not offered on the
   moves tried when named in the save, were only the chance above, or
   failed to be set up for the hex (0x559703).
+- What Base Assault's entries are, the loop at 0x56e6f1 that runs past
+  the one it has when it is named in the save, and why Deep Space
+  Encounter, Ambush the Enemy! and Data Recovery, named the same way,
+  weren't offered.
 - What each low number of a script's event stands for (100, 101,
   102, up to 207 in Massacre), and the 800 that wins Claw's Edge.
 - What the check for Starbase Construction compares (0x52e844, 0x52e9fe
