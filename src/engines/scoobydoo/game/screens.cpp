@@ -1233,8 +1233,9 @@ constexpr uint32_t kNoCorner = 4;
 constexpr uint16_t kSlotDepth = 32767;
 constexpr uint16_t kWindowDepth = 201;
 constexpr uint16_t kPrizeDepth = 1201;
-// The lights' and the coin sign's depth is not set by the scene.
-constexpr uint16_t kLightsDepth = 101;
+// The scene gives the lights and the coin sign no depth, so they keep their visual's first, 0 (0x4066fb):
+// only the prize's animation is given one (0x457087).
+constexpr uint16_t kLightsDepth = 0;
 // The game's updates come every 33 ms, each taking 30 from 30000: a
 // line after 1000 updates with no event (0x457bf0).
 constexpr uint32_t kIdleMs = 33000;
@@ -2583,9 +2584,14 @@ std::vector<ScenePiece> QuitPlayer::shownOnly() const {
     return out;
 }
 
+// Windows' own for a double click, unless the player changed them: GetDoubleClickTime, SM_CXDOUBLECLK.
+constexpr uint32_t kDoubleClickMs = 500;
+constexpr int kDoubleClickDistance = 4;
+
 Error SignInPlayer::open(const ScriptFile &scripts, std::vector<SavedPlayer> saved, bool firstOfRun,
                          PictureOf pictureOf, LineInfo lineInfo, uint32_t seed) {
     restart();
+    _sincePress = UINT32_MAX;
     if (Error e = readSignInScreen(scripts, _screen))
         return e;
     _saved = std::move(saved);
@@ -2736,16 +2742,24 @@ void SignInPlayer::clickedOn(int x, int y, const PictureOf &pictureOf) {
         const ScrollRow &row = _screen.rows[r];
         if (!covers({row.highlight, row.highlightAt.x, row.highlightAt.y, 0, {}}, x, y, pictureOf, true))
             continue;
-        // A click on the row chosen plays it, as 0x44fc60 does.
-        if (int(r) == _chosen)
+        // A press chooses the row (0x44fbd0); a double click, Windows' second press close by in time and
+        // place, chooses it and plays (0x44fc60), as the row's handler takes the event's bit 0x80 that
+        // WM_LBUTTONDBLCLK gives (0x434900, 0x410ec3).
+        const bool twice = _sincePress <= kDoubleClickMs && std::abs(x - _pressedAt.x) <= kDoubleClickDistance &&
+                           std::abs(y - _pressedAt.y) <= kDoubleClickDistance;
+        // After a double click, the next press starts again, as Windows does.
+        _sincePress = twice ? UINT32_MAX : 0;
+        _pressedAt = {int16_t(x), int16_t(y)};
+        choose(int(r));
+        if (twice && _chosen == int(r))
             play();
-        else
-            choose(int(r));
         return;
     }
 }
 
 void SignInPlayer::advance(uint32_t ms) {
+    if (_sincePress != UINT32_MAX)
+        _sincePress = UINT32_MAX - _sincePress > ms ? _sincePress + ms : UINT32_MAX;
     if (leaving() || waitToLeave(ms))
         return;
     _lineLeft = ms < _lineLeft ? _lineLeft - ms : 0;

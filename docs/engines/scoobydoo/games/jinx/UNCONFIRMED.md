@@ -17,59 +17,58 @@ None yet.
 
 - **A bottle in the bottle game is clicked where its first struck
   picture shows.** Rests on the game making each bottle's clickable from
-  its animation (0x454173, 0x42fab0), not traced further. Clicks at a
-  bottle's edges in the hosted game would settle it
+  its animation (0x454173, 0x42fab0). The hit test asks each picture's
+  visual, by its slot 2 (0x4104a7), and takes it as hit when that
+  gives 2; for an animation that slot is 0x424170, not yet read.
+  Clicks at a bottle's edges in the hosted game would settle it
   ([systems/activities.md](systems/activities.md#in-reluva)).
 - **A rug in the rug game is clicked where its picture shows.** Rests on
   the game giving each rug a click handler from its animation
   (0x458640), its area not traced. Clicks at a rug's edges in the hosted
   game would settle it
   ([systems/activities.md](systems/activities.md#in-reluva)).
-- **The *Quit?* screen's answer is done at its part's cue.** Rests on
-  each of Scooby's two answers ending in a cue, and the scene hanging
-  what the answer does on his animation (0x455ea0), not traced through.
-  A Yes or No in the hosted game, timed against the part, would settle
-  it ([systems/menus.md](systems/menus.md#the-quit-screen)).
-- **The Sign In name's letters are spaced by their pictures' widths.**
-  Rests on the text's drawing (0x432440) adding a width from each
-  letter's picture. A screenshot of a name typed in the hosted game
-  would settle it ([systems/menus.md](systems/menus.md#sign-in)).
-- **A Sound screen slider's knob is drawn with its corner at the
-  track's point for its value.** Rests on the record giving that point
-  for the knob's picture (0x4332ee). A screenshot of the screen in the
-  hosted game would settle it
-  ([systems/menus.md](systems/menus.md#in-reluva)).
 
 ## Guessed
 
-- **The prize machine's lights and coin sign are drawn behind its
-  prizes, at depth 101.** Rests on nothing traced: the scene sets no
-  depth for them (0x4569e4, 0x456b6c), and they don't overlap the
-  windows on screen. Where the animation's own depth comes from, traced
-  through 0x405f10, would settle it
-  ([systems/activities.md](systems/activities.md#in-reluva)).
-- **The door puzzle takes no presses while its two lines on coming in
-  play.** Rests on nothing traced: the states that play the lines
-  weren't read for clicks. A click on a group during the lines, in the
-  hosted game, would settle it
-  ([systems/activities.md](systems/activities.md#in-reluva)).
-
-- **The viewer's Sign In scroll lists the saved players by name.**
-  Rests on nothing traced: the game lists the save folder's files in the
-  order `FindFirstFileA` gives them, which wasn't followed. Two saved
-  players and a screenshot of the hosted game's scroll would settle it
-  ([systems/menus.md](systems/menus.md#in-reluva)).
-- **A click on a Sign In row chooses it, and one on the row chosen
-  plays.** Rests on two handlers, one choosing a row and one choosing
-  it and playing (0x44fbd0, 0x44fc60), what calls them not traced. A
-  click and a double click on a saved player in the hosted game would
-  settle it ([systems/menus.md](systems/menus.md#in-reluva)).
+None yet.
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
 
+- **The *Quit?* screen's answer is done at its part's cue** (December
+  2026), as timed in the hosted game: Sign In followed No's click 1.95
+  to 2.2 s after it was let go, where Reluva takes 1.95 s, and after Yes
+  Scooby was still moving at 1.1 s and the game ended at 1.4 s, where
+  Reluva ends at 1.14 s
+  ([systems/menus.md](systems/menus.md#the-quit-screen)).
+- **The Sign In name's letters are spaced by their pictures' widths**,
+  and **the Sound screen's knobs drawn with their corners at the
+  track's point** (December 2026): a name typed in the hosted game, and
+  its Sound screen at the same volumes, matched the viewer's pixel for
+  pixel, but for the pointer
+  ([systems/menus.md](systems/menus.md#sign-in)).
+- **A click on a Sign In row chooses it, and a double click plays**
+  (December 2026), corrected: a second click on the row chosen was
+  guessed to play. The rows' handler (0x434900) calls the choosing
+  handler, 0x44fbd0, on a press, and the one that plays, 0x44fc60, on
+  the message for a double click (0x410ea0); in the hosted game a double
+  click on a player played, and a second click 3 s later didn't
+  ([systems/menus.md](systems/menus.md#in-reluva)).
+- **The Sign In scroll lists the players by name** (December 2026), as
+  the hosted game did for three saves made out of order; the game keeps
+  the order `FindFirstFileA` gives, which is by name on NTFS and on the
+  host. On a FAT drive it would be the folder's order, which wasn't
+  tried ([systems/menus.md](systems/menus.md#in-reluva)).
+- **The prize machine's lights and coin sign are drawn at depth 0**
+  (December 2026), corrected from 101: a visual's depth starts at 0
+  (0x4066fb), and the scene gives one only to the prize's animation
+  (0x457087) ([systems/activities.md](systems/activities.md#in-reluva)).
+- **The door puzzle takes no presses on its groups while its two lines
+  on coming in play** (December 2026): the lines' states take only
+  buttons 5 and 6 (0x45bff0), and the playing state the groups
+  (0x45c4d0) ([systems/activities.md](systems/activities.md#in-reluva)).
 - **How a Sound screen slider follows the mouse** (December 2026), by
   its handler's code: only the knob takes the mouse, dragged from where
   it was taken hold of, not a click on the track as guessed; Music is

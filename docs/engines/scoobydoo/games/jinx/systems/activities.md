@@ -379,8 +379,9 @@ picks it. Each time the page opens the puzzle it draws a new wall order.
 As on the board, a group pressed shows its held picture while held, and
 keeps it once pressed right.
 Clicks on the groups before the two lines on coming in have ended are
-ignored *(guessed)*: the states that play the lines weren't traced for
-clicks.
+ignored: the lines' states (vtable 0x47a2f8, made at 0x45c101) take
+only buttons 5, which stops the line (0x41c410), and 6, which leaves
+(0x45bff0). The playing state takes the groups, 0 to 4 (0x45c4d0).
 
 `BottleGamePlayer` plays the bottle game as its states do, waiting on
 each line and note for as long as its sound lasts. A sequence going to
@@ -401,8 +402,9 @@ its area for clicks wasn't traced.
 
 `PrizeMachinePlayer` plays the prize machine, opened on the Scenes page
 by a sequence going to place 26. The lights and the coin sign are drawn
-at depth 101 *(guessed)*, behind the prizes' windows, as the scene sets
-no depth for them.
+at depth 0: a visual's depth starts at 0 (0x4066fb) and changes only
+by 0x406250, which the scene calls only for the prize's animation
+(0x457087).
 
 `PulleyPuzzlePlayer` plays the pulley puzzle, opened on the Scenes
 page by a sequence going to place 29. The game reads the mouse button
@@ -461,7 +463,6 @@ runs the game's 20 ms tick on the page's time.
 
 ## Open questions
 
-- Whether the game takes a press while its two lines on coming in play.
 - What variable 11 is for: the puzzle reads it as it is set up
   (0x45b69c).
 - What sends the bottle game's event 6, which no button does: perhaps

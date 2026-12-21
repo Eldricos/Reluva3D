@@ -112,8 +112,11 @@ scene hangs what the answer does on his animation (0x455ea0):
 - **No:** back to the place in the stage's +0x188, the one the menu was
   come to from (0x455e10).
 
-That the cue is what calls them is *(inferred)*, from where they fall in
-the parts.
+The answer is done at the part's cue, as the hosted game's timing
+showed: Sign In came back 1.95 to 2.2 s after No's click was let go,
+and after Yes Scooby was still moving 1.1 s on and the game ended at
+1.4 s *(confirmed)*. How the scene's callback is keyed to the cue
+(0x406290) wasn't traced.
 
 ### Sign In
 
@@ -124,7 +127,8 @@ music, 1144 `GameCenter.aif`, starts only at the run's first Sign In
 **The name** is a list of letters by their numbers, at most 10, drawn in
 `theSignInScrollFont` from 219, 111 (0x44e6e0, 0x432330). Each letter is
 drawn after the one before, by its picture's width (0x432440)
-*(inferred)*. `theLetterMap` gives each character its letter: a to z are
+*(confirmed)*: a name typed in the hosted game matched the viewer's
+pixel for pixel. `theLetterMap` gives each character its letter: a to z are
 6 to 31, 0 to 9 32 to 41, and the space 42. Each record's character is
 the same in both its bytes, `aa` for a *(confirmed)*.
 
@@ -200,21 +204,29 @@ The saves are the hosted game's: those in the save folder under the
 launcher's save path for the game, `My Documents\The Learning
 Company\Jinx At The Sphinx`, so a player made in one plays on in the
 other ([sav.md](../formats/sav.md#in-reluva)). The scroll lists the
-players whose saves read, by name *(guessed)*: the game takes them in
-the order `FindFirstFileA` gives. Play loads the one chosen and goes to
+players whose saves read, by name: the game takes them in the order
+`FindFirstFileA` gives, which is by name on NTFS and on the host
+*(confirmed)*, saves made as zed, amy and bob listing AMY, BOB, ZED.
+On a FAT drive it would be the folder's own order, not tried. Play loads the one chosen and goes to
 their place, or makes a new save for the name typed. Without a save
 folder, as in `reluva-tool scoobydoo page` without `-saves`, the
-scroll lists no one and the saves are only noted. A click on a row's
-bar chooses it, and a click on the row chosen plays
-*(guessed)*, as the two handlers would do it for a click and a double
-click. Backspace, the game's Escape, ends the wait for Play's or
+scroll lists no one and the saves are only noted. A press on a row's
+bar chooses it, and a double click on it, two presses within 500 ms
+and 4 pixels, chooses it and plays. The rows' handler (0x434900) calls
+the choosing handler, 0x44fbd0, on a press, and 0x44fc60, which also
+plays, on the message for a double click, as the game turns its
+messages into events (0x410ea0, its table at 0x410ee4). In the hosted
+game a double click on a player played, and a second click 3 s after
+the first didn't *(confirmed)*. The time and distance are Windows'
+defaults *(published)*. Backspace, the game's Escape, ends the wait for Play's or
 Quit's line.
 
 The page takes the mouse button going down and up, so the buttons show
 their held pictures and click as they are let go, and the sliders'
 knobs are dragged. The knob is drawn with its corner at the track's
-point for the value *(inferred)*, as the record gives that point for
-its picture. The volumes reach the mixer as (*v* / 1,024)^5/3 of its
+point for the value, as the record gives that point for its picture
+(0x4332ee): the hosted Sound screen matched the viewer's, but for the
+pointer *(confirmed)*. The volumes reach the mixer as (*v* / 1,024)^5/3 of its
 full volume, the curve DirectSound was seen given
 ([running.md](running.md#scoobyini-and-the-sound-screen)) *(inferred)*:
 Music the scene's music, as its slider moves; Dialog the lines; Sound
@@ -241,9 +253,14 @@ full volume: which of the game's channels it goes to wasn't traced.
   *Spookier* made her save, with the mystery set up; quit from the
   camp and signed in again, she came back there with no film, and the
   hosted game loaded the same save.
+- **The hosted game,** run by `reluva-tool scoobydoo play` with
+  clicks, keys and shots: a name typed at Sign In and the Sound screen
+  at 921, 1,024 and 1,024, set against the viewer's; three saves listed;
+  a click, a second click 3 s on, and a double click on a row; and
+  *Quit?* answered No and Yes, with shots each 0.125 s.
 - **Unit tests:** `scoobydoo.unit.scripts`, case *menus*, on scripts
   built in the test.
 
 ## Open questions
 
-- What calls the scroll's two row handlers, 0x44fbd0 and 0x44fc60.
+- How the *Quit?* scene's callback (0x406290) is keyed to its part's cue.

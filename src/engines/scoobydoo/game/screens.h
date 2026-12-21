@@ -898,6 +898,8 @@ private:
     int _chosen = -1;            // the scroll's row chosen, or -1
     uint32_t _idleLeft = 0;
     uint32_t _lineLeft = 0;
+    uint32_t _sincePress = UINT32_MAX; // since the last press on the scroll, for a double click
+    ScreenPoint _pressedAt;
 };
 
 } // namespace reluva::scoobydoo

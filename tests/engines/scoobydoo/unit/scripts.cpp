@@ -3538,7 +3538,16 @@ void testMenus(const stdfs::path &tmp) {
     CHECK(signIn.chosen() == 2);
     signIn.clickAt(at(2), 410, pictureOf);
     CHECK(signIn.chosen() == 1);
+    // A press on a row chooses it, even the one chosen; a double click,
+    // the second press within 500 ms and 4 pixels, plays.
     signIn.clickAt(180, 172, pictureOf);
+    signIn.advance(600);
+    signIn.clickAt(180, 172, pictureOf);
+    signIn.advance(1000);
+    CHECK(!signIn.leaving() && signIn.chosen() == 1);
+    signIn.clickAt(180, 172, pictureOf);
+    signIn.advance(100);
+    signIn.clickAt(183, 174, pictureOf);
     signIn.advance(1000);
     CHECK(signIn.leaving() && signIn.leavingTo() == 22u);
     CHECK(!signIn.open(file, {}, false, pictureOf, second, 1));
