@@ -92,6 +92,12 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's thirteenth mission
+  ([running.md](systems/running.md#arcades-thirteenth-mission)): the
+  `Destroyer2`s laying the mines, by the type's records and where the
+  ship was hit; how long a mine lasts, by a later start meeting none;
+  how near a raft and a port take the ship, by those taken and missed.
+  The code that lays a mine and times it out would settle them.
 - Arcade's twelfth mission
   ([running.md](systems/running.md#arcades-twelfth-mission)): the
   ships left at the start, by the count read after the extra life; the

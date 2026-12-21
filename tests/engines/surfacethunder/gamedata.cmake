@@ -71,6 +71,10 @@
 #             eleventh left (the first eleven played again, unrecorded):
 #             its dolphins let out and led to the port, through its exit,
 #             to its results
+#   arcade13  the thirteenth mission, "Mother Goose", from the officer
+#             the twelfth left (the first twelve played again,
+#             unrecorded): 31 life rafts rescued and delivered, through
+#             its exit, to its results
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of each file in the save folder:
@@ -303,7 +307,7 @@ function(press_every var key from to step)
     set(${var} "${out}" PARENT_SCOPE)
 endfunction()
 
-if(STEP MATCHES "^arcade([2-9]|1[0-2])?$")
+if(STEP MATCHES "^arcade([2-9]|1[0-3])?$")
     # Arcade Battleship from the main menu; a new officer, "eld", typed and
     # accepted; mission select's OK and the first mission's briefing; the
     # objective's box closed.
@@ -340,7 +344,7 @@ endif()
 # The second mission, "All Ahead Full", from the officer the first left:
 # its 20 rafts rescued and through its exit, to its results. The places
 # are the game's (x, z); running.md says what is there.
-if(STEP MATCHES "^arcade([2-9]|1[0-2])$")
+if(STEP MATCHES "^arcade([2-9]|1[0-3])$")
     set(dir "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${dir}/save")
     file(MAKE_DIRECTORY "${dir}/save")
@@ -409,7 +413,7 @@ endif()
 # The third mission, "Splashdown", from the officer the second left (its
 # route played again first, unrecorded): its three zeppelins shot down
 # with air rockets and through its exit, to its results.
-if(STEP MATCHES "^arcade([3-9]|1[0-2])$")
+if(STEP MATCHES "^arcade([3-9]|1[0-3])$")
     run_tool(second surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 8100 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -449,7 +453,7 @@ endif()
 # The fourth mission, "Be Mine", from the officer the third left (the
 # first three played again, unrecorded): the destroyer and the radar
 # station destroyed and through the exit, to its results.
-if(STEP MATCHES "^arcade([4-9]|1[0-2])$")
+if(STEP MATCHES "^arcade([4-9]|1[0-3])$")
     run_tool(third surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -497,7 +501,7 @@ endif()
 # The fifth mission, "No Time to Spare", from the officer the fourth left
 # (the first four played again, unrecorded): nine rafts rescued and out
 # through the exit before its time runs out, to its results.
-if(STEP MATCHES "^arcade([5-9]|1[0-2])$")
+if(STEP MATCHES "^arcade([5-9]|1[0-3])$")
     run_tool(fourth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4800 -save "${dir}/save"
              ${input})
     # Arcade Battleship, the officer chosen, mission select's OK and the
@@ -541,7 +545,7 @@ endif()
 # back to the battleship where it stops. Only the battleship picks crates
 # up, and it holds one, so each sub stops on the next crate and waits out
 # its air for the battleship to take it.
-if(STEP MATCHES "^arcade([6-9]|1[0-2])$")
+if(STEP MATCHES "^arcade([6-9]|1[0-3])$")
     run_tool(fifth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 4000 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -610,7 +614,7 @@ endif()
 # each opens when something behind the last falls (running.md). Three of
 # the ship's lives go on the way (one as the sub), the most it can lose
 # and go on; each time it comes back where it sank, whole.
-if(STEP MATCHES "^arcade([7-9]|1[0-2])$")
+if(STEP MATCHES "^arcade([7-9]|1[0-3])$")
     run_tool(sixth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 7400 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -728,7 +732,7 @@ endif()
 # gate tower destroyed for the gates they hold shut, the shipyard by the
 # exit sunk, and out through the exit, to its results (running.md). Three
 # of the ship's lives go on the way.
-if(STEP MATCHES "^arcade([89]|1[0-2])$")
+if(STEP MATCHES "^arcade([89]|1[0-3])$")
     run_tool(seventh surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 15300 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -842,7 +846,7 @@ endif()
 # it, the enemy base destroyed for the gate its script keeps shut, and
 # out through the exit, to its results (running.md). Five of the ship's
 # lives go on the way, the two extra-life crates' among them.
-if(STEP MATCHES "^arcade(9|1[0-2])$")
+if(STEP MATCHES "^arcade(9|1[0-3])$")
     run_tool(eighth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 14100 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -939,7 +943,7 @@ endif()
 # parked on the next sub crate, that torpedo the four oil rigs; out
 # through the exit their fall opens, to its results (running.md). Two of
 # the ship's lives go on the way, one as a sub.
-if(STEP MATCHES "^arcade1[0-2]$")
+if(STEP MATCHES "^arcade1[0-3]$")
     run_tool(ninth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 14600 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1036,7 +1040,7 @@ endif()
 # in six loads of up to 15, and in through the gate to the whirlpool, to
 # its results (running.md). Two of the ship's lives go on the way, the
 # rafts aboard kept.
-if(STEP MATCHES "^arcade1[12]$")
+if(STEP MATCHES "^arcade1[1-3]$")
     run_tool(tenth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 12800 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1137,7 +1141,7 @@ endif()
 # their pen and led to the port at (-22, 10), and in through the exit's
 # gate to the whirlpool, to its results (running.md). Two of the ship's
 # lives go on the way.
-if(STEP STREQUAL "arcade12")
+if(STEP MATCHES "^arcade1[23]$")
     run_tool(eleventh surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 13600 -save "${dir}/save"
              ${input})
     set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
@@ -1233,8 +1237,113 @@ if(STEP STREQUAL "arcade12")
     # gate to the whirlpool.
     list(APPEND input -key 11560@down,10 -key 11640@up,2)
     course(input 11640 -28,7.5/-30,10.5/-30,13.5/-28.5,16.5/-26.5,20/-25,24/-24.1,27.6)
+endif()
+if(STEP STREQUAL "arcade12")
     set(keep_save TRUE)
     record_game(arcade12 13000 2 -every 200 ${input})
+endif()
+
+# The thirteenth mission, "Mother Goose", from the officer the twelfth
+# left (the first twelve played again, unrecorded): 31 life rafts
+# rescued and delivered at three ports in three tours, which opens the
+# exit's gate, and through it to the whirlpool, to its results
+# (running.md). Three of the ship's lives go on the way.
+if(STEP STREQUAL "arcade13")
+    run_tool(twelfth surfacethunder run "${game_dir}" -limit 0 -fixed-clock 400000 -until 13000 -save "${dir}/save"
+             ${input})
+    set(input -key 60@escape -click 150@200,298 -click 220@60,172 -click 280@573,433 -click 360@573,433
+              -click 560@578,433 -key 860@return,3)
+    # Under way only from frame 3000: the Destroyer2 that sets off along
+    # the same channels lays mines behind it, and they last about 2000
+    # frames. The throttle is left alone through the bend at (95, 32),
+    # past the ports and while backing off them.
+    press_every(input up,5 3000 6000 150)
+    list(APPEND input -key 6750@up,5)
+    press_every(input up,5 7500 11550 150)
+    press_every(input up,5 11850 16350 150)
+    press_every(input up,5 16650 17700 150)
+    fire_around(input 1000 17040)
+    # The first tour: north and east round the map's north half over the
+    # rafts there and the extra life, reached from the east as the port
+    # at (90, 54) takes in a ship within about 5, to that port.
+    course(input 905 -93.6,52.1/-94.2,49.07/-94.71,46.09/-94.54,43.04/-92.59,40.8/-89.84,39.48/-86.83,38.6
+         /-83.78,38.09/-80.56,38.06/-77.44,38.58/-74.56,39.54/-71.68,40.96/-69.08,42.64/-66.56,44.65/-64.18,46.83
+         /-62.08,48.97/-57.37,50.18/-58.12,53.82/-54.01,54.75/-57.16,60.62/-55.76,62.56/-56.12,65.48/-50.54,68.99
+         /-50.91,71.68/-51.01,74.23/-49.07,75.97/-51.24,82.07/-51.09,82.36/-46.58,86.99/-46.85,89.12/-45.48,88.48
+         /-40.16,92.43/-37.73,91.12/-36.33,91.81/-30.7,88.5/-28.52,90.1/-25.66,90.89/-22.53,90.33/-20.51,88.16
+         /-19.43,85.31/-20.59,83.42/-16.67,78.32/-16.84,77.07/-19.86,71.4/-18.43,69.74/-19.61,68.67/-16.63,62.96
+         /-17.44,61.88/-19.82,56.06/-18.28,55/-15.81,49.48/-15.68,49.31/-13.46,47.17/-10.85,45.43/-7.94,46.77
+         /-4.93,43.12/-3.88,42.88/1.08,41.97/-0.29,42.71/5.5,42.34/7.88,42.5/10.03,44.14/11.5,50.19/12.67,50.37
+         /12.24,52.22/14.09,56.24/13.75,58/14.51,60.08/12.71,66.09/13.73,67/15.51,72.96/13.93,73.94/13.89,73.59
+         /13.2,79.59/12.61,80.73/16.5,85.31/17.68,84.74/19.14,90.53/21.06,92.72/25.19,93.22/29.68,93.53/29.4,97.9
+         /32.94,96.77/33.28,98.02/38.58,99.34/41.39,100.14/45.12,97.5/49.03,96.36/51.46,97.59/54.25,97.72/55.27,96.29
+         /61.67,97.57/63.29,95.15/65.38,94.38/67.97,95.51/70.67,96.64/75.76,92.26/78.29,93.32/78.89,92.82/84.96,93.87
+         /87.28,93/90.34,92.03/93.1,90.84/94.69,91.03/98.25,87.5/100.64,85.36/100.97,83.42/106.5,80.28/106.5,77.89
+         /107.42,74.93/108.29,72.18/103.42,67.64/104.27,64.95/105.15,62.14/105.1,61.79/104.72,55.77/103.74,53.41
+         /101.96,50.77/99.53,48.8/96.48,48.09/94.91,49.6/92.04,54.8)
+    # Backed off the port, slowed through the bend, west along z 22 and
+    # down the west side, east along z -27 south of the minefield, over
+    # the rafts there, to the port at (14, -86).
+    list(APPEND input -key 6650@down,10 -key 6850@up,5 -key 6990@down,2 -key 7450@up,5)
+    course(input 6735 93,51.6/95.12,49.31/97.2,46.91/98.89,44.24/99.83,41.23/100.38,38.02/100.76,34.82/101,33/99.5,33
+         /98,33/96.5,33/95,32/93.5,30.5/92.5,29/91.5,27.5/90,26/88.5,25/87,23.5/85.5,22.5/84,22/82.5,22/81,22/80,22
+         /76.82,22/73.75,22/70.56,22/67.39,21.92/64.38,21.76/61.3,21.71/58.25,21.96/55.12,22.77/52.24,23.9
+         /49.36,25.06/46.48,25.91/43.5,26.33/40.5,26.5/37.5,26.41/34.5,26.08/31.36,25.39/28.48,24.43/25.6,23.33
+         /22.72,22.25/19.84,21.23/16.96,20.12/14.08,19.06/10.96,18.18/7.75,17.75/4.75,17.72/1.75,17.87/-1.25,17.99
+         /-4.34,18/-7.57,18/-10.69,18/-13.81,18/-16.93,18/-20,18/-23.03,17.96/-26.22,17.93/-29.3,17.97/-32.52,18.23
+         /-35.53,18.66/-38.66,19.1/-41.75,19.87/-44.85,20.64/-47.97,20.93/-50.65,19.57/-51.78,16.74/-52.39,13.72
+         /-53.14,10.64/-53.88,8.88/-55.59,6.41/-57.74,3.98/-59.86,1.57/-61.6,-1.01/-62.42,-4.11/-62.37,-7.11
+         /-61.63,-10.19/-60.46,-12.5/-57.91,-14.43/-55.07,-15.52/-52.19,-16.66/-50.01,-18.76/-48.1,-21.24
+         /-46.75,-21.88/-43.56,-22.33/-40.41,-22.38/-37.38,-22.31/-34.23,-22.25/-30.99,-22.23/-27.88,-22.17
+         /-24.75,-22.08/-21.27,-21.99/-20,-22/-18.5,-23.5/-17,-25/-15.5,-26.5/-14,-27/-12.5,-27/-11,-27/-9.5,-27
+         /-8,-27/-6.5,-27/-5,-27/-3.5,-27/-2,-27/-0.5,-27/1,-27/2.5,-27/4,-27/5.5,-27/7,-27/8.5,-27/10,-27/11.5,-27
+         /13,-27/14.5,-27/16,-26/17.5,-24.5/19,-23/20,-22/23.04,-22/26.25,-22/29.45,-22/32.51,-22/35.6,-22/38.65,-22
+         /41.83,-22/45.01,-22/48.25,-22/51.25,-22/54.25,-22/57.25,-22/60.25,-22/63.25,-22/66.25,-22/69.25,-22
+         /72.29,-22.1/75.4,-22.37/78.46,-22.51/81.56,-22.13/84.37,-20.61/86.67,-18.36/88.97,-16.21/91.12,-15.12
+         /94.35,-14.87/97.34,-15.23/100.5,-15.99/102.96,-16.83/105.68,-18.13/108.02,-20/109.5,-22.38/110.07,-25.45
+         /110.11,-28.61/109.99,-31.65/110.12,-34.85/110.75,-37.5/110.6,-40.65/110.42,-43.87/110.04,-47/108.95,-49.8
+         /106.19,-48.69/104.06,-46.39/101.94,-44.03/99.6,-41.8/98.38,-41/95.39,-39.79/92.29,-39.08/89.26,-38.94
+         /87.12,-39.25/84.42,-40.66/82.14,-42.72/79.77,-44.85/77.14,-46.42/74.37,-47.62/71.44,-48.67/68.45,-49.5
+         /65.5,-50.08/62.5,-50.29/59.5,-50.23/56.5,-50.07/53.5,-50/50.5,-50/47.5,-50/44.5,-50/41.5,-49.99/38.5,-49.76
+         /35.5,-49.46/32.5,-49.48/29.58,-50.15/26.84,-51.74/24.32,-53.74/21.79,-55.79/19.26,-57.46/16.25,-58.43
+         /13.25,-58.58/10.25,-58.32/7.25,-58.04/4.25,-58/1.25,-58/-1.75,-58/-4.75,-58/-7.75,-58/-10.75,-58/-13.75,-58
+         /-16.75,-58/-19.82,-57.89/-22.85,-57.47/-26.09,-57.12/-29.08,-57.5/-31.44,-59.63/-32.75,-62.45/-33.54,-65.46
+         /-33.94,-68.48/-33.94,-71.52/-33.54,-74.54/-32.75,-77.55/-31.44,-80.37/-29.28,-82.42/-26.09,-82.88
+         /-22.85,-82.53/-19.82,-82.11/-16.75,-82.02/-13.75,-82.16/-10.75,-82.29/-7.75,-82.21/-4.78,-81.75
+         /-1.77,-80.86/1.24,-79.74/4.08,-78.65/6.94,-77.7/9.93,-76.6/12.86,-75.8/14.59,-77.83/14.28,-80.95/14,-83)
+    # Backed off at once, as the subs there torpedo a docked ship; west
+    # along z -104 over the last rafts to the port at (-78, 30), the 30th
+    # opening the gate at (-90, 18).
+    list(APPEND input -key 11770@down,10)
+    course(input 11855 14,-80/13.11,-76.94/15.72,-76.06/18.69,-76.63/21.85,-77.32/24.96,-77.88/28,-78.16/31,-78.34
+         /34,-78.37/37,-78.15/39.92,-77.46/42.8,-76.11/45.68,-74.72/48.8,-73.93/51.89,-74.68/54.42,-76.41/56.74,-78.4
+         /59.05,-80.32/61.79,-81.93/64.79,-82.63/67.87,-82.76/70.89,-82.5/74,-82/77.1,-81.02/79.85,-79.73
+         /82.72,-78.39/85.89,-78.03/88.25,-79.38/90.97,-80.74/93.25,-82.12/95.89,-83.77/97.75,-85.75/98.34,-88.71
+         /98.28,-91.91/97.77,-95.09/97.12,-97.25/96.26,-100.37/95.25,-103/94.02,-105.88/91.75,-108/88.99,-109.57
+         /86.16,-110.97/83.35,-112.2/80.31,-113.34/77.19,-114.17/74.19,-114.56/71,-114.61/67.85,-114.33/64.86,-113.57
+         /62.54,-111.36/59.81,-110.01/56.81,-110.96/53.89,-112.46/50.95,-113.75/48,-114.32/45,-114.5/37.31,-111.62
+         /39.04,-110.57/36.08,-110.35/33.12,-112.95/30.07,-112.7/26.95,-112.5/23.94,-112.32/20.9,-112.12
+         /17.88,-111.93/14.89,-111.74/12.13,-108.44/9.15,-108.2/6.15,-107.96/3.17,-107.72/0.21,-107.49/-2.77,-107.25
+         /-5.77,-107.01/-8.79,-106.77/-12.35,-113.51/-15.37,-113.27/-18.52,-113.01/-23.28,-110.51/-25.46,-108.13
+         /-27.59,-105.78/-27.7,-99.19/-30.87,-98.86/-33.99,-98.54/-37.06,-100.04/-38.88,-99.62/-41.41,-97.76
+         /-43.25,-96.88/-46.45,-95.15/-49.23,-99.23/-51,-99.62/-53.16,-97.46/-55.25,-96.38/-58.22,-95.67
+         /-61.09,-95.85/-66.18,-98.77/-66.96,-102.01/-69.16,-103.59/-70,-104/-71.5,-105.5/-73,-107/-74.5,-108.5
+         /-76,-110/-77.5,-110.5/-79,-110.5/-80.5,-110.5/-82,-110.5/-83.5,-110.5/-85,-110.5/-86.5,-110.5/-88,-110.5
+         /-89.5,-110.5/-91,-110.5/-92.5,-110.5/-94,-110.5/-95.5,-109/-97,-107.5/-98.5,-106/-100,-104.5/-101.5,-103
+         /-103,-101.5/-104,-100/-104,-98.5/-104,-97/-104,-95.5/-104,-94/-104,-92.5/-104,-91/-104,-90/-103.26,-86.89
+         /-102.57,-83.9/-102.06,-80.71/-102.05,-77.52/-102.88,-74.4/-104.09,-71.52/-105.27,-68.64/-106.08,-65.5
+         /-106.41,-62.5/-106.5,-59.5/-106.33,-56.5/-105.91,-53.52/-105.09,-50.4/-104.07,-47.52/-102.96,-44.64
+         /-101.92,-41.76/-100.86,-38.88/-99.75,-36/-98.76,-33.12/-98,-30/-97.62,-27/-97.5,-24/-97.62,-21/-98,-18
+         /-98.76,-14.88/-99.75,-12/-100.86,-9.12/-101.92,-6.24/-102.96,-3.4/-104.07,-0.59/-105.09,2.25/-105.87,5.23
+         /-106.31,8.2/-106.64,11.37/-106.77,14.58/-106.57,17.6/-105.71,20.72/-104.07,23.33/-101.87,25.52/-99.33,27.28
+         /-96.37,28.63/-93.35,29.28/-90.22,29.64/-87.05,29.89/-84.09,30.01/-84,30)
+    # Backed off, through the gate to the whirlpool, the steering let go
+    # there for the results.
+    list(APPEND input -key 16460@down,10)
+    course(input 16545 -86,27/-89,23/-90,20/-90.2,16/-90.4,12/-90.4,10.2)
+    list(APPEND input -sail 17040@)
+    set(keep_save TRUE)
+    record_game(arcade13 17400 2 -every 200 ${input})
 endif()
 
 gamedata_end("${release}" "${slug}")

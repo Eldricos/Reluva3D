@@ -1113,6 +1113,64 @@ The places are (x, z).
 - The game-files test's `arcade12` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's thirteenth mission
+
+"Mother Goose" (`msn12-00`, objective "Rescue at least 30 life rafts
+to exit the area.") was played to its exit on the run command, from
+the main menu with the save the twelfth left. What follows was seen in
+those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x,
+z).
+
+- The ship (`Battleship0`, object 0) starts at (-93.6, 52.1) in a
+  basin in the north-west, left only north-east or by the strip down
+  the west side. The exit's gate (`Gate1`, at (-90, 18)) runs
+  `GateRescue21` (`MAX RESCUE 29`): its open flag (0x8000000) was set
+  once 30 rafts were delivered. The whirlpool (object 5) is behind it
+  at (-90.4, 10.2).
+- Rafts are delivered at three ports, 4 at (-78, 30), 9 at (90, 54)
+  and 10 at (14, -86), and a ship within about 5 of one docks against
+  it. At most 15 rafts were held aboard (a word at 0xbb4200; those
+  delivered at 0xbb4204), and one was picked up from about 2 to 2.5
+  away.
+- The two `Destroyer2`s (objects 53 and 54) run `StickWptFire.gle`
+  (search 50, main and secondary guns). The `Mine.npf` records of
+  their kind in `msn12-00.gmb` are theirs: each lays mines along its
+  way *(inferred)*, which took 5000 from the ship passing within about
+  2 of its track. A mine seemed to go about 2000 frames after it was
+  laid *(guessed)*. Object 53 sets off from (-59.8, 52) along path 85
+  through the north channels, east and round the bend at (95, 32) and
+  west along z 22, and from about frame 6200 circles at (-30, 35);
+  object 54 sails between x -61 and 42 at z -95 to -114. Started at
+  frame 900, the ship following 53's way met its mines time after
+  time; started at 3000, none.
+- Guns: ranging turrets along z 92.7 and 103.4 at x 35 to 51, at
+  about (-2, 48), along z 12.8 at x -12 to 4, and at (-56 and -68, ±2)
+  among six regular ones; `PopUpTurret`s at x 26 to 52, z -16.3 and
+  -27.2. A `Battleship1` and `Destroyer1`s patrol along z 22.
+- Mines: hidden ones at the bend, x 88 to 98, z 18 to 30; a field at x
+  -6 to 1.5, z -18.5 to -25.4, passed south of it along z -27; shown
+  ones at x -86 to -93, z -102 to -109, passed along z -110.5.
+- Subs (3000 health) by port 10 torpedoed the ship docked there, 2000
+  a hit, so it backed off at once. Port 10 is reached only from the
+  north, about z -80.
+- The throttle's steps were -5000, 5000 and 15000. Down held 10
+  frames backed a docked ship off its port.
+- The `CrateXtraLife` at (94.1, 48.8) is by port 9: reached from the
+  east, the ship took it before the port took the ship. The
+  `CrateHealth`s at (-49.8, 20.4) and (108.6, -50) filled the health
+  (to 40000).
+- Three tours: 8 rafts round the north half to port 9 by frame 6300,
+  no ship lost; 12 down the west side and along the south to port 10
+  by 11760; and 11 along z -104 and up the west strip to port 4 by
+  16440, 31 in all. The gate opened at 16450.
+- The ship went through the gate into the whirlpool at about frame
+  17060, the steering let go at 17040, and the results were up by
+  17100: "SUCCESSFUL MISSION", time 8:54, ships 1, air units 0,
+  turrets 5, structures 0, life rafts "31 out of 36"; the score was
+  165000, with one ship left. Three were lost on the way.
+- The game-files test's `arcade13` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1274,3 +1332,6 @@ sound hasn't been listened to.
   at all; where the iceberg's waypoints take it; how fast a dolphin can
   go; and why a gate tower fell with it 4.0 ahead of the ship's middle,
   outside the seventh mission's 1.5 to 3.
+- How the thirteenth mission's `Destroyer2`s lay their mines, how
+  many they keep and when one goes; and what its results' one ship
+  sunk was.
