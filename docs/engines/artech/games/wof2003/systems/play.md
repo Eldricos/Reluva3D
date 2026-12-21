@@ -395,13 +395,33 @@ known.
 Hurry-up Round begins with that turn, not at once. Seen with one person
 left alone, round 1 starting the timer at 109 seconds: in the Short 10
 Minute Game, 0x4a5254 was set at 693 seconds, in round 2 (GETTING A
-GOOD NIGHT'S SLEEP), a little over the counts' 576; a computer player's
+GOOD NIGHT'S SLEEP), 8 seconds after the counts' 576
+([below](#why-the-short-10s-ended-late)); a computer player's
 turn played out, then the Hurry-up Round from about 800 seconds, the
 computers calling letters, until one solved it; no Bonus Round, and
 Vanna's closing movies by 1,090 seconds. In the Extended 20 Minute Game it was set at 1,549 seconds,
 1,440 on, as the counts say, in round 3 (TAKING AN AFTERNOON NAP),
 which a computer player solved; the main menu by 1,738 seconds. Each
 time `wheel.ini` counted the game in the length's place, $0 won.
+
+#### Why the Short 10's ended late
+
+*(from the code)* The count ran out on time, at
+684.96 seconds, 6,000 counts after 109.05, and its event went into the
+queue (0x437aa0, at 0x4c52d8) then. But one thread takes the events,
+one at a time (0x40e170), and it was in the start of a computer
+player's turn (event 0x2e, 0x41fac0). That handler plays the turn's
+opening through, waiting for each piece to end (0x435770, 0x4376f0):
+the player's panel (0x405340), a sound (0x41f420), 0x30000, and the
+computer's first move (0x401050). It returned at 692.82 seconds, and
+the timer's event came next. The handler had already looked at
+0x4a5254 (0x41fb25) before it, so the Hurry-up Round waited for the
+turn after. In the Extended 20 the thread was free when the count ran
+out, and the flag was set at once. So the delay is the game's own: the
+timer's end waits for whatever handler is running. How long depends on
+where the game is, not on the timer, and the original should do the
+same. Seen in runs of `run` changed (not kept) to report the count,
+the queue's ends, the threads and the event thread's stack.
 
 In the 4 Round Game, three people (ann, bob and cal), the rounds went
 as in the 3 Round Game's (the same puzzles, one each, $500), a prize
@@ -731,8 +751,7 @@ the game-files test's `match` step.
 - How long the solve's clock runs, if it has one of its own.
 - Why the 15-minute game's timer runs for 19.2 minutes (the 10's for
   9.6 and the 20's for 24), and whether the original pauses it
-  anywhere; and why the Short 10's ended about 8 seconds after its
-  counts.
+  anywhere.
 - The Hurry-up Round played by more than one player.
 - Whether the original also shows the player whose turn it was as
   WINNER when a computer player wins, though another player is ahead.

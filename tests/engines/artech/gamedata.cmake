@@ -396,7 +396,9 @@ elseif(STEP MATCHES "^length-(short|extended)$")
     # counts); right, Extended 20 (0, 15,000). Tom lets it all go by.
     # Round 1 (BEFORE & AFTER) starts the timer at 109 s (0x4186e3), and
     # its end sets the Hurry-up Round (0x419bd8) for the next turn
-    # (0x41fb25). Short 10: set at 693 s in round 2 (GETTING A GOOD
+    # (0x41fb25), once the thread taking events is free: in the Short 10
+    # it was starting a computer's turn (0x41fac0) when the count ran out
+    # at 685 s. Short 10: set at 693 s in round 2 (GETTING A GOOD
     # NIGHT'S SLEEP), the computer's turn played out first, the Hurry-up
     # Round from about 800 s, and Vanna's closing movies by 1090 s, the
     # game already in wheel.ini. Extended 20: set at 1549 s (1,440 s, 24 minutes, on)
