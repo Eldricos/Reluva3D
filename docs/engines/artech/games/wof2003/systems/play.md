@@ -519,6 +519,15 @@ turn it was; the main menu by 253 seconds. `wheel.ini` counted the
 game as completed in the Short 10's place, with tom's $0. NO, at 245,
 went back to the game, which carried on.
 
+A quit game keeps what was won before it. Seen in a Solo Game in
+Hawaii quit in round 3, rounds 1 and 2 solved and $4,000 won: Escape at
+288 seconds, once Tom's turn had begun (at 250, in the round's opening,
+it was ignored), YES at 305, Vanna waving with no money shown, and the
+main menu by 312. `wheel.ini` had the game completed in the Solo Game's
+place with $4,000, and Hawaii counted as played, as a game played
+through would; the Short 10's $0 was tom's, who hadn't won a round.
+Whether money in the round under way is kept isn't run.
+
 ### A round
 
 The board, its category above it, is shown blank; the letter strip
@@ -830,7 +839,6 @@ the game-files test's `match` step.
   counts ([A timed game](#a-timed-game)), and whether the original's
   16 ms timer keeps time as Reluva's does.
 - The Hurry-up Round played by more than one player.
-- Whether a game quit with money keeps it in `wheel.ini`.
 - Whether the original also gives a turn 10 seconds until Options is
   opened, or Reluva starts its data unlike Windows does.
 - Whether the original also shows the player whose turn it was as

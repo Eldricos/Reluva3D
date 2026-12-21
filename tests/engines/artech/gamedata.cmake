@@ -89,6 +89,8 @@
 #             after round 4; a frame kept each 6 seconds
 #   solo      a Solo Game played through, with spins, and its Bonus Round
 #             won; a frame kept each 6 seconds
+#   solo-quit solo's game quit by the PAUSED screen in round 3; a frame
+#             kept each 2 seconds from 286 s
 #   solo-out  a Solo Game left alone until its free spins run out; a
 #             frame kept each 5 seconds
 #   career    Career Statistics from a save of twelve players: each game
@@ -222,10 +224,12 @@ set(solo_setup ${solo_name} -click 52 400 430)
 set(pause_play
     -click 22 400 230 -click 30 232 337 -click 36 250 275 -click 41 400 430
     -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430 -key 205 escape)
-set(solo_play
+set(solo_two_rounds
     -click 93.5 557 382 -type 96 bananasplitpeasoup -key 102.5 enter
     -click 178.6 557 382 -type 181 thelandofthefree -key 187 enter
-    -click 207 400 453
+    -click 207 400 453)
+set(solo_play
+    ${solo_two_rounds}
     -click 283.5 400 337 -key 298.7 d
     -click 303 557 382 -type 305.5 theamageisone -key 311.5 enter
     -click 381.5 400 337 -key 396.5 g
@@ -487,6 +491,14 @@ elseif(STEP STREQUAL "solo")
     # score screens, about 3 seconds each.
     set(TOOL_TIMEOUT 3600)
     record_game(solo -seconds 620 -every 6 ${solo_setup} ${solo_play})
+elseif(STEP STREQUAL "solo-quit")
+    # solo's game to round 3, $4,000 won, then Escape once Tom's turn has
+    # begun (Escape in the round's opening is ignored), QUIT GAME and YES:
+    # Vanna waving, the main menu by 312 s, and wheel.ini with the game
+    # completed and its $4,000 in the Solo Game's place, Hawaii played.
+    set(TOOL_TIMEOUT 3600)
+    record_game(solo-quit -seconds 345 -every 2 -from 286 ${solo_setup} ${solo_two_rounds}
+                -key 288 escape -click 300 400 296 -click 305 343 339)
 elseif(STEP STREQUAL "solo-out")
     # The same Solo Game set up, then nothing: each turn's clock runs out
     # and takes one of the 11 FREE tokens, and the turn lost with none
