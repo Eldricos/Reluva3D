@@ -126,11 +126,17 @@ names: Reluva reads −*k* as entry *k*.
 
 - `src/engines/scoobydoo/formats/scripts.cpp` (`ScriptFile`) reads the
   table: the classes, and each entry's name, class and number of
-  records, and reads an animation into frames. It doesn't turn the text,
-  as `Mummy.mms` asks for none. `reluva-tool scoobydoo mms-classes <file>`
+  records, reads an animation into frames, and turns a field into the
+  entry it names, as in [References](#references). It doesn't turn the
+  text, as `Mummy.mms` asks for none. `reluva-tool scoobydoo mms-classes <file>`
   lists the classes, `reluva-tool scoobydoo mms-dump <file> [entry...]`
   the entries and their records, and `reluva-tool scoobydoo
   mms-animation <file> <entry>...` animations as frames.
+- `src/engines/scoobydoo/formats/scenes.cpp` reads the records of the
+  classes the player uses into structures: the scenes and their parts,
+  the sequences, the menus, the diary and the other screens, and the
+  puzzles and activities, field by field as in
+  [the classes](mms-classes.md).
 
 ## Sources and checks
 
