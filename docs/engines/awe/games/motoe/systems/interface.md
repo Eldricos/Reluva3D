@@ -356,7 +356,8 @@ make Reluva work with the game. The objects and the addresses read:
   apart come to more than the rectangle's width. `0x414c30` counts the
   rows the same way for the height (rows × row height). One quirk: the
   last row is drawn only if it has more than one character
-  (`0x414b34`: `cmp eax, 1; jbe`), though it is counted in the height.
+  (`0x414b34`: `cmp eax, 1; jbe`), though it is counted in the height. No text in the install
+  ends so at any of the calls' fonts and widths, so it's never seen.
   Fonts and colours are `Text\fonts.txt`'s, by their place in the list
   from 0.
 

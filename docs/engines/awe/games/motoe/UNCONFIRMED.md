@@ -22,11 +22,6 @@ settled, move it to the format page it belongs to and take it off here.
   left for the menu and started again was checked by hand.
   [systems/characters.md](systems/characters.md#leaving-a-scene-and-coming-back),
   [systems/dialogue.md](systems/dialogue.md), section 7.
-- **The interface's last row of one letter.** `0x414720` draws a wrapped
-  text's last row only if it's longer than one character (`0x414b34`),
-  though `0x414c30` counts it in the height. Reluva does the same; no
-  text in the install is known to end that way.
-  [systems/interface.md](systems/interface.md).
 
 ## Seen running, not traced in the code
 
@@ -73,6 +68,16 @@ been checked against `granny2.dll` ([formats/ac2.md](formats/ac2.md)).
 
 Moved to their format pages; kept here so the reasoning can be found:
 
+- **The interface's last row of one letter:** it can't be seen, as no
+  text the game draws this way ends so. `0x414720` draws a wrapped
+  text's last row only if it's longer than one character (`0x414b34`),
+  though `0x414c30` counts it in the height. Its 17 calls are the map
+  bar's (2), the description bar's (1), the fingerprint cards' (6) and
+  the scrapbook's (8). Every cell of `itemlist.txt`, `interface.txt` and
+  the scrapbook's tables, broken at each of those calls' fonts and
+  widths (the scrapbook's at every column its rows can make), never ends
+  on a row of one letter. Reluva keeps the rule.
+  [systems/interface.md](systems/interface.md).
 - **The window's title:** not the command line, as was thought, but
   `Text/interface.txt`'s `title` row: `0x4017c0` reads the table and
   copies the row's Translation, or its Text when that's empty or `0`,
