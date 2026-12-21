@@ -496,6 +496,9 @@ int cmdRun(int argc, char **argv) {
             std::printf(" %s", c.c_str());
         std::printf("\nwhere: %s\nframes shown: %llu\n", where(game, cpu.faultEip ? cpu.faultEip : cpu.eip).c_str(),
                     static_cast<unsigned long long>(frames));
+        // The failing thread may be only the one that ran last: where the
+        // others are, for a program stuck between them.
+        std::printf("%s", process.describeThreads().c_str());
         return 1;
     };
 

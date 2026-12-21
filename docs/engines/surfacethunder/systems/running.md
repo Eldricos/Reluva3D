@@ -1117,7 +1117,8 @@ The places are (x, z).
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
 far it gets: the imports nothing stands in for, by DLL, and on a
-failure the last stand-ins called and where the program was.
+failure the last stand-ins called, where the program was and what
+each of its threads was doing.
 
 - `-save <folder>`: the save folder.
 - `-shots <folder>`, `-every <n>`: every nth frame shown, as a TGA;
