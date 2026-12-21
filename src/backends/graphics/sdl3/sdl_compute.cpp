@@ -94,6 +94,8 @@ public:
         auto it = _buffers.find(id);
         if (it == _buffers.end() || !bytes)
             return;
+        ++_times.uploads;
+        _times.bytesUploaded += bytes;
         SDL_GPUTransferBufferCreateInfo tinfo{};
         tinfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
         tinfo.size = bytes;

@@ -21,10 +21,27 @@
 namespace reluva::glide {
 
 /**
+ * What the GPU backend's batches held, added up over its life: each batch
+ * is one dispatch, a workgroup a 16x16 tile with primitives, whose
+ * threads take the tile's primitives one after another.
+ */
+struct GpuBatchStats {
+    uint64_t batches = 0;
+    uint64_t prims = 0;
+    uint64_t tiles = 0;   // tiles with a primitive, each batch's added
+    uint64_t entries = 0; // primitives in a tile's list, over all of them
+    uint64_t longest = 0; // each batch's longest list, added up
+    uint64_t most = 0;    // the longest list of any batch
+};
+
+/**
  * The GPU backend on `gpu`, which it then owns. Null (with `error` set) if
  * the device can't run the kernel.
+ * @param stats Added to at each batch, if given; it has to outlive the
+ *        renderer. Read on the thread that draws.
  */
-std::unique_ptr<Renderer> makeGpuRenderer(std::unique_ptr<gfx::Compute> gpu, std::string &error);
+std::unique_ptr<Renderer> makeGpuRenderer(std::unique_ptr<gfx::Compute> gpu, std::string &error,
+                                          GpuBatchStats *stats = nullptr);
 
 /**
  * How a frame drawn by one renderer differs from the same drawn by the

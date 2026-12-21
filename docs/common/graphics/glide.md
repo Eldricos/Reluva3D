@@ -1029,10 +1029,15 @@ To see where a frame's time goes, three timers, off unless asked for:
   sends the work recorded before it on its own and waits for that,
   then its copy, then copies out of the GPU's memory, each timed; every
   eighth one also sends nothing and waits, what a wait costs with no
-  work. It counts the dispatches, the batches sent and what sending one
-  waited for (three at most in flight), and the bytes read. Sending the
-  work and the copy apart adds a wait a read-back, so the timed run is
-  a little slower.
+  work. It counts the dispatches, the uploads and their bytes, the
+  batches sent and what sending one waited for (three at most in
+  flight), and the bytes read. Sending the work and the copy apart adds
+  a wait a read-back, so the timed run is a little slower. Untimed, the
+  GPU backend adds up what its batches held in a `GpuBatchStats`, if
+  given one (`makeGpuRenderer`): the primitives, the tiles with any, the
+  entries in their lists, and each batch's longest list. A batch runs
+  as long as its busiest tile, whose threads take its primitives one
+  after another.
 
 The renderer's work is within the export that asked for it, so the
 second splits the first, and the third the renderer's syncs: a lock's time, for one, is mostly its sync, the

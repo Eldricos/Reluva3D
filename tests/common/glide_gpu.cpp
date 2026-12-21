@@ -434,12 +434,13 @@ static void runLocksBetweenDraws() {
 }
 
 // Timed (gfx::Compute::timeWork), the GPU draws the same, and says what
-// its read-backs waited for.
+// its read-backs waited for and what its batches held.
 static void runTimed() {
     std::string error;
     auto gpu = reluva::makeSdlCompute(error);
     reluva::gfx::Compute *const compute = gpu.get();
-    std::unique_ptr<Renderer> renderer = gpu ? makeGpuRenderer(std::move(gpu), error) : nullptr;
+    GpuBatchStats batches;
+    std::unique_ptr<Renderer> renderer = gpu ? makeGpuRenderer(std::move(gpu), error, &batches) : nullptr;
     if (!renderer) {
         std::printf("glide_gpu: no GPU here (%s); skipped\n", error.c_str());
         return;
@@ -458,6 +459,11 @@ static void runTimed() {
     CHECK(t.readBacks > 0 && t.dispatches > 0 && t.work > 0 && t.copy > 0);
     CHECK(t.emptyWaits == t.readBacks / reluva::gfx::ComputeTimes::kEmptyEvery);
     CHECK(t.bytesRead > 0 && t.bytesRead % 4 == 0);
+    CHECK(t.uploads > 0 && t.bytesUploaded > 0);
+    // A batch a dispatch, each tile in it with a primitive or more.
+    CHECK(batches.batches == t.dispatches && batches.prims >= batches.batches);
+    CHECK(batches.entries >= batches.tiles && batches.tiles >= batches.batches);
+    CHECK(batches.longest >= batches.batches && batches.most > 0 && batches.most <= batches.prims);
 }
 
 // The GPU draws a lock's pixels as the software reference does, to the

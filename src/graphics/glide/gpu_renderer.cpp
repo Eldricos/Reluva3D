@@ -168,7 +168,7 @@ bool usesTables(int format) {
 
 class GpuRenderer : public Renderer {
 public:
-    explicit GpuRenderer(std::unique_ptr<gfx::Compute> gpu) : _gpu(std::move(gpu)) {}
+    GpuRenderer(std::unique_ptr<gfx::Compute> gpu, GpuBatchStats *stats) : _gpu(std::move(gpu)), _stats(stats) {}
     ~GpuRenderer() override {
         for (gfx::ComputeBuffer b : {_frame, _tex, _batchBuffer})
             if (b)
@@ -218,6 +218,7 @@ private:
     void flushIfFull();
 
     std::unique_ptr<gfx::Compute> _gpu;
+    GpuBatchStats *_stats; // may be null
     gfx::ComputeKernel _kernel = 0;
     gfx::ComputeBuffer _frame = 0;
     gfx::ComputeBuffer _tex = 0;
@@ -771,9 +772,20 @@ void GpuRenderer::flush() {
                 list[fill[uint32_t(ty) * tilesX + uint32_t(tx)]++] = i;
     }
     std::vector<uint32_t> active;
+    uint32_t longest = 0;
     for (uint32_t i = 0; i < tiles; ++i)
-        if (count[i])
+        if (count[i]) {
             active.push_back(i);
+            longest = std::max(longest, count[i]);
+        }
+    if (_stats) {
+        ++_stats->batches;
+        _stats->prims += primCount;
+        _stats->tiles += active.size();
+        _stats->entries += offsets[tiles];
+        _stats->longest += longest;
+        _stats->most = std::max<uint64_t>(_stats->most, longest);
+    }
     // The batch: states, tables, primitives, spans, tile offsets, tile
     // lists, the tiles to run.
     Params u{};
@@ -951,12 +963,12 @@ private:
 
 } // namespace
 
-std::unique_ptr<Renderer> makeGpuRenderer(std::unique_ptr<gfx::Compute> gpu, std::string &error) {
+std::unique_ptr<Renderer> makeGpuRenderer(std::unique_ptr<gfx::Compute> gpu, std::string &error, GpuBatchStats *stats) {
     if (!gpu) {
         error = "no GPU";
         return nullptr;
     }
-    auto r = std::make_unique<GpuRenderer>(std::move(gpu));
+    auto r = std::make_unique<GpuRenderer>(std::move(gpu), stats);
     if (Error e = r->init()) {
         error = e.message;
         return nullptr;

@@ -65,6 +65,8 @@ struct ComputeTimes {
     uint64_t flushes = 0;
     uint64_t dispatches = 0;
     uint64_t bytesRead = 0;
+    uint64_t uploads = 0;
+    uint64_t bytesUploaded = 0;
     static constexpr uint64_t kEmptyEvery = 8;
 };
 

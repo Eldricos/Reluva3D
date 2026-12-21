@@ -117,7 +117,7 @@ bool GameProcess::drawGlideOnGpu(std::string &error, std::function<void(const gl
         return false;
     const std::string device = gpu->deviceName();
     gfx::Compute *const compute = gpu.get();
-    std::unique_ptr<glide::Renderer> renderer = glide::makeGpuRenderer(std::move(gpu), error);
+    std::unique_ptr<glide::Renderer> renderer = glide::makeGpuRenderer(std::move(gpu), error, &_glideBatches);
     if (!renderer)
         return false;
     _glideDrawnBy = "the GPU (" + device + ")";

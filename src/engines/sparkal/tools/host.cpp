@@ -156,6 +156,7 @@ struct GlideTimes {
     std::map<std::string, uint64_t> counts;
     glide::RendererTimes renderer;
     gfx::ComputeTimes gpu;
+    glide::GpuBatchStats batches;
 };
 
 // Between two swaps, `frames` apart: a frame's time, how much of it was in
@@ -200,13 +201,27 @@ void printGlideTimes(const GlideTimes &from, const GlideTimes &to, uint64_t fram
     const uint64_t readBacks = g.readBacks - h.readBacks;
     const uint64_t empties = g.emptyWaits - h.emptyWaits;
     std::printf("[glide times]   the GPU: %.1f read-backs (%.0f KB each), waiting for the work before %.2f ms, "
-                "the copy %.2f ms, copying out %.2f ms; %.1f dispatches; %.1f batches sent, waiting %.2f ms; "
-                "a wait for nothing %.3f ms\n",
+                "the copy %.2f ms, copying out %.2f ms; %.1f dispatches; %.1f uploads (%.0f KB); %.1f batches sent, "
+                "waiting %.2f ms; a wait for nothing %.3f ms\n",
                 double(readBacks) / n, double(g.bytesRead - h.bytesRead) / 1024.0 / double(readBacks),
                 ms(g.work - h.work), ms(g.copy - h.copy), ms(g.mapped - h.mapped),
-                double(g.dispatches - h.dispatches) / n, double(g.flushes - h.flushes) / n,
+                double(g.dispatches - h.dispatches) / n, double(g.uploads - h.uploads) / n,
+                double(g.bytesUploaded - h.bytesUploaded) / 1024.0 / n, double(g.flushes - h.flushes) / n,
                 ms(g.flushWait - h.flushWait),
                 empties ? double(g.emptyWait - h.emptyWait) / 1e6 / double(empties) : 0.0);
+    // A batch runs as long as its busiest tile, whose threads take its
+    // primitives one after another.
+    const glide::GpuBatchStats &a = to.batches;
+    const glide::GpuBatchStats &z = from.batches;
+    const uint64_t batches = a.batches - z.batches;
+    if (!batches)
+        return;
+    const uint64_t tiles = a.tiles - z.tiles;
+    std::printf("[glide times]   the batches: %.1f a frame, each %.0f primitives over %.0f tiles, %.1f a tile, "
+                "the busiest tile %.1f; the busiest of any %llu\n",
+                double(batches) / n, double(a.prims - z.prims) / double(batches), double(tiles) / double(batches),
+                tiles ? double(a.entries - z.entries) / double(tiles) : 0.0,
+                double(a.longest - z.longest) / double(batches), static_cast<unsigned long long>(a.most));
 }
 
 // Loads the program and runs it for up to the seconds given, saying what it
@@ -435,8 +450,12 @@ int cmdHost(int argc, char **argv) {
                             static_cast<unsigned long long>(cpu.executed()));
             if (glideTimes) {
                 GlideTimes &t = n == 1 ? firstSwap : lastSwap;
-                t = {std::chrono::steady_clock::now(), g->callTimes(), g->calls(), rendererTimes,
-                     game.glideGpu() ? game.glideGpu()->times() : gfx::ComputeTimes{}};
+                t = {std::chrono::steady_clock::now(),
+                     g->callTimes(),
+                     g->calls(),
+                     rendererTimes,
+                     game.glideGpu() ? game.glideGpu()->times() : gfx::ComputeTimes{},
+                     game.glideBatches()};
             }
             g->core().pipeline().present(glideFrame);
             if (shots.empty() || (n - 1) % every != 0 || glideFrame.w <= 0)

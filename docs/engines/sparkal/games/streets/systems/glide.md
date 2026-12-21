@@ -179,8 +179,13 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     second *(confirmed)*: the time in Glide was the same. A lock is its
     sync, what the GPU drew waited for and read back, and it seems the
     processor now reaches the lock before the GPU is done *(inferred)*.
-    `-glidetimes` now splits a read-back's wait from its copy, to see
-    whether it's the GPU's work or the wait itself. Outside Glide, the program on the emulated processor takes
+    `-glidetimes` split a read-back's wait from its copy: on the
+    RTX 2080, 6.1 read-backs a frame waited 17.5 ms for the GPU's work,
+    their copies took 3.9 and a wait for nothing 0.17, so it's the work
+    *(confirmed)*. On lavapipe a batch, 7 a frame, held 293 primitives
+    over 224 tiles, 5.5 a tile and 25 in the busiest, and 11 uploads
+    sent 2.8 MB a frame: too little for 2.5 ms of a card's time each,
+    so the busy tiles aren't the cause there *(inferred)*. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
     a second.
   - **The renderer is synced** 4,700 to 5,800 times a frame, most with
