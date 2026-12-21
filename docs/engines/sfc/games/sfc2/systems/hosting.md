@@ -4110,6 +4110,13 @@ seen only on MISSIONS, which stays unlit when there is none:
     outside the planet's reach: they closed from 58 to 1 between
     23,400 and 38,400 and the battlecruiser went from 1.00 to 0.14,
     the Irongrip staying at 0.99. Destroyed at 39,960.
+- **Starbase Construction** (`Met_StarbaseConstruction`), named in the
+  same save: not offered. MISSIONS stayed grey after the move to the
+  empty hex and after moves on to four others, the planet's among them,
+  polled every 150 frames to 6,000 after each. Its set-up for the hex
+  was watched and succeeded, so what keeps it back comes after the
+  matcher ([scr.md](../formats/scr.md#how-a-story-mission-is-offered))
+  *(confirmed)*.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each

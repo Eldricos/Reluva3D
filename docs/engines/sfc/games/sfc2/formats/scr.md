@@ -160,7 +160,14 @@ gives every side as many ships as the player has, up to 3, and its
 Starbase Team has a slot for one; with one ship it was played and won. Deep Space Encounter, Ambush the
 Enemy! and Data Recovery were offered on none of the moves tried, in the
 Romulans' hexes or an ISC one *(confirmed:
-[hosting.md](../systems/hosting.md#its-missions))*.
+[hosting.md](../systems/hosting.md#its-missions))*. Nor was Starbase
+Construction, on five moves. Watched on one of them, the matcher took
+the named step (0x559235), which gave entry 19 of the list, and its
+set-up for the hex succeeded (0x559bfe, the entry passed on at
+0x559bf9); yet MISSIONS stayed grey and NEWS had nothing new
+*(confirmed)*. So a named mission can be set up and still not be
+offered, by a step after the matcher. That entry 19 is Starbase
+Construction is *(inferred)*.
 
 ### How a script decides the end
 
@@ -242,8 +249,11 @@ mission by mission ([hosting.md](../systems/hosting.md#its-missions)).
 - Whether Temple In The Sky and A Thief In The Night, not offered on the
   moves tried when named in the save, were only the chance above, or
   failed to be set up for the hex (0x559703).
-- Why Deep Space Encounter, Ambush the Enemy! and Data Recovery, named
-  in the save as Base Assault was, weren't offered.
+- Why Deep Space Encounter, Ambush the Enemy!, Data Recovery and
+  Starbase Construction, named in the save as Base Assault was, weren't
+  offered: what drops a mission set up at 0x559bfe (0x5569a3 is given
+  it), and whether the location's first word, 0 for Starbase
+  Construction, has a part in it.
 - What each low number of a script's event stands for (100, 101,
   102, up to 207 in Massacre), and the 800 that wins Claw's Edge.
 - What the check for Starbase Construction compares (0x52e844, 0x52e9fe
