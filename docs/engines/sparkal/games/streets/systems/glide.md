@@ -185,7 +185,13 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     *(confirmed)*. On lavapipe a batch, 7 a frame, held 293 primitives
     over 224 tiles, 5.5 a tile and 25 in the busiest, and 11 uploads
     sent 2.8 MB a frame: too little for 2.5 ms of a card's time each,
-    so the busy tiles aren't the cause there *(inferred)*. Outside Glide, the program on the emulated processor takes
+    so the busy tiles aren't the cause there *(inferred)*. On the
+    RTX 2080 the same: 291 primitives a batch, 5.7 a tile, 22.5 in the
+    busiest *(confirmed)*. `reluva-tool sparkal glidebench` times such
+    batches alone
+    ([common/graphics/glide.md](../../../../../common/graphics/glide.md#timing-a-frame));
+    on lavapipe 300 small triangles took 7.6 to 11.2 ms, more than the
+    whole screen drawn as a drive draws it, 8.3, and one pixel 0.1. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
     a second.
   - **The renderer is synced** 4,700 to 5,800 times a frame, most with

@@ -1039,6 +1039,15 @@ To see where a frame's time goes, three timers, off unless asked for:
   as long as its busiest tile, whose threads take its primitives one
   after another.
 
+Streets of SimCity's tool has a benchmark for the GPU backend too,
+`reluva-tool sparkal glidebench`, needing no game files: batches like
+a drive's (one pixel; 300 triangles flat, Gouraud with depth, textured,
+and as a drive draws them; the screen; a lock's 44,000 pixels) each
+drawn and synced many times, back to back and with gaps between (10 ms
+unless `-gap` says), then an upload of 1,200 KB and nothing at all. A
+batch slow either way is the shader's cost; slow only with gaps, a
+card's clocks; one pixel as slow as the rest, the cost of sending work.
+
 The renderer's work is within the export that asked for it, so the
 second splits the first, and the third the renderer's syncs: a lock's time, for one, is mostly its sync, the
 GPU's frame waited for and read back. What's left of a frame outside

@@ -39,6 +39,7 @@ reluva_add_engine_tools(sparkal WITH_SDL
     SOURCES
         tools/cities.cpp
         tools/files.cpp
+        tools/glide_bench.cpp
         tools/host.cpp
         tools/miff.cpp
         tools/fonts.cpp
