@@ -272,18 +272,24 @@ public:
         size_t unit = 0;
         size_t station = 0;
         State state = State::kToMoon;
-        float cargo = 0;  // dilithium aboard
-        double timer = 0; // its mining's seconds, or near its station's; -1 on its way to the moon
-        double carry = 0; // dilithium unloaded, not yet a whole one
+        float cargo = 0;    // dilithium aboard
+        double timer = 0;   // its mining's seconds, or near its station's; -1 on its way to the moon
+        double carry = 0;   // dilithium unloaded, not yet a whole one
+        bool lined = false; // past its station's line-up point, on its way in to the dock
     };
     /**
      * A freighter on by `seconds`, its ship `ship` (arrived when it has no
      * goal), mining from `moon` and unloading at `station`: to the moon's
-     * far side, a shot of 15 each 1.5 seconds to its 150, back to the
-     * station's middle, then 15 a second into `dilithium`.
+     * far side, a shot of 15 each 1.5 seconds to its 150, back by the
+     * station's line-up point `lineUp` to its `dock`, then 15 a second
+     * into `dilithium`.
      */
     static void work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
-                     int &dilithium, double seconds, bool moonTaken = false, bool dockTaken = false);
+                     const gfx::Vec3 &dock, const gfx::Vec3 &lineUp, int &dilithium, double seconds,
+                     bool moonTaken = false, bool dockTaken = false);
+    /** Where a mining station's freighters dock, and the point they line up at before going in. */
+    std::pair<gfx::Vec3, gfx::Vec3> dockOf(size_t station);
+    std::optional<size_t> dockingAt(size_t unit) const; // the station a freighter goes in to or is docked at
     /**
      * The placement grid's cells (RTS_CFG.h's STATION_PLACEMENT_GRID_SIZE,
      * 50, counted from the map's least corner, `originX` and `originZ`)
@@ -486,6 +492,7 @@ private:
     const BlackHole *blackHoleNear(const gfx::Vec3 &at, float reach) const;
     std::vector<float> _moonsLeft; // and the dilithium each has left
     std::vector<Freighter> _freighters;
+    std::map<size_t, std::pair<gfx::Vec3, gfx::Vec3>> _docks; // dockOf's, by station
     // By unit: its shields and hull, its weapons, what it attacks (-1:
     // nothing), and whether it's been destroyed.
     std::vector<Combat::Vitals> _vitals;

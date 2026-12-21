@@ -355,7 +355,16 @@ all (0x4142e0).
   middle along its heading (0x54d6a3), then the yard orders it to its
   launch point, and taking that order clears 0x67c (0x4255a0)
   *(from the code)*. A squad new while it's held is paired with
-  nothing, and gets only goals bare after. In Call to Power the third
+  nothing, and gets only goals bare after. In Assimilation the
+  program's first Romulan wave of four, waiting at the wormhole's far
+  mouth from about 204 seconds, took no goal till the attack at
+  (9000, 9000) came at 228.3: the Klingon freighter leaving its station
+  for the moon, its cell's only enemy ship. The cruisers went for it
+  then, the destroyers at 230.8, over the attack at (8200, 1800) on the
+  Borg fleet worth 250600 *(confirmed)*. Reluva's wave took the same
+  attack at about 212 seconds, its freighter coming back through that
+  cell: its freighter's rounds are slower than the original's
+  ([mining.md](mining.md)). In Call to Power the third
   destroyer from the yard at (6101, 2246), out at 400.9 seconds, was
   sent exploring a few seconds later, still on its way to its launch
   point *(confirmed)*. Read in the hosted original's memory in Gray Eminence at

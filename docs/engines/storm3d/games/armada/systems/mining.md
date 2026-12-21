@@ -50,14 +50,26 @@ holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
 freighters go to the next nearest, `MoonDepleted` said. An inexhaustible
 one (`mmooninf`, with `infinite = 1`, on 26 maps, Finale 6's among
 them) never runs dry: Reluva had run it dry like the others. One mines a
-moon at a time, another waiting 30 further out, and one unloads at a
-station at a time, another waiting 70 off *(inferred: not in line
-behind the dock node, which isn't read)*. Stopped short of its spot,
-where the way ends (Dark Omens' moon has its side in cells a ship
-can't enter), it mines from there; kept from the station's middle the
-same way (a Klingon station's cells), it circles it at 80, so five
-seconds within 100 of it count as docked, against the two a way in
-takes *(inferred)*. A computer player's freighter that came with the
+moon at a time, another waiting 30 further out. Loaded, it flies to
+its station's line-up point, `dockingBuffer` (70) back from the
+station's `dockingHardpoint` node (`dock` without) along the node's z
+axis *(from the code)*, and from there in to the node, one at a time,
+the others waiting at that point; going in and docked, it isn't
+steered round its station *(inferred)*. Every race's mining station
+has its `dock` at its middle. Assimilation's Klingon freighter came by
+its station's south on its mining order (24), 81 off, at 209.8
+seconds; on its dock order (8), queued at the station and going to no
+object, it was at the middle by 215.4 with its 150, had 69 at 221.0,
+and was off for the moon at 226.6 on its mining order again; the next
+round, on its dock order 86 off at 265.8; a round each 54.6 seconds
+*(confirmed)*; circling the station at 80, steered round it, Reluva's
+takes about 70, and going in from its line-up point, 62: its way
+back from the moon, round the station's north side to that point,
+takes 28 seconds against the original's 17, which swung south past
+the moon. Stopped short of its spot, where the way ends (Dark Omens'
+moon has its side in cells a ship can't enter), it mines from there;
+kept from the dock the same way, five seconds within 100 of it count
+as docked *(inferred)*. A computer player's freighter that came with the
 map works from the start for its player's nearest mining station; the
 player's own waits for an order or a script's `Mine`: the original's
 player freighters in A Good Day to Die and Call to Power stood idle by
@@ -80,6 +92,10 @@ stopped, and the deal was never made)*. Not made: the moon's being
 seen, and the computer's freighters passing moons with three ships
 near. Its beam isn't drawn
 yet.
+
+*(from the code)* (0x4532a9, 0x45778b): a mining station's dock line
+is set from its `dockingHardpoint` node's place and axes, its point
+`dockingBuffer` back along the node's z axis.
 
 *(from the code)* (0x455630, 0x4d9b20): a freighter mines from √(120² −
 60²) − 10, about 94, from the moon; one at a moon, others waiting 30

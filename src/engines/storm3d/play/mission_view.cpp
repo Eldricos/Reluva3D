@@ -636,8 +636,41 @@ float MissionView::standOffDistanceOf(const Footprint &station, float builder) {
     return builder + std::hypot(station.halfX, station.halfZ) + 10;
 }
 
+std::optional<size_t> MissionView::dockingAt(size_t unit) const {
+    for (const Freighter &f : _freighters)
+        if (f.unit == unit &&
+            ((f.state == Freighter::State::kToStation && f.lined) || f.state == Freighter::State::kUnloading))
+            return f.station;
+    return std::nullopt;
+}
+
+std::pair<gfx::Vec3, gfx::Vec3> MissionView::dockOf(size_t station) {
+    auto known = _docks.find(station);
+    if (known != _docks.end())
+        return known->second;
+    // Its dockingHardpoint node ("dock" without), dockingBuffer (70) back
+    // along the node's z axis (0x4532a9, 0x45778b); without the node, its
+    // middle.
+    gfx::Vec3 dock = _ships[station].at;
+    gfx::Vec3 lineUp = dock;
+    Odf def;
+    const bool read = !def.load(_scene.units()[station].odf + ".odf", odfLoader());
+    const std::string node = read && !def.string("dockingHardpoint").empty() ? def.string("dockingHardpoint") : "dock";
+    const float buffer = read ? float(def.number("dockingBuffer", 70)) : 70;
+    if (auto m = _scene.nodeMatrixAt(station, node)) {
+        const gfx::Vec3 axis{(*m)[8], (*m)[9], (*m)[10]};
+        const float length = std::hypot(axis[0], axis[2]);
+        dock = {(*m)[12], dock[1], (*m)[14]};
+        lineUp = dock;
+        if (length > 1e-6f)
+            lineUp = {dock[0] - axis[0] / length * buffer, dock[1], dock[2] - axis[2] / length * buffer};
+    }
+    return _docks[station] = {dock, lineUp};
+}
+
 void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
-                       int &dilithium, double seconds, bool moonTaken, bool dockTaken) {
+                       const gfx::Vec3 &dock, const gfx::Vec3 &lineUp, int &dilithium, double seconds, bool moonTaken,
+                       bool dockTaken) {
     // Where it mines from, √(120² − 60²) − 10 from the moon, its beam's
     // reach and the moon below the plane (0x455630);
     // minebm's damage and the shot delay; freight.odf's maxScrap;
@@ -685,24 +718,24 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
         if (freighter.cargo >= kHold) {
             freighter.state = State::kToStation;
             freighter.timer = 0;
-            ship.goal = gfx::Vec3{station[0], ship.at[1], station[2]};
+            freighter.lined = false;
+            ship.goal = gfx::Vec3{lineUp[0], ship.at[1], lineUp[2]};
         }
         break;
     }
     case State::kToStation:
-        // One docked at a time; the others wait dockingBuffer (70) short.
-        if (!ship.goal && dockTaken) {
-            const float dx = ship.at[0] - station[0];
-            const float dz = ship.at[2] - station[2];
-            const float length = std::hypot(dx, dz);
-            if (length < 60 && length > 1e-3f)
-                ship.goal = gfx::Vec3{station[0] + dx / length * 70, ship.at[1], station[2] + dz / length * 70};
+        // To its line-up point, then in to the dock, one docked at a time:
+        // the others wait at that point (0x45778b). Assimilation's Klingon
+        // freighter came by its station's south, 81 off, at 209.8 seconds
+        // and was docked at its middle by 215.4.
+        if (!freighter.lined) {
+            if (!ship.goal && !dockTaken) {
+                freighter.lined = true;
+                ship.goal = gfx::Vec3{dock[0], ship.at[1], dock[2]};
+            }
         } else if (!ship.goal) {
             freighter.state = State::kUnloading;
-        } else if (dockTaken && std::hypot(ship.at[0] - station[0], ship.at[2] - station[2]) < 80) {
-            ship.goal.reset();
-        } else if (std::hypot(ship.at[0] - station[0], ship.at[2] - station[2]) < 100 &&
-                   (freighter.timer += seconds) > 5) {
+        } else if (std::hypot(ship.at[0] - dock[0], ship.at[2] - dock[2]) < 100 && (freighter.timer += seconds) > 5) {
             // Kept from the middle by its station's own cells (a Klingon
             // station's), it circles it at 80 for good, as Sto'Vo'Kor's did:
             // five seconds that near, against the two a way in takes, and
@@ -2806,7 +2839,8 @@ void MissionView::build(double seconds) {
             return &o != &f && o.state == Freighter::State::kUnloading && o.station == f.station;
         });
         const int before = bank->dilithium;
-        work(f, _ships[f.unit], _moons[*moon], station, bank->dilithium, seconds, moonTaken, dockTaken);
+        const auto [dock, lineUp] = dockOf(f.station);
+        work(f, _ships[f.unit], _moons[*moon], station, dock, lineUp, bank->dilithium, seconds, moonTaken, dockTaken);
         const int got = std::max(0, bank->dilithium - before);
         _tallies[_scene.units()[f.station].slot].collected += got;
         if (*moon < _moonsLeft.size() && _moonsLeft[*moon] > 0) {
@@ -3910,6 +3944,7 @@ void MissionView::stop() {
     _planets.clear();
     _moonsLeft.clear();
     _freighters.clear();
+    _docks.clear();
     _moves.clear();
     _physics.clear();
     _ships.clear();
@@ -4311,8 +4346,8 @@ bool MissionView::workFor(int station) {
         f.cargo = cargo;
         if (cargo > 0) {
             f.state = Freighter::State::kToStation;
-            _ships[size_t(i)].goal =
-                gfx::Vec3{_ships[size_t(station)].at[0], _ships[size_t(i)].at[1], _ships[size_t(station)].at[2]};
+            const gfx::Vec3 lineUp = dockOf(size_t(station)).second;
+            _ships[size_t(i)].goal = gfx::Vec3{lineUp[0], _ships[size_t(i)].at[1], lineUp[2]};
         }
         _freighters.push_back(f);
         sent = true;
@@ -5218,10 +5253,14 @@ void MissionView::draw(uint64_t millis) {
         // way, or it would be held there *(guessed)*.
         const bool out = leaving(i);
         const gfx::Vec3 me = _scene.units()[i].middle();
+        // A freighter docking isn't steered round its station: the
+        // original's, on its dock order (8), went in from 86 off with its
+        // going-to object 0 *(inferred)*.
+        const std::optional<size_t> dock = dockingAt(i);
         for (size_t j = 0; j < everyone.size(); ++j) {
             const int32_t theirs = goingTo(j);
             const Movement::Neighbour &n = everyone[j];
-            if (out && n.station && std::hypot(n.middle[0] - me[0], n.middle[2] - me[2]) < n.radius)
+            if ((out && n.station && std::hypot(n.middle[0] - me[0], n.middle[2] - me[2]) < n.radius) || dock == j)
                 continue;
             if (int(j) == firesAt && j < _moves.size() && _moves[j])
                 continue;

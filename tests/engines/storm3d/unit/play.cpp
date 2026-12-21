@@ -558,7 +558,7 @@ void testFreighter() {
     int last = dilithium;
     for (int i = 0; i < 20000; ++i) {
         const double t = i * 0.01;
-        MissionView::work(freighter, ship, moon, station, dilithium, 0.01);
+        MissionView::work(freighter, ship, moon, station, station, station, dilithium, 0.01);
         Movement::step(ship, physics, 0.01);
         if (dilithium > last && (deliveries.empty() || t - deliveries.back() > 20))
             deliveries.push_back(t);
@@ -578,7 +578,7 @@ void testFreighter() {
     ship.goal.reset();
     const int before = dilithium;
     for (int i = 0; i < 1000; ++i)
-        MissionView::work(freighter, ship, moon, station, dilithium, 0.01);
+        MissionView::work(freighter, ship, moon, station, station, station, dilithium, 0.01);
     CHECK(freighter.cargo == 150 && dilithium == before && !ship.goal);
 }
 
