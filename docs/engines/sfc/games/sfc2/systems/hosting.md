@@ -3980,9 +3980,32 @@ seen only on MISSIONS, which stays unlit when there is none:
   (0x28 bytes each) by a count kept beside them. On ACCEPT that loop ran
   twice: a count of 2 over 3 entries, then 2 over 1, which threw on the
   second, as `-watch` at 0x56e6c0 and 0x56e6f9 showed *(confirmed)*.
-  What the entries are isn't traced. A Base Assault the matcher picks
-  itself may get the entry this one lacks, since the named path is the
-  one story missions take *(inferred)*.
+- **Why:** each entry is a slot for one computer ship. A side's spec
+  holds a range of ships (+0x34 the least, +0x38 the most) and a list of
+  slots (+0x3c to +0x44, 0x28 bytes each). Base Assault's Defend Team 1
+  gives 1 to 3 and three slots; its Starbase Team, the base, gives 1 to
+  1 and one, as read from the spec in memory *(confirmed)*. In setting the
+  mission up for the hex (0x558a33 to 0x558a4f, called from 0x554516),
+  the game makes every side's range 1 to the number of the player's
+  ships, held to 1 to 3. It counts those ships (0x4c bytes each) and
+  adds up their value (0x5c4491, 0x5589ba to 0x5589d9), and each slot's
+  BPV range is that average times the slot's two factors (+0x1c and
+  +0x20) and the difficulty's (0x558a01 to 0x558a1a) *(from the code)*.
+  So with the Shrike and Impavidus, the Starbase Team was asked for two
+  ships from its one slot. The two came through each copy of the side
+  (0x50e0c3), on to the client when ACCEPT was clicked (0x51ceb8, from
+  0x56dc1b), and the loop read past the slot; each copy was watched
+  *(confirmed)*. It's the game's own check, so it would end a matcher-picked
+  Base Assault the same way, with a fleet of two or three *(inferred)*.
+- **Played with one ship:** from the save made before anything was
+  bought, RIS Shikra alone, with Base Assault named and prestige
+  lowered to 500, ACCEPT went to the briefing ("You have entered enemy
+  territory. Neutralize the enemy base at all costs."). The battle
+  began: Shikra at (-300, -300), the Gorn base GCS Reptilicon at
+  (800, 800), GCS Gdhar beside Shikra, and a Klingon, IKV Death's Hand,
+  on Shikra's side *(confirmed)*. Left at 30,000 prestige, the save was
+  offered Peace In Our Times instead: the `.mct`'s trigger comes first
+  ([scr.md](../formats/scr.md#how-a-story-mission-is-offered)).
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each

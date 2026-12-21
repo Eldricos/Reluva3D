@@ -74,7 +74,11 @@ Federation to bit 7 the Mirak, higher bits the Orions and the rest:
 [shiplist.md](shiplist.md)), the mission's title as that side sees it
 (+0x58; "Mystery?" for a side no one plays), and a briefing for each
 empire (+0x68, 16 bytes each, bit order). The first side is the
-player's.
+player's. At +0x28 is its ships: the least (+0x34) and the most
+(+0x38), and a list of slots, 0x28 bytes each (+0x3c to +0x44), each
+with two factors for its BPV (+0x1c, +0x20) *(from the code:
+0x5589e5 to 0x558a1a)*. Set-up replaces the range with 1 to the number
+of the player's ships, held to 1 to 3 ([hosting.md](../systems/hosting.md#its-missions)).
 
 The player's empires decide who can be given it. Interceptor's player
 side is Klingon, Lyran, Gorn or Mirak, so it can't be the Federation's
@@ -150,8 +154,10 @@ every move: Tug of War, Massacre and The Battle of Claw's Edge were each
 offered on the first move from such a save *(confirmed)*.
 
 A generic mission named that way is not always offered. Base Assault
-(`Met_7BaseAssault`) was offered on every move, but its ACCEPT ended
-the run with an `std::out_of_range`. Deep Space Encounter, Ambush the
+(`Met_7BaseAssault`) was offered on every move, but with two ships in
+the fleet its ACCEPT ended the run with an `std::out_of_range`. Set-up
+gives every side as many ships as the player has, up to 3, and its
+Starbase Team has a slot for one; with one ship it was played. Deep Space Encounter, Ambush the
 Enemy! and Data Recovery were offered on none of the moves tried, in the
 Romulans' hexes or an ISC one *(confirmed:
 [hosting.md](../systems/hosting.md#its-missions))*.
@@ -236,10 +242,8 @@ mission by mission ([hosting.md](../systems/hosting.md#its-missions)).
 - Whether Temple In The Sky and A Thief In The Night, not offered on the
   moves tried when named in the save, were only the chance above, or
   failed to be set up for the hex (0x559703).
-- What Base Assault's entries are, the loop at 0x56e6f1 that runs past
-  the one it has when it is named in the save, and why Deep Space
-  Encounter, Ambush the Enemy! and Data Recovery, named the same way,
-  weren't offered.
+- Why Deep Space Encounter, Ambush the Enemy! and Data Recovery, named
+  in the save as Base Assault was, weren't offered.
 - What each low number of a script's event stands for (100, 101,
   102, up to 207 in Massacre), and the 800 that wins Claw's Edge.
 - What the check for Starbase Construction compares (0x52e844, 0x52e9fe
