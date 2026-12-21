@@ -1020,6 +1020,99 @@ the tenth left. What follows was seen in those runs
 - The game-files test's `arcade11` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's twelfth mission
+
+"Nature Call" (`msn11-00`, objective "Release the dolphins and escort
+them back to the lighthouse.") was played to its exit on the run
+command, from the main menu with the save the eleventh left. What
+follows was seen in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+The places are (x, z).
+
+- The ship (`Battleship0`, object 0) starts at (-23.1, 114.7) in the
+  north channel. The exit's gate (object 1, at (-26, 18),
+  `GateRescue7dolphins`) opens once the global counter 0 reaches 7
+  (`GC LESS 0 7`), and the whirlpool (object 14) is behind it at
+  (-24.1, 27.6). The ships left are a word at 0xbb41fc: 4 with the
+  extra life crate taken and no sinking yet, so 3 at the start
+  *(inferred)*, one less each sinking.
+- Nine dolphins (objects 5 to 13, `Dolphin`, 10000 health, search
+  radius 8 at +0xe4, `Dolphinfollow`) wait in a pen at about x -104 to
+  -86, z -32 to -55, shut by the gate at (-86, -50) (object 48,
+  `OpenGate_624`). That gate opens, and sets global flag 3, when the
+  `GateTower` with id 624 falls (second table 96, at (-80.17, -42.92)
+  on an ice floe, 5000 health). Once flag 3 is set a dolphin steers for
+  the player's ship (`GUIDETO`) while the ship is within its 8, and
+  once within 8 of the port at (-22, 10) (object 18, id 419) adds one
+  to counter 0 and stops. `INMYSEARCH` (0x406e10) compares the distance
+  between the two places with the script's object's +0xe4: a ship 8.17
+  from the nearest dolphin left them all still.
+- The dolphins kept up with the ship at the throttle's 5000, about
+  0.045 a frame, two to five behind; at 10000 one fell behind and
+  stopped. Each press of Up or Down moves the throttle a step: from
+  10000, Down once 5000, twice 0, three times -5714, astern; with the
+  speed crate taken the steps were 12500, 7500, 2500 and -2500. The
+  sub's were 14500 (Up held 8 frames), 2500 (Down held 6), then 500 and
+  -1500 a press.
+- The middle lake is reached down the east channel (x -8 to 0) or
+  through the gate at (-38, 98) (object 43, `GateRescue5`, more than 4
+  rafts delivered). The east channel's two `FlameTurret`s and two
+  `ArcticTurret`s on ice floes (16000) took 26000 from the ship in 200
+  frames. The lake holds carriers, destroyers, an enemy shipyard and
+  turrets, and two ice floes (radius 4.2) across its middle at about
+  (-48, 80) and (-53, 79.5).
+- The west channel (x -120 to -108, z 115 to 57) is a dead end with
+  about 30 mines (5000 health, second table) in it and more in the
+  north channel at x -74 to -104. One went off with the ship's middle
+  1.0 to 1.1 from it; passed at 1.4 and more, none did. The trigger at
+  (-114.87, 65.96) (radius 5, `showgroup201wglobal2`) shows group 201
+  and sets global flag 1: 15 rafts down the west channel and along the
+  north, the extra life crate at (-109.7, 60.5), three sub crates in the
+  north channel at (-78.3, 116.6) and (-90, 116.3), and an iceberg
+  (object 65, kind 214, radius 5.81, 1000 health, `allships`) at
+  (-54.5, 116.08). Shown, the iceberg drifts west about 0.0014 a frame
+  and fills the north channel, z 113 to 120; the ship against it lost
+  26000 in about 80 frames, and the guns took nothing from it. Before
+  it was shown the ship sailed through its place. The trigger at
+  (-59.83, 116.33) (radius 8, `showgroup125GL2IF`) then shows ten
+  `RegularTurret`s (4500) about x -74 to -50.
+- So the way back is as a sub: taken from (-70, 116) at 14500, under the
+  iceberg, it handed over nine rafts passing the port at (-50, 110) in
+  about 60 frames, and the gate at (-38, 98) stood open by frame 3400.
+  Docked against the port, a sub stuck, and when its air ran out the
+  battleship came back where the sub had set off, as in the tenth.
+- Under water the sub took no harm across the middle lake and down the
+  west side to the south, past carriers, destroyers and turrets. Stopped
+  in open water, about 1015 frames after E, the battleship came back
+  where it was, heading as it had, with 3000 less health: 27462 to
+  24462 once, 29000 to 26000 the other time.
+- The gate at (-94, 38) (object 53, `OpenGate_640_641`) waits on its
+  two `GateTower`s (second table 113 and 114, at (-91.96, 31.1) and
+  (-92.5, 46.04), 35000 each), with a carrier (object 41, `Carrier2`)
+  in its gap. The ship stopped at (-89.31, 38.89), heading 177.8, had
+  one 7.9 off its port side and 2.4 ahead and the other 7.0 off its
+  starboard side and 3.5 ahead: the carrier sank by frame 4400, both
+  towers by 5280, in about 1100 frames, and the gate opened.
+- The gate tower by the pen fell to the ship stopped at (-82.35,
+  -34.6), heading -13.4, the tower 7.6 off its starboard side and 4.0
+  ahead, in about 110 frames. The sub's torpedoes, the sub stopped 3.2
+  to 7 north of it, took nothing from it.
+- In the pen three `ArcticTurret`s at z -28 to -30 sank the ship in
+  150 frames once it went to (-100, -37); going in only to (-97.5,
+  -40.5) and back out, it still gathered all nine. Two `Battleship1`s
+  (25000) about the pen's gate took 1700 at a time from the ship, a
+  shot each *(inferred)*, and
+  the turrets along the way north and east wear the ship down.
+- The ship sank twice: at frame 7900 by the pen's gate and at 9900 at
+  (-70, -22). Each time it came back where it sank with the throttle
+  at 0, and the dolphins waited round it. All nine counted at the port
+  by frame 11500, the ship docked there; the gate was open by 11400.
+- It went into the whirlpool by frame 12400. The results read
+  "SUCCESSFUL MISSION", time 6:25, ships 8, air units 3, turrets 1,
+  structures 3, life rafts "16 out of 30"; the score was 137000, with
+  two ships left.
+- The game-files test's `arcade12` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1175,3 +1268,8 @@ sound hasn't been listened to.
 - How near the eleventh mission's ship has to pass a raft to take it,
   measured from where on the ship; and what the turbo crate does to
   the throttle's limit, by which Down held 10 frames still left 18000.
+- What the 3000 a twelfth-mission battleship lost coming back from a
+  sub is; whether a sub's torpedoes can hit the second table's towers
+  at all; where the iceberg's waypoints take it; how fast a dolphin can
+  go; and why a gate tower fell with it 4.0 ahead of the ship's middle,
+  outside the seventh mission's 1.5 to 3.

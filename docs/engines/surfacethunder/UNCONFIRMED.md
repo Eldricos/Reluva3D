@@ -92,6 +92,14 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's twelfth mission
+  ([running.md](systems/running.md#arcades-twelfth-mission)): the
+  ships left at the start, by the count read after the extra life; the
+  1700 taken a shot, by the health's steps; the 3000 lost coming back
+  from a sub, by two runs; the dolphins' speed, by how they kept up at
+  two throttles; the torpedoes passing the towers, by one tower and
+  one sub's place. The code that brings the ship back, moves a
+  dolphin and lands a torpedo would settle them.
 - Arcade's eleventh mission
   ([running.md](systems/running.md#arcades-eleventh-mission)): how near
   the ship has to pass a raft to take it, by the rafts taken and left;
