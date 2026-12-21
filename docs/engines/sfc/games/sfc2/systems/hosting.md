@@ -4054,6 +4054,25 @@ seen only on MISSIONS, which stays unlit when there is none:
     Target Captured", "Planet captured", 7 against 0. The battle ended
     at 81,600: "Job well done. The enemy planet has been subdued."
     Mission time 32:10, 570 prestige, nothing lost *(confirmed)*.
+- **Shipyard Assault** (`Met_8ShipAssault`, "Destroy the enemy
+  shipyard"), named in the same save: not won. Its ACCEPT didn't crash
+  with one ship. It isn't offered in an empty hex: MISSIONS stayed
+  grey after the move that offered Planetary Assault's planet, and a
+  move on into the planet's hex offered it *(confirmed)*. The battle:
+  the shipyard is three "Spacedock"s, at (500, 500), (400, 800) and
+  (800, 400), with no weapons. GCS Footfall, GCS Snarl and GCS Slssllth
+  guard it, and one Klingon, IKV Demolisher, is on our side
+  *(confirmed)*. The cruiser alone lost each time:
+  - Bombarded from 22, whether against the first Spacedock or Footfall,
+    it was destroyed by 33,400. The Gorns closed through 22 before the
+    pilot fired, and a bombard fires only near its range.
+  - Attacking the three Gorns in turn at full speed, it hurt none. The
+    plasma torpedoes drained to nothing as it ran at 24 to 30, and never
+    armed *(confirmed)*. Before that they had armed at 12 in about
+    3,000 frames, then waited fully armed some 600 frames. They were
+    fired only with the phasers, since Z fires every armed weapon.
+  - Capped at speed 12, it wore Footfall to 0.79 and was destroyed at
+    34,170. Capped at 8, it took Footfall only to 0.95.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
