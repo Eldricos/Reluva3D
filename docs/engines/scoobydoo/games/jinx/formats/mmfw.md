@@ -50,6 +50,20 @@ stamp for ... resource file"
 ([systems/running.md](../systems/running.md#the-resource-files-time-stamps)).
 Where the two differ, the program's value is the second.
 
+The program reads the two stamps only for that check, and its header
+writer puts both back as they were (`0x418390`, `0x418413`) *(from the
+code)*. They count seconds, from a start not known: the scripts' with
+their top bit cleared, they run in the order the files were finished,
+from `HD.MMA` and `HD.MMP` through the films and `Mummy.MMA` to
+`Mummy.MMP`, then `Mummy_02.MMF` and the scripts. The sounds' and
+pictures' files are in the order of their newest entries' dates,
+September 4th to 18th, 2001. Where the two differ, the first is the
+later: by 7 hours 43 minutes in `HD.MMA` and by 33 hours 54 minutes in
+the scripts. So the first would be when the file was last written, and
+the second the stamp of a version the program was built for, kept when
+the file was written again *(inferred)*. The scripts' two stamps both
+have their top bit set, which no other file's have.
+
 ### Names and times
 
 Read at `0x418a60`, after the offsets, in pictures, sounds and films.
@@ -100,5 +114,5 @@ play their checksums aren't checked.
 
 ## Open questions
 
-- What the program would have the second time stamp for, where a file
-  has two.
+- What the time stamps count from, and what the scripts' top bit
+  marks.

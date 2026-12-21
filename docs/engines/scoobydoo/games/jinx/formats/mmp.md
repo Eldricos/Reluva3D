@@ -42,6 +42,24 @@ Its values: 41 in 1,500 of `HD.MMP`'s pictures, 0 in 112 and 47 in 1;
 lips (`AhmedSzALips`), 32 the backgrounds and their masks, 40 and 44 the
 credits, 0 the toolbar's items *(seen, not traced)*.
 
+Taken as bits, it repeats what the picture's other fields say, and
+bits 4, 6 and 7 are 0 in every picture *(confirmed)*:
+
+- **Bit 3** is set in exactly the pictures stored packed: all 1,710.
+- **Bit 0** is set only in pictures with their own palette: 2,713 of
+  the 2,715. The two without it are `BKGD_Credits` (44) and
+  `SIclickHeadWink_01` (0).
+- **Bit 5** is set in all 2,035 pictures stored as runs, and in 329
+  that aren't: the lips, the backgrounds and the Sign In screen's
+  buttons among them.
+- **Bits 1 and 2** are set in 100 and 27 pictures, mostly the places'
+  hot spots (`_HS`), masks, the three scrolling backgrounds and the
+  mini computer's large objects. Neither goes with a picture's size,
+  its see-through pixels, or how many colours it has.
+
+So it may be what the tool that made the file was asked to do with each
+picture, with the flags what it did *(guessed)*.
+
 ### The flags
 
 | Bits | What they mean |
@@ -155,4 +173,5 @@ With runs (`0x410720`), the pixels skipped count as see-through.
 
 ## Open questions
 
-- What the first byte was for, in the tools that made the files.
+- What the first byte's bits 1, 2 and 5 were for, in the tools that
+  made the files.
