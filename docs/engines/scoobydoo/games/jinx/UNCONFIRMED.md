@@ -15,18 +15,7 @@ None yet.
 
 ## Inferred
 
-- **A bottle in the bottle game is clicked where its first struck
-  picture shows.** Rests on the game making each bottle's clickable from
-  its animation (0x454173, 0x42fab0). The hit test asks each picture's
-  visual, by its slot 2 (0x4104a7), and takes it as hit when that
-  gives 2; for an animation that slot is 0x424170, not yet read.
-  Clicks at a bottle's edges in the hosted game would settle it
-  ([systems/activities.md](systems/activities.md#in-reluva)).
-- **A rug in the rug game is clicked where its picture shows.** Rests on
-  the game giving each rug a click handler from its animation
-  (0x458640), its area not traced. Clicks at a rug's edges in the hosted
-  game would settle it
-  ([systems/activities.md](systems/activities.md#in-reluva)).
+None yet.
 
 ## Guessed
 
@@ -37,6 +26,11 @@ None yet.
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
 
+- **Where the bottles and rugs take clicks** (December 2026), by
+  clicks at their edges in the hosted game: a bottle on its struck
+  picture's box, to the pixel, and a rug only on its picture's pixels,
+  as Reluva had them
+  ([systems/activities.md](systems/activities.md#in-reluva)).
 - **The *Quit?* screen's answer is done at its part's cue** (December
   2026), as timed in the hosted game: Sign In followed No's click 1.95
   to 2.2 s after it was let go, where Reluva takes 1.95 s, and after Yes

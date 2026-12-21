@@ -388,8 +388,11 @@ each line and note for as long as its sound lasts. A sequence going to
 place 25 opens it on the Scenes page, as the pizzeria's exit to the
 fountain does; the page's own record of the places seen tells it the
 first visit. A bottle is clicked where its animation's first picture
-shows when struck *(inferred)*: the game's area for it, from the
-animation (0x42fab0), wasn't traced further.
+shows when struck, a box with no see-through pixels: in the hosted
+game a click struck the green bottle at 14, 200 and 58, 101 and not at
+13, 200 or 58, 100, the box's edges to the pixel, and clicks between
+two bottles' boxes struck none *(confirmed)*. How the game makes the
+area from the animation (0x42fab0) wasn't traced.
 
 `MiniComputerPlayer` plays the mini computer, opened on the Scenes page
 by a sequence going to place 37, as clicking Starry at the Sphinx's
@@ -397,8 +400,11 @@ rear does. The idle lines come after 30 seconds of the page's time.
 
 `RugGamePlayer` plays the rug game, opened on the Scenes page by a
 sequence going to place 23, as the tent's way behind Joseph does. A
-rug is clicked where its animation's first picture shows *(inferred)*:
-its area for clicks wasn't traced.
+rug is clicked where its animation's first picture shows, on its
+pixels and not its box: in the hosted game a click on the bottom row
+of a rug's picture turned it over, and one a row lower, in the gap
+between its tassels, or on the see-through top beside its hook, did
+nothing *(confirmed)*. Its area in the code (0x458640) wasn't traced.
 
 `PrizeMachinePlayer` plays the prize machine, opened on the Scenes page
 by a sequence going to place 26. The lights and the coin sign are drawn
@@ -457,6 +463,10 @@ runs the game's 20 ms tick on the page's time.
   crows throws its fruit, ten caught with Scooby kept under the first
   in the air, and goes back to place 21 with the last crow on the
   ropes gone.
+- **The hosted game,** run by `reluva-tool scoobydoo play` from saves
+  made at places 25 and 23: one click each run, as the bottles and
+  rugs first take them, at a bottle's or a rug's edges and just off
+  them, struck or turned over as told by the sound and the shots.
 - **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle*,
   *bottle game*, *mini computer*, *rug game*, *prize machine*,
   *pulley puzzle* and *fruit stall*, on scripts built in the test.
@@ -467,13 +477,13 @@ runs the game's 20 ms tick on the page's time.
   (0x45b69c).
 - What sends the bottle game's event 6, which no button does: perhaps
   the Escape key.
-- The bottles' depth, and their area for clicks.
+- The bottles' depth.
 - Which of the mini computer's lines 33 and 35 is "Sorry. That's not it.
   Try again."; what its attributes' +0xcc, set as states 1 and 2 end, is
   for; the update rate behind its 30 seconds.
 - Whether the rug game's cover over the screen in state 0 takes the
-  jar's clicks too; the rugs' area for clicks.
-- The prize machine's lights' depth; whether its slot takes a click or
+  jar's clicks too.
+- Whether the prize machine's slot takes a click or
   only the coin dropped on it; where *Stop*'s cover is when the game
   starts with the light.
 - Whether a basket's fish are stacked counting those taken out: the
