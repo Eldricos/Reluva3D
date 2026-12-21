@@ -829,11 +829,15 @@ void ScenePage::answer(bool yes) {
     if (!yes)
         return;
     if (kind == 3) {
-        // The developers' code, in any case (euts.exe 0x434725).
+        // The developers' code, in any case (euts.exe 0x434725). Then the
+        // scene's objects are tested again, as "update" does (0x437370,
+        // motoe.exe 0x436280), so what "master" shows is shown at once.
         const char *code = _ctx.game ? _ctx.game->developer.code : nullptr;
         if (code && fs::toLower(typed) == code) {
             _developer.on = true;
             _state.values["master"] = 0;
+            retestObjects();
+            draw();
         }
         return;
     }
