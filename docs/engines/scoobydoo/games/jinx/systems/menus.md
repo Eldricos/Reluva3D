@@ -158,8 +158,8 @@ chosen, or none (0x44f840):
   first player, down at the last (0x44f860).
 - A row chosen is drawn in `theSignInScrollHighlightFont`, over its
   bar picture, 1632 to 1635.
-- Two handlers take a row: 0x44fbd0 chooses it, and 0x44fc60 chooses
-  it and plays. What calls them wasn't traced.
+- Two handlers take a row: 0x44fbd0 chooses it, on a press, and
+  0x44fc60 chooses it and plays, on a double click (0x434900).
 
 **Play** (0x44ee70):
 
