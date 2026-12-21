@@ -4006,6 +4006,27 @@ seen only on MISSIONS, which stays unlit when there is none:
   on Shikra's side *(confirmed)*. Left at 30,000 prestige, the save was
   offered Peace In Our Times instead: the `.mct`'s trigger comes first
   ([scr.md](../formats/scr.md#how-a-story-mission-is-offered)).
+  - Shikra, the pilot attacking: GCS Gdhar was destroyed by 30,000.
+    Shikra then flew at the base at speed 31 and was destroyed at
+    range 7, with the base still at 1.00; the battle ended at 33,570.
+- **Won with one bigger ship:** the same save, at 4,900 prestige.
+  SHIPYARD, an R-K7R (BPV 150, 1,619) bought, and Shikra traded in,
+  left the heavy cruiser RIS Coniunctio alone. That was saved, and the
+  prestige lowered to 500 in the save. Clicking a row of the shipyard's
+  list first moved the list five rows down, then chose the row under
+  the pointer, so the row wanted was clicked once more after the move.
+  Its arrow at (623, 137) didn't move it back *(seen, not traced)*.
+  The battle: the base GCS Slssllth at (800, 800), GCS Drakorra, and
+  two Klingons, IKV Courageous and IKV Insufferable, on our side.
+  - The pilot attacking: Drakorra destroyed by 25,700, then the cruiser
+    flew at the base at speed 28, its phasers charged 4 of 9. It was
+    wrecked inside range 14, the base still at 1.00.
+  - Bombarding the base from 22 (`-bombard "GCS Slssllth" 22`) at
+    speed 12 at most (`-speed 19600 12`): the cruiser was still 54
+    from the base when the Klingons destroyed it, at about 34,800.
+    Drakorra was gone by 30,000 without our firing. "Job well done.
+    The enemy base has been destroyed." Mission time 9:42, 450
+    prestige, no damage taken *(confirmed)*.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each

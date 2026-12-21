@@ -157,7 +157,7 @@ A generic mission named that way is not always offered. Base Assault
 (`Met_7BaseAssault`) was offered on every move, but with two ships in
 the fleet its ACCEPT ended the run with an `std::out_of_range`. Set-up
 gives every side as many ships as the player has, up to 3, and its
-Starbase Team has a slot for one; with one ship it was played. Deep Space Encounter, Ambush the
+Starbase Team has a slot for one; with one ship it was played and won. Deep Space Encounter, Ambush the
 Enemy! and Data Recovery were offered on none of the moves tried, in the
 Romulans' hexes or an ISC one *(confirmed:
 [hosting.md](../systems/hosting.md#its-missions))*.
