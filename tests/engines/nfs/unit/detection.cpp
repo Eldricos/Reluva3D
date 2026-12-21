@@ -54,6 +54,66 @@ void testImport(const stdfs::path &tmp) {
     CHECK(engine->planImport(tmp / "missing").empty());
 }
 
+// A file the size of the Voodoo3 patch's DLL, naming Glide 3 as it does;
+// or, with `glide3` false, one as the retail DLL is (Glide 2).
+void makeRenderer(const stdfs::path &file, bool glide3) {
+    std::string bytes = glide3 ? "MZ GLIDE3X.DLL " : "MZ glide2x.dll ";
+    bytes.resize(glide3 ? 110592 : 93382, '\0');
+    touch(file, bytes);
+}
+
+// NFS III's Voodoo3 patch: recognised in the install, applied from the CD
+// to a game's folder, and to an import from its own folder.
+void testVoodoo3Patch(const stdfs::path &tmp) {
+    const MetaEngine *engine = findEngine("nfs");
+    if (!engine)
+        return test::fail("nfs isn't registered");
+    const stdfs::path install = tmp / "install";
+    makeInstall(install);
+    CHECK(engine->addons("nfs3", install).patch == AddonStatus::kUnsupported); // no Glide renderer
+    makeRenderer(install / "voodoo2a.dll", false);
+    CHECK(engine->addons("nfs3", install).patch == AddonStatus::kAvailable);
+    CHECK(engine->addons("nfs2se", install).patch == AddonStatus::kUnsupported);
+    const stdfs::path cd = tmp / "cd";
+    makeCd(cd);
+    makeRenderer(cd / "Patch/Voodoo3/voodoo2a.dll", true);
+    touch(cd / "Patch/Voodoo3/3ddata.dat");
+
+    // Apply Patch: a plan of the patch alone, from the CD.
+    const auto found = engine->detect(install);
+    CHECK(!found.empty());
+    ImportPlan patch;
+    patch.game = found.empty() ? DetectedGame{} : found.front();
+    std::string message;
+    CHECK(engine->addToImport(patch, cd, message));
+    CHECK(patch.files.size() == 2 && imports(patch, "voodoo2a.dll") && imports(patch, "3dSetup/3ddata.dat") &&
+          patch.incomplete.empty());
+    CHECK(!engine->addToImport(patch, cd, message) && message.find("already") != std::string::npos);
+    CHECK(!runImport(patch, install, nullptr));
+    CHECK(engine->addons("nfs3", install).patch == AddonStatus::kInstalled);
+
+    // An import: the CD is copied whole, its patch folder as it is; the
+    // patch's own folder then replaces the install's renderer.
+    makeRenderer(install / "voodoo2a.dll", false);
+    auto plans = engine->planImport(install);
+    CHECK(plans.size() == 1 && !plans.empty() && plans[0].addPatchLabel == "Add Voodoo3 Patch...");
+    if (plans.empty())
+        return;
+    ImportPlan &plan = plans[0];
+    CHECK(engine->addToImport(plan, cd, message) && imports(plan, "Patch/Voodoo3/voodoo2a.dll"));
+    const size_t before = plan.files.size();
+    CHECK(engine->addToImport(plan, cd / "Patch/Voodoo3", message));
+    // Both replace the install's: the patch was applied to it above.
+    CHECK(plan.files.size() == before && plan.incomplete.empty());
+    CHECK(std::any_of(plan.files.begin(), plan.files.end(), [&](const ImportPlan::File &f) {
+        return f.to == "voodoo2a.dll" && f.from == cd / "Patch/Voodoo3/voodoo2a.dll";
+    }));
+    CHECK(std::any_of(plan.notes.begin(), plan.notes.end(),
+                      [](const std::string &n) { return n.find("Voodoo3") != std::string::npos; }));
+    CHECK(!runImport(plan, tmp / "game", nullptr));
+    CHECK(engine->addons("nfs3", tmp / "game").patch == AddonStatus::kInstalled);
+}
+
 void testDetection(const stdfs::path &tmp) {
     const stdfs::path install = tmp / "detect/Need For Speed III";
     makeInstall(install);
@@ -327,6 +387,7 @@ static const reluva::test::Suite
     kSuite("nfs.unit.detection", {
                                      {"detection", [](const stdfs::path &tmp) { testDetection(tmp); }},
                                      {"import", [](const stdfs::path &tmp) { testImport(tmp); }},
+                                     {"voodoo3 patch", [](const stdfs::path &tmp) { testVoodoo3Patch(tmp); }},
                                      {"folders", [](const stdfs::path &tmp) { testFolders(tmp); }},
                                      {"listings", [](const stdfs::path &tmp) { testListings(tmp); }},
                                      {"game files", [](const stdfs::path &tmp) { testGameFiles(tmp); }},

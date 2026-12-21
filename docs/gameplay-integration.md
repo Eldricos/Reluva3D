@@ -2233,6 +2233,49 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   install and the CD apart and together, then imported and found again.
   None has been tried with a real CD.
 
+## Patches and versions
+
+The details panel's *Latest Supported Patch* and *Apply Patch...*
+(`MetaEngine::addons`, `addToImport`) are for a patch Reluva can tell
+from its files. One more game has one; the rest of the list waits on
+files not yet recorded.
+
+- **Added: Need for Speed III's Voodoo3 patch.** The Classic CD's
+  `Patch/Voodoo3` folder: a `voodoo2a.dll` built for Glide 3, and a
+  `3ddata.dat`, which its readme says to copy into the install
+  ([thrash.md](engines/nfs/games/nfs3/systems/thrash.md#the-voodoo3-patchs-voodoo2adll)).
+  - Recognised by the install's `voodoo2a.dll`: installed when it's the
+    patch's (110,592 bytes, naming `glide3x.dll`), available when it's
+    another, unsupported with none.
+  - *Apply Patch...* takes the CD (or a copy of it) or the patch's
+    folder, and copies the two files as the readme says. In Import Game
+    it's *Add Voodoo3 Patch...*, given the patch's folder: the CD itself
+    is copied whole there, the patch's folder with it, unapplied.
+  - Applied, `renderer=glide` (*Voodoo on Glide*) runs the patch's DLL on
+    Reluva's Glide 3, on a Voodoo3, without `glidedll=`; the other
+    renderers don't load it.
+- **Not added, and why:**
+  - **Clue 2.2:** the files it replaces are recorded
+    ([README](engines/clue/README.md#what-the-game-is-made-of)), and an
+    install patched to 2.2 is recognised, but not how the patch comes (an
+    installer or the files) nor the full names of its two `UI` files.
+  - **LEGO Island 1.1:** only a hash of the whole of 1.1's `LEGO1.DLL`
+    is published; Reluva knows a release by its files' sizes and the
+    hash of their start, and the game runs its own code in the x86
+    emulator, which hasn't run 1.1
+    ([game-files.md](engines/legoisland/systems/game-files.md#telling-releases-apart)).
+  - **Birth of the Federation 1.0.2:** the copy recorded draws "1.0.2"
+    on its main menu ([screens.md](engines/botf/systems/screens.md)), but
+    whether that copy was updated, and what an update's files are, isn't
+    recorded ([executable.md](engines/botf/formats/executable.md)).
+  - **The Fallen's other patch levels and languages:** to be added from
+    owned copies (`src/engines/unreal/games.cpp`); none recorded yet.
+- **Tested** by nfs.unit.detection's "voodoo3 patch" (made-up DLLs of
+  each size: recognised, applied to a game's folder from the CD, and to
+  an import from the patch's folder). Not tried on the real patch from
+  the launcher; the patch's DLL had run on Reluva's Glide 3 through
+  `glidedll=` before.
+
 ## Settings For: engines with several games
 
 Settings' *Settings For* list had *All <engine> Games* for every engine,
