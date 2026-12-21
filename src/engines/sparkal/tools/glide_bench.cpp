@@ -200,6 +200,27 @@ int cmdGlideBench(int argc, char **argv) {
                             vtx(640, 480, 255, 255, 255, 255, 0, 0.25f, 2048, 2048),
                             vtx(0, 480, 255, 255, 255, 255, 0, 1, 0, 2048));
          }},
+        {"as a drive draws, each time a different size", driveState,
+         [n = 0](Glide2 &g) mutable {
+             // A batch, and a region written straight in, of a size that
+             // changes each time, as a drive's do: 150 to 450 triangles,
+             // 1 to 120 rows of 640 pixels.
+             ++n;
+             uint32_t seed = uint32_t(n) * 2654435761u;
+             const int count = 150 + int(seed % 301);
+             for (int i = 0; i < count; ++i) {
+                 seed = seed * 1664525u + 1013904223u;
+                 const float x = float(seed >> 8 & 511);
+                 const float y = float(seed >> 20 & 383);
+                 g.drawTriangle(vtx(x, y, 255, 200, 80, 200, 2000, 1, 0, 0),
+                                vtx(x + 50, y + 5, 120, 255, 80, 255, 2000, 0.25f, 512, 0),
+                                vtx(x + 5, y + 50, 80, 120, 255, 160, 2000, 0.5f, 0, 512));
+             }
+             const uint32_t rows = 1 + uint32_t(n * 37 % 120);
+             static const std::vector<uint16_t> kRegion(size_t(640) * 120, 0x7bef);
+             g.lfbWriteRegion(kBufferBack, 0, 0, kLfb565, 640, rows, 640 * 2,
+                              reinterpret_cast<const uint8_t *>(kRegion.data()));
+         }},
         {"a lock's 44,000 pixels, half see-through",
          [](Glide2 &g) {
              // As the dashboard's: 1555 through the pixel pipeline, the

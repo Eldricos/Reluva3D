@@ -1042,7 +1042,8 @@ To see where a frame's time goes, three timers, off unless asked for:
 Streets of SimCity's tool has a benchmark for the GPU backend too,
 `reluva-tool sparkal glidebench`, needing no game files: batches like
 a drive's (one pixel; 300 triangles flat, Gouraud with depth, textured,
-and as a drive draws them; the screen; a lock's 44,000 pixels) each
+and as a drive draws them; the screen; batches and regions written
+straight in of a size that changes each time; a lock's 44,000 pixels) each
 drawn and synced many times, back to back and with gaps between (10 ms
 unless `-gap` says), then an upload of 1,200 KB and nothing at all. A
 batch slow either way is the shader's cost; slow only with gaps, a

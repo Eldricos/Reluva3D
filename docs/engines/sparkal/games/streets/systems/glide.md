@@ -191,7 +191,15 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     batches alone
     ([common/graphics/glide.md](../../../../../common/graphics/glide.md#timing-a-frame));
     on lavapipe 300 small triangles took 7.6 to 11.2 ms, more than the
-    whole screen drawn as a drive draws it, 8.3, and one pixel 0.1. Outside Glide, the program on the emulated processor takes
+    whole screen drawn as a drive draws it, 8.3, and one pixel 0.1. On
+    the RTX 2080, 300 triangles as a drive draws them took 0.37 ms of
+    the GPU's work, flat ones 0.32, the screen 0.21, a lock's pixels
+    0.17 and one pixel 0.04, the same with 10 ms gaps between as back
+    to back *(confirmed)*: neither the shader, nor the card's clocks,
+    nor sending work explains 2.4 ms a batch in a drive. What a drive's
+    batches have that these hadn't is a size that changes each time,
+    and so do its uploads, each made a transfer buffer of its own size
+    *(inferred)*; the benchmark has a case for that. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
     a second.
   - **The renderer is synced** 4,700 to 5,800 times a frame, most with
