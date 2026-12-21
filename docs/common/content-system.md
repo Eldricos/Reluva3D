@@ -3734,7 +3734,7 @@ phase.
 | P8.4 | Each engine's start held to its session apart from the content checks: the layers, patches, scripts, fingerprint and same-files setting it gives the game | done: P8.4a and P8.4b, below |
 | P8.5 | Two real copies of the game with other files, on one machine (127.0.0.x), as NFS II SE's were in P7.9: Need for Speed III's own program, Midtown Madness 2's join, Jedi Knight's and Mysteries of the Sith's DirectPlay join, Clue's connect and Elite Force's warning | done: each game's three cases, below |
 | P8.6 | Captures: files no game owns (Windows' `Thumbs.db` and `desktop.ini`) left out by name in any folder; Clue's saved games named as the player's own | done, below |
-| P8.7 | Acceptance: each round held to the obligations, with the real games | done, below |
+| P8.7 | Acceptance: each round held to the obligations, with the real games | done; accepted |
 
 Two machines, and macOS, need the owner's hardware: P8.5's copies
 share one machine, and whether a second is tried is the owner's call.
@@ -3973,6 +3973,9 @@ Not done, carried forward:
   system's own programs, untested (P8.2c).
 - A game folder reached through a symbolic link is refused with a
   message that doesn't name it (P8.5).
+
+Phase 8 was accepted as it stands on 2026-12-21, with the items above
+carried forward.
 
 ### Later phases
 
