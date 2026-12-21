@@ -19,6 +19,7 @@ reluva_add_engine(scoobydoo
         game/animation_player.cpp
         game/game_data.cpp
         game/places.cpp
+        game/progress.cpp
         game/scene_player.cpp
         game/screens.cpp
         host/game_process.cpp
@@ -63,11 +64,12 @@ reluva_add_engine_tests(scoobydoo
         ${tests}/unit/import.cpp
         ${tests}/unit/mmfw.cpp
         ${tests}/unit/pictures.cpp
+        ${tests}/unit/progress.cpp
         ${tests}/unit/saves.cpp
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.animation unit.detection unit.epac unit.films unit.import unit.mmfw unit.pictures unit.saves unit.scripts engine)
+        unit.animation unit.detection unit.epac unit.films unit.import unit.mmfw unit.pictures unit.progress unit.saves unit.scripts engine)
 
 # Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
 # tests): RELUVA_JINX=<an import of Jinx at the Sphinx>.
@@ -75,4 +77,4 @@ reluva_add_gamedata_test(scoobydoo
     GAME jinx
     ENV RELUVA_JINX
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files pictures sounds films scripts scenes viewer new_game load)
+    STEPS release files pictures sounds films scripts scenes viewer new_game load viewer_saves)

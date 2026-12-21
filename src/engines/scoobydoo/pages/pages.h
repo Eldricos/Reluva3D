@@ -9,6 +9,7 @@
 #include "graphics/cursor.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -80,7 +81,9 @@ public:
 
 /** Each page (scene_page.cpp, film_page.cpp, picture_page.cpp, sound_page.cpp, script_page.cpp). */
 ///@{
-std::unique_ptr<Page> makeScenePage(Surface &screen, GameData &data, audio::Mixer *mixer);
+/** `saves` is the game's save folder, as saveFolder() gives it, or none: the page then only notes its saves. */
+std::unique_ptr<Page> makeScenePage(Surface &screen, GameData &data, audio::Mixer *mixer,
+                                    const std::filesystem::path &saves = {});
 std::unique_ptr<Page> makeFilmPage(Surface &screen, GameData &data, audio::Mixer *mixer);
 std::unique_ptr<Page> makePicturePage(Surface &screen, GameData &data);
 std::unique_ptr<Page> makeSoundPage(Surface &screen, GameData &data, audio::Mixer *mixer);
@@ -94,7 +97,10 @@ std::unique_ptr<Page> makeScriptPage(Surface &screen, GameData &data);
  *
  * @param mixer The engine's, playing into the System's output; null for
  *     no sound.
+ * @param saves The game's save folder, for the scenes' saves; none for
+ *     the saves only noted.
  */
-std::vector<std::unique_ptr<Page>> makePages(Surface &screen, GameData &data, audio::Mixer *mixer);
+std::vector<std::unique_ptr<Page>> makePages(Surface &screen, GameData &data, audio::Mixer *mixer,
+                                             const std::filesystem::path &saves = {});
 
 } // namespace reluva::scoobydoo

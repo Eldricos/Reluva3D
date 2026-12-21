@@ -120,7 +120,9 @@ launcher) or `reluva-viewer <folder>`. **Tab** goes to the next page,
   fruit stall
   ([systems/activities.md](systems/activities.md)). Its main menu
   button opens the main menu, which leads to the Sound, Quit, Sign In
-  and level screens ([systems/menus.md](systems/menus.md)). **Backspace** is the
+  and level screens ([systems/menus.md](systems/menus.md)). Their saves
+  are the hosted game's own, in its save folder, so a player signed in
+  plays on from where either left off. **Backspace** is the
   game's Escape, as the viewer quits on Escape: it ends help mode,
   closes the diary and the map, and skips the main menu button's wait. The
   pointer is the game's cursor for what is under it, or for the item

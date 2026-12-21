@@ -70,9 +70,10 @@ void drawList(Surface &s, const std::vector<std::string> &rows, int current, int
     }
 }
 
-std::vector<std::unique_ptr<Page>> makePages(Surface &screen, GameData &data, audio::Mixer *mixer) {
+std::vector<std::unique_ptr<Page>> makePages(Surface &screen, GameData &data, audio::Mixer *mixer,
+                                             const std::filesystem::path &saves) {
     std::vector<std::unique_ptr<Page>> pages;
-    pages.push_back(makeScenePage(screen, data, mixer));
+    pages.push_back(makeScenePage(screen, data, mixer, saves));
     pages.push_back(makeFilmPage(screen, data, mixer));
     pages.push_back(makePicturePage(screen, data));
     pages.push_back(makeSoundPage(screen, data, mixer));

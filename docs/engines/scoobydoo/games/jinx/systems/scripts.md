@@ -951,6 +951,16 @@ The code that sets up the mystery chooses them so (0x401557 to
 - **Variables 9 to 13 get the five in that order,** and variable 14
   the treasure's clue, 8 (0x4017a8 to 0x401814).
 
+The same code sets the rest of a new mystery: the flagstones the level
+takes away and the one marked
+([sav.md](../formats/sav.md#the-marked-flagstone)), the culprit, 5 in
+variable 8 for no suspect named, and the Snacks the pyramid and the
+Sphinx take, 2, 3 or 4 by the level (0x4013e0 to 0x40185e). Reluva's
+`setUpMystery()` (`src/engines/scoobydoo/game/progress.cpp`) does it
+as the level screen is clicked, its draws its own: at *Spookier* the
+viewer gave the Turnbuckles three clues, and Joseph and Ishmael one
+each.
+
 ### The prize machine and the bottle game
 
 `theRedemptionGameScene` names its five prizes (`RedemptionGamePrize`),

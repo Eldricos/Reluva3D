@@ -6,6 +6,7 @@
 // goes to the next page, Esc leaves.
 
 #include "common/settings.h"
+#include "engines/scoobydoo/game/progress.h"
 #include "engines/scoobydoo/pages/pages.h"
 #include "engines/viewer.h"
 
@@ -37,7 +38,11 @@ public:
             }
         } audioStop{_sys, audioOut};
 
-        std::vector<std::unique_ptr<Page>> pages = scoobydoo::makePages(_screen, _data, audioOut ? &mixer : nullptr);
+        // The hosted game's saves, so that a player made in one plays on in the other.
+        const std::filesystem::path saves =
+            _target.savePath.empty() ? std::filesystem::path() : scoobydoo::saveFolder(_target.savePath);
+        std::vector<std::unique_ptr<Page>> pages =
+            scoobydoo::makePages(_screen, _data, audioOut ? &mixer : nullptr, saves);
         size_t current = 0;
         // The scripts' page always has some, as open() needs them.
         while (current + 1 < pages.size() && pages[current]->count() == 0)

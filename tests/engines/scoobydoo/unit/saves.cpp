@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Scooby-Doo's unit tests: a saved game read from bytes built here, and
-// Scooby.ini written for the program.
+// Scooby-Doo's unit tests: a saved game read from bytes built here and
+// written back, a new player's, and Scooby.ini written for the program.
 //
 //   reluva-tests scoobydoo.unit.saves
 
@@ -99,6 +99,41 @@ void testBad(const stdfs::path &) {
     CHECK(readSavedGame(b, s));
 }
 
+void testWrite(const stdfs::path &) {
+    SavedGame s;
+    CHECK(!readSavedGame(save(), s));
+    std::vector<uint8_t> out;
+    CHECK(!writeSavedGame(s, out));
+    CHECK(out == save());
+    // A name or a list the program wouldn't read back.
+    SavedGame bad = s;
+    bad.name = "Fred";
+    CHECK(writeSavedGame(bad, out));
+    CHECK(out.empty());
+    bad = s;
+    bad.name = "abcdefghijk";
+    CHECK(writeSavedGame(bad, out));
+    bad = s;
+    bad.items = {1, 2, 3, 4, 5};
+    CHECK(writeSavedGame(bad, out));
+}
+
+void testNew(const stdfs::path &) {
+    // 303 bytes and 2 for each letter, as the program's for "fred".
+    const SavedGame fred = newSavedGame("fred");
+    std::vector<uint8_t> out;
+    CHECK(!writeSavedGame(fred, out));
+    CHECK(out.size() == 311);
+    SavedGame back;
+    CHECK(!readSavedGame(out, back));
+    CHECK(back.name == "fred" && back.flags.size() == 91 && back.scenesSeen.size() == 52);
+    CHECK(back.variables.size() == 26 && back.variables[kSnacks] == 1 && back.variables[kScene] == 12);
+    CHECK(back.variables[kMusicVolume] == 921 && back.variables[kDialogVolume] == 1024 &&
+          back.variables[kEffectsVolume] == 1024 && back.variables[kLevel] == 0);
+    CHECK(back.items.empty() && back.others.empty());
+    CHECK(back.hieroglyphs == std::vector<int32_t>(5, -1));
+}
+
 void testPreferences(const stdfs::path &tmp) {
     const stdfs::path ini = tmp / "Scooby.ini";
     CHECK(!writePreferences(tmp, {{"Culprit", "SUSPECT_JOSEPH"}, {"StartingScene", ""}}));
@@ -117,5 +152,7 @@ static const reluva::test::Suite kSuite("scoobydoo.unit.saves",
                                         {
                                             {"read", [](const stdfs::path &tmp) { testRead(tmp); }},
                                             {"bad", [](const stdfs::path &tmp) { testBad(tmp); }},
+                                            {"write", [](const stdfs::path &tmp) { testWrite(tmp); }},
+                                            {"new", [](const stdfs::path &tmp) { testNew(tmp); }},
                                             {"preferences", [](const stdfs::path &tmp) { testPreferences(tmp); }},
                                         });

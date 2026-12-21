@@ -61,6 +61,21 @@ enum SavedFlag : int {
 /** Reads a saved game, checking that its counts and ends are the program's. */
 Error readSavedGame(const std::vector<uint8_t> &file, SavedGame &out);
 
+/**
+ * Writes `game` as the program writes a save (0x4311f0, 0x401370).
+ * Fails, writing nothing, for a name or a list the program wouldn't
+ * read back.
+ */
+Error writeSavedGame(const SavedGame &game, std::vector<uint8_t> &out);
+
+/**
+ * A new player's game, as the program makes it for `name` on the Sign In
+ * screen, before a level is chosen (0x43cc70): no flags, items or scenes
+ * seen, one Scooby Snack, the camp as its place, the volumes' starting
+ * values, and no hieroglyphs (0x430d77 to 0x430d95, 0x4011a0 to 0x4011ed).
+ */
+SavedGame newSavedGame(std::string name);
+
 /** A scene's name as the program spells it (SCENE_TOWN), or "" if it has none. */
 const char *sceneName(int scene);
 

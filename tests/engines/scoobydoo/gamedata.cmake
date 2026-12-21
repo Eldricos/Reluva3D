@@ -31,6 +31,10 @@
 #             Main Menu (play -fixed-clock); its save read (save-dump)
 #   load      the same, then again on that save folder: FRED picked, the
 #             camp, and the van's toolbar with the statue in it
+#   viewer_saves  the new game's run, then the data viewer's Scenes page
+#             on its save folder: FRED picked on the Sign In screen, back
+#             in the camp, and the van's toolbar with the statue; then
+#             VELMA made at Spookier, and her save read (page -saves)
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each picture kept and of the save written:
@@ -137,6 +141,14 @@ set(new_game -type 72 FRED -click 76 575 265 -click 85 105 440 -key 95 escape -c
 # FRED picked on the Sign In screen and Play, then the van (step 7).
 set(load_game -click 72 220 180 -click 76 575 265 -click 90 55 445)
 
+# The viewer's Scenes page from the camp: the van, Main Menu and New
+# Mystery; then the first saved player and Play, and the van again; or
+# VELMA typed, Play and Spookier.
+set(viewer_menu wait3000 at50,445 wait2500 at40,425 wait4000 at323,207 wait5000)
+set(viewer_load ${viewer_menu} at214,178 wait500 at571,271 wait12000 at50,445 wait2500)
+set(viewer_new ${viewer_menu} at394,412 wait300 at227,374 wait300 at537,374 wait300 at590,374 wait300 at33,374 wait300
+               at571,271 wait12000 at311,303 wait1000)
+
 # Scooby.exe run on a fixed clock for `seconds` (or to its end), with
 # `ARGN` for its input and a picture kept at each of `shots` (a list of
 # seconds), from a new save folder if `fresh`, else the step's last one:
@@ -181,6 +193,20 @@ endif()
 if(STEP STREQUAL "load")
     record_game(new_game 150 TRUE "30;70;80;100;115;125;132" ${new_game})
     record_game(load 100 FALSE "70;85;95" ${load_game})
+endif()
+
+if(STEP STREQUAL "viewer_saves")
+    record_game(new_game 150 TRUE "" ${new_game})
+    set(dir "${OUTPUT}/${STEP}")
+    record_run(viewer_load "" scoobydoo page "${game_dir}" scenes "${dir}/load.png" -saves "${dir}/save" ${viewer_load})
+    record_file(viewer_load.png "${dir}/load.png")
+    record_run(viewer_new "" scoobydoo page "${game_dir}" scenes "${dir}/new.png" -saves "${dir}/save" ${viewer_new})
+    record_file(viewer_new.png "${dir}/new.png")
+    file(GLOB_RECURSE velma "${dir}/save/*/velma.sav")
+    if(NOT velma)
+        message(FATAL_ERROR "The viewer didn't save VELMA's game")
+    endif()
+    record_run(velma.sav.dump "" scoobydoo save-dump "${velma}")
 endif()
 
 gamedata_end("${release}" "${slug}")

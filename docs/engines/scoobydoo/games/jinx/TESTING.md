@@ -50,6 +50,7 @@ RELUVA_JINX=/path/to/Jinx ctest --test-dir build -L gamedata
 | `viewer` | Each of the data viewer's pages, a few keys pressed (`page`) |
 | `new_game` | `Scooby.exe` on a fixed clock from a new save folder: the logos, FRED signed in, Spooky, the opening film skipped, the statue taken, and the game quit from the Main Menu, as in steps 1 to 6 below; its pictures at set seconds, and its save, as checksums, and the save read (`play -fixed-clock 20000`, `save-dump`) |
 | `load` | The same, then again on that save folder: FRED picked, the camp, and the van's toolbar with the statue in it (step 7) |
+| `viewer_saves` | The `new_game` run, then the data viewer's Scenes page on its save folder: FRED picked on the Sign In screen, back in the camp, the van's toolbar with the statue in it; then VELMA made at *Spookier*, and her save read (`page -saves`, `save-dump`) |
 
 The records, in `tests/engines/scoobydoo/data/gamedata/english/`, hold
 only checksums, counts and summary lines. The runs' clock follows the

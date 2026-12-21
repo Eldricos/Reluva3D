@@ -20,15 +20,20 @@
 // Suspects and Clues board, its diary the diary, and the dig site's map
 // the large map, each played as the game plays it, over the scene at
 // half its brightness for the diary and the map; leaving one comes back
-// into the scene from it.
+// into the scene from it. The menus' saves are the players' in the game's
+// save folder, the hosted game's own (game/progress.h); without one,
+// they are only noted.
 
 #include "engines/scoobydoo/game/places.h"
+#include "engines/scoobydoo/game/progress.h"
 #include "engines/scoobydoo/game/screens.h"
 #include "engines/scoobydoo/pages/pages.h"
 
 #include "common/events.h"
+#include "common/stream.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <set>
@@ -77,7 +82,8 @@ bool endsWith(const std::string &s, const std::string &end) {
 
 class ScenePage : public Page {
 public:
-    ScenePage(Surface &screen, GameData &data, audio::Mixer *mixer) : _screen(screen), _data(data), _mixer(mixer) {
+    ScenePage(Surface &screen, GameData &data, audio::Mixer *mixer, std::filesystem::path saves)
+        : _screen(screen), _data(data), _mixer(mixer), _saves(std::move(saves)) {
         const ScriptFile &file = _data.scripts();
         for (size_t i = 0; i < file.entries().size(); ++i) {
             const std::string &cls = file.classOf(i).name;
@@ -91,8 +97,8 @@ public:
         }
         // Without them, the pointer is the system's.
         (void)readCursors(file, _cursors);
-        // The one Snack a new game starts with (0x430d77).
-        _player.setVariable(0, 1);
+        // A new game's state, for no one, until a player signs in.
+        (void)loadGame(file, newSavedGame({}), _player, _placesSeen);
     }
 
     ~ScenePage() override {
@@ -302,7 +308,7 @@ private:
             return;
         }
         if (const std::optional<uint32_t> place = placeOf(_data.scripts(), index))
-            _placesSeen.insert(*place);
+            madePlace(*place);
         _player.setSounds([this](const ResourceRef &line) { return _data.lineSound(line); },
                           [this](const ResourceRef &film) { return _data.filmLength(film); });
         pickSequence(index);
@@ -493,8 +499,9 @@ private:
             screen = std::move(menu);
         } else if (place == kLevelPlace) {
             auto levels = std::make_unique<LevelPlayer>();
-            e = levels->open(_data.scripts(), _player,
-                             [this](const ResourceRef &line) { return _data.lineSound(line); });
+            e = levels->open(
+                _data.scripts(), _player, [this](const ResourceRef &line) { return _data.lineSound(line); },
+                std::nullopt, _puzzleSeed++);
             screen = std::move(levels);
         } else if (place == kSoundPlace) {
             auto sound = std::make_unique<SoundPlayer>();
@@ -507,11 +514,10 @@ private:
             e = quit->open(_data.scripts(), [this](const ResourceRef &line) { return _data.lineSound(line); });
             screen = std::move(quit);
         } else if (place == kSignInPlace) {
-            // The page has no save folder, so the scroll lists no one.
             auto signIn = std::make_unique<SignInPlayer>();
             e = signIn->open(
-                _data.scripts(), {}, _placesSeen.insert(place).second,
-                [this](const ResourceRef &p) { return _data.picture(p); },
+                _data.scripts(), _saves.empty() ? std::vector<SavedPlayer>{} : savedPlayers(_saves),
+                !std::exchange(_signedInBefore, true), [this](const ResourceRef &p) { return _data.picture(p); },
                 [this](const ResourceRef &line) { return _data.lineSound(line); }, _puzzleSeed++);
             screen = std::move(signIn);
         } else {
@@ -575,6 +581,9 @@ private:
             _note = std::move(n);
         if (_shown->takeSilence())
             stopSounds();
+        bool loaded = false;
+        for (const SaveRequest &r : _shown->takeSaves())
+            loaded = doSave(r) || loaded;
         for (const ResourceRef &line : _shown->takeLines()) {
             stopSounds();
             auto sound = std::make_shared<audio::Sound>();
@@ -594,7 +603,8 @@ private:
             openPlace(*to);
             return;
         }
-        if (to && goToPlace(*to, _shownPlace))
+        // A game loaded comes into its place from nowhere (0x437230).
+        if (to && goToPlace(*to, loaded ? std::nullopt : std::optional<uint32_t>(_shownPlace)))
             return;
         // The game makes the place anew, come into from the screen's.
         const size_t index = _scenes[size_t(_scene)];
@@ -604,6 +614,8 @@ private:
         }
         _player.setSounds([this](const ResourceRef &line) { return _data.lineSound(line); },
                           [this](const ResourceRef &film) { return _data.filmLength(film); });
+        if (const std::optional<uint32_t> place = placeOf(_data.scripts(), index))
+            madePlace(*place);
         _player.arrive(_shownPlace, false);
         if (!to)
             _note = "back from place " + std::to_string(_shownPlace);
@@ -637,11 +649,74 @@ private:
         _player.setSounds([this](const ResourceRef &line) { return _data.lineSound(line); },
                           [this](const ResourceRef &film) { return _data.filmLength(film); });
         pickSequence(size_t(entry));
-        const bool first = _placesSeen.insert(place).second;
+        const bool first = !_placesSeen.count(place);
+        madePlace(place);
         _player.arrive(from, first);
         _note = "place " + std::to_string(place) + ", " + _data.scripts().entries()[size_t(entry)].name;
         takeWhatStarted();
         return true;
+    }
+
+    // A place the gang goes about in puts itself in variable 2 as it is
+    // made, the place a save goes back to (0x436c8c); and it counts as seen.
+    void madePlace(uint32_t place) {
+        _player.setVariable(kScene, int32_t(place));
+        _placesSeen.insert(place);
+    }
+
+    // Does what a screen asked with the saves, in the save folder, or else
+    // notes it. @return Whether a save was loaded.
+    bool doSave(const SaveRequest &r) {
+        const ScriptFile &file = _data.scripts();
+        const char *what = r.what == SaveRequest::kWrite  ? "writes"
+                           : r.what == SaveRequest::kMake ? "makes"
+                           : r.what == SaveRequest::kLoad ? "loads"
+                                                          : "deletes";
+        const std::string who = r.what == SaveRequest::kMake || r.what == SaveRequest::kLoad ? r.name : _playerName;
+        if (r.what == SaveRequest::kMake) {
+            // A new state, whose volumes start again too (0x43cc70).
+            (void)loadGame(file, newSavedGame(r.name), _player, _placesSeen);
+            _playerName = r.name;
+        }
+        if (who.empty())
+            return false;
+        _note = std::string(what) + " " + who + "'s save";
+        if (_saves.empty()) {
+            _note += ", but the page has no save folder";
+            return false;
+        }
+        const std::filesystem::path path = savePath(_saves, who);
+        if (r.what == SaveRequest::kLoad) {
+            std::vector<uint8_t> bytes;
+            SavedGame save;
+            Error e = readFile(path, bytes) ? readSavedGame(bytes, save) : Error::fail("it can't be read");
+            if (!e)
+                e = loadGame(file, save, _player, _placesSeen);
+            if (e) {
+                _note += ": " + e.message;
+                return false;
+            }
+            _playerName = r.name;
+            return true;
+        }
+        if (r.what == SaveRequest::kDelete) {
+            std::error_code ec;
+            std::filesystem::remove(path, ec);
+            _playerName.clear();
+            return false;
+        }
+        SavedGame save;
+        std::vector<uint8_t> bytes;
+        std::error_code ec;
+        Error e = saveGame(file, _player, who, _placesSeen, save);
+        if (!e)
+            e = writeSavedGame(save, bytes);
+        std::filesystem::create_directories(_saves, ec);
+        if (!e && !writeFile(path, bytes))
+            e = Error::fail("it can't be written");
+        if (e)
+            _note += ": " + e.message;
+        return false;
     }
 
     // Plays a sound, unless decoding it failed.
@@ -777,7 +852,10 @@ private:
     std::unique_ptr<ScreenPlayer> _shown; // the board, the diary, the map or a puzzle, in place of the scene
     uint32_t _puzzleSeed = 0;             // a new draw each time a puzzle opens
     uint32_t _shownPlace = 0;
-    std::set<uint32_t> _placesSeen; // as the save's scenes seen, for this page's visits
+    std::set<uint32_t> _placesSeen; // as the save's scenes seen
+    std::filesystem::path _saves;   // the save folder, or none
+    std::string _playerName;        // the player playing, whose save is written, or none
+    bool _signedInBefore = false;   // the Sign In screen has been shown in this run
     image::Image _backdrop;         // the scene behind the screen, at half its brightness
     bool _paused = false;
     std::string _note;                       // what the sequence did last
@@ -789,8 +867,9 @@ private:
 
 } // namespace
 
-std::unique_ptr<Page> makeScenePage(Surface &screen, GameData &data, audio::Mixer *mixer) {
-    return std::make_unique<ScenePage>(screen, data, mixer);
+std::unique_ptr<Page> makeScenePage(Surface &screen, GameData &data, audio::Mixer *mixer,
+                                    const std::filesystem::path &saves) {
+    return std::make_unique<ScenePage>(screen, data, mixer, saves);
 }
 
 } // namespace reluva::scoobydoo

@@ -8,12 +8,14 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/scoobydoo/game/progress.h"
 #include "engines/scoobydoo/pages/pages.h"
 #include "graphics/cursor.h"
 #include "image/image.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <utility>
@@ -40,8 +42,10 @@ uint32_t keyNamed(const std::string &name) {
 
 int cmdPage(int argc, char **argv) {
     if (argc < 5) {
-        std::fprintf(stderr, "usage: reluva-tool scoobydoo page <game folder> <page> <out.png> [key...]\n"
+        std::fprintf(stderr, "usage: reluva-tool scoobydoo page <game folder> <page> <out.png> [-saves <folder>] "
+                             "[key...]\n"
                              "  pages: scenes films pictures sounds scripts\n"
+                             "  -saves: the folder that is the game's drive C, whose save folder the menus use\n"
                              "  keys: left right up down pgup pgdn home end enter space back, or a letter;\n"
                              "  wait<ms> plays the page on for that long, at<x>,<y> clicks there,\n"
                              "  move<x>,<y> puts the pointer there, drawn as the page shows it\n");
@@ -54,7 +58,13 @@ int cmdPage(int argc, char **argv) {
     }
     Surface screen;
     screen.create(kPageW, kPageH, PixelFormat::kRGBA32);
-    std::vector<std::unique_ptr<Page>> pages = makePages(screen, data, nullptr);
+    int first = 5;
+    std::filesystem::path saves;
+    if (argc > 6 && std::string(argv[5]) == "-saves") {
+        saves = saveFolder(argv[6]);
+        first = 7;
+    }
+    std::vector<std::unique_ptr<Page>> pages = makePages(screen, data, nullptr, saves);
     Page *page = nullptr;
     for (const auto &p : pages)
         if (std::string(argv[3]) == p->name())
@@ -66,7 +76,7 @@ int cmdPage(int argc, char **argv) {
     uint64_t now = 0;
     std::optional<std::pair<int, int>> pointer; // where the last move put it
     page->activate(now);
-    for (int i = 5; i < argc; ++i) {
+    for (int i = first; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg.rfind("wait", 0) == 0 && arg.size() > 4) {
             const uint64_t until = now + std::strtoull(arg.c_str() + 4, nullptr, 10);
@@ -115,7 +125,7 @@ int cmdPage(int argc, char **argv) {
 
 const Commands kCommands("scoobydoo",
                          {
-                             {"page", "<game folder> <page> <out.png> [key...]",
+                             {"page", "<game folder> <page> <out.png> [-saves <folder>] [key...]",
                               "one of the data viewer's pages drawn after the keys given, as a PNG", cmdPage},
                          });
 

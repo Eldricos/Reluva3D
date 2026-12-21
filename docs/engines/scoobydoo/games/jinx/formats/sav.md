@@ -149,7 +149,7 @@ Those matched so far:
 | Number | What it holds | How it is known |
 |---|---|---|
 | 0 | The Scooby Snacks | 1 in a new game, as the toolbar shows (0x430d77), and 3 in the save made with three *(confirmed)*; one less for each given to Scooby or Shaggy (0x438260) *(from the code)* |
-| 2 | Where it was saved, by the scenes' numbers ([below](#the-scenes-numbers)) | Each save came back in its scene *(confirmed)* |
+| 2 | Where it was saved, by the scenes' numbers ([below](#the-scenes-numbers)) | Each save came back in its scene *(confirmed)*. Each place the gang goes about in puts its own number there as it is made: the maker they share (0x4353c0) does so at 0x436c8c, for the places built on `MummyInteractionScene` (`SceneGeneric` and the five of their own) and the credits. The screens, menus and puzzles don't, so it holds the last of those places *(from the code)*. A new game has 12, the camp (0x4011a0) |
 | 3 | The level: 0 *Spooky*, 1 *Spookier*, 2 *Spooktacular* | `StartingLevel` sets it (0x402729), and the mystery is set up by it (0x4013f5) *(from the code)* |
 | 4 | The Music volume, 0 to 1,024 | 921 to start with (0x430d85) |
 | 5 | The Dialog volume | 1,024 to start with (0x430d8f); dragging the Dialog slider made it 419 *(confirmed)* |
@@ -205,7 +205,11 @@ our runs hold 0, 1 and 2, and never 3 or 4 *(confirmed)*.
 A byte a scene, by its number: 1 once the player has been there
 *(inferred)*. On entering a scene not yet seen, the game plays its
 first-arrival sequence, if it has one ([kind 6](../systems/scripts.md#the-application-and-its-scenes))
-(0x437230, 0x430f50 reads the byte, 0x430f30 sets it) *(from the code)*. The bottle game reads and sets its own, 25, for
+(0x437230, 0x430f50 reads the byte) *(from the code)*. A place the gang
+goes about in sets its byte as it is left, as the place is taken down
+(0x436d60, 0x430f30 at 0x436d9f); the puzzles set theirs themselves
+(0x448035, 0x451786, 0x4544de, 0x456288, 0x458b6d, 0x45b7f2), and the
+fruit stall doesn't *(from the code)*. The bottle game reads and sets its own, 25, for
 its first visit's line (0x4544bf) *(from the code)*. A new game's first save has none set; by the market's,
 the camp (12), the town (21), the Sphinx's front (34) and rear (33) and
 the mini computer (37) are. Scenes the game never puts the player in,
@@ -241,9 +245,20 @@ takes (the table at 0x4a23f0), by number:
 
 - `src/engines/scoobydoo/formats/saves.cpp` (`readSavedGame`) reads a
   save, checking its version, counts and end mark, and names its
-  scenes, suspects and levels.
-  `reluva-tool scoobydoo save-dump <file.sav>` shows one. Reluva doesn't
-  write saves: the game does.
+  scenes, suspects and levels. `writeSavedGame` writes one, refusing a
+  name or a list the program wouldn't read back, and `newSavedGame`
+  gives a new player's.
+  `reluva-tool scoobydoo save-dump <file.sav>` shows one.
+- `src/engines/scoobydoo/game/progress.cpp` turns the viewer's player's
+  state into a save and back, and lists the players saved, in the save
+  folder the hosted game writes to, so that either can play on from
+  the other's: the viewer loaded FRED's save from the hosted game's
+  run, and the hosted game listed and loaded a player the viewer had
+  made, in the camp *(confirmed)*. Of the 376 saves made in runs, each loaded and saved
+  again gives the same bytes but three: those written just after the
+  Sphinx door, which hold only the groups drawn, three at *Spooky*.
+  Reluva writes five, the rest -1, as the game's own saves hold once
+  loaded again; the program reads both the same.
 
 ## Sources and checks
 

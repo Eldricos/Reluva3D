@@ -1846,6 +1846,8 @@ void testBoard(const stdfs::path &tmp) {
     CHECK(lines.size() == 2 && lines[0].index == 166 && lines[1].index == 167);
     finale.clickAt(12, 25, pictureOf);
     CHECK(finale.leavingTo() == 6u && game.variable(8) == 1);
+    const std::vector<SaveRequest> saves = finale.takeSaves();
+    CHECK(saves.size() == 1 && saves[0].what == SaveRequest::kDelete);
 }
 
 void testDiaryAndMap(const stdfs::path &tmp) {
@@ -3355,14 +3357,18 @@ void testMenus(const stdfs::path &tmp) {
     menu.clickAt(at(3), 310, pictureOf);
     CHECK(menu.leavingTo() == 9u);
 
-    // The level screen: a level's name over it, and a click sets the level and goes to the camp.
+    // The level screen: a level's name over it, and a click sets the
+    // level, sets up the mystery, has the save written, and goes to the camp.
     LevelPlayer levels;
-    CHECK(!levels.open(file, game, second));
+    CHECK(!levels.open(file, game, second, 2));
     levels.moveTo(at(2), 310, pictureOf);
     lines = levels.takeLines();
     CHECK(lines.size() == 1 && lines[0].index == 496);
     levels.clickAt(at(1), 310, pictureOf);
     CHECK(game.variable(3) == 1 && levels.leavingTo() == 12u);
+    CHECK(game.variable(7) == 2 && game.variable(14) == 8 && game.variable(20) == 3);
+    std::vector<SaveRequest> saves = levels.takeSaves();
+    CHECK(saves.size() == 1 && saves[0].what == SaveRequest::kWrite);
 
     // The Sound screen: the knobs from variables 4 to 6, and a click on a track moving one.
     SoundPlayer sound;
@@ -3395,8 +3401,11 @@ void testMenus(const stdfs::path &tmp) {
     quit.advance(10);
     lines = quit.takeLines();
     CHECK(lines.size() == 1 && lines[0].index == 397 && !quit.leaving());
+    CHECK(quit.takeSaves().empty());
     quit.advance(70);
     CHECK(quit.leaving() && quit.leavingTo() == 50u);
+    saves = quit.takeSaves();
+    CHECK(saves.size() == 1 && saves[0].what == SaveRequest::kWrite);
     CHECK(!quit.open(file, second));
     quit.clickAt(at(1), 190, pictureOf);
     quit.advance(10);
@@ -3437,8 +3446,13 @@ void testMenus(const stdfs::path &tmp) {
     signIn.advance(30000);
     lines = signIn.takeLines();
     CHECK(lines.size() == 1 && lines[0].index == 957);
-    // A name saved goes on with its save, once Play's line ends.
+    // A name saved goes on with its save, once Play's line ends; the
+    // player before has theirs written first.
+    (void)signIn.takeSaves();
     signIn.clickAt(at(0), 410, pictureOf);
+    saves = signIn.takeSaves();
+    CHECK(saves.size() == 2 && saves[0].what == SaveRequest::kWrite && saves[1].what == SaveRequest::kLoad &&
+          saves[1].name == "ab");
     lines = signIn.takeLines();
     CHECK(lines.size() == 1 && lines[0].index == 956 && !signIn.leaving());
     signIn.advance(999);
@@ -3467,10 +3481,11 @@ void testMenus(const stdfs::path &tmp) {
     CHECK(signIn.leaving() && signIn.leavingTo() == 22u);
     CHECK(!signIn.open(file, {}, false, pictureOf, second, 1));
     (void)signIn.takeNotes();
+    (void)signIn.takeSaves();
     signIn.clickAt(at(8), 410, pictureOf);
     signIn.clickAt(at(0), 410, pictureOf);
-    const std::vector<std::string> notes = signIn.takeNotes();
-    CHECK(!notes.empty() && notes[0] == "makes c.sav");
+    saves = signIn.takeSaves();
+    CHECK(saves.size() == 2 && saves[1].what == SaveRequest::kMake && saves[1].name == "c");
     signIn.advance(1000);
     CHECK(signIn.leavingTo() == 3u);
 }

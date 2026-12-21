@@ -55,7 +55,8 @@ The pointer coming over a level, button 0, 1 or 2, says its name: 497
 
 1. puts its number in variable 3, the level;
 2. hides the cursor (0x43cb30);
-3. calls the game state's slot 3, not read;
+3. sets up the mystery: the game state's slot 3, 0x4013e0
+   ([the clues](scripts.md#clues-and-the-finale));
 4. writes the save (0x43ced0);
 5. goes to the place the stage's slot 0x78 gives, 12, the camp
    (0x403f70), whose first arrival plays the opening film.
@@ -164,16 +165,27 @@ again (0x44fd10):
 `SignInPlayer` play them, keeping the variables in the scene player
 they are opened from.
 
-On the viewer's Scenes page, the toolbar's main menu button opens the
-main menu, and each menu's buttons open the next. Play goes back to the
-scene left, as the page never sets variable 2. The level screen goes on
-to the camp's scene; Yes on the *Quit?* screen is only noted, as going
-to place 50. A save made or written is only noted: Reluva doesn't write
-saves.
+`setUpMystery()` (`src/engines/scoobydoo/game/progress.cpp`) sets up
+the mystery as the level screen does, by draws of its own. The players
+ask for their saves to be written, made, loaded or deleted, and
+whoever plays them does it.
 
-The page has no save folder, so the scroll lists no one. The player
-takes a list of saved players, each with the place its save holds. A
-click on a row's bar chooses it, and a click on the row chosen plays
+On the viewer's Scenes page, the toolbar's main menu button opens the
+main menu, and each menu's buttons open the next. Each scene it opens
+puts its place in variable 2, so Play goes back to it. The level screen
+writes the save and goes on to the camp's scene; Yes on the *Quit?*
+screen writes it, and is noted as going to place 50.
+
+The saves are the hosted game's: those in the save folder under the
+launcher's save path for the game, `My Documents\The Learning
+Company\Jinx At The Sphinx`, so a player made in one plays on in the
+other ([sav.md](../formats/sav.md#in-reluva)). The scroll lists the
+players whose saves read, by name *(guessed)*: the game takes them in
+the order `FindFirstFileA` gives. Play loads the one chosen and goes to
+their place, or makes a new save for the name typed. Without a save
+folder, as in `reluva-tool scoobydoo page` without `-saves`, the
+scroll lists no one and the saves are only noted. A click on a row's
+bar chooses it, and a click on the row chosen plays
 *(guessed)*, as the two handlers would do it for a click and a double
 click. Backspace, the game's Escape, ends the wait for Play's or
 Quit's line.
@@ -200,13 +212,14 @@ is only noted, not given to the mixer.
   *Quit?* screen says 396 for No, and goes back. Sign In lists a saved
   `fred`, shows the bar behind it once chosen, and Play goes to its
   place; a name typed shows by the ankh, and Play makes its save and
-  goes to place 3.
+  goes to place 3. On the viewer's Scenes page, VELMA typed and
+  *Spookier* made her save, with the mystery set up; quit from the
+  camp and signed in again, she came back there with no film, and the
+  hosted game loaded the same save.
 - **Unit tests:** `scoobydoo.unit.scripts`, case *menus*, on scripts
   built in the test.
 
 ## Open questions
 
 - What calls the scroll's two row handlers, 0x44fbd0 and 0x44fc60.
-- What the game state's slot 3 does as a level is chosen (0x44e2f8).
-- Where variable 2 is set as the game goes from place to place.
 - How a slider's knob follows the mouse (0x441230).

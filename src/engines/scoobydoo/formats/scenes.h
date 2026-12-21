@@ -314,6 +314,7 @@ struct Clue {
     std::optional<ResourceRef> pressed;
     ScenePiece text; // what it says, shown on the scroll while the pointer is over it
     std::optional<ResourceRef> line;
+    uint32_t levels = 0; // 0 any level, 1 only Spooky, 2 only above it (0x4015f1)
 };
 
 /**
@@ -380,6 +381,7 @@ struct Hieroglyph {
     ResourceRef pressed;
     ResourceRef hover;
     ResourceRef onStone; // its picture on the Rosetta stone (0x45b1b6)
+    int entry = -1;      // its own, as the save names those drawn
 };
 
 /**

@@ -5,6 +5,7 @@
 // (docs/engines/scoobydoo/games/jinx/systems/screens.md).
 
 #include "engines/scoobydoo/game/screens.h"
+#include "engines/scoobydoo/game/progress.h"
 
 #include <algorithm>
 
@@ -262,7 +263,8 @@ void BoardPlayer::clicked(size_t index) {
     }
     // The save is deleted as the culprit is named (0x43cdf0).
     _game->setVariable(kCulpritVariable, int32_t(s->number));
-    note("names suspect " + std::to_string(s->number) + ", and the save is deleted");
+    ask(SaveRequest::kDelete);
+    note("names suspect " + std::to_string(s->number));
     leave(kFinalePlace);
 }
 
@@ -2357,10 +2359,15 @@ void MainMenuPlayer::clicked(size_t index) {
     }
 }
 
-Error LevelPlayer::open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo) {
+Error LevelPlayer::open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo,
+                        std::optional<uint32_t> culprit, uint32_t seed) {
     restart();
     if (Error e = readLevelScreen(scripts, _menu))
         return e;
+    SuspectsAndClues board;
+    _clues = readSuspectsAndClues(scripts, board) ? std::vector<Clue>{} : std::move(board.clues);
+    _culprit = culprit;
+    _seed = seed;
     _game = &game;
     _lineInfo = std::move(lineInfo);
     _buttons = _menu.buttons;
@@ -2378,7 +2385,10 @@ void LevelPlayer::clicked(size_t index) {
     if (level > 2)
         return;
     _game->setVariable(kLevelVariable, int32_t(level));
-    note("level " + std::to_string(level) + ", and writes the save");
+    // The game state's slot 3 (0x44e2f8, 0x4013e0), then the save (0x43ced0).
+    setUpMystery(*_game, _clues, _culprit, _seed);
+    ask(SaveRequest::kWrite);
+    note("level " + std::to_string(level) + ", the culprit " + std::to_string(_game->variable(kCulprit)));
     // The stage's first place of a mystery (0x403f70).
     leave(kCampPlace);
 }
@@ -2486,7 +2496,7 @@ void QuitPlayer::advance(uint32_t ms) {
     if (_scooby->takeCues().empty() || !_answer)
         return;
     if (*_answer) {
-        note("writes the save");
+        ask(SaveRequest::kWrite); // 0x455de0
         leave(_screen.exitTo);
     } else {
         leave(std::nullopt);
@@ -2592,10 +2602,12 @@ void SignInPlayer::showArrows() {
 
 void SignInPlayer::play() {
     _idleLeft = _screen.idleMs;
+    // The player playing until now has theirs written first (0x44ee70).
+    ask(SaveRequest::kWrite);
     const std::vector<uint32_t> wanted = chosen() >= 0 ? lettersOf(_saved[size_t(chosen())].name) : _name;
     for (const SavedPlayer &p : _saved)
         if (lettersOf(p.name) == wanted) {
-            note("loads " + p.name + "'s save");
+            ask(SaveRequest::kLoad, p.name);
             leaveAfter(_screen.playLine, p.place);
             return;
         }
@@ -2605,7 +2617,7 @@ void SignInPlayer::play() {
             sayLine(_screen.namePromptLine);
         return;
     }
-    note("makes " + name() + ".sav");
+    ask(SaveRequest::kMake, name());
     leaveAfter(_screen.playLine, kLevelPlace);
 }
 

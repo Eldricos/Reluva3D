@@ -54,6 +54,11 @@ None yet.
   hosted game, would settle it
   ([systems/activities.md](systems/activities.md#in-reluva)).
 
+- **The viewer's Sign In scroll lists the saved players by name.**
+  Rests on nothing traced: the game lists the save folder's files in the
+  order `FindFirstFileA` gives them, which wasn't followed. Two saved
+  players and a screenshot of the hosted game's scroll would settle it
+  ([systems/menus.md](systems/menus.md#in-reluva)).
 - **A click on a Sign In row chooses it, and one on the row chosen
   plays.** Rests on two handlers, one choosing a row and one choosing
   it and playing (0x44fbd0, 0x44fc60), what calls them not traced. A

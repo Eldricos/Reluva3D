@@ -29,6 +29,18 @@ namespace reluva::scoobydoo {
  * keeps the game's flags and variables in the scene player it is opened
  * from.
  */
+/** What a screen asks done with the players' saves. */
+struct SaveRequest {
+    enum What {
+        kWrite,  // the save of the player now playing, if one is (0x43ced0)
+        kMake,   // a new one for `name`, which is then the player playing (0x43cc70)
+        kLoad,   // `name`'s, who is then the player playing (0x43cf80)
+        kDelete, // the save of the player now playing, who then has none to write (0x43cdf0)
+    };
+    What what = kWrite;
+    std::string name; // for kMake and kLoad
+};
+
 class ScreenPlayer {
 public:
     using PictureOf = ScenePlayer::PictureOf;
@@ -68,6 +80,8 @@ public:
     std::vector<std::string> takeNotes();
     /** Whether the line being said has been stopped since the last call, before any takeLines() gives. */
     bool takeSilence() { return std::exchange(_silence, false); }
+    /** What the screen has asked done with the saves since the last call, in order. */
+    std::vector<SaveRequest> takeSaves() { return std::exchange(_saves, {}); }
     /** Whether a click has left the screen, for leavingTo(). */
     bool leaving() const { return _leaving; }
     /** The place it leaves for, or none for the place it was opened from, if that isn't known. */
@@ -105,6 +119,7 @@ protected:
             _sounds.push_back(*s);
     }
     void silence() { _silence = true; }
+    void ask(SaveRequest::What what, std::string name = {}) { _saves.push_back({what, std::move(name)}); }
 
     std::vector<ScreenButton> _buttons;
     std::vector<bool> _on; // off, a button is neither shown nor clicked (0x4117d0)
@@ -117,6 +132,7 @@ private:
     std::vector<ResourceRef> _lines;
     std::vector<ResourceRef> _sounds;
     std::vector<std::string> _notes;
+    std::vector<SaveRequest> _saves;
     bool _leaving = false;
     std::optional<uint32_t> _leavingTo;
     bool _silence = false;
@@ -727,13 +743,19 @@ private:
 
 /**
  * The level screen, place 3 (`LevelScene`, 0x44e330): a click on a
- * level puts it in variable 3 and goes to the camp, place 12, whose
+ * level puts it in variable 3, sets up the mystery as setUpMystery()
+ * does, has the save written, and goes to the camp, place 12, whose
  * first arrival plays the opening film (0x44e270, 0x403f70). The pointer
  * coming over a level says its name.
  */
 class LevelPlayer : public ScreenPlayer {
 public:
-    Error open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo = {});
+    /**
+     * @param culprit The culprit `Scooby.ini` names, if it does.
+     * @param seed The mystery's draws.
+     */
+    Error open(const ScriptFile &scripts, ScenePlayer &game, LineInfo lineInfo = {},
+               std::optional<uint32_t> culprit = std::nullopt, uint32_t seed = 0);
     void advance(uint32_t /*ms*/) override {}
     std::optional<ResourceRef> background() const override { return _menu.background; }
 
@@ -743,6 +765,9 @@ private:
 
     MenuScreen _menu;
     ScenePlayer *_game = nullptr;
+    std::vector<Clue> _clues; // none if the board can't be read
+    std::optional<uint32_t> _culprit;
+    uint32_t _seed = 0;
 };
 
 /**

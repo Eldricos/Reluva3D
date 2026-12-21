@@ -767,10 +767,11 @@ Error readSuspectsAndClues(const ScriptFile &scripts, SuspectsAndClues &out) {
             continue;
         if (Error e = records(scripts, size_t(entry), "ClueInformation", c, size))
             return e;
-        if (c.size() < 28)
+        if (c.size() < 32)
             return Error::fail(scripts.entries()[size_t(entry)].name + " is too short");
-        // Its id, its suspect, its pictures as a button's, its text, and
-        // its line (0x45daab, 0x45e920, 0x45e851).
+        // Its id, its suspect, its pictures as a button's, its text, its
+        // line, and the levels it is given at (0x45daab, 0x45e920,
+        // 0x45e851, 0x4015f1).
         Clue &clue = out.clues.emplace_back();
         clue.id = le32(c, 0);
         clue.suspect = le32(c, 4);
@@ -778,6 +779,7 @@ Error readSuspectsAndClues(const ScriptFile &scripts, SuspectsAndClues &out) {
         clue.pressed = line(c, 12);
         clue.hover = line(c, 16);
         clue.line = line(c, 24);
+        clue.levels = le32(c, 28);
         if (Error e = picture(scripts, scripts.entryNamed(le32(c, 20)), clue.text))
             return e;
     }
@@ -933,7 +935,8 @@ Error readDoorPuzzle(const ScriptFile &scripts, uint32_t level, DoorPuzzle &out)
         if (h.size() < 20)
             return Error::fail("a SphinxDoorPuzzleHieroglyph is too short");
         // Off it, held down, over it, then on the stone (0x45b450 to 0x45b46c, 0x45b1b6).
-        out.hieroglyphs.push_back({le32(h, 0), ref(h, 4), ref(h, 8), ref(h, 12), ref(h, 16)});
+        out.hieroglyphs.push_back(
+            {le32(h, 0), ref(h, 4), ref(h, 8), ref(h, 12), ref(h, 16), scripts.entryNamed(le32(list, r))});
     }
     if (Error e = points(scripts, scripts.entryNamed(le32(levels, row + 4)), "Location", out.places))
         return e;

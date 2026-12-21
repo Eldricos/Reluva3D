@@ -5,6 +5,8 @@
 
 #include <array>
 #include <cstddef>
+#include <string>
+#include <utility>
 
 namespace reluva::scoobydoo {
 
@@ -83,6 +85,45 @@ constexpr std::array<const char *, 52> kScenes = {
 constexpr std::array<const char *, 5> kSuspects = {"SUSPECT_HELMUT", "SUSPECT_STARRY", "SUSPECT_ISHMAEL",
                                                    "SUSPECT_JOSEPH", "SUSPECT_TURNBUCKLES"};
 constexpr std::array<const char *, 3> kLevels = {"LEVEL_SPOOKY", "LEVEL_SPOOKIER", "LEVEL_SPOOKTACULAR"};
+
+// A new game's place, the camp (0x4011a0), and its volumes (0x430d85 to 0x430d95).
+constexpr int32_t kNewPlace = 12;
+constexpr int32_t kNewMusicVolume = 921;
+constexpr int32_t kNewVolume = 1024;
+
+// The letters' numbers in a save, as the script's theLetterMap gives them, or 0 for none.
+unsigned letterCode(char c) {
+    if (c >= 'a' && c <= 'z')
+        return 6 + unsigned(c - 'a');
+    if (c >= '0' && c <= '9')
+        return 32 + unsigned(c - '0');
+    return c == ' ' ? 42 : 0;
+}
+
+class Writer {
+public:
+    explicit Writer(std::vector<uint8_t> &out) : _out(out) {}
+
+    void u32(uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            _out.push_back(uint8_t(v >> (8 * i)));
+    }
+
+    void bytes(const std::vector<uint8_t> &v) {
+        u32(uint32_t(v.size()));
+        _out.insert(_out.end(), v.begin(), v.end());
+    }
+
+    template<typename T>
+    void words(const std::vector<T> &v) {
+        u32(uint32_t(v.size()));
+        for (T w : v)
+            u32(uint32_t(w));
+    }
+
+private:
+    std::vector<uint8_t> &_out;
+};
 
 class Reader {
 public:
@@ -169,6 +210,49 @@ Error readSavedGame(const std::vector<uint8_t> &file, SavedGame &out) {
     if (!r.words(kMaxHieroglyphs, out.hieroglyphs) || !r.atEnd())
         return Error::fail("its hieroglyphs don't read");
     return Error::success();
+}
+
+Error writeSavedGame(const SavedGame &game, std::vector<uint8_t> &out) {
+    out.clear();
+    if (game.name.size() > kMaxName)
+        return Error::fail("its name is longer than " + std::to_string(kMaxName) + " letters");
+    for (char c : game.name)
+        if (letterCode(c) == 0)
+            return Error::fail("its name has a letter the game has none for");
+    if (game.flags.size() > kMaxFlags || game.variables.size() > kMaxVariables || game.items.size() > kMaxItems ||
+        game.scenesSeen.size() > kMaxScenes || game.others.size() > kMaxOthers ||
+        game.hieroglyphs.size() > kMaxHieroglyphs)
+        return Error::fail("a list is longer than the game keeps");
+    Writer w(out);
+    w.u32(kVersion);
+    w.u32(uint32_t(game.name.size()));
+    for (char c : game.name) {
+        out.push_back(uint8_t(letterCode(c)));
+        out.push_back(0);
+    }
+    w.bytes(game.flags);
+    w.words(game.variables);
+    w.words(game.items);
+    w.bytes(game.scenesSeen);
+    w.words(game.others);
+    w.u32(kEnd);
+    w.words(game.hieroglyphs);
+    return Error::success();
+}
+
+SavedGame newSavedGame(std::string name) {
+    SavedGame game;
+    game.name = std::move(name);
+    game.flags.assign(kMaxFlags, 0);
+    game.variables.assign(kMaxVariables, 0);
+    game.variables[kSnacks] = 1;
+    game.variables[kScene] = kNewPlace;
+    game.variables[kMusicVolume] = kNewMusicVolume;
+    game.variables[kDialogVolume] = kNewVolume;
+    game.variables[kEffectsVolume] = kNewVolume;
+    game.scenesSeen.assign(kMaxScenes, 0);
+    game.hieroglyphs.assign(kMaxHieroglyphs, -1);
+    return game;
 }
 
 const char *sceneName(int scene) {
