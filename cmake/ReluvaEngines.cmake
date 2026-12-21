@@ -120,28 +120,24 @@ endfunction()
 #   An engine's reluva-tool commands (src/engines/<engine>/tools/), built into
 #   reluva-tool only when the engine is. Each file registers its commands
 #   (src/devtools/tool.h). WITH_SDL: they open a window of their own, through
-#   the SDL backend (src/backends/sdl3/), which reluva-tool is then built
-#   with. reluva_finish_tool makes the program.
+#   the SDL backend (src/backends/sdl3/), which reluva-tool has in every build
+#   for run-copy. reluva_finish_tool makes the program.
 function(reluva_add_engine_tools name)
     cmake_parse_arguments(ARG "WITH_SDL" "" "SOURCES" ${ARGN})
     foreach(source IN LISTS ARG_SOURCES)
         get_filename_component(source "${source}" ABSOLUTE)
         set_property(GLOBAL APPEND PROPERTY RELUVA_TOOL_SOURCES "${source}")
     endforeach()
-    if(ARG_WITH_SDL)
-        set_property(GLOBAL PROPERTY RELUVA_TOOL_WITH_SDL ON)
-    endif()
 endfunction()
 
 function(reluva_finish_tool)
     get_property(sources GLOBAL PROPERTY RELUVA_TOOL_SOURCES)
-    get_property(with_sdl GLOBAL PROPERTY RELUVA_TOOL_WITH_SDL)
     add_executable(reluva-tool ${ARGN} ${sources})
     # The viewers too: a command may open one (and it's a developer's program).
-    target_link_libraries(reluva-tool PRIVATE reluva_viewers reluva_backend_sockets reluva_warnings)
-    if(with_sdl)
-        target_link_libraries(reluva-tool PRIVATE reluva_backend_sdl3)
-    endif()
+    # SDL in every build: run-copy's 3D (src/devtools/run_copy.cpp), and the
+    # engines' commands that open a window.
+    target_link_libraries(reluva-tool PRIVATE reluva_viewers reluva_backend_sockets reluva_backend_sdl3
+                                              reluva_warnings)
 endfunction()
 
 # reluva_add_gamedata_test(<engine> GAME <game id> ENV <variable> SCRIPT <file>
