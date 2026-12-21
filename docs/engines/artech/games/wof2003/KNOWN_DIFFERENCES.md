@@ -19,9 +19,8 @@ None yet.
 ## Not yet as the original
 
 - **Text in fonts this computer has:** Arial is the computer's own, or
-  Liberation Sans of the same measurements; Impact, LCDD and Bank Gothic
-  only if someone has them, else in Reluva's built-in font, as is
-  `vgasys.fon`'s text ([hosting.md](systems/hosting.md#in-reluva)).
+  Liberation Sans of the same measurements; `vgasys.fon`'s text is in
+  Reluva's built-in font ([hosting.md](systems/hosting.md#in-reluva)).
 
 ## Additions outside the game
 

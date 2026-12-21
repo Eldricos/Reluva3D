@@ -38,6 +38,8 @@
 #   exit      Exit answered NO, then YES: the closing movies and credits,
 #             to the program's own end, with what it played; a frame kept
 #             each 2 seconds from 24 s
+#   exit-up   YES, and Up held in the credits, which speeds them; a
+#             frame kept each 2 seconds from 50 s
 #   exit-key  YES, and a key during the closing movies, which ends the
 #             credits as they start; a frame kept each second from 34 s
 #   scores    what wheel.ini keeps from one run to the next: solo's game,
@@ -107,6 +109,9 @@
 #             a tournament of three past winners played to its end: the
 #             timer's Hurry-up Round and the Bonus Round won; a frame
 #             kept each 6 seconds
+#   tournament-list
+#             the tournament's list from a save of players with games
+#             and no money; a frame kept each second from 26 s
 #   tournament-hurry
 #             the same tournament's Hurry-up Round played by all three; a
 #             frame kept each 2 seconds from 1276 s
@@ -583,6 +588,17 @@ elseif(STEP STREQUAL "tournament")
     set(TOOL_TIMEOUT 3600)
     record_game(tournament SAVE "${tournament_save}" -seconds 1470 -every 6 ${tournament_play}
                 -type 1409 o -key 1412.5 enter)
+elseif(STEP STREQUAL "tournament-list")
+    # The tournament's list from players with no money: more than 5
+    # games completed in all the lengths puts one on it (0x4108a0), so
+    # ann, with 6 in one, and bob, with 3 in each of two, are listed,
+    # and cal, with 5, isn't; dan, with $60,000 and one game, is.
+    string(CONCAT list_save
+        "[Player 1]\nName=ann\nWinnings By Format=0 0 0 0 0 0\nGames Completed By Format=0 0 0 0 0 6\n"
+        "[Player 2]\nName=bob\nWinnings By Format=0 0 0 0 0 0\nGames Completed By Format=3 0 0 0 0 3\n"
+        "[Player 3]\nName=cal\nWinnings By Format=0 0 0 0 0 0\nGames Completed By Format=0 0 0 0 0 5\n"
+        "[Player 4]\nName=dan\nWinnings By Format=0 0 0 0 0 60000\nGames Completed By Format=0 0 0 0 0 1\n")
+    record_game(tournament-list SAVE "${list_save}" -seconds 32 -every 1 -from 26 -click 25 395 312)
 elseif(STEP STREQUAL "tournament-hurry")
     # The tournament's Hurry-up Round played by all three: ann types Z,
     # not in CHARLIE BROWN, and the turn goes to bob at 1,284 s; his C
@@ -730,12 +746,19 @@ elseif(STEP STREQUAL "help")
 elseif(STEP STREQUAL "exit")
     # Exit, below Help: its question over the main menu (screen 7,
     # 0x40cc30). NO goes back to the menu; YES goes on to the closing
-    # (screen 8, 0x4172b4): pa_part1, one of Vanna's four goodbyes and
-    # pa_part2 (0x403fc0), then the credits over the control room. Their
-    # end closes the program (0x4042b4), exit code 0: the run stops at
-    # about 207.7 s, before its time is up.
+    # (screen 8, 0x4172b4): pa_part1, one of Vanna's four goodbyes by
+    # rand() (0x40409d), vfb087 on this clock, and pa_part2 (0x403fc0),
+    # then the credits over the control room. Their end closes the
+    # program (0x4042b4), exit code 0: the run stops at about 207.7 s,
+    # before its time is up.
     record_game(exit SOUND -seconds 215 -every 2 -from 24
                 -click 25 68 78 -click 30 467 339 -click 34 68 78 -click 38 342 339)
+elseif(STEP STREQUAL "exit-up")
+    # The same YES, and Up held from 60 s in the credits: its press sets
+    # their speed from 2 to 20 (0x4042dc, 0x404399 on its release), so
+    # they go by and the program closes at about 89 s, not 207.7.
+    record_game(exit-up -seconds 100 -every 2 -from 50
+                -click 25 68 78 -click 30 467 339 -click 34 68 78 -click 38 342 339 -hold 60 up 50)
 elseif(STEP STREQUAL "exit-key")
     # The same YES, and Escape at 42 s during Vanna's goodbye: the
     # movies play on (0x435770 waits on them alone), but the credits,

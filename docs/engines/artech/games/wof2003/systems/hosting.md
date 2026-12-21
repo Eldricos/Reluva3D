@@ -38,7 +38,17 @@ functions, then the frames through the Video for Windows codec manager,
 and `_END` (`0x451ae2`, `0x451878`, `0x452d2d`, `0x453267`), into 16-bit
 RGB at the display's bits (`0x4516a1`). Before that it sends Indeo's own
 message 0x5001 twice: a 0x2c-byte block, then a 0x70-byte one of
-decoding options (`0x451a96`). For a movie with a transparency mask, the
+decoding options (`0x451a96`). The first (`0x4518fe` to `0x451a16`)
+asks for Intel's options set 4: flags 0x80000006 at 0x14, and 0x8 more
+when the game doubles a movie's size (at most half the screen's, a
+display that isn't 32-bit, `0x4519c3`); 2 at 0x20, and a 0 or 1 at 0x24
+and 0x28 from the caller *(from the code)*. Intel's codec keeps each
+field its flag marks (0x10042c90): 0x20 (up to 3), 0x24, and 0x28 (for
+version 0x10001 or later). Tried on it as with the second block, 0x20
+and 0x24 changed no pixel, nor did the whole block; 0x28 not 0, with
+flag 0x8, stretched the colours about 1.39 times around mid-grey, in
+brightness and colour alike. In a run to the menu the game sent it
+twice, once with 0x8, and 0 at 0x28 both times (*seen*). For a movie with a transparency mask, the
 second asks for transparent pixels in pure green, 0x00ff00 (flag 0x200,
 set at `0x451a70`). Vanna White's movies have masks, and the game draws
 them over the set without the green: inferred to be a colour key, seen
@@ -61,8 +71,13 @@ GSM 6.10 voice.
    `LOGFONT` of the face it wants (`0x444600`); its own already names
    the face, at 400 weight, `OUT_TT_PRECIS` and `NONANTIALIASED_QUALITY`
    (`0x4446a0`). To the puzzle board it adds `arial.ttf` (three times)
-   and `vgasys.fon`; it names `impact.TTF`, `lcdd.TTF` and `bnkgothm.TTF`
-   too, not yet asked for in a run. Its installer puts none of them in
+   and `vgasys.fon`. `impact.TTF`, `lcdd.TTF` and `bnkgothm.TTF` are
+   named only in a table of four entries of about 0x202 bytes (0x481fd0
+   to 0x4827d6, Impact twice) that no code refers to *(from the code)*;
+   no run has added them, and all the text drawn in the menus, the
+   puzzle board, the score screens and the credits was Arial, the
+   exam's none of it GDI's (*seen*, the calls reported by a local
+   change, not kept). Its installer puts none of them in
    Windows' folder ([game-files.md](game-files.md)): Arial came with
    Windows.
 4. It looks, from C: to Z:, for a CD-ROM drive (`GetDriveTypeA` 5)
@@ -131,8 +146,8 @@ converts 1,651 blocks of 320 samples.
   DirectSound are the shared stand-ins.
 - **`reluva-tool artech run <game folder> <save folder> [-seconds N]
   [-frames <folder>] [-every <seconds>] [-from <seconds>] [-calls N] [-sound <file.wav>] [-click <seconds> <x>
-  <y>]... [-key <seconds> <key>]... [-type <seconds> <text>]...
-  [-fixed-clock <instructions a millisecond>]`** runs it with no window: for N
+  <y>]... [-key <seconds> <key>]... [-hold <seconds> <key> <for seconds>]...
+  [-type <seconds> <text>]... [-fixed-clock <instructions a millisecond>]`** runs it with no window: for N
   seconds (30 if not given), saving a frame a second (or one each
   `-every` seconds, none before `-from`) as PNGs named by the second (to the
   tenth when kept more often than each second), then says how many instructions ran, how many frames were
@@ -144,7 +159,8 @@ converts 1,651 blocks of 320 samples.
   first, so the game's pointer is in the corner, then to the point,
   with the button held 0.15 seconds. `-key` presses a key (`escape`,
   `enter`, `space`, `left`, `right`, `up`, `down`, a letter or a digit)
-  for as long; `-type` types a text from then on, a key every 0.35
+  for as long; `-hold` presses one and keeps it down for the seconds
+  given (no repeats sent while it's held); `-type` types a text from then on, a key every 0.35
   seconds, a space for " ".
   `-fixed-clock` times the game by the instructions it runs, not the
   host's clock: its milliseconds are the instructions over the number
@@ -170,9 +186,8 @@ converts 1,651 blocks of 320 samples.
 - **Its fonts:** Arial is this computer's, as Windows' was the game's:
   Windows' own, the same file from macOS or Linux's core fonts, else
   Liberation Sans, made to its measurements. The players' names and the
-  scores are drawn in it. Impact, LCDD and Bank Gothic are found the
-  same way, or in the game's folder's `fonts\`, if someone has them;
-  without them their text is in Reluva's built-in font. `vgasys.fon`,
+  scores are drawn in it. The game names Impact, LCDD and Bank
+  Gothic but never adds them, so they aren't looked for. `vgasys.fon`,
   a bitmap font, isn't read.
 
 ## Sources and checks
@@ -199,7 +214,5 @@ converts 1,651 blocks of 320 samples.
 
 ## Open questions
 
-- What Indeo's first message 0x5001, the 0x2c-byte block, asks of the
-  codec. Intel's codec paints the mask without it.
-- Which text is in Impact, LCDD and Bank Gothic, and when the game adds
-  them: no run has yet.
+- Whether any of the game's movies are played with 1 at the first
+  block's 0x28, the colours stretched: the callers' value isn't traced.

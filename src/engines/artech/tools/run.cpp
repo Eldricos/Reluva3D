@@ -35,7 +35,8 @@ constexpr const char *kUsage =
     "usage: reluva-tool artech run <game folder> <save folder> [-seconds N] [-frames <folder>]\n"
     "       [-every <seconds>] [-from <seconds>] [-calls N]\n"
     "       [-sound <file.wav>] [-click <seconds> <x> <y>]... [-key <seconds> <key>]...\n"
-    "       [-type <seconds> <text>]... [-fixed-clock <instructions a millisecond>]\n";
+    "       [-hold <seconds> <key> <for seconds>]... [-type <seconds> <text>]...\n"
+    "       [-fixed-clock <instructions a millisecond>]\n";
 
 // Input given to the program at a time into the run.
 struct Input {
@@ -128,6 +129,13 @@ int cmdRun(int argc, char **argv) {
             press.kind = Input::Kind::kKeyUp;
             inputs.push_back(press);
             i += 2;
+        } else if (Input press; std::strcmp(argv[i], "-hold") == 0 && i + 3 < argc && namedKey(argv[i + 2], press)) {
+            press.at = std::atof(argv[i + 1]);
+            inputs.push_back(press);
+            press.at += std::max(kStep, std::atof(argv[i + 3]));
+            press.kind = Input::Kind::kKeyUp;
+            inputs.push_back(press);
+            i += 3;
         } else if (std::strcmp(argv[i], "-type") == 0 && i + 2 < argc) {
             // A key a little over the length of a press apart, a space for
             // " " (an answer's words).
@@ -324,14 +332,14 @@ int cmdRun(int argc, char **argv) {
     return err ? 1 : 0;
 }
 
-const Commands
-    kCommands("artech",
-              {
-                  {"run",
-                   "<game folder> <save folder> [-seconds N] [-frames <folder>] [-every <seconds>] [-from <seconds>] "
-                   "[-calls N] [-sound <file.wav>] [-click <s> <x> <y>]... [-key <s> <key>]... "
-                   "[-type <s> <text>]... [-fixed-clock <instructions a millisecond>]",
-                   "run Wheel3.exe in the x86 interpreter and say how far it gets", cmdRun},
-              });
+const Commands kCommands(
+    "artech",
+    {
+        {"run",
+         "<game folder> <save folder> [-seconds N] [-frames <folder>] [-every <seconds>] [-from <seconds>] "
+         "[-calls N] [-sound <file.wav>] [-click <s> <x> <y>]... [-key <s> <key>]... [-hold <s> <key> <for s>]... "
+         "[-type <s> <text>]... [-fixed-clock <instructions a millisecond>]",
+         "run Wheel3.exe in the x86 interpreter and say how far it gets", cmdRun},
+    });
 
 } // namespace

@@ -8,10 +8,6 @@ What Reluva does that hasn't been checked against the running original.
   the categories it gives fit their puzzles throughout, but the code
   reading the byte isn't found yet
   ([puzzles.md](formats/puzzles.md#categories)).
-- **More than 5 games puts a player on the tournament's list:** the
-  code (0x4108a0) takes more than 5 games completed, or $50,000 won;
-  only the winnings were tried, $60,000 each
-  ([play.md](systems/play.md#tournament)).
 
 - **A typed name already kept loses its record:** in Reluva tom's
   $22,050 was gone once a Solo Game for "tom" had been set up, and the
@@ -36,12 +32,10 @@ What Reluva does that hasn't been checked against the running original.
   puzzle's board, on a decoder that matches libgsm on every one of
   them; that the game then plays them, and when, isn't checked by ear
   ([hosting.md](systems/hosting.md#its-sounds)).
-- **What Impact, LCDD and Bank Gothic are for:** a run to the first
-  puzzle adds only Arial and `vgasys.fon`
-  ([hosting.md](systems/hosting.md#its-start-up-as-run)).
-- **Indeo's message 0x5001 can be ignored:** the movies come out right
-  without its options being applied; what its fields ask for isn't
-  known ([hosting.md](systems/hosting.md#what-it-uses-of-windows)).
+- **Indeo's first message 0x5001 can be ignored:** its fields changed
+  nothing on Intel's codec but one, 0x28, which stretches the colours;
+  the game was seen to send it 0, but not on every movie
+  ([hosting.md](systems/hosting.md#what-it-uses-of-windows)).
 - **A Solo Game out of free spins shows no answer:** the help says the
   puzzle's answer is shown when they're used up; in Reluva the board
   stayed blank before WINNER. The original isn't run to that point
@@ -63,8 +57,8 @@ What Reluva does that hasn't been checked against the running original.
   ([play.md](systems/play.md#options)).
 - **The Contestant Exam's introduction is Charlie's:** a voice line,
   `menus.dat`'s entry 1862, played over its title; a man's voice by its
-  pitch, and the help says Charlie introduces it. Not heard against the
-  original ([play.md](systems/play.md#contestant-exam)).
+  pitch, and the help says Charlie introduces it; a speech recogniser's
+  words for it fit the exam. Not heard against the original ([play.md](systems/play.md#contestant-exam)).
 - **`menus.dat`'s entries are numbered from 0x20000:** the exam's sound
   0x20746 played as its entry 1862; how the other archives are numbered
   isn't known ([dat.md](formats/dat.md)).

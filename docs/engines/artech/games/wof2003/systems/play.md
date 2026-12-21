@@ -254,6 +254,19 @@ the program gone about 4.6 seconds later. Escape during Vanna's goodbye
 didn't stop the movies, but the credits ended as soon as they came up,
 at about 52 seconds, and the program at 57.0.
 
+The goodbye is `rand()`'s next number modulo 4 (0x40409d), choosing one
+of the four names at 0x475900, 0x4758ec, 0x4758d8 and 0x4758c4
+*(from the code)*. In the runs, whose clock is fixed, it was
+`vfb087.avi` each time, found by the files the run opened (*seen*).
+
+The credits' handler (0x404290) takes the Up arrow (the game's input
+0x37, Windows' key 0x26 by the table at 0x46b0d8) to roll them faster:
+pressed, it sets their speed from 2 to 20 (0x4042dc), let go, back to 2
+(0x404399) *(from the code)*. Escape, Enter, Space (0x1d, 0x1e, 0x1f)
+and a click end them. Up held from 60 seconds, the credits went by
+quickly and the program ended at 89.1 seconds, against 207.7 left alone
+(*seen*).
+
 ### Solo Game
 
 Solo Game, below Normal Game on the main menu (about (400, 272)), asks
@@ -300,7 +313,11 @@ over the six lengths, are more than 5, or their winnings, summed
 (0x410710), are $50,000 or more (0xc350); the players are `wheel.ini`'s
 sections, read into records of 0x44 bytes from 0x498918. With no one on
 the list the click did nothing; with three players of about $8,000
-each, nothing either; with three of $60,000 it opened (*seen*).
+each, nothing either; with three of $60,000 it opened (*seen*). With
+four players, ann of 6 games in one length, bob of 3 in each of two,
+cal of 5 and dan of one game won with $60,000, the list showed ann, bob
+and dan, and not cal (*seen*): the games are counted over all lengths,
+and 5 isn't enough.
 
 A screen for each pick, PLAYER 1, PLAYER 2 and PLAYER 3, shows the
 names left, the first at about (380, 274): a name picked leaves the
@@ -389,6 +406,19 @@ it, its answers marked (0x403794, 0x4023e0) *(from the code)*. Left
 alone with 12 right, the clock reached 0:00 about 286 seconds after
 5:00 first showed, a little faster than a second a count, and the pass
 followed, the address panel and then the main menu.
+
+The exam's timer is the sixth of the game's eight
+([A timed game](#a-timed-game)), set to tick every 10 units when the
+exam starts (0x401a90), 0.96 seconds: its 300 ticks take 288 seconds,
+as seen *(from the code)*. Its event takes one off the count
+(0x403770 to 0x40377c).
+
+What Charlie says, as a speech recogniser (Whisper's `small.en`) wrote
+it down from entry 1862, not checked by ear *(inferred)*: "I'll be
+showing you the Wheel of Fortune test puzzles; there are 16 in all, in
+four different categories. Good luck. Let's get started. You've got five
+minutes, starting now." It fits the exam seen: 16 puzzles, four
+categories, a 5:00 clock started at the voice's end.
 
 ### A timed game
 
@@ -656,7 +686,7 @@ answers are A in 50 of its 174 questions, B in 51 and C in 73, so it
 is right about 30 times in 100. Its $3,000 goes into the round's
 money (0x401349), which was banked just before and is cleared as the
 next round starts (0x41bb58), so a computer player keeps none of it
-*(not seen)*.
+*(from the code)*.
 
 ### After the last round
 
@@ -747,7 +777,7 @@ computer players', landed where the count said).
 *(from the code)* A seat holds a level, 0 for a person and 1 to 10 for
 a computer player (0x4a53d0, in each player's 32 bytes), given as the
 seat is filled (0x421ad0); the set-up gave both computer players 1
-*(seen)*. At each of its turns (0x41ffde) a computer player chooses
+(*seen*). At each of its turns (0x41ffde) a computer player chooses
 (0x401050), in this order:
 
 1. Solve, when at most one of the puzzle's squares is hidden
@@ -879,7 +909,8 @@ the game-files test's `match` step.
   its help text, and runs from a `wheel.ini` written for them.
 - The Contestant Exam's pass mark, clock and introduction: the code at
   the addresses given, and runs with 12 and 11 right, with its time run
-  out, and with its sound kept, matched against the archive's entry.
+  out, and with its sound kept, matched against the archive's entry;
+  the words by `faster-whisper`'s `small.en` model on that entry.
 - What `wheel.ini` keeps: the code at the addresses given, and runs
   each started from the save the last left.
 - Two or three people, and a computer ahead: the code at the addresses
@@ -889,7 +920,8 @@ the game-files test's `match` step.
   watching the program's own variables.
 - Exit's question and the closing: the code at the addresses given,
   and runs answering NO and YES, and with input during the movies and
-  the credits.
+  the credits, Up held among them; the goodbye's file from a run that
+  reported the files it opened (a local change, not kept).
 - The places: the code at the addresses given, the place screen
   stepped through all ten, and a Solo Game played in each place but
   Hawaii.
@@ -913,10 +945,7 @@ the game-files test's `match` step.
   opened, or Reluva starts its data unlike Windows does.
 - Whether the original also shows the player whose turn it was as
   WINNER when a computer player wins, though another player is ahead.
-- How long the Contestant Exam's timer's tick is, and what its
-  introduction says.
 - Whether the original also loses a typed name's past games, or the
   set-up offers past players some way not found yet.
-- Which of Vanna's four goodbyes a run gets, and what the credits'
-  handler's other input does: one code sets their speed to 20 from 2
-  while it lasts (0x4042dc, 0x404399).
+- Whether the other three goodbyes play as `vfb087.avi` does: a run
+  with a fixed clock gets that one each time.
