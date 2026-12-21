@@ -68,6 +68,16 @@
 #             the same for three people, no computer, all three ending
 #             level and the first taking the Bonus Round; a frame kept
 #             each 6 seconds
+#   length-short
+#             a Normal Game of the Short 10 Minute Game, one person left
+#             alone: its timer's Hurry-up Round in round 2; a frame kept
+#             each 10 seconds
+#   length-extended
+#             the same in the Extended 20 Minute Game: the Hurry-up Round
+#             in round 3; a frame kept each 10 seconds
+#   length-four
+#             three-people's game in the 4 Round Game: the Bonus Round
+#             after round 4; a frame kept each 6 seconds
 #   solo      a Solo Game played through, with spins, and its Bonus Round
 #             won; a frame kept each 6 seconds
 #   solo-out  a Solo Game left alone until its free spins run out; a
@@ -380,6 +390,50 @@ elseif(STEP STREQUAL "three-people")
                 -click 224 557 382 -type 226 nowshowingintheaterseverywhere -key 237.5 enter
                 -click 326 557 382 -type 328 jeeperscreepers -key 334.5 enter
                 -key 444 d -key 445.5 m -key 447 p -key 448.5 a -type 453 j -key 455 enter)
+elseif(STEP MATCHES "^length-(short|extended)$")
+    # Normal Game, one person, "tom", Hawaii, the length one arrow from
+    # the Standard 15 Minute Game: left, Short 10 (0x4a5440 = 2, 6,000
+    # counts); right, Extended 20 (0, 15,000). Tom lets it all go by.
+    # Round 1 (BEFORE & AFTER) starts the timer at 109 s (0x4186e3), and
+    # its end sets the Hurry-up Round (0x419bd8) for the next turn
+    # (0x41fb25). Short 10: set at 693 s in round 2 (GETTING A GOOD
+    # NIGHT'S SLEEP), the computer's turn played out first, the Hurry-up
+    # Round from about 800 s, and Vanna's closing movies by 1090 s, the
+    # game already in wheel.ini. Extended 20: set at 1549 s (1,440 s, 24 minutes, on)
+    # in round 3 (TAKING AN AFTERNOON NAP), the main menu by 1738 s. A
+    # computer player wins each, so no Bonus Round; wheel.ini counts tom's
+    # game in the length's place.
+    set(TOOL_TIMEOUT 3600)
+    if(STEP STREQUAL "length-short")
+        set(arrow 250)
+        set(seconds 1100)
+    else()
+        set(arrow 555)
+        set(seconds 1745)
+    endif()
+    record_game(${STEP} -seconds ${seconds} -every 10
+                -click 22 400 230 -click 30 232 337 -click 36 ${arrow} 275 -click 41 400 430
+                -key 50 t -key 51 o -key 52 m -key 54 enter -click 60 400 430)
+elseif(STEP STREQUAL "length-four")
+    # three-people's game in the 4 Round Game, three arrows left of the
+    # Standard 15 Minute Game (0x4a5444 = 4), its input a second later
+    # from the length on. Rounds 1 to 3 as there, a prize shown before
+    # round 4 (skiing, $4,150), and round 4 (LEMON LIMES & ORANGES) solved
+    # by ann. The last round played turns the next draw to Bonus.bin
+    # (0x41b64b): ann's Bonus Round, RING FINGER (Bonus.bin 417), D, M, P
+    # and A, then I, G, F, I and G; $15,500. WINNER with $16,500, the main
+    # menu by 595 s, and wheel.ini with the three in the fifth length.
+    set(TOOL_TIMEOUT 3600)
+    record_game(length-four -seconds 605 -every 6
+                -click 22 400 230 -click 30 575 340 -click 36 250 275 -click 38 250 275 -click 40 250 275
+                -click 42 400 430
+                -key 51 a -key 52 n -key 53 n -key 55 enter -key 58 b -key 59 o -key 60 b -key 62 enter
+                -key 65 c -key 66 a -key 67 l -key 69 enter -click 75 400 430
+                -click 142.5 557 382 -type 144.5 washingmachine -key 150.5 enter
+                -click 225 557 382 -type 227 nowshowingintheaterseverywhere -key 238.5 enter
+                -click 327 557 382 -type 329 jeeperscreepers -key 335.5 enter
+                -click 414 557 382 -type 416 lemonlimesoranges -key 423 enter
+                -key 535 d -key 536.5 m -key 538 p -key 539.5 a -type 544 igfig -key 547 enter)
 elseif(STEP STREQUAL "solo")
     # Solo Game, the 5-round game, "tom", Hawaii: no count of people to
     # ask, so the set-up is quicker. Tom plays alone, and the puzzles are

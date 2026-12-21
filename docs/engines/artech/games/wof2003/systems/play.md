@@ -389,6 +389,28 @@ came up, as the counts say (*seen*, in Reluva, whose timer runs on the fixed
 clock). Its label says 15 minutes; why the counts give more isn't
 known.
 
+*(from the code)* Round 1 starts the timer (0x4186e3); when it runs out
+(0x437780, event 0x11), its handler stops it and sets 0x4a5254
+(0x419bd8), which the start of the next turn reads (0x41fb25): the
+Hurry-up Round begins with that turn, not at once. Seen with one person
+left alone, round 1 starting the timer at 109 seconds: in the Short 10
+Minute Game, 0x4a5254 was set at 693 seconds, in round 2 (GETTING A
+GOOD NIGHT'S SLEEP), a little over the counts' 576; a computer player's
+turn played out, then the Hurry-up Round from about 800 seconds, the
+computers calling letters, until one solved it; no Bonus Round, and
+Vanna's closing movies by 1,090 seconds. In the Extended 20 Minute Game it was set at 1,549 seconds,
+1,440 on, as the counts say, in round 3 (TAKING AN AFTERNOON NAP),
+which a computer player solved; the main menu by 1,738 seconds. Each
+time `wheel.ini` counted the game in the length's place, $0 won.
+
+In the 4 Round Game, three people (ann, bob and cal), the rounds went
+as in the 3 Round Game's (the same puzzles, one each, $500), a prize
+shown before round 4 (skiing, $4,150), and round 4, LEMON LIMES &
+ORANGES, solved by ann: $1,000 to bob's and cal's $500. Then her Bonus
+Round, RING FINGER (Thing; D, M, P and A picked, the five missing
+letters typed), won: $15,500, WINNER with $16,500, the main menu by 595
+seconds, and `wheel.ini` with all three in the 4 Round Game's place.
+
 #### The Hurry-up Round
 
 The help text: an alarm sounds as time runs out; Vanna spins the wheel,
@@ -692,6 +714,10 @@ the game-files test's `match` step.
 - The places: the code at the addresses given, the place screen
   stepped through all ten, and a Solo Game played in each place but
   Hawaii.
+- The game lengths: the code at the addresses given, and Normal Games
+  in the Short 10 and Extended 20 Minute Games left alone, and in the 4
+  Round Game played through, the first two run again watching the
+  timer's flag and the round.
 - Nothing else here is from the program's code yet, nor checked against
   the original running on Windows.
 
@@ -703,8 +729,10 @@ the game-files test's `match` step.
   perhaps.
 - What a right Bonus Question answer is worth in other rounds.
 - How long the solve's clock runs, if it has one of its own.
-- Why the 15-minute game's timer runs for 19.2 minutes, and whether
-  the original pauses it anywhere.
+- Why the 15-minute game's timer runs for 19.2 minutes (the 10's for
+  9.6 and the 20's for 24), and whether the original pauses it
+  anywhere; and why the Short 10's ended about 8 seconds after its
+  counts.
 - The Hurry-up Round played by more than one player.
 - Whether the original also shows the player whose turn it was as
   WINNER when a computer player wins, though another player is ahead.

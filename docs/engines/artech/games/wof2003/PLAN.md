@@ -86,7 +86,9 @@ Each phase ends with something that runs, is tested and is committed.
    lands on $10,000 and Bankrupt, answers a Bonus Question wrong and
    loses the Bonus Round; 3-round games for two
    people and for three, the last a tie, two a computer player ends
-   ahead, and one it ends tied with the person; a Solo Game
+   ahead, and one it ends tied with the person; the Short 10 and
+   Extended 20 Minute Games left to their timers, and a 4 Round Game
+   played through; a Solo Game
    played through, and
    one left until its free spins run out, in each of the ten places
    too; a tournament played to its

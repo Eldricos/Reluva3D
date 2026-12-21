@@ -73,6 +73,9 @@ frames a run keeps, against a record
 | `computer-tie` | `run -fixed-clock 80000` for 1,260 seconds, a frame each 10: the same game, tom making $1,600 in round 3 by three spins and two vowels, to tie the computer's $2,100; tom, the first of the two, the winner, and his Bonus Round won (FLOWER) |
 | `two-people` | `run -fixed-clock 80000` for 610 seconds, a frame each 6: a 3 Round Normal Game for two people, ann and bob, and the computer; each person solving a round, ann two; her Bonus Round won; both people kept in `wheel.ini` |
 | `three-people` | `run -fixed-clock 80000` for 520 seconds, a frame each 6: the same for three people, ann, bob and cal, no computer; each solving a round, all three on $500; ann, the first, taking the tie and winning her Bonus Round; all three kept in `wheel.ini` |
+| `length-short` | `run -fixed-clock 80000` for 1,100 seconds, a frame each 10: a Normal Game of the Short 10 Minute Game (left once), one person, tom, left alone; its timer running out in round 2 (GETTING A GOOD NIGHT'S SLEEP), the Hurry-up Round played by the computers, one winning, no Bonus Round; `wheel.ini` counting the game in the first length |
+| `length-extended` | `run -fixed-clock 80000` for 1,745 seconds, a frame each 10: the same in the Extended 20 Minute Game (right once), the timer running out in round 3 (TAKING AN AFTERNOON NAP); `wheel.ini` counting the game in the third length |
+| `length-four` | `run -fixed-clock 80000` for 605 seconds, a frame each 6: `three-people`'s game in the 4 Round Game (left 3 times), ann solving round 4 (LEMON LIMES & ORANGES) and winning her Bonus Round (RING FINGER), $15,500; all three kept in the fifth length |
 
 The runs are on the fixed clock
 ([hosting.md](systems/hosting.md#in-reluva)), so each repeats exactly;
@@ -96,7 +99,8 @@ times, landing on dollar values and the top value, Free Spin, the
 Jackpot, the Prize, $10,000 and Bankrupt; Normal Games for two people
 and for three are played through, each solving, three ending level,
 two a computer player ends ahead, and one it ends tied with the
-person; a Solo Game is played
+person; the Short 10 and Extended 20 Minute Games are left to their
+timers' Hurry-up Rounds, and a 4 Round Game played to its Bonus Round; a Solo Game is played
 through, and another left until its free spins run out, in each of the
 ten places too, Great Outdoors opened by a save; a tournament is played
 to its end, through the timer's Hurry-up Round, its Bonus Round won and,
@@ -247,3 +251,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | Who a computer player's win names found: `computer-ahead` and a game with round 3 left to the computers run with a watch on 0x4a53b0 (a change to `run` not kept), which followed each turn; a `computer-solves` step added and recorded, then passed, its WINNER box naming the computer player that solved. Its frames looked at |
 | December 2026 | English CD, imported | Linux | A `tournament-lost` step added and recorded, then passed, the tournament's input shared with `tournament`, which passed again: the Bonus Round's answer left untyped, the board waiting about 40 seconds before showing it. Its frames looked at |
 | December 2026 | English CD, imported | Linux | The places: `place-list` and nine `place-*` steps added and recorded, then passed, and `solo-out` again, its set-up shared with them: the place screen's order, Great Outdoors hidden until each other place has a game (0x411620), and each place's game counted in its own number of `[Themes Played]`. Their frames looked at |
+| December 2026 | English CD, imported | Linux | The other game lengths: `length-short`, `length-extended` and `length-four` steps added and recorded, then passed. The two timed games run again with a watch on the timer's flag (a change to `run` not kept): the timer started with round 1 (0x4186e3), its end setting the Hurry-up Round (0x419bd8) for the next turn (0x41fb25), 1,440 seconds on in the Extended 20, about 584 in the Short 10; the 4 Round Game's Bonus Round after round 4 (0x41b64b). Their frames looked at |

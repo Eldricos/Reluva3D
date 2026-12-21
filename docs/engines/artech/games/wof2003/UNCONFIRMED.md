@@ -74,8 +74,9 @@ What Reluva does that hasn't been checked against the running original.
   movie name runs `fpSky.avi` and `fpRail.avi` together, and its path
   is made from the last part; seen so in Reluva, not in the original
   ([play.md](systems/play.md#the-bonus-rounds-prizes)).
-- **The 15-minute game runs 19.2 minutes:** 12,000 counts of 96 ms,
-  and in Reluva the alarm came when the counts say; the original's
+- **The timed games run 9.6, 19.2 and 24 minutes:** 6,000, 12,000 and
+  15,000 counts of 96 ms, and in Reluva the Hurry-up Round was set when
+  the counts say (the Short 10's about 8 seconds late); the original's
   timer may run or pause differently
   ([play.md](systems/play.md#a-timed-game)).
 - **The original stops on the Bonus Round's 11th prize:** its movie
