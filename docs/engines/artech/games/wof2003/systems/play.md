@@ -420,9 +420,13 @@ were when it opened ([Paused](#paused)); otherwise the count runs on
 through movies and score screens alike. On top of that, a tenth is six 16 ms
 ticks, 96 ms, so every count runs 4% short: 10 minutes is 9.6, 20 is
 19.2, and 25 is 24. The 19.2 minutes is therefore a 20-minute count,
-4% short. Why the 15- and 20-minute games were given counts for 20 and
-25 can't be told from the code: one step up from what their labels
-need, perhaps a mistake, perhaps chosen *(guessed)*.
+4% short. The three counts are written in the one place, each as it
+is (0x4186c4, 0x4186cf, 0x4186da), and 9,000, which 15 minutes would
+need, isn't in the program's code, nor is any other unit that would make
+6,000, 12,000 and 15,000 into 10, 15 and 20 minutes; so the game the
+labels call 15 minutes is given 20 by the program itself, the original
+as Reluva, and why can't be told from the code: one step up from what
+the labels need, perhaps a mistake, perhaps chosen *(guessed)*.
 
 *(from the code)* Round 1 starts the timer (0x4186e3); when it runs out
 (0x437780, event 0x11), its handler stops it and sets 0x4a5254
@@ -480,6 +484,20 @@ letters and Enter, and it was solved. Left alone, the DONE went after
 about 20 seconds and the turn moved on. The help says a tie goes to the
 first player in the start order.
 
+Played by all three, in the same tournament: ann's turn came at 1,259.5
+seconds; her Z, typed at 1,280 and not in CHARLIE BROWN, passed the
+turn to bob at 1,283.8, Vanna's movie between. Bob's C at 1,290 showed
+the one C and paid him $300, and the solve started; he typed nothing,
+DONE went at about 1,306, and cal's turn came at 1,312.3. Each turn
+begins with Vanna's $300 tag coming in again, and a key before it's in
+is lost: cal's R at 1,318 was, and an H typed as the start of the
+answer at 1,323.5 was taken as her letter instead. Her R at 1,322, about
+10 seconds into the turn, showed two and paid $600, and the rest typed
+from 1,327.5 solved it at 1,337.9: her total from $500 to $1,100, bob's
+$300 from the round gone. Turns left alone ran about 22 seconds each.
+Ann, ahead with $1,500 (the first run's $600 for her R not won here),
+went to the Bonus Round, THING.
+
 ### Paused
 
 Escape during a turn opens a PAUSED screen over the game, the board
@@ -526,7 +544,8 @@ it was ignored), YES at 305, Vanna waving with no money shown, and the
 main menu by 312. `wheel.ini` had the game completed in the Solo Game's
 place with $4,000, and Hawaii counted as played, as a game played
 through would; the Short 10's $0 was tom's, who hadn't won a round.
-Whether money in the round under way is kept isn't run.
+The round under way is lost: quit again after Tom's spin on $600 and
+his D twice, $1,200 in round 3, `wheel.ini` had the same $4,000.
 
 ### A round
 
@@ -593,11 +612,19 @@ turn's clock goes on while it's typed: SOLVE at once and the letters at
 a key each 0.35 seconds gave 21 keys (18 letters and the spaces) in
 time.
 
+*(from the code)* SOLVE sets the turn's clock to the response time and
+250 more tenths of a second (0x4a5450 and 250), and a turn's clock that
+runs out the first time says a line (0x3165d) and gives 50 more (0x419b4e)
+before the turn is lost. Seen, at the 10 seconds a game gets without
+Options ([Options](#options)): SOLVE at 93.5 seconds set it to 350 at
+94.5, it ran out at 128.1, and 50 more ran out at 132.9: 38.4 seconds
+from the click, DONE still shown, and the turn lost.
+
 ### The Bonus Question
 
 A puzzle of one of the Bonus Question's categories (Fill in the blank,
 Fill in the number, Who is it?, Who said it?, Next line please, Where
-are we?, Slogan, Clue) solved brings a question: after Vanna and the
+are we?, Clue) solved brings a question: after Vanna and the
 board, a panel slides up over the bottom of the screen with three
 answers, the puzzle's own three from `Regular.bin`
 ([puzzles.md](../formats/puzzles.md)), in boxes A, B and C at about
@@ -608,13 +635,28 @@ WIENERS"). In Reluva's match, Tom solved FANTASIA ####, Fill in the
 number (the #s shown from the start, passed over when typing), and
 clicked B, 2000, the right one: Tom's total went from $2,900 to $11,950
 with the round's $500 and the jackpot's $5,550, so the answer paid
-$3,000 *(inferred)*, as it did in two earlier matches. In the second
+$3,000, as it did in two earlier matches. In the second
 match Tom solved SHE CREATED THE AMERICAN FLAG, Who is it?, in round 4
 and clicked A, ROSA PARKS, a wrong one (BETSY ROSS, C, is right): the
 panel went as it does for a right one, and his total went from $11,500
 to $12,000, the round's $500 alone. Round 5's puzzle there, a Slogan,
-solved, brought no question: the game had asked one already, so it
-asks one a game at most *(inferred)*.
+solved, brought no question.
+
+*(from the code)* The question comes after the solve's money is banked,
+when the puzzle's category is one of seven (0x41f856): Clue, Fill in
+the blank, Next line please, Where are we?, Who is it?, Who said it?
+and Fill in the number (0x13, 0x1c, 0x1d, 0x26 to 0x28, 0x2c).
+Slogan isn't one, though its 17 puzzles have three answers in
+`Regular.bin`, so they're never asked; and nothing counts the questions,
+so a game asks one for each such puzzle solved. A right answer pays
+$3,000 in any round (0xbb8: a click, 0x418dad; a key, 0x41a6fd), into
+the player's winnings. A computer player answers by chance, A 76 times
+in 100, B 15 and C 9 (0x4012a0), whichever is right; the file's right
+answers are A in 50 of its 174 questions, B in 51 and C in 73, so it
+is right about 30 times in 100. Its $3,000 goes into the round's
+money (0x401349), which was banked just before and is cleared as the
+next round starts (0x41bb58), so a computer player keeps none of it
+*(not seen)*.
 
 ### After the last round
 
@@ -700,6 +742,35 @@ picks the sound. So, like the puzzles, every landing follows from the
 calls before it (*confirmed*: each spin of the match, Tom's and the
 computer players', landed where the count said).
 
+### The computer players
+
+*(from the code)* A seat holds a level, 0 for a person and 1 to 10 for
+a computer player (0x4a53d0, in each player's 32 bytes), given as the
+seat is filled (0x421ad0); the set-up gave both computer players 1
+*(seen)*. At each of its turns (0x41ffde) a computer player chooses
+(0x401050), in this order:
+
+1. Solve, when at most one of the puzzle's squares is hidden
+   (0x4a56b0, 0x4a56b4), or the share shown is at least its level's
+   (0x401410: 90% at levels 1 and 2, 80% at 3 to 5, 70% at 6 to 8, 60%
+   at 9 and 10), or no consonant is left and a vowel is.
+2. Buy a vowel, with $350 or more in the round and a vowel left.
+3. Spin.
+
+In the Hurry-up Round it calls one letter, then solves. Its letters
+aren't chosen by the puzzle: consonants in the order L, S, N, R, T, H,
+W, C, M, G, D, P, Y, B, F, K, V, J, X, Z, Q, and vowels A, O, E, U, I,
+each the first not yet called (0x401810, 0x4018a0, from 0x473806 and
+0x47388c). Its solve fills in the answer (0x41f4c0), so it's always
+right, except that in the Hurry-up Round it doesn't try with more than
+three squares hidden. Where its spin lands is drawn as for the
+person's ([The wheel](#the-wheel)).
+
+Seen, with a change to `run` that reported the letters called, in a
+Short 10 game left alone: the first computer player called L, then the
+vowel O (A, before it, wasn't watched), S, N and R, and the second went
+on with T.
+
 ### How the puzzles are drawn
 
 *(from the code)* Each round's puzzle is drawn as the round starts
@@ -716,9 +787,14 @@ those the draws give from it (*confirmed*, against a count of the calls
 to `rand()`).
 
 The draws share `rand()` with everything else random: the computer
-players' moves, each spin (calls to it as the wheel starts), and a pick
+players' moves, each spin (calls to it as the wheel starts), a pick
 from a list (0x423aa0) about every 6 seconds while the person's turn
-waits, and at most events. So a
+waits, and at most events. That pick is one of the place's own
+animations, a list of `wheel.dat` entries for each of the ten
+(0x47a234, by the place's index), taken each time a 60-tenths timer
+runs out (0x419ac6, 0x40b6d0) while the game's view is its usual one
+(0x4944e4 at 1); Hawaii's three are 0x10273 to 0x10275. Seen in Hawaii: 0x10274
+at 97.2 seconds as tom's turn waited, then 0x10273 at 114.4. So a
 round's puzzle moves with all that went before it, and how long the
 person takes moves it too: in the match, round 4's answer given before
 the next pick, not after, made round 5's draw land on a Bonus Question
@@ -829,16 +905,10 @@ the game-files test's `match` step.
 
 ## Open questions
 
-- How the computer players choose their moves, and how a spin's
-  landing is worked out (both from `rand()`).
-- What the list picked from on the person's turn holds: Vanna's lines,
-  perhaps.
-- What a right Bonus Question answer is worth in other rounds.
-- How long the solve's clock runs, if it has one of its own.
-- Why the 15- and 20-minute games were given 20 and 25 minutes'
-  counts ([A timed game](#a-timed-game)), and whether the original's
-  16 ms timer keeps time as Reluva's does.
-- The Hurry-up Round played by more than one player.
+- What the computer players' levels above 1 are for: the set-ups
+  seen give 1 only.
+- Whether the original's 16 ms timer keeps time as Reluva's does
+  ([A timed game](#a-timed-game)).
 - Whether the original also gives a turn 10 seconds until Options is
   opened, or Reluva starts its data unlike Windows does.
 - Whether the original also shows the player whose turn it was as

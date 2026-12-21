@@ -19,6 +19,16 @@ What Reluva does that hasn't been checked against the running original.
   too, but isn't checked there, nor whether its set-up offers past
   players another way ([play.md](systems/play.md#what-it-keeps)).
 
+- **A computer player keeps none of a right Bonus Question answer:**
+  its $3,000 goes into the round's money (0x401349) after that has been
+  banked, and the next round clears it (0x41bb58); a computer player
+  hasn't been seen answering right
+  ([play.md](systems/play.md#the-bonus-question)).
+- **What a computer player's level above 1 does:** the code takes 1 to
+  10 and asks for less of the board shown before solving as it rises,
+  but only 1 has been seen given
+  ([play.md](systems/play.md#the-computer-players)).
+
 ## Seen running, not traced in the code
 
 - **Vanna's voice is heard where it should be:** the audio compression
@@ -67,14 +77,6 @@ What Reluva does that hasn't been checked against the running original.
   the program ([uap.md](formats/uap.md)).
 - **A puzzle's rows hold whole words:** where two rows run edge to edge
   they are read as two words ([puzzles.md](formats/puzzles.md#records)).
-- **A right Bonus Question answer pays $3,000:** Tom's total went up by
-  that more than the round's money, in three matches (with a prize or
-  the jackpot as well in two), and a wrong answer added nothing; the
-  amount isn't shown ([play.md](systems/play.md#the-bonus-question)).
-- **A game asks one Bonus Question at most:** a second puzzle of its
-  categories, solved in round 5 after round 4's question, brought none;
-  the code deciding it isn't traced
-  ([play.md](systems/play.md#the-bonus-question)).
 - **The original plays the train for the $15,000 prize:** the 10th
   movie name runs `fpSky.avi` and `fpRail.avi` together, and its path
   is made from the last part; seen so in Reluva, not in the original
@@ -97,6 +99,14 @@ None yet.
 
 ## Settled
 
+- **A right Bonus Question answer pays $3,000, in any round:** the
+  code adds 0xbb8 to the winnings for a click or a key (0x418dad,
+  0x41a6fd), and Tom's totals went up by that
+  ([play.md](systems/play.md#the-bonus-question)).
+- **A game asks a Bonus Question for each puzzle of seven categories
+  solved, not one at most:** the round 5 puzzle that brought none was a
+  Slogan, which isn't one of them (0x41f856)
+  ([play.md](systems/play.md#the-bonus-question)).
 - **Which place each of `[Themes Played]`'s numbers is:** the index the
   place screen steps (0x47b4d8, from 6, Hawaii), a game played in each
   place counting in its own number

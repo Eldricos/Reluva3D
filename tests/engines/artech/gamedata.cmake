@@ -90,7 +90,7 @@
 #   solo      a Solo Game played through, with spins, and its Bonus Round
 #             won; a frame kept each 6 seconds
 #   solo-quit solo's game quit by the PAUSED screen in round 3; a frame
-#             kept each 2 seconds from 286 s
+#             kept each 2 seconds from 296 s
 #   solo-out  a Solo Game left alone until its free spins run out; a
 #             frame kept each 5 seconds
 #   career    Career Statistics from a save of twelve players: each game
@@ -107,6 +107,9 @@
 #             a tournament of three past winners played to its end: the
 #             timer's Hurry-up Round and the Bonus Round won; a frame
 #             kept each 6 seconds
+#   tournament-hurry
+#             the same tournament's Hurry-up Round played by all three; a
+#             frame kept each 2 seconds from 1276 s
 #   tournament-lost
 #             the same tournament, its Bonus Round lost on time; a frame
 #             kept each 10 seconds from 1390 s
@@ -208,14 +211,16 @@ foreach(winner ann bob cal)
     string(APPEND tournament_save "[Player ${slot}]\nName=${winner}\n"
            "Winnings By Format=0 0 0 0 0 60000\nGames Completed By Format=0 0 0 0 0 1\n")
 endforeach()
-set(tournament_play
+set(tournament_rounds
     -click 25 395 312 -click 33 380 274 -click 42 380 274 -click 51 380 274
     -click 62 400 432
     -click 112.5 557 382 -type 115 modelannanicolesmith -key 123.5 enter
     -click 199.5 557 382 -type 202 nowshowingintheaterseverywhere -key 214 enter
     -click 301 557 382 -type 303.5 jeeperscreepers -key 311 enter
     -click 391 557 382 -type 393.5 lemonlimesoranges -key 401 enter
-    -click 500.5 557 382 -type 503 minorityreport -key 509.5 enter
+    -click 500.5 557 382 -type 503 minorityreport -key 509.5 enter)
+set(tournament_play
+    ${tournament_rounds}
     -key 1280 r -type 1285.5 chaliebown -key 1292 enter
     -key 1400 w -key 1401.5 d -key 1403 b -key 1404.5 a)
 set(solo_name -click 22 400 272 -click 28 250 275 -click 30 250 275 -click 33 400 430
@@ -492,13 +497,15 @@ elseif(STEP STREQUAL "solo")
     set(TOOL_TIMEOUT 3600)
     record_game(solo -seconds 620 -every 6 ${solo_setup} ${solo_play})
 elseif(STEP STREQUAL "solo-quit")
-    # solo's game to round 3, $4,000 won, then Escape once Tom's turn has
-    # begun (Escape in the round's opening is ignored), QUIT GAME and YES:
-    # Vanna waving, the main menu by 312 s, and wheel.ini with the game
-    # completed and its $4,000 in the Solo Game's place, Hawaii played.
+    # solo's game to round 3, $4,000 won, its spin on $600 and the D
+    # twice, $1,200 in the round; then Escape, QUIT GAME and YES: Vanna
+    # waving, the main menu by 330 s, and wheel.ini with the game
+    # completed and the $4,000 in the Solo Game's place, Hawaii played;
+    # the round's $1,200 is lost.
     set(TOOL_TIMEOUT 3600)
-    record_game(solo-quit -seconds 345 -every 2 -from 286 ${solo_setup} ${solo_two_rounds}
-                -key 288 escape -click 300 400 296 -click 305 343 339)
+    record_game(solo-quit -seconds 360 -every 2 -from 296 ${solo_setup} ${solo_two_rounds}
+                -click 283.5 400 337 -key 298.7 d
+                -key 303 escape -click 315 400 296 -click 320 343 339)
 elseif(STEP STREQUAL "solo-out")
     # The same Solo Game set up, then nothing: each turn's clock runs out
     # and takes one of the 11 FREE tokens, and the turn lost with none
@@ -576,6 +583,19 @@ elseif(STEP STREQUAL "tournament")
     set(TOOL_TIMEOUT 3600)
     record_game(tournament SAVE "${tournament_save}" -seconds 1470 -every 6 ${tournament_play}
                 -type 1409 o -key 1412.5 enter)
+elseif(STEP STREQUAL "tournament-hurry")
+    # The tournament's Hurry-up Round played by all three: ann types Z,
+    # not in CHARLIE BROWN, and the turn goes to bob at 1,284 s; his C
+    # pays the $300 and starts the solve, which he leaves, so DONE goes
+    # and cal's turn begins at 1,312 s. A key while Vanna's tag is still
+    # coming in is lost, so cal's R waits until 1,322 s: two, $600; she
+    # types the rest and solves it, $500 to $1,100, and bob's $300 is
+    # gone. Ann, ahead with $1,500, goes to the Bonus Round, whose
+    # opening is the last frame.
+    set(TOOL_TIMEOUT 3600)
+    record_game(tournament-hurry SAVE "${tournament_save}" -seconds 1410 -every 2 -from 1276
+                ${tournament_rounds} -key 1280 z -key 1290 c
+                -key 1322 r -type 1327.5 haliebown -key 1333 enter)
 elseif(STEP STREQUAL "tournament-lost")
     # The tournament again, its Bonus Round's letters picked and no answer
     # typed: the board waits about 40 seconds, then shows WARDROBE, the

@@ -93,7 +93,8 @@ Each phase ends with something that runs, is tested and is committed.
    played through, and
    one left until its free spins run out, in each of the ten places
    too; a tournament played to its
-   end, its Bonus Round won and, in another, lost on time; Career Statistics; and the Contestant Exam, passed, failed and
+   end, its Bonus Round won and, in another, lost on time, and its
+   Hurry-up Round played by all three; Career Statistics; and the Contestant Exam, passed, failed and
    timed out, its introduction's sound kept
    ([TESTING.md](TESTING.md#the-game-files-test),
    [systems/play.md](systems/play.md)). Compared with four recordings of
