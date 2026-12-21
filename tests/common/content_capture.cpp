@@ -159,17 +159,17 @@ void testSurvey(const std::filesystem::path &tmp) {
     // What Windows and macOS write in any folder is no game's: never kept,
     // nor missed when the release has it and the copy doesn't.
     put(s.install / "Thumbs.db", "thumbnails");
-    put(s.install / "Data" / "DESKTOP.INI", "[.ShellClassInfo]");
+    put(s.install / "maps" / "DESKTOP.INI", "[.ShellClassInfo]");
     put(s.install / "maps" / ".DS_Store", "Finder");
     put(s.install / "maps" / "thumbs.dbx", "a mod's");
     put(s.release / "Data" / "Thumbs.db", "the release's thumbnails");
     CHECK(succeeded(surveyContentCapture(s.install, {s.release}, {}, survey)));
-    CHECK((survey.system == std::vector<std::string>{"Data/DESKTOP.INI", "Thumbs.db", "maps/.DS_Store"}) &&
+    CHECK((survey.system == std::vector<std::string>{"Thumbs.db", "maps/.DS_Store", "maps/DESKTOP.INI"}) &&
           survey.kept.size() == 8 && survey.absent.size() == 1);
     CHECK(writtenBySystem("a/b/desktop.ini") && writtenBySystem("THUMBS.DB") && !writtenBySystem("thumbs.db/x") &&
           !writtenBySystem("mythumbs.db"));
     std::filesystem::remove(s.install / "Thumbs.db");
-    std::filesystem::remove(s.install / "Data" / "DESKTOP.INI");
+    std::filesystem::remove(s.install / "maps" / "DESKTOP.INI");
     std::filesystem::remove(s.install / "maps" / ".DS_Store");
     std::filesystem::remove(s.install / "maps" / "thumbs.dbx");
     std::filesystem::remove(s.release / "Data" / "Thumbs.db");
