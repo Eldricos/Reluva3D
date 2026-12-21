@@ -2168,22 +2168,24 @@ be recorded where an install has it, not guessed.
     install's own folder, by listings of a retail install of each
     (`Sith.doc` being the guide is inferred). The import copies only
     the game's files, so an imported game shows none.
+  - **Need for Speed III:** `readme.txt`, in the install and on the CD
+    (the same file, by its hash: nfs3 [PLAN.md](engines/nfs/games/nfs3/PLAN.md)),
+    and `Patch/README.txt`, on the CD's online updater, which an import
+    has, as it copies the CD whole ([net.md](engines/nfs/games/nfs3/systems/net.md)).
+  - **LEGO Alpha Team:** `readme.txt` and `license.txt`, which are on
+    the CD only, once its import has copied them beside the game.
 - **Not added, and why:**
   - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
     whose content isn't recorded.
-  - **LEGO Alpha Team:** `readme.txt` and `license.txt` are on the CD
-    only, and the game is played from the install
-    ([install.md](engines/netimmerse/games/legoalphateam/formats/install.md)).
   - **Need for Speed II SE:** the setup copies a readme and licence per
     language, but their names aren't recorded.
-  - **Need for Speed III:** `Patch/README.txt` and the Voodoo3 patch's
-    readme are on the CD, not in an install.
+  - **The Voodoo3 patch's readme:** its name isn't recorded.
   - **Elite Force's 1.2 patch readme:** an RTF inside the patch's
     installer, not copied out.
   - **Clue:** its readme is quoted in the docs, but its name isn't
     recorded.
 - **Tested** by gui.unit.library_maintenance's "game documents", which
-  now covers the four games, and Readme was seen listed in the details
+  covers these games (and NFS II SE naming none), and Readme was seen listed in the details
   panel for a made-up Orient Express folder.
 
 ## Import for more games

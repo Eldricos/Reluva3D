@@ -444,15 +444,18 @@ void testCapabilityReasons(const fs::path &) {
 // The documents engines name are relative to the install, and only one
 // Reluva shows itself has a reader; a file that isn't there won't open.
 void testDocuments(const fs::path &tmp) {
-    for (const auto &[engine, game] : std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
-                                                                                         {"awe", "motoe"},
-                                                                                         {"awe", "attwn"},
-                                                                                         {"botf", "botf"},
-                                                                                         {"sith", "jk"},
-                                                                                         {"sith", "mots"},
-                                                                                         {"newworlds", "newworlds"},
-                                                                                         {"idtech3", "stvef"},
-                                                                                         {"yahtzee", "yahtzee"}}) {
+    for (const auto &[engine, game] :
+         std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
+                                                            {"awe", "motoe"},
+                                                            {"awe", "attwn"},
+                                                            {"botf", "botf"},
+                                                            {"sith", "jk"},
+                                                            {"sith", "mots"},
+                                                            {"newworlds", "newworlds"},
+                                                            {"idtech3", "stvef"},
+                                                            {"netimmerse", "legoalphateam"},
+                                                            {"nfs", "nfs3"},
+                                                            {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
             continue;
@@ -463,6 +466,10 @@ void testDocuments(const fs::path &tmp) {
     if (const auto *age = builtEngine("age")) {
         const auto help = age->documents("mm2");
         CHECK(help.size() == 1 && !help[0].reader.empty());
+    }
+    if (const auto *nfs = builtEngine("nfs")) {
+        CHECK(nfs->documents("nfs3").size() == 2);
+        CHECK(nfs->documents("nfs2se").empty()); // its readme's name isn't recorded
     }
     // A game whose documents aren't recorded names none.
     if (const auto *generations = builtEngine("stgenerations"))

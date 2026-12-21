@@ -328,6 +328,15 @@ public:
         return true;
     }
 
+    // NFS III's readme is in the install and on the CD (the same file); the
+    // CD's Patch/README.txt, on its online updater, is in an import, which
+    // copies the CD whole (nfs3 PLAN.md, systems/net.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "nfs3")
+            return {};
+        return {{"readme.txt", "Readme", ""}, {"Patch/README.txt", "Patch Readme", ""}};
+    }
+
     // The one patch known is the Classic CD's Voodoo3 renderer.
     GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != "nfs3")

@@ -39,7 +39,7 @@ the music and movies from the CD's files: in the install if they were copied the
 in a copy of the CD beside the install (a folder with `nfs3.exe` and
 `GameData/Audio/pc`), or wherever `cdpath=` in the game's section of `reluva.ini`
 says. *Import Game...* copies the install and the CD (but for its setup)
-into one folder, or the CD alone; not the install alone. It starts straight into the game: the retail `nfs3.exe` in the x86
+into one folder, or the CD alone; not the install alone. *Manual and Documents* offers its `readme.txt`, and, in an import, the CD's `Patch/README.txt`. It starts straight into the game: the retail `nfs3.exe` in the x86
 interpreter. The keyboard and mouse go to the game, **Esc** included; **Ctrl+F5**
 goes back to the launcher. If the game can't start, or stops, the launcher says why.
 The data viewer is `reluva-viewer` (`reluva-viewer <its name in the launcher>`, or
