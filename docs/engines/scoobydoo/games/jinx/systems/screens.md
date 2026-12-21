@@ -277,10 +277,11 @@ toolbar's poster opens the board and its diary opens the diary. A
 sequence that goes to place 38, as the dig site's
 `theDigSiteSequenceViewLargeMap`, opens the map. Leaving a screen comes
 back into the scene, as the game makes the place anew, coming in from
-the screen's place. The board's jar from the boat trip, and a poster
-named at the finale, are only noted as going to their places, 31 and 6.
-The page doesn't know which place a scene is, so the board can't tell
-that it was opened from the boat trip.
+the screen's place. The board is opened with the place of the scene it
+was opened from, so its jar from the boat trip goes to the dig site, 31.
+A poster named at the finale deletes the save and goes to the finale,
+6, which plays on through the credits, 7, and the brand, 51, to Sign
+In.
 
 The page takes clicks, not the mouse button going down and up, so a
 button never shows its held picture. A button with no picture, as the

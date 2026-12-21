@@ -174,7 +174,8 @@ On the viewer's Scenes page, the toolbar's main menu button opens the
 main menu, and each menu's buttons open the next. Each scene it opens
 puts its place in variable 2, so Play goes back to it. The level screen
 writes the save and goes on to the camp's scene; Yes on the *Quit?*
-screen writes it, and is noted as going to place 50.
+screen writes it, and goes to place 50, where the page stops as the
+program ends.
 
 The saves are the hosted game's: those in the save folder under the
 launcher's save path for the game, `My Documents\The Learning

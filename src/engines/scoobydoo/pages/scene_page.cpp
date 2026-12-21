@@ -48,6 +48,8 @@ constexpr uint64_t kLongestStep = 200;
 constexpr uint32_t kBoardPlace = 10;
 constexpr uint32_t kDiaryPlace = 11;
 constexpr uint32_t kMapPlace = 38;
+// SCENE_EXIT_GAME, where the program ends, as Yes on the Quit screen goes (0x455de0).
+constexpr uint32_t kExitPlace = 50;
 // The menus.
 constexpr uint32_t kLevelPlace = 3;
 constexpr uint32_t kQuitPlace = 4;
@@ -407,8 +409,17 @@ private:
         for (std::string &n : _player.takeNotes())
             _note = std::move(n);
         for (const SceneLine &line : _player.takeLines()) {
+            // A speaker's new line ends their last, but no one else's (0x441794).
+            if (auto said = _voices.find(line.speaker); said != _voices.end()) {
+                if (_mixer && said->second < _sounds.size())
+                    _mixer->stop(_sounds[said->second]);
+                _voices.erase(said);
+            }
             auto sound = std::make_shared<audio::Sound>();
+            const size_t before = _sounds.size();
             play(_data.decodeSound(line.line, *sound), sound, audio::SoundType::kSpeech);
+            if (_sounds.size() > before)
+                _voices[line.speaker] = before;
         }
         for (const SceneMusic &change : _player.takeMusic())
             playMusic(change.music);
@@ -432,16 +443,22 @@ private:
     // Opens the screen at `place`, or else the place's scene, if this page
     // plays it.
     void openPlace(uint32_t place) {
+        if (place == kExitPlace) {
+            endGame();
+            return;
+        }
         std::unique_ptr<ScreenPlayer> screen;
         Error e;
         if (place == kBoardPlace) {
+            // Its jar goes back to the place it was opened from (0x45d340).
             auto board = std::make_unique<BoardPlayer>();
-            e = board->open(_data.scripts(), _player, std::nullopt,
+            e = board->open(_data.scripts(), _player, placeOf(_data.scripts(), _scenes[size_t(_scene)]),
                             [this](const ResourceRef &line) { return _data.lineSound(line); });
             screen = std::move(board);
         } else if (place == kDiaryPlace) {
+            // Closed, it goes back to the place in variable 2 (0x449c29).
             auto diary = std::make_unique<DiaryPlayer>();
-            e = diary->open(_data.scripts(), std::nullopt);
+            e = diary->open(_data.scripts(), uint32_t(std::max(0, _player.variable(kScene))));
             screen = std::move(diary);
         } else if (place == kMapPlace) {
             auto map = std::make_unique<MapPlayer>();
@@ -598,6 +615,10 @@ private:
         const std::optional<uint32_t> to = _shown->leavingTo();
         _shown.reset();
         stopSounds();
+        if (to && *to == kExitPlace) {
+            endGame();
+            return;
+        }
         // A menu goes to another, which the page opens as it opens any screen.
         if (to && isMenu(*to)) {
             openPlace(*to);
@@ -655,6 +676,16 @@ private:
         _note = "place " + std::to_string(place) + ", " + _data.scripts().entries()[size_t(entry)].name;
         takeWhatStarted();
         return true;
+    }
+
+    // The program ends at place 50; the page stops, until a scene is opened again.
+    void endGame() {
+        stopSounds();
+        playMusic(std::nullopt);
+        _player.setMusic(std::nullopt);
+        (void)_player.takeMusic();
+        _shown.reset();
+        _error = "the game has ended, as the program does at place 50: R opens the scene again";
     }
 
     // A place the gang goes about in puts itself in variable 2 as it is
@@ -778,6 +809,7 @@ private:
             for (audio::SoundHandle h : _sounds)
                 _mixer->stop(h);
         _sounds.clear();
+        _voices.clear();
     }
 
     void draw(uint64_t nowMs) {
@@ -859,8 +891,9 @@ private:
     image::Image _backdrop;         // the scene behind the screen, at half its brightness
     bool _paused = false;
     std::string _note;                       // what the sequence did last
-    std::string _error;                      // why the scene can't be played
+    std::string _error;                      // why the scene can't be played, or that the game has ended
     std::vector<audio::SoundHandle> _sounds; // the lines and films playing
+    std::map<uint16_t, size_t> _voices;      // in _sounds, each speaker's last line
     uint64_t _last = 0;                      // when the scene was last moved on
     uint64_t _drawn = 0;
 };

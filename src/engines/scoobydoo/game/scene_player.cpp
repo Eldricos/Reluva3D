@@ -106,6 +106,7 @@ Error ScenePlayer::open(const ScriptFile &scripts, size_t index, uint32_t seed) 
     _steps.clear();
     _step = 0;
     _busy.clear();
+    _saidOn.clear();
     _speaking = _waiting = 0;
     _talker = _lipsPlayer = -1;
     _waitForAll = false;
@@ -195,6 +196,7 @@ Error ScenePlayer::run(size_t index, LineInfo lineInfo, FilmLength filmLength) {
     _speaker = 0;
     _actor = -1;
     _busy.clear();
+    _saidOn.clear();
     _speaking = _waiting = 0;
     _waitForAll = false;
     _held.reset();
@@ -469,11 +471,18 @@ void ScenePlayer::done(size_t player) {
 void ScenePlayer::startLine(const SequenceStep &s, uint16_t speaker, bool waited, uint16_t talking) {
     const LineInfo &info = _lineInfo ? _lineInfo : _sceneLineInfo;
     LineSound sound = info ? info({s.value, s.extra}) : LineSound{};
+    // Each character has a voice of their own, and a new line ends only the speaker's own last one
+    // (0x441794): another's goes on to its end, as Ishmael's in the credits under Scooby's.
+    const int talker = personPlayer(speaker);
+    if (_talker >= 0 && _speaking > 0 && _talker != talker)
+        _saidOn.emplace_back(size_t(_talker), _speaking);
+    if (talker >= 0)
+        std::erase_if(_saidOn, [&](const auto &on) { return on.first == size_t(talker); });
     _speaking = sound.milliseconds;
     _lips = std::move(sound.lips);
     stopLips();
     _lineSpeaker = speaker;
-    _lipsPlayer = _talker = personPlayer(speaker);
+    _lipsPlayer = _talker = talker;
     if (_lipsPlayer >= 0 && (_playing[size_t(_lipsPlayer)]->lips.empty() || _speaking == 0))
         _lipsPlayer = -1;
     // The mouth starts shut, then may open a shape each tick (0x441c70).
@@ -561,7 +570,9 @@ void ScenePlayer::advance(uint32_t ms) {
             // Cue 0 ends a part: standing again, and done with unless the
             // character's line still plays (0x4418ac, 0x4418b9). Cue 2 lets
             // the sequence go on while the part plays (0x441820).
-            const bool talking = int(i) == _talker && _speaking > 0;
+            const bool talking =
+                (int(i) == _talker && _speaking > 0) ||
+                std::any_of(_saidOn.begin(), _saidOn.end(), [&](const auto &on) { return on.first == i; });
             if (std::find(cues.begin(), cues.end(), kEndCue) != cues.end()) {
                 if (_playing[i]->character)
                     (void)p.play(kStandingMark);
@@ -611,6 +622,16 @@ void ScenePlayer::advance(uint32_t ms) {
             _talker = -1;
             (void)_players[talker].play(kStandingMark);
             done(talker);
+        }
+        for (auto on = _saidOn.begin(); on != _saidOn.end();) {
+            on->second -= std::min(on->second, slice);
+            if (on->second > 0) {
+                ++on;
+                continue;
+            }
+            (void)_players[on->first].play(kStandingMark);
+            done(on->first);
+            on = _saidOn.erase(on);
         }
         if (_lipsPlayer >= 0) {
             _lineClock += slice;

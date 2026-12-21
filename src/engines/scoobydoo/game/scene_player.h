@@ -466,19 +466,20 @@ private:
     LineInfo _lineInfo;
     FilmLength _filmLength;
     uint16_t _speaker = 0;
-    int _actor = -1;                           // the player step 2 chose
-    std::vector<size_t> _busy;                 // players whose line or part a wait waits for
-    uint32_t _speaking = 0;                    // what's left of the line, in milliseconds
-    int _talker = -1;                          // the player saying the line, or -1
-    int _lipsPlayer = -1;                      // the player whose mouth moves, or -1
-    std::vector<uint8_t> _lips;                // the line's lips
-    uint32_t _lineClock = 0;                   // since the line started, in milliseconds
-    uint32_t _sinceLips = 0;                   // since the mouth last moved, in milliseconds
-    size_t _lipShape = 0;                      // the mouth shown, in the actor's lips
-    uint32_t _waiting = 0;                     // what's left of a timed wait, in milliseconds
-    bool _waitForAll = false;                  // waiting for the lines and the parts to end
-    std::optional<SequenceStep> _held;         // Scooby's line or part, until his cue; one, as the game keeps
-    std::unique_ptr<ScriptAnimation> _overlay; // a whole-screen animation a sequence plays, while it plays
+    int _actor = -1;                                  // the player step 2 chose
+    std::vector<size_t> _busy;                        // players whose line or part a wait waits for
+    uint32_t _speaking = 0;                           // what's left of the line, in milliseconds
+    int _talker = -1;                                 // the player saying the line, or -1
+    std::vector<std::pair<size_t, uint32_t>> _saidOn; // earlier lines of others still said: player, ms left
+    int _lipsPlayer = -1;                             // the player whose mouth moves, or -1
+    std::vector<uint8_t> _lips;                       // the line's lips
+    uint32_t _lineClock = 0;                          // since the line started, in milliseconds
+    uint32_t _sinceLips = 0;                          // since the mouth last moved, in milliseconds
+    size_t _lipShape = 0;                             // the mouth shown, in the actor's lips
+    uint32_t _waiting = 0;                            // what's left of a timed wait, in milliseconds
+    bool _waitForAll = false;                         // waiting for the lines and the parts to end
+    std::optional<SequenceStep> _held;                // Scooby's line or part, until his cue; one, as the game keeps
+    std::unique_ptr<ScriptAnimation> _overlay;        // a whole-screen animation a sequence plays, while it plays
     std::unique_ptr<AnimationPlayer> _overlayPlayer;
     std::optional<ResourceRef> _film; // the film playing
     uint32_t _filmTime = 0;           // into it, in milliseconds

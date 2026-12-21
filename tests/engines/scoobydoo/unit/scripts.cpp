@@ -608,6 +608,13 @@ std::vector<uint8_t> digSite(uint16_t person = 3, bool object = false, const std
         entries.push_back(
             {"theDigSiteObjectSequences", uint16_t(classes.size() - 1), uint32_t(pairs.size()), fields(rows)});
     }
+    // Daphne's line, then after half a second line 331 of someone not in
+    // the scene, a wait for both, and flag 3 set.
+    entries.push_back(
+        {"theDigSiteSequenceTwoLines", 7, 8,
+         fields({{16, 0}, {32, person}, {32, 0},  {16, 1}, {16, 330}, {16, 0},   {32, 0}, {16, 34}, {32, 500},
+                 {32, 0}, {16, 0},      {32, 2},  {32, 0}, {16, 1},   {16, 331}, {16, 0}, {32, 0},  {16, 33},
+                 {32, 0}, {32, 0},      {16, 31}, {32, 3}, {32, 0},   {16, 32},  {32, 1}, {32, 0}})});
     std::vector<Entry> typed = entries;
     typed[1].cls = 1;
     typed[6].cls = 1;
@@ -743,6 +750,20 @@ void testScene(const stdfs::path &tmp) {
     CHECK(tentNotes.size() == 3);
     if (tentNotes.size() == 3)
         CHECK(tentNotes[1] == "11.5 s: plays DSclickTent" && tentNotes[2] == "11.6 s: flag 3 = 1");
+
+    // Another's line doesn't end Daphne's, so the wait is for hers, to 1 s,
+    // past the second's end at 0.7 s.
+    (void)scene.takeNotes();
+    scene.setFlag(3, false);
+    CHECK(!scene.run(size_t(file.find("theDigSiteSequenceTwoLines")), [](const ResourceRef &line) {
+        return ScenePlayer::LineSound{line.index == 330 ? 1000u : 200u, {}};
+    }));
+    scene.advance(500);
+    CHECK(scene.takeLines().size() == 2);
+    scene.advance(480);
+    CHECK(scene.running());
+    scene.advance(40);
+    CHECK(!scene.running() && scene.flag(3));
 
     ScriptAnimation anim;
     std::vector<ScenePiece> layers;

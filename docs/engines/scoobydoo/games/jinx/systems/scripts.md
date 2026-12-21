@@ -787,7 +787,12 @@ of them next takes its place, and calls the one before
   moves with it ([Lips](#lips)). When the sound ends the speaker plays
   their standing part again, even a part asked of them since the line
   began, and the sequence is told (0x441930, 0x441b00) *(from the
-  code)*.
+  code)*. Each character plays their lines through a sound of their
+  own, made for the line, and a new line ends only the speaker's last
+  one (0x441b90, 0x441794) *(from the code)*: another's goes on under it.
+  The credits rely on it. Ishmael's line 1161 takes 5.3 s and is
+  followed only by a 2 s pause, so Scooby's line 82 is said over it, and
+  the wait after Scooby's lasts until Ishmael's ends.
 - **A part** (2, 3) is started, and the steps go on while it plays. It
   is done with at its cue 0, where the character stands again, or at
   its cue 2, where it plays on (0x4418a0, 0x441820) *(from the code)*.
@@ -961,6 +966,19 @@ as the level screen is clicked, its draws its own: at *Spookier* the
 viewer gave the Turnbuckles three clues, and Joseph and Ishmael one
 each.
 
+Named on the board, a suspect's poster goes to place 6, the finale,
+`theFinaleScene` ([screens.md](screens.md#the-suspects-and-clues-board)).
+Its start-up logic picks the sequence for the suspect named and whether
+they were the one, as `theFinaleSequenceHelmutYes`: the unmasking's
+films, then step 9 to place 7. The credits there, `theCreditsScene`, a
+`CreditsScene` the shared maker builds as the places are (0x43aad0),
+play `theCreditsSequenceFirstArrival`, 206 steps of the gang and Ishmael
+naming the makers, then go to place 51; the exit over the whole screen
+goes there too. `theBrandScene` there plays Fred's line 81 and goes to
+5, Sign In *(from the code)*. In the viewer,
+naming Joseph at *Spookier* played the unmasking, the credits for
+about three minutes, the brand and Sign In, with the save gone.
+
 ### The prize machine and the bottle game
 
 `theRedemptionGameScene` names its five prizes (`RedemptionGamePrize`),
@@ -1093,8 +1111,9 @@ page goes there, as the save's scenes seen are kept by place
 ([saves](../formats/sav.md#the-scenes-seen)). Leaving the board, the
 diary or the map for a place goes there too, and the page opens the
 puzzles ([activities.md](activities.md)) and the menus
-([menus.md](menus.md)) as screens. A place it doesn't play, as the end
-of the game, 50, is only noted. Clicking the camp's way to the town plays Fred's line 393, then
+([menus.md](menus.md)) as screens. At place 50, where the program
+ends, the page stops, as the game would, until R opens the scene again.
+Clicking the camp's way to the town plays Fred's line 393, then
 the town's first arrival, its film.
 
 The player also tries the scene's logic statements, as the game does,
