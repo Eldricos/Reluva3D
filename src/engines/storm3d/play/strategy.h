@@ -180,6 +180,7 @@ public:
         std::vector<std::pair<uint32_t, Goal>> paired; // squad number, goal: those it may bid for, as last sorted
         std::vector<Bid> bids;
         std::map<size_t, size_t> committed;         // unit, goal
+        std::vector<size_t> taken;                  // the committed, in the order the walks took them
         std::set<std::pair<size_t, size_t>> barred; // unit, goal: taken back, not offered it again till the next plan
         std::vector<std::vector<size_t>>
             pending; // ships of goals a walk found done: a squad each, new at the next plan

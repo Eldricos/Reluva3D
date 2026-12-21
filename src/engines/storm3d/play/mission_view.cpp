@@ -281,14 +281,17 @@ void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<M
                     *nearest, gfx::Vec3{float(c - side / 2) * kSpacing, 0, float(side - 1 - r - side / 2) * kSpacing});
                 left.erase(nearest);
             }
-        // The leader the slowest, the first of those as slow (0x480a00).
-        size_t lead = 0;
-        for (size_t k = 1; k < slots.size(); ++k) {
-            auto warp = [&](size_t i) { return i < warpSpeeds.size() ? warpSpeeds[i] : 0.0f; };
-            if (warp(slots[k].first) < warp(slots[lead].first))
-                lead = k;
-        }
-        const size_t leader = slots[lead].first;
+        // The leader the slowest, the first of those as slow in the order
+        // they were sent (0x480a00): for a computer's goal, the order its
+        // walk took them.
+        auto warp = [&](size_t i) { return i < warpSpeeds.size() ? warpSpeeds[i] : 0.0f; };
+        size_t leader = cluster.ships.front();
+        for (size_t i : cluster.ships)
+            if (warp(i) < warp(leader))
+                leader = i;
+        const size_t lead = size_t(
+            std::find_if(slots.begin(), slots.end(), [leader](const auto &slot) { return slot.first == leader; }) -
+            slots.begin());
         const gfx::Vec3 spot{centre[0] + slots[lead].second[0], ships[leader].at[1], centre[2] + slots[lead].second[2]};
         // The planner's way over the terrain, to its slot or as near as it
         // can get; each leg of it round what stands in it.
@@ -1176,9 +1179,11 @@ void MissionView::walk(Computer &c) {
     const std::vector<MapScene::Unit> &units = _scene.units();
     for (size_t g : ordered) {
         const Strategy::Goal &goal = c.scheduler.goals[g];
+        // In the order the walk took them, as the goal lists its ships
+        // (0x413a90): the first of the slowest leads them.
         std::vector<size_t> sent;
-        for (const auto &[unit, to] : c.scheduler.committed)
-            if (to == g && unit < units.size() && !_dead[unit])
+        for (size_t unit : c.scheduler.taken)
+            if (c.scheduler.committed.at(unit) == g && unit < units.size() && !_dead[unit])
                 sent.push_back(unit);
         // Escorting: each follows the ship (0x40f1b0).
         if (goal.kind == Strategy::Kind::kEscort) {

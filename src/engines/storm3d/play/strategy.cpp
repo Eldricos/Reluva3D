@@ -224,6 +224,7 @@ void Strategy::plan(Scheduler &s, const std::vector<Goal> &goals, const std::vec
             addSquad({ship.unit});
     s.goals = goals;
     s.committed.clear();
+    s.taken.clear();
     s.barred.clear();
     s.bids.clear();
     // Pairings last as long as their squad and goal (0x4144d0): a goal
@@ -359,8 +360,10 @@ std::vector<size_t> Strategy::walk(Scheduler &s, const std::vector<Ship> &ships,
         // The whole squad goes, not stopping once the goal has enough.
         if (!met(s, ships, bid.goal))
             for (const auto &[utility, unit] : bid.ships)
-                if (!s.committed.count(unit) && !s.barred.count({unit, bid.goal}) && !pending.count(unit))
+                if (!s.committed.count(unit) && !s.barred.count({unit, bid.goal}) && !pending.count(unit)) {
                     s.committed[unit] = bid.goal;
+                    s.taken.push_back(unit);
+                }
         if (met(s, ships, bid.goal) || goal.kind == Kind::kDefend || goal.kind == Kind::kEscort)
             ordered.insert(bid.goal);
     }
@@ -376,6 +379,7 @@ std::vector<size_t> Strategy::walk(Scheduler &s, const std::vector<Ship> &ships,
         for (auto it = s.committed.begin(); it != s.committed.end();)
             if (it->second == *least) {
                 s.barred.insert({it->first, *least});
+                std::erase(s.taken, it->first);
                 it = s.committed.erase(it);
             } else {
                 ++it;
@@ -388,6 +392,7 @@ void Strategy::finished(Scheduler &s, size_t goal) {
     for (auto it = s.committed.begin(); it != s.committed.end();)
         if (it->second == goal) {
             group.push_back(it->first);
+            std::erase(s.taken, it->first);
             it = s.committed.erase(it);
         } else {
             ++it;

@@ -178,7 +178,17 @@ program's group move below has it.
 - **Clusters:** the ships selected are split into clusters, each ship
   joining the first whose middle is within 800, else starting one.
 - **The leader** of a cluster is its slowest, by `warpSpeed`, the first
-  selected of those as slow.
+  selected of those as slow: each ship added to the cluster takes the
+  lead only if it's slower than the leader so far (0x480a00). A
+  computer's goal sends its ships in its list's order, the order its
+  walk took them (0x413a90). Read in the program's memory in Unholy
+  Alliances at 38.1 seconds, the attack at (1400, 200) listed
+  `kdestroy6`, `kcruise134`, `kdestroy7` and `kcruise135`, the walk's
+  order of their bids, and `kcruise134`, the first cruiser, led, the
+  others following it *(confirmed)*. Reluva sends them in the walk's
+  order (`Strategy::Scheduler::taken`) and picks the leader so; by the
+  slots' order instead `kcruise135` led, and the destroyers took its
+  way west and fell behind.
 - **The grid:** each cluster in a square grid, n by n for n the square
   root of its count rounded up, `FORMATION_SPACING` (100) apart, square
   to the map, centred on the point. Its slots are taken row by row from

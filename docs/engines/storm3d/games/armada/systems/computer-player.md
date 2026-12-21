@@ -409,7 +409,17 @@ all (0x4142e0).
   holding the Klingons' own stations, the Borg's enemies; so their
   special ship and two cruisers go for the attack on the player's start
   at 7350, and five more for the Borg guards at (5000, 1400)
-  *(confirmed)*. Reluva tests the same grid, made at each plan. Then the least of the goals
+  *(confirmed)*. Each plan takes the ships afresh in the bids' order,
+  so a ship nearing a goal can push another out: read every second,
+  at 56.1 seconds the destroyer `kdestroy7`, on its way south with the
+  attack at (1400, 200), bid 7305 for the start's attack to the special
+  ship's 7304 and took its place. The special ship was sent at the Borg
+  guards, and the two cruisers flew on at their own speed, at the
+  player's start by 127.3 *(confirmed)*. In Reluva the two destroyers
+  leave that attack for the Borg guards by 47 seconds, while the
+  program's keep to it; so the special ship keeps its place, holds the
+  cruisers to its 45 ([movement](movement.md)), and they reach the
+  start about 25 seconds later. Why the program's stay isn't traced. Reluva tests the same grid, made at each plan. Then the least of the goals
   started and short is let go, its ships barred from it till the next
   plan (0x414780). Ships at goals left short get no new order.
 - **Orders** (0x4107e0): no goal names a target. Those further from
