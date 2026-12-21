@@ -5,6 +5,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cstring>
 #include <deque>
@@ -24,6 +26,8 @@ public:
         SDL_WaitForGPUIdle(_device);
         releaseFences();
         releaseReadBack();
+        if (_upload)
+            SDL_ReleaseGPUTransferBuffer(_device, _upload);
         for (auto &[id, b] : _buffers)
             SDL_ReleaseGPUBuffer(_device, b);
         for (auto &[id, k] : _kernels)
@@ -96,22 +100,31 @@ public:
             return;
         ++_times.uploads;
         _times.bytesUploaded += bytes;
-        SDL_GPUTransferBufferCreateInfo tinfo{};
-        tinfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-        tinfo.size = bytes;
-        SDL_GPUTransferBuffer *t = SDL_CreateGPUTransferBuffer(_device, &tinfo);
-        if (!t)
-            return;
-        if (void *p = SDL_MapGPUTransferBuffer(_device, t, false)) {
+        // One transfer buffer, kept and grown, for every upload, as for the
+        // read-backs: a drive's uploads are a different size each time.
+        // Mapped cycling, SDL gives a fresh one while the GPU may still be
+        // reading what an upload before left in it.
+        if (bytes > _uploadBytes) {
+            if (_upload)
+                SDL_ReleaseGPUTransferBuffer(_device, _upload); // freed once the GPU is done with it
+            _uploadBytes = 0;
+            SDL_GPUTransferBufferCreateInfo tinfo{};
+            tinfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+            tinfo.size = std::bit_ceil(std::max(bytes, 1u << 16));
+            _upload = SDL_CreateGPUTransferBuffer(_device, &tinfo);
+            if (!_upload)
+                return;
+            _uploadBytes = tinfo.size;
+        }
+        if (void *p = SDL_MapGPUTransferBuffer(_device, _upload, true)) {
             std::memcpy(p, data, bytes);
-            SDL_UnmapGPUTransferBuffer(_device, t);
+            SDL_UnmapGPUTransferBuffer(_device, _upload);
             SDL_GPUCopyPass *pass = SDL_BeginGPUCopyPass(cmd());
-            SDL_GPUTransferBufferLocation from{t, 0};
+            SDL_GPUTransferBufferLocation from{_upload, 0};
             SDL_GPUBufferRegion to{it->second, offset, bytes};
             SDL_UploadToGPUBuffer(pass, &from, &to, replaceAll);
             SDL_EndGPUCopyPass(pass);
         }
-        SDL_ReleaseGPUTransferBuffer(_device, t);
     }
 
     void dispatch(gfx::ComputeKernel kernel, const std::vector<gfx::ComputeBuffer> &readOnly,
@@ -277,6 +290,8 @@ private:
     std::deque<SDL_GPUFence *> _inFlight; // flushed, oldest first
     bool _timing = false;
     gfx::ComputeTimes _times;
+    SDL_GPUTransferBuffer *_upload = nullptr;
+    uint32_t _uploadBytes = 0;
     SDL_GPUTransferBuffer *_readBack = nullptr;
     uint32_t _readBackBytes = 0;
     uint32_t _next = 1;

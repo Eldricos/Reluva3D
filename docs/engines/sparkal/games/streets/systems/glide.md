@@ -199,7 +199,9 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     nor sending work explains 2.4 ms a batch in a drive. What a drive's
     batches have that these hadn't is a size that changes each time,
     and so do its uploads, each made a transfer buffer of its own size
-    *(inferred)*; the benchmark has a case for that. Outside Glide, the program on the emulated processor takes
+    *(inferred)*; the benchmark has a case for that, and the uploads
+    now share one transfer buffer, kept and grown, as the read-backs
+    do; not yet timed on the card. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
     a second.
   - **The renderer is synced** 4,700 to 5,800 times a frame, most with

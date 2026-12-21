@@ -164,7 +164,9 @@ SDL's GPU API, Vulkan or Metal), which needs no window, so `reluva-tool`
 links it too; each program registers it at start-up
 (`gfx::setComputeFactory`). It keeps one read-back transfer buffer,
 grown to the largest read-back asked for, rather than making and freeing
-one for each of the several a frame. `gfx::Renderer3D` was not used: it draws
+one for each of the several a frame, and one for uploads the same way,
+mapped cycling: while the GPU may still read what an earlier upload left
+in it, SDL gives a fresh one. `gfx::Renderer3D` was not used: it draws
 fixed-function, into a window's frame, and can't run the Voodoo's pixel
 units, read 5:6:5 back for blending or compare 16-bit depths as the board
 does.
