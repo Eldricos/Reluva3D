@@ -778,6 +778,7 @@ private:
     std::map<size_t, gfx::Vec3> _launching;                     // ships just built, to where they leave the yard
     std::map<size_t, gfx::Vec3> _launchOut;                     // and where their yards stop holding them
     std::map<size_t, int> _picked;                              // targets units took up of themselves, by unit
+    std::map<size_t, int32_t> _gotoObjects;                     // what units last went to (goingTo), by unit
     // Each unit's alert level, by its process's AlertStatus (0x424ea0):
     // 0 red, every unit's to start; 1 yellow; 2 green.
     enum Alert : uint8_t { kRedAlert = 0, kYellowAlert = 1, kGreenAlert = 2 };
@@ -1267,6 +1268,10 @@ private:
     /// The enemy nearest unit @p i in its weapons' reach that its alert
     /// would take (0x42e540), -1 for none; @p sees says what its player sees.
     int nearestInReach(size_t i, const std::function<bool(int, size_t)> &sees) const;
+    /// What unit @p unit last went to, a handle, 0 none: its process's
+    /// GotoObject (+0x7c), set by a move (0x425c05), a follow (0x425ef2)
+    /// and Search and Destroy (0x42a19b), not by an attack or an alert.
+    int32_t goingTo(size_t unit) const;
     int huntTarget(size_t unit) const;     // what a computer's hunt goes for now, or -1
     float reachOf(size_t i) const;         // its longest weapon's range less 25, hull to hull
     float apart(size_t i, size_t j) const; // between two units' hulls

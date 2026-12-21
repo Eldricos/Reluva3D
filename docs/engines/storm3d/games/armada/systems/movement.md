@@ -223,6 +223,33 @@ program's group move below has it.
   moving faster than 1 a second; not its target, a ship after the same
   target, nor one after it. Where another's going is a fifth its
   velocity and the rest its speed towards the point it steers for.
+  Its target is two things. Fighting (0x42b240, 0x42ba50, 0x42c2e0),
+  as an attack does once its target is within its weapon's range less
+  50, hull to hull (0x4279af; further, it flies there by 0x42caa0),
+  the steering is handed what the ship fires at, its process's
+  `WhoToFireAt` (+0x6c), and passes it by unless it stands, as a station
+  does by its definition's flag at +0x235 (0x42d66f, 0x42d783); on its
+  way (0x42d299) it is handed none. The other ships are let by through
+  what the ship last went to, its process's `GotoObject` (+0x7c),
+  whether fighting or not: a move sets it to the move's
+  object, none for a point (0x425c05), a follow to the ship followed
+  (0x425ef2), and Search and Destroy to its find (0x42a19b); an attack
+  (orders 5 and 7, 0x425f2e) and an idle ship's alert leave it as it
+  was. Order 0x17 clears it as it starts (0x4266db) and sets it to the
+  enemy it takes (0x428f6d, its frame's handler by the order's table at
+  0x426a82), but no call in the program passes that order
+  *(from the code)*. With none, it keeps clear of every ship but what
+  it fires at (0x42d8f8) *(from the code)*. The program measures the
+  range by the unit's weapon at +0x1c4, Reluva by its longest
+  *(inferred)*. In the program's saves of the 20 missions no
+  process was on order 0x17, the 44 ships attacking a unit had no
+  `GotoObject`, and 291 idle ships had one, kept from earlier orders
+  *(confirmed)*. A Line in the Sand's
+  first Borg battleship, firing at `fturret27` on its attack at the
+  third sensor's point, had 0 there in the program's memory
+  *(confirmed)*. At the first sensor its partner, firing at the same
+  turret, came to rest 105 from it, and at the third it stopped where
+  only `fturret27` could reach it.
 - **Height:** a ship climbs or dives only by the pitched ways, never
   past a station; its upward part is dropped above the ceiling and its
   downward below the floor. Otherwise the way it wants leads back to the

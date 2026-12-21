@@ -25,7 +25,7 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 24;
+constexpr uint32_t kVersion = 25;
 // The oldest still read: 24, the first with research stations' pods by name.
 constexpr uint32_t kOldest = 24;
 
@@ -266,7 +266,8 @@ struct Saver {
         io(a, v._transportTo), io(a, v._nextParty), io(a, v._parties), io(a, v._repairingAt);
         io(a, v._recrewing), io(a, v._poolCarry), io(a, v._holds), io(a, v._chasing), io(a, v._dead);
         io(a, v._shots), io(a, v._players), io(a, v._tallies), io(a, v._surrendered), io(a, v._settledAt);
-        io(a, v._scripted), io(a, v._picked), io(a, v._alerts), io(a, v._avoiding), io(a, v._markers);
+        io(a, v._scripted), io(a, v._picked), io(a, v._gotoObjects), io(a, v._alerts), io(a, v._avoiding),
+            io(a, v._markers);
         io(a, v._flags), io(a, v._nextFlag), io(a, v._relations), io(a, v._allyAttacks), io(a, v._perceived);
         io(a, v._hitAt), io(a, v._explodedAt), io(a, v._scriptOrders), io(a, v._searching), io(a, v._loopPaths),
             io(a, v._teamsOff), io(a, v._scriptPasses), io(a, v._atWillSides), io(a, v._wormholeTravel);
@@ -586,6 +587,12 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             return handle == 0 || known == byHandle.end() ? std::nullopt : std::optional<size_t>(known->second);
         };
         setAlert(i, p.alert == 0 ? kRedAlert : p.alert == 1 ? kYellowAlert : kGreenAlert);
+        // One gone stays as the program's handle, which is no unit's here
+        // but still matches another's going to it.
+        if (p.gotoObject != 0) {
+            auto going = byHandle.find(uint32_t(p.gotoObject));
+            _gotoObjects[i] = going != byHandle.end() ? handleOfUnit(going->second) : p.gotoObject;
+        }
         if (i >= _ships.size() || !_physics[i])
             continue;
         constexpr int32_t kGo = 3;

@@ -79,7 +79,8 @@ The program's, *(from the code)* with no save there to check it on:
   between it turns, Reluva's 150, is *(guessed)*; a script's
   `AI_Attack` is 7 (0x425f2e), as Premonitions' Borg cruisers sent at
   the Premonition are; a ship with no crew is 0, none, freighters too,
-  as Dark Omens' crewless fleet is *(confirmed)*), its `CommandedTarget` and `GotoObject` (handles, 0 none), and its
+  as Dark Omens' crewless fleet is *(confirmed)*), its `CommandedTarget` and `GotoObject` (handles, 0 none; `GotoObject` is the process's
+  +0x7c, what it last went to, [movement](../systems/movement.md)), and its
   `CurrentCommandInfo`: the order's kind, code and target, then the last
   point of its way, its destination, at byte 12 (0x4255f0). The process
   names its unit by the address the unit's header saved. The unit's own

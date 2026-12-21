@@ -73,6 +73,9 @@ void MissionView::moveGroup(const std::vector<int> &group, const gfx::Vec3 &poin
         links = linksFor(_scene.units()[size_t(group[0])].slot, holes);
     std::vector<std::pair<size_t, size_t>> through;
     sendTo(_ships, _scene.units(), group, _moves, point, terrain(), warps, formation, links, &through);
+    // A move to a point goes to no object (0x425c05).
+    for (int unit : group)
+        _gotoObjects.erase(size_t(unit));
     // A way through a wormhole: on to its mouth, in, and on from the far
     // side to where they were sent.
     for (const auto &[unit, link] : through)
@@ -216,6 +219,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             o.kind = ScriptOrder::Kind::kFollow;
             o.target = args.integer(1);
             _scriptOrders[*unit] = o;
+            _gotoObjects[*unit] = o.target;
             _ships[*unit].goal = *at;
             _ships[*unit].waiting = Movement::kSetOff;
         }

@@ -1188,6 +1188,7 @@ void MissionView::walk(Computer &c) {
                 o.target = int32_t(goal.escorted + 1);
                 o.byComputer = true;
                 _scriptOrders[unit] = o;
+                _gotoObjects[unit] = o.target;
                 c.fighting.erase(unit);
             }
             continue;
@@ -3953,6 +3954,7 @@ void MissionView::stop() {
     _passages.clear();
     _scripted.clear();
     _picked.clear();
+    _gotoObjects.clear();
     _avoiding = true;
     _markers.clear();
     // The places and every event's last time forgotten at a mission's start (0x43a090).
@@ -5193,23 +5195,33 @@ void MissionView::draw(uint64_t millis) {
         }
         // The way it steers round the others, none while a script has
         // turned that off (ObstacleAvoidence, 0x42d592), as through its cut
-        // scenes. Not round its target, nor a ship going for the same, nor
-        // one going for it (0x42d8ea).
+        // scenes. Fighting, not round what it fires at unless that stands
+        // (0x42d66f, 0x42d783); and not round what it went to, nor a ship
+        // that went to the same, nor one that went to it, when it went to
+        // one (goingTo, 0x42d8ea).
         auto fightWay = _fightWays.find(i);
         const gfx::Vec3 want = fightWay != _fightWays.end() ? fightWay->second : Movement::wanted(_ships[i]);
         std::vector<Movement::Neighbour> others;
-        const int target = i < _targets.size() ? _targets[i] : -1;
+        // It fights, rather than flies to it, within its weapon's range
+        // less 50 (0x4279af), or on a fight's way.
+        int firesAt = i < _targets.size() ? _targets[i] : -1;
+        if (firesAt >= 0 && fightWay == _fightWays.end() && apart(i, size_t(firesAt)) > reachOf(i) - 25)
+            firesAt = -1;
+        const int32_t target = goingTo(i);
         // One just built comes out at its yard's middle (kyard's build
         // node): its yard, or any station it's still inside, isn't in its
         // way, or it would be held there *(guessed)*.
         const bool out = leaving(i);
         const gfx::Vec3 me = _scene.units()[i].middle();
         for (size_t j = 0; j < everyone.size(); ++j) {
-            const int theirs = j < _targets.size() ? _targets[j] : -1;
+            const int32_t theirs = goingTo(j);
             const Movement::Neighbour &n = everyone[j];
             if (out && n.station && std::hypot(n.middle[0] - me[0], n.middle[2] - me[2]) < n.radius)
                 continue;
-            if (j != i && n.radius > 0 && int(j) != target && theirs != int(i) && (target < 0 || theirs != target))
+            if (int(j) == firesAt && j < _moves.size() && _moves[j])
+                continue;
+            if (j != i && n.radius > 0 &&
+                (target == 0 || (handleOfUnit(j) != target && theirs != handleOfUnit(i) && theirs != target)))
                 others.push_back(n);
         }
         const int avoidanceClass = i < _avoidanceClasses.size() ? _avoidanceClasses[i] : 5;

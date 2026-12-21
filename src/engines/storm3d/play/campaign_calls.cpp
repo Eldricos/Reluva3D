@@ -234,6 +234,11 @@ void MissionView::runScriptOrders() {
     }
 }
 
+int32_t MissionView::goingTo(size_t unit) const {
+    auto it = _gotoObjects.find(unit);
+    return it != _gotoObjects.end() ? it->second : 0;
+}
+
 int MissionView::huntTarget(size_t unit) const {
     // The enemies its player sees in the square of its rangeScan, surveyed
     // in the map's grid's order (0x424020, 0x40e850): cells 200 across,
@@ -318,8 +323,12 @@ void MissionView::runSearches() {
         }
         ++it;
         Movement::Ship &ship = _ships[unit];
-        if (_targets[unit] >= 0)
+        // What it finds, or none, goes as what it went to (0x42a19b).
+        if (_targets[unit] >= 0) {
+            _gotoObjects[unit] = handleOfUnit(size_t(_targets[unit]));
             continue;
+        }
+        _gotoObjects.erase(unit);
         if (std::hypot(ship.at[0] - s.lastAt[0], ship.at[1] - s.lastAt[1], ship.at[2] - s.lastAt[2]) >= 1) {
             s.lastAt = ship.at;
             s.stillSince = now;
