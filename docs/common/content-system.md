@@ -48,7 +48,8 @@ All of the following is the shared layer, tested with synthetic data
 claims RMS support only once its adapter passes the acceptance checks
 in [Adapter obligations](#adapter-obligations), as those of the games
 in [Phase 6 status](#phase-6-status) (P6.10) and
-[Phase 7 status](#phase-7-status) (P7.9) do.
+[Phase 7 status](#phase-7-status) (P7.9) do, and as Phase 8's
+acceptance holds them again (P8.7).
 
 - **Storage:** platform roots, separate save, settings, redirected,
   cache and session folders per target, profile and engine-defined
@@ -96,9 +97,8 @@ in [Phase 6 status](#phase-6-status) (P6.10) and
   enabled mods supply. See [Phase 2 status](#phase-2-status) and
   [Phase 4 status](#phase-4-status).
 
-Not done: what Phase 7's acceptance carried forward
-([Phase 7 status](#phase-7-status), P7.9), which Phase 8 takes up in
-part ([Phase 8 status](#phase-8-status)).
+Not done: what Phase 8's acceptance carries forward
+([Phase 8 status](#phase-8-status), P8.7).
 
 ## How it works
 
@@ -3734,7 +3734,7 @@ phase.
 | P8.4 | Each engine's start held to its session apart from the content checks: the layers, patches, scripts, fingerprint and same-files setting it gives the game | done: P8.4a and P8.4b, below |
 | P8.5 | Two real copies of the game with other files, on one machine (127.0.0.x), as NFS II SE's were in P7.9: Need for Speed III's own program, Midtown Madness 2's join, Jedi Knight's and Mysteries of the Sith's DirectPlay join, Clue's connect and Elite Force's warning | done: each game's three cases, below |
 | P8.6 | Captures: files no game owns (Windows' `Thumbs.db` and `desktop.ini`) left out by name in any folder; Clue's saved games named as the player's own | done, below |
-| P8.7 | Acceptance: each round held to the obligations, with the real games | to do |
+| P8.7 | Acceptance: each round held to the obligations, with the real games | done, below |
 
 Two machines, and macOS, need the owner's hardware: P8.5's copies
 share one machine, and whether a second is tried is the owner's call.
@@ -3910,6 +3910,69 @@ P8.6, what a capture leaves out by name:
   patch, `ui.res` changed, a file added and a saved game in
   `Data/Classic/SaveGames`: the save left out with `Uninst.isu`, the
   two kept, 0 problems. Both folders were unchanged after.
+
+P8.7, acceptance: each round held to the
+[Adapter obligations](#adapter-obligations), with the build that ends
+Phase 8.
+
+| Round | What the obligations ask of it | How they hold | Checks |
+|---|---|---|---|
+| P8.1 | The audit names what was untested: the launcher's windows, and each engine's start outside the content checks | Each gap it found is a round below; none is left to the audit | the rounds' own |
+| P8.2 | The launcher's windows do what `ContentManager` does, and nothing more: the release only read, every write in the content system's files, a question's answer the only way past it | Each window driven by its controls, headless, and the content system's files checked after; two faults found and fixed (Accept New Signer, the Mods window's width) | `gui.unit.*`, 36 cases |
+| P8.3 | The same with real games, as a player uses them | Each walkthrough checks the content system's files after each step, and what the start hands the game; two awkward things fixed (a profile taken back, and its name) | `gui.gamedata.launcher` |
+| P8.4 | Each engine's start gives the game what its content check was shown: the layers, patches, scripts, settings, fingerprint and *same files* | One step each engine's `run` and content check share (`startContent`, `contentNetwork`); a checkbox read as the launcher shows it | each engine's `unit.content`, `engines.unit.network`, `idtech3.unit.content` |
+| P8.5 | Other files told of and let in, unless the player plays only with the same files | Two real copies of each game on one machine, three cases each; Midtown Madness 2's join and its refusal fixed | `common.unit.net_bound`; the runs, recorded above |
+| P8.6 | A capture never keeps the player's own files, nor files no game owns | The system's files left out by name in any folder; Clue's saves by their folders | `common.unit.content_capture`, `clue.unit.content` |
+
+With the real games, run again with that build:
+
+- **The content checks:** each game's game-files `content` step
+  against its record, as P7.9 ran them: 0 problems for all eighteen,
+  every record the same. Midtown Madness 2, NFS III, NFS II SE, Elite
+  Force's 1.0, 1.2 and 1.2 + Expansion Pack, Jedi Knight, Mysteries of
+  the Sith, Generations, Harbinger, The Fallen, Ultimate Yahtzee's
+  disc, LEGO Island's import, Alpha Team's install, Clue's install, CD
+  and install with the 2.2 patch, and Orient Express's install. P8.4's
+  one step for each start and P8.6's rules changed none of them.
+- **The capture checks** of release against release: Elite Force's 1.2
+  against 1.0, its Expansion Pack against 1.2, Midtown Madness 2's and
+  NFS III's installs against their CDs, each as P7.9 found it (the
+  same files kept, none of the system's), both folders unchanged; and
+  P8.6's of Orient Express and Clue, above.
+- **The launcher** (`gui.gamedata.launcher`): the walkthroughs of
+  NFS III, Midtown Madness 2 and Clue's install, CD and install with
+  the 2.2 patch, and Elite Force's releases chosen with each of 1.0,
+  1.2 and the Expansion Pack: all passed.
+- **Two copies** (P8.5) weren't run again: the rounds after them
+  changed only captures, which network play doesn't use.
+
+Found by this round: nothing. What the rounds found they fixed in
+their own rounds: two of the launcher's faults (P8.2), two awkward
+things in taking back a profile (P8.3), Midtown Madness 2 and Clue
+reading their *same files* checkbox other than as the launcher shows it
+(P8.4b), Midtown Madness 2's join from its session list and its
+refusal cut short (P8.5), and the system's files and Clue's saves kept
+in a capture (P8.6).
+
+Not done, carried forward:
+
+- Two machines, and macOS: P8.5's copies shared one machine.
+- What Phase 6's acceptance carried forward, but the launcher's windows
+  (P8.2): shared identical files on a disk that clones, with the real
+  stores; a real mod's installer or signed package.
+- What Phase 7's carried forward and Phase 8 didn't take up: the games
+  played on with a mod's file changing what is shown (Generations,
+  Harbinger, The Fallen, Ultimate Yahtzee); code a patch can't reach
+  (Alpha Team's `Bhvr.pac` DLLs, Ultimate Yahtzee's RenderWare DLLs);
+  Orient Express's Patch 1 not imported by Reluva; And Then There Were
+  None not run under a profile; Birth of the Federation and New Worlds
+  not audited.
+- Elite Force's settings still read in `Session::run`, beside its
+  start step (P8.4a).
+- Open Folder and a shared profile's Open link, which start the
+  system's own programs, untested (P8.2c).
+- A game folder reached through a symbolic link is refused with a
+  message that doesn't name it (P8.5).
 
 ### Later phases
 
