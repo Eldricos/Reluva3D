@@ -235,6 +235,13 @@ So "the digits' last two numbers" are this unused padding, as in the other
 #### Box (8 bytes, 0 entries)
 
 No entries, and no reader found. Its 8 bytes may be a rectangle, four signed 16-bit numbers *(guessed)*.
+The game never checks a record's class: its readers know the shape they
+read. Of the 96 functions that call the record readers (0x419c10 to
+0x419e30), each reads a class that has entries, or is a helper of one
+that does (0x42f9b0, 0x43aee0 to 0x43af50, 0x43b0b0, 0x44d940). So the
+program has no reader for `Box`, `Number` or
+`PizzeriaFountainBottleSequence`, left from the tools that made the
+file *(inferred)*.
 
 #### PictureObject (22 bytes, 19 entries)
 
@@ -447,7 +454,8 @@ setup (0x406570, called from 0x405f80) reads kinds 1 and 2; the thread
 | Offset | Size | What it is |
 |---|---|---|
 | 0 | 2 | Kind, 0 to 15 (0x406db1) *(from the code)* |
-| 2 (kind 0, 3) | 8 | Always 0; no reader found (the molecule never looks them up; a lookup of kind 15 at 0x406586 is thrown away) *(inferred)* |
+| 2 (kind 0) | 8 | Always 0; no reader found (the molecule never looks it up; a lookup of kind 15 at 0x406586 is thrown away) *(inferred)* |
+| 2 (kind 3) | 2 | **Frame dropping**: non-zero sets the thread's +0x34, read as the thread starts (0x4067c0: the first kind 3 record found by 0x419e30, its word at 2 read by 0x419c30, set at 0x406806) *(from the code)*. Every one of the 134 animations has a kind 3 record, and its 8 bytes are 0 in all, so no animation drops late frames *(confirmed)* |
 | 2 (kind 1) | 2 | Number of layers (0x4065ad, loop at 0x4065c2) *(from the code)*: Daphne_A 9 |
 | 2 (kind 2) | 2 | **Number of sound channels** the animation has: that many `MMGenericSoundChannel`s (0x41c8a0, vtable 0x477300) are made and listed at molecule +0x54, their array at +0x5c (0x406627, loop at 0x40663c) *(from the code)*. Every kind 8 in an animation names a channel below this number: 27 animations have 0 (no sounds), 26 have 1, 74 have 2, 5 have 3, 2 have 4 *(inferred)* |
 | 2 (kind 5) | 2 | Mark (0x406c5e, 0x407012) *(from the code)*; documented |
@@ -484,8 +492,7 @@ and the fruit stall *(from the code)*. So a character's standing part, which
 waits, is released only by the next line, sequence part, fidget, or a click on
 them (below) *(from the code)*.
 
-Not determined:
-- What sets the thread's +0x34 (frame dropping), at 0x406806 in 0x4067c0 (slot 6).
+Not determined: nothing more in this class.
 
 #### Avatar (10 bytes, 23 entries)
 
@@ -769,7 +776,7 @@ Not determined: whether the stone's offsets add to its point 195, 320.
 
 #### Number (4 bytes, 0 entries)
 
-No entries. Reader not looked for.
+No entries, and no reader: see [Box](#box-8-bytes-0-entries) *(inferred)*.
 
 #### SignInScene (56 bytes, 1 entry)
 
@@ -1262,10 +1269,12 @@ object, built by the game object that the scene's constructor makes.
 
 #### PizzeriaFountainBottleSequence (4 bytes, 0 entries)
 
-No entry has this class. Its reader was not looked for.
+No entry has this class, and the program has no reader for it: see
+[Box](#box-8-bytes-0-entries) *(inferred)*. The bottle game's tune is a
+`PizzeriaFountainSequence`.
 
 Not determined:
-- Everything.
+- What it was for.
 
 #### PizzeriaFountainBottle (12 bytes, 12 entries)
 
@@ -1335,11 +1344,16 @@ Not determined:
 
 How it plays: [activities.md](../systems/activities.md#the-bottle-game).
 
-The speakers, from the files' last letters (b, e for the Turnbuckles, V
-for Velma), are *(guessed)*.
+The game plays these lines as sounds alone, with no character's part,
+so the scripts don't say who speaks them. Their files' last letters say
+it: 9 is Bob's (b), 10, 11 and 637 Edna's (e), 636 Velma's (V). In the
+sequences, which name the speaker of each line, the 498 lines whose
+files end in a speaker's letter all end in their speaker's: b in Bob's
+3, e in Edna's 5, v in Velma's 88, and so on for the rest of the cast
+*(inferred)*.
 
 Not determined:
-- Who says 9 to 11 and 637.
+- Nothing.
 
 **The rug game.**
 
@@ -1730,9 +1744,6 @@ fields are not read by Reluva's own code.
 The fields no code was found to read, and what each class's
 "Not determined" says above. Among them:
 
-- `Box`, `Number` and `PizzeriaFountainBottleSequence` have no
-  entries, and their readers weren't looked for or found.
+- What `Box`, `Number` and `PizzeriaFountainBottleSequence` were for:
+  no entry has them and the program has no reader for them.
   `ObjectAndSequence` has none either; its reader is kind 18's.
-- What turns on an animation's dropping of late frames.
-- Who speaks the bottle game's lines.
-- Which of the rug's parts 152 and 153 turns it over.

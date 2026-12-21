@@ -581,7 +581,8 @@ over:
 
 | Kind | Numbers | What it is |
 |---|---|---|
-| 0, 3 | 0 | The first and fourth records, always 0 |
+| 0 | 0 | The first record, always 0 |
+| 3 | 0 | The fourth record: not 0 would have the animation skip frames that are late by more than half their time (0x4067c0, 0x406cb0). 0 in every animation *(from the code)* |
 | 1 | The number of layers | The second record: the layers it draws in, numbered from 0. No layer past it is used |
 | 2 | 0 to 4 | The third record: how many sound channels the animation has (0x406627); every kind 8 names one below it *(from the code)* |
 | 5 | A mark, and a time | A frame begins. The mark is 0, or a number for a part that starts here; the last frame's is 32767. The time is how long it shows, in milliseconds: 83 most often, a twelfth of a second. 65535 is a frame that waits |
