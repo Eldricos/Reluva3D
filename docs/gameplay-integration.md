@@ -2237,7 +2237,7 @@ into a mixed-case install makes one folder, not two, and drops the CD's
 
 The details panel's *Latest Supported Patch* and *Apply Patch...*
 (`MetaEngine::addons`, `addToImport`) are for a patch Reluva can tell
-from its files. One more game has one; the rest of the list waits on
+from its files. Two more games have one; the rest of the list waits on
 files not yet recorded.
 
 - **Added: Need for Speed III's Voodoo3 patch.** The Classic CD's
@@ -2254,11 +2254,19 @@ files not yet recorded.
   - Applied, `renderer=glide` (*Voodoo on Glide*) runs the patch's DLL on
     Reluva's Glide 3, on a Voodoo3, without `glidedll=`; the other
     renderers don't load it.
+- **Added: Clue 2.2,** from a zip of the patch's files
+  ([README](engines/clue/README.md#the-22-patch)).
+  - Recognised by `Clue.exe`: 2.2 installed, 2.0 available, an unknown
+    release unsupported. Cluedo isn't offered it: the patch's dialogs are
+    the US game's.
+  - *Apply Patch...* and Import Game's *Add Patch...* take `Patch.exe`
+    (or any file beside it) once unzipped, and put its eight game files
+    beside `Clue.exe`, where Reluva looks first. Import Game copies an
+    install or the CD whole.
+- **Apply Patch picks a file:** both patches take a file in the patch's
+  folder for the folder (the Voodoo3 patch's `voodoo2a.dll`, Clue's
+  `Patch.exe`).
 - **Not added, and why:**
-  - **Clue 2.2:** the files it replaces are recorded
-    ([README](engines/clue/README.md#what-the-game-is-made-of)), and an
-    install patched to 2.2 is recognised, but not how the patch comes (an
-    installer or the files) nor the full names of its two `UI` files.
   - **LEGO Island 1.1:** only a hash of the whole of 1.1's `LEGO1.DLL`
     is published; Reluva knows a release by its files' sizes and the
     hash of their start, and the game runs its own code in the x86
@@ -2272,9 +2280,14 @@ files not yet recorded.
     owned copies (`src/engines/unreal/games.cpp`); none recorded yet.
 - **Tested** by nfs.unit.detection's "voodoo3 patch" (made-up DLLs of
   each size: recognised, applied to a game's folder from the CD, and to
-  an import from the patch's folder). Not tried on the real patch from
-  the launcher; the patch's DLL had run on Reluva's Glide 3 through
-  `glidedll=` before.
+  an import from a file in the patch's folder) and clue.unit.detection's
+  "import" (the CD's plans; what isn't the patch, and Cluedo, refused).
+  Clue's patch can't be made up (it's known by its `Clue.exe`'s hash):
+  `reluva-tool import` of a made-up 2.0 install with the real patch
+  (`-patch <its Patch.exe>`, and its folder) gave Clue 2.2 with the eight
+  files, without `Patch.exe` and the readme. Neither patch has been
+  tried from the launcher; the Voodoo3 DLL had run on Reluva's Glide 3
+  through `glidedll=` before.
 
 ## Settings For: engines with several games
 

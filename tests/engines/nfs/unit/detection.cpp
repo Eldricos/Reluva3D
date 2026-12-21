@@ -102,7 +102,8 @@ void testVoodoo3Patch(const stdfs::path &tmp) {
     ImportPlan &plan = plans[0];
     CHECK(engine->addToImport(plan, cd, message) && imports(plan, "Patch/Voodoo3/voodoo2a.dll"));
     const size_t before = plan.files.size();
-    CHECK(engine->addToImport(plan, cd / "Patch/Voodoo3", message));
+    CHECK(
+        engine->addToImport(plan, cd / "Patch/Voodoo3/voodoo2a.dll", message)); // as Apply Patch's file picker gives it
     // Both replace the install's: the patch was applied to it above.
     CHECK(plan.files.size() == before && plan.incomplete.empty());
     CHECK(std::any_of(plan.files.begin(), plan.files.end(), [&](const ImportPlan::File &f) {

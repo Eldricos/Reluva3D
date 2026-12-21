@@ -6,6 +6,7 @@
 // language: the UK's alone have Sounds/end turn.wav. An install has one
 // language in Data/Classic, the CD both in Data/US and Data/UK.
 
+#include "common/detection.h"
 #include "engines/registry.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
@@ -64,10 +65,42 @@ void testMissingMusic(const std::filesystem::path &tmp) {
     CHECK(clue->missingContent("clue", game).empty());
 }
 
+// The import: an install or the CD copied whole, a plan for each of the
+// CD's languages, the US game first. The patch's own files can't be made
+// here (it's known by its Clue.exe's hash), so only what isn't it, and
+// Cluedo, which isn't offered it, are refused.
+void testImport(const std::filesystem::path &tmp) {
+    const MetaEngine *clue = findEngine("clue");
+    if (!clue)
+        return test::fail("clue isn't registered");
+    const auto cd = tmp / "cd";
+    test::writeFile(cd / "Clue.exe", {'M', 'Z'});
+    test::writeFile(cd / "Data" / "US" / "Sounds" / "turn_MS.wav", {'R', 'I', 'F', 'F'});
+    test::writeFile(cd / "Data" / "UK" / "Sounds" / "end turn.wav", {'R', 'I', 'F', 'F'});
+    std::vector<ImportPlan> plans = clue->planImport(cd);
+    CHECK(plans.size() == 2);
+    if (plans.size() != 2)
+        return;
+    CHECK(plans[0].game.gameId == "clue" && plans[0].files.size() == 3 && plans[0].addPatchLabel == "Add Patch...");
+    CHECK(plans[1].game.gameId == "clue-uk" && plans[1].addPatchLabel.empty());
+    std::string message;
+    CHECK(!clue->addToImport(plans[0], cd, message) && message.find("2.2") != std::string::npos);
+    const auto unpatched = tmp / "unknown";
+    test::writeFile(unpatched / "Clue.exe", {'M', 'Z'});
+    CHECK(!clue->addToImport(plans[0], unpatched / "Clue.exe", message));
+    CHECK(!clue->addToImport(plans[1], unpatched, message) && message.find("Cluedo") != std::string::npos);
+    CHECK(!runImport(plans[0], tmp / "copied", nullptr));
+    CHECK(found(tmp / "copied") == found(cd));
+    // An unknown release isn't offered the patch.
+    CHECK(clue->addons("clue", cd).patch == AddonStatus::kUnsupported);
+    CHECK(clue->planImport(tmp / "missing").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("clue.unit.detection",
                                         {
                                             {"detection", [](const std::filesystem::path &tmp) { testDetection(tmp); }},
                                             {"missing music", testMissingMusic},
+                                            {"import", testImport},
                                         });

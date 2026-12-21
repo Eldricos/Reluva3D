@@ -295,8 +295,11 @@ public:
             const std::string to = fs::toLower(f.to);
             return to == "voodoo2a.dll" || to.rfind("3dsetup/", 0) == 0;
         });
-        if (plan.game.gameId == "nfs3" && (alone || !nfs::hasCdFiles(file)))
-            if (const auto patch = findVoodoo3Patch(file)) {
+        // Apply Patch picks a file: the patch's folder is the one it's in.
+        std::error_code ec;
+        const std::filesystem::path where = std::filesystem::is_regular_file(file, ec) ? file.parent_path() : file;
+        if (plan.game.gameId == "nfs3" && (alone || !nfs::hasCdFiles(where)))
+            if (const auto patch = findVoodoo3Patch(where)) {
                 if (!addVoodoo3Patch(plan, *patch)) {
                     message = "the Voodoo3 patch is being copied already";
                     return false;
