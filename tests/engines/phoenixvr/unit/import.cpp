@@ -56,6 +56,44 @@ void testFromInstall(const std::filesystem::path &tmp) {
     CHECK(plans.size() == 1 && plans[0].files.size() == 3);
 }
 
+// A Medium install, which left the movies and sounds on the CD: not played
+// as it is, and imported only with the CD's, its own files kept.
+void testWithoutCd(const std::filesystem::path &tmp) {
+    const std::filesystem::path install = tmp / "install";
+    writeGameFolder(install);
+    std::ofstream(install / "sh.ini") << "install=1\r\nsourcepath=D:\\The Mystery of the Mummy\\\r\n";
+    const MetaEngine *engine = findEngine("phoenixvr");
+    CHECK(!engine->missingParts("shmummy", install, {}).empty());
+    std::vector<ImportPlan> plans = engine->planImport(install);
+    CHECK(plans.size() == 1);
+    if (plans.size() != 1)
+        return;
+    ImportPlan &plan = plans[0];
+    CHECK(!plan.incomplete.empty() && !plan.addFolderLabel.empty());
+    std::string message;
+    CHECK(!engine->addToImport(plan, tmp / "nothing", message) && !message.empty());
+
+    const std::filesystem::path cd = tmp / "cd";
+    touch(cd / "SHSetup.exe");
+    writeGameFolder(cd / "The Mystery of the Mummy");
+    touch(cd / "The Mystery of the Mummy" / "credits.4xm");
+    touch(cd / "The Mystery of the Mummy" / "level1" / "intro.4xm");
+    const size_t before = plan.files.size();
+    CHECK(engine->addToImport(plan, cd, message));
+    CHECK(plan.incomplete.empty() && plan.files.size() == before + 2);
+    CHECK(hasFile(plan, "credits.4xm") && hasFile(plan, "level1/intro.4xm"));
+    CHECK(std::count_if(plan.files.begin(), plan.files.end(),
+                        [](const ImportPlan::File &f) { return f.to == "game.exe"; }) == 1);
+    CHECK(!engine->addToImport(plan, cd, message));
+
+    // A Full install, and one with the movies copied in, play as they are.
+    std::ofstream(install / "sh.ini") << "install=2\r\n";
+    CHECK(engine->missingParts("shmummy", install, {}).empty());
+    std::ofstream(install / "sh.ini") << "install=1\r\n";
+    touch(install / "credits.4xm");
+    CHECK(engine->missingParts("shmummy", install, {}).empty());
+}
+
 void testNoGame(const std::filesystem::path &tmp) {
     touch(tmp / "game.exe");
     CHECK(findEngine("phoenixvr")->planImport(tmp).empty());
@@ -77,6 +115,7 @@ static const reluva::test::Suite
            {
                {"from the CD", [](const std::filesystem::path &tmp) { testFromCd(tmp); }},
                {"from an install", [](const std::filesystem::path &tmp) { testFromInstall(tmp); }},
+               {"without the CD", [](const std::filesystem::path &tmp) { testWithoutCd(tmp); }},
                {"no game", [](const std::filesystem::path &tmp) { testNoGame(tmp); }},
                {"leftovers", [](const std::filesystem::path &) { testLeftovers(); }},
            });

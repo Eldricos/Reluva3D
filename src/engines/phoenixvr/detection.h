@@ -35,4 +35,20 @@ bool skippedByImport(const std::string &relative);
  */
 std::vector<ImportPlan> planImport(const std::string &engineId, const std::filesystem::path &source);
 
+/**
+ * Why the game in `dir` can't be played from there: an install that isn't
+ * Full, as its `sh.ini` says, left the movies and sounds on the CD, which
+ * the game reads them from as it runs. Empty when it can, as it can once
+ * they're copied in.
+ */
+std::string missingParts(const std::filesystem::path &dir);
+
+/**
+ * Adds to `plan`, an install's import, the files of the CD at `source` (as
+ * planImport finds it there) that the install lacks.
+ * @return False, with why in `message`, if `source` isn't the CD or adds nothing.
+ */
+bool addToImport(const std::string &engineId, ImportPlan &plan, const std::filesystem::path &source,
+                 std::string &message);
+
 } // namespace reluva::phoenixvr

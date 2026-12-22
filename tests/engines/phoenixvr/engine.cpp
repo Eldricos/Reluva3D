@@ -17,6 +17,9 @@
 
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
+
+#include <fstream>
 
 using namespace reluva;
 
@@ -34,9 +37,27 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/phoenixvr/engine.cpp");
 }
 
+// Verify Game Files on a made-up install: the program, the menus' script, and the logos' and each level's,
+// which must have a warp.
+void verifyTest(const std::filesystem::path &tmp) {
+    const std::filesystem::path dir = tmp / "install";
+    const auto write = [&](const std::string &name, const char *text) {
+        std::filesystem::create_directories((dir / name).parent_path());
+        std::ofstream(dir / name, std::ios::binary) << text;
+    };
+    write("game.exe", "MZ");
+    write("Script.lst", "[warp]:Main_Menu.vr, Main_Menu.tst\r\n");
+    write("logos.lst", "[warp]:LoadBack.vr, LoadBack.tst\r\n");
+    for (int level = 1; level <= 5; level++)
+        write("level" + std::to_string(level) + "/script.lst", "[warp]:hall.vr, hall.tst\r\n");
+    test::checkVerifyGameFiles("phoenixvr", "shmummy", dir, "level3/Script.lst", "level2/Script.lst",
+                               "level1/Script.lst");
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("phoenixvr.engine",
-                                        {
-                                            {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("phoenixvr.engine", {
+                                   {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                   {"verify game files", [](const std::filesystem::path &tmp) { verifyTest(tmp); }},
+                               });

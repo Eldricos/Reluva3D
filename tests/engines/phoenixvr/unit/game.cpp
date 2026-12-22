@@ -668,6 +668,13 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(readFile(tmp / "saves" / "Slot2.sav", data) && !readSave(data, saved) && saved.musicVolume == 0.5f &&
           saved.soundVolume == 0.25f && saved.music.size() == 1 && saved.music[0].volume == 0.5f &&
           saved.music[0].path == "D:\\GAMES\\MUMMY\\\\Level1\\Tune.wav");
+
+    // Continue Game: the slot loaded over the main menu as soon as it's shown, as its Load does.
+    CHECK(!g.start(game, "", "Script.lst") && g.level() == -1);
+    g.display(Panels::kMainMenu, true);
+    CHECK(g.load(5) && !g.load(1)); // slot 5 is empty
+    g.step(false);
+    CHECK(g.ended() && g.loadPending() && g.level() == 0);
 }
 
 const char *const kPuzzles = "[var]:DONE = 0\r\n"

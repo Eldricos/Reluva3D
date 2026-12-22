@@ -48,7 +48,7 @@ None yet.
 ## Not yet as the original
 
 - **A saved sound's path starts with a Windows folder Reluva has to be
-  told**: the setting *Original game's folder*, else the release's own,
+  told**: the setting *Original Game's Folder*, else the release's own,
   `C:\PROGRA~1\DREAMC~1\THEMYS~1\`, or the one a game loaded had; the
   original's starts with wherever its `game.exe` is. Copied to an
   original in another folder, a save from Reluva plays its sounds again
@@ -64,3 +64,8 @@ None yet.
 - **24-bit colour**, by the launcher's Colours setting: the pictures'
   own colours, with no dither's grain, where the game's are 16-bit
   ([colour.md](systems/colour.md#in-reluva)).
+- **Continue Game**, from the launcher: a saved game loaded over the
+  main menu as its Load does, without the logos first.
+- **An install that isn't Full** isn't played from its folder, as the
+  game would play it with its CD in the drive: it's imported with the
+  CD's files ([game-files.md](systems/game-files.md#the-cd-and-the-install)).

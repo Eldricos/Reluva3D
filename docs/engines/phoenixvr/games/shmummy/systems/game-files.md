@@ -87,6 +87,12 @@ copies all of it but the leftovers named in
 unused letters and the like come along, as they do no harm. No installer
 is run, and `sh.ini` isn't needed.
 
+An install whose `sh.ini` names one but Full, without the CD's
+`credits.4xm` (a movie, read from the third folder: 0x42b400), can't be
+played from its folder, which lacks the movies and sounds the game reads
+from the CD *(inferred)* (`missingParts`). Its import asks for the CD, and takes from
+it each file the install lacks, the install's own kept (`addToImport`).
+
 ## Sources and checks
 
 - **Where the facts come from:** the file lists of the English CD and of

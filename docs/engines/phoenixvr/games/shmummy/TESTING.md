@@ -30,7 +30,7 @@ files):
 | `phoenixvr.unit.script` | Reading scripts (each mark, a test's unmarked lines apart, each comparison, both comments, the errors) and hot spots, their bounds in either order the shorter way round |
 | `phoenixvr.unit.text` | The text lists' lines, and `display_message`'s numbers and counts |
 | `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand: the pictures' and the frames' formulas, the frames' dither |
-| `phoenixvr.unit.import` | Importing from the CD's files or an install, the CD's leftovers left behind |
+| `phoenixvr.unit.import` | Importing from the CD's files or an install, the CD's leftovers left behind; an install that isn't Full not played as it is, and imported with the CD's files it lacks, its own kept |
 
 The movies' decoder is shared code, with its own suite,
 `common.unit.fourxm` (`tests/common/fourxm.cpp`): an intra frame, the
@@ -55,7 +55,17 @@ writes its screens and its saves, to be set beside Reluva's
 
 `phoenixvr.engine` (`tests/engines/phoenixvr/engine.cpp`), without the
 game's files: a small install of its own, taken through what playing
-does, against its record (`data/engine-record.txt`).
+does, against its record (`data/engine-record.txt`); and *Verify Game
+Files* on a made-up install, whole, then without one level's script and
+with another's not a script.
+
+### The launcher's tests
+
+`tests/gui/library_maintenance.cpp` lists the game with the rest
+(`everyGame()`): its details record and its known-issues page, its
+controls (the launcher's alone), Continue Game, pause and the frame cap,
+its ReadMe, its icon's files and its plain name. Continue Game's load,
+over the main menu as soon as it's shown, is in `phoenixvr.unit.game`.
 
 ### The game-files test
 
@@ -122,7 +132,7 @@ over. When the level ends, it says what is kept for the next; given more
 lists of moves, it goes on with the next level, one list each. When the
 game ends (`Exit_Game`), it says so.
 
-In the window, the developer setting **Developer: console output**
+In the window, the developer setting **Developer: Console Output**
 (`debug_level`, built in with developer keys) set to 1 has the scripts'
 reports on the console as the game runs, and each movie's start and
 end. With it, the developer key **Shift+F12** puts where the player is
@@ -217,6 +227,7 @@ do: the notebook and the gauge's end, which the recordings don't show.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English, Windows CD | Linux | The launcher's hooks on the installed game: *Verify Game Files* passes, the Full install needs no CD, and a save made by `play`'s `save 2` is listed as "Slot 3, Level 1" with its file's time. Not yet tried by hand in the launcher: Continue Game, the pause, the frame cap, Discs Needed with a Medium install |
 | December 2026 | English, Windows CD | Linux | `game.exe` run in Reluva's x86 emulator ([research/running.md](research/running.md)): the boxes to leave, over the panel, the general menu's the same as Reluva's at every pixel; level 1's first message; a save in level 1's hall the same to the byte but for the unset bytes, the game's folder and the time, its picture's blend and caption the same; each game's save loaded by the other, the hall and frame the same but for the pointer |
 | December 2026 | English, Windows CD | Linux | The colours against `game.exe`'s own converters run under emulation: all 266 `.vr` pictures and their 1,559 frames (0x452020, 0x453b90, 0x457450) and all 429 `.tga` files (0x458630), every pixel the same 5-6-5 colour; the panorama drawer at random views, its filter on and off, the same at every pixel but the filter's last row; level 1's hall drawn in 16 bits through the filter, as the game starts ([colour.md](systems/colour.md#sources-and-checks)) |
 | December 2026 | English, Windows CD | Linux | The whole game in the window under Xvfb, by `window.py` from a new game: all 1230 moves of the five levels, the end's movies and the credits, the window closed by `Exit_Game`; the same lines reported as by `play` |

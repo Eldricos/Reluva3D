@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/iso9660.h"
+#include "common/stream.h"
 
 #include <algorithm>
 #include <memory>
@@ -21,6 +22,8 @@ const char *const kProgram = "game.exe";
 const char *const kScript = "Script.lst";
 // The CD keeps the game in a folder of its own, beside its installer.
 const char *const kCdFolder = "The Mystery of the Mummy";
+// A movie, read from the CD's folder unless the install is Full (0x42b400, 0x408b05).
+const char *const kCredits = "credits.4xm";
 
 bool isGameFolder(const stdfs::path &dir) {
     return fs::findFile(dir, kProgram) && fs::findFile(dir, kScript);
@@ -62,6 +65,26 @@ DetectedGame gameIn(const std::string &engineId, const stdfs::path &dir) {
     return {engineId, kGameId, "Sherlock Holmes: The Mystery of the Mummy (unknown release)", "en", "windows"};
 }
 
+// The kind of install sh.ini names (0x4087b7): 2 for Full; nullopt without one, as the CD's folder.
+std::optional<std::string> installKind(const stdfs::path &dir) {
+    const std::optional<stdfs::path> ini = fs::findFile(dir, "sh.ini");
+    std::vector<uint8_t> data;
+    if (!ini || !readFile(*ini, data))
+        return std::nullopt;
+    const std::string text(data.begin(), data.end());
+    size_t at = 0;
+    while (at < text.size()) {
+        const size_t end = std::min(text.find('\n', at), text.size());
+        std::string line = text.substr(at, end - at);
+        at = end + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.pop_back();
+        if (fs::toLower(line).rfind("install=", 0) == 0)
+            return line.substr(8);
+    }
+    return std::nullopt;
+}
+
 void noteImport(ImportPlan &plan, size_t skipped) {
     plan.notes.push_back("The game's folder, " + std::to_string(plan.files.size()) + " files");
     if (skipped)
@@ -69,6 +92,12 @@ void noteImport(ImportPlan &plan, size_t skipped) {
                              " files left behind: the CD's leftovers its installer doesn't copy");
     plan.addPatchLabel.clear(); // the game had no patches
     plan.addFolderLabel.clear();
+}
+
+bool planHas(const ImportPlan &plan, const std::string &to) {
+    const std::string lower = fs::toLower(to);
+    return std::any_of(plan.files.begin(), plan.files.end(),
+                       [&](const ImportPlan::File &f) { return fs::toLower(f.to) == lower; });
 }
 
 } // namespace
@@ -107,8 +136,10 @@ bool skippedByImport(const std::string &relative) {
 std::vector<ImportPlan> planImport(const std::string &engineId, const stdfs::path &source) {
     ImportPlan plan;
     size_t skipped = 0;
+    bool needsCd = false;
     if (const std::optional<stdfs::path> dir = findGameFolder(source)) {
         plan.game = gameIn(engineId, *dir);
+        needsCd = !missingParts(*dir).empty();
         std::error_code ec;
         for (auto it = stdfs::recursive_directory_iterator(*dir, ec);
              !ec && it != stdfs::recursive_directory_iterator(); it.increment(ec)) {
@@ -149,7 +180,43 @@ std::vector<ImportPlan> planImport(const std::string &engineId, const stdfs::pat
     if (plan.files.empty())
         return {};
     noteImport(plan, skipped);
+    if (needsCd) {
+        plan.incomplete = "This install left the game's movies and sounds on its CD: add the CD to import it.";
+        plan.addFolderLabel = "Add CD...";
+        plan.addFolderTooltip = "The game's CD (or a copy of it, or its image), for what the install left on it";
+    }
     return {plan};
+}
+
+std::string missingParts(const stdfs::path &dir) {
+    const std::optional<std::string> kind = installKind(dir);
+    if (!kind || *kind == "2" || fs::findFile(dir, kCredits))
+        return {};
+    return "This install of The Mystery of the Mummy reads its movies and sounds from its CD as it runs, and they "
+           "aren't in this folder.";
+}
+
+bool addToImport(const std::string &engineId, ImportPlan &plan, const stdfs::path &source, std::string &message) {
+    const std::vector<ImportPlan> cd = planImport(engineId, source);
+    if (cd.empty() || !cd.front().incomplete.empty()) {
+        message = "not The Mystery of the Mummy's CD, nor a copy of it or its image";
+        return false;
+    }
+    // The install's own files kept, as the installer may have written them; the rest from the CD.
+    size_t added = 0;
+    for (const ImportPlan::File &f : cd.front().files)
+        if (!planHas(plan, f.to)) {
+            plan.files.push_back(f);
+            added++;
+        }
+    if (added == 0) {
+        message = "its files are being copied already";
+        return false;
+    }
+    plan.notes.push_back("The CD's files the install left on it, " + std::to_string(added) + " files");
+    plan.incomplete.clear();
+    plan.addFolderLabel.clear();
+    return true;
 }
 
 } // namespace reluva::phoenixvr

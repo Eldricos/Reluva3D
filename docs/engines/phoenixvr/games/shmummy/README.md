@@ -53,9 +53,19 @@ or its image), which copies the game's folder to where it will run from.
 
 Its settings, with the game in the launcher or under *Settings...*:
 **Colours** (16-bit as the game, or 24-bit), **Frames** (as often as the
-display refreshes, or once a step as the game), and **Original game's
-folder**, for saved games copied to the original on Windows
+display refreshes, or once a step as the game), and **Original Game's
+Folder**, for saved games copied to the original on Windows
 ([saves.md](systems/saves.md#the-original-games-folder)).
+
+In the launcher it has *Continue Game* (each of the six slots the game's
+menus list, loaded over the main menu as its Load does), manual pause,
+the frame cap from 60 up, the master volume, *Verify Game Files* (the
+release's two files, and the logos' and each level's script, which must
+hold a warp) and its ReadMe. An install that isn't Full, which left the
+movies and sounds on the CD, isn't added as it is: *Discs Needed* asks
+for the CD and imports the two together
+([game-files.md](systems/game-files.md#the-cd-and-the-install)). Its
+details are in `src/engines/phoenixvr/metadata/shmummy.ini`.
 
 `reluva-viewer` shows what its files hold, a tab for each kind: the
 pictures (stills, a panorama looked round as in the game or its six

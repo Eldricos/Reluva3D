@@ -274,6 +274,7 @@ void testMetadata(const fs::path &) {
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
+                                                            {"phoenixvr", "shmummy"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
@@ -350,6 +351,7 @@ const std::vector<KnownGame> &everyGame() {
         {"newworlds", "newworlds", "Star Trek: New Worlds"},
         {"legoisland", "legoisland", "LEGO Island"},
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
+        {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -392,6 +394,7 @@ void testNativeControlsGroups(const fs::path &) {
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
+        {"phoenixvr", "shmummy", Group::kLauncherOnly},
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
         {"testbed", "testbed", Group::kUnreviewed},
@@ -455,6 +458,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"idtech3", "stvef"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs3"},
+                                                            {"phoenixvr", "shmummy"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)

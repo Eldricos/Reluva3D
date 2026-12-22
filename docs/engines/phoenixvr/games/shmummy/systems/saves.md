@@ -255,7 +255,7 @@ original:
 
 ### The original game's folder
 
-The setting **Original game's folder** (`original_folder`, one of the
+The setting **Original Game's Folder** (`original_folder`, one of the
 game's settings in the launcher) is where the player's own copy of the
 original is on Windows: its folder, as `D:\Games\Mummy`, or its
 `game.exe`. Set, every save Reluva writes starts its sounds' paths with

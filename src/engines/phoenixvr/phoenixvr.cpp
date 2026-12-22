@@ -8,14 +8,21 @@
 #include "audio/mixer.h"
 #include "common/developer.h"
 #include "common/log.h"
+#include "common/settings.h"
+#include "common/stream.h"
+#include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/phoenixvr/detection.h"
+#include "engines/phoenixvr/formats/save.h"
+#include "engines/phoenixvr/formats/script.h"
 #include "engines/phoenixvr/game/game.h"
 #include "engines/phoenixvr/game/movie.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <optional>
 
 namespace reluva::phoenixvr {
 
@@ -43,6 +50,20 @@ constexpr const char *kOriginalFolder = "original_folder";
 
 // A developer setting, not the game's: the scripts' reports on the console at 1 and over.
 constexpr const char *kDebugLevel = "debug_level";
+
+const char *const kGameId = "shmummy";
+
+// A saved game's id: its file's name, Slot<n>.sav, as the game writes it (0x4326f0).
+std::string slotFile(int n) {
+    return "Slot" + std::to_string(n) + ".sav";
+}
+
+std::optional<int> slotOf(const std::string &id) {
+    for (int n = 0; n < kSaveSlots; n++)
+        if (id == slotFile(n))
+            return n;
+    return std::nullopt;
+}
 
 // A key's Windows key code (VK_), as the game keeps its keys by, or -1 for one it has no use for.
 int windowsKey(uint32_t k) {
@@ -112,6 +133,7 @@ public:
             return err;
         _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
         audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         // Without sound the game plays on silent.
         const bool heard = !audio::startMixerOutput(_sys, mixer);
         _game.setMixer(heard ? &mixer : nullptr);
@@ -149,14 +171,27 @@ private:
      * (0x40b580), until a script or the player quits.
      */
     Error playGame() {
-        if (Error err = _game.start(_target.path, "", "Logos.lst"))
+        // Continue Game: the saved game loaded from the main menu, as its Load does, without the logos first.
+        std::optional<int> resume;
+        if (!_target.resumeSave.empty()) {
+            resume = slotOf(_target.resumeSave);
+            if (!resume || !_game.slot(*resume))
+                return Error::fail("phoenixvr: no saved game " + _target.resumeSave);
+        } else if (Error err = _game.start(_target.path, "", "Logos.lst")) {
             log::warning("phoenixvr: %s", err.message.c_str());
-        else
+        } else {
             play();
+        }
         while (!_quit && !_game.quitAsked()) {
             if (Error err = _game.start(_target.path, "", "Script.lst"))
                 return err;
             _game.display(Panels::kMainMenu, true);
+            if (resume) {
+                const Error err = _game.load(*resume);
+                resume.reset();
+                if (err)
+                    return err;
+            }
             play();
             if (_quit || _game.quitAsked())
                 break;
@@ -321,10 +356,103 @@ public:
     const char *id() const override { return "phoenixvr"; }
     const char *name() const override { return "Phoenix VR"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kGameId ? std::vector<std::string>{"game.exe", "shicon.ico"} : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        GameTitleInfo title;
+        if (gameId == kGameId)
+            title.name = "Sherlock Holmes: The Mystery of the Mummy";
+        return title;
+    }
+
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"ReadMe.txt", "Readme", ""}};
+    }
+
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
+        std::vector<DetectedGame> found = detectGame(id(), dir);
+        if (!found.empty() && !phoenixvr::missingParts(dir).empty())
+            found.front().description += " (without its CD: import it with the CD to play)";
+        return found;
+    }
+
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        return gameId == kGameId ? phoenixvr::missingParts(dir) : std::string();
+    }
+
+    // The release's two files, and each level's script and the logos': as the game passes over a line it
+    // can't use, a script is only known to be whole by its warps, which every one of the game's has.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        static const std::vector<GameVariant> kByName = {
+            {kGameId, "", "", "", {{"game.exe", "", -1}, {"Script.lst", "", -1}}}};
+        std::vector<FileCheck> checks = releaseChecks(variants(), kByName, gameId, dir);
+        const FileTest script = [](const std::filesystem::path &file) -> std::string {
+            std::vector<uint8_t> data;
+            Script parsed;
+            if (!readFile(file, data))
+                return "can't be read";
+            if (Error err =
+                    parseScript(std::string_view(reinterpret_cast<const char *>(data.data()), data.size()), parsed))
+                return err.message;
+            return parsed.warps.empty() ? "has no warps" : std::string();
+        };
+        checks.push_back({"logos.lst", script});
+        for (int level = 1; level <= Game::kLevels; level++)
+            checks.push_back({"level" + std::to_string(level) + "/Script.lst", script});
+        return verifyFiles(dir, checks);
+    }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return phoenixvr::planImport(id(), source);
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        return phoenixvr::addToImport(id(), plan, file, message);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kGameId)
+            return caps;
+        // The mouse plays it; its keys are only kept, but for the filter's (0x43f790, 0x43ec36), and none is set.
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resume = true;
+        // The steps and the gauge go by the clock, which the pause stops, and the sound is paused with it.
+        caps.manualPause = true;
+        // A cap below the 60 steps a second would slow the game in its once-a-step frames, which step as drawn.
+        caps.minimumSafeFps = 60;
+        caps.maximumSafeFps = 240;
+        return caps;
+    }
+
+    // Each slot the game's own menus would list, read whole as a load reads it.
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        std::vector<SavedGameInfo> saves;
+        if (target.gameId != kGameId || target.savePath.empty())
+            return saves;
+        for (int n = 0; n < kSaveSlots; n++) {
+            const std::filesystem::path file = target.savePath / slotFile(n);
+            std::vector<uint8_t> data;
+            SaveGame save;
+            if (!readFile(file, data) || readSave(data, save) || save.level >= uint32_t(Game::kLevels))
+                continue;
+            std::error_code ec;
+            const auto written = std::filesystem::last_write_time(file, ec);
+            int64_t modified = 0;
+            if (!ec)
+                modified = std::chrono::duration_cast<std::chrono::seconds>(
+                               (written - std::filesystem::file_time_type::clock::now()) +
+                               std::chrono::system_clock::now().time_since_epoch())
+                               .count();
+            saves.push_back(
+                {slotFile(n), "Slot " + std::to_string(n + 1) + ", Level " + std::to_string(save.level + 1), modified});
+        }
+        return saves;
     }
 
     std::vector<GameOption> engineOptions() const override {
@@ -334,15 +462,15 @@ public:
              "16-bit as the game draws them, its pictures dithered to 65,536 colours; or the pictures' own 24-bit "
              "colour, without the dither's grain",
              true,
-             {{"16", "16-bit, as the game"}, {"24", "24-bit"}}},
+             {{"16", "16-bit, as the Game"}, {"24", "24-bit"}}},
             {kFrames,
              "Frames",
              "As often as the display refreshes, the turning drawn between steps and the pointer where the mouse is, "
              "the game still stepping 60 times a second; or once a step, 60 times a second, as the game",
              true,
-             {{"display", "As the display refreshes"}, {"step", "Once a step, as the game"}}}};
+             {{"display", "As the Display Refreshes"}, {"step", "Once a Step, as the Game"}}}};
         GameOption folder{kOriginalFolder,
-                          "Original game's folder",
+                          "Original Game's Folder",
                           "Where the original game is on Windows, as C:\\Games\\Mummy or its game.exe, for saves "
                           "copied to it: it plays a saved game's sounds only from its own folder. Left empty, "
                           "the folder its installer uses, or the one a loaded game had. If the original is moved, "
@@ -353,10 +481,10 @@ public:
         options.push_back(folder);
         if (kDeveloperKeys)
             options.push_back({kDebugLevel,
-                               "Developer: console output",
+                               "Developer: Console Output",
                                "What the scripts report, on the console, as the game runs",
                                true,
-                               {{"0", "None"}, {"1", "The scripts' reports"}}});
+                               {{"0", "None"}, {"1", "The Scripts' Reports"}}});
         return options;
     }
 
