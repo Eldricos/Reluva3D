@@ -45,7 +45,7 @@ Error Session::run() {
         return started;
     std::string mod = _start.mod;
     if (!_target.resumeSave.empty()) {
-        const auto saves = SpPlayPage::localSaves(_target);
+        const auto saves = SpPlayPage::localSaves(_start.singlePlayer, modSavePath(_target.savePath, mod), _game);
         if (std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == _target.resumeSave; }))
             return Error::fail("Requested Elite Force save is unavailable or incompatible");
     }
@@ -156,7 +156,7 @@ Error Session::run() {
         SavedNativeAdapter native(
             ctx, input::ConfigBindingAdapter(*_target.bindingConfig, _target.target, actions).readBindings());
         if (!input::synchronizeNativeBindings(*_target.bindingConfig, _target.target, actions, native, entering,
-                                              synchronizationBlocked))
+                                              synchronizationBlocked, ctx.savePath))
             return;
         ctx.actionSettings = _target.bindingConfig->settingsFor(_target.target);
         input::ConfigBindingAdapter launcher(*_target.bindingConfig, _target.target, actions);

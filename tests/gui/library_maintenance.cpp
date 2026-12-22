@@ -1463,6 +1463,66 @@ void testSettingsOnlyRestore(const fs::path &tmp) {
     CHECK(maintenance::restoreGame(config, "game", saves, backup));
 }
 
+// A game's mod profiles go with its backup and come back where the game
+// has none (P9.3); the mods they choose don't.
+void testProfilesBackup(const fs::path &tmp) {
+    const auto saves = tmp / "games";
+    const auto profiles = tmp / "profiles";
+    const auto exports = tmp / "exports";
+    fs::create_directories(profiles / "target-0123456789abcdef0123456789abcdef" / "nested");
+    fs::create_directory(exports);
+    std::ofstream(profiles / "target-0123456789abcdef0123456789abcdef" / "profile-one.ini") << "one";
+    std::ofstream(profiles / "target-0123456789abcdef0123456789abcdef" / "nested" / "extra") << "x";
+    Config config;
+    CHECK(!config.load(tmp / "settings.ini"));
+    config.set("game", "engine", "test");
+    config.set("game", "gameid", "testgame");
+    config.set("game", "content.target_id", "0123456789abcdef0123456789abcdef");
+    CHECK(!config.save());
+    CHECK(!maintenance::backupGame(config, "game", saves, exports, profiles));
+    fs::path backup;
+    for (const auto &entry : fs::directory_iterator(exports))
+        backup = entry.path();
+    CHECK(fs::exists(backup / "profiles" / "profile-one.ini") && fs::exists(backup / "profiles" / "nested" / "extra"));
+    Config record;
+    CHECK(!record.load(backup / "backup.ini") && record.get("backup", "has_profiles") == "1");
+
+    // Profiles there are the game's own: kept as they are.
+    std::ofstream(profiles / "target-0123456789abcdef0123456789abcdef" / "profile-one.ini", std::ios::trunc)
+        << "edited";
+    CHECK(!maintenance::restoreGame(config, "game", saves, backup, profiles));
+    CHECK(fs::file_size(profiles / "target-0123456789abcdef0123456789abcdef" / "profile-one.ini") == 6);
+    // Gone, they come back, under the ID the settings restore.
+    fs::remove_all(profiles);
+    config.set("game", "content.target_id", "fedcba9876543210fedcba9876543210");
+    CHECK(!maintenance::restoreGame(config, "game", saves, backup, profiles));
+    CHECK(config.get("game", "content.target_id") == "0123456789abcdef0123456789abcdef");
+    CHECK(fs::file_size(profiles / "target-0123456789abcdef0123456789abcdef" / "profile-one.ini") == 3);
+    // Not an ID another game has taken since.
+    config.set("taker", "content.target_id", "0123456789abcdef0123456789abcdef");
+    config.set("game", "content.target_id", "fedcba9876543210fedcba9876543210");
+    CHECK(!maintenance::restoreGame(config, "game", saves, backup, profiles));
+    CHECK(config.get("game", "content.target_id") == "fedcba9876543210fedcba9876543210" &&
+          !fs::exists(profiles / "target-fedcba9876543210fedcba9876543210"));
+    config.removeSection("taker");
+    config.set("game", "content.target_id", "0123456789abcdef0123456789abcdef");
+
+    // No content system, or no ID: none in the backup.
+    CHECK(!maintenance::backupGame(config, "game", saves, exports));
+    config.unset("game", "content.target_id");
+    CHECK(!maintenance::backupGame(config, "game", saves, exports, profiles));
+    size_t without = 0;
+    for (const auto &entry : fs::directory_iterator(exports))
+        without += fs::exists(entry.path() / "profiles") ? 0 : 1;
+    CHECK(without == 2);
+
+    // A removed game's ID comes back only while no game has it.
+    CHECK(maintenance::freeContentId(config, "0123456789abcdef0123456789abcdef") == "0123456789abcdef0123456789abcdef");
+    config.set("other", "content.target_id", "0123456789abcdef0123456789abcdef");
+    CHECK(maintenance::freeContentId(config, "0123456789abcdef0123456789abcdef").empty());
+    CHECK(maintenance::freeContentId(config, "../x").empty());
+}
+
 void testLinks(const fs::path &tmp) {
     const auto source = tmp / "source";
     fs::create_directory(source);
@@ -1621,6 +1681,7 @@ static const reluva::test::Suite
                {"Discord IPC payloads", [](const fs::path &) { testPresence(); }},
                {"Discord session exchange", [](const fs::path &) { testDiscordSession(); }},
                {"backup and restore", testRestore},
+               {"profiles in backups", testProfilesBackup},
                {"settings-only restore", testSettingsOnlyRestore},
                {"library import", testImport},
                {"symbolic links", testLinks},

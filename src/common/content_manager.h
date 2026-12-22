@@ -198,6 +198,15 @@ public:
      */
     Error vanillaLaunch(const ContentGame &game, std::vector<OfficialContent> &out) const;
     /**
+     * What a start would play `game` with, from the choices saved, without
+     * a session: the selected profile's official layers and native mod
+     * (none for its base game), or without a profile vanillaLaunch's
+     * layers. For listing the saves that start would use: the layers are
+     * checked as a launch checks them, the mods not reviewed.
+     */
+    Error playedContent(const ContentGame &game, std::vector<OfficialContent> &official,
+                        std::optional<ContentNativeMod> &native) const;
+    /**
      * Keep the official layers the game's own folder holds as layers in
      * its store (splitOfficialLayers), so its releases can be chosen; it
      * then plays `played` (in order), as before, without a profile and
@@ -314,6 +323,8 @@ public:
 private:
     std::vector<PortableModCandidate> portableCatalog() const;
     Error loadMain(Config &out) const;
+    Error officialLayers(const ContentGame &game, const std::vector<std::string> &chosen, const char *whose,
+                         std::vector<OfficialContent> &out) const;
     Error prepareTarget(Config &main);
     Error editProfile(std::string_view profileId, const std::function<Error(ContentProfile &)> &edit);
 

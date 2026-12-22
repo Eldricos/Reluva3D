@@ -198,13 +198,18 @@ struct ContentGameStart {
     std::vector<ContentApprovedPatch> patches;
 };
 /**
- * Start `target` of `game`: bind its profile, if it has one, and run its
- * mods' scripts (their cache in the save folder's "cache"), then find its
- * mod and single player's code. `out` is cleared first.
+ * bindContent, then run the profile's mods' scripts (their cache in the
+ * save folder's "cache"). `out` is cleared first.
  * @param log Where the scripts' printing goes.
  */
 Error startContent(const GameTarget &target, const GameInfo &game, ContentGameStart &out,
                    std::vector<std::string> &log);
+/**
+ * Bind `target`'s profile, if it has one, and find its mod and single
+ * player's code, as a start does, but run no script: what its saves are
+ * listed by. `out` is cleared first, and left so on failure.
+ */
+Error bindContent(const GameTarget &target, const GameInfo &game, ContentGameStart &out);
 /**
  * Mount what `start` started, playing `mod` (start.mod, or one switched
  * to): mountContentGame with a profile, else mountGame.

@@ -96,12 +96,29 @@ Error copyVerifiedInstall(const std::filesystem::path &source, const std::filesy
 Error openFolder(const std::filesystem::path &path);
 /** Open a file with the program the platform gives its type (a PDF viewer, say). */
 Error openFile(const std::filesystem::path &path);
-/** Export settings and engine-managed saves into a new backup directory. */
+/**
+ * `contentId`, a removed game's content ID, if it is one and no game in
+ * the library has it since; else empty, and the game it was for starts
+ * without its profiles.
+ */
+std::string freeContentId(const Config &config, const std::string &contentId);
+/**
+ * Export settings and engine-managed saves into a new backup directory.
+ * @param profiles The content system's profiles folder: the game's mod
+ *                 profiles (`target-<content.target_id>` in it) go into the
+ *                 backup too; empty leaves them out. The mods and official
+ *                 layers they choose are never in it: mods are shared by
+ *                 every game, layers made from the game's own files.
+ */
 Error backupGame(const Config &config, const std::string &target, const std::filesystem::path &saveRoot,
-                 const std::filesystem::path &destination);
-/** Restore a matching backup, retaining the old save directory and install identity. */
+                 const std::filesystem::path &destination, const std::filesystem::path &profiles = {});
+/**
+ * Restore a matching backup, retaining the old save directory and install
+ * identity. Its mod profiles go back into `profiles` where the game has
+ * none there; profiles already there are kept as they are.
+ */
 Error restoreGame(Config &config, const std::string &target, const std::filesystem::path &saveRoot,
-                  const std::filesystem::path &source);
+                  const std::filesystem::path &source, const std::filesystem::path &profiles = {});
 /** Export the library configuration, without original files or save data. */
 Error exportLibrary(const Config &config, const std::filesystem::path &destination);
 /** Merge new library entries without overwriting existing targets. */

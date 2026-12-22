@@ -855,30 +855,58 @@ Error ContentManager::setTargetOfficial(const std::vector<std::string> &layers) 
 }
 
 Error ContentManager::vanillaLaunch(const ContentGame &game, std::vector<OfficialContent> &out) const {
-    if (_targetOfficial.empty()) {
+    return officialLayers(game, _targetOfficial, "game", out);
+}
+
+Error ContentManager::officialLayers(const ContentGame &game, const std::vector<std::string> &chosen, const char *whose,
+                                     std::vector<OfficialContent> &out) const {
+    if (chosen.empty()) {
         out.clear();
         return Error::success();
     }
-    if (!validContentIds(_targetOfficial))
-        return Error::fail("The game's chosen release is unreadable; choose it again");
+    const std::string owner = std::string("The ") + whose + "'s";
+    if (!validContentIds(chosen))
+        return Error::fail(owner + " chosen release is unreadable; choose it again");
     ContentGame stored;
     std::vector<OfficialLayerProblem> problems;
     if (Error e = officialGame(game, stored, problems))
         return e;
     ContentProfile choices;
-    choices.officialContent = _targetOfficial;
+    choices.officialContent = chosen;
     const auto release = contentChoiceRelease(stored, choices);
     if (release.empty())
-        return Error::fail("The game's official content isn't installed: " + _targetOfficial.back());
+        return Error::fail(owner + " official content isn't installed: " + chosen.back());
     OfficialConfigurationProposal proposal;
     if (Error e = proposeOfficialConfiguration(stored.graph, stored.evidence, release, proposal))
         return e;
     std::vector<std::string> ids;
     for (const auto &layer : proposal.configuration.layers)
         ids.push_back(layer.id);
-    if (ids != _targetOfficial)
-        return Error::fail("The game's chosen release is made another way now; choose it again");
+    if (ids != chosen)
+        return Error::fail(owner + " chosen release is made another way now; choose it again");
     out = std::move(proposal.configuration.layers);
+    return Error::success();
+}
+
+Error ContentManager::playedContent(const ContentGame &game, std::vector<OfficialContent> &official,
+                                    std::optional<ContentNativeMod> &native) const {
+    if (_selection.state != ContentSelectionState::kSelected) {
+        native.reset();
+        return vanillaLaunch(game, official);
+    }
+    const ContentProfile &choices = _selection.profile.choices;
+    std::vector<OfficialContent> layers;
+    if (Error e = officialLayers(game, choices.officialContent, "profile", layers))
+        return e;
+    std::optional<ContentNativeMod> mod;
+    if (!choices.nativeMod.empty()) {
+        const RegisteredModObservation *found = findMod(choices.nativeMod);
+        if (!found || !found->metadataUsable)
+            return Error::fail("The profile's game mod isn't readable: " + choices.nativeMod);
+        mod = ContentNativeMod{found->observed, found->record.folder};
+    }
+    official = std::move(layers);
+    native = std::move(mod);
     return Error::success();
 }
 

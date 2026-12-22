@@ -98,7 +98,9 @@ private:
         PlayerBindingAdapter native(_target.savePath, findFolders(_target.path, _target.settings).install,
                                     _target.gameId);
         native.preferOrder(launcher.readBindings());
-        if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
+        if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked,
+                                              _target.savePath) ||
+            !entering)
             return;
         settings = config.settingsFor(_target.target);
         std::set<std::string> invalid;

@@ -4048,7 +4048,7 @@ owner's hardware.
 |---|---|---|
 | P9.1 | Audit: what main's *Apply Patch...* and *Add Expansion...* read and write for each game that has them (Clue's 2.2 patch, Elite Force's 1.2 patch and Expansion Pack, Need for Speed III's Voodoo3 DLL), against the official layers each engine already splits (`officialLayersIn`, `officialFiles`); where each engine's Continue Game (`savedGames`), key bindings and gameplay settings read and write under a profile; what *Back Up Game...*, *Restore Game...*, *Move Game...* and *Remove Game* do with a profile's files | done, below |
 | P9.2 | Add-ons as official layers: the engine reads the add-on as it does now (`addToImport`), and its files become a new official layer in the content system's store, checked against the release's files, not copied into the game's folder; the release graph offers it, a profile chooses it; the buttons' *installed* state means the layer is there; a folder patched before (by main, or by the game's own installer) taken apart with *Keep Them as Releases*; with the content system off, the buttons disabled. Tested with synthetic add-ons, then the real ones | done, below |
-| P9.3 | Main's features under a profile: Continue Game lists and starts the selected profile's saves for each engine that has it, Elite Force's too when its Expansion Pack is a layer or a native mod runs; key bindings and gameplay settings kept in the profile's folder, never the install; Back Up, Restore, Move and Remove with profiles, driven headless as P8.2's windows | to do |
+| P9.3 | Main's features under a profile: Continue Game lists and starts the selected profile's saves for each engine that has it, Elite Force's too when its Expansion Pack is a layer or a native mod runs; key bindings and gameplay settings kept in the profile's folder, never the install; Back Up, Restore, Move and Remove with profiles, driven headless as P8.2's windows | done, below |
 | P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | to do |
 | P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | to do |
 | P9.6 | Ready for main: the branch's commits before the merge, which predate `tools/check-commits.py`, handled as the owner decides (history rewritten, an exception, or the check changed); the full CI a pull request runs (Windows' build and tests) run on the branch by hand; a player's guide to the Mods window. No pull request unless the owner asks | to do |
@@ -4119,7 +4119,10 @@ save again (`launchResume`, `requestStart`). Each engine reads
   starts with (a content layout's settings): Generations and Harbinger
   offer no saves with a story or start scene set, so a profile that
   sets one shows saves the start won't use. P9.3 scans with the
-  profile's settings applied.
+  profile's settings applied. *Corrected in P9.3:* this was wrong. Both
+  games build their start from the entry's settings too
+  (`targetFromConfig`), as the scan does: no profile has settings of its
+  own for them, so the two agree.
 
 **Key bindings and gameplay settings.** The player's bindings, the
 controller profiles and *Game Settings...* are Reluva's own, in the
@@ -4133,7 +4136,9 @@ folder), Generations' key map and Elite Force's `reluva.cfg`. None
 writes the install. Found: a key changed in the game under one profile
 comes back to `reluva.ini` and goes to every other profile's copy at
 its next start; as the bindings are the player's, not a mod's, that is
-kept, and P9.3 tests it.
+kept, and P9.3 tests it. *Corrected in P9.3:* the test found it didn't.
+The other profile's copy, which last saw the old key, was taken for a
+change made in the game, and its old key won.
 
 **Library upkeep.** A game's saves, its profiles' with them, are
 `games/<target>` under the data folder; its profiles, official layers,
@@ -4204,6 +4209,80 @@ without a profile carrying the layers. `reluva-tool run-copy` takes
 `-patch` and `-expansion` to start a game so: Clue, NFS III and Elite
 Force (`patch-1.2` and `expansion-pack`) ran headless from them, and no
 key file was stored.
+
+#### P9.3: main's features under a profile
+
+**Continue Game.** Without a session, the launcher now reads what a start
+would play from the saved choices (`ContentManager::playedContent`): the
+selected profile's official layers, checked as a launch checks them
+(`officialLayers`, shared with `vanillaLaunch`), and its native mod, or
+without a profile the game's own layers. The scan and a resume give them
+to `savedGames` in a copy of the target (`GameTarget::official`,
+`GameTarget::nativeMod`), set by `Launcher::setPlayedContent`; the
+per-frame target that decides whether to scan again doesn't carry them.
+If the choices can't be read, the scan says so and lists nothing.
+Elite Force's `localSaves` then lists the saves of the single-player
+code those layers play (`playedSinglePlayerDir`), so the Expansion
+Pack as a layer offers its `expansion/saves`. It looks in the folder of
+the mod they play (`modSavePath`): the profile's native mod, by the
+namer a start uses, or else the `mod` setting, so a mod's saves are
+offered, where before nothing was. With a session it binds the profile
+as a start does (`bindContent`, `startContent` without the scripts).
+The resume check in `Session::run` reads the start's own single-player
+folder and mod. Generations and Harbinger needed nothing (above).
+
+**Bindings.** Each profile's save folder has its own copy of the game's
+key file, and the one baseline in `reluva.ini` made an older copy look
+changed. `synchronizeNativeBindings` now takes the copy's folder and
+keeps beside it what the copy held when last in step
+(`reluva-bindings.ini`): that is the base the copy is compared with, so
+a key changed under one profile comes back to the launcher and goes to
+every other profile's copy at its next start. A copy never in step (a
+new profile's, the game's defaults or the install's) takes the
+launcher's keys. Jedi Knight, Mysteries of the Sith, NFS III,
+Generations, The Fallen and Elite Force pass their copy's folder
+([gameplay-integration.md](../gameplay-integration.md#stage-4-native-controls-groups-rules-and-decisions)).
+Gameplay settings were already one set, in the entry's section.
+
+**Library upkeep.**
+
+- *Remove Game* keeps `content.target_id` in its `removed-targets`
+  record, and adding the folder again gives it back, unless another
+  game has that ID since (`freeContentId`): the game's profiles, layers
+  and captures are its own again.
+- *Back Up Game...* copies the game's mod profiles
+  (`target-<content.target_id>` of the profiles folder) into the
+  backup's `profiles`, recorded as `has_profiles`. *Restore Backup...*
+  puts them back under the ID the settings restore, unless the game has
+  profiles there already, which are kept. An ID another game has taken
+  since isn't restored, and neither are its profiles. The mods and
+  official layers the profiles choose aren't in the backup: mods are
+  shared by every game, and layers are made from the game's own files.
+  The window says so.
+- *Move Game...* needed nothing: the content folders aren't in the
+  install, and the ID goes with the section.
+
+Checked:
+
+- `common.unit.content_search` (*playedContent*: the profile's layers
+  and native mod, none for its base game, the game's own without a
+  profile).
+- `idtech3.unit.game-code` (*saves as played*: no single-player code,
+  a layer's code, the `mod` setting's folder, a profile's native mod
+  over the setting). Run once with the real Expansion Pack's
+  `efgamex86.dll` as a layer, it listed the expansion save.
+- `gui.unit.library_maintenance` (*profiles in backups*).
+- `gui.unit.launcher` (*upkeep keeps profiles*): through the windows,
+  on SDL's offscreen driver, a made-up Jedi Knight is added, given a
+  profile, backed up, removed, added again with its ID, its profiles
+  deleted, then restored.
+- `gui.gamedata.launcher` (*clue moved*): the real Clue moved to
+  another library through *Move Game...*. Its copy is checked against
+  its release, so a made-up game can't be moved. The original was kept,
+  as Reluva didn't install it, and the game kept its ID, with its
+  profile still chosen.
+- `sith.unit.controls` (*across profiles*): a key changed under each
+  of two profiles reaches the other, and the install is never written.
 
 ### Later phases
 

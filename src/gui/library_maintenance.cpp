@@ -3,6 +3,7 @@
 
 #include "gui/library_maintenance.h"
 #include "engines/registry.h"
+#include "common/content_names.h"
 #include "gui/desktop_integration.h"
 
 #include <SDL3/SDL.h>
@@ -458,8 +459,29 @@ Error openFile(const fs::path &path) {
     return openUrlFor(path);
 }
 
-Error backupGame(const Config &config, const std::string &target, const fs::path &saveRoot,
-                 const fs::path &destination) {
+namespace {
+
+// The game's mod profiles' folder in `profiles`, by the content ID in its
+// settings; none without either.
+fs::path profilesOf(const fs::path &profiles, const std::string &contentId) {
+    if (profiles.empty() || !validLocalContentId(contentId))
+        return {};
+    return profiles / ("target-" + contentId);
+}
+
+} // namespace
+
+std::string freeContentId(const Config &config, const std::string &contentId) {
+    if (!validLocalContentId(contentId))
+        return {};
+    for (const auto &target : config.targets())
+        if (config.get(target, "content.target_id") == contentId)
+            return {};
+    return contentId;
+}
+
+Error backupGame(const Config &config, const std::string &target, const fs::path &saveRoot, const fs::path &destination,
+                 const fs::path &profiles) {
     if (!safeTarget(target) || !config.hasSection(target) || saveRoot.empty())
         return Error::fail("Invalid game target");
     std::error_code ec;
@@ -490,8 +512,18 @@ Error backupGame(const Config &config, const std::string &target, const fs::path
         err = failure("Cannot read saves", saves, ec);
     else if (fs::exists(status))
         err = copyTree(saves, folder / "saves");
+    bool hasProfiles = false;
+    if (const auto from = profilesOf(profiles, config.get(target, "content.target_id")); !err && !from.empty()) {
+        const auto found = fs::symlink_status(from, ec);
+        if (ec && ec != std::errc::no_such_file_or_directory)
+            err = failure("Cannot read mod profiles", from, ec);
+        else if (fs::is_directory(found))
+            err = copyTree(from, folder / "profiles");
+        hasProfiles = !err && fs::is_directory(found);
+    }
     if (!err) {
         record.set("backup", "has_saves", fs::exists(status) ? "1" : "0");
+        record.set("backup", "has_profiles", hasProfiles ? "1" : "0");
         err = record.save();
     }
     if (err)
@@ -499,7 +531,8 @@ Error backupGame(const Config &config, const std::string &target, const fs::path
     return err;
 }
 
-Error restoreGame(Config &config, const std::string &target, const fs::path &saveRoot, const fs::path &source) {
+Error restoreGame(Config &config, const std::string &target, const fs::path &saveRoot, const fs::path &source,
+                  const fs::path &profiles) {
     if (!safeTarget(target) || !config.hasSection(target) || saveRoot.empty())
         return Error::fail("Invalid game target");
     std::error_code sourceError;
@@ -584,12 +617,20 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
             return failure("Cannot activate restored saves; old saves preserved", current, ec);
         }
     }
+    const auto oldContentId = config.get(target, "content.target_id");
     for (const auto &[key, value] : oldValues)
         if (!identityKey(key))
             config.unset(target, key);
     for (const auto &[key, value] : record.values("settings"))
         if (!identityKey(key))
             config.set(target, key, value);
+    // A content ID another game has since would share its profiles.
+    if (const auto restored = config.get(target, "content.target_id"); !restored.empty() && restored != oldContentId) {
+        config.unset(target, "content.target_id");
+        const auto kept = freeContentId(config, restored).empty() ? oldContentId : restored;
+        if (!kept.empty())
+            config.set(target, "content.target_id", kept);
+    }
     if (Error err = config.save()) {
         config.removeSection(target);
         for (const auto &[key, value] : oldValues)
@@ -617,6 +658,19 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     }
     if (hasSaves)
         removeStaging(workspace);
+    // The settings are back, the profiles' ID with them: the profiles go
+    // where it finds them, unless the game has its own there already, or
+    // another game has that ID now.
+    const auto backupProfiles = source / "profiles";
+    const auto backupId = record.get("settings", "content.target_id");
+    const auto into = profilesOf(profiles, backupId);
+    if (record.get("backup", "has_profiles") == "1" && !into.empty() &&
+        config.get(target, "content.target_id") == backupId &&
+        fs::is_directory(fs::symlink_status(backupProfiles, ec)) && !fs::exists(fs::symlink_status(into, ec))) {
+        fs::create_directories(profiles, ec);
+        if (Error err = copyTree(backupProfiles, into))
+            return Error::fail("Saves and settings restored, but not the mod profiles: " + err.message);
+    }
     return Error::success();
 }
 

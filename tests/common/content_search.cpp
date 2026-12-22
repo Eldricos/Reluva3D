@@ -12,6 +12,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -522,6 +523,21 @@ void testAddOnLayers(const std::filesystem::path &tmp) {
     CHECK(unplayable && unplayable.message.find("can't be made") != std::string::npos);
     CHECK((stored() == std::vector<std::string>{"later", "pack", "patch", "stray"}));
     CHECK((manager.targetOfficial() == std::vector<std::string>{"patch", "pack", "later"}));
+
+    // What a start would play, without one (P9.3): the profile's layers
+    // and native mod; without a profile, the game's own.
+    std::vector<OfficialContent> played;
+    std::optional<ContentNativeMod> native;
+    CHECK(succeeded(manager.playedContent(game, played, native)) && played.size() == 1 && played[0].id == "patch" &&
+          !native);
+    CHECK(succeeded(manager.setEnabled(fixture.profile, fixture.campaign, true)));
+    CHECK(succeeded(manager.setNative(fixture.profile, fixture.campaign)));
+    CHECK(succeeded(manager.playedContent(game, played, native)) && native &&
+          native->folder == fixture.mods / "campaign" && native->info.name == "Campaign");
+    CHECK(succeeded(manager.select("")));
+    CHECK(succeeded(manager.playedContent(game, played, native)) && played.size() == 3 && played.back().id == "later" &&
+          !native);
+    CHECK(succeeded(manager.select(fixture.profile)));
 
     // A file that can't be read keeps nothing.
     auto missing = std::make_shared<ImportPlan>();

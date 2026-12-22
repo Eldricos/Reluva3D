@@ -4,6 +4,7 @@
 // Tests for the launcher's main window, drawn and clicked as a player
 // would (tests/gui/screen.h).
 
+#include "engines/registry.h"
 #include "tests/gui/screen.h"
 #include "tests/support/content_fixture.h"
 #include "tests/support/test.h"
@@ -76,10 +77,74 @@ void testModsWindow(const std::filesystem::path &tmp) {
     CHECK(found);
 }
 
+// A game's mod profiles stay its own through library upkeep (P9.3), done
+// in the windows: Remove keeps its content ID for Add Game to give back,
+// and Backup Game... takes the profiles that Restore Backup... returns.
+void testUpkeepKeepsProfiles(const std::filesystem::path &tmp) {
+    namespace fs = std::filesystem;
+    if (!findEngine("sith"))
+        return;
+    const fs::path install = tmp / "Jedi Knight";
+    for (const char *name : {"JK.EXE", "Resource/Res2.gob", "Episode/JK1.GOB"})
+        test::writeFile(install / name, "x");
+    const fs::path data = tmp / "data";
+    const fs::path main = data / "reluva.ini";
+    fs::create_directories(data);
+    Screen screen(main);
+    screen.launcher->setContentStorage({data, data, data, data}, main);
+    screen.launcher->setLibraryDir(data / "library");
+    screen.answer = install.string();
+    CHECK(test::clickAction(screen, "Add Game..."));
+    const std::vector<std::string> targets = screen.config.targets();
+    CHECK(targets.size() == 1);
+    if (targets.size() != 1)
+        return;
+    const std::string target = targets.front();
+    CHECK(test::clickAction(screen, "Mods..."));
+    CHECK(screen.click("New..."));
+    screen.type("Walkthrough");
+    CHECK(screen.click("OK"));
+    screen.escape();
+    const std::string id = screen.config.get(target, "content.target_id");
+    const fs::path profiles = data / "rms" / "profiles" / ("target-" + id);
+    CHECK(!id.empty() && fs::is_directory(profiles));
+
+    CHECK(test::clickAction(screen, "More..."));
+    const fs::path backups = tmp / "backups";
+    fs::create_directories(backups);
+    screen.answer = backups.string();
+    CHECK(screen.click("Backup Game..."));
+    fs::path backup;
+    for (const auto &entry : fs::directory_iterator(backups))
+        backup = entry.path();
+    CHECK(fs::is_directory(backup / "profiles"));
+    // Sized to its message the first frame, drawn the next.
+    screen.frame();
+    CHECK(screen.click("OK"));
+    screen.escape();
+
+    CHECK(test::clickAction(screen, "Remove..."));
+    CHECK(screen.click("Remove from Library Only"));
+    CHECK(screen.config.targets().empty() && fs::is_directory(profiles));
+    screen.answer = install.string();
+    CHECK(test::clickAction(screen, "Add Game..."));
+    CHECK((screen.config.targets() == std::vector<std::string>{target}));
+    CHECK(screen.config.get(target, "content.target_id") == id);
+
+    fs::remove_all(profiles);
+    CHECK(test::clickAction(screen, "More..."));
+    screen.answer = backup.string();
+    CHECK(screen.click("Restore Backup..."));
+    screen.frame();
+    CHECK(screen.click("Restore"));
+    CHECK(fs::is_directory(profiles) && !fs::is_empty(profiles));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.unit.launcher", {
                                                                  {"empty", testEmpty},
                                                                  {"cancelled dialog", testCancelledDialog},
                                                                  {"mods window", testModsWindow},
+                                                                 {"upkeep keeps profiles", testUpkeepKeepsProfiles},
                                                              });

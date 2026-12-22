@@ -7,8 +7,57 @@
 
 namespace reluva::input {
 
+namespace {
+
+// Beside a copy of the game's configuration: what it held when it was
+// last in step with the launcher's bindings.
+constexpr const char *kCopyRecord = "reluva-bindings.ini";
+constexpr const char *kAcknowledged = "acknowledged";
+// In the target's section once its copies keep records, so a copy without
+// one is known as never in step, not as one from before records.
+constexpr const char *kCopiesKey = "native_binding_copies";
+
+bool readCopyRecord(const std::filesystem::path &copy, const std::vector<Action> &actions, BindingSnapshot &out) {
+    std::error_code error;
+    const auto file = copy / kCopyRecord;
+    if (!std::filesystem::is_regular_file(file, error))
+        return false;
+    Config record;
+    if (record.loadStrict(file, true))
+        return false;
+    std::set<std::string> invalid;
+    out = decodeBindingSnapshot(actions, record.values(kAcknowledged), invalid);
+    return invalid.empty();
+}
+
+void writeCopyRecord(Config &config, const std::string &target, const std::filesystem::path &copy,
+                     const BindingSnapshot &native) {
+    Config record;
+    const auto file = copy / kCopyRecord;
+    Error err = record.load(file);
+    if (!err) {
+        record.removeSection(kAcknowledged);
+        for (const auto &[key, tokens] : native)
+            record.set(kAcknowledged, key, encodeBindings(tokens));
+        err = record.save();
+    }
+    if (err) {
+        log::warning("Native binding synchronization: %s not kept: %s", file.string().c_str(), err.message.c_str());
+        return;
+    }
+    if (config.get(target, kCopiesKey) != "1") {
+        Config next = config;
+        next.set(target, kCopiesKey, "1");
+        if (!next.save())
+            config = std::move(next);
+    }
+}
+
+} // namespace
+
 bool synchronizeNativeBindings(Config &config, const std::string &target, const std::vector<Action> &actions,
-                               NativeBindingAdapter &native, bool entering, bool &blocked) {
+                               NativeBindingAdapter &native, bool entering, bool &blocked,
+                               const std::filesystem::path &copy) {
     auto report = [&](const std::string &message) { config.setBindingSyncOutcome(target, message); };
     auto label = [&](const std::string &key) {
         for (const auto &action : actions)
@@ -35,14 +84,30 @@ bool synchronizeNativeBindings(Config &config, const std::string &target, const 
     for (const auto &action : actions)
         if (baseline.count(input::bindingKey(action)))
             enrolled.push_back(action);
-    auto comparison = baseline;
+    // Each mod profile has its own copy, and the launcher's bindings may
+    // have moved on under another since this one was in step: what it
+    // held then is the base it changed from. One never in step holds the
+    // game's defaults, or the install's, which aren't the player's choice.
+    auto base = baseline;
+    BindingSnapshot acknowledged;
+    if (!copy.empty() && readCopyRecord(copy, actions, acknowledged)) {
+        for (const auto &action : enrolled)
+            if (const auto it = acknowledged.find(input::bindingKey(action)); it != acknowledged.end())
+                base[it->first] = it->second;
+    } else if (!copy.empty() && config.get(target, kCopiesKey) == "1") {
+        const auto held = native.readBindings();
+        for (const auto &action : enrolled)
+            if (const auto it = held.find(input::bindingKey(action)); it != held.end())
+                base[it->first] = it->second;
+    }
+    auto comparison = base;
     const bool explicitNative = entering && request == "native";
     const bool explicitLauncher = entering && request == "launcher";
     auto &reviews = config.bindingConflictReviews;
     bool explicitResolution = false;
     if (reviewed) {
         if (!explicitNative && !explicitLauncher) {
-            if (!input::bindingResolutionBaseline(enrolled, baseline, launcher.readBindings(), native.readBindings(),
+            if (!input::bindingResolutionBaseline(enrolled, base, launcher.readBindings(), native.readBindings(),
                                                   resolution, comparison)) {
                 blocked = true;
                 report("Reviewed controls changed or choices were incomplete; review conflicts again.");
@@ -85,8 +150,8 @@ bool synchronizeNativeBindings(Config &config, const std::string &target, const 
         result.status != input::BindingSyncStatus::kApplied)
         blocked = true;
     if (result.status == input::BindingSyncStatus::kConflict &&
-        !input::reconcileBindings(enrolled, baseline, launcherBefore, nativeBefore).conflicts.empty())
-        reviews[target] = {baseline, launcherBefore, nativeBefore, {}};
+        !input::reconcileBindings(enrolled, base, launcherBefore, nativeBefore).conflicts.empty())
+        reviews[target] = {base, launcherBefore, nativeBefore, {}};
     if (result.status != input::BindingSyncStatus::kApplied) {
         std::string message;
         switch (result.status) {
@@ -130,6 +195,8 @@ bool synchronizeNativeBindings(Config &config, const std::string &target, const 
         report(message);
         return false;
     }
+    if (!copy.empty())
+        writeCopyRecord(config, target, copy, native.readBindings());
     if (explicitNative || explicitLauncher || explicitResolution || !result.plan.toNative.empty() ||
         !result.plan.toLauncher.empty() || !result.plan.unavailable.empty()) {
         std::string message = "Supported controls synchronized.";

@@ -188,7 +188,7 @@ void Launcher::handleMaintenancePick(const std::string &path) {
         if (_libraryDir.empty())
             err = Error::fail("Save directory is not configured");
         else
-            err = maintenance::backupGame(_config, _pickedGameTarget, savesRoot(), path);
+            err = maintenance::backupGame(_config, _pickedGameTarget, savesRoot(), path, profilesRoot());
         _maintenanceMessage = "Backup created in a new folder inside the selected directory.";
     } else if (_pickFor == Pick::kExportLibrary) {
         err = maintenance::exportLibrary(_config, path);
@@ -331,7 +331,8 @@ void Launcher::drawMaintenance() {
                 }
                 ImGui::EndTable();
             }
-            ImGui::TextWrapped("Backups include Reluva-managed saves and per-game settings, not original game files.");
+            ImGui::TextWrapped("Backups include Reluva-managed saves, per-game settings and mod profiles, not "
+                               "original game files or the mods and layers the profiles choose.");
             ImGui::EndDisabled();
         }
         ImGui::End();
@@ -438,7 +439,7 @@ void Launcher::drawMaintenance() {
                 _resumeContext.reset();
                 const Error err = maintenance::restoreGame(_config, _restoreTarget,
                                                            _libraryDir.empty() ? std::filesystem::path{} : savesRoot(),
-                                                           _restoreSource);
+                                                           _restoreSource, profilesRoot());
                 _maintenanceMessage = err ? err.message : "Backup restored. Previous saves retained if present.";
                 _maintenanceResultOpen = true;
                 _optionsFor.clear();
@@ -1094,10 +1095,14 @@ void Launcher::drawRemoveConfirmation() {
             }
         }
         const auto before = _config;
-        // Retain a non-library record for reattaching the saved target ID later.
+        // Retain a non-library record for reattaching the saved target ID
+        // later, and its content ID with it, which its mod profiles are
+        // kept under.
         const auto section = Config::engineSection("removed-targets");
-        _config.set(section, target,
-                    encodeCollections({_config.get(target, "engine"), _config.get(target, "gameid"), path.string()}));
+        std::vector<std::string> record{_config.get(target, "engine"), _config.get(target, "gameid"), path.string()};
+        if (const auto contentId = _config.get(target, "content.target_id"); !contentId.empty())
+            record.push_back(contentId);
+        _config.set(section, target, encodeCollections(record));
         maintenance::keepPlayHistory(_config, target);
         _config.removeSection(target);
         if (Error err = _config.save()) {

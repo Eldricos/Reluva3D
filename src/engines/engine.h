@@ -49,6 +49,11 @@ struct GameTarget {
     // plays (ContentManager::vanillaLaunch), above path's files; with one,
     // content's plan has them instead. Set by the frontend.
     std::vector<OfficialContent> official = {};
+    // For a list of saves (MetaEngine::savedGames) under a mod profile,
+    // which has no session: the native mod the profile plays, with
+    // `official` its layers (ContentManager::playedContent). Set by the
+    // frontend.
+    std::optional<ContentNativeMod> nativeMod = {};
     std::string resumeSave = {}; ///< Empty starts normally; otherwise an engine-owned validated save ID.
     // Optional frontend-owned configuration, valid only during this game session.
     Config *bindingConfig = nullptr;

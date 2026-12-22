@@ -335,8 +335,15 @@ void Launcher::refreshResumeSaves(const GameTarget &target, bool force) {
     _resumeDone = false;
     _resumeSaves.clear();
     _resumeError.clear();
+    GameTarget scanned = target;
+    if (Error err = setPlayedContent(scanned)) {
+        _resumeScanContext.reset();
+        _resumeError = "Saved games can't be listed as the profile plays: " + err.message;
+        _resumeNextScan = now + std::chrono::seconds(10);
+        return;
+    }
     try {
-        _resumeThread = std::thread([this, target] {
+        _resumeThread = std::thread([this, target = std::move(scanned)] {
             try {
                 const auto *meta = findEngine(target.engineId);
                 if (meta && meta->gameplayCapabilities(target.gameId).resume)
@@ -372,10 +379,13 @@ bool Launcher::launchResume(const GameTarget &target, const std::string &id, std
     stopResumeScan();
     std::vector<SavedGameInfo> fresh;
     _resumeError.clear();
+    GameTarget scanned = current;
+    if (Error err = setPlayedContent(scanned))
+        _resumeError = "Saved games can't be listed as the profile plays: " + err.message;
     try {
         const auto *meta = findEngine(current.engineId);
-        if (meta && meta->gameplayCapabilities(current.gameId).resume)
-            fresh = maintenance::normalizeSaves(meta->savedGames(current));
+        if (_resumeError.empty() && meta && meta->gameplayCapabilities(current.gameId).resume)
+            fresh = maintenance::normalizeSaves(meta->savedGames(scanned));
     } catch (const std::exception &err) {
         _resumeError = "Save discovery failed: " + std::string(err.what());
     } catch (...) {
@@ -1216,12 +1226,15 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     const auto before = _config;
     const auto removed = Config::engineSection("removed-targets");
     std::string name;
+    std::string contentId;
     for (const auto &[candidate, record] : _config.values(removed)) {
         const auto parts = decodeCollections(record);
         if (maintenance::safeTarget(candidate) && !maintenance::targetTaken(_config, candidate, false) &&
-            parts.size() == 3 && parts[0] == game.engineId && parts[1] == game.gameId &&
+            (parts.size() == 3 || parts.size() == 4) && parts[0] == game.engineId && parts[1] == game.gameId &&
             maintenance::sameFolder(parts[2], path)) {
             name = candidate;
+            if (parts.size() == 4)
+                contentId = maintenance::freeContentId(_config, parts[3]);
             _config.unset(removed, candidate);
             break;
         }
@@ -1243,6 +1256,9 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     _config.set(name, "language", game.language);
     _config.set(name, "platform", game.platform);
     desktop::setInstallPath(_config, name, path, _libraryDir.parent_path());
+    // Its mod profiles, kept under this ID, are its own again.
+    if (!contentId.empty())
+        _config.set(name, "content.target_id", contentId);
     maintenance::restorePlayHistory(_config, name);
     if (Error err = _config.save()) {
         _config = before;

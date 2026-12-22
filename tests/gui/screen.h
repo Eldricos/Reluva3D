@@ -146,6 +146,29 @@ struct Screen {
 
     bool click(const std::string &label) { return click(find(label)); }
 
+    /** The mouse wheel turned `notches` (negative: down) over `item`, as a player scrolls a panel. */
+    bool scroll(const ui::Item *item, float notches) {
+        if (!item)
+            return false;
+        SDL_Event motion{};
+        motion.motion.type = SDL_EVENT_MOUSE_MOTION;
+        motion.motion.windowID = window();
+        motion.motion.x = (item->x0 + item->x1) / 2;
+        motion.motion.y = (item->y0 + item->y1) / 2;
+        SDL_PushEvent(&motion);
+        frame();
+        SDL_Event wheel{};
+        wheel.wheel.type = SDL_EVENT_MOUSE_WHEEL;
+        wheel.wheel.windowID = window();
+        wheel.wheel.y = notches;
+        wheel.wheel.mouse_x = motion.motion.x;
+        wheel.wheel.mouse_y = motion.motion.y;
+        SDL_PushEvent(&wheel);
+        frame();
+        frame();
+        return true;
+    }
+
     /** Pick `option` from the combo box or popup that `opener` opens. */
     bool choose(const ui::Item *opener, const std::string &option) { return click(opener) && click(option); }
 
@@ -184,6 +207,18 @@ private:
 
     std::string _typed;
 };
+
+/**
+ * Click the main window's action shown as `label`, scrolled to first: the
+ * panel of actions is shorter than its buttons, and those it clips aren't
+ * drawn.
+ */
+inline bool clickAction(Screen &screen, const std::string &label) {
+    for (const float notches : {-10.0f, 20.0f})
+        if (!screen.find(label))
+            screen.scroll(screen.find("Mods..."), notches);
+    return screen.click(label);
+}
 
 /**
  * The launcher with `fixture`'s game selected and its Mods window open.

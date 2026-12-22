@@ -1363,6 +1363,20 @@ no crash atomicity across files is claimed. An import, export or reviewed
 choice that's refused isn't tried again in that session. A refused sync
 names each change a side won't take.
 
+**One set of bindings, a copy for each mod profile.** The bindings are
+the player's, in the entry's section whichever mod profile plays, but
+the game's own file is kept in the profile's save folder, so each
+profile has its own copy. Beside each copy, `reluva-bindings.ini` keeps
+what it held when it was last in step, and that, not the target's
+baseline, is what the copy is compared with: a key changed under one
+profile comes back to the launcher, then goes to each other profile's
+copy at its next start, rather than being taken back by a copy that
+last saw the old key. A copy never in step (a new profile's, read from
+the game's defaults or the install) takes the launcher's keys once the
+target's copies keep records (`native_binding_copies`); before that, as
+for a game with one copy, the target's baseline is used. Checked by
+`sith.unit.controls` (*across profiles*), both ways.
+
 **The launcher's side.** An action can say the game takes one input for
 it (`Action::oneBinding`: capture replaces rather than adds) and which
 inputs the game can't tell apart (`Action::boundTogether`: bound, removed

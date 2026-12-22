@@ -445,17 +445,14 @@ std::string startingMod(const NativeContentBridge &content, std::string_view set
     return content.active() ? content.current() : modFolderName(setting, baseDir);
 }
 
-Error startContent(const GameTarget &target, const GameInfo &game, ContentGameStart &out,
-                   std::vector<std::string> &log) {
+Error bindContent(const GameTarget &target, const GameInfo &game, ContentGameStart &out) {
     out = {};
     const auto expansion = target.settings.find("expansion");
     out.expansion = expansion == target.settings.end() || expansion->second != "0";
     if (!out.expansion)
         out.skip = {kExpansionPak};
     if (target.content) {
-        if (Error err = out.content.bind(target.content, nativeModNamer(game.baseDir));
-            err || (err = runContentScripts(out.content, target.path, target.savePath, game.baseDir,
-                                            target.savePath / "cache", out.scripts, log))) {
+        if (Error err = out.content.bind(target.content, nativeModNamer(game.baseDir))) {
             out = {};
             return err;
         }
@@ -463,8 +460,25 @@ Error startContent(const GameTarget &target, const GameInfo &game, ContentGameSt
     }
     const auto mod = target.settings.find("mod");
     out.mod = startingMod(out.content, mod == target.settings.end() ? "" : mod->second, game.baseDir);
-    return playedSinglePlayerDir(target.content ? target.content->plan().officialContent() : target.official,
-                                 target.path, game, out.expansion, out.singlePlayer);
+    if (Error err = playedSinglePlayerDir(target.content ? target.content->plan().officialContent() : target.official,
+                                          target.path, game, out.expansion, out.singlePlayer)) {
+        out = {};
+        return err;
+    }
+    return Error::success();
+}
+
+Error startContent(const GameTarget &target, const GameInfo &game, ContentGameStart &out,
+                   std::vector<std::string> &log) {
+    if (Error err = bindContent(target, game, out))
+        return err;
+    if (target.content)
+        if (Error err = runContentScripts(out.content, target.path, target.savePath, game.baseDir,
+                                          target.savePath / "cache", out.scripts, log)) {
+            out = {};
+            return err;
+        }
+    return Error::success();
 }
 
 Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &game, const ContentGameStart &start,

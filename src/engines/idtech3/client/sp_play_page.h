@@ -45,8 +45,16 @@ public:
     const char *name() const override { return "Single Player"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
-    /** Enumerate saves compatible with the selected installed single-player code. */
+    /**
+     * The saves `target` would load: those of the single-player code it
+     * plays (its layers', or the install's) in the folder of the mod it
+     * plays (its session's, or the native mod and layers the launcher
+     * read from its profile, or its *mod* setting).
+     */
     static std::vector<SavedGameInfo> localSaves(const GameTarget &target);
+    /** Saves of the single-player code in `singlePlayer`, in the save folder `savePath` (a mod's, maybe). */
+    static std::vector<SavedGameInfo> localSaves(const std::filesystem::path &singlePlayer,
+                                                 const std::filesystem::path &savePath, const GameInfo &game);
     /** Enumerate compatible native saves in a known original or expansion folder. */
     static std::vector<SavedGameInfo> localSavesIn(const std::filesystem::path &folder, bool expansion);
     /** Select an exact local save before activation. */

@@ -4,6 +4,7 @@
 #include "common/save_replace.h"
 #include "engines/idtech3/eliteforce/sp_game_host.h"
 #include "engines/idtech3/formats/entities.h"
+#include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/games.h"
 #include "engines/idtech3/client/sp_play_page.h"
 #include "engines/idtech3/formats/shader.h"
@@ -105,18 +106,41 @@ std::vector<SavedGameInfo> SpPlayPage::localSaves(const GameTarget &target) {
     const auto *game = findGame(target.gameId);
     if (!game)
         return out;
-    const auto mod = target.settings.find("mod");
-    if (mod != target.settings.end() && !mod->second.empty())
-        return out;
+    // As the start finds them (startContent): a session's, or the layers
+    // and native mod the launcher read from the profile's choices, or the
+    // entry's mod setting.
+    if (target.content) {
+        ContentGameStart start;
+        if (bindContent(target, *game, start))
+            return out;
+        return localSaves(start.singlePlayer, modSavePath(target.savePath, start.mod), *game);
+    }
+    std::string mod;
+    if (target.nativeMod) {
+        if (nativeModNamer(game->baseDir)(target.nativeMod->info, target.nativeMod->folder, mod))
+            return out;
+    } else {
+        const auto setting = target.settings.find("mod");
+        mod = modFolderName(setting == target.settings.end() ? "" : setting->second, game->baseDir);
+    }
     const auto exp = target.settings.find("expansion");
-    const auto dir = singlePlayerDir(target.path, *game, exp == target.settings.end() || exp->second != "0");
-    if (dir.empty())
+    std::filesystem::path singlePlayer;
+    if (playedSinglePlayerDir(target.official, target.path, *game, exp == target.settings.end() || exp->second != "0",
+                              singlePlayer))
         return out;
-    const auto dll = fs::findFile(dir, game->spGameDll);
+    return localSaves(singlePlayer, modSavePath(target.savePath, mod), *game);
+}
+
+std::vector<SavedGameInfo> SpPlayPage::localSaves(const std::filesystem::path &singlePlayer,
+                                                  const std::filesystem::path &savePath, const GameInfo &game) {
+    if (singlePlayer.empty() || savePath.empty())
+        return {};
+    const auto dll = fs::findFile(singlePlayer, game.spGameDll);
     if (!dll)
-        return out;
+        return {};
+    // Each version's saved games in a folder of its own, as activate() keeps them.
     const bool expansion = isExpansionDll(*dll);
-    return localSavesIn(expansion ? target.savePath / "expansion" / "saves" : target.savePath / "saves", expansion);
+    return localSavesIn(expansion ? savePath / "expansion" / "saves" : savePath / "saves", expansion);
 }
 
 std::vector<SavedGameInfo> SpPlayPage::localSavesIn(const std::filesystem::path &folder, bool expansion) {

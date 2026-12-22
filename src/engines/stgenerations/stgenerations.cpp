@@ -401,7 +401,9 @@ Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
         input::ConfigBindingAdapter launcher(config, target.target, actions);
         KeyMapBindingAdapter native(target.savePath);
         native.preferOrder(launcher.readBindings());
-        if (!input::synchronizeNativeBindings(config, target.target, actions, native, entering, blocked) || !entering)
+        if (!input::synchronizeNativeBindings(config, target.target, actions, native, entering, blocked,
+                                              target.savePath) ||
+            !entering)
             return;
         // Bindings both sides now hold are the game's to play.
         settings = config.settingsFor(target.target);

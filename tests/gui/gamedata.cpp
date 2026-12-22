@@ -17,6 +17,8 @@
 #include "common/content_script.h"
 #include "common/text.h"
 #include "engines/registry.h"
+#include "gui/library_maintenance.h"
+#include "gui/library_view.h"
 #include "tests/gui/screen.h"
 #include "tests/support/content_fixture.h"
 #include "tests/support/test.h"
@@ -519,6 +521,52 @@ void testEliteForceExpansion(const stdfs::path &tmp) {
                     "baseEF/pak3.pk3"});
 }
 
+// Move Game... takes the game to another library, a copy checked against
+// its release (so only a real one moves): the content system still knows
+// it there, by its ID, with its profile chosen. The install isn't Reluva's
+// here, so the original is kept.
+void testClueMoved(const stdfs::path &tmp) {
+    const char *folder = std::getenv("RELUVA_CLUE");
+    if (!folder || !*folder || !findEngine("clue")) {
+        std::printf("  skipped: RELUVA_CLUE isn't set, or the engine isn't built\n");
+        return;
+    }
+    const stdfs::path install = stdfs::absolute(folder);
+    std::string target;
+    auto shown = addGame(tmp, install, tmp / "library", target);
+    Screen &screen = *shown;
+    CHECK(screen.click("Mods..."));
+    CHECK(screen.click("New..."));
+    screen.type("Walkthrough");
+    CHECK(screen.click("OK"));
+    screen.escape();
+    const std::string id = screen.config.get(target, "content.target_id");
+    CHECK(!id.empty());
+    const stdfs::path second = tmp / "library2";
+    stdfs::create_directories(second);
+    screen.config.set(Config::kGlobalSection, "library_folders", library::encodeCollections({second.string()}));
+    screen.launcher->setLibraryDir(tmp / "library");
+    CHECK(test::clickAction(screen, "More..."));
+    CHECK(screen.click("Move Game..."));
+    screen.frame();
+    CHECK(screen.choose(screen.byId({"Move Game", "Destination"}), second.string()));
+    CHECK(screen.click("Move"));
+    for (int i = 0; i < 6000 && !screen.find("Maintenance Result"); ++i) {
+        SDL_Delay(10);
+        screen.frame();
+    }
+    const stdfs::path moved = second / install.filename();
+    CHECK(maintenance::sameFolder(screen.config.get(target, "path"), moved));
+    CHECK(stdfs::exists(install) && screen.config.get(target, "content.target_id") == id);
+    const stdfs::path data = tmp / "data";
+    ContentManager manager;
+    CHECK(test::succeeded(manager.open({data, data, data, data}, data / "reluva.ini", target,
+                                       screen.config.get(target, "gameid"), moved)));
+    CHECK(manager.selection().state == ContentSelectionState::kSelected &&
+          manager.selection().profile.name == "Walkthrough");
+    stdfs::remove_all(moved);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.gamedata.launcher",
@@ -530,4 +578,5 @@ static const reluva::test::Suite kSuite("gui.gamedata.launcher",
                                             {"clue patch kept apart", testCluePatch},
                                             {"nfs3 patch kept apart", testNfs3Patch},
                                             {"elite force expansion kept apart", testEliteForceExpansion},
+                                            {"clue moved", testClueMoved},
                                         });

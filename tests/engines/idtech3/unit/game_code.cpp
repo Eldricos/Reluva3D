@@ -467,6 +467,59 @@ static void testResumeDiscovery(const std::filesystem::path &tmp) {
     CHECK(SpPlayPage::localSavesIn(tmp / "missing", false).empty());
 }
 
+// The saves a start would load, found the way it plays (P9.3): the mod's
+// save folder, by the entry's setting or the profile's native mod, and
+// single player's code from a layer when the install hasn't any.
+static void testSavesAsPlayed(const std::filesystem::path &tmp) {
+    using namespace reluva::idtech3;
+    const auto save = [](const std::filesystem::path &file) {
+        raven::SaveWriter writer;
+        eliteforce::SaveHeader header;
+        header.map = "fixture";
+        header.comment = file.stem().string();
+        CvarStore cvars;
+        eliteforce::writeSaveHeader(writer, cvars, header);
+        writer.add(raven::chunkId("GCLI"), std::vector<uint8_t>(2720, 0));
+        std::filesystem::create_directories(file.parent_path());
+        std::ofstream out(file, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(writer.bytes().data()),
+                  static_cast<std::streamsize>(writer.bytes().size()));
+    };
+    const std::filesystem::path install = tmp / "install";
+    const std::filesystem::path layer = tmp / "layer";
+    std::filesystem::create_directories(install / "baseEF");
+    std::filesystem::create_directories(layer);
+    std::ofstream(layer / "efgamex86.dll") << "1.x game code";
+    save(tmp / "saves" / "saves" / "base.sav");
+    save(tmp / "saves" / "mods" / "story" / "saves" / "modded.sav");
+    GameTarget target;
+    target.gameId = "stvef";
+    target.path = install;
+    target.savePath = tmp / "saves";
+    const auto ids = [&] {
+        std::vector<std::string> out;
+        for (const SavedGameInfo &info : SpPlayPage::localSaves(target))
+            out.push_back(info.id);
+        return out;
+    };
+    // No single player's code anywhere: nothing to load them with.
+    CHECK(ids().empty());
+    OfficialContent patch;
+    patch.id = "patch-1.2";
+    patch.folder = layer;
+    patch.executables = {{kSpGameRole, "efgamex86.dll"}};
+    target.official = {patch};
+    CHECK((ids() == std::vector<std::string>{"base"}));
+    target.settings["mod"] = "story";
+    CHECK((ids() == std::vector<std::string>{"modded"}));
+    // A profile's native mod over the entry's setting.
+    target.settings["mod"] = "elsewhere";
+    ModInfo story;
+    story.name = "Story";
+    target.nativeMod = ContentNativeMod{story, tmp / "mods" / "story"};
+    CHECK((ids() == std::vector<std::string>{"modded"}));
+}
+
 static const reluva::test::Suite
     kSuite("idtech3.unit.game-code",
            {
@@ -475,5 +528,6 @@ static const reluva::test::Suite
                {"menus", [](const std::filesystem::path &tmp) { testUiHost(tmp / "ui"); }},
                {"save chunks", [](const std::filesystem::path &) { testSaveChunks(); }},
                {"resume discovery", testResumeDiscovery},
+               {"saves as played", testSavesAsPlayed},
                {"save kind", [](const std::filesystem::path &) { testSaveKind(); }},
            });

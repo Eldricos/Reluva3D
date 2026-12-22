@@ -112,6 +112,25 @@ void Launcher::setStartSavePaths(GameTarget &target) const {
         target.savePath = target.gameSavePath / "profiles" / selection.profile.profileId;
 }
 
+std::filesystem::path Launcher::profilesRoot() const {
+    ContentManagementPaths paths;
+    if (_contentMainIni.empty() || contentManagementPaths(_contentRoots, paths))
+        return {};
+    return paths.profiles;
+}
+
+Error Launcher::setPlayedContent(GameTarget &target) const {
+    const MetaEngine *meta = findEngine(target.engineId);
+    const ContentSupport support = meta ? meta->contentSupport() : ContentSupport{};
+    if (!meta || _purpose == LauncherPurpose::kView || _contentMainIni.empty() ||
+        (!support.overlays && !support.nativeMods))
+        return Error::success();
+    ContentManager manager;
+    if (Error err = manager.open(_contentRoots, _contentMainIni, target.target, target.gameId, target.path))
+        return err;
+    return manager.playedContent(meta->contentGame(target), target.official, target.nativeMod);
+}
+
 void Launcher::requestStart(const std::string &name, std::optional<GameTarget> &launch, bool safe) {
     requestStart(launchTarget(name), launch, safe);
 }

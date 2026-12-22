@@ -279,6 +279,64 @@ void testInstalledPlayer(const std::filesystem::path &tmp) {
            std::vector<std::string>{"key:J"}));
 }
 
+// The bindings are the player's, one set for the game whichever mod
+// profile plays (P9.3): each profile's save folder has its own player
+// file, and a key changed in play under one comes back to the launcher's
+// settings, then goes to the other's at its next start. The install is
+// never written.
+void testAcrossProfiles(const std::filesystem::path &tmp) {
+    const auto install = tmp / "install";
+    const auto installed = install / "Player" / "Roe" / "Roe.plr";
+    writeAll(installed, playerText());
+    const std::filesystem::path first = tmp / "saves" / "profiles" / "first";
+    const std::filesystem::path second = tmp / "saves" / "profiles" / "second";
+    for (const auto &save : {first, second})
+        writeAll(save / "registry.txt", "Version\t1\t302e31\r\nplayerShortName\t1\t726f65\r\n");
+    Config config;
+    CHECK(!config.load(tmp / "reluva.ini"));
+    config.set("jk", "engine", "sith");
+    config.set("jk", "binding.keyboard.jump", "key:J");
+    config.queueBindingAuthority("jk", "launcher");
+    const auto sync = [&](const std::filesystem::path &save, bool entering) {
+        bool blocked = false;
+        PlayerBindingAdapter native(save, install, "jk");
+        const bool synced =
+            input::synchronizeNativeBindings(config, "jk", keyboardActions("jk"), native, entering, blocked, save);
+        return synced && !blocked;
+    };
+    const auto jump = [&](const std::filesystem::path &save) {
+        return PlayerBindingAdapter(save, install, "jk").readBindings().at("binding.keyboard.jump");
+    };
+    CHECK(sync(first, true));
+    CHECK((jump(first) == std::vector<std::string>{"key:J"}));
+    // Changed in the game's own menu: K (scan code 37) for J (36).
+    const auto played = first / "Player" / "Roe" / "Roe.plr";
+    std::string text = readAll(played);
+    const auto at = text.find("bind 4 36 0x2");
+    CHECK(at != std::string::npos);
+    if (at == std::string::npos)
+        return;
+    writeAll(played, text.replace(at, 13, "bind 4 37 0x2"));
+    CHECK(sync(first, false));
+    CHECK(config.get("jk", "binding.keyboard.jump") == "key:K");
+    CHECK(sync(second, true));
+    CHECK((jump(second) == std::vector<std::string>{"key:K"}));
+    // And back: L (38) chosen under the second reaches the first, whose
+    // copy, still K, is as it was when last in step.
+    const auto secondPlayed = second / "Player" / "Roe" / "Roe.plr";
+    text = readAll(secondPlayed);
+    const auto there = text.find("bind 4 37 0x2");
+    CHECK(there != std::string::npos);
+    if (there == std::string::npos)
+        return;
+    writeAll(secondPlayed, text.replace(there, 13, "bind 4 38 0x2"));
+    CHECK(sync(second, false));
+    CHECK(sync(first, true));
+    CHECK((jump(first) == std::vector<std::string>{"key:L"}));
+    CHECK(config.get("jk", "binding.keyboard.jump") == "key:L");
+    CHECK(readAll(installed) == playerText());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -290,4 +348,5 @@ static const reluva::test::Suite
                {"native binding contract", testContract},
                {"Mysteries of the Sith", testMysteries},
                {"player in the install", testInstalledPlayer},
+               {"across profiles", testAcrossProfiles},
            });

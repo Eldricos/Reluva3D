@@ -43,6 +43,12 @@ struct ContentGame {
     bool operator==(const ContentGame &) const = default;
 };
 
+/** A native mod as a session finds it: its metadata and its folder. */
+struct ContentNativeMod {
+    ModInfo info;
+    std::filesystem::path folder;
+};
+
 /**
  * A game with one release and no official layers: what every engine has
  * until it supplies verified release data (Phase 4).

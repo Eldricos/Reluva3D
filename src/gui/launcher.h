@@ -156,6 +156,8 @@ private:
     // Where each game's own files (settings, saves, screenshots) go, a
     // folder per target.
     std::filesystem::path savesRoot() const { return _libraryDir.parent_path() / "games"; }
+    // The content system's mod profiles folder; empty without it.
+    std::filesystem::path profilesRoot() const;
     void addGame(const DetectedGame &game, const std::string &path);
     // Adds a game found by Add Game or a scan, unless it can't be played
     // from its folder as it is: then asks for its discs (Discs Needed).
@@ -693,6 +695,10 @@ private:
     // Where `target`'s saves are as its start would set them: with the
     // selected mod profile's folder, when its engine applies mods.
     void setStartSavePaths(GameTarget &target) const;
+    // What a start of `target` would play, read from its saved choices
+    // (ContentManager::playedContent): for listing its saves. Nothing
+    // without the content system.
+    Error setPlayedContent(GameTarget &target) const;
     // The game started from `target` as requestStart starts it: through
     // its mod profile, when its engine applies mods.
     void requestStart(GameTarget target, std::optional<GameTarget> &launch, bool safe);

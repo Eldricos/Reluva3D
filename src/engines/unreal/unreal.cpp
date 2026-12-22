@@ -183,7 +183,7 @@ private:
         input::ConfigBindingAdapter launcher(config, _target.target, actions);
         native.preferOrder(launcher.readBindings());
         if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering,
-                                              _synchronizationBlocked) ||
+                                              _synchronizationBlocked, configFolder) ||
             !entering)
             return;
         settings = config.settingsFor(_target.target);
