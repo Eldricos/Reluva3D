@@ -19,6 +19,9 @@ Run by `ctest` (and CI) with everything else, or alone with
 - **`netimmerse.unit.import`** (`tests/engines/netimmerse/unit/import.cpp`):
   the install, then the CD's movie, readme and licence added; both in one
   folder, and the CD alone, which is incomplete.
+- **`netimmerse.unit.launcher`** (`tests/engines/netimmerse/unit/launcher.cpp`):
+  the window title's language from the locale archive (one, none, two,
+  and a folder that's gone).
 - What the game runs on is tested with the shared code:
   `common.unit.jit` (the x86 instructions with the decoded-instruction
   cache and the JIT on and off, 3000 random instruction sequences compared

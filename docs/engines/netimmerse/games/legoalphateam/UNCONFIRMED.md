@@ -86,7 +86,8 @@ Fields the format documents still mark as guesses:
   `Launcher.exe` is guessed to be the CD's `AutoPlay.exe` menu (same
   size; neither is in the copy studied, so they haven't been compared);
   other languages presumably ship `Locale_<xx>.pac`. Only the English
-  version has been seen. (`BaseClassComp.dll` and `BehaviorComp.dll`'s
+  version has been seen. The window title's language rests on this for
+  any other: it's the code in the install's one `Locale_<xx>.pac` name. (`BaseClassComp.dll` and `BehaviorComp.dll`'s
   roles are known from their exports.)
 
 ## Settled
