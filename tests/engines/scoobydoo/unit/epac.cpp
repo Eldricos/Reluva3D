@@ -10,6 +10,7 @@
 
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <numbers>
