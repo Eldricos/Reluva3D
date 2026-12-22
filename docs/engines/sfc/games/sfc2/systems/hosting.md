@@ -4021,9 +4021,29 @@ seen only on MISSIONS, which stays unlit when there is none:
     was set to 30,000 and an R-K10R (BPV 418, 9,028) bought at the
     shipyard without trading the R-RHK in, then the prestige set back
     to 500. This shipyard's list wasn't the earlier one's: its tenth row
-    is the R-K10R, and the row click used before picked an R-FSPL, whose
-    BUY stopped the emulator ("jump into the middle of native code at
-    0xbaaf5801") *(seen, not traced)*.
+    is the R-K10R, and the row click used before picked an R-FSPL.
+  - The R-FSPL bought, SUPPLY clicked 500 frames later stopped the
+    emulator at frame 12,459 ("jump into the middle of native code at
+    0xbaaf5801"), at the same instruction count every time, with or
+    without screenshots *(confirmed)*. Without the SUPPLY click it ran
+    on; the R-K10R was bought and saved without one.
+  - What fails is a refresh of the shipyard's panel (0x5ca288, the
+    panel at 0x3232864 in that run): it calls method +0xc8 on each of
+    its widgets at +0x128 to +0x138 (0x5ca2d9). Called through the
+    game's message dispatch (0x562d8a, then 0x5c9049, 0x5cad3c), it
+    found the widget at +0x128 already destroyed: its first word was
+    0x7280c8, a method table, on seven calls before, then went back
+    through three base classes' tables as its destructor ran (from the
+    deleting destructor 0x4b5e15), and 0x6bdba0 wrote 0xee461c over it.
+    That word was taken for its method table *(confirmed)*.
+  - 0x6bdba0 is in the program's own memory pool (0x6bdeb0, its pages
+    16 KB and marked 0xcad0), which keeps its free list in the freed
+    blocks' first words *(from the code)*. So a freed widget is called
+    the same way whatever stands in for Windows: the fault is the
+    game's, a message reaching a panel whose widgets are gone
+    *(inferred)*. What frees the widgets wasn't traced: the destructor's
+    callers end at WinMain's return (0x6c6b7d), the frames between
+    keeping no chain.
   - The battle grew with the fleet: six Gorns in three pairs, GCS Snarl
     and Szkor, Serpenticon and Drakorra, Selot and Protector, against
     the R-RHK and the battleship, RIS Shikra, with three allied
