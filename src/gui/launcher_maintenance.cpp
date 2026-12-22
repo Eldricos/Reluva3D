@@ -13,7 +13,6 @@
 #include "image/image.h"
 
 #include <algorithm>
-#include <map>
 #include <ctime>
 #include <exception>
 #include <functional>
@@ -1252,18 +1251,6 @@ void Launcher::drawPortableMigration(bool &quit) {
     }
 }
 
-namespace {
-
-const char *languageLabel(const std::string &language) {
-    static const std::map<std::string, const char *> kNames = {
-        {"de", "German"}, {"en", "English"}, {"es", "Spanish"}, {"fr", "French"}, {"it", "Italian"},
-    };
-    const auto found = kNames.find(language);
-    return found == kNames.end() ? language.c_str() : found->second;
-}
-
-} // namespace
-
 void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {
     _patchTarget.clear();
     _importLocateTarget.clear();
@@ -1425,7 +1412,8 @@ void Launcher::drawImport() {
             for (size_t index = 0; index < _importLanguages.size(); ++index) {
                 const bool selected = index == _importLanguage;
                 ImGui::PushID(int(index));
-                if (ImGui::Selectable(languageLabel(_importLanguages[index].game.language), selected) && !selected) {
+                if (ImGui::Selectable(languageName(_importLanguages[index].game.language).c_str(), selected) &&
+                    !selected) {
                     _importLanguages[_importLanguage] = std::move(*_importPlan);
                     _importPlan = _importLanguages[index];
                     _importLanguage = index;
