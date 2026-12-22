@@ -2287,9 +2287,17 @@ files not yet recorded.
   Clue's patch can't be made up (it's known by its `Clue.exe`'s hash):
   `reluva-tool import` of a made-up 2.0 install with the real patch
   (`-patch <its Patch.exe>`, and its folder) gave Clue 2.2 with the eight
-  files, without `Patch.exe` and the readme. Neither patch has been
-  tried from the launcher; the Voodoo3 DLL had run on Reluva's Glide 3
-  through `glidedll=` before.
+  files, without `Patch.exe` and the readme. The Voodoo3 DLL had run on
+  Reluva's Glide 3 through `glidedll=` before.
+- **Checked in the launcher** (December 2026, offscreen, with made-up
+  files and the real Clue patch): Apply Patch on an NFS III entry from
+  the patch's `voodoo2a.dll` (the window, then the details: *Installed*,
+  Apply Patch disabled, the Readme listed); Import Game of NFS III's
+  install, then its CD, then the patch, imported and added; Clue's
+  install with the patch's `Patch.exe`, imported as 2.2; Birth of the
+  Federation's install, then its CD, imported with its music, movies and
+  narration. Midtown Madness 2's and Alpha Team's imports, through the
+  same windows, only by their unit tests.
 
 ## Settings For: engines with several games
 

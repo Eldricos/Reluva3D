@@ -277,8 +277,8 @@ public:
         noteNfsImport(plan);
         if (plan.game.gameId == "nfs3") {
             plan.addPatchLabel = "Add Voodoo3 Patch...";
-            plan.addPatchTooltip = "The CD's Patch/Voodoo3 folder: the renderer the game's Voodoo on Glide setting "
-                                   "then runs, on a Voodoo3";
+            plan.addPatchTooltip = "The voodoo2a.dll in the CD's Patch/Voodoo3 folder: the renderer the game's Voodoo "
+                                   "on Glide setting then runs, on a Voodoo3";
         } else {
             plan.addPatchLabel.clear();
         }
