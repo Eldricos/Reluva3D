@@ -324,7 +324,7 @@ void ModelViewer::update(uint64_t nowMs) {
 void ModelViewer::updateTitle() {
     std::string title = std::string("New Worlds models [") + kFilterNames[_filter] + "] ";
     if (_visible.empty()) {
-        _sys.setWindowTitle(title + _status + " (Tab: textures)");
+        _sys.setWindowTitle(title + _status + " (Tab: Textures)");
         return;
     }
     const EntryRef &ref = _models[_visible[size_t(_current)]];

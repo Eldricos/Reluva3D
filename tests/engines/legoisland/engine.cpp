@@ -30,6 +30,7 @@
 
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <chrono>
 #include <filesystem>
@@ -265,9 +266,22 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/legoisland/engine.cpp");
 }
 
+// The made-up install is an unknown release (its files aren't 1.0's), so
+// only the files' being there is checked, and the CD's scripts aren't asked
+// for: they're known only for 1.0.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp / "install");
+    if (const MetaEngine *engine = findEngine("legoisland")) {
+        const GameTitleInfo title = engine->titleInfo("legoisland", tmp / "install");
+        CHECK(title.name == "LEGO Island" && title.version.empty());
+    }
+    test::checkVerifyGameFiles("legoisland", "legoisland", tmp / "install", "ISLE.EXE");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("legoisland.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

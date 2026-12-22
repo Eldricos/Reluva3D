@@ -110,6 +110,35 @@ void testCarSim() {
         car.step(go, flat, 0.1f);
     CHECK(car.forwardSpeed() < -1);
 
+    // Direct selectors: neutral and disengaged clutch transmit no drive.
+    car.reset(setup, {0, 0, 0}, 0);
+    car.manual = true;
+    CarControls direct;
+    direct.directGear = true;
+    direct.throttle = 1;
+    for (int i = 0; i < 30; ++i)
+        car.step(direct, flat, .1f);
+    CHECK(car.gear == 0 && std::fabs(car.forwardSpeed()) < .1f);
+    direct.requestedGear = 1;
+    direct.clutchThreshold = .75f;
+    car.step(direct, flat, .1f);
+    CHECK(car.gear == 0);
+    direct.clutch = 1;
+    for (int i = 0; i < 20; ++i)
+        car.step(direct, flat, .1f);
+    CHECK(car.gear == 1 && std::fabs(car.forwardSpeed()) < .1f);
+    direct.clutch = 0;
+    for (int i = 0; i < 40; ++i)
+        car.step(direct, flat, .1f);
+    CHECK(car.forwardSpeed() > 1);
+    direct.requestedGear = -1;
+    direct.clutch = 1;
+    car.step(direct, flat, .1f);
+    CHECK(car.gear == 0);
+    direct.requestedGear = setup.gears + 1;
+    car.step(direct, flat, .1f);
+    CHECK(car.gear == 0);
+
     // On its roof and stuck: set upright, the way it faced, after
     // stuckTime.
     car.reset(setup, {0, 2, 0}, 0.5f);
@@ -238,7 +267,9 @@ class PadSystem : public HeadlessSystem {
 public:
     GamepadState pad;
     std::vector<GamepadForce> forces;
+    int reads = 0;
     bool readGamepad(GamepadState &out) override {
+        ++reads;
         out = pad;
         return true;
     }
@@ -270,7 +301,13 @@ void testPadInput() {
     sys.pad.axes[0] = 0.5f;
     sys.pad.axes[4] = 1;
     sys.pad.buttons = 1u << kPadEast;
-    pollPad(sys, polled, false, true, o, keys);
+    GamepadState sample;
+    CHECK(pollPad(sys, polled, false, true, o, keys, &sample));
+    CHECK(sys.reads == 1);
+    CHECK(sample.buttons == sys.pad.buttons && sample.axes[4] == 1);
+    sys.pad.axes[4] = 0;
+    CHECK(sample.axes[4] == 1);
+    sys.pad.axes[4] = 1;
     CHECK(polled.steer > 0.4f && polled.brake == 1 && keys.size() == 1 && keys[0].type == EventType::kKeyDown &&
           keys[0].key == key::kEscape);
     keys.clear();
@@ -279,6 +316,9 @@ void testPadInput() {
     CHECK(keys.size() == 1 && keys[0].type == EventType::kKeyUp && polled.brake == 1);
     // The dead zone is Control Options' bar: a quarter of the way out
     // steers at the default (15%), not at the widest (half).
+    sys.pad.axes[0] = 0;
+    sys.pad.axes[4] = 0;
+    pollPad(sys, polled, true, true, o, keys);
     sys.pad.axes[0] = 0.25f;
     pollPad(sys, polled, true, true, o, keys);
     CHECK(polled.steer > 0.1f);
@@ -291,9 +331,58 @@ void testPadInput() {
     keys.clear();
     sys.pad.axes[0] = 1;
     sys.pad.buttons = 1u << kPadSouth;
-    pollPad(sys, polled, true, true, o, keys);
+    const int readsBefore = sys.reads;
+    CHECK(!pollPad(sys, polled, true, true, o, keys, &sample));
+    CHECK(sys.reads == readsBefore && sample.buttons == 0 && sample.axes[0] == 0);
     CHECK(polled.steer == 0 && keys.empty());
     o.controller = GameOptions::kGamePad;
+    // Explicit claims mask only native driving input, not the original sample.
+    sys.pad = {};
+    sys.pad.axes[0] = -.75f;
+    sys.pad.axes[5] = 1;
+    sys.pad.buttons = (1u << kPadSouth) | (1u << kPadStart);
+    sys.pad.bindingAliases = {{"axis:5+", "physicalaxis:3+"}};
+    PadDrive reservedPad;
+    keys.clear();
+    CHECK(
+        pollPad(sys, reservedPad, true, true, o, keys, &sample, {"physicalaxis:3+", "pad:GamepadFaceDown", "axis:0+"}));
+    CHECK(reservedPad.throttle == 0 && reservedPad.steer < 0);
+    CHECK(reservedPad.buttons == (1u << kPadStart));
+    CHECK(sample.axes[5] == 1 && (sample.buttons & (1u << kPadSouth)));
+    keys.clear();
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample));
+    CHECK(reservedPad.throttle == 1 && (reservedPad.buttons & (1u << kPadSouth)));
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample, {"joybutton:0"}, true));
+    CHECK(!(reservedPad.buttons & (1u << kPadSouth)));
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample, {"joybutton:0"}, false));
+    CHECK(reservedPad.buttons & (1u << kPadSouth));
+    keys.clear();
+    CHECK(pollPad(sys, reservedPad, false, true, o, keys, &sample, {"pad:GamepadFaceDown"}));
+    CHECK(reservedPad.buttons == 0 && keys.empty());
+    CHECK(sample.buttons & (1u << kPadSouth));
+    sys.pad.buttons = 0;
+    CHECK(pollPad(sys, reservedPad, false, true, o, keys));
+    sys.pad.buttons = 1u << kPadSouth;
+    CHECK(pollPad(sys, reservedPad, false, true, o, keys));
+    CHECK(keys.size() == 1 && keys[0].type == EventType::kKeyDown && keys[0].key == key::kReturn);
+    // A held menu button and throttle cannot become a new driving action.
+    keys.clear();
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys, &sample));
+    CHECK(reservedPad.buttons == 0 && reservedPad.idle() && keys.empty());
+    CHECK(sample.axes[5] == 1);
+    sys.pad.buttons = 0;
+    sys.pad.axes[0] = 0;
+    sys.pad.axes[5] = 0;
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys));
+    sys.pad.axes[5] = 1;
+    sys.pad.buttons = 1u << kPadStart;
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys));
+    CHECK(reservedPad.throttle == 1 && keys.size() == 1 && keys[0].key == key::kEscape);
+    // Explicit rearming also works when focus returns to the same context.
+    reservedPad.rearm();
+    keys.clear();
+    CHECK(pollPad(sys, reservedPad, true, true, o, keys));
+    CHECK(reservedPad.idle() && reservedPad.buttons == 0 && keys.empty());
     // A knock shakes it for a fifth of a second.
     CHECK(padRumble(1) == 0 && padRumble(15) == 1 && padRumble(8) > 0);
     PadShaker shaker;

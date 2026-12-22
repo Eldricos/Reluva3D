@@ -49,6 +49,16 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   been checked.
 - **Copying from a CD or an installer** (*Import Game...*) is the
   `MetaEngine`'s `planImport`. See `src/engines/engine.h`.
+  Set `ImportPlan::incomplete` while the plan lacks something the game
+  can't be played without (a CD it reads as it runs): the launcher won't
+  import it until `addToImport` has added it.
+- **A game that can't be played from where it's found** (an install whose
+  CDs hold data it reads as it runs): implement `missingParts(gameId, dir)`
+  by the same search the game makes when it starts, and the entry's
+  settings where Locate Game gives them. Add Game, Scan for Games and
+  Locate Game won't take such a folder; the launcher asks for the discs (*Discs
+  Needed*) and imports the game with them, from `planImport(dir)` and
+  `addToImport`. Star Trek: Generations is the example.
   If the same source offers multiple install languages, return a separate
   plan for each language with the same engine, game ID, and platform
   and a distinct language code. Put the default first. The launcher
@@ -59,14 +69,41 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   expansion, a mod) are the `MetaEngine`'s `options`. Settings for all its
   games, which each game can also set for itself (the engine's sound
   volumes, say, or its developer options), are its `engineOptions`: the
-  launcher shows them under **Settings...** and with each game, each a
-  checkbox, a list (`choices`) or a line typed in (`text`, empty by
+  launcher shows them under **Settings...** and **Game Settings...**, each
+  a checkbox, a list (`choices`) or a line typed in (`text`, empty by
   default). The engine reads every setting from `GameTarget::settings`,
   already merged.
 - **The settings every engine has** (`src/common/settings.h`): the display
   ones are applied for it before `run()`; the master volume it applies to
   its mixer itself:
   `mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume))`.
+
+### Launcher integration checklist (every new game)
+
+This applies to new games in existing engines as well as new engines. Each
+item is in [launcher-integration.md](launcher-integration.md), with its
+hook, its default, when to opt in and how it's tested:
+
+- [ ] [Game details](launcher-integration.md#game-details): `metadata/<game-id>.ini`, every fact with its source
+- [ ] [Icon](launcher-integration.md#icon): `iconCandidates`
+- [ ] [Name and window title](launcher-integration.md#name-and-window-title): `titleInfo`
+- [ ] [Several games](launcher-integration.md#several-games): `runsSeveralGames`, for an engine made for more than one
+- [ ] [Discs Needed](launcher-integration.md#discs-needed): `missingParts`, for a game that reads from its CDs
+- [ ] [Missing content](launcher-integration.md#missing-content): `missingContent`, for a game that plays without some of its CD's content
+- [ ] [Import, patches and expansions](launcher-integration.md#import-patches-and-expansions): `planImport`, `addToImport`, `addons`
+- [ ] [Options](launcher-integration.md#options) and [documents](launcher-integration.md#documents)
+- [ ] [Verify Game Files](launcher-integration.md#verify-game-files), tested on the made-up install
+- [ ] [Saves](launcher-integration.md#saves-and-backups) under `GameTarget::savePath`
+- [ ] [Capabilities](launcher-integration.md#capabilities): Continue Game, pause, frame rate, each offered or explained
+- [ ] [Controls](launcher-integration.md#controls): actions, players, driving devices, joystick events, the game's own controls
+- [ ] [Display, mouse, sound and screenshots](launcher-integration.md#display-mouse-sound-and-screenshots) checked
+- [ ] [The tests that list every game](launcher-integration.md#tests-that-list-every-game) given the new one
+- [ ] [Checked by hand](launcher-integration.md#checking-by-hand), and what isn't supported written in the game's docs
+
+The shared interfaces are in [engine.h](../src/engines/engine.h) and
+[system.h](../src/common/system.h). Elite Force provides an example of
+structured title and add-on reporting in
+[idtech3.cpp](../src/engines/idtech3/idtech3.cpp).
 
 ## 3. Make it run
 
@@ -95,6 +132,7 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
     CMakeLists.txt
     <name>.cpp        the MetaEngine: registration, options, importing
     detection.cpp/.h  recognising the game's folders, if it's more than a table
+    metadata/         one factual INI record per supported game
     formats/          reading (and writing) the game's files
     game/             the game's logic and state: rules, AI, scripts, the world
     render/           drawing: models, scenes, sprites, effects, movies

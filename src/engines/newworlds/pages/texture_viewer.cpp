@@ -100,7 +100,7 @@ void TextureViewer::applyFilter(int filter) {
     }
     if (_visible.empty()) {
         drawCheckerboard();
-        _sys.setWindowTitle(std::string("New Worlds textures [") + kFilterNames[_filter] +
+        _sys.setWindowTitle(std::string("New Worlds Textures [") + kFilterNames[_filter] +
                             "]: none (press F for the next filter, Tab for models)");
         return;
     }
@@ -128,7 +128,7 @@ void TextureViewer::show(int index) {
                  std::to_string(tex.height) +
                  (tex.colourKeyed ? ", colour key " + std::to_string(tex.keyIndex) : std::string());
     }
-    _sys.setWindowTitle(std::string("New Worlds textures [") + kFilterNames[_filter] + "] " +
+    _sys.setWindowTitle(std::string("New Worlds Textures [") + kFilterNames[_filter] + "] " +
                         std::to_string(index + 1) + "/" + std::to_string(_visible.size()) + ": " + entry.name + " (" +
                         status + ")");
 }

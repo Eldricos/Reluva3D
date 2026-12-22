@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <cstdlib>
 #include <cstring>
 
@@ -36,6 +38,8 @@ std::string keyName(uint32_t k) {
         return std::string(1, char(k));
     if (k >= key::kF1 && k < key::kF1 + 10)
         return "f" + std::to_string(k - key::kF1 + 1);
+    if (k >= key::kKp0 && k <= key::kKp0 + 9) // NFS III steers, accelerates and brakes on them
+        return "kp" + std::to_string(k - key::kKp0);
     switch (k) {
     case key::kReturn:
     case key::kKpEnter:
@@ -130,8 +134,14 @@ PlayPage::~PlayPage() {
     stopForces();
     if (_mixer && _sound != audio::kNoSound)
         _mixer->stop(_sound); // the stream reads the host's memory
-    if (_host)
+    if (_sys) {
+        _sys->setFocusPauseAllowed(false);
+        _sys->setPauseHandshake({});
+    }
+    if (_host) {
+        _host->process().closeSuspension();
         _host->process().requestExit();
+    }
     if (_thread.joinable())
         _thread.join();
 }
@@ -143,8 +153,214 @@ void PlayPage::say(const std::string &line) {
         _lines.pop_front();
 }
 
+std::vector<input::Action> PlayPage::inputActions() {
+    std::vector<input::Action> actions = {{"steering", "Steering (X Axis)", "controller", {"axis:0"}, true},
+                                          {"steer_left", "Steer Left", "steering directions", {}, true},
+                                          {"steer_right", "Steer Right", "steering directions", {}, true},
+                                          {"brake", "Brake", "controller", {"axis:4"}, true},
+                                          {"accelerator", "Accelerator", "controller", {"axis:5"}, true},
+                                          {"stick_y", "Stick Y (Non-wheel)", "controller", {"axis:1"}, true},
+                                          {"rotation_x", "X Rotation", "controller", {"axis:2"}, true},
+                                          {"rotation_y", "Y Rotation", "controller", {"axis:3"}, true}};
+    const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
+                           "GamepadL1",       "GamepadR1",        "GamepadBack",     "GamepadStart",
+                           "GamepadL3",       "GamepadR3",        "GamepadGuide"};
+    for (int b = 0; b < 11; ++b)
+        actions.push_back({"button" + std::to_string(b),
+                           "Virtual Button " + std::to_string(b + 1) + " (Assign in Game)",
+                           "controller",
+                           {std::string("pad:") + names[b]},
+                           false});
+    const char *directions[] = {"Up", "Down", "Left", "Right"};
+    for (int d = 0; d < 4; ++d)
+        actions.push_back({"hat" + std::to_string(d),
+                           std::string("Hat ") + directions[d],
+                           "controller",
+                           {std::string("pad:GamepadDpad") + directions[d]},
+                           false});
+    // The twelfth DirectInput button was advertised but unused. It can
+    // carry a clutch switch or another physical shifter button.
+    actions.push_back({"button11", "Virtual Button 12 (Assign in Game)", "controller", {}, false});
+    for (auto &action : actions) {
+        action.conflictContext = "controller";
+        if (action.id == "steering" || action.id == "steer_left" || action.id == "steer_right")
+            action.conflictGroup = "steering";
+    }
+    return actions;
+}
+
+void PlayPage::configureInput(const std::map<std::string, std::string> &settings) {
+    _transmission = settings::transmissionProfile(settings, 0);
+    _gearSelector.reset();
+    _acceptedGear = {};
+    auto declarations = inputActions();
+    _drivingOverrides.clear();
+    _reservedNativeBindings.clear();
+    std::map<std::string, std::string> overrides;
+    for (auto &a : declarations) {
+        const auto key = "binding." + a.context + "." + a.id;
+        if (const auto it = settings.find(key);
+            it != settings.end() && !settings::transmissionReservesButton(_transmission, a.id)) {
+            _drivingOverrides.insert(a.id);
+            const auto tokens = input::bindings(it->second);
+            _reservedNativeBindings.insert(_reservedNativeBindings.end(), tokens.begin(), tokens.end());
+            overrides["binding.controller." + a.id] = it->second;
+            a.exclusive = true;
+        }
+        a.context = "controller";
+    }
+    declarations.erase(
+        std::remove_if(declarations.begin(), declarations.end(),
+                       [&](const auto &a) { return settings::transmissionReservesButton(_transmission, a.id); }),
+        declarations.end());
+    _drivingInput.configure(declarations, overrides);
+    _drivingInput.setContext("controller");
+    std::map<std::string, std::vector<std::string>> keyboard;
+    for (const auto &control : nfs3::keyControls())
+        if (const auto it = settings.find("binding.keyboard." + std::string(control.id)); it != settings.end())
+            keyboard[control.id] = input::bindings(it->second);
+    _keyTranslation.configure(std::move(keyboard));
+    readNativeKeys();
+}
+
+void PlayPage::readNativeKeys() {
+    if (!_keyTranslation.active())
+        return;
+    const auto overlay = _saveFolder.empty() ? _folders.install / "reluva-save" : _saveFolder / "game";
+    std::ifstream in(nfs3::configFile(_folders.install, overlay, false), std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::map<std::string, int> keys;
+    // Unreadable, the launcher's keys go nowhere and the game's stay as they are.
+    nfs3::readKeys(bytes, keys);
+    std::map<std::string, std::vector<int>> native;
+    for (const auto &[id, scan] : keys)
+        if (scan >= 0)
+            native[id] = {scan};
+    _keyTranslation.setNative(std::move(native));
+}
+
+void PlayPage::releaseInput() {
+    _gearSelector.reset();
+    _acceptedGear = {};
+    _drivingInput.clear();
+    _inputArmed = false;
+    if (_host && _running) {
+        for (const auto &name : _heldKeys)
+            _host->queueKey(name, false);
+        if (_leftMouseHeld)
+            _host->queueMouseButton(false);
+        GamepadState neutral;
+        neutral.wheel = _primaryWheel;
+        _host->setJoystick(neutral);
+    }
+    _heldKeys.clear();
+    _keyTranslation.releaseAll();
+    _leftMouseHeld = false;
+    _mouseLeftX = _mouseLeftY = 0;
+    stopForces();
+}
+
+GamepadState PlayPage::mappedController(const GamepadState &primary, bool connected) {
+    GamepadState state = primary;
+    state.wheel = _primaryWheel;
+    state.forceFeedback = connected && _primaryForceFeedback;
+    input::BindingAliases eventAliases;
+    if (_sys && _sys->normalizedJoystickEvents()) {
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(eventAliases, player);
+    }
+    _drivingInput.setBindingAliases(eventAliases);
+    _drivingInput.controller(0, connected ? &primary : nullptr);
+    GamepadState secondary;
+    _drivingInput.controller(1, _sys && _sys->readGamepad(1, secondary) ? &secondary : nullptr);
+    if (!_inputFocused || !connected || !primary.inputReady) {
+        state = {};
+        state.wheel = _primaryWheel;
+        _inputArmed = false;
+        _gearSelector.reset();
+        _acceptedGear = {};
+        _drivingInput.clear();
+        return state;
+    }
+    bool neutral = state.buttons == 0;
+    for (float v : state.axes)
+        neutral &= std::abs(v) < .15f;
+    for (const auto &id : _drivingOverrides)
+        neutral &= std::abs(_drivingInput.value(id)) < .15f;
+    if (!_inputArmed)
+        _inputArmed = neutral;
+    if (!_inputArmed) {
+        state = {};
+        state.wheel = _primaryWheel;
+        return state;
+    }
+    // Mask native outputs only; the resolver and transmission retain the original sample.
+    input::maskReservedController(state, _reservedNativeBindings, eventAliases);
+    auto axis = [&](const char *id, int index, float low) {
+        if (_drivingOverrides.count(id))
+            state.axes[index] = std::clamp(_drivingInput.value(id), low, 1.0f);
+    };
+    axis("steering", 0, -1.0f);
+    if (_drivingOverrides.count("steer_left") || _drivingOverrides.count("steer_right")) {
+        const float left = _drivingOverrides.count("steer_left") ? std::abs(_drivingInput.value("steer_left"))
+                                                                 : std::max(0.0f, -state.axes[0]);
+        const float right = _drivingOverrides.count("steer_right") ? std::abs(_drivingInput.value("steer_right"))
+                                                                   : std::max(0.0f, state.axes[0]);
+        state.axes[0] = std::clamp(right - left, -1.0f, 1.0f);
+    }
+    axis("stick_y", 1, -1.0f);
+    axis("rotation_x", 2, -1.0f);
+    axis("rotation_y", 3, -1.0f);
+    axis("brake", 4, 0.0f);
+    axis("accelerator", 5, 0.0f);
+    static constexpr GamepadButton kOrder[] = {kPadSouth,        kPadEast,          kPadWest, kPadNorth,
+                                               kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart,
+                                               kPadLeftStick,    kPadRightStick,    kPadGuide};
+    for (int b = 0; b < 11; ++b) {
+        const auto id = "button" + std::to_string(b);
+        if (_drivingOverrides.count(id)) {
+            state.buttons &= ~(1u << kOrder[b]);
+            if (_drivingInput.value(id) != 0)
+                state.buttons |= 1u << kOrder[b];
+        }
+    }
+    for (int d = 0; d < 4; ++d) {
+        const auto id = "hat" + std::to_string(d);
+        if (_drivingOverrides.count(id)) {
+            state.buttons &= ~(1u << (kPadUp + d));
+            if (_drivingInput.value(id) != 0)
+                state.buttons |= 1u << (kPadUp + d);
+        }
+    }
+    // H-pattern mode explicitly reserves guest buttons 1–9 and 12.
+    // Other buttons and POV keep their native/remapped values. The guest
+    // must bind direct gears; the advertised device layout stays unchanged.
+    state.virtualButtons = _drivingOverrides.count("button11") && _drivingInput.value("button11") != 0 ? 1u << 11 : 0;
+    if (_transmission.mode == settings::TransmissionMode::kHPattern) {
+        auto selection = _gearSelector.update(_transmission, primary.shifter, 8);
+        if (!selection.valid || selection.gear == 0) {
+            _acceptedGear = {};
+        } else if (!_acceptedGear.valid || _acceptedGear.gear != selection.gear) {
+            _acceptedGear = {};
+            if (!_transmission.clutchRequired ||
+                (std::isfinite(primary.clutch) && primary.clutch >= _transmission.clutchThreshold))
+                _acceptedGear = selection;
+        }
+        const uint32_t buttons = settings::transmissionButtons(_transmission, _acceptedGear, primary.clutch);
+        for (int b = 0; b < 9; ++b) {
+            state.buttons &= ~(1u << kOrder[b]);
+            if (buttons & (1u << b))
+                state.buttons |= 1u << kOrder[b];
+        }
+        state.virtualButtons = buttons & (1u << 11);
+    }
+    return state;
+}
+
 void PlayPage::activate(System &sys) {
     _sys = &sys;
+    _inputFocused = true;
+    _inputArmed = false;
     // The GPU if there is one: asked for each time the page is shown (the
     // engine puts the framebuffer back when it's left). Whether the game
     // draws for it is decided once, when it starts.
@@ -160,12 +376,34 @@ void PlayPage::activate(System &sys) {
     }
     if (starting)
         start();
+    sys.setFocusPauseAllowed(false);
+    if (!_network && _host && _running) {
+        sys.setPauseHandshake([this](bool suspend) {
+            if (!_host)
+                return !suspend;
+            if (suspend) {
+                releaseInput();
+                return _running && _host->process().suspendExecution(std::chrono::milliseconds(500));
+            }
+            _host->process().resumeExecution();
+            return true;
+        });
+        sys.setFocusPauseAllowed(true);
+    }
     // The game draws its own pointer, moved by the mouse's moves: the
     // window holds the mouse while the page is shown.
     sys.setRelativeMouse(true);
 }
 
 void PlayPage::deactivate() {
+    if (_sys) {
+        _sys->setFocusPauseAllowed(false);
+        _sys->setPauseHandshake({});
+    }
+    if (_host)
+        _host->process().resumeExecution();
+    releaseInput();
+    _inputFocused = false;
     _gpuDraw.setRenderer(nullptr);
     stopForces();
     if (_sys)
@@ -178,21 +416,29 @@ void PlayPage::stopForces() {
         _sys->setGamepadForce({});
     _force = {};
     _forceShown = false;
+    _forceSentMs = 0;
 }
 
 void PlayPage::passForces() {
-    if (!_padOffered || !_pad.forceFeedback || !_forceFeedback || !_sys || !_host)
+    if (!_inputFocused || !_inputArmed || !_primaryConnected || !_padOffered || !_primaryForceFeedback ||
+        !_forceFeedback || !_sys || !_host) {
+        stopForces();
         return;
+    }
     if (!_running) {
         stopForces();
         return;
     }
     const GamepadForce f = _host->gamepadForce();
-    if (_forceShown && f == _force)
+    const auto now = _sys->getMillis();
+    // Refresh unchanged requests periodically so a transient driver failure,
+    // remapping or rearming cannot permanently suppress an active effect.
+    if (_forceShown && f == _force && now - _forceSentMs < 250)
         return;
     _sys->setGamepadForce(f);
     _force = f;
     _forceShown = true;
+    _forceSentMs = now;
 }
 
 void PlayPage::start() {
@@ -294,6 +540,10 @@ void PlayPage::start() {
             options.joystickWheel = _pad.wheel;
             options.forceFeedback = _pad.forceFeedback && _forceFeedback;
             _padOffered = true;
+            _primaryConnected = true;
+            _primaryWheel = _pad.wheel;
+            _primaryForceFeedback = _pad.forceFeedback;
+            _primaryInstance = _pad.deviceInstance;
         }
     }
     _host = std::make_unique<GameHost>(_folders, options);
@@ -388,16 +638,47 @@ Error PlayPage::failure() const {
 }
 
 void PlayPage::handleEvent(const Event &ev) {
-    if (!_host || !_running)
+    if (ev.type == EventType::kFocusLost) {
+        _inputFocused = false;
+        releaseInput();
         return;
+    }
+    if (ev.type == EventType::kFocusGained) {
+        _inputFocused = true;
+        releaseInput();
+        return;
+    }
+    if (!_host || !_running || !_inputFocused)
+        return;
+    _drivingInput.event(ev);
     switch (ev.type) {
     case EventType::kKeyDown:
     case EventType::kKeyUp: {
         if (ev.repeat)
             return;
+        const bool down = ev.type == EventType::kKeyDown;
+        std::optional<std::vector<int>> translated;
+        if (_keyTranslation.active())
+            translated = down ? _keyTranslation.press(ev.key, nfs3::keyScan(ev.key)) : _keyTranslation.release(ev.key);
+        if (translated) {
+            for (const int scan : *translated) {
+                const auto sent = nfs3::scanKeyName(uint8_t(scan));
+                if (down)
+                    _heldKeys.insert(sent);
+                else
+                    _heldKeys.erase(sent);
+                _host->queueKey(sent, down);
+            }
+            break;
+        }
         const std::string name = keyName(ev.key);
-        if (!name.empty())
+        if (!name.empty()) {
+            if (ev.type == EventType::kKeyDown)
+                _heldKeys.insert(name);
+            else
+                _heldKeys.erase(name);
             _host->queueKey(name, ev.type == EventType::kKeyDown);
+        }
         break;
     }
     case EventType::kMouseMove: {
@@ -416,8 +697,10 @@ void PlayPage::handleEvent(const Event &ev) {
     }
     case EventType::kMouseDown:
     case EventType::kMouseUp:
-        if (ev.button == MouseButton::kLeft)
-            _host->queueMouseButton(ev.type == EventType::kMouseDown);
+        if (ev.button == MouseButton::kLeft) {
+            _leftMouseHeld = ev.type == EventType::kMouseDown;
+            _host->queueMouseButton(_leftMouseHeld);
+        }
         break;
     default:
         break;
@@ -427,16 +710,35 @@ void PlayPage::handleEvent(const Event &ev) {
 void PlayPage::pollGamepad() {
     if (!_padOffered || !_sys || !_host || !_running)
         return;
-    GamepadState state;
-    _sys->readGamepad(state); // disconnected: all at rest
-    if (state.buttons == _pad.buttons && std::equal(state.axes, state.axes + 6, _pad.axes))
+    GamepadState primary;
+    const bool connected = _sys->readGamepad(primary);
+    if (connected != _primaryConnected || primary.deviceInstance != _primaryInstance ||
+        primary.forceFeedback != _primaryForceFeedback || !primary.inputReady) {
+        _primaryConnected = connected;
+        _primaryInstance = primary.deviceInstance;
+        _primaryForceFeedback = connected && primary.forceFeedback;
+        _inputArmed = false;
+        _gearSelector.reset();
+        _acceptedGear = {};
+        stopForces();
+    }
+    GamepadState state = mappedController(primary, connected);
+    _drivingInput.beginFrame();
+    if (state.buttons == _pad.buttons && state.virtualButtons == _pad.virtualButtons && state.wheel == _pad.wheel &&
+        std::equal(state.axes, state.axes + 6, _pad.axes))
         return;
     _pad = state;
     _host->setJoystick(state);
 }
 
 bool PlayPage::tick(uint64_t nowMs) {
+    // The game writes its keys at a race's start and as it exits.
+    if (_keyTranslation.active() && nowMs - _nativeKeysReadMs >= 1000) {
+        _nativeKeysReadMs = nowMs;
+        readNativeKeys();
+    }
     pollGamepad();
+    passForces();
     reportSpeed(nowMs);
     std::lock_guard<std::mutex> lock(_mutex);
     // Until the first frame, the log shows how start-up is going.
@@ -613,6 +915,7 @@ std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::fi
         setting("network") != "off", setting("movielines") != "keep", setting("serial"), setting("modem"),
         setting("renderer") == "glide", setting("renderer") == "direct3d", setting("glide") == "software",
         setting("glidedll"), setting("glideboard"));
+    play->configureInput(settings);
     play->setPositionalUpdates(setting("positionalupdates") == "on");
     play->setBroadcast(setting("broadcast"));
     if (!program.empty()) {

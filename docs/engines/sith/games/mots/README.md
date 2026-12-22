@@ -39,8 +39,13 @@ are the same bytes (whole-file MD5s compared).
 
 The `.goo` archives are [GOB archives](../jk/formats/gob.md) by another
 name (`GOB ` and the same directory). The rest of the install is the
-launcher (`Sith.EXE`), the readme and troubleshooting guide, and links
-to the publisher's web site and game service. There's no
+launcher (`Sith.EXE`), the readme (`README.TXT`, 30,812 bytes), the
+troubleshooting guide (`Sith.doc`, 281,504; *inferred*, see
+[UNCONFIRMED.md](UNCONFIRMED.md)), the licence (`License.txt`, 7,930),
+`Sith.txt` (1,737), and links to the publisher's web site and game
+service (`Website.exe`, `Zone.exe`), by a listing of a retail install
+(December 2026). The launcher's *Manual and Documents* offers the
+readme, the guide and the licence. There's no
 `SMACKW32.DLL`: the game plays its SMUSH cut scenes itself.
 
 ### Proof of owning Jedi Knight
@@ -65,7 +70,7 @@ Jedi Knight's CD 2, it asks for its own CD, and finds it once *Ok* is
 pressed *(confirmed)*.
 
 In Reluva, Jedi Knight's CD 2 is linked when the game is imported, with
-*Add other disc...* ([Using it](#using-it)): its marker is kept as the
+*Add Other Disc...* ([Using it](#using-it)): its marker is kept as the
 install's `cd2`, and the CD check (hooked at `0x410db0`) puts it in
 drive D when the game asks for it, and the game's own CD the rest of the
 time; it also has each search start from the first drive, so the game
@@ -80,7 +85,7 @@ The game keeps `InstallData` in its registry (the save folder's
 - **Import:** *Import Game...* makes an install from the CD, a copy of
   its files, or its image (the files taken off the image's data track),
   with its cut scenes and music; Jedi Knight's CD 2 is added with *Add
-  other disc...* for the game's check of it.
+  Other Disc...* for the game's check of it.
 - **The game:** played. The retail `JKM.EXE` runs in Reluva's x86
   emulator, as Jedi Knight's does, with nothing new in the emulator.
   Imported from the CD's image, its first start checks Jedi Knight's CD 2
@@ -103,7 +108,7 @@ The game keeps `InstallData` in its registry (the save folder's
   them as it does Jedi Knight's; its levels drawn from the player's
   start, lit by their coloured light as the game's Direct3D lights them
 (or, with C, as its software renderer does). Its cut scenes play
-  on the Cut scenes page with their sound and subtitles: SMUSH, decoded
+  on the Cut Scenes page with their sound and subtitles: SMUSH, decoded
   by Reluva ([smush.md](../../../../common/video/smush.md)), each frame
   the same as the game shows it *(confirmed)*.
 
@@ -121,7 +126,7 @@ version 50 (`0x44f6df`) *(from the code)*: `00skyline.mat` is empty and
   it does: a sound class's flag written `x0` and a line missing its `#`
   ([snd.md](../jk/formats/snd.md#in-reluva)), and an animation with a
   stray line after its nodes ([key.md](../jk/formats/key.md#in-reluva)).
-- **Cut scenes:** SMUSH (`.san`), with codec 48 pictures, 640 by 350
+- **Cut Scenes:** SMUSH (`.san`), with codec 48 pictures, 640 by 350
   (the opening 640 by 300), 12 frames a second, and sound
   ([smush.md](../../../../common/video/smush.md)). Their subtitles are
   `COG_` strings, in `ui\jkstrings.uni` or the episode's
@@ -147,7 +152,7 @@ there are the US release's (`kPrograms`,
 
 - **The CD check** (`0x410db0`): the CD asked for put in drive D first
   ([Proof of owning Jedi Knight](#proof-of-owning-jedi-knight)).
-- **The world's moves** (*Frame rate* other than *As the game*): the
+- **The world's moves** (*Frame Rate* other than *As the Game*): the
   game moves its world only when more than 20 ms have passed since it
   last did, in each of its three kinds of frame (the checks at
   `0x403cd6`, `0x404302` and `0x40455f`, then `0x510b80`); Reluva makes
@@ -207,7 +212,7 @@ copies are taken off it, its cut scenes go to `cd1`, and, from an image,
 its music (the cue sheet and the audio tracks' `.bin` files, not the
 data track's) goes with them.
 
-Then **link Jedi Knight's CD 2 with *Add other disc...*** before
+Then **link Jedi Knight's CD 2 with *Add Other Disc...*** before
 importing: the CD, a copy of its files, or its image. Mysteries of the
 Sith is an expansion, and asks once, on its first start, for *your
 original Jedi Knight CD number 2* ([Proof of owning Jedi
@@ -222,7 +227,7 @@ where the `cd1path` and `cd2path` settings say
 ([../jk/README.md](../jk/README.md#using-it)); here `cd2path` names Jedi
 Knight's CD 2. `reluva-tool sith folders <install>` shows what's found.
 
-*Level select*, as for Jedi Knight, shows the game's debug menus:
+*Level Select*, as for Jedi Knight, shows the game's debug menus:
 "(Debug)" on *Single Player*, to start any level of any episode, *Setup*'s
 *Advanced*, and *Cutscenes* on the main menu, which the game otherwise
 leaves out ([../jk/systems/hosting.md](../jk/systems/hosting.md), step

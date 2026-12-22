@@ -180,3 +180,41 @@ folder: lines of a name and a value (`effectsvolume 0.8`, `key throttle
 
 - **Where the facts come from:** the options screens' files and pictures; the Graphics Options screen in public gameplay videos ([research/footage.md](../research/footage.md)).
 - **How it was checked:** `age.unit.game`; by hand.
+
+## Open questions
+
+### Native control synchronization boundary (Stage 4)
+
+Source inspection of GameOptions, GameMenus::done/cancel and RaceScreen
+establishes the Reluva-side persistence boundary. The original registry is
+not a synchronization target. Each Control has two ordered numeric key
+slots; zero means no key. CANCEL restores the entered edit snapshot.
+DONE saves before publishing, stays on the edit screen on failure and
+logs the error. Load distinguishes missing from unreadable or nonregular
+files; save stages replacement and checks observed bytes and existence.
+These optimistic checks do not lock other processes. Ordinary serialization
+still normalizes known fields; synchronization instead refuses a file that
+doesn't read back byte for byte (GameOptions::bindingStorageSafe), so an
+unknown line or a lossy parse stops it rather than being dropped.
+
+RaceScreen::inputActions derives stable driving IDs from kDriveActions;
+reuse that mapping rather than localized labels or a parallel ID table.
+Only complete representable keyboard alternatives (at most two) can be
+translated. Preserve all other controls and reject new ownership collisions
+against the entire native table, including controls outside the shared
+catalogue. Replay shortcuts, controller selection, calibration, analogue
+axes and transmission profiles are not keyboard slots. Keyboard Only must
+continue to disable controller input. Do not infer native gamepad bindings
+from the fixed PadInput layout. Acknowledged native keyboard actions must
+not also run as shared overrides. So far only a control both sides leave
+empty, in Keyboard Only, drops its shared override
+(RaceScreen::nativeRuntimeSettings): controller fallback and modifier
+handling differ between the two keyboard paths otherwise.
+
+Synchronization is opt-in from the launcher's controls editor and runs at
+launch, after DONE has saved the options, and at exit. The maintainer's
+retail run of the acceptance checklist (cancellation, defaults, duplicate
+keys, failed writes, external edits, two-slot order, Keyboard Only and
+controller modes) passed; see the Stage 4 native controls acceptance record
+in gameplay-integration.md. This is source-derived Reluva
+implementation evidence, not new original-game behavioral evidence.

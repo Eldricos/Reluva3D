@@ -55,13 +55,48 @@ void PadDrive::apply(CarControls &c) const {
     c.brake = std::max(c.brake, brake);
 }
 
-void pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options,
-             std::vector<Event> &keys) {
-    GamepadState state;
-    if (options.controller == GameOptions::kKeyboardOnly || !sys.readGamepad(state)) {
-        state = {}; // the keyboard alone, or unplugged: everything let go
+void maskNativePad(GamepadState &state, const std::vector<std::string> &reserved, bool normalizedEvents) {
+    input::BindingAliases aliases;
+    if (normalizedEvents)
+        input::addNormalizedEventAliases(aliases, 0);
+    input::maskReservedController(state, reserved, aliases,
+                                  (1u << kAxisLeftX) | (1u << kAxisLeftTrigger) | (1u << kAxisRightTrigger),
+                                  ~(1u << kPadStart));
+}
+
+void PadDrive::gateContext(GamepadState &state, bool driving) {
+    if (_rearmPending || (_contextKnown && driving != _driving)) {
+        _blockedButtons = state.buttons;
+        _blockedAxes = driving ? (1u << kAxisLeftX) | (1u << kAxisLeftTrigger) | (1u << kAxisRightTrigger) : 0;
+        // The previous context owns its releases; do not synthesize new-context keys.
+        buttons = 0;
     }
+    _contextKnown = true;
+    _driving = driving;
+    _rearmPending = false;
+    _blockedButtons &= state.buttons;
+    state.buttons &= ~_blockedButtons;
+    for (int a : {kAxisLeftX, kAxisLeftTrigger, kAxisRightTrigger}) {
+        const float zone = a == kAxisLeftX ? deadZone : kTriggerZone;
+        if (std::isfinite(state.axes[a]) && std::fabs(state.axes[a]) <= zone)
+            _blockedAxes &= ~(1u << a);
+        if (_blockedAxes & (1u << a))
+            state.axes[a] = 0;
+    }
+}
+
+bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options, std::vector<Event> &keys,
+             GamepadState *sample, const std::vector<std::string> &reserved, bool normalizedEvents) {
+    GamepadState state;
+    const bool connected = options.controller != GameOptions::kKeyboardOnly && sys.readGamepad(state);
+    if (!connected)
+        state = {}; // the keyboard alone, or unplugged: everything let go
+    if (sample)
+        *sample = state;
     pad.deadZone = options.deadZone * 0.5f;
+    pad.gateContext(state, driving);
+    if (driving)
+        maskNativePad(state, reserved, normalizedEvents);
     if (axes)
         for (int a : {kAxisLeftX, kAxisLeftTrigger, kAxisRightTrigger})
             pad.axis(a, state.axes[a]);
@@ -77,6 +112,7 @@ void pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOpti
         }
     }
     pad.buttons = state.buttons;
+    return connected;
 }
 
 uint32_t padKey(int button, bool driving, const GameOptions &options) {
@@ -136,10 +172,12 @@ uint32_t padKey(int button, bool driving, const GameOptions &options) {
 
 float padRumble(float impact) {
     // A knock from 2 m/s up, full by 15.
-    return impact < 2 ? 0 : std::min(1.0f, (impact - 2) / 13);
+    return !std::isfinite(impact) || impact < 2 ? 0 : std::min(1.0f, (impact - 2) / 13);
 }
 
 void PadShaker::knock(System &sys, float strength, uint64_t nowMs) {
+    if (!std::isfinite(strength) || strength <= 0)
+        return;
     GamepadForce force;
     force.vibration = std::clamp(strength, 0.0f, 1.0f);
     force.vibrationPeriodMs = kShakePeriodMs;
@@ -148,10 +186,14 @@ void PadShaker::knock(System &sys, float strength, uint64_t nowMs) {
 }
 
 void PadShaker::update(System &sys, uint64_t nowMs) {
-    if (_until && nowMs >= _until) {
+    if (_until && nowMs >= _until)
+        stop(sys);
+}
+
+void PadShaker::stop(System &sys) {
+    if (_until)
         sys.setGamepadForce({});
-        _until = 0;
-    }
+    _until = 0;
 }
 
 } // namespace reluva::age

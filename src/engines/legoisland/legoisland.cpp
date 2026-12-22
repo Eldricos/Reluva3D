@@ -139,7 +139,50 @@ public:
     const char *id() const override { return "legoisland"; }
     const char *name() const override { return "LEGO Island"; }
 
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "legoisland" ? std::vector<std::string>{"ISLE.EXE"} : std::vector<std::string>{};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, gameFileChecks(dir));
+    }
+
+    // The game streams its worlds from the CD's SI archives (systems/game-files.md),
+    // and an install has only NOCD.SI of them.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        if (gameId != kGameId || hasCdScripts(dir))
+            return {};
+        return "LEGO Island plays its worlds from its CD's LEGO\\SCRIPTS folder as it runs, and that folder "
+               "isn't here.";
+    }
+
+    // The language comes from detection; only 1.0 is known by its files.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return {};
+        return {"LEGO Island", "", knownRelease(dir) ? "1.0" : "", ""};
+    }
+
+    // Nothing here is offered yet: the game's own program runs in the x86
+    // interpreter, and the shared features haven't been tried with it.
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kGameId)
+            return caps;
+        // It reads the arrows and the mouse as they are; its setup only turns
+        // the joystick on or off (an engine option here).
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resumeRestriction = "The game keeps its own saved games (History.gsi, Players.gsi) and loads them itself.";
+        caps.pauseRestriction = "Pausing the game's own program, run in Reluva's x86 interpreter, hasn't been tested.";
+        caps.fpsRestriction = "Use the engine's own Frame rate setting: with turning by frame, the frame rate sets "
+                              "how fast the player turns.";
+        return caps;
+    }
 
     // The game turns the player a set amount each frame it shows, however
     // long the frame took (systems/running.md): Reluva turns it by time
@@ -151,16 +194,16 @@ public:
         turning.label = "Turning";
         turning.tooltip = "The original turns the player a set amount each frame, too fast on today's machines. By "
                           "time, it turns as fast as at 20 frames a second, however many there are.";
-        turning.choices = {{"time", "By time"}, {"frame", "By frame, as the original (20 frames a second to match)"}};
+        turning.choices = {{"time", "By Time"}, {"frame", "By Frame, as the Original (20 Frames a Second to Match)"}};
         GameOption o;
         o.key = "framerate";
-        o.label = "Frame rate";
+        o.label = "Frame Rate";
         o.tooltip = "At most this many frames a second.";
-        o.choices = {{std::to_string(kDefaultFrameRate), "60 a second"},
-                     {"20", "20 a second"},
-                     {"30", "30 a second"},
-                     {"15", "15 a second"},
-                     {"0", "As many as it draws"}};
+        o.choices = {{std::to_string(kDefaultFrameRate), "60 a Second"},
+                     {"20", "20 a Second"},
+                     {"30", "30 a Second"},
+                     {"15", "15 a Second"},
+                     {"0", "As Many as It Draws"}};
         // The setup's (CONFIG.EXE's) choices that matter here; its video
         // memory and palette ones are the stand-ins' to decide.
         auto choice = [](const char *key, const char *label, const char *tooltip,
@@ -182,25 +225,25 @@ public:
         };
         return {turning,
                 o,
-                choice("drawing", "3D drawn by",
+                choice("drawing", "3D Drawn By",
                        "Who draws the game's 3D: the GPU, or the processor, by the same rules (the same "
                        "pictures but for a little rounding). Without a GPU, the processor draws it.",
-                       {{"gpu", "The GPU"}, {"processor", "The processor"}}),
-                choice("device", "3D device",
+                       {{"gpu", "The GPU"}, {"processor", "The Processor"}}),
+                choice("device", "3D Device",
                        "The setup's 3D device. Hardware smooths the game's textures; software, the setup's "
                        "RGB Emulation, draws them unsmoothed.",
                        {{"hardware", "Hardware"}, {"software", "Software (RGB Emulation)"}}),
-                choice("islandquality", "Island model quality",
+                choice("islandquality", "Island Model Quality",
                        "The setup's Island Model Quality: High draws the island's detailed model, its roads "
                        "marked; Fast, the plain one. Lowest is what the setup chose on machines with under 12 MB.",
                        {{"2", "High"}, {"1", "Fast"}, {"0", "Lowest"}}),
-                choice("islandtexture", "Island texture quality", "The setup's Island Texture Quality.",
+                choice("islandtexture", "Island Texture Quality", "The setup's Island Texture Quality.",
                        {{"1", "High"}, {"0", "Fast"}}),
                 flag("music", "Music", "The game's music.", true),
-                flag("sound3d", "3D sound", "Sounds placed around the player, as the setup's 3D Sound.", true),
-                flag("drawcursor", "The game's own cursor",
+                flag("sound3d", "3D Sound", "Sounds placed around the player, as the setup's 3D Sound.", true),
+                flag("drawcursor", "The Game's Own Cursor",
                      "The game draws its own pointer, as the setup's Draw Cursor.", false),
-                flag("usejoystick", "Use a joystick",
+                flag("usejoystick", "Use a Joystick",
                      "The first joystick or game controller connected steers, as the setup's Use Joystick.", false)};
     }
 
@@ -219,7 +262,7 @@ public:
         }
         noteImport(plan);
         plan.addPatchLabel.clear(); // the game had no patches
-        plan.addFolderLabel = "Add CD or installed game...";
+        plan.addFolderLabel = "Add CD or Installed Game...";
         plan.addFolderTooltip = "Copy the game's CD too (or a copy of it), or the game as its installer left it";
         return {plan};
     }

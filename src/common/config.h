@@ -4,11 +4,13 @@
 #pragma once
 
 #include "common/types.h"
+#include "common/input_actions.h"
 
 #include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace reluva {
 
@@ -38,6 +40,14 @@ public:
      * sorted. Comments and lines that weren't settings aren't kept.
      */
     Error save() const;
+    /** Whether the file still matches the last successful load or save. */
+    bool fileUnchanged() const;
+    /**
+     * Makes save() fail with `reason` until thaw(): while the settings
+     * file is being copied elsewhere, or is no longer the one in use.
+     */
+    void freeze(std::string reason) { _frozen = std::move(reason); }
+    void thaw() { _frozen.clear(); }
 
     /** A key's value, or `fallback` if the section or key isn't there. */
     std::string get(const std::string &section, const std::string &key, const std::string &fallback = {}) const;
@@ -63,8 +73,62 @@ public:
      */
     std::map<std::string, std::string> settingsFor(const std::string &target) const;
 
+    /** Session-only native control synchronization outcome, never serialized. */
+    void setBindingSyncOutcome(const std::string &target, const std::string &outcome) {
+        _bindingSyncOutcomes[target] = outcome;
+    }
+    /** Last outcome for this target in the current frontend process. */
+    std::string bindingSyncOutcome(const std::string &target) const {
+        const auto it = _bindingSyncOutcomes.find(target);
+        return it == _bindingSyncOutcomes.end() ? std::string() : it->second;
+    }
+
+    /** Reviewed conflicts and pending choices are process-local, like outcomes. */
+    std::map<std::string, input::BindingConflictResolution> bindingConflictReviews;
+
+    /** Consume a confirmed review once, leaving unconfirmed drafts untouched. */
+    bool takeBindingConflictReview(const std::string &target, input::BindingConflictResolution &review) {
+        const auto it = bindingConflictReviews.find(target);
+        if (it == bindingConflictReviews.end() || !it->second.confirmed)
+            return false;
+        review = std::move(it->second);
+        bindingConflictReviews.erase(it);
+        return true;
+    }
+
+    /** Queue an explicitly confirmed whole-store authority for this process only. */
+    void queueBindingAuthority(const std::string &target, const std::string &authority) {
+        if (authority == "native" || authority == "launcher")
+            _bindingAuthorities[target] = {authority, bindingAuthoritySettings(target)};
+    }
+    /** Inspect the pending authority without consuming it. */
+    std::string bindingAuthority(const std::string &target) const {
+        const auto it = _bindingAuthorities.find(target);
+        return it == _bindingAuthorities.end() || it->second.second != bindingAuthoritySettings(target)
+                   ? std::string()
+                   : it->second.first;
+    }
+    /** Consume or cancel the pending authority. */
+    std::string takeBindingAuthority(const std::string &target) {
+        const auto authority = bindingAuthority(target);
+        _bindingAuthorities.erase(target);
+        return authority;
+    }
+
 private:
+    std::string _frozen; ///< Why save() refuses; empty when it doesn't.
+    /** Exclude frontend launch bookkeeping, which changes before engine entry. */
+    std::map<std::string, std::string> bindingAuthoritySettings(const std::string &target) const {
+        auto settings = settingsFor(target);
+        settings.erase("launch_count");
+        return settings;
+    }
+
+    std::map<std::string, std::pair<std::string, std::map<std::string, std::string>>> _bindingAuthorities;
+    std::map<std::string, std::string> _bindingSyncOutcomes;
     std::filesystem::path _path;
+    mutable bool _fileExists = false;
+    mutable std::string _fileBytes;
     std::map<std::string, std::map<std::string, std::string>> _sections;
 };
 

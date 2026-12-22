@@ -293,6 +293,7 @@ void noteImport(ImportPlan &plan) {
     for (const ImportPlan::File &f : plan.files)
         install = install || text::equalsIgnoreCase(f.to, "DATA/COMMON.DAT");
     plan.notes.clear();
+    plan.incomplete.clear();
     if (!install)
         plan.notes.push_back("The installed game isn't here: install it with its own setup, then add its folder "
                              "(the one with sgens.exe). Reluva can't install it from the CDs.");
@@ -316,6 +317,11 @@ void noteImport(ImportPlan &plan) {
             "From the CDs, still missing: " + list +
             ". Add the CDs (or copies of them) for the story, space combat, the music and the movies.");
     }
+    if (!install)
+        plan.incomplete = "Add the installed game's folder (the one with sgens.exe) to import it.";
+    else if (!missing.empty())
+        plan.incomplete =
+            "Add both of the game's CDs (or copies of them) to import it: it can't be played without them.";
     if (plan.notes.empty())
         plan.notes.push_back("The installed game and both CDs: everything the game needs.");
 }

@@ -212,7 +212,7 @@ public:
     explicit SoundClassPage(const ViewerData &data)
         : _data(data), _files(filesEnding(data.files, ".snd")), _player(data) {}
 
-    const char *name() const override { return "Sound classes"; }
+    const char *name() const override { return "Sound Classes"; }
     size_t count() const override { return _files.size(); }
     const char *keys() const override { return "Left/Right: class, Up/Down: event, Space: play or stop"; }
 

@@ -37,7 +37,7 @@ reaches into the program.
    Jedi Knight's CDs can be imported from their images with it too.
    Jedi Knight's CD 2 for the game's one check of it
    ([README](README.md#proof-of-owning-jedi-knight)): its marker taken
-   from *Add other disc...* (the CD, a copy or an image)
+   from *Add Other Disc...* (the CD, a copy or an image)
    ([README](README.md#using-it)). Imported from the CD's image, the
    game started, checked both CDs, and reached its first level with its
    music.
@@ -69,7 +69,7 @@ reaches into the program.
 |---|---|---|
 | November 2026 | Game id `mots`, on the `sith` engine beside `jk` | The same engine and files, an expansion of Jedi Knight's |
 | November 2026 | Hosted, as Jedi Knight | Jedi Knight's gate chose it for the engine; `JKM.EXE` reached its first level on the emulator as it is |
-| November 2026 | The game's check of Jedi Knight's CD 2 answered with that CD's own marker, linked with *Add other disc...* when the game is imported, as its `cd2`; never by writing `InstallData` for it | The check is the game's proof that its owner has Jedi Knight; answering it with the CD is what a player did. The import is where the person has their CDs to hand, and the game needs it on its first start |
+| November 2026 | The game's check of Jedi Knight's CD 2 answered with that CD's own marker, linked with *Add Other Disc...* when the game is imported, as its `cd2`; never by writing `InstallData` for it | The check is the game's proof that its owner has Jedi Knight; answering it with the CD is what a player did. The import is where the person has their CDs to hand, and the game needs it on its first start |
 | November 2026 | Only Jedi Knight's CD 2's marker is copied for Mysteries of the Sith, not its cut scenes or music | The game reads nothing else from it |
 | November 2026 | The CD check made to search from the first drive each time | Right after Jedi Knight's CD 2 it searches from the drive after it, so with Reluva's one drive it would ask for its own CD once more; a player swapping CDs pressed *Ok* there for the same result |
 | November 2026 | Each program's addresses in one table in the host, checked against its bytes before any change | One host for both games; a release whose bytes differ is left as it is, as Jedi Knight's were |

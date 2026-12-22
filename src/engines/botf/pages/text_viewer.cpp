@@ -132,7 +132,7 @@ void TextViewer::show() {
     }
     font::drawText(_screen, 8, _screen.h - 14,
                    "Left/Right: table  Up/Down, PageUp/PageDown: scroll  F: font  Tab: next page", dim);
-    _sys.setWindowTitle("Reluva - Birth of the Federation - text " + std::to_string(_current + 1) + "/" +
+    _sys.setWindowTitle("Reluva - Birth of the Federation - Text " + std::to_string(_current + 1) + "/" +
                         std::to_string(_tables.size()) + ": " + _tables[_current] + ", entry " +
                         std::to_string(entries.empty() ? 0 : _first + 1) + "/" + std::to_string(entries.size()));
 }

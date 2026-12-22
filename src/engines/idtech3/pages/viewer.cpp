@@ -56,7 +56,7 @@ protected:
         pages.push_back(std::make_unique<FileViewer>(ctx));
         for (size_t i = _firstTool; i < pages.size(); ++i)
             if (pages[i]->count() > 0) {
-                choices.push_back({"Developer tools",
+                choices.push_back({"Developer Tools",
                                    "The game's maps, models, textures and files (Ctrl+Tab between them)",
                                    pages[i]->name()});
                 break;

@@ -44,7 +44,7 @@ None yet.
   The host's leaving ends the session, as the game asked.
 - **Direct3D:** *Setup*'s hardware drawing is done by the emulator's
   software rasterizer, not a graphics card: its filtering and precision
-  are Reluva's, not those of the cards of 1997. With *3D drawing* on the
+  are Reluva's, not those of the cards of 1997. With *3D Drawing* on the
   graphics card, it's the GPU's instead, its colours 8 bits a channel
   where the game's buffer has 5 or 6, and its depths worked out its own
   way, so where triangles meet at the same depth the other may keep a
@@ -52,7 +52,7 @@ None yet.
   drawn as the nearest power curve; table fog (by depth), which it
   doesn't use either, isn't drawn ([systems/hosting.md](systems/hosting.md),
   step 21). At a
-  larger *Picture size* the 3D is finer than any card of the time drew
+  larger *Picture Size* the 3D is finer than any card of the time drew
   it at 640x480, while the menus, gauges and text keep their pixels,
   enlarged. *Anti-aliasing* smooths the polygons' edges, which the cards
   of 1997 left stepped; the edges of a texture's transparent holes stay
@@ -70,7 +70,7 @@ None yet.
   first level in each of the three shapes.
 - **Frame rate:** by default the game shows at most 60 frames a second,
   its world moving on about every other one, as on a 60 Hz display.
-  The *Frame rate* setting can have it move at every frame instead, at
+  The *Frame Rate* setting can have it move at every frame instead, at
   60 to 100 frames a second, by changing one number in the game's code
   as it runs: how long it waits between moving its world. Its speed is
   unchanged ([systems/hosting.md](systems/hosting.md), step 22), though
