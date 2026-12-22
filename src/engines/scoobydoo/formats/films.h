@@ -114,12 +114,15 @@ private:
 /** How long a film plays, in milliseconds: when its last frame is shown. */
 Error readFilmLength(const std::vector<uint8_t> &bytes, uint32_t &out);
 
+/** Each of a film's four tracks' share of its loudness in a mix: 1 as recorded, 0 silent. */
+using FilmTrackGains = std::array<double, 4>;
+
 /**
  * Decodes a film's sound: its tracks mixed, from its start, in two
  * channels at 22,050 samples a second. `table` is for the SoundBytes
  * tracks.
  */
 Error decodeFilmSound(const FilmInfo &info, const std::vector<uint8_t> &bytes, const SoundBytesTable &table,
-                      audio::Sound &out);
+                      audio::Sound &out, const FilmTrackGains &gains = {1.0, 1.0, 1.0, 1.0});
 
 } // namespace reluva::scoobydoo

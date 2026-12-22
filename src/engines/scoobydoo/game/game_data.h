@@ -74,8 +74,9 @@ public:
     Error readFilm(const ResourceRef &film, const FilmInfo *&info, std::vector<uint8_t> &bytes) const;
     /** How long a film lasts, in milliseconds, read the first time it's asked for; 0 if it can't be. */
     uint32_t filmLength(const ResourceRef &film);
-    /** A film's sound, its tracks mixed. */
-    Error decodeFilmSound(const ResourceRef &film, audio::Sound &out) const;
+    /** A film's sound, its tracks mixed, each at its share of `gains`. */
+    Error decodeFilmSound(const ResourceRef &film, audio::Sound &out,
+                          const FilmTrackGains &gains = {1.0, 1.0, 1.0, 1.0}) const;
 
 private:
     const SoundFile *soundFile(uint16_t number) const;

@@ -9,6 +9,7 @@
 #include "engines/scoobydoo/formats/pictures.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace reluva::scoobydoo {
@@ -250,7 +251,7 @@ Error readFilmLength(const std::vector<uint8_t> &bytes, uint32_t &out) {
 }
 
 Error decodeFilmSound(const FilmInfo &info, const std::vector<uint8_t> &bytes, const SoundBytesTable &table,
-                      audio::Sound &out) {
+                      audio::Sound &out, const FilmTrackGains &gains) {
     out = {};
     out.rate = kSoundRate;
     out.channels = 2;
@@ -330,9 +331,10 @@ Error decodeFilmSound(const FilmInfo &info, const std::vector<uint8_t> &bytes, c
         const size_t frames = samples.size() / channels;
         if (mix.size() < (r.start + frames) * 2)
             mix.resize((r.start + frames) * 2, 0);
+        const double gain = gains[r.track];
         for (size_t i = 0; i < frames; ++i) {
-            mix[2 * (r.start + i)] += samples[i * channels];
-            mix[2 * (r.start + i) + 1] += samples[i * channels + channels - 1];
+            mix[2 * (r.start + i)] += int32_t(std::lround(samples[i * channels] * gain));
+            mix[2 * (r.start + i) + 1] += int32_t(std::lround(samples[i * channels + channels - 1] * gain));
         }
     }
     out.samples.resize(mix.size());

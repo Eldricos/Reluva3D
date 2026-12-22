@@ -145,6 +145,14 @@ a number and ends with a kind 3, and each later chunk's number is the
 frame its sound reaches, to the millisecond, counting kind 6's frames
 and not kind 8's *(confirmed)*.
 
+Each track plays at one of the player's volumes, set as the film
+starts by its number: tracks 0 and 1 at Dialog's, 2 at Sound Effects',
+3 at Music's (0x434f40 on the screens, 0x440ffe in a sequence)
+*(from the code)*. In the hosted game the opening film, with Dialog at
+0, kept only its music and effects, its second part's sound falling
+from about 5,400 to between 800 and 1,900, as Reluva's mix gives; with
+Music at 0, only the first part's opening music went *(confirmed)*.
+
 Each track's decoder is made once, as the film opens (`0x40a938`), and
 a run's first chunk only gives it bytes (`0x40bd38`, `0x407a90`): a
 SoundBytes run's steps go on from the last sample of the track's run
@@ -162,7 +170,9 @@ with: in the rug seller's film the first frame comes after 19 chunks of
 - `src/engines/scoobydoo/formats/films.cpp` (`FilmFile`, `FilmDecoder`,
   `FilmPlayer`, `decodeFilmSound`) reads the table, shows a film's
   frames in turn and mixes its tracks' sound, in two channels, each run
-  from its frame's time. It reads each film whole, so it has no need of
+  from its frame's time and each track at a share it is given: the
+  viewer's Scenes page gives them the player's volumes as the game
+  does, and its Films page plays them as recorded. It reads each film whole, so it has no need of
   the buffer's size or of reading ahead.
   `reluva-tool scoobydoo mmf-film <game folder> <file> <entry> <folder> [frames a second]`
   writes a film's frames as PNG files at a steady rate, twelve a second

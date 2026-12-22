@@ -451,8 +451,12 @@ private:
                 _note = e.message;
                 continue;
             }
+            // Tracks 0 and 1 are at Dialog's volume, 2 at Sound Effects', the rest at
+            // Music's (0x434f40, 0x440ffe).
+            const FilmTrackGains gains = {gain(kDialogVolume), gain(kDialogVolume), gain(kEffectsVolume),
+                                          gain(kMusicVolume)};
             auto sound = std::make_shared<audio::Sound>();
-            play(_data.decodeFilmSound(film.film, *sound), sound, audio::SoundType::kEffects);
+            play(_data.decodeFilmSound(film.film, *sound, gains), sound, audio::SoundType::kEffects);
         }
         if (const std::optional<uint32_t> place = _player.takePlace())
             openPlace(*place);
@@ -784,9 +788,12 @@ private:
 
     // The mixer's volume for the player's volume variable `variable`. The game gives DirectSound
     // about 3,333 log10(v / 1,024) hundredths of a decibel (0x440ffe), which is (v / 1,024)^(5/3).
-    int volume(uint32_t variable) const {
+    int volume(uint32_t variable) const { return int(std::lround(audio::kMaxVolume * gain(variable))); }
+
+    // The same as a share of the sound as recorded, 0 to 1.
+    double gain(uint32_t variable) const {
         const double v = std::clamp(double(_player.variable(variable)), 0.0, kVolumeTop) / kVolumeTop;
-        return int(std::lround(audio::kMaxVolume * std::pow(v, 5.0 / 3.0)));
+        return std::pow(v, 5.0 / 3.0);
     }
 
     void setPaused(bool paused) {

@@ -230,8 +230,9 @@ pointer *(confirmed)*. The volumes reach the mixer as (*v* / 1,024)^5/3 of its
 full volume, the curve DirectSound was seen given
 ([running.md](running.md#scoobyini-and-the-sound-screen)) *(inferred)*:
 Music the scene's music, as its slider moves; Dialog the lines; Sound
-Effects the screens' sounds and the cursors'. The films' sound plays at
-full volume: which of the game's channels it goes to wasn't traced.
+Effects the screens' sounds and the cursors'; and each film's tracks
+by their numbers, as the game sets them
+([formats/mmf.md](../formats/mmf.md#the-sound)).
 
 ## Sources and checks
 

@@ -172,14 +172,14 @@ uint32_t GameData::filmLength(const ResourceRef &film) {
     return _filmLengths[key] = ms;
 }
 
-Error GameData::decodeFilmSound(const ResourceRef &film, audio::Sound &out) const {
+Error GameData::decodeFilmSound(const ResourceRef &film, audio::Sound &out, const FilmTrackGains &gains) const {
     if (!_soundTablesRead)
         return _soundsError;
     const FilmInfo *info = nullptr;
     std::vector<uint8_t> bytes;
     if (Error e = readFilm(film, info, bytes))
         return e;
-    return scoobydoo::decodeFilmSound(*info, bytes, _soundTables.bytes, out);
+    return scoobydoo::decodeFilmSound(*info, bytes, _soundTables.bytes, out, gains);
 }
 
 } // namespace reluva::scoobydoo

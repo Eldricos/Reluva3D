@@ -131,6 +131,13 @@ void testSound(const stdfs::path &) {
         CHECK(sound.samples[2 * 2205] == 0x1234 && sound.samples[2 * 2205 + 1] == 0x1234);
         CHECK(sound.samples[2 * 2206] == -2);
     }
+    // Each track at its own share: track 0, the only one, at half and at none.
+    CHECK(!decodeFilmSound(twoPixels(), twoPixelFilm(), table, sound, {0.5, 1.0, 1.0, 1.0}));
+    if (sound.frames() == 2207)
+        CHECK(sound.samples[2 * 2205] == 0x091a && sound.samples[2 * 2206] == -1);
+    CHECK(!decodeFilmSound(twoPixels(), twoPixelFilm(), table, sound, {0.0, 1.0, 1.0, 1.0}));
+    if (sound.frames() == 2207)
+        CHECK(sound.samples[2 * 2205] == 0 && sound.samples[2 * 2206] == 0);
     // A track's first chunk must say where it starts.
     Writer w;
     w.chunk(2, u32s({0, 0, 0xffffffff}));

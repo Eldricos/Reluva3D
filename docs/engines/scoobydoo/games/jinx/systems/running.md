@@ -301,9 +301,9 @@ asks for one, and takes it away when none does.
 Music, Sound Effects and Dialog. They set the player's
 variables 4, 6 and 5, from 0 to 1,024, kept in the player's save
 ([formats/sav.md](../formats/sav.md#the-variables)); a new player starts
-with Music at 921 and the others at 1,024. The sound channels take them:
-the first two Dialog, the third Sound Effects, the rest Music (0x434f40,
-0x440ffe) *(from the code)*. They reach DirectSound as `SetVolume`, in
+with Music at 921 and the others at 1,024. A film's sound tracks take them
+as it starts: its first two Dialog, the third Sound Effects, the rest
+Music (0x434f40, 0x440ffe) *(from the code)*. They reach DirectSound as `SetVolume`, in
 hundredths of a decibel: Music's 921 as -152, and Dialog at 419 as
 -1,289, which both fit about 3,333 × log₁₀(*v* / 1,024) *(inferred)*.
 Its jar at the top right goes back to the Main Menu; Escape does
