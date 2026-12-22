@@ -4046,13 +4046,115 @@ owner's hardware.
 
 | Round | What | State |
 |---|---|---|
-| P9.1 | Audit: what main's *Apply Patch...* and *Add Expansion...* read and write for each game that has them (Clue's 2.2 patch, Elite Force's 1.2 patch and Expansion Pack, Need for Speed III's Voodoo3 DLL), against the official layers each engine already splits (`officialLayersIn`, `officialFiles`); where each engine's Continue Game (`savedGames`), key bindings and gameplay settings read and write under a profile; what *Back Up Game...*, *Restore Game...*, *Move Game...* and *Remove Game* do with a profile's files | to do |
+| P9.1 | Audit: what main's *Apply Patch...* and *Add Expansion...* read and write for each game that has them (Clue's 2.2 patch, Elite Force's 1.2 patch and Expansion Pack, Need for Speed III's Voodoo3 DLL), against the official layers each engine already splits (`officialLayersIn`, `officialFiles`); where each engine's Continue Game (`savedGames`), key bindings and gameplay settings read and write under a profile; what *Back Up Game...*, *Restore Game...*, *Move Game...* and *Remove Game* do with a profile's files | done, below |
 | P9.2 | Add-ons as official layers: the engine reads the add-on as it does now (`addToImport`), and its files become a new official layer in the content system's store, checked against the release's files, not copied into the game's folder; the release graph offers it, a profile chooses it; the buttons' *installed* state means the layer is there; a folder patched before (by main, or by the game's own installer) taken apart with *Keep Them as Releases*; with the content system off, the buttons disabled. Tested with synthetic add-ons, then the real ones | to do |
 | P9.3 | Main's features under a profile: Continue Game lists and starts the selected profile's saves for each engine that has it, Elite Force's too when its Expansion Pack is a layer or a native mod runs; key bindings and gameplay settings kept in the profile's folder, never the install; Back Up, Restore, Move and Remove with profiles, driven headless as P8.2's windows | to do |
 | P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | to do |
 | P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | to do |
 | P9.6 | Ready for main: the branch's commits before the merge, which predate `tools/check-commits.py`, handled as the owner decides (history rewritten, an exception, or the check changed); the full CI a pull request runs (Windows' build and tests) run on the branch by hand; a player's guide to the Mods window. No pull request unless the owner asks | to do |
 | P9.7 | Acceptance: each round held to the obligations, with the real games; every content, capture and launcher check run again | to do |
+
+P9.1, the audit, from `src/gui/launcher.cpp`,
+`src/gui/launcher_maintenance.cpp`, `src/gui/library_maintenance.cpp`,
+`src/common/detection.cpp` and each engine's `MetaEngine`.
+
+**The add-ons.** *Apply Patch...* and *Add Expansion...* are offered by
+the engine's `addons(gameId, dir)`, which looks only at the game's
+folder. The file or folder picked goes to the engine's `addToImport`,
+which turns an empty import plan into the add-on's files; *Apply*
+writes them over the folder with `runImport`, keeping each file it
+replaces until the whole run has worked, so a failure puts the folder
+back. Nothing else records that the game was patched.
+
+| Game | Add-on | What `addToImport` takes | Official layers today |
+|---|---|---|---|
+| Clue (US only) | 2.2 patch | Its unzipped folder, picked by any file in it: eight files (`Clue.exe`, `!EagleM.dll`, `dialogInfo.res`, `clue.lvl`, `small.a`, `small.res`, `ticker.a`, `ticker.res`), all at the folder's top, where the game finds them before its own. Cluedo isn't offered it, as its dialogs are the US game's | None: `contentGame` is one release, the folder. `officialFiles` already lists the 2.2 patch's files |
+| Elite Force | 1.2 patch | Its Wise installer (`readWiseInstaller`): the streams whose size and MD5 match a file of `patchFiles`, in place of the plan's | `officialLayersIn` already splits a patched folder into layers, with `contentGame` naming the folder's release; `officialFiles` lists 1.2's files |
+| Elite Force | Expansion Pack | Its CD or installed folder (`addExpansion`) | As the patch: split from a folder that has it |
+| Need for Speed III | Voodoo3 renderer | Its folder (the CD's `Patch/Voodoo3`, or a file in it): `voodoo2a.dll` over the install's, and `3ddata.dat` into `3dSetup` | None: one release. `officialFiles` has the CD's own `voodoo2a.dll` (93,382 bytes) but not the patch's (110,592) |
+
+Found:
+
+- An official layer (`OfficialLayerPlan`) is a step from one release to
+  another in the game's release graph. Only Elite Force describes its
+  releases; Clue and NFS III play their folder as one release. So P9.2
+  first gives each a graph (Clue: 2.0 and 2.2; NFS III: the Classics
+  release and the same with the Voodoo3 renderer) and an
+  `officialLayersIn`, so that a folder patched before can be taken
+  apart too.
+- An `ImportPlan` and an `OfficialLayerPlan` are close: each of the
+  plan's files can be an `OfficialLayerSource` whose `write` is
+  `runImport`'s copy of one file, from a folder, a Wise stream or a
+  cabinet. The layer is checked against `officialFiles` (head MD5 and
+  size) before it is stored.
+- `addons(gameId, dir)` can't see a stored layer: with the folder left
+  alone, a patch kept as a layer would still be offered. P9.2 asks the
+  target's store as well.
+- NFS III's patch is a renderer, which Reluva picks itself
+  (`3ddata.dat` isn't read); the layer is still kept, as network play
+  and the release's files count it.
+- Orient Express's Patch 1 (P9.5) is an InstallShield setup program
+  holding its cabinet, which `awe`'s cabinet reader handles for the
+  CDs; `awe` has no `addons` or patch `addToImport` yet.
+- *Add Patch...* during an import, before the game is in the library,
+  still writes the patched files into the new folder; P9.2 imports the
+  base, then the patch as a layer.
+
+**Saves under a profile.** Continue Game's scan and the *Saved Games*
+window build the target with `setStartSavePaths` before they ask the
+engine's `savedGames`, so they read the selected profile's folder, and
+a start that resumes goes through the profile's start, which checks the
+save again (`launchResume`, `requestStart`). Each engine reads
+`target.savePath`: Orient Express (`Saved.Games`), Clue, Elite Force
+(`saves`, `expansion/saves`), Generations, Harbinger, and The Fallen
+(`Saves`). Found:
+
+- Elite Force decides between its two save folders by the single-player
+  DLL in the install's folder (`singlePlayerDir(target.path, ...)`),
+  and offers nothing with a `mod` setting. With the Expansion Pack as a
+  layer the install has no expansion DLL, and a profile's native mod
+  isn't the `mod` setting: P9.3 asks the start's resolved layers
+  (`playedSinglePlayerDir`), as `reviewContentCode` already does.
+- The scan gives `savedGames` the entry's settings, not those a profile
+  starts with (a content layout's settings): Generations and Harbinger
+  offer no saves with a story or start scene set, so a profile that
+  sets one shows saves the start won't use. P9.3 scans with the
+  profile's settings applied.
+
+**Key bindings and gameplay settings.** The player's bindings, the
+controller profiles and *Game Settings...* are Reluva's own, in the
+entry's section of `reluva.ini`, one set for the game whichever mod
+profile plays. Where the game keeps its own copy (native binding sync),
+the engine reads and writes it under `savePath`, so in the profile's
+folder: Midtown Madness 2's options, NFS III's `config.dat` in
+`game/`, Jedi Knight's and Mysteries of the Sith's player file (read
+from the install if the save folder has none, written to the save
+folder), Generations' key map and Elite Force's `reluva.cfg`. None
+writes the install. Found: a key changed in the game under one profile
+comes back to `reluva.ini` and goes to every other profile's copy at
+its next start; as the bindings are the player's, not a mod's, that is
+kept, and P9.3 tests it.
+
+**Library upkeep.** A game's saves, its profiles' with them, are
+`games/<target>` under the data folder; its profiles, official layers,
+add-ons kept as mods and captures are in the content folders under
+`target-<content.target_id>`; its selection is `content.target_id`
+and `content.active_profile` in its section. Found:
+
+- *Back Up Game...* copies `games/<target>` whole and every key of the
+  section but identity and play history, the content keys among them;
+  *Restore Game...* puts both back. The profiles' files, layers and
+  mods are not in the backup: restored on the same machine the
+  selection finds them, elsewhere it finds none, and the Mods window
+  shows the saved choice as one that can't be used. P9.3 says so in the backup, or carries them.
+- *Remove Game* keeps the saves and a `removed-targets` record, so
+  adding the folder again takes back the same target name and play
+  history. It drops the section, `content.target_id` with it, so the
+  game comes back with a new ID: its profiles, layers and captures
+  stay on disk under the old one, unreachable. P9.3 keeps the ID in the
+  record and gives it back.
+- *Move Game...* rewrites `path` only; the content folders aren't in
+  the install, and the next start reads the new path.
 
 ### Later phases
 
