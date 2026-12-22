@@ -7,13 +7,7 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-- **The launcher's pause holds the game.** The engine holds the
-  program as the window loses focus, and lets it go as it comes back.
-  It was seen to stop drawing and go on in a run held by a short
-  program, not in the launcher's window. That window, left and come
-  back to in a scene with a timer (the Sphinx's rear, waiting for a
-  Snack), would settle it
-  ([systems/running.md](systems/running.md#in-reluva)).
+None yet.
 
 ## Seen running, not traced in the code
 
@@ -31,6 +25,10 @@ None yet.
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **The launcher's pause holds the game** (December 2026): in
+  `reluva`'s window on a virtual display, a logo film held its frame
+  while the window's focus was away, and went on from it after
+  ([systems/running.md](systems/running.md#in-reluva)).
 
 - **Where the bottles and rugs take clicks** (December 2026), by
   clicks at their edges in the hosted game: a bottle on its struck

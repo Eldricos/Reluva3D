@@ -76,9 +76,10 @@ The launcher's own checks of the game, in `gui.unit.library_maintenance`,
 take its details, its icon, its name, its controls' group and its
 reasons for what it doesn't offer. In the launcher's window, these are
 yet to be checked by hand: adding the game and an install without its
-CD, Locate Game, the icon and the details panel, the window losing focus
-and coming back, F12 screenshots, Backup and Restore of its saves, and
-the play statistics after a session.
+CD, Locate Game, F12 screenshots, Backup and Restore of its saves, and
+the play statistics after a session. The library's entry, the details
+panel, Verify Game Files and the window losing focus have been tried
+(below).
 
 ## A playthrough by hand
 
@@ -229,4 +230,6 @@ At *Spooktacular*, the same way
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 27 to 34: a game at *Spookier* to the end, by screenshots |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 35 to 40: a game at *Spooktacular* to the end, by screenshots |
 | December 2026 | English | A published recording of the original at *Spookier* | The camp against Reluva's frame; the lines, by speech-to-text; steps 27 to 34's counts ([systems/running.md](systems/running.md#compared-with-a-recording)) |
+| December 2026 | English | Linux, `reluva` on a virtual display (Xvfb) | The window's focus taken away and given back during the logos: the game held, dimmed, and went on from where it was ([systems/running.md](systems/running.md#in-reluva)) |
+| December 2026 | English | Linux, the launcher on a virtual display (Xvfb) | The library lists the game by its name with `Scooby.exe`'s icon (Scooby's head on its own white square); the details panel shows its record; More's Verify Game Files finds every file whole |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play -wav` | The sound, listened to by a person: the start, the opening film, the fruit stall, the bottle game and the Sound screen ([systems/running.md](systems/running.md#the-sound-listened-to)) |

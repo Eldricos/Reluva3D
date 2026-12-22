@@ -141,8 +141,13 @@ Its threads stop at their next change-over, and the clock its
 game moves on while it's away. Any button or key still held is let go
 first, as its release during the pause never reaches the game. In a run
 of the logos, it drew 26 frames in 3 seconds, none in a 5-second pause,
-and 30 in 3 seconds after. Pause/Break isn't offered yet: it hasn't been
-tried in the launcher's window.
+and 30 in 3 seconds after. Started by `reluva` on a virtual display, with
+the window's focus taken away for 20 seconds during ImageBuilder's logo,
+the window said *Paused (focus lost)* and showed the logo dimmed on one
+frame. With the focus back, the logo went on from that frame, and the
+Sign In screen came 20 seconds later than it would have. Pause/Break
+isn't offered yet: its sound, and quitting while paused, haven't been
+tried.
 
 `reluva-tool scoobydoo run <game folder>` runs it. It lists what nothing
 stands in for yet and reports the program's message boxes. `-files` lists
