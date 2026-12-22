@@ -6,6 +6,7 @@
 //
 //   reluva-tests nfs.unit.detection
 
+#include "common/fs.h"
 #include "engines/registry.h"
 #include "tests/engines/nfs/fixtures.h"
 
@@ -113,6 +114,52 @@ void testVoodoo3Patch(const stdfs::path &tmp) {
                       [](const std::string &n) { return n.find("Voodoo3") != std::string::npos; }));
     CHECK(!runImport(plan, tmp / "game", nullptr));
     CHECK(engine->addons("nfs3", tmp / "game").patch == AddonStatus::kInstalled);
+}
+
+// NFS II SE's install, then its upper-case CD: one folder that plays as
+// its own CD (the tracks, music and both programs found there), the
+// install's spelling and install.win kept, the CD's installer left out.
+void testNfs2seImport(const stdfs::path &tmp) {
+    const MetaEngine *engine = findEngine("nfs");
+    if (!engine)
+        return test::fail("nfs isn't registered");
+    const stdfs::path install = tmp / "install";
+    const stdfs::path cd = tmp / "cd";
+    makeNfs2seInstall(install);
+    touch(install / "install.win");
+    makeNfs2seCd(cd);
+    touch(cd / "INSTALL.NFS");
+    touch(cd / "SETUP/ENGLISH/SETUP.EXE");
+    touch(cd / "SETUP/GLIDENR/GLIDE2X.DLL");
+    std::vector<ImportPlan> plans = engine->planImport(install);
+    CHECK(plans.size() == 1 && !plans.empty() && plans[0].game.gameId == "nfs2se" && !plans[0].incomplete.empty());
+    if (plans.empty())
+        return;
+    ImportPlan &plan = plans[0];
+    CHECK(plan.addPatchLabel.empty()); // no patch is known
+    std::string message;
+    CHECK(engine->addToImport(plan, cd, message) && plan.incomplete.empty());
+    CHECK(imports(plan, "GameData/Sim/CarData/CARDATA.VIV") && !imports(plan, "GAMEDATA/SIM/CARDATA/CARDATA.VIV"));
+    CHECK(imports(plan, "GameData/TRACKS/SE/TR00.TRK") && imports(plan, "FeData/pc/MOVIES/CALAAV.DCT"));
+    CHECK(imports(plan, "nfs2sen.exe") && !imports(plan, "NFS2SEN.EXE") && imports(plan, "NFS2SEA.EXE"));
+    CHECK(imports(plan, "install.win") && imports(plan, "INSTALL.NFS"));
+    CHECK(std::none_of(plan.files.begin(), plan.files.end(),
+                       [](const ImportPlan::File &f) { return reluva::fs::toLower(f.to).rfind("setup/", 0) == 0; }));
+
+    // NFS III's CD isn't this game's.
+    makeCd(tmp / "nfs3cd");
+    CHECK(!engine->addToImport(plan, tmp / "nfs3cd", message) &&
+          message.find("Need for Speed II SE") != std::string::npos);
+
+    const stdfs::path game = tmp / "game";
+    CHECK(!runImport(plan, game, nullptr));
+    const auto found = engine->detect(game);
+    CHECK(found.size() == 1 && !found.empty() && found[0].gameId == "nfs2se");
+    const GameInfo &info = *findGame("nfs2se");
+    const GameFolders folders = findFolders(game, {}, info.executable);
+    CHECK(folders.install == game && folders.cd == game && !checkFolders(info, folders));
+    CHECK(nfs2se::tracks(folders) == (std::vector<std::string>{"TR00", "TR02"}));
+    CHECK(nfs2se::playProgram(folders, true) == game / "NFS2SEA.EXE");
 }
 
 void testDetection(const stdfs::path &tmp) {
@@ -392,6 +439,7 @@ static const reluva::test::Suite
                                      {"folders", [](const stdfs::path &tmp) { testFolders(tmp); }},
                                      {"listings", [](const stdfs::path &tmp) { testListings(tmp); }},
                                      {"game files", [](const stdfs::path &tmp) { testGameFiles(tmp); }},
+                                     {"nfs2se import", [](const stdfs::path &tmp) { testNfs2seImport(tmp); }},
                                      {"nfs2se detection", [](const stdfs::path &tmp) { testNfs2seDetection(tmp); }},
                                      {"nfs2se folders", [](const stdfs::path &tmp) { testNfs2seFolders(tmp); }},
                                      {"nfs2se listings", [](const stdfs::path &tmp) { testNfs2seListings(tmp); }},

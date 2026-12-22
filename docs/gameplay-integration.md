@@ -2230,7 +2230,8 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   and what's missing.
 - **Tested** by common.unit.files' "folder into an import" (the merged
   spelling, `;1`, a folder skipped), age.unit.detection's "import",
-  netimmerse.unit.import, nfs.unit.detection's "import" and
+  netimmerse.unit.import, nfs.unit.detection's "import" and "nfs2se
+  import" (the folder then played from: its tracks and 3dfx program found), and
   botf.unit.detection's "import": each with made-up files, from the
   install and the CD apart and together, then imported and found again.
   None has been tried with a real CD.
