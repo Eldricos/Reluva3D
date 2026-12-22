@@ -334,4 +334,5 @@ as in the game, since none of the three sets music of its own.
 
 ## Open questions
 
-- Escape closing the diary hasn't been seen in a recording.
+None. A key pressed can't be seen in a recording, but the hosted game,
+the original program, closed the diary on Escape.

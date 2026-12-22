@@ -204,10 +204,16 @@ The saves are the hosted game's: those in the save folder under the
 launcher's save path for the game, `My Documents\The Learning
 Company\Jinx At The Sphinx`, so a player made in one plays on in the
 other ([sav.md](../formats/sav.md#in-reluva)). The scroll lists the
-players whose saves read, by name: the game takes them in the order
-`FindFirstFileA` gives, which is by name on NTFS and on the host
-*(confirmed)*, saves made as zed, amy and bob listing AMY, BOB, ZED.
-On a FAT drive it would be the folder's own order, not tried. Play loads the one chosen and goes to
+players whose saves read, by name. The game itself keeps the order
+`FindFirstFileA` gives: it walks the folder (0x429cc0) and adds each
+save at the end of its list, with no sort (0x43d650, 0x43d59c). With
+the host's search made to give the names backwards, the hosted game's
+scroll listed ZED, BOB, AMY *(confirmed)*. NTFS gives the names in
+order, as the host does, so saves made as zed, amy and bob list AMY,
+BOB, ZED. A FAT drive gives the folder's own order, that of the saves'
+entries in it: the order they were made, unless a deleted file's
+entry was taken again *(published)*. There the original would list
+them so, where Reluva lists them by name. Play loads the one chosen and goes to
 their place, or makes a new save for the name typed. Without a save
 folder, as in `reluva-tool scoobydoo page` without `-saves`, the
 scroll lists no one and the saves are only noted. A press on a row's
@@ -256,7 +262,8 @@ by their numbers, as the game sets them
   hosted game loaded the same save.
 - **The hosted game,** run by `reluva-tool scoobydoo play` with
   clicks, keys and shots: a name typed at Sign In and the Sound screen
-  at 921, 1,024 and 1,024, set against the viewer's; three saves listed;
+  at 921, 1,024 and 1,024, set against the viewer's; three saves listed,
+  and listed again with the host's search giving them backwards;
   a click, a second click 3 s on, and a double click on a row; and
   *Quit?* answered No and Yes, with shots each 0.125 s.
 - **Unit tests:** `scoobydoo.unit.scripts`, case *menus*, on scripts
