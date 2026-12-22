@@ -134,6 +134,16 @@ ImageBuilder's in turn, then the title *(confirmed)*.
 - [MCIWnd](../../../../../common/x86/mciwnd.md), for the logos, with the
   [Microsoft Video 1](../../../../../common/video/msvideo1.md) decoder.
 
+When the launcher pauses, as the window loses focus, the engine holds
+the program too (`Player::suspend`, by the launcher's pause handshake).
+Its threads stop at their next change-over, and the clock its
+`timeGetTime`, timers and films go by stops with them, so nothing in the
+game moves on while it's away. Any button or key still held is let go
+first, as its release during the pause never reaches the game. In a run
+of the logos, it drew 26 frames in 3 seconds, none in a 5-second pause,
+and 30 in 3 seconds after. Pause/Break isn't offered yet: it hasn't been
+tried in the launcher's window.
+
 `reluva-tool scoobydoo run <game folder>` runs it. It lists what nothing
 stands in for yet and reports the program's message boxes. `-files` lists
 the files opened, `-log` the stand-ins called, and `-shots <folder>`
@@ -174,7 +184,7 @@ on a thread of its own, as its message loop never hands back control.
   last given, as the resource number `LoadCursorA` was given, and
   passes moves on with the `WM_SETCURSOR` Windows sends first.
 - **Settings.** The launcher's *Culprit* is given to the program as
-  `Scooby.ini`'s, and in developer builds *Developer: start at* as its
+  `Scooby.ini`'s, and in developer builds *Developer: Start At* as its
   starting scene ([below](#scoobyini-and-the-sound-screen)). The
   volumes are the game's own Sound screen's, kept with each player.
 - **Colours.** The program asks for 640 by 480 at 32 bits

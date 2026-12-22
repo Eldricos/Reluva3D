@@ -7,6 +7,7 @@
 #include "common/events.h"
 #include "common/fs.h"
 #include "common/stream.h"
+#include "common/text.h"
 #include "devtools/tool.h"
 #include "engines/scoobydoo/game/progress.h"
 #include "engines/scoobydoo/pages/pages.h"
@@ -68,7 +69,7 @@ int cmdPage(int argc, char **argv) {
     std::vector<std::unique_ptr<Page>> pages = makePages(screen, data, nullptr, saves);
     Page *page = nullptr;
     for (const auto &p : pages)
-        if (std::string(argv[3]) == p->name())
+        if (text::equalsIgnoreCase(argv[3], p->name()))
             page = p.get();
     if (!page) {
         std::fprintf(stderr, "no page %s\n", argv[3]);

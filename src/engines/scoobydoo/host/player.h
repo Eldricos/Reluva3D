@@ -4,13 +4,17 @@
 #pragma once
 
 #include "common/events.h"
+#include "emulation/x86/pause_gate.h"
 
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -73,6 +77,16 @@ public:
      */
     void input(const Event &event);
     /**
+     * Holds the game where it is, for the launcher's pause: the program's
+     * threads stop at their next change-over, and its clock with them.
+     * The buttons and keys held are let go first, as their releases
+     * during the pause never come.
+     * @return False if it didn't stop within `timeout`, or isn't running.
+     */
+    bool suspend(std::chrono::milliseconds timeout);
+    /** Lets the game go on after suspend(). */
+    void resume();
+    /**
      * The picture, kWidth x kHeight, 0x00rrggbb.
      * @return False, leaving `pixels` alone, if nothing was drawn since the last asked for.
      */
@@ -128,7 +142,12 @@ private:
     std::deque<Event> _events;
     std::vector<uint32_t> _frame;
     bool _fresh = false;
-    uint32_t _cursor = 32512; // IDC_ARROW, until the program has had its say
+    uint32_t _cursor = 32512;               // IDC_ARROW, until the program has had its say
+    std::shared_ptr<x86::PauseGate> _pause; // the program's, from when it's made
+    std::set<uint32_t> _keysHeld;
+    std::set<MouseButton> _buttonsHeld;
+    int _pointerX = 0;
+    int _pointerY = 0;
     bool _stopping = false;
     bool _finished = false;
     bool _ended = false;

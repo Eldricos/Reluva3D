@@ -16,7 +16,8 @@ The three were sold together as *Scooby-Doo! Mystery Adventures*. Jinx at
 the Sphinx's program (`Scooby.exe`) is built on ImageBuilder Software's
 own framework, MMFW (see [Terms](#terms)). The other two games join this
 engine if their files show the same framework. Otherwise each one goes to
-an engine of its own.
+an engine of its own. Until one joins, the engine says it runs one game,
+so the launcher's Settings offers no *All Scooby-Doo Games*.
 
 ## Where it stands
 

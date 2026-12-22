@@ -11,6 +11,7 @@
 #include "common/iso9660.h"
 #include "common/md5.h"
 #include "common/text.h"
+#include "engines/scoobydoo/formats/mmfw.h"
 
 #include <algorithm>
 #include <memory>
@@ -59,6 +60,28 @@ constexpr const char *kFirstFilms = "Mummy_01.MMF";
 
 // Tells a copy of the CD's root from an install, which hasn't it.
 constexpr const char *kCdMarker = "Mummy.MMP";
+
+// Every file of the GSP CD the game reads, as an import leaves them
+// (research/files.md); detection's two hashes tell the release.
+const std::vector<GameVariant> kWholeRelease = {
+    {kJinxId,
+     kVariants[0].description,
+     "en",
+     "windows",
+     {{"Scooby.exe", kVariants[0].files[0].md5, 847872},
+      {"Mummy.mms", kVariants[0].files[1].md5, 887171},
+      {"HD.MMP", "", 11264558},
+      {"HD.MMA", "", 8225330},
+      {"Mummy_HD.MMF", "", 10557374},
+      {"cd/Mummy.MMP", "", 107393012},
+      {"cd/Mummy.MMA", "", 34870606},
+      {"cd/Mummy.MMF", "", 57219822},
+      {"cd/Mummy_01.MMF", "", 97978720},
+      {"cd/Mummy_02.MMF", "", 168966920},
+      {"cd/TLClogo.AVI", "", 8221184},
+      {"cd/IBSlogo.avi", "", 9021440},
+      {"cd/WBlogo.AVI", "", 2180096}}},
+};
 
 uint64_t sizeOf(const stdfs::path &file) {
     std::error_code ec;
@@ -210,10 +233,20 @@ size_t addParts(ImportPlan &plan, const Parts &parts) {
 
 void noteImport(ImportPlan &plan) {
     plan.notes.clear();
-    if (!planned(plan, "Scooby.exe") || !planned(plan, "Mummy.mms"))
+    plan.incomplete.clear();
+    const bool game = planned(plan, "Scooby.exe") && planned(plan, "Mummy.mms");
+    const bool cd = planned(plan, std::string(kCdFolder) + kCdMarker);
+    if (!game)
+        plan.incomplete = "Add Jinx at the Sphinx's CD, or the folder it was installed to, to import it.";
+    else if (!cd)
+        plan.incomplete = "Add Jinx at the Sphinx's CD (or a copy of it, or its image) to import it: the game "
+                          "reads it as it plays.";
+    else if (!planned(plan, std::string(kCdFolder) + kFirstFilms))
+        plan.incomplete = "Add Mummy_01.MMF from the game's CD to import it: the game won't start without it.";
+    if (!game)
         plan.notes.push_back("The game's own files aren't here: add its CD (or a copy of it), or the folder it "
                              "was installed to (the one with Scooby.exe).");
-    if (!planned(plan, std::string(kCdFolder) + kCdMarker))
+    if (!cd)
         plan.notes.push_back("The CD's own files (Mummy.MMP, Mummy.MMA, the films and the logos) aren't here: add "
                              "the CD, a copy of it or its image. The game reads them from the CD as it plays.");
     // The program stops at once without it (running.md).
@@ -248,7 +281,7 @@ std::vector<ImportPlan> planImport(const std::string &engineId, const stdfs::pat
     addParts(plan, parts);
     noteImport(plan);
     plan.addPatchLabel.clear(); // no patch for the game is known
-    plan.addFolderLabel = "Add CD or installed game...";
+    plan.addFolderLabel = "Add CD or Installed Game...";
     plan.addFolderTooltip = "Copy the game's CD too (a copy of it, or its image), or the game as its installer left it";
     return {plan};
 }
@@ -265,6 +298,37 @@ bool addToImport(ImportPlan &plan, const stdfs::path &source, std::string &messa
     }
     noteImport(plan);
     return true;
+}
+
+// The game plays its drive D: from the cd folder (host/game_process.cpp),
+// and stops at once without Mummy_01.MMF (running.md).
+std::string missingParts(const stdfs::path &dir) {
+    const std::string cd = kCdFolder;
+    if (fs::findFile(dir, cd + kCdMarker) && fs::findFile(dir, cd + kFirstFilms))
+        return {};
+    return "Jinx at the Sphinx reads its CD's pictures, sounds and films as it plays, and they aren't here.";
+}
+
+std::vector<FileCheck> gameFileChecks(const stdfs::path &dir) {
+    std::vector<GameVariant> fallback = kWholeRelease;
+    fallback[0].description = kFallback[0].description;
+    for (FileSignature &file : fallback[0].files)
+        file = {file.name, "", -1};
+    std::vector<FileCheck> checks = releaseChecks(kWholeRelease, fallback, kJinxId, dir);
+    // The program and the logos aren't resource files; Mummy.MMQ, which
+    // this CD hasn't, isn't asked for.
+    const FileTest opens = opensTest<ResourceFile>();
+    for (FileCheck &check : checks) {
+        if (text::hasSuffixIgnoreCase(check.name, ".exe") || text::hasSuffixIgnoreCase(check.name, ".avi"))
+            continue;
+        check.test = [size = check.test, opens](const stdfs::path &file) {
+            if (size)
+                if (std::string wrong = size(file); !wrong.empty())
+                    return wrong;
+            return opens(file);
+        };
+    }
+    return checks;
 }
 
 } // namespace reluva::scoobydoo

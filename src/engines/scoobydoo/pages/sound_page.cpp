@@ -52,7 +52,7 @@ public:
             }
     }
 
-    const char *name() const override { return "sounds"; }
+    const char *name() const override { return "Sounds"; }
     size_t count() const override { return _items.size(); }
 
     void activate(uint64_t nowMs) override {

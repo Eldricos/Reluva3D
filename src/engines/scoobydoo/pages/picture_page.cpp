@@ -20,7 +20,7 @@ class PicturePage : public Page {
 public:
     PicturePage(Surface &screen, GameData &data) : _screen(screen), _data(data) {}
 
-    const char *name() const override { return "pictures"; }
+    const char *name() const override { return "Pictures"; }
 
     size_t count() const override {
         size_t n = 0;

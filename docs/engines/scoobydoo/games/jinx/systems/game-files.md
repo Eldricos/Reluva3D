@@ -91,12 +91,28 @@ translation would at least have its own scripts, lines and films
   holding some of these side by side. The game's files (`Scooby.exe`,
   `Mummy.mms`, the three `HD` files) go to the top of the game's folder.
   The CD root's resource files and logos go to `cd/`, from which the CD's
-  drive is to be played. An install alone lacks the CD's files, and the
-  import says so. **Add CD or installed game...** adds the other part.
+  drive is to be played. An install alone lacks the CD's files: the
+  import says so, and isn't done until **Add CD or Installed Game...**
+  adds the other part.
   The wallpapers, the launcher, the uninstaller and the installer aren't
   copied. `Mummy.MMQ` is copied if a release has it. A copy of the CD
-  without `Mummy_01.MMF` is imported all the same, with a note that the
-  game won't start without it.
+  without `Mummy_01.MMF` isn't imported until it's added, as the game
+  won't start without it.
+- **Discs Needed:** a folder whose `cd/` lacks `Mummy.MMP` or
+  `Mummy_01.MMF` (an install as its installer left it, say) isn't added
+  as it is. The launcher asks for the CD and imports the game with it.
+  The game plays its drive D: from `cd/` alone.
+- **Verify Game Files** asks for every file in the table above that the
+  game reads, the logos included. Of the GSP CD's release, each must
+  have its size, and the resource files' tables must read and match it
+  ([mmfw.md](../formats/mmfw.md)). Of another release, each must be
+  there and its tables read. `Mummy.MMQ`, which this CD hasn't, isn't
+  asked for.
+- **Nothing else for the launcher:** there's no content the game plays
+  without (without the CD it can't be played at all), no patch or
+  expansion is known, and no document is offered. The one readme, the
+  CD's `ReadMe.txt`, is GSP's support notice, and the import leaves it
+  on the CD. The launcher's icon is `Scooby.exe`'s own.
 - `reluva-tool detect <folder>` and `reluva-tool import <source>` show
   both at work.
 
@@ -108,8 +124,10 @@ translation would at least have its own scripts, lines and films
 - **The other releases:** the listings of the Centre for Computing
   History, Giant Bomb, Spong and Filmweb, and Wikipedia's page on
   *Scooby-Doo! Mystery Adventures*.
-- **How it was checked:** `scoobydoo.unit.detection` and
-  `scoobydoo.unit.import`, on folders and an image built in the tests;
+- **How it was checked:** `scoobydoo.unit.detection`,
+  `scoobydoo.unit.import` and `scoobydoo.unit.mmfw`'s *verify*, on
+  folders and an image built in the tests; Verify Game Files and Discs
+  Needed by hand on the GSP CD's files, whole and without `cd/`;
   and by hand, `reluva-tool import` from the GSP CD's files, with the
   result detected as the English release.
 

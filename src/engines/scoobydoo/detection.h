@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/detection.h"
+#include "common/verify.h"
 
 #include <filesystem>
 #include <string>
@@ -41,5 +42,19 @@ std::vector<ImportPlan> planImport(const std::string &engineId, const std::files
  * @return False, with why in `message`, if `source` adds nothing.
  */
 bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message);
+
+/**
+ * Why the game in `dir` can't be played from there, for the person adding
+ * it: the CD's files it reads as it plays aren't in its `cd` folder.
+ * Empty when it can.
+ */
+std::string missingParts(const std::filesystem::path &dir);
+
+/**
+ * Every file the game in `dir` reads, for Verify Game Files: of the
+ * release `kVariants` knows, each by its size, and the resource files
+ * also by their tables; of another release, each by being there.
+ */
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 
 } // namespace reluva::scoobydoo

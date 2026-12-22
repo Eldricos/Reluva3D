@@ -13,6 +13,8 @@
 #include "engines/scoobydoo/host/player.h"
 #include "engines/scoobydoo/host/preferences.h"
 
+#include <chrono>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -71,6 +73,19 @@ private:
     Error play() {
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
         player.start();
+        // The launcher's pause holds the program too: its own threads would
+        // otherwise go on, their timers and films with them. Cleared before
+        // the player goes.
+        _sys.setPauseHandshake([&player](bool suspend) {
+            if (suspend)
+                return player.suspend(std::chrono::milliseconds(500));
+            player.resume();
+            return true;
+        });
+        struct HandshakeClear {
+            System &sys;
+            ~HandshakeClear() { sys.setPauseHandshake({}); }
+        } handshakeClear{_sys};
         Surface screen;
         screen.create(Player::kWidth, Player::kHeight, PixelFormat::kRGBA32);
         _sys.updateScreen(screen); // black while it loads
@@ -144,6 +159,44 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
 
+    // An install and an import both have it at the top.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kJinxId ? std::vector<std::string>{"Scooby.exe"} : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != kJinxId)
+            return {};
+        return {"Scooby-Doo! Jinx at the Sphinx", "", "", ""};
+    }
+
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        return gameId == kJinxId ? scoobydoo::missingParts(dir) : std::string();
+    }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kJinxId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, gameFileChecks(dir));
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kJinxId)
+            return caps;
+        // The game is played with the mouse; its keys (a name typed, Escape)
+        // are fixed, and it has no settings for them (running.md).
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resumeRestriction = "The game keeps each player's mystery under their name, and picks it at its own "
+                                 "Sign In screen.";
+        caps.pauseRestriction = "Leaving the window pauses the game, its program held where it is; Pause/Break "
+                                "hasn't been tried with it yet.";
+        caps.fpsRestriction = "The game's own program paces itself, moving on every 33 ms; a shared frame cap hasn't "
+                              "been tested with it.";
+        return caps;
+    }
+
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return scoobydoo::planImport(id(), source);
     }
@@ -158,7 +211,7 @@ public:
              "Culprit",
              "Who the mummy turns out to be, in each new mystery",
              true,
-             {{"", "Chosen at random, as the game does"},
+             {{"", "Chosen at Random, as the Game Does"},
               {"SUSPECT_HELMUT", "Helmut"},
               {"SUSPECT_STARRY", "Starry"},
               {"SUSPECT_ISHMAEL", "Ishmael"},
@@ -169,12 +222,12 @@ public:
         // in release builds.
         if (kDeveloperKeys)
             options.push_back({kStartingScene,
-                               "Developer: start at",
+                               "Developer: Start At",
                                "Where the game starts, past its logos",
                                true,
-                               {{"", "The logos, as the game does"},
-                                {"SCENE_SIGN_IN", "The Sign In screen"},
-                                {"SCENE_SOUND_OPTIONS", "The Sound screen"}}});
+                               {{"", "The Logos, as the Game Does"},
+                                {"SCENE_SIGN_IN", "The Sign In Screen"},
+                                {"SCENE_SOUND_OPTIONS", "The Sound Screen"}}});
         return options;
     }
 

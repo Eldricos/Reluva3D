@@ -274,6 +274,7 @@ void testMetadata(const fs::path &) {
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
+                                                            {"scoobydoo", "jinx"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
@@ -350,6 +351,7 @@ const std::vector<KnownGame> &everyGame() {
         {"newworlds", "newworlds", "Star Trek: New Worlds"},
         {"legoisland", "legoisland", "LEGO Island"},
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
+        {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -392,6 +394,7 @@ void testNativeControlsGroups(const fs::path &) {
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
+        {"scoobydoo", "jinx", Group::kLauncherOnly},
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
         {"testbed", "testbed", Group::kUnreviewed},

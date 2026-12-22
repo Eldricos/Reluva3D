@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Scooby-Doo's unit tests: importing Jinx at the Sphinx from a copy of
-// its CD, the CD's image, and an install with the CD added.
+// its CD, the CD's image, and an install with the CD added; and an
+// install not taken as it is without the CD's files.
 //
 //   reluva-tests scoobydoo.unit.import
 
@@ -73,6 +74,7 @@ void testCd(const stdfs::path &tmp) {
     CHECK(plans[0].game.gameId == "jinx");
     CHECK(plans[0].game.description == "Scooby-Doo! Jinx at the Sphinx (unknown release)");
     checkWhole(plans[0]);
+    CHECK(plans[0].incomplete.empty());
 
     // A copy without the first films' file is taken, saying the game won't start without it.
     stdfs::remove(tmp / "JINX" / "Mummy_01.MMF");
@@ -80,6 +82,7 @@ void testCd(const stdfs::path &tmp) {
     CHECK(partial.size() == 1 && partial[0].files.size() == std::size(kGame) + std::size(kCdRoot) - 1);
     CHECK(partial.size() == 1 && partial[0].notes.size() == 1 &&
           partial[0].notes[0].find("Mummy_01.MMF") != std::string::npos);
+    CHECK(partial.size() == 1 && partial[0].incomplete.find("Mummy_01.MMF") != std::string::npos);
 }
 
 // An install alone lacks the CD's files, and says so; the CD added gives
@@ -93,6 +96,7 @@ void testInstallThenCd(const stdfs::path &tmp) {
     ImportPlan &plan = plans[0];
     CHECK(plan.files.size() == std::size(kGame));
     CHECK(plan.notes.size() == 1 && plan.notes[0].find("Mummy.MMP") != std::string::npos);
+    CHECK(plan.incomplete.find("CD") != std::string::npos);
 
     std::string message;
     CHECK(!scoobydoo::addToImport(plan, tmp / "Installed", message));
@@ -102,6 +106,7 @@ void testInstallThenCd(const stdfs::path &tmp) {
     makeCd(tmp / "CD");
     CHECK(scoobydoo::addToImport(plan, tmp / "CD", message));
     checkWhole(plan);
+    CHECK(plan.incomplete.empty());
     CHECK(plan.files[0].from.parent_path().filename() == "Installed");
 }
 
@@ -135,6 +140,16 @@ void testImage(const stdfs::path &tmp) {
 }
 
 // A folder with neither part isn't the game.
+// The game plays its CD from cd/, and won't start without Mummy_01.MMF.
+void testDiscsNeeded(const stdfs::path &tmp) {
+    makeInstall(tmp);
+    CHECK(!scoobydoo::missingParts(tmp).empty());
+    touch(tmp / "cd" / "Mummy.MMP");
+    CHECK(!scoobydoo::missingParts(tmp).empty());
+    touch(tmp / "cd" / "mummy_01.mmf");
+    CHECK(scoobydoo::missingParts(tmp).empty());
+}
+
 void testNothing(const stdfs::path &tmp) {
     touch(tmp / "Scooby.exe");
     CHECK(scoobydoo::planImport("scoobydoo", tmp).empty());
@@ -147,5 +162,6 @@ static const reluva::test::Suite kSuite("scoobydoo.unit.import",
                                             {"CD", [](const stdfs::path &tmp) { testCd(tmp); }},
                                             {"install then CD", [](const stdfs::path &tmp) { testInstallThenCd(tmp); }},
                                             {"image", [](const stdfs::path &tmp) { testImage(tmp); }},
+                                            {"discs needed", [](const stdfs::path &tmp) { testDiscsNeeded(tmp); }},
                                             {"nothing", [](const stdfs::path &tmp) { testNothing(tmp); }},
                                         });

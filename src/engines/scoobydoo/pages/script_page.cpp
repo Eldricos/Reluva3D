@@ -29,7 +29,7 @@ public:
         }
     }
 
-    const char *name() const override { return "scripts"; }
+    const char *name() const override { return "Scripts"; }
     size_t count() const override { return _rows.size(); }
     void activate(uint64_t) override { draw(); }
 

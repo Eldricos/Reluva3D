@@ -116,7 +116,7 @@ public:
     ScenePage(const ScenePage &) = delete;
     ScenePage &operator=(const ScenePage &) = delete;
 
-    const char *name() const override { return "scenes"; }
+    const char *name() const override { return "Scenes"; }
     size_t count() const override { return _scenes.size(); }
 
     void activate(uint64_t nowMs) override {

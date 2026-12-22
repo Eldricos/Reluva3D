@@ -1616,7 +1616,7 @@ void testPages(const stdfs::path &tmp) {
     CHECK(pages.size() == 5);
     if (pages.size() != 5)
         return;
-    const char *names[] = {"scenes", "films", "pictures", "sounds", "scripts"};
+    const char *names[] = {"Scenes", "Films", "Pictures", "Sounds", "Scripts"};
     const size_t counts[] = {1, 0, 1505 + 68, 0, data.scripts().entries().size()};
     for (size_t i = 0; i < 5; ++i)
         CHECK(std::string(pages[i]->name()) == names[i] && pages[i]->count() == counts[i]);

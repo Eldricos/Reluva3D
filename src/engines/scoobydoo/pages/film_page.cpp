@@ -30,7 +30,7 @@ public:
                 _items.push_back({f, i});
     }
 
-    const char *name() const override { return "films"; }
+    const char *name() const override { return "Films"; }
     size_t count() const override { return _items.size(); }
 
     void activate(uint64_t nowMs) override {

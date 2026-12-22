@@ -7,7 +7,13 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-None yet.
+- **The launcher's pause holds the game.** The engine holds the
+  program as the window loses focus, and lets it go as it comes back.
+  It was seen to stop drawing and go on in a run held by a short
+  program, not in the launcher's window. That window, left and come
+  back to in a scene with a timer (the Sphinx's rear, waiting for a
+  Snack), would settle it
+  ([systems/running.md](systems/running.md#in-reluva)).
 
 ## Seen running, not traced in the code
 

@@ -11,13 +11,13 @@ files):
 | Suite | What it checks |
 |---|---|
 | `scoobydoo.unit.detection` | Recognising the game in a folder it runs from, by its files' names; not the program alone, nor the CD's root |
-| `scoobydoo.unit.mmfw` | MMFW resource files built in the test: the header, the names and times, an entry's bytes, the checksum (and its value for `123456789`), and files that are refused |
+| `scoobydoo.unit.mmfw` | MMFW resource files built in the test: the header, the names and times, an entry's bytes, the checksum (and its value for `123456789`), and files that are refused; Verify Game Files on a game folder built of them, whole, with a file missing and with one damaged |
 | `scoobydoo.unit.epac` | EPAC blocks built in the test, with made-up tables: long blocks against the transform written out the long way, the next block's overlap, an empty block's silence, mid and side, and blocks and tables that are refused |
 | `scoobydoo.unit.films` | A film of two pixels built in the test: its whole frame, a change of one colour, its times shown and a time alone, and a track's sound placed at its frame's time; chunks, changes and tracks that are refused |
 | `scoobydoo.unit.pictures` | Pictures built in the test: the packing undone, runs of see-through pixels and of a palette's colours, 4-byte pixels, rows padded to 4, and rows that run past their width |
 | `scoobydoo.unit.animation` | An animation's parts played over time: a part's frames at their times, a loop back to its mark, a frame that holds, and the first frame that shows anything |
 | `scoobydoo.unit.scripts` | A scripts file built in the test: its classes and entries, references, animations, the dig site's still, the scene played with a sequence run in it (its line, the speaker's lips and a film the steps wait for), and the data viewer's pages on it with pictures files built for it: the scene drawn and its sequence run, the pictures in turn, an entry's records |
-| `scoobydoo.unit.import` | Importing from a copy of the CD, an install with the CD added, and the CD's image: which files go where, and what the notes say |
+| `scoobydoo.unit.import` | Importing from a copy of the CD, an install with the CD added, and the CD's image: which files go where, what the notes say, and when the import is incomplete; an install without the CD's files needing its disc |
 
 ### The basic engine test
 
@@ -71,6 +71,14 @@ With an import of a complete CD,
 gets and saves the frames it draws, and `reluva-tool scoobydoo play`
 plays it as the engine does, with input at set times
 ([systems/running.md](systems/running.md#playing-it)).
+
+The launcher's own checks of the game, in `gui.unit.library_maintenance`,
+take its details, its icon, its name, its controls' group and its
+reasons for what it doesn't offer. In the launcher's window, these are
+yet to be checked by hand: adding the game and an install without its
+CD, Locate Game, the icon and the details panel, the window losing focus
+and coming back, F12 screenshots, Backup and Restore of its saves, and
+the play statistics after a session.
 
 ## A playthrough by hand
 

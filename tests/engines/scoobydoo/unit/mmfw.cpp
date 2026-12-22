@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Scooby-Doo's unit tests: MMFW resource files' header, tables and
-// checksum, and the sounds' table and entries, on files built here.
+// checksum, the sounds' table and entries, and Verify Game Files, on
+// files built here.
 //
 //   reluva-tests scoobydoo.unit.mmfw
 
@@ -11,6 +12,9 @@
 #include "engines/scoobydoo/formats/sounds.h"
 
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
+
+#include <fstream>
 
 using namespace reluva;
 using namespace reluva::scoobydoo;
@@ -240,6 +244,25 @@ void testBroken(const stdfs::path &tmp) {
     CHECK(file.open(tmp / "other.bin"));
 }
 
+// A game folder as an import leaves it, of an unknown release, as these
+// files' sizes aren't the GSP CD's: every file asked for, and the resource
+// files' tables read.
+void testVerify(const stdfs::path &tmp) {
+    const struct {
+        const char *name;
+        const char *tag;
+    } files[] = {{"Mummy.mms", "MMFW Scripts"},  {"HD.MMP", "MMFW Pictures"},       {"HD.MMA", "MMFW Sounds"},
+                 {"Mummy_HD.MMF", "MMFW Films"}, {"cd/Mummy.MMP", "MMFW Pictures"}, {"cd/Mummy.MMA", "MMFW Sounds"},
+                 {"cd/Mummy.MMF", "MMFW Films"}, {"cd/Mummy_01.MMF", "MMFW Films"}, {"cd/Mummy_02.MMF", "MMFW Films"}};
+    stdfs::create_directories(tmp / "cd");
+    for (const auto &file : files)
+        CHECK(writeFile(tmp / file.name,
+                        makeFile(file.tag, std::string(file.tag) != "MMFW Scripts", true, {{"one", {1, 2, 3}, 0}})));
+    for (const char *name : {"Scooby.exe", "cd/TLClogo.AVI", "cd/IBSlogo.avi", "cd/WBlogo.AVI"})
+        std::ofstream(tmp / name) << "not the game's";
+    test::checkVerifyGameFiles("scoobydoo", "jinx", tmp, "cd/Mummy_02.MMF", "HD.MMA", "HD.MMP");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("scoobydoo.unit.mmfw",
@@ -251,4 +274,5 @@ static const reluva::test::Suite kSuite("scoobydoo.unit.mmfw",
                                             {"epac entry", [](const stdfs::path &tmp) { testEpacEntry(tmp); }},
                                             {"scripts", [](const stdfs::path &tmp) { testScripts(tmp); }},
                                             {"broken", [](const stdfs::path &tmp) { testBroken(tmp); }},
+                                            {"verify", [](const stdfs::path &tmp) { testVerify(tmp); }},
                                         });

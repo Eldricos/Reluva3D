@@ -44,7 +44,7 @@ void drawList(Surface &s, const std::vector<std::string> &rows, int current, int
 class Page {
 public:
     virtual ~Page() = default;
-    /** Its name, as the tool takes it: "scenes", "pictures"... */
+    /** Its name, which the tool takes in any case: "Scenes", "Pictures"... */
     virtual const char *name() const = 0;
     /** How many things it shows; the viewer skips a page with none. */
     virtual size_t count() const = 0;

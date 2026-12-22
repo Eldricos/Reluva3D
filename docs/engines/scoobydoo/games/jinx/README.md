@@ -77,7 +77,7 @@ reads most of its pictures, sounds and films from the CD.
 
 Its settings in the launcher: **Culprit** picks who the mummy turns
 out to be in each new mystery, chosen at random by default, as the
-game does; developer builds add **Developer: start at**, to start past
+game does; developer builds add **Developer: Start At**, to start past
 the logos. Both are the game's own `Scooby.ini` choices
 ([systems/running.md](systems/running.md#scoobyini-and-the-sound-screen)).
 The volumes are the game's Sound screen's, kept with each player.
