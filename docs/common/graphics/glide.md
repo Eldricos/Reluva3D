@@ -1051,6 +1051,18 @@ unless `-gap` says), then an upload of 1,200 KB and nothing at all. A
 batch slow either way is the shader's cost; slow only with gaps, a
 card's clocks; one pixel as slow as the rest, the cost of sending work.
 
+A run's GPU work can be recorded and played back on its own:
+`gfx::makeRecordingCompute` (`graphics/gpu_compute_record.h`) wraps a
+device, writing each call it's given to a file (buffers, kernels,
+uploads, dispatches and read-backs, in order; each read-back's data as
+a checksum) up to a size, stopping at a read-back; `gfx::replayCompute`
+plays the file back on a device with its read-backs timed, and counts
+those whose data differs from the run's. The host tool's
+`-glidebatches file` records a drive's, up to 1 GB, and
+`glidebench -replay file` plays it back. A recording holds what the
+game uploaded, its textures among it, so it stays with the person who
+made it and is never committed.
+
 The renderer's work is within the export that asked for it, so the
 second splits the first, and the third the renderer's syncs: a lock's time, for one, is mostly its sync, the
 GPU's frame waited for and read back. What's left of a frame outside

@@ -13,12 +13,14 @@
 #include "graphics/glide/glide2.h"
 #include "graphics/glide/gpu_renderer.h"
 #include "graphics/gpu_compute.h"
+#include "graphics/gpu_compute_record.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <thread>
@@ -149,21 +151,70 @@ Timing timeCase(Glide2 &g, gfx::Compute &gpu, const Case &c, int times, int gapM
     return t;
 }
 
+// The share of `v` at or under `p` (0 to 1), of a sorted copy.
+double percentile(std::vector<double> v, double p) {
+    if (v.empty())
+        return 0;
+    std::sort(v.begin(), v.end());
+    return v[std::min(v.size() - 1, size_t(p * double(v.size() - 1) + 0.5))];
+}
+
+double mean(const std::vector<double> &v) {
+    double sum = 0;
+    for (double x : v)
+        sum += x;
+    return v.empty() ? 0 : sum / double(v.size());
+}
+
+// -replay: a drive's GPU work, as host -glidebatches wrote it, played
+// back `times` times on its own; the first warms the device.
+int replay(const std::filesystem::path &file, int times) {
+    std::string error;
+    std::unique_ptr<gfx::Compute> gpu = gfx::createCompute(error);
+    if (!gpu) {
+        std::fprintf(stderr, "no GPU: %s\n", error.c_str());
+        return 1;
+    }
+    std::printf("%s replayed %d times on %s; ms each read-back\n", file.filename().string().c_str(), times,
+                gpu->deviceName().c_str());
+    for (int i = 0; i < times; ++i) {
+        gfx::Replay r;
+        if (Error e = gfx::replayCompute(file, *gpu, r)) {
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+            return 1;
+        }
+        std::printf("%d: %zu read-backs, %llu dispatches, %llu uploads (%.0f MB), %.1f s; the work %.3f "
+                    "(half under %.3f, 90%% under %.3f, at most %.3f), the copy %.3f; %llu read back otherwise\n",
+                    i + 1, r.work.size(), static_cast<unsigned long long>(r.dispatches),
+                    static_cast<unsigned long long>(r.uploads), double(r.bytesUploaded) / 1048576.0, r.seconds,
+                    mean(r.work), percentile(r.work, 0.5), percentile(r.work, 0.9), percentile(r.work, 1.0),
+                    mean(r.copy), static_cast<unsigned long long>(r.mismatches));
+    }
+    return 0;
+}
+
 int cmdGlideBench(int argc, char **argv) {
-    int times = 50;
+    int times = 0; // 50, or 3 for a replay
     int gapMs = 10;
+    std::filesystem::path replayFile;
     for (int i = 2; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "-times" && i + 1 < argc)
             times = std::max(1, std::atoi(argv[++i]));
         else if (arg == "-gap" && i + 1 < argc)
             gapMs = std::max(0, std::atoi(argv[++i]));
+        else if (arg == "-replay" && i + 1 < argc)
+            replayFile = argv[++i];
         else {
-            std::fprintf(stderr, "usage: reluva-tool sparkal glidebench [-times N] [-gap ms]\n");
+            std::fprintf(stderr, "usage: reluva-tool sparkal glidebench [-times N] [-gap ms] [-replay file]\n");
             return 2;
         }
     }
     gfx::setComputeFactory(makeSdlCompute);
+    if (!replayFile.empty())
+        return replay(replayFile, times ? times : 3);
+    if (!times)
+        times = 50;
     const std::vector<Case> cases = {
         {"one pixel", [](Glide2 &) {},
          [](Glide2 &g) {
@@ -312,8 +363,9 @@ int cmdGlideBench(int argc, char **argv) {
 
 const Commands kCommands("sparkal",
                          {
-                             {"glidebench", "[-times N] [-gap ms]",
-                              "time the Glide stand-in's GPU backend on batches like a drive's (no game files)",
+                             {"glidebench", "[-times N] [-gap ms] [-replay file]",
+                              "time the Glide stand-in's GPU backend on batches like a drive's (no game files), "
+                              "or a drive's own, recorded by host -glidebatches",
                               cmdGlideBench},
                          });
 

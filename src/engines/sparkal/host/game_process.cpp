@@ -4,6 +4,7 @@
 #include "engines/sparkal/host/game_process.h"
 
 #include "graphics/gpu_compute.h"
+#include "graphics/gpu_compute_record.h"
 
 #include "common/fs.h"
 #include "common/stream.h"
@@ -107,7 +108,8 @@ GameProcess::GameProcess(const std::filesystem::path &gameDir, const std::filesy
         _openGl = std::make_unique<gl::OpenGLDll>(p);
 }
 
-bool GameProcess::drawGlideOnGpu(std::string &error, std::function<void(const glide::FrameComparison &)> onComparison) {
+bool GameProcess::drawGlideOnGpu(std::string &error, std::function<void(const glide::FrameComparison &)> onComparison,
+                                 const std::filesystem::path &record) {
     if (!_glide) {
         error = "no 3dfx board";
         return false;
@@ -116,6 +118,11 @@ bool GameProcess::drawGlideOnGpu(std::string &error, std::function<void(const gl
     if (!gpu)
         return false;
     const std::string device = gpu->deviceName();
+    if (!record.empty()) {
+        gpu = gfx::makeRecordingCompute(std::move(gpu), record, uint64_t(1) << 30, error);
+        if (!gpu)
+            return false;
+    }
     gfx::Compute *const compute = gpu.get();
     std::unique_ptr<glide::Renderer> renderer = glide::makeGpuRenderer(std::move(gpu), error, &_glideBatches);
     if (!renderer)

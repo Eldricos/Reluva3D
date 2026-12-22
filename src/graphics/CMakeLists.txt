@@ -11,6 +11,7 @@ add_library(reluva_graphics STATIC
     font.cpp
     gfx3d.cpp
     gpu_compute.cpp
+    gpu_compute_record.cpp
     help_viewer.cpp
     palette.cpp
     system_fonts.cpp

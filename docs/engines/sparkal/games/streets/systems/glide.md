@@ -127,6 +127,9 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   last: in each Glide function, in the renderer within them, outside
   Glide, and on a GPU what its read-backs waited for
   ([common/graphics/glide.md](../../../../../common/graphics/glide.md#timing-a-frame)).
+  `-glidebatches file` draws on the GPU and records its work, for
+  `reluva-tool sparkal glidebench -replay file`; the file holds the
+  game's textures and stays on the machine that made it.
 - **The speed:** about 15 Glide frames a second on the processor, on
   the machine it was first tried on, against 30 to 60 in software. The
   stand-in draws on the game's thread, so the program waits while a
@@ -199,9 +202,15 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
     nor sending work explains 2.4 ms a batch in a drive. What a drive's
     batches have that these hadn't is a size that changes each time,
     and so do its uploads, each made a transfer buffer of its own size
-    *(inferred)*; the benchmark has a case for that, and the uploads
-    now share one transfer buffer, kept and grown, as the read-backs
-    do; not yet timed on the card. Outside Glide, the program on the emulated processor takes
+    *(inferred)*; the benchmark has a case for that. On the card it
+    took 0.35 ms, as fast as the rest, with an upload made each time
+    and with one kept *(confirmed)*: not the cause. The uploads share
+    one transfer buffer all the same, which took the whole of a call
+    with nothing sent from 0.20 ms to 0.08. A drive's own work, recorded
+    with `-glidebatches` and played back with `glidebench -replay`,
+    reads back the same data each time; on lavapipe its read-backs
+    waited 5.5 to 6.9 ms each, as in the drive, half of them under
+    1.4 ms and a tenth over 24. Outside Glide, the program on the emulated processor takes
     about 39 ms a frame, which alone would keep a drive under 26 frames
     a second.
   - **The renderer is synced** 4,700 to 5,800 times a frame, most with

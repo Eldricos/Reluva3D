@@ -234,7 +234,7 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool sparkal host <game folder> [-seconds N] [-args \"...\"] [-files] "
-            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] [-glidetimes] | -opengl] [-net] [-join host[:port]]\n");
+            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] [-glidebatches file] [-glidetimes] | -opengl] [-net] [-join host[:port]]\n");
         return 2;
     }
     const std::filesystem::path dir = argv[2];
@@ -245,6 +245,7 @@ int cmdHost(int argc, char **argv) {
     bool glideGpu = false;
     std::filesystem::path glideCompareFile; // each Glide frame on the GPU against the software one, as CSV
     bool glideTimes = false;                // where a Glide frame's time goes
+    std::filesystem::path glideBatches;     // the GPU's work recorded, for glidebench -replay
     bool openGl = false;
     bool network = false;
     std::string join;
@@ -302,6 +303,8 @@ int cmdHost(int argc, char **argv) {
             glide = glideGpu = true, glideCompareFile = argv[++a];
         else if (arg == "-glidetimes")
             glide = glideTimes = true;
+        else if (arg == "-glidebatches" && a + 1 < argc)
+            glide = glideGpu = true, glideBatches = argv[++a];
         else if (arg == "-opengl")
             openGl = true;
     }
@@ -327,7 +330,7 @@ int cmdHost(int argc, char **argv) {
                 ++compared;
             };
         std::string error;
-        if (!game.drawGlideOnGpu(error, onComparison))
+        if (!game.drawGlideOnGpu(error, onComparison, glideBatches))
             std::printf("[glide] drawn in software: %s\n", error.c_str());
     }
     if (glide)
@@ -685,7 +688,7 @@ const Commands kCommands(
         {"host",
          "<game folder> [-seconds N] [-args \"...\"] [-files] [-calls] [-trace count] "
          "[-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] "
-         "[-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] [-glidetimes] | -opengl] [-net] [-join host[:port]]",
+         "[-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] [-glidebatches file] [-glidetimes] | -opengl] [-net] [-join host[:port]]",
          "runs Streets.exe in the x86 emulator, and says how far it gets", cmdHost},
     });
 

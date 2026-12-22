@@ -8,7 +8,7 @@
 // chroma-key, alpha test, z and w buffering, table fog, clears in a clip
 // window, lines, points, a lower-left origin, and linear frame buffer
 // writes between draws, a lock's pixels written together, what locks
-// between draws see, and the same timed; Glide 3's
+// between draws see, the same timed, and recorded and played back; Glide 3's
 // extensions where the board has them (mirrored textures, chroma range,
 // the 6666 palette on a Voodoo3).
 // Without a GPU (none in the build, or no device) the suite says so and
@@ -18,6 +18,7 @@
 #include "graphics/glide/glide2.h"
 #include "graphics/glide/gpu_renderer.h"
 #include "graphics/gpu_compute.h"
+#include "graphics/gpu_compute_record.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
@@ -466,6 +467,41 @@ static void runTimed() {
     CHECK(batches.longest >= batches.batches && batches.most > 0 && batches.most <= batches.prims);
 }
 
+// The GPU's work recorded (gfx::makeRecordingCompute) plays back the
+// same: every read-back the same data, the same dispatches and uploads.
+static void runRecorded(const std::filesystem::path &scratch) {
+    std::string error;
+    auto gpu = reluva::makeSdlCompute(error);
+    if (!gpu) {
+        std::printf("glide_gpu: no GPU here (%s); skipped\n", error.c_str());
+        return;
+    }
+    const std::filesystem::path file = scratch / "glide_gpu_recorded.gpu";
+    auto recording = reluva::gfx::makeRecordingCompute(std::move(gpu), file, uint64_t(1) << 30, error);
+    CHECK(recording != nullptr);
+    reluva::gfx::Compute *const recorder = recording.get();
+    recorder->timeWork(true);
+    std::unique_ptr<Renderer> renderer = makeGpuRenderer(std::move(recording), error);
+    CHECK(renderer != nullptr);
+    std::unique_ptr<Renderer> none;
+    const std::vector<uint16_t> sw = locksBetweenDraws(none);
+    const std::vector<uint16_t> hw = locksBetweenDraws(renderer);
+    int maxChannel = 0;
+    CHECK(differing(sw, hw, maxChannel) == 0);
+    const reluva::gfx::ComputeTimes ran = recorder->times();
+    renderer.reset(); // the recording ends with the device
+    auto device = reluva::makeSdlCompute(error);
+    CHECK(device != nullptr);
+    reluva::gfx::Replay replay;
+    const reluva::Error e = reluva::gfx::replayCompute(file, *device, replay);
+    CHECK(!e);
+    std::printf("glide_gpu: replayed %zu read-backs, %llu dispatches, %llu differing\n", replay.work.size(),
+                static_cast<unsigned long long>(replay.dispatches), static_cast<unsigned long long>(replay.mismatches));
+    CHECK(replay.work.size() == ran.readBacks && replay.work.size() > 0);
+    CHECK(replay.dispatches == ran.dispatches && replay.uploads == ran.uploads);
+    CHECK(replay.bytesUploaded == ran.bytesUploaded && replay.mismatches == 0);
+}
+
 // The GPU draws a lock's pixels as the software reference does, to the
 // bit: they're single pixels, with no plane to evaluate, over flat
 // triangles.
@@ -579,4 +615,5 @@ static const reluva::test::Suite
                {"lock pixels", [](const std::filesystem::path &) { runLockPixels(); }},
                {"locks between draws", [](const std::filesystem::path &) { runLocksBetweenDraws(); }},
                {"timed", [](const std::filesystem::path &) { runTimed(); }},
+               {"recorded", [](const std::filesystem::path &tmp) { runRecorded(tmp); }},
            });

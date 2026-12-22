@@ -81,10 +81,13 @@ public:
      * GPU backend (graphics/glide/gpu_renderer.h) in place of its software
      * one; with `onComparison`, by both, each frame compared at its buffer
      * swap. Made on the thread the game will run on, before it starts.
+     * @param record If not empty, the GPU's work is written there too, up
+     *        to 1 GB (gfx::makeRecordingCompute), for a replay.
      * @return False, with `error` saying why, when there's no Glide or no
      *         GPU that can: drawn in software then.
      */
-    bool drawGlideOnGpu(std::string &error, std::function<void(const glide::FrameComparison &)> onComparison = {});
+    bool drawGlideOnGpu(std::string &error, std::function<void(const glide::FrameComparison &)> onComparison = {},
+                        const std::filesystem::path &record = {});
     /** What draws Glide's pixels: "the processor", or the GPU and its name. */
     const std::string &glideDrawnBy() const { return _glideDrawnBy; }
     /** The GPU drawing Glide's pixels (drawGlideOnGpu), or null; the Glide renderer's, while it is installed. */
