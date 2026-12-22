@@ -103,6 +103,16 @@ struct GameAddons {
     AddonStatus expansion = AddonStatus::kUnsupported;
 };
 
+/**
+ * The official layers a game's patch and expansion are kept as, by id:
+ * once one is stored for a game, the launcher counts that add-on as
+ * installed. Empty for an add-on the engine can't keep apart.
+ */
+struct AddonLayers {
+    std::string patch;
+    std::string expansion;
+};
+
 /** An engine-validated save, with an opaque identifier understood only by that engine. */
 struct SavedGameInfo {
     std::string id;
@@ -281,6 +291,21 @@ public:
                                                              std::vector<std::string> &played) const {
         played.clear();
         return {};
+    }
+    /** The layers its add-ons are kept as (addOnLayers); none by default. */
+    virtual AddonLayers addonLayers(const std::string & /*gameId*/) const { return {}; }
+    /**
+     * The official layers an add-on is kept as for `target`, in the order
+     * they apply, in place of writing it into the game's folder: `plan` is
+     * what addToImport made of the add-on on an empty plan. Each layer's
+     * files are written from the plan's (importLayerSource), with the
+     * names and releases officialLayersIn would give them, so a layer kept
+     * this way is the one a folder patched before is split into.
+     * @param expansion Whether it came from Add Expansion..., not Apply Patch....
+     */
+    virtual Error addOnLayers(const GameTarget & /*target*/, const ImportPlan & /*plan*/, bool /*expansion*/,
+                              std::vector<OfficialLayerPlan> & /*out*/) const {
+        return Error::fail("This game's add-ons can't be kept as official releases");
     }
     /**
      * The add-ons `target`'s own folder holds, which a launch with a mod

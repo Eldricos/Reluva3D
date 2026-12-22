@@ -4,6 +4,7 @@
 #include "common/content_manager.h"
 
 #include "common/content_mount.h"
+#include "common/content_names.h"
 #include "common/content_path_checks.h"
 #include "common/content_read.h"
 #include "common/mod_directory_archive.h"
@@ -907,6 +908,59 @@ Error ContentManager::keepOfficialLayers(std::vector<OfficialLayerSplit> splits,
     return Error::success();
 }
 
+Error ContentManager::storeAddOnLayers(const ContentGame &game, const std::vector<OfficialLayerPlan> &layers) {
+    if (layers.empty())
+        return Error::fail("The add-on has no files to keep");
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    if (Error e = prepareTarget(main))
+        return e;
+    const std::vector<std::string> before = _targetOfficial;
+    std::vector<std::string> kept;
+    if (Error e = listOfficialLayers(officialStore(), kept))
+        return e;
+    for (size_t i = 0; i < layers.size(); ++i) {
+        // A layer the add-on needs under it, stored already (split from
+        // the folder, or the patch's own installer), is the same release.
+        if (i + 1 < layers.size() && std::find(kept.begin(), kept.end(), layers[i].id) != kept.end())
+            continue;
+        OfficialLayerManifest stored;
+        if (Error e = storeOfficialLayer(officialStore(), layers[i], stored))
+            return e;
+    }
+    ContentGame withLayers;
+    std::vector<OfficialLayerProblem> problems;
+    if (Error e = officialGame(game, withLayers, problems))
+        return e;
+    std::vector<OfficialReleaseChoice> choices;
+    if (Error e = officialReleaseChoices(withLayers, choices))
+        return e;
+    const std::string &release = layers.back().resultRelease;
+    const auto made = std::find_if(choices.begin(), choices.end(),
+                                   [&](const OfficialReleaseChoice &choice) { return choice.release == release; });
+    if (made == choices.end()) {
+        for (const OfficialLayerProblem &problem : problems)
+            if (problem.id == layers.back().id)
+                return Error::fail("The add-on is kept, but can't be played: " + problem.reason);
+        return Error::fail("The add-on is kept, but release " + release +
+                           " can't be made from the game's own; choose a release in Mods...");
+    }
+    const std::vector<std::string> played = made->layers;
+    if (Error e = setTargetOfficial(played))
+        return e;
+    // A profile that played what the game played goes on doing so.
+    std::vector<std::string> following;
+    for (const auto &entry : _profiles)
+        if (const auto *profile = findProfile(entry.profile.profileId);
+            profile && profile->choices.officialContent == before)
+            following.push_back(profile->profileId);
+    for (const auto &id : following)
+        if (Error e = setOfficial(id, played))
+            return e;
+    return Error::success();
+}
+
 std::filesystem::path ContentManager::officialStore() const {
     if (_targetId.empty())
         return {};
@@ -1110,6 +1164,20 @@ void ContentManager::syncTo(Config &config) const {
             config.unset(_target, key);
     for (const auto &[key, value] : _contentKeys)
         config.set(_target, key, value);
+}
+
+Error storedOfficialLayers(const ContentStorageRoots &roots, const Config &config, const std::string &target,
+                           std::vector<std::string> &out) {
+    out.clear();
+    const std::string targetId = config.get(target, "content.target_id");
+    if (targetId.empty())
+        return Error::success();
+    if (!validLocalContentId(targetId))
+        return Error::fail("The game's content ID is unreadable");
+    ContentManagementPaths paths;
+    if (Error e = contentManagementPaths(roots, paths))
+        return e;
+    return listOfficialLayers(paths.official / ("target-" + targetId), out);
 }
 
 } // namespace reluva

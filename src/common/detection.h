@@ -142,6 +142,13 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress);
 
 /**
+ * Writes one of `plan`'s files, as runImport would, to `to`: a new file,
+ * which is left cut short on failure. For a store of Reluva's that takes
+ * the file by itself (an add-on kept as an official layer).
+ */
+Error writeImportFile(const ImportPlan &plan, const ImportPlan::File &file, const std::filesystem::path &to);
+
+/**
  * Adds every file under `from` to `plan`, at `to` (a folder in the import,
  * '/' between its parts; empty for the top) and the file's path below
  * `from`, with a CD's ";1" versions left off. Each folder takes the

@@ -100,6 +100,35 @@ void testLayers(const stdfs::path &tmp) {
     CHECK(layers.size() == 2);
 }
 
+// An add-on kept as an official layer (P9.2) is a folder over the
+// release, with a profile or without; one that hides files can't be.
+void testOfficialLayers(const stdfs::path &tmp) {
+    OfficialContent patch;
+    patch.id = "patch";
+    patch.folder = tmp / "patch";
+    OfficialContent pack;
+    pack.id = "pack";
+    pack.kind = ContentKind::kOfficialExpansion;
+    pack.folder = tmp / "pack";
+    std::vector<ContentFolderLayer> layers;
+    CHECK(succeeded(officialFolderLayers({patch, pack}, "Some Game", layers)));
+    CHECK(layers.size() == 2 && layers[0].folder == patch.folder && layers[1].folder == pack.folder &&
+          layers[0].hidden.empty());
+    CHECK(succeeded(officialFolderLayers({}, "Some Game", layers)) && layers.empty());
+    for (int i = 0; i < 2; ++i) {
+        OfficialContent hiding = patch;
+        if (i == 0)
+            hiding.deletions = {"old.dat"};
+        else
+            hiding.renames = {{"old.dat", "new.dat"}};
+        layers = {{tmp, {}}};
+        const Error refused = officialFolderLayers({hiding}, "Some Game", layers);
+        CHECK(refused && refused.message ==
+                             "Some Game can't play the official layer patch: it removes or renames the game's files");
+        CHECK(layers.size() == 1);
+    }
+}
+
 void testPatches(const stdfs::path &tmp) {
     FolderFixture fixture(tmp);
     // One program on the CD alone; another on both, the install's read.
@@ -254,6 +283,7 @@ void testLayeredPaths(const stdfs::path &tmp) {
 static const reluva::test::Suite kSuite("common.unit.content_folders", {
                                                                            {"layers", testLayers},
                                                                            {"patches", testPatches},
+                                                                           {"official layers", testOfficialLayers},
                                                                            {"scripts", testScripts},
                                                                            {"layered paths", testLayeredPaths},
                                                                        });

@@ -325,8 +325,10 @@ stdfs::path cdFolder(const GameTarget &target) {
 
 Error startContent(const GameTarget &target, ContentFolderStart &out, std::vector<std::string> *unmet) {
     out = {};
+    // Without a profile, the official layers the game plays (an add-on
+    // kept apart, P9.2).
     if (!target.content)
-        return Error::success();
+        return officialFolderLayers(target.official, "Need for Speed", out.layers);
     std::vector<ContentFolderLayer> &layers = out.layers;
     const stdfs::path cd = cdFolder(target);
     std::vector<ContentFolderLayer> generated;

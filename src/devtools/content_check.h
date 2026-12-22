@@ -57,6 +57,13 @@ public:
      * the mods' code and patches run as `runCode` says.
      */
     Error launch(const MetaEngine &meta, bool modded, GameTarget &out);
+    /**
+     * The game's patch (or expansion, if `expansion`) at `from` kept as
+     * official layers, as Apply Patch... or Add Expansion... keeps it
+     * while the content system is on (P9.2): the game's folder isn't
+     * written, and it plays them without a profile and with either.
+     */
+    Error addAddOn(const MetaEngine &meta, const std::filesystem::path &from, bool expansion);
     /** Select the empty or the modded profile, as launch() does. */
     Error select(bool modded);
     /**

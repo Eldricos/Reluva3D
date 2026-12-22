@@ -36,12 +36,39 @@ std::optional<stdfs::path> findLayeredPath(const stdfs::path &release, const std
     return find(release);
 }
 
+namespace {
+
+// A folder over the release can add and replace files, never hide or
+// rename one below it.
+Error officialFolderLayersOnly(const std::vector<OfficialContent> &official, const std::string &game) {
+    for (const OfficialContent &layer : official)
+        if (!layer.deletions.empty() || !layer.renames.empty())
+            return Error::fail(game + " can't play the official layer " + layer.id +
+                               ": it removes or renames the game's files");
+    return Error::success();
+}
+
+} // namespace
+
+Error officialFolderLayers(const std::vector<OfficialContent> &official, const std::string &game,
+                           std::vector<ContentFolderLayer> &out) {
+    if (Error e = officialFolderLayersOnly(official, game))
+        return e;
+    std::vector<ContentFolderLayer> layers;
+    for (ContentSearchLayer &layer : officialSearchLayers(official))
+        layers.push_back({std::move(layer.folder), {}});
+    out = std::move(layers);
+    return Error::success();
+}
+
 Error contentFolderLayers(const ContentSession &session, const ContentRelease &release, const std::string &game,
                           const ContentFolderSupplies &supplies, std::vector<ContentFolderLayer> &out,
                           std::vector<std::string> *unmet) {
     auto search = contentSearchLayers(session);
+    if (Error e = officialFolderLayersOnly(session.plan().officialContent(), game))
+        return e;
     for (const ContentSearchLayer &layer : search)
-        if (!layer.mod ||
+        if (layer.mod &&
             (layer.kind != ContentKind::kCommunityOverlay && layer.kind != ContentKind::kCompatibilityPatch))
             return Error::fail(game + " can't play " + layer.id + ": only mods that add or replace files");
     // As the program finds it: whatever the case, and never a layer's own

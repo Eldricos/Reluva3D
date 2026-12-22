@@ -26,7 +26,8 @@ inline constexpr const char *kPreferencesFile = "preferences.ini";
 
 /**
  * The folders a target plays with over its own (GameData::open's layers):
- * none without a profile (`target.content`); else its mods', with its
+ * without a profile (`target.content`), its official layers'
+ * (`target.official`); else the profile's, its mods' over them, with its
  * scripts' files above their mods', what they print in `log` and the
  * choices the release can't meet in `unmet`. A profile's first start
  * takes the game's preferences (kPreferencesFile); its saved games are its

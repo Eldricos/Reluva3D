@@ -11,6 +11,7 @@
 #include <fstream>
 #include <limits>
 #include <map>
+#include <memory>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -444,6 +445,93 @@ void testKeptLayers(const std::filesystem::path &tmp) {
     CHECK(succeeded(mountOfficialContent(vanilla, set, 100, 10)) && readFile(set, "patch-only") == "patch");
 }
 
+// An add-on kept as layers (P9.2): stored beside the game's folder, which
+// isn't written, then played without a profile and by each profile that
+// played what the game did.
+void testAddOnLayers(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto &manager = fixture.manager;
+    std::string other;
+    CHECK(succeeded(manager.createProfile("Other", other)));
+    CHECK(succeeded(manager.setOfficial(other, {"elsewhere"})));
+    writeFile(tmp / "addon" / "patch-only", "patch");
+    writeFile(tmp / "addon" / "pack-only", "pack");
+    auto files = std::make_shared<ImportPlan>();
+    files->files.push_back({tmp / "addon" / "patch-only", "patch-only", 5});
+    files->files.push_back({tmp / "addon" / "pack-only", "pack-only", 4});
+    const auto layer = [&](const char *id, ContentKind kind, std::string from, std::string to, size_t file) {
+        OfficialLayerPlan plan;
+        plan.id = id;
+        plan.kind = kind;
+        plan.sourceRelease = std::move(from);
+        plan.resultRelease = std::move(to);
+        plan.files = {importLayerSource(files, files->files[file], files->files[file].to)};
+        return plan;
+    };
+    const auto game = baseContentGame("idtech3", "stvef", "install", {true, true});
+    const std::string base(kBaseContentRelease);
+    const auto stored = [&] {
+        std::vector<std::string> ids;
+        Config config;
+        CHECK(!config.load(fixture.main));
+        CHECK(succeeded(storedOfficialLayers({fixture.data, fixture.data, fixture.data, fixture.data}, config,
+                                             fixture.target, ids)));
+        return ids;
+    };
+    CHECK(manager.storeAddOnLayers(game, {}));
+    CHECK(stored().empty());
+
+    const auto patch = layer("patch", ContentKind::kOfficialPatch, base, "1.1", 0);
+    CHECK(succeeded(manager.storeAddOnLayers(game, {patch})));
+    CHECK(!std::filesystem::exists(fixture.game / "patch-only"));
+    CHECK((stored() == std::vector<std::string>{"patch"}));
+    CHECK((manager.targetOfficial() == std::vector<std::string>{"patch"}));
+    CHECK((manager.findProfile(fixture.profile)->choices.officialContent == std::vector<std::string>{"patch"}));
+    CHECK((manager.findProfile(other)->choices.officialContent == std::vector<std::string>{"elsewhere"}));
+    std::vector<OfficialContent> vanilla;
+    CHECK(succeeded(manager.vanillaLaunch(game, vanilla)) && vanilla.size() == 1);
+    SearchSet set;
+    fixture.base(set);
+    CHECK(succeeded(mountOfficialContent(vanilla, set, 100, 10)) && readFile(set, "patch-only") == "patch");
+
+    // An expansion on the patched release, then the same again: kept once.
+    const auto pack = layer("pack", ContentKind::kOfficialExpansion, "1.1", "1.1-pack", 1);
+    for (int i = 0; i < 2; ++i) {
+        CHECK(succeeded(manager.storeAddOnLayers(game, {pack})));
+        CHECK((stored() == std::vector<std::string>{"pack", "patch"}));
+        CHECK((manager.targetOfficial() == std::vector<std::string>{"patch", "pack"}));
+        CHECK((manager.findProfile(fixture.profile)->choices.officialContent ==
+               std::vector<std::string>{"patch", "pack"}));
+    }
+    // An expansion that brings its own copy of the patch it needs: the
+    // patch stored already is kept as it is.
+    const auto otherPatch = layer("patch", ContentKind::kOfficialPatch, base, "1.1", 1);
+    CHECK(succeeded(manager.storeAddOnLayers(game, {otherPatch, pack})));
+    CHECK((stored() == std::vector<std::string>{"pack", "patch"}));
+    CHECK(manager.storeAddOnLayers(game, {otherPatch}));
+    // A player's own choice of the patch alone stays, though the game's moves on.
+    CHECK(succeeded(manager.setOfficial(fixture.profile, {"patch"})));
+    const auto later = layer("later", ContentKind::kOfficialPatch, "1.1-pack", "1.2-pack", 0);
+    CHECK(succeeded(manager.storeAddOnLayers(game, {later})));
+    CHECK((manager.targetOfficial() == std::vector<std::string>{"patch", "pack", "later"}));
+    CHECK((manager.findProfile(fixture.profile)->choices.officialContent == std::vector<std::string>{"patch"}));
+
+    // One that no release of the game's leads to is kept, but not played.
+    const auto stray = layer("stray", ContentKind::kOfficialPatch, "2.0", "2.1", 0);
+    const Error unplayable = manager.storeAddOnLayers(game, {stray});
+    CHECK(unplayable && unplayable.message.find("can't be made") != std::string::npos);
+    CHECK((stored() == std::vector<std::string>{"later", "pack", "patch", "stray"}));
+    CHECK((manager.targetOfficial() == std::vector<std::string>{"patch", "pack", "later"}));
+
+    // A file that can't be read keeps nothing.
+    auto missing = std::make_shared<ImportPlan>();
+    missing->files.push_back({tmp / "addon" / "gone", "gone", 4});
+    OfficialLayerPlan broken = layer("broken", ContentKind::kOfficialPatch, base, "1.5", 0);
+    broken.files = {importLayerSource(missing, missing->files[0], "gone")};
+    CHECK(manager.storeAddOnLayers(game, {broken}));
+    CHECK((stored() == std::vector<std::string>{"later", "pack", "patch", "stray"}));
+}
+
 // Per-resource choices (P6.1): a chosen layer supplies its file whatever
 // the order, only while it has it.
 void testResourceChoices(const std::filesystem::path &tmp) {
@@ -526,5 +614,6 @@ static const reluva::test::Suite kSuite("common.unit.content_search", {
                                                                           {"views", testViews},
                                                                           {"stored layers", testStoredLayers},
                                                                           {"kept layers", testKeptLayers},
+                                                                          {"add-on layers", testAddOnLayers},
                                                                           {"resource choices", testResourceChoices},
                                                                       });

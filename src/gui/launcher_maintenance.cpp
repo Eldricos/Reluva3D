@@ -7,6 +7,7 @@
 #include "common/developer.h"
 #include "common/log.h"
 #include "engines/registry.h"
+#include "gui/addon_layers.h"
 #include "gui/desktop_integration.h"
 #include "gui/library_layout.h"
 #include "gui/library_maintenance.h"
@@ -1449,9 +1450,15 @@ void Launcher::drawImport() {
     if (!plan.incomplete.empty())
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1), "%s", plan.incomplete.c_str());
     ImGui::Spacing();
-    ImGui::Text("%zu files, %.0f MB, %s:", plan.files.size(), double(plan.totalBytes()) / (1024 * 1024),
-                patching ? "written into the game's folder" : "copied to");
-    ImGui::TextWrapped("%s", _importDest.string().c_str());
+    if (patching && !_contentMainIni.empty()) {
+        ImGui::Text("%zu files, %.0f MB, kept as an official release beside the game's folder,", plan.files.size(),
+                    double(plan.totalBytes()) / (1024 * 1024));
+        ImGui::TextWrapped("which is left as it is: Mods... chooses the release each profile plays.");
+    } else {
+        ImGui::Text("%zu files, %.0f MB, %s:", plan.files.size(), double(plan.totalBytes()) / (1024 * 1024),
+                    patching ? "written into the game's folder" : "copied to");
+        ImGui::TextWrapped("%s", _importDest.string().c_str());
+    }
     if (!patching && !_importRunning &&
         ImGui::BeginCombo("Library Folder", _importDest.parent_path().string().c_str())) {
         for (const auto &folder : _libraryFolders) {
@@ -1528,13 +1535,36 @@ void Launcher::startImport() {
     _importRunning = true;
     _status = "Importing " + _importPlan->game.description + "...";
     try {
-        _importThread = std::thread([this, plan = *_importPlan, dest = _importDest] {
+        const MetaEngine *addOnEngine = nullptr;
+        GameTarget addOnTarget;
+        _addOnManager.reset();
+        if (!_patchTarget.empty() && !_contentMainIni.empty()) {
+            addOnTarget = targetFromConfig(_config, _patchTarget);
+            addOnEngine = findEngine(addOnTarget.engineId);
+            _addOnManager = std::make_unique<ContentManager>();
+            if (!addOnEngine) {
+                _importRunning = false;
+                _addOnManager.reset();
+                _status = "The game's engine isn't built";
+                return;
+            }
+            if (Error err = _addOnManager->open(_contentRoots, _contentMainIni, addOnTarget.target, addOnTarget.gameId,
+                                                addOnTarget.path)) {
+                _importRunning = false;
+                _addOnManager.reset();
+                _status = err.message;
+                return;
+            }
+        }
+        _importThread = std::thread([this, plan = *_importPlan, dest = _importDest, addOnEngine,
+                                     addOnTarget = std::move(addOnTarget), expansion = _patchExpansion] {
             try {
-                Error err = runImport(plan, dest, [this](uint64_t done, uint64_t total) {
-                    _importBytes = done;
-                    _importTotal = total;
-                    return !_importCancel;
-                });
+                Error err = addOnEngine ? keepAddOn(*addOnEngine, *_addOnManager, addOnTarget, plan, expansion)
+                                        : runImport(plan, dest, [this](uint64_t done, uint64_t total) {
+                                              _importBytes = done;
+                                              _importTotal = total;
+                                              return !_importCancel;
+                                          });
                 {
                     std::lock_guard lock(_importMutex);
                     _importError = err ? err.message : std::string();
@@ -1609,6 +1639,14 @@ void Launcher::finishImport() {
     _importLanguages.clear();
     const std::string patched = std::exchange(_patchTarget, std::string());
     const std::string locateTarget = std::exchange(_importLocateTarget, std::string());
+    if (!error.empty() && _addOnManager) {
+        // The folder wasn't written; what the store kept stays, with the
+        // content ID it may have given the game.
+        _addOnManager->syncTo(_config);
+        _addOnManager.reset();
+        _status = error;
+        return;
+    }
     if (!error.empty()) {
         // runImport took back every file it added. The folder was empty or
         // missing at the start, so what's left of it is only the folders
@@ -1634,6 +1672,15 @@ void Launcher::finishImport() {
     _optionsFor.clear(); // what the folder holds may have changed
     _listOptions.clear();
     _nextAvailabilityCheck = {};
+    if (!patched.empty() && _addOnManager) {
+        _addOnManager->syncTo(_config);
+        _addOnManager.reset();
+        if (_modsOpen && _mods.target() == patched)
+            openMods();
+        _status = "Kept as an official release of " + _config.get(patched, "description") +
+                  ", the game's folder as it was: Mods... chooses the release each profile plays";
+        return;
+    }
     if (!patched.empty()) {
         // The game's description brought up to date ("... (1.2)").
         launchTarget(patched);

@@ -49,15 +49,24 @@ struct ContentFolderStart {
  * The folders `session`'s mods are read as, over `release`, lowest
  * first, each with the names the profile's per-resource choices leave out
  * of it (applyResourceChoices; the release's file is any of its folders').
- * Only a community mod's folder or a compatibility patch can be one: the
- * games have no mods of their own and no official layers; anything else
- * fails, naming `game`.
+ * Only a community mod's folder, a compatibility patch or an official
+ * layer that only adds and replaces files (an add-on kept apart, P9.2)
+ * can be one: the games have no mods of their own; anything else fails,
+ * naming `game`.
  * @param supplies What else a folder has, beyond its files; may be null.
  * @param unmet Where the choices not applied are told, if given.
  */
 Error contentFolderLayers(const ContentSession &session, const ContentRelease &release, const std::string &game,
                           const ContentFolderSupplies &supplies, std::vector<ContentFolderLayer> &out,
                           std::vector<std::string> *unmet = nullptr);
+
+/**
+ * The folders `official` is read as without a profile
+ * (ContentManager::vanillaLaunch, GameTarget::official), lowest first;
+ * one that removes or renames files fails, naming `game`.
+ */
+Error officialFolderLayers(const std::vector<OfficialContent> &official, const std::string &game,
+                           std::vector<ContentFolderLayer> &out);
 
 /**
  * Where a program whose own `mapPath` finds its files (not drives) reads

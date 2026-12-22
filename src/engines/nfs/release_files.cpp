@@ -2014,6 +2014,8 @@ std::vector<FileSignature> officialFiles(std::string_view gameId) {
         {"nfs3.exe", "5cbf7d80f6b993926f7b41a0aa3ffc99", 1589248},
         {"softtria.dll", "ad605e9f39a95ec0886d994778ab2842", 304482},
         {"voodoo2a.dll", "90d17d83f1c7312c13f21129807c77ab", 93382},
+        // The Classic CD's Voodoo3 patch (its Patch/Voodoo3), in place of the one above.
+        {"voodoo2a.dll", "01826f0b326e164b25e0ac9bb87a6fec", 110592},
         {"voodooa.dll", "ad3be957123876ba6d6cb0637f3d7978", 93858},
     };
 }

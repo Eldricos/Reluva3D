@@ -4047,7 +4047,7 @@ owner's hardware.
 | Round | What | State |
 |---|---|---|
 | P9.1 | Audit: what main's *Apply Patch...* and *Add Expansion...* read and write for each game that has them (Clue's 2.2 patch, Elite Force's 1.2 patch and Expansion Pack, Need for Speed III's Voodoo3 DLL), against the official layers each engine already splits (`officialLayersIn`, `officialFiles`); where each engine's Continue Game (`savedGames`), key bindings and gameplay settings read and write under a profile; what *Back Up Game...*, *Restore Game...*, *Move Game...* and *Remove Game* do with a profile's files | done, below |
-| P9.2 | Add-ons as official layers: the engine reads the add-on as it does now (`addToImport`), and its files become a new official layer in the content system's store, checked against the release's files, not copied into the game's folder; the release graph offers it, a profile chooses it; the buttons' *installed* state means the layer is there; a folder patched before (by main, or by the game's own installer) taken apart with *Keep Them as Releases*; with the content system off, the buttons disabled. Tested with synthetic add-ons, then the real ones | to do |
+| P9.2 | Add-ons as official layers: the engine reads the add-on as it does now (`addToImport`), and its files become a new official layer in the content system's store, checked against the release's files, not copied into the game's folder; the release graph offers it, a profile chooses it; the buttons' *installed* state means the layer is there; a folder patched before (by main, or by the game's own installer) taken apart with *Keep Them as Releases*; with the content system off, the buttons disabled. Tested with synthetic add-ons, then the real ones | done, below |
 | P9.3 | Main's features under a profile: Continue Game lists and starts the selected profile's saves for each engine that has it, Elite Force's too when its Expansion Pack is a layer or a native mod runs; key bindings and gameplay settings kept in the profile's folder, never the install; Back Up, Restore, Move and Remove with profiles, driven headless as P8.2's windows | to do |
 | P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | to do |
 | P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | to do |
@@ -4155,6 +4155,55 @@ and `content.active_profile` in its section. Found:
   record and gives it back.
 - *Move Game...* rewrites `path` only; the content folders aren't in
   the install, and the next start reads the new path.
+
+#### P9.2: add-ons kept as official layers
+
+With the content system on, *Apply Patch...* and *Add Expansion...* make
+the add-on's plan as before (the engine's `addToImport`, on an empty
+plan), then hand it to the engine's `addOnLayers`, which names its files
+as official layers: the IDs, releases and executables its
+`officialLayersIn` would give the same files in a folder. The launcher's
+import thread stores them (`ContentManager::storeAddOnLayers`, through
+`gui/addon_layers.cpp`), writing each file straight from the add-on (an
+installer's stream included, `writeImportFile`) into the store; nothing
+is written into the game's folder. The game then plays the release the
+last layer makes, as do the profiles that played what it played before;
+a profile that chose another release keeps it. A layer the add-on needs
+under it that is stored already is kept as it is. A layer no release of
+the game's leads to is kept but not played, and the launcher says so.
+The button shows the add-on installed once its layer is in the store
+(`storedOfficialLayers`, `addonsWithLayers`); without the content
+system's folders, both buttons are disabled, as the folder would be the
+only place to put it.
+
+| Game | Add-on | Layers |
+|---|---|---|
+| Elite Force | patch 1.2's installer | `patch-1.2` (1.0 → 1.2): pak1, pak2 and the 1.1 single-player DLLs |
+| Elite Force | the Expansion Pack, from its CD or install | `expansion-pack` (1.2 → 1.2-expansion): pak3 and its DLLs; on a 1.0 folder under a `patch-1.2` of its CD's pak1 and pak2. Its CD key files stay out |
+| Clue (US) | the 2.2 patch, unzipped | `patch-2.2` (base → 2.2): its eight game files |
+| NFS III | the Classic CD's Voodoo3 patch | `patch-voodoo3` (base → voodoo3): `voodoo2a.dll` and `3dSetup/3ddata.dat`; the DLL's signature is now among the release files |
+
+Clue and NFS III play official layers as they do mods' folders: the
+shared `contentFolderLayers` takes an official layer that only adds and
+replaces files, and without a profile `officialFolderLayers` makes the
+folders of the layers the game plays (`GameTarget::official`), which
+each engine's `startContent` now reads. A folder patched in place
+before stays as it is for these two: their patches replaced files the
+game needs (Clue's `Clue.exe`, NFS III's retail `voodoo2a.dll`), so the
+folder without the patch's files isn't the release it was. Elite
+Force's *Keep Them as Releases* takes its folder apart as before.
+
+Checked: unit tests of the store, the shared folder layers, each
+engine's start without a profile and under one (Clue), and the launcher
+with a test engine (`gui.unit.addon_layers`); then the real add-ons
+through the launcher (`gui.gamedata.launcher`: Clue's 2.2 zip on its
+2.0 install, the NFS III CD's `Patch/Voodoo3` on its install, Elite
+Force's Expansion Pack install on a 1.0 one), each stored, the folder's
+files, sizes and times unchanged, the button then disabled, and a start
+without a profile carrying the layers. `reluva-tool run-copy` takes
+`-patch` and `-expansion` to start a game so: Clue, NFS III and Elite
+Force (`patch-1.2` and `expansion-pack`) ran headless from them, and no
+key file was stored.
 
 ### Later phases
 

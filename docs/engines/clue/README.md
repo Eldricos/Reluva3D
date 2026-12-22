@@ -115,6 +115,17 @@ Only the US game is offered it: on Cluedo the patch's dialogs would say
 Clue. Import Game copies an install or the CD whole (a plan for each of
 the CD's languages), with the patch if it's added.
 
+With the content system on, as the launcher keeps it, *Apply Patch...*
+leaves the game's folder as it is: the eight files become an official
+layer, `patch-2.2` (from the folder's release to `2.2`), in the content
+system's store, read over the folder's as a mod's folder is (`GameData`'s
+layers), without a profile and under any that plays it; the Mods window
+chooses the release each profile plays ([content
+system](../../common/content-system.md#p92-add-ons-kept-as-official-layers)).
+The launcher's version still reads the folder's `Clue.exe`, so it says
+2.0. A folder patched in place before can't be taken apart: the patch
+replaced its `Clue.exe`, which nothing else holds.
+
 ## Where it stands
 
 Every phase of the [plan](PLAN.md) is done: detection and a data viewer,

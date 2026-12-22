@@ -29,6 +29,7 @@
 #include "engines/content_network.h"
 #include "engines/engine.h"
 
+#include <memory>
 #include <optional>
 #include <algorithm>
 
@@ -68,6 +69,8 @@ constexpr const char *kUkOnlyFile = "Sounds/end turn.wav";
 // levels_path and ui_path), the rest beside Clue.exe; Reluva puts them
 // all beside it, which GameData searches first, so an install and a copy
 // of the CD are patched alike.
+// Its official layer's ID, once kept apart from the folder (P9.2).
+constexpr const char *kPatchLayer = "patch-2.2";
 const char *const kPatchFiles[] = {"Clue.exe", "!EagleM.dll", "dialogInfo.res", "clue.lvl",
                                    "small.a",  "small.res",   "ticker.a",       "ticker.res"};
 
@@ -327,6 +330,33 @@ public:
         if (exe[0].description == "2.2")
             return {AddonStatus::kInstalled, AddonStatus::kUnsupported};
         return {gameId == "clue" ? AddonStatus::kAvailable : AddonStatus::kUnsupported, AddonStatus::kUnsupported};
+    }
+
+    // The 2.2 patch kept apart (P9.2): its files over the folder's, from the
+    // release the folder is, which addons() offers it only on 2.0.
+    AddonLayers addonLayers(const std::string &gameId) const override {
+        return gameId == "clue" ? AddonLayers{kPatchLayer, ""} : AddonLayers{};
+    }
+    Error addOnLayers(const GameTarget &target, const ImportPlan &plan, bool expansion,
+                      std::vector<OfficialLayerPlan> &out) const override {
+        if (target.gameId != "clue" || expansion)
+            return Error::fail("Only the US game's 2.2 patch is known");
+        auto files = std::make_shared<const ImportPlan>(plan);
+        OfficialLayerPlan patch;
+        patch.id = kPatchLayer;
+        patch.kind = ContentKind::kOfficialPatch;
+        patch.sourceRelease = std::string(kBaseContentRelease);
+        patch.resultRelease = "2.2";
+        for (const char *name : kPatchFiles) {
+            const auto it = std::find_if(files->files.begin(), files->files.end(), [&](const ImportPlan::File &f) {
+                return fs::toLower(f.to) == fs::toLower(name);
+            });
+            if (it == files->files.end())
+                return Error::fail(std::string("The 2.2 patch's ") + name + " isn't in it");
+            patch.files.push_back(importLayerSource(files, *it, name));
+        }
+        out = {std::move(patch)};
+        return Error::success();
     }
 
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {

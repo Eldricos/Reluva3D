@@ -6,12 +6,14 @@
 // a folder and one from a package, a conflict chosen, the profile shared
 // and taken back, a patched copy's changes kept, a script's settings set,
 // and the game started with its code agreed to, and in safe mode; and a
-// game's own patch kept apart as a release a profile chooses. Each game's
+// game's own patch kept apart as a release a profile chooses; and an
+// add-on applied with the content system on, kept as layers. Each game's
 // case runs when its variable names its folder (docs/DEVELOPMENT.md,
 // Engine tests), and is skipped without it.
 
 #include "common/content_launch.h"
 #include "common/content_manager.h"
+#include "common/content_official.h"
 #include "common/content_script.h"
 #include "common/text.h"
 #include "engines/registry.h"
@@ -415,11 +417,117 @@ void testEliteForce(const stdfs::path &tmp) {
     }
 }
 
+// The files of a folder, by name, size and time: what an add-on kept
+// apart leaves as it was.
+std::vector<std::string> listing(const stdfs::path &folder) {
+    std::vector<std::string> out;
+    std::error_code error;
+    for (stdfs::recursive_directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+        std::error_code e;
+        if (!it->is_regular_file(e))
+            continue;
+        out.push_back(stdfs::relative(it->path(), folder).generic_string() + " " + std::to_string(it->file_size(e)) +
+                      " " + std::to_string(it->last_write_time(e).time_since_epoch().count()));
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+/** One game's add-on, from the variables naming the game's folder and the add-on's. */
+struct AddOnCase {
+    const char *game;
+    const char *addOn;
+    const char *engine;
+    /** Add Expansion..., or Apply Patch.... */
+    bool expansion;
+    /** The layers the game plays afterwards. */
+    std::vector<std::string> layers;
+    /** A file the last layer has. */
+    std::string file;
+};
+
+// Apply Patch... or Add Expansion... while the content system keeps the
+// game's mods (P9.2): kept as official layers, the game's folder as it
+// was, and played without a profile; the button then shows it installed.
+void addOnKept(const stdfs::path &tmp, const AddOnCase &c) {
+    const char *folder = std::getenv(c.game);
+    const char *addOn = std::getenv(c.addOn);
+    if (!folder || !*folder || !addOn || !*addOn || !findEngine(c.engine)) {
+        std::printf("  skipped: %s or %s isn't set, or the engine isn't built\n", c.game, c.addOn);
+        return;
+    }
+    // The folder itself, only read: what wrote to it would show in it.
+    const stdfs::path library = tmp / "library";
+    const stdfs::path install = folder;
+    stdfs::create_directories(library);
+    const std::vector<std::string> before = listing(install);
+    std::string target;
+    auto shown = addGame(tmp, install, library, target);
+    Screen &screen = *shown;
+    const char *button = c.expansion ? "Add Expansion..." : "Apply Patch...";
+    const ui::Item *offered = screen.find(button);
+    CHECK(offered && !offered->disabled);
+    screen.answer = addOn;
+    CHECK(screen.click(button));
+    screen.frame();
+    CHECK(screen.click(screen.findIf([](const ui::Item &item) { return item.label == "Apply"; })));
+    for (int i = 0; i < 6000 && screen.launcher->status().find("Kept as") == std::string::npos; ++i) {
+        screen.frame();
+        if (screen.launcher->status().find("can't") != std::string::npos ||
+            screen.launcher->status().find("isn't") != std::string::npos)
+            break;
+    }
+    std::printf("  %s\n", screen.launcher->status().c_str());
+    CHECK(screen.launcher->status().rfind("Kept as an official release", 0) == 0);
+    CHECK(listing(install) == before);
+
+    const stdfs::path data = tmp / "data";
+    ContentManager manager;
+    CHECK(test::succeeded(manager.open({data, data, data, data}, data / "reluva.ini", target,
+                                       screen.config.get(target, "gameid"), install)));
+    CHECK(manager.targetOfficial() == c.layers);
+    CHECK(stdfs::exists(officialLayerFiles(manager.officialStore(), c.layers.back()) / c.file));
+    screen.frame();
+    const ui::Item *done = screen.find(button);
+    CHECK(done && done->disabled);
+
+    // Started without a profile, with the layers.
+    CHECK(start(screen, "Start"));
+    CHECK(screen.started && !screen.started->content);
+    std::vector<std::string> played;
+    if (screen.started)
+        for (const OfficialContent &layer : screen.started->official)
+            played.push_back(layer.id);
+    CHECK(played == c.layers);
+}
+
+void testCluePatch(const stdfs::path &tmp) {
+    addOnKept(tmp, {"RELUVA_CLUE", "RELUVA_CLUE_PATCH", "clue", false, {"patch-2.2"}, "Clue.exe"});
+}
+
+void testNfs3Patch(const stdfs::path &tmp) {
+    addOnKept(tmp, {"RELUVA_NFS3", "RELUVA_NFS3_PATCH", "nfs", false, {"patch-voodoo3"}, "voodoo2a.dll"});
+}
+
+// The Expansion Pack over 1.0: its CD's copy of patch 1.2's paks under it.
+void testEliteForceExpansion(const stdfs::path &tmp) {
+    addOnKept(tmp, {"RELUVA_STVEF_1_0",
+                    "RELUVA_STVEF_EXPANSION",
+                    "idtech3",
+                    true,
+                    {"patch-1.2", "expansion-pack"},
+                    "baseEF/pak3.pk3"});
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("gui.gamedata.launcher", {
-                                                                     {"nfs3", testNfs3},
-                                                                     {"mm2", testMm2},
-                                                                     {"clue", testClue},
-                                                                     {"elite force", testEliteForce},
-                                                                 });
+static const reluva::test::Suite kSuite("gui.gamedata.launcher",
+                                        {
+                                            {"nfs3", testNfs3},
+                                            {"mm2", testMm2},
+                                            {"clue", testClue},
+                                            {"elite force", testEliteForce},
+                                            {"clue patch kept apart", testCluePatch},
+                                            {"nfs3 patch kept apart", testNfs3Patch},
+                                            {"elite force expansion kept apart", testEliteForceExpansion},
+                                        });

@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -117,6 +118,17 @@ constexpr const char *kExpansionLayer = "expansion-pack";
  */
 std::vector<OfficialLayerSplit> officialLayersIn(const std::filesystem::path &dir, const GameInfo &game, bool expansion,
                                                  std::vector<std::string> &played);
+/**
+ * The official layers an add-on is kept as (MetaEngine::addOnLayers), on
+ * a folder that is `folder`: the same as officialLayersIn splits from a
+ * folder that has them. Patch 1.2's installer makes kPatchLayer; the
+ * Expansion Pack makes kExpansionLayer, after a kPatchLayer of its CD's
+ * own copy of 1.2's paks when the folder is 1.0. The CD key files an
+ * Expansion Pack's folder holds are left out: they are the player's.
+ * @param plan addToImport's plan of the add-on, on an empty plan.
+ */
+Error addOnLayers(const std::shared_ptr<const ImportPlan> &plan, const GameInfo &game, const Release &folder,
+                  bool expansion, std::vector<OfficialLayerPlan> &out);
 /**
  * The release ID official layers know `release` by: its patch level, with
  * "-expansion" when the Expansion Pack is in it ("1.2-expansion").

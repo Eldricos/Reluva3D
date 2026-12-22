@@ -384,6 +384,14 @@ void testContentStart(const stdfs::path &tmp) {
     GameTarget plain = target;
     content.patches.resize(1);
     CHECK(succeeded(nfs::startContent(plain, content)) && content.layers.empty() && content.patches.empty());
+    // Without a profile, the official layers it plays (an add-on kept apart, P9.2).
+    OfficialContent voodoo3;
+    voodoo3.id = "patch-voodoo3";
+    voodoo3.folder = tmp / "voodoo3";
+    plain.official = {voodoo3};
+    CHECK(succeeded(nfs::startContent(plain, content)) &&
+          (content.layers == std::vector<ContentFolderLayer>{{voodoo3.folder, {}}}) && content.patches.empty());
+    plain.official.clear();
     writeFile(launched->savePath / settings, "profile settings");
     nfs::startSettingsFrom(launched->savePath, launched->gameSavePath);
     CHECK(fileText(launched->savePath / settings) == "profile settings");
@@ -930,7 +938,8 @@ void testOfficialFiles(const stdfs::path &) {
     CHECK(nfs != nullptr);
     if (!nfs)
         return;
-    for (const auto &[game, count] : {std::pair{std::string("nfs3"), size_t(971)}, {"nfs2se", 1016}}) {
+    // NFS III's voodoo2a.dll twice: the game's, and the Voodoo3 patch's.
+    for (const auto &[game, count] : {std::pair{std::string("nfs3"), size_t(972)}, {"nfs2se", 1016}}) {
         const auto files = nfs->officialFiles(game);
         CHECK(files.size() == count);
         std::set<std::string> names;
@@ -938,7 +947,7 @@ void testOfficialFiles(const stdfs::path &) {
             CHECK(file.md5.size() == 32 && file.size > 0);
             names.insert(fs::toLower(file.name));
         }
-        CHECK(names.size() == files.size());
+        CHECK(names.size() + (game == "nfs3" ? 1 : 0) == files.size());
         // Detection's signatures among them, whatever their case.
         for (const GameVariant &variant : nfs::detectionTable())
             if (variant.gameId == game)

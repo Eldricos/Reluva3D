@@ -13,6 +13,7 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <utility>
 
 namespace reluva {
 
@@ -218,6 +219,16 @@ OfficialContent officialContentFromLayer(const std::filesystem::path &store, con
     item.renames = manifest.renames;
     item.executables = manifest.executables;
     return item;
+}
+
+OfficialLayerSource importLayerSource(std::shared_ptr<const ImportPlan> plan, const ImportPlan::File &file,
+                                      std::string name) {
+    OfficialLayerSource source;
+    source.name = std::move(name);
+    source.write = [plan = std::move(plan), file](const std::filesystem::path &to) {
+        return writeImportFile(*plan, file, to);
+    };
+    return source;
 }
 
 OfficialLayerSource officialDeltaSource(OfficialDeltaFile file) {

@@ -36,6 +36,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -162,6 +163,8 @@ void addNfsPart(ImportPlan &plan, const NfsParts &parts) {
 // retail one is 93,382 bytes, on Glide 2): nfs3 systems/thrash.md, The
 // Voodoo3 patch's voodoo2a.dll.
 constexpr uintmax_t kVoodoo3DllSize = 110592;
+// Its official layer's ID, once kept apart from the folder (P9.2).
+constexpr const char *kVoodoo3Layer = "patch-voodoo3";
 
 bool isVoodoo3Dll(const std::filesystem::path &file) {
     std::error_code ec;
@@ -404,6 +407,33 @@ public:
         if (!dll)
             return {};
         return {isVoodoo3Dll(*dll) ? AddonStatus::kInstalled : AddonStatus::kAvailable, AddonStatus::kUnsupported};
+    }
+
+    // The Voodoo3 patch kept apart (P9.2): its files over the folder's,
+    // each where the patch's readme puts it, as addVoodoo3Patch planned.
+    AddonLayers addonLayers(const std::string &gameId) const override {
+        return gameId == "nfs3" ? AddonLayers{kVoodoo3Layer, ""} : AddonLayers{};
+    }
+    Error addOnLayers(const GameTarget &target, const ImportPlan &plan, bool expansion,
+                      std::vector<OfficialLayerPlan> &out) const override {
+        if (target.gameId != "nfs3" || expansion)
+            return Error::fail("Only NFS III's Voodoo3 patch is known");
+        auto files = std::make_shared<const ImportPlan>(plan);
+        OfficialLayerPlan patch;
+        patch.id = kVoodoo3Layer;
+        patch.kind = ContentKind::kOfficialPatch;
+        patch.sourceRelease = std::string(kBaseContentRelease);
+        patch.resultRelease = "voodoo3";
+        for (const ImportPlan::File &file : files->files) {
+            const std::string to = fs::toLower(file.to);
+            if ((to == "voodoo2a.dll" && isVoodoo3Dll(file.from)) || to.rfind("3dsetup/", 0) == 0)
+                patch.files.push_back(importLayerSource(files, file, file.to));
+        }
+        if (std::none_of(patch.files.begin(), patch.files.end(),
+                         [](const OfficialLayerSource &f) { return fs::toLower(f.name) == "voodoo2a.dll"; }))
+            return Error::fail("The Voodoo3 patch's voodoo2a.dll isn't in it");
+        out = {std::move(patch)};
+        return Error::success();
     }
 
     // NFS III's one known release is the Classics re-release: that is its version.

@@ -2,9 +2,11 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/launcher.h"
+
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "engines/registry.h"
+#include "gui/addon_layers.h"
 #include "gui/desktop_integration.h"
 #include "gui/game_icon.h"
 #include "gui/library_layout.h"
@@ -803,25 +805,30 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const auto addonIt = _addons.find(_selected);
     const GameAddons addons = addonIt == _addons.end() ? GameAddons{} : addonIt->second;
     const bool addonBusy = !haveSelection || !gameAvailable(_selected) || busy;
-    ImGui::BeginDisabled(addonBusy || addons.patch != AddonStatus::kAvailable);
+    // Without the content system's folders an add-on could only be written
+    // into the game's folder, which every release and profile plays from.
+    const bool keepsAddOns = !_contentMainIni.empty();
+    constexpr const char *kNoStore = "Needs Reluva's content folders, which keep add-ons apart from the game's";
+    ImGui::BeginDisabled(addonBusy || !keepsAddOns || addons.patch != AddonStatus::kAvailable);
     if (ImGui::Button("Apply Patch...", bsize))
         pickPatch(Pick::kPatchForGame);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip(
-            "%s", !haveSelection                              ? "Select a game first"
-                  : addons.patch == AddonStatus::kInstalled   ? "Latest supported official patch already installed"
-                  : addons.patch == AddonStatus::kUnsupported ? "No patch support for this game"
-                                                              : "Update this game with its official patch installer");
+        ImGui::SetTooltip("%s", !haveSelection ? "Select a game first"
+                                : addons.patch == AddonStatus::kInstalled
+                                    ? "Latest supported official patch already installed"
+                                : addons.patch == AddonStatus::kUnsupported ? "No patch support for this game"
+                                : !keepsAddOns                              ? kNoStore
+                                               : "Update this game with its official patch installer");
     ImGui::EndDisabled();
-    ImGui::BeginDisabled(addonBusy || addons.expansion != AddonStatus::kAvailable);
+    ImGui::BeginDisabled(addonBusy || !keepsAddOns || addons.expansion != AddonStatus::kAvailable);
     if (ImGui::Button("Add Expansion...", bsize))
         pickExpansion(Pick::kExpansionForGame);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s", !haveSelection                                ? "Select a game first"
-                                : addons.expansion == AddonStatus::kInstalled ? "Expansion already installed"
-                                : addons.expansion == AddonStatus::kUnsupported
-                                    ? "No expansion support for this game"
-                                    : "Add an expansion from its CD or installed folder");
+        ImGui::SetTooltip("%s", !haveSelection                                  ? "Select a game first"
+                                : addons.expansion == AddonStatus::kInstalled   ? "Expansion already installed"
+                                : addons.expansion == AddonStatus::kUnsupported ? "No expansion support for this game"
+                                : !keepsAddOns                                  ? kNoStore
+                                               : "Add an expansion from its CD or installed folder");
     ImGui::EndDisabled();
 
     if (!_contentMainIni.empty()) {
@@ -1153,6 +1160,7 @@ void Launcher::handlePickedFolder() {
             _importSource = *folder;
             _importDest = path;
             _patchTarget = target;
+            _patchExpansion = _pickFor == Pick::kExpansionForGame;
         }
         std::string message;
         const MetaEngine *meta = _importPlan ? findEngine(_importPlan->game.engineId) : nullptr;
@@ -1340,6 +1348,12 @@ void Launcher::refreshAvailability() {
         }
         if (found && meta) {
             _addons[name] = meta->addons(_config.get(name, "gameid"), path);
+            if (!_contentMainIni.empty()) {
+                // Kept as layers, an add-on leaves the folder as it was.
+                std::vector<std::string> stored;
+                (void)storedOfficialLayers(_contentRoots, _config, name, stored);
+                _addons[name] = addonsWithLayers(_addons[name], meta->addonLayers(_config.get(name, "gameid")), stored);
+            }
             if (auto missing = meta->missingContent(_config.get(name, "gameid"), path); !missing.empty())
                 _missingContent[name] = std::move(missing);
         }

@@ -2265,6 +2265,11 @@ files not yet recorded.
     (or any file beside it) once unzipped, and put its eight game files
     beside `Clue.exe`, where Reluva looks first. Import Game copies an
     install or the CD whole.
+- **Kept apart (P9.2):** with the content system on, *Apply Patch...*
+  (and Elite Force's *Add Expansion...*) keeps the add-on as an official
+  layer in the content system's store instead of writing into the game's
+  folder; with it off, both buttons are disabled
+  ([content system](common/content-system.md#p92-add-ons-kept-as-official-layers)).
 - **Apply Patch picks a file:** both patches take a file in the patch's
   folder for the folder (the Voodoo3 patch's `voodoo2a.dll`, Clue's
   `Patch.exe`).

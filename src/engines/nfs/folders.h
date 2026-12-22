@@ -127,7 +127,8 @@ std::filesystem::path cdFolder(const GameTarget &target);
  * the install (contentLayers, its scripts' (scriptLayers), then
  * generatedLayers', kept in the profile's folder), the profile's settings
  * started as the game's (startSettingsFrom), and the patches agreed to
- * for its programs. Nothing without a profile.
+ * for its programs. Without a profile, the official layers the game
+ * plays (`target.official`) alone.
  */
 Error startContent(const GameTarget &target, ContentFolderStart &out, std::vector<std::string> *unmet = nullptr);
 

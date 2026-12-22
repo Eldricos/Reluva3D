@@ -204,6 +204,20 @@ public:
      * with each profile that chose no official content.
      */
     Error keepOfficialLayers(std::vector<OfficialLayerSplit> splits, const std::vector<std::string> &played);
+    /**
+     * Keep an add-on (a patch, an expansion) as official layers in the
+     * game's store, its folder left as it is, then play the release the
+     * last of them makes: without a profile, and with each profile that
+     * played what the game did. Each layer is stored as
+     * storeOfficialLayer stores it, so one stored before with the same
+     * files is kept; one the last needs under it that is stored already,
+     * with other files (the patch from its own installer, where the
+     * expansion's CD brings only its paks), is kept as it is.
+     * @param game The game as its engine describes it (MetaEngine::contentGame).
+     * @return A failure, with the layers kept, if the release they make
+     *     can't be reached from the game's own.
+     */
+    Error storeAddOnLayers(const ContentGame &game, const std::vector<OfficialLayerPlan> &layers);
     /** Where this game's official layers are kept; empty until it has a target ID. */
     std::filesystem::path officialStore() const;
     /** Where the add-ons this game's folder holds are copied as mods; empty until it has a target ID. */
@@ -328,5 +342,13 @@ private:
     std::optional<ContentLaunchRecord> _lastLaunch;
     std::map<std::string, std::string> _contentKeys;
 };
+
+/**
+ * The ids of the official layers stored for `target`, a section of
+ * `config` (listOfficialLayers): none before the content system has given
+ * it a target ID. Reads only the store, for a list of many games.
+ */
+Error storedOfficialLayers(const ContentStorageRoots &roots, const Config &config, const std::string &target,
+                           std::vector<std::string> &out);
 
 } // namespace reluva

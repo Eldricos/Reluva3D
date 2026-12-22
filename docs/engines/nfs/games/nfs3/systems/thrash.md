@@ -600,7 +600,15 @@ launcher: its `voodoo2a.dll` over the install's, its `3ddata.dat` into
 `3dSetup`), and `renderer=glide` alone runs it, the host telling it from
 the retail DLL by its `glide3x.dll` (`GameHost::addGlide`). The launcher
 knows the patch's DLL by its size, 110,592 bytes, and that name in it
-(`addons`); no hash of it is recorded. Its C library (Microsoft's)
+(`addons`). Its release files' signature (`release_files.cpp`, beside the
+retail DLL's) is the MD5 of its first 5,000 bytes,
+`01826f0b326e164b25e0ac9bb87a6fec`, measured from one copy of the Classic
+CD's `Patch/Voodoo3`. With the content system on, *Apply Patch...* keeps
+both files as the official layer `patch-voodoo3` in its store, read over
+the install's as a mod's folder is, and leaves the install as it is
+([P9.2](../../../../../common/content-system.md#p92-add-ons-kept-as-official-layers)).
+A folder patched in place before stays so: the retail DLL it replaced is
+gone from it. Its C library (Microsoft's)
 also needed `CompareStringA`/`W`, `GetWindowThreadProcessId` (to post to
 the window's thread) and `IsProcessorFeaturePresent` (looked up, absent,
 as on Windows 95). What it does on Glide 3, from the run of the clicks

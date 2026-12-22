@@ -386,6 +386,7 @@ int cmdRunCopy(int argc, char **argv) {
     CopySystem sys;
     std::vector<std::string> mods;
     std::map<std::string, std::string> settings;
+    std::vector<std::pair<std::filesystem::path, bool>> addOns;
     bool release = false;
     bool runCode = false;
     uint32_t address = 0;
@@ -396,6 +397,8 @@ int cmdRunCopy(int argc, char **argv) {
         const bool more = i + 1 < argc;
         if (a == "-mod" && more)
             mods.emplace_back(argv[++i]);
+        else if ((a == "-patch" || a == "-expansion") && more)
+            addOns.emplace_back(argv[++i], a == "-expansion");
         else if (a == "-release")
             release = true;
         else if (a == "-runcode")
@@ -455,17 +458,26 @@ int cmdRunCopy(int argc, char **argv) {
                       scratch / "saves",
                       settings,
                       {}};
-    if (!release) {
+    if (!release || !addOns.empty()) {
         // Each mod a file of its own, so that copies given other mods play other files.
         ContentCheck check;
         check.runCode = runCode;
         Error err = check.open(scratch / "content", target);
+        for (const auto &[from, expansion] : addOns)
+            if (!err)
+                err = check.addAddOn(*meta, from, expansion);
         for (const std::string &name : mods)
             if (!err)
                 err = check.addMod(name, {{"reluva-" + name + ".txt", "the " + name + " mod's"}}, true);
         GameTarget started;
         if (!err)
-            err = check.launch(*meta, !mods.empty(), started);
+            err = release ? check.launchSafe(*meta, started) : check.launch(*meta, !mods.empty(), started);
+        if (!err && release) {
+            std::printf("official layers:");
+            for (const OfficialContent &layer : started.official)
+                std::printf(" %s", layer.id.c_str());
+            std::printf("\n");
+        }
         if (err) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
@@ -495,10 +507,11 @@ int cmdRunCopy(int argc, char **argv) {
 const Commands kCommands(
     "",
     {{"run-copy",
-      "<game folder> <scratch folder> [-mod name]... [-release] [-runcode] [-gpu] [-set key=value]... [-netaddr a.b.c.d] "
+      "<game folder> <scratch folder> [-mod name]... [-patch file] [-expansion folder] [-release] [-runcode] [-gpu] [-set key=value]... [-netaddr a.b.c.d] "
       "[-broadcast a.b.c.d]... [-keysfile file] [-frames folder] [-every ms] [-seconds N]",
       "run one copy of a game as reluva starts it, without a window: a profile in the scratch folder with a "
-      "mod for each -mod (none: an empty profile; -release: no profile), the entry's settings, 3D with -gpu (SDL's, its window off screen: SDL_VIDEODRIVER=offscreen), the network "
+      "mod for each -mod (none: an empty profile; -release: no profile), each -patch and -expansion kept as "
+      "official layers as the launcher keeps them, the entry's settings, 3D with -gpu (SDL's, its window off screen: SDL_VIDEODRIVER=offscreen), the network "
       "kept to -netaddr with broadcasts to -broadcast; keys from a file as lines are added (enter, esc, up, "
       "a..., f1, text:abc, click:x,y, wait:ms, quit), the screen saved every -every ms as PNG files",
       cmdRunCopy}});

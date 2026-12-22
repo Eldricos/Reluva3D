@@ -15,8 +15,10 @@ namespace stdfs = std::filesystem;
 Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *unmet,
                    std::vector<std::string> *log) {
     layers.clear();
+    // Without a profile, the official layers the game plays (an add-on
+    // kept apart, P9.2).
     if (!target.content)
-        return Error::success();
+        return officialFolderLayers(target.official, "Clue", layers);
     std::vector<ContentFolderLayer> found;
     if (Error e = contentFolderLayers(*target.content, {target.path}, "Clue", nullptr, found, unmet))
         return e;

@@ -270,6 +270,82 @@ std::vector<OfficialLayerSplit> officialLayersIn(const std::filesystem::path &di
     return out;
 }
 
+namespace {
+
+// One of an add-on plan's files is `f`: an installer's stream was told by
+// its signature already (addToImport), a file on disk is told here.
+bool planFileIs(const ImportPlan::File &file, const KnownFile &f) {
+    if (int64_t(file.size) != f.size)
+        return false;
+    if (file.packed || file.cabinetFile)
+        return true;
+    const auto md5 = fs::md5File(file.from, kDetectionHashBytes);
+    return md5 && *md5 == f.md5;
+}
+
+} // namespace
+
+Error addOnLayers(const std::shared_ptr<const ImportPlan> &plan, const GameInfo &game, const Release &folder,
+                  bool expansion, std::vector<OfficialLayerPlan> &out) {
+    out.clear();
+    if (game.gameId != "stvef")
+        return Error::fail("Only Elite Force's add-ons are known");
+    const auto find = [&](const KnownFile &f) -> const ImportPlan::File * {
+        for (const ImportPlan::File &file : plan->files)
+            if (fs::toLower(std::filesystem::path(file.to).filename().string()) ==
+                    fs::toLower(std::filesystem::path(f.name).filename().string()) &&
+                planFileIs(file, f))
+                return &file;
+        return nullptr;
+    };
+    const auto source = [&](const ImportPlan::File &file, const KnownFile &f) {
+        return importLayerSource(plan, file, f.name);
+    };
+    // Patch 1.2: both its paks, and the 1.1 single player when the plan
+    // has it (the installer's; an Expansion Pack's CD has none).
+    const ImportPlan::File *pak2 = find(kPatchPaks[0]);
+    const ImportPlan::File *pak1 = find(kPatchPaks[1]);
+    if (!expansion || folder.patch == "1.0") {
+        if (!pak1 || !pak2)
+            return Error::fail(expansion ? "The Expansion Pack's paks aren't patch 1.2's, which it needs"
+                                         : "Not patch 1.2's installer");
+        OfficialLayerPlan patch;
+        patch.id = kPatchLayer;
+        patch.kind = ContentKind::kOfficialPatch;
+        patch.sourceRelease = "1.0";
+        patch.resultRelease = "1.2";
+        patch.files = {source(*pak1, kPatchPaks[1]), source(*pak2, kPatchPaks[0])};
+        const ImportPlan::File *game11 = expansion ? nullptr : find(kSpGameDlls[1]);
+        const ImportPlan::File *ui11 = expansion ? nullptr : find(kSpUiDlls[1]);
+        if (game11 && ui11) {
+            patch.files.push_back(source(*game11, kSpGameDlls[1]));
+            patch.files.push_back(source(*ui11, kSpUiDlls[1]));
+            patch.executables = {{kSpGameRole, kSpGameDlls[1].name}, {kSpUiRole, kSpUiDlls[1].name}};
+        }
+        out.push_back(std::move(patch));
+    }
+    if (!expansion)
+        return Error::success();
+    const ImportPlan::File *pak3 = find(kExpansionPakFile);
+    if (!pak3)
+        return Error::fail("The Expansion Pack's pak3.pk3 isn't in it");
+    OfficialLayerPlan pack;
+    pack.id = kExpansionLayer;
+    pack.kind = ContentKind::kOfficialExpansion;
+    pack.sourceRelease = "1.2";
+    pack.resultRelease = "1.2-expansion";
+    pack.files = {source(*pak3, kExpansionPakFile)};
+    const ImportPlan::File *gameDll = find(kExpansionDlls[0]);
+    const ImportPlan::File *uiDll = find(kExpansionDlls[1]);
+    if (gameDll && uiDll) {
+        pack.files.push_back(source(*gameDll, kExpansionDlls[0]));
+        pack.files.push_back(source(*uiDll, kExpansionDlls[1]));
+        pack.executables = {{kSpGameRole, kExpansionDlls[0].name}, {kSpUiRole, kExpansionDlls[1].name}};
+    }
+    out.push_back(std::move(pack));
+    return Error::success();
+}
+
 std::string releaseId(const Release &release) {
     return release.patch + (release.expansion ? "-expansion" : "");
 }

@@ -10,6 +10,7 @@
 #include "common/sha256.h"
 #include "common/zip.h"
 #include "engines/content_start.h"
+#include "engines/registry.h"
 
 #include <cstdio>
 #include <fstream>
@@ -129,6 +130,22 @@ Error ContentCheck::launch(const MetaEngine &meta, bool modded, GameTarget &out)
         return Error::fail("The profile started without a session");
     out = std::move(*target);
     return Error::success();
+}
+
+Error ContentCheck::addAddOn(const MetaEngine &meta, const std::filesystem::path &from, bool expansion) {
+    ImportPlan plan;
+    for (const DetectedGame &game : detectGames(_game.path))
+        if (game.engineId == _game.engineId && game.gameId == _game.gameId)
+            plan.game = game;
+    std::string message;
+    if (plan.game.gameId.empty())
+        return Error::fail("The game isn't found in " + _game.path.string());
+    if (!meta.addToImport(plan, from, message))
+        return Error::fail("Not an add-on of the game's: " + message);
+    std::vector<OfficialLayerPlan> layers;
+    if (Error err = meta.addOnLayers(_game, plan, expansion, layers))
+        return err;
+    return _manager.storeAddOnLayers(meta.contentGame(_game), layers);
 }
 
 Error ContentCheck::launchSafe(const MetaEngine &meta, GameTarget &out) {

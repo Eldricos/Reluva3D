@@ -361,6 +361,19 @@ public:
         const bool expansion = setting == target.settings.end() || setting->second != "0";
         return idtech3::officialLayersIn(target.path, *game, expansion, played);
     }
+    AddonLayers addonLayers(const std::string &gameId) const override {
+        if (gameId != "stvef")
+            return {};
+        return {kPatchLayer, kExpansionLayer};
+    }
+    Error addOnLayers(const GameTarget &target, const ImportPlan &plan, bool expansion,
+                      std::vector<OfficialLayerPlan> &out) const override {
+        const GameInfo *game = findGame(target.gameId);
+        if (!game)
+            return Error::fail("Not a game of this engine's");
+        return idtech3::addOnLayers(std::make_shared<const ImportPlan>(plan), *game,
+                                    describeRelease(target.path, *game), expansion, out);
+    }
     std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
         const GameInfo *game = findGame(gameId);
         return game ? idtech3::officialFiles(*game) : std::vector<FileSignature>{};

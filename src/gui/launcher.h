@@ -446,6 +446,10 @@ private:
     // Applying a patch or an expansion to a game already added (into its
     // own folder), rather than importing a new one.
     std::string _patchTarget;
+    bool _patchExpansion = false;
+    // While the content system keeps the game's mods, the add-on is kept
+    // as official layers instead, by this manager, on the import's thread.
+    std::unique_ptr<ContentManager> _addOnManager;
 
     // The selected game's options (MetaEngine::options), found again when
     // the selection or its folder's contents may have changed.

@@ -235,6 +235,12 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
 
 } // namespace
 
+Error writeImportFile(const ImportPlan &plan, const ImportPlan::File &file, const std::filesystem::path &to) {
+    std::vector<char> buffer(1 << 20);
+    uint64_t done = 0;
+    return writePart(plan, file, to, buffer, done, file.size, nullptr);
+}
+
 Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress) {
     namespace fs = std::filesystem;

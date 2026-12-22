@@ -8,6 +8,7 @@
 //   reluva-tests clue.unit.content
 
 #include "common/content_capture.h"
+#include "common/content_official.h"
 #include "engines/clue/content.h"
 #include "engines/clue/game_data.h"
 #include "engines/content_network.h"
@@ -18,6 +19,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <memory>
 #include <set>
 #include <utility>
 
@@ -93,6 +95,44 @@ void testReads(const stdfs::path &tmp) {
     CHECK(openData(fixture, nullptr, plain) && text(plain, "intro.txt") == "base intro" &&
           text(plain, "asset") == "base" && !plain.find("new.wav"));
     CHECK(plain.folders().size() + 9 == data.folders().size());
+}
+
+// The 2.2 patch kept apart (P9.2): its layer's files over the game's,
+// without a profile and under one, the profile's mods over it.
+void testOfficialLayer(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    writeFile(tmp / "patch" / "asset", "patched");
+    writeFile(tmp / "patch" / "Clue.exe", "2.2");
+    auto files = std::make_shared<ImportPlan>();
+    files->files.push_back({tmp / "patch" / "asset", "asset", 7});
+    files->files.push_back({tmp / "patch" / "Clue.exe", "Clue.exe", 3});
+    OfficialLayerPlan patch;
+    patch.id = "patch-2.2";
+    patch.sourceRelease = std::string(kBaseContentRelease);
+    patch.resultRelease = "2.2";
+    for (const ImportPlan::File &file : files->files)
+        patch.files.push_back(importLayerSource(files, file, file.to));
+    const auto game = baseContentGame("clue", "clue", "install", {true, false});
+    CHECK(succeeded(fixture.manager.storeAddOnLayers(game, {patch})));
+
+    GameTarget plain = makeTarget(fixture);
+    std::vector<OfficialContent> official;
+    CHECK(succeeded(fixture.manager.vanillaLaunch(game, official)) && official.size() == 1);
+    plain.official = official;
+    std::vector<ContentFolderLayer> layers;
+    clue::GameData data;
+    CHECK(succeeded(clue::startContent(plain, layers)) && layers.size() == 1);
+    CHECK(succeeded(data.open(fixture.game, clue::Language::kUS, layers)));
+    CHECK(text(data, "asset") == "patched" && text(data, "clue.exe") == "2.2");
+    CHECK(text(data, "intro.txt") == "base intro");
+
+    // The profile that played what the game did follows it; its mods over the patch.
+    const auto session = fixture.startGame(game);
+    CHECK(session && session->plan().officialContent().size() == 1);
+    clue::GameData modded;
+    if (!session || !openData(fixture, session, modded))
+        return;
+    CHECK(text(modded, "clue.exe") == "2.2" && text(modded, "asset") == "beta");
 }
 
 // A choice of the release's file is kept; one it can't meet is told.
@@ -271,6 +311,7 @@ void testSavedGames(const std::filesystem::path &tmp) {
 
 static const reluva::test::Suite kSuite("clue.unit.content", {
                                                                  {"reads", testReads},
+                                                                 {"official layer", testOfficialLayer},
                                                                  {"choices", testChoices},
                                                                  {"empty profile", testEmptyProfile},
                                                                  {"preferences", testPreferences},

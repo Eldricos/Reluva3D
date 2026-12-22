@@ -6,6 +6,7 @@
 #include "common/content_profile.h"
 #include "common/content_session.h"
 #include "common/content_stack.h"
+#include "common/detection.h"
 #include "common/types.h"
 #include "common/vcdiff.h"
 
@@ -13,6 +14,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -96,6 +98,14 @@ struct OfficialDeltaFile {
  * known `sha256` is.
  */
 OfficialLayerSource officialDeltaSource(OfficialDeltaFile file);
+
+/**
+ * The source of a layer's file `name` that writes `file`, one of `plan`'s
+ * (writeImportFile): an add-on read the way an import reads it, from a
+ * folder, a patch's installer or a cabinet, stored as a layer.
+ */
+OfficialLayerSource importLayerSource(std::shared_ptr<const ImportPlan> plan, const ImportPlan::File &file,
+                                      std::string name);
 
 /** A layer to store: the manifest's fields but its files, given as sources. */
 struct OfficialLayerPlan {
