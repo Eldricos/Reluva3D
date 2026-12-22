@@ -4119,6 +4119,23 @@ seen only on MISSIONS, which stays unlit when there is none:
   set, and with that byte of the script changed it was offered on the
   first move ([scr.md](../formats/scr.md#how-a-story-mission-is-offered))
   *(confirmed)*.
+  - Played from that patched copy (in a scratch folder, not the
+    import): not won. The battle: four Gorns coming from about
+    (-940, 1040), GCS Selot (three type-13 plasma mounts) and GCS Tail
+    of Spikes, Ragged Rhino and Steel Jaws, smaller. On our side are
+    three armed ships, Onerarius, Bastaga and Vectura, and six unnamed
+    objects about (75 to 100, -275 to -325), by their place the
+    starbase's parts *(seen, not traced)*. The base's message says "You
+    can take command at any time by using the fleet control system",
+    which the pilot doesn't use.
+  - Attacking the four in turn, capped at 12 and not, and held at
+    speed 2 beside the base: destroyed by 24,390 to 27,630, none of
+    them below 0.95.
+  - Escorting Vectura: the battle ended at 29,910. "Devastating Defeat",
+    mission time 6:16, no prestige, our ship counted lost, 19 damage
+    scored on the enemy; yet the text beneath it is the win's, "Well
+    done. This new starbase will go a long way towards preserving the
+    security of our space" *(confirmed)*.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
