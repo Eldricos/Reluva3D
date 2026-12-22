@@ -3969,8 +3969,31 @@ seen only on MISSIONS, which stays unlit when there is none:
   (`Met_5FleetAction`, `Met_4Ambusher`, `Met_2HoldingAction`): offered
   on none of six moves among the Romulans' own hexes, nor on three moves
   east into an ISC hex beside an ISC base, MISSIONS clicked after each
-  *(confirmed)*. Their specs ask for no planet or base, so why isn't
-  known.
+  *(confirmed)*. Their specs ask for no planet or base; what holds them
+  back is the offer bit of their spec word
+  ([scr.md](../formats/scr.md#how-a-story-mission-is-offered)).
+  - Data Recovery, with that byte changed in a copy of its script and
+    named in the Auto Save the load clicks open, was offered on the
+    first move into the empty hex and won *(confirmed)*. Its briefing:
+    "Make your way to the listening post in this sector. The
+    information it contains may prove useful." The battle: the R-RHK at
+    (-1000, 0), the Listening Post (300, 0), and two Gorns, GCS
+    Reptilicon beside the post (47, 0) and GCS Chromaticon
+    (-173, -403).
+  - Attacking them, at 12 and full speed, and orbiting the post (the
+    keypad's orbit) all lost by 27,210 to 29,310, neither Gorn below
+    0.98. The pilot's approach counts itself arrived at range 30 and
+    turns to fight, too far out.
+  - Flown straight in by hailing the post from range 2
+    (`-hail-within 2 "Listening Post"`), the battle ended at 25,350 with
+    the ship at range 7.9 and health 0.88: "You successfully made it to
+    the listening post and transferred the data", mission time 3:44,
+    300 prestige, nothing lost or destroyed, and "Apparently the Gorn
+    are planning an ambush very soon" *(confirmed)*. It wasn't stopped
+    or held near the post, so leaving the system after, as the defeat
+    line ("not able to make it out of the system with the data") has
+    it, isn't needed when the post is reached *(confirmed)*. The range
+    it's taken from lies between 7.9 and 30 *(inferred)*.
 - **Base Assault** (`Met_7BaseAssault`): offered on every move, alone,
   and then no other move is allowed ("You are unable to move. You have
   missions that must either be played or forfeited"). ACCEPT ended the
