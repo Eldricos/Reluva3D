@@ -4017,6 +4017,24 @@ seen only on MISSIONS, which stays unlit when there is none:
     and fought from between ranges 6 and 14 (`-standoff 6 14`): the
     R-RHK was lost by 25,830 to 29,700 each time, neither Gorn below
     0.67, and in the last two not below 0.97.
+  - With a second ship it was won *(confirmed)*. The save's prestige
+    was set to 30,000 and an R-K10R (BPV 418, 9,028) bought at the
+    shipyard without trading the R-RHK in, then the prestige set back
+    to 500. This shipyard's list wasn't the earlier one's: its tenth row
+    is the R-K10R, and the row click used before picked an R-FSPL, whose
+    BUY stopped the emulator ("jump into the middle of native code at
+    0xbaaf5801") *(seen, not traced)*.
+  - The battle grew with the fleet: six Gorns in three pairs, GCS Snarl
+    and Szkor, Serpenticon and Drakorra, Selot and Protector, against
+    the R-RHK and the battleship, RIS Shikra, with three allied
+    Romulans, RIS Fides, Lunas Duo and Pugnator *(confirmed)*. The pilot
+    flies Shikra, the fleet's first ship.
+  - Fought at the nearest foe with the speed held to 12, the battle
+    ended at 57,810: "You successfully subdued the enemy.
+    Congratulations!", mission time 19:48, but no prestige; the R-RHK
+    was lost (player fleet losses 192, its BPV), enemy losses 1,286 and
+    allied 571 *(confirmed)*. At full speed Shikra was lost at 48,390
+    with three Gorns left.
 - **Base Assault** (`Met_7BaseAssault`): offered on every move, alone,
   and then no other move is allowed ("You are unable to move. You have
   missions that must either be played or forfeited"). ACCEPT ended the
