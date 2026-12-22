@@ -64,6 +64,8 @@ sizes *(inferred)*.
 | `inter.tga` | A 640×480 picture of 16-bit colour |
 | `data\` | What every level shares: the buttons and sliders (`b_*.tga`), fonts (`Courier8_14.tga`, `Courier9_17.tga`), pointers (`Sprites\cursor_*.tga`), the countdown's frames (`timer\`), and in `data\EN\` the English text (`items.txt`, `msgs.txt`, `tips.txt`, `winmsgs.txt`) and the letters' pictures |
 | `level1\` to `level5\` | A level each: its `script.lst`, its places (`warp*.vr` with their hot spots `warp*.tst`), the inventory and menus as places of their own (`inventory.vr`, `save_menu.vr`), movies (`*.4xm`), sounds and music (`*.wav`), sprites (`*.tga`), and in `data\EN\` its English messages and voices |
+| `ReadMe.txt` | The release's readme: the computer it needs, installing and starting it, help with problems; its last line "© 2002 Frogwares / Wanadoo Edition / DreamCatcher Interactive Inc." (the launcher offers it as the Readme) |
+| `shicon.ico` | The game's icon, as `game.exe` holds it too |
 | `sh.ini` | Written by the installer: `install=2`, and the CD's folder as `sourcepath` and `commonpath` |
 
 The scripts name files in another case than the disc's (`warpAB.vr` beside

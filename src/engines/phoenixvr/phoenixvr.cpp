@@ -154,6 +154,8 @@ public:
             log::setDebugLevel(level == _target.settings.end() ? 0 : std::atoi(level->second.c_str()));
         }
         const Error err = playGame();
+        if (_timed)
+            _sys.setFocusPauseScreen(FocusPauseScreen::kDimmed);
         log::setDebugLevel(0);
         _sys.setRelativeMouse(false);
         _game.setMoviePlayer({});
@@ -233,6 +235,12 @@ private:
         float moveX = 0;
         float moveY = 0;
         while (!_quit && !_game.ended() && !_game.quitAsked()) {
+            // While the gauge runs out a puzzle's time (levels 3 to 5), a pause hides the screen from study.
+            const bool timed = _game.gauge().shown();
+            if (timed != _timed) {
+                _sys.setFocusPauseScreen(timed ? FocusPauseScreen::kBlack : FocusPauseScreen::kDimmed);
+                _timed = timed;
+            }
             Event ev;
             while (_sys.pollEvent(ev)) {
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
@@ -345,6 +353,7 @@ private:
     Game _game;
     bool _quit = false;
     bool _everyRefresh = false; // the frames setting's "display": drawn every pass, between steps
+    bool _timed = false;        // the pause's screen set black for the gauge
 };
 
 /**
@@ -356,14 +365,21 @@ public:
     const char *id() const override { return "phoenixvr"; }
     const char *name() const override { return "Phoenix VR"; }
 
+    // 4X Technologies' engine for a family of adventures (docs/engines/phoenixvr/README.md).
+    bool runsSeveralGames() const override { return true; }
+
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {
         return gameId == kGameId ? std::vector<std::string>{"game.exe", "shicon.ico"} : std::vector<std::string>{};
     }
 
-    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         GameTitleInfo title;
-        if (gameId == kGameId)
-            title.name = "Sherlock Holmes: The Mystery of the Mummy";
+        if (gameId != kGameId)
+            return title;
+        title.name = "Sherlock Holmes: The Mystery of the Mummy";
+        // The one release in the table is the English CD's; an unknown one's language isn't known.
+        if (!detectFromTable(id(), variants(), dir).empty())
+            title.language = "English";
         return title;
     }
 

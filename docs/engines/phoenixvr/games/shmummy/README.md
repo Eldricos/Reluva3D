@@ -65,7 +65,17 @@ hold a warp) and its ReadMe. An install that isn't Full, which left the
 movies and sounds on the CD, isn't added as it is: *Discs Needed* asks
 for the CD and imports the two together
 ([game-files.md](systems/game-files.md#the-cd-and-the-install)). Its
-details are in `src/engines/phoenixvr/metadata/shmummy.ini`.
+details are in `src/engines/phoenixvr/metadata/shmummy.ini`. While the
+gauge runs out a puzzle's time (levels 3 to 5), a pause shows a black
+screen, so the puzzle can't be studied with the clock stopped.
+
+Left as the launcher's defaults, for these reasons: no *Missing
+Content*, as a Full install and an import hold the whole game; no
+patches or expansions, as none is recorded for this release; no Game
+Controls, as the game is played with the mouse, and its keys are fixed
+(the filter's, and those the scripts set with `Set_Jump_Key`); one
+player, and no joystick or driving devices: its ReadMe names only a
+mouse and a keyboard.
 
 `reluva-viewer` shows what its files hold, a tab for each kind: the
 pictures (stills, a panorama looked round as in the game or its six
