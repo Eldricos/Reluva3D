@@ -324,6 +324,8 @@ public:
     bool playing() const { return _state == State::kPlaying; }
     /** How many of the tune's notes have been struck, by the game showing it or by the player. */
     size_t struck() const { return _at; }
+    /** Its event 6: the line or the tune cut short, nothing while the tune is struck, else out. */
+    void escape() override;
 
 private:
     enum class State {

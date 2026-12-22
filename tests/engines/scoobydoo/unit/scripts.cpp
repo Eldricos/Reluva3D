@@ -2203,6 +2203,22 @@ void testBottleGame(const stdfs::path &tmp) {
     CHECK(lines.size() == 1 && (lines[0].index == 636 || lines[0].index == 637));
     again.advance(1000);
     CHECK(again.leaving() && again.leavingTo() == 24u);
+
+    // Escape cuts the line and the song short, does nothing as the tune is
+    // struck, and leaves once it is the player's turn.
+    BottleGamePlayer escaped;
+    CHECK(!escaped.open(file, game, true, second, 3));
+    CHECK(heard(escaped.takeLines(), 9));
+    escaped.escape();
+    CHECK(escaped.takeSilence() && heard(escaped.takeLines(), 1225));
+    escaped.escape();
+    CHECK(escaped.takeSilence() && heard(escaped.takeSounds(), 1218));
+    escaped.escape();
+    CHECK(!escaped.takeSilence() && !escaped.leaving());
+    escaped.advance(2000);
+    CHECK(escaped.playing());
+    escaped.escape();
+    CHECK(escaped.leaving() && escaped.leavingTo() == 24u && escaped.takeLines().empty());
 }
 
 // The mini computer, cut down: ten landmarks, 0 to 9, ranked 9 down to
@@ -2558,6 +2574,9 @@ void testRugGame(const stdfs::path &tmp) {
     RugGamePlayer again;
     CHECK(!again.open(file, game, false, second, 4));
     CHECK(heard(again.takeLines(), 664));
+    // The cover over the screen takes the jar's click while the line plays.
+    again.clickAt(590, 8, pictureOf);
+    CHECK(!again.leaving());
     again.escape();
     CHECK(again.playing() && !again.leaving());
     again.escape();

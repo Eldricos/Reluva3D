@@ -54,7 +54,12 @@ A screen can turn a button off (0x4117d0, 0x40a6e0). That passes to
 the button's picture (0x424a40, 0x424b60, its +0xc), which is then
 neither drawn nor hit: both the drawing and the hit test skip it
 (0x41064d, 0x41049d). The button's mouse handler is on that picture
-(0x431dfa), so an off button takes no click.
+(0x431dfa), so an off button takes no click, nor the release of a
+press made before it was turned off: its held flag at +0x1c stays set
+(0x4346d0). That can't happen on these screens, which turn buttons off
+only as they or their states are set up, before any press: the board
+as it opens (0x45d520 to 0x45e359), the map by the flagstone marked
+(0x44a7f0) *(from the code)*.
 
 ### What a click on a screen is on
 
@@ -329,9 +334,4 @@ as in the game, since none of the three sets music of its own.
 
 ## Open questions
 
-- What becomes of a button the pointer holds as it is turned off.
-  Turning it off only clears its own and its picture's on flags
-  (0x4117d0, 0x410e30, 0x424a40): its state and its held flag at +0x1c,
-  cleared on the button's release (0x4346d0), stay as they were. Whether
-  a release still reaches an off button wasn't traced.
 - Escape closing the diary hasn't been seen in a recording.

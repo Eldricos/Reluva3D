@@ -723,6 +723,28 @@ void BottleGamePlayer::advance(uint32_t ms) {
     }
 }
 
+void BottleGamePlayer::escape() {
+    if (leaving())
+        return;
+    switch (_state) {
+    case State::kFirstLine:
+    case State::kSong:
+    case State::kWrongLine:
+    case State::kWinLine:
+    case State::kLeaveLine:
+        // Cut short, the state goes on as at the line's end (0x454560, 0x455050).
+        silence();
+        _saying = 0;
+        advance(0);
+        break;
+    case State::kShowing:
+        break; // 0x454bf0
+    default:
+        leave(_game.activity.backTo); // 0x454dd7, 0x454520
+        break;
+    }
+}
+
 void BottleGamePlayer::clicked(size_t index) {
     const uint32_t id = _buttons[index].id;
     if (id == kBottleJar) {
@@ -1189,14 +1211,15 @@ void RugGamePlayer::escape() {
 }
 
 void RugGamePlayer::clicked(size_t index) {
+    // While the line plays, a picture over the whole screen takes the clicks,
+    // the jar's too (0x4598b0).
+    if (_state != State::kPlaying)
+        return;
     if (index < _firstRug) {
         if (_buttons[index].id == kRugJar)
             leave(_game.activity.backTo);
         return;
     }
-    // While the line plays, a picture over the whole screen takes the clicks (0x4598b0).
-    if (_state != State::kPlaying)
-        return;
     const size_t i = index - _firstRug;
     OneRug &rug = _rugs[i];
     if (rug.state != RugState::kDown || _first == i)

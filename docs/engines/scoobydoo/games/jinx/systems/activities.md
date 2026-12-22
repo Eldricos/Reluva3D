@@ -102,11 +102,13 @@ class, in this order (their tables from 0x4799e0):
 | 9 | Goes back to place 24 (0x4550a0) | |
 
 The jar, button 7, goes to state 8 from every other state (0x454bf0,
-0x454520, 0x454560, 0x454dfb). An event 6, which no button sends, stops
+0x454520, 0x454560, 0x454dfb). Escape is the game's event 6. It stops
 the line or the sound in the states that wait on one, and so goes on
-(0x454560, 0x455050). In states 3, 4, 6 and 9 it leaves at once
-(0x454dd7, 0x454520), and while the tune is struck it does nothing
-(0x454bf0).
+(0x454560, 0x455050). In states 3, 4, 6 and 9 it leaves at once, with
+no line (0x454dd7, 0x454520), and while the tune is struck it does
+nothing (0x454bf0). In the hosted game, Escape in state 0 started the
+tune at once, in state 1 began striking it, in state 2 did nothing, and
+in state 3 went back to the pizzeria *(confirmed)*.
 
 Back at the pizzeria with variable 21 at 1, its sequence for coming in
 from the game gives the clue and sets the variable to 2
@@ -392,7 +394,8 @@ shows when struck, a box with no see-through pixels: in the hosted
 game a click struck the green bottle at 14, 200 and 58, 101 and not at
 13, 200 or 58, 100, the box's edges to the pixel, and clicks between
 two bottles' boxes struck none *(confirmed)*. How the game makes the
-area from the animation (0x42fab0) wasn't traced.
+area from the animation (0x42fab0) wasn't traced. Backspace, the
+game's Escape on the page, is its event 6.
 
 `MiniComputerPlayer` plays the mini computer, opened on the Scenes page
 by a sequence going to place 37, as clicking Starry at the Sphinx's
@@ -405,12 +408,19 @@ pixels and not its box: in the hosted game a click on the bottom row
 of a rug's picture turned it over, and one a row lower, in the gap
 between its tassels, or on the see-through top beside its hook, did
 nothing *(confirmed)*. Its area in the code (0x458640) wasn't traced.
+While the line on coming in plays, the cover over the screen takes the
+jar's clicks too: in the hosted game, clicks on the jar during the
+line did nothing, even once it had ended, and one after it went back
+*(confirmed)*.
 
 `PrizeMachinePlayer` plays the prize machine, opened on the Scenes page
 by a sequence going to place 26. The lights and the coin sign are drawn
 at depth 0: a visual's depth starts at 0 (0x4066fb) and changes only
 by 0x406250, which the scene calls only for the prize's animation
-(0x457087).
+(0x457087). The coin goes in by a click in the slot, with no picking
+up and dropping: in the hosted game, with the coin among the player's
+items, a click there took it and the game began; without it, Shaggy
+said his line *(confirmed)*.
 
 `PulleyPuzzlePlayer` plays the pulley puzzle, opened on the Scenes
 page by a sequence going to place 29. The game reads the mouse button
@@ -467,6 +477,10 @@ runs the game's 20 ms tick on the page's time.
   made at places 25 and 23: one click each run, as the bottles and
   rugs first take them, at a bottle's or a rug's edges and just off
   them, struck or turned over as told by the sound and the shots.
+  Escape in each of the bottle game's first four states, and the jar
+  clicked during the rug game's line, with `-watch` on their states'
+  code; and from a save at place 26, the prize machine's slot clicked
+  with the coin and without.
 - **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle*,
   *bottle game*, *mini computer*, *rug game*, *prize machine*,
   *pulley puzzle* and *fruit stall*, on scripts built in the test.
@@ -475,17 +489,12 @@ runs the game's 20 ms tick on the page's time.
 
 - What variable 11 is for: the puzzle reads it as it is set up
   (0x45b69c).
-- What sends the bottle game's event 6, which no button does: perhaps
-  the Escape key.
 - The bottles' depth.
 - Which of the mini computer's lines 33 and 35 is "Sorry. That's not it.
   Try again."; what its attributes' +0xcc, set as states 1 and 2 end, is
   for; the update rate behind its 30 seconds.
-- Whether the rug game's cover over the screen in state 0 takes the
-  jar's clicks too.
-- Whether the prize machine's slot takes a click or
-  only the coin dropped on it; where *Stop*'s cover is when the game
-  starts with the light.
+- Where the prize machine's *Stop* cover is when the game starts with
+  the light.
 - Whether a basket's fish are stacked counting those taken out: the
   game keeps every fish in its basket's list.
 - What the fruit stall's cursor is outside its top band, which an
