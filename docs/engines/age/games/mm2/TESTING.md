@@ -13,7 +13,7 @@ files built in the tests and needing no game files, so they run in CI:
 
 | Suite | What it checks |
 |---|---|
-| `age.unit.detection` | Finding the game: the English release by `mm2core.ar`, any other as an unknown release |
+| `age.unit.detection` | Finding the game: the English release by `mm2core.ar`, any other as an unknown release; importing from the CD (its setup left out) and from the install |
 | `age.unit.formats` | The game's files read: archives and mounting them, textures, models, cities, placed models, tuning text, bounds, races, road maps, AI settings, pedestrians, path sets, tunnels, the dashboard's files |
 | `age.unit.driving` | The cars: collision, the simulation, engine sounds, their files, a game controller, texture quality |
 | `age.unit.city` | The city's life: opponents along their paths, the road graph, traffic, its lights and rules, police sirens, speed limits, boats and bridges, parked cars, trains, props, ambient sounds |

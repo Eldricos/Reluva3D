@@ -173,8 +173,8 @@ The host doesn't take a player's word for everything:
   the Join and the Welcome, where a copy that reads neither passes over
   it ([content system](../../../../../common/content-system.md), P7.2a).
   A player whose files differ is let in, and the host and the player
-  are told; with the launcher's *Network play: only players with the
-  same files* the host refuses them (reason 6, other files). A side
+  are told; with the launcher's *Network Play: Only Players with the
+  Same Files* the host refuses them (reason 6, other files). A side
   that sends none is never compared.
 
 ### Others' cars: sound and damage

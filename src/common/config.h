@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 #include "common/content_limits.h"
+#include "common/input_actions.h"
 
 #include <filesystem>
 #include <functional>
@@ -13,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <utility>
 
 namespace reluva {
 
@@ -173,6 +175,20 @@ public:
      * sorted. Comments and lines that weren't settings aren't kept.
      */
     Error save() const;
+    /** Whether the file still matches the last successful load or save. */
+    bool fileUnchanged() const;
+    /**
+     * Takes the file as it is now as the one last loaded, keeping the
+     * settings in memory: for after another Config in this process saved
+     * it (a ContentManager's change), so save() replaces that file.
+     */
+    Error adoptFile();
+    /**
+     * Makes save() fail with `reason` until thaw(): while the settings
+     * file is being copied elsewhere, or is no longer the one in use.
+     */
+    void freeze(std::string reason) { _frozen = std::move(reason); }
+    void thaw() { _frozen.clear(); }
 
     /** Checked load: missing file is a first run; other failures preserve this object. */
     Error loadChecked(const std::filesystem::path &path);
@@ -318,11 +334,65 @@ public:
      */
     std::map<std::string, std::string> settingsFor(const std::string &target) const;
 
+    /** Session-only native control synchronization outcome, never serialized. */
+    void setBindingSyncOutcome(const std::string &target, const std::string &outcome) {
+        _bindingSyncOutcomes[target] = outcome;
+    }
+    /** Last outcome for this target in the current frontend process. */
+    std::string bindingSyncOutcome(const std::string &target) const {
+        const auto it = _bindingSyncOutcomes.find(target);
+        return it == _bindingSyncOutcomes.end() ? std::string() : it->second;
+    }
+
+    /** Reviewed conflicts and pending choices are process-local, like outcomes. */
+    std::map<std::string, input::BindingConflictResolution> bindingConflictReviews;
+
+    /** Consume a confirmed review once, leaving unconfirmed drafts untouched. */
+    bool takeBindingConflictReview(const std::string &target, input::BindingConflictResolution &review) {
+        const auto it = bindingConflictReviews.find(target);
+        if (it == bindingConflictReviews.end() || !it->second.confirmed)
+            return false;
+        review = std::move(it->second);
+        bindingConflictReviews.erase(it);
+        return true;
+    }
+
+    /** Queue an explicitly confirmed whole-store authority for this process only. */
+    void queueBindingAuthority(const std::string &target, const std::string &authority) {
+        if (authority == "native" || authority == "launcher")
+            _bindingAuthorities[target] = {authority, bindingAuthoritySettings(target)};
+    }
+    /** Inspect the pending authority without consuming it. */
+    std::string bindingAuthority(const std::string &target) const {
+        const auto it = _bindingAuthorities.find(target);
+        return it == _bindingAuthorities.end() || it->second.second != bindingAuthoritySettings(target)
+                   ? std::string()
+                   : it->second.first;
+    }
+    /** Consume or cancel the pending authority. */
+    std::string takeBindingAuthority(const std::string &target) {
+        const auto authority = bindingAuthority(target);
+        _bindingAuthorities.erase(target);
+        return authority;
+    }
+
 private:
     Error parseStrict(std::string_view bytes);
     Error serializeAtomic(bool strict, std::string &out, std::string_view generation = {}) const;
     Error saveAtomicImpl(bool strict) const;
+    std::string _frozen; ///< Why save() refuses; empty when it doesn't.
+    /** Exclude frontend launch bookkeeping, which changes before engine entry. */
+    std::map<std::string, std::string> bindingAuthoritySettings(const std::string &target) const {
+        auto settings = settingsFor(target);
+        settings.erase("launch_count");
+        return settings;
+    }
+
+    std::map<std::string, std::pair<std::string, std::map<std::string, std::string>>> _bindingAuthorities;
+    std::map<std::string, std::string> _bindingSyncOutcomes;
     std::filesystem::path _path;
+    mutable bool _fileExists = false;
+    mutable std::string _fileBytes;
     std::map<std::string, std::map<std::string, std::string>> _sections;
     std::map<std::string, std::map<std::string, std::string>> _loadedSections;
     uint64_t _iniLimit = kMainIniLimit;

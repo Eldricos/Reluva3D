@@ -59,13 +59,23 @@ Wine), or use an install made before.
   library (the CDs' files in `disc1/` and `disc2/`). Pick a folder holding
   the install and both CDs (or copies of them) side by side, and all three
   are found at once; or start from any one of them and add the rest with
-  **Add CD or installed game...**. Where copies of an archive differ (one
+  **Add CD or Installed Game...**. Where copies of an archive differ (one
   read badly when it was copied), the whole one is copied: between the two
   CDs, and between the install and a CD for the archives the setup copied
   in (it still goes in the install's `DATA/`).
-- **Add Game...** on the install alone works too, but without the CDs
-  there's no story to play: the launcher says so. The CDs can then be given
-  in `reluva.ini` (`cd1=` and `cd2=`, below).
+- **Add Game...** on the install alone doesn't add it: without the CDs
+  there's no story to play. The launcher asks for them instead (*Discs
+  Needed*), and with the first one given goes on to Import Game, which
+  imports only once both are added. A folder that has the CDs' files in
+  `disc1/` and `disc2/`, as an import leaves them, is added as it is: the
+  check is the game's own search for its files when it starts
+  (`MetaEngine::missingParts`). Scan for Games lists an install without
+  them unticked, with *Add Discs...* beside it; Locate Game asks the same
+  way, and points the entry at the import, keeping its settings and play
+  history. In developer mode the popup also offers *Add Folder as It Is*
+  (*Use Folder as It Is* for Locate Game), to play from the CDs where they
+  are: give their folders in `reluva.ini` (`cd1=` and `cd2=`, below),
+  which Locate Game also takes into account.
 
 ### Playing
 
@@ -145,7 +155,8 @@ Not part of the game, for studying it. The launcher's settings here, and
 the 3D view's **L** (lighting off) and **Shift+C** (walk through walls)
 with its readout of the position on the HUD's text line, are only in
 builds with `RELUVA_DEVELOPER_KEYS` on (the default; release builds turn
-it off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)):
+it off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)), and with
+the launcher's *Developer Mode* switched on:
 
 | Setting | Where | What it does |
 |---|---|---|

@@ -21,6 +21,7 @@ reluva_add_engine(nfs
         formats/ffn.cpp
         formats/bnk.cpp
         formats/mus.cpp
+        nfs3/controls.cpp
         nfs3/formats/mad.cpp
         nfs3/formats/fce.cpp
         nfs3/formats/frd.cpp
@@ -87,6 +88,7 @@ reluva_add_engine_tests(nfs
         ${tests}/unit/formats.cpp
         ${tests}/unit/track.cpp
         ${tests}/unit/computer.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/files.cpp
         ${tests}/unit/content.cpp
@@ -94,7 +96,7 @@ reluva_add_engine_tests(nfs
         ${tests}/unit/nfs2se.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.track unit.computer unit.host unit.files unit.content unit.network unit.nfs2se engine)
+        unit.detection unit.formats unit.track unit.computer unit.controls unit.host unit.files unit.content unit.network unit.nfs2se engine)
 
 # Its engine test with the game's own files (tests/engines/nfs/gamedata.cmake):
 # RELUVA_NFS3=<the game's install> ctest -L gamedata. See docs/DEVELOPMENT.md

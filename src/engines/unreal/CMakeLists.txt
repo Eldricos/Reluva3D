@@ -26,6 +26,7 @@ reluva_add_engine(unreal
         formats/texture.cpp
         game/collision.cpp
         game/level_play.cpp
+        game/native_bindings.cpp
         game/zones.cpp
         games.cpp
         release_files.cpp
@@ -98,4 +99,4 @@ reluva_add_gamedata_test(unreal
     GAME ds9fallen
     ENV RELUVA_DS9FALLEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release packages points scripts levels play content)
+    STEPS release packages points scripts levels play bindings content)

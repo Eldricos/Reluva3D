@@ -101,6 +101,15 @@ Placed by EagleM.dll, not by Clue.exe.
 - **To settle it:** a UK install's file list, or the game-files test run
   on one (it would make the `uk-english-2.0` or `uk-english-2.2` records).
 
+### The 2.2 patch on Cluedo
+
+- **Reluva:** offers the 2.2 patch to the US game only
+  ([README.md](README.md#the-22-patch)).
+- **Known:** the patch's `dialogInfo.res` is the US game's text, and its
+  copier says it updates "Clue/Cluedo". Whether a UK patch existed, or UK
+  players took this one, isn't known.
+- **To settle it:** a UK 2.2 install's files, or a UK patch.
+
 ### The loser's window (dialog 40)
 
 Placed by EagleM.dll, not by Clue.exe.

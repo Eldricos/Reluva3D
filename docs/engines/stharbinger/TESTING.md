@@ -12,7 +12,7 @@ in code, never the game's own:
 | `stharbinger.unit.formats` | Archives, scripts and name lists, RLE frames, raw sound detection, a disc's folders, dialogue records, fonts and lip-sync |
 | `stharbinger.unit.game` | The script interpreter, conversations, videos and cursors, the action sequences, the game menu with saving and loading, the credits and deck map, playing as the original, special functions, animations |
 | `stharbinger.unit.content` | Mod profiles: a mod's files over the game's and its script archives, choices, the layout, the settings a profile starts with, scripts, the release's files |
-| `stharbinger.unit.detection` | Finding the game on a CD, both CDs, an install; CD names with `;1`; importing both CDs |
+| `stharbinger.unit.detection` | Finding the game on a CD, both CDs, an install; CD names with `;1`; importing both CDs; Verify Game Files checking each archive's `.LST` against its `.ALL` on both discs |
 
 The Smacker decoder, DCL and the mixer's streams are tested with the shared
 code (`common.unit.video`, `.archives`, `.audio`).
@@ -42,6 +42,13 @@ Linux. That run played 210 conversations (70 in each of three runs) through
 dialogue). There are none yet for disc 1 alone (`disc-1/`) or another
 release: make them with `RELUVA_GAMEDATA_UPDATE=1`
 (see [DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)).
+
+The `content` record was made again on 2026-12-22, when main's launcher
+work was merged: the game's loop now stops as soon as it's told to quit,
+before drawing a last frame, so each of the step's three 15-second runs
+(no profile, an empty one, the test mod) draws 750 frames, not 751, all
+three still the same. The same check from the commit before the merge
+still matches the old record.
 
 On Windows the `conversations` step can differ from the Linux record with
 nothing broken: it picks replies with the C library's `rand()`, whose numbers
@@ -108,7 +115,7 @@ Everything under *Still to check* below.
 #### Conveniences
 
 * Everything listed in [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) with and
-  without *Play exactly as the original*.
+  without *Play Exactly as the Original*.
 * Reluva's display settings: full screen, Alt+Enter, each window size,
   whole-multiple scaling and smoothing, and the mouse over the borders in
   full screen.

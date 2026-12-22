@@ -49,6 +49,9 @@ std::unique_ptr<Screen> launcher(ContentFixture &fixture) {
 // launcher's question shown or the game handed over.
 bool start(Screen &screen, const std::string &button = "Start") {
     screen.started.reset();
+    // The Mods window, over the list, is closed first.
+    if (screen.find("Add Mod Folder..."))
+        screen.escape();
     return screen.click(screen.findIf([&](const ui::Item &item) { return item.label == button && item.x0 > 1000; }));
 }
 
@@ -106,7 +109,7 @@ void testRecover(const std::filesystem::path &tmp) {
     CHECK(screen->started && !screen->started->content && remembered());
 
     CHECK(start(*screen));
-    CHECK(screen->click("Start With the Mods"));
+    CHECK(screen->click("Start with the Mods"));
     CHECK(screen->started && screen->started->content && !remembered());
 }
 

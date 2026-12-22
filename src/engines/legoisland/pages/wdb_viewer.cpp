@@ -102,7 +102,7 @@ void WdbTexturePage::handleEvent(const Event &ev) {
 
 void WdbTexturePage::redraw() {
     fillRect(_screen, 0, 0, _screen.w, _screen.h, kBackground);
-    font::drawText(_screen, 4, 4, "WORLD.WDB: textures (Tab: next page)", kDim);
+    font::drawText(_screen, 4, 4, "WORLD.WDB: Textures (Tab: next page)", kDim);
     // The list, the current row kept in sight.
     const int top = 4 + 2 * kRowH;
     const int rows = (_screen.h - top - 4) / kRowH;

@@ -11,6 +11,7 @@
 // dialogue). The HUD's load list (DrawLoadGameList, LoadByFileID,
 // DeleteByFileID) is here too. See docs/engines/unreal/games/ds9fallen/systems/saves.md.
 
+#include "common/save_replace.h"
 #include "engines/unreal/vm/vm_level.h"
 
 #include "engines/unreal/formats/game_save.h"
@@ -179,6 +180,46 @@ Error ScriptLevel::readSaveInfo(const std::filesystem::path &file, SaveInfo &out
     out.description = in.str();
     out.time = in.i64();
     return in.ok() ? Error::success() : Error::fail(file.string() + ": cut short");
+}
+
+std::vector<ScriptLevel::SaveInfo> ScriptLevel::localResumeSaves(const std::filesystem::path &folder) {
+    std::vector<SaveInfo> out;
+    std::error_code ec;
+    if (folder.empty() || !std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
+        return out;
+    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto name = it->path().filename().string();
+        const auto ext = fs::toLower(it->path().extension().string());
+        if ((ext != ".dsa" && ext != ".dss") || name.find_first_of("/\\:?#") != std::string::npos)
+            continue;
+        std::error_code fileError;
+        if (!std::filesystem::is_regular_file(it->symlink_status(fileError)) || fileError)
+            continue;
+        const auto size = it->file_size(fileError);
+        if (fileError || size < 8 || size > 512ull * 1024 * 1024)
+            continue;
+        SaveInfo info;
+        if (readSaveInfo(it->path(), info) || info.map.empty())
+            continue;
+        if (info.byGame) {
+            Package package;
+            LevelExtras extras;
+            if (package.open(it->path()) || readLevelExtras(package, extras) || extras.urlMap.empty())
+                continue;
+        }
+        const auto when = it->last_write_time(fileError);
+        if (fileError)
+            continue;
+        info.time =
+            std::chrono::duration_cast<std::chrono::seconds>((when - std::filesystem::file_time_type::clock::now()) +
+                                                             std::chrono::system_clock::now().time_since_epoch())
+                .count();
+        out.push_back(std::move(info));
+    }
+    std::sort(out.begin(), out.end(), [](const SaveInfo &a, const SaveInfo &b) {
+        return a.time != b.time ? a.time > b.time : a.file.filename() < b.file.filename();
+    });
+    return out;
 }
 
 // The saved games in the save folder, newest first: QuickSave.dsa and
@@ -555,17 +596,10 @@ Error ScriptLevel::saveGame(const std::string &slot) {
             value(v);
     }
 
-    const std::filesystem::path partial = file.string() + ".part";
-    {
-        std::ofstream f(partial, std::ios::binary | std::ios::trunc);
-        f.write(kMagic, 8);
-        f.write(out.data().data(), std::streamsize(out.data().size()));
-        if (!f)
-            return Error::fail(partial.string() + ": couldn't be written");
-    }
-    std::filesystem::rename(partial, file, ec);
-    if (ec)
-        return Error::fail(file.string() + ": " + ec.message());
+    const auto magic = std::span(reinterpret_cast<const uint8_t *>(kMagic), size_t(8));
+    const auto payload = std::span(reinterpret_cast<const uint8_t *>(out.data().data()), out.data().size());
+    if (!replaceSaveFile(file, magic, payload))
+        return Error::fail(file.string() + ": couldn't be written");
     return Error::success();
 }
 

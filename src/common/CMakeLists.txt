@@ -26,6 +26,9 @@ add_library(reluva_monocypher STATIC ${PROJECT_SOURCE_DIR}/third_party/monocyphe
 target_include_directories(reluva_monocypher SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/third_party/monocypher)
 
 add_library(reluva_common STATIC
+    input_actions.cpp
+    native_binding_sync.cpp
+    native_key_translation.cpp
     archive.cpp
     config.cpp
     content_stack.cpp
@@ -65,6 +68,7 @@ add_library(reluva_common STATIC
     iso9660.cpp
     dcl.cpp
     detection.cpp
+    verify.cpp
     fs.cpp
     inflate.cpp
     installshield.cpp

@@ -290,7 +290,11 @@ public:
     Error startLaunch(const ContentGame &game, const ContentSessionReview &review, bool acceptWarnings,
                       std::shared_ptr<const ContentSession> &out, ReviewFailure *failure = nullptr);
 
-    /** Replace `config`'s content keys for this target with the saved ones. */
+    /**
+     * Replace `config`'s content keys for this target with the saved ones,
+     * and let its next save replace the file this manager wrote
+     * (Config::adoptFile).
+     */
     void syncTo(Config &config) const;
 
 private:

@@ -173,13 +173,16 @@ void testLauncherConfig(const std::filesystem::path &tmp) {
     CHECK(!reloaded.load(fixture.main));
     CHECK(reloaded.get(Config::kGlobalSection, "last_target") == "Elite Force");
 
-    // Without the sync, the ordinary save would undo the selection.
+    // Without the sync, the ordinary save is refused, as the file changed
+    // since it was read, and the selection stands.
     Config stale;
     CHECK(!stale.load(fixture.main));
     CHECK(ok(manager.select(profile)));
-    CHECK(!stale.save());
+    CHECK(stale.save());
     CHECK(ok(manager.refresh()));
-    CHECK(manager.selection().state == ContentSelectionState::kExplicitVanilla);
+    CHECK(manager.selection().state == ContentSelectionState::kSelected);
+    manager.syncTo(stale);
+    CHECK(!stale.save());
 }
 
 void testReviewAndRelocate(const std::filesystem::path &tmp) {

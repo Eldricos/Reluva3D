@@ -31,6 +31,9 @@ Run by `ctest` (and CI) with everything else, or alone with
   when made for other bytes; scripts, a member among their files; the
   start; the layout, and an archive listing its own name; the release's
   files and the player's own (`Config.txt`, `Game.txt`).
+- **`netimmerse.unit.import`** (`tests/engines/netimmerse/unit/import.cpp`):
+  the install, then the CD's movie, readme and licence added; both in one
+  folder, and the CD alone, which is incomplete.
 - What the game runs on is tested with the shared code:
   `common.unit.jit` (the x86 instructions with the decoded-instruction
   cache and the JIT on and off, 3000 random instruction sequences compared

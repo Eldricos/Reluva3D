@@ -72,8 +72,18 @@ public:
     void keyDown(const KeyState &key);
     void keyUp(const KeyState &key);
     ///@}
+    /** A starship action (KeyMap's) pressed or let go other than by a key: a controller's. */
+    void controlAction(int action, bool down);
     /** Lets go of every flight key. */
     void releaseKeys();
+    /** Cancel held controls without activating a button on release. */
+    void cancelInput() {
+        releaseKeys();
+        _pressed = -1;
+        _dragging = nullptr;
+        _steering = false;
+        _mouseTurn[0] = _mouseTurn[1] = 0;
+    }
     /** The mouse on the screen: the console's buttons and sliders, or steering on the viewscreen. */
     ///@{
     void mouseMove(int x, int y);

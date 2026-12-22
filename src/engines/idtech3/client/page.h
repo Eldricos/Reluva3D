@@ -112,6 +112,11 @@ struct PageContext {
     std::function<std::string()> contentFingerprint = nullptr;
     // The mods' patches to single player's DLLs the player agreed to.
     std::vector<ContentApprovedPatch> codePatches = {};
+    std::map<std::string, std::string> actionSettings;
+    std::filesystem::path configSnapshotPath;
+    std::string configSnapshotBytes;
+    bool configSnapshotExists = false;
+    bool configSnapshotValid = false;
 };
 
 /**
@@ -123,7 +128,12 @@ void loadConfig(PageContext &ctx);
  * Writes the player's config file back with the bindings and the settings
  * to keep (Archive cvars), if any changed.
  */
-void saveConfig(PageContext &ctx);
+bool saveConfig(PageContext &ctx);
+/** Check whether the native file still matches the loaded or last saved snapshot. */
+bool nativeConfigUnchanged(const PageContext &ctx);
+/** Save a native configuration only if its file is exactly as it was last seen. */
+bool saveConfigFile(const std::filesystem::path &path, const std::string &text, bool &expectedExists,
+                    std::string &expectedBytes);
 /**
  * The brightness setting (r_gamma, the menus' brightness slider; 1 unless
  * set), which 3D pages show their frames with.

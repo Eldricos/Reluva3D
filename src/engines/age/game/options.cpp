@@ -5,10 +5,15 @@
 
 #include "audio/mixer.h"
 #include "common/events.h"
+#include "common/config.h"
+#include "common/log.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <chrono>
+#include <iterator>
+#include <system_error>
 #include <sstream>
 
 namespace reluva::age {
@@ -70,6 +75,24 @@ const char *const kControlNames[kControls] = {
     "transmission", "camera",   "mapzoom",   "fullmap",  "maptoggle",   "hud",  "mirror",    "nextcheck", "prevcheck",
     "thrill",       "lookleft", "lookright", "lookback", "lookforward", "wide", "dashboard", "rotatemap", "cd",
     "cdplay",       "cdprev",   "cdnext",    "pan",      "opponent",    "chat"};
+
+bool readOptionsBytes(const std::filesystem::path &path, bool &exists, std::string &bytes) {
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return false;
+    exists = std::filesystem::exists(status);
+    bytes.clear();
+    if (!exists)
+        return true;
+    if (!std::filesystem::is_regular_file(status))
+        return false;
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+        return false;
+    bytes.assign(std::istreambuf_iterator<char>(in), {});
+    return !in.bad();
+}
 
 float number(const std::string &s, float lo, float hi) {
     return std::clamp(std::strtof(s.c_str(), nullptr), lo, hi);
@@ -142,6 +165,98 @@ std::string keyName(uint32_t k) {
     if (k > 32 && k < 127)
         return std::string(1, char(std::toupper(int(k))));
     return "Key " + std::to_string(k);
+}
+
+namespace {
+
+// Canonical shared tokens only. Exclude function keys, Escape, keypad and
+// modifiers until their native shortcut and event semantics are verified.
+std::string controlToken(uint32_t code) {
+    if (code >= 'a' && code <= 'z')
+        return "key:" + std::string(1, char(code - 'a' + 'A'));
+    if (code >= '0' && code <= '9')
+        return "key:" + std::string(1, char(code));
+    switch (code) {
+    case key::kUp:
+        return "key:UpArrow";
+    case key::kDown:
+        return "key:DownArrow";
+    case key::kLeft:
+        return "key:LeftArrow";
+    case key::kRight:
+        return "key:RightArrow";
+    case key::kSpace:
+        return "key:Space";
+    case key::kReturn:
+        return "key:Enter";
+    case key::kTab:
+        return "key:Tab";
+    case key::kBackspace:
+        return "key:Backspace";
+    default:
+        return {};
+    }
+}
+
+} // namespace
+
+bool readControlBindings(const GameOptions &options, Control control, std::vector<std::string> &tokens) {
+    if (int(control) < 0 || int(control) >= kControls)
+        return false;
+    const auto &slots = options.keys[size_t(control)];
+    // A second-slot-only binding cannot round-trip through a compact list.
+    if ((!slots[0] && slots[1]) || (slots[0] && slots[0] == slots[1]))
+        return false;
+    std::vector<std::string> translated;
+    for (const auto code : slots) {
+        if (!code)
+            continue;
+        auto token = controlToken(code);
+        if (token.empty())
+            return false;
+        translated.push_back(token);
+    }
+    tokens = std::move(translated);
+    return true;
+}
+
+bool replaceControlBindings(GameOptions &options, Control control, const std::vector<std::string> &tokens) {
+    std::vector<std::string> previous;
+    if (!readControlBindings(options, control, previous) || tokens.size() > 2)
+        return false;
+    std::array<uint32_t, 2> slots{};
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        uint32_t code = 0;
+        for (uint32_t candidate :
+             {key::kUp, key::kDown, key::kLeft, key::kRight, key::kSpace, key::kReturn, key::kTab, key::kBackspace})
+            if (controlToken(candidate) == tokens[i])
+                code = candidate;
+        for (uint32_t candidate = '0'; candidate <= 'z'; ++candidate)
+            if (!controlToken(candidate).empty() && controlToken(candidate) == tokens[i])
+                code = candidate;
+        if (!code || (i && slots[0] == code) || options.otherWith(code, control) != Control::kCount)
+            return false;
+        slots[i] = code;
+    }
+    options.keys[size_t(control)] = slots;
+    return true;
+}
+
+bool replaceControlBindingBatch(GameOptions &options, const std::map<Control, std::vector<std::string>> &changes) {
+    auto staged = options;
+    // Validate all original slots before clearing any participating control.
+    for (const auto &[control, tokens] : changes) {
+        std::vector<std::string> previous;
+        if (!readControlBindings(options, control, previous) || tokens.size() > 2)
+            return false;
+        staged.keys[size_t(control)] = {};
+    }
+    // Unchanged controls retain ownership, including opaque native keys.
+    for (const auto &[control, tokens] : changes)
+        if (!replaceControlBindings(staged, control, tokens))
+            return false;
+    options.keys = staged.keys;
+    return true;
 }
 
 const std::array<Resolution, 5> &resolutions() {
@@ -302,24 +417,226 @@ Error GameOptions::parse(const std::string &text) {
 Error GameOptions::load(const std::filesystem::path &folder) {
     if (folder.empty())
         return Error::success();
-    std::ifstream in(folder / kFileName, std::ios::binary);
-    if (!in)
-        return Error::success(); // none yet: the defaults
-    std::ostringstream s;
-    s << in.rdbuf();
-    return parse(s.str());
+    const auto path = folder / kFileName;
+    bool exists = false;
+    std::string bytes;
+    if (!readOptionsBytes(path, exists, bytes)) {
+        _observationValid = false;
+        return Error::fail("Cannot read options: " + path.string());
+    }
+    if (Error err = parse(bytes))
+        return err;
+    _observedPath = path;
+    _observedExists = exists;
+    _observedBytes = std::move(bytes);
+    _observationValid = true;
+    return Error::success();
+}
+
+bool GameOptions::fileUnchanged(const std::filesystem::path &folder) const {
+    if (folder.empty() || !_observationValid)
+        return false;
+    const auto path = folder / kFileName;
+    bool exists = false;
+    std::string bytes;
+    return (_observedPath.empty() || _observedPath == path) && readOptionsBytes(path, exists, bytes) &&
+           exists == _observedExists && bytes == _observedBytes;
+}
+
+bool GameOptions::bindingStorageSafe(const std::filesystem::path &folder) const {
+    if (!fileUnchanged(folder))
+        return false;
+    // Binding transactions own only the keys, not unsaved options edits.
+    // Exact serialization also rejects unknown lines and lossy parses.
+    return text() == (_observedExists ? _observedBytes : GameOptions{}.text());
+}
+
+bool GameOptions::restoreBindingStorage(const std::filesystem::path &folder, const GameOptions &previous) {
+    if (!bindingStorageSafe(folder) || !previous._observationValid ||
+        (!previous._observedPath.empty() && previous._observedPath != folder / kFileName))
+        return false;
+    if (previous._observedExists) {
+        auto staged = previous;
+        staged._observedPath = _observedPath;
+        staged._observedExists = _observedExists;
+        staged._observedBytes = _observedBytes;
+        if (staged.save(folder))
+            return false;
+    } else {
+        std::error_code ec;
+        if (!std::filesystem::remove(folder / kFileName, ec) || ec)
+            return false;
+    }
+    *this = previous;
+    return true;
+}
+
+OptionsBindingAdapter::OptionsBindingAdapter(GameOptions &options, std::filesystem::path folder,
+                                             std::map<std::string, Control> controls)
+    : _options(options), _folder(std::move(folder)), _controls(std::move(controls)) {
+}
+
+bool OptionsBindingAdapter::storageUnchanged() const {
+    if (!_options.bindingStorageSafe(_folder))
+        return false;
+    std::set<Control> owners;
+    for (const auto &[id, control] : _controls)
+        if (id.empty() || int(control) < 0 || control >= Control::kCount || !owners.insert(control).second)
+            return false;
+    return true;
+}
+
+input::BindingSnapshot OptionsBindingAdapter::readBindings() const {
+    input::BindingSnapshot snapshot;
+    if (!storageUnchanged())
+        return snapshot;
+    for (const auto &[id, control] : _controls) {
+        std::vector<std::string> tokens;
+        if (readControlBindings(_options, control, tokens))
+            snapshot.emplace(id, std::move(tokens));
+    }
+    return snapshot;
+}
+
+bool OptionsBindingAdapter::stage(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes,
+                                  GameOptions &staged) const {
+    if (!storageUnchanged() || readBindings() != expected)
+        return false;
+    std::map<Control, std::vector<std::string>> batch;
+    for (const auto &[id, tokens] : changes) {
+        const auto it = _controls.find(id);
+        if (it == _controls.end() || !expected.count(id) || !batch.emplace(it->second, tokens).second)
+            return false;
+    }
+    staged = _options;
+    return replaceControlBindingBatch(staged, batch);
+}
+
+bool OptionsBindingAdapter::canApplyBindings(const input::BindingSnapshot &expected,
+                                             const input::BindingSnapshot &changes) const {
+    GameOptions staged;
+    return stage(expected, changes, staged);
+}
+
+bool OptionsBindingAdapter::applyBindings(const input::BindingSnapshot &expected,
+                                          const input::BindingSnapshot &changes) {
+    GameOptions staged;
+    if (!stage(expected, changes, staged))
+        return false;
+    if (changes.empty())
+        return true;
+    if (_before || staged.save(_folder))
+        return false;
+    _before = _options;
+    _written = staged;
+    _options = std::move(staged);
+    return true;
+}
+
+bool OptionsBindingAdapter::rollbackBindings(const input::BindingSnapshot &expected,
+                                             const input::BindingSnapshot &previous) {
+    if (!_before || !_written || !storageUnchanged() || readBindings() != expected ||
+        _options.text() != _written->text())
+        return false;
+    for (const auto &[id, tokens] : previous) {
+        const auto it = _controls.find(id);
+        std::vector<std::string> original;
+        if (it == _controls.end() || !readControlBindings(*_before, it->second, original) || original != tokens)
+            return false;
+    }
+    if (!_options.restoreBindingStorage(_folder, *_before))
+        return false;
+    finishTransaction();
+    return true;
+}
+
+void OptionsBindingAdapter::finishTransaction() {
+    _before.reset();
+    _written.reset();
+}
+
+input::BindingSyncResult synchronizeOptionsBindings(Config &config, const std::string &target, GameOptions &options,
+                                                    const std::filesystem::path &folder,
+                                                    const std::vector<input::Action> &actions,
+                                                    const std::map<std::string, Control> &controls,
+                                                    std::optional<input::BindingSyncAuthority> authority,
+                                                    const input::BindingConflictResolution *review) {
+    input::ConfigBindingAdapter launcher(config, target, actions);
+    OptionsBindingAdapter native(options, folder, controls);
+    std::set<std::string> invalid;
+    auto baseline = launcher.readBaseline(invalid);
+    if (!invalid.empty() || !launcher.storageUnchanged() || !native.storageUnchanged())
+        return {};
+    const auto launcherValues = launcher.readBindings();
+    const auto nativeValues = native.readBindings();
+    std::vector<input::Action> enrolled;
+    for (const auto &action : actions) {
+        const auto key = input::bindingKey(action);
+        if (!authority) {
+            if (baseline.count(key))
+                enrolled.push_back(action);
+        } else if (nativeValues.count(key) && launcherValues.count(key) &&
+                   (*authority == input::BindingSyncAuthority::kNative || config.has(target, key))) {
+            // Export only complete keyboard alternatives; never replace a
+            // controller override by an implicit keyboard default.
+            const auto &tokens = launcherValues.at(key);
+            if (*authority == input::BindingSyncAuthority::kNative &&
+                std::any_of(tokens.begin(), tokens.end(),
+                            [](const std::string &token) { return !token.starts_with("key:"); }))
+                continue;
+            enrolled.push_back(action);
+        }
+    }
+    if (enrolled.empty())
+        return {};
+    if (authority) {
+        const auto selected = input::bindingAuthorityBaseline(enrolled, launcherValues, nativeValues, *authority);
+        for (const auto &[key, tokens] : selected)
+            baseline[key] = tokens;
+    }
+    if (review && !authority) {
+        input::BindingSnapshot comparison;
+        if (!input::bindingResolutionBaseline(enrolled, baseline, launcherValues, nativeValues, *review, comparison))
+            return {};
+        baseline = std::move(comparison);
+    }
+    input::BindingSyncCoordinator coordinator;
+    return coordinator.synchronize(enrolled, baseline, launcher, native, {}, authority.has_value() || review);
 }
 
 Error GameOptions::save(const std::filesystem::path &folder) const {
-    if (folder.empty())
-        return Error::fail("no save folder");
+    if (!fileUnchanged(folder))
+        return Error::fail("Options unavailable or changed externally: " + folder.string());
+    const auto path = folder / kFileName;
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
-    std::ofstream out(folder / kFileName, std::ios::binary | std::ios::trunc);
-    if (!out)
-        return Error::fail("can't write " + (folder / kFileName).string());
-    out << text();
-    return out ? Error::success() : Error::fail("can't write " + (folder / kFileName).string());
+    if (ec)
+        return Error::fail("Cannot create options folder: " + folder.string());
+    const auto staging =
+        folder / ("options.tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (!std::filesystem::create_directory(staging, ec))
+        return Error::fail("Cannot reserve options staging directory");
+    const auto temp = staging / kFileName;
+    const auto bytes = text();
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << bytes;
+    out.close();
+    if (!out || !fileUnchanged(folder)) {
+        std::filesystem::remove(temp, ec);
+        std::filesystem::remove(staging, ec);
+        return Error::fail("Cannot stage options or file changed: " + path.string());
+    }
+    std::filesystem::rename(temp, path, ec);
+    if (ec) {
+        std::filesystem::remove(temp, ec);
+        std::filesystem::remove(staging, ec);
+        return Error::fail("Cannot replace options: " + path.string());
+    }
+    std::filesystem::remove(staging, ec);
+    _observedPath = path;
+    _observedExists = true;
+    _observedBytes = bytes;
+    return Error::success();
 }
 
 void applySoundOptions(const GameOptions &o, audio::Mixer *mixer) {
@@ -334,7 +651,8 @@ void applySoundOptions(const GameOptions &o, audio::Mixer *mixer) {
 
 GameOptions loadOptions(const std::filesystem::path &folder) {
     GameOptions o;
-    o.load(folder);
+    if (Error err = o.load(folder))
+        log::warning("%s", err.message.c_str());
     setCurrentOptions(o);
     return o;
 }

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/detection.h"
+#include "common/verify.h"
 
 #include <filesystem>
 #include <string_view>
@@ -35,5 +36,13 @@ std::vector<DetectedGame> detect(const char *engineId, const std::filesystem::pa
  * top as its install has them; none for a game without a list.
  */
 std::vector<FileSignature> officialFiles(std::string_view gameId);
+
+/**
+ * The files `gameId` is known by in `dir`, each named when it's missing or,
+ * where the release lists a signature, doesn't match: a known release's as
+ * detection lists them, else the engine's own packages, which every game
+ * has.
+ */
+std::vector<FileCheck> releaseFiles(const std::string &gameId, const std::filesystem::path &dir);
 
 } // namespace reluva::unreal

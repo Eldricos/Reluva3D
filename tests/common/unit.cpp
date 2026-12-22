@@ -20,6 +20,7 @@
 #include "common/config.h"
 #include "common/cue.h"
 #include "common/iso9660.h"
+#include "common/log.h"
 #include "graphics/cursor.h"
 #include "common/dcl.h"
 #include "common/detection.h"
@@ -41,6 +42,7 @@
 #include "common/settings.h"
 #include "common/stream.h"
 #include "common/text.h"
+#include "common/verify.h"
 #include "video/avi.h"
 #include "video/bink.h"
 #include "video/cinepak.h"
@@ -193,6 +195,30 @@ static void testFsAndDetection(const std::filesystem::path &tmp) {
     CHECK(!results.empty() && results[0].gameId == "good");
 
     std::filesystem::remove_all(tmp);
+}
+
+// An install and a copy of its CD joined in one import: the CD's folders
+// take the install's spelling, a file both have is the install's, and the
+// installer's own folder is left out.
+static void testAddFolderToImport(const std::filesystem::path &tmp) {
+    const std::vector<uint8_t> bytes = {1, 2, 3};
+    test::writeFile(tmp / "install" / "GameData" / "Cars" / "car.viv", bytes);
+    test::writeFile(tmp / "install" / "game.exe", bytes);
+    test::writeFile(tmp / "cd" / "GAME.EXE", bytes);
+    test::writeFile(tmp / "cd" / "GAMEDATA" / "AUDIO" / "MUSIC.MUS;1", bytes);
+    test::writeFile(tmp / "cd" / "GAMEDATA" / "CARS" / "CAR.VIV", bytes);
+    test::writeFile(tmp / "cd" / "Setup" / "setup.exe", bytes);
+    ImportPlan plan;
+    CHECK(addFolderToImport(plan, tmp / "install") == 2);
+    CHECK(addFolderToImport(plan, tmp / "cd", {}, {"SETUP"}) == 1);
+    std::vector<std::string> to;
+    for (const ImportPlan::File &f : plan.files)
+        to.push_back(f.to);
+    CHECK(to == std::vector<std::string>({"game.exe", "GameData/Cars/car.viv", "GameData/AUDIO/MUSIC.MUS"}));
+    CHECK(plan.files.back().size == 3);
+    // Into a folder of the import's own.
+    CHECK(addFolderToImport(plan, tmp / "cd" / "Setup", "extras") == 1 && plan.files.back().to == "extras/setup.exe");
+    CHECK(addFolderToImport(plan, tmp / "missing") == 0);
 }
 
 static void testImportLanguageChoices() {
@@ -739,6 +765,54 @@ static void testZip(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+// Verify Game Files names each file that's missing or damaged.
+static void testVerify(const std::filesystem::path &tmp) {
+    using test::toBytes;
+    std::filesystem::remove_all(tmp);
+    test::writeFile(tmp / "Data" / "GAME.DAT", toBytes("abc"));
+    test::writeFile(tmp / "pak0.pk3", test::buildZip({{"a.txt", toBytes("abc"), {}}}));
+    auto damaged = test::buildZip({{"a.txt", toBytes("abc"), {}}});
+    damaged[30 + 5] = 'X'; // the file's data, after the 30-byte header and name
+    test::writeFile(tmp / "pak1.pk3", damaged);
+
+    const std::vector<GameVariant> table = {
+        {"game", "Game 1.0", "en", "windows", {{"data/game.dat", "", 4}, {"game.exe", "", -1}}},
+        {"game", "Game 1.1", "en", "windows", {{"data/game.dat", "900150983cd24fb0d6963f7d28e17f72", 3}}},
+        {"other", "Other", "en", "windows", {{"other.dat", "", -1}}},
+    };
+    auto checks = releaseChecks(table, "game", tmp);
+    CHECK(checks.size() == 1 && checks[0].name == "data/game.dat"); // 1.1 is closer
+    CHECK(!verifyFiles(tmp, checks));
+
+    checks = {{"data/game.dat", releaseChecks({table[0]}, "game", tmp)[0].test},
+              {"game.exe", {}},
+              {"GAME.EXE", {}},
+              {"pak0.pk3", archiveTest<ZipArchive>()},
+              {"pak1.pk3", archiveTest<ZipArchive>()}};
+    const Error err = verifyFiles(tmp, checks);
+    CHECK(err);
+    CHECK(err.message.find("3 files") != std::string::npos);
+    CHECK(err.message.find("data/game.dat: 3 bytes, not the 4 of Game 1.0") != std::string::npos);
+    CHECK(err.message.find("game.exe is missing") != std::string::npos);
+    CHECK(err.message.find("GAME.EXE") == std::string::npos); // reported once
+    CHECK(err.message.find("pak1.pk3: its file a.txt can't be read") != std::string::npos);
+    CHECK(err.message.find("pak0.pk3") == std::string::npos);
+
+    // A release detection doesn't list is checked by its files' names alone.
+    const std::vector<GameVariant> byName = {{"game", "Game", "en", "windows", {{"data/game.dat", "", -1}}}};
+    CHECK(!verifyFiles(tmp, releaseChecks({table[0]}, byName, "game", tmp)));
+    CHECK(releaseChecks(table, byName, "game", tmp)[0].test); // 1.1 matches, so its hash is checked
+
+    const auto paks = filesIn(tmp, "", {".PK3"}, archiveTest<ZipArchive>());
+    CHECK(paks.size() == 2 && paks[0].name == "pak0.pk3" && paks[1].name == "pak1.pk3");
+    CHECK(filesIn(tmp, "DATA", {".dat"}, {}).size() == 1 && filesIn(tmp, "none", {".dat"}, {}).empty());
+    CHECK(filesIn(tmp, "", {".dat"}, {}, true).size() == 1);
+
+    test::writeFile(tmp / "pak1.pk3", toBytes("definitely not a zip archive"));
+    CHECK(verifyFiles(tmp, {{"pak1.pk3", archiveTest<ZipArchive>()}}).message.find("pak1.pk3: ") != std::string::npos);
+    std::filesystem::remove_all(tmp);
+}
+
 static void testSearchSet(const std::filesystem::path &tmp) {
     using test::toBytes;
     std::filesystem::remove_all(tmp);
@@ -835,6 +909,52 @@ static void testIso(const std::filesystem::path &tmp) {
     test::writeFile(tmp / "lost.cue", test::toBytes("FILE \"gone.bin\" BINARY\n  TRACK 01 MODE1/2352\n"
                                                     "    INDEX 01 00:00:00\n"));
     CHECK(image.openFile(tmp / "lost.cue"));
+}
+
+// A patch that fails or is stopped leaves the game as it was.
+static void testImportUndo(const std::filesystem::path &tmp) {
+    const auto source = tmp / "patch";
+    const auto game = tmp / "patched";
+    test::writeFile(source / "a.dat", test::toBytes("new a"));
+    test::writeFile(source / "b.dat", test::toBytes("new b"));
+    test::writeFile(game / "a.dat", test::toBytes("old a"));
+    const auto read = [](const std::filesystem::path &path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    ImportPlan plan;
+    plan.files.emplace_back(source / "a.dat", "a.dat", 5);
+    plan.files.emplace_back(source / "b.dat", "sub/b.dat", 5);
+
+    // Stopped on the last file: a.dat is the old one again, b.dat gone.
+    int calls = 0;
+    CHECK(runImport(plan, game, [&](uint64_t done, uint64_t total) { return ++calls < 2 || done < total; }));
+    CHECK(read(game / "a.dat") == "old a");
+    CHECK(!std::filesystem::exists(game / "sub/b.dat"));
+    size_t left = 0;
+    for (const auto &entry : std::filesystem::recursive_directory_iterator(game))
+        left += entry.is_regular_file() ? 1 : 0;
+    CHECK(left == 1);
+
+    // A file that can't be read halfway through undoes the first.
+    ImportPlan broken = plan;
+    broken.files[1].from = source / "missing.dat";
+    CHECK(runImport(broken, game, nullptr));
+    CHECK(read(game / "a.dat") == "old a");
+
+    // Whole: patched, with nothing set aside left over.
+    CHECK(!runImport(plan, game, nullptr));
+    CHECK(read(game / "a.dat") == "new a" && read(game / "sub/b.dat") == "new b");
+    for (const auto &entry : std::filesystem::directory_iterator(game))
+        CHECK(entry.path().filename().string().rfind(".reluva-", 0) != 0);
+
+    // Names that would reach outside the game's folder.
+    for (const char *name : {"../escape.dat", "sub/../../escape.dat", "/escape.dat"}) {
+        ImportPlan bad;
+        bad.files.emplace_back(source / "a.dat", name, 5);
+        CHECK(runImport(bad, game, nullptr));
+    }
+    CHECK(!std::filesystem::exists(tmp / "escape.dat"));
 }
 
 static void testCue(const std::filesystem::path &tmp) {
@@ -958,8 +1078,10 @@ static void testCdImport(const std::filesystem::path &tmp) {
     audioFile.audioTrack = tracks[1];
     plan.files.push_back(std::move(audioFile));
     const auto dest = tmp / "import";
+    // Cancelled in the audio track: the data file written before it is
+    // taken back too, as for any import that doesn't finish.
     CHECK(runImport(plan, dest, [](uint64_t done, uint64_t) { return done <= 2050; }));
-    CHECK(std::filesystem::exists(dest / "CD.EXE"));
+    CHECK(!std::filesystem::exists(dest / "CD.EXE"));
     CHECK(!std::filesystem::exists(dest / "track02.wav") && !std::filesystem::exists(dest / "track02.wav.part"));
 
     CHECK(!runImport(plan, tmp / "retry", {}));
@@ -1666,13 +1788,70 @@ static void testSerializer() {
     CHECK(r.err());
 }
 
+// A game's run log gets what's written while it's open, besides the main
+// log; only the newest runs are kept, and nothing else in their folder is
+// touched.
+void testRunLogs(const std::filesystem::path &dir) {
+    namespace fs = std::filesystem;
+    const auto read = [](const fs::path &path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), {});
+    };
+    const auto runs = dir / "runs";
+    {
+        StderrLog log(dir / "main.log");
+        std::fputs("before\n", stderr);
+        CHECK(log.beginRun(runs / "one.log"));
+        std::fputs("during\n", stderr);
+        log.endRun();
+        std::fputs("after\n", stderr);
+    }
+    const auto main = read(dir / "main.log");
+    CHECK(main.find("before\nduring\nafter\n") != std::string::npos);
+    CHECK(read(runs / "one.log") == "during\n");
+
+    std::tm moment{};
+    moment.tm_year = 126;
+    moment.tm_mon = 11;
+    moment.tm_mday = 13;
+    moment.tm_hour = 20;
+    moment.tm_min = 5;
+    moment.tm_sec = 9;
+    moment.tm_isdst = -1;
+    const auto when = std::mktime(&moment);
+    const auto first = runLogPath(runs, when);
+    CHECK(first == runs / "2026-12-13_20-05-09.log");
+    std::ofstream(first) << "1";
+    const auto second = runLogPath(runs, when);
+    CHECK(second == runs / "2026-12-13_20-05-09-2.log");
+    std::ofstream(second) << "2";
+    std::ofstream(runLogPath(runs, when + 60)) << "3";
+    std::ofstream(runs / "notes.log") << "mine";
+    auto listed = runLogs(runs);
+    CHECK(listed.size() == 3 && listed[0].filename() == "2026-12-13_20-06-09.log" && listed[1] == second);
+    pruneRunLogs(runs, 2);
+    listed = runLogs(runs);
+    CHECK(listed.size() == 2 && !fs::exists(first) && fs::exists(second));
+    CHECK(fs::exists(runs / "notes.log") && fs::exists(runs / "one.log"));
+
+    // The viewer's reading: whole when it fits, else the end from a line.
+    std::ofstream(dir / "long.log", std::ios::binary) << "first line\nsecond\nthird\n";
+    bool cut = true;
+    CHECK(readLogTail(dir / "long.log", 100, &cut) == "first line\nsecond\nthird\n" && !cut);
+    CHECK(readLogTail(dir / "long.log", 10, &cut) == "third\n" && cut);
+    CHECK(readLogTail(dir / "missing.log", 10, &cut).empty() && !cut);
+}
+
 static const reluva::test::Suite kFilesSuite(
     "common.unit.files",
     {
         {"filesystem and detection", [](const std::filesystem::path &tmp) { testFsAndDetection(tmp / "fs"); }},
         {"import language choices", [](const std::filesystem::path &) { testImportLanguageChoices(); }},
+        {"folder into an import", [](const std::filesystem::path &tmp) { testAddFolderToImport(tmp / "add"); }},
         {"config", [](const std::filesystem::path &tmp) { testConfig(tmp / "cfg"); }},
         {"search set", [](const std::filesystem::path &tmp) { testSearchSet(tmp / "search"); }},
+        {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp / "verify"); }},
+        {"run logs", [](const std::filesystem::path &tmp) { testRunLogs(tmp / "logs"); }},
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
         {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},
@@ -1689,6 +1868,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"bzip2 and lzma2", [](const std::filesystem::path &) { testBzip2AndLzma2(); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
+        {"import undo", [](const std::filesystem::path &tmp) { testImportUndo(tmp / "undo"); }},
     });
 
 static const reluva::test::Suite

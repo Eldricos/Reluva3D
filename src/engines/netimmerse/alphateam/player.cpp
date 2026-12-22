@@ -18,11 +18,28 @@ Player::~Player() {
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _stopping = true;
-        if (_game)
+        if (_game) {
             _game->cpu().requestStop();
+            _game->process().closeSuspension();
+        }
     }
     if (_thread.joinable())
         _thread.join();
+}
+
+bool Player::pause(bool suspend) {
+    std::shared_ptr<x86::PauseGate> gate;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        if (_game && !_finished && !_stopping)
+            gate = _game->process().suspensionHandle();
+    }
+    if (!gate)
+        return !suspend;
+    if (suspend)
+        return gate->suspend(std::chrono::milliseconds(500));
+    gate->resume();
+    return true;
 }
 
 void Player::start() {
@@ -89,11 +106,12 @@ void Player::work() {
         // A frame that came late doesn't make the next ones hurry.
         {
             using namespace std::chrono;
-            constexpr auto kFrame = duration_cast<steady_clock::duration>(duration<double>(1.0 / 60));
-            const auto now = steady_clock::now();
-            if (_nextFlip > now)
-                std::this_thread::sleep_until(_nextFlip);
-            _nextFlip = std::max(_nextFlip, now) + kFrame;
+            const auto ticks = [] {
+                return uint64_t(duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count());
+            };
+            if (const auto wait = _flipPacer.wait(ticks(), 60))
+                std::this_thread::sleep_for(nanoseconds(wait));
+            _flipPacer.submitted(ticks());
         }
         {
             std::lock_guard<std::mutex> lock(_mutex);
@@ -104,6 +122,7 @@ void Player::work() {
         drain();
     };
     process.idle = [this] { drain(); };
+    process.beforeSuspension = [this] { drain(); };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
@@ -116,6 +135,7 @@ void Player::work() {
     uint32_t exitCode = 0;
     if (!e)
         e = game.run(exitCode);
+    process.closeSuspension();
     std::lock_guard<std::mutex> lock(_mutex);
     _game = nullptr;
     _finished = true;

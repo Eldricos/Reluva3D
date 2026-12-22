@@ -34,6 +34,7 @@
 #include "tests/engines/nfs/fixtures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -463,10 +464,17 @@ void nfs2seTest(const stdfs::path &tmp) {
               "tests/engines/nfs/engine.cpp");
 }
 
+// Verify Game Files checks the release's files and every viv under GameData.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeGame(tmp);
+    test::checkVerifyGameFiles("nfs", "nfs3", tmp / "Need For Speed III", "nfs3.exe", "GameData/CarModel/Diab/car.viv");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nfs.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
                                             {"nfs2se", [](const std::filesystem::path &tmp) { nfs2seTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

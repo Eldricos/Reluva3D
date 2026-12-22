@@ -242,7 +242,7 @@ FileDigests digestFiles(const std::filesystem::path &root) {
 int compareDigests(const FileDigests &before, const FileDigests &after, const std::string &what,
                    const std::set<std::string> &expected) {
     int found = 0;
-    auto report = [&](const char *how, const std::string &name) {
+    auto differs = [&](const char *how, const std::string &name) {
         if (expected.count(name))
             return;
         std::printf("  %s %s\n", how, name.c_str());
@@ -251,13 +251,13 @@ int compareDigests(const FileDigests &before, const FileDigests &after, const st
     for (const auto &[name, digest] : before) {
         const auto it = after.find(name);
         if (it == after.end())
-            report("missing", name);
+            differs("missing", name);
         else if (it->second != digest)
-            report("different", name);
+            differs("different", name);
     }
     for (const auto &[name, digest] : after)
         if (!before.count(name))
-            report("added", name);
+            differs("added", name);
     if (found)
         std::printf("%s: %d difference(s)\n", what.c_str(), found);
     else

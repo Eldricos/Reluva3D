@@ -114,7 +114,7 @@ std::unique_ptr<Screen> addGame(const stdfs::path &tmp, const stdfs::path &insta
     CHECK(screen->click("Add Game..."));
     screen->frame();
     // A folder with more than one game, Clue's CD with Cluedo too: the first.
-    if (const ui::Item *choices = screen->find("Choose game"))
+    if (const ui::Item *choices = screen->find("Choose Game"))
         CHECK(screen->click(screen->after(screen->after(choices))));
     const std::vector<std::string> targets = screen->config.targets();
     if (targets.empty())
@@ -128,6 +128,9 @@ std::unique_ptr<Screen> addGame(const stdfs::path &tmp, const stdfs::path &insta
 // Start (or Start in Safe Mode) in the main window, beside the list.
 bool start(Screen &screen, const std::string &button) {
     screen.started.reset();
+    // The Mods window, over the list, is closed first.
+    if (screen.find("Add Mod Folder..."))
+        screen.escape();
     return screen.click(screen.findIf([&](const ui::Item &item) { return item.label == button && item.x0 > 1000; }));
 }
 
@@ -363,11 +366,11 @@ void testEliteForce(const stdfs::path &tmp) {
     };
 
     // Kept apart, it plays as it did: with them.
-    if (!screen.find("Keep them as releases")) {
+    if (!screen.find("Keep Them as Releases")) {
         std::printf("  no patch or expansion in the folder: nothing to keep apart\n");
         return;
     }
-    CHECK(screen.click("Keep them as releases"));
+    CHECK(screen.click("Keep Them as Releases"));
     screen.frame();
     const std::vector<std::string> layers = reread().targetOfficial();
     CHECK(!layers.empty());

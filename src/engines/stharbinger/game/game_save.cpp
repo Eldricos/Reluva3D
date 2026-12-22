@@ -7,6 +7,7 @@
 // slots by DS9.LDM, animations, hotspots and timers by the scene's lists, and
 // script positions as directive indexes.
 
+#include "common/save_replace.h"
 #include "engines/stharbinger/game/game.h"
 
 #include "common/fs.h"
@@ -16,6 +17,7 @@
 #include "engines/stharbinger/platform.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 
@@ -122,7 +124,8 @@ void Game::saveSettings() {
     w.writeUint32LE(uint32_t(_arcadeDifficulty));
     w.writeUint32LE(_autosave ? 1 : 0);
     w.writeUint32LE(uint32_t(_lastSave));
-    writeFile((std::filesystem::path(dir) / kSettingsFile), w.data());
+    if (!replaceSaveFile(std::filesystem::path(dir) / kSettingsFile, w.data()))
+        log::warning("Cannot write save settings");
 }
 
 // Saving
@@ -303,7 +306,7 @@ bool Game::saveGame(const std::string &fileName, const std::string &description,
     }
 
     std::string path = (std::filesystem::path(dir) / fileName).string();
-    if (!writeFile(path, w.data())) {
+    if (!replaceSaveFile(path, w.data())) {
         log::warning("Cannot write %s", path.c_str());
         return false;
     }
@@ -336,7 +339,55 @@ bool Game::readSaveInfo(const std::string &path, SaveInfo &info) {
     return true;
 }
 
-bool Game::loadGame(const std::string &fileName) {
+std::vector<SavedGameInfo> Game::localSaves(const std::filesystem::path &saveRoot) {
+    std::vector<SavedGameInfo> saves;
+    if (saveRoot.empty())
+        return saves;
+    namespace disk = std::filesystem;
+    std::error_code ec;
+    const auto folder = saveRoot / "savegame";
+    if (!disk::is_directory(disk::symlink_status(folder, ec)) || ec)
+        return saves;
+    for (disk::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto id = it->path().filename().string();
+        if (id.size() <= 4 || !text::equalsIgnoreCase(id.substr(id.size() - 4), ".ds9") ||
+            id.find_first_of("/\\:") != std::string::npos)
+            continue;
+        std::error_code statusError;
+        if (!disk::is_regular_file(it->symlink_status(statusError)) || statusError)
+            continue;
+        const auto size = it->file_size(statusError);
+        if (statusError || size < 310000 || size > 16 * 1024 * 1024)
+            continue;
+        std::vector<uint8_t> bytes;
+        if (!readFile(it->path(), bytes))
+            continue;
+        SaveReader reader(bytes);
+        const auto disc = reader.u16();
+        reader.bytes(16);
+        if (reader.cstr() != "ds9" || (disc != 1 && disc != 2))
+            continue;
+        const auto description = reader.cstr();
+        reader.bytes(640 * 480 + 768 + 6);
+        const auto depth = reader.u32();
+        if (reader.bad || depth > 24)
+            continue;
+        const auto time = it->last_write_time(statusError);
+        if (statusError)
+            continue;
+        saves.push_back(
+            {id, description.empty() ? id : description,
+             std::chrono::duration_cast<std::chrono::seconds>((time - std::filesystem::file_time_type::clock::now()) +
+                                                              std::chrono::system_clock::now().time_since_epoch())
+                 .count()});
+    }
+    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+    return saves;
+}
+
+bool Game::loadGame(const std::string &fileName, bool strict) {
     std::vector<uint8_t> d;
     std::string dir = getSaveDirectory();
     if (dir.empty() || !readFile((std::filesystem::path(dir) / fileName), d)) {
@@ -389,6 +440,8 @@ bool Game::loadGame(const std::string &fileName) {
     _pendingScene = -1;
 
     uint32_t depth = r.u32();
+    if (strict && (r.bad || depth > 24))
+        return false;
     for (uint32_t i = 0; i < depth && i < 24 && !r.bad; i++)
         _thread.callStack.push_back(r.u32()); // (the original misreads these)
 
@@ -530,8 +583,13 @@ bool Game::loadGame(const std::string &fileName) {
         if (i < int(_timers.size()))
             _timers[i] = t;
     }
-    if (r.bad)
+    if (r.bad) {
+        if (strict)
+            return false;
         log::warning("%s is truncated; loaded what was there", fileName.c_str());
+    }
+    if (strict && (resume >= _scene->script.size() || disc < 1 || disc > 2))
+        return false;
 
     // The picture, the palette and the sounds.
     _disc = disc;
@@ -558,7 +616,7 @@ bool Game::loadGame(const std::string &fileName) {
     }
     _paletteBackground = paletteBackground;
     for (int sound : ambients) {
-        if (sound != int(kNone32) && sound < int(_scene->lists[kListSounds].size())) {
+        if (sound >= 0 && sound != int(kNone32) && sound < int(_scene->lists[kListSounds].size())) {
             Argument ambient;
             ambient.type = kArgSymbol;
             ambient.value = 0;

@@ -22,6 +22,7 @@
 #include "tests/engines/stharbinger/fixtures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -299,9 +300,16 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/stharbinger/engine.cpp");
 }
 
+// Verify Game Files checks what detection does: disc 1's scenes.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeDiscs(tmp / "cd1", tmp / "cd2");
+    test::checkVerifyGameFiles("stharbinger", "ds9harbinger", tmp / "cd1", "SSE/SSE.ALL");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("stharbinger.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

@@ -11,11 +11,18 @@
 #include "common/log.h"
 #include "common/settings.h"
 #include "engines/content_network.h"
+#include "common/verify.h"
+#include "common/input_actions.h"
+#include "common/native_binding_sync.h"
+#include "common/native_key_translation.h"
+#include "engines/sith/controls.h"
 #include "engines/engine.h"
 #include "engines/sith/content.h"
 #include "engines/sith/folders.h"
+#include "engines/sith/formats/gob.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/player.h"
+#include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/sith/import.h"
 #include "engines/sith/render/scene_gpu.h"
 #include "graphics/font.h"
@@ -23,10 +30,16 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -38,7 +51,7 @@ namespace {
 GameOption sameFilesOption() {
     GameOption o;
     o.key = kSameFilesOption;
-    o.label = "Network play: only players with the same files";
+    o.label = "Network Play: Only Players with the Same Files";
     o.tooltip = "Players with other mods, another order of them or another release of the game are "
                 "told of; with this on, they're turned away. Only copies of Reluva can tell.";
     o.choices = {{"off", "Off"}, {"on", "On"}};
@@ -55,6 +68,79 @@ public:
     SithEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
+        // The game's keys, kept in step with the player's file if the
+        // target opts in: as play starts, then once it's over.
+        auto settings = _target.settings;
+        bool blocked = false;
+        synchronizeKeys(true, blocked, settings);
+        std::map<std::string, std::vector<std::string>> keyboard;
+        for (const auto &function : keyFunctions(_target.gameId))
+            if (const auto it = settings.find("binding.keyboard." + std::string(function.id)); it != settings.end())
+                keyboard[function.id] = input::bindings(it->second);
+        _keys.configure(std::move(keyboard));
+        if (_keys.active())
+            readNativeKeys();
+        const Error err = play();
+        if (!err)
+            synchronizeKeys(false, blocked, settings);
+        return err;
+    }
+
+private:
+    // Entering, the keys both sides then hold leave `settings`: they're the game's.
+    void synchronizeKeys(bool entering, bool &blocked, std::map<std::string, std::string> &settings) const {
+        if (blocked || keyFunctions(_target.gameId).empty() || !_target.bindingConfig || _target.savePath.empty() ||
+            _target.bindingConfig->get(_target.target, "native_binding_sync") != "1")
+            return;
+        const auto actions = keyboardActions(_target.gameId);
+        Config &config = *_target.bindingConfig;
+        input::ConfigBindingAdapter launcher(config, _target.target, actions);
+        PlayerBindingAdapter native(_target.savePath, findFolders(_target.path, _target.settings).install,
+                                    _target.gameId);
+        native.preferOrder(launcher.readBindings());
+        if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
+            return;
+        settings = config.settingsFor(_target.target);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+    }
+
+    // The player's keys as the game last wrote them, for the launcher's
+    // keys moved onto them.
+    void readNativeKeys() {
+        std::ifstream in(playerFile(_target.savePath, findFolders(_target.path, _target.settings).install),
+                         std::ios::binary);
+        _keys.setNative(readPlayerKeys(std::string(std::istreambuf_iterator<char>(in), {}), _target.gameId));
+    }
+
+    // A key in play, through the launcher's keys moved onto the game's.
+    void passKey(Player &player, const Event &ev, bool gameplay) {
+        const bool down = ev.type == EventType::kKeyDown;
+        if (ev.repeat && _keys.holds(ev.key))
+            return;
+        std::optional<std::vector<int>> translated;
+        if (_keys.active() && (gameplay || !down))
+            translated = down ? _keys.press(ev.key, keyScan(ev.key)) : _keys.release(ev.key);
+        if (!translated) {
+            player.input(ev);
+            return;
+        }
+        for (const int scan : *translated) {
+            Event sent = ev;
+            sent.key = scanKey(scan);
+            if (sent.key)
+                player.input(sent);
+        }
+    }
+
+    Error play() {
+        // The retail executable runs independently of the frontend event pump.
+        // Do not suspend only the frontend while its virtual machine continues.
+        struct PausePolicy {
+            System &sys;
+            ~PausePolicy() { sys.setFocusPauseAllowed(true); }
+        } pausePolicy{_sys};
+        _sys.setFocusPauseAllowed(false);
         // Without an audio device the game still has its sound card, unheard.
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
@@ -95,11 +181,8 @@ public:
                 std::sscanf(pedals->second.c_str(), "%d,%d", &accelerator, &brake) == 2)
                 _sys.setWheelPedals(i, accelerator, brake);
         }
-        GamepadState pad;
-        auto pollPad = [&] {
-            for (int i = 0; i < x86::Joysticks::kConnectable; ++i)
-                player.gamepad(i, joystick && _sys.readGamepad(i, pad) ? &pad : nullptr);
-        };
+        VirtualJoystickMapping mapping(_target.settings);
+        auto pollPad = [&] { mapping.sample(_sys, player, joystick); };
         pollPad();
         // `drawing` gpu: the game's Direct3D scenes drawn on the GPU, its 2D
         // over them; in software, as the game's own, without a GPU.
@@ -157,6 +240,21 @@ public:
         }
         player.setPacing(framesPerSecond, everyFrame);
         player.start();
+        const auto networkSetting = _target.settings.find("network");
+        const bool offline = networkSetting != _target.settings.end() && networkSetting->second == "off";
+        struct PauseScope {
+            System &sys;
+            Player &player;
+            ~PauseScope() {
+                sys.setFocusPauseAllowed(false);
+                sys.setPauseHandshake({});
+                player.pause(false);
+            }
+        } pauseScope{_sys, player};
+        if (offline) {
+            _sys.setPauseHandshake([&](bool suspend) { return player.pause(suspend); });
+            _sys.setFocusPauseAllowed(true);
+        }
         // black while it starts
         if (gpu)
             _scenes.draw(nullptr, _screen);
@@ -172,6 +270,7 @@ public:
         while (true) {
             if (const bool shown = player.pointerShown(); shown != pointer) {
                 pointer = shown;
+                mapping.setGameplay(!pointer);
                 _sys.setRelativeMouse(!pointer);
                 _sys.setMouseCursorVisible(pointer);
             }
@@ -193,7 +292,19 @@ public:
                 }
                 if (frameX)
                     ev.mouseX = std::clamp(ev.mouseX - frameX, 0, width - 2 * frameX - 1);
-                player.input(ev);
+                mapping.event(ev);
+                if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp)
+                    passKey(player, ev, !pointer);
+                else
+                    player.input(ev);
+            }
+            // The game writes the player's file as it changes its controls.
+            if (_keys.active()) {
+                const auto now = std::chrono::steady_clock::now();
+                if (now - _keysRead >= std::chrono::seconds(1)) {
+                    _keysRead = now;
+                    readNativeKeys();
+                }
             }
             pollPad();
             int w = 0;
@@ -259,6 +370,9 @@ private:
     // setting names.
     x86::DirectPlay::Network network() {
         x86::DirectPlay::Network n;
+        const auto setting = _target.settings.find("network");
+        if (setting != _target.settings.end() && setting->second == "off")
+            return n;
         n.open = [this](uint16_t port) {
             std::unique_ptr<net::UdpSocket> socket;
             return _sys.openUdp(port, socket) ? nullptr : std::move(socket);
@@ -321,6 +435,8 @@ private:
     std::mutex _noticeMutex;
     std::string _notice;
     std::chrono::steady_clock::time_point _noticeUntil{};
+    input::NativeKeyTranslation _keys;
+    std::chrono::steady_clock::time_point _keysRead{};
     Surface _screen;
     SceneGpu _scenes;
 };
@@ -342,6 +458,27 @@ class SithMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "sith"; }
     const char *name() const override { return "Sith"; }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId == "jk")
+            return {"JK.EXE"};
+        if (gameId == "mots")
+            return {"JKM.EXE"};
+        return {};
+    }
+    bool runsSeveralGames() const override { return true; }
+
+    // In the install's own folder, by listings of a retail install of each
+    // (docs/engines/sith/games/*/README.md). The import doesn't copy them.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId == "jk")
+            return {{"README.TXT", "Readme", ""}, {"Jedi.doc", "Troubleshooting Guide", ""}};
+        if (gameId == "mots")
+            return {{"README.TXT", "Readme", ""},
+                    {"Sith.doc", "Troubleshooting Guide", ""},
+                    {"License.txt", "License", ""}};
+        return {};
+    }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGames(dir); }
 
@@ -374,6 +511,27 @@ public:
         return sith::contentLayout(installedGame(target));
     }
 
+    // The table knows only the unpatched US releases, both 1.0.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const GameInfo *game = findGame(gameId);
+        if (!game)
+            return {};
+        const auto known = detectFromTable(id(), detectionTable(), dir);
+        const bool release =
+            std::any_of(known.begin(), known.end(), [&](const DetectedGame &g) { return g.gameId == gameId; });
+        return {game->title, "", release ? "1.0" : "", ""};
+    }
+
+    // The release's files, and every archive the game reads its data from
+    // (sith::GameFiles opens each in these two folders).
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(sith::detectionTable(), sith::fallbackTable(), gameId, dir);
+        for (const char *folder : {"Resource", "Episode"})
+            for (auto &check : filesIn(dir, folder, {".gob", ".goo"}, archiveTest<sith::GobArchive>()))
+                checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
+    }
+
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return sith::planImport(source);
     }
@@ -387,18 +545,18 @@ public:
     std::vector<GameOption> engineOptions() const override {
         GameOption joystick;
         joystick.key = "joystick";
-        joystick.label = "Game controller";
+        joystick.label = "Game Controller";
         joystick.tooltip = "Connected controllers offered to the game as its joysticks, two at most.";
-        joystick.choices = {{"on", "Offered to the game"}, {"off", "Left out"}};
+        joystick.choices = {{"on", "Offered to the Game"}, {"off", "Left Out"}};
         GameOption drawing;
         drawing.key = "drawing";
-        drawing.label = "3D drawing";
+        drawing.label = "3D Drawing";
         drawing.tooltip = "The game's Direct3D drawn in software, as the game draws it itself; or on the "
                           "graphics card, its menus and gauges over it.";
-        drawing.choices = {{"software", "In software"}, {"gpu", "On the graphics card"}};
+        drawing.choices = {{"software", "In Software"}, {"gpu", "On the Graphics Card"}};
         GameOption size;
         size.key = "renderscale";
-        size.label = "Picture size";
+        size.label = "Picture Size";
         size.tooltip = "With the 3D on the graphics card, the game's 640x480 (wider in widescreen) drawn at this "
                        "many times its size: the same picture with finer 3D. The menus and gauges are enlarged "
                        "as they are.";
@@ -412,11 +570,11 @@ public:
         smoothing.choices = {{"4", "4x"}, {"2", "2x"}, {"off", "Off"}};
         GameOption rate;
         rate.key = "framerate";
-        rate.label = "Frame rate";
+        rate.label = "Frame Rate";
         rate.tooltip = "As the game: 60 frames a second, its world moved only every other one. Or that many "
                        "frames a second, its world moved at each (100 at most, the game's limit). A display "
                        "slower than the rate shows no more than its own.";
-        rate.choices = {{"game", "As the game"}, {"60", "60"}, {"75", "75"}, {"85", "85"}, {"100", "100"}};
+        rate.choices = {{"game", "As the Game"}, {"60", "60"}, {"75", "75"}, {"85", "85"}, {"100", "100"}};
         GameOption widescreen;
         widescreen.key = "widescreen";
         widescreen.label = "Widescreen";
@@ -427,12 +585,40 @@ public:
         widescreen.choices = {{"off", "Off (4:3)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}};
         GameOption levels;
         levels.key = "levelselect";
-        levels.label = "Level select";
+        levels.label = "Level Select";
         levels.tooltip = "The game's own debug menus, as its -devMode option shows them: (Debug) on Single Player, "
                          "to start any level of any episode; Setup's Advanced display settings; in Mysteries of "
                          "the Sith, the Cutscenes button.";
         levels.choices = {{"off", "Off"}, {"on", "On"}};
-        return {joystick, drawing, size, smoothing, rate, widescreen, levels, sameFilesOption()};
+        GameOption network;
+        network.key = "network";
+        network.label = "Network Play";
+        network.tooltip = "Disable network access to allow local manual and focus-loss suspension.";
+        network.choices = {{"on", "On"}, {"off", "Off (Local Pause Available)"}};
+        return {joystick, drawing, size, smoothing, rate, widescreen, levels, network, sameFilesOption()};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "jk" || gameId == "mots";
+        caps.manualPause = caps.actionBindings;
+        if (caps.actionBindings) {
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+            caps.nativeControls = NativeControls::kSynced;
+        }
+        caps.resumeRestriction = "Reluva runs the game's own program; load saved games from its own menu.";
+        caps.fpsRestriction =
+            "Frame rate is controlled by the Sith Frame rate option; a second limiter can interfere with guest timing.";
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        if (!gameplayCapabilities(gameId).actionBindings)
+            return {};
+        std::vector<InputAction> actions = joystickActions();
+        std::vector<InputAction> keys = keyboardActions(gameId);
+        actions.insert(actions.end(), keys.begin(), keys.end());
+        return actions;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

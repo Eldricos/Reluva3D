@@ -101,7 +101,7 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
   repeat, and is skipped.
 - **Menu sounds** play at the sound volume. A new sound on a channel other
   than 0 replaces the one playing there.
-- **Force feedback** (`ff_usejoy`, the client game's calls 34-37, through
+- **Force Feedback** (`ff_usejoy`, the client game's calls 34-37, through
   `FFC10.dll`) is ignored.
 
 ### Single player

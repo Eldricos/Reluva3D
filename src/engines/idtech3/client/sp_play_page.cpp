@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/save_replace.h"
 #include "engines/idtech3/eliteforce/sp_game_host.h"
 #include "engines/idtech3/formats/entities.h"
 #include "engines/idtech3/games.h"
@@ -45,6 +46,7 @@ bool shaderFound(const ShaderLibrary &shaders, const SearchSet &files, const std
 } // namespace
 
 SpPlayPage::SpPlayPage(PageContext &ctx) : Page(ctx) {
+    _input.configureActions(ctx.actionSettings);
     // A game with its single-player game code beside the game folder.
     if (ctx.game.code != GameCode::kEliteForce || ctx.game.spGameDll.empty() || ctx.singlePlayerPath.empty())
         return;
@@ -74,6 +76,85 @@ SpPlayPage::SpPlayPage(PageContext &ctx) : Page(ctx) {
             _index = int(i);
 }
 
+namespace {
+bool readLocalSave(const std::filesystem::path &folder, const std::string &name, std::vector<uint8_t> &bytes) {
+    if (folder.empty() || badSaveName(name))
+        return false;
+    std::error_code ec;
+    if (!std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
+        return false;
+    const auto file = folder / (name + ".sav");
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
+        return false;
+    const auto size = std::filesystem::file_size(file, ec);
+    if (ec || size == 0 || size > 64 * 1024 * 1024)
+        return false;
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return false;
+    bytes.resize(static_cast<size_t>(size));
+    return bool(in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) &&
+           in.peek() == EOF;
+}
+} // namespace
+
+std::vector<SavedGameInfo> SpPlayPage::localSaves(const GameTarget &target) {
+    std::vector<SavedGameInfo> out;
+    if (target.gameId != "stvef" || target.savePath.empty())
+        return out;
+    const auto *game = findGame(target.gameId);
+    if (!game)
+        return out;
+    const auto mod = target.settings.find("mod");
+    if (mod != target.settings.end() && !mod->second.empty())
+        return out;
+    const auto exp = target.settings.find("expansion");
+    const auto dir = singlePlayerDir(target.path, *game, exp == target.settings.end() || exp->second != "0");
+    if (dir.empty())
+        return out;
+    const auto dll = fs::findFile(dir, game->spGameDll);
+    if (!dll)
+        return out;
+    const bool expansion = isExpansionDll(*dll);
+    return localSavesIn(expansion ? target.savePath / "expansion" / "saves" : target.savePath / "saves", expansion);
+}
+
+std::vector<SavedGameInfo> SpPlayPage::localSavesIn(const std::filesystem::path &folder, bool expansion) {
+    std::vector<SavedGameInfo> out;
+    std::error_code ec;
+    if (!std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
+        return out;
+    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() != ".sav")
+            continue;
+        const auto name = it->path().stem().string();
+        std::vector<uint8_t> bytes;
+        if (!readLocalSave(folder, name, bytes))
+            continue;
+        const auto kind = eliteforce::saveKind(bytes);
+        if (!kind || *kind != (expansion ? eliteforce::SaveKind::kExpansion : eliteforce::SaveKind::kOriginal))
+            continue;
+        raven::SaveReader reader(std::move(bytes));
+        CvarStore cvars;
+        eliteforce::SaveHeader header;
+        if (eliteforce::readSaveHeader(reader, cvars, header) || header.map.empty() || reader.atEnd())
+            continue;
+        std::error_code fileError;
+        const auto when = it->last_write_time(fileError);
+        if (fileError)
+            continue;
+        out.push_back(
+            {name, header.comment.empty() ? name : header.comment,
+             std::chrono::duration_cast<std::chrono::seconds>((when - std::filesystem::file_time_type::clock::now()) +
+                                                              std::chrono::system_clock::now().time_since_epoch())
+                 .count()});
+    }
+    std::sort(out.begin(), out.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+    return out;
+}
+
 SpPlayPage::~SpPlayPage() {
     deactivate();
 }
@@ -91,6 +172,8 @@ void SpPlayPage::activate() {
         text(4, 4, "Single player needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
         setTitle("3D rendering not available");
+        if (!_resumeSave.empty())
+            _resumeError = err;
         return;
     }
     _overlay.create(_frameW, _frameH, PixelFormat::kRGBA32);
@@ -107,7 +190,8 @@ void SpPlayPage::activate() {
     _saveDir = _ctx.savePath.empty() ? std::filesystem::path()
                : _expansion          ? _ctx.savePath / "expansion" / "saves"
                                      : _ctx.savePath / "saves";
-    sortSaves();
+    if (_resumeSave.empty())
+        sortSaves();
     // The player's userinfo, as the original's client registers it.
     _cvars.create("name", _ctx.game.spPlayerName, CvarStore::kArchive | CvarStore::kUserInfo);
     _cvars.create("snaps", "20", CvarStore::kArchive | CvarStore::kUserInfo);
@@ -118,6 +202,15 @@ void SpPlayPage::activate() {
     _cvars.create("handicap", "100", CvarStore::kArchive | CvarStore::kUserInfo);
     if (!_uiDll.empty())
         startMenus();
+    if (!_resumeSave.empty()) {
+        const auto id = std::move(_resumeSave);
+        _resumeSave.clear();
+        _introShown = true;
+        loadGame(id, true);
+        if (!_game || !_game->clientGameRunning())
+            _resumeError = Error::fail(!_error.empty() ? _error : _lastCommand);
+        return;
+    }
     if (!_ui) {
         start(_index);
     } else if (!_introShown) {
@@ -683,33 +776,27 @@ void SpPlayPage::saveGame(const std::string &name, bool autosave) {
     eliteforce::writeSaveHeader(w, _cvars, header);
     if (Error err = eliteforce::writeSaveLevel(w, *_game, autosave))
         return stop("The game couldn't save: " + err.message);
-    // Written as "current", then renamed, as the original's.
+    // Stage the complete save before replacing the previous slot.
     std::error_code ec;
     std::filesystem::create_directories(_saveDir, ec);
-    const std::filesystem::path file = _saveDir / (name + ".sav");
-    const std::filesystem::path temp = _saveDir / "current.sav";
-    {
-        std::ofstream out(temp, std::ios::binary);
-        out.write(reinterpret_cast<const char *>(w.bytes().data()), std::streamsize(w.bytes().size()));
-        if (!out) {
-            _lastCommand = "Failed to create savegame " + temp.string();
-            return;
-        }
-    }
-    std::filesystem::rename(temp, file, ec); // replaces the old one, which is kept if this fails
     if (ec) {
-        _lastCommand = "Couldn't write " + file.string() + ": " + ec.message();
+        _lastCommand = "Couldn't create save directory: " + ec.message();
+        return;
+    }
+    const std::filesystem::path file = _saveDir / (name + ".sav");
+    if (!replaceSaveFile(file, w.bytes())) {
+        _lastCommand = "Couldn't write " + file.string();
         return;
     }
     if (!autosave)
         _lastCommand = "Saved " + name;
 }
 
-void SpPlayPage::loadGame(std::string name) {
+void SpPlayPage::loadGame(std::string name, bool localOnly) {
     // As the original's load command: the engine's chunks, then the level
     // started for them and the game's own (start()).
     using raven::chunkId;
-    if (name == "*respawn") {
+    if (!localOnly && name == "*respawn") {
         // After dying: the saved game last loaded, if it's of this level;
         // else the level's start.
         std::string loadedMap;
@@ -727,11 +814,11 @@ void SpPlayPage::loadGame(std::string name) {
         return;
     }
     std::vector<uint8_t> file;
-    if (!readSave(name, file)) {
+    if (!(localOnly ? readLocalSave(_saveDir, name, file) : readSave(name, file))) {
         _lastCommand = "Failed to open savegame " + name;
         return;
     }
-    if (!saveFits(file)) {
+    if (!saveFits(file) || (localOnly && !eliteforce::saveKind(file))) {
         _lastCommand = name + (_expansion ? " was saved without the Expansion Pack, and can't be loaded with it on"
                                           : " was saved with the Expansion Pack, and can't be loaded with it off");
         return;
@@ -756,7 +843,7 @@ void SpPlayPage::loadGame(std::string name) {
         _ui->setCapture(shot); // the loading screen shows it
     _nextScreenShot = shot;    // and so does the client game's
     start(int(it - _names.begin()), autosave ? 2 : 1, &r);
-    if (_game && !_saveDir.empty()) {
+    if (!localOnly && _game && !_saveDir.empty()) {
         _recording.open(_saveDir / (name + ".input"), std::ios::trunc);
         _recording << "# reluva input recording: serverTime buttons weapon pitch yaw roll forward right up\n";
     }
@@ -800,6 +887,16 @@ bool SpPlayPage::takesKey(const Event &ev) const {
 }
 
 void SpPlayPage::handleEvent(const Event &ev) {
+    _input.actionEvent(ev, _renderer && _game && _game->clientGameRunning() && !menusHaveKeys() && !_cinematic &&
+                               !_textInput);
+    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+        _input.releaseAll();
+        if (ev.type == EventType::kFocusLost)
+            _joystick.event(ev);
+        if (_ui)
+            _ui->keysDown.clear();
+        return;
+    }
     if (!_renderer)
         return;
     // The joystick, read once a frame (pollJoystick).
@@ -824,7 +921,7 @@ void SpPlayPage::handleEvent(const Event &ev) {
     case EventType::kKeyDown:
     case EventType::kKeyUp: {
         const bool down = ev.type == EventType::kKeyDown;
-        if (kDeveloperKeys && down && (ev.mods & keymod::kCtrl) && !_names.empty()) {
+        if (developerMode() && down && (ev.mods & keymod::kCtrl) && !_names.empty()) {
             // Reluva's own, for working on the engine: restart, another map
             // (without the menus), the info line.
             const int n = int(_names.size());
@@ -876,9 +973,9 @@ void SpPlayPage::handleEvent(const Event &ev) {
             // too, for scrolling); releases always end what a key held.
             if (menusHaveKeys())
                 return menuKey(k);
-            if (!ev.repeat)
+            if (!ev.repeat && !_input.reservesKey(ev.key))
                 runBinding(_ctx.bindings.get(k), k, true);
-        } else {
+        } else if (!_input.reservesKey(ev.key)) {
             runBinding(_ctx.bindings.get(k), k, false);
         }
         break;
@@ -905,7 +1002,11 @@ void SpPlayPage::handleEvent(const Event &ev) {
         }
         if (down && menusHaveKeys())
             return menuKey(k);
-        runBinding(_ctx.bindings.get(k), k, down);
+        if (!_input.reservesToken(ev.button == MouseButton::kLeft     ? "mouse:left"
+                                  : ev.button == MouseButton::kRight  ? "mouse:right"
+                                  : ev.button == MouseButton::kMiddle ? "mouse:middle"
+                                                                      : ""))
+            runBinding(_ctx.bindings.get(k), k, down);
         break;
     }
     case EventType::kMouseWheel:
@@ -977,6 +1078,8 @@ void SpPlayPage::runGame(uint64_t nowMs) {
         eliteforce::SpGameHost::UserCommand cmd;
         cmd.serverTime = _clientTime;
         const PlayerInput::Command c = _input.command(_cvars, _ctx.game);
+        // A press shorter than a frame counts once, in this command only.
+        _input.consumeActionPulses();
         cmd.angles = c.angles;
         cmd.buttons = c.buttons;
         cmd.forward = c.forward;
@@ -1030,6 +1133,8 @@ void SpPlayPage::update(uint64_t nowMs) {
     if (!_renderer)
         return;
     pollJoystick();
+    _input.updateActions(_ctx.sys, _renderer && _game && _game->clientGameRunning() && !menusHaveKeys() &&
+                                       !_cinematic && !_textInput);
     if (!_renderer)
         return;
     _nowMs = nowMs;
@@ -1257,14 +1362,14 @@ void SpPlayPage::drawOverlay() {
     if (!_error.empty()) {
         line(y, _error, {255, 120, 120});
         y += font::kLineHeight;
-        line(y, kDeveloperKeys ? "Ctrl+R: try again   Ctrl+PgUp/PgDn: another map   Esc: menu" : "Esc: menu",
+        line(y, developerMode() ? "Ctrl+R: try again   Ctrl+PgUp/PgDn: another map   Esc: menu" : "Esc: menu",
              {200, 200, 200});
         y += font::kLineHeight;
     }
     if (!_menuError.empty()) {
         line(y,
              "The game's menus stopped: " + _menuError +
-                 (kDeveloperKeys ? " (Ctrl+R without a game: start them again)" : " (Ctrl+Esc: leave)"),
+                 (developerMode() ? " (Ctrl+R without a game: start them again)" : " (Ctrl+Esc: leave)"),
              {255, 120, 120});
         y += font::kLineHeight;
     }
@@ -1286,7 +1391,7 @@ void SpPlayPage::drawOverlay() {
     if (_game && _cvars.integer("skippingCinematic") != 0)
         bottom.push_back("Skipping the scene (the use button skips it, as in the original)");
     if (_startMs && _nowMs - _startMs < 6000)
-        bottom.push_back(kDeveloperKeys
+        bottom.push_back(developerMode()
                              ? "Esc: the game's menu   Ctrl+Esc: leave   Ctrl+PgUp/PgDn: a map without the menus"
                              : "Esc: the game's menu   Ctrl+Esc: leave");
     for (size_t i = 0; i < bottom.size(); ++i)

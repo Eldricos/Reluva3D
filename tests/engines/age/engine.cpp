@@ -20,6 +20,7 @@
 #include "tests/engines/age/support.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 #include "tests/support/zip_writer.h"
 
 #include <filesystem>
@@ -158,9 +159,17 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/age/engine.cpp");
 }
 
+// Verify Game Files checks the release's files and every archive.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp);
+    test::writeFile(tmp / "extra.ar", buildAr({{"readme.txt", toBytes("More."), {}}}));
+    test::checkVerifyGameFiles("age", "mm2", tmp, "Midtown2.exe", "extra.ar", "mm2core.ar");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("age.engine",
                                         {
                                             {"engine", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

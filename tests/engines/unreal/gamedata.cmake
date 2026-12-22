@@ -24,6 +24,8 @@
 #            draws the rifle, saves, loads the save back and carries on;
 #            and the settings a console command sets, written and read on
 #            the next level (play)
+#   bindings DefUser.ini's bindings for each gameplay action beside the
+#            launcher's defaults (bindings)
 #   content  mod profiles over the game: the files it reads with none,
 #            an empty profile and a test mod (System/Default.ini with a
 #            line more, a script's file), a rival's files left out, safe
@@ -93,6 +95,8 @@ elseif(STEP STREQUAL "play")
         prop DS9_SiskoEVA0 MouseSensitivity)
 elseif(STEP STREQUAL "content")
     record_run(content "content check:" unreal content-check "${game_dir}" "${OUTPUT}/content-scratch")
+elseif(STEP STREQUAL "bindings")
+    record_run(bindings "defaults:" unreal bindings "${game_dir}")
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

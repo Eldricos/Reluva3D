@@ -4,6 +4,9 @@
 #pragma once
 
 #include "common/content_folder_layer.h"
+#include "common/pause_clock.h"
+#include "emulation/x86/pause_gate.h"
+
 #include "common/pe.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
@@ -220,6 +223,22 @@ public:
     std::function<void(const std::string &text)> output;
     // Milliseconds for timeGetTime and GetTickCount (default: since start).
     std::function<uint32_t()> milliseconds;
+    /** Default elapsed virtual time, excluding cooperative suspension. Worker only. */
+    uint64_t elapsedGuestMillis() const;
+    /** Request cooperative suspension of guest execution (controller thread).
+     * Only valid after the worker starts; resume or close before joining it.
+     */
+    bool suspendExecution(std::chrono::milliseconds timeout) { return _pauseGate->suspend(timeout); }
+    /** Shared request handle, safe to retain after the process exits. */
+    std::shared_ptr<PauseGate> suspensionHandle() const { return _pauseGate; }
+    /** Worker callback to drain release events before acknowledging suspension. */
+    std::function<void()> beforeSuspension;
+    /** Release a suspension request. */
+    void resumeExecution() { _pauseGate->resume(); }
+    /** Permanently release suspension waits before stopping the worker. */
+    void closeSuspension() { _pauseGate->close(); }
+    /** Worker-only safe execution boundary. */
+    void suspensionCheckpoint();
     /**
      * The milliseconds the main thread has asked to Sleep, in all. It
      * doesn't wait (the other threads run meanwhile, and it goes on), so a
@@ -490,7 +509,10 @@ public:
      * From any thread: ends the process, as ExitProcess would; run() then
      * returns once every thread has unwound.
      */
-    void requestExit() { _exiting = true; }
+    void requestExit() {
+        _exiting = true;
+        closeSuspension();
+    }
     /**
      * Resets an event, then signals it as soon as `condition` holds (checked
      * whenever a thread waits on it), for overlapped I/O finishing.
@@ -779,6 +801,8 @@ private:
     uint32_t _heapHandle = 0x7ffe0000; // HeapCreate's handles: never dereferenced
     uint32_t _exceptionFilter = 0;
     uint64_t _startMs = 0;
+    PauseClock _guestClock;
+    std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();
     void addFileStandIns();
     void addSystemStandIns();

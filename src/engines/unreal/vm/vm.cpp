@@ -9,6 +9,7 @@
 #include "common/fs.h"
 
 #include <algorithm>
+#include <chrono>
 #include <optional>
 #include <cmath>
 #include <cstdio>
@@ -514,6 +515,8 @@ void Vm::setFromText(const VmProperty &prop, Value &v, const std::string &text) 
 // A setting changed while running (a console command's "set"): it comes
 // before the .ini files' for as long as this VM lasts.
 void Vm::setConfig(const std::string &section, const std::string &key, const std::string &value) {
+    if (lower(section) == "engine.input")
+        _savedInputSources.erase(lower(key));
     _configSet[lower(section)][lower(key)] = value;
 }
 
@@ -573,25 +576,228 @@ void Vm::saveConfig(const VmClass &cls, const std::vector<Value> &values) {
     writeSettings(file, settings);
 }
 
-void Vm::saveSetting(const std::string &configName, const std::string &section, const std::string &key,
+bool Vm::saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value) {
     if (const std::filesystem::path file = configFile(configName); !file.empty())
-        writeSettings(file, {{section, key, value}});
+        return writeSettings(file, {{section, key, value}});
+    return false;
 }
 
 // Settings (section, key, value) into an .ini: each put in place of its
 // key's line in its section, else at the section's end, else in a section
 // of its own; the rest of the file kept as it is.
-void Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
+Vm::IniObservation Vm::observeIni(const std::filesystem::path &file) {
+    IniObservation result;
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(file, ec);
+    if (status.type() == std::filesystem::file_type::not_found) {
+        result.valid = true;
+        return result;
+    }
+    if (ec || !std::filesystem::is_regular_file(status))
+        return result;
+    result.exists = true;
+    FILE *f = std::fopen(file.string().c_str(), "rb");
+    if (!f)
+        return result;
+    char buf[4096];
+    for (size_t count; (count = std::fread(buf, 1, sizeof buf, f)) > 0;)
+        result.bytes.append(buf, count);
+    const bool ok = !std::ferror(f);
+    result.valid = std::fclose(f) == 0 && ok;
+    return result;
+}
+
+bool Vm::localInputSettings(std::map<std::string, std::string> &out) {
+    return inputSettingsAt(configFile("User"), out);
+}
+
+bool Vm::inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out,
+                         const std::string &section) {
+    if (file.empty())
+        return false;
+    const auto current = observeIni(file);
+    const auto observed = _iniObservations.find(file.string());
+    if (!current.valid ||
+        (observed != _iniObservations.end() && (!observed->second.valid || observed->second.exists != current.exists ||
+                                                observed->second.bytes != current.bytes)))
+        return false;
+    std::map<std::string, std::string> entries;
+    bool input = false;
+    bool seen = false;
+    const auto &bytes = current.bytes;
+    if (bytes.find('\0') != std::string::npos)
+        return false;
+    for (size_t at = 0; at < bytes.size();) {
+        size_t end = bytes.find('\n', at);
+        if (end == std::string::npos)
+            end = bytes.size();
+        auto line = bytes.substr(at, end - at);
+        at = end + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.pop_back();
+        if (line.size() >= 2 && line.front() == '[' && line.back() == ']') {
+            input = lower(line.substr(1, line.size() - 2)) == section;
+            if (input && seen)
+                return false;
+            seen = seen || input;
+            continue;
+        }
+        if (!input || line.empty() || line.front() == ';')
+            continue;
+        const auto eq = line.find('=');
+        if (eq == std::string::npos || eq == 0 ||
+            !entries.emplace(lower(line.substr(0, eq)), line.substr(eq + 1)).second)
+            return false;
+    }
+    _iniObservations.try_emplace(file.string(), current);
+    out = std::move(entries);
+    return true;
+}
+
+bool Vm::defaultInputSettings(std::map<std::string, std::string> &out) {
+    const auto installed = _packages.iniFile();
+    return !installed.empty() && inputSettingsAt(installed.parent_path() / "DefUser.ini", out);
+}
+
+bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
+    std::map<std::string, InputEntry> entries;
+    if (const auto live = _configSet.find("engine.input"); live != _configSet.end())
+        for (const auto &[key, value] : live->second)
+            entries.emplace(key, InputEntry{value, {}, false});
+    const auto local = configFile("User");
+    const auto installed = _packages.iniFile();
+    std::vector<std::filesystem::path> files;
+    if (!local.empty())
+        files = {local, configFile("System")};
+    if (!installed.empty()) {
+        const auto system = installed.parent_path();
+        files.push_back(system / "User.ini");
+        files.push_back(system / "DefUser.ini");
+        files.push_back(installed);
+    }
+    for (const auto &file : files) {
+        std::map<std::string, std::string> values;
+        if (!inputSettingsAt(file, values))
+            return false;
+        for (const auto &[key, value] : values) {
+            const auto [entry, inserted] = entries.emplace(key, InputEntry{value, file, file == local});
+            const auto saved = _savedInputSources.find(key);
+            if (!inserted && entry->second.source.empty() && saved != _savedInputSources.end() &&
+                saved->second == file && file == local && entry->second.value == value)
+                entry->second = InputEntry{value, file, true};
+        }
+    }
+    out = std::move(entries);
+    return true;
+}
+
+bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
+                                      const std::map<std::string, std::string> &changes) {
+    std::map<std::string, InputEntry> current;
+    if (!effectiveInputSettings(current) || current != expected)
+        return false;
+    const auto file = configFile("User");
+    if (file.empty())
+        return false;
+    std::vector<std::array<std::string, 3>> settings;
+    for (const auto &[key, value] : changes) {
+        if (!current.count(key) || key.starts_with("aliases["))
+            return false;
+        settings.push_back({"Engine.Input", key, value});
+    }
+    return writeSettings(file, settings);
+}
+
+bool Vm::beginInputTransaction(const std::map<std::string, InputEntry> &expected,
+                               const std::map<std::string, std::string> &changes) {
+    if (_inputTransaction || changes.empty())
+        return false;
+    InputTransaction checkpoint;
+    checkpoint.file = configFile("User");
+    // Rolled back, a file made here is left empty: it adds no entries.
+    checkpoint.before = observeIni(checkpoint.file);
+    if (!checkpoint.before.valid)
+        return false;
+    const auto live = _configSet.find("engine.input");
+    checkpoint.hadLive = live != _configSet.end();
+    if (checkpoint.hadLive)
+        checkpoint.live = live->second;
+    checkpoint.sources = _savedInputSources;
+    if (!compareAndWriteInputSettings(expected, changes))
+        return false;
+    checkpoint.after = _iniObservations.at(checkpoint.file.string());
+    checkpoint.acknowledged = expected;
+    for (const auto &[key, value] : changes)
+        checkpoint.acknowledged.at(key) = InputEntry{value, checkpoint.file, true};
+    _inputTransaction = std::move(checkpoint);
+    return verifyInputTransaction();
+}
+
+bool Vm::verifyInputTransaction() {
+    if (!_inputTransaction)
+        return false;
+    const auto &checkpoint = *_inputTransaction;
+    if (configFile("User") != checkpoint.file)
+        return false;
+    const auto currentFile = observeIni(checkpoint.file);
+    if (!currentFile.valid || currentFile.exists != checkpoint.after.exists ||
+        currentFile.bytes != checkpoint.after.bytes)
+        return false;
+    std::map<std::string, InputEntry> current;
+    return effectiveInputSettings(current) && current == checkpoint.acknowledged;
+}
+
+bool Vm::commitInputTransaction() {
+    if (!verifyInputTransaction())
+        return false;
+    _inputTransaction.reset();
+    return true;
+}
+
+bool Vm::rollbackInputTransaction() {
+    if (!_inputTransaction)
+        return false;
+    const auto &checkpoint = *_inputTransaction;
+    std::map<std::string, InputEntry> current;
+    if (configFile("User") != checkpoint.file || !effectiveInputSettings(current) || current != checkpoint.acknowledged)
+        return false;
+    if (!replaceIniBytes(checkpoint.file, checkpoint.after, checkpoint.before.bytes))
+        return false;
+    if (checkpoint.hadLive)
+        _configSet["engine.input"] = checkpoint.live;
+    else
+        _configSet.erase("engine.input");
+    _savedInputSources = checkpoint.sources;
+    _inputTransaction.reset();
+    return true;
+}
+
+bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
     if (settings.empty())
-        return;
+        return true;
+    // Reject values that cannot round-trip through the line-based INI parser.
+    // In particular, fputs would silently truncate embedded NUL bytes.
+    const auto singleLine = [](const std::string &value) {
+        return value.find_first_of("\r\n") == std::string::npos && value.find('\0') == std::string::npos;
+    };
+    for (const auto &[section, key, value] : settings) {
+        if (section.empty() || key.empty() || !singleLine(section) || !singleLine(key) || !singleLine(value) ||
+            section.find_first_of("[]") != std::string::npos || key.find('=') != std::string::npos ||
+            key.front() == '[' || (!value.empty() && value.back() == ' '))
+            return false;
+    }
+    const auto original = observeIni(file);
+    const auto observed = _iniObservations.find(file.string());
+    if (!original.valid ||
+        (observed != _iniObservations.end() && (!observed->second.valid || observed->second.exists != original.exists ||
+                                                observed->second.bytes != original.bytes)))
+        return false;
+    const auto &text = original.bytes;
+    if (text.find('\0') != std::string::npos)
+        return false;
     std::vector<std::string> lines;
-    if (FILE *f = std::fopen(file.string().c_str(), "rb")) {
-        std::string text;
-        char buf[4096];
-        for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
-            text.append(buf, n);
-        std::fclose(f);
+    {
         for (size_t at = 0; at < text.size();) {
             size_t end = text.find('\n', at);
             if (end == std::string::npos)
@@ -608,7 +814,6 @@ void Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
         return l.size() >= 2 && l.front() == '[' && l.back() == ']' ? lower(l.substr(1, l.size() - 2)) : std::string();
     };
     for (const auto &[section, key, value] : settings) {
-        _configSet[lower(section)][lower(key)] = value;
         const std::string line = key + "=" + value;
         size_t i = 0;
         while (i < lines.size() && sectionAt(i) != lower(section))
@@ -636,16 +841,53 @@ void Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
         if (!done)
             lines.insert(lines.begin() + std::ptrdiff_t(last + 1), line);
     }
+    std::string bytes;
+    for (const auto &line : lines)
+        bytes += line + "\r\n";
+    if (!replaceIniBytes(file, original, bytes))
+        return false;
+    for (const auto &[section, key, value] : settings) {
+        setConfig(section, key, value);
+        if (lower(section) == "engine.input" && file == configFile("User"))
+            _savedInputSources[lower(key)] = file;
+    }
+    return true;
+}
+
+bool Vm::replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected, const std::string &bytes) {
+    if (!expected.valid)
+        return false;
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
-    if (FILE *f = std::fopen(file.string().c_str(), "wb")) {
-        for (const std::string &l : lines) {
-            std::fputs(l.c_str(), f);
-            std::fputs("\r\n", f);
-        }
-        std::fclose(f);
+    if (ec)
+        return false;
+    // Reserve a private staging directory on the destination filesystem.
+    const auto staging =
+        file.parent_path() / ("ini.tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (!std::filesystem::create_directory(staging, ec))
+        return false;
+    const auto temporary = staging / "settings.ini";
+    FILE *f = std::fopen(temporary.string().c_str(), "wb");
+    if (!f) {
+        std::filesystem::remove_all(staging, ec);
+        return false;
     }
+    bool written = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+    if (std::fclose(f) != 0)
+        written = false;
+    const auto current = observeIni(file);
+    if (written && current.valid && current.exists == expected.exists && current.bytes == expected.bytes) {
+        std::filesystem::rename(temporary, file, ec);
+        written = !ec;
+    } else {
+        written = false;
+    }
+    std::filesystem::remove_all(staging, ec);
+    if (!written)
+        return false;
     _iniFiles.erase(file.string());
+    _iniObservations[file.string()] = IniObservation{true, true, bytes};
+    return true;
 }
 
 // A text file of [Section] and Key=Value lines (an .ini, an .int), sections
@@ -656,12 +898,10 @@ const Vm::IniFile &Vm::iniFileAt(const std::filesystem::path &file) {
     if (it != _iniFiles.end())
         return it->second;
     IniFile parsed;
-    if (FILE *f = std::fopen(fileKey.c_str(), "rb")) {
-        std::string text;
-        char buf[4096];
-        for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
-            text.append(buf, n);
-        std::fclose(f);
+    const auto observed = observeIni(file);
+    _iniObservations.try_emplace(fileKey, observed);
+    if (observed.valid && observed.exists) {
+        const auto &text = observed.bytes;
         std::map<std::string, std::string> *current = nullptr;
         size_t at = 0;
         while (at < text.size()) {

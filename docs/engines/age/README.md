@@ -7,7 +7,7 @@ Angel Studios' Angel Game Engine, meant for a family of games: Midtown Madness
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Midtown Madness 2](games/mm2/README.md) | `mm2` | Microsoft, 2000 | Windows | English (by `mm2core.ar`); others by file names, as "unknown release" | Playable: races, Crash Course, cruising, the menus, multiplayer between copies of Reluva |
+| [Midtown Madness 2](games/mm2/README.md) | `mm2` | Microsoft, 2000 | Windows | English (by `mm2core.ar`); others by file names, as "unknown release" | Partial: races, Crash Course, cruising, the menus and multiplayer between copies of Reluva run, as a first version; no playthrough by hand recorded |
 | Midtown Madness | | Microsoft, 1999 | Windows | | Not yet recognised: after Midtown Madness 2 runs |
 
 Midtown Madness (1999) runs on the same engine, and later Midnight Club

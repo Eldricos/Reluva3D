@@ -32,8 +32,20 @@ void Platform::copyRectToScreen(const Surface &screen) {
 }
 
 void Platform::updateScreen() {
-    if (_graphics)
+    if (!_graphics)
+        return;
+    const bool virtualCursor = _adventureInput.virtualPointer() && _mouseVisible;
+    if (_virtualCursor != virtualCursor) {
+        _virtualCursor = virtualCursor;
+        _system.setMouseCursorVisible(_mouseVisible && !_virtualCursor);
+    }
+    if (_virtualCursor) {
+        _pointerFrame = _screen;
+        _adventureInput.drawMarker(_pointerFrame);
+        _system.updateScreen(_pointerFrame);
+    } else {
         _system.updateScreen(_screen);
+    }
 }
 
 void Platform::setWindowTitle(const std::string &title) {
@@ -41,16 +53,18 @@ void Platform::setWindowTitle(const std::string &title) {
 }
 
 void Platform::setMouseCursorVisible(bool visible) {
-    _system.setMouseCursorVisible(visible);
+    _mouseVisible = visible;
+    _system.setMouseCursorVisible(visible && !_virtualCursor);
 }
 
 void Platform::setTextInput(bool on) {
+    _adventureInput.textInput(on);
     _system.setTextInput(on);
 }
 
 bool Platform::pollEvent(InputEvent &out) {
     Event ev;
-    while (_system.pollEvent(ev)) {
+    while (_adventureInput.poll(_system, ev, _screen.w, _screen.h)) {
         out = InputEvent();
         out.mouse = {ev.mouseX, ev.mouseY};
         switch (ev.type) {
@@ -58,6 +72,12 @@ bool Platform::pollEvent(InputEvent &out) {
         case EventType::kReturnToLauncher:
             _quit = true;
             out.type = InputEvent::kQuit;
+            return true;
+        case EventType::kFocusLost:
+            out.type = InputEvent::kFocusLost;
+            return true;
+        case EventType::kFocusGained:
+            out.type = InputEvent::kFocusGained;
             return true;
         case EventType::kKeyDown:
             out.type = InputEvent::kKeyDown;

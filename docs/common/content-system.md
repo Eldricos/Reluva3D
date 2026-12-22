@@ -510,7 +510,7 @@ edits through `ContentManager`:
   next save would drop them (the `launcher configuration sync` case).
 - Changes wait until the window has been drawn, because each one
   re-reads the lists being drawn.
-- The profile shown is the selected one; "Vanilla (no mods)" selects
+- The profile shown is the selected one; "Vanilla (No Mods)" selects
   vanilla explicitly. New profiles start empty and inactive and are
   selected once made. Only an inactive profile can be retired.
 - A newly enabled mod goes to the top of the order. The order is shown
@@ -524,7 +524,7 @@ edits through `ContentManager`:
 - Under the load order, `ContentManager::review` gives the manifests'
   advice for the enabled mods mounted together: a missing requirement
   or hard conflict, versions that don't match, soft conflicts, and the
-  order their dependencies suggest, which **Use this order** saves.
+  order their dependencies suggest, which **Use This Order** saves.
   Native mods run one at a time, so they are left out of it and keep
   their places.
 - **Export...** writes the profile as a portable INI that names
@@ -973,7 +973,7 @@ P4.4, generic in `src/common/content_official.*`, `content_search.*`,
   choice and each profile that had chosen nothing get the layers.
 - An engine says which layers a folder holds with
   `MetaEngine::officialLayersIn`. The launcher's Mods window offers
-  *Keep them as releases* for a folder of Reluva's own library (an
+  *Keep Them as Releases* for a folder of Reluva's own library (an
   import) only; a folder the player added is never changed. Without a
   profile it offers the game's own release choice.
 - Elite Force (`idtech3::officialLayersIn`, by the files' signatures in
@@ -1065,7 +1065,7 @@ trust community metadata as official) as checks, beside P3.5's.
   ([UNCONFIRMED.md](../engines/idtech3/games/stvef/UNCONFIRMED.md)).
 
 Phase 4 was accepted as it stands on 2026-12-12. Carried forward:
-the Mods window's release choice and *Keep them as releases* have no
+the Mods window's release choice and *Keep Them as Releases* have no
 automated test and haven't been tried in the launcher.
 
 ### Phase 5 status
@@ -1847,7 +1847,7 @@ P6.9a, `content_provenance.*`, `content_manager.*` and the launcher:
 - The player's note on any mod, from a package or a folder: text of
   at most 4,096 bytes, line breaks and tabs its only control
   characters.
-- How sure each is, as the launcher's **Where it came from** (in a
+- How sure each is, as the launcher's **Where It Came From** (in a
   mod's details) says: the SHA-256 is certain, the mark is what the
   browser wrote ("not checked"), the note is the player's. A mod added
   from its folder says Reluva doesn't know.
@@ -1941,7 +1941,7 @@ P6.9c, `content_transfer.*`, `content_provenance.*`,
   `source.signer_id`, `source.signer_key` and `source.link` keys,
   each written only where known and checked on reading like the rest.
 - The page the browser said the package came from is added only when
-  the player ticks **With links** on export, since it's theirs to
+  the player ticks **With Links** on export, since it's theirs to
   share: the referrer, else the download's address, http or https
   only, without a user and password, query or fragment (which can
   hold a session or a token), at most 2,048 bytes.
@@ -2253,7 +2253,7 @@ P6.9g, `content_capture.*`, `content_manager.*`, `content_provenance.*`,
   same files is used again. `ContentManager::captureInstall` registers
   it as a mod, as an import does, and enables it in no profile; its
   provenance says where it was kept from, when, and how many files, and
-  the launcher's **Where it came from** says Reluva doesn't know what
+  the launcher's **Where It Came From** says Reluva doesn't know what
   changed them. The store is one of those identical files share disk
   space in (P6.5).
 - Elite Force's `officialFiles` are its releases' detection signatures,
@@ -2502,8 +2502,8 @@ and its content check (`src/engines/age/tools/play.cpp`):
   neither, passes over it. It's worked out once a session, when it's
   hosted or joined, from the profile, or without one from the game's
   own files. A player whose files differ is let in and both sides are
-  told; with the launcher's *Network play: only players with the same
-  files* (`same_files`) the host refuses them (reason 6). A side that
+  told; with the launcher's *Network Play: Only Players with the Same
+  Files* (`same_files`) the host refuses them (reason 6). A side that
   sends none is never compared. Tests: `age.unit.network` (the same
   files, other files, none, a host with none, an older copy's Join,
   and the refusal). Each check was shown to fail with the code it
@@ -2542,8 +2542,8 @@ P7.2b, Need for Speed III, in `src/engines/nfs/`:
   answered to where it came from, so a player behind a router hears
   back. An original copy never answers and is never compared, nor is
   one that sends none. A player with other files is told of once, over
-  the game's picture and in the log; with the launcher's *Network play:
-  only players with the same files* (`same_files`), Reluva cuts the link
+  the game's picture and in the log; with the launcher's *Network Play:
+  Only Players with the Same Files* (`same_files`), Reluva cuts the link
   to it, which the game sees as a player lost. Tests: `nfs.unit.network`
   (the datagram; the same files, other files, none, no answer, a player
   behind a router, a fingerprint late; and the host's own Winsock and
@@ -2888,8 +2888,8 @@ Join (P7.2a):
   session is made or joined (`sith.cpp`): from the profile, or without
   one the game's own files. A player whose files differ is let in, and
   both are told: in the log and over the game's picture for ten
-  seconds. With the launcher's *Network play: only players with the
-  same files* (`same_files`), the host turns them away and `Open` there
+  seconds. With the launcher's *Network Play: Only Players with the
+  Same Files* (`same_files`), the host turns them away and `Open` there
   returns `DPERR_ACCESSDENIED`, which the game shows as a failed join,
   and a joiner with it on leaves a host with other files the same way.
   A side that sends none is never compared; a join turned away for
@@ -3750,11 +3750,11 @@ checks that the control calls what it should with what it shows:
 
 | Window | Opened by | What it does |
 |---|---|---|
-| *Mods: <game>* | **Mods...** | Profiles (select, *Vanilla (no mods)*), the release played (`setOfficial`, `setTargetOfficial`), layers kept as releases (`keepOfficialLayers`), add-ons taken as mods (`takeAddOns`), the mods' list (`setEnabled`, `relocateMod`, `removeMod`, `refresh`), their order (`move`, `applyOrder`), the native mod (`setNative`), conflicts and choices (`chooseResource`, `unchooseResource`), advice, drafts (`openImportDraft`, `discardImportDraft`), sharing identical files |
+| *Mods: <game>* | **Mods...** | Profiles (select, *Vanilla (No Mods)*), the release played (`setOfficial`, `setTargetOfficial`), layers kept as releases (`keepOfficialLayers`), add-ons taken as mods (`takeAddOns`), the mods' list (`setEnabled`, `relocateMod`, `removeMod`, `refresh`), their order (`move`, `applyOrder`), the native mod (`setNative`), conflicts and choices (`chooseResource`, `unchooseResource`), advice, drafts (`openImportDraft`, `discardImportDraft`), sharing identical files |
 | *New profile*, rename, duplicate | **New...**, **Rename...**, **Duplicate...** | `createProfile`, `renameProfile`, `duplicateProfile`, then `select` |
 | Retire | **Retire...** | `retireProfile` |
 | *Use a profile with missing mods?* | selecting such a profile | `select` |
-| *Import profile*, *Leave mods out?* | **Import...** | `readProfileImport`, each slot's copy chosen or located (`rematchImport`), `importProfile`, `saveImportDraft` |
+| *Import profile*, *Leave Mods Out?* | **Import...** | `readProfileImport`, each slot's copy chosen or located (`rematchImport`), `importProfile`, `saveImportDraft` |
 | Export | **Export...** | `exportProfile`, with or without links |
 | *Where this package's files go*, *This package can't be added as it is* | **Add Mod Package...** | the layout's check, the player's placement, `importPackage` |
 | *Check this mod's signer* | a package whose signer changed | `acceptSigner` |
@@ -3791,8 +3791,8 @@ draws its list until stopped. What a test needs besides:
 **Each engine's start.** `ContentStart` gives the engine a target with
 its session, its save folders and the approved patches, and the
 engine's `run` hands them to the game: the layers, the patches, the
-scripts, the fingerprint and *Network play: only players with the same
-files*, and the settings a profile starts with. Since P8.4a each engine
+scripts, the fingerprint and *Network Play: Only Players with the Same
+Files*, and the settings a profile starts with. Since P8.4a each engine
 has one step for what its start gives its game, which its `run` and
 its content check both call, and its unit tests call with a session:
 
@@ -3809,7 +3809,7 @@ its content check both call, and its unit tests call with a session:
 What network play compares (P8.4b) comes from one step too,
 `contentNetwork` (`src/engines/content_network.h`): the fingerprint of
 what the target plays, on a copy of the target so the network's thread
-may ask for it, and *Network play: only players with the same files*,
+may ask for it, and *Network Play: Only Players with the Same Files*,
 read with the engine's own option as the launcher shows it: Midtown
 Madness 2's and Clue's are checkboxes, on unless `"0"`; NFS's and Jedi
 Knight's are lists, on at `"on"`. Each engine makes that option in one
@@ -3827,9 +3827,9 @@ So P8.2's and P8.4's parts:
 | Part | What | State |
 |---|---|---|
 | P8.2a | The launcher a frame at a time, its controls found by label (Dear ImGui's test hooks), the file dialogs asked through one function, `reluva_gui` in the tests | done: `tests/gui/launcher.cpp`, three cases (an empty list and Quit, a dialog cancelled, the Mods window and Add Mod Folder...) |
-| P8.2b | The Mods window and the profiles' windows, with a test game: each control, and the content system's files after | done: `tests/gui/mods.cpp`, ten cases: the profile box, New, Rename, Duplicate and Retire, the boxes that enable mods, the load order's arrows, a native mod run as the game, the order mods ask for, a conflict's choices, Remove from List, Refresh and Find..., a profile with mods missing, and a game's add-ons taken. The release box and *Keep them as releases* need a game's own patch files, so they wait for P8.3; Share Identical Files, Open Folder and the unfinished imports go with P8.2c |
+| P8.2b | The Mods window and the profiles' windows, with a test game: each control, and the content system's files after | done: `tests/gui/mods.cpp`, ten cases: the profile box, New, Rename, Duplicate and Retire, the boxes that enable mods, the load order's arrows, a native mod run as the game, the order mods ask for, a conflict's choices, Remove from List, Refresh and Find..., a profile with mods missing, and a game's add-ons taken. The release box and *Keep Them as Releases* need a game's own patch files, so they wait for P8.3; Share Identical Files, Open Folder and the unfinished imports go with P8.2c |
 | P8.2c | Packages and their layouts, the signer, sharing profiles (import, export), captures, a mod's details and its script's settings | done: `tests/gui/packages.cpp` and `tests/gui/sharing.cpp`, fifteen cases: a package laid out for Reluva; Need for Speed III's car slots, a new car, one named by the player and one in place of the game's; a choice of layouts; a package refused for its programs; a new signer told and accepted; the player's note; a script's settings kept for the profile; a patched copy's changes kept; Share Identical Files; Export... and Import... of a profile; a missing mod located, or its package added, from the import window; imported without it; imports saved, continued and discarded; a file that isn't a profile. They found two faults, now fixed: Accept New Signer freed the record it was drawing, and crashed the launcher; and Refresh and Share Identical Files were past the Mods window's edge at its first size. Open Folder and a shared profile's Open link start the system's own programs, so they're left untested |
-| P8.2d | A start's questions: the warnings, the code and the scripts' levels, safe mode's | done: `tests/gui/start.cpp`, eight cases: a start with no question; Start in Safe Mode; after a start that didn't end, Cancel, Safe Mode and Start With the Mods; the warnings, cancelled and agreed to; the mods' code cancelled, left out and run, and code refused for want of a version; a script let do all, files only or nothing; warnings then code in turn; mods that can't be used together, refused with the reason. What starts is checked, not the game run: whether it has its session, what code it may run, and each script's level |
+| P8.2d | A start's questions: the warnings, the code and the scripts' levels, safe mode's | done: `tests/gui/start.cpp`, eight cases: a start with no question; Start in Safe Mode; after a start that didn't end, Cancel, Safe Mode and Start with the Mods; the warnings, cancelled and agreed to; the mods' code cancelled, left out and run, and code refused for want of a version; a script let do all, files only or nothing; warnings then code in turn; mods that can't be used together, refused with the reason. What starts is checked, not the game run: whether it has its session, what code it may run, and each script's level |
 | P8.4a | What an engine's start gives its game, made one step each engine's `run` and content check share, tested with a session: the layers, patches, scripts, settings and save folders | done: the hosted engines' `startContent` give their patches with their layers, in one `ContentFolderStart`, so the host takes its patches from the step too; Midtown Madness 2's `age::startContent` runs the scripts, mounts the files and copies the settings, in `run`'s order; Elite Force's `startContent` and `mountStarted` start what `Session::run` started in its own code. Each engine's unit tests take what the host gets from the step, and the content checks of NFS III and II SE, Jedi Knight and MotS, Elite Force's three releases, Midtown Madness 2, Ultimate Yahtzee, the LEGO games and Clue's three copies pass through it. Elite Force's settings are still read in `Session::run` |
 | P8.4b | The fingerprint and *same files* from each engine's settings to its network code, with each option's own values | done: `contentNetwork` for Midtown Madness 2, NFS III and II SE, Jedi Knight and MotS and Clue, in place of four copies of the fingerprint and four readings of the option; Elite Force's fingerprint as `startedFingerprint`. Tested in `engines.unit.network` and `idtech3.unit.content`. Found: Midtown Madness 2 and Clue took their checkbox as on only at `"1"`, where the launcher shows any value but `"0"` as on, so a `reluva.ini` written by hand could show the option on and play it off; they now read it as the launcher does |
 
@@ -3977,6 +3977,59 @@ Not done, carried forward:
 Phase 8 was accepted as it stands on 2026-12-21, with the items above
 carried forward.
 
+### Merged with main
+
+On 2026-12-22 main's library launcher, Continue Game, imports and
+gameplay settings were merged into this branch, as one merge commit.
+Where the two met:
+
+- **The launcher.** Main split `launcher.cpp` into a file for each part;
+  the Mods window, and a start's questions (safe mode, warnings, code),
+  are `src/gui/launcher_mods.cpp`. Every way main starts a game (Start,
+  a double click, Enter, Continue Game) goes through `requestStart`,
+  so a mod profile is used whichever is taken. The test hooks
+  (`frame`, `setChooser`) are kept: main's dialogs go through `choose`.
+- **Continue Game** looks for saves where the start will put them: the
+  selected profile's own folder (`setStartSavePaths`), and the save it
+  starts goes through the profile's start, which checks it again.
+  Elite Force finds its saves by the entry's *Use the Expansion Pack*
+  and *Mod* settings and in the install's folder, so a game whose
+  Expansion Pack is kept as an official layer, or that runs a
+  profile's native mod, offers none (it fails safe: nothing to
+  continue).
+- **reluva.ini.** Main's `Config::save` refuses a file changed since it
+  was read; a `ContentManager` change writes it, so `syncTo` now also
+  takes the file as the launcher's to save over (`Config::adoptFile`),
+  and a start that wrote it is synced before the launcher saves.
+  `Config::load` clears the strict loader's state as before.
+- **Storage.** The content folders are under main's data folder
+  (`desktop::dataDir`), which is the portable one when Reluva runs
+  portable; a game started from the command line checks its target's
+  name (`maintenance::safeTarget`) before its release is resolved.
+- **Labels** are in Title Case, as main's `tools/check-labels.py`
+  wants (*Keep Them as Releases*, *Take Them as Mods*, *Vanilla (No
+  Mods)*, ...).
+- **Engines** keep both sides: each engine's content overrides beside
+  main's titles, imports, verification, gameplay capabilities and input
+  actions. NFS III's key synchronization writes the profile's
+  `config.dat` (its save folder), never the install's; Clue's and Elite
+  Force's resume checks run after the profile's start.
+- **Library upkeep.** A game's saves are in `games/<target>` under the
+  data folder, with each profile's in `profiles/<id>` inside it, so
+  main's *Back Up Game...* and *Restore Game...* take a profile's saves
+  with the rest, and its selected profile with the entry's settings.
+  *Remove Game* keeps them. *Move Game...* rewrites the entry's `path`,
+  which a start reads afresh; mods and official layers are in the
+  content folders, not the install, so nothing of theirs moves.
+- **Checked with the real games:** every content step (Harbinger's
+  record made again: see its TESTING.md), the four capture checks
+  (unchanged), and `gui.gamedata.launcher` with each Clue source and
+  Elite Force release. Main's game chooser is now *Choose Game*.
+- **Not reconciled:** main's *Apply Patch...* and *Add Expansion...*
+  copy the add-on into the game's folder, while the content system
+  keeps official releases as layers; for a folder whose layers are
+  kept apart, which one wins is left to decide.
+
 ### Later phases
 
 - **Phase 5, beyond its rounds:** each further engine is audited
@@ -4018,7 +4071,7 @@ until its runtime adapter is tested.
 Elite Force (`src/engines/idtech3/filesystem.*`,
 `src/engines/idtech3/client/session.cpp`). `src/base/main.cpp` uses `contentStorageRootsFromPreference`
 for its storage folders and passes them to the launcher, whose Mods
-window (`src/gui/launcher.cpp`) edits profiles through `ContentManager`
+window (`src/gui/launcher_mods.cpp`) edits profiles through `ContentManager`
 and whose Start builds a `ContentSession` for engines that support mods;
 `content_search.h` mounts one in a `SearchSet` and `content_native.h`
 limits a game's own mod switch to it.

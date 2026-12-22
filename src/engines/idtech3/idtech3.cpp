@@ -15,8 +15,12 @@
 
 #include "common/content_patch.h"
 #include "common/fs.h"
+#include "common/verify.h"
+#include "common/zip.h"
 #include "engines/engine.h"
 #include "engines/idtech3/client/session.h"
+#include "engines/idtech3/client/sp_play_page.h"
+#include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/games.h"
 
@@ -46,6 +50,11 @@ public:
     const char *id() const override { return "idtech3"; }
     const char *name() const override { return "id Tech 3"; }
 
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "stvef" ? std::vector<std::string>{"stvoy.exe"} : std::vector<std::string>{};
+    }
+    bool runsSeveralGames() const override { return true; }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), detectionTable(), dir);
         if (found.empty())
@@ -55,6 +64,23 @@ public:
             if (const GameInfo *game = findGame(g.gameId))
                 g.description += " (" + describeRelease(dir, *game).summary + ")";
         return found;
+    }
+
+    // The help an install made by its setup has, as web pages
+    // (docs/engines/idtech3/games/stvef/README.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "stvef")
+            return {};
+        return {{"Extras/Help/Help/Default.htm", "Help (opens in the web browser)", ""}};
+    }
+
+    // The release's files, and every pak the game mounts (filesystem.cpp),
+    // each file in it read back against its CRC.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(detectionTable(), fallbackTable(), gameId, dir);
+        for (auto &check : filesIn(dir, "baseEF", {".pk3"}, archiveTest<ZipArchive>()))
+            checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
     }
 
     std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path &dir) const override {
@@ -93,6 +119,23 @@ public:
             out.push_back(std::move(mod));
         }
         return out;
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const auto *game = findGame(gameId);
+        if (!game || gameId != "stvef")
+            return {};
+        const auto release = describeRelease(dir, *game);
+        return {game->name, release.expansion ? "Expansion Pack" : "", release.patch, ""};
+    }
+
+    GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const auto *game = findGame(gameId);
+        if (!game || gameId != "stvef")
+            return {};
+        const Release release = describeRelease(dir, *game);
+        return {release.patch == "1.2" ? AddonStatus::kInstalled : AddonStatus::kAvailable,
+                release.expansion ? AddonStatus::kInstalled : AddonStatus::kAvailable};
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
@@ -217,7 +260,7 @@ public:
         plan.game.description += " (" + patch + (expansion ? " + Expansion Pack" : "") + ")";
         std::erase_if(plan.notes, [](const std::string &n) {
             return n.rfind("Patch level", 0) == 0 || n.rfind("No single player", 0) == 0 ||
-                   n.rfind("Single player", 0) == 0;
+                   n.rfind("Single Player", 0) == 0;
         });
         // (Its DLLs are single player's 1.x code, beside any Expansion
         // Pack's.)
@@ -353,6 +396,28 @@ public:
         return Error::success();
     }
     std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "stvef";
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kSynced;
+        caps.resume = caps.actionBindings;
+        caps.manualPause = caps.actionBindings;
+        caps.minimumSafeFps = 60;
+        caps.maximumSafeFps = caps.actionBindings ? 120 : 0;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return SpPlayPage::localSaves(target);
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? PlayerInput::inputActions() : std::vector<InputAction>{};
+    }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<Session>(system, target);

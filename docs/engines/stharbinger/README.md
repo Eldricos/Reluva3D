@@ -82,9 +82,11 @@ disc has its part of the data and videos).
   disc...** for disc 2. Both are copied into Reluva's library, as
   `disc1/` and `disc2/`, and played from there.
 - **Add Game...** plays from where the game is: a folder holding copies of
-  both CDs side by side (any names), one CD (*disc 1* is shown in the list:
-  disc 2's scenes will be missing), or a folder the game was installed or
-  extracted to, beside the CDs' data. CD folders whose names show a `;1`
+  both CDs side by side (any names), or a folder the game was installed or
+  extracted to, beside the CDs' data. Disc 1 alone is asked to be imported
+  with disc 2 (*Discs Needed*), as its later scenes are read from disc 2;
+  Developer Mode can still add it as it is (*disc 1* is shown in the list,
+  and disc 2's scenes will be missing). CD folders whose names show a `;1`
   version are fine.
 
 ### Playing
@@ -96,13 +98,13 @@ conveniences ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)): **Esc** also opens
 (and resumes from) the game menu, confirmations take **Y/N/Enter/Esc** as
 well as the mouse, **M** also closes the deck map, the menu appears on the
 very first start too, and it keeps its own colours behind a saved game's
-picture. *Play exactly as the original* turns these off.
+picture. *Play Exactly as the Original* turns these off.
 
 **Ctrl+F5** goes back to the launcher, **Alt+Enter** switches full screen.
 
 ### Settings
 
-Set for every game (**Settings...**, *Every game*), for all Harbinger games
+Set for every game (**Settings...**, *Every Game*), for all Harbinger games
 (*All Star Trek: Deep Space Nine - Harbinger games*) or for one (*This
 game's settings*). Reluva's own (display, master volume) are in the main
 [README](../../../README.md#settings). The engine's, kept in `reluva.ini` as:
@@ -123,7 +125,8 @@ game does.
 They show in the launcher's lists with *Developer:* before them, and are off
 unless set. The launcher's two, and the keys they turn on, are only in
 builds with `RELUVA_DEVELOPER_KEYS` on (the default; release builds turn it
-off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)).
+off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)), and with the
+launcher's *Developer Mode* switched on.
 
 | Setting | `reluva.ini` key | What it does |
 |---|---|---|

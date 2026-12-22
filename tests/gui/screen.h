@@ -176,6 +176,9 @@ struct Screen {
         }
     }
 
+    /** Escape: closes the launcher's window on top, as a player does to go back to the list. */
+    void escape() { press(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE); }
+
 private:
     SDL_WindowID window() const { return SDL_GetWindowID(sys.window()); }
 

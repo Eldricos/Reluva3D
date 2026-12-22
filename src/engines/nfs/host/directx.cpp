@@ -1101,6 +1101,7 @@ void GameHost::joystickState(Cpu &c, uint32_t to, uint32_t size) {
         c.write32(to + kPovOffset + 4 * i, i == 0 ? pov : 0xffffffffu);
     for (int b = 0; b < kJoystickButtons - 1; ++b)
         c.write8(to + kButtonsOffset + uint32_t(b), (j.buttons & 1u << kButtonOrder[b]) ? 0x80 : 0);
+    c.write8(to + kButtonsOffset + 11, (j.virtualButtons & (1u << 11)) ? 0x80 : 0);
 }
 
 uint32_t GameHost::DsBuffer::position(uint64_t nowMs) {

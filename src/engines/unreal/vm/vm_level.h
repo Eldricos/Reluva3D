@@ -792,6 +792,8 @@ public:
     static Error readSaveInfo(const std::filesystem::path &file, SaveInfo &out);
     /** The saved games in the save folder, newest first. */
     std::vector<SaveInfo> savedGames() const;
+    /** Discover local resume candidates, excluding unsafe names and damaged package headers. */
+    static std::vector<SaveInfo> localResumeSaves(const std::filesystem::path &folder);
     /**
      * Saves the level in Reluva's own format: "QuickSave" to QuickSave.dsa,
      * any other name as the game names its saves.
@@ -1653,6 +1655,8 @@ void registerDialogNatives(Vm &vm);
 void registerDocumentNatives(Vm &vm);
 /** The HUD's canvas (vm_canvas.cpp). */
 void registerCanvasNatives(Vm &vm);
+/** Resolve a console key's observed enum name, without guessing INI spellings. */
+std::string consoleInputKeyName(Vm &vm, const VmClass *console, int key);
 /** The console's commands, keys and travel (vm_console.cpp). */
 void registerConsoleNatives(Vm &vm);
 /** The HUD's saved games list (vm_save.cpp). */

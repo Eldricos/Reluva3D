@@ -80,6 +80,41 @@ exit Cluedo?" in its `dialogInfo.res`, "Cluedo" on its menus) and
 `Clue.exe` names itself "Clue / Cluedo". Reluva names it as it was sold,
 Cluedo: Murder at Blackwell Grange, in the launcher and the window's title.
 
+### The 2.2 patch
+
+Source: the patch as a zip of its files, read December 2026 (the names,
+sizes and hashes; `Patch.exe`'s strings). Its readme: "Patch version 2.2
+fixes several bugs and improves multiplayer performance. This patch is
+now required for play at the MSN Gaming Zone."
+
+| File | Size | MD5 of first 5000 bytes |
+|---|---|---|
+| `Clue.exe` | 391,168 | `cb43d1d845b786193353ac221e5f0ac1` |
+| `!EagleM.dll` | 242,688 | `a36d7d82e6ad515aca6307cc5968fc4c` |
+| `dialogInfo.res` | 87,428 | `c8076c1015e8494044eaf99bd1166a95` |
+| `clue.lvl` | 49,585 | `c525b145f5f00e400aa26370d008332f` |
+| `small.a`, `small.res` | 930, 3,736 | `877938ec6ce493dacdc778f3d6e00a04`, `8f9626ba79a16de0173e5da04d6b71a0` |
+| `ticker.a`, `ticker.res` | 976, 3,799 | `768e4513f31de5d12e91adccedfe8eb2`, `433d0788c03f85b9f87a64d731caf641` |
+| `Patch.exe` | 169,984 | `f3ed77eb9d9daeff5838bd3b3bac123a` |
+| `readme.txt` | 219 | `105fe76eca17e47dfd475b4cd7a35452` |
+
+`Patch.exe` ("Clue Patch Version 2.2", an MFC program) updates "Clue/Cluedo
+from version 2.00": it reads the install's folders from the registry
+(`Software\Hasbro Interactive\Clue\`: `Path`, `Base_Path`, `levels_path`,
+`ui_path`), backs `Clue.exe` up as `Clue.exe.bak`, and copies the other
+seven files *(from its strings; where each goes inferred from the value
+names)*. Its `dialogInfo.res` is the US game's: "Are you sure you wish to
+exit Clue?", no "Cluedo" in it.
+
+**In Reluva:** *Apply Patch...* (for a 2.0 install or CD copy) and Import
+Game's *Add Patch...* take the patch unzipped: `Patch.exe` or any file
+beside it, or its folder. Its eight game files go beside `Clue.exe`,
+where Reluva looks first (`GameData`), not into the Levels and UI
+folders the copier uses, so an install and a CD copy are patched alike.
+Only the US game is offered it: on Cluedo the patch's dialogs would say
+Clue. Import Game copies an install or the CD whole (a plan for each of
+the CD's languages), with the patch if it's added.
+
 ## Where it stands
 
 Every phase of the [plan](PLAN.md) is done: detection and a data viewer,

@@ -35,7 +35,7 @@ its CDs or their images (*Import Game...*), and play it from there. The
 data viewer is `reluva-viewer`. Each game's README says where it looks
 for the CDs ([Jedi Knight](games/jk/README.md#using-it), [Mysteries of
 the Sith](games/mots/README.md#using-it), which needs Jedi Knight's CD 2
-linked with *Add other disc...* as it's imported).
+linked with *Add Other Disc...* as it's imported).
 
 ## This folder
 

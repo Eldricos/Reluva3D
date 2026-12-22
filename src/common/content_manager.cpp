@@ -1099,6 +1099,10 @@ Error ContentManager::startLaunch(const ContentGame &game, const ContentSessionR
 }
 
 void ContentManager::syncTo(Config &config) const {
+    // This manager saved the file since `config` read it; with the keys
+    // taken, `config`'s next save may replace it. Unreadable, that save
+    // refuses instead.
+    (void)config.adoptFile();
     if (!config.hasSection(_target))
         return;
     for (const auto &[key, value] : config.values(_target))

@@ -54,7 +54,7 @@ Detection signatures (MD5 of the first 5000 bytes, size):
   engine's limits; what it writes sits just above its mod (P6.8). In
   network play, copies of Reluva compare what they play beside the
   game's own messages, and tell the player of one with other files, or
-  cut it off with *Network play: only players with the same files*
+  cut it off with *Network Play: Only Players with the Same Files*
   (P7.2b, [net.md](systems/net.md)). A changed install can be taken as
   a mod, the release's own files told by the CD's list (P7.2b).
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
@@ -65,7 +65,8 @@ Need for Speed III is found from its install folder or a copy of its CD. It read
 the music and movies from the CD's files: in the install if they were copied there,
 in a copy of the CD beside the install (a folder with `nfs3.exe` and
 `GameData/Audio/pc`), or wherever `cdpath=` in the game's section of `reluva.ini`
-says. It starts straight into the game: the retail `nfs3.exe` in the x86
+says. *Import Game...* copies the install and the CD (but for its setup)
+into one folder, or the CD alone; not the install alone. *Manual and Documents* offers its `readme.txt`, and, in an import, the CD's `Patch/README.txt`. It starts straight into the game: the retail `nfs3.exe` in the x86
 interpreter. The keyboard and mouse go to the game, **Esc** included; **Ctrl+F5**
 goes back to the launcher. If the game can't start, or stops, the launcher says why.
 The data viewer is `reluva-viewer` (`reluva-viewer <its name in the launcher>`, or
@@ -80,13 +81,36 @@ the game's section of `reluva.ini` says otherwise. Its textures are filtered, as
 the game's renderers ask for; `texturefilter=point` point-samples them instead. The game is told it has a Voodoo 2 and draws as for one (with fog);
 `renderer=direct3d` tells it it has its Direct3D renderer instead, and it draws its
 Direct3D look (no fog, flatter clouds, filtered textures), and `renderer=glide` runs
-its own Voodoo 2 renderer on Reluva's Glide stand-in. A game controller connected when the game starts is offered to it as a
+its own Voodoo 2 renderer on Reluva's Glide stand-in (or, with the Classic CD's
+Voodoo3 patch applied, by *Apply Patch...* or *Add Voodoo3 Patch...* in an import, the
+patch's renderer on a Voodoo3). A game controller connected when the game starts is offered to it as a
 joystick (a racing wheel as a wheel), and the game's own Controllers screen binds it
 (`joystick=off` leaves it out). The window holds the mouse while the game is shown,
 the game drawing its own pointer. The black lines the game leaves between a movie's
 are filled in (`movielines=keep` keeps them). Exit Game goes back to the launcher. The game's force feedback goes to a wheel's motor or a
 pad's rumble (`forcefeedback=off` leaves it out); `wheelpedals=2,3` names a wheel's
 accelerator and brake axes if they aren't found.
+
+### H-pattern shifters and clutch
+
+Reluva's controller profile can expose an H-pattern shifter to the hosted game
+as DirectInput buttons 1–9 (reverse, then forward gears 1–8), with button 12
+representing the clutch threshold. Neutral releases the gear buttons. Buttons
+10 and 11 and the directional hat remain available for other assignments.
+Connect and configure the controller before starting the hosted executable;
+the guest discovers its joystick at startup. If the controller was not offered
+then, restart the Play page after connecting it.
+
+These are virtual button assignments, not direct writes to the game's
+transmission. The game's own controls must support and bind the relevant gear
+actions. The shared host interface provides the buttons, but direct gear and
+clutch binding support in the retail executables has not been verified.
+Use the standard/sequential controller configuration if the guest offers only
+shift-up and shift-down actions. The clutch-required option gates the virtual
+gear selection in Reluva; it does not add a native clutch simulation to the
+guest. The hosted joystick is player one only.
+
+### Network play
 
 Its network play (Connect Players,
 Network (TCP)) uses the machine's network, other players joining on TCP port 1030

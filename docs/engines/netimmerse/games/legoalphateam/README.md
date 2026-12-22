@@ -75,6 +75,12 @@ holding `LEGOATeam.exe` and the `.pac` files. If `lmiintro.avi` is copied
 from the CD into that folder, its intro movie plays first (a key or click
 skips it).
 
+*Import Game...* copies the install and, with *Add CD or Installed
+Game...*, the CD's `lmiintro.avi`, `readme.txt` and `license.txt` beside
+it: the movie plays, and the readme and licence are offered under
+*Manual and Documents*. The CD alone can't be imported: its setup's
+cabinets aren't read.
+
 While playing:
 
 - the mouse is held by the window (the game draws its own pointer);

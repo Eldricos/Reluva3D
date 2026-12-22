@@ -89,18 +89,8 @@ std::string command(NativeCall &c, const std::string &text) {
     // KEYNAME n is key n's name (EInputKey's, less "IK_"), KEYBINDING Key
     // its binding ([Engine.Input]), "SET Input Key Command" binds it from
     // now on.
-    if (verb == "keyname" && w.size() >= 2) {
-        VmClass *console = c.vm.findClass("Engine.Console");
-        auto f = console ? console->functions.find(c.vm.name("KeyEvent")) : decltype(console->functions.end()){};
-        if (!console || f == console->functions.end() || f->second->params.empty() || !f->second->params[0]->enumNames)
-            return {};
-        const std::vector<NameId> &keys = *f->second->params[0]->enumNames;
-        const int n = std::atoi(w[1].c_str());
-        if (n <= 0 || size_t(n) >= keys.size())
-            return {};
-        const std::string &name = c.vm.nameText(keys[size_t(n)]);
-        return fs::toLower(name.substr(0, 3)) == "ik_" ? name.substr(3) : name;
-    }
+    if (verb == "keyname" && w.size() >= 2)
+        return consoleInputKeyName(c.vm, c.vm.findClass("Engine.Console"), std::atoi(w[1].c_str()));
     if (verb == "keybinding" && w.size() >= 2) {
         const std::string *v = c.vm.configSetting("Engine.Input", w[1]);
         return v ? *v : std::string();
@@ -108,8 +98,11 @@ std::string command(NativeCall &c, const std::string &text) {
     // (The bindings are User.ini's, as DefUser.ini ships them.)
     if (verb == "set" && w.size() >= 3 && fs::toLower(w[1]) == "input") {
         const std::string binding = w.size() > 3 ? w[3] : std::string();
-        c.vm.setConfig("Engine.Input", w[2], binding);
-        c.vm.saveSetting("User", "Engine.Input", w[2], binding);
+        // The page reads the binding back, so a refused one stays as it was.
+        if (c.vm.inputBindingLocked(w[2], binding))
+            return {};
+        if (!c.vm.saveSetting("User", "Engine.Input", w[2], binding))
+            return "Unable to save input binding";
         return {};
     }
     // "set Section Key Value": the setting from now on, and the class's
@@ -184,6 +177,19 @@ VmObject *ScriptLevel::console() {
     const Value *viewport = _player->find(_vm, "Player");
     const Value *con = viewport && viewport->asObject() ? viewport->o->find(_vm, "Console") : nullptr;
     return con ? con->asObject() : nullptr;
+}
+
+std::string consoleInputKeyName(Vm &vm, const VmClass *console, int key) {
+    if (!console || key <= 0)
+        return {};
+    const auto event = console->functions.find(vm.name("KeyEvent"));
+    if (event == console->functions.end() || !event->second || event->second->params.empty())
+        return {};
+    const auto *param = event->second->params.front();
+    if (!param || !param->enumNames || size_t(key) >= param->enumNames->size())
+        return {};
+    const auto &name = vm.nameText((*param->enumNames)[size_t(key)]);
+    return fs::toLower(name.substr(0, 3)) == "ik_" ? name.substr(3) : name;
 }
 
 void registerConsoleNatives(Vm &vm) {

@@ -116,7 +116,7 @@ every file, not just a sample:
 
 #### 5. The original game as the reference
 
-- **Network play** was checked against the retail game patched to 1.2,
+- **Network Play** was checked against the retail game patched to 1.2,
   with Reluva as server and as client
   ([network.md](systems/network.md)).
 - **In-game behaviour** was checked by playing the retail game and Reluva

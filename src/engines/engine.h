@@ -9,6 +9,7 @@
 #include "common/content_official.h"
 #include "common/content_session.h"
 #include "common/detection.h"
+#include "common/input_actions.h"
 #include "common/system.h"
 #include "common/types.h"
 
@@ -48,6 +49,9 @@ struct GameTarget {
     // plays (ContentManager::vanillaLaunch), above path's files; with one,
     // content's plan has them instead. Set by the frontend.
     std::vector<OfficialContent> official = {};
+    std::string resumeSave = {}; ///< Empty starts normally; otherwise an engine-owned validated save ID.
+    // Optional frontend-owned configuration, valid only during this game session.
+    Config *bindingConfig = nullptr;
 };
 
 /** The game's save folder whatever the mod profile: gameSavePath, or savePath where that's unset. */
@@ -82,6 +86,70 @@ struct GameOption {
     std::vector<std::pair<std::string, std::string>> choices;
 };
 
+/** Installed add-on status, determined from the actual game files.
+ * Unsupported is the default: engines opt in only for implemented add-ons.
+ */
+enum class AddonStatus { kUnsupported, kAvailable, kInstalled };
+/** Structured title information; unknown fields are left empty. */
+struct GameTitleInfo {
+    std::string name;
+    std::string expansion;
+    std::string version;
+    std::string language;
+};
+
+struct GameAddons {
+    AddonStatus patch = AddonStatus::kUnsupported;
+    AddonStatus expansion = AddonStatus::kUnsupported;
+};
+
+/** An engine-validated save, with an opaque identifier understood only by that engine. */
+struct SavedGameInfo {
+    std::string id;
+    std::string label;
+    int64_t modified = 0; ///< Unix seconds (UTC); zero means unknown.
+};
+
+/** An input action in a particular gameplay context, not a global key substitution. */
+using InputAction = input::Action;
+
+/** Engine opt-in for features whose safety depends on simulation or input handling. */
+enum class JoystickEventMode { kUnspecified, kRaw, kNormalized };
+
+/** What a game's own key configuration is to the launcher's bindings. */
+enum class NativeControls {
+    kUnreviewed,   ///< Not yet decided; the launcher says nothing.
+    kLauncherOnly, ///< The game has no key configuration: the launcher's bindings are its controls.
+    kSynced,       ///< Kept in step with the launcher's bindings, opted into per target.
+    kLimited,      ///< Has one that can't be kept in step; nativeControlsNotice says how it behaves.
+};
+
+struct GameplayCapabilities {
+    bool resume = false;
+    bool actionBindings = false;
+    NativeControls nativeControls = NativeControls::kUnreviewed;
+    std::string nativeControlsNotice; ///< kLimited: what the game's own controls still change.
+    bool manualPause = false;
+    int maximumSafeFps = 0;  ///< Zero: do not expose a shared FPS override yet.
+    int minimumSafeFps = 30; ///< Minimum supported explicit limit; zero remains engine default.
+    JoystickEventMode joystickEventMode = JoystickEventMode::kUnspecified;
+    int joystickEventPlayers = 1;
+    /** Players at one computer who each need their own controls; turn-taking games share one set. */
+    int localPlayers = 1;
+    /** Whether the game uses pedals, a shifter and a transmission, so the launcher offers them. */
+    bool drivingControls = false;
+    std::string fpsRestriction;    ///< Why the shared presentation cap is unavailable.
+    std::string resumeRestriction; ///< Why Continue Game isn't offered, where it isn't.
+    std::string pauseRestriction;  ///< Why manual pause isn't offered, where it isn't.
+};
+
+/** A document that came with a game: its manual, a tutorial, a readme. */
+struct GameDocument {
+    std::string file;   ///< Relative to the install, '/' between folders, found in any case.
+    std::string label;  ///< What it is, as the launcher names it: "Tutorial (PDF)".
+    std::string reader; ///< Empty: the platform's viewer opens it. Else where Reluva shows it instead.
+};
+
 /** A running game. Created by its MetaEngine, run once, then destroyed. */
 class Engine {
 public:
@@ -107,6 +175,13 @@ public:
     virtual const char *id() const = 0;
     virtual const char *name() const = 0;
     ///@}
+    /**
+     * Whether the engine is made to run several games, Reluva's or not
+     * yet: the launcher's Settings offers settings for all its games only
+     * then. An engine named for its one game has no use for them beside
+     * the game's own.
+     */
+    virtual bool runsSeveralGames() const { return false; }
 
     /** Its games found in `dir`, each release that matches: none if there are none. */
     virtual std::vector<DetectedGame> detect(const std::filesystem::path &dir) const = 0;
@@ -115,6 +190,50 @@ public:
      * their own to run from): none unless the engine knows how.
      */
     virtual std::vector<ImportPlan> planImport(const std::filesystem::path & /*source*/) const { return {}; }
+    /** Check an installation's required files. Detection is the minimum check;
+     * override for a more comprehensive manifest or archive verification.
+     */
+    virtual Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const {
+        for (const auto &game : detect(dir))
+            if (game.gameId == gameId)
+                return Error::success();
+        return Error::fail("Required detection files are missing, damaged or unrecognized");
+    }
+    /**
+     * Why the game found in `dir` can't be played from there as it is (the
+     * files it reads from its CDs as it runs aren't there, say), as a
+     * sentence for the person adding it; empty when it can. The launcher
+     * won't add or locate such a folder: it asks for what's missing, and
+     * imports the game with it (planImport, addToImport) instead.
+     * @param settings the library entry's settings, when there's one
+     *        already (Locate Game): where they say the game looks too.
+     */
+    virtual std::string missingParts(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/,
+                                     const std::map<std::string, std::string> & /*settings*/) const {
+        return {};
+    }
+    /**
+     * What the game in `dir` plays without, though it can be played: music
+     * or movies left on the CD, game modes only the CD has. A sentence or
+     * two for the player, saying how to add it; empty when nothing is
+     * missing. Unlike missingParts, the game is still added, and the
+     * launcher shows this beside it.
+     */
+    virtual std::string missingContent(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
+        return {};
+    }
+    /** Optional structured release information for the window title. */
+    virtual GameTitleInfo titleInfo(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
+        return {};
+    }
+    /** Whether supported patches and expansions can still be added to this install. */
+    virtual GameAddons addons(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
+        return {};
+    }
+    /** Optional ordered relative paths to original executable or icon files. */
+    virtual std::vector<std::string> iconCandidates(const std::string & /*gameId*/) const { return {}; }
+    /** The documents an install of the game may hold, whether or not this one does. */
+    virtual std::vector<GameDocument> documents(const std::string & /*gameId*/) const { return {}; }
     /** The choices it offers for the game in `dir` (none by default). */
     virtual std::vector<GameOption> options(const std::string & /*gameId*/,
                                             const std::filesystem::path & /*dir*/) const {
@@ -212,6 +331,21 @@ public:
      * an engine that unpacks a package as it is.
      */
     virtual std::optional<ContentLayout> contentLayout(const GameTarget & /*target*/) const { return std::nullopt; }
+    /** Declare only capabilities verified for this game and its supported modes. */
+    virtual GameplayCapabilities gameplayCapabilities(const std::string &gameId) const {
+        (void)gameId;
+        return {};
+    }
+    /** Enumerate valid native saves without modifying them. */
+    virtual std::vector<SavedGameInfo> savedGames(const GameTarget &target) const {
+        (void)target;
+        return {};
+    }
+    /** Declare stable action IDs and contexts; engines consume the corresponding bindings. */
+    virtual std::vector<InputAction> inputActions(const std::string &gameId) const {
+        (void)gameId;
+        return {};
+    }
     /** The game in `target`, ready to run; `system` must outlive it. */
     virtual std::unique_ptr<Engine> create(System &system, const GameTarget &target) const = 0;
 };

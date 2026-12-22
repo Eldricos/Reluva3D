@@ -114,8 +114,16 @@ std::shared_ptr<Win32Process::Thread> Win32Process::createThread(std::function<u
     t->context.reg[Cpu::ESP] = t->stackTop - 16;
     t->context.fsBase = t->tib;
     t->context.sreg = _cpu.sreg;
-    _threads.push_back(t);
-    t->host = std::thread([this, t] { runThread(t); });
+    try {
+        _threads.push_back(t);
+        t->host = std::thread([this, t] { runThread(t); });
+    } catch (...) {
+        if (!_threads.empty() && _threads.back() == t)
+            _threads.pop_back();
+        _arena->free(stack);
+        _arena->free(t->tib);
+        return nullptr;
+    }
     return t;
 }
 
@@ -132,7 +140,12 @@ void Win32Process::runThread(std::shared_ptr<Thread> t) {
     uint32_t code = 0;
     if (!_exiting && !t->terminate) {
         lock.unlock();
-        code = t->body();
+        try {
+            code = t->body();
+        } catch (...) {
+            _failure = "Unexpected host exception in guest thread.";
+            _exiting = true;
+        }
         lock.lock();
     }
     t->finished = true;
@@ -144,9 +157,14 @@ void Win32Process::runThread(std::shared_ptr<Thread> t) {
 bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
     Thread *self = _running;
     auto runnable = [this](const Thread &t) {
-        if (t.finished || t.suspendCount > 0)
+        if (t.finished)
             return false;
-        if (_exiting || t.terminate || !t.waitFor)
+        // Termination must be able to unwind even a suspended guest thread.
+        if (_exiting || t.terminate)
+            return true;
+        if (t.suspendCount > 0)
+            return false;
+        if (!t.waitFor)
             return true;
         if (t.waitUntil && now() >= t.waitUntil)
             return true;
@@ -161,6 +179,13 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
             at = i;
     Thread *next = nullptr;
     while (!next) {
+        // Only the current guest thread owns the CPU. Park without the
+        // scheduler lock, including when all guest threads are waiting.
+        if (_pauseGate->requested()) {
+            lock.unlock();
+            suspensionCheckpoint();
+            lock.lock();
+        }
         for (size_t i = 1; i <= _threads.size(); ++i) {
             Thread *t = _threads[(at + i) % _threads.size()].get();
             if (runnable(*t) && (!next || t->priority > next->priority))
@@ -269,6 +294,7 @@ bool Win32Process::ending() const {
 void Win32Process::exitAll(std::unique_lock<std::mutex> &lock) {
     // Each thread still running unwinds in turn: its waits fail, its slices stop.
     _exiting = true;
+    closeSuspension();
     for (auto &t : _threads) {
         if (t->finished || t.get() == _running)
             continue;
@@ -296,6 +322,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
     _threads.insert(_threads.begin(), main);
     _running = main.get();
     _cpu.setSlice(slice, [this](Cpu &c) {
+        suspensionCheckpoint();
         if (onSlice)
             onSlice(c);
         yield();
@@ -320,6 +347,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
         if (t->host.joinable())
             t->host.join();
     _cpu.setSlice(0, nullptr);
+    closeSuspension();
     _running = nullptr;
     exitCode = _exitCode;
     return e;
@@ -412,6 +440,10 @@ void Win32Process::addThreadStandIns() {
                 return result;
             },
             (c.arg(4) & 4) != 0, "thread");
+        if (!t) {
+            _lastError = 8; // ERROR_NOT_ENOUGH_MEMORY
+            return 0u;
+        }
         if (c.arg(5))
             c.write32(c.arg(5), t->id);
         return addHandle(t);
@@ -771,6 +803,10 @@ void Win32Process::addThreadStandIns() {
         _timers[id] = t;
         if (!_timerThread) {
             _timerThread = createThread([this] { return runTimers(); }, false, "timer");
+            if (!_timerThread) {
+                _timers.erase(id);
+                return 0u;
+            }
             _timerThread->priority = 15; // THREAD_PRIORITY_TIME_CRITICAL
         }
         return id;

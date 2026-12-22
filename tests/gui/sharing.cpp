@@ -128,7 +128,7 @@ void testLocate(const std::filesystem::path &tmp) {
     CHECK(importFrom(*screen, file));
     const ui::Item *import = screen->find("Import");
     CHECK(import && import->disabled);
-    CHECK(screen->find("Not installed") != nullptr);
+    CHECK(screen->find("Not Installed") != nullptr);
     screen->answer = (tmp / "elsewhere" / "absent").string();
     CHECK(screen->click("Locate..."));
     screen->frame();

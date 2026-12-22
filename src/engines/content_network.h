@@ -13,7 +13,7 @@
 
 namespace reluva {
 
-/** The key of each engine's *Network play: only players with the same files*. */
+/** The key of each engine's *Network Play: Only Players with the Same Files*. */
 inline constexpr const char *kSameFilesOption = "same_files";
 
 /**

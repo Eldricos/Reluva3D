@@ -64,14 +64,6 @@ bool isInstall(const std::filesystem::path &dir) {
     return fs::findFile(dir, "LEGO1.DLL") && fs::findFile(dir, "lego/data/WORLD.WDB");
 }
 
-// The CD's scripts: any of its archives but NOCD.SI, which the installer
-// copies too.
-bool hasScripts(const std::filesystem::path &dir) {
-    return std::any_of(cdScripts().begin(), cdScripts().end(), [&](const std::string &name) {
-        return !text::equalsIgnoreCase(name, "NOCD.SI") && fs::findFile(dir, "LEGO/SCRIPTS/" + name);
-    });
-}
-
 // An install's file where an import puts it: the folders under lego/
 // spelt as the installer spells them, whatever case the copy has (the CD
 // has LEGO/DATA), so the CD's scripts join the same folder.
@@ -97,6 +89,26 @@ std::vector<DetectedGame> detectGame(const std::string &engineId, const std::fil
     return found.empty() ? detectFromTable(engineId, kFallback, dir) : found;
 }
 
+bool knownRelease(const std::filesystem::path &dir) {
+    return !detectFromTable(kGameId, kVariants, dir).empty();
+}
+
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir) {
+    std::vector<FileCheck> checks = releaseChecks(kVariants, kFallback, kGameId, dir);
+    checks.push_back({"ISLE.EXE", {}});
+    if (knownRelease(dir))
+        for (const std::string &name : cdScripts())
+            checks.push_back({kScriptsFolder + name, {}});
+    return checks;
+}
+
+// NOCD.SI doesn't count: the installer copies it too.
+bool hasCdScripts(const std::filesystem::path &dir) {
+    return std::any_of(cdScripts().begin(), cdScripts().end(), [&](const std::string &name) {
+        return !text::equalsIgnoreCase(name, "NOCD.SI") && fs::findFile(dir, "LEGO/SCRIPTS/" + name);
+    });
+}
+
 const std::vector<std::string> &cdScripts() {
     static const std::vector<std::string> kScripts = {
         "ACT2/ACT2MAIN.SI",     "ACT3/ACT3.SI",         "BUILD/COPTER.SI",      "BUILD/DUNECAR.SI",
@@ -117,7 +129,7 @@ std::vector<GamePart> findGameParts(const std::filesystem::path &dir) {
             parts.push_back({GamePart::kInstall, d});
         if (const auto disk = fs::findDirectory(d, "DATA/DISK"); disk && isInstall(*disk))
             parts.push_back({GamePart::kInstall, *disk});
-        if (hasScripts(d))
+        if (hasCdScripts(d))
             parts.push_back({GamePart::kScripts, d});
     };
     std::error_code ec;
@@ -159,7 +171,9 @@ void addPartToImport(ImportPlan &plan, const GamePart &part) {
 
 void noteImport(ImportPlan &plan) {
     plan.notes.clear();
-    if (!planned(plan, "LEGO1.DLL") || !planned(plan, "lego/data/WORLD.WDB"))
+    plan.incomplete.clear();
+    const bool install = planned(plan, "LEGO1.DLL") && planned(plan, "lego/data/WORLD.WDB");
+    if (!install)
         plan.notes.push_back("LEGO Island's own files aren't here: add its CD (or a copy of it), or the folder "
                              "it was installed to (the one with ISLE.EXE).");
     std::vector<std::string> missing;
@@ -182,6 +196,10 @@ void noteImport(ImportPlan &plan) {
         plan.notes.push_back("From the CD's LEGO\\SCRIPTS folder, not found: " + list +
                              ". The CD's copy may be incomplete, or another release's.");
     }
+    if (!install)
+        plan.incomplete = "Add LEGO Island's CD, or the folder it was installed to, to import it.";
+    else if (!anyScripts)
+        plan.incomplete = "Add LEGO Island's CD (or a copy of it) to import it: the game can't run without it.";
     if (plan.notes.empty())
         plan.notes.push_back("The game's files and its CD's: everything the game needs.");
 }

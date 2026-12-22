@@ -199,7 +199,7 @@ void testSigner(const std::filesystem::path &tmp) {
     if (row >= rows.size())
         return;
     CHECK(screen->click(rows[row]));
-    CHECK(screen->click("Where it came from"));
+    CHECK(screen->click("Where It Came From"));
     CHECK(screen->click("Accept New Signer"));
     CHECK(changed().empty());
 }
@@ -209,7 +209,7 @@ void testNote(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp);
     auto screen = openMods(fixture);
     CHECK(screen->click("Alpha"));
-    CHECK(screen->click("Where it came from"));
+    CHECK(screen->click("Where It Came From"));
     CHECK(screen->click(screen->findUsable("##note")));
     screen->type("From a friend");
     CHECK(screen->click("Save Note"));
@@ -233,11 +233,13 @@ void testScriptSettings(const std::filesystem::path &tmp) {
     CHECK(test::succeeded(fixture.manager.addModFolder(fixture.mods / "scripted", id)));
     auto screen = openMods(fixture);
     CHECK(screen->click("Scripted"));
+    // The script's, in the mod's details; the game's own is Game Settings....
     const auto settingsButtons = [&] {
         return std::count_if(screen->items.begin(), screen->items.end(),
                              [](const ui::Item &item) { return item.label == "Settings..."; });
     };
-    CHECK(settingsButtons() == 2);
+    CHECK(settingsButtons() == 1);
+    CHECK(screen->find("Game Settings..."));
     const auto file = contentScriptDataPath(fixture.data / "games" / fixture.target / "profiles" / fixture.profile, id);
     const auto saved = [&] {
         ContentScriptData data;
@@ -255,12 +257,11 @@ void testScriptSettings(const std::filesystem::path &tmp) {
     CHECK(saved() == "1");
 
     // Without a profile, there are no settings to keep.
-    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (no mods)"));
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (No Mods)"));
     CHECK(test::succeeded(fixture.manager.refresh()) &&
           fixture.manager.selection().state != ContentSelectionState::kSelected);
-    // The game's own Settings... is left, in the main window.
     CHECK(screen->find("Remove from List"));
-    CHECK(settingsButtons() == 1);
+    CHECK(settingsButtons() == 0);
 }
 
 // A copy of an imported game patched outside Reluva: what differs is

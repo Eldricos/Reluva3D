@@ -207,7 +207,7 @@ private:
     };
     Screenshot _screenshot;
     void saveScreenshot();
-    bool _showInfo = kDeveloperKeys; // without the keys, nothing could hide it
+    bool _showInfo = developerMode(); // without the keys, nothing could hide it
     uint64_t _shownMs = 0;
     uint64_t _lastMs = 0;
     int32_t _clientTime = 0; // the player's time in the level, ms

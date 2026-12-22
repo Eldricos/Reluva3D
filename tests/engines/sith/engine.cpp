@@ -129,7 +129,7 @@ void engineTest(const std::filesystem::path &tmp) {
         page->handleKey(name == "Pictures"     ? uint32_t('k')
                         : name == "Materials"  ? uint32_t('[')
                         : name == "Fonts"      ? uint32_t('+')
-                        : name == "Cut scenes" ? uint32_t('.')
+                        : name == "Cut Scenes" ? uint32_t('.')
                         : name == "Models"     ? uint32_t('d')
                         : name == "Sprites"    ? uint32_t(key::kRight)
                         : name == "Levels"     ? uint32_t('v')
@@ -143,7 +143,7 @@ void engineTest(const std::filesystem::path &tmp) {
             page->draw(screen);
             rec.add(step + ".animated", summary(name, screen));
         }
-        if (name == "Cut scenes") {
+        if (name == "Cut Scenes") {
             // Played without sound, by the clock: a second on, to its end.
             page->handleKey(' ');
             page->update(1000);

@@ -65,7 +65,7 @@ bool sameFolder(const std::filesystem::path &a, const std::filesystem::path &b) 
 void testSelect(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp);
     auto screen = openMods(fixture);
-    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (no mods)"));
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (No Mods)"));
     CHECK(reread(fixture).selection().state != ContentSelectionState::kSelected);
     CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Main"));
     CHECK(reread(fixture).selection().state == ContentSelectionState::kSelected);
@@ -110,7 +110,7 @@ void testRetire(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp);
     auto screen = openMods(fixture);
     CHECK(!screen->find("Retire..."));
-    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (no mods)"));
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (No Mods)"));
     CHECK(screen->choose(screen->find("Retire..."), "Main"));
     const ContentProfileInventoryEntry *main = profileNamed(reread(fixture), "Main");
     CHECK(!main || main->state == ContentProfileLifecycle::kRetired);
@@ -127,7 +127,7 @@ void testEnable(const std::filesystem::path &tmp) {
     CHECK(enabled(fixture) == (std::vector<std::string>{fixture.beta, fixture.unused}));
 
     // Without a profile, there is nothing to enable them in.
-    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (no mods)"));
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (No Mods)"));
     const ui::Item *box = screen->inRow("Beta", "##on");
     CHECK(box && box->disabled);
 }
@@ -151,25 +151,25 @@ void testOrder(const std::filesystem::path &tmp) {
     CHECK(screen->click(screen->findUsable("##down")));
     CHECK(enabled(fixture) == (std::vector<std::string>{fixture.alpha, fixture.beta}));
 
-    CHECK(!screen->find("Runs as the game"));
+    CHECK(!screen->find("Runs as the Game"));
     CHECK(screen->click(screen->inRow("Campaign", "##on")));
-    CHECK(screen->click("Runs as the game"));
+    CHECK(screen->click("Runs as the Game"));
     CHECK(reread(fixture).findProfile(fixture.profile)->choices.nativeMod == fixture.campaign);
-    CHECK(screen->click("Run the base game instead"));
+    CHECK(screen->click("Run the Base Game Instead"));
     CHECK(reread(fixture).findProfile(fixture.profile)->choices.nativeMod.empty());
     CHECK(screen->click(screen->inRow("Campaign", "##on")));
 
     // Second after First, as Second asks, though enabled before it.
-    CHECK(!screen->find("Use this order"));
+    CHECK(!screen->find("Use This Order"));
     CHECK(screen->click(screen->inRow("Second", "##on")));
     CHECK(screen->click(screen->inRow("First", "##on")));
     std::vector<std::string> order = enabled(fixture);
     const auto at = [&](const std::string &id) { return std::find(order.begin(), order.end(), id) - order.begin(); };
     CHECK(at(second) < at(first));
-    CHECK(screen->click("Use this order"));
+    CHECK(screen->click("Use This Order"));
     order = enabled(fixture);
     CHECK(at(first) < at(second) && order.size() == 4);
-    CHECK(!screen->find("Use this order"));
+    CHECK(!screen->find("Use This Order"));
 }
 
 // Conflicts: which mod, or the game, supplies a file both mods have.
@@ -182,10 +182,10 @@ void testConflicts(const std::filesystem::path &tmp) {
     CHECK(chosen().empty());
     CHECK(screen->choose(screen->byId({"###mods", "asset", "##from"}), "Alpha"));
     CHECK(chosen().size() == 1 && chosen().begin()->second == fixture.alpha);
-    CHECK(screen->choose(screen->byId({"###mods", "asset", "##from"}), "The game's own"));
+    CHECK(screen->choose(screen->byId({"###mods", "asset", "##from"}), "The Game's Own"));
     CHECK(chosen().size() == 1 && chosen().begin()->second.empty());
     CHECK(screen->click(screen->byId({"###mods", "asset", "##from"})));
-    const ui::Item *order = screen->findIf([](const ui::Item &item) { return item.label.starts_with("The order ("); });
+    const ui::Item *order = screen->findIf([](const ui::Item &item) { return item.label.starts_with("The Order ("); });
     CHECK(screen->click(order));
     CHECK(chosen().empty());
 }
@@ -225,7 +225,7 @@ void testFind(const std::filesystem::path &tmp) {
 void testMissing(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp);
     auto screen = openMods(fixture);
-    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (no mods)"));
+    CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Vanilla (No Mods)"));
     std::filesystem::rename(fixture.mods / "alpha", fixture.mods / "gone");
     CHECK(screen->click("Refresh"));
     CHECK(screen->choose(screen->byId({"###mods", "##profile"}), "Main"));
@@ -245,8 +245,8 @@ void testAddOns(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp, "age", "mm2", "Midtown Madness 2");
     test::writeFile(fixture.game / "zz-car.ar", "an add-on");
     auto screen = openMods(fixture);
-    CHECK(screen->click("Take them as mods"));
-    CHECK(!screen->find("Take them as mods"));
+    CHECK(screen->click("Take Them as Mods"));
+    CHECK(!screen->find("Take Them as Mods"));
     bool taken = false;
     for (const RegisteredModObservation &mod : reread(fixture).mods())
         taken = taken || std::filesystem::exists(mod.record.folder / "zz-car.ar");
