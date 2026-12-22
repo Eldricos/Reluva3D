@@ -4115,7 +4115,9 @@ seen only on MISSIONS, which stays unlit when there is none:
   empty hex and after moves on to four others, the planet's among them,
   polled every 150 frames to 6,000 after each. Its set-up for the hex
   was watched and succeeded, so what keeps it back comes after the
-  matcher ([scr.md](../formats/scr.md#how-a-story-mission-is-offered))
+  matcher *(confirmed)*: bit 0x1 of a word of its spec (+0xd4) isn't
+  set, and with that byte of the script changed it was offered on the
+  first move ([scr.md](../formats/scr.md#how-a-story-mission-is-offered))
   *(confirmed)*.
 
 A skirmish is played through DirectPlay, single-player too: starting

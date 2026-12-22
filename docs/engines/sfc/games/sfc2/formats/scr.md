@@ -169,6 +169,31 @@ set-up for the hex succeeded (0x559bfe, the entry passed on at
 offered, by a step after the matcher. That entry 19 is Starbase
 Construction is *(inferred)*.
 
+What holds it back is a word of the spec's own, at +0xd4, just before
+its team pointers (+0xd8), which each script sets as it builds its spec
+(Starbase Construction's `mov dword [ebp+0xd4], 0x62`, at file offset
+0x4ce7) *(from the code)*. With a mission set up, the move goes on to
+0x553830, which looks through the missions it holds (+0x124, 0x74 bytes
+each) for one whose object at +0x18 has bit 0x1 of +0xd4 set
+(0x553853). With one, it sends message 9 (0x5538c9) and the list is
+pushed to the player after (`PushMissionListToMainPlayer`, 0x553909,
+from 0x555987): Homeworld Assault went this way and was offered. With
+none, it pushes the list at once and nothing is shown: Starbase
+Construction went this way *(confirmed)*. That +0x18 is the mission's
+spec is *(inferred)*. The word, by script:
+
+| +0xd4 | Scripts | Offered when named |
+|---|---|---|
+| 0x61 | Base Assault, Planetary Assault, Homeworld Assault, Monster, Patrol (`Met_10Patrol`), `Met_14Enigma`, `Met_3Ambushee` | Base, Planetary and Homeworld Assault and Monster were |
+| 0x60 | Data Recovery, Ambush the Enemy!, Deep Space Encounter, Shipyard Assault, `Met_15BaseDefense`, `Met_16ShipDefense`, the convoy missions, `Met_17Patrol`, `Met_6Patrol`, Scan, Scout | Data Recovery, Ambush and Deep Space Encounter weren't; Shipyard Assault was |
+| 0x62 | Starbase Construction | wasn't |
+
+With the byte changed to 0x61 in a copy of its script, Starbase
+Construction was offered on the first move from the same save
+*(confirmed)*. Bit 0x1, then, lets the player be offered the mission.
+Shipyard Assault, offered without it, came only some
+hundreds of frames after the move, not at it; by which way isn't traced.
+
 ### How a script decides the end
 
 A script is told of what happens to the battle's objects by a number,
@@ -249,11 +274,8 @@ mission by mission ([hosting.md](../systems/hosting.md#its-missions)).
 - Whether Temple In The Sky and A Thief In The Night, not offered on the
   moves tried when named in the save, were only the chance above, or
   failed to be set up for the hex (0x559703).
-- Why Deep Space Encounter, Ambush the Enemy!, Data Recovery and
-  Starbase Construction, named in the save as Base Assault was, weren't
-  offered: what drops a mission set up at 0x559bfe (0x5569a3 is given
-  it), and whether the location's first word, 0 for Starbase
-  Construction, has a part in it.
+- How Shipyard Assault, without bit 0x1 of its +0xd4 word, came to be
+  offered; what the word's other bits (0x2, 0x20, 0x40) are.
 - What each low number of a script's event stands for (100, 101,
   102, up to 207 in Massacre), and the 800 that wins Claw's Edge.
 - What the check for Starbase Construction compares (0x52e844, 0x52e9fe
