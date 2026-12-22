@@ -92,6 +92,15 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's fifteenth mission
+  ([running.md](systems/running.md#arcades-fifteenth-mission)): the
+  lives starting again with each mission, by the fifteenth's three
+  after the fourteenth lost them all; the `Destroyer2` as what hit the
+  ship from 27 away, by its keeping that far ahead through the hits;
+  the destroyers' shells setting the napalm off, by its going off with
+  the ship's guns quiet; the whirlpool's pocket reached only through
+  its gate, by the ground's map. The code that sets up a mission, aims
+  a ship's guns and runs a `napalm` would settle them.
 - Arcade's fourteenth mission
   ([running.md](systems/running.md#arcades-fourteenth-mission)): the
   armour crates adding 10000 to the most health, by the health after

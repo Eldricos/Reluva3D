@@ -1254,6 +1254,100 @@ The places are (x, z).
 - The game-files test's `arcade14` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's fifteenth mission
+
+"Nowhere to Run" (`msn14-00`, objective "Locate and sink all 6 enemy
+transports.") was played to its exit on the run command, from the main
+menu with the save the fourteenth left. What follows was seen in those
+runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- The ship (object 0) starts at (-109.2, -27.2) heading 20.5, with
+  three lives: the fourteenth lost all its spares, so the lives start
+  again with each mission *(inferred)*.
+- The transports are six `Transport1`s (5000 health each, `Wpt`), in
+  three pairs: objects 38 and 39 (group 187) near (-65, -24), 41 and 42
+  (189) at (4.7, -43.8) and (8, -39.3), and 17 and 18 (63) at (-6.6,
+  -81.2) and (-1.1, -82.1). They are the only objects whose byte +0xd4
+  holds `ANYMSN`'s 0x4 (0xd). Each pair sits about still until the ship
+  comes within 8 of its `TriggerHelp` box, at (-83.2, -23.8), (-4.4,
+  -52.9) and (-19.5, -73.1), and then runs along its waypoints.
+- Each pair opens the way to the next:
+  - The open gate at (-98, -26) (object 59, `Initialopen`) stands
+    lengthwise in the middle of its gap: the ship hit it at z -26 and
+    passed at z -24. The first pair sank by frame 1630, and the gate
+    at (-34, -62) (object 21, `Gate1`) opened then, by
+    `OpenGateGrp187` (`GRPDEAD 187`, then `GATE OPEN`).
+  - South of that gate the water runs west only: east of it a cliff
+    stopped the ship at (-30.2, -64.9). The warp at (-76, -100)
+    (`sdrTeleG1`) took the ship, at about frame 2450, to (-64, 8.1)
+    (`TeleG1move`).
+  - The channel north from there holds sixteen mines, at x -72.4 to
+    -57.8 and z 11.4 to 32; up its west side the ship's course kept
+    at least 2.5 from them. The health crate at (-34.9, 45.8)
+    took it to 30000.
+  - The trigger at (-34.4, 48) (object 8, radius 7, `Gateopennow`)
+    opened the gate at (-14, -54) (object 4, group 56) at frame 3130.
+    The warp at (-23.9, 42.6) (`sdrTeleG2`, radius 3) took the ship
+    at about 3280 to (-27.9, -49.8) (`TeleG2move`); sailed past it to
+    the south, the ship missed it twice.
+  - That gate also stands in the middle of its gap: the ship hit it at
+    z -54 and passed at z -51.8. A cliff north of it stopped the ship
+    at (-13.3, -50.9) when it turned north at once, and every way on
+    is within 8 of the second pair's box.
+  - The second pair ran north up the channel at x 8 to 10 and sank by
+    frames 3800 and 3850, at (9.3, -33.2) and (9.9, -27.6).
+  - The trigger at (91.8, -39.4) (object 13, `Gateopennow`, group 57)
+    opened the gate at (-22, -62) (object 9) at frame 5160. Beside it,
+    `sdrTeleG2modify` at (91.9, -46.9) waits for group 189's loss and
+    then sends the ship home as the north warp does: in at about
+    5240, out at (-28.1, -51.2).
+  - South through that gate's west half, at x -24, and over the third
+    pair's box, the pair ran east along z -82.5, about 0.04 a frame.
+    Crossed back and forth ahead of them, they sank by frames 5800
+    and 5910, at (9.8, -81.9) and (13.4, -82.9).
+- The channel north from the second pair:
+  - The trigger at (10.8, -37.2) (object 94, radius 10, `Reveal296`)
+    shows group 296: three `Destroyer1`s (12000 each) and two
+    `PTBoat1`s, which run `Attractfire` (`SEARCH`, `ATTRACT`, then
+    both guns). Before it, the two PT boats lay 13.7 from the ship
+    and did nothing; once it was passed all five came after the ship.
+    The water south of it, outside its 10, is too narrow to pass.
+  - Two `napalm`s (group 210, 900 each) at (12.2, -12) and (20,
+    -11.7) are shown by the trigger at (16.2, -13.8) (`Reveal210`).
+    Set off, they spread about a dozen `flame`s over x 10 to 23 and z
+    -10 to -14 for about 600 frames, which took 1000 to 9000 every 10
+    frames off the ship within about 3 of them, and sank a `Destroyer2`
+    and `Destroyer1`s that followed it. They went off with the ship's
+    guns firing ahead, and again with its guns quiet and the destroyers
+    firing at it, set off by their shells *(inferred)*.
+  - The trigger at (14.8, -18.5) (`TriggerHelp`, group 363) sets the
+    `Destroyer2` at (23.6, -6.5) (object 87, `Wpt`, search 50) going
+    east. Ahead of the ship, it kept about 27 off while hits of 10000
+    and 5000, its shells *(inferred)*, sank the ship; at the first, of
+    10000, no other ship was within 17, but a `MimicTurret` at (59.5,
+    -15.8) was 16.6 off. Before the trigger, the ship passed about 23
+    from it unharmed.
+  - The `Destroyer1`s fell behind the ship, at about 0.07 a frame to
+    its 0.11.
+- On the route played the ship was sunk once, at frame 4130 at (11.1,
+  -5.9), by the destroyers and the napalm's flames, and came back there
+  at about 4230 with 30000. East from there, past the trigger at
+  (51.5, -19.9) (`Reveal299`: four PT boats and a `Battleship1`), it
+  came to (70, -32) with 22350.
+- The way in to the whirlpool, `Dalthazar` (object 83, at (98, -82),
+  `GateObject`, walls 5.2 either side), had its open flag set between
+  frames 6010 and 6020, about 110 frames after the last transport
+  sank. The whirlpool (object 31) is at (98, -76.4), in a pocket that,
+  by the ground's map, only that gate reaches *(inferred)*; the ship
+  stopped in it at (97.9, -79.4) by frame 6850.
+- The steering was let go at 6895, and the results were up by 7001:
+  "SUCCESSFUL MISSION", time 3:21, ships 9, air units 0, turrets 1,
+  structures 0, life rafts "2 out of 19". In a run that kept the
+  steering and the guns going into the whirlpool, no frame came after
+  6917 in 20 minutes of running.
+- The game-files test's `arcade15` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1422,3 +1516,6 @@ sound hasn't been listened to.
   its zeppelin, and how a rocket hit it 14 away and off the bow; what
   an armour crate adds; and why its results count five ships, eight
   turrets and one air unit.
+- What fires the fifteenth mission's hits of 5000 and 10000 from 27
+  away, and sets its napalm off; and why its results count nine ships,
+  one turret and two of nineteen life rafts.
