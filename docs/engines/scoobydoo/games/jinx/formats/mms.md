@@ -33,7 +33,8 @@ no gap; in `Mummy.mms` they start at `0x1a28`, 6930, 9056, 15720 and
 | 2 × *n* | Each entry's class, a number into the two lists above |
 | | The entries' names: a name table |
 
-1665 is *n* − 1, the last entry's number *(guessed)*: the program
+1665 is *n* − 1, the header's *n* being 1,666; that it is the last
+entry's number is *(guessed)*. The program
 copies it with each entry but never reads it
 ([References](#references)) *(from the code)*.
 

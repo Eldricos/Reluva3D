@@ -64,6 +64,13 @@ the second the stamp of a version the program was built for, kept when
 the file was written again *(inferred)*. The scripts' two stamps both
 have their top bit set, which no other file's have.
 
+The start they count from is no common clock's. A file is stamped no
+earlier than its newest entry's date, so each stamp gives the earliest
+the start can be: 13 March 1977, 23:03, by `HD.MMP`'s, the latest of
+the four sound and picture files'. Taking that start, `HD.MMA` was
+stamped 2.7 days after its newest entry, `Mummy.MMP` 5.6 and
+`Mummy.MMA` 7.6 *(inferred)*.
+
 ### Names and times
 
 Read at `0x418a60`, after the offsets, in pictures, sounds and films.
@@ -114,5 +121,5 @@ play their checksums aren't checked.
 
 ## Open questions
 
-- What the time stamps count from, and what the scripts' top bit
-  marks.
+- What the time stamps count from, past it being about March 1977, and
+  what the scripts' top bit marks.
