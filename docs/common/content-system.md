@@ -4030,6 +4030,30 @@ Where the two met:
   keeps official releases as layers; for a folder whose layers are
   kept apart, which one wins is left to decide.
 
+### Phase 9 status
+
+Phase 9 makes main's library features, merged on 2026-12-22, work with
+the content system, takes up what Phase 8's acceptance carried forward
+that needs no new hardware or game files, and readies the branch for
+main. As the owner chose on 2026-12-22, *Apply Patch...* and *Add
+Expansion...* stay, but add the add-on as an official layer, which a
+profile turns on or off, rather than copying it into the game's folder:
+the install is never changed, so the release it was stays playable, and
+releases are chosen in one place. Reluva stays offline. And Then There
+Were None under a profile, and Birth of the Federation's and New
+Worlds' audits, wait for their files; two machines and macOS for the
+owner's hardware.
+
+| Round | What | State |
+|---|---|---|
+| P9.1 | Audit: what main's *Apply Patch...* and *Add Expansion...* read and write for each game that has them (Clue's 2.2 patch, Elite Force's 1.2 patch and Expansion Pack, Need for Speed III's Voodoo3 DLL), against the official layers each engine already splits (`officialLayersIn`, `officialFiles`); where each engine's Continue Game (`savedGames`), key bindings and gameplay settings read and write under a profile; what *Back Up Game...*, *Restore Game...*, *Move Game...* and *Remove Game* do with a profile's files | to do |
+| P9.2 | Add-ons as official layers: the engine reads the add-on as it does now (`addToImport`), and its files become a new official layer in the content system's store, checked against the release's files, not copied into the game's folder; the release graph offers it, a profile chooses it; the buttons' *installed* state means the layer is there; a folder patched before (by main, or by the game's own installer) taken apart with *Keep Them as Releases*; with the content system off, the buttons disabled. Tested with synthetic add-ons, then the real ones | to do |
+| P9.3 | Main's features under a profile: Continue Game lists and starts the selected profile's saves for each engine that has it, Elite Force's too when its Expansion Pack is a layer or a native mod runs; key bindings and gameplay settings kept in the profile's folder, never the install; Back Up, Restore, Move and Remove with profiles, driven headless as P8.2's windows | to do |
+| P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | to do |
+| P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | to do |
+| P9.6 | Ready for main: the branch's commits before the merge, which predate `tools/check-commits.py`, handled as the owner decides (history rewritten, an exception, or the check changed); the full CI a pull request runs (Windows' build and tests) run on the branch by hand; a player's guide to the Mods window. No pull request unless the owner asks | to do |
+| P9.7 | Acceptance: each round held to the obligations, with the real games; every content, capture and launcher check run again | to do |
+
 ### Later phases
 
 - **Phase 5, beyond its rounds:** each further engine is audited
