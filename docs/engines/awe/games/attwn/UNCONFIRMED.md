@@ -32,11 +32,10 @@ None yet.
   Narracott's and Armstrong's mean colours within half a level of the
   game's, the room's within a level.
   [systems/lighting.md](systems/lighting.md#sources-and-checks).
-- **The box goes at a Povent with `fade `**, though it has `talk `: two
-  of the three in 1C's dinner, after "Ethel!" and "Really? How
-  extraordinary...", seen in a recording of the game: the box gone
-  before the fade and back with the next talk's first line. The third,
-  in the dinner's second half, wasn't reached.
+- **The box goes at a Povent with `fade `**, though it has `talk `: all
+  three in 1C's dinner, after "Ethel!", "Really? How extraordinary..."
+  and "If you think so.", seen in recordings of the game: the box gone
+  before the fade and back with the next talk's first line.
   [systems/dialogue.md](systems/dialogue.md#sources-and-checks).
 - **The dialogue box and its fonts**, read from `ac.exe`: two lines of
   1A's talk with Narracott measured against gameplay footage, the text

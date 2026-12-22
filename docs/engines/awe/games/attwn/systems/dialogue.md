@@ -212,7 +212,7 @@ game's `TALK` record is written and read in this game's codes
   Target; it plays conversations by this game's rules (the box's heights,
   the colours, no regreet, a lone choice offered, the talk command's
   options, Narracott's "her" and "him"). The voices were counted over the
-  English install's tables; the box's rule over their Povents. A
-  recording of 1C's dinner in the game shows the box gone at two of the
-  three Povents where the rules differ (talks `c` and `d`), before the
+  English install's tables; the box's rule over their Povents. Two
+  recordings of 1C's dinner in the game show the box gone at all three
+  Povents where the rules differ (talks `c`, `d` and `h`), before the
   fade, and back with the next talk's first line.

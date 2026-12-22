@@ -182,4 +182,5 @@ the same in both. This game's codes can't tell thread `z` from `0`
   vanished at the click's `walk`; the dinner's first half played, and
   the click for the second half hung the game. The player record is not
   optional to it, so `awe game-run -savegame` loads the characters and
-  its saves have one.
+  its saves have one. Made so, the same save played through the whole
+  dinner and on into 1D in the game.
