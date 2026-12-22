@@ -1328,7 +1328,7 @@ Started. Done so far:
     finds it still out, the third clears it (`0x4c9f50`). A frame in the
     chase view shows the spikes across the road.
 
-- **Network play** (TCP). The game does its own networking through
+- **Network Play** (TCP). The game does its own networking through
   Windows Sockets 1.1 (`WSOCK32`, 25 functions by ordinal), with no
   DirectPlay.
   - **The stand-in.** `host/winsock.cpp` does each call on real sockets

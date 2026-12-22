@@ -11,6 +11,7 @@
 
 #include "engines/stgenerations/audio.h"
 #include "common/bytes.h"
+#include "engines/engine.h"
 #include "engines/stgenerations/platform.h"
 #include "engines/stgenerations/game/random.h"
 #include "engines/stgenerations/game/bridge.h"
@@ -63,6 +64,7 @@ struct Options {
     // space combat n.
     std::string story;
     int combat = 0;
+    std::string resumeSave; ///< Local launcher save identifier; not a developer start.
     // The settings' defaults, when the game's own settings file has none
     // (its menu keeps them there): 0..256 volumes, difficulty 0..2.
     int musicVolume = 192;
@@ -76,6 +78,9 @@ struct Options {
     int subtitles = -1;
     int largeWindow = -1;
     int lookspring = -1;
+    // The launcher's bindings (binding.<context>.<id>): the away and
+    // starship ones it overrides move those actions in play (controls.h).
+    std::map<std::string, std::string> bindings;
 };
 
 /**
@@ -126,6 +131,10 @@ public:
     static constexpr const char *kSettingsFile = "settings.ini";
     /** A save slot's file, in the game's folder: "stg.s00" and on. */
     static std::string getSaveFileName(int slot);
+    /** Resolve only the ten native slot identifiers, or return -1. */
+    static int resumeSlot(const std::string &id);
+    /** Enumerate local campaign save headers without starting the game. */
+    static std::vector<SavedGameInfo> localSaves(const std::filesystem::path &root);
 
 protected:
     // The palette with nothing of the game's up: black, a grey ramp (the
@@ -198,6 +207,13 @@ protected:
      * the engine's own keys; false if neither has a use for it.
      */
     bool handleWalkKey(const KeyState &state, bool down);
+    /** Which page of the Controls screen's actions play is on: "away", "starship" or none. */
+    std::string controlContext() const;
+    /** The maps play goes by: the player's, with the launcher's overrides (playKeyMap). */
+    ///@{
+    KeyMap playAwayKeys() const;
+    KeyMap playStarshipKeys() const;
+    ///@}
     /** An away action from the key map (KeyMap::AwayAction) pressed or released; false if it has no use here. */
     bool walkAction(int action, bool down);
     /** A mouse button (virtual key 1, 2 or 4) pressed or released over the 3D view. */
@@ -326,6 +342,7 @@ protected:
     Mixer *_mixer = nullptr;
     Options _options;
     int _pauseLevel = 0;
+    bool _focusSuspended = false;
     // The menu's settings and the volumes, kept in kSettingsFile.
     std::map<std::string, std::string> _storedSettings;
     RandomSource _random;

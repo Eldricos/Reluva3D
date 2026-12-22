@@ -52,7 +52,7 @@ would confirm it. Known differences are in
 
 ## Inferred
 
-- **3D sound** follows A3D's documented distance model; the volumes and
+- **3D Sound** follows A3D's documented distance model; the volumes and
   pans haven't been compared by ear with A3D hardware.
 
 ### Systems

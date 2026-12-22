@@ -41,6 +41,9 @@ public:
      */
     void setBeforePresent(std::function<void()> fn) { _beforePresent = std::move(fn); }
 
+    // Re-present the last completed frame without advancing GPU simulation.
+    void presentLastFrame();
+
     Error createTexture(int width, int height, const uint8_t *rgba, const gfx::TextureParams &params,
                         gfx::TextureId &out) override;
     void destroyTexture(gfx::TextureId id) override;
@@ -177,6 +180,9 @@ private:
     SDL_Texture *_colorView = nullptr;
     SDL_Texture *_overlay = nullptr;
     std::function<void()> _beforePresent;
+    bool _lastBrightened = false;
+    bool _lastOverlay = false;
+    bool _hasPresentedFrame = false;
     // The frame through the brightness curve, shown instead when it isn't
     // 1: drawn from the frame (a texture of it, _frameTexture) with a quad
     // over the whole of it.

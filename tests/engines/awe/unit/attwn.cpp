@@ -19,6 +19,7 @@
 #include "engines/awe/game/script.h"
 #include "engines/awe/game/story.h"
 #include "engines/awe/render/lighting.h"
+#include "engines/registry.h"
 #include "tests/engines/awe/fixtures.h"
 #include "tests/support/test.h"
 
@@ -184,6 +185,34 @@ void testScenes() {
     CHECK(objects.size() == 2 && objects[1]->part("SPRT") && objects[1]->part("SPRT")->f("scrollSpeed") == 1000);
     // Cut short: an error, not a read past the end.
     CHECK(parseAc1(std::vector<uint8_t>(b.d.begin(), b.d.begin() + 300), scene));
+}
+
+// Verify Game Files: the release's files, each scene through the .ac1
+// reader and each .act unscrambled; a damaged one of each is named.
+void testVerify(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("awe");
+    if (!engine)
+        return test::fail("awe isn't registered");
+    const auto dir = tmp / "attwn";
+    putFile(dir / "ac.exe", bytes("MZ"));
+    putFile(dir / "granny2.dll", bytes("MZ"));
+    putFile(dir / "Text" / "itemlist.act", scramble({"Item\tItem Name\r\n"}));
+    Ac1 scene;
+    scene.tag("SCEN");
+    scene.text("Locations\\Kitchen\\Act01b\\kitchen01.ac1", 256);
+    scene.tag("DONE");
+    putFile(dir / "Locations" / "Kitchen" / "Act01b" / "kitchen01.ac1", scene.d);
+    CHECK(!engine->verifyGameFiles("attwn", dir));
+
+    putFile(dir / "Locations" / "Kitchen" / "Act01b" / "kitchen01.ac1",
+            std::vector<uint8_t>(scene.d.begin(), scene.d.begin() + 100));
+    putFile(dir / "Text" / "chapter01.act", {3, 0});
+    const Error err = engine->verifyGameFiles("attwn", dir);
+    CHECK(err && err.message.find("kitchen01.ac1") != std::string::npos &&
+          err.message.find("chapter01.act") != std::string::npos);
+    std::filesystem::remove(dir / "ac.exe");
+    const Error missing = engine->verifyGameFiles("attwn", dir);
+    CHECK(missing && missing.message.find("ac.exe") != std::string::npos);
 }
 
 void testScriptWords() {
@@ -754,7 +783,7 @@ void testDetection(const std::filesystem::path &tmp) {
     putFile(dir / "ac.exe", bytes("MZ"));
     putFile(dir / "granny2.dll", bytes("MZ"));
     putFile(dir / "Text" / "itemlist.act", scramble({"Item\n"}));
-    const std::vector<DetectedGame> found = detectGames(dir);
+    const std::vector<DetectedGame> found = awe::detectGames(dir);
     CHECK(found.size() == 1 && found[0].gameId == "attwn");
     CHECK(found.size() == 1 && found[0].description.find("unknown release") != std::string::npos);
     // Opened as the game opens its files.
@@ -767,7 +796,7 @@ void testDetection(const std::filesystem::path &tmp) {
     putFile(motoe / "motoe.exe", bytes("MZ"));
     putFile(motoe / "granny2.dll", bytes("MZ"));
     putFile(motoe / "Text" / "itemlist.txt", bytes("Item\n"));
-    const std::vector<DetectedGame> other = detectGames(motoe);
+    const std::vector<DetectedGame> other = awe::detectGames(motoe);
     CHECK(other.size() == 1 && other[0].gameId == "motoe");
     CHECK(!openInstall(motoe, files, &game) && game && std::string(game->id) == "motoe" && game->playable);
     CHECK(findGame("attwn") && findGame("motoe") && !findGame("euts"));
@@ -794,4 +823,5 @@ static const reluva::test::Suite
                                  {"inventory", [](const std::filesystem::path &tmp) { testInventory(tmp); }},
                                  {"charlist", [](const std::filesystem::path &) { testCharacters(); }},
                                  {"detection", [](const std::filesystem::path &tmp) { testDetection(tmp); }},
+                                 {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp); }},
                              });

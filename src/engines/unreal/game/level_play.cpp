@@ -2,11 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/unreal/game/level_play.h"
+#include "common/input_actions.h"
 
 #include "common/fs.h"
 
 #include <optional>
 #include <algorithm>
+#include <charconv>
 #include <cstring>
 #include <chrono>
 #include <cmath>
@@ -57,6 +59,8 @@ LevelPlay::LevelPlay(const PackageSet &packages, const Package &map)
 Error LevelPlay::start(const std::string &portal, const std::filesystem::path &saved,
                        const std::filesystem::path &saveFolder, const std::filesystem::path &configFolder,
                        LevelStart *changes) {
+    releaseNativeKeys();
+    _aliases.clear();
     _vm->setConfigFolder(configFolder);
     if (Error err = _level->load())
         return err;
@@ -85,18 +89,21 @@ Error LevelPlay::start(const std::string &portal, const std::filesystem::path &s
     return Error::success();
 }
 
-void LevelPlay::advance(float seconds, int maxTicks) {
+int LevelPlay::advance(float seconds, int maxTicks, const std::function<void()> &afterFirstTick) {
     // A cut scene fast-forwarded: as many ticks as fit in a frame's time
     // (a twentieth of a second of the scripts' running), however few were
     // owed, until the game turns it off.
     if (_level->fastForward()) {
         const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
-        for (int ticks = 0; ticks < 300 && _level->fastForward() && std::chrono::steady_clock::now() < until; ++ticks) {
+        int ticks = 0;
+        for (; ticks < 300 && _level->fastForward() && std::chrono::steady_clock::now() < until; ++ticks) {
             _level->tick(kTick);
             _time += kTick;
+            if (ticks == 0 && afterFirstTick)
+                afterFirstTick();
         }
         _owed = 0;
-        return;
+        return ticks;
     }
     _owed += std::max(0.0f, seconds);
     int ticks = 0;
@@ -105,12 +112,15 @@ void LevelPlay::advance(float seconds, int maxTicks) {
         _owed -= kTick;
         _time += kTick;
         ++ticks;
+        if (ticks == 1 && afterFirstTick)
+            afterFirstTick();
     }
     // What's left over a tick is dropped: the game slows down instead.
     if (_owed >= kTick) {
         _behind += _owed - std::fmod(_owed, kTick);
         _owed = std::fmod(_owed, kTick);
     }
+    return ticks;
 }
 
 void LevelPlay::press(const char *exec) {
@@ -122,31 +132,19 @@ void LevelPlay::press(const char *exec) {
 
 // A setting of the player's [Engine.Input]: as the game last set it (the
 // controls page), else User.ini's, else DefUser.ini's.
-std::string LevelPlay::inputSetting(const std::string &key) const {
-    const std::string *v = _vm->configSetting("Engine.Input", key);
-    return v ? *v : std::string();
+std::optional<std::string> nativeInputSetting(Vm &vm, const std::string &key) {
+    const std::string *value = vm.configSetting("Engine.Input", key);
+    if (!value)
+        return std::nullopt;
+    return *value;
 }
 
-bool LevelPlay::pressKey(const std::string &key, bool down) {
-    // "Jump | Axis aUp Speed=+300": the commands between the bars. A name
-    // among the aliases (Aliases[n]=(Command="Button bShowObjectives",Alias=ShowObjectives))
-    // is its command. "Button bX" holds the player's input bX while the key
-    // is down; an exec function is called as the key goes down, with its
-    // argument if it has one ("SwitchWeapon 2"); axes are left out (the
-    // page's own controls steer).
-    if (_aliases.empty())
-        for (int k = 0; k < 64; ++k) {
-            const std::string a = inputSetting("Aliases[" + std::to_string(k) + "]");
-            const size_t c = a.find("Command=\"");
-            const size_t n = a.find("Alias=");
-            if (c == std::string::npos || n == std::string::npos)
-                continue;
-            const size_t cEnd = a.find('"', c + 9);
-            std::string alias = a.substr(n + 6);
-            alias = alias.substr(0, alias.find_first_of(",)"));
-            if (cEnd != std::string::npos)
-                _aliases[fs::toLower(alias)] = a.substr(c + 9, cEnd - c - 9);
-        }
+std::string LevelPlay::inputSetting(const std::string &key) const {
+    return nativeInputSetting(*_vm, key).value_or(std::string());
+}
+
+std::vector<std::string> expandInputCommands(const std::string &binding,
+                                             const std::map<std::string, std::string> &aliases) {
     std::vector<std::string> commands;
     auto split = [&](const std::string &binding, auto &self, int depth) -> void {
         size_t at = 0;
@@ -160,14 +158,234 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
             command.erase(command.find_last_not_of(' ') + 1);
             if (command.empty())
                 continue;
-            auto alias = _aliases.find(fs::toLower(command));
-            if (alias != _aliases.end() && depth < 4)
+            auto alias = aliases.find(fs::toLower(command));
+            if (alias != aliases.end() && depth < 4)
                 self(alias->second, self, depth + 1);
             else
                 commands.push_back(command);
         }
     };
-    split(inputSetting(key), split, 0);
+    split(binding, split, 0);
+    return commands;
+}
+
+namespace {
+// A command as the game's parser reads it: case, runs of spaces and the
+// spelling of a Speed number don't matter (DefUser.ini has
+// "Axis aBaseY  Speed=+300.0"). Empty when a Speed isn't a plain number.
+std::string normalizedCommand(std::string_view command) {
+    std::string out;
+    size_t at = 0;
+    while (at < command.size()) {
+        const size_t first = command.find_first_not_of(' ', at);
+        if (first == std::string_view::npos)
+            break;
+        const size_t last = std::min(command.find(' ', first), command.size());
+        auto token = fs::toLower(std::string(command.substr(first, last - first)));
+        at = last;
+        if (token.starts_with("speed=")) {
+            auto number = std::string_view(token).substr(6);
+            if (number.starts_with('+'))
+                number.remove_prefix(1);
+            double value = 0;
+            const auto [ptr, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
+            if (ec != std::errc{} || ptr != number.data() + number.size() || !std::isfinite(value) ||
+                value != std::trunc(value) || std::abs(value) > 1e6)
+                return {};
+            token = "speed=" + std::to_string(static_cast<long long>(value));
+        }
+        if (!out.empty())
+            out += ' ';
+        out += token;
+    }
+    return out;
+}
+
+// Split at the bars, rejecting empty commands and control characters.
+std::optional<std::vector<std::string>> inputCommands(const std::string &binding) {
+    if (binding.find_first_of("\r\n\t") != std::string::npos || binding.find('\0') != std::string::npos)
+        return std::nullopt;
+    std::vector<std::string> commands;
+    size_t start = 0;
+    while (true) {
+        const size_t end = binding.find('|', start);
+        const auto command =
+            normalizedCommand(std::string_view(binding).substr(start, end == std::string::npos ? end : end - start));
+        if (command.empty())
+            return std::nullopt;
+        commands.push_back(command);
+        if (end == std::string::npos)
+            return commands;
+        start = end + 1;
+    }
+}
+} // namespace
+
+std::string exactInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
+                             const std::map<std::string, std::string> &expressions) {
+    auto commands = inputCommands(binding);
+    if (!commands)
+        return {};
+    // The Fallen binds every default key to an alias (W=MoveForward), and
+    // its aliases name themselves as exec functions ("Button bFire | Fire",
+    // Alias=Fire). Read a lone alias through one level; any other alias
+    // reference is left opaque.
+    std::string self;
+    if (commands->size() == 1)
+        if (const auto alias = aliases.find(commands->front()); alias != aliases.end()) {
+            self = alias->first;
+            commands = inputCommands(alias->second);
+            if (!commands)
+                return {};
+        }
+    std::string normalized;
+    for (const auto &command : *commands) {
+        if (command != self && aliases.count(command))
+            return {};
+        if (!normalized.empty())
+            normalized += '|';
+        normalized += command;
+    }
+    const auto found = expressions.find(normalized);
+    return found == expressions.end() ? std::string{} : found->second;
+}
+
+std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
+    // The Fallen's own aliases (DefUser.ini, English Windows release), as
+    // normalizedCommand spells them. The documented held-key scales are 20
+    // times these axis speeds, as vm_level.cpp drives them.
+    static const std::map<std::string, std::string> kExpressions{
+        {"axis abasey speed=300", "forward"},    {"axis abasey speed=-300", "back"},
+        {"axis astrafe speed=300", "right"},     {"axis astrafe speed=-300", "left"},
+        {"axis abasex speed=150", "turn_right"}, {"axis abasex speed=-150", "turn_left"},
+        {"axis alookup speed=100", "look_up"},   {"axis alookup speed=-100", "look_down"}};
+    return exactInputAction(binding, aliases, kExpressions);
+}
+
+std::string buttonInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
+    // Fire requires both the held script button and the press-time exec.
+    // vm_level.cpp applies aUp at +/-300 for jump and duck. The Fallen's
+    // Jump alias runs the exec before the axis.
+    static const std::map<std::string, std::string> kExpressions{{"button bfire|fire", "fire"},
+                                                                 {"fire|button bfire", "fire"},
+                                                                 {"button bextra1|axis aup speed=300|jump", "jump"},
+                                                                 {"button bextra1|jump|axis aup speed=300", "jump"},
+                                                                 {"button bduck|axis aup speed=-300", "duck"}};
+    return exactInputAction(binding, aliases, kExpressions);
+}
+
+namespace {
+bool aliasKey(const std::string &key) {
+    if (!key.starts_with("aliases[") || key.back() != ']')
+        return false;
+    const auto index = key.substr(8, key.size() - 9);
+    if (index.empty() || index.size() > 2 || (index.size() > 1 && index.front() == '0'))
+        return false;
+    int number = 0;
+    for (const char digit : index) {
+        if (digit < '0' || digit > '9')
+            return false;
+        number = number * 10 + digit - '0';
+    }
+    return number < 64;
+}
+} // namespace
+
+// Only the command-first form refreshInputAliases reads the same way.
+bool parseInputAliases(const std::map<std::string, std::string> &settings, std::map<std::string, std::string> &out) {
+    std::map<std::string, std::string> parsed;
+    const std::string prefix = "(Command=\"";
+    const std::string separator = "\",Alias=";
+    for (const auto &[key, value] : settings) {
+        if (!key.starts_with("aliases["))
+            continue;
+        if (!aliasKey(key))
+            return false;
+        // The Fallen's DefUser.ini fills unused slots (31-39) this way.
+        if (value.empty() || value == "(Command=\"\",Alias=None)")
+            continue;
+        if (!value.starts_with(prefix) || value.back() != ')')
+            return false;
+        const auto end = value.find('"', prefix.size());
+        if (end == std::string::npos || value.compare(end, separator.size(), separator) != 0)
+            return false;
+        const auto command = value.substr(prefix.size(), end - prefix.size());
+        const auto aliasStart = end + separator.size();
+        if (aliasStart >= value.size() - 1 || command.empty() || command.find("Alias=") != std::string::npos)
+            return false;
+        for (unsigned char ch : command)
+            if (ch < 32 || ch > 126 || ch == '\\')
+                return false;
+        const auto name = value.substr(aliasStart, value.size() - aliasStart - 1);
+        for (size_t i = 0; i < name.size(); ++i) {
+            const char ch = name[i];
+            if (!(ch >= 'a' && ch <= 'z') && !(ch >= 'A' && ch <= 'Z') && ch != '_' &&
+                !(i > 0 && ch >= '0' && ch <= '9'))
+                return false;
+        }
+        if (!parsed.emplace(fs::toLower(name), command).second)
+            return false;
+    }
+    out = std::move(parsed);
+    return true;
+}
+
+void LevelPlay::refreshInputAliases() {
+    _aliases.clear();
+    for (int k = 0; k < 64; ++k) {
+        const std::string a = inputSetting("Aliases[" + std::to_string(k) + "]");
+        const size_t c = a.find("Command=\"");
+        const size_t n = a.find("Alias=");
+        if (c == std::string::npos || n == std::string::npos)
+            continue;
+        const size_t cEnd = a.find('"', c + 9);
+        std::string alias = a.substr(n + 6);
+        alias = alias.substr(0, alias.find_first_of(",)"));
+        if (cEnd != std::string::npos)
+            _aliases[fs::toLower(alias)] = a.substr(c + 9, cEnd - c - 9);
+    }
+}
+
+std::optional<std::string> LevelPlay::keyBinding(int inputKey) {
+    const VmObject *console = _level->console();
+    const auto name = consoleInputKeyName(*_vm, console ? console->cls : nullptr, inputKey);
+    if (name.empty() || fs::toLower(name) == "none")
+        return std::nullopt;
+    return inputSetting(name);
+}
+
+std::string LevelPlay::bindingAction(const std::string &binding) {
+    refreshInputAliases();
+    const auto movement = movementInputAction(binding, _aliases);
+    return movement.empty() ? buttonInputAction(binding, _aliases) : movement;
+}
+
+bool LevelPlay::pressKey(const std::string &key, bool down) {
+    // "Jump | Axis aUp Speed=+300": the commands between the bars. A name
+    // among the aliases (Aliases[n]=(Command="Button bShowObjectives",Alias=ShowObjectives))
+    // is its command. "Button bX" holds the player's input bX while the key
+    // is down; an exec function is called as the key goes down, with its
+    // argument if it has one ("SwitchWeapon 2"); axes are left out (the
+    // page's own controls steer).
+    return pressCommand(key, down ? inputSetting(key) : std::string{}, down);
+}
+
+bool LevelPlay::pressCommand(const std::string &owner, const std::string &binding, bool down) {
+    const auto physical = fs::toLower(owner);
+    std::vector<std::string> commands;
+    if (down) {
+        if (_pressedCommands.count(physical))
+            return true;
+        refreshInputAliases();
+        commands = expandInputCommands(binding, _aliases);
+        _pressedCommands.emplace(physical, commands);
+    } else {
+        const auto pressed = _pressedCommands.find(physical);
+        if (pressed == _pressedCommands.end())
+            return false;
+        commands = std::move(pressed->second);
+        _pressedCommands.erase(pressed);
+    }
     bool any = false;
     for (const std::string &command : commands) {
         const size_t space = command.find(' ');
@@ -177,9 +395,11 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
             continue;
         any = true;
         if (fs::toLower(verb) == "button") {
+            const auto button = rest.substr(0, rest.find(' '));
+            const bool held = _buttonOwners.update(fs::toLower(button), physical, down);
             if (_player && !_player->deleted)
-                if (Value *v = _player->find(*_vm, rest.substr(0, rest.find(' '))))
-                    v->i = down ? 1 : 0;
+                if (Value *v = _player->find(*_vm, button))
+                    v->i = held ? 1 : 0;
             continue;
         }
         if (!down || !_player || _player->deleted)
@@ -211,6 +431,13 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
         _vm->invoke(f, _player, args);
     }
     return any;
+}
+
+void LevelPlay::releaseNativeKeys() {
+    while (!_pressedCommands.empty()) {
+        const auto key = _pressedCommands.begin()->first;
+        pressKey(key, false);
+    }
 }
 
 bool LevelPlay::consoleKey(int inputKey, bool down) {

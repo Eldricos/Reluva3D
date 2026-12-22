@@ -237,7 +237,7 @@ void ResourceViewer::drawMissionList() {
     Canvas &s = _screen->getSurface();
     int x = 40;
     int y = 32;
-    _font.drawString(s, "Away missions (Up/Down, Enter):", x, y, remap);
+    _font.drawString(s, "Away Missions (Up/Down, Enter):", x, y, remap);
     y += _font.getHeight() * 3 / 2;
     for (int i = 0; i < (int)_missions.size(); i++) {
         if (i == _missionChoice)

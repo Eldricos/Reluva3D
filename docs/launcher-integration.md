@@ -1,0 +1,380 @@
+# Launcher integration: a guide for each game
+
+Everything the launcher can do for a game, and what an engine does to give
+it: the hook to implement, what happens if it doesn't, when to opt in, and
+how to test it. It applies to every new game, including one added to an
+engine that already has others, and to engines still in development.
+
+The hooks are `MetaEngine`'s in `src/engines/engine.h`; each has a default
+that offers nothing, so a game gets only what its engine has said it can
+do. The rules and the record of how each feature came to be are in
+[gameplay-integration.md](gameplay-integration.md); this page says what to
+do, and links there for why. What the backend already does for every
+game (pacing, pause, calibration, screenshots) is never written again in
+an engine.
+
+## Checklist
+
+Every game goes through every row: implement it, or leave the default and
+say why in the game's docs where the launcher doesn't say it already.
+
+| Feature | Hook or file | Default | Needed |
+|---|---|---|---|
+| [Game details](#game-details) | `metadata/<game-id>.ini` | None: the details panel is blank | Always |
+| [Icon](#icon) | `iconCandidates` | A generated icon | Always, where the game has one |
+| [Name and window title](#name-and-window-title) | `titleInfo` | The detection description | Always |
+| [Settings For](#several-games) | `runsSeveralGames` | One game | Engines made for several games |
+| [Discs Needed](#discs-needed) | `missingParts` | Playable from anywhere | Games that read from their CDs |
+| [Missing content](#missing-content) | `missingContent` | Nothing missing | Games that play without some of their CD's content |
+| [Import, patches and expansions](#import-patches-and-expansions) | `planImport`, `addToImport`, `addons` | Unsupported | Games with installers or add-ons |
+| [Options](#options) | `options`, `engineOptions` | None | Where the game or engine has choices |
+| [Documents](#documents) | `documents` | None | Where a manual or readme is known |
+| [Verify Game Files](#verify-game-files) | `verifyGameFiles` | Detection's check | Always tested; overridden where more can be checked |
+| [Saves and backups](#saves-and-backups) | `GameTarget::savePath` | | Always |
+| [Continue Game](#continue-game) | `savedGames`, `resume` | Not offered, no reason | A reason at least |
+| [Pause](#pause-and-focus) | `manualPause`, `System` calls | Focus pause only | A reason at least for manual pause |
+| [Frame rate](#frame-rate) | `maximumSafeFps`, `minimumSafeFps` | No override, no reason | A reason at least |
+| [Controls](#controls) | `inputActions`, `actionBindings` | No Game Controls | Games with controls to bind |
+| [Players and driving devices](#players-and-driving-devices) | `localPlayers`, `drivingControls` | One player, no wheel devices | Two-player and driving games |
+| [Joystick events](#joystick-events) | `joystickEventMode` | Raw events | Games reading joystick events |
+| [The game's own controls](#the-games-own-controls) | `nativeControls` | Unreviewed | Every game with action bindings |
+| [Display, mouse, sound and screenshots](#display-mouse-sound-and-screenshots) | `System` | Shared | Checked, not implemented |
+| [Tests that list every game](#tests-that-list-every-game) | `tests/gui/library_maintenance.cpp` | | Always |
+
+## The library
+
+### Game details
+
+`src/engines/<engine>/metadata/<game-id>.ini`, by the stable detection game
+ID, not the install's target name; CMake embeds it. Developer, publisher,
+release year, genre, theme, ESRB rating, game modes, maximum players,
+input devices, languages, original platforms, franchise, an original
+description, Reluva's compatibility status and notes, and the game's
+KNOWN_DIFFERENCES.md as `known_issues`. The format is in
+[GAME_METADATA.md](../src/gui/GAME_METADATA.md).
+
+- Cite a source beside each fact; a value without one stays blank.
+- Compatibility follows the game's docs: no game is `complete` until they
+  record a whole playthrough by a person in Reluva.
+- Tested by `gui.unit.library_maintenance`'s *compiled game metadata*,
+  which needs the game added to its list of known-issues pages.
+
+### Icon
+
+`iconCandidates(gameId)`: relative paths, best first, to the game's
+executable, ICO or PNG. It is the only place the launcher looks: it
+extracts and caches the first that holds an icon, and draws a generated
+icon when none does. Tested by *icon candidates*.
+
+- Prefer the game's own icon to its setup's or uninstaller's.
+- Check both an install added as it is and an imported one; if an import
+  leaves the executable behind, name where it is in the source.
+- Never commit an extracted icon.
+
+### Name and window title
+
+`titleInfo(gameId, dir)`: a `GameTitleInfo` with the game's plain name,
+the installed expansion, and the version and language where known.
+
+- Keep version and language out of the name: the library list shows the
+  name and expansion only, beside its own Version and Language columns,
+  and the player chooses which the window title shows.
+- Return the name from `gameId` even when `dir` has none of the game's
+  files: the list still shows a game whose folder has gone.
+- Tested by *list titles* in `gui.unit.library_maintenance`.
+
+### Several games
+
+`runsSeveralGames()` returns true for an engine made to run more than one
+game, whether Reluva has the others yet or not (id Tech 3, Unreal Engine 1).
+Only then does Settings offer *All <engine> Games*; an engine named for its
+one game leaves it false. *engines with several games* fails an engine with
+two games' metadata that says it runs one.
+
+### Discs Needed
+
+`missingParts(gameId, dir, settings)`: why the game in `dir` can't be played
+from there (the files it reads from its CDs as it runs aren't there), as a
+sentence for the player; empty when it can. Search as the game does when it
+starts, and where the library entry's settings say it looks.
+
+- Add Game, Scan for Games and Locate Game won't take such a folder: the
+  launcher asks for the discs and imports the game with them, through
+  `planImport` and `addToImport`.
+- Developer Mode can still add the folder as it is.
+- Star Trek: Generations is the example; LEGO Island and Harbinger have
+  it too. The rules are in
+  [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
+
+### Missing content
+
+`missingContent(gameId, dir)`: what the game in `dir` plays without,
+though it can be played (music or movies left on the CD, modes only the
+CD has), and how to add it, as a sentence or two for the player; empty
+when nothing is missing.
+
+- The game is still added. The details panel shows it under
+  Installation, as *Missing Content*, and Add Game's status line says to
+  look there.
+- Use it, not Discs Needed, for a game that can be played without what's
+  missing, or that has no import to add it with.
+- Birth of the Federation, Clue and Ultimate Yahtzee have it. The rules
+  are in
+  [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).
+
+### Import, patches and expansions
+
+- `planImport(source)`: the games in an installer or CD that can be copied
+  into a folder of their own. One plan for each install language, the
+  default first; the launcher offers a choice when there are two or more.
+  Set `ImportPlan::incomplete` while something the game can't play without
+  is missing.
+- `addToImport(plan, file, message)`: adds a patch or a disc to a plan,
+  or says why the file isn't one the engine knows.
+- `addFolderToImport(plan, from, to, skip, take)` (`common/detection.h`)
+  adds a folder's files, keeping the spelling of folders the plan has
+  already, for an install and its CD merged into one folder. The games
+  using it are in
+  [Import for more games](gameplay-integration.md#import-for-more-games).
+- `addons(gameId, dir)`: whether the latest official patch and the
+  expansion are `kUnsupported`, `kAvailable` or `kInstalled`, from the
+  files' signatures, never from settings or descriptions, and checked
+  again after an import, patch or expansion. Discs that complete the base
+  game are not expansions.
+- An import or patch that fails or is stopped puts the game back as it
+  was; that is the launcher's, not the engine's.
+
+### Options
+
+- `options(gameId, dir)`: choices for one game that depend on its folder
+  (an expansion, a mod). They make Game Settings' *Game* tab.
+- `engineOptions()`: settings for all the engine's games that each can
+  also set for itself (sound volumes, developer options). They make the
+  engine's tab in Settings, and join the game's in Game Settings.
+- A `GameOption` is a checkbox (`defaultOn`) or a list (`choices`, the
+  first the default). Labels in Title Case; `tools/check-labels.py`
+  checks them.
+- The engine reads every setting from `GameTarget::settings`, already
+  merged: the game's, then the engine's, then every game's.
+
+### Documents
+
+`documents(gameId)`: the manuals, tutorials and readmes an install may
+hold, as files relative to it. Name only files recorded in the game's
+docs or reported from a real install. `reader` is empty for the platform's
+viewer, or says where the game shows the document itself. Tested by
+*game documents*.
+
+- An entry whose file isn't in the install isn't shown, so a document
+  some installs lack does no harm; anything about it that's only
+  inferred is marked so in the game's UNCONFIRMED.md.
+- Offered now: Midtown Madness 2, both Agatha Christie games, Birth of
+  the Federation, Elite Force, Jedi Knight, Mysteries of the Sith, New
+  Worlds and Ultimate Yahtzee. What other games ship and why it isn't
+  offered is in
+  [Manuals](gameplay-integration.md#manuals-the-games-ship).
+
+## Files and saves
+
+### Verify Game Files
+
+`verifyGameFiles(gameId, dir)` defaults to detection. Override it with the
+helpers in `src/common/verify.h` to check every file the game needs: its
+size and hash where detection knows the release whole, and archives that
+open and read back. Name each file at fault. Keep it read-only and safe on
+a worker thread; it also checks a copy when a game is moved.
+
+Every engine tests it on its made-up install with
+`test::checkVerifyGameFiles`
+([DEVELOPMENT.md](DEVELOPMENT.md#adding-them-to-a-new-engine)), and
+*verify an empty folder* checks it finds nothing in an empty one.
+
+### Saves and backups
+
+Keep saves and anything the game writes under `GameTarget::savePath`, so
+Backup and Restore takes them with the game.
+Document any save the original game keeps elsewhere.
+
+## Capabilities
+
+`gameplayCapabilities(gameId)` returns what a game has been checked to do,
+for that game, not its engine: a new game inherits nothing. Every feature
+it doesn't offer gets a reason (`resumeRestriction`, `pauseRestriction`,
+`fpsRestriction`), a fact about the game, which the details panel shows.
+*capability reasons* holds every game to that. The rules are in
+[Stage 5](gameplay-integration.md#stage-5-engine-capabilities-rules-and-decisions).
+
+### Continue Game
+
+`savedGames(target)` lists the game's own valid saves, read-only: an ID
+only the engine understands, a label and a time. Set `resume` only once the
+engine loads `GameTarget::resumeSave` at start-up and reports a failed
+load. Never write to a save to resume it. See
+[Resume support](gameplay-integration.md#resume-support).
+
+### Pause and focus
+
+- Time the game with `System::getMillis()` and poll events often: focus
+  pause, on by default, works through them.
+- `System::setFocusPauseScreen(FocusPauseScreen::kBlack)` where seeing a
+  frozen frame would help the player (a timed puzzle); `kDimmed`, the
+  default, or `kNormal` afterwards.
+- `System::setFocusPauseAllowed(false)` in live multiplayer and anything
+  else that can't pause; true again after.
+- Set `manualPause` (Pause/Break) only after checking audio, held
+  controls, timers, animation, physics, and quitting while paused. See
+  [Pause and timing](gameplay-integration.md#pause-and-timing).
+
+### Frame rate
+
+`maximumSafeFps` and `minimumSafeFps`: the range the shared frame cap may
+use, only where the game's simulation and input stay right at every rate
+in it. Zero offers no cap. A cap doesn't fix physics tied to the frame
+rate; test both VSync settings, low rates and the maximum.
+
+## Controls
+
+### Input actions
+
+`inputActions(gameId)` declares what the player can bind, and
+`actionBindings` turns on Game Controls. Each `input::Action`
+(`src/common/input_actions.h`):
+
+- **`context` and `id`:** ASCII, no dots or INI delimiters, the ID unique
+  in its context and stable across releases: it names the saved setting
+  `binding.<context>.<id>`. Contexts are what's active at once (`away`
+  and `starship` in Generations); Game Controls gives each a heading,
+  from the context with each word capitalised, so choose a name that
+  reads as one.
+- **`label`:** in Title Case, as the player knows the action.
+- **`defaultBindings`:** the game's own defaults, as tokens (below). Empty
+  leaves the action to the game's own controls.
+- **`analogue`:** for steering and pointers; an action whose defaults take
+  a whole axis (`axis:0`) gets a whole axis from Add Binding, one with a
+  direction (`axis:0-`) the direction moved.
+- **`oneBinding`:** the game takes one input for it; a new one replaces the
+  old.
+- **`boundTogether`:** inputs the game can't tell apart (an arrow and its
+  keypad digit), bound and removed together.
+- **`exclusive`, `conflictContext`, `conflictGroup`:** which actions may
+  not share an input, and which may on purpose.
+
+Tokens are `key:W`, `key:Ctrl+F`, `mouse:left`, `wheel:up`, `motion:x`,
+`pad:GamepadFaceDown`, `axis:0-`, `axis:5+`, `clutch:1`, `physical:N`,
+`physicalaxis:N+`, the pedal and shifter tokens, and `2` after the prefix
+for player 2 (`pad2:`, `axis2:`); the full list is in
+[Shared action resolver](gameplay-integration.md#shared-action-resolver).
+Add Binding produces only polled tokens; the joystick event tokens
+(`joyaxis:`, `joybutton:`, `hat:`) come from Developer Mode's Choose Input.
+
+The engine reads them through `input::Resolver`, not a parser of its own:
+configure it from the declarations and `GameTarget::settings`, set the
+active context, call `beginFrame` each tick, feed it events and
+`System::readGamepad` samples (null for a missing controller), and read
+`value(id)`. Don't feed it during text entry or while unfocused.
+F11/F12, Ctrl+F5 and Alt+Enter are the launcher's.
+
+### Players and driving devices
+
+- `localPlayers = 2` only where two people at one computer each have their
+  own controls, not where they take turns on one set. The launcher then
+  offers Player 2's controller and profile, and Game Controls a *Bindings
+  For* choice. Read player 2 with `System::readGamepad(1, ...)`.
+- `drivingControls` for a game that uses pedals, a shifter and a
+  transmission: the launcher offers those devices and names the triggers
+  Brake and Accelerator. A calibrated pedal arrives as the axis it drives
+  (`axis:4`, `axis:5`) and the clutch as `GamepadState::clutch`; forces go
+  to `System::setGamepadForce`.
+- The transmission settings (`settings::transmissionProfile` in
+  `src/common/settings.h`) are read by NFS only so far; a second driving
+  game reads them itself, and the launcher's notes about them, written
+  for NFS in `src/gui/launcher_settings.cpp`, need extending.
+- See [Controller assignments](gameplay-integration.md#controller-assignments-players-and-driving-devices).
+
+### Joystick events
+
+`joystickEventMode`: `kRaw` for a game reading SDL's joystick events as
+they come; `kNormalized` once it calls `System::setRawJoystickEvents(false)`
+and takes calibrated events instead (with `joystickEventPlayers` and
+`System::setJoystickEventPlayers(2)` for two). Don't calibrate them again.
+See [Action bindings and controller profiles](gameplay-integration.md#action-bindings-and-controller-profiles).
+
+### The game's own controls
+
+`nativeControls` says what the game's own key configuration is to the
+launcher's bindings, and Game Controls tells the player:
+
+- **`kLauncherOnly`:** it has none; the launcher's are its controls.
+- **`kSynced`:** it has one that translates without loss, kept in step
+  both ways when the player turns it on, through a
+  `NativeBindingAdapter` (`src/common/input_actions.h`). See
+  [Stage 4 native binding synchronization](gameplay-integration.md#stage-4-native-binding-synchronization).
+  The launcher's description of what each engine syncs is written per
+  engine in `src/gui/launcher_input.cpp`; a new synced engine adds its
+  sentence there.
+- **`kLimited`:** it has one that can't be kept in step;
+  `nativeControlsNotice` says what it still changes.
+
+The groups and the reasons for each title are in
+[Stage 4 native controls](gameplay-integration.md#stage-4-native-controls-groups-rules-and-decisions);
+*native controls groups* pins each title's.
+
+## Display, mouse, sound and screenshots
+
+These are the backend's; the engine checks them rather than writing its
+own ([Mouse, window and sound](gameplay-integration.md#mouse-window-and-sound),
+[Screenshots](gameplay-integration.md#screenshots)).
+
+- **Display:** keep the game's rendering resolution apart from its window;
+  the display settings are applied before `run()`. Check fullscreen,
+  resizing and returning to the launcher.
+- **Mouse:** `System::setMouseConfinementAllowed(false)` while a menu needs
+  a free cursor, true again for play.
+- **Sound:** apply the master volume to the mixer:
+  `mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume))`.
+- **Screenshots:** taken from what's presented, F12 by default; check a
+  game with its own way of presenting frames, and that a paused frame
+  isn't captured.
+
+## Tests that list every game
+
+`tests/gui/library_maintenance.cpp` keeps one list of every game,
+`everyGame()`, with the name the library lists it by; *every game listed*
+fails a game whose metadata is compiled in but that the list lacks. Most
+of the tests below go through that list, so a new game is added there,
+to *native controls groups* with its group, and to *game documents* and
+*compiled game metadata* where it has documents or a known-issues page:
+
+| Test | What it checks |
+|---|---|
+| *every game listed* | `everyGame()` holds every game with metadata |
+| *compiled game metadata* | The metadata record is valid and its known-issues page exists |
+| *native controls groups* | The game's `nativeControls`, and a notice only for Limited; every game has an entry |
+| *capability reasons* | Continue Game, manual pause and the frame cap, each offered or explained |
+| *game documents* | Documents are relative to the install and labelled |
+| *verify an empty folder* | Verify Game Files finds nothing in an empty folder |
+| *list titles* | `titleInfo` gives the plain name without the game's files |
+| *icon candidates* | `iconCandidates` names at least one file, relative to the install |
+| *engines with several games* | `runsSeveralGames` matches the engine's metadata |
+
+The engine's own tests add the Verify Game Files case on its made-up
+install ([DEVELOPMENT.md](DEVELOPMENT.md#adding-them-to-a-new-engine)).
+
+## Checking by hand
+
+With the game's own files, never committed:
+
+- Missing and restored game files, Locate Game, and Discs Needed where it
+  applies.
+- The icon, and the generated one without it; the details panel; the
+  window title's options.
+- Patches and expansions offered and recognised once installed.
+- Focus loss and return: timers, audio, and a hidden frame where it
+  should be.
+- Each control in Game Controls with keyboard, mouse and controller, and
+  the controller monitor's Live Action Preview.
+- Continue Game, manual pause and the frame range, where offered.
+- Play statistics after a session.
+
+Record what was checked, and what isn't supported, in the game's own docs
+(`TESTING.md`, `KNOWN_DIFFERENCES.md`).

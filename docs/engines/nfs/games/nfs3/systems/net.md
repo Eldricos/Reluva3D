@@ -62,7 +62,7 @@ and 0d are in the captures: 07 over serial and modem, 08 and 0e from the
 pause menu, 11 and 12 from a car download. 0b, 0c and 0d are sent only
 with `0x6fd50c` set (Positional updates, below).
 
-**Positional updates** (`0x6fd50c`). The texts the host dialog loads
+**Positional Updates** (`0x6fd50c`). The texts the host dialog loads
 (`0x43f325`, texts 27-34) name two pairs of choices: Peer-to-Peer or
 Client/Server (`0x7a22e4` 1 or 0) and "Positional Updates" ("best for
 slow network connections and Internet") or "Controller Updates" ("best
@@ -575,6 +575,50 @@ ones and 0x80. Camera view (C) and look behind (B) are not in the word:
 they go to bits 22 and 21 of a separate 32-bit word of the machine's own
 keys (built at `0x48f645`, ring `0x79c2b8`, never sent), with pause,
 map and the other keys set at `0x48f970`.
+
+**The keys in `config.dat`.** The 13 records at 0x16CC are 4 bytes
+each, in this order: steer right, steer left, gas, brake, handbrake,
+shift up, shift down, change view, horn, look back, reset, spike strip,
+headlights. Byte 0 is 4 for a key; byte 1 its DirectInput scan code;
+byte 2 is 0; byte 3 the character the key types, in upper case, or 0
+(the keypad's digits, Num Lock off). The install's defaults:
+
+| Record | Bytes | Key |
+|---|---|---|
+| 0-3 | `04 4d 00 00`, `04 4b 00 00`, `04 48 00 00`, `04 50 00 00` | Right, Left, Up, Down, which are also keypad 6, 4, 8, 2 (below) |
+| 4 | `04 39 00 20` | Space |
+| 5-12 | `04 1e 00 41`, `04 2c 00 5a`, `04 2e 00 43`, `04 23 00 48`, `04 30 00 42`, `04 13 00 52`, `04 1f 00 53`, `04 26 00 4c` | A, Z, C, H, B, R, S, L |
+
+How found: the maintainer's retail copy (Windows, December 2026), its
+`config.dat` saved before and after changing shift up from A to Q on the
+Controls menu and leaving by Exit Game. Record 5 went from `04 1e 00 41`
+to `04 10 00 51` (Q's scan code and character); no other key byte
+changed, and nothing else in the file sums or checks them (the other
+changed bytes are the last race's settings, 0x1874 to 0x1CAF). The
+order follows from the defaults: each matches the input bit its key sets
+(above) and keypad 6 steers right. Confirmed: the layout of record 5 and
+the scan codes. Inferred, not yet seen in a file: byte 3 for keys other
+than letters, Space and the keypad (from the character Windows gives the
+key; Tab, whose character isn't certain, is left out), what byte 0 holds
+for a controller's binding (kept as the game has it), and which other
+keys the Controls menu refuses (below; Esc is never written). Reluva keeps the 13 in step
+with the launcher (`src/engines/nfs/nfs3/controls.cpp`).
+
+The arrows and the keypad's digits are one key each to the game: with
+gas set to Up, to keypad 8 with Num Lock off and to keypad 8 with it on,
+the maintainer's `config.dat` held `04 48 00 00` each time; the Controls
+menu named it Up, and both keys drove *(confirmed)* (December 2026). The
+game drops DirectInput's 0x80, which tells the arrows from the keypad, so
+Home, End, Page Up, Page Down and Insert are taken to share keypad 7, 1,
+9, 3 and 0 the same way, and Delete the keypad's point *(inferred)*. The
+launcher names such a key as both, takes either for it, and binds and
+removes the two together.
+
+The Controls menu refuses the digits, F1 and Shift *(confirmed)*, and
+takes Comma; Reluva writes none of the digits, F keys or Shift, though
+the game reads them in play (launcher keys moved onto the game's with
+sync off). Ctrl, Alt, Enter, Backspace, Period, Minus, Slash and the keys
+beside the keypad aren't checked.
 
 **Checked by capture.** Copy B held keypad 8, keypad 2, keypad 4,
 keypad 6 and Space for a second each, and pressed A, Z, H (held a

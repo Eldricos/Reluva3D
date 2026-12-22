@@ -66,11 +66,11 @@ void InfoPage::draw(Surface &s) {
 
     line("Install", _folders.install.string(), kTextColor);
     if (_folders.cd.empty()) {
-        line("CD files", "not found: no music or movies", kWarnColor);
+        line("CD Files", "not found: no music or movies", kWarnColor);
         line("", "Set cdpath=<folder> in this game's section of reluva.ini,", kLabelColor);
         line("", "or put a copy of the CD beside the install.", kLabelColor);
     } else {
-        line("CD files", _folders.cd.string(), kTextColor);
+        line("CD Files", _folders.cd.string(), kTextColor);
         line("", "(" + _folders.cdSource + ")", kLabelColor);
         line("Music", std::to_string(_music.size()) + " streams", kTextColor);
         line("Movies", std::to_string(_movies.size()) + " files", kTextColor);

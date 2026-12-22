@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/events.h"
+#include "common/input_actions.h"
 #include "common/system.h"
 #include "engines/age/game/car.h"
 #include "engines/age/game/options.h"
@@ -36,14 +37,31 @@ struct PadDrive {
     void apply(CarControls &c) const;
     /** Whether the sticks and triggers are all at rest. */
     bool idle() const { return steer == 0 && throttle == 0 && brake == 0; }
+    /** Require held native controls to return to neutral after a context or focus change. */
+    void rearm() { _rearmPending = true; }
+    /** Suppress held buttons and driving axes until each returns to neutral. */
+    void gateContext(GamepadState &state, bool driving);
+
+private:
+    bool _contextKnown = false;
+    bool _driving = false;
+    bool _rearmPending = false;
+    uint32_t _blockedButtons = 0;
+    uint32_t _blockedAxes = 0;
 };
 
 /**
  * Reads the controller: its axes into `pad` (unless `axes` is false, as
  * while a replay plays back its own), and each button pressed or let go
  * since the last poll as the key event it stands for, into `keys`.
+ * Returns connection status and optionally the exact sample used for driving.
  */
-void pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options, std::vector<Event> &keys);
+bool pollPad(System &sys, PadDrive &pad, bool driving, bool axes, const GameOptions &options, std::vector<Event> &keys,
+             GamepadState *sample = nullptr, const std::vector<std::string> &reserved = {},
+             bool normalizedEvents = false);
+
+/** Mask native driving controls reserved by explicit remappings; leave Start for pause. */
+void maskNativePad(GamepadState &state, const std::vector<std::string> &reserved, bool normalizedEvents);
 
 /**
  * The key a button (GamepadButton) stands for while driving (a control's
@@ -65,6 +83,8 @@ public:
     void knock(System &sys, float strength, uint64_t nowMs);
     /** Stops the shake once its time is up; call every frame. */
     void update(System &sys, uint64_t nowMs);
+    /** Cancel an outstanding pulse and clear its deadline. */
+    void stop(System &sys);
 
 private:
     uint64_t _until = 0; // when the shake stops (0: none under way)

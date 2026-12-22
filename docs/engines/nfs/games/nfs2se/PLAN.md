@@ -211,7 +211,7 @@ with what it found written on the game's pages in `formats/` and
    - **Presenting:** a race's picture is shown once a frame, when the
      game stops writing its strips into the front surface (4 ms of its
      clock), not at each of its 9 Unlocks.
-   - **Force feedback** plays once the wheel is the game's controller:
+   - **Force Feedback** plays once the wheel is the game's controller:
      *options*, *controls*, *setup*, each control re-mapped by moving
      the wheel (steering took axis 0, the accelerator axis 1). In a race
      the game then keeps a spring on the wheel whose centre follows the
@@ -271,7 +271,7 @@ with what it found written on the game's pages in `formats/` and
    of the game, and in the app, with Glide's GPU backend on Mesa's
    software Vulkan (no GPU here), it ran about 20 frames a second. On a
    real GPU it's to be measured.
-8. **Network play** (done): UDP (winsock), modem (TAPI) and serial, on
+8. **Network Play** (done): UDP (winsock), modem (TAPI) and serial, on
    NFS III's stand-ins.
 
    Built: nothing new was needed of the host. Two copies of

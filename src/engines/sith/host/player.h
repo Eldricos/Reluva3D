@@ -2,8 +2,10 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #pragma once
+#include <map>
 
 #include "common/events.h"
+#include "common/frame_pacer.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
@@ -80,6 +82,8 @@ public:
     void setWidescreen(int width) { _wideWidth = width; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
+    /** Request acknowledged suspension or release it. Only for offline sessions. */
+    bool pause(bool suspend);
     /**
      * Queues an input event for the game: keys; the mouse's place in the
      * frame while the game shows its pointer, its movement while it hides
@@ -137,6 +141,8 @@ private:
     std::thread _thread;
     std::mutex _mutex;
     std::deque<Event> _events;
+    std::map<uint32_t, uint32_t> _heldGuestKeys; // worker only: VK -> scan
+    std::array<bool, 3> _heldGuestButtons{};
     bool _keepScenes = false;
     int _framesPerSecond = 60;
     bool _updateEveryFrame = false;
@@ -153,10 +159,10 @@ private:
     int _frameY = 0;
     uint64_t _frameTaken = 0;
     bool _pointerShown = true;
-    std::chrono::steady_clock::time_point _nextFlip{}; // the next vertical blank a flip may show at
-    bool _closing = false;                             // the game's window is to be closed (by the game's thread)
-    bool _closeSent = false;                           // and has been
-    bool _forced = false;                              // it didn't end, and was stopped
+    FramePacer _flipPacer;   // worker only: native virtual display cadence
+    bool _closing = false;   // the game's window is to be closed (by the game's thread)
+    bool _closeSent = false; // and has been
+    bool _forced = false;    // it didn't end, and was stopped
     bool _stopping = false;
     bool _finished = false;
     bool _ended = false;

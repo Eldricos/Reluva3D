@@ -80,7 +80,12 @@ Console commands (`ConsoleCommand`, `vm_console.cpp`):
   options stay set from level to level and the next time the game runs.
 - `KEYNAME n`, `KEYBINDING Key` and `SET Input Key Command` read and change
   the bindings (written to User.ini's `[Engine.Input]`). The controls page lists them ("LEFTMOUSE OR CTRL"), and
-  the page's keys follow what it sets.
+  the page's keys follow what it sets. Reluva refuses a `SET Input` that
+  would bind a key to an action the launcher has moved, or change a key
+  bound to one (`Vm::lockInputBindings`): play wouldn't follow it. The
+  page reads the binding back, so it shows the key unchanged, and while
+  the options are open a line above the status line lists those actions
+  ("Set in Reluva, not here: ...").
 - `GetCurrentRes`, `GetRes` give the page's size; the colour depth is 32.
 - The world and skin detail (`[WinDrv.WindowsClient]` `TextureDetail`,
   `SkinDetail`) are the engine's own settings, which no shipped `.ini`

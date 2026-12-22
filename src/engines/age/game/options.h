@@ -11,11 +11,15 @@
 
 #include "audio/mixer.h"
 #include "common/types.h"
+#include "common/input_actions.h"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <map>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace reluva::age {
 
@@ -121,8 +125,14 @@ struct GameOptions {
      * @return Success, keeping the defaults, when there's no folder or no file yet.
      */
     Error load(const std::filesystem::path &folder);
-    /** Writes options.txt into the save folder, making the folder if need be; fails with no folder. */
+    /** Replace options.txt only if it still matches the loaded or last saved file. */
     Error save(const std::filesystem::path &folder) const;
+    /** Whether the options file still matches this instance's observed state. */
+    bool fileUnchanged(const std::filesystem::path &folder) const;
+    /** Only canonical, fully understood files may participate in binding synchronization. */
+    bool bindingStorageSafe(const std::filesystem::path &folder) const;
+    /** Restore an observed canonical file or its original absence after a transaction. */
+    bool restoreBindingStorage(const std::filesystem::path &folder, const GameOptions &previous);
     /**
      * Reads options.txt's text over the defaults: numbers out of range are
      * clamped, and lines it doesn't know are skipped, so it never fails.
@@ -148,7 +158,54 @@ struct GameOptions {
     /** How fast the wheels turn as steered: 0.5 to 1.5 times the car's own, by the sensitivity. */
     float steerRate() const { return 0.5f + steering; }
     ///@}
+
+private:
+    mutable std::filesystem::path _observedPath;
+    mutable std::string _observedBytes;
+    mutable bool _observedExists = false;
+    mutable bool _observationValid = true;
 };
+
+/** Translate both native slots without losing order or unsupported keys. */
+bool readControlBindings(const GameOptions &options, Control control, std::vector<std::string> &tokens);
+/** Stage a complete keyboard replacement, rejecting collisions with any other native control. */
+bool replaceControlBindings(GameOptions &options, Control control, const std::vector<std::string> &tokens);
+
+/** Validate and replace a batch together, allowing swaps without intermediate collisions. */
+bool replaceControlBindingBatch(GameOptions &options, const std::map<Control, std::vector<std::string>> &changes);
+
+/** Persist complete keyboard batches using the caller's stable action-to-control mapping. */
+class OptionsBindingAdapter : public input::NativeBindingAdapter {
+public:
+    OptionsBindingAdapter(GameOptions &options, std::filesystem::path folder, std::map<std::string, Control> controls);
+    input::BindingSnapshot readBindings() const override;
+    bool storageUnchanged() const override;
+    bool canApplyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) const override;
+    bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override;
+
+private:
+    bool stage(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes,
+               GameOptions &staged) const;
+    GameOptions &_options;
+    std::filesystem::path _folder;
+    std::map<std::string, Control> _controls;
+    std::optional<GameOptions> _before;
+    std::optional<GameOptions> _written;
+
+public:
+    bool rollbackBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &previous) override;
+    void finishTransaction() override;
+};
+
+/** Reconcile enrolled controls or explicitly enroll representable controls.
+ * Does not change runtime ownership; the caller handles acknowledgement and reporting.
+ */
+input::BindingSyncResult synchronizeOptionsBindings(Config &config, const std::string &target, GameOptions &options,
+                                                    const std::filesystem::path &folder,
+                                                    const std::vector<input::Action> &actions,
+                                                    const std::map<std::string, Control> &controls,
+                                                    std::optional<input::BindingSyncAuthority> authority = std::nullopt,
+                                                    const input::BindingConflictResolution *review = nullptr);
 
 /** A screen size, in pixels. */
 struct Resolution {

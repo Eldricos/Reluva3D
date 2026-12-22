@@ -5,6 +5,7 @@
 // docs/engines/newworlds/cat.md, so no game data is needed.
 
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include "engines/newworlds/arf.h"
 #include "engines/newworlds/briefing.h"
@@ -24,6 +25,7 @@
 #include "engines/newworlds/soft3d.h"
 #include "engines/newworlds/star_system.h"
 #include "engines/newworlds/world.h"
+#include "engines/registry.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1121,6 +1123,28 @@ void testRasterizer() {
     CHECK(std::fabs(seenU - 8.5f / 16) < 1e-4f);
 }
 
+// Verify Game Files checks the release's files and every .cat. The release
+// is known by glblgame.cat's hash alone, so a made-up install can't pass:
+// what's tested is that each problem is named, and a whole .cat isn't.
+void testVerify(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("newworlds");
+    if (!engine)
+        return test::fail("newworlds isn't registered");
+    Builder b;
+    b.add(sampleItems());
+    const auto cat = b.build();
+    std::filesystem::copy_file(writeArchive(tmp / "cat", cat), tmp / "glblgame.cat");
+    std::filesystem::copy_file(writeArchive(tmp / "cat", cat), tmp / "missions.cat");
+    std::ofstream(tmp / "sounds.cat", std::ios::binary) << "Not what the game wrote here.";
+    const Error err = engine->verifyGameFiles("newworlds", tmp);
+    CHECK(err);
+    CHECK(err.message.find("STNW.exe is missing") != std::string::npos);
+    CHECK(err.message.find("glblgame.cat: " + std::to_string(cat.size()) + " bytes, not the 6883984") !=
+          std::string::npos);
+    CHECK(err.message.find("sounds.cat: ") != std::string::npos);
+    CHECK(err.message.find("missions.cat") == std::string::npos);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1129,6 +1153,7 @@ static const reluva::test::Suite
                        {"names", [](const std::filesystem::path &) { testNormalizeName(); }},
                        {"read", [](const std::filesystem::path &tmp) { testRead(tmp); }},
                        {"corruption", [](const std::filesystem::path &tmp) { testRejectsCorruption(tmp); }},
+                       {"verify game files", testVerify},
                    });
 
 static const reluva::test::Suite

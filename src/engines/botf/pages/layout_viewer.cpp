@@ -263,7 +263,7 @@ void LayoutViewer::show() {
         for (size_t i = 0; i < lines.size(); ++i)
             font::drawText(_screen, 4, _screen.h - h + 2 + int(i) * font::kLineHeight, lines[i], {230, 230, 230});
     }
-    _sys.setWindowTitle("Reluva - Birth of the Federation - layouts " + std::to_string(_current + 1) + "/" +
+    _sys.setWindowTitle("Reluva - Birth of the Federation - Layouts " + std::to_string(_current + 1) + "/" +
                         std::to_string(_names.size()) + ": " + file +
                         " (Left/Right, Up/Down: widget, O: outlines, S: selected, I: info, Tab: next page)");
 }

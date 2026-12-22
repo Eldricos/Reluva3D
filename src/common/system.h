@@ -25,16 +25,28 @@ namespace reluva {
  */
 struct DisplayOptions {
     static constexpr int kAutoScale = -1;
-    bool fullscreen = false;     // start in full screen (Alt+Enter still switches)
-    int windowScale = 0;         // the window as a multiple of the game's size; 0: as it is;
-                                 // kAutoScale: 2 where it fits, else 1
-    bool integerScaling = false; // whole multiples only, with borders
-    bool smooth = false;         // smoothed (linear) instead of sharp pixels, when scaled
-    bool vsync = true;           // wait for the display's refresh
+    std::string fullscreenMode = "borderless"; ///< Desktop or exclusive fullscreen, when fullscreen is active.
+    int fpsLimit = 0;                          ///< Zero leaves the engine's presentation rate unchanged.
+    bool confineMouse = false;                 ///< Confine the visible pointer while the game has focus.
+    bool manualPause = false;                  ///< Opt in only after the engine has verified safe pause behaviour.
+    std::string audioDevice;                   ///< Preferred playback device name, empty means system default.
+    bool fullscreen = false;                   // start in full screen (Alt+Enter still switches)
+    int windowScale = 0;                       // the window as a multiple of the game's size; 0: as it is;
+                                               // kAutoScale: 2 where it fits, else 1
+    bool integerScaling = false;               // whole multiples only, with borders
+    bool smooth = false;                       // smoothed (linear) instead of sharp pixels, when scaled
+    bool pauseOnFocusLoss = true;              // suspend gameplay when the window loses focus
+    bool titleLanguage = false;
+    bool titleVersion = false;
+    bool titleFps = false;
+    bool vsync = true; // wait for the display's refresh
 
     /** Compared field by field: equal to DisplayOptions{} when nothing is set. */
     bool operator==(const DisplayOptions &) const = default;
 };
+
+/** How the engine's last frame is presented during automatic focus pause. */
+enum class FocusPauseScreen { kNormal, kDimmed, kBlack };
 
 /**
  * Everything an engine may ask of the platform: the window, input, time,
@@ -79,6 +91,19 @@ public:
     }
 
     // Input, and the window.
+
+    /** Opt into unmodified physical joystick events. The default preserves legacy behaviour. */
+    virtual void setRawJoystickEvents(bool raw) { (void)raw; }
+    /** Whether joystick events are synthesized from normalized controller samples. */
+    virtual bool normalizedJoystickEvents() const { return false; }
+    /** Controller sample associated with the normalized event batch, without advancing polling state. */
+    virtual bool joystickEventSample(int player, GamepadState &out) const {
+        (void)player;
+        out = {};
+        return false;
+    }
+    /** Opt into calibrated events for both players; older adapters receive player one only. */
+    virtual void setJoystickEventPlayers(int players) { (void)players; }
 
     /** The next event that has come, without waiting; false when there's none. */
     virtual bool pollEvent(Event &event) = 0;
@@ -181,6 +206,22 @@ public:
      * window ignore it.
      */
     virtual void setDisplayOptions(const DisplayOptions &options) { (void)options; }
+
+    /** Change the paused display policy at any point, e.g. black for a timed puzzle.
+     * The backend defaults to dimmed and resets the policy between games.
+     */
+    virtual void setFocusPauseScreen(FocusPauseScreen mode) { (void)mode; }
+    /** Multiplayer or other real-time modes may temporarily forbid automatic pausing. */
+    virtual void setFocusPauseAllowed(bool allowed) { (void)allowed; }
+    /** Temporarily bypass a user presentation cap in timing-sensitive modes. */
+    virtual void setFrameLimitAllowed(bool allowed) { (void)allowed; }
+    /** Optional worker handshake: true requests suspension, false releases it.
+     * A failed request leaves gameplay running. Clear before destroying the worker.
+     */
+    virtual void setPauseHandshake(const std::function<bool(bool)> &handshake) { (void)handshake; }
+
+    /** Engines may release ordinary cursor confinement during menus or dialogs. */
+    virtual void setMouseConfinementAllowed(bool allowed) { (void)allowed; }
 
     // Time.
 

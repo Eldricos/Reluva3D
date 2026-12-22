@@ -51,6 +51,7 @@
 #include "tests/engines/idtech3/fixtures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 #include "tests/support/zip_writer.h"
 
 #include <cstdio>
@@ -389,9 +390,16 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/idtech3/engine.cpp");
 }
 
+// Verify Game Files checks the release's files and every pak.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp);
+    test::checkVerifyGameFiles("idtech3", "stvef", tmp, "baseEF/pak0.pk3", "BaseEF/pak1.pk3");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("idtech3.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

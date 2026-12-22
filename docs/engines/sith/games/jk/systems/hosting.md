@@ -251,7 +251,7 @@ Windows does when it fails, and dialog boxes are made but not drawn
     loaded and played at the same speed as full screen.
 21. **On the graphics card:** since the game's 3D is never read back
     (step 17), its scenes can be drawn on the GPU rather than by the
-    emulator (the *3D drawing* setting, which turns *Setup*'s 3D
+    emulator (the *3D Drawing* setting, which turns *Setup*'s 3D
     acceleration on first where it's off: `GameProcess::useDirect3D`,
     the registry values above, 640 by 480). The emulator keeps each scene
     instead of drawing it, the pixels it would cover marked in the back
@@ -346,7 +346,7 @@ Windows does when it fails, and dialog boxes are made but not drawn
     are timed by `SMACKW32.DLL`, which waits on `timeGetTime` itself.
 
     Reluva shows at most 60 frames a second, as a 60 Hz display would.
-    Its *Frame rate* setting can instead have the world move at every
+    Its *Frame Rate* setting can instead have the world move at every
     frame at least 10 ms after the last (`GameProcess::updateEveryFrame`:
     the 20 at `0x403d69` made 9, where the bytes are the US release's),
     at 60, 75, 85 or 100 frames a second: up to 100 steps a second,
@@ -568,7 +568,7 @@ Windows does when it fails, and dialog boxes are made but not drawn
     shows *Cutscenes* on the main menu (`GUI_VIEWCUTSCENES`, `0x412bf8`),
     which without it Mysteries of the Sith leaves out.
 
-    Reluva's *Level select* setting puts `-devMode` after the command
+    Reluva's *Level Select* setting puts `-devMode` after the command
     line (`sith::gameCommandLine`), once, for either game. In `reluva`,
     from a new player, a level chosen this way started in both: the
     third of each episode, `03katarn.jkl` and `s1l3_astcore.jkl`, each
@@ -589,7 +589,7 @@ Pentiums of 1997 the program was written for.
 The game is played from the launcher: the engine (`src/engines/sith/sith.cpp`)
 runs `JK.EXE` on a thread of its own (`host/player.h`), shows each frame
 it presents in the window (with its scene drawn on the GPU under it,
-when *3D drawing* is on the graphics card: step 21) as soon as the game
+when *3D Drawing* is on the graphics card: step 21) as soon as the game
 shows it, waiting for it between looks at the window's events, at most
 5 ms apart (`Player::waitForFrame`), and passes the keyboard and mouse
 on. A frame
