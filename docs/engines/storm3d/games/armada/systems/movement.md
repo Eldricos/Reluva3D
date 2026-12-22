@@ -151,7 +151,13 @@ program's group move below has it.
 
 - **`fastphys.odf`:** the program reads it as a physics class of its
   own (0x617cfc), and from a ship's first move on flies every ship by
-  its constants (0x455ac0, from 0x42caa0 and 0x42b46f): its inertia
+  its constants (0x455ac0, from 0x42caa0 and 0x42b46f), but in a
+  network game (0x4ed0d0, 0x6727fc 2) or with the Game settings' box
+  0x595 ticked (0x61e7be), which keep its own. The first move is the
+  first through the move set-up 0x42caa0: a freighter's own rounds
+  aren't, so Assimilation's Klingon freighter flew by `cnstphys.odf`'s
+  until it first docked, and by `fastphys.odf`'s at 209 seconds
+  (+0x77c, +0x78c 1) *(confirmed)*: its inertia
   (7.5 over 20, 0.375 seconds), its braking (1.5), its bank and its
   `turnRadius` (7.5). The ship's own file gives only its warp factor,
   `tooCloseForWarp`, `tooCloseToTurn`, `headingCloseEnoughForWarp` and
@@ -571,7 +577,8 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   the end and no backing, the group's grid and leader, Ctrl for a
   formation (the leader at 0.9 of its top speed, the others at its
   speed unless behind), the speed's
-  approach `fastphys.odf`'s; but the turn and the braking as fitted to
+  approach `fastphys.odf`'s, a freighter's too (its own physics' until
+  its first docking is left out, [mining.md](mining.md#in-reluva)); but the turn and the braking as fitted to
   the flights, and no turning circle; `yawRotationRate` for turning in
   place, as a freighter off its dock. In a fight a ship closes at
   impulse and, in reach, stops and turns to face its target.

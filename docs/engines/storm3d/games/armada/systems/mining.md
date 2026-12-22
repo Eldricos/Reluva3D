@@ -87,16 +87,42 @@ a freighter's way, it comes by the station's south, 84 off, 18.3
 seconds from full to unloading, against the original's about 20, a
 round each 51 to 54 seconds *(confirmed)*; with the lap and the point
 but sized by its box, it went round the north again, a round each 73
-*(confirmed)*. The original's first round, read in its memory (the
-clock at 0x6629c4), was slower: at 3.7 seconds it was 123 from the
-moon, coming in at 14; it lapped on past full to (9225, 9354) at 23.7,
-turned back north, round the moon's north side about 100 from its
-middle, past (8973, 9427) at 32.7 and (8526, 9138), west of its
-station, at 44.7, and came in from the west, unloading from about
-52.3; Reluva's, from 114 out at 1.2, full at 15.2, flew between the
-moon and its station, 30 to 50 from the moon's middle, and unloaded
-from 36.2 *(confirmed)*. Why the original's went round the north that
-once, and round the south after, isn't known. Stopped short of its spot, where the way ends (Dark Omens'
+*(confirmed)*.
+
+The original's rounds, read each second in its memory (its clock at
+0x6629c4, its load at the freighter's +0x798) *(confirmed)*:
+
+- **From the start,** 137 from the moon's middle, it came up to 19 a
+  second over ten seconds and no faster, within 120 at 4.0 seconds, its
+  first 15 by 5.7 and its 150 by 19.7, a shot each 1.5 seconds.
+- **Full,** it lapped on, slowed, stopped at (9225, 9354) at 24, and
+  turned back north, round the moon's north side about 100 from its
+  middle, by (8526, 9138), west of its station, at 44.7, and came in
+  from the west, unloading from about 52.3. Its later rounds went round
+  the south from about the same place; why it went north that once
+  isn't known.
+- **Its speed** came up over 3 seconds until it first docked, as its
+  own `cnstphys.odf`'s `frontBackInertia` over `impulseSpeed` (60 over
+  20) gives: to 45 from 24 seconds. After, it was at 44.7 a second after
+  setting off, by `fastphys.odf`'s 0.375 seconds
+  ([movement.md](movement.md)).
+- **Going out,** along the line from its station to the moon's middle,
+  its order's point, it was at 50 207 from the moon, 32.8 by 160 and
+  20.5 by 140, slowed from about 175; within 120 8.5 seconds after it
+  left its dock.
+
+Reluva's Assimilation freighter was within range at 1.2, full at 15.2,
+and unloaded from 36.2. Tried with its own physics' inertia until it's
+first sent in to its dock, the first shot's delay, and the moon's
+middle and impulse from 175, it came within range at 3.7, was full at
+about 19 and unloaded from 41.5, its rounds each 56.6 seconds: out 9.4
+seconds, back 21 to 23 against the original's 20.6. Its wave then took
+the attack its freighter made coming back, at about 199 seconds, not
+going out at 208.4, and the 20 missions played without orders came out
+further from the original's: 481 units' differences in their saves
+against 432; with the inertia alone 440, Assimilation's 61 against 46;
+with the rest alone 523 *(confirmed)*. Reluva keeps neither until the
+first round's way back, round the north, is known. Stopped short of its spot, where the way ends (Dark Omens'
 moon has its side in cells a ship can't enter), it mines from there;
 kept from the dock the same way, five seconds within 100 of it count
 as docked *(inferred)*. A computer player's freighter that came with the
@@ -163,3 +189,7 @@ mined never lessens it, and its info panel shows the
 
 - How much a moon holds: 20,000, its `maxHealth`, isn't sure.
 - A factor of 40 in where freighters line up, not followed.
+- Why Assimilation's Klingon freighter went round the moon's north side
+  on its first way back, stopped and turned about on its own physics,
+  and round the south after; and what slows a freighter to its impulse
+  about 175 from the moon.
