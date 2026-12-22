@@ -92,6 +92,13 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's fourteenth mission
+  ([running.md](systems/running.md#arcades-fourteenth-mission)): the
+  armour crates adding 10000 to the most health, by the health after
+  them; the rocket crate taken in the north-east pocket being where
+  the rockets came from, by its flags and no other rocket crate
+  taken. The code that runs the crates and the power-ups held would
+  settle them.
 - Arcade's thirteenth mission
   ([running.md](systems/running.md#arcades-thirteenth-mission)): the
   `Destroyer2`s laying the mines, by the type's records and where the

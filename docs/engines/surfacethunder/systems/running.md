@@ -829,7 +829,8 @@ in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are
     near.
 - `ANYMSN` (0x406a10), which `GateObject` waits on, goes on only when
   no mission target is left: none in the first table that is live,
-  has bit 4 of its byte +0xd4 set and isn't marked 0x40000 (one marked
+  has the bit 0x4 of its byte +0xd4 set (0x406a1e) and isn't marked
+  0x40000 (one marked
   0x80000 is asked of 0x427570 too), and none in the second that is
   live with the bit set and neither 0x40000 nor 0x80000. Here the base
   was the one object with the bit.
@@ -1171,6 +1172,88 @@ z).
 - The game-files test's `arcade13` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's fourteenth mission
+
+"Full of Hot Air" (`msn13-00`, objective "Destroy the giant zeppelin
+and the 4 power generators.") was played to its exit on the run
+command, from the main menu with the save the thirteenth left. What
+follows was seen in those runs ([UNCONFIRMED.md](../UNCONFIRMED.md)).
+The places are (x, z).
+
+- The ship (object 4) starts at (31.1, 10.1) heading west, with three
+  lives. A ring of water runs round an inner basin, and a pocket at
+  each corner is reached through a gate off the ring.
+- The power generators are the four `Recharger`s in the second table
+  (30000 health each): at (14.1, 49.5) in the north-east pocket (group
+  51), (21.8, -45.2) in the south-east (52), (-22.1, 50.2) in the
+  north-west (10) and (-26.1, -53.6) in the south-west (53). Their
+  byte +0xd4 holds 0x5, with the 0x4 that `ANYMSN` counts; no other
+  object had it.
+- Gates: the north-east pocket's, at (2, 30), runs `GateRescue1` and
+  opened once the raft picked up at the start was delivered at the
+  port (object 26, at (9.6, 10.5)), at about frame 1080. The others
+  run `Open2ndGate`, `Open3rdGate` and `Open4thGate` (`GRPDEAD` of
+  groups 51, 52 and 10): the gate at (6, -30) opens as the north-east
+  generator falls, (-34, 30) as the south-east one does, and (-14,
+  -30) as the north-west one does. A trigger box inside each
+  (`Gateclose67`) closes its gate behind the ship.
+- Each generator down shows its pocket's warp: (16, 64.4), (20,
+  -59.6), (-20.1, 64.4) and (-19.9, -40), each between two `Tiki2`s. A
+  warp takes the ship home, to (28.08, 9.83) heading west (about 177)
+  with the throttle at 0, its health as it was. The
+  north-east generator also shows turrets on the ring's east side and
+  speed, armour, health and turret crates there (group 1001), the
+  south-east one the west side's (1010).
+- The way in to the inner basin, `Dalthazar` (object 5, at (6, -2),
+  `GateObject`), had its open flag (0x8000000) set between frames 6580
+  and 6590, as the last generator fell. The `GiantZepplin` (object 55,
+  1000 health, group 80) circles inside, round about (-12, -3), about
+  4.7 out, once every 260 frames or so. `Zepending` shows the
+  whirlpool (object 8, at (-6.5, 0.8), group 9) once group 80 is
+  dead: its flags went from 0x804003 to 0x804011 as the zeppelin
+  fell.
+- Four `Battleship`s (objects 49 to 52, 25000 health, `StickWptFire`)
+  go round the ring anticlockwise, about 7.5 a hundred frames, unevenly
+  spaced. Sailed clockwise down the east side and along the south, the
+  ship met two head on and was sunk; sailed anticlockwise, behind one
+  and ahead of the next, it came to the south-west gate with 12200 of
+  its 30000.
+- The pockets: the north-east one has PT boats and regular turrets;
+  the south-east one six `Destroyer1`s (12000 each) going round the
+  generator's island, which sank the ship circling the island and
+  waiting at the gate; the north-west one two `Destroyer2`s, four
+  `Submarine2`s and two `FlameTurret`s on the island; the south-west
+  one six `Destroyer3`s and four `MimicTurret`s at the island's
+  corners.
+- The guns brought the generators down. Circled at about 6.5, the
+  north-east one fell in about 550 frames with the ship unsunk;
+  stopped by it, in about 300, but the PT boats sank the ship. The
+  others fell with the ship stopped about 6 to 7 off them, in about
+  500 frames in the south-east, 150 in the north-west and 550 in the
+  south-west. At each the ship was sunk once and came back where it
+  was, shielded for a while, long enough to get away to the warp once
+  the generator fell.
+- The armour crate north of the port and the health crate after it
+  took the health to 40000, and the armour and health crates at (12.7,
+  3.8) and (13, 0.7) to 50000 *(inferred: each armour crate adds
+  10000 to the most)*. A crate was taken only when the ship
+  went right over it: steering for one and turning within 2.5 of it,
+  the ship missed it.
+- The rockets: the north-east pocket's `CrateAirRockets` at (22, 50),
+  passed while circling there, was gone after (its flags 0), and
+  nothing else taken held rockets *(inferred)*. Stopped at (0.6, -2.9)
+  heading west, Q and then E four times, every 8 frames from 7450,
+  downed the zeppelin between 7480 and 7500. It was about 14 away and
+  about 18° off the bow then, outside the third mission's 4 to 10
+  ahead.
+- The ship sailed into the whirlpool at about frame 7560, the steering
+  let go at 7600, and the results were up by 7751: "SUCCESSFUL
+  MISSION", time 4:07, ships 5, air units 1, turrets 8, structures 0,
+  life rafts "1 out of 14". All three spare lives were lost on the
+  way, the last at the south-west generator.
+- The game-files test's `arcade14` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1317,7 +1400,7 @@ sound hasn't been listened to.
 - Why the ninth mission's ship, come back from a sinking, took no Up
   until every key was let go, and why it stuck when it came back in a
   gate's gap; what its `CrateHalfHealth` halves; and what sets byte
-  +0xd4's bit 4, which `ANYMSN` counts.
+  +0xd4's bit 0x4, which `ANYMSN` counts.
 - What decides where the battleship comes back when the tenth
   mission's sub's air runs out: it came back where the sub was but
   once, with the sub stuck by a gate; why the battleship come back 0.23
@@ -1335,3 +1418,7 @@ sound hasn't been listened to.
 - How the thirteenth mission's `Destroyer2`s lay their mines, how
   many they keep and when one goes; and what its results' one ship
   sunk was.
+- Where the fourteenth mission's ship got the air rockets that downed
+  its zeppelin, and how a rocket hit it 14 away and off the bow; what
+  an armour crate adds; and why its results count five ships, eight
+  turrets and one air unit.
