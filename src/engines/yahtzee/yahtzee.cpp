@@ -444,6 +444,23 @@ public:
     const char *id() const override { return "yahtzee"; }
     const char *name() const override { return "Ultimate Yahtzee"; }
 
+    // An import keeps the game in YAHTZEE/, one edition's program in it.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId != "yahtzee")
+            return {};
+        return {"YAHTZEE/YAHTZEE.EXE", "YAHTZEE/FYAHTZEE.EXE", "YAHTZEE/DYAHTZEE.EXE",
+                "YAHTZEE.EXE",         "FYAHTZEE.EXE",         "DYAHTZEE.EXE"};
+    }
+
+    // The movies and every mode but Classic read the CD's files, found
+    // beside the game (discFolder); an import from SETUP alone hasn't them.
+    std::string missingContent(const std::string & /*gameId*/, const std::filesystem::path &dir) const override {
+        if (!discFolder(gameFolder(dir)).empty())
+            return {};
+        return "Without the CD's files, only Classic Yahtzee is played, with no movies. Import the game again "
+               "from its CD (or an image of it) for all five game modes.";
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return detectFromTable(id(), kVariants, gameFolder(dir));
     }
@@ -469,6 +486,8 @@ public:
         GameplayCapabilities caps;
         if (gameId != id())
             return caps;
+        // Game Settings holds advice, sound and scoring, no keys (systems/startup.md).
+        caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction = "The game keeps its own saved matches and loads them from its own menus.";
         caps.pauseRestriction = "Pausing the game's own program, run in Reluva's x86 interpreter, hasn't been tested.";
         caps.fpsRestriction = "The game's own program sets its pace; a shared frame cap hasn't been tested with it.";

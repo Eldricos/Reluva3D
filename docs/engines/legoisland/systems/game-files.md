@@ -75,6 +75,12 @@ game's own files, the CD's scripts, or any of the 1.0 CD's 26 archives
 Running from that folder, the game is told it as both `diskpath` and
 `cdpath`, and plays from it.
 
+*Add Game...* won't take an install alone: it has none of the CD's
+archives but `NOCD.SI`, so the launcher asks for the CD (*Discs Needed*)
+and imports the game with it (`missingParts`; the rule is in
+[gameplay-integration.md](../../../gameplay-integration.md#discs-needed-games-not-added-without-their-cds)).
+An import isn't started until it has both parts.
+
 ## Sources and checks
 
 - **Where the facts come from:** listings of the CD and of an install made

@@ -61,6 +61,12 @@ bool knownRelease(const std::filesystem::path &dir);
  */
 std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 
+/**
+ * Whether `dir` has the CD's scripts the game streams as it runs: any of
+ * its LEGO/SCRIPTS archives, as on the CD or where an import puts them.
+ */
+bool hasCdScripts(const std::filesystem::path &dir);
+
 /** The SI archives on the English 1.0 CD, from its LEGO/SCRIPTS folder. */
 const std::vector<std::string> &cdScripts();
 

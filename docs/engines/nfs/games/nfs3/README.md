@@ -38,7 +38,8 @@ Need for Speed III is found from its install folder or a copy of its CD. It read
 the music and movies from the CD's files: in the install if they were copied there,
 in a copy of the CD beside the install (a folder with `nfs3.exe` and
 `GameData/Audio/pc`), or wherever `cdpath=` in the game's section of `reluva.ini`
-says. It starts straight into the game: the retail `nfs3.exe` in the x86
+says. *Import Game...* copies the install and the CD (but for its setup)
+into one folder, or the CD alone; not the install alone. *Manual and Documents* offers its `readme.txt`, and, in an import, the CD's `Patch/README.txt`. It starts straight into the game: the retail `nfs3.exe` in the x86
 interpreter. The keyboard and mouse go to the game, **Esc** included; **Ctrl+F5**
 goes back to the launcher. If the game can't start, or stops, the launcher says why.
 The data viewer is `reluva-viewer` (`reluva-viewer <its name in the launcher>`, or
@@ -53,7 +54,9 @@ the game's section of `reluva.ini` says otherwise. Its textures are filtered, as
 the game's renderers ask for; `texturefilter=point` point-samples them instead. The game is told it has a Voodoo 2 and draws as for one (with fog);
 `renderer=direct3d` tells it it has its Direct3D renderer instead, and it draws its
 Direct3D look (no fog, flatter clouds, filtered textures), and `renderer=glide` runs
-its own Voodoo 2 renderer on Reluva's Glide stand-in. A game controller connected when the game starts is offered to it as a
+its own Voodoo 2 renderer on Reluva's Glide stand-in (or, with the Classic CD's
+Voodoo3 patch applied, by *Apply Patch...* or *Add Voodoo3 Patch...* in an import, the
+patch's renderer on a Voodoo3). A game controller connected when the game starts is offered to it as a
 joystick (a racing wheel as a wheel), and the game's own Controllers screen binds it
 (`joystick=off` leaves it out). The window holds the mouse while the game is shown,
 the game drawing its own pointer. The black lines the game leaves between a movie's

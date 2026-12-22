@@ -594,6 +594,12 @@ private:
     void captureCommands();
     // Plays a key's binding in the game; false for an unbound key.
     bool playGameBinding(uint32_t key, const std::string &binding);
+    // The mouse's right and middle buttons and wheel, and the joystick's
+    // buttons and hat, as the game binds them.
+    void playGameButton(const Event &ev);
+    // One of those pressed or let go, under an owner apart from the keys.
+    void playGameButton(uint32_t owner, const std::string &token, bool down);
+    uint8_t _hatHeld = 0; // joyhat bits, as the game was last told them
     bool _inputFocused = true;
     bool _inputActive = false;
     bool fallbackGameplayAllowed() const;

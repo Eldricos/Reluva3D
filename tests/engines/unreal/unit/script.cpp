@@ -281,6 +281,7 @@ void testHeldKeys() {
                                                    {key::kPageDown, "look_down"},
                                                    {key::kSpace, "jump"},
                                                    {'c', "duck"},
+                                                   {key::kKpPeriod, "duck"},
                                                    {key::kLCtrl, "fire"},
                                                    {key::kRCtrl, "fire"}};
     for (const auto &[physical, action] : defaults)
@@ -297,6 +298,8 @@ void testHeldKeys() {
                                                    {key::kRAlt, "alt_fire"},
                                                    {key::kEnd, "center_view"},
                                                    {'/', "next_weapon"},
+                                                   {key::kKpPlus, "next_weapon"},
+                                                   {key::kKpMinus, "previous_weapon"},
                                                    {key::kReturn, "inventory_activate"},
                                                    {']', "inventory_next"},
                                                    {'[', "inventory_previous"},
@@ -335,7 +338,8 @@ void testHeldKeys() {
         CHECK(ids.insert(action.id).second);
         CHECK(input::validBindingList(action.defaultBindings));
         if (LevelView::actionCommand(action.id).empty())
-            listed += action.defaultBindings.size();
+            listed += std::count_if(action.defaultBindings.begin(), action.defaultBindings.end(),
+                                    [](const std::string &token) { return token.starts_with("key:"); });
         for (const auto &token : action.defaultBindings)
             CHECK(tokens.insert(token).second);
     }
@@ -432,6 +436,16 @@ void testSpecialGameplayEvents() {
     CHECK(input.amount("turn_left", false) == 0);
     event(key::kLeft, true);
     CHECK(input.amount("turn_left", false) == 1);
+    // A pad's button the launcher has moved holds the joystick button it
+    // arrives as, so the game's JoyN binding stays out of it.
+    GameplayInput pad;
+    pad.configure(LevelView::inputActions(), {{"binding.gameplay.jump", "pad:GamepadFaceDown"}});
+    CHECK(!pad.reservesButton("joybutton:0"));
+    input::BindingAliases aliases;
+    input::addNormalizedEventAliases(aliases, 0);
+    pad.aliases(aliases);
+    CHECK(pad.reservesButton("joybutton:0") && !pad.reservesButton("joybutton:1"));
+    CHECK(!pad.reservesButton("mouse:left"));
 }
 
 // The Fallen's keys both ways: read by action, and written back to the
@@ -450,8 +464,21 @@ std::string fallenKeyName(int code) {
                                                    {0x2d, "Insert"}, {0x2e, "Delete"},      {0xbb, "Equals"},
                                                    {0xbc, "Comma"},  {0xbd, "Minus"},       {0xbe, "Period"},
                                                    {0xbf, "Slash"},  {0xdb, "LeftBracket"}, {0xdd, "RightBracket"}};
-    const auto found = kNamed.find(code);
-    return found == kNamed.end() ? std::string() : found->second;
+    if (code >= 0x60 && code <= 0x69)
+        return "NumPad" + std::to_string(code - 0x60);
+    // From 0xe0, codes of these tests' own: only the names are the game's.
+    if (code >= 0xe0 && code < 0xf0)
+        return "Joy" + std::to_string(code - 0xdf);
+    // GreySlash left out, as a name the game might not have.
+    static const std::map<int, std::string> kButtons{
+        {1, "LeftMouse"},         {2, "RightMouse"},   {4, "MiddleMouse"},     {0x6a, "GreyStar"},
+        {0x6b, "GreyPlus"},       {0x6d, "GreyMinus"}, {0x6e, "NumPadPeriod"}, {0xf0, "MouseWheelUp"},
+        {0xf1, "MouseWheelDown"}, {0xf2, "JoyPovUp"},  {0xf3, "JoyPovDown"},   {0xf4, "JoyPovLeft"},
+        {0xf5, "JoyPovRight"}};
+    if (const auto found = kNamed.find(code); found != kNamed.end())
+        return found->second;
+    const auto found = kButtons.find(code);
+    return found == kButtons.end() ? std::string() : found->second;
 }
 
 // A Fallen install with every key its tests use in DefUser.ini's input section.
@@ -461,7 +488,7 @@ std::filesystem::path fallenInstall(const std::filesystem::path &root) {
     std::ofstream(system / "DS9.ini") << "[Core.System]\nPaths=../System/*.u\n";
     std::ofstream(system / "Engine.u") << "x"; // listed, never read
     std::ofstream(system / "DefUser.ini") << "[Engine.Input]\nW=MoveForward\nUp=MoveForward\nS=MoveBackward\n"
-                                             "Ctrl=Fire\nLeftMouse=Fire\nQ=Strafe\n2=Rifle\n"
+                                             "Ctrl=Fire\nLeftMouse=Fire\nQ=Strafe\n2=Rifle\nJoy1=\nMouseWheelUp=\n"
                                              "Delete=DeleteFile | LookUp\nE=\nI=\nJ=\n"
                                              "Aliases[0]=(Command=\"Axis aBaseY Speed=+300.0\",Alias=MoveForward)\n"
                                              "Aliases[1]=(Command=\"Axis aBaseY Speed=-300.0\",Alias=MoveBackward)\n"
@@ -483,7 +510,13 @@ void testFallenBindings(const std::filesystem::path &tmp) {
     CHECK((codec.tokens("ctrl") == std::vector<std::string>{"key:LeftCtrl", "key:RightCtrl"}));
     CHECK(codec.name("key:Comma") == "comma");
     CHECK(codec.name("key:Escape").empty());
-    CHECK(codec.tokens("leftmouse").empty());
+    CHECK((codec.tokens("leftmouse") == std::vector<std::string>{"mouse:left"}));
+    CHECK(codec.name("joybutton:0") == "joy1" && codec.name("joybutton:15") == "joy16");
+    CHECK(codec.name("key:KeypadDecimal") == "numpadperiod" && codec.name("hat:up") == "joypovup");
+    CHECK(codec.name("key:KeypadDivide").empty()); // GreySlash: the game lacks it
+    CHECK(codec.name("joybutton2:0").empty() && codec.name("key:KeypadEnter").empty());
+    CHECK(inputButtonName("joybutton:0") == "Joy1" && inputButtonName("hat:left") == "JoyPovLeft");
+    CHECK(inputButtonName("key:A").empty());
     InputKeyCodec shared;
     CHECK(!shared.configure([](int) { return std::string("Same"); }));
     CHECK(shared.tokens("same").empty());
@@ -504,7 +537,7 @@ void testFallenBindings(const std::filesystem::path &tmp) {
     auto read = adapter.readBindings();
     CHECK(read.size() == 5);
     CHECK((read.at(forward) == Keys{"key:W", "key:UpArrow"}));
-    CHECK((read.at(fire) == Keys{"key:LeftCtrl", "key:RightCtrl"})); // the mouse's kept apart
+    CHECK((read.at(fire) == Keys{"key:LeftCtrl", "key:RightCtrl", "mouse:left"}));
     CHECK((read.at(strafe) == Keys{"key:Q"}));
     CHECK((read.at(rifle) == Keys{"key:2"}));
     adapter.preferOrder({{forward, {"key:UpArrow", "key:W"}}});
@@ -518,6 +551,11 @@ void testFallenBindings(const std::filesystem::path &tmp) {
     CHECK(!adapter.canApplyBindings(read, {{forward, {"key:Q"}}}));
     CHECK(!adapter.canApplyBindings({}, {{forward, {"key:I"}}}));
     CHECK(adapter.canApplyBindings(read, {{forward, {"key:I"}}}));
+    // The buttons as the keys: Joy1 and the wheel are free, the hat isn't in
+    // the section, and a pad's button has no name of the game's.
+    CHECK(adapter.canApplyBindings(read, {{forward, {"joybutton:0", "wheel:up"}}}));
+    CHECK(!adapter.canApplyBindings(read, {{forward, {"hat:up"}}}));
+    CHECK(!adapter.canApplyBindings(read, {{forward, {"pad:GamepadFaceDown"}}}));
     // Strafe moves to E and gives Q up to Fire, with J.
     const std::map<std::string, Keys> changes{{forward, {"key:I"}}, {fire, {"key:Q", "key:J"}}, {strafe, {"key:E"}}};
     CHECK(adapter.applyBindings(read, changes));
@@ -532,7 +570,8 @@ void testFallenBindings(const std::filesystem::path &tmp) {
     CHECK(vm.localInputSettings(local));
     CHECK(local.at("w").empty() && local.at("up").empty() && local.at("ctrl").empty());
     CHECK(local.at("i") == "MoveForward" && local.at("q") == "Fire" && local.at("e") == "Strafe");
-    CHECK(!local.count("leftmouse") && !local.count("delete") && !local.count("s"));
+    CHECK(local.at("leftmouse").empty()); // Fire's no more
+    CHECK(!local.count("delete") && !local.count("s") && !local.count("joy1"));
     Vm reopened(packages);
     reopened.setConfigFolder(config);
     FallenBindingAdapter again(reopened, nameOf, expressions);

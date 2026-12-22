@@ -491,6 +491,17 @@ void testKeypadKeys() {
     ev.key = key::kKp0 + 8;
     resolver.event(ev);
     CHECK(resolver.value("gas") == 0);
+    // The keys round the digits, by ImGui's names for them.
+    const std::vector<input::Action> period = {{"duck", "Duck", "keyboard", {"key:KeypadDecimal"}, false}};
+    resolver.configure(period, {});
+    resolver.setContext("keyboard");
+    ev.type = EventType::kKeyDown;
+    ev.key = key::kKpPeriod;
+    resolver.event(ev);
+    CHECK(resolver.value("duck") > 0);
+    CHECK(input::validBinding("key:KeypadAdd") && input::validBinding("key:KeypadSubtract") &&
+          input::validBinding("key:KeypadMultiply") && input::validBinding("key:KeypadDivide") &&
+          input::validBinding("key:KeypadEnter") && !input::validBinding("key:KeypadEqual"));
 }
 
 void testAdventureActionEdges() {

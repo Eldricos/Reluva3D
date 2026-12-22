@@ -860,9 +860,11 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     }
     const auto detailsAddons = _addons.find(_selected);
     const auto detailsTitle = _columnTitles.find(_selected);
+    const auto detailsMissing = _missingContent.find(_selected);
     drawGameDetails(_config, _selected, gameAvailable(_selected),
                     detailsAddons == _addons.end() ? GameAddons{} : detailsAddons->second,
-                    detailsTitle == _columnTitles.end() ? GameTitleInfo{} : detailsTitle->second);
+                    detailsTitle == _columnTitles.end() ? GameTitleInfo{} : detailsTitle->second,
+                    detailsMissing == _missingContent.end() ? std::string() : detailsMissing->second);
     ImGui::EndChild();
     ImGui::EndChild();
 
@@ -1197,6 +1199,8 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
         return;
     }
     _status = "Added " + game.description;
+    if (const auto *meta = findEngine(game.engineId); meta && !meta->missingContent(game.gameId, path).empty())
+        _status += ". Some of its content is missing: see Installation in its details.";
     _selected = name;
     cacheGameIcon(name, path);
     _available[name] = true;
@@ -1221,11 +1225,9 @@ void Launcher::cacheGameIcon(const std::string &name, const std::filesystem::pat
         return;
     const auto engine = _config.get(name, "engine");
     const auto game = _config.get(name, "gameid");
-    auto candidates = gameIconCandidates(engine, game);
-    if (const auto *meta = findEngine(engine)) {
-        auto preferred = meta->iconCandidates(game);
-        candidates.insert(candidates.begin(), preferred.begin(), preferred.end());
-    }
+    std::vector<std::string> candidates;
+    if (const auto *meta = findEngine(engine))
+        candidates = meta->iconCandidates(game);
     image::Image icon;
     if (!discoverGameIcon(source, candidates, icon) || !saveGameIcon(iconCachePath(name), icon))
         return;
@@ -1272,6 +1274,7 @@ bool Launcher::gameAvailable(const std::string &name) const {
 void Launcher::refreshAvailability() {
     _available.clear();
     _addons.clear();
+    _missingContent.clear();
     _columnTitles.clear();
     _columnLanguages.clear();
     for (const auto &name : _config.targets()) {
@@ -1292,8 +1295,11 @@ void Launcher::refreshAvailability() {
             // Without its files only the name still holds, for the list.
             _columnTitles[name] = found ? title : GameTitleInfo{title.name, "", "", ""};
         }
-        if (found && meta)
+        if (found && meta) {
             _addons[name] = meta->addons(_config.get(name, "gameid"), path);
+            if (auto missing = meta->missingContent(_config.get(name, "gameid"), path); !missing.empty())
+                _missingContent[name] = std::move(missing);
+        }
         if (found) {
             auto it = _gameIcons.find(name);
             if (it != _gameIcons.end() && !it->second)

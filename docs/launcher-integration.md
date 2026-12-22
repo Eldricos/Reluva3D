@@ -25,6 +25,7 @@ say why in the game's docs where the launcher doesn't say it already.
 | [Name and window title](#name-and-window-title) | `titleInfo` | The detection description | Always |
 | [Settings For](#several-games) | `runsSeveralGames` | One game | Engines made for several games |
 | [Discs Needed](#discs-needed) | `missingParts` | Playable from anywhere | Games that read from their CDs |
+| [Missing content](#missing-content) | `missingContent` | Nothing missing | Games that play without some of their CD's content |
 | [Import, patches and expansions](#import-patches-and-expansions) | `planImport`, `addToImport`, `addons` | Unsupported | Games with installers or add-ons |
 | [Options](#options) | `options`, `engineOptions` | None | Where the game or engine has choices |
 | [Documents](#documents) | `documents` | None | Where a manual or readme is known |
@@ -61,8 +62,9 @@ KNOWN_DIFFERENCES.md as `known_issues`. The format is in
 ### Icon
 
 `iconCandidates(gameId)`: relative paths, best first, to the game's
-executable, ICO or PNG. The launcher extracts and caches it, and draws a
-generated icon when none is found.
+executable, ICO or PNG. It is the only place the launcher looks: it
+extracts and caches the first that holds an icon, and draws a generated
+icon when none does. Tested by *icon candidates*.
 
 - Prefer the game's own icon to its setup's or uninstaller's.
 - Check both an install added as it is and an imported one; if an import
@@ -100,8 +102,25 @@ starts, and where the library entry's settings say it looks.
   launcher asks for the discs and imports the game with them, through
   `planImport` and `addToImport`.
 - Developer Mode can still add the folder as it is.
-- Star Trek: Generations is the example. The rules are in
+- Star Trek: Generations is the example; LEGO Island and Harbinger have
+  it too. The rules are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
+
+### Missing content
+
+`missingContent(gameId, dir)`: what the game in `dir` plays without,
+though it can be played (music or movies left on the CD, modes only the
+CD has), and how to add it, as a sentence or two for the player; empty
+when nothing is missing.
+
+- The game is still added. The details panel shows it under
+  Installation, as *Missing Content*, and Add Game's status line says to
+  look there.
+- Use it, not Discs Needed, for a game that can be played without what's
+  missing, or that has no import to add it with.
+- Birth of the Federation, Clue and Ultimate Yahtzee have it. The rules
+  are in
+  [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).
 
 ### Import, patches and expansions
 
@@ -112,6 +131,11 @@ starts, and where the library entry's settings say it looks.
   is missing.
 - `addToImport(plan, file, message)`: adds a patch or a disc to a plan,
   or says why the file isn't one the engine knows.
+- `addFolderToImport(plan, from, to, skip, take)` (`common/detection.h`)
+  adds a folder's files, keeping the spelling of folders the plan has
+  already, for an install and its CD merged into one folder. The games
+  using it are in
+  [Import for more games](gameplay-integration.md#import-for-more-games).
 - `addons(gameId, dir)`: whether the latest official patch and the
   expansion are `kUnsupported`, `kAvailable` or `kInstalled`, from the
   files' signatures, never from settings or descriptions, and checked
@@ -140,6 +164,15 @@ hold, as files relative to it. Name only files recorded in the game's
 docs or reported from a real install. `reader` is empty for the platform's
 viewer, or says where the game shows the document itself. Tested by
 *game documents*.
+
+- An entry whose file isn't in the install isn't shown, so a document
+  some installs lack does no harm; anything about it that's only
+  inferred is marked so in the game's UNCONFIRMED.md.
+- Offered now: Midtown Madness 2, both Agatha Christie games, Birth of
+  the Federation, Elite Force, Jedi Knight, Mysteries of the Sith, New
+  Worlds and Ultimate Yahtzee. What other games ship and why it isn't
+  offered is in
+  [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
 ## Files and saves
 
@@ -305,17 +338,23 @@ own ([Mouse, window and sound](gameplay-integration.md#mouse-window-and-sound),
 
 ## Tests that list every game
 
-`tests/gui/library_maintenance.cpp` names each game in these, so a new one
-is added to each that applies:
+`tests/gui/library_maintenance.cpp` keeps one list of every game,
+`everyGame()`, with the name the library lists it by; *every game listed*
+fails a game whose metadata is compiled in but that the list lacks. Most
+of the tests below go through that list, so a new game is added there,
+to *native controls groups* with its group, and to *game documents* and
+*compiled game metadata* where it has documents or a known-issues page:
 
 | Test | What it checks |
 |---|---|
+| *every game listed* | `everyGame()` holds every game with metadata |
 | *compiled game metadata* | The metadata record is valid and its known-issues page exists |
-| *native controls groups* | The game's `nativeControls`, and a notice only for Limited |
+| *native controls groups* | The game's `nativeControls`, and a notice only for Limited; every game has an entry |
 | *capability reasons* | Continue Game, manual pause and the frame cap, each offered or explained |
 | *game documents* | Documents are relative to the install and labelled |
 | *verify an empty folder* | Verify Game Files finds nothing in an empty folder |
 | *list titles* | `titleInfo` gives the plain name without the game's files |
+| *icon candidates* | `iconCandidates` names at least one file, relative to the install |
 | *engines with several games* | `runsSeveralGames` matches the engine's metadata |
 
 The engine's own tests add the Verify Game Files case on its made-up

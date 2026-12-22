@@ -201,35 +201,6 @@ bool peIcon(const Bytes &b, image::Image &out) {
 }
 } // namespace
 
-std::vector<std::string> gameIconCandidates(const std::string &engine, const std::string &game) {
-    // Known executable names from the engines' detection tables. Engines
-    // can override these through MetaEngine::iconCandidates.
-    static const std::map<std::pair<std::string, std::string>, std::vector<std::string>> kPaths = {
-        {{"age", "mm2"}, {"Midtown2.exe"}},
-        {{"awe", "attwn"}, {"ac.exe"}},
-        {{"awe", "motoe"}, {"motoe.exe", "ac.ico"}},
-        {{"idtech3", "stvef"}, {"stvoy.exe"}},
-        {{"legoisland", "legoisland"}, {"ISLE.EXE"}},
-        {{"botf", "botf"}, {"trek.exe"}},
-        {{"clue", "clue"}, {"Clue.exe"}},
-        {{"netimmerse", "legoalphateam"}, {"LEGOATeam.exe"}},
-        {{"newworlds", "newworlds"}, {"STNW.exe"}},
-        {{"nfs", "nfs3"}, {"nfs3.exe"}},
-        {{"nfs", "nfs2se"}, {"nfs2sen.exe", "nfs2sea.exe"}},
-        {{"sith", "jk"}, {"JK.EXE"}},
-        {{"sith", "mots"}, {"JKM.EXE"}},
-        {{"stgenerations", "stgenerations"}, {"sgens.exe"}},
-        {{"stharbinger", "ds9harbinger"}, {"DEEP.EXE", "SSE/DEEP.EXE"}},
-        {{"unreal", "ds9fallen"}, {"System/DS9.exe"}},
-        // An import keeps the game in YAHTZEE/, one edition's program in it.
-        {{"yahtzee", "yahtzee"},
-         {"YAHTZEE/YAHTZEE.EXE", "YAHTZEE/FYAHTZEE.EXE", "YAHTZEE/DYAHTZEE.EXE", "YAHTZEE.EXE", "FYAHTZEE.EXE",
-          "DYAHTZEE.EXE"}},
-    };
-    auto it = kPaths.find({engine, game});
-    return it == kPaths.end() ? std::vector<std::string>{} : it->second;
-}
-
 bool decodeGameIcon(const std::filesystem::path &file, image::Image &out) {
     out = {};
     const auto b = read(file);

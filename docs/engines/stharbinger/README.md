@@ -82,9 +82,11 @@ disc has its part of the data and videos).
   disc...** for disc 2. Both are copied into Reluva's library, as
   `disc1/` and `disc2/`, and played from there.
 - **Add Game...** plays from where the game is: a folder holding copies of
-  both CDs side by side (any names), one CD (*disc 1* is shown in the list:
-  disc 2's scenes will be missing), or a folder the game was installed or
-  extracted to, beside the CDs' data. CD folders whose names show a `;1`
+  both CDs side by side (any names), or a folder the game was installed or
+  extracted to, beside the CDs' data. Disc 1 alone is asked to be imported
+  with disc 2 (*Discs Needed*), as its later scenes are read from disc 2;
+  Developer Mode can still add it as it is (*disc 1* is shown in the list,
+  and disc 2's scenes will be missing). CD folders whose names show a `;1`
   version are fine.
 
 ### Playing

@@ -40,7 +40,8 @@ CUE/BIN image Reluva also extracts the numbered CD audio tracks. Use
 when the loose game folder is missing. Reluva extracts `DATA.Z`, the
 selected language archive, `RWWIN.Z` and `WIN95.Z` directly. The archives
 alone supply Classic. Import the disc image for the other modes, movies
-and original CD audio. [InstallShield .Z archives](../../common/installshield-z.md)
+and original CD audio. Until the CD's files are beside the game, the
+launcher's details say so, under *Missing Content*. [InstallShield .Z archives](../../common/installshield-z.md)
 
 Triple, Painted, Battle and Pyramid use the CD data. Effects, short-loop
 music, and movie audio play from the retail files. CD Music recognizes

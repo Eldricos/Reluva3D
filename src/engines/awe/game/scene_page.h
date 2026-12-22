@@ -92,8 +92,12 @@ public:
     static std::vector<SavedGameInfo> localSaves(const GameTarget &target);
     void deactivate() override;
     void handleEvent(const Event &ev) override;
-    /** Adventure shortcuts exposed to the launcher; mouse picking remains native. */
-    static std::vector<input::Action> inputActions();
+    /**
+     * Adventure shortcuts exposed to the launcher; mouse picking remains native.
+     * @param letterKeys whether the game opens its menus with P, S and L
+     *        (GameFlow::letterKeys), which are then actions too.
+     */
+    static std::vector<input::Action> inputActions(bool letterKeys);
     /** Configure local shortcut overrides for the playable frontend only. */
     void configureInput(const std::map<std::string, std::string> &settings);
     void update(uint64_t nowMs) override;
@@ -510,6 +514,8 @@ private:
     input::Resolver _adventurePads;
     input::Resolver _adventureHeldEvents;
     input::ActionEdges _adventureEventEdges;
+    std::vector<input::Action> _adventureActions; // inputActions() for this game
+    bool _adventureLetterKeys = true;             // GameFlow::letterKeys
     bool _adventureConfigured = false;
     bool _adventureFocused = true;
     input::ActionEdges _adventurePadEdges;

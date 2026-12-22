@@ -177,6 +177,16 @@ public:
                                      const std::map<std::string, std::string> & /*settings*/) const {
         return {};
     }
+    /**
+     * What the game in `dir` plays without, though it can be played: music
+     * or movies left on the CD, game modes only the CD has. A sentence or
+     * two for the player, saying how to add it; empty when nothing is
+     * missing. Unlike missingParts, the game is still added, and the
+     * launcher shows this beside it.
+     */
+    virtual std::string missingContent(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
+        return {};
+    }
     /** Optional structured release information for the window title. */
     virtual GameTitleInfo titleInfo(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
         return {};

@@ -99,7 +99,7 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
 }
 
 void drawGameDetails(const Config &config, const std::string &target, bool available, const GameAddons &addons,
-                     const GameTitleInfo &release) {
+                     const GameTitleInfo &release, const std::string &missing) {
     ImGui::SeparatorText("Game Details");
     if (target.empty() || !config.hasSection(target) || target == Config::kGlobalSection ||
         Config::isEngineSection(target)) {
@@ -190,8 +190,10 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
             field("Manual Pause", caps.manualPause ? "Available in eligible modes" : "Not available");
             because(caps.manualPause, caps.pauseRestriction);
             field("Action Remapping", caps.actionBindings ? "Integrated" : "Not integrated");
+            // Without Reluva's bindings either, the game's controls are as it made them.
+            const char *none = caps.actionBindings ? "None: set controls in Reluva" : "None: its controls are fixed";
             const char *own = caps.nativeControls == NativeControls::kSynced         ? "Kept in step when sync is on"
-                              : caps.nativeControls == NativeControls::kLauncherOnly ? "None: set controls in Reluva"
+                              : caps.nativeControls == NativeControls::kLauncherOnly ? none
                               : caps.nativeControls == NativeControls::kLimited      ? "Limited"
                                                                                      : "Not reviewed";
             field("Game's Own Controls Menu", own);
@@ -229,6 +231,12 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
             field("Latest Supported Patch", addonLabel(addons.patch));
             field("Expansion",
                   release.expansion.empty() ? addonLabel(addons.expansion) : release.expansion + " (installed)");
+        }
+        if (available && !missing.empty()) {
+            heading("Missing Content");
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.78f, 0.30f, 1));
+            ImGui::TextWrapped("%s", missing.c_str());
+            ImGui::PopStyleColor();
         }
         field("Installed Language", config.get(target, "language"));
         drawGameDocuments(config, target);

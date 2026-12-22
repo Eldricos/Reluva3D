@@ -120,6 +120,30 @@ static void testFsAndDetection(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+// An install and a copy of its CD joined in one import: the CD's folders
+// take the install's spelling, a file both have is the install's, and the
+// installer's own folder is left out.
+static void testAddFolderToImport(const std::filesystem::path &tmp) {
+    const std::vector<uint8_t> bytes = {1, 2, 3};
+    test::writeFile(tmp / "install" / "GameData" / "Cars" / "car.viv", bytes);
+    test::writeFile(tmp / "install" / "game.exe", bytes);
+    test::writeFile(tmp / "cd" / "GAME.EXE", bytes);
+    test::writeFile(tmp / "cd" / "GAMEDATA" / "AUDIO" / "MUSIC.MUS;1", bytes);
+    test::writeFile(tmp / "cd" / "GAMEDATA" / "CARS" / "CAR.VIV", bytes);
+    test::writeFile(tmp / "cd" / "Setup" / "setup.exe", bytes);
+    ImportPlan plan;
+    CHECK(addFolderToImport(plan, tmp / "install") == 2);
+    CHECK(addFolderToImport(plan, tmp / "cd", {}, {"SETUP"}) == 1);
+    std::vector<std::string> to;
+    for (const ImportPlan::File &f : plan.files)
+        to.push_back(f.to);
+    CHECK(to == std::vector<std::string>({"game.exe", "GameData/Cars/car.viv", "GameData/AUDIO/MUSIC.MUS"}));
+    CHECK(plan.files.back().size == 3);
+    // Into a folder of the import's own.
+    CHECK(addFolderToImport(plan, tmp / "cd" / "Setup", "extras") == 1 && plan.files.back().to == "extras/setup.exe");
+    CHECK(addFolderToImport(plan, tmp / "missing") == 0);
+}
+
 static void testImportLanguageChoices() {
     std::vector<ImportPlan> plans(6);
     plans[0].game = {"engine", "game", "English game", "en", "windows"};
@@ -1718,6 +1742,7 @@ static const reluva::test::Suite kFilesSuite(
     {
         {"filesystem and detection", [](const std::filesystem::path &tmp) { testFsAndDetection(tmp / "fs"); }},
         {"import language choices", [](const std::filesystem::path &) { testImportLanguageChoices(); }},
+        {"folder into an import", [](const std::filesystem::path &tmp) { testAddFolderToImport(tmp / "add"); }},
         {"config", [](const std::filesystem::path &tmp) { testConfig(tmp / "cfg"); }},
         {"search set", [](const std::filesystem::path &tmp) { testSearchSet(tmp / "search"); }},
         {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp / "verify"); }},

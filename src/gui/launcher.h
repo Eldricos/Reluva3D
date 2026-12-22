@@ -500,6 +500,7 @@ private:
     void refreshAvailability();
     std::map<std::string, bool> _available;
     std::map<std::string, GameAddons> _addons;
+    std::map<std::string, std::string> _missingContent; // MetaEngine::missingContent, for games found
     std::chrono::steady_clock::time_point _nextAvailabilityCheck{};
     int _sortColumn = 0;
     bool _sortAscending = true;

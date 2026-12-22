@@ -1131,6 +1131,7 @@ void Launcher::drawRemoveConfirmation() {
             _available.erase(target);
             _installSizes.erase(target);
             _addons.erase(target);
+            _missingContent.erase(target);
             _listOptions.erase(target);
             _optionsFor.clear();
             _nextSizeScan = {};

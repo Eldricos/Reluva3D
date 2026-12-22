@@ -11,6 +11,8 @@
 // CONTRIBUTING.md: never use leaked or unlicensed code.
 
 #include "audio/mixer.h"
+#include "common/detection.h"
+#include "common/fs.h"
 #include "common/settings.h"
 #include "common/config.h"
 #include "common/log.h"
@@ -228,6 +230,10 @@ class AgeMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "age"; }
     const char *name() const override { return "Angel Game Engine"; }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "mm2" ? std::vector<std::string>{"Midtown2.exe"} : std::vector<std::string>{};
+    }
     bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
@@ -237,6 +243,30 @@ public:
 
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
         return {gameId == "mm2" ? "Midtown Madness 2" : "", "", "", ""};
+    }
+
+    // The CD's GAME folder holds the install's files, the same bytes in
+    // upper-case names (docs/engines/age/games/mm2/README.md), and the game
+    // reads nothing else, so either is copied whole; the CD picked at its
+    // top is looked into.
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        std::filesystem::path game = source;
+        std::vector<DetectedGame> found = detect(game);
+        if (found.empty())
+            if (const auto onCd = fs::findDirectory(source, "GAME")) {
+                game = *onCd;
+                found = detect(game);
+            }
+        if (found.empty())
+            return {};
+        ImportPlan plan;
+        plan.game = found.front();
+        addFolderToImport(plan, game);
+        plan.notes.push_back(game == source ? "The game's folder, copied whole: everything the game needs."
+                                            : "The CD's GAME folder, copied whole: everything the game needs.");
+        plan.addPatchLabel.clear(); // no patch is known
+        plan.addFolderLabel.clear();
+        return {plan};
     }
 
     // Its Windows help file, which Help on the game's menus shows

@@ -17,6 +17,8 @@
 // (pages/viewer.cpp).
 
 #include "common/config.h"
+#include "common/detection.h"
+#include "common/fs.h"
 #include "common/verify.h"
 #include "common/native_binding_sync.h"
 #include "engines/engine.h"
@@ -30,6 +32,9 @@
 #include "engines/nfs/ui/play_page.h"
 
 #include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -105,11 +110,150 @@ private:
     const GameInfo &_game;
 };
 
+// An install and a copy of its CD, in a folder or the folders directly in
+// it, the first of each; the CD is the one with its music
+// (nfs::hasCdFiles), and holds the game's program too.
+struct NfsParts {
+    std::vector<DetectedGame> game;
+    std::filesystem::path install;
+    std::filesystem::path cd;
+};
+
+// The CDs' installers and DirectX, which the game doesn't read
+// (nfs2se research/first-survey.md).
+const std::vector<std::string> kCdSkipped = {"SETUP", "REDIST", "DIRECTX"};
+
+void addNfsPart(ImportPlan &plan, const NfsParts &parts) {
+    // The install first, so its spelling of each folder is the one kept.
+    if (!parts.install.empty())
+        addFolderToImport(plan, parts.install);
+    if (!parts.cd.empty())
+        addFolderToImport(plan, parts.cd, {}, kCdSkipped);
+}
+
+// The Classic CD's Voodoo3 patch DLL, by its size and its Glide 3 (the
+// retail one is 93,382 bytes, on Glide 2): nfs3 systems/thrash.md, The
+// Voodoo3 patch's voodoo2a.dll.
+constexpr uintmax_t kVoodoo3DllSize = 110592;
+
+bool isVoodoo3Dll(const std::filesystem::path &file) {
+    std::error_code ec;
+    if (std::filesystem::file_size(file, ec) != kVoodoo3DllSize || ec)
+        return false;
+    std::ifstream in(file, std::ios::binary);
+    std::string bytes((std::istreambuf_iterator<char>(in)), {});
+    return fs::toLower(bytes).find("glide3x.dll") != std::string::npos;
+}
+
+// The patch's folder: `dir` itself, or its Voodoo3 or Patch/Voodoo3 (the
+// CD's own place for it).
+std::optional<std::filesystem::path> findVoodoo3Patch(const std::filesystem::path &dir) {
+    for (const char *sub : {"", "Voodoo3", "Patch/Voodoo3"}) {
+        const auto folder = *sub ? fs::findDirectory(dir, sub) : std::optional<std::filesystem::path>(dir);
+        if (!folder)
+            continue;
+        if (const auto dll = fs::findFile(*folder, "voodoo2a.dll"); dll && isVoodoo3Dll(*dll))
+            return folder;
+    }
+    return std::nullopt;
+}
+
+// As the patch's readme says: its DLL over the install's, and its
+// 3ddata.dat into 3dSetup (which the game doesn't read: Reluva picks the
+// renderer itself). Each to the plan's own spelling, where it has one.
+bool addVoodoo3Patch(ImportPlan &plan, const std::filesystem::path &folder) {
+    const auto planned = [&](const std::string &lower) {
+        return std::find_if(plan.files.begin(), plan.files.end(),
+                            [&](const ImportPlan::File &f) { return fs::toLower(f.to) == lower; });
+    };
+    const auto dll = fs::findFile(folder, "voodoo2a.dll");
+    if (const auto it = planned("voodoo2a.dll"); it != plan.files.end()) {
+        if (isVoodoo3Dll(it->from))
+            return false;
+        it->from = *dll;
+        it->size = kVoodoo3DllSize;
+    } else {
+        plan.files.push_back({*dll, "voodoo2a.dll", kVoodoo3DllSize, std::nullopt, std::nullopt});
+    }
+    if (const auto dat = fs::findFile(folder, "3ddata.dat")) {
+        std::string to = "3dSetup/3ddata.dat";
+        for (const ImportPlan::File &f : plan.files)
+            if (fs::toLower(f.to).rfind("3dsetup/", 0) == 0)
+                to = f.to.substr(0, f.to.find('/')) + "/" + dat->filename().string();
+        std::error_code ec;
+        const uintmax_t size = std::filesystem::file_size(*dat, ec);
+        if (const auto it = planned(fs::toLower(to)); it != plan.files.end()) {
+            it->from = *dat;
+            it->size = size;
+        } else {
+            plan.files.push_back({*dat, to, size, std::nullopt, std::nullopt});
+        }
+    }
+    return true;
+}
+
+// The CD's files where the game finds them in its own folder
+// (nfs::findFolders): without them it can't race.
+void noteNfsImport(ImportPlan &plan) {
+    const bool cd = std::any_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
+        const std::string to = fs::toLower(f.to);
+        return to.rfind("gamedata/audio/pc/", 0) == 0 && to.size() > 4 && to.substr(to.size() - 4) == ".mus";
+    });
+    plan.notes.clear();
+    plan.incomplete.clear();
+    if (std::any_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
+            return fs::toLower(f.to) == "voodoo2a.dll" && isVoodoo3Dll(f.from);
+        }))
+        plan.notes.push_back("With the Voodoo3 patch's renderer, which Voodoo on Glide runs.");
+    if (cd) {
+        plan.notes.insert(plan.notes.begin(), "The game and its CD's files, in one folder: everything the game needs.");
+        return;
+    }
+    plan.notes.insert(plan.notes.begin(), "Add the game's CD too (Add CD or Installed Game...): the game reads its "
+                                          "music, movies and, for NFS II SE, its tracks from it.");
+    plan.incomplete = "Add the game's CD (or a copy of it) to import it: the game can't race without it.";
+}
+
 class NfsMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "nfs"; }
     const char *name() const override { return "Need for Speed"; }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId == "nfs3")
+            return {"nfs3.exe"};
+        if (gameId == "nfs2se")
+            return {"nfs2sen.exe", "nfs2sea.exe"};
+        return {};
+    }
     bool runsSeveralGames() const override { return true; }
+
+    // One game's install and CD, in `dir` or the folders directly in it.
+    NfsParts findParts(const std::filesystem::path &dir) const {
+        NfsParts parts;
+        std::vector<std::filesystem::path> folders = {dir};
+        std::vector<std::filesystem::path> children;
+        std::error_code ec;
+        for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
+            if (entry.is_directory(ec))
+                children.push_back(entry.path());
+        std::sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
+            return fs::windowsNameLess(a.filename().string(), b.filename().string());
+        });
+        folders.insert(folders.end(), children.begin(), children.end());
+        for (const auto &folder : folders) {
+            const std::vector<DetectedGame> found = detect(folder);
+            if (found.empty() || (!parts.game.empty() && found.front().gameId != parts.game.front().gameId))
+                continue;
+            std::filesystem::path &part = nfs::hasCdFiles(folder) ? parts.cd : parts.install;
+            if (!part.empty())
+                continue;
+            part = folder;
+            if (parts.game.empty() || &part == &parts.install)
+                parts.game = found;
+        }
+        return parts;
+    }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), nfs::detectionTable(), dir);
@@ -121,6 +265,86 @@ public:
             if (found[i].gameId == found[i - 1].gameId)
                 found.erase(found.begin() + static_cast<std::ptrdiff_t>(i--));
         return found;
+    }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        const NfsParts parts = findParts(source);
+        if (parts.game.empty())
+            return {};
+        ImportPlan plan;
+        plan.game = parts.game.front();
+        addNfsPart(plan, parts);
+        noteNfsImport(plan);
+        if (plan.game.gameId == "nfs3") {
+            plan.addPatchLabel = "Add Voodoo3 Patch...";
+            plan.addPatchTooltip = "The voodoo2a.dll in the CD's Patch/Voodoo3 folder: the renderer the game's Voodoo "
+                                   "on Glide setting then runs, on a Voodoo3";
+        } else {
+            plan.addPatchLabel.clear();
+        }
+        plan.addFolderLabel = "Add CD or Installed Game...";
+        plan.addFolderTooltip = "Copy the game's CD too (or a copy of it), or the folder it was installed to";
+        return {plan};
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        // The Voodoo3 patch: its own folder, or the CD when the plan is the
+        // patch alone (Apply Patch on a game's folder, which starts empty);
+        // a CD added to an import is copied whole, the patch's folder with it.
+        const bool alone = std::all_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
+            const std::string to = fs::toLower(f.to);
+            return to == "voodoo2a.dll" || to.rfind("3dsetup/", 0) == 0;
+        });
+        // Apply Patch picks a file: the patch's folder is the one it's in.
+        std::error_code ec;
+        const std::filesystem::path where = std::filesystem::is_regular_file(file, ec) ? file.parent_path() : file;
+        if (plan.game.gameId == "nfs3" && (alone || !nfs::hasCdFiles(where)))
+            if (const auto patch = findVoodoo3Patch(where)) {
+                if (!addVoodoo3Patch(plan, *patch)) {
+                    message = "the Voodoo3 patch is being copied already";
+                    return false;
+                }
+                if (alone)
+                    plan.notes = {"The Voodoo3 patch's renderer, over the game's own: Voodoo on Glide then runs it."};
+                else
+                    noteNfsImport(plan);
+                return true;
+            }
+        const NfsParts parts = findParts(file);
+        if (parts.game.empty() || parts.game.front().gameId != plan.game.gameId) {
+            message = "not " + plan.game.description + "'s CD, nor the folder it was installed to";
+            return false;
+        }
+        const size_t before = plan.files.size();
+        addNfsPart(plan, parts);
+        if (plan.files.size() == before) {
+            message = "its files are being copied already";
+            return false;
+        }
+        // The install's release, where it's known, over the CD's.
+        if (!parts.install.empty())
+            plan.game = parts.game.front();
+        noteNfsImport(plan);
+        return true;
+    }
+
+    // NFS III's readme is in the install and on the CD (the same file); the
+    // CD's Patch/README.txt, on its online updater, is in an import, which
+    // copies the CD whole (nfs3 PLAN.md, systems/net.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "nfs3")
+            return {};
+        return {{"readme.txt", "Readme", ""}, {"Patch/README.txt", "Patch Readme", ""}};
+    }
+
+    // The one patch known is the Classic CD's Voodoo3 renderer.
+    GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "nfs3")
+            return {};
+        const auto dll = fs::findFile(dir, "voodoo2a.dll");
+        if (!dll)
+            return {};
+        return {isVoodoo3Dll(*dll) ? AddonStatus::kInstalled : AddonStatus::kAvailable, AddonStatus::kUnsupported};
     }
 
     // NFS III's one known release is the Classics re-release: that is its version.

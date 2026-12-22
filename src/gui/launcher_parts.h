@@ -71,9 +71,13 @@ std::string playedDate(long long value);
 std::string playDuration(long long seconds);
 /** The facts Reluva holds on a game (game_metadata.h), by key. */
 std::map<std::string, std::string> gameDetails(const std::string &engine, const std::string &id);
-/** The selected game's details panel. */
+/**
+ * The selected game's details panel.
+ * @param missing what the game plays without (MetaEngine::missingContent),
+ *        shown under Installation; empty for nothing.
+ */
 void drawGameDetails(const Config &config, const std::string &target, bool available, const GameAddons &addons,
-                     const GameTitleInfo &release);
+                     const GameTitleInfo &release, const std::string &missing);
 /** A language's name in English for its code ("de"), or the code when unknown. */
 std::string languageName(const std::string &code);
 /** A size in bytes, in the largest binary unit that keeps it at 1 or more. */

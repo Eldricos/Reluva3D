@@ -387,7 +387,27 @@ class SithMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "sith"; }
     const char *name() const override { return "Sith"; }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId == "jk")
+            return {"JK.EXE"};
+        if (gameId == "mots")
+            return {"JKM.EXE"};
+        return {};
+    }
     bool runsSeveralGames() const override { return true; }
+
+    // In the install's own folder, by listings of a retail install of each
+    // (docs/engines/sith/games/*/README.md). The import doesn't copy them.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId == "jk")
+            return {{"README.TXT", "Readme", ""}, {"Jedi.doc", "Troubleshooting Guide", ""}};
+        if (gameId == "mots")
+            return {{"README.TXT", "Readme", ""},
+                    {"Sith.doc", "Troubleshooting Guide", ""},
+                    {"License.txt", "License", ""}};
+        return {};
+    }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGames(dir); }
 

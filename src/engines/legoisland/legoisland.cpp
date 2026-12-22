@@ -139,12 +139,26 @@ public:
     const char *id() const override { return "legoisland"; }
     const char *name() const override { return "LEGO Island"; }
 
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "legoisland" ? std::vector<std::string>{"ISLE.EXE"} : std::vector<std::string>{};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != kGameId)
             return MetaEngine::verifyGameFiles(gameId, dir);
         return verifyFiles(dir, gameFileChecks(dir));
+    }
+
+    // The game streams its worlds from the CD's SI archives (systems/game-files.md),
+    // and an install has only NOCD.SI of them.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        if (gameId != kGameId || hasCdScripts(dir))
+            return {};
+        return "LEGO Island plays its worlds from its CD's LEGO\\SCRIPTS folder as it runs, and that folder "
+               "isn't here.";
     }
 
     // The language comes from detection; only 1.0 is known by its files.
@@ -160,6 +174,9 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
+        // It reads the arrows and the mouse as they are; its setup only turns
+        // the joystick on or off (an engine option here).
+        caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction = "The game keeps its own saved games (History.gsi, Players.gsi) and loads them itself.";
         caps.pauseRestriction = "Pausing the game's own program, run in Reluva's x86 interpreter, hasn't been tested.";
         caps.fpsRestriction = "Use the engine's own Frame rate setting: with turning by frame, the frame rate sets "

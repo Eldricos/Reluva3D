@@ -1071,7 +1071,7 @@ void Launcher::drawBindingCapture(const std::vector<InputAction> &actions, const
             continue;
         }
         if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
-            (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || (k >= ImGuiKey_Keypad0 && k <= ImGuiKey_Keypad9) ||
+            (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || (k >= ImGuiKey_Keypad0 && k <= ImGuiKey_KeypadEnter) ||
             k == ImGuiKey_Space || k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
             k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow || k == ImGuiKey_RightArrow ||
             k == ImGuiKey_Comma || k == ImGuiKey_Period || k == ImGuiKey_Minus || k == ImGuiKey_Equal ||
@@ -1481,8 +1481,9 @@ void Launcher::drawInputBindings() {
             ImGui::SeparatorText("Native Controls (Experimental)");
             const char *scope =
                 engineId == "unreal"
-                    ? "Synchronize keyboard controls with the game's own Controls page on launch and return. The "
-                      "mouse, joystick and keypad keep the game's bindings, and keys bound to anything else stay "
+                    ? "Synchronize the keys, keypad, mouse buttons and wheel and joystick buttons with the game's "
+                      "own Controls page on launch and return. Player 2's joystick, the keypad's Enter and the "
+                      "mouse and joystick axes keep the game's bindings, and keys bound to anything else stay "
                       "taken."
                 : engineId == "stgenerations"
                     ? "Synchronize the away team and starship keys with the game's own Controls screen on launch "

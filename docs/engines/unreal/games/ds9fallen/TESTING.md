@@ -19,7 +19,7 @@ files). `reluva-tests unreal` runs them, and `ctest` with the rest.
 | `unreal.unit.sounds` | Sounds, their errors, and the streamed MP3s that stand in for the placeholders |
 | `unreal.unit.levels` | The BSP model, actors, zone visibility, collision |
 | `unreal.unit.meshes` | Meshes, the imported-model block, animation sets and poses, class defaults and mesh actors |
-| `unreal.unit.script` | Compiled script read and written as text, the VM, and settings written to the `.ini` files |
+| `unreal.unit.script` | Compiled script read and written as text, the VM, settings written to the `.ini` files, and native binding sync (keys, keypad, mouse and joystick buttons) |
 
 ### The basic engine test
 
@@ -98,13 +98,21 @@ often added fields).
 - **`unreal bindings <game folder>`** lists, for each gameplay action,
   the keys DefUser.ini binds to it and the launcher's default keys, with
   `DIFFERS` and what the game binds Reluva's keys to where they disagree.
-  Key names come from the game's `Console.KeyEvent` enum, not guessed.
+  Keys are named as synchronization names them: from the game's
+  `Console.KeyEvent` enum, the keypad, mouse and joystick by DefUser.ini's
+  names found in it. A key listed as `native only` has no launcher token.
+  Its output changed when those buttons became tokens, so the `bindings`
+  record waits for a run with the game (`RELUVA_GAMEDATA_UPDATE=1`).
 
 ### What the automated checks don't cover
 
 Everything that needs The Fallen's own files: the unit and engine tests
 use data built in the tests. And how the game looks and sounds against
-the original: that's checked by eye and ear, against recordings.
+the original: that's checked by eye and ear, against recordings. Play's
+handing of the keypad, the right and middle mouse buttons, the wheel and
+the joystick's buttons and hat to the game's bindings needs a level
+running, so it's checked by hand: in a level, the wheel selects weapons,
+the middle button holsters, a joystick's first button fires.
 
 ## A playthrough by hand
 

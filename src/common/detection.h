@@ -141,6 +141,22 @@ struct ImportPlan {
 Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress);
 
+/**
+ * Adds every file under `from` to `plan`, at `to` (a folder in the import,
+ * '/' between its parts; empty for the top) and the file's path below
+ * `from`, with a CD's ";1" versions left off. Each folder takes the
+ * spelling the plan has for it already, case aside, so a CD's GAMEDATA
+ * joins an install's GameData rather than making a second folder where
+ * names have case. A file the plan has already, case aside, is left as it
+ * is, and so is everything in a folder directly in `from` named in `skip`
+ * (an installer's own, say). Files are taken in name order.
+ * @param take when given, which files to take, by their paths below `from`.
+ * @return how many files were added.
+ */
+size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, const std::string &to = {},
+                         const std::vector<std::string> &skip = {},
+                         const std::function<bool(const std::string &relative)> &take = {});
+
 /** Plan indices for distinct languages of the first game's platform, or empty for a single language. */
 std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans);
 

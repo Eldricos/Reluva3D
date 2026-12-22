@@ -14,10 +14,18 @@
 // (frontend.h, play.h). Its data viewer is pages/viewer.cpp's, in
 // reluva-viewer.
 
+#include "common/detection.h"
 #include "common/fs.h"
 #include "common/settings.h"
+#include "common/stream.h"
+#include "common/verify.h"
+#include "engines/clue/formats/level.h"
+#include "engines/clue/formats/resi.h"
+#include "engines/clue/formats/resources.h"
 #include "engines/clue/ui/frontend.h"
 #include "engines/engine.h"
+
+#include <algorithm>
 
 namespace reluva {
 
@@ -37,6 +45,72 @@ const std::vector<GameVariant> kExecutables = {
     {"clue", "2.0", "", "windows", {{"Clue.exe", "7ddb4f359cfd8827b4f7b054e95b1cba", 386048}}},
 };
 constexpr const char *kUkOnlyFile = "Sounds/end turn.wav";
+
+// The 2.2 patch's files: all it holds but its copier (Patch.exe) and its
+// readme (README.md, What the game is made of). Its copier puts clue.lvl
+// and the UI's four in the install's Levels and UI folders (the registry's
+// levels_path and ui_path), the rest beside Clue.exe; Reluva puts them
+// all beside it, which GameData searches first, so an install and a copy
+// of the CD are patched alike.
+const char *const kPatchFiles[] = {"Clue.exe", "!EagleM.dll", "dialogInfo.res", "clue.lvl",
+                                   "small.a",  "small.res",   "ticker.a",       "ticker.res"};
+
+// The patch's folder: its Clue.exe is 2.2's, and it holds no game data
+// (a patched install does). A file picked in it stands for the folder.
+std::optional<std::filesystem::path> findPatchFolder(const std::filesystem::path &picked) {
+    std::error_code ec;
+    const std::filesystem::path dir = std::filesystem::is_regular_file(picked, ec) ? picked.parent_path() : picked;
+    if (fs::findDirectory(dir, "Data"))
+        return std::nullopt;
+    const std::vector<DetectedGame> exe = detectFromTable("clue", kExecutables, dir);
+    if (exe.empty() || exe[0].description != "2.2")
+        return std::nullopt;
+    for (const char *name : kPatchFiles)
+        if (!fs::findFile(dir, name))
+            return std::nullopt;
+    return dir;
+}
+
+// Adds the patch's files over the plan's own (the game's folder's top),
+// each where the plan has it already.
+bool addPatch(ImportPlan &plan, const std::filesystem::path &patch) {
+    bool added = false;
+    for (const char *name : kPatchFiles) {
+        const auto from = fs::findFile(patch, name);
+        std::error_code ec;
+        const uint64_t size = std::filesystem::file_size(*from, ec);
+        const auto it = std::find_if(plan.files.begin(), plan.files.end(),
+                                     [&](const ImportPlan::File &f) { return fs::toLower(f.to) == fs::toLower(name); });
+        if (it == plan.files.end()) {
+            plan.files.push_back({*from, name, size, std::nullopt, std::nullopt});
+            added = true;
+        } else if (it->from != *from) {
+            it->from = *from;
+            it->size = size;
+            added = true;
+        }
+    }
+    return added;
+}
+
+bool patched(const ImportPlan &plan) {
+    return std::any_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
+        return fs::toLower(f.to) == "clue.exe" && findPatchFolder(f.from.parent_path());
+    });
+}
+
+void noteClueImport(ImportPlan &plan, bool fromCd) {
+    plan.notes.clear();
+    plan.notes.push_back(fromCd ? "The CD's files, copied whole: the game plays from them as from the CD."
+                                : "The installed game's folder, copied whole.");
+    plan.notes.push_back(patched(plan) ? "With the 2.2 patch's files, over the game's own."
+                         : plan.game.gameId == "clue"
+                             ? "Add the 2.2 patch too (Add Patch..., then its Patch.exe or any "
+                               "file beside it), if you have it."
+                             : "Cluedo stays 2.0: the 2.2 patch known is the US game's.");
+    plan.notes.push_back("Its music is the CD's audio tracks, which a copy of the files doesn't hold: rip them into "
+                         "the game's folder with reluva-tool cue-rip.");
+}
 
 class ClueEngine : public Engine {
 public:
@@ -95,6 +169,12 @@ public:
     const char *id() const override { return "clue"; }
     const char *name() const override { return "Clue"; }
 
+    // The UK edition's program is Clue.exe too.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "clue" || gameId == "clue-uk" ? std::vector<std::string>{"Clue.exe"}
+                                                       : std::vector<std::string>{};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         std::vector<DetectedGame> found;
         if (!fs::findFile(dir, "Clue.exe"))
@@ -123,12 +203,140 @@ public:
         return found;
     }
 
+    // An install, or the CD (one plan for each language it has), copied
+    // whole: the game plays from either as it is.
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        std::vector<ImportPlan> plans;
+        for (const DetectedGame &game : detect(source)) {
+            ImportPlan plan;
+            plan.game = game;
+            addFolderToImport(plan, source);
+            noteClueImport(plan, !fs::findDirectory(source, "Data/Classic"));
+            if (game.gameId == "clue") {
+                plan.addPatchLabel = "Add Patch...";
+                plan.addPatchTooltip = "The 2.2 patch, unzipped: its Patch.exe, or any file beside it";
+            } else {
+                plan.addPatchLabel.clear();
+            }
+            plan.addFolderLabel.clear();
+            plans.push_back(std::move(plan));
+        }
+        // The US game first: the CD's default.
+        std::stable_sort(plans.begin(), plans.end(), [](const ImportPlan &a, const ImportPlan &b) {
+            return a.game.gameId == "clue" && b.game.gameId != "clue";
+        });
+        return plans;
+    }
+
+    // The 2.2 patch: for an import, or alone (Apply Patch on a game's folder).
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        if (plan.game.gameId != "clue") {
+            message = "the 2.2 patch's dialogs are the US game's: Cluedo's would say Clue";
+            return false;
+        }
+        const auto patch = findPatchFolder(file);
+        if (!patch) {
+            message = "not the Clue 2.2 patch's files (unzipped: its Patch.exe, Clue.exe and the rest)";
+            return false;
+        }
+        const bool alone = plan.files.empty();
+        if (!addPatch(plan, *patch)) {
+            message = "the 2.2 patch is being copied already";
+            return false;
+        }
+        if (alone)
+            plan.notes = {"The 2.2 patch's files, beside the game's Clue.exe: they're found before the game's own."};
+        else
+            noteClueImport(plan, !std::any_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
+                               return fs::toLower(f.to).rfind("data/classic/", 0) == 0;
+                           }));
+        return true;
+    }
+
+    // 2.2 is the last patch known; a release not in the table isn't offered
+    // it, nor Cluedo, as the patch's dialogInfo.res is the US game's (its
+    // exit question says Clue).
+    GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "clue" && gameId != "clue-uk")
+            return {};
+        const std::vector<DetectedGame> exe = detectFromTable(id(), kExecutables, dir);
+        if (exe.empty())
+            return {};
+        if (exe[0].description == "2.2")
+            return {AddonStatus::kInstalled, AddonStatus::kUnsupported};
+        return {gameId == "clue" ? AddonStatus::kAvailable : AddonStatus::kUnsupported, AddonStatus::kUnsupported};
+    }
+
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != "clue" && gameId != "clue-uk")
             return {};
         const std::vector<DetectedGame> exe = detectFromTable(id(), kExecutables, dir);
         return {clue::gameTitle(gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS), "",
                 exe.empty() ? "" : exe[0].description, ""};
+    }
+
+    // Clue.exe as its release has it, and every file of the game's data
+    // its readers take: the menus' layouts (dialogInfo.res, a RESI file),
+    // the mansion (clue.lvl) and each resource drive (.res, .a, .o).
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "clue" && gameId != "clue-uk")
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        static const std::vector<GameVariant> kAnyExecutable = {
+            {"clue", "unknown release", "", "windows", {{"Clue.exe", "", -1}}}};
+        std::vector<FileCheck> checks = releaseChecks(kExecutables, kAnyExecutable, "clue", dir);
+        clue::GameData data;
+        if (Error err = data.open(dir, gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS))
+            return err;
+        const auto relative = [&](const std::filesystem::path &file) {
+            return file.lexically_relative(dir).generic_string();
+        };
+        const FileTest drive = [](const std::filesystem::path &file) -> std::string {
+            clue::DataDrive d;
+            const Error err = d.open(file);
+            return err ? err.message : std::string();
+        };
+        const auto required = [&](const char *name, const FileTest &test) {
+            const std::filesystem::path *file = data.find(name);
+            checks.push_back({file ? relative(*file) : name, test});
+        };
+        required("dialogInfo.res", [](const std::filesystem::path &file) -> std::string {
+            std::vector<uint8_t> bytes;
+            clue::Resi resi;
+            if (!readFile(file, bytes))
+                return "can't be read";
+            const Error err = clue::parseResi(bytes, resi);
+            return err ? err.message : std::string();
+        });
+        required("clue.lvl", [](const std::filesystem::path &file) -> std::string {
+            clue::DataDrive d;
+            clue::Level level;
+            Error err = d.open(file);
+            if (!err)
+                err = clue::parseLevel(d, level);
+            return err ? err.message : std::string();
+        });
+        for (const char *ext : {".res", ".a", ".o"})
+            for (const std::filesystem::path &file : data.withExtension(ext))
+                if (fs::toLower(file.filename().string()) != "dialoginfo.res")
+                    checks.push_back({relative(file), drive});
+        return verifyFiles(dir, checks);
+    }
+
+    // The music is the CD's audio tracks, which no file on the disc holds:
+    // it plays only once they're ripped into the game's files
+    // (KNOWN_DIFFERENCES.md), and the game is silent without them.
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "clue" && gameId != "clue-uk")
+            return {};
+        clue::GameData data;
+        if (data.open(dir, gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS))
+            return {};
+        for (int track = 2; track <= 5; track++)
+            for (const char *ext : {".wav", ".mp3"})
+                if (data.find("track0" + std::to_string(track) + ext))
+                    return {};
+        return "Its music is the CD's audio tracks, and they aren't here. Rip them into the game's folder from an "
+               "image of the CD: reluva-tool cue-rip <the image's .cue> <the game's folder>.";
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

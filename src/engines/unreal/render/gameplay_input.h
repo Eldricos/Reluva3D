@@ -72,7 +72,10 @@ public:
         capture(press);
     }
     void controller(int player, const GamepadState *pad) { _resolver.controller(player, pad); }
-    void aliases(input::BindingAliases aliases) { _resolver.setBindingAliases(std::move(aliases)); }
+    void aliases(input::BindingAliases aliases) {
+        _aliases = aliases;
+        _resolver.setBindingAliases(std::move(aliases));
+    }
     void beginFrame() {
         _resolver.beginFrame();
         _pulses.clear();
@@ -105,7 +108,10 @@ public:
         return _held.insert(id).second;
     }
     bool reservesKey(uint32_t key) const { return input::reservesNativeKey(_reserved, key); }
-    bool reservesMouse(const std::string &token) const { return input::reservesNativeBinding(_reserved, token, {}); }
+    /** Whether an explicit mapping holds a button, by any name the event aliases give it (a pad's for a joybutton). */
+    bool reservesButton(const std::string &token) const {
+        return input::reservesNativeBinding(_reserved, token, _aliases);
+    }
     float nativeMotion(char axis, float delta) const { return input::unreservedMouseMotion(_reserved, axis, delta); }
 
 private:
@@ -114,6 +120,7 @@ private:
     std::set<std::string> _held;
     std::set<std::string> _pulses;
     std::vector<std::string> _reserved;
+    input::BindingAliases _aliases;
     bool _armed = false;
 };
 } // namespace reluva::unreal

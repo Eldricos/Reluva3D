@@ -56,6 +56,11 @@ beside them, 5,865 files, 1.36 GB. `reluva-tool import <first CD>
 <folder> -patch <second CD>` does the same.
 
 - **The game:** playable: the launcher starts it at its main menu.
+- **Game Controls:** Toggle Inventory (I), Quick Save (F2) and Quick
+  Load (F3) can be bound to other keys or a controller, as Orient
+  Express's can. Escape, which opens the menus, stays the game's, and
+  there's no P, S or L, which Orient Express has. Only checked in
+  Reluva's tests, not yet by playing.
 - **The data viewer:** `reluva-viewer <entry>` or `reluva-viewer <game
   folder>`: Scenes (the scenes' files, an act's version over its base;
   their keys at the foot of the screen), Models, Movies, Pictures, Text

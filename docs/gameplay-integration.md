@@ -1332,12 +1332,18 @@ The titles, and why each is where it is:
 | Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
 | NFS II SE (hosted) | Limited | its `config.dat` layout isn't recorded |
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
-| Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed |
+| Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
 | LEGO Alpha Team | Launcher only | Options sets mouse speed only |
 | Harbinger | Launcher only | mouse-driven; M is its one key |
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
+| LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
+| Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 
 New Worlds is viewer-only and the testbed diagnostic: neither has a group.
+
+A *Launcher only* game without Game Controls (LEGO Island, Ultimate
+Yahtzee) shows "None: its controls are fixed" in the details panel, not
+"None: set controls in Reluva".
 
 **The rules every synced title keeps.** Launcher edits reach the game's
 own menu at launch, and the game's edits return to the launcher after a
@@ -1375,8 +1381,12 @@ binding system, not only movement; only Reluva's own viewer keys and the
 key that opens the game's menu stay out. The Fallen's look speed is its
 aliases' 100.
 
-**Still open.** The Fallen's mouse, joystick and keypad bindings need key
-tokens before they can be launcher actions; NFS II SE needs its
+The Fallen's keypad, mouse buttons and wheel, and joystick buttons and
+hat are launcher actions and take part in its sync, by DefUser.ini's
+names for them
+([playing.md](engines/unreal/games/ds9fallen/systems/playing.md#the-players-input)).
+
+**Still open.** NFS II SE needs its
 `config.dat` recorded (one key changed in its Controls menu, the file
 before and after); NFS III's menu hasn't been checked for Ctrl, Alt,
 Enter, Backspace, Period, Minus, Slash and the keys beside the keypad.
@@ -1836,10 +1846,9 @@ answer for it: it offers the feature, or says why not.
   hosted program in one is (no command-line option recorded or known to
   the maintainer; the loader at `0x4dab70` is reached only from *Load
   Game*, untraced).
-- **Verify Game Files** keeps detection's check for awe (motoe's files are
-  loose), clue (its `.res` names both resource drives and the RESI file
-  `dialogInfo.res`, which a drive's reader refuses) and stharbinger (its
-  archives are read from the discs through `.lst` lists, disc 2 optional).
+- **Verify Game Files** for awe, clue and stharbinger, kept to
+  detection's check at first, now reads their files with each game's own
+  readers (December 2026; [Deeper Verify Game Files](#deeper-verify-game-files)).
 - **Compatibility**, reviewed with the maintainer: attwn playable (a new
   game to the credits, all four endings); mots playable (jk's evidence);
   botf detection_only; mm2 partial (no playthrough by hand recorded), its
@@ -1997,8 +2006,10 @@ applied to them, and were brought in line in December 2026:
 - **Capabilities:** none offered, each with its reason: both run the
   game's own program in the x86 interpreter, which keeps its own saves,
   and pausing it or capping its frames hasn't been tested. LEGO Island
-  has its own frame rate setting. Neither has launcher action bindings,
-  so their native-controls group stays unreviewed.
+  has its own frame rate setting. Neither has launcher action bindings.
+  Both are *Launcher only*, as neither has key settings of its own
+  (Stage 4 native controls), and the details panel says their controls
+  are fixed.
 - **Documents:** Ultimate Yahtzee's readme and rules for each edition;
   the rules are read from the game's Help menu. LEGO Island has none
   recorded.
@@ -2025,24 +2036,38 @@ release)") are left out, as the Version and Language columns show them.
   runs from, not what it is.
 - A game whose folder is missing keeps its name, without the expansion
   or version, which need its files.
-- Star Trek: Generations has no `titleInfo`: its description says when
-  the CDs are missing, which an entry added before Discs Needed (below)
-  still needs to show. New Worlds and Harbinger have plain descriptions.
+- Star Trek: Generations, New Worlds and Harbinger give their plain
+  names. Generations' description, which says when its CDs are missing
+  (an entry added before Discs Needed, below), still shows where
+  descriptions are used.
 - The description is still used where the release matters: import
   plans, duplicate and missing-game dialogs, errors.
 
 ## Discs Needed: games not added without their CDs
 
-A game whose install can't be played without its CDs (Star Trek:
-Generations reads its story, space combat, music and movies from them as
-it runs) isn't added to the library as it is.
+A game whose install can't be played without its CDs isn't added to the
+library as it is. Three games are:
 
-- **The rule** is the engine's (`MetaEngine::missingParts`): Generations
-  asks its resource search, the same the game makes when it starts,
-  whether every data file is in the folder, in the CD folders the entry's
-  `cd1=`/`cd2=` name (for Locate Game, where there's an entry), or else in
-  the folder's `disc1/` and `disc2/`. An import's folder passes; an
-  install alone doesn't.
+- **Star Trek: Generations** reads its story, space combat, music and
+  movies from its two CDs as it runs. It asks its resource search, the
+  same the game makes when it starts, whether every data file is in the
+  folder, in the CD folders the entry's `cd1=`/`cd2=` name (for Locate
+  Game, where there's an entry), or else in the folder's `disc1/` and
+  `disc2/`. An import's folder passes; an install alone doesn't.
+- **LEGO Island** plays its worlds from the SI archives in its CD's
+  `LEGO\SCRIPTS` folder, and the installer copies only `NOCD.SI` of them
+  ([game-files.md](engines/legoisland/systems/game-files.md)). A folder
+  passes with any other of the CD's archives under `LEGO/SCRIPTS`: the
+  CD, an import, or an install with them copied in.
+- **Harbinger** reads disc 2's scenes from it when they're reached, and
+  can't ask for it ([KNOWN_DIFFERENCES.md](engines/stharbinger/KNOWN_DIFFERENCES.md)).
+  A folder with disc 1 and not disc 2 is asked for it; both CDs, side by
+  side or imported, pass, and so does a folder with no CD's mark
+  (`DS9/TORPEDOS/CD`: an install or an extracted copy), which can't be
+  told apart from a complete one.
+
+The rule is each engine's (`MetaEngine::missingParts`). Then:
+
 - **Add Game** on such a folder opens *Discs Needed*: the engine's reason,
   then *Add Disc...* and *Cancel*. A disc that's accepted turns the
   request into an import of the install with that disc (`planImport`,
@@ -2051,7 +2076,8 @@ it runs) isn't added to the library as it is.
   the popup open, with why.
 - **Import Game** won't start while the plan says it's incomplete
   (`ImportPlan::incomplete`): for Generations, until the install and both
-  CDs' files are in it. The reason is shown under the plan's notes and on
+  CDs' files are in it; for LEGO Island, until the game's own files and
+  the CD's scripts are; for Harbinger, until both CDs are. The reason is shown under the plan's notes and on
   the disabled Import button.
 - **Choose Game** (several games in one folder) goes the same way as Add
   Game. **Scan for Games** lists such an install unticked and greyed,
@@ -2081,7 +2107,234 @@ it runs) isn't added to the library as it is.
   both enabling it; from Locate Game through to the entry pointed at
   the import, its play time kept; and in developer mode, Add Folder as It
   Is shown and adding the install. library_scan also checks Locate's
-  bypass.
+  bypass. legoisland.unit.import checks an install alone asked for, the
+  CD and the import passing, and the plan incomplete until it has both
+  parts; stharbinger.unit.detection, disc 1 alone asked for, both discs,
+  an install and the import passing, and the plan incomplete until it has
+  both discs. Neither has been tried in the popup with real discs.
+
+## Missing content: what a game plays without
+
+Some games can be played without part of what's on their CD, but play
+silent or with less: Discs Needed would lock them out, and two of them
+have no import to add the part with. The launcher says what's missing
+instead, and adds the game.
+
+- **The rule** is the engine's (`MetaEngine::missingContent`):
+  - **Birth of the Federation:** a minimum install leaves `music.snd` and
+    the movies on the CD ([game-files.md](engines/botf/systems/game-files.md)).
+    Missing when the game's own search (`GameFiles`: the folder, its
+    language folder, `Stbof.ini`'s `CDPATH` and its language folder)
+    finds no `music.snd`, or no `open.avi`. It says which, and to copy
+    them in.
+  - **Clue:** the music is the CD's audio tracks, which no file on the
+    disc holds ([KNOWN_DIFFERENCES.md](engines/clue/KNOWN_DIFFERENCES.md)).
+    Missing when none of `track02` to `track05` (`.wav` or `.mp3`) is
+    among the game's files, run from the CD or an install. It names
+    `reluva-tool cue-rip`.
+  - **Ultimate Yahtzee:** the movies and every mode but Classic read the
+    CD's files, found beside the game (`YAHTZEE.ID` above or in its
+    folder). Missing when they aren't, as after an import from the SETUP
+    archives alone. It says to import again from the CD or an image.
+- **Shown** under Installation in the details panel, as *Missing
+  Content*, in the Partial colour, for a game whose files are found. It's
+  asked again with the other checks the library makes every ten seconds,
+  so it goes once the content is added. Add Game's status line adds
+  "Some of its content is missing: see Installation in its details."
+- **Not shown** in the list, nor at Scan or Import: an import's own notes
+  say what it lacks.
+- **Tested** by botf.unit.archives' "missing content" (both missing,
+  then the music alone, then found through `CDPATH`), clue.unit.detection's
+  "missing music" (missing, then a ripped track), and
+  yahtzee.unit.detection's "missing content" (an install alone, then
+  with `YAHTZEE.ID` beside it). The panel was checked rendered, with a
+  made-up minimum install of Birth of the Federation.
+
+## Manuals the games ship
+
+The launcher's *Manual and Documents* (`MetaEngine::documents`) offered
+the files of five games. More games ship readmes, but each file has to
+be recorded where an install has it, not guessed.
+
+- **Added:**
+  - **Murder on the Orient Express** and **And Then There Were None:**
+    `readme.txt`, the setup's "Txt Files", beside the program in an
+    install and in Reluva's import ([motoe](engines/awe/games/motoe/README.md),
+    [attwn](engines/awe/games/attwn/README.md)).
+  - **Jedi Knight:** `README.TXT` and the troubleshooting guide,
+    `Jedi.doc`. **Mysteries of the Sith:** `README.TXT`, the
+    troubleshooting guide (`Sith.doc`) and `License.txt`. All in the
+    install's own folder, by listings of a retail install of each
+    (`Sith.doc` being the guide is inferred). The import copies only
+    the game's files, so an imported game shows none.
+  - **Need for Speed III:** `readme.txt`, in the install and on the CD
+    (the same file, by its hash: nfs3 [PLAN.md](engines/nfs/games/nfs3/PLAN.md)),
+    and `Patch/README.txt`, on the CD's online updater, which an import
+    has, as it copies the CD whole ([net.md](engines/nfs/games/nfs3/systems/net.md)).
+  - **LEGO Alpha Team:** `readme.txt` and `license.txt`, which are on
+    the CD only, once its import has copied them beside the game.
+- **Not added, and why:**
+  - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
+    whose content isn't recorded.
+  - **Need for Speed II SE:** the setup copies a readme and licence per
+    language, but their names aren't recorded.
+  - **The Voodoo3 patch's readme:** its name isn't recorded.
+  - **Elite Force's 1.2 patch readme:** an RTF inside the patch's
+    installer, not copied out.
+  - **Clue:** its readme is quoted in the docs, but its name isn't
+    recorded.
+- **Tested** by gui.unit.library_maintenance's "game documents", which
+  covers these games (and NFS II SE naming none), and Readme was seen listed in the details
+  panel for a made-up Orient Express folder.
+
+## Import for more games
+
+*Import Game...* copies a game into Reluva's library folder from its CD
+and install, so the entry plays from one folder of its own. Four more
+games have it, each copying only files recorded in its docs. The folder
+copy they share (`addFolderToImport`, `common/detection.h`) keeps the
+spelling of a folder already in the plan, so a CD in capitals merged
+into a mixed-case install makes one folder, not two, and drops the CD's
+`;1` versions.
+
+- **Midtown Madness 2:** its CD's `GAME` folder, or the installed
+  folder, copied whole; the CD's setup is left out. Either alone has
+  everything the game needs ([mm2](engines/age/games/mm2/README.md)).
+- **LEGO Alpha Team:** the install (the setup's cabinets aren't read, so
+  the CD alone can't be imported), and from the CD its `lmiintro.avi`,
+  `readme.txt` and `license.txt`, which the setup leaves there. The plan
+  is incomplete without `LEGOATeam.exe`; the import then offers the
+  readme and licence under Manual and Documents
+  ([legoalphateam](engines/netimmerse/games/legoalphateam/README.md)).
+- **Need for Speed II SE and III:** the install, then the CD whole but
+  for its `SETUP`, `REDIST` and `DIRECTX` folders, files the install has
+  already left out. The CD plays alone, so the plan is complete once
+  any of its music (`GameData/Audio/pc/*.mus`) is in it, and an install
+  alone is incomplete. The imported folder is its own CD
+  ([nfs2se](engines/nfs/games/nfs2se/README.md),
+  [nfs3](engines/nfs/games/nfs3/README.md)). Another game's CD is
+  refused.
+- **Birth of the Federation:** the install, and from the CD what a
+  minimum install leaves on it: `music.snd`, and in the install's
+  language folder (`Stbof.ini`'s `LANGUAGE`) the movies and the
+  end-of-game narration ([game-files.md](engines/botf/systems/game-files.md)).
+  The game finds them beside it, so Missing Content goes. The CD alone
+  is incomplete (Reluva doesn't install the game); an install alone
+  isn't, as it plays silent, but its note asks for the CD.
+- **Not added: The Fallen.** Which of its files are on the CD only, and
+  where, isn't recorded, so there's nothing to copy that wouldn't be a
+  guess.
+- **Shown** as every import: the Import Game window, with *Add CD or
+  Installed Game...* for the other part, the notes saying what's there
+  and what's missing.
+- **Tested** by common.unit.files' "folder into an import" (the merged
+  spelling, `;1`, a folder skipped), age.unit.detection's "import",
+  netimmerse.unit.import, nfs.unit.detection's "import" and "nfs2se
+  import" (the folder then played from: its tracks and 3dfx program found), and
+  botf.unit.detection's "import": each with made-up files, from the
+  install and the CD apart and together, then imported and found again.
+  None has been tried with a real CD.
+
+## Patches and versions
+
+The details panel's *Latest Supported Patch* and *Apply Patch...*
+(`MetaEngine::addons`, `addToImport`) are for a patch Reluva can tell
+from its files. Two more games have one; the rest of the list waits on
+files not yet recorded.
+
+- **Added: Need for Speed III's Voodoo3 patch.** The Classic CD's
+  `Patch/Voodoo3` folder: a `voodoo2a.dll` built for Glide 3, and a
+  `3ddata.dat`, which its readme says to copy into the install
+  ([thrash.md](engines/nfs/games/nfs3/systems/thrash.md#the-voodoo3-patchs-voodoo2adll)).
+  - Recognised by the install's `voodoo2a.dll`: installed when it's the
+    patch's (110,592 bytes, naming `glide3x.dll`), available when it's
+    another, unsupported with none.
+  - *Apply Patch...* takes the CD (or a copy of it) or the patch's
+    folder, and copies the two files as the readme says. In Import Game
+    it's *Add Voodoo3 Patch...*, given the patch's folder: the CD itself
+    is copied whole there, the patch's folder with it, unapplied.
+  - Applied, `renderer=glide` (*Voodoo on Glide*) runs the patch's DLL on
+    Reluva's Glide 3, on a Voodoo3, without `glidedll=`; the other
+    renderers don't load it.
+- **Added: Clue 2.2,** from a zip of the patch's files
+  ([README](engines/clue/README.md#the-22-patch)).
+  - Recognised by `Clue.exe`: 2.2 installed, 2.0 available, an unknown
+    release unsupported. Cluedo isn't offered it: the patch's dialogs are
+    the US game's.
+  - *Apply Patch...* and Import Game's *Add Patch...* take `Patch.exe`
+    (or any file beside it) once unzipped, and put its eight game files
+    beside `Clue.exe`, where Reluva looks first. Import Game copies an
+    install or the CD whole.
+- **Apply Patch picks a file:** both patches take a file in the patch's
+  folder for the folder (the Voodoo3 patch's `voodoo2a.dll`, Clue's
+  `Patch.exe`).
+- **Not added, and why:**
+  - **LEGO Island 1.1:** only a hash of the whole of 1.1's `LEGO1.DLL`
+    is published; Reluva knows a release by its files' sizes and the
+    hash of their start, and the game runs its own code in the x86
+    emulator, which hasn't run 1.1
+    ([game-files.md](engines/legoisland/systems/game-files.md#telling-releases-apart)).
+  - **Birth of the Federation 1.0.2:** the copy recorded draws "1.0.2"
+    on its main menu ([screens.md](engines/botf/systems/screens.md)), but
+    whether that copy was updated, and what an update's files are, isn't
+    recorded ([executable.md](engines/botf/formats/executable.md)).
+  - **The Fallen's other patch levels and languages:** to be added from
+    owned copies (`src/engines/unreal/games.cpp`); none recorded yet.
+- **Tested** by nfs.unit.detection's "voodoo3 patch" (made-up DLLs of
+  each size: recognised, applied to a game's folder from the CD, and to
+  an import from a file in the patch's folder) and clue.unit.detection's
+  "import" (the CD's plans; what isn't the patch, and Cluedo, refused).
+  Clue's patch can't be made up (it's known by its `Clue.exe`'s hash):
+  `reluva-tool import` of a made-up 2.0 install with the real patch
+  (`-patch <its Patch.exe>`, and its folder) gave Clue 2.2 with the eight
+  files, without `Patch.exe` and the readme. The Voodoo3 DLL had run on
+  Reluva's Glide 3 through `glidedll=` before.
+- **Checked in the launcher** (December 2026, offscreen, with made-up
+  files and the real Clue patch): Apply Patch on an NFS III entry from
+  the patch's `voodoo2a.dll` (the window, then the details: *Installed*,
+  Apply Patch disabled, the Readme listed); Import Game of NFS III's
+  install, then its CD, then the patch, imported and added; Clue's
+  install with the patch's `Patch.exe`, imported as 2.2; Birth of the
+  Federation's install, then its CD, imported with its music, movies and
+  narration. Midtown Madness 2's and Alpha Team's imports, through the
+  same windows, only by their unit tests.
+
+## Deeper Verify Game Files
+
+Four games' Verify Game Files checked only the files detection knows
+them by. Each now reads what the game reads, with its own readers, and
+names every file at fault:
+
+- **Clue:** `Clue.exe` by its release's signature (2.0 or 2.2; another
+  release only for being there); `dialogInfo.res` as a RESI file; `clue.lvl`
+  as a data drive and a level; every resource drive (`.res`, `.a`, `.o`)
+  opening as one. A RESI file has the `.res` extension too, so
+  `dialogInfo.res` is the one `.res` not opened as a drive. It reads what
+  the game finds (`GameData`): the install's `Data/Classic`, or the CD's
+  language and shared folders, files beside `Clue.exe` first.
+- **Harbinger:** each part of the game (each CD, or the install) has
+  every `.LST`'s `.ALL` beside it, and each offset the `.LST` gives
+  ascending and within the `.ALL`, as the archive reader requires
+  ([archives.md](engines/stharbinger/formats/archives.md)); without
+  reading the `.ALL`s whole. Disc 1's `SSE/SSE.ALL`, `.LST` and `.CAT`
+  by the release's signature where it's known. Each file is named with its
+  part's folder (`disc2/...`). A folder without the scene scripts and data
+  isn't checked: it can't be played.
+- **Murder on the Orient Express and And Then There Were None:** the
+  release's files (the executable and the item list, by signature where
+  known); every scene in `Locations`, `Cutscenes` and `Interface/Scenes`
+  (`.ac2`, or `.ac1` for And Then There Were None) through the scene
+  reader; And Then There Were None's scrambled text files (`.act`)
+  unscrambled. The scene readers had read every retail scene of both
+  games without an error (their READMEs and TESTING.md), so a scene they
+  refuse is damaged, not unknown.
+- **Not checked:** what the readers don't read whole: Harbinger's `.ALL`
+  entries, Clue's images one by one (the game's files test does), the
+  AWE games' models and textures.
+- **Tested** by clue.unit.detection's, stharbinger.unit.detection's and
+  awe.unit.attwn's "verify game files": a whole made-up install passes,
+  and a damaged file of each kind, and one missing, is named. Not run on
+  the real games yet.
 
 ## Settings For: engines with several games
 
@@ -2128,8 +2381,10 @@ drive.
 
 - A game says how many people at one computer have their own controls
   (`GameplayCapabilities::localPlayers`, default 1). A game that takes
-  turns on one set, as Clue does, has 1. No game has 2 yet; the testbed
-  does, to check two controllers.
+  turns on one set, as Clue does, has 1: its hot seat of up to six
+  players passes one keyboard and mouse round, so there's no second set
+  to offer. No game has 2 yet; the testbed does, to check two
+  controllers.
 - A game says whether it uses pedals, a shifter and a transmission
   (`drivingControls`): NFS II SE, NFS III and Midtown Madness 2 do, and
   the testbed, which shows them.
@@ -2246,8 +2501,6 @@ mostly empty. Nothing behind them needs using while one is open.
 
 Known, and left for later by the maintainer's decision (December 2026):
 
-- The Fallen's mouse, joystick and keypad bindings need key tokens
-  before they can be launcher actions.
 - NFS II SE's `config.dat` key layout isn't recorded, so its controls
   stay Limited.
 - NFS III's Controls menu hasn't been checked for Ctrl, Alt, Enter,

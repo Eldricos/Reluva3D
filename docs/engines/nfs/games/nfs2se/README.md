@@ -66,6 +66,10 @@ is found:
 - in a folder beside the install with the CD's `NFS2SEN.EXE` and its
   music (`GameData/Audio/pc`).
 
+*Import Game...* copies both into one folder: the install, then the CD
+(*Add CD or Installed Game...*) but for its setup. The CD alone can be
+imported too, as it plays alone; the install alone can't.
+
 Without it, the game says where to put it. The keys and mouse go to the
 game, Esc included; Ctrl+F5 goes back to the launcher. A wheel's force
 feedback plays once the wheel is the game's controller: in *options*,
