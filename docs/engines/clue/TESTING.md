@@ -233,6 +233,46 @@ ripped (`reluva-tool cue-rip CLUE.cue <game folder>`) for the music checks.
 - **Pace** [rec]: a computer player's turn without a suggestion takes 5-9 s
   from one "..., it is your turn." to the next; with one, about 20 s.
 
+### The launcher
+
+What the launcher offers for Clue and Cluedo
+([README.md](README.md#using-it)). The shared tests in
+`gui.unit.library_maintenance` check it without the game's files: the
+metadata record (both editions share it), the names without the files,
+`Clue.exe` as the icon, the readme as a document, the controls' group
+(Launcher only), and that each capability is offered or explained.
+`clue.unit.detection` checks the import, the 2.2 patch and Missing
+Content, and `clue.engine` Verify Game Files on its made-up install.
+None of these has been tried with the game's own files yet:
+
+- **The icon** [shot]: the library shows `Clue.exe`'s icon, for an
+  install and for a copy of the CD; and the generated one for a folder
+  whose `Clue.exe` has none.
+- **The details panel** [shot]: the record's details; Version 2.0 or 2.2
+  from `Clue.exe`; Language English (US) or English (UK); the readme
+  under Documents for an install, none for a copy of the CD; Missing
+  Content until the music is ripped.
+- **The window's title** [shot]: the game's name, and the version and
+  language as the title options choose (Cluedo's language as English
+  (UK)).
+- **Import** [shot]: the CD offers a choice of English (US) and English
+  (UK); the 2.2 patch is offered for Clue and refused for Cluedo.
+- **Display** [shot]: full screen and back, a resized window, and
+  Ctrl+F5 back to the launcher with the pointer shown again.
+- **Focus** [rec]: the window left and come back to, in the menus, in a
+  game and in a video: it pauses, dimmed, and goes on where it was (the
+  clocks, sound, weather and video); in a network game it doesn't pause.
+- **Pause** [rec]: Pause/Break in a game at one computer, its sound and
+  timers held and let go, and quitting while paused; not offered in a
+  network game or its lobby.
+- **Frame rate** [rec]: caps of 30 and 60, VSync on and off: walks, the
+  ticker, the animations and the weather at the same pace as without one;
+  no cap in a network game.
+- **Continue Game** [shot]: the saves listed with their names and times;
+  one started; a damaged one reported, not a new game.
+- **Game Controls** [rec]: the camera moves rebound to other keys and a
+  controller, with the Live Action Preview; the defaults back.
+
 ## Last checked
 
 Runs of the automated checks above. The playthrough list hasn't been

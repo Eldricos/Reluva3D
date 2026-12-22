@@ -88,6 +88,16 @@ Placed by EagleM.dll, not by Clue.exe.
 - **Known:** the class (about 0x43CF90) draws it itself; its window's place
   wasn't traced. The recording's match was to the pixel.
 
+### The original's saved games
+
+- **Reluva:** keeps its own saves in its folder for the game, and leaves
+  the original's alone ([saves.md](systems/saves.md)).
+- **Known:** the original saves eight slots from its Save window, as
+  screenshots show; where on disk it writes them, and in what form, hasn't
+  been traced.
+- **To settle it:** a save made in the original, and where it appears in
+  the install (or `Clue.exe`'s save code, from its Save window's handler).
+
 ## Inferred
 
 ### A UK install
@@ -119,6 +129,16 @@ Placed by EagleM.dll, not by Clue.exe.
   Preferences.
 - **Known:** it's the same size (231 × 395); no recording shows it.
 - **To settle it:** a screenshot of a wrong accusation's window.
+
+### The original's CD check
+
+- **Reluva:** plays with no disc in the drive
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)).
+- **Known:** the CD's text files hold the message "You must have the Clue
+  CD in the CD-ROM" (`Text/nocd.txt`, in `Data/US` and `Data/UK`); when
+  `Clue.exe` shows it, and what it checks, hasn't been traced.
+- **To settle it:** the original started from an install without its CD,
+  or the code that opens `nocd.txt`.
 
 ## Guessed
 

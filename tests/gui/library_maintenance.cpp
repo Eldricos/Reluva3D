@@ -449,6 +449,8 @@ void testDocuments(const fs::path &tmp) {
                                                             {"awe", "motoe"},
                                                             {"awe", "attwn"},
                                                             {"botf", "botf"},
+                                                            {"clue", "clue"},
+                                                            {"clue", "clue-uk"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"newworlds", "newworlds"},

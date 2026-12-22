@@ -49,7 +49,9 @@ The CD also has `UK` data: the same sounds and text in British English
 "knife"). The patch replaces `Clue.exe`,
 `!EagleM.dll`, `clue.lvl`, `dialogInfo.res` and `small`/`ticker` in `UI`.
 
-The readme describes options for translucency, dynamic lighting,
+The readme (`readme.txt`, beside `Clue.exe` in an install, both the 2.0
+one and one patched to 2.2; the patch has its own, which Reluva doesn't
+copy; the CD's top folder has none) describes options for translucency, dynamic lighting,
 walk cycles and walls, clickable animated objects in the rooms, hot-seat
 play for several people at one computer, and a "no die roll" variant
 played with credits: no die, but nine moves to spend each turn, a square
@@ -127,6 +129,30 @@ original's games, and network play to be tried between real machines.
 ## Using it
 
 The game itself, its menus and its keys: [systems/playing.md](systems/playing.md).
+
+In the launcher:
+
+- **Continue Game** lists the game's own saved games (the eight slots of
+  [saves.md](systems/saves.md), read only) and starts the one chosen;
+  one that can't be loaded is reported, not replaced by a new game.
+  Network games aren't saved, so they aren't offered.
+- **Pause** (Pause/Break, and when the window loses focus) stops a game
+  played at one computer. While a network session is open, the lobby
+  included, neither pauses it, as the other players can't wait.
+- **Frame rate:** a cap from 30 to 60 frames a second may be chosen, and
+  isn't applied while a network session is open. The game is timed by
+  the clock, not by frames; the range hasn't been checked with the real
+  game yet ([TESTING.md](TESTING.md#the-launcher)).
+- **Game Controls** binds the four camera moves (the arrow keys, and a
+  controller's stick). The game has no key settings of its own, so the
+  launcher's are its controls; the mouse and Esc stay as they are.
+- **Documents:** the install's `readme.txt`.
+- **Missing Content** says when the CD's music hasn't been ripped
+  ([music.md](systems/music.md)).
+- **No Game Settings** of the launcher's own: the game's choices are in
+  its Preferences, in its menus and its Esc menu
+  ([preferences.md](systems/preferences.md)). Nor does the game ask for
+  its CD ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)).
 
 A viewer of the game's data opens in `reluva-viewer`, not in the game:
 from its list, or as `reluva-viewer <name>` (a game added in the launcher)

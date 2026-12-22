@@ -267,6 +267,15 @@ public:
         return {gameId == "clue" ? AddonStatus::kAvailable : AddonStatus::kUnsupported, AddonStatus::kUnsupported};
     }
 
+    // The install's readme.txt, beside Clue.exe (docs/engines/clue/README.md,
+    // What the game is made of); the CD's top has none, so a copy of it
+    // offers nothing.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "clue" && gameId != "clue-uk")
+            return {};
+        return {{"readme.txt", "Readme", ""}};
+    }
+
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != "clue" && gameId != "clue-uk")
             return {};
