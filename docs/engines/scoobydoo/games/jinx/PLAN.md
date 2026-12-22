@@ -46,7 +46,7 @@ Each phase ends with something that runs, is tested and is committed.
    runs in the x86 interpreter, and `reluva-tool scoobydoo run` says how
    far it gets. The Windows stand-ins it lacks are added to the shared
    code. Gate: the title screen drawn at the game's own speed.
-5. **Pictures, sound, movies and input** (in progress,
+5. **Pictures, sound, movies and input** (done,
    [systems/running.md](systems/running.md#playing-it)): GDI and
    `DrawDib` frames shown by the `System`, with palettes. The game's
    cursor through `System::setMouseCursor`. DirectSound on the mixer.
@@ -59,7 +59,7 @@ Each phase ends with something that runs, is tested and is committed.
    cursor, so the host's pointer is hidden while it plays. Palettes
    aren't needed: it asks for 32 bits, and uses one only below 16. The
    speech plays clearly enough for a speech-to-text program to write it
-   down. Left: a person listening to the sound.
+   down, and a person listening to it heard nothing wrong.
 6. **The CD check, settings and saves** (done): the CD check met
    by the imported files, `Scooby.ini`, the save folder, and the game's
    choices as the engine's settings. Done: the CD found by its label,

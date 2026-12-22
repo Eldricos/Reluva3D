@@ -221,3 +221,4 @@ At *Spooktacular*, the same way
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 27 to 34: a game at *Spookier* to the end, by screenshots |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 35 to 40: a game at *Spooktacular* to the end, by screenshots |
 | December 2026 | English | A published recording of the original at *Spookier* | The camp against Reluva's frame; the lines, by speech-to-text; steps 27 to 34's counts ([systems/running.md](systems/running.md#compared-with-a-recording)) |
+| December 2026 | English | Linux, `reluva-tool scoobydoo play -wav` | The sound, listened to by a person: the start, the opening film, the fruit stall, the bottle game and the Sound screen ([systems/running.md](systems/running.md#the-sound-listened-to)) |

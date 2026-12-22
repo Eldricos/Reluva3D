@@ -902,6 +902,28 @@ marked:
   Quitting in the pizzeria was clean. The host was at fault here as well
   ([below](#quitting-and-the-stages-thread)).
 
+### The sound, listened to
+
+A person listened to the sound of runs recorded with `-wav`, in
+December 2026, and heard nothing wrong *(confirmed)*:
+
+- **The start:** the three logos, the title's music, Sign In's line,
+  and a name typed.
+- **A new game:** the level screen's lines, the whole opening film,
+  and the arrival at the camp.
+- **The fruit stall's game,** played with the pointer moving.
+- **The bottle game's** tune, and six bottles struck half a second
+  apart.
+- **The Sound screen:** the music fading as its knob was dragged down,
+  and the line and the effect played as Dialog's and Sound Effects'
+  knobs were let go, at the middle, the top and the bottom. At the
+  middle each was a third as loud as at the top, as the volume's curve
+  gives, and at the bottom barely heard.
+
+A few hundred of the runs' samples reach the mixer's limit, where
+sounds come together, most of them as the fruit stall's crows call.
+They weren't heard as harsh beyond what the crows are.
+
 ### Quitting, and the stage's thread
 
 The scene's stage runs on a thread of its own, and quitting stops it

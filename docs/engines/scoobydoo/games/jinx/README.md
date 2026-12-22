@@ -33,8 +33,9 @@ draws and passes on the mouse and keys
 ([systems/running.md](systems/running.md)). It plays the three logos'
 films and shows the title and the Sign In screen, where a name can be
 typed or clicked in; Quit and its *Quit?* screen work. Its sound plays
-through the mixer; its speech is clear enough for a speech-to-text
-program to write down, though no person has listened to it yet. Play
+through the mixer, and has been listened to: the speech, the films, the
+music, the games' effects and the Sound screen's volumes
+([systems/running.md](systems/running.md#the-sound-listened-to)). Play
 makes the player's save and starts a game: the difficulty screen, the
 opening film and the first scene, where things can be picked up, and
 from there the market, its shops and its fruit stall's catching game. A
