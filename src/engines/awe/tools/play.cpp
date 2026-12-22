@@ -1087,7 +1087,9 @@ int aweCommandSolve(int argc, char **argv) {
         else if (a == "-reload")
             reload = true;
         else if (a == "-savegame" && i + 2 < argc)
-            saveTo = argv[i + 1], saveName = argv[i + 2], i += 2;
+            // Without the characters a save has no player record, and
+            // ac.exe loading one loses the player at its next walk.
+            saveTo = argv[i + 1], saveName = argv[i + 2], characters = true, i += 2;
         else if (a == "-reloadeach")
             reloadEach = true;
         else if (a == "-wander" && i + 2 < argc)

@@ -177,3 +177,9 @@ the same in both. This game's codes can't tell thread `z` from `0`
   where nothing moved between the two, 99.3 to 99.96% of the values the
   same and the rest one level off; the rain on the windows, the
   characters' idles and the pointer differ.
+- **A save with no player record**, made by Reluva in 1C's kitchen, a
+  click before the dinner, loaded in the game: Narracott was drawn, but
+  vanished at the click's `walk`; the dinner's first half played, and
+  the click for the second half hung the game. The player record is not
+  optional to it, so `awe game-run -savegame` loads the characters and
+  its saves have one.

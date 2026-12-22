@@ -5,7 +5,8 @@ What Reluva does that hasn't been checked against the running original.
 ## Read from the code, not seen running
 
 - **The dialogue manager's rules** (`DialogueRules`): each read from
-  `ac.exe` and played in the unit test, none seen in the running game.
+  `ac.exe` and played in the unit test; of them only the box's going at
+  a `fade ` Povent has been seen in the running game.
   [systems/dialogue.md](systems/dialogue.md).
 
 ## Seen running, not traced in the code
@@ -31,6 +32,12 @@ None yet.
   Narracott's and Armstrong's mean colours within half a level of the
   game's, the room's within a level.
   [systems/lighting.md](systems/lighting.md#sources-and-checks).
+- **The box goes at a Povent with `fade `**, though it has `talk `: two
+  of the three in 1C's dinner, after "Ethel!" and "Really? How
+  extraordinary...", seen in a recording of the game: the box gone
+  before the fade and back with the next talk's first line. The third,
+  in the dinner's second half, wasn't reached.
+  [systems/dialogue.md](systems/dialogue.md#sources-and-checks).
 - **The dialogue box and its fonts**, read from `ac.exe`: two lines of
   1A's talk with Narracott measured against gameplay footage, the text
   where the footage has it (its ends within 1 to 4 pixels, rows 1 to 2
