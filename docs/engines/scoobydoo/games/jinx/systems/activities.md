@@ -144,10 +144,17 @@ player puts eight landmarks in the eight boxes, tallest at the left.
 - ***Test Data***, 11, with 1202: each box holding its own rank is
   locked, taking no more clicks; each holding another is emptied; an
   empty box fails too (0x452ba5 to 0x452bce). All right is solved;
-  else one of lines 33 and 35, picked at random, and play goes on.
-- **Idle lines.** With no click for 30 seconds, line 32 or 34 at random,
+  else one of lines 33 and 35, picked at random, and play goes on: 33
+  is "That's not quite it. Remember, the tallest goes first, the
+  shortest goes last.", 35 "Sorry, that's not it. Try again!", by a
+  speech-to-text program.
+- **Idle lines.** With no click for 33 seconds, line 32 or 34 at random,
   over whatever is being said (0x4528e0): a counter of 30000 less 30 an
-  update, the 30 seconds *(inferred)* from an update each 30 ms.
+  update, and the updates come each 33 ms. In the hosted game they came
+  30 a second, and the first idle line 33.1 s after play began
+  *(confirmed)*.
+- **Its +0xcc** is set to 1 as state 1 ends and 2 as state 2 ends
+  (0x452c83, 0x452d53); no code was found that reads it.
 
 The game's six states (0x452420 to 0x4525d0):
 
@@ -367,6 +374,15 @@ tick runs it all, and the animations' cues (0x44d240).
   back to place 21 (0x44bad0): 100, 75 or 50 s of play. The jar and
   Escape, once playing, go back at once. Nothing but variable 0 is
   kept; no flag, and not the scenes seen.
+- **The pointer** is the arrow only over the top 100 rows, where an
+  `InvisibleHotspot` gives it (0x44ce33), and the jar's cursor over the
+  jar; elsewhere none is drawn, Scooby following it instead, as the
+  hosted game showed *(confirmed)*.
+- **The fruit's animations**, `FFfruit_01` to `08`, each have four
+  parts: 1, empty for 13 frames and then the fruit standing still, 55,
+  the fruit standing still with its cue, 56 spinning and 57 splatting.
+  The game plays only 56 as a fruit is thrown and 57 as it lands
+  (0x44b529 to 0x44b5c0) *(from the code)*.
 
 ## In Reluva
 
@@ -399,7 +415,7 @@ game's Escape on the page, is its event 6.
 
 `MiniComputerPlayer` plays the mini computer, opened on the Scenes page
 by a sequence going to place 37, as clicking Starry at the Sphinx's
-rear does. The idle lines come after 30 seconds of the page's time.
+rear does. The idle lines come after 33 seconds of the page's time.
 
 `RugGamePlayer` plays the rug game, opened on the Scenes page by a
 sequence going to place 23, as the tent's way behind Joseph does. A
@@ -433,7 +449,8 @@ the *Spookier* run saw as the puzzle no longer taking clicks
 
 `FruitStallPlayer` plays the fruit stall, opened on the Scenes page by
 a sequence going to place 19, Scooby following the page's pointer. It
-runs the game's 20 ms tick on the page's time.
+runs the game's 20 ms tick on the page's time, and shows no pointer
+below the top band.
 
 ## Sources and checks
 
@@ -480,7 +497,9 @@ runs the game's 20 ms tick on the page's time.
   Escape in each of the bottle game's first four states, and the jar
   clicked during the rug game's line, with `-watch` on their states'
   code; and from a save at place 26, the prize machine's slot clicked
-  with the coin and without.
+  with the coin and without. The mini computer left idle from a save
+  at place 37, with `-watch` on its update, and the fruit stall with
+  the pointer in and below its top band.
 - **Unit tests:** `scoobydoo.unit.scripts`, cases *door puzzle*,
   *bottle game*, *mini computer*, *rug game*, *prize machine*,
   *pulley puzzle* and *fruit stall*, on scripts built in the test.
@@ -490,13 +509,7 @@ runs the game's 20 ms tick on the page's time.
 - What variable 11 is for: the puzzle reads it as it is set up
   (0x45b69c).
 - The bottles' depth.
-- Which of the mini computer's lines 33 and 35 is "Sorry. That's not it.
-  Try again."; what its attributes' +0xcc, set as states 1 and 2 end, is
-  for; the update rate behind its 30 seconds.
 - Where the prize machine's *Stop* cover is when the game starts with
   the light.
 - Whether a basket's fish are stacked counting those taken out: the
   game keeps every fish in its basket's list.
-- What the fruit stall's cursor is outside its top band, which an
-  `InvisibleHotspot` gives the arrow (0x44ce33); what its parts 1 and
-  55 show.

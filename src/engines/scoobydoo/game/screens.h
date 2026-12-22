@@ -114,6 +114,8 @@ protected:
     virtual bool drawsButton(size_t /*index*/) const { return true; }
     // A cursor shown over everything, as one for an item held, or none for the buttons' own.
     virtual std::optional<uint32_t> cursorOverAll() const { return std::nullopt; }
+    // The cursor at (x, y) on no button: the arrow, the background's (0x43565c).
+    virtual uint32_t cursorOffButtons(int /*x*/, int /*y*/) const { return kArrowCursor; }
     // The button frontmost at (x, y), or -1: a button with no picture is
     // the whole screen behind the rest.
     int buttonAt(int x, int y, const PictureOf &pictureOf) const;
@@ -668,6 +670,8 @@ public:
     std::optional<ResourceRef> music() const override { return _game.music; }
     void advance(uint32_t ms) override;
     void escape() override;
+    /** The arrow over the top band, else none: Scooby follows the pointer (0x44ce33). */
+    uint32_t cursorOffButtons(int x, int y) const override;
     /** Whether the crows fly, the opening line said or cut short. */
     bool playing() const { return _playing; }
     /** Scooby's point: his left edge, and his top. */

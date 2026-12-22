@@ -2396,11 +2396,11 @@ void testMiniComputer(const stdfs::path &tmp) {
     tested.advance(1000);
     CHECK(tested.leaving() && tested.leavingTo() == 33u);
 
-    // Later visits start in play; an idle line after 30 seconds; the jar plays its sound and goes.
+    // Later visits start in play; an idle line after 33 seconds; the jar plays its sound and goes.
     MiniComputerPlayer again;
     CHECK(!again.open(file, game, false, pictureOf, second, 4));
     CHECK(again.playing() && again.takeLines().empty());
-    again.advance(29999);
+    again.advance(32999);
     CHECK(again.takeLines().empty());
     again.advance(1);
     const std::vector<ResourceRef> idle = again.takeLines();
@@ -3207,6 +3207,8 @@ void testFruitStall(const stdfs::path &tmp) {
     CHECK(shows(stall, 900, 300, 200) && shows(stall, 1166, 64, 128) && shows(stall, 930, 526, 123));
     stall.escape();
     CHECK(stall.playing() && !stall.leaving());
+    // The arrow over the top band; below it Scooby is the pointer, and none shows.
+    CHECK(stall.cursorAt(300, 99, pictureOf) == kArrowCursor && stall.cursorAt(300, 100, pictureOf) == kNoCursor);
     // The left crow flies, throws its fruit from its point, and it falls into the basket.
     stall.advance(20);
     CHECK(shows(stall, 920, 0, 0));

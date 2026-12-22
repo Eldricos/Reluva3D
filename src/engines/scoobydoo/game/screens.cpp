@@ -112,7 +112,7 @@ uint32_t ScreenPlayer::cursorAt(int x, int y, const PictureOf &pictureOf) const 
     if (const std::optional<uint32_t> all = cursorOverAll())
         return *all;
     const int b = buttonAt(x, y, pictureOf);
-    return b < 0 ? kArrowCursor : _buttons[size_t(b)].cursor;
+    return b < 0 ? cursorOffButtons(x, y) : _buttons[size_t(b)].cursor;
 }
 
 void ScreenPlayer::pressAt(int x, int y, const PictureOf &pictureOf) {
@@ -779,8 +779,9 @@ constexpr uint32_t kTestData = 11;
 constexpr uint32_t kComputerJar = 12;
 constexpr uint16_t kLandmarkDepth = 201;
 constexpr uint16_t kHighlightDepth = 301;
-// 30000 less 30 an update (0x4528e0), at an update each 30 ms.
-constexpr uint32_t kIdleEvery = 30000;
+// 30000 less 30 an update (0x4528e0), the updates 33 ms apart: in the
+// hosted game the first idle line came 33.1 s after play began.
+constexpr uint32_t kIdleEvery = 33000;
 
 } // namespace
 
@@ -2073,6 +2074,13 @@ Error FruitStallPlayer::open(const ScriptFile &scripts, ScenePlayer &game, LineI
 }
 
 // The crows and the timer set going, the first crow on the next tick (0x44d750).
+// An `InvisibleHotspot` over the top 100 rows gives the arrow (0x44ce33); below
+// it the scene has no cursor, as the hosted game showed.
+uint32_t FruitStallPlayer::cursorOffButtons(int /*x*/, int y) const {
+    constexpr int kArrowBandBottom = 100;
+    return y < kArrowBandBottom ? kArrowCursor : kNoCursor;
+}
+
 void FruitStallPlayer::start() {
     _playing = true;
     _sinceFlight = _game.flightGapMs + 1;
