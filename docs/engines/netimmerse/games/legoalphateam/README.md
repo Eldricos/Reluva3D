@@ -73,7 +73,8 @@ How it was built, measured and checked is in [systems/](systems/) and
 Add the game's install folder in the launcher (*Add Game...*): the one
 holding `LEGOATeam.exe` and the `.pac` files. If `lmiintro.avi` is copied
 from the CD into that folder, its intro movie plays first (a key or click
-skips it). The window title's language is the install's locale archive's
+skips it); without it, the game's details show the movie under *Missing
+Content*. The window title's language is the install's locale archive's
 (`Locale_en.pac`: English).
 
 *Import Game...* copies the install and, with *Add CD or Installed

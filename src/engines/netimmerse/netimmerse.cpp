@@ -316,6 +316,16 @@ public:
         return {"LEGO Alpha Team", "", "", localeLanguage(dir)};
     }
 
+    // The installer leaves the intro movie on the CD, and the game plays
+    // without it.
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "legoalphateam" || fs::findFile(dir, "lmiintro.avi"))
+            return {};
+        return "Its intro movie (lmiintro.avi) stays on the CD when the game is installed, so it doesn't play. To "
+               "add it, import the game with its CD (Import Game..., then Add CD or Installed Game...), or copy "
+               "lmiintro.avi from the CD into the game's folder.";
+    }
+
     // Left on the CD by the installer; an import copies them in.
     std::vector<GameDocument> documents(const std::string &gameId) const override {
         if (gameId != "legoalphateam")

@@ -2,8 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // What LEGO Alpha Team tells the launcher about an install: the window
-// title's language, from its locale archive. Every file is made up in the
-// test.
+// title's language, from its locale archive, and the intro movie it plays
+// without when the CD's copy isn't beside the program. Every file is made
+// up in the test.
 
 #include "engines/registry.h"
 #include "tests/support/test.h"
@@ -45,9 +46,27 @@ void testTitleLanguage(const std::filesystem::path &tmp) {
     CHECK(engine->titleInfo("other", tmp / "english").name.empty());
 }
 
+// An install without the CD's intro movie says what it plays without and
+// how to add it; with the movie beside the program, nothing is missing.
+void testMissingIntroMovie(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("netimmerse");
+    if (!engine)
+        return test::fail("netimmerse isn't registered");
+    writeInstall(tmp / "game", {"Locale_en.pac"});
+
+    const std::string missing = engine->missingContent("legoalphateam", tmp / "game");
+    CHECK(missing.find("lmiintro.avi") != std::string::npos);
+    CHECK(missing.find("Add CD or Installed Game") != std::string::npos);
+
+    test::writeFile(tmp / "game" / "LMIINTRO.AVI", {'y'});
+    CHECK(engine->missingContent("legoalphateam", tmp / "game").empty());
+    CHECK(engine->missingContent("other", tmp / "game").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("netimmerse.unit.launcher",
                                         {
                                             {"the window title's language", testTitleLanguage},
+                                            {"the intro movie left on the CD", testMissingIntroMovie},
                                         });

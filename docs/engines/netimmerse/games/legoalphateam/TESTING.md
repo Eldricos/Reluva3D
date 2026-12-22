@@ -21,7 +21,8 @@ Run by `ctest` (and CI) with everything else, or alone with
   folder, and the CD alone, which is incomplete.
 - **`netimmerse.unit.launcher`** (`tests/engines/netimmerse/unit/launcher.cpp`):
   the window title's language from the locale archive (one, none, two,
-  and a folder that's gone).
+  and a folder that's gone), and the intro movie reported as missing
+  content until it's beside the program.
 - What the game runs on is tested with the shared code:
   `common.unit.jit` (the x86 instructions with the decoded-instruction
   cache and the JIT on and off, 3000 random instruction sequences compared
