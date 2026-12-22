@@ -115,8 +115,13 @@ scene hangs what the answer does on his animation (0x455ea0):
 The answer is done at the part's cue, as the hosted game's timing
 showed: Sign In came back 1.95 to 2.2 s after No's click was let go,
 and after Yes Scooby was still moving 1.1 s on and the game ended at
-1.4 s *(confirmed)*. How the scene's callback is keyed to the cue
-(0x406290) wasn't traced.
+1.4 s *(confirmed)*. The callback is kept on Scooby's animation under a
+number, the scene's +8, 0 (0x4023f0, 0x406290). Cue 10's value is the
+number it is told to (0x406f02 to 0x406f17, 0x4072e0), so the cue with
+value 0 is the one: the callback is put on a queue that the program
+runs from its main loop (0x422d90). In the hosted game the No handler
+ran at the cue, from that queue, with 0 as both the number kept and the
+number told *(confirmed)*.
 
 ### Sign In
 
@@ -271,4 +276,4 @@ by their numbers, as the game sets them
 
 ## Open questions
 
-- How the *Quit?* scene's callback (0x406290) is keyed to its part's cue.
+None.

@@ -1284,7 +1284,7 @@ animation object that takes clicks.
 | Offset | Size | What it is |
 |---|---|---|
 | 0 | 4 | The bottle's number, 0 to 5 from the left: the id its click gives the game, and what the tune is compared with (0x4540cd, 0x454d30); `pfBottle01Level03` 0 *(from the code)* |
-| 4 | 4 | Its animation, a reference: `PSFbottle01` to `06`. Made at depth from the scene's own, its part 1 played to start (0x454029, 0x4541cc); mark 137 is played as it is struck, by the tune or by a click (0x454c21, 0x454d50) *(from the code)* |
+| 4 | 4 | Its animation, a reference: `PSFbottle01` to `06`. Given no depth, so at 0, an animation's first (0x4066fb, 0x4069e0); its part 1 played to start (0x454029, 0x4541cc); mark 137 is played as it is struck, by the tune or by a click (0x454c21, 0x454d50) *(from the code)* |
 | 8 | 4 | Its note, a sound in `Mummy.MMA`: 1217 `Note1.AIF` to 1224 `Note8.AIF`, played with mark 137 (0x454040, 0x454c3a) *(from the code)* |
 
 Not determined:
@@ -1513,8 +1513,8 @@ to place 33 (0x45c680); buttons 5 and 6 leave as it is (0x45c5e1,
 [activities.md](../systems/activities.md#the-sphinxs-door). The speakers, f
 Fred and v Velma by the files' names, are *(guessed)*.
 
-Not determined:
-- What variable 11 is for: the game reads it here (0x45b69c).
+As it is set up the scene gives item 11 back, which the sequence that
+came in took (0x45b69c, 0x430e60) *(from the code)*.
 
 **The pulley puzzle.**
 

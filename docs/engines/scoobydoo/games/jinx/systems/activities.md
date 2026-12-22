@@ -37,7 +37,11 @@ Place 32, `SceneSphinxDoorPuzzle`, made at 0x403216 and read from
 ([mms-classes.md](../formats/mms-classes.md#sphinxdoorpuzzlescene-36-bytes-1-entry)).
 At the Sphinx's rear, a click on the hieroglyphs with the Poinsettia
 Stone, item 11, held runs `theSphinxRearSequenceHieroglyphClickWithPoinsetta`,
-whose step 9 goes to place 32.
+whose step 8 takes the stone and step 9 goes to place 32. The puzzle
+gives the stone back as it is set up (0x45b69c, 0x430e60), so it is
+still held if the puzzle is left unsolved; the game doesn't look
+whether it is held already. In the hosted game the call ran with 11 as
+the puzzle opened *(confirmed)*.
 
 The level, variable 3, picks a row of `sdpLevels`: ten groups of
 symbols, the wall's places, and the Rosetta stone (0x45b6a1).
@@ -83,7 +87,10 @@ and the whole tune's sound. The tune is 5, 7 and 9 notes long by level.
 Six bottles stand on the counter; the background has them, and each
 bottle's animation shows nothing till it is struck, its part 137, with
 its note (0x454c21). The pointer over a bottle is cursor 102
-(0x454173). The music stops: `pfActivityScene` names none.
+(0x454173). The bottles are given no depth, so they keep 0, the one an
+animation starts with (0x4066fb); in the hosted game nothing set one
+for them, through the whole game *(confirmed)*, where the fruit stall's
+crows were set to 401 as it was made. The music stops: `pfActivityScene` names none.
 
 The game is ten states of `BottleGameStateDescription`, each a small
 class, in this order (their tables from 0x4799e0):
@@ -251,6 +258,12 @@ corner's window.
   0, at most 99; the scarab sets flag 84 and goes back. Its animation
   plays at depth 1201, the pointer hidden till it ends; Escape cuts it
   short (0x457cc0, 0x457e20).
+- ***Stop*'s cover**, a picture in front of it at depth 32767 that
+  takes its clicks (0x456cbb), is put up by states 0, 1 and 5 and taken
+  down by 4 (0x457786, 0x457a03, 0x457c46, 0x457bd3); the rest leave it.
+  So a game started by a coin, through 0 and 3, has it up till *Stop*
+  takes clicks, and one after a prize, through 6, 7 and 3, has it down.
+  In the hosted game a coin went through states 0, 3 and 4 *(confirmed)*.
 - **All four won**, the scarab last or not: *Stop* is taken away, flag
   85 set, and the lights play 190 before the game goes back (0x457e70).
 - **Idle.** With no event for 1000 of its 33 ms updates, about 33
@@ -297,11 +310,15 @@ counterweight, and the rope lifts him a stage for each.
   fish under the pointer: in a barrel any fish there, not only the top
   one; in a basket one that is on the basket's picture too
   (0x448f40, 0x447450, 0x4468d0). It plays 1190, and the cursor is the
-  fish's own, 104 to 107, its picture hidden.
+  fish's own, 104 to 107, its picture hidden. A fish taken from a
+  basket stays in the basket's list (0x4468d0), so the others keep their
+  places, with a gap where it was.
 - **Putting it down.** A click on a barrel's drum, layer 4 of its
   animation, puts it in, with 1191, stacked up from the drum's point
   by 5 a fish, centred and standing on it; a fish goes back to a
-  basket only of its own weight (0x449020, 0x447280, 0x446930). A
+  basket only of its own weight (0x449020, 0x447280, 0x446930), and
+  there to its own place: by where it is in the list, counting those
+  taken out, the last first (0x446970). A
   barrel heavier than its counterweight takes no more, and the fish
   stays held. Every fifth fish put down, wherever, Ishmael says line
   25, part 95.
@@ -389,7 +406,8 @@ tick runs it all, and the animations' cues (0x44d240).
 `readDoorPuzzle()`, `readBottleGame()` and `readMiniComputer()` read
 the three, with their `ActivityScene`s, for a level.
 `DoorPuzzlePlayer` plays the door, keeping the flags, the item and
-the groups drawn in the scene player it is opened from. On the viewer's
+the groups drawn in the scene player it is opened from, and gives the
+stone back as it opens. On the viewer's
 Scenes page, a sequence going to place 32 opens it, with its music; its
 sounds play as effects. Leaving goes to place 33's scene, as the game
 picks it. Each time the page opens the puzzle it draws a new wall order.
@@ -506,10 +524,4 @@ below the top band.
 
 ## Open questions
 
-- What variable 11 is for: the puzzle reads it as it is set up
-  (0x45b69c).
-- The bottles' depth.
-- Where the prize machine's *Stop* cover is when the game starts with
-  the light.
-- Whether a basket's fish are stacked counting those taken out: the
-  game keeps every fish in its basket's list.
+None.

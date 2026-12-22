@@ -619,7 +619,7 @@ private:
     std::vector<ScenePiece> shownOnly() const override;
     std::optional<uint32_t> cursorOverAll() const override;
     std::optional<ShownLayer> layer(const Barrel &barrel, uint16_t index) const;
-    void stackBasket(size_t basket);
+    void placeInBasket(size_t basket, size_t fish);
     void stackBarrel(Barrel &barrel);
     void move(Barrel &barrel, Hang to, uint16_t part);
     void weighed(Barrel &barrel);

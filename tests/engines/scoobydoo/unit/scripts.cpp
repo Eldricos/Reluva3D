@@ -2013,12 +2013,12 @@ void testDoorPuzzle(const stdfs::path &tmp) {
     square.rgba.assign(10 * 10 * 4, 255);
     const ScreenPlayer::PictureOf pictureOf = [&square](const ResourceRef &) { return &square; };
     const ScreenPlayer::LineInfo second = [](const ResourceRef &) { return ScenePlayer::LineSound{1000, {}}; };
-    // The first visit draws two of the three and keeps them.
+    // The first visit draws two of the three and keeps them; the stone, taken by the sequence in, is given back.
     ScenePlayer game;
-    game.setItem(11, true);
     DoorPuzzlePlayer door;
     CHECK(!door.open(file, game, true, second, 1));
     CHECK(game.hieroglyphs() == door.order() && door.order().size() == 2);
+    CHECK(game.hasItem(11));
     CHECK(door.background()->index == 37 && door.setsMusic() && door.music()->index == 1153);
     const uint32_t first = door.order()[0];
     CHECK(shows(door, uint16_t(100 + 10 * first + 3), 350, 400));
@@ -2076,7 +2076,7 @@ void testDoorPuzzle(const stdfs::path &tmp) {
     CHECK(!again.open(file, game, false, second, 2));
     CHECK(again.order() == game.hieroglyphs());
     again.clickAt(590, 8, pictureOf);
-    CHECK(again.leaving() && again.leavingTo() == 33u);
+    CHECK(again.leaving() && again.leavingTo() == 33u && game.hasItem(11));
 }
 
 // The bottle game, cut down to two bottles, 0 at x 10 and 1 at 110, each
@@ -3014,6 +3014,21 @@ void testPulleyPuzzle(const stdfs::path &tmp) {
     CHECK(shows(pulleys, 701, 0, 0) && !pulleys.leaving());
     pulleys.advance(200);
     CHECK(pulleys.leaving() && pulleys.leavingTo() == 27u && game.variable(23) == 1);
+
+    // A basket's fish keep their places: the first taken out comes back
+    // above the gap the second left.
+    PulleyPuzzlePlayer gaps;
+    CHECK(!gaps.open(file, game, pictureOf, second, 5));
+    gaps.escape();
+    gaps.advance(10);
+    gaps.clickAt(105, 405, pictureOf);
+    gaps.clickAt(405, 105, pictureOf);
+    gaps.clickAt(105, 405, pictureOf);
+    gaps.clickAt(305, 105, pictureOf);
+    CHECK(gaps.inBarrel(1) == std::vector<size_t>({0}) && !gaps.holding());
+    gaps.clickAt(405, 105, pictureOf);
+    gaps.clickAt(105, 405, pictureOf);
+    CHECK(!gaps.holding() && shows(gaps, 440, 100, 399) && !shows(gaps, 440, 100, 400));
 
     // Escape cuts the line short, then leaves for the dock; idle, Ishmael hints.
     PulleyPuzzlePlayer again;

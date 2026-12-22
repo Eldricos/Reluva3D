@@ -428,6 +428,8 @@ Error DoorPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, bool 
     const uint32_t level = uint32_t(std::clamp(game.variable(3), 0, 2));
     if (Error e = readDoorPuzzle(scripts, level, _puzzle))
         return e;
+    // The sequence in took the stone; given back, it stays held if the puzzle is left unsolved (0x45b69c).
+    game.setItem(kPoinsettiaStone, true);
     const size_t count = std::min<size_t>(
         {_puzzle.stoneShows, _puzzle.hieroglyphs.size(), _puzzle.places.size(), _puzzle.stoneOffsets.size()});
     // Drawn once, none twice, and kept (0x45b684 to 0x45b7f2).
@@ -546,9 +548,9 @@ constexpr uint32_t kBottleJar = 7;
 constexpr uint16_t kBottleStands = 1;
 constexpr uint16_t kBottleStruck = 137;
 constexpr uint32_t kBottleCursor = 102;
-// Drawn over the background; the game makes them at a depth not
-// traced, and nothing else is where they are.
-constexpr uint16_t kBottleDepth = 101;
+// The game gives them no depth, so they keep their animation's first, 0
+// (0x4066fb); the background is drawn under every piece all the same.
+constexpr uint16_t kBottleDepth = 0;
 
 } // namespace
 
@@ -1641,7 +1643,8 @@ Error PulleyPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, Pic
             _baskets[k].push_back(_fish.size());
             _fish.push_back({k, true, {}, 0});
         }
-        stackBasket(k);
+        for (const size_t f : _baskets[k])
+            placeInBasket(k, f);
     }
     _rope = std::make_unique<AnimationPlayer>(_ropeAnimation);
     _ishmael = std::make_unique<AnimationPlayer>(_ishmaelAnimation);
@@ -1689,15 +1692,15 @@ std::optional<ShownLayer> PulleyPuzzlePlayer::layer(const Barrel &barrel, uint16
     return std::nullopt;
 }
 
-// The basket's fish from its first point by its step, the last given the first place (0x446970).
-void PulleyPuzzlePlayer::stackBasket(size_t basket) {
+// From the basket's first point by its step, by the fish's place in its
+// list, the last given the first point; those taken out still count (0x446970).
+void PulleyPuzzlePlayer::placeInBasket(size_t basket, size_t fish) {
     const FishBasket &b = _game.baskets[basket];
-    const std::vector<size_t> &fish = _baskets[basket];
-    for (size_t k = 0; k < fish.size(); ++k) {
-        const int n = int(fish.size() - 1 - k);
-        _fish[fish[k]].at = {int16_t(b.first.x + b.step.x * n), int16_t(b.first.y + b.step.y * n)};
-        _fish[fish[k]].depth = uint16_t(kBasketDepth + 1 + k);
-    }
+    const std::vector<size_t> &list = _baskets[basket];
+    const size_t k = size_t(std::find(list.begin(), list.end(), fish) - list.begin());
+    const int n = int(list.size() - 1 - k);
+    _fish[fish].at = {int16_t(b.first.x + b.step.x * n), int16_t(b.first.y + b.step.y * n)};
+    _fish[fish].depth = uint16_t(kBasketDepth + 1 + k);
 }
 
 // Each fish centred on and standing on the barrel's point for it, one
@@ -1767,8 +1770,7 @@ bool PulleyPuzzlePlayer::take(const PictureOf &pictureOf, int x, int y) {
             continue;
         for (const size_t f : _baskets[b])
             if (_fish[f].shown && covers({basket.fish.picture, _fish[f].at.x, _fish[f].at.y, 0, {}}, x, y, pictureOf)) {
-                _baskets[b].erase(std::find(_baskets[b].begin(), _baskets[b].end(), f));
-                stackBasket(b);
+                // It stays in the list, so the rest keep their places, a gap where it was (0x4468d0).
                 _held = f;
                 return true;
             }
@@ -1798,9 +1800,8 @@ bool PulleyPuzzlePlayer::put(const PictureOf &pictureOf, int x, int y) {
         // Only to its own basket, by its weight (0x446930).
         if (basket.weight != kind.weight || !covers({basket.picture, basket.at.x, basket.at.y, 0, {}}, x, y, pictureOf))
             continue;
-        // It keeps its place in the basket's list, which a fish never leaves (0x446970).
-        _baskets[b].insert(std::lower_bound(_baskets[b].begin(), _baskets[b].end(), f), f);
-        stackBasket(b);
+        // Back to its own place, the list never left (0x446970).
+        placeInBasket(b, f);
         return true;
     }
     return false;
