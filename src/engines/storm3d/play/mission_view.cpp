@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <limits>
 #include <map>
+#include <numbers>
 #include <set>
 
 namespace reluva::storm3d {
@@ -648,11 +649,12 @@ std::pair<gfx::Vec3, gfx::Vec3> MissionView::dockOf(size_t station) {
     auto known = _docks.find(station);
     if (known != _docks.end())
         return known->second;
-    // Its dockingHardpoint node ("dock" without), dockingBuffer (70) back
-    // along the node's z axis (0x4532a9, 0x45778b); without the node, its
-    // middle.
+    // Its dockingHardpoint node ("dock" without); the line-up point
+    // dockingBuffer (70) back along the node's z axis (0x4532a9, 0x45778b),
+    // and the point a freighter comes back to 40 further (0x54ce20); without
+    // the node, its middle.
     gfx::Vec3 dock = _ships[station].at;
-    gfx::Vec3 lineUp = dock;
+    gfx::Vec3 approach = dock;
     Odf def;
     const bool read = !def.load(_scene.units()[station].odf + ".odf", odfLoader());
     const std::string node = read && !def.string("dockingHardpoint").empty() ? def.string("dockingHardpoint") : "dock";
@@ -661,21 +663,23 @@ std::pair<gfx::Vec3, gfx::Vec3> MissionView::dockOf(size_t station) {
         const gfx::Vec3 axis{(*m)[8], (*m)[9], (*m)[10]};
         const float length = std::hypot(axis[0], axis[2]);
         dock = {(*m)[12], dock[1], (*m)[14]};
-        lineUp = dock;
+        approach = dock;
         if (length > 1e-6f)
-            lineUp = {dock[0] - axis[0] / length * buffer, dock[1], dock[2] - axis[2] / length * buffer};
+            approach = {dock[0] - axis[0] / length * (buffer + 40), dock[1],
+                        dock[2] - axis[2] / length * (buffer + 40)};
     }
-    return _docks[station] = {dock, lineUp};
+    return _docks[station] = {dock, approach};
 }
 
 void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
-                       const gfx::Vec3 &dock, const gfx::Vec3 &lineUp, int &dilithium, double seconds, bool moonTaken,
-                       bool dockTaken) {
+                       const gfx::Vec3 &dock, const gfx::Vec3 &approach, int &dilithium, double seconds, bool moonTaken,
+                       bool dockTaken, float impulse) {
     // Where it mines from, √(120² − 60²) − 10 from the moon, its beam's
     // reach and the moon below the plane (0x455630);
     // minebm's damage and the shot delay; freight.odf's maxScrap;
     // fmining.odf's dilithiumTransferRate.
     constexpr float kReach = 94;
+    constexpr float kRange = 120; // gminebm.odf's
     constexpr float kShot = 15;
     constexpr double kShotDelay = 1.5;
     constexpr float kHold = 150;
@@ -684,6 +688,17 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
     using State = Freighter::State;
     switch (freighter.state) {
     case State::kToMoon:
+        // In its beam's range (120) on the way, it mines from there:
+        // Assimilation's Klingon freighter had its first load 109 from the
+        // moon *(confirmed)*.
+        if (ship.goal && freighter.timer < 0 && !moonTaken &&
+            std::hypot(ship.at[0] - moon[0], ship.at[2] - moon[2]) <= kRange) {
+            freighter.state = State::kMining;
+            freighter.timer = 0;
+            freighter.cargo = std::min(kHold, freighter.cargo + kShot);
+            ship.route.clear();
+            break;
+        }
         if (!ship.goal) {
             // The original's passed the moon's side and mined out of view
             // beyond it: at its side, square to the way from the station,
@@ -711,6 +726,20 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
         }
         break;
     case State::kMining: {
+        // It laps the moon at impulse as it mines, the way round its heading
+        // is nearer: the original's came round 70 degrees each 5.6 seconds,
+        // 85 to 87 out, and left along its lap *(confirmed)*. Reluva steers
+        // it for a point an eighth of the way on, as far out as keeps it on
+        // that circle *(inferred)*.
+        constexpr float kLap = 86;
+        constexpr float kAhead = std::numbers::pi_v<float> / 4;
+        const float angle = std::atan2(ship.at[2] - moon[2], ship.at[0] - moon[0]);
+        const float along = -std::sin(angle) * std::sin(ship.heading) + std::cos(angle) * std::cos(ship.heading);
+        const float ahead = angle + (along >= 0 ? kAhead : -kAhead);
+        const float out = kLap / std::cos(kAhead);
+        ship.goal = gfx::Vec3{moon[0] + out * std::cos(ahead), ship.at[1], moon[2] + out * std::sin(ahead)};
+        ship.route.clear();
+        ship.most = impulse;
         const int before = int(freighter.timer / kShotDelay);
         freighter.timer += seconds;
         const int shots = int(freighter.timer / kShotDelay) - before;
@@ -719,17 +748,21 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             freighter.state = State::kToStation;
             freighter.timer = 0;
             freighter.lined = false;
-            ship.goal = gfx::Vec3{lineUp[0], ship.at[1], lineUp[2]};
+            ship.most = 0;
+            ship.goal = gfx::Vec3{approach[0], ship.at[1], approach[2]};
+            ship.route = Movement::routeAround(ship.at, *ship.goal, {{moon, kReach / 2}}, 0);
         }
         break;
     }
     case State::kToStation:
-        // To its line-up point, then in to the dock, one docked at a time:
-        // the others wait at that point (0x45778b). Assimilation's Klingon
-        // freighter came by its station's south, 81 off, at 209.8 seconds
-        // and was docked at its middle by 215.4.
+        // Round its station to the point it comes back to, then, within
+        // cnstphys.odf's tooCloseToTurn (50, every freighter's) and 20 of
+        // it, in to the dock, one docked at a time: the others wait there
+        // (0x428ff3, 0x45778b). Assimilation's Klingon freighter came by
+        // its station's south, 81 off, at 209.8 seconds and was docked at
+        // its middle by 215.4.
         if (!freighter.lined) {
-            if (!ship.goal && !dockTaken) {
+            if ((!ship.goal || std::hypot(ship.at[0] - approach[0], ship.at[2] - approach[2]) <= 70) && !dockTaken) {
                 freighter.lined = true;
                 ship.goal = gfx::Vec3{dock[0], ship.at[1], dock[2]};
             }
@@ -2839,8 +2872,9 @@ void MissionView::build(double seconds) {
             return &o != &f && o.state == Freighter::State::kUnloading && o.station == f.station;
         });
         const int before = bank->dilithium;
-        const auto [dock, lineUp] = dockOf(f.station);
-        work(f, _ships[f.unit], _moons[*moon], station, dock, lineUp, bank->dilithium, seconds, moonTaken, dockTaken);
+        const auto [dock, approach] = dockOf(f.station);
+        work(f, _ships[f.unit], _moons[*moon], station, dock, approach, bank->dilithium, seconds, moonTaken, dockTaken,
+             _physics[f.unit] ? _physics[f.unit]->cornerSpeed : 20);
         const int got = std::max(0, bank->dilithium - before);
         _tallies[_scene.units()[f.station].slot].collected += got;
         if (*moon < _moonsLeft.size() && _moonsLeft[*moon] > 0) {
@@ -4346,8 +4380,8 @@ bool MissionView::workFor(int station) {
         f.cargo = cargo;
         if (cargo > 0) {
             f.state = Freighter::State::kToStation;
-            const gfx::Vec3 lineUp = dockOf(size_t(station)).second;
-            _ships[size_t(i)].goal = gfx::Vec3{lineUp[0], _ships[size_t(i)].at[1], lineUp[2]};
+            const gfx::Vec3 approach = dockOf(size_t(station)).second;
+            _ships[size_t(i)].goal = gfx::Vec3{approach[0], _ships[size_t(i)].at[1], approach[2]};
         }
         _freighters.push_back(f);
         sent = true;
@@ -5257,6 +5291,14 @@ void MissionView::draw(uint64_t millis) {
         // original's, on its dock order (8), went in from 86 off with its
         // going-to object 0 *(inferred)*.
         const std::optional<size_t> dock = dockingAt(i);
+        // The program sizes each unit by its model's sphere (+0x60,
+        // 0x423dc0): the Klingon station's 46.7 in Assimilation's memory,
+        // each type's within 4 percent of Reluva's *(confirmed)*. Reluva
+        // sizes freighters' ways by it, the rest by their turned box's half
+        // side: by the sphere for all, A Line in the Sand, Dark Omens and A
+        // Good Day to Die played further from the original *(inferred)*.
+        const bool hauls =
+            std::any_of(_freighters.begin(), _freighters.end(), [i](const Freighter &f) { return f.unit == i; });
         for (size_t j = 0; j < everyone.size(); ++j) {
             const int32_t theirs = goingTo(j);
             const Movement::Neighbour &n = everyone[j];
@@ -5265,15 +5307,20 @@ void MissionView::draw(uint64_t millis) {
             if (int(j) == firesAt && j < _moves.size() && _moves[j])
                 continue;
             if (j != i && n.radius > 0 &&
-                (target == 0 || (handleOfUnit(j) != target && theirs != handleOfUnit(i) && theirs != target)))
+                (target == 0 || (handleOfUnit(j) != target && theirs != handleOfUnit(i) && theirs != target))) {
                 others.push_back(n);
+                if (hauls)
+                    others.back().radius = _scene.units()[j].radius();
+            }
         }
         const int avoidanceClass = i < _avoidanceClasses.size() ? _avoidanceClasses[i] : 5;
         if (!_avoiding)
             _ships[i].rounding = false;
-        const gfx::Vec3 steer = _avoiding ? Movement::avoid(_ships[i], _scene.units()[i].middle(),
-                                                            ringHalfOf(_scene.units()[i]), avoidanceClass, want, others)
-                                          : want;
+        const gfx::Vec3 steer =
+            _avoiding ? Movement::avoid(_ships[i], _scene.units()[i].middle(),
+                                        hauls ? _scene.units()[i].radius() : ringHalfOf(_scene.units()[i]),
+                                        avoidanceClass, want, others)
+                      : want;
         // One just built, slowed within 100 of its point past its own
         // radius and with no clear way, stops there, short of those already
         // out (0x42daad): otherwise each would come to rest on the last.

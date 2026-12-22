@@ -26,7 +26,7 @@ namespace {
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
 constexpr uint32_t kVersion = 27;
-// The oldest still read: 27, the first with freighters past their line-up point.
+// The oldest still read: 27, the first with freighters marked on their way in to the dock.
 constexpr uint32_t kOldest = 27;
 
 // The same code writes and reads: `reading` picks which.
@@ -668,8 +668,8 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
                     std::hypot(_ships[*station].at[0] - _ships[i].at[0], _ships[*station].at[2] - _ships[i].at[2]);
                 if (f.cargo >= kHold || (f.cargo > 0 && near < 100)) {
                     f.state = Freighter::State::kToStation;
-                    const gfx::Vec3 lineUp = dockOf(*station).second;
-                    _ships[i].goal = gfx::Vec3{lineUp[0], _ships[i].at[1], lineUp[2]};
+                    const gfx::Vec3 approach = dockOf(*station).second;
+                    _ships[i].goal = gfx::Vec3{approach[0], _ships[i].at[1], approach[2]};
                 } else if (f.cargo > 0) {
                     f.state = Freighter::State::kMining;
                 }

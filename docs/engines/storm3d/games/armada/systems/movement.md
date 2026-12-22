@@ -224,7 +224,8 @@ program's group move below has it.
   its heading, and the way it wants pitched 15 degrees up and down.
   Each scores 100 times the cosine of its angle from the way wanted,
   less, for each other in its way, 100 times the square of 1.1 times
-  their sizes together over the square of how near it would pass them
+  their sizes (+0x60, their models' spheres) together over the square
+  of how near it would pass them
   (twice that for one nearly still), and 50 times how near it keeps to
   last frame's choice. If even the best scores under nothing, it flies
   at 0.75 of its speed.
@@ -618,8 +619,22 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
     would find no way out, as Reluva did from the program's save
     *(confirmed)*;
   - **as it flies,** each moving ship picks its way from the ten, as
-    above (`Movement::avoid`), each unit's size its ring's half side,
-    and turns and climbs by it;
+    above (`Movement::avoid`), and turns and climbs by it. The
+    program's sizes (+0x60, read at 0x423e1c) in Assimilation's memory
+    were each type's sphere within 4 percent, the Klingon station's
+    46.7 and its battleship's 39.0 *(confirmed)*. Reluva sizes a
+    freighter's way by the spheres, its own and the others', and every
+    other ship's by the half side of each unit's turned box: by the
+    half side, the station's 84.2, Reluva's freighter couldn't pass the
+    163 between the two, where the original's did, 81 from each
+    ([mining](mining.md#in-reluva)) *(confirmed)*; by the spheres for
+    every ship, the 20 missions played without orders came out further
+    from the original's, 586 units' differences in their saves against
+    483, A Line in the Sand's 230 against 184 and A Good Day to Die's 37
+    against 9, where by the spheres for freighters alone they came out
+    nearer, 432, Enemy Within's alone further, 22 against 17
+    *(confirmed)*, so something else Reluva's other ships fly by
+    is sized to the half side *(inferred)*;
   - **the map's edge:** ships and where they're sent, each point of
     their way too, kept 100 inside it (`MAP_EDGE_BUFFER`). A way along
     the edge strips comes to the 100 at their leaves' corners; were

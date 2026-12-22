@@ -275,19 +275,19 @@ public:
         float cargo = 0;    // dilithium aboard
         double timer = 0;   // its mining's seconds, or near its station's; -1 on its way to the moon
         double carry = 0;   // dilithium unloaded, not yet a whole one
-        bool lined = false; // past its station's line-up point, on its way in to the dock
+        bool lined = false; // near the point it comes back to, on its way in to the dock
     };
     /**
      * A freighter on by `seconds`, its ship `ship` (arrived when it has no
      * goal), mining from `moon` and unloading at `station`: to the moon's
-     * far side, a shot of 15 each 1.5 seconds to its 150, back by the
-     * station's line-up point `lineUp` to its `dock`, then 15 a second
-     * into `dilithium`.
+     * far side, a shot of 15 each 1.5 seconds to its 150 as it laps the
+     * moon at `impulse`, back by the point `approach` off its station to
+     * its `dock`, then 15 a second into `dilithium`.
      */
     static void work(Freighter &freighter, Movement::Ship &ship, const gfx::Vec3 &moon, const gfx::Vec3 &station,
-                     const gfx::Vec3 &dock, const gfx::Vec3 &lineUp, int &dilithium, double seconds,
-                     bool moonTaken = false, bool dockTaken = false);
-    /** Where a mining station's freighters dock, and the point they line up at before going in. */
+                     const gfx::Vec3 &dock, const gfx::Vec3 &approach, int &dilithium, double seconds,
+                     bool moonTaken = false, bool dockTaken = false, float impulse = 20);
+    /** Where a mining station's freighters dock, and the point they come back to before going in. */
     std::pair<gfx::Vec3, gfx::Vec3> dockOf(size_t station);
     std::optional<size_t> dockingAt(size_t unit) const; // the station a freighter goes in to or is docked at
     /**

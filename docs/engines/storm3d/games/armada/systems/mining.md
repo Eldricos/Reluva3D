@@ -39,34 +39,55 @@ sent to build a Mining Station about 300 from the first moon (at
 
 When a Mining Station is built, a freighter of its race (its letter
 and `freight`) comes out of it and works the nearest moon
-(`MissionView::work`): it flies to 94 from the moon, at its side
-square to the way from the station *(inferred)*, takes a shot of 15 as
-it gets there and one each 1.5 seconds to its 150, flies back to the
-station's middle and unloads 15 a second into the player's dilithium,
-up to `RTS_CFG.h`'s `cfgMaxDilithium` (999999); then again. With the
-movement rules ([movement.md](movement.md)), its rounds come each 44.6
-seconds, the first 33 after it comes out, as the original's. A moon
+(`MissionView::work`): it flies for 94 from the moon, at its side
+square to the way from the station *(inferred)*; from 120 on the way,
+its beam's range, it takes a shot of 15 and one each 1.5 seconds to its
+150, lapping the moon at its impulse, 86 out, the way round its heading
+is nearer; full, it leaves along its lap for its station, docks, and
+unloads 15 a second into the player's dilithium, up to `RTS_CFG.h`'s
+`cfgMaxDilithium` (999999); then again. With the movement rules
+([movement.md](movement.md)), in the original's Federation station and
+moon alone, with nothing to steer round, its rounds come each 40.6
+seconds, the first 29.6 after it comes out, against the original's
+44.3 and 33; in Assimilation each 52.5, against 54.3. The original's
+stopped near its line-up point before it went in, 4.1 seconds from
+there to unloading, which Reluva's doesn't *(inferred)*. A moon
 holds its `maxHealth` of dilithium (20,000) *(inferred)* and, dry, the
 freighters go to the next nearest, `MoonDepleted` said. An inexhaustible
 one (`mmooninf`, with `infinite = 1`, on 26 maps, Finale 6's among
 them) never runs dry: Reluva had run it dry like the others. One mines a
-moon at a time, another waiting 30 further out. Loaded, it flies to
-its station's line-up point, `dockingBuffer` (70) back from the
-station's `dockingHardpoint` node (`dock` without) along the node's z
-axis *(from the code)*, and from there in to the node, one at a time,
-the others waiting at that point; going in and docked, it isn't
-steered round its station *(inferred)*. Every race's mining station
-has its `dock` at its middle. Assimilation's Klingon freighter came by
+moon at a time, another waiting 30 further out. Loaded, it flies,
+steered round its station and the ships by it, to the point it comes
+back to, `dockingBuffer` (70) and 40 back from the station's
+`dockingHardpoint` node (`dock` without) along the node's z axis, and
+from within 70 of that point in to the node, one at a time, the others
+waiting there *(from the code)*; going in and docked, it isn't steered
+round its station *(inferred)*. Every race's mining station
+has its `dock` at its middle. In the original's saves Assimilation's
+Klingon freighter mined as it lapped the moon at 20, 85 to 87 out, its
+angle round the moon falling about 70 degrees each 5.6 seconds on each
+of three rounds, its first load 109 out; full at about 10 degrees, it
+left south-east along its lap, past the moon's east side, and came by
 its station's south on its mining order (24), 81 off, at 209.8
-seconds; on its dock order (8), queued at the station and going to no
+seconds, between the station and the Klingon battleship 163 south of
+it; on its dock order (8), queued at the station and going to no
 object, it was at the middle by 215.4 with its 150, had 69 at 221.0,
 and was off for the moon at 226.6 on its mining order again; the next
 round, on its dock order 86 off at 265.8; a round each 54.6 seconds
-*(confirmed)*; circling the station at 80, steered round it, Reluva's
-takes about 70, and going in from its line-up point, 62: its way
-back from the moon, round the station's north side to that point,
-takes 28 seconds against the original's 17, which swung south past
-the moon. Stopped short of its spot, where the way ends (Dark Omens'
+*(confirmed)*. In the program's memory at 78 seconds its station's
+queue held the dock line's axis (0.914, 0.004, 0.406) and its point
+(−63.7, −5.8, −28.9) from the middle, as Reluva reads them, and the
+program's sizes for steering were each model's sphere, the station's
+46.7 and the battleship's 39.0 *(confirmed)*. Reluva's, mining from a
+spot by the moon, steered for the line-up point and sized by its
+turned box, the station's 84.2, went round the station's north side:
+28 seconds from the moon against the original's 17, a round each 62.
+With its lap, the point it comes back to and the program's sizes for
+a freighter's way, it comes by the station's south, 84 off, 18.3
+seconds from full to unloading, against the original's about 20, a
+round each 51 to 54 seconds *(confirmed)*; with the lap and the point
+but sized by its box, it went round the north again, a round each 73
+*(confirmed)*. Stopped short of its spot, where the way ends (Dark Omens'
 moon has its side in cells a ship can't enter), it mines from there;
 kept from the dock the same way, five seconds within 100 of it count
 as docked *(inferred)*. A computer player's freighter that came with the
@@ -96,6 +117,13 @@ yet.
 *(from the code)* (0x4532a9, 0x45778b): a mining station's dock line
 is set from its `dockingHardpoint` node's place and axes, its point
 `dockingBuffer` back along the node's z axis.
+
+*(from the code)* (0x428ff3, 0x42988b, 0x42a23d, 0x54ce20): a loaded
+freighter on its mining order flies, by the steering that goes round
+others (0x42caa0), for its station's dock line's point and 40 further
+back along the axis; within its `tooCloseToTurn` (+0x208, 50) and 20
+of it (one of the three, `tooCloseToTurn` alone), it joins the
+station's queue and takes its dock order (8).
 
 *(from the code)* (0x455630, 0x4d9b20): a freighter mines from √(120² −
 60²) − 10, about 94, from the moon; one at a moon, others waiting 30
