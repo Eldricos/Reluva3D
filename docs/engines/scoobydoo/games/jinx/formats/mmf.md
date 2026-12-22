@@ -85,6 +85,13 @@ at; in 13 a stretch later in the film needs more. The other 45 films
 are given from 2,624 to 3,196,004 bytes more. They end inside a chunk
 in 56 of the 76 films *(confirmed)*.
 
+The extra comes from what the film holds, not from its file or its
+place in it. `BDtravelRtrnNothing` and `BDtravelRtrnSubsqnt` begin with
+the same 123 chunks but for the last, a frame 2,432 bytes bigger in the
+first; their tables differ by those 2,432 bytes, and both are given
+162,520 more. Every chunk due a frame or more sooner, up to 39, gives
+none of the 45 *(confirmed)*.
+
 ### The entries
 
 A film is a run of chunks, each a mark (`0xf789`), its kind (2 bytes)

@@ -63,6 +63,22 @@ the CD and in the install. The series' other games may also call their
 programs `Scooby.exe` *(guessed)*, but `Mummy.mms` is this game's own:
 it's named after the game's working title, Mummy.
 
+### Other releases
+
+Besides the GSP CD these files come from, the game was sold as
+*(published)*:
+
+- **The Learning Company's CD,** first in the US, dated 19 October 2001,
+  and in the UK, dated 16 November 2001 and again 14 June 2002.
+- **A Polish release,** *Scooby-Doo: Piramidalna zagadka*, in 2003.
+- ***Scooby-Doo! Mystery Adventures*,** a box of three CDs with
+  *Showdown in Ghost Town* and *Phantom of the Knight*.
+
+None of their files was at hand to compare. Reluva finds any of them
+that has `Scooby.exe` and `Mummy.mms` as "(unknown release)". A
+translation would at least have its own scripts, lines and films
+*(guessed)*.
+
 ## In Reluva
 
 - **Detection** (`src/engines/scoobydoo/detection.cpp`) knows the
@@ -89,6 +105,9 @@ it's named after the game's working title, Mummy.
 - **Where the facts come from:** the CD's files and an install made from
   it, compared byte for byte; `Scooby.exe`'s string table, read with a
   short resource-reading script.
+- **The other releases:** the listings of the Centre for Computing
+  History, Giant Bomb, Spong and Filmweb, and Wikipedia's page on
+  *Scooby-Doo! Mystery Adventures*.
 - **How it was checked:** `scoobydoo.unit.detection` and
   `scoobydoo.unit.import`, on folders and an image built in the tests;
   and by hand, `reluva-tool import` from the GSP CD's files, with the
@@ -96,5 +115,4 @@ it's named after the game's working title, Mummy.
 
 ## Open questions
 
-- Which other releases exist (The Learning Company's US CD), and are
-  their files the same?
+- Whether the other releases' files are the same as the GSP CD's.
