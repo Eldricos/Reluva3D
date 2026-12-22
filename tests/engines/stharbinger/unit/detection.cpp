@@ -186,6 +186,29 @@ void testReleaseTable(const std::filesystem::path &tmp) {
     CHECK(!recogniseRelease("stharbinger", findGameParts(tmp / "both"), {}));
 }
 
+// Verify Game Files: each archive on both discs against its .LST; one cut
+// short, or without its .ALL, is named with the disc's folder.
+void testVerify(const std::filesystem::path &tmp) {
+    makeDisc(tmp / "disc1", 0, false);
+    makeDisc(tmp / "disc2", 1, true);
+    writeArchive(tmp / "disc2" / "ds9" / "dialogue" / "sisko", "SISKO", {{1, 2, 3}, {4, 5}});
+    CHECK(!engine().verifyGameFiles("ds9harbinger", tmp));
+
+    putFile(tmp / "disc2" / "ds9" / "dialogue" / "sisko" / "SISKO.ALL", {1, 2, 3});
+    const Error cut = engine().verifyGameFiles("ds9harbinger", tmp);
+    CHECK(cut && cut.message.find("disc2/") != std::string::npos && cut.message.find("SISKO.LST") != std::string::npos);
+    std::filesystem::remove(tmp / "disc2" / "ds9" / "dialogue" / "sisko" / "SISKO.ALL");
+    const Error missing = engine().verifyGameFiles("ds9harbinger", tmp);
+    CHECK(missing && missing.message.find("SISKO.ALL is missing") != std::string::npos);
+    std::filesystem::remove(tmp / "disc2" / "ds9" / "dialogue" / "sisko" / "SISKO.LST");
+
+    // Disc 1's installer archive is checked too.
+    putFile(tmp / "disc1" / "SSE" / "SSE.ALL", {'a'});
+    const Error sse = engine().verifyGameFiles("ds9harbinger", tmp);
+    CHECK(sse && sse.message.find("disc1/SSE/SSE.LST") != std::string::npos);
+    CHECK(engine().verifyGameFiles("ds9harbinger", tmp / "disc2")); // nothing to play from
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -196,4 +219,5 @@ static const reluva::test::Suite
                {"import both discs", [](const std::filesystem::path &tmp) { testImport(tmp); }},
                {"cd versions", [](const std::filesystem::path &tmp) { testCdVersions(tmp); }},
                {"release table per part", [](const std::filesystem::path &tmp) { testReleaseTable(tmp); }},
+               {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp); }},
            });

@@ -8,6 +8,7 @@
 
 #include "common/detection.h"
 #include "engines/registry.h"
+#include "tests/engines/clue/support.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -96,6 +97,40 @@ void testImport(const std::filesystem::path &tmp) {
     CHECK(clue->planImport(tmp / "missing").empty());
 }
 
+// Verify Game Files reads each of the data's files with the game's own
+// readers: a whole install passes, and a damaged drive, layout or level
+// is named, as is one missing.
+void testVerify(const std::filesystem::path &tmp) {
+    const MetaEngine *clue = findEngine("clue");
+    if (!clue)
+        return test::fail("clue isn't registered");
+    const auto game = tmp / "game";
+    const auto data = game / "Data" / "Classic";
+    test::writeFile(game / "Clue.exe", {'M', 'Z'});
+    test::writeFile(game / "dialogInfo.res", clue::testing::resiFile());
+    test::writeFile(data / "Levels" / "clue.lvl", clue::testing::levelFile({}, {}));
+    test::writeFile(data / "Resource" / "c_scarlet.res",
+                    clue::testing::drive({{"Imsidlee_01", clue::testing::image200()}}));
+    test::writeFile(data / "Resource" / "c_scarlet.a",
+                    clue::testing::drive({{"Ascarlet", clue::testing::animation(true)}}));
+    CHECK(!clue->verifyGameFiles("clue", game));
+
+    test::writeFile(data / "Resource" / "c_scarlet.a", {'D', 'D'});
+    const Error drive = clue->verifyGameFiles("clue", game);
+    CHECK(drive && drive.message.find("c_scarlet.a") != std::string::npos);
+    test::writeFile(data / "Resource" / "c_scarlet.a",
+                    clue::testing::drive({{"Ascarlet", clue::testing::animation(true)}}));
+    test::writeFile(game / "dialogInfo.res", {'R', 'E', 'S', 'I'});
+    const Error layout = clue->verifyGameFiles("clue", game);
+    CHECK(layout && layout.message.find("dialogInfo.res") != std::string::npos);
+    std::filesystem::remove(game / "dialogInfo.res");
+    std::filesystem::remove(data / "Levels" / "clue.lvl");
+    const Error missing = clue->verifyGameFiles("clue", game);
+    CHECK(missing && missing.message.find("dialogInfo.res") != std::string::npos &&
+          missing.message.find("clue.lvl") != std::string::npos);
+    CHECK(clue->verifyGameFiles("clue", tmp / "none"));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("clue.unit.detection",
@@ -103,4 +138,5 @@ static const reluva::test::Suite kSuite("clue.unit.detection",
                                             {"detection", [](const std::filesystem::path &tmp) { testDetection(tmp); }},
                                             {"missing music", testMissingMusic},
                                             {"import", testImport},
+                                            {"verify game files", testVerify},
                                         });

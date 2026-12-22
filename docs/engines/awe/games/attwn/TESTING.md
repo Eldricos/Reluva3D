@@ -5,7 +5,8 @@
 ### Unit tests
 
 `awe.unit.attwn` (`tests/engines/awe/unit/attwn.cpp`), on files made in
-the test: recognising the game, its file names, unscrambling `.act`
+the test: recognising the game, Verify Game Files (its scenes and `.act`
+files read, a damaged one named), its file names, unscrambling `.act`
 ([formats/files.md](formats/files.md)), reading a scene
 ([formats/ac1.md](formats/ac1.md)), its own script words
 ([systems/script.md](systems/script.md)), its dialogue tables,

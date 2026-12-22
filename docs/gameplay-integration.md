@@ -1846,10 +1846,9 @@ answer for it: it offers the feature, or says why not.
   hosted program in one is (no command-line option recorded or known to
   the maintainer; the loader at `0x4dab70` is reached only from *Load
   Game*, untraced).
-- **Verify Game Files** keeps detection's check for awe (motoe's files are
-  loose), clue (its `.res` names both resource drives and the RESI file
-  `dialogInfo.res`, which a drive's reader refuses) and stharbinger (its
-  archives are read from the discs through `.lst` lists, disc 2 optional).
+- **Verify Game Files** for awe, clue and stharbinger, kept to
+  detection's check at first, now reads their files with each game's own
+  readers (December 2026; [Deeper Verify Game Files](#deeper-verify-game-files)).
 - **Compatibility**, reviewed with the maintainer: attwn playable (a new
   game to the credits, all four endings); mots playable (jk's evidence);
   botf detection_only; mm2 partial (no playthrough by hand recorded), its
@@ -2299,6 +2298,43 @@ files not yet recorded.
   Federation's install, then its CD, imported with its music, movies and
   narration. Midtown Madness 2's and Alpha Team's imports, through the
   same windows, only by their unit tests.
+
+## Deeper Verify Game Files
+
+Four games' Verify Game Files checked only the files detection knows
+them by. Each now reads what the game reads, with its own readers, and
+names every file at fault:
+
+- **Clue:** `Clue.exe` by its release's signature (2.0 or 2.2; another
+  release only for being there); `dialogInfo.res` as a RESI file; `clue.lvl`
+  as a data drive and a level; every resource drive (`.res`, `.a`, `.o`)
+  opening as one. A RESI file has the `.res` extension too, so
+  `dialogInfo.res` is the one `.res` not opened as a drive. It reads what
+  the game finds (`GameData`): the install's `Data/Classic`, or the CD's
+  language and shared folders, files beside `Clue.exe` first.
+- **Harbinger:** each part of the game (each CD, or the install) has
+  every `.LST`'s `.ALL` beside it, and each offset the `.LST` gives
+  ascending and within the `.ALL`, as the archive reader requires
+  ([archives.md](engines/stharbinger/formats/archives.md)); without
+  reading the `.ALL`s whole. Disc 1's `SSE/SSE.ALL`, `.LST` and `.CAT`
+  by the release's signature where it's known. Each file is named with its
+  part's folder (`disc2/...`). A folder without the scene scripts and data
+  isn't checked: it can't be played.
+- **Murder on the Orient Express and And Then There Were None:** the
+  release's files (the executable and the item list, by signature where
+  known); every scene in `Locations`, `Cutscenes` and `Interface/Scenes`
+  (`.ac2`, or `.ac1` for And Then There Were None) through the scene
+  reader; And Then There Were None's scrambled text files (`.act`)
+  unscrambled. The scene readers had read every retail scene of both
+  games without an error (their READMEs and TESTING.md), so a scene they
+  refuse is damaged, not unknown.
+- **Not checked:** what the readers don't read whole: Harbinger's `.ALL`
+  entries, Clue's images one by one (the game's files test does), the
+  AWE games' models and textures.
+- **Tested** by clue.unit.detection's, stharbinger.unit.detection's and
+  awe.unit.attwn's "verify game files": a whole made-up install passes,
+  and a damaged file of each kind, and one missing, is named. Not run on
+  the real games yet.
 
 ## Settings For: engines with several games
 

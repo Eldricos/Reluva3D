@@ -14,8 +14,12 @@
 // rest in games.h. The data viewer is in pages/, built into reluva-viewer
 // only.
 
+#include "common/stream.h"
+#include "common/verify.h"
 #include "engines/engine.h"
 
+#include "engines/awe/attwn/files.h"
+#include "engines/awe/formats/ac2.h"
 #include "engines/awe/game/scene_page.h"
 #include "engines/awe/games.h"
 #include "engines/awe/ui/page.h"
@@ -90,6 +94,42 @@ public:
     }
     bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
         return awe::addToImport(plan, file, message);
+    }
+
+    // The release's files, every scene the game can enter (where the scene
+    // page lists them) through the scene reader, and And Then There Were
+    // None's scrambled text files (.act) as the game unscrambles them.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const awe::GameInfo *game = awe::findGame(gameId);
+        if (!game)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        std::vector<FileCheck> checks = releaseChecks(game->variants, game->fallback, gameId, dir);
+        const bool ac1 = std::string(game->flow.scenes) == ".ac1";
+        const FileTest scene = [ac1](const std::filesystem::path &file) -> std::string {
+            std::vector<uint8_t> data;
+            awe::Ac2Scene parsed;
+            if (!readFile(file, data))
+                return "can't be read";
+            const Error err = ac1 ? awe::parseAc1(data, parsed) : awe::parseAc2(data, parsed);
+            return err ? err.message : std::string();
+        };
+        for (const char *folder : {"Locations", "Cutscenes", "Interface/Scenes"})
+            for (FileCheck &check : filesIn(dir, folder, {game->flow.scenes}, scene, true))
+                checks.push_back(std::move(check));
+        if (gameId == "attwn")
+            for (FileCheck &check : filesIn(
+                     dir, "", {".act"},
+                     [](const std::filesystem::path &file) -> std::string {
+                         std::vector<uint8_t> act;
+                         std::vector<uint8_t> text;
+                         if (!readFile(file, act))
+                             return "can't be read";
+                         const Error err = awe::attwn::unscrambleText(act, text);
+                         return err ? err.message : std::string();
+                     },
+                     true))
+                checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

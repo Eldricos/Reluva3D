@@ -6,12 +6,15 @@
 // it from its CDs, its settings, making an Engine to run it) and its Engine.
 // The game itself is Harbinger (harbinger.h) and Game (game/game.h).
 
+#include "common/bytes.h"
 #include "common/developer.h"
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/settings.h"
+#include "common/stream.h"
 #include "common/text.h"
+#include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/stharbinger/detection.h"
 #include "engines/stharbinger/harbinger.h"
@@ -217,6 +220,53 @@ public:
             return {};
         return "Harbinger reads its later scenes from its second CD as it plays, and that CD's files aren't in "
                "this folder.";
+    }
+
+    // Every archive in each part of the game (each CD, or the install) as
+    // its reader takes it (formats/archives.md): its .ALL there, and each
+    // offset its .LST gives ascending and within it. Disc 1's installer
+    // archive, where the release is known, by its signature too.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        const std::vector<GamePart> parts = findGameParts(dir);
+        if (!playable(parts))
+            return Error::fail("Harbinger's scene scripts and data aren't in " + dir.string());
+        std::vector<FileCheck> checks;
+        const FileTest lstTest = [](const std::filesystem::path &lst) -> std::string {
+            const auto all = fs::findFile(lst.parent_path(), lst.stem().string() + ".ALL");
+            if (!all)
+                return "its " + lst.stem().string() + ".ALL is missing";
+            std::vector<uint8_t> offsets;
+            std::error_code ec;
+            const uintmax_t size = std::filesystem::file_size(*all, ec);
+            if (ec || !readFile(lst, offsets))
+                return "can't be read";
+            uint32_t last = 0;
+            for (size_t i = 0; i + 4 <= offsets.size(); i += 4) {
+                const uint32_t at = readLE32(&offsets[i]);
+                if (at < last || at > size)
+                    return "doesn't match its .ALL (cut short or damaged)";
+                last = at;
+            }
+            return {};
+        };
+        static const std::vector<GameVariant> kAnyRelease = {
+            {kGameId, kTitle, "", "dos", {{"SSE/SSE.ALL", "", -1}, {"SSE/SSE.LST", "", -1}}}};
+        for (const GamePart &part : parts) {
+            const std::string prefix =
+                part.folder == dir ? "" : part.folder.lexically_relative(dir).generic_string() + "/";
+            if (fs::findFile(part.folder, "SSE/SSE.LST"))
+                for (FileCheck check : releaseChecks(kVariants, kAnyRelease, kGameId, part.folder)) {
+                    check.name = prefix + check.name;
+                    checks.push_back(std::move(check));
+                }
+            for (FileCheck check : filesIn(part.folder, "", {".lst"}, lstTest, true)) {
+                check.name = prefix + check.name;
+                checks.push_back(std::move(check));
+            }
+        }
+        return verifyFiles(dir, checks);
     }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {

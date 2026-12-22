@@ -17,6 +17,11 @@
 #include "common/detection.h"
 #include "common/fs.h"
 #include "common/settings.h"
+#include "common/stream.h"
+#include "common/verify.h"
+#include "engines/clue/formats/level.h"
+#include "engines/clue/formats/resi.h"
+#include "engines/clue/formats/resources.h"
 #include "engines/clue/ui/frontend.h"
 #include "engines/engine.h"
 
@@ -268,6 +273,53 @@ public:
         const std::vector<DetectedGame> exe = detectFromTable(id(), kExecutables, dir);
         return {clue::gameTitle(gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS), "",
                 exe.empty() ? "" : exe[0].description, ""};
+    }
+
+    // Clue.exe as its release has it, and every file of the game's data
+    // its readers take: the menus' layouts (dialogInfo.res, a RESI file),
+    // the mansion (clue.lvl) and each resource drive (.res, .a, .o).
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "clue" && gameId != "clue-uk")
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        static const std::vector<GameVariant> kAnyExecutable = {
+            {"clue", "unknown release", "", "windows", {{"Clue.exe", "", -1}}}};
+        std::vector<FileCheck> checks = releaseChecks(kExecutables, kAnyExecutable, "clue", dir);
+        clue::GameData data;
+        if (Error err = data.open(dir, gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS))
+            return err;
+        const auto relative = [&](const std::filesystem::path &file) {
+            return file.lexically_relative(dir).generic_string();
+        };
+        const FileTest drive = [](const std::filesystem::path &file) -> std::string {
+            clue::DataDrive d;
+            const Error err = d.open(file);
+            return err ? err.message : std::string();
+        };
+        const auto required = [&](const char *name, const FileTest &test) {
+            const std::filesystem::path *file = data.find(name);
+            checks.push_back({file ? relative(*file) : name, test});
+        };
+        required("dialogInfo.res", [](const std::filesystem::path &file) -> std::string {
+            std::vector<uint8_t> bytes;
+            clue::Resi resi;
+            if (!readFile(file, bytes))
+                return "can't be read";
+            const Error err = clue::parseResi(bytes, resi);
+            return err ? err.message : std::string();
+        });
+        required("clue.lvl", [](const std::filesystem::path &file) -> std::string {
+            clue::DataDrive d;
+            clue::Level level;
+            Error err = d.open(file);
+            if (!err)
+                err = clue::parseLevel(d, level);
+            return err ? err.message : std::string();
+        });
+        for (const char *ext : {".res", ".a", ".o"})
+            for (const std::filesystem::path &file : data.withExtension(ext))
+                if (fs::toLower(file.filename().string()) != "dialoginfo.res")
+                    checks.push_back({relative(file), drive});
+        return verifyFiles(dir, checks);
     }
 
     // The music is the CD's audio tracks, which no file on the disc holds:
