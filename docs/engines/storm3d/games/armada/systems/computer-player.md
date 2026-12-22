@@ -361,10 +361,15 @@ all (0x4142e0).
   (9000, 9000) came at 228.3: the Klingon freighter leaving its station
   for the moon, its cell's only enemy ship. The cruisers went for it
   then, the destroyers at 230.8, over the attack at (8200, 1800) on the
-  Borg fleet worth 250600 *(confirmed)*. Reluva's wave took the same
-  attack at about 212 seconds, its freighter coming back through that
-  cell: its freighter's rounds are slower than the original's
-  ([mining.md](mining.md)). In Call to Power the third
+  Borg fleet worth 250600 *(confirmed)*. Its freighter had come back
+  through that cell at about 204, as the wave came out of the
+  wormhole *(confirmed)*. Reluva's wave, out by about 193 (see
+  [wormholes](wormholes.md#going-through)), took the same attack at
+  208.4, its freighter going out through the cell, the attack done at
+  the next plan and the wave's ships then one squad going for the Borg
+  fleet *(confirmed)*: Reluva's freighter came round about 20 seconds
+  ahead of the original's, by its first round
+  ([mining.md](mining.md#in-reluva)). In Call to Power the third
   destroyer from the yard at (6101, 2246), out at 400.9 seconds, was
   sent exploring a few seconds later, still on its way to its launch
   point *(confirmed)*. Read in the hosted original's memory in Gray Eminence at

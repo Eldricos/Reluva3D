@@ -57,10 +57,19 @@ install open from 0.7 to 2.5 in 2 seconds.
   grows to `OpenScale`. Ships don't wait for it.
 - **In:** along a Hermite curve from the ship to the middle, at first
   along its heading (tangent its heading × 0.3 d), at the end straight
-  down (0, −0.42 d, 0) (0x54d2f0). Its speed is its class's top speed
-  times MaxSpeedFactor + d² (1 − MaxSpeedFactor) / R² within
-  `SpeedEffectRange` R of the middle, so 4 times as fast at the middle
-  (0x54df84). Within `ScaleEffectRange` it's stretched along its length
+  down (0, −0.42 d, 0) (0x54d2f0). Its speed is the ship's own
+  +0x4a8 (0x54df48) times MaxSpeedFactor + d² (1 − MaxSpeedFactor) / R²
+  within `SpeedEffectRange` R of the middle, so 4 times as fast at the
+  middle (0x54df84). In Assimilation's memory +0x4a8 was 20 on the
+  Romulan cruisers, destroyers and battleship and the Klingon Bird of
+  Prey, their `impulseSpeed` *(confirmed)*: the original's first
+  Romulan wave, at the near mouth from about 194 seconds, was out of the
+  far one by 204.2, its destroyers first; Reluva's, at its top speed,
+  was through in a second. Reluva keeps the top speed: at the impulse
+  speed its wave was out by about 198, and the 20 missions played
+  without orders came out further from the original's, 487 units'
+  differences in their saves against 432, Assimilation's 63 against 46
+  *(confirmed)*. Within `ScaleEffectRange` it's stretched along its length
   by `MaxScaleFactor` at the middle the same way (0x54dfd2). An order
   given meanwhile is held until it's out.
 - **Through:** at the curve's end the ship is put at the partner's

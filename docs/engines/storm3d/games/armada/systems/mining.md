@@ -87,7 +87,16 @@ a freighter's way, it comes by the station's south, 84 off, 18.3
 seconds from full to unloading, against the original's about 20, a
 round each 51 to 54 seconds *(confirmed)*; with the lap and the point
 but sized by its box, it went round the north again, a round each 73
-*(confirmed)*. Stopped short of its spot, where the way ends (Dark Omens'
+*(confirmed)*. The original's first round, read in its memory (the
+clock at 0x6629c4), was slower: at 3.7 seconds it was 123 from the
+moon, coming in at 14; it lapped on past full to (9225, 9354) at 23.7,
+turned back north, round the moon's north side about 100 from its
+middle, past (8973, 9427) at 32.7 and (8526, 9138), west of its
+station, at 44.7, and came in from the west, unloading from about
+52.3; Reluva's, from 114 out at 1.2, full at 15.2, flew between the
+moon and its station, 30 to 50 from the moon's middle, and unloaded
+from 36.2 *(confirmed)*. Why the original's went round the north that
+once, and round the south after, isn't known. Stopped short of its spot, where the way ends (Dark Omens'
 moon has its side in cells a ship can't enter), it mines from there;
 kept from the dock the same way, five seconds within 100 of it count
 as docked *(inferred)*. A computer player's freighter that came with the
