@@ -8,11 +8,13 @@
 #include "tests/support/content_fixture.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <limits>
 #include <map>
 #include <memory>
 #include <optional>
+#include <system_error>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -532,8 +534,12 @@ void testAddOnLayers(const std::filesystem::path &tmp) {
           !native);
     CHECK(succeeded(manager.setEnabled(fixture.profile, fixture.campaign, true)));
     CHECK(succeeded(manager.setNative(fixture.profile, fixture.campaign)));
+    // As the same folder, not the same text: Windows keeps it in its own
+    // spelling.
+    std::error_code error;
     CHECK(succeeded(manager.playedContent(game, played, native)) && native &&
-          native->folder == fixture.mods / "campaign" && native->info.name == "Campaign");
+          std::filesystem::equivalent(native->folder, fixture.mods / "campaign", error) &&
+          native->info.name == "Campaign");
     CHECK(succeeded(manager.select("")));
     CHECK(succeeded(manager.playedContent(game, played, native)) && played.size() == 3 && played.back().id == "later" &&
           !native);
