@@ -185,7 +185,7 @@ spec is *(inferred)*. The word, by script:
 | +0xd4 | Scripts | Offered when named |
 |---|---|---|
 | 0x61 | Base Assault, Planetary Assault, Homeworld Assault, Monster, Patrol (`Met_10Patrol`), `Met_14Enigma`, `Met_3Ambushee` | Base, Planetary and Homeworld Assault and Monster were |
-| 0x60 | Data Recovery, Ambush the Enemy!, Deep Space Encounter, Shipyard Assault, `Met_15BaseDefense`, `Met_16ShipDefense`, the convoy missions, `Met_17Patrol`, `Met_6Patrol`, Scan, Scout | Data Recovery, Ambush and Deep Space Encounter weren't; Shipyard Assault was. Data Recovery and Ambush were offered with 0x61 |
+| 0x60 | Data Recovery, Ambush the Enemy!, Deep Space Encounter, Shipyard Assault, `Met_15BaseDefense`, `Met_16ShipDefense`, the convoy missions, `Met_17Patrol`, `Met_6Patrol`, Scan, Scout | Data Recovery, Ambush and Deep Space Encounter weren't; Shipyard Assault was. Data Recovery, Ambush and Deep Space Encounter were offered with 0x61 |
 | 0x62 | Starbase Construction | wasn't |
 
 With the byte changed to 0x61 in a copy of its script, Starbase

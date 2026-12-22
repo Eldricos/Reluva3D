@@ -4006,6 +4006,17 @@ seen only on MISSIONS, which stays unlit when there is none:
     nothing lost, the R-RHK at 0.49 *(confirmed)*. At full speed the
     fight ran to 36,030 and left both ships near 0.1; how it ended
     wasn't read.
+  - Deep Space Encounter, patched and named the same way, was offered
+    on the first move and not won *(confirmed)*. Its briefing:
+    "Sensors have located enemy ships in near vicinity. Your orders
+    are simple - destroy the enemy before you are destroyed." The
+    battle: the R-RHK at (800, 700) against Data Recovery's two Gorns,
+    GCS Chromaticon (-120, -620) and GCS Reptilicon (-637, -630), no
+    allies.
+  - Attacked in either order with the speed held to 12, at full speed,
+    and fought from between ranges 6 and 14 (`-standoff 6 14`): the
+    R-RHK was lost by 25,830 to 29,700 each time, neither Gorn below
+    0.67, and in the last two not below 0.97.
 - **Base Assault** (`Met_7BaseAssault`): offered on every move, alone,
   and then no other move is allowed ("You are unable to move. You have
   missions that must either be played or forfeited"). ACCEPT ended the
