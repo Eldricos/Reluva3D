@@ -3994,6 +3994,18 @@ seen only on MISSIONS, which stays unlit when there is none:
     line ("not able to make it out of the system with the data") has
     it, isn't needed when the post is reached *(confirmed)*. The range
     it's taken from lies between 7.9 and 30 *(inferred)*.
+  - Ambush the Enemy!, patched and named the same way, was offered on
+    the first move and won *(confirmed)*. Its briefing: "A small force
+    of enemy ships has been sighted in the area; they are unaware of
+    your presence. Rendezvous in System 20x13y with allied forces and
+    ambush the enemy." The battle: the R-RHK at (500, 0), one Gorn, GCS
+    Wyvericon, at (195, -5), and an allied Romulan, RIS Invenio, at
+    (-337, -3), the Gorn between them.
+  - Attacked with the speed held to 12, the Gorn was destroyed by
+    29,760: "Astounding Victory!", mission time 5:59, 100 prestige,
+    nothing lost, the R-RHK at 0.49 *(confirmed)*. At full speed the
+    fight ran to 36,030 and left both ships near 0.1; how it ended
+    wasn't read.
 - **Base Assault** (`Met_7BaseAssault`): offered on every move, alone,
   and then no other move is allowed ("You are unable to move. You have
   missions that must either be played or forfeited"). ACCEPT ended the
