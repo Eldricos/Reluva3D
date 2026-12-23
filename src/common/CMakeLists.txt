@@ -36,6 +36,7 @@ add_library(reluva_common STATIC
     stream.cpp
     text.cpp
     winhelp.cpp
+    winwrite.cpp
     wise.cpp
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)

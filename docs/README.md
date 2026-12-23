@@ -60,6 +60,8 @@ Laid out as `src/common/` is, a page per component:
   [FLIC animations](common/video/flic.md) and
   [4X movies](common/video/fourxm.md).
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
+- **[ms-compress.md](common/ms-compress.md):** setup disks' compressed
+  files (SZDD and KWAJ: `SETUP.EX_`).
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
 - **[installshield.md](common/installshield.md):** InstallShield
@@ -71,6 +73,8 @@ Laid out as `src/common/` is, a page per component:
   draws them: their hinting programs run by Reluva's own interpreter.
 - **[winhelp.md](common/winhelp.md):** Windows Help files (`.hlp`): their
   topics, links and pictures.
+- **[winwrite.md](common/winwrite.md):** Windows Write documents (`.wri`):
+  readmes, shown as web pages.
 - **[crypto.md](common/crypto.md):** encryption for network play: X25519
   key agreement and ChaCha20-Poly1305.
 - **[meeting-server.md](common/meeting-server.md):** a meeting server

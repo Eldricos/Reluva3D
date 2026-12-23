@@ -191,6 +191,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/tracker.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows_resources.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows_formats.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/old_documents.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/directmusic.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/midi.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/portmap.cpp
@@ -200,7 +201,7 @@ reluva_add_tests(common
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
         unit.jit unit.windows unit.windows_more unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller unit.input_actions
-        unit.tracker unit.windows_resources unit.windows_formats unit.directmusic unit.midi unit.portmap unit.truetype unit.crypto unit.meeting)
+        unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.midi unit.portmap unit.truetype unit.crypto unit.meeting)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).
 reluva_add_tests(devtools
     SOURCES ${PROJECT_SOURCE_DIR}/tests/devtools/test_runs.cpp

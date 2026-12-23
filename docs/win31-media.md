@@ -200,9 +200,11 @@ to the hardware themselves. DOS games are another matter altogether.
 Until a game needs them: recording (`waveIn`, `midiIn`), OLE, printing,
 pen input, Ultimotion, MPEG boards such as ReelMagic, and authoring
 systems (Macromedia Director, ToolBook), which would be engines of their
-own. SZDD-compressed files (`.EX_`, `.DL_`), which Windows 3.1
-installers hold, are neither graphics nor audio, but the first game's
-import will probably want them *(guessed)*.
+own.
+
+Neither graphics nor audio, but there too: setup disks'
+[compressed files](common/ms-compress.md) (`.EX_`, `.DL_`) and
+[Windows Write documents](common/winwrite.md).
 
 ## Testing
 
