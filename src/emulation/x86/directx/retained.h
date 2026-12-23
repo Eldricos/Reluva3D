@@ -22,12 +22,26 @@
 #include <utility>
 #include <vector>
 
+namespace reluva::x86::dx {
+class LegacyViewport;
+}
+
 namespace reluva::x86::rm {
 
 /** D3DRM_OK and the D3DRMERR_ results. */
 ///@{
 constexpr uint32_t kRmOk = 0;
-constexpr uint32_t kRmErrBadValue = 0x88760313u;
+constexpr uint32_t kRmErrBadObject = 0x8876030du;
+constexpr uint32_t kRmErrNotFound = 0x88760311u;
+constexpr uint32_t kRmErrBadDevice = 0x88760315u;
+constexpr uint32_t kRmErrBadValue = 0x88760316u;
+constexpr uint32_t kRmErrBoxNotSet = 0x88760324u;
+///@}
+
+/** D3DRMRENDERQUALITY's: Gouraud shaded, and flat; lit and solid. */
+///@{
+constexpr uint32_t kQualityGouraud = 0x1 | 0x8 | 0x80;
+constexpr uint32_t kQualityFlat = 0x8 | 0x80;
 ///@}
 
 /** The IIDs asked for other than by the interface they name. */
@@ -50,8 +64,11 @@ struct Interfaces {
     ComInterface texture;
     ComInterface texture2;
     ComInterface mesh;
-    // Handed out by Pick and the frames' lists only, never asked for by an IID.
+    // The arrays, handed out only: never asked for by an IID.
     ComInterface pickedArray;
+    ComInterface picked2Array;
+    ComInterface deviceArray;
+    ComInterface viewportArray;
     ComInterface frameArray;
     ComInterface lightArray;
     ComInterface visualArray;
@@ -66,12 +83,13 @@ public:
     Direct3DRM::State *s = nullptr;
     std::string name;
     uint32_t appData = 0;
-    std::vector<std::pair<uint32_t, uint32_t>> destroyCallbacks; // function, argument
+    /** AddDestroyCallback's: a function and its argument. */
+    std::vector<std::pair<uint32_t, uint32_t>> destroyCallbacks;
 
     /** Its class's name, as GetClassName gives it. */
     virtual const char *className() const = 0;
     /** A copy of it, for Clone; null for a kind that isn't copied. */
-    virtual std::shared_ptr<RmObject> copy() const { return nullptr; }
+    virtual std::unique_ptr<RmObject> copy() const { return nullptr; }
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) final;
 
 protected:
@@ -114,7 +132,7 @@ public:
     uint32_t enableFrame = 0;
 
     const char *className() const override { return "Light"; }
-    std::shared_ptr<RmObject> copy() const override { return std::make_shared<Light>(*this); }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<Light>(*this); }
     const ComInterface *query(const std::string &iid) override;
 
 protected:
@@ -129,7 +147,7 @@ public:
     Vector emissive{0, 0, 0};
 
     const char *className() const override { return "Material"; }
-    std::shared_ptr<RmObject> copy() const override { return std::make_shared<Material>(*this); }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<Material>(*this); }
     const ComInterface *query(const std::string &iid) override;
 
 protected:
@@ -153,11 +171,19 @@ public:
     uint64_t seen = 0;    // `changes` when it was last drawn
 
     const char *className() const override { return "Texture"; }
-    std::shared_ptr<RmObject> copy() const override { return std::make_shared<Texture>(*this); }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<Texture>(*this); }
     const ComInterface *query(const std::string &iid) override;
 
 protected:
     std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+};
+
+/** A box: its smallest and largest corners (a D3DRMBOX). */
+struct Box {
+    Vector low{};
+    Vector high{};
+    /** Makes it reach `p` too. */
+    void add(const Vector &p);
 };
 
 /** A mesh: groups of faces, each group its own vertices, colour, quality, material and texture. */
@@ -177,28 +203,29 @@ public:
         std::vector<std::vector<uint32_t>> faces; // each face's vertex indices
         uint32_t vertsPerFace = 0;                // 0: each face's count is given before it
         uint32_t color = 0xffffffff;
+        bool vertexColors = false; // its vertices' colours are drawn, not its own
         uint32_t mapping = 0;
-        uint32_t quality = 0x1 | 0x8 | 0x80; // D3DRMRENDER_GOURAUD
+        uint32_t quality = kQualityGouraud;
         std::shared_ptr<Material> material;
         std::shared_ptr<Texture> texture;
     };
     std::vector<Group> groups;
 
     const char *className() const override { return "Mesh"; }
-    std::shared_ptr<RmObject> copy() const override { return std::make_shared<Mesh>(*this); }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<Mesh>(*this); }
     const ComInterface *query(const std::string &iid) override;
 
     /**
-     * The box around every group's vertices (smallest, largest corner),
-     * made when asked and forgotten when the mesh changes; none if empty.
+     * The box around every group's vertices, made when asked and
+     * forgotten when the mesh changes; none if empty.
      */
-    const std::optional<std::array<Vector, 2>> &bounds();
+    const std::optional<Box> &bounds();
 
 protected:
     std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
 
 private:
-    std::optional<std::array<Vector, 2>> _bounds;
+    std::optional<Box> _bounds;
     bool _boundsMade = false;
     Group *group(uint32_t id) { return id < groups.size() ? &groups[id] : nullptr; }
 };
@@ -222,9 +249,29 @@ public:
     bool wrapV = false;
     uint32_t sortMode = 0;
     uint32_t zbufferMode = 0;
+    std::shared_ptr<Material> material;
+    // Its motion at each Move, in its parent's terms: how far it goes, and
+    // the axis through its own origin it turns about, by an angle in radians.
+    Vector velocity{};
+    Vector spinAxis{0, 0, 1};
+    float spin = 0;
+    /** AddMoveCallback's: called as Move comes to the frame, or once it's been to its children. */
+    struct MoveCallback {
+        uint32_t function = 0;
+        uint32_t argument = 0;
+        bool after = false;
+    };
+    std::vector<MoveCallback> moveCallbacks;
+    std::optional<Box> box; // SetBox's: with boxEnabled, nothing in the frame is drawn while it's out of view
+    bool boxEnabled = false;
+    // SetAxes's: which of its directions are its front and its up.
+    Vector front{0, 0, 1};
+    Vector up{0, 1, 0};
+    bool inheritAxes = true;
     // a scene's
     uint32_t background = 0;
-    float backgroundDepth = 1;
+    std::shared_ptr<Texture> backgroundImage;
+    std::shared_ptr<dx::Surface> backgroundDepth;
     bool fogEnable = false;
     uint32_t fogColor = 0;
     uint32_t fogMode = 0;
@@ -239,6 +286,12 @@ public:
     Matrix world() const;
     /** The root it's in. */
     std::shared_ptr<Frame> scene();
+    /** Its front and up, in its own terms: its own, or its parent's if it inherits them. */
+    std::array<Vector, 2> axes() const;
+    /** Move: turns and moves it and the frames in it by `delta` of their motions, calling the move callbacks. */
+    void move(Cpu &c, float delta);
+    /** The box around the meshes in it and its children, in its own terms; none if there are none. */
+    std::optional<Box> hierarchyBox();
 
 protected:
     std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
@@ -247,6 +300,12 @@ private:
     // A reference frame's world transform; with none, the frame's parent's.
     Matrix reference(uint32_t pointer) const;
     Matrix parentWorld() const;
+    // Turns it so its front and up point as given, in its parent's terms.
+    void orient(const Vector &direction, const Vector &upward);
+    void lookAt(const Frame &target, uint32_t referencePointer, uint32_t constraint);
+    // Its methods on its motion, and those IDirect3DRMFrame2 adds; nothing for any other.
+    std::optional<uint32_t> motionMethod(std::string_view m, Cpu &c);
+    std::optional<uint32_t> boxMethod(std::string_view m, Cpu &c);
     // `m` combined with the transform: replacing it, before it or after it.
     void combine(uint32_t how, const Matrix &m);
     void detach();
@@ -258,13 +317,15 @@ public:
     std::shared_ptr<dx::Device> d3d;
     uint32_t d3dPointer = 0; // the program's IDirect3DDevice2, as it gave it
     uint32_t direct3dPointer = 0;
-    uint32_t quality = 0x1 | 0x8 | 0x80; // D3DRMRENDER_GOURAUD: Gouraud, solid, lit
-    uint32_t textureQuality = 0;         // D3DRMTEXTURE_NEAREST
+    uint32_t quality = kQualityFlat;
+    uint32_t textureQuality = 0; // D3DRMTEXTURE_NEAREST
     uint32_t shades = 32;
     uint32_t bufferCount = 1;
     uint32_t renderMode = 0;
     bool dither = true;
     std::vector<std::pair<uint32_t, uint32_t>> updateCallbacks; // function, argument
+    uint32_t trianglesDrawn = 0; // since it was made; those facing away counted, those out of view not
+    uint32_t window = 0;         // made from a clipper: the window Update shows its picture in
 
     const char *className() const override { return "Device"; }
     const ComInterface *query(const std::string &iid) override;
@@ -273,6 +334,17 @@ public:
     int width() const { return d3d && d3d->target ? d3d->target->d.width : 0; }
     int height() const { return d3d && d3d->target ? d3d->target->d.height : 0; }
     ///@}
+    /** Sets it on a Direct3D device, as the program's pointers name it. */
+    uint32_t init(uint32_t direct3d, uint32_t direct3dDevice);
+    /**
+     * Sets it on a device of its own, of the kind the GUID at `guid` says
+     * (none: the default), drawing to a surface.
+     */
+    uint32_t initFromSurface(Cpu &c, uint32_t guid, const std::shared_ptr<dx::Surface> &surface);
+    /** The same, drawing to a surface of its own, which Update shows in the clipper's window. */
+    uint32_t initFromClipper(Cpu &c, uint32_t clipper, uint32_t guid, int width, int height);
+    /** Update: shows its picture, if it's the device's to show, and calls the update callbacks. */
+    void update(Cpu &c);
 
 protected:
     std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
@@ -288,10 +360,38 @@ struct PickHit {
     std::vector<std::shared_ptr<Frame>> path;
     uint32_t face = 0;
     int32_t group = 0;
-    float position[3]{};
+    Vector position{}; // RayPick's: in the ray's frame's terms
+    // RayPick's only
+    float distance = 0; // along the ray, in lengths of its direction
+    float u = 0;
+    float v = 0;
+    Vector normal{};
+    uint32_t color = 0;
 };
 
-/** What a pick found, nearest first. */
+/** A frame where it's drawn: its world transform, and the frames from the root down to it. */
+struct Placed {
+    Frame *frame;
+    Matrix world;
+    std::vector<Frame *> path;
+};
+/**
+ * `root`, its own transform to where it's placed being `world`, the frames
+ * in it, and those made its visuals. In the order they're drawn: a frame,
+ * its frames made visuals, then its children, each in the order added, each
+ * before what's in it (inferred: the order a scene with translucent faces shows).
+ * @param view The world to clip space, to leave out the frames whose boxes
+ *        (Frame::box) are out of view, and what's in them; none to have them all.
+ */
+std::vector<Placed> place(Frame &root, const Matrix &world, const Matrix *view = nullptr);
+/** Whether a box, taken to clip space by `m`, is wholly outside the view: all its corners beyond one of its planes. */
+bool outside(const Box &box, const Matrix &m);
+
+/** RayPick: what a ray, in `reference`'s terms, meets of the meshes in `root`, nearest first; `flags` D3DRMRAYPICK_. */
+std::vector<PickHit> rayPick(Frame &root, const Matrix &reference, const Vector &from, const Vector &direction,
+                             uint32_t flags);
+
+/** What a pick found, nearest first (IDirect3DRMPickedArray, and Picked2Array for RayPick's). */
 class PickedArray : public ComObject {
 public:
     Direct3DRM::State *s = nullptr;
@@ -324,6 +424,12 @@ public:
     const char *className() const override { return "Viewport"; }
     const ComInterface *query(const std::string &iid) override;
 
+    /** Sets it on a device: a rectangle of it, seen through a camera. */
+    uint32_t init(uint32_t devicePointer, uint32_t cameraPointer, const std::array<uint32_t, 4> &rectangle);
+    /** Its rectangle set to the camera's scene's background, and its depth to the far plane. */
+    void clear();
+    /** The world to the camera's terms: x right, y up, z ahead. */
+    Matrix view() const;
     /**
      * The camera's projection onto the front plane (left-handed, looking
      * down its z, y up), as Direct3D takes it: x and y to -1..1 across the
@@ -348,6 +454,7 @@ protected:
 private:
     // The view's edges on the front plane: left, right, bottom, top.
     std::array<float, 4> plane() const;
+    std::shared_ptr<dx::LegacyViewport> _direct3d; // GetDirect3DViewport's, once asked for
     void drawDecal(dx::Device &d, Texture &texture, const Matrix &world, const Matrix &viewProjection) const;
 };
 
@@ -357,7 +464,18 @@ public:
     Direct3DRM::State *s = nullptr;
     const ComInterface *query(const std::string &iid) override;
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
+
+private:
+    // Its methods that make devices, and those on objects of any kind;
+    // nothing for any other.
+    std::optional<uint32_t> deviceMethod(std::string_view m, const ComInterface &as, Cpu &c) const;
+    std::optional<uint32_t> objectsMethod(std::string_view m, Cpu &c) const;
+    std::shared_ptr<RmObject> makeByClass(const std::string &id) const;
+    void tick(Cpu &c, float delta) const;
 };
+
+/** d3drm.dll's functions on colours, vectors, quaternions and matrices (retained_functions.cpp). */
+void provideFunctions(Win32Process &process);
 
 } // namespace reluva::x86::rm
 
@@ -368,23 +486,60 @@ struct Direct3DRM::State {
     Win32Process &process;
     Cpu &cpu;
     DirectX::State &dx;
+    bool closing = false; // the program is over: nothing of its own to call
     ComHost com;
     rm::Interfaces interfaces;
-    size_t made = 0;
+    size_t objectsMade = 0;
     uint32_t defaultTextureColors = 32;
     uint32_t defaultTextureShades = 16;
-    std::string searchPath; // folders, between semicolons
+    std::string searchPath;                         // folders, between semicolons
+    std::vector<std::weak_ptr<rm::RmObject>> alive; // the program's, in the order made
+    // Those nothing holds any more but whose destroy callbacks are still to
+    // be called, which take the object itself.
+    std::vector<std::shared_ptr<rm::RmObject>> leaving;
+    size_t pruneAt = 64; // how many `alive` may hold before those gone are taken out
     /** The state of an object whose program is `p`'s, on `d`'s devices. */
     State(Win32Process &p, DirectX &d) : process(p), cpu(p.cpu()), dx(d.state()), com(p) {}
 
     /** A new object of the program's. */
     template<class T>
     std::shared_ptr<T> make() {
-        auto o = std::make_shared<T>();
-        o->s = this;
-        made++;
-        return o;
+        return std::static_pointer_cast<T>(adopt(std::make_unique<T>()));
     }
+    /** An object just made, as one of the program's. */
+    std::shared_ptr<rm::RmObject> adopt(std::unique_ptr<rm::RmObject> object);
+    /** Calls the destroy callbacks of the objects that have gone since it last was. */
+    void tellLeaving();
+    /** Those of one kind still alive, in the order made. */
+    template<class T>
+    std::vector<std::shared_ptr<T>> every() const {
+        std::vector<std::shared_ptr<T>> found;
+        for (const auto &w : alive)
+            if (auto o = std::dynamic_pointer_cast<T>(w.lock()))
+                found.push_back(std::move(o));
+        return found;
+    }
+
+    /**
+     * Puts an object's pointer where the program asked for it (0 for none),
+     * with a reference for the program to release: a new object's first, or
+     * one more.
+     * @return D3DRM_OK, or D3DRMERR_BADVALUE if `out` isn't memory.
+     */
+    ///@{
+    uint32_t give(uint32_t out, const std::shared_ptr<ComObject> &object, const ComInterface &iface);
+    uint32_t giveNew(uint32_t out, const std::shared_ptr<ComObject> &object, const ComInterface &iface);
+    ///@}
+    /** As give, one of DirectDraw's or Direct3D's objects, whose pointers are the DirectX stand-in's. */
+    uint32_t giveDirectX(uint32_t out, const std::shared_ptr<ComObject> &object, const ComInterface &iface);
+    /** As give, an array of `items` (IDirect3DRM...Array, `kind`), each handed out as `element`. */
+    uint32_t giveArray(uint32_t out, const ComInterface &kind, const ComInterface *element,
+                       std::vector<std::shared_ptr<ComObject>> items);
+    /** Calls a function of the program's; what it returns, 0 if it failed. */
+    uint32_t call(uint32_t function, const std::vector<uint32_t> &args) const;
+    /** The same, its first argument an object, kept for as long as it runs. */
+    uint32_t callWith(uint32_t function, const std::shared_ptr<ComObject> &object, const ComInterface &iface,
+                      std::vector<uint32_t> args);
 };
 
 } // namespace reluva::x86

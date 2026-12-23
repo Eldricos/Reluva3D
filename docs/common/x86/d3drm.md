@@ -5,8 +5,9 @@
 `src/emulation/x86/directx/d3drm.{h,cpp}` stands in for `d3drm.dll`,
 Direct3D Retained Mode up to DirectX 5, for programs run in the x86
 interpreter; its kinds of object are in `retained.h` and the
-`retained_*.cpp` files beside it. `Direct3DRMCreate` makes the Retained Mode object, which
-makes the others: frames, devices, viewports, lights, materials. It's
+`retained_*.cpp` files beside it. `Direct3DRMCreate` makes the Retained
+Mode object, which makes the others: frames, devices, viewports, lights,
+materials. It's
 written from Microsoft's DirectX 5 documentation: its interfaces, their
 methods' order, the IIDs, structures and constants are the SDK's
 (`d3drm.h`, `d3drmobj.h`, `d3drmdef.h`). It's built on the DirectDraw and
@@ -15,28 +16,37 @@ it draws to.
 
 ## What Reluva supports
 
-So far what LEGO Island calls as it loads its world and plays its intro:
-
-- **`IDirect3DRM`, `IDirect3DRM2`:** making frames, devices from a
-  Direct3D device (`CreateDeviceFromD3D`), viewports, lights (`CreateLight`,
-  `CreateLightRGB`), materials, meshes (`CreateMesh`) and textures on
-  DirectDraw surfaces (`CreateTextureFromSurface`); the default texture colours and shades;
-  the search path; `Tick`, which moves nothing yet.
+- **`IDirect3DRM`, `IDirect3DRM2`:** making frames, viewports, lights
+  (`CreateLight`, `CreateLightRGB`), materials, meshes (`CreateMesh`) and
+  textures on DirectDraw surfaces (`CreateTextureFromSurface`); devices
+  from a Direct3D device (`CreateDeviceFromD3D`), a surface or a
+  clipper's window; objects by class (`CreateObject`), by name
+  (`GetNamedObject`) and each in turn (`EnumerateObjects`); the devices
+  there are; the default texture colours and shades; the search path;
+  and `Tick` ([Moving](#moving)).
 - **Every object (`IDirect3DRMObject`):** its name, the program's data,
-  destroy callbacks (kept, not yet called), its class's name, and `Clone`
-  for meshes, lights, materials and textures (a mesh's copy has its own
-  groups, sharing their materials and textures).
+  destroy callbacks, its class's name, and `Clone` for meshes, lights,
+  materials and textures (a mesh's copy has its own groups, sharing
+  their materials and textures).
+- **`d3drm.dll`'s functions:** colours put together and taken apart, and
+  the sums on vectors, quaternions and matrices (`D3DRMVectorAdd`,
+  `D3DRMQuaternionSlerp` and the rest).
 - **`IDirect3DRMFrame`, `IDirect3DRMFrame2`:** the hierarchy (children,
   visuals and lights attached, and read back as arrays:
   `IDirect3DRMFrameArray`, `LightArray`, `VisualArray`), its transform and its parts (translation,
   scale, rotation, a matrix, each combined as asked), its position and
   orientation set and read relative to another frame, points taken to the
-  world and back, its colour, material mode, texture and its topology
-  (kept, not drawn), sort and Z buffer modes, and a scene's background
-  and fog.
-- **`IDirect3DRMDevice`, `IDirect3DRMDevice2`:** on a Direct3D device: its
-  size, quality, texture quality, shades, dither, buffer count, render
-  mode, update callbacks (kept), and the Direct3D device back.
+  world and back, its colour, material, material mode, texture and its
+  topology (kept, not drawn), sort and Z buffer modes; its velocity,
+  rotation, move callbacks and `LookAt` ([Moving](#moving)); its axes and
+  boxes ([Axes and boxes](#axes-and-boxes)); what a ray meets
+  (`RayPick`); and a scene's background, as a colour, a picture and
+  depths, and fog.
+- **`IDirect3DRMDevice`, `IDirect3DRMDevice2`:** its size, quality,
+  texture quality, shades, dither, buffer count, render mode, viewports,
+  how many triangles it has drawn, `Update` and its callbacks, and the
+  Direct3D device back. `CreateDevice` and `Init` answer `E_NOTIMPL`, as
+  documented: they're for other systems than Windows.
 - **`IDirect3DRMViewport`:** its rectangle, camera, front and back planes,
   field, projection and scaling, its view's edges (`GetPlane`),
   `Clear`, to the camera's scene's background and the far depth,
@@ -47,7 +57,8 @@ So far what LEGO Island calls as it loads its world and plays its intro:
   documentation says only "a four-element homogeneous vector")*, and
   `Pick`, what's under a point ([Picking](#picking)), as an
   `IDirect3DRMPickedArray` and, for each pick, its frames as an
-  `IDirect3DRMFrameArray`.
+  `IDirect3DRMFrameArray`; and a Direct3D viewport set as it is
+  (`GetDirect3DViewport`).
 - **`IDirect3DRMLight`, `IDirect3DRMMaterial`:** their settings.
 - **`IDirect3DRMTexture`, `IDirect3DRMTexture2`:** a surface's texture,
   its colours, shades and decal settings (read back too), and `Changed`
@@ -60,8 +71,7 @@ So far what LEGO Island calls as it loads its world and plays its intro:
   (`GetGroup`, `GetVertices`), scaled, moved, and its box.
 - **Not yet:** in drawing, a frame's texture topology (wrapping) and
   Retained Mode's own lighting (colour ramps, shades); mesh builders,
-  animations, move callbacks and velocities, loading files, and the
-  other kinds of object.
+  animations, loading files, and the other kinds of object.
   Calling a method nothing stands in for ends the run naming it.
 
 ## How it works
@@ -84,13 +94,53 @@ reference, in the frame's parent's *(inferred)*. An orientation is a
 direction (the frame's z axis) and an up (its y axis, made at right
 angles to the direction); x is up cross direction.
 
+### Moving
+
+`Move` moves a frame and those in it by a time the program says: each
+turns about its own origin by its rotation's angle, and goes along its
+velocity, each times that time; then its move callbacks are called with
+it, then its children are moved, then the callbacks set to come after
+them are called (`D3DRMCALLBACK_POSTORDER`). That a frame's own motion
+comes before its callbacks is *inferred*, as is that its rotation adds
+nothing to its velocity when `SetVelocity` asks for it: a frame turning
+about its origin doesn't move that.
+
+`Tick` moves every scene, clears and draws every viewport, each its
+camera's scene, and updates every device. `Update` shows what a
+clipper's device drew in its window, and calls the update callbacks with
+the whole of it as the one rectangle changed.
+
+`LookAt` turns a frame to face another, in a reference frame's terms, as
+its constraint allows: about x and y alone (`D3DRMCONSTRAIN_Z`), which
+leaves its x level; about x and z (`Y`), its x square to the reference's
+z; about y and z (`X`), its y square to it *(inferred: the documentation
+names the constraints by the axes left free, without the sums)*.
+
+A destroy callback is called as its object goes, once nothing holds it:
+the program's last `Release`, or its leaving the last frame that had it.
+
+### Axes and boxes
+
+A frame's front and up are its z and y, or as `SetAxes` says, for itself
+and the frames under it that inherit them (`SetInheritAxes`, the
+default). `SetOrientation` and `LookAt` turn a frame so that these point
+as asked, a camera looks along them and a light shines along the front.
+`SetAxes` stops the frame inheriting *(inferred)*. The right-handed
+projections (`D3DRMPROJECT_RIGHTHANDPERSPECTIVE`, `ORTHOGRAPHIC`) have x
+on the other side of the two, for a scene whose front is -z.
+
+A frame whose box is set and enabled (`SetBox`, `SetBoxEnable`) isn't
+drawn, nor what's in it, while the box is out of view; a box of nothing
+but zeros, never. `GetHierarchyBox` is around every mesh in it and the
+frames under it, in its own terms.
+
 ### Drawing
 
 `Render` draws the frame it's given, the frames in it and those made its
 visuals, each with its world transform, through the Direct3D stand-in's
 fixed-function pipeline ([directx.md](directx.md)), onto the viewport's
 device; the device's own states are put back after. The camera looks
-down its frame's z, y up. The projection maps the view's edges on the
+along its frame's front. The projection maps the view's edges on the
 front plane (`GetPlane`'s) to the viewport's, and the front plane to the
 back to depths 0 to 1 *(inferred: the documentation gives the edges and
 planes, not the matrix)*. Without `SetPlane`, the field (`SetField`) is
@@ -100,7 +150,7 @@ island and build rooms come out as a recording of the original shows
 them only so, where taking the shorter side drew them 3/4 as large
 *(confirmed)*. The lights in the frames drawn are Direct3D's,
 the ambient ones added together, with Retained Mode's rules: a light is
-where its frame is and shines down its frame's z (which axis, *inferred*); its
+where its frame is and shines along its frame's front *(inferred)*; its
 attenuation, `1 / (constant + linear d + quadratic d²)`, never above 1;
 its range a spotlight's alone, the others reaching any distance; a
 parallel point light shining from where it is one way across each
@@ -137,8 +187,8 @@ mesh group's faces are drawn as triangle fans, clockwise faces
 facing the camera, with the Z buffer if the device has one. A render
 quality (`D3DRMRENDERQUALITY`) is a shade in bits 0 to 2 (flat 0,
 Gouraud 1), lighting in 3 to 5 (on 8) and fill in 6 and 7 (solid
-0x80); the group's quality and the device's together say whether it's
-lit and how it's shaded. Lit (its normals made unit length, as a frame
+0x80); the group's says whether it's lit and how it's shaded, whatever
+the device's: meshes ignore it, as documented. Lit (its normals made unit length, as a frame
 may be scaled), its colour is its material's diffuse and ambient colour, with the material's specular power and colour and
 emissive colour; unlit, its colour as it is. A colour less than opaque
 is blended. A group's texture is its surface's pixels times its colour,
@@ -170,6 +220,12 @@ point (x, y, and its depth, 0 to 1), nearest first. The documentation
 gives the path "from the root down to the frame that contained the
 object", and "depth-sorted"; the nearest first is *inferred*.
 
+`RayPick` takes a ray instead, in a reference frame's terms or the
+world's, and gives more of each face met: its texture coordinates,
+normal and colour, between its corners as its flags ask, or else its
+nearest corner's *(inferred)*. It can take the meshes' boxes alone, or
+the nearest face alone.
+
 ### Values returned
 
 Methods returning a `D3DVALUE` (`GetField`, `GetPower`, a light's
@@ -190,7 +246,9 @@ it in `EAX`.
   for spotlights only", a parallel point light's "orientation … taken
   from the position of the parallel point light source").
 - **How it was checked:** `common.unit.windows`'s `retained mode` case,
-  on a DirectX 5 Direct3D device: frames placed and turned relative to
+  on a DirectX 5 Direct3D device, and `common.unit.retained_mode`, for
+  what's moved, boxed, turned by its axes, met by a ray and made without
+  a Direct3D device: frames placed and turned relative to
   each other and the world, points taken to the world and back, names,
   a device, a viewport's field and view edges and its clear to the
   scene's background, a light and a material, their floats on the x87

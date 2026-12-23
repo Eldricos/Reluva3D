@@ -72,12 +72,13 @@ dx::Color colorOf(uint32_t argb) {
             float(argb >> 24) / 255.0f};
 }
 
-// Whether a box, taken to clip space by `m`, is wholly outside the view:
-// all its corners beyond one of its planes.
-bool outside(const std::array<Vector, 2> &box, const Matrix &m) {
+} // namespace
+
+bool outside(const Box &box, const Matrix &m) {
     int beyond[6] = {};
     for (int i = 0; i < 8; ++i) {
-        const Vector q{box[size_t(i & 1)][0], box[size_t((i >> 1) & 1)][1], box[size_t((i >> 2) & 1)][2]};
+        const Vector q{(i & 1) ? box.high[0] : box.low[0], (i & 2) ? box.high[1] : box.low[1],
+                       (i & 4) ? box.high[2] : box.low[2]};
         const float cx = q[0] * m[0] + q[1] * m[4] + q[2] * m[8] + m[12];
         const float cy = q[0] * m[1] + q[1] * m[5] + q[2] * m[9] + m[13];
         const float cz = q[0] * m[2] + q[1] * m[6] + q[2] * m[10] + m[14];
@@ -92,23 +93,18 @@ bool outside(const std::array<Vector, 2> &box, const Matrix &m) {
     return std::any_of(std::begin(beyond), std::end(beyond), [](int n) { return n == 8; });
 }
 
-// A frame where it's drawn: its world transform, and the frames from the root down to it.
-struct Placed {
-    Frame *frame;
-    Matrix world;
-    std::vector<Frame *> path;
-};
-
-// The frame, the frames in it, and those made its visuals, each where it's drawn.
-// In the order they're drawn: a frame, its frames made visuals, then
-// its children, each in the order added, each before what's in it
-// (inferred: the order a scene with translucent faces shows).
-std::vector<Placed> place(Frame &root) {
+std::vector<Placed> place(Frame &root, const Matrix &world, const Matrix *view) {
     std::vector<Placed> placed;
-    std::vector<Placed> todo{{&root, root.world(), {&root}}};
+    std::vector<Placed> todo{{&root, world, {&root}}};
     while (!todo.empty() && placed.size() < 65536) { // a frame its own visual stops at the limit
         Placed p = std::move(todo.back());
         todo.pop_back();
+        if (view && p.frame->boxEnabled && p.frame->box) {
+            const Box &box = *p.frame->box;
+            // A box of nothing "completely prevents a frame from being rendered".
+            if ((box.low == Vector{} && box.high == Vector{}) || outside(box, multiply(p.world, *view)))
+                continue;
+        }
         std::vector<Frame *> next;
         for (const auto &v : p.frame->visuals)
             if (auto *vf = dynamic_cast<Frame *>(v.get()))
@@ -125,8 +121,6 @@ std::vector<Placed> place(Frame &root) {
     return placed;
 }
 
-} // namespace
-
 void Viewport::render(Frame &root) {
     if (!device || !device->d3d || !camera || width <= 0 || height <= 0)
         return;
@@ -140,11 +134,11 @@ void Viewport::render(Frame &root) {
     const dx::Viewport savedViewport = d.viewport;
 
     d.viewport = {x, y, width, height, 0, 1};
-    d.transforms[2] = inverse(camera->world());
+    d.transforms[2] = view();
     d.transforms[3] = projectionMatrix();
     const Matrix viewProjection = multiply(d.transforms[2], d.transforms[3]);
 
-    const std::vector<Placed> placed = place(root);
+    const std::vector<Placed> placed = place(root, root.world(), &viewProjection);
 
     // The lights: ambient ones added together, the others Direct3D's. A
     // light's attenuation never makes it brighter, and its range is a
@@ -176,7 +170,7 @@ void Viewport::render(Frame &root) {
             dl.diffuse = color;
             dl.specular = color;
             const Vector at = transformPoint({0, 0, 0}, p.world);
-            const Vector dir = normalized(transformDirection({0, 0, 1}, p.world)); // a light shines down its z
+            const Vector dir = normalized(transformDirection(p.frame->axes()[0], p.world)); // where its frame faces
             std::copy(at.begin(), at.end(), dl.position);
             std::copy(dir.begin(), dir.end(), dl.direction);
             dl.range = l->type == kLightSpot ? l->range : 0;
@@ -230,8 +224,9 @@ void Viewport::render(Frame &root) {
     auto aim = [&](const Placed &p, Mesh &mesh) {
         if (parallelPoints.empty() || !mesh.bounds())
             return;
-        const auto &[lo, hi] = *mesh.bounds();
-        const Vector middle = transformPoint({(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}, p.world);
+        const Box &box = *mesh.bounds();
+        const Vector middle = transformPoint(
+            {(box.low[0] + box.high[0]) / 2, (box.low[1] + box.high[1]) / 2, (box.low[2] + box.high[2]) / 2}, p.world);
         for (const ParallelPoint &pp : parallelPoints) {
             const Vector dir = normalized({middle[0] - pp.at[0], middle[1] - pp.at[1], middle[2] - pp.at[2]});
             std::copy(dir.begin(), dir.end(), d.lights[pp.index].direction);
@@ -257,7 +252,7 @@ void Viewport::render(Frame &root) {
     std::vector<uint8_t> vertices;
     std::vector<uint32_t> indices;
     auto drawGroup = [&](const Placed &p, const Mesh::Group &g) {
-        const uint32_t quality = g.quality & device->quality;
+        const uint32_t quality = g.quality; // a mesh's own, whatever the device's ("Mesh objects ignore")
         const Source source = sourceOf(*p.frame, g);
         const uint32_t argb = source.color;
         const dx::Color color = colorOf(argb);
@@ -315,6 +310,7 @@ void Viewport::render(Frame &root) {
                     indices.insert(indices.end(), {face[0], face[i], face[i + 1]});
         if (!indices.empty())
             d.drawVertices(4, kRmVertexFvf, vertices.data(), 36, uint32_t(g.vertices.size()), &indices);
+        device->trianglesDrawn += uint32_t(indices.size() / 3);
     };
     for (const Placed &p : placed)
         for (const auto &v : p.frame->visuals) {
@@ -426,11 +422,11 @@ std::vector<PickHit> Viewport::pick(int px, int py) {
     std::vector<PickHit> hits;
     if (!camera || width <= 0 || height <= 0 || px < x || py < y || px >= x + width || py >= y + height)
         return hits;
-    const Matrix viewProjection = multiply(inverse(camera->world()), projectionMatrix());
+    const Matrix viewProjection = multiply(view(), projectionMatrix());
     // The point at a pixel's centre, as the rasterizer fills it.
     const float fx = float(px) + 0.5f;
     const float fy = float(py) + 0.5f;
-    for (const Placed &p : place(*camera->scene()))
+    for (const Placed &p : place(*camera->scene(), camera->scene()->world(), &viewProjection))
         for (const auto &v : p.frame->visuals) {
             const auto *mesh = dynamic_cast<Mesh *>(v.get());
             if (!mesh)
@@ -493,6 +489,128 @@ std::vector<PickHit> Viewport::pick(int px, int py) {
         }
     std::stable_sort(hits.begin(), hits.end(),
                      [](const PickHit &a, const PickHit &b) { return a.position[2] < b.position[2]; });
+    return hits;
+}
+
+namespace {
+
+// What a ray in the mesh's terms meets: its nearest face, either side.
+std::optional<PickHit> rayMesh(const Mesh &mesh, const Vector &from, const Vector &along, uint32_t flags) {
+    std::optional<PickHit> best;
+    for (size_t gi = 0; gi < mesh.groups.size(); ++gi) {
+        const Mesh::Group &g = mesh.groups[gi];
+        for (size_t fi = 0; fi < g.faces.size(); ++fi) {
+            const auto &face = g.faces[fi];
+            for (size_t k = 1; k + 1 < face.size(); ++k) {
+                const Mesh::Vertex *corner[3] = {&g.vertices[face[0]], &g.vertices[face[k]], &g.vertices[face[k + 1]]};
+                Vector ab;
+                Vector ac;
+                Vector to;
+                for (size_t i = 0; i < 3; ++i) {
+                    ab[i] = corner[1]->position[i] - corner[0]->position[i];
+                    ac[i] = corner[2]->position[i] - corner[0]->position[i];
+                    to[i] = from[i] - corner[0]->position[i];
+                }
+                const Vector p = cross(along, ac);
+                const float det = dot(ab, p);
+                if (det == 0)
+                    continue;
+                const Vector q = cross(to, ab);
+                const float wb = dot(to, p) / det;
+                const float wc = dot(along, q) / det;
+                const float t = dot(ac, q) / det;
+                if (wb < 0 || wc < 0 || wb + wc > 1 || t < 0 || (best && t >= best->distance))
+                    continue;
+                const float weight[3] = {1 - wb - wc, wb, wc};
+                const size_t nearest = size_t(std::max_element(weight, weight + 3) - weight);
+                PickHit h;
+                h.face = uint32_t(fi);
+                h.group = int32_t(gi);
+                h.distance = t;
+                // Each as asked: between the corners, or the nearest's.
+                auto between = [&](uint32_t flag, auto part) {
+                    if (!(flags & flag))
+                        return part(*corner[nearest]);
+                    float sum = 0;
+                    for (size_t i = 0; i < 3; ++i)
+                        sum += weight[i] * part(*corner[i]);
+                    return sum;
+                };
+                h.u = between(4, [](const Mesh::Vertex &v) { return v.u; });
+                h.v = between(4, [](const Mesh::Vertex &v) { return v.v; });
+                for (size_t i = 0; i < 3; ++i)
+                    h.normal[i] = between(0x10, [i](const Mesh::Vertex &v) { return v.normal[i]; });
+                h.normal = normalized(h.normal);
+                h.color = g.color;
+                if (g.vertexColors) {
+                    h.color = 0;
+                    for (uint32_t shift = 0; shift < 32; shift += 8) {
+                        const auto part = [shift](const Mesh::Vertex &v) { return float((v.color >> shift) & 0xff); };
+                        h.color |= uint32_t(between(8, part) + 0.5f) << shift;
+                    }
+                }
+                best = h;
+            }
+        }
+    }
+    return best;
+}
+
+// Where a ray enters a box; none if it misses it.
+std::optional<float> rayBox(const Box &box, const Vector &from, const Vector &along) {
+    float first = 0;
+    float last = 1e30f;
+    for (size_t k = 0; k < 3; ++k) {
+        if (along[k] == 0) {
+            if (from[k] < box.low[k] || from[k] > box.high[k])
+                return std::nullopt;
+            continue;
+        }
+        const float a = (box.low[k] - from[k]) / along[k];
+        const float b = (box.high[k] - from[k]) / along[k];
+        first = std::max(first, std::min(a, b));
+        last = std::min(last, std::max(a, b));
+    }
+    return first <= last ? std::optional(first) : std::nullopt;
+}
+
+} // namespace
+
+std::vector<PickHit> rayPick(Frame &root, const Matrix &reference, const Vector &from, const Vector &direction,
+                             uint32_t flags) {
+    std::vector<PickHit> hits;
+    for (const Placed &p : place(root, root.world()))
+        for (const auto &v : p.frame->visuals) {
+            auto *mesh = dynamic_cast<Mesh *>(v.get());
+            if (!mesh || !mesh->bounds())
+                continue;
+            // Distances along the ray are the same in its terms and the mesh's.
+            const Matrix toMesh = multiply(reference, inverse(p.world));
+            const Vector start = transformPoint(from, toMesh);
+            const Vector along = transformDirection(direction, toMesh);
+            const std::optional<float> entered = rayBox(*mesh->bounds(), start, along);
+            if (!entered)
+                continue;
+            std::optional<PickHit> hit;
+            if (flags & 1) { // D3DRMRAYPICK_ONLYBOUNDINGBOXES
+                hit.emplace();
+                hit->distance = *entered;
+            } else {
+                hit = rayMesh(*mesh, start, along, flags);
+            }
+            if (!hit)
+                continue;
+            for (size_t k = 0; k < 3; ++k)
+                hit->position[k] = from[k] + direction[k] * hit->distance;
+            hit->visual = v;
+            for (Frame *f : p.path)
+                hit->path.push_back(std::static_pointer_cast<Frame>(f->shared_from_this()));
+            hits.push_back(std::move(*hit));
+        }
+    std::stable_sort(hits.begin(), hits.end(),
+                     [](const PickHit &a, const PickHit &b) { return a.distance < b.distance; });
+    if ((flags & 2) && hits.size() > 1) // D3DRMRAYPICK_IGNOREFURTHERPRIMITIVES
+        hits.erase(hits.begin() + 1, hits.end());
     return hits;
 }
 

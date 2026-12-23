@@ -4,14 +4,17 @@
 #include "emulation/x86/directx/retained.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace reluva::x86::rm {
 
 std::optional<uint32_t> RmObject::invoke(const ComInterface &iface, int index, Cpu &c) {
     const std::string_view m = iface.methods[size_t(index)].name;
-    if (auto r = objectMethod(m, c))
-        return r;
-    return method(m, iface, c);
+    std::optional<uint32_t> r = objectMethod(m, c);
+    if (!r)
+        r = method(m, iface, c);
+    s->tellLeaving();
+    return r;
 }
 
 std::optional<uint32_t> RmObject::objectMethod(std::string_view m, Cpu &c) {
@@ -20,18 +23,15 @@ std::optional<uint32_t> RmObject::objectMethod(std::string_view m, Cpu &c) {
         return kRmOk;
     }
     if (m == "Clone") { // (outer, iid, out): a copy, as the interface asked for
-        std::shared_ptr<RmObject> o = copy();
+        std::unique_ptr<RmObject> o = copy();
         if (!o)
             return kENotImpl;
         const ComInterface *f = o->query(ComHost::guid(c, c.arg(2)));
-        if (!f || !c.valid(c.arg(3), 4))
+        if (!f)
             return kENoInterface;
-        o->s = s;
         o->refs = 1;
         o->destroyCallbacks.clear();
-        s->made++;
-        c.write32(c.arg(3), s->com.pointer(o, *f));
-        return kRmOk;
+        return s->giveNew(c.arg(3), s->adopt(std::move(o)), *f);
     }
     if (m == "GetAppData")
         return appData;
@@ -149,3 +149,88 @@ std::optional<uint32_t> Material::method(std::string_view m, const ComInterface 
 }
 
 } // namespace reluva::x86::rm
+
+namespace reluva::x86 {
+
+std::shared_ptr<rm::RmObject> Direct3DRM::State::adopt(std::unique_ptr<rm::RmObject> object) {
+    // One with destroy callbacks to call is kept until they have been.
+    struct Leave {
+        State *s;
+        void operator()(rm::RmObject *o) const {
+            if (s->closing || o->destroyCallbacks.empty())
+                delete o;
+            else
+                s->leaving.emplace_back(o, Leave{s});
+        }
+    };
+    object->s = this;
+    std::shared_ptr<rm::RmObject> made(object.release(), Leave{this});
+    objectsMade++;
+    if (alive.size() >= pruneAt) {
+        alive.erase(std::remove_if(alive.begin(), alive.end(), [](const auto &w) { return w.expired(); }), alive.end());
+        pruneAt = std::max<size_t>(64, alive.size() * 2);
+    }
+    alive.push_back(made);
+    return made;
+}
+
+void Direct3DRM::State::tellLeaving() {
+    while (!leaving.empty()) {
+        const std::shared_ptr<rm::RmObject> o = std::move(leaving.back());
+        leaving.pop_back();
+        for (const auto &[function, argument] : std::exchange(o->destroyCallbacks, {}))
+            callWith(function, o, *o->query(rm::kIidObject), {argument});
+    }
+}
+
+uint32_t Direct3DRM::State::giveNew(uint32_t out, const std::shared_ptr<ComObject> &object, const ComInterface &iface) {
+    if (!cpu.valid(out, 4))
+        return rm::kRmErrBadValue;
+    cpu.write32(out, com.pointer(object, iface));
+    return rm::kRmOk;
+}
+
+uint32_t Direct3DRM::State::give(uint32_t out, const std::shared_ptr<ComObject> &object, const ComInterface &iface) {
+    if (!cpu.valid(out, 4))
+        return rm::kRmErrBadValue;
+    cpu.write32(out, object ? com.pointer(object, iface) : 0);
+    if (object)
+        object->refs++;
+    return rm::kRmOk;
+}
+
+uint32_t Direct3DRM::State::giveDirectX(uint32_t out, const std::shared_ptr<ComObject> &object,
+                                        const ComInterface &iface) {
+    if (!cpu.valid(out, 4))
+        return rm::kRmErrBadValue;
+    cpu.write32(out, object ? dx.com.pointer(object, iface) : 0);
+    if (object)
+        object->refs++;
+    return rm::kRmOk;
+}
+
+uint32_t Direct3DRM::State::giveArray(uint32_t out, const ComInterface &kind, const ComInterface *element,
+                                      std::vector<std::shared_ptr<ComObject>> items) {
+    auto array = std::make_shared<rm::RmArray>();
+    array->s = this;
+    array->element = element;
+    array->items = std::move(items);
+    return giveNew(out, array, kind);
+}
+
+uint32_t Direct3DRM::State::call(uint32_t function, const std::vector<uint32_t> &args) const {
+    uint32_t r = 0;
+    return cpu.call(function, args, r) ? 0 : r;
+}
+
+uint32_t Direct3DRM::State::callWith(uint32_t function, const std::shared_ptr<ComObject> &object,
+                                     const ComInterface &iface, std::vector<uint32_t> args) {
+    args.insert(args.begin(), com.pointer(object, iface));
+    object->refs++;
+    const uint32_t r = call(function, args);
+    if (object->refs > 0 && --object->refs == 0)
+        com.release(object.get());
+    return r;
+}
+
+} // namespace reluva::x86

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "emulation/x86/directx/legacy.h"
 #include "emulation/x86/directx/retained.h"
 
 #include <algorithm>
@@ -14,6 +15,69 @@ const ComInterface *Device::query(const std::string &iid) {
     if (iid == s->interfaces.device.iid || iid == kIidObject)
         return &s->interfaces.device;
     return nullptr;
+}
+
+uint32_t Device::init(uint32_t direct3d, uint32_t direct3dDevice) {
+    d3d = s->dx.com.shared<dx::Device>(direct3dDevice);
+    d3dPointer = direct3dDevice;
+    direct3dPointer = direct3d;
+    return d3d ? kRmOk : kRmErrBadValue;
+}
+
+uint32_t Device::initFromSurface(Cpu &c, uint32_t guid, const std::shared_ptr<dx::Surface> &surface) {
+    if (!surface)
+        return kRmErrBadValue;
+    if (guid) {
+        const std::string kind = ComHost::guid(c, guid);
+        const char *const kinds[] = {dx::kIidHalDevice, dx::kIidRgbDevice, dx::kIidMmxDevice, dx::kIidRefDevice};
+        if (std::none_of(std::begin(kinds), std::end(kinds), [&](const char *k) { return kind == k; }))
+            return kRmErrBadDevice;
+    }
+    d3d = std::make_shared<dx::Device>(&s->dx, surface);
+    d3d->setLegacyState(1, 0); // as Direct3D 2 makes one: no texture handle
+    return kRmOk;
+}
+
+uint32_t Device::initFromClipper(Cpu &c, uint32_t clipper, uint32_t guid, int w, int h) {
+    const auto *clip = s->dx.com.as<dx::Clipper>(clipper);
+    if (!clip || w <= 0 || h <= 0)
+        return kRmErrBadValue;
+    const int depth = s->dx.bits ? s->dx.bits : s->process.screenBits;
+    const auto picture =
+        s->dx.makeSurface(w, h, dx::rgbFormat(depth), {dx::kCapsOffscreenPlain | dx::kCaps3DDevice, 0, 0, 0});
+    const auto z = s->dx.makeSurface(w, h, dx::zFormat(16), {dx::kCapsZBuffer, 0, 0, 0});
+    if (!picture || !z)
+        return kEOutOfMemory;
+    picture->attached.push_back(z);
+    const uint32_t r = initFromSurface(c, guid, picture);
+    if (r == kRmOk)
+        window = clip->window;
+    return r;
+}
+
+void Device::update(Cpu &c) {
+    if (window && d3d) {
+        d3d->finishDraws();
+        const dx::Surface &picture = *d3d->target;
+        std::vector<uint32_t> pixels(size_t(width()) * size_t(height()));
+        for (int y = 0; y < height(); ++y)
+            for (int x = 0; x < width(); ++x)
+                pixels[size_t(y) * size_t(width()) + size_t(x)] = picture.argb(x, y);
+        s->dx.presentWindow(window, pixels.data(), width(), height());
+    }
+    if (updateCallbacks.empty())
+        return;
+    const uint32_t changed = s->process.memory().alloc(16); // a D3DRECT: the whole of it
+    if (!changed)
+        return;
+    c.write32(changed, 0);
+    c.write32(changed + 4, 0);
+    c.write32(changed + 8, uint32_t(width()));
+    c.write32(changed + 12, uint32_t(height()));
+    const std::vector<std::pair<uint32_t, uint32_t>> callbacks = updateCallbacks; // one may take itself off
+    for (const auto &[function, argument] : callbacks)
+        s->callWith(function, shared_from_this(), s->interfaces.device, {argument, 1, changed});
+    s->process.memory().free(changed);
 }
 
 std::optional<uint32_t> Device::method(std::string_view m, const ComInterface &, Cpu &c) {
@@ -44,19 +108,11 @@ std::optional<uint32_t> Device::method(std::string_view m, const ComInterface &,
     if (m == "GetDither")
         return uint32_t(dither);
     if (m == "GetColorModel")
-        return 2u;                                               // D3DCOLOR_RGB
-    if (m == "GetDirect3DDevice" || m == "GetDirect3DDevice2") { // (out), AddRef'd
-        if (!c.valid(c.arg(1), 4))
-            return kRmErrBadValue;
-        if (d3d) {
-            const ComInterface &want = s->dx.interfaces.device2;
-            c.write32(c.arg(1), s->dx.com.pointer(d3d, want));
-            d3d->refs++;
-        } else {
-            c.write32(c.arg(1), 0);
-        }
-        return kRmOk;
-    }
+        return 2u; // D3DCOLOR_RGB
+    if (m == "GetDirect3DDevice")
+        return s->giveDirectX(c.arg(1), d3d, s->dx.interfaces.device1);
+    if (m == "GetDirect3DDevice2")
+        return s->giveDirectX(c.arg(1), d3d, s->dx.interfaces.device2);
     if (m == "AddUpdateCallback") {
         updateCallbacks.emplace_back(c.arg(1), c.arg(2));
         return kRmOk;
@@ -66,8 +122,29 @@ std::optional<uint32_t> Device::method(std::string_view m, const ComInterface &,
         updateCallbacks.erase(std::remove(updateCallbacks.begin(), updateCallbacks.end(), cb), updateCallbacks.end());
         return kRmOk;
     }
-    if (m == "Update") // the program flips its own surfaces
+    if (m == "Update") {
+        update(c);
         return kRmOk;
+    }
+    if (m == "GetTrianglesDrawn")
+        return trianglesDrawn;
+    if (m == "GetWireframeOptions") // lines are drawn as any triangle is: those facing away and hidden ones not
+        return 0x1u | 0x2u;         // D3DRMWIREFRAME_CULL, HIDDENLINE
+    if (m == "GetViewports") {
+        std::vector<std::shared_ptr<ComObject>> mine;
+        for (const auto &v : s->every<Viewport>())
+            if (v->device.get() == this)
+                mine.push_back(v);
+        return s->giveArray(c.arg(1), s->interfaces.viewportArray, &s->interfaces.viewport, std::move(mine));
+    }
+    if (m == "Init") // "Not implemented on the Windows platform"
+        return kENotImpl;
+    if (m == "InitFromD3D" || m == "InitFromD3D2")
+        return init(c.arg(1), c.arg(2));
+    if (m == "InitFromSurface") // (GUID, DirectDraw, surface)
+        return initFromSurface(c, c.arg(1), s->dx.com.shared<dx::Surface>(c.arg(3)));
+    if (m == "InitFromClipper") // (clipper, GUID, width, height)
+        return initFromClipper(c, c.arg(1), c.arg(2), int32_t(c.arg(3)), int32_t(c.arg(4)));
     return std::nullopt;
 }
 
@@ -79,24 +156,23 @@ std::optional<uint32_t> PickedArray::invoke(const ComInterface &iface, int index
         if (c.arg(1) >= hits.size())
             return kRmErrBadValue;
         const PickHit &h = hits[c.arg(1)];
-        if (c.valid(c.arg(2), 4)) {
-            const ComInterface *visual = h.visual->query(kIidVisual);
-            c.write32(c.arg(2), visual ? s->com.pointer(h.visual, *visual) : 0);
-            if (visual)
-                h.visual->refs++;
-        }
-        if (c.valid(c.arg(3), 4)) {
-            auto frames = std::make_shared<RmArray>();
-            frames->s = s;
-            frames->element = &s->interfaces.frame;
-            frames->items.assign(h.path.begin(), h.path.end());
-            c.write32(c.arg(3), s->com.pointer(frames, s->interfaces.frameArray));
-        }
-        if (c.valid(c.arg(4), 20)) {
-            c.write32(c.arg(4), h.face);
-            c.write32(c.arg(4) + 4, uint32_t(h.group));
-            for (uint32_t i = 0; i < 3; ++i)
-                c.write32(c.arg(4) + 8 + 4 * i, bits(h.position[i]));
+        const ComInterface *visual = h.visual->query(kIidVisual);
+        if (c.arg(2) && visual)
+            s->give(c.arg(2), h.visual, *visual);
+        if (c.arg(3))
+            s->giveArray(c.arg(3), s->interfaces.frameArray, &s->interfaces.frame, {h.path.begin(), h.path.end()});
+        const uint32_t desc = c.arg(4);
+        const bool second = &iface == &s->interfaces.picked2Array; // D3DRMPICKDESC2: more after the position
+        if (!c.valid(desc, second ? 44 : 20))
+            return desc ? kRmErrBadValue : kRmOk;
+        c.write32(desc, h.face);
+        c.write32(desc + 4, uint32_t(h.group));
+        writeVector(c, desc + 8, h.position);
+        if (second) {
+            c.write32(desc + 20, bits(h.u));
+            c.write32(desc + 24, bits(h.v));
+            writeVector(c, desc + 28, h.normal);
+            c.write32(desc + 40, h.color);
         }
         return kRmOk;
     }
@@ -136,16 +212,61 @@ std::array<float, 4> Viewport::plane() const {
     return {-w, w, -h, h};
 }
 
+uint32_t Viewport::init(uint32_t devicePointer, uint32_t cameraPointer, const std::array<uint32_t, 4> &rectangle) {
+    device = s->com.shared<Device>(devicePointer);
+    camera = s->com.shared<Frame>(cameraPointer);
+    if (!device || !camera)
+        return kRmErrBadValue;
+    x = int32_t(rectangle[0]);
+    y = int32_t(rectangle[1]);
+    width = int32_t(rectangle[2]);
+    height = int32_t(rectangle[3]);
+    return kRmOk;
+}
+
+Matrix Viewport::view() const {
+    const Matrix toCamera = inverse(camera->world());
+    const auto [ahead, above] = camera->axes();
+    const bool rightHanded = projection == 2 || projection == 3; // D3DRMPROJECT_RIGHTHANDPERSPECTIVE, ORTHOGRAPHIC
+    if (!rightHanded && ahead == Vector{0, 0, 1} && above == Vector{0, 1, 0})
+        return toCamera;
+    // Its front and up from the camera's axes; its right is on the other
+    // side of them in a right-handed space.
+    const Matrix axes = basis(ahead, above);
+    const float side = rightHanded ? -1.0f : 1.0f;
+    return multiply(toCamera, {axes[0] * side, axes[4], axes[8], 0, axes[1] * side, axes[5], axes[9], 0, axes[2] * side,
+                               axes[6], axes[10], 0, 0, 0, 0, 1});
+}
+
+void Viewport::clear() {
+    if (!device || !device->d3d)
+        return;
+    dx::Device &d = *device->d3d;
+    const std::shared_ptr<Frame> scene = camera ? camera->scene() : nullptr;
+    const dx::Viewport was = d.viewport;
+    d.viewport = {x, y, width, height, 0, 1};
+    d.clear(0, 0, 0x1 | 0x2, scene ? scene->background : 0, 1.0f, 0);
+    d.viewport = was;
+    if (!scene)
+        return;
+    // Over that, the scene's picture and its depths, each stretched to fit.
+    const dx::Rect to{x, y, x + width, y + height};
+    if (scene->backgroundImage && scene->backgroundImage->surface) {
+        d.finishDraws();
+        const dx::Surface &image = *scene->backgroundImage->surface;
+        d.target->copy(image, image.bounds(), to, false, 0, 0);
+        d.target->touched();
+    }
+    if (scene->backgroundDepth && d.depth) {
+        d.finishDraws();
+        d.depth->copy(*scene->backgroundDepth, scene->backgroundDepth->bounds(), to, false, 0, 0);
+        d.depth->touched();
+    }
+}
+
 std::optional<uint32_t> Viewport::method(std::string_view m, const ComInterface &, Cpu &c) {
     if (m == "Clear") { // its rectangle, to the camera's scene's background, and its depth
-        if (!device || !device->d3d)
-            return kRmOk;
-        dx::Device &d = *device->d3d;
-        const dx::Viewport was = d.viewport;
-        d.viewport = {x, y, width, height, 0, 1};
-        const uint32_t color = camera ? camera->scene()->background : 0;
-        d.clear(0, 0, 0x1 | 0x2, color, 1.0f, 0);
-        d.viewport = was;
+        clear();
         return kRmOk;
     }
     if (m == "Render") { // (frame): it and what's in it, seen through the camera
@@ -156,13 +277,10 @@ std::optional<uint32_t> Viewport::method(std::string_view m, const ComInterface 
         return kRmOk;
     }
     if (m == "Pick") { // (x, y, out): what's under a point
-        if (!c.valid(c.arg(3), 4))
-            return kRmErrBadValue;
         auto picked = std::make_shared<PickedArray>();
         picked->s = s;
         picked->hits = pick(int32_t(c.arg(1)), int32_t(c.arg(2)));
-        c.write32(c.arg(3), s->com.pointer(picked, s->interfaces.pickedArray));
-        return kRmOk;
+        return s->giveNew(c.arg(3), picked, s->interfaces.pickedArray);
     }
     if (m == "Transform") { // (D3DRMVECTOR4D* screen out, D3DVECTOR* world)
         if (!camera || !c.valid(c.arg(1), 16) || !c.valid(c.arg(2), 12))
@@ -171,7 +289,7 @@ std::optional<uint32_t> Viewport::method(std::string_view m, const ComInterface 
         // 0 to 1) times w, the clip space's w (inferred: the
         // documentation says only "a four-element homogeneous vector").
         const Vector p = readVector(c, c.arg(2));
-        const Matrix all = multiply(inverse(camera->world()), projectionMatrix());
+        const Matrix all = multiply(view(), projectionMatrix());
         const float cx = p[0] * all[0] + p[1] * all[4] + p[2] * all[8] + all[12];
         const float cy = p[0] * all[1] + p[1] * all[5] + p[2] * all[9] + all[13];
         const float cz = p[0] * all[2] + p[1] * all[6] + p[2] * all[10] + all[14];
@@ -191,7 +309,7 @@ std::optional<uint32_t> Viewport::method(std::string_view m, const ComInterface 
         const float cw = h[3];
         const float clip[4] = {(h[0] - (float(x) + float(width) / 2) * cw) / (float(width) / 2),
                                ((float(y) + float(height) / 2) * cw - h[1]) / (float(height) / 2), h[2], cw};
-        const Matrix back = inverseGeneral(multiply(inverse(camera->world()), projectionMatrix()));
+        const Matrix back = inverseGeneral(multiply(view(), projectionMatrix()));
         float r[4];
         for (int j = 0; j < 4; ++j)
             r[j] = clip[0] * back[size_t(j)] + clip[1] * back[size_t(4 + j)] + clip[2] * back[size_t(8 + j)] +
@@ -223,19 +341,24 @@ std::optional<uint32_t> Viewport::method(std::string_view m, const ComInterface 
         camera = s->com.shared<Frame>(c.arg(1));
         return camera ? kRmOk : kRmErrBadValue;
     }
-    if (m == "GetCamera" || m == "GetDevice") { // (out), AddRef'd
-        if (!c.valid(c.arg(1), 4))
+    if (m == "GetCamera")
+        return s->give(c.arg(1), camera, s->interfaces.frame);
+    if (m == "GetDevice")
+        return s->give(c.arg(1), device, s->interfaces.device);
+    if (m == "Init") // (device, camera, x, y, width, height)
+        return init(c.arg(1), c.arg(2), {c.arg(3), c.arg(4), c.arg(5), c.arg(6)});
+    if (m == "GetDirect3DViewport") { // (out): Direct3D's own, set to its rectangle
+        if (!device || !device->d3d)
             return kRmErrBadValue;
-        std::shared_ptr<ComObject> o;
-        const ComInterface *f = nullptr;
-        if (m == "GetCamera" && camera)
-            o = camera, f = &s->interfaces.frame;
-        if (m == "GetDevice" && device)
-            o = device, f = &s->interfaces.device;
-        c.write32(c.arg(1), o ? s->com.pointer(o, *f) : 0);
-        if (o)
-            o->refs++;
-        return kRmOk;
+        if (!_direct3d) {
+            _direct3d = std::make_shared<dx::LegacyViewport>();
+            _direct3d->s = &s->dx;
+            _direct3d->device = device->d3d;
+            device->d3d->viewports.push_back(_direct3d);
+        }
+        _direct3d->area = {x, y, width, height, 0, 1};
+        _direct3d->set = true;
+        return s->giveDirectX(c.arg(1), _direct3d, s->dx.interfaces.viewport);
     }
     if (m == "Configure") { // (x, y, width, height)
         x = int32_t(c.arg(1));

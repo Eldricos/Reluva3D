@@ -7,6 +7,7 @@
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -96,6 +97,9 @@ public:
     static std::string guid(Cpu &c, uint32_t address);
     /** Writes a GUID given that way; nothing if it isn't 38 characters or the memory isn't there. */
     static void writeGuid(Cpu &c, uint32_t address, const std::string &guid);
+
+    /** Called once the program has released its last pointer to an object, and what it held has gone with it. */
+    std::function<void()> released;
 
     /** The process the host makes its pointers in. */
     Win32Process &process() { return _process; }

@@ -291,13 +291,13 @@ std::vector<ComInterface::Method> meshMethods() {
                        {"GetGroupTexture", 2}});
 }
 
-// IDirect3DRMPickedArray: no IDirect3DRMObject methods.
+// IDirect3DRMPickedArray and Picked2Array: no IDirect3DRMObject methods.
 std::vector<ComInterface::Method> pickedArrayMethods() {
     return with({{"GetSize", 0}, {"GetPick", 4}});
 }
 
-// IDirect3DRMFrameArray, LightArray and VisualArray: no IDirect3DRMObject
-// methods either.
+// The arrays of one kind of object (IDirect3DRMFrameArray and the rest): no
+// IDirect3DRMObject methods either.
 std::vector<ComInterface::Method> arrayMethods() {
     return with({{"GetSize", 0}, {"GetElement", 2}});
 }
@@ -317,15 +317,19 @@ Interfaces::Interfaces()
       texture{"IDirect3DRMTexture", "{eb16cb09-d271-11ce-ac48-0000c03825a1}", textureMethods(false), 0},
       texture2{"IDirect3DRMTexture2", "{120f30c0-1629-11d0-941c-0080c80cfa7b}", textureMethods(true), 0},
       mesh{"IDirect3DRMMesh", "{a3a80d01-6e12-11cf-ac4a-0000c03825a1}", meshMethods(), 0},
-      pickedArray{"IDirect3DRMPickedArray", "", pickedArrayMethods(), 0},
-      frameArray{"IDirect3DRMFrameArray", "", arrayMethods(), 0},
-      lightArray{"IDirect3DRMLightArray", "", arrayMethods(), 0},
-      visualArray{"IDirect3DRMVisualArray", "", arrayMethods(), 0} {
+      pickedArray{"IDirect3DRMPickedArray", "{eb16cb16-d271-11ce-ac48-0000c03825a1}", pickedArrayMethods(), 0},
+      picked2Array{"IDirect3DRMPicked2Array", "{4516ec7b-8f20-11d0-9b6d-0000c0781bc3}", pickedArrayMethods(), 0},
+      deviceArray{"IDirect3DRMDeviceArray", "{eb16cb10-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
+      viewportArray{"IDirect3DRMViewportArray", "{eb16cb11-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
+      frameArray{"IDirect3DRMFrameArray", "{eb16cb12-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
+      lightArray{"IDirect3DRMLightArray", "{eb16cb14-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
+      visualArray{"IDirect3DRMVisualArray", "{eb16cb13-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0} {
 }
 
 std::vector<ComInterface *> Interfaces::all() {
-    return {&rm,       &rm2,     &frame,    &frame2, &device,      &device2,    &viewport,   &light,
-            &material, &texture, &texture2, &mesh,   &pickedArray, &frameArray, &lightArray, &visualArray};
+    return {&rm,          &rm2,           &frame,      &frame2,     &device,     &device2,     &viewport,
+            &light,       &material,      &texture,    &texture2,   &mesh,       &pickedArray, &picked2Array,
+            &deviceArray, &viewportArray, &frameArray, &lightArray, &visualArray};
 }
 
 } // namespace reluva::x86::rm

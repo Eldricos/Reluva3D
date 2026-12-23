@@ -171,4 +171,121 @@ uint32_t colorRgb(float r, float g, float b, float a) {
     return part(a) << 24 | part(r) << 16 | part(g) << 8 | part(b);
 }
 
+Matrix basis(const Vector &front, const Vector &up) {
+    const Vector z = normalized(front);
+    const Vector x = normalized(cross(up, z));
+    const Vector y = cross(z, x);
+    return {x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, 0, 0, 0, 1};
+}
+
+float dot(const Vector &a, const Vector &b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+Quaternion quaternionOf(const Vector &axis, float theta) {
+    const Vector v = normalized(axis);
+    const float half = std::sin(theta / 2);
+    return {std::cos(theta / 2), {v[0] * half, v[1] * half, v[2] * half}};
+}
+
+Quaternion quaternionOf(const Matrix &m) {
+    // From whichever part is largest, as the others are found by dividing by it.
+    const float trace = m[0] + m[5] + m[10];
+    if (trace > 0) {
+        const float s = std::sqrt(trace + 1) * 2;
+        return {s / 4, {(m[6] - m[9]) / s, (m[8] - m[2]) / s, (m[1] - m[4]) / s}};
+    }
+    size_t i = 0;
+    for (size_t k = 1; k < 3; ++k)
+        if (m[k * 5] > m[i * 5])
+            i = k;
+    const size_t j = (i + 1) % 3;
+    const size_t k = (i + 2) % 3;
+    const float s = std::sqrt(std::max(0.0f, 1 + m[i * 5] - m[j * 5] - m[k * 5])) * 2;
+    if (s == 0)
+        return {};
+    Quaternion q;
+    q.s = (m[j * 4 + k] - m[k * 4 + j]) / s;
+    q.v[i] = s / 4;
+    q.v[j] = (m[i * 4 + j] + m[j * 4 + i]) / s;
+    q.v[k] = (m[i * 4 + k] + m[k * 4 + i]) / s;
+    return q;
+}
+
+Matrix matrixOf(const Quaternion &q) {
+    const auto [x, y, z] = q.v;
+    const float w = q.s;
+    return {1 - 2 * (y * y + z * z),
+            2 * (x * y + w * z),
+            2 * (x * z - w * y),
+            0,
+            2 * (x * y - w * z),
+            1 - 2 * (x * x + z * z),
+            2 * (y * z + w * x),
+            0,
+            2 * (x * z + w * y),
+            2 * (y * z - w * x),
+            1 - 2 * (x * x + y * y),
+            0,
+            0,
+            0,
+            0,
+            1};
+}
+
+Quaternion multiply(const Quaternion &a, const Quaternion &b) {
+    const Vector side = cross(a.v, b.v);
+    Quaternion q;
+    q.s = a.s * b.s - dot(a.v, b.v);
+    for (size_t k = 0; k < 3; ++k)
+        q.v[k] = a.s * b.v[k] + b.s * a.v[k] + side[k];
+    return q;
+}
+
+Quaternion slerp(const Quaternion &a, Quaternion b, float alpha) {
+    float cosine = a.s * b.s + dot(a.v, b.v);
+    if (cosine < 0) {
+        cosine = -cosine;
+        b.s = -b.s;
+        for (float &f : b.v)
+            f = -f;
+    }
+    float from = 1 - alpha;
+    float to = alpha;
+    if (cosine < 0.9999f) { // else so near that the straight way is the same
+        const float angle = std::acos(cosine);
+        from = std::sin(angle * from) / std::sin(angle);
+        to = std::sin(angle * to) / std::sin(angle);
+    }
+    Quaternion q;
+    q.s = a.s * from + b.s * to;
+    for (size_t k = 0; k < 3; ++k)
+        q.v[k] = a.v[k] * from + b.v[k] * to;
+    return q;
+}
+
+Quaternion readQuaternion(Cpu &c, uint32_t p) {
+    return {asFloat(c.read32(p)), readVector(c, p + 4)};
+}
+
+void writeQuaternion(Cpu &c, uint32_t p, const Quaternion &q) {
+    if (!c.valid(p, 16))
+        return;
+    c.write32(p, bits(q.s));
+    writeVector(c, p + 4, q.v);
+}
+
+Matrix readMatrix(Cpu &c, uint32_t p) {
+    Matrix m;
+    for (uint32_t i = 0; i < 16; ++i)
+        m[i] = asFloat(c.read32(p + 4 * i));
+    return m;
+}
+
+void writeMatrix(Cpu &c, uint32_t p, const Matrix &m) {
+    if (c.valid(p, 64))
+        for (uint32_t i = 0; i < 16; ++i)
+            c.write32(p + 4 * i, bits(m[i]));
+}
+
 } // namespace reluva::x86::rm

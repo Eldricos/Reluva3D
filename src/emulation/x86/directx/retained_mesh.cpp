@@ -28,17 +28,21 @@ const ComInterface *Mesh::query(const std::string &iid) {
     return iid == s->interfaces.mesh.iid || iid == kIidVisual || iid == kIidObject ? &s->interfaces.mesh : nullptr;
 }
 
-const std::optional<std::array<Vector, 2>> &Mesh::bounds() {
+void Box::add(const Vector &p) {
+    for (size_t k = 0; k < 3; ++k) {
+        low[k] = std::min(low[k], p[k]);
+        high[k] = std::max(high[k], p[k]);
+    }
+}
+
+const std::optional<Box> &Mesh::bounds() {
     if (!_boundsMade) {
         _bounds.reset();
         for (const Group &g : groups)
             for (const Vertex &v : g.vertices) {
                 if (!_bounds)
-                    _bounds = std::array<Vector, 2>{v.position, v.position};
-                for (size_t k = 0; k < 3; ++k) {
-                    (*_bounds)[0][k] = std::min((*_bounds)[0][k], v.position[k]);
-                    (*_bounds)[1][k] = std::max((*_bounds)[1][k], v.position[k]);
-                }
+                    _bounds = Box{v.position, v.position};
+                _bounds->add(v.position);
             }
         _boundsMade = true;
     }
@@ -103,17 +107,10 @@ std::optional<uint32_t> Mesh::method(std::string_view m, const ComInterface &, C
                     x.position[k] = m == "Scale" ? x.position[k] * v[k] : x.position[k] + v[k];
         return kRmOk;
     }
-    if (m == "GetBox") { // D3DRMBOX: the smallest and largest corners
-        Vector lo{1e30f, 1e30f, 1e30f};
-        Vector hi{-1e30f, -1e30f, -1e30f};
-        for (const Group &g : groups)
-            for (const Vertex &x : g.vertices)
-                for (size_t k = 0; k < 3; ++k) {
-                    lo[k] = std::min(lo[k], x.position[k]);
-                    hi[k] = std::max(hi[k], x.position[k]);
-                }
-        writeVector(c, c.arg(1), lo);
-        writeVector(c, c.arg(1) + 12, hi);
+    if (m == "GetBox") {
+        const Box box = bounds().value_or(Box{});
+        writeVector(c, c.arg(1), box.low);
+        writeVector(c, c.arg(1) + 12, box.high);
         return kRmOk;
     }
     Group *g = group(c.arg(1));
