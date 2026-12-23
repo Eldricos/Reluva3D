@@ -295,6 +295,15 @@ static void testWav() {
     Sound pcm;
     CHECK(!decodeWav(encodePcmWav(s), pcm));
     CHECK(pcm.format == 1 && pcm.rate == 22050 && pcm.samples == s.samples);
+    // A file written as it's made: the header, the samples after it.
+    std::vector<uint8_t> made = pcmWavHeader(2, 22050, 4);
+    CHECK(made.size() == 44);
+    for (int16_t v : {1, -2, 3, -4}) {
+        made.push_back(uint8_t(uint16_t(v)));
+        made.push_back(uint8_t(uint16_t(v) >> 8));
+    }
+    CHECK(!decodeWav(made, pcm));
+    CHECK(pcm.channels == 2 && pcm.rate == 22050 && (pcm.samples == std::vector<int16_t>{1, -2, 3, -4}));
     b.resize(20);
     CHECK(bool(decodeWav(b, s))); // cut inside the fmt chunk
 }

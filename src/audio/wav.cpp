@@ -156,7 +156,7 @@ Error decodeImaAdpcm(const uint8_t *data, size_t size, int channels, int rate, s
     return decodeIma(blocks, 0, size, channels, blockAlign, frameLimit, out.samples);
 }
 
-std::vector<uint8_t> encodePcmWav(const Sound &s) {
+std::vector<uint8_t> pcmWavHeader(int channels, int rate, size_t samples) {
     std::vector<uint8_t> b;
     auto put16 = [&](uint32_t v) {
         b.push_back(uint8_t(v));
@@ -166,21 +166,29 @@ std::vector<uint8_t> encodePcmWav(const Sound &s) {
         put16(v & 0xffff);
         put16(v >> 16);
     };
-    const uint32_t bytes = uint32_t(s.samples.size() * 2);
+    const auto bytes = uint32_t(samples * 2);
     b.insert(b.end(), {'R', 'I', 'F', 'F'});
     put32(36 + bytes);
     b.insert(b.end(), {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '});
     put32(16);
     put16(1);
-    put16(uint32_t(s.channels));
-    put32(uint32_t(s.rate));
-    put32(uint32_t(s.rate * s.channels * 2));
-    put16(uint32_t(s.channels * 2));
+    put16(uint32_t(channels));
+    put32(uint32_t(rate));
+    put32(uint32_t(rate * channels * 2));
+    put16(uint32_t(channels * 2));
     put16(16);
     b.insert(b.end(), {'d', 'a', 't', 'a'});
     put32(bytes);
-    for (int16_t v : s.samples)
-        put16(uint16_t(v));
+    return b;
+}
+
+std::vector<uint8_t> encodePcmWav(const Sound &s) {
+    std::vector<uint8_t> b = pcmWavHeader(s.channels, s.rate, s.samples.size());
+    b.reserve(b.size() + s.samples.size() * 2);
+    for (int16_t v : s.samples) {
+        b.push_back(uint8_t(uint16_t(v)));
+        b.push_back(uint8_t(uint16_t(v) >> 8));
+    }
     return b;
 }
 

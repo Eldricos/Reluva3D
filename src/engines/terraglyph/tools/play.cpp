@@ -12,6 +12,7 @@
 #include "devtools/tool.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
+#include "audio/wav.h"
 #include "engines/registry.h"
 #include "engines/terraglyph/host/game_process.h"
 #include "engines/terraglyph/host/player.h"
@@ -24,6 +25,7 @@
 #include <fstream>
 #include <atomic>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <string>
@@ -124,6 +126,56 @@ public:
         HeadlessSystem::delayMillis(ms);
     }
 
+    // With -wav, the sound is mixed by the real clock, as a device would
+    // take it (the game's own clock is the real one), and written as it's
+    // made, the file's header again at the end.
+    std::filesystem::path wavFile;
+    Error startAudio(AudioCallback callback) override {
+        if (wavFile.empty())
+            return HeadlessSystem::startAudio(std::move(callback));
+        auto out = std::make_shared<std::ofstream>(wavFile, std::ios::binary);
+        if (!*out)
+            return Error::fail("can't write " + wavFile.string());
+        const std::vector<uint8_t> header = audio::pcmWavHeader(2, audioRate(), 0);
+        out->write(reinterpret_cast<const char *>(header.data()), std::streamsize(header.size()));
+        _audioOn = true;
+        _audio = std::thread([this, callback = std::move(callback), out] {
+            const int rate = audioRate();
+            const auto start = std::chrono::steady_clock::now();
+            uint64_t frames = 0;
+            std::vector<int16_t> mixed;
+            while (_audioOn) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                const auto ms =
+                    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start)
+                        .count();
+                const auto due = int64_t(ms) * rate / 1000 - int64_t(frames);
+                if (due <= 0)
+                    continue;
+                mixed.resize(size_t(due) * 2);
+                callback(mixed.data(), int(due));
+                frames += uint64_t(due);
+                // Little-endian, as WAV files are.
+                std::vector<uint8_t> bytes(mixed.size() * 2);
+                for (size_t i = 0; i < mixed.size(); ++i) {
+                    bytes[2 * i] = uint8_t(uint16_t(mixed[i]));
+                    bytes[2 * i + 1] = uint8_t(uint16_t(mixed[i]) >> 8);
+                }
+                out->write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+            }
+            const std::vector<uint8_t> done = audio::pcmWavHeader(2, rate, size_t(frames) * 2);
+            out->seekp(0);
+            out->write(reinterpret_cast<const char *>(done.data()), std::streamsize(done.size()));
+        });
+        return {};
+    }
+    void stopAudio() override {
+        _audioOn = false;
+        if (_audio.joinable())
+            _audio.join();
+    }
+    ~PlayingSystem() override { stopAudio(); }
+
 private:
     // Kept in time order from _next on, as they're added while it runs.
     void add(uint64_t ms, const Event &e) {
@@ -190,12 +242,16 @@ private:
     uint64_t _nextRead = 0;
     uint64_t _lastShot = ~uint64_t(0);
     bool _quit = false;
+    std::atomic<bool> _audioOn{false};
+    std::thread _audio;
 };
 
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool terraglyph play <game folder> [-for seconds] [-save folder] "
-                             "[-shots folder] [-click seconds@x,y]... [-key seconds@key]... [-input file] [-trace]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool terraglyph play <game folder> [-for seconds] [-save folder] "
+            "[-shots folder] [-click seconds@x,y]... [-key seconds@key]... [-input file] [-wav file] [-trace]\n");
         return 2;
     }
     PlayingSystem sys;
@@ -236,6 +292,8 @@ int cmdPlay(int argc, char **argv) {
                 sys.press(uint64_t(at * 1000), keyCode(name));
         } else if (arg == "-input") {
             sys.inputFile = value;
+        } else if (arg == "-wav") {
+            sys.wavFile = value;
         }
     }
     sys.quitAt = uint64_t(seconds * 1000);
@@ -312,7 +370,7 @@ const reluva::tool::Commands
               {
                   {"play",
                    "<game folder> [-for seconds] [-save folder] [-shots folder] [-click seconds@x,y]... "
-                   "[-key seconds@key]... [-input file] [-trace]",
+                   "[-key seconds@key]... [-input file] [-wav file] [-trace]",
                    "play the game as reluva does, with no window, for a time (60 s), with clicks and keys at given "
                    "moments or read from a file as lines are added to it, writing a screen a second",
                    cmdPlay},

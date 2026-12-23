@@ -60,6 +60,11 @@ newest frame, and add lines to the file as you go:
 The gang should walk into the town
 ([systems/running.md](systems/running.md#how-far-it-gets)).
 
+To record the sound, add `-wav <file>`: it should hold the logos'
+music, the voices in the Guest Book, and the films' sound, with no gaps
+but between the logos
+([systems/running.md](systems/running.md#how-far-it-gets)).
+
 To check a save loads, run again with the same `-save` folder and no
 `-click`s: `click 238,198` on SCOOBY in the Guest Book, then
 `click 580,330` on *Play*. It should go straight to the room the save
@@ -75,3 +80,4 @@ was made in.
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: the drawbridge's flags matched, a snack given to Shaggy, and the gang through the fallen door into the town |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: on from the town into the hall of doors, the armoury (the duster taken), the throne room (given to Jane) and the dining room; then a new run on that save, SCOOBY picked and *Play*, straight to the throne room |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the throne room's save: on to the dining room, Maria's trays balanced (each dish let go above its tray), Maria added to the suspects, `MariaPuzzle=Yes` saved |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -wav` on the import, from the logos to the opening film: voices and music found sample for sample in `VOICE.DAT` and `MUSIC.DAT`, a voice line followed with no slips |

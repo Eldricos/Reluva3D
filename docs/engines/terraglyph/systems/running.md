@@ -127,6 +127,17 @@ In order (the frames with no input):
   (0x446c20). On a notification's offset exactly, the end is never
   between, and the voice never ends, so the program needs to wake a
   little after the offset is passed, as it would with a card.
+- **What's heard**, from a run recorded with `-wav`, from the logos to
+  the opening film: sound throughout, but for 3.7 s between the logos.
+  The voices and the music are the files' own samples, at their own
+  speed: a second of the recording found in `VOICE.DAT` or `MUSIC.DAT`
+  by cross-correlation matches at 0.94 to 0.99, the music's left and
+  right at the same place, so not swapped. A 5¼ s line of Shaggy's,
+  followed a quarter-second at a time, stays on the file's samples
+  exactly, with no sample slipped or repeated as the stream refills its
+  ring. The loudest moments, in the Guest Book, clip at most 9 samples
+  in a second. The films' sound, from Bink's library, isn't in the
+  `.dat` files and wasn't checked against anything.
 
 ## In Reluva
 
@@ -196,6 +207,8 @@ real time, as a player would, with no window:
 - `-click <second>@<x>,<y>` and `-key <second>@<key>` give input then;
 - `-shots <folder>` writes a frame a second;
 - `-save <folder>` is where its saves go;
+- `-wav <file>` writes the sound, as mixed, to a 16-bit stereo WAV
+  file at 22,050 Hz, mixed by the real clock as a device would take it;
 - `-input <file>` follows a file as lines are added to it, for playing
   by hand while it runs: `click x,y`, `move x,y`, `key name`, `log on`
   (each stand-in called, with its thread and where it was called from),
@@ -248,4 +261,7 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room
   takes no clicks while a line is said.
-- What the gang say at each step: the runs had no sound to hear.
+- What the gang say at each step: the sound has been measured, not
+  listened to.
+- Whether the clipping at the loudest moments is the game's own, or
+  Reluva's mixer adding the streams more loudly than a card would.

@@ -31,4 +31,10 @@ Error decodeImaAdpcm(const uint8_t *data, size_t size, int channels, int rate, s
 /** A 16-bit PCM WAV file of the sound, for checking it elsewhere. */
 std::vector<uint8_t> encodePcmWav(const Sound &sound);
 
+/**
+ * The 44 bytes before a 16-bit PCM WAV file's samples, for one written as
+ * it's made: written again at the end, with the count of `samples`.
+ */
+std::vector<uint8_t> pcmWavHeader(int channels, int rate, size_t samples);
+
 } // namespace reluva::audio
