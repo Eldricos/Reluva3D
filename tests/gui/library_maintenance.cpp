@@ -7,6 +7,8 @@
 #include "gui/library_maintenance.h"
 #include "gui/library_layout.h"
 #include "gui/game_metadata.h"
+#include "gui/game_icon.h"
+#include "image/image.h"
 #include "common/pause_clock.h"
 #include "common/frame_pacer.h"
 #include "emulation/x86/pause_gate.h"
@@ -545,6 +547,58 @@ void testIconCandidates(const fs::path &) {
             for (const auto &file : candidates)
                 CHECK(!file.empty() && !fs::path(file).is_absolute() && file.find('\\') == std::string::npos);
         }
+}
+
+// A 2 by 2 icon bitmap (BITMAPINFOHEADER, the picture, its mask) of
+// `colors` colours, every pixel `index`, all masked or none.
+std::vector<uint8_t> iconBitmap(unsigned depth, unsigned colors, uint8_t index, bool masked, uint8_t red) {
+    std::vector<uint8_t> b(40, 0);
+    auto put = [&](size_t at, uint32_t v, int n) {
+        for (int i = 0; i < n; ++i)
+            b[at + i] = uint8_t(v >> (8 * i));
+    };
+    put(0, 40, 4);
+    put(4, 2, 4);
+    put(8, 4, 4); // twice the height: the picture and its mask
+    put(12, 1, 2);
+    put(14, depth, 2);
+    put(32, colors, 4);
+    for (unsigned c = 0; c < colors; ++c)
+        b.insert(b.end(), {0, 0, uint8_t(c ? red : 0), 0});
+    const uint8_t pixels = depth == 4 ? uint8_t(index << 4 | index) : index;
+    for (int row = 0; row < 2; ++row)
+        b.insert(b.end(), {pixels, uint8_t(depth == 8 ? pixels : 0), 0, 0});
+    for (int row = 0; row < 2; ++row)
+        b.insert(b.end(), {uint8_t(masked ? 0xc0 : 0), 0, 0, 0});
+    return b;
+}
+
+// Of two pictures of one size the deeper is taken, and a wholly
+// transparent one never: Wheel of Fortune 2003's program has a blank
+// 16-colour icon before its 256-colour one.
+void testIconPictures(const fs::path &tmp) {
+    auto write = [&](const fs::path &file, const std::vector<std::vector<uint8_t>> &pictures) {
+        std::vector<uint8_t> ico = {0, 0, 1, 0, uint8_t(pictures.size()), 0};
+        uint32_t at = uint32_t(6 + 16 * pictures.size());
+        for (const auto &picture : pictures) {
+            const uint32_t n = uint32_t(picture.size());
+            ico.insert(ico.end(), {2, 2, 0, 0, 1, 0, 8, 0, uint8_t(n), uint8_t(n >> 8), 0, 0, uint8_t(at),
+                                   uint8_t(at >> 8), 0, 0});
+            at += n;
+        }
+        for (const auto &picture : pictures)
+            ico.insert(ico.end(), picture.begin(), picture.end());
+        std::ofstream(file, std::ios::binary)
+            .write(reinterpret_cast<const char *>(ico.data()), std::streamsize(ico.size()));
+    };
+    image::Image icon;
+    write(tmp / "blank-first.ico", {iconBitmap(4, 16, 0, true, 0), iconBitmap(8, 2, 1, false, 200)});
+    CHECK(decodeGameIcon(tmp / "blank-first.ico", icon) && icon.w == 2 && icon.pixel(1, 1)[0] == 200 &&
+          icon.pixel(1, 1)[3] == 255);
+    write(tmp / "deeper-second.ico", {iconBitmap(4, 16, 1, false, 100), iconBitmap(8, 2, 1, false, 200)});
+    CHECK(decodeGameIcon(tmp / "deeper-second.ico", icon) && icon.pixel(0, 0)[0] == 200);
+    write(tmp / "only-blank.ico", {iconBitmap(4, 16, 0, true, 0)});
+    CHECK(!decodeGameIcon(tmp / "only-blank.ico", icon));
 }
 
 void testLayoutSweep(const fs::path &) {
@@ -1616,6 +1670,7 @@ static const reluva::test::Suite
                {"list titles", testListTitles},
                {"every game listed", testEveryGameListed},
                {"icon candidates", testIconCandidates},
+               {"icon pictures", testIconPictures},
                {"engines with several games", testSeveralGames},
                {"game documents", testDocuments},
                {"shortcut files", testShortcut},

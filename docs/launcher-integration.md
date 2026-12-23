@@ -107,7 +107,10 @@ KNOWN_DIFFERENCES.md as `known_issues`. The format is in
 `iconCandidates(gameId)`: relative paths, best first, to the game's
 executable, ICO or PNG. It is the only place the launcher looks: it
 extracts and caches the first that holds an icon, and draws a generated
-icon when none does. Tested by *icon candidates*.
+icon when none does. Of an icon's pictures it takes the largest, at one
+size the deepest, and never one wholly transparent (Wheel of Fortune
+2003's 16-colour icon is blank). Tested by *icon candidates* and *icon
+pictures*.
 
 - Prefer the game's own icon to its setup's or uninstaller's.
 - Check both an install added as it is and an imported one; if an import
@@ -508,6 +511,7 @@ to *native controls groups* with its group, and to *game documents* and
 | *verify an empty folder* | Verify Game Files finds nothing in an empty folder |
 | *list titles* | `titleInfo` gives the plain name without the game's files |
 | *icon candidates* | `iconCandidates` names at least one file, relative to the install |
+| *icon pictures* | Of an icon's pictures the deeper is taken at one size, and a wholly transparent one never |
 | *engines with several games* | `runsSeveralGames` matches the engine's metadata |
 
 The engine's own tests add the Verify Game Files case on its made-up

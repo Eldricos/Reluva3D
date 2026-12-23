@@ -96,15 +96,26 @@ bool iconBitmap(const Bytes &b, image::Image &out) {
     out = std::move(img);
     return true;
 }
-void consider(const Bytes &b, size_t p, size_t n, image::Image &best) {
+// The larger picture, or at the same size the deeper one; never one
+// wholly transparent, as Wheel of Fortune 2003's 16-colour icon is.
+void consider(const Bytes &b, size_t p, size_t n, image::Image &best, unsigned &bestDepth) {
     if (!n || n > 1024 * 1024 || !fits(b, p, n))
         return;
+    const Bytes data(b.begin() + static_cast<Bytes::difference_type>(p),
+                     b.begin() + static_cast<Bytes::difference_type>(p + n));
     image::Image img;
-    if (iconBitmap(Bytes(b.begin() + static_cast<Bytes::difference_type>(p),
-                         b.begin() + static_cast<Bytes::difference_type>(p + n)),
-                   img) &&
-        img.w * img.h > best.w * best.h)
-        best = std::move(img);
+    if (!iconBitmap(data, img))
+        return;
+    bool seen = false;
+    for (size_t i = 3; i < img.rgba.size() && !seen; i += 4)
+        seen = img.rgba[i] != 0;
+    // A PNG's depth isn't read: 32, as such icons are.
+    const unsigned depth = data.size() > 1 && data[1] == 'P' ? 32 : u16(data, 14);
+    const int area = img.w * img.h;
+    if (!seen || area < best.w * best.h || (area == best.w * best.h && depth <= bestDepth))
+        return;
+    best = std::move(img);
+    bestDepth = depth;
 }
 bool peIcon(const Bytes &b, image::Image &out) {
     if (!fits(b, 0, 64) || u16(b, 0) != 0x5a4d)
@@ -189,10 +200,11 @@ bool peIcon(const Bytes &b, image::Image &out) {
         const unsigned entriesCount = u16(b, p + 4);
         if (entriesCount > (n - 6) / 14)
             continue;
+        unsigned depth = 0;
         for (unsigned i = 0; i < entriesCount; ++i) {
             auto it = icons.find(u16(b, p + 6 + i * 14 + 12));
             if (it != icons.end())
-                consider(b, it->second.first, it->second.second, out);
+                consider(b, it->second.first, it->second.second, out, depth);
         }
         if (out.w)
             return true;
@@ -212,9 +224,10 @@ bool decodeGameIcon(const std::filesystem::path &file, image::Image &out) {
         const unsigned count = u16(b, 4);
         if (!fits(b, 6, size_t(count) * 16))
             return false;
+        unsigned depth = 0;
         for (unsigned i = 0; i < count; ++i) {
             const size_t p = 6 + i * 16;
-            consider(b, u32(b, p + 12), u32(b, p + 8), out);
+            consider(b, u32(b, p + 12), u32(b, p + 8), out, depth);
         }
         return out.w != 0;
     }
