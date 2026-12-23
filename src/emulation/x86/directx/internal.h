@@ -48,12 +48,14 @@ enum : uint32_t {
     kPfPaletteIndexed8 = 0x20,
     kPfRgb = 0x40,
     kPfZBuffer = 0x400,
+    kPfStencilBuffer = 0x4000,
     kPfLuminance = 0x20000,
     kPfBumpDuDv = 0x80000
 };
 /**
  * A DDPIXELFORMAT: the channels' masks. For a Z buffer, `bits` is its
- * depth and `g` its Z mask (zFormat()).
+ * depth with any stencil bits, `r` how many those are, `g` its Z mask and
+ * `b` its stencil mask (zFormat()).
  */
 struct PixelFormat {
     uint32_t flags = 0;
@@ -69,6 +71,8 @@ struct PixelFormat {
     }
     /** Whether it's a Z buffer's. */
     bool isZ() const { return flags & kPfZBuffer; }
+    /** A Z buffer's bits that are its stencil's, 0 for none. */
+    uint32_t stencilMask() const { return (flags & kPfStencilBuffer) ? b : 0; }
     /** Bytes per pixel. */
     uint32_t bytes() const { return (bits + 7) / 8; }
     /** The DDPIXELFORMAT at `p` in the process's memory, and one written there (with its dwSize, 32). */

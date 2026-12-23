@@ -141,6 +141,14 @@ public:
     // The display modes offered; the desktop's comes from the process.
     std::vector<Mode> modes = {{640, 480, 16}, {800, 600, 16}, {1024, 768, 16},
                                {640, 480, 32}, {800, 600, 32}, {1024, 768, 32}};
+    /**
+     * Whether Direct3D 7 offers stencil bits in a Z buffer, and its devices
+     * say they do the texture operations past BLENDCURRENTALPHA. Programs
+     * choose how they draw by these, so an engine sets it before its
+     * program looks, and the others' go on as they did. What's asked for
+     * is drawn either way.
+     */
+    bool offerStencil = false;
     // Video memory reported (bytes): what's free is this less the surfaces
     // made in it.
     uint32_t videoMemory = 32u << 20;

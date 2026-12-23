@@ -80,7 +80,7 @@ void writePrimCaps(Cpu &c, uint32_t p) {
         c.write32(p + 4 * i, v[i]);
 }
 
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid) {
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, bool stencil) {
     std::memset(c.memory().data() + p, 0, 236);
     const bool hardware = iid == kIidHalDevice;
     c.write32(p,
@@ -93,14 +93,17 @@ void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid) {
     c.write32(p + 128, 1);
     c.write32(p + 132, 2048);
     c.write32(p + 136, 2048);
-    c.write32(p + 140, 8192);   // texture repeat
-    c.write32(p + 144, 2048);   // aspect ratio
-    c.write32(p + 148, 1);      // anisotropy
-    c.write32(p + 176, 8);      // FVF: 8 texture coordinate sets
-    c.write32(p + 180, 0xffff); // texture operations: DISABLE to BLENDCURRENTALPHA
-    c.write16(p + 184, 4);      // blend stages
-    c.write16(p + 186, 2);      // simultaneous textures
-    c.write32(p + 188, 8);      // active lights
+    c.write32(p + 140, 8192); // texture repeat
+    c.write32(p + 144, 2048); // aspect ratio
+    c.write32(p + 148, 1);    // anisotropy
+    c.write32(p + 176, 8);    // FVF: 8 texture coordinate sets
+    // Texture operations: DISABLE to BLENDCURRENTALPHA, then the MODULATE
+    // and add ones, and DOTPRODUCT3; not PREMODULATE or the bump maps.
+    c.write32(p + 180, 0xffff | (stencil ? 0x20000 | 0x40000 | 0x80000 | 0x100000 | 0x800000 : 0));
+    c.write32(p + 172, stencil ? 0xff : 0); // stencil operations: all
+    c.write16(p + 184, 4);                  // blend stages
+    c.write16(p + 186, 2);                  // simultaneous textures
+    c.write32(p + 188, 8);                  // active lights
     c.write32(p + 192, asBits(1e10f));
     ComHost::writeGuid(c, p + 196, iid);
     c.write32(p + 216, 0x1 | 0x2 | 0x8 | 0x10 | 0x20); // vertex processing
@@ -177,7 +180,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         for (const DeviceKind &k : kDevices) {
             if (k.hardware && emulationOnly)
                 continue;
-            writeDeviceDesc(c, desc, k.iid);
+            writeDeviceDesc(c, desc, k.iid, s->owner.offerStencil);
             c.writeString(desc + 236, k.description, 128);
             c.writeString(desc + 236 + 128, k.name, 128);
             uint32_t keepGoing = 0;
@@ -194,10 +197,17 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         const uint32_t callback = c.arg(2);
         const uint32_t context = c.arg(3);
         const uint32_t pf = s->process.memory().alloc(32);
-        for (int bits : {16, 24, 32}) {
-            PixelFormat f = zFormat(bits == 24 ? 32 : bits);
-            if (bits == 24)
-                f.g = 0xffffff;
+        PixelFormat z24 = zFormat(32);
+        z24.g = 0xffffff;
+        std::vector<PixelFormat> formats = {zFormat(16), z24, zFormat(32)};
+        if (s->owner.offerStencil) { // 8 bits of stencil above 24 of Z
+            PixelFormat z24s8 = z24;
+            z24s8.flags |= kPfStencilBuffer;
+            z24s8.r = 8;
+            z24s8.b = 0xff000000u;
+            formats.push_back(z24s8);
+        }
+        for (const PixelFormat &f : formats) {
             f.write(c, pf);
             uint32_t keepGoing = 0;
             if (Error e = c.call(callback, {pf, context}, keepGoing))
@@ -298,13 +308,17 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
     renderStates[25] = 8;            // ALPHAFUNC: always
     renderStates[37] = asBits(1.0f); // FOGEND
     renderStates[38] = asBits(1.0f); // FOGDENSITY
-    renderStates[60] = 0xffffffffu;  // TEXTUREFACTOR
-    renderStates[136] = 1;           // CLIPPING
-    renderStates[137] = 1;           // LIGHTING
-    renderStates[141] = 1;           // COLORVERTEX
-    renderStates[142] = 1;           // LOCALVIEWER
-    renderStates[145] = 1;           // DIFFUSEMATERIALSOURCE: vertex colour 1
-    renderStates[146] = 2;           // SPECULARMATERIALSOURCE: vertex colour 2
+    for (const size_t op : {53, 54, 55})
+        renderStates[op] = 1;                          // STENCILFAIL, STENCILZFAIL, STENCILPASS: keep
+    renderStates[56] = 8;                              // STENCILFUNC: always
+    renderStates[58] = renderStates[59] = 0xffffffffu; // STENCILMASK, STENCILWRITEMASK
+    renderStates[60] = 0xffffffffu;                    // TEXTUREFACTOR
+    renderStates[136] = 1;                             // CLIPPING
+    renderStates[137] = 1;                             // LIGHTING
+    renderStates[141] = 1;                             // COLORVERTEX
+    renderStates[142] = 1;                             // LOCALVIEWER
+    renderStates[145] = 1;                             // DIFFUSEMATERIALSOURCE: vertex colour 1
+    renderStates[146] = 2;                             // SPECULARMATERIALSOURCE: vertex colour 2
     for (uint32_t i = 0; i < 8; ++i) {
         auto &st = stageStates[i];
         st[1] = i == 0 ? 4 : 1; // COLOROP: modulate on the first stage
@@ -345,7 +359,7 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
         if (std::optional<uint32_t> r = invoke2(m, c))
             return r;
     if (m == "GetCaps") {
-        writeDeviceDesc(c, c.arg(1), kIidHalDevice);
+        writeDeviceDesc(c, c.arg(1), kIidHalDevice, s->owner.offerStencil);
         return kDDOk;
     }
     if (m == "EnumTextureFormats") { // (callback(DDPIXELFORMAT*, context), context)
@@ -391,7 +405,7 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
         return kDDOk;
     }
     if (m == "Clear") { // (count, D3DRECT*, flags, colour, z, stencil)
-        clear(c.arg(1), c.arg(2), c.arg(3), c.arg(4), asFloat(c.arg(5)));
+        clear(c.arg(1), c.arg(2), c.arg(3), c.arg(4), asFloat(c.arg(5)), c.arg(6));
         return kDDOk;
     }
     if (m == "SetTransform" || m == "MultiplyTransform") {

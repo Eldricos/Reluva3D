@@ -37,7 +37,9 @@ const int sZTest = 0, sZWrite = 1, sZFunc = 2, sZMax = 3, sZMask = 4, sAlphaTest
 const int sAlphaRef = 7, sBlend = 8, sSrcBlend = 9, sDestBlend = 10, sFog = 11, sFogTableMode = 12;
 const int sFogStart = 13, sFogEnd = 14, sFogDensity = 15, sFogByZ = 16, sFogColor = 17, sColorKey = 21;
 const int sSpecular = 22, sFlat = 23, sFactor = 24, sStages = 28, sTarget = 29, sBound = 30;
-const int sStage = 32, sStageWords = 9;
+const int sStencilBits = 31, sStencil = 32, sStencilFunc = 33, sStencilRef = 34, sStencilMask = 35;
+const int sStencilWriteMask = 36, sStencilFail = 37, sStencilZFail = 38, sStencilPass = 39;
+const int sStage = 40, sStageWords = 9;
 // Within a stage's words.
 const int cColorOp = 0, cColorArg1 = 1, cColorArg2 = 2, cAlphaOp = 3, cAlphaArg1 = 4, cAlphaArg2 = 5;
 const int cAddressU = 6, cAddressV = 7, cBorder = 8;
@@ -46,8 +48,9 @@ const int pState = 0, pY0 = 1, pRows = 2, pSpans = 3, pSampler = 4, pSamplerWord
 // A clear or a blit instead of a triangle: what it does (1 fills the target,
 // 2 the depth buffer, 4 copies its pixels), the target's value and depth's;
 // a blit's pixels (in the batch, the rows of its rectangle), whether it's
-// keyed, its key's range and its width.
+// keyed, its key's range and its width; the depth bits a clear fills.
 const int pClear = 130, pClearColor = 131, pClearDepth = 132, pKeyLow = 133, pKeyHigh = 134, pBlitWidth = 135;
+const int pClearMask = 136;
 const int kValues = 26; // z, 1/w, then 8 colours and two coordinates for each of 8 stages
 // Within a stage's sampler words.
 const int mBase = 0, mKeyBase = 1, mWidth = 2, mHeight = 3, mLinear = 4;
@@ -77,6 +80,20 @@ bool compareFunc(uint func, float a, float b) { // a (new) against b (stored)
     case 6u: return a != b;
     case 7u: return a >= b;
     default: return true;
+    }
+}
+
+// A stencil value (up to `most`) after an operation (raster.cpp, stencilled).
+uint stencilled(uint op, uint value, uint ref, uint most) {
+    switch (op) {
+    case 2u: return 0u;
+    case 3u: return ref;
+    case 4u: return min(value + 1u, most);
+    case 5u: return value != 0u ? value - 1u : 0u;
+    case 6u: return ~value & most;
+    case 7u: return (value + 1u) & most;
+    case 8u: return (value - 1u) & most;
+    default: return value;
     }
 }
 
@@ -199,8 +216,10 @@ vec4 operation(uint op, vec4 x1, vec4 x2, float diffuseA, float texA, float fact
     case 15u: r = x1 + x2 * (1.0 - texA); break;
     case 16u: r = x1 * currentA + x2 * (1.0 - currentA); break;
     case 18u: r = x1 + x1.a * x2; break;
-    case 19u: r = vec4(x1.rgb + x2.rgb, x1.a * x2.a); break;
+    case 19u: r = vec4(x1.rgb * x2.rgb + x1.a, x1.a * x2.a); break;
     case 20u: r = x1 + (1.0 - x1.a) * x2; break;
+    case 21u: r = vec4((1.0 - x1.rgb) * x2.rgb + x1.a, x1.a * x2.a); break;
+    case 24u: r = vec4(vec3(dot(2.0 * x1.rgb - 1.0, 2.0 * x2.rgb - 1.0)), x1.a * x2.a); break;
     default: r = x1 * x2; break;
     }
     return clamp(r, 0.0, 1.0);
@@ -259,7 +278,7 @@ void main() {
             if ((clearing & 1u) != 0u)
                 color = P(pClearColor);
             if ((clearing & 2u) != 0u && hasDepth) {
-                depth = P(pClearDepth);
+                depth = (depth & ~P(pClearMask)) | (P(pClearDepth) & P(pClearMask));
                 depthWritten = true;
             }
             continue;
@@ -268,13 +287,34 @@ void main() {
         float fx = float(x);
         float fy = float(y);
         float z = plane(0, fx, fy);
-        // Depth (Draw::depthTest).
+        // Stencil and depth (Draw::stencilTest, depthTest): the word they
+        // leave, written once the alpha test has let the pixel through.
         uint zNew = 0u;
+        bool drawn = true;
         bool zTest = S(sZTest) != 0u && hasDepth;
+        bool stencil = S(sStencil) != 0u && hasDepth;
+        bool zWrite = zTest && S(sZWrite) != 0u;
         if (zTest) {
             zNew = uint(clamp(z, 0.0, 1.0) * SF(sZMax) + 0.5);
-            if (!compareFunc(S(sZFunc), float(zNew), float(depth & S(sZMask))))
+            drawn = compareFunc(S(sZFunc), float(zNew), float(depth & S(sZMask)));
+            if (!drawn && !stencil)
                 continue;
+        }
+        if (stencil) {
+            uint bits = S(sStencilBits);
+            int shift = findLSB(bits);
+            uint most = bits >> shift;
+            uint value = (depth & bits) >> shift;
+            uint ref = S(sStencilRef) & most;
+            uint mask = S(sStencilMask);
+            bool passes = compareFunc(S(sStencilFunc), float(ref & mask), float(value & mask));
+            uint op = S(!passes ? sStencilFail : !drawn ? sStencilZFail : sStencilPass);
+            uint write = S(sStencilWriteMask) & most;
+            uint result = (value & ~write) | (stencilled(op, value, ref, most) & write);
+            drawn = drawn && passes;
+            zNew = (drawn && zWrite ? (depth & ~(bits | S(sZMask))) | zNew : depth & ~bits) | result << shift;
+        } else {
+            zNew |= depth & S(sStencilBits);
         }
         float rhw = plane(1, fx, fy);
         float inv = rhw != 0.0 ? 1.0 / rhw : 0.0;
@@ -316,6 +356,12 @@ void main() {
             current.rgb = min(vec3(1.0), current.rgb + specular.rgb);
         if (S(sAlphaTest) != 0u && !compareFunc(S(sAlphaFunc), floor(current.a * 255.0 + 0.5), SF(sAlphaRef)))
             continue;
+        if (stencil || zWrite) {
+            depth = zNew;
+            depthWritten = true;
+        }
+        if (!drawn)
+            continue;
         if (S(sFog) != 0u) {
             float f = specular.a;
             uint mode = S(sFogTableMode);
@@ -349,10 +395,6 @@ void main() {
             color = channel(outColor.r, 31.0) << 11 | channel(outColor.g, 63.0) << 5 | channel(outColor.b, 31.0);
         else
             color = channel(outColor.r, 255.0) << 16 | channel(outColor.g, 255.0) << 8 | channel(outColor.b, 255.0);
-        if (zTest && S(sZWrite) != 0u) {
-            depth = zNew;
-            depthWritten = true;
-        }
     }
     frame[at] = color;
     if (depthWritten)

@@ -86,9 +86,13 @@ headers' (`directx/interfaces.cpp`).
   - pixel centres at whole coordinates, with a top-left fill rule;
   - perspective-correct interpolation;
   - up to 8 texture stages with all the D3D7 operations from DISABLE to
-    BLENDCURRENTALPHA, mip levels and bilinear filtering;
+    BLENDCURRENTALPHA, the four that modulate and add (MODULATEALPHA_ADDCOLOR
+    to MODULATEINVCOLOR_ADDALPHA) and DOTPRODUCT3, mip levels and bilinear
+    filtering. PREMODULATE and the two bump maps are drawn as MODULATE,
+    and devices never say they do them;
   - colour keys, the alpha test, vertex and table fog, all the blend
-    factors, and the depth test into any Z format.
+    factors, and the depth test into any Z format;
+  - the stencil test ([below](#the-stencil-buffer)).
 - **`IDirect3D2`'s own devices** (`directx/d3d5.cpp`): besides
   Direct3D 1 and 2's above, `FindDevice` (by GUID and by hardware) and
   `CreateDevice`. The device is the Direct3D 7 one, as
@@ -207,6 +211,30 @@ How it's kept quick, each change giving the same pixels:
   multiply-adds either way). Anything else falls back to one pixel at
   a time within the group.
 
+### The stencil buffer
+
+A Z buffer whose format has stencil bits (`DDPF_STENCILBUFFER`) keeps
+them beside its depth, and the stencil render states (52 to 59) work on
+them, in software and on the GPU:
+
+- **The test** compares the reference with what's there, the reference on
+  the left, both through the mask. Then one of three operations changes
+  the stencil, for a pixel that fails the test, that passes it but fails
+  the depth test, or that passes both, within the write mask. All eight
+  operations are there. Only a pixel that passes both is drawn.
+- **With the depth test off**, the stencil test still runs, and the depth
+  test counts as passed.
+- **The alpha test and the colour key come first:** a pixel they drop
+  leaves the stencil alone *(inferred)*.
+- **`Clear`** clears depth and stencil together or apart. A stencil clear
+  with no stencil buffer is ignored (Reluva's own choice).
+- **Offered only if asked for.** With `DirectX::offerStencil`,
+  `EnumZBufferFormats` lists 24 bits of depth with 8 of stencil above
+  them, last, and devices say they do the stencil operations and the
+  texture operations past BLENDCURRENTALPHA. It's off by default, as
+  programs choose how they draw by these, and no engine sets it yet.
+- Scenes kept for the GPU (below) don't keep the stencil states.
+
 ### Software first
 
 Software first, rather than `gfx::Renderer3D`: programs such as LEGO
@@ -238,7 +266,7 @@ does too.
   the tile's triangles in order, so depth and blending see what the
   earlier ones wrote.
 - **The pixel pipeline in the kernel**, from `Draw::shade`, `sample` and
-  `finish`: the depth test, every texture stage operation and argument
+  `finish`: the stencil and depth tests, every texture stage operation and argument
   modifier, point and bilinear sampling with the software one's 8-bit
   weights and integer mixing, the address modes and border colour, the
   colour key (the nearest texel's), specular, the alpha test, vertex and
@@ -318,6 +346,17 @@ use.
 
 ## Sources and checks
 
+- **The stencil buffer and the texture operations** are from Microsoft's
+  published Direct3D 9 reference (*Stencil Buffer Techniques*,
+  `D3DSTENCILOP`, `D3DTEXTUREOP`) and the Windows SDK's `d3dtypes.h`,
+  `d3dcaps.h` and `ddraw.h`. The two disagree on whether DOTPRODUCT3 as a
+  colour operation sets alpha too: Reluva leaves alpha alone, as the
+  reference says of DirectX 6 and 7.
+- `tests/common/direct3d.cpp` (`common.unit.direct3d`) checks them, on one
+  thread and on the GPU: what's offered; each stencil operation on each
+  outcome; the masks, the alpha test and the clears; the texture
+  operations' results; and random triangles counted in the stencil, the
+  same on one thread, several and the GPU. No program has used them yet.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
   the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`); for

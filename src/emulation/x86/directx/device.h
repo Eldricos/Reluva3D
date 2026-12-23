@@ -193,6 +193,17 @@ struct Draw {
         double zMax = 0;
         uint32_t zBytes = 0;
         uint32_t zMask = 0;
+        // The depth buffer's stencil bits (0 for none), kept by a draw that
+        // doesn't use them.
+        uint32_t stencilBits = 0;
+        bool stencil = false;
+        uint32_t stencilFunc = 0;
+        uint32_t stencilRef = 0;
+        uint32_t stencilMask = 0;
+        uint32_t stencilWriteMask = 0;
+        uint32_t stencilFail = 0;  // D3DSTENCILOP: the stencil test failed
+        uint32_t stencilZFail = 0; // it passed, the depth test failed
+        uint32_t stencilPass = 0;  // both passed
         // Where the target and the depth buffer are, for this draw.
         uint8_t *targetAt = nullptr;
         uint8_t *depthAt = nullptr;
@@ -247,7 +258,8 @@ struct Draw {
      */
     void rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c) const;
     /**
-     * One pixel: depth test, texture stages, alpha test, fog, blending.
+     * One pixel: stencil and depth tests, texture stages, alpha test, fog,
+     * blending.
      * `attributes` are the vertex attributes there (diffuse, specular, then
      * each stage's u and v).
      */
@@ -257,16 +269,20 @@ struct Draw {
 
 private:
     bool depthTest(int x, int y, float z, uint8_t *&zAt, uint32_t &zNew) const;
-    void shade(const Raster &r, int x, int y, float z, float eyeW, const float *attributes, uint8_t *zAt,
-               uint32_t zNew) const;
-    void finish(int x, int y, float z, float eyeW, const float *attributes, Color current, uint8_t *zAt,
-                uint32_t zNew) const;
+    // depthTest, with the stencil test before it. `drawn` is false for a
+    // pixel that fails either but still has to go through the alpha test,
+    // which decides whether its stencil changes.
+    bool stencilTest(int x, int y, float z, uint8_t *&zAt, uint32_t &zNew, bool &drawn) const;
+    void shade(const Raster &r, int x, int y, float z, float eyeW, const float *attributes, uint8_t *zAt, uint32_t zNew,
+               bool drawn) const;
+    void finish(int x, int y, float z, float eyeW, const float *attributes, Color current, uint8_t *zAt, uint32_t zNew,
+                bool drawn) const;
     // A texel of a stage's texture at u, v (0xffffffff without one); with
     // `keyed`, whether it's keyed out by the colour key.
     uint32_t sample(const Raster &r, int stage, float u, float v, bool *keyed) const;
     // Whether span4 can draw this draw's pixels: quick stages, no colour
-    // key, a 16- or 32-bit RGB target, the usual blend or none, linear or
-    // vertex fog or none.
+    // key, no stencil, a 16- or 32-bit RGB target, the usual blend or none,
+    // linear or vertex fog or none.
     bool span4Fits() const;
     // Pixels x on of row y four at a time, while four fit up to `last`,
     // exactly as one at a time: `row` (z, 1/w, the attributes over w) is
@@ -371,11 +387,12 @@ public:
                       const std::vector<uint32_t> *indices);
     /**
      * IDirect3DDevice7::Clear: the target to `color` (0xAARRGGBB, flag 1)
-     * and the Z buffer to `z` (0 to 1, flag 2), within the viewport.
+     * the Z buffer to `z` (0 to 1, flag 2) and its stencil to `stencil`
+     * (flag 4), within the viewport. What isn't there isn't cleared.
      * @param rects `count` D3DRECTs in the program's memory, clipped to the
      *        viewport; 0 for the whole viewport.
      */
-    void clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z);
+    void clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z, uint32_t stencil = 0);
     /**
      * Work on the target's pixels done in turn with the draws, on their
      * threads: `rows(band, bands)` does the rows a thread draws (groups of
@@ -451,8 +468,9 @@ struct VertexLayout {
 /**
  * Writes the D3DDEVICEDESC7 at `p` for the device `iid` names: the same
  * for each, but the hardware one (kIidHalDevice) says it's hardware.
+ * `stencil` as DirectX::offerStencil.
  */
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid);
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, bool stencil);
 /** Writes the D3DPRIMCAPS (56 bytes) every device offers for lines and triangles at `p`. */
 void writePrimCaps(Cpu &c, uint32_t p);
 

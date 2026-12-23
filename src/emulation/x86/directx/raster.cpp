@@ -18,6 +18,7 @@
 #include "emulation/x86/directx/gpu_raster.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
@@ -64,6 +65,14 @@ enum : uint32_t {
     kFogDensity = 38,
     kColorKeyEnable = 41,
     kRangeFogEnable = 48,
+    kStencilEnable = 52,
+    kStencilFail = 53,
+    kStencilZFail = 54,
+    kStencilPass = 55,
+    kStencilFunc = 56,
+    kStencilRef = 57,
+    kStencilMask = 58,
+    kStencilWriteMask = 59,
     kTextureFactor = 60,
     kClipping = 136,
     kLighting = 137,
@@ -165,6 +174,28 @@ void normalize3(float v[3]) {
     const float l = std::sqrt(dot3(v, v));
     if (l > 0)
         v[0] /= l, v[1] /= l, v[2] /= l;
+}
+
+// D3DSTENCILOP: a stencil value (up to `most`) after an operation.
+uint32_t stencilled(uint32_t op, uint32_t value, uint32_t ref, uint32_t most) {
+    switch (op) {
+    case 2: // ZERO
+        return 0;
+    case 3: // REPLACE
+        return ref;
+    case 4: // INCRSAT
+        return std::min(value + 1, most);
+    case 5: // DECRSAT
+        return value ? value - 1 : 0;
+    case 6: // INVERT
+        return ~value & most;
+    case 7: // INCR
+        return (value + 1) & most;
+    case 8: // DECR
+        return (value - 1) & most;
+    default: // KEEP
+        return value;
+    }
 }
 
 bool compare(uint32_t func, float a, float b) { // a (new) against b (stored)
@@ -1254,14 +1285,16 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
         for (; x <= last; ++x) {
             uint8_t *zAt;
             uint32_t zNew;
-            if (depthTest(x, y, row[0], zAt, zNew)) { // the attributes only for pixels that pass
+            bool drawn = true;
+            // The attributes only for pixels that pass.
+            if (cfg.stencil ? stencilTest(x, y, row[0], zAt, zNew, drawn) : depthTest(x, y, row[0], zAt, zNew)) {
                 const float rhw = row[1];
                 const float inv = rhw != 0 ? 1 / rhw : 0;
                 for (int k = 0; k < count; ++k)
                     here[k] = row[2 + k] * inv;
                 if (cfg.flat)
                     std::copy(flatColors, flatColors + 8, here);
-                shade(r, x, y, row[0], inv, here, zAt, zNew);
+                shade(r, x, y, row[0], inv, here, zAt, zNew, drawn);
             }
             for (int k = 0; k < n; ++k)
                 row[k] += fx[k];
@@ -1272,7 +1305,7 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
 bool Draw::span4Fits() const {
 #ifdef RELUVA_SPAN4
     const PixelConfig &cf = cfg;
-    return cf.simpleStages && !cf.colorKey &&
+    return cf.simpleStages && !cf.colorKey && !cf.stencil && !(cf.stencilBits && cf.zBytes == 2) &&
            (cf.target == PixelConfig::Target::kRgb565 || cf.target == PixelConfig::Target::kRgb888) &&
            (!cf.blend || (cf.srcBlend == 5 && cf.destBlend == 6)) &&
            (!cf.fog || cf.fogTableMode == 0 || cf.fogTableMode == 3);
@@ -1772,6 +1805,15 @@ void Device::configure() {
         c.zMax = double(c.zMask);
         c.zBytes = depth->d.format.bytes();
     }
+    c.stencilBits = depth ? depth->d.format.stencilMask() : 0;
+    c.stencil = renderStates[kStencilEnable] && c.stencilBits;
+    c.stencilFunc = renderStates[kStencilFunc];
+    c.stencilRef = renderStates[kStencilRef];
+    c.stencilMask = renderStates[kStencilMask];
+    c.stencilWriteMask = renderStates[kStencilWriteMask];
+    c.stencilFail = renderStates[kStencilFail];
+    c.stencilZFail = renderStates[kStencilZFail];
+    c.stencilPass = renderStates[kStencilPass];
     c.alphaTest = renderStates[kAlphaTestEnable] != 0;
     c.alphaFunc = renderStates[kAlphaFunc];
     c.alphaRef = float(renderStates[kAlphaRef] & 0xff);
@@ -1837,8 +1879,9 @@ void Device::configure() {
 void Draw::pixel(Raster &r, int x, int y, float z, float eyeW, const float *attr) const {
     uint8_t *zAt;
     uint32_t zNew;
-    if (depthTest(x, y, z, zAt, zNew))
-        shade(r, x, y, z, eyeW, attr, zAt, zNew);
+    bool drawn = true;
+    if (cfg.stencil ? stencilTest(x, y, z, zAt, zNew, drawn) : depthTest(x, y, z, zAt, zNew))
+        shade(r, x, y, z, eyeW, attr, zAt, zNew, drawn);
 }
 
 // Whether a pixel is on the target and passes the depth test; where its
@@ -1861,13 +1904,45 @@ RELUVA_PIXEL_STEP bool Draw::depthTest(int x, int y, float z, uint8_t *&zAt, uin
         zNew = uint32_t(double(std::clamp(z, 0.0f, 1.0f)) * cf.zMax + 0.5); // >= 0: truncating is flooring
         if (!compare(cf.zFunc, float(zNew), float(raw & cf.zMask)))
             return false;
+        zNew |= raw & cf.stencilBits;
     }
     return true;
 }
 
+RELUVA_PIXEL_STEP bool Draw::stencilTest(int x, int y, float z, uint8_t *&zAt, uint32_t &zNew, bool &drawn) const {
+    zAt = nullptr;
+    zNew = 0;
+    const PixelConfig &cf = cfg;
+    if (x < 0 || y < 0 || x >= cf.targetWidth || y >= cf.targetHeight)
+        return false;
+    if (x >= cf.depthWidth || y >= cf.depthHeight)
+        return true;
+    zAt = cf.depthAt + uint32_t(y * cf.depthPitch) + uint32_t(x) * cf.zBytes;
+    uint32_t raw = 0;
+    std::memcpy(&raw, zAt, cf.zBytes);
+    const int shift = std::countr_zero(cf.stencilBits);
+    const uint32_t most = cf.stencilBits >> shift;
+    const uint32_t value = (raw & cf.stencilBits) >> shift;
+    const uint32_t ref = cf.stencilRef & most;
+    const bool passes = compare(cf.stencilFunc, float(ref & cf.stencilMask), float(value & cf.stencilMask));
+    const uint32_t depthNew = uint32_t(double(std::clamp(z, 0.0f, 1.0f)) * cf.zMax + 0.5);
+    const bool nearer = !cf.zTest || compare(cf.zFunc, float(depthNew), float(raw & cf.zMask));
+    drawn = passes && nearer;
+    const uint32_t op = !passes ? cf.stencilFail : !nearer ? cf.stencilZFail : cf.stencilPass;
+    const uint32_t write = cf.stencilWriteMask & most;
+    const uint32_t result = (value & ~write) | (stencilled(op, value, ref, most) & write);
+    zNew = (raw & ~cf.stencilBits) | result << shift;
+    if (drawn && cf.zWrite)
+        zNew = (zNew & ~cf.zMask) | depthNew;
+    if (drawn || cf.alphaTest || cf.colorKey)
+        return true;
+    std::memcpy(zAt, &zNew, cf.zBytes);
+    return false;
+}
+
 // A pixel past the depth test: texture stages, then the rest (finish).
 RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float eyeW, const float *attr, uint8_t *zAt,
-                                   uint32_t zNew) const {
+                                   uint32_t zNew, bool drawn) const {
     const PixelConfig &cf = cfg;
     // Texture stages.
     if (cf.simpleStages && !cf.colorKey) {
@@ -1902,7 +1977,7 @@ RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float
             for (int i = 0; i < 4; ++i)
                 src[1][i] = result[i];
         }
-        finish(x, y, z, eyeW, attr, Color{src[1][0], src[1][1], src[1][2], src[1][3]}, zAt, zNew);
+        finish(x, y, z, eyeW, attr, Color{src[1][0], src[1][1], src[1][2], src[1][3]}, zAt, zNew, drawn);
         return;
     }
     const Color diffuse{attr[0], attr[1], attr[2], attr[3]};
@@ -1997,12 +2072,22 @@ RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float
             case 18:
                 each([&](int i) { return x1[i] + x1[3] * x2[i]; });
                 break; // MODULATEALPHA_ADDCOLOR
-            case 19:
-                each([&](int i) { return i == 3 ? x1[3] * x2[3] : x1[i] + x2[i]; });
+            case 19:   // MODULATECOLOR_ADDALPHA; for alpha, which it isn't meant for, MODULATE
+                each([&](int i) { return i == 3 ? x1[3] * x2[3] : x1[i] * x2[i] + x1[3]; });
                 break;
             case 20:
                 each([&](int i) { return x1[i] + (1 - x1[3]) * x2[i]; });
                 break; // MODULATEINVALPHA_ADDCOLOR
+            case 21:   // MODULATEINVCOLOR_ADDALPHA
+                each([&](int i) { return i == 3 ? x1[3] * x2[3] : (1 - x1[i]) * x2[i] + x1[3]; });
+                break;
+            case 24: { // DOTPRODUCT3, of colours as signed values (0 to 1 for -1 to 1)
+                float dot = 0;
+                for (int i = 0; i < 3; ++i)
+                    dot += (2 * x1[i] - 1) * (2 * x2[i] - 1);
+                each([&](int i) { return i == 3 ? x1[3] * x2[3] : dot; });
+                break;
+            }
             default:
                 each([&](int i) { return x1[i] * x2[i]; });
                 break; // MODULATE and the rest
@@ -2016,13 +2101,13 @@ RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float
     }
     if (cf.colorKey && keyed)
         return;
-    finish(x, y, z, eyeW, attr, current, zAt, zNew);
+    finish(x, y, z, eyeW, attr, current, zAt, zNew, drawn);
 }
 
 // The rest of a pixel's way, from its colour after the texture stages:
 // specular, alpha test, fog, blending, the write.
 RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const float *attr, Color current, uint8_t *zAt,
-                                    uint32_t zNew) const {
+                                    uint32_t zNew, bool drawn) const {
     const PixelConfig &cf = cfg;
     const Color specular{attr[4], attr[5], attr[6], attr[7]};
     if (cf.specular)
@@ -2031,6 +2116,10 @@ RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const flo
     // Alpha test, against the reference in 0..255.
     if (cf.alphaTest && !compare(cf.alphaFunc, float(floorInt(current.a * 255 + 0.5f)), cf.alphaRef))
         return;
+    if (!drawn) { // hidden: only its stencil changes
+        std::memcpy(zAt, &zNew, cf.zBytes);
+        return;
+    }
     // Fog: by depth (table fog) or from the vertices.
     if (cf.fog) {
         float f = specular.a;
@@ -2088,7 +2177,7 @@ RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const flo
         const uint32_t v = target->d.format.fromArgb(pack(out[0], out[1], out[2], out[3]));
         std::memcpy(at, &v, bytes);
     }
-    if (zAt && cf.zWrite) {
+    if (zAt && (cf.zWrite || cf.stencil)) {
         if (cf.zBytes == 2)
             std::memcpy(zAt, &zNew, 2);
         else
@@ -2096,10 +2185,10 @@ RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const flo
     }
 }
 
-// Clear(count, D3DRECT*, flags, colour, z): the rectangles (or the
-// viewport) of the target (flag 1) and the Z buffer (flag 2), within the
-// viewport.
-void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z) {
+// Clear(count, D3DRECT*, flags, colour, z, stencil): the rectangles (or the
+// viewport) of the target (flag 1), the Z buffer (flag 2) and its stencil
+// (flag 4), within the viewport.
+void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z, uint32_t stencil) {
     Cpu &c = s->cpu;
     const Rect vp{viewport.x, viewport.y, viewport.x + viewport.width, viewport.y + viewport.height};
     if (DirectX::Scene *scene = capturing(); scene && (flags & 3)) {
@@ -2136,27 +2225,39 @@ void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t colo
         int pitch;
         uint32_t bytes;
         uint32_t value;
+        uint32_t mask; // the bits filled
     };
     std::vector<Fill> fills;
     uint8_t *mem = c.memory().data();
     if ((flags & 1) && target) {
         fills.push_back({mem + target->d.memory, target->d.width, target->d.height, target->d.pitch,
-                         target->d.format.bytes(), target->d.format.fromArgb(color)});
+                         target->d.format.bytes(), target->d.format.fromArgb(color), 0xffffffffu});
         target->touched();
     }
-    if ((flags & 2) && depth) {
-        const double max = double(depth->d.format.g ? depth->d.format.g : 0xffff);
+    const uint32_t stencilBits = depth ? depth->d.format.stencilMask() : 0;
+    const bool clearsDepth = depth && ((flags & 2) || ((flags & 4) && stencilBits));
+    if (clearsDepth) {
+        const uint32_t zMask = depth->d.format.g ? depth->d.format.g : 0xffff;
+        uint32_t value = 0;
+        uint32_t mask = 0;
+        if (flags & 2) {
+            value = uint32_t(std::floor(double(std::clamp(z, 0.0f, 1.0f)) * double(zMask) + 0.5));
+            mask = ~stencilBits;
+        }
+        if ((flags & 4) && stencilBits) {
+            value |= stencil << std::countr_zero(stencilBits) & stencilBits;
+            mask |= stencilBits;
+        }
         fills.push_back({mem + depth->d.memory, depth->d.width, depth->d.height, depth->d.pitch,
-                         depth->d.format.bytes(), uint32_t(std::floor(double(std::clamp(z, 0.0f, 1.0f)) * max + 0.5))});
+                         depth->d.format.bytes(), value, mask});
         depth->touched();
     }
     if (fills.empty() || areas.empty())
         return;
     if (GpuRaster *g = gpu();
-        g && GpuRaster::canClear((flags & 1) ? target.get() : nullptr, (flags & 2) ? depth.get() : nullptr)) {
-        const uint32_t depthValue = fills.back().value;
-        if (g->clear((flags & 1) ? target : nullptr, (flags & 2) ? depth : nullptr, areas,
-                     (flags & 1) && target ? fills.front().value : 0, depthValue))
+        g && GpuRaster::canClear((flags & 1) ? target.get() : nullptr, clearsDepth ? depth.get() : nullptr)) {
+        if (g->clear((flags & 1) ? target : nullptr, clearsDepth ? depth : nullptr, areas,
+                     (flags & 1) && target ? fills.front().value : 0, fills.back().value, fills.back().mask))
             return;
     }
     auto fill = [fills, areas](int band, int bands) {
@@ -2168,7 +2269,14 @@ void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t colo
                     if (bands > 1 && (y >> 3) % bands != band) // another thread's rows
                         continue;
                     uint8_t *row = f.at + uint32_t(y * f.pitch) + uint32_t(r.left) * f.bytes;
-                    if (f.bytes == 2) {
+                    if (f.mask != 0xffffffffu) {
+                        for (int x = r.left; x < r.right; ++x, row += f.bytes) {
+                            uint32_t v = 0;
+                            std::memcpy(&v, row, f.bytes);
+                            v = (v & ~f.mask) | (f.value & f.mask);
+                            std::memcpy(row, &v, f.bytes);
+                        }
+                    } else if (f.bytes == 2) {
                         const uint16_t v = uint16_t(f.value);
                         for (int x = r.left; x < r.right; ++x, row += 2)
                             std::memcpy(row, &v, 2);

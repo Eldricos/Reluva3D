@@ -41,7 +41,16 @@ enum StateWord : uint32_t {
     kSStages = 28,
     kSTarget = 29,
     kSBound = 30,
-    kSStage = 32,
+    kSStencilBits = 31,
+    kSStencil = 32,
+    kSStencilFunc = 33,
+    kSStencilRef = 34,
+    kSStencilMask = 35,
+    kSStencilWriteMask = 36,
+    kSStencilFail = 37,
+    kSStencilZFail = 38,
+    kSStencilPass = 39,
+    kSStage = 40,
     kStageWords = 9,
     kStateWords = kSStage + 8 * kStageWords,
 };
@@ -62,6 +71,7 @@ enum PrimWord : uint32_t {
     kPKeyLow, // a blit's (kPClear 4: its pixels at kPClearColor, keyed if kPClearDepth)
     kPKeyHigh,
     kPBlitWidth,
+    kPClearMask, // the depth bits a clear fills
     kPrimWords,
 };
 constexpr int kAttributes = int(kValues) - 2; // diffuse, specular, a u and v per stage
@@ -118,7 +128,7 @@ bool GpuRaster::canDraw(const Draw &d) {
     using Target = Draw::PixelConfig::Target;
     if (!d.target || (d.cfg.target != Target::kRgb565 && d.cfg.target != Target::kRgb888))
         return false;
-    return !d.cfg.zTest || d.cfg.zBytes == 2 || d.cfg.zBytes == 4;
+    return (!d.cfg.zTest && !d.cfg.stencil) || d.cfg.zBytes == 2 || d.cfg.zBytes == 4;
 }
 
 bool GpuRaster::canClear(const Surface *target, const Surface *depth) {
@@ -295,6 +305,7 @@ bool GpuRaster::fill(const Surface &s, const Rect &to, uint32_t value) {
     w[kPSpans] = uint32_t(_spans.size());
     w[kPClear] = depth ? 2 : 1;
     w[depth ? kPClearDepth : kPClearColor] = value;
+    w[kPClearMask] = 0xffffffffu;
     for (int y = y0; y <= y1; ++y)
         _spans.push_back(uint32_t(x0) | uint32_t(x1) << 16);
     _prims.insert(_prims.end(), w.begin(), w.end());
@@ -353,7 +364,7 @@ Error GpuRaster::sync() {
 }
 
 bool GpuRaster::clear(const std::shared_ptr<Surface> &target, const std::shared_ptr<Surface> &depth,
-                      const std::vector<Rect> &areas, uint32_t color, uint32_t depthValue) {
+                      const std::vector<Rect> &areas, uint32_t color, uint32_t depthValue, uint32_t depthMask) {
     Resident *t = target ? resident(target) : nullptr;
     Resident *z = depth ? resident(depth) : nullptr;
     // A batch draws into a target: a depth buffer alone is cleared in its
@@ -377,6 +388,7 @@ bool GpuRaster::clear(const std::shared_ptr<Surface> &target, const std::shared_
         w[kPClear] = (target ? 1u : 0u) | (depth ? 2u : 0u);
         w[kPClearColor] = color;
         w[kPClearDepth] = depthValue;
+        w[kPClearMask] = depthMask;
         for (int y = y0; y <= y1; ++y)
             _spans.push_back(uint32_t(x0) | uint32_t(x1) << 16);
         _prims.insert(_prims.end(), w.begin(), w.end());
@@ -425,6 +437,15 @@ uint32_t GpuRaster::stateRecord(const Draw &d) {
     w[kSZFunc] = c.zFunc;
     w[kSZMax] = bitsOf(float(c.zMax));
     w[kSZMask] = c.zMask;
+    w[kSStencilBits] = c.stencilBits;
+    w[kSStencil] = c.stencil;
+    w[kSStencilFunc] = c.stencilFunc;
+    w[kSStencilRef] = c.stencilRef;
+    w[kSStencilMask] = c.stencilMask;
+    w[kSStencilWriteMask] = c.stencilWriteMask;
+    w[kSStencilFail] = c.stencilFail;
+    w[kSStencilZFail] = c.stencilZFail;
+    w[kSStencilPass] = c.stencilPass;
     w[kSAlphaTest] = c.alphaTest;
     w[kSAlphaFunc] = c.alphaFunc;
     w[kSAlphaRef] = bitsOf(c.alphaRef);
@@ -468,7 +489,7 @@ void GpuRaster::add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> 
     if (triangles.empty())
         return;
     Resident *target = resident(d.target);
-    Resident *depth = d.cfg.zTest && d.depth ? resident(d.depth) : nullptr;
+    Resident *depth = (d.cfg.zTest || d.cfg.stencil) && d.depth ? resident(d.depth) : nullptr;
     // Draws without depth go into the batch of the target's depth buffer as
     // well, rather than starting another.
     use(target, depth ? depth : (target == _target ? _depth : nullptr));
