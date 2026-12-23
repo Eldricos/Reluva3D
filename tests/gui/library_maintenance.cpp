@@ -472,7 +472,9 @@ void testDocuments(const fs::path &tmp) {
     }
     if (const auto *age = builtEngine("age")) {
         const auto help = age->documents("mm2");
-        CHECK(help.size() == 1 && !help[0].reader.empty());
+        // Only the help file is shown by the game itself.
+        CHECK(help.size() == 4 &&
+              std::count_if(help.begin(), help.end(), [](const GameDocument &d) { return !d.reader.empty(); }) == 1);
     }
     if (const auto *nfs = builtEngine("nfs")) {
         CHECK(nfs->documents("nfs3").size() == 2);

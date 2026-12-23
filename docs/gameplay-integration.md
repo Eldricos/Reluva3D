@@ -2176,6 +2176,11 @@ be recorded where an install has it, not guessed.
     has, as it copies the CD whole ([net.md](engines/nfs/games/nfs3/systems/net.md)).
   - **LEGO Alpha Team:** `readme.txt` and `license.txt`, which are on
     the CD only, once its import has copied them beside the game.
+  - **Midtown Madness 2:** its booklet (`Booklet.pdf`), Readme
+    (`Readme.rtf`) and troubleshooting (`TROUBLE.RTF`) beside its help
+    file, by listings of a retail install and CD
+    ([mm2](engines/age/games/mm2/README.md#the-install-and-the-cd)). The
+    CD has the first two at its top, which its import copies too.
 - **Not added, and why:**
   - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
     whose content isn't recorded.
