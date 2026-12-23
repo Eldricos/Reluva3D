@@ -143,9 +143,24 @@ In the launcher:
   isn't applied while a network session is open. The game is timed by
   the clock, not by frames; the range hasn't been checked with the real
   game yet ([TESTING.md](TESTING.md#the-launcher)).
-- **Game Controls** binds the four camera moves (the arrow keys, and a
-  controller's stick). The game has no key settings of its own, so the
-  launcher's are its controls; the mouse and Esc stay as they are.
+- **Game Controls** binds every control to any key, mouse or controller
+  input. The game has no key settings of its own, so the launcher's are
+  its controls ([playing.md](systems/playing.md#overview)):
+
+  | Control | Keyboard | Controller |
+  |---|---|---|
+  | Camera Left, Right, Up, Down | the arrows | the right stick, the D-pad |
+  | Camera Faster (held with a move) | Shift | R1 |
+  | Pointer Left, Right, Up, Down | the mouse | the left stick |
+  | Left Mouse Button | the mouse's | A |
+  | Escape | Esc | Back |
+  | Enter | Enter | Start |
+
+  The pointer, its button, Esc and Enter reach the game as the mouse's and
+  the keyboard's own, so a controller plays the menus and the board
+  alike; while a name, a message or a note is typed, the keys are text.
+  The mouse's own pointer stays confined to the window as the player
+  sets it: the menus and the board are both played with it there.
 - **Documents:** the install's `readme.txt`.
 - **Missing Content** says when the CD's music hasn't been ripped
   ([music.md](systems/music.md)).

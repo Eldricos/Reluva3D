@@ -13,7 +13,7 @@ and needing no game files, so they run in CI:
 
 | Suite | What it checks |
 |---|---|
-| `clue.unit.detection` | Finding the game: an install's language by `Sounds/end turn.wav` (the UK's alone have it), the CD as both, a `Clue.exe` not in the table as an unknown release; the import (the CD copied whole, a plan for each language), and what isn't the 2.2 patch refused, as is the patch for Cluedo; Verify Game Files reading the layouts, the level and each drive, and naming one damaged or missing |
+| `clue.unit.detection` | Finding the game: an install's language by `Sounds/end turn.wav` (the UK's alone have it), the CD as both, a `Clue.exe` not in the table as an unknown release; the import (the CD copied whole, a plan for each language), and what isn't the 2.2 patch refused, as is the patch for Cluedo; Verify Game Files reading the layouts, the level and each drive, and naming one damaged or missing; Game Controls' twelve controls |
 | `clue.unit.formats` | Packed archives, images, animations (their rate and play flags), the game's folders (an install's, the CD's), objects, levels, `dialogInfo.res` |
 | `clue.unit.mansion` | What's drawn in front of what, the hot spots' boxes, lighting, a mansion built from a level |
 | `clue.unit.frontend` | A dialog drawn and clicked, typing in its boxes; the original's `Prefs.ini` |
@@ -241,8 +241,11 @@ What the launcher offers for Clue and Cluedo
 metadata record (both editions share it), the names without the files,
 `Clue.exe` as the icon, the readme as a document, the controls' group
 (Launcher only), and that each capability is offered or explained.
-`clue.unit.detection` checks the import, the 2.2 patch and Missing
-Content, and `clue.engine` Verify Game Files on its made-up install.
+`clue.unit.detection` checks the import, the 2.2 patch, Missing
+Content and the controls declared (every one, in one conflict scope, no
+two sharing a default input); `common.unit.sdl_controller` the pointer's
+basic set as Clue has it; and `clue.engine` Verify Game Files on its
+made-up install, and the game played through the pointer.
 None of these has been tried with the game's own files yet:
 
 - **The icon** [shot]: the library shows `Clue.exe`'s icon, for an
@@ -270,8 +273,15 @@ None of these has been tried with the game's own files yet:
   no cap in a network game.
 - **Continue Game** [shot]: the saves listed with their names and times;
   one started; a damaged one reported, not a new game.
-- **Game Controls** [rec]: the camera moves rebound to other keys and a
-  controller, with the Live Action Preview; the defaults back.
+- **Game Controls** [rec]: each of the twelve controls rebound to another
+  key, a mouse button and a controller input, with the Live Action
+  Preview; the defaults back. With a controller alone: the intro skipped,
+  the menus and the players' set-up clicked through, a game played (the
+  die, a walk, a suggestion, the notepad), Esc's menu opened and left.
+  Camera Faster, rebound away from Shift, speeds the view and Shift no
+  longer does; a name and a note typed with a letter bound to a control
+  type the letter. No automated test builds a board to check Camera
+  Faster.
 
 ## Last checked
 

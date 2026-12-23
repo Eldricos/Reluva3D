@@ -15,6 +15,7 @@ may differ but haven't been settled are in
 | Settings in network games | One machine's preferences | Each player's own | Chosen when network play was designed. |
 | CD music | Played from the disc (Miles' "redbook" functions) | Played from the tracks ripped once into the game's folder (`track02.wav` ... `track05.wav` or `.mp3`; `reluva-tool cue-rip` makes them from a BIN/CUE image) | Reluva can't read the tracks from the files on the disc. Without them the game is silent, as the original is without its CD. |
 | The CD in the drive | Asks for it: its text files hold the message "You must have the Clue CD in the CD-ROM" (`Text/nocd.txt`, in the CD's `Data/US` and `Data/UK`; when it's shown hasn't been traced: [UNCONFIRMED.md](UNCONFIRMED.md#the-originals-cd-check)) *(inferred)* | Plays from an install, or a copy of the CD, with no disc | Everything it reads is in an install's folder (the videos included), and the music comes from the ripped tracks. |
+| Controls | Fixed: the arrows, Shift, Esc, Enter and the mouse | Each can be bound to any key, mouse button or controller input in the launcher's Game Controls, and a controller moves the pointer | Reluva's launcher offers it for every game ([README.md](README.md#using-it)). |
 | Preferences file | `Prefs.ini` beside the game | `preferences.ini` in Reluva's folder for the game, read from the original's `Prefs.ini` the first time | Reluva doesn't write into the game's folder. |
 
 ### The evidence over the code

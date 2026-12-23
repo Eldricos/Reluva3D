@@ -142,11 +142,16 @@ Each engine reports what a title's own key configuration is to these
 bindings (`GameplayCapabilities::nativeControls`): Launcher only (it has
 none), Synced (opt-in two-way synchronization) or Limited (it has one that
 can't follow, with a notice the launcher shows in its controls editor).
-Clue and Cluedo expose the initial board-camera action adapter. Its four
-camera actions accept keyboard, mouse, joystick events and polled controller
-bindings; native arrow repeat and Shift acceleration are retained. Note entry
-and modal menus suppress camera input. Board commands and native mouse
-interaction are unchanged. The adapter has automated build and regression coverage; retail game acceptance remains open.
+Clue and Cluedo expose every control: the four camera moves and Camera
+Faster (Shift, held with a move), and `input::AdventurePointer`'s basic set
+(`PointerCommands::kBasic`: the pointer, the left button, Escape and Enter),
+whose mapped inputs reach the game as mouse and key events, so a controller
+plays the menus and the board. The camera accepts keyboard, mouse, joystick
+events and polled controller bindings, its controller defaults on the right
+stick and D-pad as the left moves the pointer; native arrow repeat is
+retained. Note entry and modal menus suppress camera input, and typed text
+suppresses mapped keys. The adapter has automated build and regression
+coverage; retail game acceptance remains open.
 AWE's Murder on the Orient Express exposes inventory, game menu, save/load
 menus and quick-save/load shortcuts in the adventure context. The adapter
 calls native handlers, keeps Escape and ordinary pointer interaction native,

@@ -13,7 +13,13 @@
 // players' set-up and the game in the mansion, alone or over a network
 // (frontend.h, play.h). Its data viewer is pages/viewer.cpp's, in
 // reluva-viewer.
+//
+// Every control can be bound to any input: the view's moves (play.h), and
+// a pointer with its button, Esc and Enter (common/adventure_pointer.h),
+// whose mapped inputs arrive as the mouse's and the keyboard's events, so
+// a controller plays the menus and the board alike.
 
+#include "common/adventure_pointer.h"
 #include "common/detection.h"
 #include "common/fs.h"
 #include "common/settings.h"
@@ -141,13 +147,17 @@ public:
         game.configureInput(_target.settings);
         if (Error err = game.open(_target.resumeSave))
             return err;
+        input::AdventurePointer pointer;
+        pointer.configure(input::PointerCommands::kBasic, _target.settings);
 
         while (true) {
+            pointer.textInput(game.typing());
             Event ev;
-            while (_sys.pollEvent(ev)) {
+            while (pointer.poll(_sys, ev, clue::kScreenW, clue::kScreenH)) {
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
                     return Error::success();
                 game.handleEvent(ev);
+                pointer.textInput(game.typing());
             }
             game.update(_sys.getMillis());
             if (game.quit())
@@ -367,8 +377,17 @@ public:
                                                           : std::vector<SavedGameInfo>{};
     }
 
+    // The view's, then the pointer's; one conflict scope for both, as both
+    // are read at once on the board.
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameplayCapabilities(gameId).actionBindings ? clue::Play::inputActions() : std::vector<InputAction>{};
+        if (!gameplayCapabilities(gameId).actionBindings)
+            return {};
+        std::vector<InputAction> actions = clue::Play::inputActions();
+        for (InputAction &action : input::AdventurePointer::actions(input::PointerCommands::kBasic))
+            actions.push_back(std::move(action));
+        for (InputAction &action : actions)
+            action.conflictContext = "clue";
+        return actions;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
