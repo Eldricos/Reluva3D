@@ -455,6 +455,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"idtech3", "stvef"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs3"},
+                                                            {"stharbinger", "ds9harbinger"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
