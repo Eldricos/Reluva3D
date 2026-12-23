@@ -698,7 +698,7 @@ void testShortcut(const fs::path &tmp) {
     const std::vector<fs::path> folders{folder};
     const auto elsewhere = tmp / "elsewhere";
     fs::create_directories(elsewhere);
-    fs::copy_file(written, elsewhere / written.filename());
+    fs::copy(written, elsewhere / written.filename(), fs::copy_options::recursive); // macOS's is a folder
     CHECK(desktop::removeShortcut(elsewhere / written.filename(), folders) &&
           fs::exists(elsewhere / written.filename()));
     CHECK(!desktop::removeShortcut(written, folders) && !fs::exists(written));
