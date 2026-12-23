@@ -12,7 +12,7 @@ requirements, building, running and contributing. The rest is here.
 | [DOCUMENTATION_STANDARD.md](DOCUMENTATION_STANDARD.md) | How the docs are laid out, named and written |
 | [launcher-integration.md](launcher-integration.md) | What the launcher can do for a game, and what each engine implements for it: a guide and checklist for every new game |
 | [gameplay-integration.md](gameplay-integration.md) | Shared gameplay input, controller profiles, calibration, force feedback and engine integration |
-| [achievements.md](achievements.md) | Achievements, proposed: what RetroAchievements allows, what engines would provide, and how fair play is kept |
+| [achievements.md](achievements.md) | Achievements, the design: what engines provide, how fair play is kept, and what RetroAchievements would allow |
 | [COMMIT_STANDARD.md](COMMIT_STANDARD.md) | How commits, branches and pull requests are written |
 | [common/](common/) | Formats and components shared by engines, matching `src/common/` |
 | [engines/](engines/) | One folder per engine, matching `src/engines/<engine>/` |
@@ -48,6 +48,8 @@ Laid out as `src/common/` is, a page per component:
   [MDEC frames](common/video/mdec.md),
   [FLIC animations](common/video/flic.md) and
   [4X movies](common/video/fourxm.md).
+- **[achievements.md](common/achievements.md):** Reluva's own
+  achievements: a set's file, a session's fair play, what was earned.
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.

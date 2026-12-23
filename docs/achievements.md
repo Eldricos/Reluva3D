@@ -1,11 +1,13 @@
 # Achievements: design
 
-> **Status:** proposed; none of it is built. The rules of
-> RetroAchievements quoted here were read in December 2026.
+> **Status:** the shared core is built
+> ([common/achievements.md](common/achievements.md)); the rest is proposed,
+> and no game has achievements. The rules of RetroAchievements quoted here
+> were read in December 2026.
 
-How Reluva could give its games achievements, through
-[RetroAchievements](https://retroachievements.org) (RA below) where its
-rules allow, and how an achievement is kept to fair play.
+How Reluva gives its games achievements of its own, how they are kept to
+fair play, and how [RetroAchievements](https://retroachievements.org) (RA
+below) could be added beside them, if it takes Reluva.
 
 ## Goals
 
@@ -13,8 +15,8 @@ rules allow, and how an achievement is kept to fair play.
   without them says why, as with [Continue Game](launcher-integration.md#continue-game).
 - An achievement counts as earned only in **fair play**: no cheats, debug
   features, altered game files or changed speed.
-- The launcher and the engines don't depend on RA: sets of Reluva's own
-  work without an account or a network.
+- The system is Reluva's own, whole without RA: no account, no network,
+  none of RA's code. RA could be added, or never be, without changing it.
 - Playing without achievements stays exactly as it is.
 
 **Not a goal: proof against a determined cheat.** Reluva is open source
@@ -37,7 +39,7 @@ hide code.
 
 ### Questions for RetroAchievements
 
-These decide how much of the RA part can be built. They go to `RAdmin`, by
+These decide whether the RA part can be built, and nothing else. They go to `RAdmin`, by
 a message on RA's site, short and written by a person, as RA asks.
 
 1. Is a game whose original program runs in Reluva's x86 emulator an
@@ -52,75 +54,79 @@ a message on RA's site, short and written by a person, as RA asks.
 ## The parts
 
 ```text
-engine ──state, ticks, fair play reports──> achievement service ──> display
-                                                  │
-                                    ┌─────────────┴─────────────┐
-                              Reluva's own sets          RetroAchievements
-                              (no network)               (HTTPS, an account)
+engine ──facts, ticks, fair play reports──> session ──> display
+                                              │   └────> unlocks (a file)
+                                        Reluva's own set
 ```
 
-- **The service** is shared code. It owns the session: the set, the fair
-  play state, the unlocks. Engines never see which backend is in use.
-- **[rcheevos](https://github.com/RetroAchievements/rcheevos)** judges the
-  triggers for both backends. It is C, under the MIT licence, and goes in
-  `third_party/` at a fixed release with its licence and a README, as the
-  others there do. It has two layers: `rc_runtime` judges triggers it is
-  given, for Reluva's own sets; `rc_client` adds RA's login, sets and
-  unlocks. It makes no network connections itself.
-- **HTTPS** goes in a backend, behind an interface the tests can stand in
-  for. Today libcurl is used only by the update checks
-  (`src/gui/desktop_integration.cpp`) and is optional: a build without it
-  has Reluva's own sets only, and the launcher says so.
+- **The core** is shared code, `src/common/achievements.cpp`: the set, the
+  session and the unlocks ([its page](common/achievements.md)).
+- **The engine** gives facts, says when a step has passed, and reports what
+  breaks fair play.
+- **The display** is the launcher's and the backend's.
 
 ### Reluva's own sets
 
-A text file for each game, built into the program as
-[game details](launcher-integration.md#game-details) are: a stable id,
-title, description, points and trigger for each achievement. Triggers use
-RA's syntax, so there is one way to write them and a set of ours could be
-offered to RA later.
+A text file for each game, in [the core's format](common/achievements.md#the-format),
+to be built into the program as [game details](launcher-integration.md#game-details)
+are. Its conditions are on named facts (`race.place`), not on addresses in
+memory, so one set serves a game run in the emulator or rewritten, in every
+release.
 
 Titles, descriptions and badges are Reluva's own work. A game's pictures
 and text aren't used ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
+### RetroAchievements, if it is added
+
+It would be a part of its own beside the session, taking the same ticks
+and fair play reports. It shares no sets with Reluva's: RA's sets test
+memory addresses, and are judged by its library,
+[rcheevos](https://github.com/RetroAchievements/rcheevos) (C, MIT licence).
+
+- **Memory.** A game in the emulator can give RA its memory, read only. A
+  rewritten engine has none of the original's; what RA would take instead
+  is among the [questions](#questions-for-retroachievements).
+- **HTTPS** goes in a backend, behind an interface the tests can stand in
+  for. Today libcurl is used only by the update checks
+  (`src/gui/desktop_integration.cpp`) and is optional: a build without it
+  has Reluva's own achievements only.
+- **An account,** off until the player signs in.
+
 ## What an engine provides
 
-### Game state
+### Facts
 
-rcheevos reads a flat range of addresses. What is behind it depends on how
-the game runs:
+The engine answers for each fact by name. Where it finds them depends on
+how the game runs:
 
-| How it runs | Games | The state |
+| How it runs | Games | Where facts come from |
 |---|---|---|
-| The original program, in the x86 emulator | `jk`, `mots`, `nfs3`, `nfs2se`, `legoisland`, `legoalphateam`, `jinx`, `yahtzee` | The emulator's memory, read only (`src/emulation/x86/cpu.h`): one flat arena from address 0 |
-| A rewritten engine | `ds9harbinger`, `stgenerations`, `clue`, `ds9fallen`, `mm2`, `motoe`, `attwn`, `shmummy` | A block of state the engine fills in |
-| The game's own logic, in an engine of Reluva's | `stvef` | A block as above, filled from the game's code: a DLL in single player, a QVM in Holomatch |
+| The original program, in the x86 emulator | `jk`, `mots`, `nfs3`, `nfs2se`, `legoisland`, `legoalphateam`, `jinx`, `yahtzee` | The emulator's memory (`src/emulation/x86/cpu.h`) |
+| A rewritten engine | `ds9harbinger`, `stgenerations`, `clue`, `ds9fallen`, `mm2`, `motoe`, `attwn`, `shmummy` | The engine's own state |
+| The game's own logic, in an engine of Reluva's | `stvef` | The game's code: a DLL in single player, a QVM in Holomatch |
 | Not playable yet | `botf`, `newworlds` | None: the reason is shown |
 
 - **From the emulator's memory,** an address holds for one release of a
-  game. Each set names the releases it was made for, and others get none.
-  Fixed addresses are preferred: what a game allocates may not land in the
-  same place each run, and has to be followed from a fixed pointer.
-- **From a rewritten engine,** the block is a contract. Its layout has a
-  version and a page in the engine's docs; fields are added at the end,
-  and never moved or given another meaning. It holds what the player did
-  (the scene, the score, a mission finished), not how the engine works.
-- **Reading never changes the game,** and nothing outside it can write
-  through this interface.
+  game. The engine has a table of them for each release it knows, and
+  other releases get no achievements. Fixed addresses are preferred: what
+  a game allocates may not land in the same place each run, and has to be
+  followed from a fixed pointer.
+- **A fact's meaning doesn't change** once a set uses it. Each game's docs
+  list its facts, with where each address or rule came from.
+- **Reading never changes the game.**
 
 ### Ticks
 
-The service judges the triggers once for each step of the game's
-simulation, never for each frame shown: a trigger can count ticks, so a
-faster display would otherwise change what it asks.
+The session is judged once for each step of the game's simulation, not for
+each frame shown: a fact that changes and changes back between two frames
+would otherwise be missed, or not, by the speed of the display.
 
 - The engine calls it from the thread that owns the game's state, between
   steps. Most games run in the emulator have a thread of their own.
 - Each game's docs give its rate, and where in its loop the tick is.
-- A paused game doesn't tick. RA's client still needs its idle call then,
-  which the service makes.
-- Network replies and the display are on other threads; they pass messages
-  to the service, and never touch the game's state.
+- A paused game doesn't tick.
+- The display may be on another thread: what the session tells it is passed
+  on as a message, never by touching the game's state.
 
 ### The hook
 
@@ -136,9 +142,10 @@ shown as it does.
 
 - Fair can become casual at any time, with the reason shown. Casual never
   becomes fair without starting the game again.
-- Reluva's own sets keep both kinds of unlock, marked apart.
-- With RA, fair play is its hardcore mode where Reluva is approved for it;
-  otherwise only casual unlocks are sent, however the session is played.
+- Both kinds of unlock are kept, apart.
+- With RA, fair play would be its hardcore mode where Reluva is approved for
+  it; otherwise only casual unlocks would be sent, however the session is
+  played.
 
 What Reluva itself offers is **refused** in a fair session. What the game
 does by itself, and Reluva can only notice, **drops** it to casual.
@@ -203,9 +210,9 @@ separate save folders**, which needs nothing from the save's format:
 - The rules on [data safety](gameplay-integration.md#stage-7-launcher-additions-and-data-safety-rules-and-decisions)
   hold: no save is deleted, and a failure leaves what was there.
 
-A set's counts have to be saved with the game's progress if a trigger
-spans more than one sitting. Sets avoid that at first: triggers are read
-from the game's state alone.
+An achievement that counts over more than one sitting would need its count
+saved with the game's progress. Sets don't have them: conditions are on the
+game's state alone.
 
 ## The launcher and the display
 
@@ -216,9 +223,10 @@ from the game's state alone.
 - **While playing:** a message for the session's kind, each unlock, and a
   drop to casual with its reason. It is drawn by the backend over the
   picture, so an engine does nothing for it. Screenshots leave it in.
-- **RA's account:** off until the player signs in.
 
-### Privacy
+### Privacy, with RetroAchievements
+
+Reluva's own achievements stay on the player's computer. With RA added:
 
 - The password is sent once and never stored; RA's login token is.
 - The token stays out of diagnostic reports, logs, backups and library
@@ -233,12 +241,13 @@ from the game's state alone.
 
 ## Testing
 
-- **The service,** without a network or a window: fair to casual, never
-  back; each refusal and its reason; saves kept apart, through a drop, a
-  crash and a full disk.
-- **RA's side,** against recorded replies: sign-in, a refused token, a
-  lost connection, unlocks kept and sent later.
-- **Each game:** its state block or addresses, on data the tests make; a
+- **The core** has `common.unit.achievements`: a set's text and its errors,
+  earning, fair to casual and never back, a store that can't save.
+- **Fair play:** each refusal and its reason; saves kept apart, through a
+  drop, a crash and a full disk.
+- **RA's side,** if added, against recorded replies: sign-in, a refused
+  token, a lost connection, unlocks kept and sent later.
+- **Each game:** its facts, on data the tests make; a
   test that every listed cheat drops the session, with the game's own
   files where it needs them.
 - **Every game** offers achievements or gives a reason, as the
@@ -248,20 +257,19 @@ from the game's state alone.
 
 ## Phases
 
-Each is useful without the next.
+Each is useful without the next, and only the last needs anything of RA.
 
-1. **Ask RA** the [questions above](#questions-for-retroachievements).
-   Nothing in phases 2 to 4 waits for the answers.
-2. **Fair play:** the session's two kinds, the refusals, separate saves,
-   and the file lists and cheats of the two pilot games.
-3. **The service, with Reluva's own sets,** for `nfs3` (in the emulator,
-   with its cheats known) and `ds9harbinger` (rewritten, and the only DOS
-   game). They test both kinds of state.
-4. **More games,** each with its cheats looked for, its files listed and
+1. **The core:** sets, sessions and unlocks. Built.
+2. **Seeing them:** the engine's hook, sets built into the program, the
+   message over the game and the list in the launcher.
+3. **Fair play:** the refusals, separate saves, and the file lists and
+   cheats of the two pilot games. Until then every session is casual.
+4. **The pilot games:** `nfs3` (in the emulator, with its cheats known) and
+   `ds9harbinger` (rewritten). They test both ways of finding facts.
+5. **More games,** each with its cheats looked for, its files listed and
    its set tested. The checklist item is added here.
-5. **RA in casual mode,** for games with a set there.
-6. **RA's hardcore mode,** if RA allows it for Reluva: its list of
-   requirements gone through, then the application.
+6. **RA, if it agrees:** casual mode for games with a set there, then its
+   hardcore mode, after its list of requirements and an application.
 
 ## Decisions to take
 
