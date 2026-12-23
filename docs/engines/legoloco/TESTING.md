@@ -37,6 +37,17 @@ game, and taken through the data viewer's pages with keys pressed on
 each; its record (`data/engine-record.txt`) holds what was drawn and the
 pages' titles.
 
+Its *verify game files* case checks Verify Game Files on the same
+install, with the surprises, movies and music it checks added: whole, it
+passes; without `art-res/EE.INI` and with `art-res/resource.RFD`
+overwritten, it names both, and not `Exe/Loco.exe`.
+
+The launcher's own tests (`gui.unit.library_maintenance`) take the game
+in with every other: its details and known-issues page, its icon
+candidates and title, Verify Game Files on an empty folder, its game
+controls as the launcher's only, and the reasons it gives for Continue
+Game, manual pause and the frame cap.
+
 ### The game-files test
 
 With your own copy of the game: point `RELUVA_LEGOLOCO` at its install

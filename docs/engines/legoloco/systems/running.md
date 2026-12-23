@@ -424,13 +424,13 @@ calls named were seen made, from the addresses given:
 - `src/engines/legoloco/host/player.cpp`: `Player` runs it on a thread of
   its own, for the engine (`legoloco.cpp`), which shows its screen, a
   desktop of 1024 by 768 (as a recording of the original was played,
-  the boards fitting it) or, by the engine's "Screen size" setting
+  the boards fitting it) or, by the engine's "Screen Size" setting
   (`desktop`), 800 by 600 or 1280 by 1024 (a board of 80 by 64 squares,
   the first layout and the station master's welcome in its middle, as
   in three recordings of the original played so, and in Reluva *(seen,
-  not traced)*); Windows' colours by its "Windows colours"
+  not traced)*); Windows' colours by its "Windows Colours"
   setting (`colours`: `98` or `xp`), and the text in the player's own
-  Arial where it's installed by its "Text font" setting (`font`:
+  Arial where it's installed by its "Text Font" setting (`font`:
   `arial` or `liberation`), and a season whatever the date by its
   "Season" setting (`season`: the word the game's command line takes,
   [ee-ini.md](../formats/ee-ini.md#the-season-on-the-command-line)):
@@ -477,7 +477,7 @@ calls named were seen made, from the addresses given:
   Reluva's config file: the game has nowhere to type it) lists hosted
   games on a [meeting server](../../../common/meeting-server.md) and
   finds others' there, for players across the Internet; the launcher's
-  "Open the port on the router when hosting" (`map_port`, on unless
+  "Open the Port on the Router When Hosting" (`map_port`, on unless
   turned off) asks the router to pass the host's port on. DirectPlay
   says in Reluva's output when it hosts (and on which port) or joins.
 - `run -udp` plays a copy's network games over the system's UDP, so
@@ -487,7 +487,7 @@ calls named were seen made, from the addresses given:
   address typed into the game's `I.P.` field, and `-original` also
   finds the original program's games, and lets them be joined and the
   original join its own, by DirectPlay's own protocol (as the engine's
-  "Find games of the original on Windows" setting, `find_original`,
+  "Find Games of the Original on Windows" setting, `find_original`,
   does; [dplay.md](../../../common/x86/dplay4.md); untried against
   Windows).
 - `reluva-tool legoloco pair <game folder> [options] [A's steps] --

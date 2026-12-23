@@ -16,7 +16,7 @@ the original's way. -->
   ([systems/running.md](systems/running.md)).
 - **Network play** goes between copies of Reluva, over UDP with a
   protocol of Reluva's own, under the game's DirectPlay calls. With the
-  engine's "Find games of the original on Windows" setting (off unless
+  engine's "Find Games of the Original on Windows" setting (off unless
   set), the original's games are found and can be joined, and the
   original can find and join Reluva's, by DirectPlay's own published
   protocol; a game holds copies of one kind or the other, not both. If

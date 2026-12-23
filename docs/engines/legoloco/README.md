@@ -9,7 +9,7 @@ one game. Engine id `legoloco`, in `src/engines/legoloco/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| LEGO Loco | `legoloco` | LEGO Media, 1998 | Windows | The CD, version 1.0.18.2 (`Exe/Loco.exe`, `art-res/resource.RFH`), installed or as on the CD | Plays: its movies, front screen, layouts and trains, the Toybox, postcards, saving and loading; network play to come |
+| LEGO Loco | `legoloco` | LEGO Media, 1998 | Windows | The CD, version 1.0.18.2 (`Exe/Loco.exe`, `art-res/resource.RFH`), installed or as on the CD | Plays: its movies, front screen, layouts and trains, the Toybox, postcards, saving and loading, and network play between Reluva's copies |
 
 The CD holds one release for nine languages: the installer asks which,
 and writes it into the install's `Exe/LEGO.INI`. The files are the same
@@ -37,17 +37,48 @@ being worked on first.
   depot, the post office and postcards, saving and loading layouts,
   its windowed mode, and leaving, played with the mouse and keys
   ([systems/running.md](systems/running.md)).
-- **Not yet:** Windows' own pointer, and network play (postcards
-  between players among it), aren't done. See [PLAN.md](PLAN.md).
+- **Network play:** between Reluva's copies, on a network or through
+  a meeting server, postcards among them; with the original's own
+  copies, by DirectPlay 4's protocol, not yet seen working. See
+  [PLAN.md](PLAN.md).
 
 ## Using it
 
 Add the game's folder in the launcher: the install (the folder holding
 `Exe` and `art-res`), or the CD itself, which has the same layout. It
-then runs the game in an 800 by 600 window; what it writes (`LEGO.INI`,
-its layouts) goes to the game's save folder. Closing the window asks
+then runs the game on a 1024 by 768 screen (800 by 600 and 1280 by 1024
+are options); what it writes (`LEGO.INI`, its layouts, the post bag's
+cards, its network settings) goes to the game's save folder, so Backup
+and Restore takes it. Closing the window asks
 first, as a layout not saved would be lost. `reluva-viewer` opens its
 data viewer ([systems/data-viewer.md](systems/data-viewer.md)).
+
+In the launcher ([the checklist](../../launcher-integration.md#checklist)):
+
+- **Details, icon and title:** the game's details, its program's own
+  icon, and its name, version and the language its install was made in
+  (`Exe/LEGO.INI`'s `[Locale] Language=`; the CD says none, and shows
+  as English).
+- **Verify Game Files:** the program and resource file, by detection's
+  hashes; the resource file read back whole; `art-res/EE.INI`, the movies
+  and the music. Not the layouts, the screen saver's boards or the post
+  bag, which a player's games change.
+- **Game Controls:** none of the game's own to sync: it has no controls
+  menu, only a mouse setting in `LEGO.INI`.
+- **Discs Needed and Missing content** don't apply: an install has the
+  CD's `Exe`, `art-res` and `Video` whole, and the game reads its files
+  from there, through `Exe/LEGO.INI` *(inferred)*.
+- **Manual and Documents** offers nothing: an install holds no readme or
+  manual, only Microsoft's licences for what the setup installs
+  (`LICENSE.TXT`, Winsock 2's; `EULA.doc`, DCOM's; `license.doc` and
+  `DirectX Media License.txt`, DirectX Media's), and the CD's top holds
+  only the setup ([research/first-survey.md](research/first-survey.md)).
+- **Two players at one computer** don't apply: each player has a board
+  of their own on their own computer, joined over a network.
+- **Continue Game, manual pause and the frame cap** aren't offered, the
+  launcher saying why: layouts load from the game's own menu, it has no
+  pause (and a network game can't stop), and it keeps its own pace, a
+  step every 28 ms.
 
 ## This folder
 

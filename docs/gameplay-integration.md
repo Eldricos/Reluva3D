@@ -2198,6 +2198,9 @@ be recorded where an install has it, not guessed.
     installer, not copied out.
   - **Clue:** its readme is quoted in the docs, but its name isn't
     recorded.
+  - **LEGO Loco:** it has none: an install's text files are Microsoft's
+    licences for what its setup installs
+    ([README.md](engines/legoloco/README.md#using-it)).
 - **Tested** by gui.unit.library_maintenance's "game documents", which
   covers these games (and NFS II SE naming none), and Readme was seen listed in the details
   panel for a made-up Orient Express folder.
