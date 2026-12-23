@@ -23,6 +23,15 @@ reluva_add_engine(ishell
         game/scripts.cpp
         ishell.cpp)
 
+# Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
+reluva_add_engine_viewers(ishell
+    ACCESSOR ishellMetaViewer
+    SOURCES
+        pages/document_viewer.cpp
+        pages/media_viewer.cpp
+        pages/place_viewer.cpp
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help ishell lists them).
 reluva_add_engine_tools(ishell
     SOURCES

@@ -42,6 +42,7 @@ moves up to this folder once another game is found to share it.
 | `detection.cpp` | The releases it recognises, and importing them |
 | `formats/` | Reading the documents and their archive |
 | `game/` | The runtime: elements, events, commands, drawing |
+| `pages/` | The data viewer: documents, places, and pictures, films and sounds |
 | `metadata/` | What the launcher says of each game |
 | `tools/` | `reluva-tool ishell` commands (`reluva-tool help ishell` lists them) |
 
