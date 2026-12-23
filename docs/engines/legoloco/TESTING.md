@@ -44,11 +44,16 @@ install, with the surprises, movies and music it checks added: whole, it
 passes; without `art-res/EE.INI` and with `art-res/resource.RFD`
 overwritten, it names both, and not `Exe/Loco.exe`.
 
+Its *pause* case gives the player the same install, whose program isn't
+one: once it has stopped it can't be held, which the backend takes as
+going on unpaused, letting it go on succeeds, and it isn't in a network
+game. Holding the real program is the game-files test's `run` step.
+
 The launcher's own tests (`gui.unit.library_maintenance`) take the game
 in with every other: its details and known-issues page, its icon
 candidates and title, Verify Game Files on an empty folder, its game
-controls as the launcher's only, and the reasons it gives for Continue
-Game, manual pause and the frame cap.
+controls as the launcher's only, manual pause offered, and the reasons
+it gives for Continue Game and the frame cap.
 
 ### The game-files test
 
@@ -67,7 +72,7 @@ RELUVA_LEGOLOCO=/path/to/LEGO\ Loco ctest --test-dir build -L gamedata -R legolo
 | `files` | The files it came with, by name, size and MD5, as one checksum; not those its own games change (`LEGO.INI`, the layout being played, the post bag's own folders) |
 | `resources` | Every entry of the resource file unpacked (`rf-list`) |
 | `formats` | Every object definition, board, area arrangement, date-based surprise and postcard read (`dat`, `sav`, `lay`, `ee`, `crd`) |
-| `run` | `loco.exe` at 1024 by 768 on a clock of instructions (`run -deterministic 50000`), the movies skipped: one player's game started from the front screen, the welcome bubble closed and the Toybox opened; the screen at four moments (loading, the welcome bubble with Windows' arrow over it, the board, the Toybox), as checksums with their frames' numbers |
+| `run` | `loco.exe` at 1024 by 768 on a clock of instructions (`run -deterministic 50000`), the movies skipped: one player's game started from the front screen, the welcome bubble closed and the Toybox opened, and held a second of real time on the board as Reluva's pause holds it (`-pause`); the screen at four moments (loading, the welcome bubble with Windows' arrow over it, the board, the Toybox), as checksums with their frames' numbers, the same as without the pause, and that its clock moved 0 ms while held |
 | `network` | Two copies on one network in memory (`pair -deterministic 50000`), at 800 by 600: one hosts a game by TCP/IP, the other joins it, each picks an area and goes on to its board; what each did (hosted, joined), the most players each's session had (2), and the longest messages each sent and received (3,097 bytes, the boards: past the tick). Not their screens, nor how many messages: the two copies' threads take turns as the system runs them, and a screen was seen a frame apart |
 
 - **Records:** in `tests/engines/legoloco/data/gamedata/<version>-<language>/`,
@@ -151,6 +156,10 @@ The game, from the launcher:
   the windowed mode. In Game Controls, an action bound to a key instead
   (Left Mouse Button to Space, say) works by it, and the key no longer
   types.
+- Another window brought in front, with a train running: Reluva's
+  screen dims and the train stops; back in front, it goes on from where
+  it was, the music with it. The same with Pause/Break, and again to go
+  on. A track held when the focus goes is let go where it was.
 - The front screen's arrow leaves the game; closing Reluva's window asks
   first.
 
@@ -173,6 +182,8 @@ one), each with a name of its own (`LEGO.INI`'s `[USER]` `Name`):
   card sent to them (picked with a double click, then posted) is taken
   by a train with a mail wagon from the sender's post office and
   arrives at the other's (`PostBag\Sort\In`).
+- In a network game, another window brought in front, or Pause/Break,
+  doesn't pause either copy: both play on.
 - One copy leaving (closing its window, then the arrow): it goes back to
   the front screen, and the other plays on. With the host leaving, the
   other plays on as the host, and the one that left can join again.

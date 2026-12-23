@@ -104,7 +104,10 @@ scaled and doesn't wrap, and the hour at work is 3600 of it
 (`0x4341c6`). `Shifts` are checked against the same clock's local hour
 and minute (`localtime()`, `0x412710`), an opening later than the
 closing running past midnight *(from the code)*. So a game left
-running keeps its people's hours by the computer's time of day.
+running keeps its people's hours by the computer's time of day. Reluva's
+pause holds the game's other clock, its milliseconds, but not this one,
+so an hour at work ends when the computer's hour is up, paused or not
+([systems/running.md](../systems/running.md#in-reluva)).
 
 Each minifigure has a mood, a byte starting at 4 (`+0x88`, `0x433a5e`)
 *(from the code)*; the name

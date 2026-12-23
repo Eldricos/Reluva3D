@@ -85,10 +85,13 @@ In the launcher ([the checklist](../../launcher-integration.md#checklist)):
   only the setup ([research/first-survey.md](research/first-survey.md)).
 - **Two players at one computer** don't apply: each player has a board
   of their own on their own computer, joined over a network.
-- **Continue Game, manual pause and the frame cap** aren't offered, the
-  launcher saying why: layouts load from the game's own menu, it has no
-  pause (and a network game can't stop), and it keeps its own pace, a
-  step every 28 ms.
+- **Pausing:** losing focus and Pause/Break hold the game, its clock
+  and timers with it, but not in a network game, which the others go on
+  with; the computer's date, which the game's hours go by, isn't held
+  ([systems/running.md](systems/running.md#in-reluva)).
+- **Continue Game and the frame cap** aren't offered, the launcher
+  saying why: layouts load from the game's own menu, and it keeps its
+  own pace, a step every 28 ms.
 
 ## This folder
 

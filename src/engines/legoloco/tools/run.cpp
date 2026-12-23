@@ -72,8 +72,8 @@ constexpr int64_t kFixedDate = 1772366400;
 // player's input, or saving the screen.
 struct Step {
     uint32_t at = 0; // milliseconds
-    enum class Kind { kMove, kDown, kUp, kKey, kShot, kClose } kind = Kind::kMove;
-    int x = 0; // kMove: where; kDown, kUp: the button (0 left, 1 right)
+    enum class Kind { kMove, kDown, kUp, kKey, kShot, kClose, kPause } kind = Kind::kMove;
+    int x = 0; // kMove: where; kDown, kUp: the button (0 left, 1 right); kPause: for how long, in real milliseconds
     int y = 0;
     uint32_t key = 0; // kKey: a virtual-key code
     std::string file; // kShot
@@ -147,6 +147,9 @@ struct Copy {
             Step key = step(ms(argv[i + 1]), Step::Kind::kKey);
             key.key = uint32_t(std::strtoul(argv[i + 2], nullptr, 16));
             steps.push_back(key);
+            i += 2;
+        } else if (!std::strcmp(a, "-pause") && i + 2 < argc) {
+            steps.push_back(step(ms(argv[i + 1]), Step::Kind::kPause, int(ms(argv[i + 2]))));
             i += 2;
         } else if (!std::strcmp(a, "-close") && i + 1 < argc) {
             steps.push_back(step(ms(argv[++i]), Step::Kind::kClose));
@@ -281,6 +284,9 @@ struct Copy {
                     std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 }
             });
+        // A pause is held from a thread of the tool's own, as the player's
+        // is from the engine's: the program's thread is the one it stops.
+        std::thread pauser;
         // The steps are taken as the player's input would be: when the
         // program looks for a message and finds none.
         size_t next = 0;
@@ -313,12 +319,32 @@ struct Copy {
                     if (const uint32_t main = p.mainWindow())
                         p.postMessage(main, 0x0010, 0, 0); // WM_CLOSE
                     break;
+                // Its clock is read only while its thread is held, so the
+                // clock of instructions isn't read as it moves.
+                case Step::Kind::kPause:
+                    if (pauser.joinable())
+                        break;
+                    pauser = std::thread([this, &p, ms = uint32_t(st.x)] {
+                        const auto gate = p.suspensionHandle();
+                        if (!gate->suspend(std::chrono::milliseconds(500))) {
+                            say("paused for %u ms: not held\n", ms);
+                            return;
+                        }
+                        const uint32_t from = p.milliseconds();
+                        std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+                        const uint32_t to = p.milliseconds();
+                        gate->resume();
+                        say("paused for %u ms: held; the program's clock moved %u ms\n", ms, to - from);
+                    });
+                    break;
                 }
             }
         };
         uint32_t exitCode = 0;
         const Error err = game.run(exitCode);
         done = true;
+        if (pauser.joinable())
+            pauser.join();
         if (watch.joinable())
             watch.join();
         if (!shot.empty())
@@ -433,7 +459,9 @@ std::shared_ptr<x86::DirectPlay4::Network> systemNetwork(const std::string &meet
 // done to it: -click s x y and -rclick s x y click a button at (x, y),
 // -move s x y moves the pointer, -drag s x1 y1 x2 y2 drags with the left
 // button over half a second, -key s vk presses and releases a key (a
-// virtual-key code, in hex), -close s closes the game's window, and
+// virtual-key code, in hex), -close s closes the game's window, -pause s
+// n holds the program's thread for n seconds of real time as Reluva's
+// pause does, and
 // -shot s file.ppm saves the screen (-shot file.ppm, at the end). -xp gives it Windows XP's colours, -arial
 // the player's own Arial where it's installed, -season word a season
 // whatever the date (Easter, Desert, Halloween, Winter, XMas).
@@ -444,7 +472,7 @@ int cmdRun(int argc, char **argv) {
             "usage: reluva-tool legoloco run <game folder> -save <folder> [-log] [-xp] [-arial] [-season word] [-limit millions] "
             "[-seconds n] [-nomovies] [-deterministic n] [-udp] [-nobroadcast] [-original] [-meeting host] [-click|-rclick|-move s x y] "
             "[-drag s x1 y1 x2 y2] "
-            "[-key s vk] [-close s] [-shot [s] file.ppm]...\n");
+            "[-key s vk] [-close s] [-pause s n] [-shot [s] file.ppm]...\n");
         return 2;
     }
     Common common;

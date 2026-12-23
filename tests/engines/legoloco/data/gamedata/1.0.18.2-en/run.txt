@@ -1,4 +1,5 @@
 imports: 0 imports stood in for by nothing:
+pause: paused for 1000 ms: held; the program's clock moved 0 ms
 loading: 32349b28d2046d93 | frame 20
 welcome: 03e1a8d65f163831 | frame 221
 board: 52a3f9e362bf9bdd | frame 421

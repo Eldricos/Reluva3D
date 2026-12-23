@@ -254,6 +254,20 @@ private:
         // the game's keys (host/controls.cpp).
         input::PointerInput<Player> controls(controlLayout(), _target.settings);
         player.start();
+        // Losing focus, or Pause, holds the program and its clock, which
+        // run on a thread of their own; except in a network game, which
+        // the other players' copies go on with.
+        struct PauseScope {
+            System &sys;
+            Player &player;
+            ~PauseScope() {
+                sys.setPauseHandshake({});
+                sys.setFocusPauseAllowed(true);
+                player.pause(false);
+            }
+        } pauseScope{_sys, player};
+        _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
+        bool networkGame = false;
         Cursor pointer;
         bool pointerShown = false;
         auto screen = [&] {
@@ -267,6 +281,10 @@ private:
         std::vector<uint32_t> pixels;
         while (true) {
             Event ev;
+            if (const bool now = player.inNetworkGame(); now != networkGame) {
+                networkGame = now;
+                _sys.setFocusPauseAllowed(!networkGame);
+            }
             while (_sys.pollEvent(ev)) {
                 if ((ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) &&
                     !confirmQuit(ev.type == EventType::kReturnToLauncher))
@@ -499,8 +517,9 @@ public:
         // The controls take SDL's joystick events as they come, and poll the pads.
         caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "The game loads its layouts from its own menu; Reluva can't start it in one.";
-        caps.pauseRestriction = "The game has no pause of its own, and a network game's other players can't be "
-                                "stopped.";
+        // Pause/Break holds the program as losing focus does; not in a
+        // network game, where play() forbids both.
+        caps.manualPause = true;
         caps.fpsRestriction = "The game keeps its own pace, a step every 28 milliseconds; a frame cap wouldn't "
                               "change how fast it plays.";
         return caps;

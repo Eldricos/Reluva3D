@@ -63,6 +63,16 @@ the original's way. -->
   ([common/x86/windows.md](../../common/x86/windows.md)).
 - **Web pages:** where the game opens one in the player's browser
   (`ShellExecuteA`, `0x43ca68`), Reluva asks the player first.
+- **Pausing:** the original goes on in the background when another
+  window is in front; Reluva holds it while its window is out of focus,
+  and on Pause/Break, as it does every game: its thread, and with it
+  its clock, timers and movies, stop, and go on where they were. Not in
+  a network game, which the other players' copies go on with. The
+  computer's date, which the game's hours of work and openings go by,
+  isn't held, as it isn't when the game is closed and started again; a
+  button held when the focus goes is let go where the pointer was
+  ([systems/running.md](systems/running.md#in-reluva)). The launcher's
+  "Pause on focus loss" turns the first off.
 - **The default player's name:** the original names a new player by
   Windows' user name (`GetUserNameA`; `User` in the recording), so on
   the player's own computer it's their login; Reluva's is always

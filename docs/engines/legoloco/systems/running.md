@@ -507,6 +507,24 @@ No patch or expansion for the game was found.
     action's only, typing too: a letter bound to a click no longer types.
     Q, Y and N aren't listed, as Escape and Enter do what they do and
     the letters are also typed into names and postcards;
+  - the game is held while the engine's window is out of focus, or on
+    Pause/Break (`System::setPauseHandshake`, `Player::pause`): its
+    thread parks at the next slice of instructions, or as its threads
+    all wait, at the process's shared gate (`x86::PauseGate`), and its
+    clock (`GetTickCount`, `timeGetTime`, the timers, the movies and
+    the scroll bars' repeat, all `Win32Process::milliseconds`) stops
+    with it, so its trains and minifigures pick up where they were.
+    The computer's date (`time()`, `GetLocalTime`) isn't held: the
+    game goes by it for a minifigure's hour at work and the openings
+    ([formats/dat.md](../formats/dat.md#who-goes-where)), and holding it
+    would put the game's date behind the computer's, its seasons and
+    surprises with it ([ee-ini.md](../formats/ee-ini.md)), where a game
+    closed and started again sees the whole time pass; so an hour at
+    work still ends when the hour is up. While the game is in a network
+    game (`DirectPlay4::inSession`, `Player::inNetworkGame`) it isn't
+    held, as the other players' copies go on (`setFocusPauseAllowed`).
+    A button held when the focus goes is let go where the pointer is,
+    once the game's back, its release having been lost while it was held;
   - the system's pointer is hidden while the game draws its own, and
     shows Windows' when the game shows that (`Win32Process::pointer`:
     the busy pointer, or an arrow of Reluva's own), taken at the same
@@ -520,7 +538,9 @@ No patch or expansion for the game was found.
   `-click s x y` and `-rclick s x y` click at (x, y) once it has passed s
   seconds, `-move s x y` moves the pointer, `-drag s x1 y1 x2 y2` drags,
   `-key s vk` presses a key (a virtual-key code in hex), `-close s`
-  closes the game's window as Windows would (`WM_CLOSE`), and
+  closes the game's window as Windows would (`WM_CLOSE`), `-pause s n`
+  holds the game for n seconds of real time as the player's pause does,
+  saying whether it was held and how far its clock moved meanwhile, and
   `-shot s file.ppm` saves the screen (`-shot file.ppm` at the end).
   `-nomovies` ends each movie as it starts. `-desktop 1024x768` gives
   the program a desktop of that size, as the engine does; the tool's

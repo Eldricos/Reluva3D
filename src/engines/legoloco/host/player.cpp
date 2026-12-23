@@ -28,10 +28,31 @@ Player::~Player() {
         if (_game) {
             _game->process().requestExit();
             _game->cpu().requestStop();
+            _game->process().closeSuspension(); // a held program would never stop
         }
     }
     if (_thread.joinable())
         _thread.join();
+}
+
+bool Player::pause(bool suspend) {
+    std::shared_ptr<x86::PauseGate> gate;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        if (_game && !_finished && !_stopping)
+            gate = _game->process().suspensionHandle();
+    }
+    if (!gate)
+        return !suspend;
+    if (suspend)
+        return gate->suspend(std::chrono::milliseconds(500));
+    gate->resume();
+    return true;
+}
+
+bool Player::inNetworkGame() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _game && _game->directPlay().inSession();
 }
 
 void Player::start() {
@@ -254,10 +275,21 @@ void Player::drain() {
                                                                    : -1;
             if (_frameX + ev.mouseX != p.cursorX || _frameY + ev.mouseY != p.cursorY)
                 p.mouseMoveTo(_frameX + ev.mouseX, _frameY + ev.mouseY);
-            if (button >= 0)
+            if (button >= 0) {
                 p.mouseButton(button, ev.type == EventType::kMouseDown);
+                _held[size_t(button)] = ev.type == EventType::kMouseDown;
+            }
             break;
         }
+        // Its release would come while the game's held, and be lost: let
+        // go where it is, so a drag doesn't go on once it's back.
+        case EventType::kFocusLost:
+            for (size_t b = 0; b < _held.size(); ++b)
+                if (_held[b]) {
+                    p.mouseButton(int(b), false);
+                    _held[b] = false;
+                }
+            break;
         case EventType::kMouseWheel:
             p.mouseWheel(ev.wheelY * 120); // Windows' WHEEL_DELTA a notch
             break;

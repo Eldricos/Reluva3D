@@ -13,6 +13,7 @@
 // key or two pressed on it.
 
 #include "common/headless_system.h"
+#include "engines/legoloco/host/player.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
 
@@ -21,7 +22,9 @@
 #include "tests/support/test.h"
 #include "tests/support/verify.h"
 
+#include <chrono>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace reluva;
@@ -118,10 +121,29 @@ void verifyTest(const std::filesystem::path &tmp) {
     test::checkVerifyGameFiles("legoloco", "legoloco", tmp, "art-res/EE.INI", "art-res/resource.RFD", "Exe/Loco.exe");
 }
 
+// The player on the made-up install: its program isn't one, so it stops.
+// Stopped, it can't be held (the backend then goes on unpaused), letting
+// it go on succeeds, and it isn't in a network game.
+void pauseTest(const std::filesystem::path &tmp) {
+    legoloco::fixture::makeInstall(tmp / "install");
+    legoloco::Player player(tmp / "install", tmp / "save");
+    player.start();
+    bool ended = false;
+    std::string error;
+    const auto give = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (!player.finished(ended, error) && std::chrono::steady_clock::now() < give)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    CHECK(player.finished(ended, error));
+    CHECK(!player.pause(true));
+    CHECK(player.pause(false));
+    CHECK(!player.inNetworkGame());
+}
+
 } // namespace
 
 static const reluva::test::Suite
     kSuite("legoloco.engine", {
                                   {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
                                   {"verify game files", [](const std::filesystem::path &tmp) { verifyTest(tmp); }},
+                                  {"pause", [](const std::filesystem::path &tmp) { pauseTest(tmp); }},
                               });

@@ -9,6 +9,7 @@
 #include "emulation/x86/win32.h"
 #include "graphics/cursor.h"
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
@@ -108,6 +109,15 @@ public:
      * @return False, leaving the arguments alone, if it hasn't changed since last asked.
      */
     bool pointer(Cursor &cursor, bool &shown);
+    /**
+     * Holds the game's thread, and with it its clock, timers and movies
+     * (`suspend`), or lets it go on: System::setPauseHandshake's.
+     * @return Whether it's held, or let go: false if it couldn't be held
+     *         in time, or (`suspend`) once it has stopped.
+     */
+    bool pause(bool suspend);
+    /** Whether the game is in a network game now: others go on with it, so it mustn't be held. */
+    bool inNetworkGame();
     /** How many frames the game has shown so far. */
     uint64_t framesShown();
     /**
@@ -148,6 +158,7 @@ private:
     int _frameX = 0;
     int _frameY = 0;
     const Cursor *_pointerNow = nullptr; // the game thread's: what it last kept
+    std::array<bool, 3> _held{};         // the game thread's: the buttons it was given down, left, right, middle
     Cursor _pointer;
     bool _pointerShown = false;
     uint64_t _pointerNumber = 0;

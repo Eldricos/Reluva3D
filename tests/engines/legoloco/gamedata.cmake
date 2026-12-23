@@ -22,8 +22,10 @@
 #   run        loco.exe run on a clock of instructions (run -deterministic),
 #              at 1024 by 768 with the movies skipped: one player's game
 #              started from the front screen, the welcome bubble closed and
-#              the Toybox opened; the screen at four moments, Windows'
-#              pointer drawn where it shows, as checksums
+#              the Toybox opened, held a second on the board as Reluva's
+#              pause holds it; the screen at four moments, Windows'
+#              pointer drawn where it shows, as checksums, and how far
+#              its clock moved while it was held (not at all)
 #   network    two copies on one network in memory (pair -deterministic), at
 #              800 by 600: one hosts a game, the other joins it by TCP/IP,
 #              each picks an area and they go on to their boards; what each
@@ -92,7 +94,9 @@ elseif(STEP STREQUAL "run")
     file(REMOVE_RECURSE "${out}/save")
     file(MAKE_DIRECTORY "${out}/save")
     # Single player (the one head), the tick; then the welcome bubble's
-    # close button, the pointer onto the board, and the Toybox (top left).
+    # close button, the pointer onto the board, and the Toybox (top left);
+    # held a second between the board's screen and the Toybox's, which
+    # must be the same as without it.
     set(shots loading 12 welcome 29 board 32.5 toybox 35.5)
     set(args)
     set(names)
@@ -105,12 +109,14 @@ elseif(STEP STREQUAL "run")
     run_tool(log legoloco run "${game_dir}" -save "${out}/save" -seconds 40 -limit 20000 -nomovies
              -deterministic 50000 -desktop 1024x768
              -click 5 477 429 -click 7 830 604 -click 30 698 462 -move 31 300 200 -move 31.5 310 210
-             -move 33 83 42 -click 33.5 83 42 ${args})
+             -move 33 83 42 -click 33.5 83 42 -pause 34 1 ${args})
     file(WRITE "${out}/run.txt" "${log}")
     # What repeats from run to run: the imports, and when each screen was
     # taken; not how the program ended, after the clock ran out.
     string(REGEX MATCH "[0-9]+ imports stood in for by nothing[^\n]*" imports "${log}")
     set(record "${record}imports: ${imports}\n")
+    string(REGEX MATCH "paused for [0-9]+ ms: [^\n]*" paused "${log}")
+    set(record "${record}pause: ${paused}\n")
     foreach(name IN LISTS names)
         if(NOT EXISTS "${out}/${name}.ppm")
             message(FATAL_ERROR "No screen was saved as ${name}:\n${log}")
