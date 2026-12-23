@@ -50,6 +50,14 @@ add_library(reluva_emulation STATIC
     x86/directx/legacy.cpp
     x86/directx/raster.cpp
     x86/directx/sound3d.cpp
+    x86/directx/retained_frame.cpp
+    x86/directx/retained_interfaces.cpp
+    x86/directx/retained_math.cpp
+    x86/directx/retained_mesh.cpp
+    x86/directx/retained_objects.cpp
+    x86/directx/retained_render.cpp
+    x86/directx/retained_texture.cpp
+    x86/directx/retained_view.cpp
     x86/directx/surface.cpp
     x86/glide/glide2_x86.cpp
     x86/glide/glide3_x86.cpp

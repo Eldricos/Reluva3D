@@ -4,7 +4,8 @@
 
 `src/emulation/x86/directx/d3drm.{h,cpp}` stands in for `d3drm.dll`,
 Direct3D Retained Mode up to DirectX 5, for programs run in the x86
-interpreter. `Direct3DRMCreate` makes the Retained Mode object, which
+interpreter; its kinds of object are in `retained.h` and the
+`retained_*.cpp` files beside it. `Direct3DRMCreate` makes the Retained Mode object, which
 makes the others: frames, devices, viewports, lights, materials. It's
 written from Microsoft's DirectX 5 documentation: its interfaces, their
 methods' order, the IIDs, structures and constants are the SDK's
