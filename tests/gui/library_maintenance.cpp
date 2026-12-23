@@ -459,9 +459,13 @@ void testDocuments(const fs::path &tmp) {
                                                             {"sith", "mots"},
                                                             {"newworlds", "newworlds"},
                                                             {"idtech3", "stvef"},
+                                                            {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
+                                                            {"stgenerations", "stgenerations"},
+                                                            {"stharbinger", "ds9harbinger"},
+                                                            {"unreal", "ds9fallen"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
@@ -480,9 +484,6 @@ void testDocuments(const fs::path &tmp) {
         CHECK(nfs->documents("nfs3").size() == 2);
         CHECK(nfs->documents("nfs2se").empty()); // its readme's name isn't recorded
     }
-    // A game whose documents aren't recorded names none.
-    if (const auto *generations = builtEngine("stgenerations"))
-        CHECK(generations->documents("stgenerations").empty());
     CHECK(maintenance::openFile(tmp / "missing.pdf"));
     fs::create_directories(tmp / "folder.pdf");
     CHECK(maintenance::openFile(tmp / "folder.pdf"));

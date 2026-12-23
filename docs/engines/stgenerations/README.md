@@ -19,12 +19,18 @@ One game: MicroProse's Star Trek: Generations (1997, Windows, two CDs).
 
 | Release | Recognised by |
 |---|---|
-| The 2 CD Windows release (English), installed | `sgens.exe` and `DATA/COMMON.DAT` (`kVariants`, `src/engines/stgenerations/stgenerations.cpp`) |
+| The 2 CD Windows release (English, sold in Europe: its `readme.txt` is the "Read Me File (Europe)"), installed | `sgens.exe` and `DATA/COMMON.DAT` (`kVariants`, `src/engines/stgenerations/stgenerations.cpp`) |
 
 Any other release is still found by its executable naming the game, and is
 shown as *a release Reluva doesn't know*; it runs the same way. To add one
 to the table, `reluva-tool stgenerations files <game folder>` prints every
 file's size and signature.
+
+No patch or expansion is known for the game: the
+[Wikipedia article](https://en.wikipedia.org/wiki/Star_Trek_Generations_(video_game))
+names none, and no other build has been seen. So Import Game offers no
+*Add Patch*, and the details panel shows both as not supported
+(`MetaEngine::addons`' default).
 
 ## Where it stands
 
@@ -144,8 +150,9 @@ Under **Settings...** for all of the engine's games, or with the game:
 | Subtitles | The crew's words under the picture |
 
 The game's own Settings in its menu set these too, and once they have,
-theirs win: they're kept in the game's folder (`settings.ini`), as the
-original kept its own. Reluva's master volume and display settings (full
+theirs win: they're kept in the game's save folder of Reluva's
+(`games/<entry>/settings.ini`), as the original kept its own in its
+install folder. Reluva's master volume and display settings (full
 screen, window size, whole-multiple scaling, smoothing) apply as for every
 game.
 
@@ -175,6 +182,13 @@ save). The format is STG-Engine's: its saves (`<target>.s00` and so on, in
 `%APPDATA%\STG-Engine\stg\` on Windows) load once copied in and renamed to
 `stg.s<nn>`. STG-Engine's `stg.ini` isn't read; set its volumes and
 difficulty again in the menu.
+
+The original keeps its saves in its install folder, as
+`SAVEGAME\GENSAVE.DA0` to `GENSAVE.DA9` (9 the automatic save), and its
+settings in `SGENS.CFG` there
+([research/frontend.md](research/frontend.md#5-files)). Reluva neither
+reads nor writes them: their format isn't this engine's
+([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 
 ## This folder
 

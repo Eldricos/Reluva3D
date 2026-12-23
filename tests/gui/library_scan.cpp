@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <vector>
 
 namespace {
 using namespace reluva;
@@ -24,17 +25,31 @@ bool sithBuilt() {
     return findEngine("sith") != nullptr;
 }
 
-// Made-up installs sith's detection knows by their files' names.
-void makeJediKnight(const fs::path &dir) {
+void writeBytes(const fs::path &file, const std::vector<uint8_t> &bytes) {
+    fs::create_directories(file.parent_path());
+    std::ofstream(file, std::ios::binary)
+        .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+}
+
+// Made-up installs sith's detection knows by their files' names, with the
+// CD copies each game asks for as it runs (by their markers), unless
+// `discs` is false.
+void makeJediKnight(const fs::path &dir, bool discs = true) {
     touch(dir / "JK.EXE");
     touch(dir / "Resource/Res2.gob");
     touch(dir / "Episode/JK1.GOB");
+    if (!discs)
+        return;
+    writeBytes(dir / "cd1/GAMEDATA/RESOURCE/JK_.CD", {0xc4, 0x32, 0x92, 0x69});
+    writeBytes(dir / "cd2/GAMEDATA/RESOURCE/JK_.CD", {0x84, 0x33, 0x92, 0x69});
 }
 
 void makeMysteries(const fs::path &dir) {
     touch(dir / "JKM.EXE");
     touch(dir / "Resource/JKMRES.GOO");
     touch(dir / "Episode/JKM.GOO");
+    writeBytes(dir / "cd1/GAMEDATA/RESOURCE/JK_.CD", {0x29, 0x69, 0x42, 0x3b});
+    writeBytes(dir / "cd2/GAMEDATA/RESOURCE/JK_.CD", {0x84, 0x33, 0x92, 0x69});
 }
 
 Config library(const fs::path &jkPath) {
@@ -78,6 +93,15 @@ void testLocate(const fs::path &tmp) {
     makeJediKnight(inside);
     CHECK(maintenance::locateGame(config, "jk", inside, data).outcome == LocateResult::Outcome::kLocated);
     CHECK(config.get("jk", "portable_path") == "library/jk");
+
+    // Without its CDs the game can't be finished: Discs Needed, but for
+    // Developer Mode, which takes the folder as it is.
+    const auto bare = tmp / "games" / "Jedi Knight alone";
+    makeJediKnight(bare, false);
+    const auto parts = maintenance::locateGame(config, "jk", bare, data);
+    CHECK(parts.outcome == LocateResult::Outcome::kPartsMissing && parts.missing.find("CD 1") != std::string::npos);
+    CHECK(maintenance::sameFolder(config.get("jk", "path"), inside));
+    CHECK(maintenance::locateGame(config, "jk", bare, data, false).outcome == LocateResult::Outcome::kLocated);
 
     // Another game's folder.
     const auto mots = tmp / "games" / "Mysteries";

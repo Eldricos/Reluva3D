@@ -22,6 +22,7 @@
 #include "engines/unreal/ui/movie.h"
 #include "engines/unreal/vm/vm_level.h"
 
+#include <array>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -184,6 +185,17 @@ private:
     Surface _screen;
 };
 
+// An MP3 starts with an ID3 tag or a frame's sync bits.
+std::string mp3Test(const std::filesystem::path &file) {
+    std::ifstream in(file, std::ios::binary);
+    std::array<unsigned char, 3> head{};
+    in.read(reinterpret_cast<char *>(head.data()), head.size());
+    if (in.gcount() == 3 &&
+        ((head[0] == 'I' && head[1] == 'D' && head[2] == '3') || (head[0] == 0xff && (head[1] & 0xe0) == 0xe0)))
+        return {};
+    return "isn't an MP3";
+}
+
 class UnrealMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "unreal"; }
@@ -198,9 +210,18 @@ public:
         return unreal::detect(id(), dir);
     }
 
-    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+    // The language comes from detection. The release detection knows is
+    // 1.0, the version its setup records (games/ds9fallen/README.md).
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         const unreal::GameInfo *game = unreal::findGame(gameId);
-        return {game ? game->name : "", "", "", ""};
+        return {game ? game->name : "", "", unreal::knownRelease(gameId, dir) ? "1.0" : "", ""};
+    }
+
+    // The release notes setup installs and puts on the Start menu.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "ds9fallen")
+            return {};
+        return {{"Help/help.htm", "Release Notes", ""}};
     }
 
     // The release's files, then each package in the folders the game's
@@ -216,6 +237,10 @@ public:
                                                                             {"Music", {".umx"}}})
             for (auto &check : filesIn(dir, folder, extensions, package))
                 checks.push_back(std::move(check));
+        // Not every placeholder Sound has a track, so a missing one can't
+        // be told from one there never was; those found are checked.
+        for (auto &check : filesIn(dir, "mp3", {".mp3"}, mp3Test))
+            checks.push_back(std::move(check));
         return verifyFiles(dir, checks);
     }
 
@@ -228,8 +253,13 @@ public:
         caps.manualPause = caps.actionBindings;
         caps.minimumSafeFps = 60;
         caps.maximumSafeFps = caps.actionBindings ? 120 : 0;
-        if (caps.actionBindings)
+        if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
+        } else {
+            caps.resumeRestriction = "Continue Game has only been checked with The Fallen.";
+            caps.pauseRestriction = "Pause has only been checked with The Fallen.";
+            caps.fpsRestriction = "The frame rate cap has only been checked with The Fallen.";
+        }
         return caps;
     }
 
