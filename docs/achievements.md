@@ -1,8 +1,10 @@
 # Achievements: design
 
-> **Status:** the shared core, the messages and the launcher's list are
-> built ([common/achievements.md](common/achievements.md)); the rest is
-> proposed. Only the testbed has achievements, made up; no game does. The rules of RetroAchievements quoted here
+> **Status:** the shared core, the messages, the launcher's list and the
+> shared part of fair play are built
+> ([common/achievements.md](common/achievements.md)); the rest is proposed.
+> Only the testbed has achievements, made up, and can be played fairly; no
+> game does. The rules of RetroAchievements quoted here
 > were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
@@ -141,6 +143,10 @@ shown as it does.
 
 - Fair can become casual at any time, with the reason shown. Casual never
   becomes fair without starting the game again.
+- Casual is what a game starts as: fair play begins without the player's
+  saves, so it is asked for (*Fair Play*, in the game's *Achievements*).
+- A game asked to be fair that can't be doesn't start, and says why. It
+  isn't started casually instead: the player would find out too late.
 - Both kinds of unlock are kept, apart.
 - With RA, fair play would be its hardcore mode where Reluva is approved for
   it; otherwise only casual unlocks would be sent, however the session is
@@ -149,11 +155,15 @@ shown as it does.
 What Reluva itself offers is **refused** in a fair session. What the game
 does by itself, and Reluva can only notice, **drops** it to casual.
 
+The first and third rows are checked for every game. The rest are each
+game's own, and until its engine answers for them
+(`MetaEngine::fairPlayProblems`) the game can't have a fair session.
+
 | What | Now | In a fair session |
 |---|---|---|
 | Debug keys, *Developer:* settings | Off in player builds (`RELUVA_DEVELOPER_KEYS=OFF`), else behind *Developer Mode* | A build that has them can't start one |
 | The data viewer, `reluva-tool` (memory pokes, scripted input) | Programs of their own | They have none but the testbed's |
-| `RELUVA_...` environment variables that change a run | Read by some engines | Refused, but for those that only affect speed of emulation, as `RELUVA_NO_JIT` |
+| `RELUVA_...` environment variables | Read by some engines | Refused, but for `RELUVA_NO_JIT`, `RELUVA_PERF` and `RELUVA_SOFTWARE_CURSOR`, which change nothing in a game |
 | The game's own cheats | Work as in the original | Dropped, or refused where the engine is Reluva's |
 | Mods, and patches Reluva doesn't know | `stvef` has a *Mod* setting, and its menus change it while it runs | Refused at the start, dropped if changed later |
 | Game files that aren't a known release's | *Verify Game Files* finds some | Refused |
@@ -170,7 +180,8 @@ can have a fair session. "None found" is an answer; "not looked for" isn't.
 | Game | What is known |
 |---|---|
 | `jk`, `mots` | Words typed in a level, through the chat key; those of Mysteries of the Sith are [listed with their handlers](engines/sith/games/mots/README.md#its-cheats) |
-| `nfs3` | Bits of one value in memory, `0x6fd4fc` ([physics.md](engines/nfs/games/nfs3/systems/physics.md)) |
+| `nfs3` | `GOFAST`, `TDRIVE`, `MONKEY`, `RUSHHOUR`, `BULLHORN` and `MADLAND`: each a bit of one value in memory, `0x6fd4fc` ([physics.md](engines/nfs/games/nfs3/systems/physics.md)). Whether its table of codes (`0x5594e4`) has others isn't recorded |
+| `ds9harbinger` | Not looked for. The debug flags noted so far are never set in the retail game ([arcade.md](engines/stharbinger/research/arcade.md)). Reluva's own *Developer: Start Scene* setting works from `reluva.ini` with developer features off, so it has to be refused |
 | `nfs2se` | Codes typed in the menus, checked at `0x404df4` ([host.md](engines/nfs/games/nfs2se/systems/host.md)); what they do isn't recorded |
 | `stvef` | Single player starts with `sv_cheats` at 1, as set in `src/engines/idtech3/eliteforce/sp_game_host.cpp`, so that value alone can't tell whether a cheat was used |
 | `stgenerations` | Two names for a saved game are noted as cheats in the [research notes](engines/stgenerations/research/frontend.md); whether Reluva's engine acts on them isn't checked |
@@ -184,7 +195,8 @@ release's, by hash: programs, scripts, levels, rules.
 [Verify Game Files](launcher-integration.md#verify-game-files) isn't
 enough by itself. It accepts a release it doesn't know, checking only that
 the files are there, and some of its tests only read an archive through.
-Each game gets a list of these files for each release its set names.
+Each game gets a list of these files for each release its set names, made
+from the game itself. None is made yet.
 
 Hashing a large game takes time, so a result can be kept with each file's
 size and time. That is a convenience a player could fool, like the rest of
@@ -198,12 +210,14 @@ from every format how one was made. So fair and casual sessions **keep
 separate save folders**, which needs nothing from the save's format:
 
 - A fair session gets a `GameTarget::savePath` of its own, with only what
-  fair sessions wrote.
+  fair sessions wrote. Settings a game keeps there start afresh too.
 - When a session drops to casual, the fair folder is copied before the
   game goes on. When it ends, what the game wrote since goes to a casual
   folder and the copy goes back as the fair one. A mark on disk lets the
   next start finish this after a crash.
-- Saves from before, restored backups and imported ones are casual. A
+- If the copy can't be made, the fair saves all become casual.
+- Saves from before, restored backups and imported ones are casual.
+  Restoring a backup leaves the fair saves as they are. A
   fair folder edited by hand isn't detected: hashes kept beside it would
   only tell of damage.
 - The rules on [data safety](gameplay-integration.md#stage-7-launcher-additions-and-data-safety-rules-and-decisions)
@@ -217,8 +231,8 @@ game's state alone.
 
 - **In the game's details:** whether it has achievements, or why not; in
   *More...*, the list of them, locked and unlocked, fair or casual.
-- **Starting it:** the choice of fair or casual, with every reason it
-  can't be fair listed at once.
+- **Before starting it:** the choice of fair or casual, beside the list,
+  with every reason it can't be fair at once.
 - **While playing:** a message for the session's kind, each unlock, and a
   drop to casual with its reason. It is drawn by the backend over the
   picture, so an engine does nothing for it. Screenshots leave it in.
@@ -262,10 +276,11 @@ Each is useful without the next, and only the last needs anything of RA.
 2. **Seeing them:** the engine's hook, sets built into the program, the
    message over the game and the list in the launcher. Built, and tried on
    the testbed.
-3. **Fair play:** the refusals, separate saves, and the file lists and
-   cheats of the two pilot games. Until then every session is casual.
+3. **Fair play:** the refusals and separate saves. Built, and tried on the
+   testbed.
 4. **The pilot games:** `nfs3` (in the emulator, with its cheats known) and
-   `ds9harbinger` (rewritten). They test both ways of finding facts.
+   `ds9harbinger` (rewritten), each with its file list and cheats. They
+   test both ways of finding facts.
 5. **More games,** each with its cheats looked for, its files listed and
    its set tested.
 6. **RA, if it agrees:** casual mode for games with a set there, then its
@@ -275,7 +290,6 @@ Each is useful without the next, and only the last needs anything of RA.
 
 - **Harbinger as a pilot.** It hasn't been played on its discs in Reluva
   yet; `clue` could stand in for it, without being a DOS game.
-- **Fair or casual by default,** once a game has both.
 - **Whether a fair session needs the original's controls,** or any the
   player binds. This design allows any.
 

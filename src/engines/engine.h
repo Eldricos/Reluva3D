@@ -244,6 +244,16 @@ public:
         (void)gameId;
         return {};
     }
+    /**
+     * Why `target`, as installed and set up, can't be played fairly, each
+     * reason a sentence for the player: files that aren't a known
+     * release's, a setting that makes it easier. An engine that returns
+     * none has had the game's cheats looked for, and reports each one used
+     * (achievements::Session::becomeCasual).
+     */
+    virtual std::vector<std::string> fairPlayProblems(const GameTarget & /*target*/) const {
+        return {"Its cheats and game files haven't been checked for fair play yet."};
+    }
     /** Enumerate valid native saves without modifying them. */
     virtual std::vector<SavedGameInfo> savedGames(const GameTarget &target) const {
         (void)target;

@@ -17,7 +17,7 @@
 #include "common/log.h"
 #include "common/settings.h"
 #include "devtools/tests_window.h"
-#include "engines/achievement_sets.h"
+#include "engines/achievement_run.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
 #include "gui/launcher.h"
@@ -53,7 +53,7 @@ int listViewers() {
 // them).
 std::optional<GameTarget> targetFromArgument(const Config &config, const std::string &name) {
     if (name == "testbed")
-        return GameTarget{"testbed", "testbed", "testbed", "Testbed", {}, {}, config.settingsFor("testbed")};
+        return launcher_parts::testbedTarget(config);
     if (config.hasSection(name) && name != Config::kGlobalSection && !Config::isEngineSection(name))
         return GameTarget{name,
                           config.get(name, "engine"),
@@ -127,17 +127,22 @@ int main(int argc, char **argv) {
         target->savePath = dataDir() / "games" / target->target;
         system.setDisplayOptions(settings::display(target->settings));
         SDL_Log("Viewing %s", target->description.c_str());
-        achievements::UnlockStore unlocks;
-        std::unique_ptr<achievements::Session> achievementSession;
-        if (!viewer) {
-            if (Error storeError = unlocks.load(achievementsPath(dataDir())))
-                SDL_Log("Achievements: %s", storeError.message.c_str());
-            achievementSession = startAchievements(system, *target, unlocks);
-            target->achievements = achievementSession.get();
-        }
+        std::unique_ptr<AchievementRun> achievementRun;
+        if (!viewer)
+            if (Error err = AchievementRun::start(system, *target, dataDir(), thisProgram(), achievementRun)) {
+                std::fprintf(stderr, "%s\n", err.message.c_str());
+                if (direct)
+                    return 1;
+                system.showError(target->description + " didn't start", err.message);
+                launcher.setStatus(target->description + " didn't start.");
+                continue;
+            }
         auto engine = viewer ? viewer->create(system, *target) : testbed->create(system, *target);
         Error err = engine->run();
         engine.reset();
+        const std::string saved = achievementRun ? achievementRun->finish() : std::string();
+        if (!saved.empty())
+            std::fprintf(stderr, "%s\n", saved.c_str());
 
         if (direct) {
             if (err)

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "engines/fair_saves.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
 
@@ -551,6 +552,23 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
             removeStaging(workspace);
             return err;
         }
+        // Fair play's saves stay as they are: a backup's could have been
+        // changed, so they come back beside them, for casual play.
+        if (fs::exists(fs::symlink_status(staged / kFairPlayFolder, ec)))
+            fs::rename(staged / kFairPlayFolder, uniqueChild(staged, std::string(kFairPlayFolder) + "-from-backup-"),
+                       ec);
+        else
+            ec.clear();
+        if (ec) {
+            removeStaging(workspace);
+            return failure("Cannot set aside the backup's fair play saves", staged, ec);
+        }
+        if (fs::exists(fs::symlink_status(current / kFairPlayFolder, ec)))
+            if (Error err = copyTree(current / kFairPlayFolder, staged / kFairPlayFolder)) {
+                removeStaging(workspace);
+                return err;
+            }
+        ec.clear();
     }
     const auto oldValues = config.values(target);
     if (hadCurrent) {

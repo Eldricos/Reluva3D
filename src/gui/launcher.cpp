@@ -4,6 +4,7 @@
 #include "gui/launcher.h"
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "engines/achievement_run.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
 #include "gui/game_icon.h"
@@ -358,7 +359,7 @@ bool Launcher::launchResume(const GameTarget &target, const std::string &id, std
         return false;
     }
     auto current = launchTarget(target.target);
-    current.savePath = savesRoot() / current.target;
+    current.savePath = gameSavePath(savesRoot(), current);
     if (!maintenance::sameSaveContext(current, target)) {
         refreshResumeSaves(current, true);
         _status = "Game settings changed. Select a save again after discovery completes.";
@@ -403,7 +404,7 @@ void Launcher::drawResumePicker(std::optional<GameTarget> &launch, bool busy) {
                           maintenance::safeTarget(_resumePickerTarget) && gameAvailable(_resumePickerTarget);
     if (eligible) {
         auto target = targetFromConfig(_config, _resumePickerTarget);
-        target.savePath = savesRoot() / target.target;
+        target.savePath = gameSavePath(savesRoot(), target);
         refreshResumeSaves(target, false);
         ImGui::TextWrapped("%s", target.description.c_str());
         if (ImGui::Button("Refresh"))
@@ -748,7 +749,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         const bool supported = meta && meta->gameplayCapabilities(target.gameId).resume;
         const bool eligible = supported && !busy && gameAvailable(_selected) && maintenance::safeTarget(target.target);
         if (eligible) {
-            target.savePath = savesRoot() / target.target;
+            target.savePath = gameSavePath(savesRoot(), target);
             if (_resumePickerTarget.empty() || _resumePickerTarget == target.target)
                 refreshResumeSaves(target, false);
         }
@@ -843,9 +844,9 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         ImGui::SetTooltip("Display and sound settings for every game, and each engine's settings for its games");
     // The testbed checks the backend, with no game: for developers only.
     if (viewing && !busy && ImGui::Button("Run Testbed", bsize))
-        launch = GameTarget{"testbed", "testbed", "testbed", "Testbed", {}, {}, _config.settingsFor("testbed")};
+        launch = testbedTarget(_config);
     if (viewing && ImGui::Button("Testbed Achievements...", bsize))
-        openAchievements("testbed", "testbed", "Testbed");
+        openAchievements(testbedTarget(_config), Config::engineSection("testbed"));
 
     ImGui::Spacing();
     if (ImGui::Button("Quit", bsize))

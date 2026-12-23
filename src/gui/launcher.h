@@ -194,7 +194,9 @@ private:
     void drawResetConfirmation();
     std::string _resetTarget; // The game whose settings Reset is asking about; empty for none.
     void drawScreenshotGallery();
-    void openAchievements(const std::string &engineId, const std::string &gameId, const std::string &title);
+    // For `target`, whose own settings are in the section `settings`.
+    void openAchievements(const GameTarget &target, const std::string &settings);
+    void drawFairPlayChoice();
     void drawAchievements();
     void drawLogViewer();
     void drawSystemInformation();
@@ -217,7 +219,9 @@ private:
     std::vector<size_t> _logVisible; // Indexes of _logLines that match the filter.
     // The Achievements window: a game's, read as it opens.
     bool _achievementsOpen = false;
-    std::string _achievementsTitle;
+    GameTarget _achievementsTarget;
+    std::string _achievementsSettings; // the section the choice of fair play goes in
+    std::vector<std::string> _fairPlayProblems;
     std::string _achievementsMissing; // why there are none, when there are none
     std::vector<launcher_parts::AchievementRow> _achievementRows;
     bool _screenshotsOpen = false;

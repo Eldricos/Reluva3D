@@ -5,7 +5,7 @@
 // graphics, input, timing, audio) so the backend can be checked without any
 // game data. Esc returns to the launcher, Space toggles a test tone, C
 // switches between the system's pointer and a cursor of the game's own
-// (System::setMouseCursor).
+// (System::setMouseCursor), K does nothing but count as a cheat.
 
 #include "common/achievements.h"
 #include "common/save_replace.h"
@@ -40,7 +40,8 @@ public:
     Error run() override {
         if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
             return err;
-        _sys.setWindowTitle("Reluva - Testbed (Esc: back, Space: tone, C: cursor, F1: report, F2: reset, F3: export)");
+        _sys.setWindowTitle(
+            "Reluva - Testbed (Esc: back, Space: tone, C: cursor, K: cheat, F1: report, F2: reset, F3: export)");
         _screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
 
         const int rate = _sys.audioRate();
@@ -93,6 +94,8 @@ public:
                         _toneOn = !_toneOn;
                     else if (ev.key == 'c' && !ev.repeat)
                         toggleCursor();
+                    else if (ev.key == 'k' && !ev.repeat && _achievements)
+                        _achievements->becomeCasual("The testbed's cheat key was pressed.");
                     else if (ev.key == key::kF1 && !ev.repeat)
                         reportDiagnostics();
                     else if (ev.key == (key::kF1 + 1) && !ev.repeat)
@@ -477,6 +480,9 @@ public:
         caps.achievementFacts = {"tone", "cursor", "seconds"};
         return caps;
     }
+
+    // Its one cheat is reported, and it has no files.
+    std::vector<std::string> fairPlayProblems(const GameTarget &) const override { return {}; }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<TestbedEngine>(system, target);

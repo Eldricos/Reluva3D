@@ -9,7 +9,7 @@
 #include "common/log.h"
 #include "common/settings.h"
 #include "common/frame_pacer.h"
-#include "engines/achievement_sets.h"
+#include "engines/achievement_run.h"
 #include "engines/registry.h"
 #include "gui/launcher.h"
 #include "gui/library_maintenance.h"
@@ -130,7 +130,17 @@ int main(int argc, char **argv) {
                 return 1;
             continue;
         }
-        target->savePath = dataDir() / "games" / target->target;
+        // Before anything looks at its saves: which they are depends on fair play.
+        std::unique_ptr<AchievementRun> achievementRun;
+        if (Error err = AchievementRun::start(system, *target, dataDir(), thisProgram(), achievementRun)) {
+            system.showError(target->description + " didn't start", err.message);
+            if (direct) {
+                std::fprintf(stderr, "%s\n", err.message.c_str());
+                return 1;
+            }
+            launcher.setStatus(target->description + " didn't start.");
+            continue;
+        }
         // How the picture is shown: the player's display settings for it
         // (Reluva's own where none are set); the launcher puts its own back.
         auto display = settings::display(target->settings);
@@ -226,8 +236,9 @@ int main(int argc, char **argv) {
                                        : shotKey == "PrintScreen" ? SDLK_PRINTSCREEN
                                        : shotKey == "off"         ? SDLK_UNKNOWN
                                                                   : SDLK_F12;
-        system.setScreenshotDirectory(
-            captureKey != SDLK_UNKNOWN ? target->savePath / "screenshots" : std::filesystem::path{}, captureKey);
+        system.setScreenshotDirectory(captureKey != SDLK_UNKNOWN ? dataDir() / "games" / target->target / "screenshots"
+                                                                 : std::filesystem::path{},
+                                      captureKey);
         auto title = meta->titleInfo(target->gameId, target->path);
         std::string description = target->description;
         if (title.language.empty())
@@ -270,11 +281,6 @@ int main(int argc, char **argv) {
             system.setJoystickEventPlayers(capabilities.joystickEventPlayers);
         }
         target->bindingConfig = &config;
-        achievements::UnlockStore unlocks;
-        if (Error storeError = unlocks.load(achievementsPath(dataDir())))
-            SDL_Log("Achievements: %s", storeError.message.c_str());
-        const auto achievementSession = startAchievements(system, *target, unlocks);
-        target->achievements = achievementSession.get();
         auto engine = meta->create(system, *target);
         const auto started = std::chrono::steady_clock::now();
         const auto pausedBefore = system.focusPausedMillis();
@@ -358,6 +364,9 @@ int main(int argc, char **argv) {
             }
         }
         engine.reset();
+        const std::string saved = achievementRun->finish();
+        if (!saved.empty())
+            SDL_Log("%s", saved.c_str());
 
         if (direct) {
             if (err)
@@ -368,7 +377,9 @@ int main(int argc, char **argv) {
             break;
         if (err)
             system.showError(target->description + " stopped", err.message);
-        launcher.setStatus(err ? target->description + ": " + err.message : "Returned from " + target->description);
+        launcher.setStatus(err             ? target->description + ": " + err.message
+                           : saved.empty() ? "Returned from " + target->description
+                                           : saved);
     }
     return 0;
 }

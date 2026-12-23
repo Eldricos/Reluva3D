@@ -337,8 +337,12 @@ Call `interrupt()` when a saved game is loaded.
 
 - Record each fact in the game's docs, with where it came from.
 - Titles and descriptions are our own words, not the game's.
-- Everything is earned in casual play until there are checks for fair play
-  ([the design](achievements.md#fair-play)).
+- Everything is earned in casual play until the game has been checked for
+  [fair play](achievements.md#fair-play): its cheats listed in its docs,
+  each reported with `becomeCasual`; its files' hashes; and settings that
+  make it easier. Only then override `fairPlayProblems`, to give what is
+  wrong with this install or nothing. Until then the player is told it
+  hasn't been checked.
 - Tested by *sets built in* in `common.unit.achievement_sets`: a set that
   can't be read, or uses a fact the engine doesn't list, fails. Earn each
   one by hand too.

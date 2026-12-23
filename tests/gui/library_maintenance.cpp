@@ -1437,6 +1437,41 @@ void testRestore(const fs::path &tmp) {
     CHECK(fs::file_size(saves / "game" / "slot") == 3);
 }
 
+// Restoring a backup leaves fair play's saves as they are, and brings the
+// backup's back only beside them.
+void testRestoreFairPlay(const fs::path &tmp) {
+    const auto saves = tmp / "games";
+    const auto exports = tmp / "exports";
+    const auto fair = saves / "game" / "fair-play" / "saves";
+    fs::create_directories(fair);
+    fs::create_directory(exports);
+    std::ofstream(saves / "game" / "slot") << "old";
+    std::ofstream(fair / "slot") << "backed up";
+    Config config;
+    CHECK(!config.load(tmp / "settings.ini"));
+    config.set("game", "engine", "test");
+    config.set("game", "gameid", "testgame");
+    CHECK(!config.save());
+    // The second backup has the first one's fair saves in it too.
+    for (int round = 1; round <= 2; ++round) {
+        const auto parent = exports / std::to_string(round);
+        fs::create_directory(parent);
+        CHECK(!maintenance::backupGame(config, "game", saves, parent));
+        std::ofstream(saves / "game" / "slot", std::ios::trunc) << "newer";
+        std::ofstream(fair / "slot", std::ios::trunc) << "since then";
+        CHECK(!maintenance::restoreGame(config, "game", saves, fs::directory_iterator(parent)->path()));
+        CHECK(fs::file_size(saves / "game" / "slot") == 3);
+        CHECK(fs::file_size(fair / "slot") == 10);
+        int besides = 0;
+        for (const auto &entry : fs::directory_iterator(saves / "game"))
+            if (entry.path().filename().string().rfind("fair-play-from-backup-", 0) == 0) {
+                ++besides;
+                CHECK(fs::exists(entry.path() / "saves" / "slot"));
+            }
+        CHECK(besides == round);
+    }
+}
+
 void testSettingsOnlyRestore(const fs::path &tmp) {
     const auto saves = tmp / "games";
     const auto backup = tmp / "backup";
@@ -1631,6 +1666,7 @@ static const reluva::test::Suite
                {"Discord IPC payloads", [](const fs::path &) { testPresence(); }},
                {"Discord session exchange", [](const fs::path &) { testDiscordSession(); }},
                {"backup and restore", testRestore},
+               {"restore and fair play", testRestoreFairPlay},
                {"settings-only restore", testSettingsOnlyRestore},
                {"library import", testImport},
                {"symbolic links", testLinks},

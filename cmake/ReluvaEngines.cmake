@@ -304,7 +304,9 @@ function(reluva_configure_engines)
     file(CONFIGURE OUTPUT "${PROJECT_BINARY_DIR}/generated/engines/achievement_sets.inc" CONTENT "${content}" @ONLY)
 
     add_library(reluva_engines STATIC "${PROJECT_SOURCE_DIR}/src/engines/registry.cpp"
-        "${PROJECT_SOURCE_DIR}/src/engines/achievement_sets.cpp")
+        "${PROJECT_SOURCE_DIR}/src/engines/achievement_run.cpp"
+        "${PROJECT_SOURCE_DIR}/src/engines/achievement_sets.cpp"
+        "${PROJECT_SOURCE_DIR}/src/engines/fair_saves.cpp")
     target_include_directories(reluva_engines PRIVATE "${PROJECT_BINARY_DIR}/generated")
     target_link_libraries(reluva_engines PUBLIC reluva_shared ${targets} PRIVATE reluva_warnings)
 

@@ -284,10 +284,8 @@ void Launcher::drawMaintenance() {
                     _screenshotsOpen = true;
                 }));
             if (_purpose == LauncherPurpose::kPlay)
-                left.push_back(button("Achievements...", [&] {
-                    openAchievements(_config.get(_moreTarget, "engine"), _config.get(_moreTarget, "gameid"),
-                                     _config.get(_moreTarget, "description", _moreTarget));
-                }));
+                left.push_back(button("Achievements...",
+                                      [&] { openAchievements(targetFromConfig(_config, _moreTarget), _moreTarget); }));
             left.push_back(heading("Diagnostics"));
             if (_purpose == LauncherPurpose::kPlay)
                 left.push_back(button("View Logs...", [&] {

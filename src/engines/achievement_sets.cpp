@@ -3,11 +3,6 @@
 
 #include "engines/achievement_sets.h"
 
-#include "common/system.h"
-#include "engines/registry.h"
-
-#include <cstdio>
-#include <ctime>
 #include <map>
 
 namespace reluva {
@@ -20,23 +15,6 @@ const std::map<std::string, std::string> &sets() {
 #include "engines/achievement_sets.inc"
     };
     return kSets;
-}
-
-void tell(System &system, const achievements::Event &event) {
-    if (event.kind == achievements::Event::Kind::kBecameCasual) {
-        system.showMessage("Casual Play", event.reason);
-        return;
-    }
-    const achievements::Achievement &earned = *event.achievement;
-    std::string text = earned.title + " (" + std::to_string(earned.points) +
-                       (earned.points == 1 ? " point)\n" : " points)\n") + earned.description;
-    if (event.play == achievements::Play::kCasual)
-        text += "\nEarned in casual play";
-    if (event.saved) {
-        std::fprintf(stderr, "Achievements: %s\n", event.saved.message.c_str());
-        text += "\nIt couldn't be saved yet";
-    }
-    system.showMessage("Achievement Unlocked", text);
 }
 
 } // namespace
@@ -63,19 +41,6 @@ std::string achievementsName(const std::string &engineId, const std::string &gam
 
 std::filesystem::path achievementsPath(const std::filesystem::path &dataDir) {
     return dataDir / "achievements.ini";
-}
-
-std::unique_ptr<achievements::Session> startAchievements(System &system, const GameTarget &target,
-                                                         achievements::UnlockStore &unlocks) {
-    const MetaEngine *engine = findEngine(target.engineId);
-    achievements::AchievementSet set;
-    if (!engine || engine->gameplayCapabilities(target.gameId).achievementFacts.empty() ||
-        builtInAchievements(target.engineId, target.gameId, set))
-        return nullptr;
-    return std::make_unique<achievements::Session>(
-        achievementsName(target.engineId, target.gameId), std::move(set), achievements::Play::kCasual, unlocks,
-        [&system](const achievements::Event &event) { tell(system, event); },
-        [] { return int64_t(std::time(nullptr)); });
 }
 
 } // namespace reluva

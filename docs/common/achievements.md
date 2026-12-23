@@ -10,8 +10,12 @@ library. In `src/common/achievements.cpp`, for any engine:
   still played fairly;
 - `UnlockStore` keeps what was earned.
 
-`src/engines/achievement_sets.cpp` holds the sets built into the program,
-and starts a game's session with its messages to the player.
+In `src/engines/`, for the programs that run games:
+
+- `achievement_sets.cpp` holds the sets built into the program;
+- `achievement_run.cpp` starts a game's session, fair or casual, and tells
+  the player what happens in it;
+- `fair_saves.cpp` keeps fair play's saves apart.
 
 The whole design, with what is still to be built, is in
 [achievements.md](../achievements.md).
@@ -27,8 +31,12 @@ The whole design, with what is still to be built, is in
 - **Seeing them:** a message over the game for each unlock, and the
   launcher's *Achievements* window (*More...*).
 
-**Every session is casual:** there are no checks for fair play yet. No game
-has achievements so far; the testbed has a made-up set, to try them with.
+- **Refusing fair play,** with every reason: developer features in the
+  build, `RELUVA_` environment variables, and what the game's engine gives.
+- **Saves of their own** for fair sessions.
+
+No game has achievements so far, nor has any been checked for fair play;
+the testbed has a made-up set and a cheat, to try them with.
 
 ## The format
 
@@ -90,6 +98,29 @@ others.
   fair play.
 - All of it, the listener too, is on the thread that owns the game's state.
 
+### Fair play
+
+A session is fair when the game's `fair_play` setting is `1` (*Fair Play*,
+in its *Achievements*) and nothing stands in the way.
+`MetaEngine::fairPlayProblems` gives the game's own reasons. By default it
+gives one, that the game hasn't been checked, so an engine overrides it
+only once the game's cheats and files have been looked into.
+
+| In the game's folder of saves | What |
+|---|---|
+| `fair-play/saves` | A fair session's `GameTarget::savePath` |
+| `fair-play/before` | A copy of it from when fair play ended, until the session is over |
+| `fair-play/open`, `dropped`, `partial` | Marks and a copy under way, for a session cut short |
+| `from-fair-play-<number>` | What was saved after fair play ended |
+| `fair-play-from-backup-<number>` | The fair saves of a backup that was restored |
+
+- `becomeCasual(reason)` makes the copy before it returns, so the game has
+  to be between writes.
+- When the engine is gone, the folder in use is moved aside and the copy
+  takes its place. After a crash, the next start does it. No save is
+  deleted.
+- One session at a time may use a game's folder.
+
 ### What was earned
 
 One file for every game, `achievements.ini` beside `reluva.ini` and in the
@@ -108,16 +139,19 @@ them.
 ### The testbed's
 
 `reluva-viewer testbed` earns made-up achievements from its own keys: Space
-turns on its tone, C its cursor. The viewer's launcher lists them under
-*Testbed Achievements...*.
+turns on its tone, C its cursor. K is its cheat, which does nothing else.
+The viewer's launcher lists them under *Testbed Achievements...*, with the
+choice of fair play. Fair play needs a build without developer features
+(`-DRELUVA_DEVELOPER_KEYS=OFF`).
 
 ## Sources and checks
 
 - **Where the facts come from:** the format and the rules are Reluva's own.
 - **How it was checked:** the `common.unit.achievements` tests, on a
   made-up game; `common.unit.achievement_sets`, on every set built in, a
-  run of the testbed and the launcher's list; `common.unit.messages`, on
-  the messages' order, time and box.
+  run of the testbed, fair and casual, each refusal and the launcher's
+  list; `common.unit.fair_saves`, on a session cut short in each state it
+  can be; `common.unit.messages`, on the messages' order, time and box.
 - **Confidence:** confirmed.
 
 ## Used by

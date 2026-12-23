@@ -79,6 +79,8 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
  */
 void drawGameDetails(const Config &config, const std::string &target, bool available, const GameAddons &addons,
                      const GameTitleInfo &release, const std::string &missing);
+/** The testbed as a game to start. It isn't in the library, so its settings are those for its engine. */
+GameTarget testbedTarget(const Config &config);
 /** An achievement as the Achievements window lists it. */
 struct AchievementRow {
     std::string title;
