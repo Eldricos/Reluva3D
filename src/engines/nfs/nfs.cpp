@@ -193,7 +193,8 @@ bool addVoodoo3Patch(ImportPlan &plan, const std::filesystem::path &folder) {
 }
 
 // The CD's files where the game finds them in its own folder
-// (nfs::findFolders): without them it can't race.
+// (nfs::findFolders): without them NFS III won't start (missingParts) and
+// NFS II SE can't race.
 void noteNfsImport(ImportPlan &plan) {
     const bool cd = std::any_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
         const std::string to = fs::toLower(f.to);
@@ -211,7 +212,9 @@ void noteNfsImport(ImportPlan &plan) {
     }
     plan.notes.insert(plan.notes.begin(), "Add the game's CD too (Add CD or Installed Game...): the game reads its "
                                           "music, movies and, for NFS II SE, its tracks from it.");
-    plan.incomplete = "Add the game's CD (or a copy of it) to import it: the game can't race without it.";
+    plan.incomplete = plan.game.gameId == "nfs3"
+                          ? "Add the game's CD (or a copy of it) to import it: the game won't start without it."
+                          : "Add the game's CD (or a copy of it) to import it: the game can't race without it.";
 }
 
 class NfsMetaEngine : public MetaEngine {
@@ -253,6 +256,17 @@ public:
                 parts.game = found;
         }
         return parts;
+    }
+
+    // NFS III won't start without its CD: it looks for NFS3.EXE on each CD
+    // drive and quits if none has it (0x4b6320). The host's drive D: is the
+    // CD's files, where findFolders finds them, as the Play page starts it.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> &settings) const override {
+        if (gameId != "nfs3" || !nfs::findFolders(dir, settings, "nfs3.exe").cd.empty())
+            return {};
+        return "Need for Speed III won't start without its CD, and the CD's files aren't in this folder or in one "
+               "beside it.";
     }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {

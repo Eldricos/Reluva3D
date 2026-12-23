@@ -159,7 +159,6 @@ game itself looks as it starts.
 | Game | What's missing |
 |---|---|
 | Need for Speed II SE | Discs Needed: its tracks are on the CD, and it won't start without them, but Add Game takes an install alone and says nothing |
-| Need for Speed III | One or the other: its music and movies are on the CD, and Add Game doesn't say so. Import Game insists on the CD, as the game can't race without it, but that isn't recorded as checked |
 | Star Trek: Deep Space Nine - The Fallen | Discs Needed: its compact install leaves its levels, textures and sounds on the CD, but Add Game takes it and it fails when a level starts; importing from the CD needs InstallShield 6's cabinets read |
 
 ### Discs Needed
@@ -350,13 +349,13 @@ A hosted game (its own program, run in the emulator) reads its keys
 itself, so the engine sends it the key it expects when the player uses the
 input they chose. `input::NativeKeyTranslation` does this for keys only:
 mouse and controller inputs need the engine to send the key as well, as
-Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`).
+Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`), and Need
+for Speed III (`nfs3::KeyActions`).
 
 **Known gaps**, still to be brought up to this:
 
 | Game | What's missing |
 |---|---|
-| Need for Speed III | Its *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
 | Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
 | Star Trek: Deep Space Nine - The Fallen | The left mouse button drags to look in play, so an action bound to it alone does nothing |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
