@@ -22,6 +22,7 @@
 #include "common/config.h"
 #include "common/cue.h"
 #include "common/iso9660.h"
+#include "common/setup_factory.h"
 #include "common/log.h"
 #include "graphics/cursor.h"
 #include "common/dcl.h"
@@ -60,6 +61,7 @@
 #include "tests/support/big_endian_writer.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
+#include "tests/support/setup_factory_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -1367,6 +1369,31 @@ static void testDcl() {
     CHECK(!decompressDCL(bad, sizeof(bad), out));
 }
 
+static void testSetupFactory(const std::filesystem::path &tmp) {
+    const std::vector<uint8_t> first = test::toBytes("module oFirst is cBox");
+    const std::vector<uint8_t> installer =
+        test::makeSetupFactory({{"\\Scripts", "First.k", first}, {"", "Readme.txt", {7, 8, 9}}});
+    std::vector<SetupFactoryFile> files;
+    CHECK(!unpackSetupFactory(installer, files) && files.size() == 2);
+    if (files.size() == 2) {
+        CHECK(files[0].path == "Scripts/First.k" && files[0].data == first);
+        CHECK(files[1].path == "Readme.txt" && files[1].data == std::vector<uint8_t>({7, 8, 9}));
+        // As an import copies one.
+        ImportPlan plan;
+        plan.files.emplace_back(tmp / "Setup.exe", "Scripts/First.k", first.size());
+        plan.files.back().contents = std::make_shared<const std::vector<uint8_t>>(files[0].data);
+        CHECK(!runImport(plan, tmp / "out", nullptr));
+        std::vector<uint8_t> copied;
+        CHECK(readFile(tmp / "out/Scripts/First.k", copied) && copied == first);
+    }
+    std::vector<uint8_t> damaged = installer;
+    damaged.back() ^= 1;
+    CHECK(unpackSetupFactory(damaged, files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(installer.begin(), installer.end() - 1), files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(installer.begin(), installer.begin() + 0x80), files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(200), files) && unpackSetupFactory({}, files));
+}
+
 static void testDrawAndPalette() {
     Surface dst;
     Surface src;
@@ -1813,6 +1840,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
+        {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
         {"import undo", [](const std::filesystem::path &tmp) { testImportUndo(tmp / "undo"); }},

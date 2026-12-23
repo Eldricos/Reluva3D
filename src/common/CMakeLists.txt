@@ -30,6 +30,7 @@ add_library(reluva_common STATIC
     portmap.cpp
     riff.cpp
     settings.cpp
+    setup_factory.cpp
     stb_image.cpp
     stream.cpp
     text.cpp
