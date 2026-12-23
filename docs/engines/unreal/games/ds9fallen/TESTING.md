@@ -28,7 +28,10 @@ files: a small install of its own (a System folder with its `.ini` and
 packages built in the test, a Textures folder), found as The Fallen, its
 packages opened through the `.ini`'s search path, the level it would
 start in read and a texture decoded, against its record
-(`tests/engines/unreal/data/engine-record.txt`).
+(`tests/engines/unreal/data/engine-record.txt`). Its Verify Game Files
+case checks that the made-up install passes whole, and that a missing
+package, a damaged one, a missing dialogue table and a track that isn't
+an MP3 are each named.
 
 ### The game-files test
 
@@ -113,6 +116,17 @@ handing of the keypad, the right and middle mouse buttons, the wheel and
 the joystick's buttons and hat to the game's bindings needs a level
 running, so it's checked by hand: in a level, the wheel selects weapons,
 the middle button holsters, a joystick's first button fires.
+
+### In the launcher, by hand
+
+Not yet checked with the game's files: Verify Game Files with files
+missing and restored, and Locate Game; the icon and the details panel;
+the window title's options; focus loss and return (timers, sound); each
+control in Game Controls with keyboard, mouse and controller, and the
+controller monitor's Live Action Preview; Continue Game; manual pause
+(sound, held keys, timers, animation, physics, quitting while paused);
+the frame range at 60 and 120 with VSync on and off; the release notes
+from Documents; play statistics after a session.
 
 ## A playthrough by hand
 
