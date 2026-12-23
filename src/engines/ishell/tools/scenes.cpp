@@ -38,7 +38,10 @@ int list(const char *file) {
                         double(node.tilt), double(node.fov));
         std::printf(", hot spots");
         for (const SceneHotSpot &spot : node.hotSpots)
-            std::printf(" %d:%s", spot.id, spot.name.c_str());
+            if (spot.toNode)
+                std::printf(" %d:%s (%d)", spot.id, spot.name.c_str(), spot.toNode);
+            else
+                std::printf(" %d:%s", spot.id, spot.name.c_str());
         std::printf("%s%s\n", err ? " ! " : "", err.message.c_str());
     }
     return failed ? 1 : 0;

@@ -9,6 +9,7 @@
 #include "engines/ishell/game/runtime.h"
 #include "image/image.h"
 
+#include <algorithm>
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
@@ -117,6 +118,43 @@ bool turnTo(const Element &element, int spot, int &x, int &y) {
     return nearest != INT_MAX;
 }
 
+// The enabled element of the name, or whose name begins with it.
+const Element *findNamed(const Element &element, const std::string &name) {
+    if (element.enabled && element.alive && element.object->name.rfind(name, 0) == 0)
+        return &element;
+    for (const auto &child : element.children)
+        if (const Element *found = findNamed(*child, name))
+            return found;
+    return nullptr;
+}
+
+// Moves the pointer to the point nearest the element's middle where it, and nothing over it, is under it.
+bool pointAt(Runtime &runtime, const Element &element, int &x, int &y) {
+    constexpr int kApart = 3;
+    std::vector<std::pair<int, std::pair<int, int>>> points;
+    for (int py = 0; py < element.height; py += kApart)
+        for (int px = 0; px < element.width; px += kApart)
+            if (!element.hasRegion || element.region.contains(px, py))
+                points.push_back({std::abs(px - element.width / 2) + std::abs(py - element.height / 2), {px, py}});
+    std::sort(points.begin(), points.end());
+    int left = 0;
+    int top = 0;
+    for (const Element *e = &element; e; e = e->parent) {
+        left += e->x;
+        top += e->y;
+    }
+    const std::string name = element.object->name;
+    for (const auto &[away, point] : points) {
+        x = left + point.first;
+        y = top + point.second;
+        runtime.mouseOver(x, y);
+        const auto under = runtime.underMouse();
+        if (under && under->object->name == name)
+            return true;
+    }
+    return false;
+}
+
 int play(const std::vector<std::string> &args) {
     ToolHost host;
     Runtime runtime(host);
@@ -142,11 +180,18 @@ int play(const std::vector<std::string> &args) {
         }
         report(runtime, document);
     };
-    const auto click = [&](int x, int y, int held) {
+    // Held down, the pointer can move across and down so many times.
+    const auto click = [&](int x, int y, int across, int down, int times) {
         runtime.mouseOver(x, y);
         runtime.idle();
         runtime.mouseDown(x, y);
-        run(held);
+        run(kStepMs * 5);
+        for (int i = 0; i < times; i++) {
+            x += across;
+            y += down;
+            runtime.mouseDragged(x, y);
+            run(kStepMs);
+        }
         runtime.mouseUp(x, y);
         run(kStepMs * 10);
     };
@@ -179,7 +224,17 @@ int play(const std::vector<std::string> &args) {
             run(kStepMs * 2);
         } else if (what == "click") {
             words >> x >> y;
-            click(x, y, kStepMs * 5);
+            click(x, y, 0, 0, 0);
+        } else if (what == "press" || what == "pull") {
+            int across = 0;
+            int down = 0;
+            int times = 0;
+            words >> name >> across >> down >> times;
+            const Element *found = runtime.root() ? findNamed(*runtime.root(), name) : nullptr;
+            if (found && pointAt(runtime, *found, x, y))
+                click(x, y, across, down, times);
+            else
+                std::printf("  ! no %s to press\n", name.c_str());
         } else if (what == "down") {
             words >> x >> y;
             runtime.mouseDown(x, y);
@@ -222,7 +277,7 @@ int play(const std::vector<std::string> &args) {
             else if (!turnTo(*found, spot, x, y))
                 std::printf("  ! no hot spot %d in node %d\n", spot, found->panorama->node());
             else
-                click(x, y, kStepMs * 5);
+                click(x, y, 0, 0, 0);
         } else if (what == "node") {
             const Element *found = runtime.root() ? findPanorama(*runtime.root()) : nullptr;
             words >> x;

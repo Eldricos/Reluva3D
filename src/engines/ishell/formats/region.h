@@ -10,7 +10,7 @@ namespace reluva::ishell {
 
 /**
  * A shape within an element, as a document gives one: where it can be
- * clicked, and what of it is drawn. In pixels from the element's corner.
+ * clicked. In pixels from the element's corner.
  */
 class Region {
 public:
