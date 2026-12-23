@@ -217,6 +217,26 @@ before M3010, M0040 before M3060.
 - [ ] M0010 (Alpha Team Training Area, at the Adventure's start) ·
       [ ] M0020 · [ ] M0030 · [ ] M0040
 
+### In the launcher
+
+The launcher's own checks for this game
+([launcher-integration.md](../../../../launcher-integration.md#checking-by-hand)):
+
+- [ ] Add Game on an install without `lmiintro.avi`: *Missing Content*
+      names the movie; with it copied in, it goes.
+- [ ] A file removed from the install, then put back; Locate Game after
+      the folder moves; Verify Game Files names the file at fault.
+- [ ] The icon (`LEGOATeam.exe`'s), the details panel, and the window
+      title's options (name, language).
+- [ ] Pause/Break while playing, and the window losing focus: the
+      game, its sounds and music stop, and go on where they were;
+      quitting while paused. Held keys and buttons are let go.
+- [ ] Game Controls: each action from a key, the mouse and a
+      controller, and the controller monitor's Live Action Preview.
+- [ ] Fullscreen, resizing, a screenshot (F12), and back to the
+      launcher (Ctrl+F5).
+- [ ] Play statistics after a session.
+
 ### In Reluva, around the game
 
 - [ ] The window's title shows the frames a second.
