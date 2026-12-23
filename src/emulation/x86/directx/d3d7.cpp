@@ -345,6 +345,8 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
         if (std::optional<uint32_t> r = invoke2(m, c))
             return r;
     if (m == "GetCaps") {
+        if (!c.valid(c.arg(1), 236))
+            return kDDErrInvalidParams;
         writeDeviceDesc(c, c.arg(1), kIidHalDevice);
         return kDDOk;
     }

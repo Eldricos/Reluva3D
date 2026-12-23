@@ -318,6 +318,8 @@ public:
         if (m == "GetCapabilities") { // DIDEVCAPS: size, flags, type, axes, buttons, POVs
             const uint32_t p = c.arg(1);
             const uint32_t size = std::min<uint32_t>(c.read32(p), 44);
+            if (size < 24 || !c.valid(p, size))
+                return kErrInvalidParam;
             std::memset(c.memory().data() + p + 4, 0, size - 4);
             c.write32(p + 4, 1); // DIDC_ATTACHED
             c.write32(p + 8, mouse ? kDevTypeMouse : kDevTypeKeyboard);
@@ -326,6 +328,8 @@ public:
             return kOk;
         }
         if (m == "GetDeviceInfo") {
+            if (!c.valid(c.arg(1), 560)) // the smaller structure, DirectX 3's
+                return kErrInvalidParam;
             writeInstance(c, c.arg(1));
             return kOk;
         }
