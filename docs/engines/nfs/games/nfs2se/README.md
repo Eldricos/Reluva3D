@@ -88,6 +88,33 @@ focus) needs *Network Play* off: with it on, Reluva never stops the
 game, which a copy linked to it would be left waiting on. `reluva-viewer
 <its name in the launcher>` shows its files.
 
+### Keys, saves and split screen
+
+*Game Controls* lists the game's ten keys (*Keyboard*: steer left and
+right, accelerate, brake, handbrake, shift up and down, camera view,
+look behind, horn), the game's defaults theirs. A key set there is sent
+to the game as the key its own *setup* has for that control, read from
+the `config.dat` it saved; one changed in the game's menu counts once
+the game has been left, as it saves its controls only then
+([systems/host.md](systems/host.md#controls-and-what-it-saves)).
+Reluva doesn't change the game's own keys, so its controls are
+*Limited*.
+
+The game saves tournaments and replays in its own *options*,
+*load/save* menu, into Reluva's save folder; *Continue Game* isn't
+offered, as Reluva can't start the game in one. *Manual and Documents*
+has the install's readme (the manual's addendum, and the CD's too) and
+licence.
+
+The game has split screen too, two players at one machine, whose keys
+are other ones (its `2PLAYER.TXT`: player one round the arrows and
+Home, Insert, Delete and End, player two on E, S, D, F and the keys
+round them). It hasn't been tried in Reluva. The launcher's keys are the
+one player's, and would be sent as those in split screen as well, where
+some are player two's; and its controller is player one's alone. So
+Reluva counts one local player, and split screen is best left to the
+game's own keys.
+
 ### H-pattern shifters and clutch
 
 Reluva's controller profile can expose an H-pattern shifter to the hosted game

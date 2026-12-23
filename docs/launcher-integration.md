@@ -346,7 +346,7 @@ mouse and controller inputs need the engine to send the key as well.
 | Game | What's missing |
 |---|---|
 | Need for Speed III, Jedi Knight, Mysteries of the Sith | Their *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
-| Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
+| Need for Speed II SE | Its *Keyboard* actions work from keys only, and are sent as the game's own keys, which Reluva reads but doesn't change (Limited): a key changed in the game's menu counts once the game has been left, as it saves its keys only then. In split screen they are still the one player's, some of them player two's keys there |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
 
 ### The game's own controls

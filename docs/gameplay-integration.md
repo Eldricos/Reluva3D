@@ -1330,7 +1330,7 @@ The titles, and why each is where it is:
 | Star Trek Generations | Synced | its Controls screen's two VK-indexed key maps, kept in Reluva's settings.ini (menu.md); Mouse Look takes buttons only, and the screen still shows two keys an action |
 | Jedi Knight, Mysteries of the Sith (Sith, hosted) | Synced | the player's `.plr` (jk formats/plr.md), each game with its own table of functions |
 | Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
-| NFS II SE (hosted) | Limited | its `config.dat` layout isn't recorded |
+| NFS II SE (hosted) | Limited | its `config.dat` is read for its keys, not written: the rest isn't recorded |
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
 | Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
 | LEGO Alpha Team | Launcher only | Options sets mouse speed only |
@@ -1388,9 +1388,9 @@ names for them
 
 **Still open.** The games whose controls can't all be remapped to any
 input are in [Remapping controls](launcher-integration.md#remapping-controls).
-NFS II SE needs its
-`config.dat` recorded (one key changed in its Controls menu, the file
-before and after); NFS III's menu hasn't been checked for Ctrl, Alt,
+NFS II SE's keys are read
+from its `config.dat`, not written to it, as the rest of the file isn't
+recorded; NFS III's menu hasn't been checked for Ctrl, Alt,
 Enter, Backspace, Period, Minus, Slash and the keys beside the keypad.
 
 ## Stage 4 native controls acceptance record
@@ -2162,7 +2162,7 @@ and the games that still need one, are in
 ## Manuals the games ship
 
 The launcher's *Manual and Documents* (`MetaEngine::documents`) offered
-the files of five games. More games ship readmes, but each file has to
+the files of six games. More games ship readmes, but each file has to
 be recorded where an install has it, not guessed.
 
 - **Added:**
@@ -2182,18 +2182,23 @@ be recorded where an install has it, not guessed.
     has, as it copies the CD whole ([net.md](engines/nfs/games/nfs3/systems/net.md)).
   - **LEGO Alpha Team:** `readme.txt` and `license.txt`, which are on
     the CD only, once its import has copied them beside the game.
+  - **Need for Speed II SE:** `readme.txt` (the CD's `README.TXT`) and
+    `license.txt`, which the setup copies beside the program, by an
+    English install's listing; the CD alone has the readme
+    ([first-survey.md](engines/nfs/games/nfs2se/research/first-survey.md#the-set-up)).
+    Other languages' setups copy their own, presumably by the same
+    names. The CD's `EAHELP.HLP` is Windows Help, which nothing here
+    opens.
 - **Not added, and why:**
   - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
     whose content isn't recorded.
-  - **Need for Speed II SE:** the setup copies a readme and licence per
-    language, but their names aren't recorded.
   - **The Voodoo3 patch's readme:** its name isn't recorded.
   - **Elite Force's 1.2 patch readme:** an RTF inside the patch's
     installer, not copied out.
   - **Clue:** its readme is quoted in the docs, but its name isn't
     recorded.
 - **Tested** by gui.unit.library_maintenance's "game documents", which
-  covers these games (and NFS II SE naming none), and Readme was seen listed in the details
+  covers these games, and Readme was seen listed in the details
   panel for a made-up Orient Express folder.
 
 ## Import for more games
@@ -2510,8 +2515,9 @@ mostly empty. Nothing behind them needs using while one is open.
 
 Known, and left for later by the maintainer's decision (December 2026):
 
-- NFS II SE's `config.dat` key layout isn't recorded, so its controls
-  stay Limited.
+- NFS II SE's `config.dat` is read for its keys, not written: the rest
+  of the file isn't recorded, and the game writes it only as it exits.
+  Its controls stay Limited.
 - NFS III's Controls menu hasn't been checked for Ctrl, Alt, Enter,
   Backspace, Period, Minus, Slash and the keys beside the keypad.
 - Discord activity needs a registered application id
