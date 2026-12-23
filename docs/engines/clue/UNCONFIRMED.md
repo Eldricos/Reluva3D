@@ -93,10 +93,18 @@ Placed by EagleM.dll, not by Clue.exe.
 - **Reluva:** keeps its own saves in its folder for the game, and leaves
   the original's alone ([saves.md](systems/saves.md)).
 - **Known:** the original saves eight slots from its Save window, as
-  screenshots show; where on disk it writes them, and in what form, hasn't
-  been traced.
-- **To settle it:** a save made in the original, and where it appears in
-  the install (or `Clue.exe`'s save code, from its Save window's handler).
+  screenshots show, in a `SaveGames` folder in the game's own: `Clue.exe`
+  makes its data folder `.\data\`, a name it's given and `\` (0x42f1b0),
+  and the saves' folder that and `SaveGames\` (0x42f308), beside its
+  `Levels\`, `Video\` and the rest. The CD has the folder, in
+  `Data/LangIndepend`, holding only `placeholder.txt` ("This is just to
+  make sure the directory gets created."), so an install, whose
+  data is in `Data/Classic`, has it there; the name `Clue.exe` is given
+  hasn't been traced *(inferred)*.
+- **Not traced:** the saves' file names (a string "SaveGame", 0x45e1c8,
+  is kept beside the folders' names, 0x461b74) and their form.
+- **To settle it:** a save made in the original, or `Clue.exe`'s save code,
+  from its Save window's handler.
 
 ## Inferred
 
@@ -134,9 +142,12 @@ Placed by EagleM.dll, not by Clue.exe.
 
 - **Reluva:** plays with no disc in the drive
   ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)).
-- **Known:** the CD's text files hold the message "You must have the Clue
-  CD in the CD-ROM" (`Text/nocd.txt`, in `Data/US` and `Data/UK`); when
-  `Clue.exe` shows it, and what it checks, hasn't been traced.
+- **Known:** the readme says "You must have the CLUE CD-ROM in the CD-ROM
+  drive to play", and the CD's text files hold the message "You must have
+  the Clue CD in the CD-ROM" (`Text/nocd.txt`, in `Data/US` and
+  `Data/UK`); `Clue.exe` names a setting `CD_DRIVE` (0x45e1b0) beside
+  its folders' (`BASE_PATH`, `LEVELS_PATH`, `VIDEO_PATH`, ...). What it checks on the disc, and when it
+  shows the message, hasn't been traced.
 - **To settle it:** the original started from an install without its CD,
   or the code that opens `nocd.txt`.
 

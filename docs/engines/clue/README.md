@@ -49,9 +49,12 @@ The CD also has `UK` data: the same sounds and text in British English
 "knife"). The patch replaces `Clue.exe`,
 `!EagleM.dll`, `clue.lvl`, `dialogInfo.res` and `small`/`ticker` in `UI`.
 
-The readme (`readme.txt`, beside `Clue.exe` in an install, both the 2.0
-one and one patched to 2.2; the patch has its own, which Reluva doesn't
-copy; the CD's top folder has none) describes options for translucency, dynamic lighting,
+The readme (`readme.txt`: at the top of the CD, 11,136 bytes, MD5
+`de31c159da09065dd599ba8467aa8acd`; and beside `Clue.exe` in an install,
+both the 2.0 one and one patched to 2.2; the
+patch has a short one of its own, which Reluva doesn't copy) gives the
+system requirements, how to install, "You must have the CLUE CD-ROM in
+the CD-ROM drive to play", and describes options for translucency, dynamic lighting,
 walk cycles and walls, clickable animated objects in the rooms, hot-seat
 play for several people at one computer, and a "no die roll" variant
 played with credits: no die, but nine moves to spend each turn, a square
@@ -161,7 +164,8 @@ In the launcher:
   alike; while a name, a message or a note is typed, the keys are text.
   The mouse's own pointer stays confined to the window as the player
   sets it: the menus and the board are both played with it there.
-- **Documents:** the install's `readme.txt`.
+- **Documents:** the game's `readme.txt`, in an install or a copy of the
+  CD.
 - **Missing Content** says when the CD's music hasn't been ripped
   ([music.md](systems/music.md)).
 - **No Game Settings** of the launcher's own: the game's choices are in

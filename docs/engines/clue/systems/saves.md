@@ -20,8 +20,9 @@ without the deal.
 
 ## In Reluva
 
-Reluva neither reads nor writes the original's own saved games. Where
-`Clue.exe` keeps them, and in what form, hasn't been looked at yet
+Reluva neither reads nor writes the original's own saved games, which
+`Clue.exe` keeps in a `SaveGames` folder in the game's own data folder
+(0x42f308); their names and form haven't been traced
 ([UNCONFIRMED.md](../UNCONFIRMED.md#the-originals-saved-games)).
 
 They are kept in Reluva's folder for the game, `saves/slot1.sav` ...

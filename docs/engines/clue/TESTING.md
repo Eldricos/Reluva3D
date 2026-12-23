@@ -253,7 +253,7 @@ None of these has been tried with the game's own files yet:
   whose `Clue.exe` has none.
 - **The details panel** [shot]: the record's details; Version 2.0 or 2.2
   from `Clue.exe`; Language English (US) or English (UK); the readme
-  under Documents for an install, none for a copy of the CD; Missing
+  under Documents, for an install and a copy of the CD; Missing
   Content until the music is ripped.
 - **The window's title** [shot]: the game's name, and the version and
   language as the title options choose (Cluedo's language as English
@@ -290,6 +290,7 @@ worked through yet.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-23 | The 2.0 CD, US and UK (a second copy, not the one recorded); it imported with the 2.2 patch | Linux (x86-64, GCC) | After every control was made bindable: on the CD, `release`, `levels`, `boards` and `play` (both languages) as recorded, the game played the same through the pointer; `files` and `viewer` differ from the records, with the same counts and screens, and the tool as of 2026-11-14 differs from them the same way on this copy, so it's the copy, not the code (and `main`'s viewer titles in Title Case change `viewer` on any copy). The CD imported with the 2.2 patch (`reluva-tool import -patch`): found as 2.2, every file read, and `game-run` the same screens as the patched install's record (`6453a4e88192ae85`); but Cluedo is found in it as 2.2 too, and would take the patch's US `dialogInfo.res`. Both `Clue.exe`s hold an icon. Not run by hand: the launcher's windows (no display here) |
 | 2026-11-14 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | After the source layout, formatting and renames, and the data viewer's move to `reluva-viewer`: the unit tests, `clue.engine`'s game and the game-files test as recorded (the game draws every screen as before); the viewer, driven through all its pages on the 2.2 install, the same pixel for pixel as the viewer before the move (behind F9 in the game, at commit `63860aa6`); the viewer's new records made; the style checks clean; the 47 harnesses built, `doorwalk` and `roomwalk` as before |
 | 2026-11-12 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | After walks into rooms took the way-finder: the unit tests, `clue.engine` and the game-files test, all as recorded; `harness/doorwalk` on the 2.2 install, all 17 doors' ways and the 4 passages' good |
 | 2026-11-12 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | The unit tests, `clue.engine`, and every step of the game-files test: all as recorded |
