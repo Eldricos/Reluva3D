@@ -1,16 +1,15 @@
 # Reluva: integrated mod and content system
 
-Status: Phase 1 (rounds R1 to R8), Phase 2 (the launcher's Mods
-window), Phase 3 (the generic launch path and the first engine
-adapter), Phase 4 (official releases), Phase 5 (engine adapters) and
-Phase 6 (advanced content) accepted; Phase 7, more games, in
-progress. Elite Force (id Tech
-3), Midtown Madness 2 (the Angel Game Engine) and Need for Speed III
-load mods through it, pass the adapter obligation checks on synthetic
-data, and have run mod profiles with the real games. A mod's
-game code runs only after the
-player agrees to it at launch, and each profile has its own save
-folder. Code: `src/common/content_*`,
+Status: Phases 1 to 9 accepted, the last on 2026-12-23: the shared
+layer (R1 to R8), the launcher's Mods window, the launch path, official
+releases, engine adapters, advanced content, more games, the
+launcher's windows tested, and main's library features under a
+profile. Every game Reluva plays but Birth of the Federation and New
+Worlds loads mods through it, passes the adapter obligation checks on
+synthetic data, and has run mod profiles with the real game, but for
+And Then There Were None, whose files haven't been to hand. A mod's
+game code runs only after the player agrees to it at launch, and each
+profile has its own save folder. Code: `src/common/content_*`,
 `src/common/mod_*`, `src/common/sha256.*` and the managed save paths
 in `src/common/config.*`.
 
@@ -49,7 +48,7 @@ claims RMS support only once its adapter passes the acceptance checks
 in [Adapter obligations](#adapter-obligations), as those of the games
 in [Phase 6 status](#phase-6-status) (P6.10) and
 [Phase 7 status](#phase-7-status) (P7.9) do, and as Phase 8's
-acceptance holds them again (P8.7).
+acceptance holds them again (P8.7), and Phase 9's (P9.7).
 
 - **Storage:** platform roots, separate save, settings, redirected,
   cache and session folders per target, profile and engine-defined
@@ -97,8 +96,8 @@ acceptance holds them again (P8.7).
   enabled mods supply. See [Phase 2 status](#phase-2-status) and
   [Phase 4 status](#phase-4-status).
 
-Not done: what Phase 8's acceptance carries forward
-([Phase 8 status](#phase-8-status), P8.7).
+Not done: what Phase 9's acceptance carries forward
+([Phase 9 status](#phase-9-status), P9.7).
 
 ## How it works
 
@@ -4053,7 +4052,7 @@ owner's hardware.
 | P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | done, below |
 | P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | done, below |
 | P9.6 | Ready for main: the branch's commits before the merge, which predate `tools/check-commits.py`, handled as the owner decides (history rewritten, an exception, or the check changed); the full CI a pull request runs (Windows' build and tests) run on the branch by hand; a player's guide to the Mods window. No pull request unless the owner asks | done, below |
-| P9.7 | Acceptance: each round held to the obligations, with the real games; every content, capture and launcher check run again | done, below; for the owner to accept |
+| P9.7 | Acceptance: each round held to the obligations, with the real games; every content, capture and launcher check run again | done; accepted |
 
 P9.1, the audit, from `src/gui/launcher.cpp`,
 `src/gui/launcher_maintenance.cpp`, `src/gui/library_maintenance.cpp`,
@@ -4582,6 +4581,9 @@ Not done, carried forward:
 - What Phase 6's acceptance carried forward, but the launcher's windows:
   shared identical files on a disk that clones, with the real stores;
   a real mod's installer or signed package.
+
+Phase 9 was accepted as it stands on 2026-12-23, with the items above
+carried forward.
 
 ### Later phases
 
