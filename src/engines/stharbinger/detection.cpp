@@ -74,6 +74,11 @@ std::vector<GamePart> findGameParts(const std::filesystem::path &dir) {
         if (isPart(part))
             parts.push_back(std::move(part));
     }
+    // A few files differ between the CDs, and the first part with one is
+    // read: disc 1's, whatever the folders are called.
+    std::stable_sort(parts.begin(), parts.end(), [](const GamePart &a, const GamePart &b) {
+        return a.disc >= 0 && (b.disc < 0 || a.disc < b.disc);
+    });
     return parts;
 }
 

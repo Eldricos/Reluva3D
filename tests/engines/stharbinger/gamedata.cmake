@@ -17,6 +17,7 @@
 #   scripts        every scene and dialogue script listed (script, dialogue)
 #   conversations  every conversation played through three times, replies
 #                  picked at random (conversations)
+#   play-files     the files fair play checks, and their release (play-files)
 # A command that fails fails the step. What each prints (paths taken out) is
 # checksummed, with a summary line, into a record:
 # tests/engines/stharbinger/data/gamedata/<release>/<step>.txt. The step
@@ -58,6 +59,8 @@ elseif(STEP STREQUAL "scripts")
     record_file(dialogue.txt "${out}/dialogue/dialogue.txt")
 elseif(STEP STREQUAL "conversations")
     record_run(conversations "conversations played" stharbinger conversations "${game_dir}" 3)
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release: " stharbinger play-files "${game_dir}")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

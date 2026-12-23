@@ -15,6 +15,7 @@
 #include "engines/stharbinger/game/game.h"
 #include "engines/stharbinger/harbinger.h"
 #include "engines/stharbinger/platform.h"
+#include "engines/stharbinger/play_files.h"
 #include "devtools/tool.h"
 
 #include <algorithm>
@@ -144,6 +145,25 @@ int cmdConversations(int argc, char **argv) {
     });
 }
 
+// The files fair play checks, for play_files.cpp's table of releases.
+int cmdPlayFiles(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool stharbinger play-files <game folder>\n");
+        return 2;
+    }
+    const auto parts = findGameParts(argv[2]);
+    if (parts.empty()) {
+        std::fprintf(stderr, "%s: no part of Harbinger found\n", argv[2]);
+        return 1;
+    }
+    const auto files = playFiles(parts);
+    for (const PlayFiles &f : files)
+        std::printf("%-18s %4zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    const PlayRelease *release = playRelease(files, playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
+
 const Commands kCommands(
     "stharbinger",
     {
@@ -157,6 +177,10 @@ const Commands kCommands(
         {"conversations", "<game folder> [runs]",
          "play every conversation through [runs] times (3), picking replies at random; fails if one gets stuck",
          cmdConversations},
+        {"play-files", "<game folder>",
+         "the files that decide how the game plays, which fair play checks: how many and a digest of each kind, and "
+         "the release they are",
+         cmdPlayFiles},
     });
 
 } // namespace

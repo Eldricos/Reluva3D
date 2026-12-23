@@ -3,8 +3,8 @@
 > **Status:** the shared core, the messages, the launcher's list and the
 > shared part of fair play are built
 > ([common/achievements.md](common/achievements.md)); the rest is proposed.
-> Only the testbed has achievements, made up, and can be played fairly; no
-> game does. The rules of RetroAchievements quoted here
+> Only the testbed has achievements, made up. Of the games, Harbinger has
+> been checked for fair play. The rules of RetroAchievements quoted here
 > were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
@@ -181,7 +181,7 @@ can have a fair session. "None found" is an answer; "not looked for" isn't.
 |---|---|
 | `jk`, `mots` | Words typed in a level, through the chat key; those of Mysteries of the Sith are [listed with their handlers](engines/sith/games/mots/README.md#its-cheats) |
 | `nfs3` | `GOFAST`, `TDRIVE`, `MONKEY`, `RUSHHOUR`, `BULLHORN` and `MADLAND`: each a bit of one value in memory, `0x6fd4fc` ([physics.md](engines/nfs/games/nfs3/systems/physics.md)). Whether its table of codes (`0x5594e4`) has others isn't recorded |
-| `ds9harbinger` | Not looked for. The debug flags noted so far are never set in the retail game ([arcade.md](engines/stharbinger/research/arcade.md)). Reluva's own *Developer: Start Scene* setting works from `reluva.ini` with developer features off, so it has to be refused |
+| `ds9harbinger` | None found: no codes, no options, and debug flags nothing sets ([cheats.md](engines/stharbinger/research/cheats.md)). Reluva's own *Developer: Start Scene* setting works from `reluva.ini` with developer features off, so it is refused |
 | `nfs2se` | Codes typed in the menus, checked at `0x404df4` ([host.md](engines/nfs/games/nfs2se/systems/host.md)); what they do isn't recorded |
 | `stvef` | Single player starts with `sv_cheats` at 1, as set in `src/engines/idtech3/eliteforce/sp_game_host.cpp`, so that value alone can't tell whether a cheat was used |
 | `stgenerations` | Two names for a saved game are noted as cheats in the [research notes](engines/stgenerations/research/frontend.md); whether Reluva's engine acts on them isn't checked |
@@ -196,7 +196,13 @@ release's, by hash: programs, scripts, levels, rules.
 enough by itself. It accepts a release it doesn't know, checking only that
 the files are there, and some of its tests only read an archive through.
 Each game gets a list of these files for each release its set names, made
-from the game itself. None is made yet.
+from the game itself. A changed file can be put where it is read before the
+right one, or a needed one taken away, so the files are looked up as the
+engine does and counted, not only hashed one by one.
+
+| Game | Release | Where the list is |
+|---|---|---|
+| `ds9harbinger` | English (DOS), both CDs | [discs.md](engines/stharbinger/formats/discs.md#the-files-that-decide-how-the-game-plays) |
 
 Hashing a large game takes time, so a result can be kept with each file's
 size and time. That is a convenience a player could fool, like the rest of
@@ -280,7 +286,8 @@ Each is useful without the next, and only the last needs anything of RA.
    testbed.
 4. **The pilot games:** `nfs3` (in the emulator, with its cheats known) and
    `ds9harbinger` (rewritten), each with its file list and cheats. They
-   test both ways of finding facts.
+   test both ways of finding facts. Harbinger's list and cheats are done;
+   its facts and set aren't.
 5. **More games,** each with its cheats looked for, its files listed and
    its set tested.
 6. **RA, if it agrees:** casual mode for games with a set there, then its

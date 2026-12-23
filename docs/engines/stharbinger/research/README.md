@@ -20,6 +20,7 @@ the engine.
 | [menu-and-saves.md](menu-and-saves.md) | The game menu, saved games (field by field), dlas.ds9, death, the deck map |
 | [arcade.md](arcade.md) | The action-sequence (arcade) engine: sprites, paths, shots, damage, music |
 | [cursors-and-video.md](cursors-and-video.md) | Mouse cursors, palette cycling, Smacker video playback, the credits |
+| [cheats.md](cheats.md) | The search for cheats and debug modes a player could use: none |
 | [special.md](special.md) | The `ACTIONSEQ` special functions (phaser, enemy shots, countdown, map location, tricorder icon) |
 | [functions.txt](functions.txt) | Functions named from their own debug messages |
 | [handler-addresses.txt](handler-addresses.txt) | Names given to handler addresses (directive handlers and helpers); `exe-disasm` names them |

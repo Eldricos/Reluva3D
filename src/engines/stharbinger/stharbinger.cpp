@@ -20,6 +20,7 @@
 #include "engines/stharbinger/harbinger.h"
 #include "engines/stharbinger/game/game.h"
 #include "engines/stharbinger/platform.h"
+#include "engines/stharbinger/play_files.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -396,6 +397,23 @@ public:
         caps.achievementsRestriction =
             "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
         return caps;
+    }
+
+    // The game has no cheats (docs/engines/stharbinger/research/cheats.md).
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != kGameId)
+            return MetaEngine::fairPlayProblems(target);
+        std::vector<std::string> problems;
+        // Read with developer features off too (StharbingerEngine::run).
+        if (!setting(target, kStartScene).empty())
+            problems.push_back("Its start_scene setting is set, in reluva.ini.");
+        if (const std::string missing = missingParts(target.gameId, target.path, target.settings); !missing.empty()) {
+            problems.push_back(missing);
+            return problems; // the rest would only say so again
+        }
+        const auto altered = alteredPlayFiles(playFiles(findGameParts(target.path)), playReleases());
+        problems.insert(problems.end(), altered.begin(), altered.end());
+        return problems;
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {

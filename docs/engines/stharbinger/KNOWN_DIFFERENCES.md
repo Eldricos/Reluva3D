@@ -24,7 +24,9 @@ some pictures may look banded.
 * **No disc prompts.** `CD` (require disc) only records the disc number; files
   are looked up on every part of the game's folder (both CDs side by side,
   or Reluva's import of both). Without disc 2, its content is simply missing
-  instead of being asked for.
+  instead of being asked for. Two animations and two sounds that differ
+  between the CDs ([discs.md](formats/discs.md)) are always disc 1's, where
+  the original would read those of the CD in the drive *(inferred)*.
 * **Lip-sync redraws.** While a talker speaks, the original renders only when the
   mouth changes shape (`render(dl=2)`), and other animations advance with speed
   step 3 meanwhile. This engine keeps rendering every 20 ms with speed step 3

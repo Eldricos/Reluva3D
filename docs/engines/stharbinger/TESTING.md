@@ -11,6 +11,7 @@ in code, never the game's own:
 |---|---|
 | `stharbinger.unit.formats` | Archives, scripts and name lists, RLE frames, raw sound detection, a disc's folders, dialogue records, fonts and lip-sync |
 | `stharbinger.unit.game` | The script interpreter, conversations, videos and cursors, the action sequences, the game menu with saving and loading and starting from a save (Continue Game), the credits and deck map, playing as the original, special functions, animations |
+| `stharbinger.unit.play_files` | The files fair play checks: changed, added, missing or put before the CD's; and a developer start scene refused |
 | `stharbinger.unit.detection` | Finding the game on a CD, both CDs, an install; CD names with `;1`; importing both CDs; Verify Game Files checking each archive's `.LST` against its `.ALL` on both discs |
 
 The Smacker decoder, DCL and the mixer's streams are tested with the shared
@@ -37,7 +38,9 @@ file per step: `both-discs/`, made from the English release with both CDs, on
 Linux. That run played 210 conversations (70 in each of three runs) through
 903 reply menus with none stuck, read the 269 lines of credits from
 `DEEP.EXE`, and listed every scene and dialogue script (5,941 lines of
-dialogue). There are none yet for disc 1 alone (`disc-1/`) or another
+dialogue), and knew the files fair play checks as that release's. The
+records have the folders' names in them, so call the CDs' `disc1` and
+`disc2`. There are none yet for disc 1 alone (`disc-1/`) or another
 release: make them with `RELUVA_GAMEDATA_UPDATE=1`
 (see [DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)).
 
@@ -153,6 +156,7 @@ The checks by hand in
 | 28 October 2026 | The same copy | Linux, STDS9H | The display options (now Reluva's own settings) |
 | 12 November 2026 | English (DOS), disc 1's `SSE/SSE.ALL` | Linux, Reluva's detection | The release table's entry: `SSE.ALL`'s size and hash match, and so do `SSE.LST`'s and `SSE.CAT`'s, rebuilt from `SSE.ALL`'s 76 entries; the matcher finds the release with them and none with one byte changed ([README.md](README.md#releases)) |
 | 23 December 2026 | English (DOS), both CDs (a copy) | Linux | The release table's entry, on the CD's own `SSE.ALL`, `SSE.LST` and `SSE.CAT`; the CDs' files for the launcher: no icon file, no Windows program, disc 1's two readmes ([README.md](README.md#in-the-launcher)) |
+| 23 December 2026 | English (DOS), both CDs (another copy) | Linux | The game-files test, all steps: the same files and records as before. The digests for fair play were made from it, and found again with the names in lower case and the CDs' folders in the other order |
 | 12 November 2026 | The same copy's scripts (disc 1's `SSE` folder) and `DEEP.EXE` | Linux, `reluva-tool stharbinger` | Every scene and dialogue script read and its arguments named; the executable's objects, fixups and strings read |
 
 ### Checked on the real discs (with STDS9H, before the port)

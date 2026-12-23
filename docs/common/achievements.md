@@ -35,8 +35,9 @@ The whole design, with what is still to be built, is in
   build, `RELUVA_` environment variables, and what the game's engine gives.
 - **Saves of their own** for fair sessions.
 
-No game has achievements so far, nor has any been checked for fair play;
-the testbed has a made-up set and a cheat, to try them with.
+No game has achievements so far, and only Harbinger (`ds9harbinger`) has
+been checked for fair play. The testbed has a made-up set and a cheat, to
+try them with.
 
 ## The format
 
