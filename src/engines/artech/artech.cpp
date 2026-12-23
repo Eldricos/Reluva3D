@@ -13,6 +13,7 @@
 #include "engines/artech/host/player.h"
 #include "engines/engine.h"
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -52,6 +53,19 @@ private:
     Error play() {
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
         player.start();
+        // The launcher's pause holds the program too: its threads would
+        // otherwise go on, the turn's clock and the game's timer with them.
+        // Cleared before the player goes.
+        _sys.setPauseHandshake([&player](bool suspend) {
+            if (suspend)
+                return player.suspend(std::chrono::milliseconds(500));
+            player.resume();
+            return true;
+        });
+        struct HandshakeClear {
+            System &sys;
+            ~HandshakeClear() { sys.setPauseHandshake({}); }
+        } handshakeClear{_sys};
         int width = kWidth;
         int height = kHeight;
         auto screen = [&] {

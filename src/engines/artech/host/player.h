@@ -5,16 +5,23 @@
 
 #include "common/events.h"
 
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
 
 namespace reluva::audio {
 class Mixer;
+}
+
+namespace reluva::x86 {
+class PauseGate;
 }
 
 namespace reluva::artech {
@@ -61,6 +68,15 @@ public:
      * @param error Set to why it stopped otherwise; empty if it was stopped by the player.
      */
     bool finished(bool &ended, std::string &error);
+    /**
+     * Holds the program at its threads' next change-over, its clock (and
+     * so its timers and movies) stopped with it; any key or button still
+     * held is let go when it goes on, as its release would be lost.
+     * @return False if it didn't stop within `timeout`, or isn't running.
+     */
+    bool suspend(std::chrono::milliseconds timeout);
+    /** Lets the program go on after suspend(). */
+    void resume();
 
 private:
     void work();
@@ -73,6 +89,9 @@ private:
     std::thread _thread;
     std::mutex _mutex;
     std::deque<Event> _events;
+    std::shared_ptr<x86::PauseGate> _pause; // the program's, from when it's made
+    std::set<uint32_t> _keysHeld;
+    std::set<MouseButton> _buttonsHeld;
     std::vector<uint32_t> _frame;
     int _width = 0;
     int _height = 0;

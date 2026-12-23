@@ -70,7 +70,7 @@ What the launcher offers for it, item by item from the
 | Players and driving devices | One set of controls: up to three people take turns with the mouse and keyboard |
 | Joystick events | Not read: the game takes no controller |
 | Continue Game | Not offered: the game has no saved games, and a game left before its end is lost |
-| Manual pause | Not offered yet; Escape opens the game's own PAUSED screen during a turn |
+| Manual pause | Not offered yet; Escape opens the game's own PAUSED screen during a turn. Losing focus holds the program ([hosting.md](systems/hosting.md#in-reluva)) |
 | Frame rate | Not offered: the program paces itself, on a timer every 16 ms (`timeSetEvent` at 0x4379a9) |
 
 ## This folder

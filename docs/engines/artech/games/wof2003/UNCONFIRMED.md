@@ -39,6 +39,11 @@ What Reluva does that hasn't been checked against the running original.
   seconds with nothing in it in Reluva; what the original shows there
   isn't known ([play.md](systems/play.md#after-the-last-round)).
 
+- **A paused window is black:** with the focus taken away, `reluva` on
+  a virtual display showed the window black, not the game's last frame
+  dimmed as the launcher draws it; whether that's the virtual display's
+  or the engine's hasn't been looked into.
+
 ## Inferred
 
 - **The Options aren't kept:** `wheel.ini` has no key for them and the

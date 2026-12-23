@@ -138,6 +138,20 @@ converts 1,651 blocks of 320 samples.
   the game draws its own pointer from it. Buttons and keys go as they
   are. DirectSound's output plays on the mixer. Frames aren't paced:
   the game keeps its own time. Leaving while it runs asks first.
+- **Losing focus:** when the launcher pauses, as the window loses focus,
+  the engine holds the program too (`Player::suspend`, by the launcher's
+  pause handshake). Its threads stop at their next change-over, and the
+  clock its `timeGetTime` and multimedia timer go by stops with them, so
+  the movies, the turn's clock and the timed games' timer don't move on
+  while it's away. Any key or button still held is let go first, as its
+  release during the pause would never reach the game. Seen with
+  `reluva` on a virtual display (Xvfb): left alone, the two intro movies
+  took 12 seconds to the main menu; with the focus taken away for 20
+  seconds during the first, they took 12 seconds all the same, 4 before
+  and 8 after, the first going on from where it was held. The window was
+  black while away, not the held frame dimmed (*seen, not traced*).
+  Pause/Break isn't offered yet: the sound, and quitting while paused,
+  haven't been tried with it.
 - **The process:** `src/engines/artech/host/game_process.cpp`
   (`GameProcess`): 256 MB of memory, the program loaded at its own
   address, the game's folder as drive C: (writes kept in a save folder)

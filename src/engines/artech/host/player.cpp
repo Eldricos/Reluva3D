@@ -4,6 +4,7 @@
 #include "engines/artech/host/player.h"
 
 #include "audio/mixer.h"
+#include "emulation/x86/pause_gate.h"
 #include "engines/artech/host/game_process.h"
 
 #include <cmath>
@@ -22,6 +23,9 @@ Player::~Player() {
             _game->cpu().requestStop();
             _game->process().requestExit(); // for a thread waiting
         }
+        // A program held by suspend() would never reach its stop.
+        if (_pause)
+            _pause->close();
     }
     if (_thread.joinable())
         _thread.join();
@@ -34,6 +38,51 @@ void Player::start() {
 void Player::input(const Event &event) {
     std::lock_guard<std::mutex> lock(_mutex);
     _events.push_back(event);
+    if (event.type == EventType::kKeyDown)
+        _keysHeld.insert(event.key);
+    else if (event.type == EventType::kKeyUp)
+        _keysHeld.erase(event.key);
+    else if (event.type == EventType::kMouseDown)
+        _buttonsHeld.insert(event.button);
+    else if (event.type == EventType::kMouseUp)
+        _buttonsHeld.erase(event.button);
+}
+
+bool Player::suspend(std::chrono::milliseconds timeout) {
+    std::shared_ptr<x86::PauseGate> pause;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        if (!_game || !_pause)
+            return false;
+        pause = _pause;
+        // Taken when it goes on.
+        for (const uint32_t key : _keysHeld) {
+            Event up;
+            up.type = EventType::kKeyUp;
+            up.key = key;
+            _events.push_back(up);
+        }
+        for (const MouseButton button : _buttonsHeld) {
+            Event up;
+            up.type = EventType::kMouseUp;
+            up.button = button;
+            _events.push_back(up);
+        }
+        _keysHeld.clear();
+        _buttonsHeld.clear();
+    }
+    // Not under the lock: the game's thread takes it as it drains input.
+    return pause->suspend(timeout);
+}
+
+void Player::resume() {
+    std::shared_ptr<x86::PauseGate> pause;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        pause = _pause;
+    }
+    if (pause)
+        pause->resume();
 }
 
 bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
@@ -78,6 +127,7 @@ void Player::work() {
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
+        _pause = process.suspensionHandle();
         if (_stopping) {
             game.cpu().requestStop();
             process.requestExit();
