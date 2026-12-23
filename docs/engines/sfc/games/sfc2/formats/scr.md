@@ -133,7 +133,10 @@ order *(from the code)*:
    (0x52e844) is set and a value of its (+0xe8) matches one the matcher
    holds (0x518222) (0x5594eb). With the flag set and the values
    different, the move offers nothing at all; what the two values are
-   isn't traced.
+   isn't traced. With a base station in the fleet (an ISC I-BTSF+, a
+   Romulan R-BS+) it was offered unnamed and unpatched *(confirmed:
+   [hosting.md](../systems/hosting.md#its-missions))*, so the flag is
+   likely the fleet's base station *(inferred)*.
 2. **The campaign's first mission**, while the character's record says
    the story hasn't begun (bit 8 of +0xec) and its prestige (+0x110) is
    at least the `.mct`'s `TriggerPrestige` (0x55937d). The mission's
@@ -186,7 +189,7 @@ spec is *(inferred)*. The word, by script:
 |---|---|---|
 | 0x61 | Base Assault, Planetary Assault, Homeworld Assault, Monster, Patrol (`Met_10Patrol`), `Met_14Enigma`, `Met_3Ambushee` | Base, Planetary and Homeworld Assault and Monster were |
 | 0x60 | Data Recovery, Ambush the Enemy!, Deep Space Encounter, Shipyard Assault, `Met_15BaseDefense`, `Met_16ShipDefense`, the convoy missions, `Met_17Patrol`, `Met_6Patrol`, Scan, Scout | Data Recovery, Ambush and Deep Space Encounter weren't; Shipyard Assault was. Data Recovery, Ambush and Deep Space Encounter were offered with 0x61 |
-| 0x62 | Starbase Construction | wasn't |
+| 0x62 | Starbase Construction | wasn't; offered unnamed with a base station in the fleet |
 
 With the byte changed to 0x61 in a copy of its script, Starbase
 Construction was offered on the first move from the same save

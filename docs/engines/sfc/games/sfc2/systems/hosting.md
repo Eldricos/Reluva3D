@@ -4260,6 +4260,29 @@ seen only on MISSIONS, which stays unlit when there is none:
     scored on the enemy; yet the text beneath it is the win's, "Well
     done. This new starbase will go a long way towards preserving the
     security of our space" *(confirmed)*.
+  - **Won, unpatched, with a base station in the fleet** *(confirmed)*,
+    in the new Romulan vs the ISC campaign. An R-BS+ base station (BPV
+    206, 1,446), RIS Lunas Duo, was bought beside the R-K10R RIS Shrike
+    and the save's prestige set to 500. With no mission named, the next
+    move offered Starbase Construction from the imported script, with
+    ACCEPT and no FORFEIT; the ISC's I-BTSF+ brought it on the same way.
+    So the base station is what the matcher's first step looks for
+    *(inferred)*. The fleet moved more slowly with it: the MOVEMENT bar
+    took some 1,500 frames to fill.
+  - Its ACCEPT didn't throw with the two ships. The battle: Shrike and
+    Lunas Duo at (-200, 0); five Gorns coming from about (-930, 1040),
+    GCS Sauricon, Serpenticon, Gorrion, Tusk and Steel Jaws; on our
+    side Onus, Bastaga and Premo, and the six unnamed parts at (75 to
+    100, -275 to -325) *(confirmed)*.
+  - The pilot flying Shrike at the nearest foe won each of three ways:
+    capped at speed 12 (the battle ended at 39,180, mission time 11:48,
+    Shrike at 0.72), at full speed (14:34) and held at speed 2 (15:26).
+    "Astounding Victory", "Well done. This new starbase will go a long
+    way towards preserving the security of our space", 100 prestige.
+    Enemy losses were 772, all five; player fleet losses 206, Lunas
+    Duo's BPV, each time; allied losses none *(confirmed)*. Whether the
+    base station was destroyed or counted lost another way wasn't
+    traced.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
