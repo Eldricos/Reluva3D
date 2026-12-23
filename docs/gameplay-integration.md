@@ -1583,6 +1583,11 @@ Games, start saves included), by file name, newest first; the original
 program's, read only in part, are left to its load screen. Resume reads
 the chosen save again at startup and loads it through the load screen's
 path, without the opening movies; a save no longer listed is an error.
+Its pause is the shared one: the system's clock is all its timing, and
+what's held on the map is let go as it pauses. It's not allowed from
+choosing a network game till back at the main menu. Its world moves by the
+time passed, its scrolling and zoom in thirtieths of a second, tested
+alike at 30, 45 and 60 frames a second.
 
 Remaining engine applicability review: AGE has persistent driver records
 and replays rather than a resumable live race; NetImmerse persists Game.txt
@@ -1771,7 +1776,7 @@ remains open.
 | id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
 | New Worlds | No | No | No |
-| Away Team | Yes | No | No |
+| Away Team | Yes | Outside network games | 30–60 |
 | NFS II SE / III | No | Explicit offline mode | Native timing |
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
 | Generations | Yes | Local gameplay | Native cadence |

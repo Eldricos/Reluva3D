@@ -360,10 +360,12 @@ public:
         caps.nativeControls = NativeControls::kSynced;
         caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resume = true;
-        caps.pauseRestriction = "The game stops time itself with Pause Time on a map; Pause/Break hasn't been "
-                                "checked with it yet.";
-        caps.fpsRestriction = "The game steps its camera and zoom 30 times a second; a shared frame cap hasn't "
-                              "been checked with it yet.";
+        // Its time is the system's clock, which stands still while paused,
+        // and its world moves by the time passed, the camera and zoom in
+        // steps of a thirtieth of a second: tested alike from 30 to 60.
+        caps.manualPause = true;
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = 60;
         return caps;
     }
 

@@ -2585,6 +2585,33 @@ void testCombat() {
     TeamMember bo;
     bo.firstName = "Bo";
     bo.inventory = {{"Phaser", 1}};
+    // At 30, 45 and 60 frames a second, the range the shared frame cap is
+    // offered, the same: Ann walks out past the wall as far, is seen, and
+    // is shot as often.
+    const auto at = [&](int fps) {
+        MapScreen s(data, rules, map, options, 0, {ann, bo});
+        uint64_t frame = 0;
+        const auto until = [&](uint64_t ms) {
+            while (frame * 1000 / uint64_t(fps) < ms)
+                s.update(++frame * 1000 / uint64_t(fps));
+        };
+        until(2000);
+        s.apply(Command::choose(0));
+        s.apply(Command::order(300.0f, 620.0f));
+        until(3500);
+        const float x = s.officers()[0].x;
+        const float y = s.officers()[0].y;
+        until(8000);
+        return std::tuple(x, y, s.officers()[0].health, s.enemies()[0].state);
+    };
+    const auto thirty = at(30);
+    for (const int fps : {45, 60}) {
+        const auto other = at(fps);
+        CHECK(std::abs(std::get<0>(other) - std::get<0>(thirty)) < 1.0f &&
+              std::abs(std::get<1>(other) - std::get<1>(thirty)) < 1.0f);
+        CHECK(std::get<2>(other) == std::get<2>(thirty) && std::get<3>(other) == std::get<3>(thirty));
+    }
+    CHECK(std::get<2>(thirty) < 100.0f && std::get<3>(thirty) == "Attack");
     MapScreen screen(data, rules, map, options, 0, {ann, bo});
     // The wall's footprint, about where it stands, hides one side from the
     // other; past its end there's a clear line.
@@ -4575,6 +4602,26 @@ void testProcesses() {
     CHECK(1.0f / screen.zoom() < 0.97f);
     run(now + 2000);
     CHECK(screen.zoom() == 1.0f);
+    // A scroll key and Zoom In held as the focus goes, or the game's paused:
+    // both let go, the view slowing to a stop and the zoom staying where
+    // it's got to, as if they'd been let go.
+    Event held;
+    held.type = EventType::kKeyDown;
+    held.key = key::kLeft;
+    held.place = keyPlace(0x14b);
+    const float beforeHeld = screen.cameraX();
+    screen.handleEvent(held, nullptr, now);
+    screen.holdZoom(1, true);
+    run(now + 500);
+    CHECK(screen.cameraX() < beforeHeld && screen.zoom() > 1.0f);
+    screen.letGo();
+    run(now + 8000);
+    const float letGoX = screen.cameraX();
+    const float letGoZoom = screen.zoom();
+    run(now + 1000);
+    CHECK(screen.cameraX() == letGoX && screen.zoom() == letGoZoom);
+    screen.holdZoom(0, true);
+    CHECK(screen.cameraX() == letGoX && screen.zoom() == 1.0f);
     // The mouse at the view's right edge a second: the scrolling gaining
     // 15 a frame to 450 a second, about 232 pixels; moved off, it slows by
     // 0.9 a frame, 135 pixels more, and stops.

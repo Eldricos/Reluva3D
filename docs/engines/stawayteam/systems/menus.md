@@ -598,6 +598,28 @@ may share an input, whichever tab, as on the game's screen.
   is where that layout has it. A stick set there is held past half its
   travel, not a fifth, and isn't let go after 30 seconds still.
 
+### Pause and frame rate
+
+Reluva's, as Continue Game is; the game has no Pause/Break of its own,
+only Pause Time on a map.
+
+- **Pause/Break** and losing the focus stop the system's clock, which is
+  the game's time for everything: its world, its windows, its songs'
+  fades and its movies. The sound stops with it. What's held as it
+  pauses (a scroll key, the zoom, a box being dragged, an action set in
+  Game Controls) is let go (`MapScreen::letGo`), as the key's let-go
+  isn't told while paused: the view coasts to a stop as if let go, and
+  the zoom stays where it got to, as it does away from the map's size.
+- **Not in a network game**, from choosing one till back at the main menu:
+  the other copy waits on this one, so neither Pause/Break nor losing
+  the focus pauses it there (`setFocusPauseAllowed`).
+- **The frame cap** may be set from 30 to 60. The world moves by the
+  time passed each frame, and the scrolling and zoom in steps of a
+  thirtieth of a second however many frames there are, so it plays alike
+  across that range (the map test runs a guard sighting and shooting an
+  officer at 30, 45 and 60 and finds the same). Under 30 the scrolling
+  takes more than one step a frame, and over 60 hasn't been tried.
+
 ### The toolkit's sliders and check boxes
 
 - **Frames** (`0x408000`): as many pixels thick as a fifth of the font's

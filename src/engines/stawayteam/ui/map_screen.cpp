@@ -1777,6 +1777,14 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
     return Choice::kNone;
 }
 
+void MapScreen::letGo() {
+    _left = _right = _up = _down = false;
+    holdZoom(1, false);
+    holdZoom(-1, false);
+    _pressed = _dragging = false;
+    _ctrlHeld = false;
+}
+
 void MapScreen::handleAction(size_t action, bool down, uint16_t mods) {
     // A let go is always taken, to end what's held: a scroll, a zoom.
     if (!down) {

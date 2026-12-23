@@ -139,6 +139,12 @@ public:
      * @param mods The keyboard's modifiers held (keymod bits).
      */
     void handleAction(size_t action, bool down, uint16_t mods);
+    /**
+     * Lets go of what's held: the scroll keys, the zoom, a box being
+     * dragged. For the window losing the focus or the game paused, when
+     * what's let go meanwhile never comes.
+     */
+    void letGo();
     /** Moves the camera on to `now`, then draws the view. */
     void draw(Surface &screen, uint64_t now);
 

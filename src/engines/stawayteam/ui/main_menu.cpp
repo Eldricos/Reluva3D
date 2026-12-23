@@ -236,7 +236,14 @@ bool MainMenu::run() {
             pending.push_back(e);
         return true;
     };
+    // No pausing while a network game's live, the other copy waiting on
+    // this one: neither as the focus is lost nor by Pause/Break.
+    struct PauseAllowed {
+        System &sys;
+        ~PauseAllowed() { sys.setFocusPauseAllowed(true); }
+    } pauseAllowed{_sys};
     for (;;) {
+        _sys.setFocusPauseAllowed(!_net && !_netLobby && !_chooseNetGame);
         syncTextInput();
         Event ev;
         while (next(ev)) {
@@ -244,6 +251,10 @@ bool MainMenu::run() {
                 stopSong();
                 return false;
             }
+            // Lost the focus, or paused: what's let go meanwhile isn't told.
+            if (ev.type == EventType::kFocusLost)
+                for (auto &[name, map] : _maps)
+                    map->letGo();
             // Nothing's answered while the screen fades out.
             if (_fadeOutStart)
                 continue;
