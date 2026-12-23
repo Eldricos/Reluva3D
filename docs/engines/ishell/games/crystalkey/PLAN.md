@@ -65,7 +65,7 @@ Each phase ends with something that runs, is tested and is committed.
    into one folder under their long names. `missingParts` asks for the CDs
    when only the install is added. Then `SETUP.EXE` unpacked, so that the
    CDs alone are enough.
-5. **Documents and the data viewer** (the reading done; the viewer to come): the `MEDIADB` reader, the document
+5. **Documents and the data viewer** (done): the `MEDIADB` reader, the document
    parser, and `reluva-tool ishell` commands that list and extract
    documents, print a parsed one, check that every document parses and
    every command is known, and check every scene, movie and picture.
@@ -81,11 +81,13 @@ Each phase ends with something that runs, is tested and is committed.
    from the file; hot spots; object nodes; the move tables, with the view
    swung to its start angle before each movie. Gate: World 1 walked end to
    end.
-8. **The whole game:** the inventory, the books, each puzzle and portal,
+8. **The whole game** (its gate met: played to its ending without a window,
+   every command done or explained): the inventory, the books, each puzzle and portal,
    the disc changes answered without asking, saving (the `s` key and the
    menu) and loading, with the table kept under the player's saves folder.
    Every command the documents use is then done or explained.
-9. **The launcher checklist and a playthrough:** every item of the
+9. **The launcher checklist and a playthrough** (done but for a person's
+   playthrough and the comparison with the original): every item of the
    [launcher checklist](../../../../launcher-integration.md#checklist);
    the basic engine test on a small made-up title; the game-files test
    (`RELUVA_CRYSTALKEY`) with a scripted route; a whole playthrough by a

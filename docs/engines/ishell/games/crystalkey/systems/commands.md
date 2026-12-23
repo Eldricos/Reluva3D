@@ -1,6 +1,6 @@
 # The Crystal Key: commands
 
-> **Status:** partial · **Code:** `src/engines/ishell/game/commands.cpp`, `src/engines/ishell/game/scripts.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
+> **Status:** done · **Code:** `src/engines/ishell/game/commands.cpp`, `src/engines/ishell/game/scripts.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -93,11 +93,16 @@ CDs' names, the codecs' licences and the authors' notes. A CD is always
 "in", as both are in one folder. A loop that hasn't ended in 100,000 turns
 is stopped and reported.
 
+Two events are never sent, as no CD is ever missing: `cAskForDiskEvent` and
+`cWrongDiskEvent`.
+
 ## Sources and checks
 
 - **Where the facts come from:** each command's class in the runtime's
   libraries, and the game's `Scripts/`.
-- **How it was checked:** `ishell.unit.runtime`, on titles made in code.
+- **How it was checked:** `ishell.unit.runtime`, on titles made in code,
+  and the whole game played by `reluva-tool ishell play` with none
+  reported.
 
 ## Open questions
 

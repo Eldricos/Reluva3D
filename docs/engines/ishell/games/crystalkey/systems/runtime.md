@@ -103,6 +103,13 @@ Movies, sounds, and boxes with a `Duration` have a clock. It runs at
 A title's variables, called cookies, are text by name; the case of a name
 doesn't matter (0x10008050). One never set is empty.
 
+### The ship's keypad after a save
+
+The keypad refuses the first code entered after saving, the right one too,
+and takes the second. The save page leaves the cookie `result` at `false`,
+and the keypad's document (`Comm.k`) uses the same name. This is the
+game's own doing, and Reluva keeps it.
+
 ## In Reluva
 
 `Runtime` (`src/engines/ishell/game/runtime.h`) is the loop, the loading,
