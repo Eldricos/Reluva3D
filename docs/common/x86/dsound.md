@@ -22,6 +22,15 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   frequency, so a program streaming into a buffer, or waiting for one to
   end, sees it move whether or not anything is heard. The write cursor is
   15 ms ahead of it while it plays. A buffer played once stops at its end.
+- **Notifications** (`IDirectSoundNotify`, from a buffer made with
+  `DSBCAPS_CTRLPOSITIONNOTIFY`): `SetNotificationPositions`'s events, set
+  as the play position passes their offsets, and `DSBPN_OFFSETSTOP`'s
+  when the buffer stops or plays to its end; not to be changed while it
+  plays (`DSERR_INVALIDCALL`). They're set when the program next asks
+  where the buffer is (`GetCurrentPosition`, `GetStatus`, `Lock` from the
+  write cursor, `Play`, `Stop`, `SetCurrentPosition`), not on the mixer's
+  thread, which doesn't touch the process: a program that only waits on
+  them, never asking, waits on.
 - **The primary buffer:** its format (`SetFormat`) and its volume, which
   is the card's; it can't be locked (`DSERR_PRIOLEVELNEEDED`), its mix
   isn't the program's to write.
@@ -68,6 +77,9 @@ output is silent.
   position, and checks every frame comes out once and in order; then
   places a 3D buffer to the listener's right and, by a deferred
   setting committed, to its left, and checks each speaker's level.
+  `testDirectSoundNotify` checks a looping buffer's events at their
+  offsets, round its end and at its stop, a buffer played once to its
+  end, and no notifications without the flag.
   `testSound3d` checks the model: distance, pan, cone, the listener's
   turn, head-relative and disabled modes, Doppler and the rear.
 - **Confidence:** published, but the rear's muffling, which is Reluva's
@@ -79,3 +91,6 @@ output is silent.
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`nfs`**: Need for Speed III uses the 3D model in its own DirectSound
   stand-in ([PLAN.md](../../engines/nfs/games/nfs3/PLAN.md)).
+- **`terraglyph`**: Phantom of the Knight streams its sound into buffers
+  it asks notifications of, and plays none it can't have them for
+  ([running.md](../../engines/terraglyph/systems/running.md)).

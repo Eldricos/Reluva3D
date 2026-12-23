@@ -27,6 +27,7 @@ const char *const kIidDirectSound = "{279afa83-4981-11ce-a521-0020af0be560}";
 const char *const kIidBuffer = "{279afa85-4981-11ce-a521-0020af0be560}";
 const char *const kIidListener = "{279afa84-4981-11ce-a521-0020af0be560}";
 const char *const kIid3DBuffer = "{279afa86-4981-11ce-a521-0020af0be560}";
+const char *const kIidNotify = "{b0210783-89cd-11d0-af08-00a0c925cd16}";
 
 constexpr uint32_t kOk = 0;
 constexpr uint32_t kErrInvalidParam = 0x80070057u;
@@ -41,6 +42,9 @@ constexpr uint32_t kCtrl3d = 0x10;
 constexpr uint32_t kCtrlFrequency = 0x20;
 constexpr uint32_t kCtrlPan = 0x40;
 constexpr uint32_t kCtrlVolume = 0x80;
+constexpr uint32_t kCtrlPositionNotify = 0x100;
+// A notification's offset for the buffer's stopping (DSBPN_OFFSETSTOP).
+constexpr uint32_t kOffsetStop = 0xffffffff;
 // What the stand-in accepts of a buffer's flags, as hardware the card
 // says it hasn't (DSBCAPS_LOCHARDWARE) or software.
 constexpr uint32_t kLocHardware = 0x4;
@@ -102,6 +106,12 @@ const std::vector<ComInterface::Method> k3DBufferMethods = {
     {"SetMode", 2},
     {"SetPosition", 4},
     {"SetVelocity", 4},
+};
+const std::vector<ComInterface::Method> kNotifyMethods = {
+    {"QueryInterface", 2},
+    {"AddRef", 0},
+    {"Release", 0},
+    {"SetNotificationPositions", 2},
 };
 const std::vector<ComInterface::Method> kListenerMethods = {
     {"QueryInterface", 2},    {"AddRef", 0},
@@ -168,6 +178,7 @@ struct DirectSound::State {
     ComInterface buffer{"IDirectSoundBuffer", kIidBuffer, kBufferMethods};
     ComInterface buffer3d{"IDirectSound3DBuffer", kIid3DBuffer, k3DBufferMethods};
     ComInterface listener{"IDirectSound3DListener", kIidListener, kListenerMethods};
+    ComInterface notify{"IDirectSoundNotify", kIidNotify, kNotifyMethods};
     // What the mixer's thread reads, under `mutex`: the buffers, the
     // listener, the primary buffer's volume; nothing once `open` is false.
     std::mutex mutex;
@@ -221,6 +232,13 @@ public:
     int32_t pan = 0;    // -10000 left to 10000 right
     Ds3dSource place;
     Ds3dSource deferredPlace;
+    // SetNotificationPositions's offsets and the events set as the play
+    // position passes them. They're set as the program's own calls find it
+    // has (the mixer's thread doesn't touch the process): up to
+    // `notifiedTo`, counted as startPosition is, from the play's start.
+    std::vector<std::pair<uint32_t, uint32_t>> notifications;
+    uint64_t notifiedTo = 0;
+    bool endPending = false; // played to its end, its notifications not yet given
     // The mixer's own place in it (frames), kept to the play position.
     double outCursor = 0;
     bool outSynced = false;
@@ -251,15 +269,52 @@ public:
         if (!looping && at >= size()) {
             playing = false;
             startPosition = 0;
+            endPending = !notifications.empty();
             return 0;
         }
         return uint32_t(at % size()) / block() * block();
     }
+    // As position(), for the program's own calls: the events of the
+    // offsets passed since last asked set, and the stop's at its end.
+    uint32_t heardPosition(uint64_t nowMs) {
+        const bool was = playing;
+        const uint64_t at = playing && size() ? startPosition + (nowMs - startMs) * frequency / 1000 * block() : 0;
+        const uint32_t now = position(nowMs);
+        if (endPending) {
+            notifyTo(size());
+            stopped();
+        } else if (was && playing) {
+            notifyTo(at);
+        }
+        return now;
+    }
+    // The events of the offsets in (notifiedTo, to], counted from the play's start.
+    void notifyTo(uint64_t to) {
+        if (to <= notifiedTo || !size())
+            return;
+        for (const auto &[offset, event] : notifications) {
+            if (offset == kOffsetStop)
+                continue;
+            // The first time the play position is at `offset` past notifiedTo.
+            const uint64_t past = notifiedTo + 1 > offset ? (notifiedTo - offset) / size() + 1 : 0;
+            if (offset + past * size() <= to)
+                s->process.setEvent(event);
+        }
+        notifiedTo = to;
+    }
+    // It has stopped: the stop's events.
+    void stopped() {
+        endPending = false;
+        for (const auto &[offset, event] : notifications)
+            if (offset == kOffsetStop)
+                s->process.setEvent(event);
+    }
     // Starts the clock again from where it is, for a change of frequency.
     void rebase() {
         const uint64_t now = s->now();
-        startPosition = position(now);
+        startPosition = heardPosition(now);
         startMs = now;
+        notifiedTo = startPosition;
     }
 
     const ComInterface *query(const std::string &iid) override {
@@ -269,6 +324,8 @@ public:
             return &s->buffer3d;
         if (iid == kIidListener && primary)
             return &s->listener;
+        if (iid == kIidNotify && !primary && (flags & kCtrlPositionNotify))
+            return &s->notify;
         return nullptr;
     }
 
@@ -281,6 +338,8 @@ public:
             return invoke3d(m, c, deferred);
         if (&iface == &s->listener)
             return invokeListener(m, c, deferred);
+        if (&iface == &s->notify)
+            return invokeNotify(m, c);
         return invokeBuffer(m, c);
     }
 
@@ -300,7 +359,7 @@ public:
             return kOk;
         }
         if (m == "GetCurrentPosition") { // (play out, write out)
-            const uint32_t at = position(s->now());
+            const uint32_t at = heardPosition(s->now());
             const uint32_t ahead = playing ? format.rate * block() * kWriteAheadMs / 1000 / block() * block() : 0;
             out(1, at);
             out(2, size() ? (at + ahead) % size() : 0);
@@ -309,8 +368,10 @@ public:
         if (m == "SetCurrentPosition") {
             if (primary || c.arg(1) >= std::max(size(), 1u))
                 return kErrInvalidParam;
+            heardPosition(s->now());
             startPosition = c.arg(1) / block() * block();
             startMs = s->now();
+            notifiedTo = startPosition;
             outSynced = false;
             return kOk;
         }
@@ -367,7 +428,7 @@ public:
             return kOk;
         }
         if (m == "GetStatus") { // DSBSTATUS_PLAYING 1, _LOOPING 4
-            position(s->now());
+            heardPosition(s->now());
             out(1, (playing ? 1u : 0u) | (playing && looping ? 4u : 0u));
             return kOk;
         }
@@ -378,8 +439,10 @@ public:
                 return kOk;
             }
             const uint64_t now = s->now();
+            heardPosition(now);
             if (!playing) {
                 startMs = now;
+                notifiedTo = startPosition;
                 outSynced = false;
             } else {
                 rebase();
@@ -389,8 +452,11 @@ public:
             return kOk;
         }
         if (m == "Stop") {
+            const bool was = playing;
             rebase();
             playing = false;
+            if (was)
+                stopped();
             return kOk;
         }
         // Lock(offset, bytes, &p1, &n1, &p2, &n2, flags): the part asked for,
@@ -402,7 +468,7 @@ public:
             uint32_t offset = c.arg(1);
             uint32_t bytes = c.arg(2);
             if (c.arg(7) & 1) {
-                const uint32_t at = position(s->now());
+                const uint32_t at = heardPosition(s->now());
                 const uint32_t ahead = playing ? format.rate * block() * kWriteAheadMs / 1000 / block() * block() : 0;
                 offset = (at + ahead) % std::max(size(), 1u);
             }
@@ -420,6 +486,29 @@ public:
         if (m == "Unlock" || m == "Restore" || m == "Initialize")
             return kOk;
         return std::nullopt;
+    }
+
+    // SetNotificationPositions(count, DSBPOSITIONNOTIFY*): each an offset
+    // and an event; not while the buffer plays. None clears them.
+    std::optional<uint32_t> invokeNotify(std::string_view m, Cpu &c) {
+        if (m != "SetNotificationPositions")
+            return std::nullopt;
+        const uint32_t count = c.arg(1);
+        const uint32_t p = c.arg(2);
+        heardPosition(s->now());
+        if (playing)
+            return kErrInvalidCall;
+        if (count > 0x10000 || (count && !c.valid(p, count * 8)))
+            return kErrInvalidParam;
+        std::vector<std::pair<uint32_t, uint32_t>> list;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint32_t offset = c.read32(p + 8 * i);
+            if (offset != kOffsetStop && offset >= size())
+                return kErrInvalidParam;
+            list.emplace_back(offset, c.read32(p + 8 * i + 4));
+        }
+        notifications = std::move(list);
+        return kOk;
     }
 
     // DS3DBUFFER: size, position, velocity, inside and outside cone angles,
@@ -821,7 +910,7 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
 
 DirectSound::DirectSound(Win32Process &process) : _s(std::make_shared<State>(process)) {
     State *s = _s.get();
-    for (ComInterface *f : {&s->directSound, &s->buffer, &s->buffer3d, &s->listener})
+    for (ComInterface *f : {&s->directSound, &s->buffer, &s->buffer3d, &s->listener, &s->notify})
         s->com->define(*f);
     // Called for each sound, many times a frame, writing no memory but
     // through Cpu::write32: the instruction cache needn't check its code

@@ -2092,6 +2092,82 @@ static void testSound3d() {
 // DirectSound called as a program calls it: a buffer streamed into as it
 // plays, as SMACKW32 does, its play position by the clock, and the card's
 // output; a 3D buffer placed off to one side.
+// IDirectSoundNotify on a buffer made with CTRLPOSITIONNOTIFY: its events
+// set as the play position, asked for, passes their offsets, and the
+// stop's when it stops; none to be had without the flag.
+static void testDirectSoundNotify() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    uint32_t clock = 1000;
+    process.milliseconds = [&] { return clock; };
+    x86::DirectSound sound(process);
+    uint32_t r = 0;
+    auto mem = [&](uint32_t size) { return process.memory().alloc(size); };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    auto event = [&] {
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", "CreateEventA"), {0, 0, 0, 0}, r) && r != 0);
+        process.trackEvent(r);
+        return r;
+    };
+    auto isSet = [&](uint32_t e) {
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", "WaitForSingleObject"), {e, 0}, r));
+        return r == 0;
+    };
+    const uint32_t out = mem(4);
+    CHECK(!cpu.call(process.provided("DSOUND.dll", "DirectSoundCreate"), {0, out, 0}, r) && r == 0);
+    const uint32_t ds = cpu.read32(out);
+    // A second of 8-bit mono at 1000 Hz: a byte a millisecond.
+    const uint32_t format = mem(18);
+    const uint16_t wave[9] = {1, 1, 1000, 0, 1000, 0, 1, 8, 0};
+    for (uint32_t i = 0; i < 9; ++i)
+        cpu.write16(format + 2 * i, wave[i]);
+    const uint32_t desc = mem(20);
+    const uint32_t fields[5] = {20, 0x100, 1000, 0, format}; // CTRLPOSITIONNOTIFY
+    for (uint32_t i = 0; i < 5; ++i)
+        cpu.write32(desc + 4 * i, fields[i]);
+    CHECK(call(ds, 3, {desc, out, 0}) == 0);
+    const uint32_t buffer = cpu.read32(out);
+    const uint32_t iid = mem(16);
+    x86::ComHost::writeGuid(cpu, iid, "{b0210783-89cd-11d0-af08-00a0c925cd16}");
+    CHECK(call(buffer, 0, {iid, out}) == 0); // QueryInterface: IDirectSoundNotify
+    const uint32_t notify = cpu.read32(out);
+    const uint32_t half = event();
+    const uint32_t start = event();
+    const uint32_t stop = event();
+    const uint32_t list = mem(24);
+    const uint32_t positions[6] = {500, half, 0, start, 0xffffffff, stop};
+    for (uint32_t i = 0; i < 6; ++i)
+        cpu.write32(list + 4 * i, positions[i]);
+    CHECK(call(notify, 3, {3, list}) == 0); // SetNotificationPositions
+    const uint32_t play = mem(4);
+    CHECK(call(buffer, 12, {0, 0, 1}) == 0);          // Play, looping
+    CHECK(call(notify, 3, {3, list}) == 0x88780032u); // not while it plays
+    clock += 499;
+    CHECK(call(buffer, 4, {play, 0}) == 0 && cpu.read32(play) == 499 && !isSet(half));
+    clock += 1;
+    CHECK(call(buffer, 4, {play, 0}) == 0 && isSet(half) && !isSet(start));
+    // Round past the end: the start's offset, then the half's again.
+    clock += 1000;
+    CHECK(call(buffer, 4, {play, 0}) == 0 && isSet(start) && isSet(half) && !isSet(stop));
+    CHECK(call(buffer, 18, {}) == 0 && isSet(stop)); // Stop
+    CHECK(call(notify, 2, {}) == 1);                 // Release: the buffer keeps its own
+
+    // Played once, to its end: its offsets and its stop, when next asked.
+    CHECK(call(buffer, 13, {0}) == 0); // SetCurrentPosition
+    CHECK(call(buffer, 12, {0, 0, 0}) == 0);
+    clock += 1200;
+    const uint32_t status = mem(4);
+    CHECK(call(buffer, 9, {status}) == 0 && cpu.read32(status) == 0 && isSet(half) && isSet(stop));
+
+    cpu.write32(desc + 4, 0x80); // CTRLVOLUME only
+    CHECK(call(ds, 3, {desc, out, 0}) == 0);
+    CHECK(call(cpu.read32(out), 0, {iid, out}) != 0);
+}
+
 static void testDirectSound() {
     x86::Cpu cpu(32u << 20);
     x86::Win32Process process(cpu);
@@ -3862,6 +3938,7 @@ static const test::Suite
                {"odds and ends", [](const std::filesystem::path &) { testOddsAndEnds(); }},
                {"cd audio", [](const std::filesystem::path &tmp) { testCdAudio(tmp / "cdaudio"); }},
                {"directsound", [](const std::filesystem::path &) { testDirectSound(); }},
+               {"directsound notify", [](const std::filesystem::path &) { testDirectSoundNotify(); }},
                {"sound 3d", [](const std::filesystem::path &) { testSound3d(); }},
                {"pixel conversion", [](const std::filesystem::path &) { testArgbConverter(); }},
            });
