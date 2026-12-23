@@ -26,6 +26,7 @@
 #include "engines/nfs/formats/viv.h"
 #include "engines/nfs/games.h"
 #include "engines/nfs/nfs3/controls.h"
+#include "engines/nfs/nfs2se/controls.h"
 #include "engines/nfs/nfs2se/files.h"
 #include "engines/nfs/nfs2se/status_page.h"
 #include "engines/nfs/ui/page.h"
@@ -331,8 +332,13 @@ public:
 
     // NFS III's readme is in the install and on the CD (the same file); the
     // CD's Patch/README.txt, on its online updater, is in an import, which
-    // copies the CD whole (nfs3 PLAN.md, systems/net.md).
+    // copies the CD whole (nfs3 PLAN.md, systems/net.md). NFS II SE's set-up
+    // copies its readme (the CD's README.TXT, the same file) and Microsoft's
+    // licence for its software in the game beside the program (nfs2se
+    // research/first-survey.md); an import of the CD alone has the readme.
     std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId == "nfs2se")
+            return {{"readme.txt", "Readme", ""}, {"license.txt", "License", ""}};
         if (gameId != "nfs3")
             return {};
         return {{"readme.txt", "Readme", ""}, {"Patch/README.txt", "Patch Readme", ""}};
@@ -453,16 +459,21 @@ public:
         if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
             // NFS III's keys are in config.dat (nfs3/controls.h); NFS II SE's
-            // file isn't recorded well enough to write.
+            // are read from its own, which it writes only as it exits, and
+            // whose other records aren't known well enough to write.
             if (gameId == "nfs3") {
                 caps.nativeControls = NativeControls::kSynced;
             } else {
                 caps.nativeControls = NativeControls::kLimited;
-                caps.nativeControlsNotice = "Its Controls menu sets its keyboard keys and gives its actions to the "
-                                            "controller set up here; set those there.";
+                caps.nativeControlsNotice =
+                    "Its Controls menu sets its keyboard keys, and gives its actions to the controller set up "
+                    "here. A key set here is sent as the menu's; one changed in the menu counts here once the "
+                    "game has been left.";
             }
         }
-        caps.resumeRestriction = "The game has no saved games to load.";
+        caps.resumeRestriction = gameId == "nfs2se" ? "Its tournaments are saved and loaded in its own Load/Save "
+                                                      "menu; Reluva can't start it in one."
+                                                    : "The game has no saved games to load.";
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
         return caps;
     }
@@ -471,9 +482,8 @@ public:
         if (!gameplayCapabilities(gameId).actionBindings)
             return {};
         auto actions = nfs::PlayPage::inputActions();
-        if (gameId == "nfs3")
-            for (auto &action : nfs::nfs3::keyboardActions())
-                actions.push_back(std::move(action));
+        for (auto &action : gameId == "nfs3" ? nfs::nfs3::keyboardActions() : nfs::nfs2se::keyboardActions())
+            actions.push_back(std::move(action));
         return actions;
     }
 
