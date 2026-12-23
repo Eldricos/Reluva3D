@@ -1,0 +1,142 @@
+# --- F12 as F ----------------------------------------
+# F12 as the Federation, rewritten from the game's own graph (STNW.exe dump F12.json, slot 0,
+# with the Taubat (3), Hubrin (4) and Metar (5) objects that act on the Federation).
+mission F12 F
+site cfd-drop 152 239
+site hubrin-saboteur 154 241
+site cfd-fault 154 237
+objective 13
+objective 15
+
+# --- Taubat and Metar raids: from 240 s, every 120 s each picks one of eight at random,
+# --- and three set Metar assaults at 120, 180 and 300 s ----------------------------------
+on start
+  timer tau-raids 240
+  timer met-raids 240
+  timer met-assault-1 120
+  timer met-assault-2 180
+  timer met-assault-3 300
+every timer tau-raids
+  random tau-raid-1 tau-raid-2 tau-raid-3 tau-raid-4 tau-raid-5 tau-raid-6 tau-raid-7 tau-raid-8
+  timer tau-raids 120
+every signal tau-raid-1
+  ai taubat tau-assault-fed-random1
+every signal tau-raid-2
+  ai taubat tau-assault-fed-random2
+every signal tau-raid-3
+  ai taubat tau-assault-fed-random3
+every signal tau-raid-4
+  ai taubat tau-assault-fed-random4
+every signal tau-raid-5
+  ai taubat tau-assault-fed-random5
+every signal tau-raid-6
+  ai taubat tau-assault-fed-random6
+every signal tau-raid-7
+  ai taubat tau-assault-fed-random7
+every signal tau-raid-8
+  ai taubat tau-assault-fed-random8
+every timer met-raids
+  random met-raid-1 met-raid-2 met-raid-3 met-raid-4 met-raid-5 met-raid-6 met-raid-7 met-raid-8
+  timer met-raids 120
+every signal met-raid-1
+  ai metar met-assault-fed-random1
+every signal met-raid-2
+  ai metar met-assault-fed-random2
+every signal met-raid-3
+  ai metar met-assault-fed-random3
+every signal met-raid-4
+  ai metar met-assault-fed-random4
+every signal met-raid-5
+  ai metar met-assault-fed-random5
+every signal met-raid-6
+  ai metar met-assault-fed-random6
+every signal met-raid-7
+  ai metar met-assault-fed-random7
+every signal met-raid-8
+  ai metar met-assault-fed-random8
+on timer met-assault-1
+  ai metar met-assault-federation-1
+on timer met-assault-2
+  ai metar met-assault-federation-2
+on timer met-assault-3
+  ai metar met-assault-federation-3
+
+# --- Objective 13: the colony tripled, with power and farms ----------------------------------
+on colony-size 300
+  signal infrastructure
+# five power generators or three advanced ones, and six farms
+on built-all power-generator*5|advanced-generator*3 farm*6
+  signal infrastructure
+on signal infrastructure*2
+  say engineering "Sir, the colony can now support building the containment device. It needs a final research check."
+  complete 13
+  signal objective
+  research cfd-research
+
+# --- The containment field device: made by the game, set down south, attacked --------------------
+on researched cfd-research
+  timer cfd-built 10
+on timer cfd-built
+  spawn us containment-device 1 152 239
+  say engineering "The device is built. Carrying it to the spot the Hubrin marked, to the south."
+# the build-and-hold watch: the device in place, its 600 s begin
+on standing containment-device 1
+  say engineering "Sir, transport is complete. The device for the field's containment is now in position."
+  ai metar metar-attack-on-cfd
+  spawn hubrin hubrin 1 154 241
+  timer sabotage-1 15
+on timer sabotage-1
+  say intelligence "Sir, a second Hubrin has turned up by the device. It says a building error has unbalanced the field."
+  timer sabotage-2 15
+on timer sabotage-2
+  say engineering "A remote scan bears that out. A science vehicle will have to get close to pin down the imbalance."
+  timer fault-scan-ready 15
+on timer fault-scan-ready
+  arm fault-scan
+
+# --- Objective 15: find the fault, and keep the device for 10 minutes ---------------------------
+# the fault scan sleeps until 15 s after the second sabotage line (45 s after the device stands)
+on scanned science cfd-fault as fault-scan dormant
+  say science "Trying to isolate the field imbalance. Stand by..."
+  timer recalibrate 20
+on timer recalibrate
+  say engineering "I've isolated the fault. Now recalibrating the device for the containment field..."
+  signal cfd-online
+on standing containment-device 600
+  signal cfd-online
+on signal cfd-online*2
+  say engineering "That was close, Command. As first set up, it would soon have overloaded our whole grid."
+  complete 15
+  signal objective
+
+# --- The Hubrin observer ---------------------------------------------------------------------
+on count hubrin == 0
+  say intelligence "The Hubrin observer is dead."
+
+# --- The pass: both objectives, a message at once, the win at 10 s -----------------------------
+on signal objective*2
+  say command "All objectives met. Well done."
+  timer pass 10
+on timer pass
+  win
+
+# --- Fails: the cause at once, "failed" at 10 s, the end at 20 s ------------------------------
+on destroyed colony-hub
+  fail 14 20
+  say intelligence "The Federation hub has been destroyed."
+  signal failing
+on destroyed containment-device
+  fail 16 20
+  say security "Metar forces have wrecked the field containment device!"
+  signal failing
+on signal failing
+  timer fail-message 10
+on timer fail-message
+  say command "We have not met our objectives."
+
+# Not expressible yet:
+# - The fault scan is of the cell at 154:237.
+# - The sabotage timers hang on the saboteur's spawner, which by the spec fires when its
+#   units are dead; written (as the lines read) as following the spawn.
+# - The pass and fail messages and the Hubrin and hub lines go to all three empires' mail.
+# - The Taubat and Hubrin slots otherwise hold a dummy and a guard order (Hubrin_Guard).

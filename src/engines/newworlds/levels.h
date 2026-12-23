@@ -12,29 +12,37 @@
 namespace reluva::newworlds {
 
 // A mission listed in level.dat, the main menu's list. See
-// docs/engines/newworlds/level.md.
+// docs/formats/newworlds/level.md.
 struct Level {
     std::string shortName; // "F1": also the map's name (map/f1.gmf)
     int maxPlayers = 0;
-    std::string title;         // "Power Corrupts"
+    std::string title;      // "Power Corrupts"
     bool commentedOut = false; // a "//" line (C9-C11, an early J1)
 };
 
 // Reads level.dat's text: "short name,max players,title" per line, "//"
 // starting a comment. Commented-out lines that still look like a level are
-// kept, marked.
-Error parseLevelList(std::string_view text, std::vector<Level> &out);
+// kept, marked. A line that isn't a level fails it, or with `skipped` is
+// left out and said there (one message per line), the rest kept.
+Error parseLevelList(std::string_view text, std::vector<Level>& out, std::vector<std::string>* skipped = nullptr);
 
 // The level whose short name is the map's file stem ("map/f1.gmf" -> F1),
 // ignoring case; listed levels before commented-out ones; nullptr if none.
-const Level *levelForMap(const std::vector<Level> &levels, std::string_view mapName);
+const Level* levelForMap(const std::vector<Level>& levels, std::string_view mapName);
 
-// What a mission's short name ties together (see docs/engines/newworlds/level.md
+// What a mission's short name ties together (see docs/formats/newworlds/level.md
 // and media.md). A side is 'F', 'K' or 'R'.
 
 // The sides a mission is played from: all three for a joint mission (J1),
 // else the campaign's ('F' for F1; the Federation for the others).
 std::vector<char> missionSides(std::string_view shortName);
+// Whether winning the mission wins its race's campaign (its movie plays).
+bool isCampaignFinale(std::string_view shortName);
+// The mission that follows a win, played as the same side ('F', 'K', 'R'),
+// from the game's level flow table (exe-tables.md#global-tables): F1 then
+// F2, J3 then K7 for the Klingons, C4 to C8 in turn; empty when none does
+// (J9, the tutorial, the bonus missions). A lost mission is played again.
+std::string nextLevel(std::string_view shortName, char side);
 // Its string table in the side's misc archive: "str/eng/miss/fed01.stb" for
 // F1, "jnt01klg.stb" for J1 as the Klingons, "cvr03.stb" for the C
 // missions, "tst.stb" for Test; empty if none is known (E1-E3).

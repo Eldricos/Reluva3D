@@ -5,42 +5,72 @@
 
 #include "devtools/tool.h"
 
+#include "audio/decode.h"
+#include "audio/wav.h"
+#include "common/system.h"
+#include "engines/newworlds/ai_data.h"
+#include "engines/newworlds/briefing_data.h"
+#include "engines/newworlds/bytes.h"
 #include "engines/newworlds/cat_archive.h"
+#include "engines/newworlds/colony.h"
+#include "engines/newworlds/economy.h"
+#include "engines/newworlds/exe_image.h"
+#include "engines/newworlds/exe_tables.h"
+#include "engines/newworlds/fif.h"
+#include "engines/newworlds/geo.h"
+#include "engines/newworlds/gmf.h"
+#include "engines/newworlds/ground.h"
+#include "engines/newworlds/ground_textures.h"
+#include "engines/newworlds/levels.h"
+#include "engines/newworlds/mdl.h"
+#include "engines/newworlds/mission_script.h"
+#include "engines/newworlds/mission_sim.h"
+#include "engines/newworlds/mission_ui.h"
+#include "engines/newworlds/model_render.h"
+#include "engines/newworlds/model_textures.h"
+#include "engines/newworlds/paths.h"
+#include "engines/newworlds/savestate.h"
+#include "engines/newworlds/start_data.h"
 #include "engines/newworlds/string_table.h"
+#include "engines/newworlds/texture.h"
+#include "engines/newworlds/viewers.h"
+#include "engines/newworlds/x86_calls.h"
+#include "graphics/font.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace {
 
 using namespace reluva::tool;
+using reluva::newworlds::bytes::asFloat;
 
 // Unix time -> "YYYY-MM-DD HH:MM" (UTC), without platform time functions.
 std::string formatTime(uint32_t t) {
-    int64_t days = t / 86400;
-    int64_t secs = t % 86400;
-    int64_t z = days + 719468;
-    int64_t era = z / 146097;
-    int64_t doe = z - era * 146097;
+    int64_t days = t / 86400, secs = t % 86400;
+    int64_t z = days + 719468, era = z / 146097, doe = z - era * 146097;
     int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    int64_t mp = (5 * doy + 2) / 153;
-    int64_t day = doy - (153 * mp + 2) / 5 + 1;
-    int64_t month = mp < 10 ? mp + 3 : mp - 9;
+    int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+    int64_t day = doy - (153 * mp + 2) / 5 + 1, month = mp < 10 ? mp + 3 : mp - 9;
     int64_t year = yoe + era * 400 + (month <= 2);
     char buf[32];
-    std::snprintf(buf, sizeof buf, "%04d-%02d-%02d %02d:%02d", int(year), int(month), int(day), int(secs / 3600),
-                  int(secs / 60 % 60));
+    std::snprintf(buf, sizeof buf, "%04d-%02d-%02d %02d:%02d", int(year), int(month), int(day),
+                  int(secs / 3600), int(secs / 60 % 60));
     return buf;
 }
 
-// Current understanding (see docs/engines/newworlds/cat.md): the file is a
+// Current understanding (see docs/formats/newworlds/cat.md): the file is a
 // tree of chunks, each a u16 tag + u32 size + payload.
 //   0x00 tag 1, size = rest of file
 //   0x06 tag 5, size = table of contents: u32 count, then one entry per item
@@ -56,7 +86,7 @@ constexpr size_t kFolderEntrySize = 264;
 
 constexpr uint16_t kFolderTag = 0x29;
 
-std::string readName(const Bytes &d, size_t p) {
+std::string readName(const Bytes& d, size_t p) {
     std::string n;
     for (size_t k = p; k < p + kPathLen && k < d.size() && d[k]; ++k) {
         if (d[k] < 32 || d[k] >= 127)
@@ -75,20 +105,19 @@ struct TagRule {
 };
 
 struct Walker {
-    const Bytes &d;
+    const Bytes& d;
     uint32_t tocSize;
     uint8_t archiveByte;
     std::vector<TagRule> rules;
 
     TagRule rule(uint16_t tag) const {
-        for (const TagRule &r : rules)
+        for (const TagRule& r : rules)
             if (r.tag == tag)
                 return r;
-        return tag == kFolderTag ? TagRule{tag, kFolderEntrySize, true, false}
-                                 : TagRule{tag, kFileEntrySize, false, false};
+        return tag == kFolderTag ? TagRule{tag, kFolderEntrySize, true, false} : TagRule{tag, kFileEntrySize, false, false};
     }
-    void learn(const TagRule &r) {
-        for (TagRule &x : rules)
+    void learn(const TagRule& r) {
+        for (TagRule& x : rules)
             if (x.tag == r.tag) {
                 x = r;
                 return;
@@ -102,9 +131,9 @@ struct Walker {
     }
 };
 
-int cmdCatProbe(int argc, char **argv) {
+int cmdCatProbe(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds cat-probe <file.cat> [-q]\n");
+        std::fprintf(stderr, "usage: reluva-tool cat-probe <file.cat> [-q]\n");
         return 2;
     }
     Bytes d;
@@ -127,28 +156,24 @@ int cmdCatProbe(int argc, char **argv) {
     std::vector<size_t> folderEnds;
     struct TagStat {
         uint16_t tag;
-        unsigned count = 0;
-        unsigned sizeMismatches = 0;
+        unsigned count = 0, sizeMismatches = 0;
         std::vector<std::string> extensions;
     };
     std::vector<TagStat> stats;
-    auto statFor = [&](uint16_t tag) -> TagStat & {
-        for (TagStat &s : stats)
+    auto statFor = [&](uint16_t tag) -> TagStat& {
+        for (TagStat& s : stats)
             if (s.tag == tag)
                 return s;
         stats.push_back(TagStat{tag, 0, 0, {}});
         return stats.back();
     };
 
-    size_t pos = 0x10;
-    size_t expectedChunk = tocEnd;
-    size_t prevPos = 0;
-    size_t prevChunk = 0;
+    size_t pos = 0x10, expectedChunk = tocEnd;
+    size_t prevPos = 0, prevChunk = 0;
     uint32_t prevSize = 0;
     uint16_t prevTag = 0;
     int prevIndex = -1;
-    unsigned entries = 0;
-    unsigned indexGaps = 0;
+    unsigned entries = 0, indexGaps = 0;
     for (unsigned i = 0; i < count; ++i) {
         if (!w.validEntry(pos, prevIndex, expectedChunk)) {
             // The previous entry's rule was wrong. Try the other kind (file /
@@ -158,8 +183,7 @@ int cmdCatProbe(int argc, char **argv) {
             // match can be a later entry that skips a container's children.
             bool recovered = false;
             const TagRule old = w.rule(prevTag);
-            size_t bestQ = 0;
-            size_t bestWant = 0;
+            size_t bestQ = 0, bestWant = 0;
             bool bestContainer = false;
             for (int attempt = 0; attempt < 2 && i > 0; ++attempt) {
                 const bool container = attempt == 0 ? old.container : !old.container;
@@ -205,7 +229,7 @@ int cmdCatProbe(int argc, char **argv) {
         while (!folderEnds.empty() && chunk >= folderEnds.back())
             folderEnds.pop_back();
         const std::string indent(folderEnds.size() * 2, ' ');
-        TagStat &st = statFor(tag);
+        TagStat& st = statFor(tag);
         ++st.count;
 
         if (r.container) {
@@ -222,7 +246,7 @@ int cmdCatProbe(int argc, char **argv) {
             st.sizeMismatches += !sizeOk;
             std::string ext = extensionOf(name);
             bool seen = false;
-            for (const std::string &e : st.extensions)
+            for (const std::string& e : st.extensions)
                 seen |= e == ext;
             if (!seen && !ext.empty())
                 st.extensions.push_back(ext);
@@ -249,7 +273,7 @@ int cmdCatProbe(int argc, char **argv) {
         std::printf("* = stored size differs from the size in the entry's copied metadata\n\n");
     }
     std::printf("tags:");
-    for (const TagStat &s : stats) {
+    for (const TagStat& s : stats) {
         const TagRule r = w.rule(s.tag);
         std::printf(" 0x%x x%u", s.tag, s.count);
         if (r.container)
@@ -263,58 +287,57 @@ int cmdCatProbe(int argc, char **argv) {
         std::printf(")");
     }
     std::printf("\n");
-    for (const TagRule &r : w.rules)
+    for (const TagRule& r : w.rules)
         if (r.learned)
-            std::printf("learned: tag 0x%x entry %zu bytes, %s\n", r.tag, r.entrySize,
-                        r.container ? "container" : "file");
+            std::printf("learned: tag 0x%x entry %zu bytes, %s\n", r.tag, r.entrySize, r.container ? "container" : "file");
     const bool ok = tableOk && trailing >= 0;
     std::printf("RESULT: %s (%u entries, table %s, %lld trailing bytes)\n", ok ? "OK" : "FAIL", entries,
                 tableOk ? "exact" : "MISMATCH", trailing);
     return ok ? 0 : 1;
 }
 
-int cmdCatList(int argc, char **argv) {
+int cmdCatList(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds cat-list <file.cat>\n");
+        std::fprintf(stderr, "usage: reluva-tool cat-list <file.cat>\n");
         return 2;
     }
     reluva::newworlds::CatArchive cat;
-    if (reluva::Error err = cat.open(argv[2])) {
+    if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(argv[2]))) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
-    const auto &entries = cat.entries();
-    for (const auto &e : entries) {
+    const auto& entries = cat.entries();
+    for (const auto& e : entries) {
         int depth = 0;
         for (int p = e.parent; p >= 0; p = entries[size_t(p)].parent)
             ++depth;
-        std::printf("%4x %9u  %-16s %*s%s\n", e.tag, e.size, e.container ? "" : formatTime(e.modified).c_str(),
+        std::printf("%08x %4x %9u  %-16s %*s%s\n", e.id, e.tag, e.size, e.container ? "" : formatTime(e.modified).c_str(),
                     depth * 2, "", e.container ? "<container>" : e.name.c_str());
     }
     return 0;
 }
 
-int cmdCatExtract(int argc, char **argv) {
+int cmdCatExtract(int argc, char** argv) {
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds cat-extract <file.cat> <output dir> [name filter]\n");
+        std::fprintf(stderr, "usage: reluva-tool cat-extract <file.cat> <output dir> [name filter]\n");
         return 2;
     }
     reluva::newworlds::CatArchive cat;
-    if (reluva::Error err = cat.open(argv[2])) {
+    if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(argv[2]))) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
-    const std::filesystem::path outDir = argv[3];
+    const std::filesystem::path outDir = reluva::newworlds::fs::fromUtf8(argv[3]);
     const std::string filter = argc > 4 ? argv[4] : "";
     std::vector<uint8_t> data;
     unsigned written = 0;
-    for (const auto &e : cat.entries()) {
+    for (const auto& e : cat.entries()) {
         if (e.container || e.name.empty() || e.name.find(filter) == std::string::npos)
             continue;
         // Names come from the archive: refuse anything that could escape outDir.
-        const std::filesystem::path rel(e.name);
+        const std::filesystem::path rel = reluva::newworlds::fs::fromUtf8(e.name);
         bool safe = !rel.is_absolute() && !rel.has_root_name();
-        for (const auto &part : rel)
+        for (const auto& part : rel)
             safe &= part != "..";
         if (!safe) {
             std::fprintf(stderr, "skipping unsafe name %s\n", e.name.c_str());
@@ -328,20 +351,20 @@ int cmdCatExtract(int argc, char **argv) {
         std::error_code ec;
         std::filesystem::create_directories(out.parent_path(), ec);
         std::ofstream f(out, std::ios::binary);
-        f.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+        f.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
         if (!f) {
-            std::fprintf(stderr, "cannot write %s\n", out.string().c_str());
+            std::fprintf(stderr, "cannot write %s\n", reluva::newworlds::fs::toUtf8(out).c_str());
             return 1;
         }
         ++written;
     }
-    std::printf("extracted %u files to %s\n", written, outDir.string().c_str());
+    std::printf("extracted %u files to %s\n", written, reluva::newworlds::fs::toUtf8(outDir).c_str());
     return 0;
 }
 
-int cmdStbDump(int argc, char **argv) {
+int cmdStbDump(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds stb-dump <file.stb | file.cat>\n");
+        std::fprintf(stderr, "usage: reluva-tool stb-dump <file.stb | file.cat>\n");
         return 2;
     }
     namespace nw = reluva::newworlds;
@@ -349,16 +372,15 @@ int cmdStbDump(int argc, char **argv) {
     if (path.size() > 4 && path.compare(path.size() - 4, 4, ".cat") == 0) {
         // Every table in the archive (one in misc.cat has the texture tag).
         nw::CatArchive cat;
-        if (reluva::Error err = cat.open(path)) {
+        if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(path))) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }
-        unsigned count = 0;
-        unsigned good = 0;
+        unsigned count = 0, good = 0;
         Bytes d;
-        for (const auto &e : cat.entries()) {
+        for (const auto& e : cat.entries()) {
             const bool stb = e.name.size() > 4 && e.name.compare(e.name.size() - 4, 4, ".stb") == 0;
-            if (e.container || (e.tag != nw::cattag::kStrings && !stb))
+            if (e.container || (e.tag != nw::cattag::Strings && !stb))
                 continue;
             ++count;
             nw::StringTable table;
@@ -371,7 +393,7 @@ int cmdStbDump(int argc, char **argv) {
             }
             ++good;
             uint32_t maxId = 0;
-            for (const auto &s : table.strings())
+            for (const auto& s : table.strings())
                 maxId = std::max(maxId, s.id);
             const std::string first = table.strings().empty() ? "" : table.strings()[0].text.substr(0, 40);
             std::printf("%-28s %3zu strings, ids up to %3u  %s\n", e.name.c_str(), table.strings().size(), maxId,
@@ -385,7 +407,7 @@ int cmdStbDump(int argc, char **argv) {
         return 1;
     nw::StringTable table;
     reluva::Error err = table.parse(d);
-    for (const auto &s : table.strings())
+    for (const auto& s : table.strings())
         std::printf("%6u  %s\n", s.id, s.text.c_str());
     if (err) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
@@ -395,15 +417,11 @@ int cmdStbDump(int argc, char **argv) {
     return 0;
 }
 
-const Commands
-    kCommands("newworlds",
-              {
-                  {"cat-probe", "<file.cat> [-q]",
-                   "check a .cat file against the documented layout and work out unknown entry kinds", cmdCatProbe},
-                  {"cat-list", "<file.cat>", "list a .cat file's contents", cmdCatList},
-                  {"cat-extract", "<file.cat> <output dir> [name filter]", "extract files whose name contains filter",
-                   cmdCatExtract},
-                  {"stb-dump", "<file.stb | file.cat>", "print a string table, or list an archive's", cmdStbDump},
-              });
+const Commands kCommands("newworlds", {
+    {"cat-probe", "<file.cat> [-q]", "check a .cat file against the documented layout and work out unknown entry kinds", cmdCatProbe},
+    {"cat-list", "<file.cat>", "list a .cat file's contents", cmdCatList},
+    {"cat-extract", "<file.cat> <output dir> [name filter]", "extract files whose name contains filter", cmdCatExtract},
+    {"stb-dump", "<file.stb | file.cat>", "print a string table, or list an archive's", cmdStbDump},
+});
 
 } // namespace
