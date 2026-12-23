@@ -18,7 +18,7 @@ it draws to.
 
 - **`IDirect3DRM`, `IDirect3DRM2`:** making frames, viewports, lights
   (`CreateLight`, `CreateLightRGB`), materials, meshes (`CreateMesh`) and
-  textures on DirectDraw surfaces (`CreateTextureFromSurface`); devices
+  textures ([Textures](#textures)); devices
   from a Direct3D device (`CreateDeviceFromD3D`), a surface or a
   clipper's window; objects by class (`CreateObject`), by name
   (`GetNamedObject`) and each in turn (`EnumerateObjects`); the devices
@@ -60,7 +60,8 @@ it draws to.
   `IDirect3DRMFrameArray`; and a Direct3D viewport set as it is
   (`GetDirect3DViewport`).
 - **`IDirect3DRMLight`, `IDirect3DRMMaterial`:** their settings.
-- **`IDirect3DRMTexture`, `IDirect3DRMTexture2`:** a surface's texture,
+- **`IDirect3DRMTexture`, `IDirect3DRMTexture2`:** made from a DirectDraw
+  surface, a picture in memory, a file or a resource, with mip levels,
   its colours, shades and decal settings (read back too), and `Changed`
   (its surface's pixels or palette changed); added to a frame as a
   visual, drawn as a decal.
@@ -210,6 +211,24 @@ frame's position; its size the decal's, in model units at that depth
 *(inferred)*; its transparent colour, with `SetDecalTransparency`, left
 out.
 
+### Textures
+
+A texture made from a `D3DRMIMAGE` (8 bits with a palette, or 8 to 32 of
+red, green and blue by their masks) is drawn from the program's own
+memory; `Changed` says its pixels or palette are new. Files are Windows
+bitmaps and binary PPMs (`P6`), looked for in the current folder, then
+in each of the search path's; resources are bitmaps (without a file's
+header) or such files whole. `IDirect3DRMTexture` has them inverted, their
+rows bottom to top, and `IDirect3DRMTexture2` right-side up, as the
+documentation says; textures loaded by `IDirect3DRM` are as the first
+and by `IDirect3DRM2` as the second *(inferred)*. `GetImage` gives the
+`D3DRMIMAGE`, one made for a file too *(inferred)*.
+
+`GenerateMIPMap` makes each level half the size of the one above, each
+texel the mean of four, down to 1x1, again at each `Changed`. The
+device's texture quality picks the texels and levels, as its names say:
+the nearest or four, and none, the nearest level or two.
+
 ### Picking
 
 `Pick` takes a point of the device and finds, of each mesh in the
@@ -248,7 +267,7 @@ it in `EAX`.
 - **How it was checked:** `common.unit.windows`'s `retained mode` case,
   on a DirectX 5 Direct3D device, and `common.unit.retained_mode`, for
   what's moved, boxed, turned by its axes, met by a ray and made without
-  a Direct3D device: frames placed and turned relative to
+  a Direct3D device, and textures of each kind, seen on a square: frames placed and turned relative to
   each other and the world, points taken to the world and back, names,
   a device, a viewport's field and view edges and its clear to the
   scene's background, a light and a material, their floats on the x87

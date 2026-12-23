@@ -60,8 +60,16 @@ enum : uint32_t {
     kTssAddressU = 13,
     kTssAddressV = 14,
     kTssMagFilter = 16,
-    kTssMinFilter = 17
+    kTssMinFilter = 17,
+    kTssMipFilter = 18
 };
+// How each D3DRMTEXTUREQUALITY filters: a level's texels (point 1, linear
+// 2), and between mip levels (none 1, point 2, linear 3).
+struct TextureFilter {
+    uint32_t texel;
+    uint32_t level;
+};
+constexpr TextureFilter kTextureFilters[] = {{1, 1}, {2, 1}, {1, 2}, {1, 3}, {2, 2}, {2, 3}};
 // A mesh's vertex as Direct3D takes it (D3DFVF_XYZ | NORMAL | DIFFUSE |
 // TEX1): its position, normal, the group's colour (for when it's unlit) and
 // its texture coordinates.
@@ -274,11 +282,7 @@ void Viewport::render(Frame &root) {
         d.renderStates[kRsDestBlend] = 6; // D3DBLEND_INVSRCALPHA
 
         auto &stage = d.stageStates[0];
-        std::shared_ptr<dx::Surface> surface = source.texture ? source.texture->surface : nullptr;
-        if (surface && source.texture->changes != source.texture->seen) {
-            source.texture->seen = source.texture->changes;
-            surface->touched(); // its palette may be new: decoded again
-        }
+        std::shared_ptr<dx::Surface> surface = source.texture ? source.texture->drawn() : nullptr;
         d.textures[0] = surface;
         stage[kTssColorOp] = surface ? 4 : 2;   // MODULATE the texture and the colour, or the colour
         stage[kTssColorArg1] = surface ? 2 : 0; // D3DTA_TEXTURE, D3DTA_DIFFUSE
@@ -288,8 +292,10 @@ void Viewport::render(Frame &root) {
         stage[kTssAlphaArg2] = 0;
         stage[kTssAddressU] = 1; // D3DTADDRESS_WRAP
         stage[kTssAddressV] = 1;
-        stage[kTssMagFilter] = device->textureQuality ? 2 : 1; // linear, else point
-        stage[kTssMinFilter] = device->textureQuality ? 2 : 1;
+        const TextureFilter &filter = kTextureFilters[std::min<size_t>(device->textureQuality, 5)];
+        stage[kTssMagFilter] = filter.texel;
+        stage[kTssMinFilter] = filter.texel;
+        stage[kTssMipFilter] = filter.level;
         d.stageStates[1][kTssColorOp] = 1; // D3DTOP_DISABLE
         d.stageStates[1][kTssAlphaOp] = 1;
 
@@ -362,7 +368,7 @@ void Viewport::render(Frame &root) {
 // pixels (inferred); in front of what's nearer, and written into the Z
 // buffer (inferred); the transparent colour, if it has one, left out.
 void Viewport::drawDecal(dx::Device &d, Texture &texture, const Matrix &world, const Matrix &viewProjection) const {
-    const std::shared_ptr<dx::Surface> surface = texture.surface;
+    const std::shared_ptr<dx::Surface> &surface = texture.surface;
     if (!surface || !d.target || surface->d.width <= 0 || surface->d.height <= 0)
         return;
     const Matrix all = multiply(world, viewProjection);

@@ -64,6 +64,15 @@ std::optional<uint32_t> Rm::invoke(const ComInterface &iface, int index, Cpu &c)
         t->shades = s->defaultTextureShades;
         return s->giveNew(c.arg(2), t, two ? f.texture2 : f.texture);
     }
+    if (m == "CreateTexture" || m == "LoadTexture" || m == "LoadTextureFromResource") { // (what of, out)
+        auto t = s->make<Texture>();
+        t->colors = s->defaultTextureColors;
+        t->shades = s->defaultTextureShades;
+        const uint32_t r = m == "CreateTexture" ? t->initFromImage(c, c.arg(1))
+                           : m == "LoadTexture" ? t->initFromName(c, c.arg(1) ? c.string(c.arg(1)) : "", !two)
+                                                : t->initFromResource(c, c.arg(1), !two);
+        return r == kRmOk ? s->giveNew(c.arg(2), t, two ? f.texture2 : f.texture) : r;
+    }
     if (m == "CreateMesh")
         return s->giveNew(c.arg(1), s->make<Mesh>(), f.mesh);
     if (m == "SetDefaultTextureColors" || m == "SetDefaultTextureShades") {

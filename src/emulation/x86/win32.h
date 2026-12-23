@@ -330,6 +330,16 @@ public:
     std::string cdLabel;
 
     /**
+     * Where a resource's data is in memory, and its bytes; 0 and 0 if it
+     * isn't there. By the module's handle (0 the program's own), its type
+     * and name, numbers or pointers to text; or by what FindResource gave.
+     */
+    ///@{
+    std::pair<uint32_t, uint32_t> resource(uint32_t module, uint32_t type, uint32_t name) const;
+    std::pair<uint32_t, uint32_t> resource(uint32_t handle) const;
+    ///@}
+
+    /**
      * An open file, for the stand-ins that work with files (KERNEL32's
      * handles and the C library's FILE).
      */

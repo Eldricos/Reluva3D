@@ -12,12 +12,15 @@
 #include "tests/common/com_program.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +42,74 @@ using Vector = std::array<float, 3>;
 
 bool near(const Vector &a, const Vector &b) {
     return near(a[0], b[0]) && near(a[1], b[1]) && near(a[2], b[2]);
+}
+
+void put(std::vector<uint8_t> &to, uint32_t value, int size) {
+    for (int i = 0; i < size; ++i)
+        to.push_back(uint8_t(value >> (8 * i)));
+}
+
+// A bitmap 2 across of 8-bit pixels: a red row over a green one. Its rows
+// are stored the lower first.
+std::vector<uint8_t> dibOf() {
+    std::vector<uint8_t> dib;
+    for (uint32_t v : {40u, 2u, 2u})
+        put(dib, v, 4);
+    put(dib, 1, 2); // planes
+    put(dib, 8, 2); // bits
+    for (uint32_t v : {0u, 8u, 0u, 0u, 3u, 3u})
+        put(dib, v, 4);
+    for (uint32_t color : {0u, 0xff0000u, 0x00ff00u}) // blue lowest
+        put(dib, color, 4);
+    put(dib, 0x0202, 4); // the lower row, green, padded to 4 bytes
+    put(dib, 0x0101, 4);
+    return dib;
+}
+
+std::vector<uint8_t> bmpOf() {
+    std::vector<uint8_t> file{'B', 'M'};
+    const std::vector<uint8_t> dib = dibOf();
+    for (uint32_t v : {uint32_t(dib.size()) + 14, 0u, 14u + 40 + 12})
+        put(file, v, 4);
+    file.insert(file.end(), dib.begin(), dib.end());
+    return file;
+}
+
+// A DLL of one resource, named by numbers.
+std::vector<uint8_t> dllOf(uint32_t type, uint32_t name, const std::vector<uint8_t> &data) {
+    std::vector<uint8_t> f(0x260 + data.size(), 0);
+    auto put32 = [&](size_t at, uint32_t v) { std::memcpy(&f[at], &v, 4); };
+    const auto size = uint32_t(0x60 + data.size());
+    put32(0, 0x5a4d);
+    put32(0x3c, 0x80);
+    put32(0x80, 0x00004550);
+    put32(0x84, 0x1014c);             // i386, one section
+    put32(0x94, 224);                 // the optional header's size
+    put32(0x98, 0x10b);               // PE32
+    put32(0x98 + 32, 0x1000);         // section alignment
+    put32(0x98 + 36, 0x200);          // file alignment
+    put32(0x98 + 56, 0x2000);         // image size
+    put32(0x98 + 60, 0x200);          // headers' size
+    put32(0x98 + 92, 16);             // data directories
+    put32(0x98 + 96 + 2 * 8, 0x1000); // the resource directory
+    put32(0x98 + 96 + 2 * 8 + 4, size);
+    const size_t section = 0x98 + 224;
+    std::memcpy(&f[section], ".rsrc", 5);
+    put32(section + 8, size);
+    put32(section + 12, 0x1000);
+    put32(section + 16, size);
+    put32(section + 20, 0x200);
+    // Type, name, language, each a directory of one entry; then the data's.
+    const uint32_t keys[3] = {type, name, 1033};
+    for (uint32_t i = 0; i < 3; ++i) {
+        put32(0x200 + 0x18 * i + 12, 1u << 16);
+        put32(0x200 + 0x18 * i + 16, keys[i]);
+        put32(0x200 + 0x18 * i + 20, i < 2 ? 0x80000000 | 0x18 * (i + 1) : 0x48);
+    }
+    put32(0x248, 0x1060);
+    put32(0x24c, uint32_t(data.size()));
+    std::copy(data.begin(), data.end(), f.begin() + 0x260);
+    return f;
 }
 
 constexpr uint32_t kGreen = 0x07e0; // in a 16-bit display's pixels
@@ -152,6 +223,29 @@ struct Scene : test::ComProgram {
             return 0u;
         });
     }
+
+    // A file of the program's, in its current folder or one below.
+    void file(const std::filesystem::path &folder, const std::string &name, const std::vector<uint8_t> &bytes) {
+        std::filesystem::create_directories((folder / name).parent_path());
+        std::ofstream(folder / name, std::ios::binary)
+            .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+        process.setProgram("Prog.exe", "C:\\Game\\");
+        process.setCurrentFolder("C:\\Game");
+        process.mapPath = [folder](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+            if (path.rfind("C:\\Game\\", 0) != 0)
+                return std::nullopt;
+            std::string below = path.substr(8);
+            std::replace(below.begin(), below.end(), '\\', '/');
+            return folder / below;
+        };
+    }
+    // A DLL of one resource; its handle.
+    uint32_t loadDll(const std::string &name, const std::vector<uint8_t> &bytes) {
+        const x86::Win32Process::Module *module = nullptr;
+        CHECK(!process.load(name, bytes, module) && module);
+        return module ? module->base : 0;
+    }
+    uint32_t value32(uint32_t p) const { return cpu.read32(p); }
 
     uint32_t frameAt(uint32_t parent, float x, float y, float z) {
         const uint32_t f = make(rm, "CreateFrame", {parent});
@@ -444,14 +538,100 @@ void testFunctions() {
     CHECK(s.call(s.camera, "SetQuaternion", {s.scene, s.out}) == 0 && near(s.facing(s.camera), {1, 0, 0}));
 }
 
+// A texture's picture, seen on a square: its upper and lower halves.
+struct Halves {
+    uint32_t upper;
+    uint32_t lower;
+    bool operator==(const Halves &) const = default;
+};
+
+Halves seen(Scene &s, uint32_t square, uint32_t texture) {
+    CHECK(s.call(square, "SetGroupTexture", {0, texture}) == 0);
+    s.draw();
+    return {s.pixel(32, 20), s.pixel(32, 28)};
+}
+
+// Textures from a picture in memory, used where it is; from files, found by
+// the search path, the first interface's upside down; and from resources.
+void testTextures(const std::filesystem::path &tmp) {
+    Scene s;
+    const uint32_t square = s.square(0xffffffff);
+    CHECK(s.call(s.frameAt(s.scene, 0, 0, 5), "AddVisual", {square}) == 0);
+    const Halves upright{kRed, kGreen};
+    const Halves inverted{kGreen, kRed};
+
+    const uint32_t colors = s.words({0, 0x0000ff, 0x00ff00}); // red lowest
+    const uint32_t pixels = s.words({0x0101, 0x0202});
+    const uint32_t image = s.words({2, 2, 1, 1, 8, 0, 4, pixels, 0, 0xff, 0xff, 0xff, 0, 3, colors});
+    const uint32_t texture = s.make(s.rm, "CreateTexture", {image});
+    CHECK(s.interfaceOf(texture) == "IDirect3DRMTexture2" && s.call(texture, "GetImage", {}) == image);
+    CHECK(seen(s, square, texture) == upright);
+    s.cpu.write32(pixels, 0x0202);
+    s.cpu.write32(pixels + 4, 0x0101);
+    CHECK(s.call(texture, "Changed", {1, 0}) == 0 && seen(s, square, texture) == inverted);
+    s.cpu.write32(colors + 4, 0x00ff00);
+    CHECK(s.call(texture, "Changed", {0, 1}) == 0 && (seen(s, square, texture) == Halves{kGreen, kGreen}));
+    s.cpu.write32(image + 16, 5); // no such depth
+    CHECK(s.call(s.rm, "CreateTexture", {image, s.out}) == 0x88760316u);
+
+    s.file(tmp, "PICTURES/WALL.BMP", bmpOf());
+    const std::string ppm = std::string("P6\n# two rows\n1 2 255\n") + "\xff" + std::string(3, '\0') + "\xff" + '\0';
+    s.file(tmp, "FLOOR.PPM", {ppm.begin(), ppm.end()});
+    CHECK(s.call(s.rm, "LoadTexture", {s.text("WALL.BMP"), s.out}) == 0x88760313u); // D3DRMERR_FILENOTFOUND
+    CHECK(s.call(s.rm, "SetSearchPath", {s.text("NOWHERE;PICTURES")}) == 0);
+    const uint32_t wall = s.make(s.rm, "LoadTexture", {s.text("WALL.BMP")});
+    CHECK(seen(s, square, wall) == upright);
+    CHECK(seen(s, square, s.make(s.rm, "LoadTexture", {s.text("FLOOR.PPM")})) == upright);
+    const uint32_t made = s.call(wall, "GetImage", {});
+    CHECK(s.value32(made) == 2 && s.value32(made + 4) == 2 && s.value32(made + 16) == 8 && s.value32(made + 20) == 0);
+    CHECK(s.call(s.rm, "QueryInterface", {s.guid("{2bc49361-8327-11cf-ac4a-0000c03825a1}"), s.out}) == 0);
+    const uint32_t first = s.cpu.read32(s.out);
+    CHECK(seen(s, square, s.make(first, "LoadTexture", {s.text("WALL.BMP")})) == inverted);
+
+    const uint32_t dll = s.loadDll("pictures.dll", dllOf(2, 7, dibOf())); // RT_BITMAP
+    const uint32_t handle = s.function("KERNEL32.dll", "FindResourceA", {dll, s.text("#7"), 2});
+    CHECK(seen(s, square, s.make(s.rm, "LoadTextureFromResource", {handle})) == upright);
+    CHECK(s.call(texture, "InitFromResource2", {dll, 7, 2}) == 0 && seen(s, square, texture) == upright);
+    CHECK(s.call(texture, "InitFromResource2", {dll, 8, 2}) == 0x88760311u); // D3DRMERR_NOTFOUND
+}
+
+// A square far off, of a texture of fine black and white stripes: grey by
+// its smaller levels.
+void testMipMaps() {
+    Scene s;
+    const uint32_t square = s.square(0xffffffff);
+    CHECK(s.call(s.frameAt(s.scene, 0, 0, 20), "AddVisual", {square}) == 0);
+    std::vector<uint32_t> stripes;
+    for (uint32_t i = 0; i < 64 * 64; ++i)
+        stripes.push_back((i & 1) ? 0xffffff : 0);
+    const uint32_t image = s.words({64, 64, 1, 1, 32, 1, 256, s.words(stripes), 0, 0xff0000, 0xff00, 0xff, 0, 0, 0});
+    const uint32_t texture = s.make(s.rm, "CreateTexture", {image});
+    CHECK(s.call(square, "SetGroupTexture", {0, texture}) == 0);
+    CHECK(s.call(texture, "GenerateMIPMap", {0}) == 0);
+    s.draw();
+    const uint32_t near = s.pixel(32, 24);
+    CHECK(near == 0 || near == 0xffff);
+    CHECK(s.call(s.device, "SetTextureQuality", {5}) == 0); // D3DRMTEXTURE_LINEARMIPLINEAR
+    s.draw();
+    const uint32_t grey = s.pixel(32, 24) & 0x1f;
+    CHECK(grey >= 14 && grey <= 17);
+}
+
 test::Case plain(const char *name, void (*fn)()) {
     return {name, [fn](const std::filesystem::path &) { fn(); }};
 }
 
-const test::Suite kSuite("common.unit.retained_mode",
-                         {plain("motion", testMotion), plain("tick", testTick), plain("look at", testLookAt),
-                          plain("axes", testAxes), plain("boxes", testBoxes), plain("ray pick", testRayPick),
-                          plain("objects", testObjects), plain("background", testBackground),
-                          plain("devices", testDevices), plain("functions", testFunctions)});
+const test::Suite kSuite("common.unit.retained_mode", {plain("motion", testMotion),
+                                                       plain("tick", testTick),
+                                                       plain("look at", testLookAt),
+                                                       plain("axes", testAxes),
+                                                       plain("boxes", testBoxes),
+                                                       plain("ray pick", testRayPick),
+                                                       plain("objects", testObjects),
+                                                       plain("background", testBackground),
+                                                       plain("devices", testDevices),
+                                                       plain("functions", testFunctions),
+                                                       {"textures", testTextures},
+                                                       plain("mipmaps", testMipMaps)});
 
 } // namespace

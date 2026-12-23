@@ -253,7 +253,7 @@ void Viewport::clear() {
     const dx::Rect to{x, y, x + width, y + height};
     if (scene->backgroundImage && scene->backgroundImage->surface) {
         d.finishDraws();
-        const dx::Surface &image = *scene->backgroundImage->surface;
+        const dx::Surface &image = *scene->backgroundImage->drawn();
         d.target->copy(image, image.bounds(), to, false, 0, 0);
         d.target->touched();
     }

@@ -33,6 +33,8 @@ namespace reluva::x86::rm {
 constexpr uint32_t kRmOk = 0;
 constexpr uint32_t kRmErrBadObject = 0x8876030du;
 constexpr uint32_t kRmErrNotFound = 0x88760311u;
+constexpr uint32_t kRmErrFileNotFound = 0x88760313u;
+constexpr uint32_t kRmErrBadFile = 0x88760314u;
 constexpr uint32_t kRmErrBadDevice = 0x88760315u;
 constexpr uint32_t kRmErrBadValue = 0x88760316u;
 constexpr uint32_t kRmErrBoxNotSet = 0x88760324u;
@@ -158,6 +160,7 @@ protected:
 class Texture : public RmObject {
 public:
     std::shared_ptr<dx::Surface> surface;
+    uint32_t image = 0; // the D3DRMIMAGE it was made from; 0 for one made from a surface
     uint32_t colors = 0;
     uint32_t shades = 0;
     float decalWidth = 1; // model units
@@ -167,8 +170,27 @@ public:
     uint32_t decalScale = 1;
     uint32_t decalTransparency = 0;
     uint32_t decalTransparentColor = 0;
-    uint64_t changes = 0; // how often the program has called Changed: new pixels or palette
-    uint64_t seen = 0;    // `changes` when it was last drawn
+
+    /**
+     * Makes it from a D3DRMIMAGE, whose pixels are used where they are, as
+     * the documentation has it: a program may draw in them.
+     * @return D3DRM_OK, or D3DRMERR_BADVALUE if it isn't one it can draw.
+     */
+    uint32_t initFromImage(Cpu &c, uint32_t address);
+    /**
+     * Makes it from a picture's file: a BMP, one without its file header
+     * (a bitmap resource), or a PPM (P6).
+     * @param inverted Its rows bottom to top, as the first IDirect3DRMTexture has them.
+     */
+    uint32_t initFromFile(Cpu &c, const std::vector<uint8_t> &bytes, bool inverted);
+    /** The same, from a file by its name, and from a resource's HRSRC, or module, name and type. */
+    ///@{
+    uint32_t initFromName(Cpu &c, const std::string &name, bool inverted);
+    uint32_t initFromResource(Cpu &c, uint32_t handle, bool inverted);
+    uint32_t initFromResource(Cpu &c, uint32_t module, uint32_t resource, uint32_t type);
+    ///@}
+    /** What's drawn: its surface, or that with the mip levels made for it (GenerateMIPMap). */
+    const std::shared_ptr<dx::Surface> &drawn() const { return _levels ? _levels : surface; }
 
     const char *className() const override { return "Texture"; }
     std::unique_ptr<RmObject> copy() const override { return std::make_unique<Texture>(*this); }
@@ -176,6 +198,14 @@ public:
 
 protected:
     std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+
+private:
+    // The image's palette, read again.
+    void readPalette(Cpu &c);
+    void makeLevels();
+    // The image's memory when a file's or a resource's, shared by its clones.
+    std::shared_ptr<void> _imageMemory;
+    std::shared_ptr<dx::Surface> _levels;
 };
 
 /** A box: its smallest and largest corners (a D3DRMBOX). */
@@ -535,6 +565,10 @@ struct Direct3DRM::State {
     /** As give, an array of `items` (IDirect3DRM...Array, `kind`), each handed out as `element`. */
     uint32_t giveArray(uint32_t out, const ComInterface &kind, const ComInterface *element,
                        std::vector<std::shared_ptr<ComObject>> items);
+    /** A whole file, found in the current folder or the search path's; nothing if it isn't in any. */
+    std::optional<std::vector<uint8_t>> readFile(const std::string &name) const;
+    /** A copy of the program's memory there; nothing if it isn't all its own. */
+    std::optional<std::vector<uint8_t>> readMemory(uint32_t address, uint32_t size) const;
     /** Calls a function of the program's; what it returns, 0 if it failed. */
     uint32_t call(uint32_t function, const std::vector<uint32_t> &args) const;
     /** The same, its first argument an object, kept for as long as it runs. */

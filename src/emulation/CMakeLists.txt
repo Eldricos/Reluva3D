@@ -51,6 +51,7 @@ add_library(reluva_emulation STATIC
     x86/directx/raster.cpp
     x86/directx/sound3d.cpp
     x86/directx/retained_frame.cpp
+    x86/directx/retained_files.cpp
     x86/directx/retained_functions.cpp
     x86/directx/retained_interfaces.cpp
     x86/directx/retained_math.cpp
@@ -65,4 +66,4 @@ add_library(reluva_emulation STATIC
     x86/glide/glide_x86.cpp)
 # graphics: the Glide stand-in's pipeline (src/graphics/glide/), which x86/glide/ serves to programs;
 # video: the AVI decoder MCIWnd's movies play through.
-target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_video PRIVATE reluva_warnings)
+target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_video PRIVATE reluva_image reluva_warnings)
