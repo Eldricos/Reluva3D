@@ -43,7 +43,7 @@ void Runtime::listItem(Element &element, const Object &command, const Args & /*a
     index += command.number("IncCol");
     std::string source;
     if (index >= 1 && size_t(index) <= list->children.size())
-        source = list->children[size_t(index) - 1]->object->text("Source");
+        source = list->children[size_t(index) - 1]->object->written("Source");
     if (command.number("outputType") == 0) {
         _cookies.set(command.text("outputObject"), source);
         return;

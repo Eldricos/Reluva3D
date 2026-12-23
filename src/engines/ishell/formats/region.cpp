@@ -15,10 +15,13 @@ constexpr int16_t kEnd = 0x7fff; // ends a row's list of points, and the list of
 } // namespace
 
 bool Region::parse(const std::vector<uint32_t> &data) {
+    // The marker is in the first number's lower half when they were written on Windows, each half's place swapped.
+    constexpr uint32_t kMarker = 0xffff;
+    const bool swapped = !data.empty() && (data[0] & 0xffff) == kMarker && data[0] >> 16 != kMarker;
     std::vector<int16_t> words;
     for (const uint32_t v : data) {
-        words.push_back(int16_t(v >> 16));
-        words.push_back(int16_t(v & 0xffff));
+        words.push_back(int16_t(swapped ? v & 0xffff : v >> 16));
+        words.push_back(int16_t(swapped ? v >> 16 : v & 0xffff));
     }
     // A marker and the size in bytes, then the bounds: top, left, bottom, right.
     if (words.size() < 6)

@@ -46,6 +46,13 @@ bool isMedia(ElementKind kind) {
            kind == ElementKind::kTextFile || kind == ElementKind::kTable || kind == ElementKind::kPanorama;
 }
 
+// The items of a list object a property holds.
+const std::vector<Value> &listItems(const Object &object, const char *property) {
+    static const std::vector<Value> kNone;
+    const Value &list = object.get(property);
+    return list.object ? list.object->get("Items").list : kNone;
+}
+
 bool isEditable(const Element &element) {
     return element.kind == ElementKind::kField && element.shown && element.object->flag("Editable", true);
 }
@@ -344,7 +351,7 @@ void Runtime::loadMedia(Element &element) {
     }
     case ElementKind::kPanorama: {
         auto panorama = std::make_shared<Panorama>();
-        if (Error err = panorama->open(*file, *element.object)) {
+        if (Error err = panorama->open(*file, element.object->number("CurrentNode", Panorama::kDefaultNode))) {
             report(element.url + ": " + err.message);
             return;
         }
@@ -355,6 +362,8 @@ void Runtime::loadMedia(Element &element) {
         break;
     }
     mediaReady(element);
+    if (element.panorama)
+        changeNode(element, kEntering);
 }
 
 void Runtime::terminate(Element &element) {
@@ -613,6 +622,8 @@ void Runtime::updateCursor() {
         cursor = _busyCursor;
     else if (under)
         cursor = under->cursor.empty() ? _inCursor : under->cursor;
+    if (under && under->panorama && under->panorama->hotSpot() && _status != Status::kLoading)
+        cursor = "oFingerCursor";
     _cursor = cursor;
 }
 
@@ -633,7 +644,7 @@ void Runtime::mouseOver(int x, int y) {
                 execute(*over, "cMouseEnterEvent", {x, y, {}});
         }
         if (over && over->panorama)
-            over->panorama->mouseOver(x, y);
+            pointInPanorama(*over, x, y);
     }
     updateCursor();
 }
@@ -650,7 +661,10 @@ void Runtime::mouseDown(int x, int y) {
                 _keyElement = pressed;
                 invalidate();
             }
-            execute(*pressed, "cMouseDownEvent", {x, y, {}});
+            if (pressed->panorama)
+                pressPanorama(*pressed, x, y);
+            else
+                execute(*pressed, "cMouseDownEvent", {x, y, {}});
         }
     }
     refresh();
@@ -660,7 +674,12 @@ void Runtime::mouseDragged(int x, int y) {
     _mouseX = x;
     _mouseY = y;
     const ElementPtr pressed = _mouseElement.lock();
-    if (pressed && pressed->enabled) {
+    if (pressed && pressed->enabled && pressed->panorama) {
+        int left = 0;
+        int top = 0;
+        origin(*pressed, left, top);
+        pressed->panorama->drag(x - left, y - top);
+    } else if (pressed && pressed->enabled) {
         int left = 0;
         int top = 0;
         origin(*pressed, left, top);
@@ -680,12 +699,35 @@ void Runtime::mouseUp(int x, int y) {
     _mouseX = x;
     _mouseY = y;
     const ElementPtr pressed = _mouseElement.lock();
-    if (pressed && pressed->enabled) {
+    if (pressed && pressed->panorama)
+        pressed->panorama->release();
+    if (pressed && pressed->enabled && pressed->panorama) {
+        const int spot = pressed->panorama->hotSpot();
+        const bool clicked = pressed->panorama->clicked(now());
+        if (!executeNode(*pressed, spot, ofType("cMouseUpEvent"), {x, y, {}}) && clicked && pressed->panorama)
+            followLink(*pressed, spot);
+    } else if (pressed && pressed->enabled) {
         execute(*pressed, "cMouseUpEvent", {x, y, pressed->mouseInside});
         pressed->mouseInside = false;
     }
     _mouseElement.reset();
     refresh();
+}
+
+bool Runtime::typing() const {
+    const ElementPtr element = _keyElement.lock();
+    return element && isEditable(*element);
+}
+
+void Runtime::zoom(int direction) {
+    const std::function<void(const ElementPtr &)> each = [&](const ElementPtr &element) {
+        if (element->panorama)
+            element->panorama->zoom(element->shown && element->enabled ? direction : 0);
+        for (const ElementPtr &child : element->children)
+            each(child);
+    };
+    if (_root)
+        each(_root);
 }
 
 void Runtime::keyDown(char key) {
@@ -723,13 +765,17 @@ void Runtime::keyDown(char key) {
 // Events.
 
 bool Runtime::execute(Element &element, const Match &match, const Args &args) {
+    return execute(element, element.object->get("Events").list, match, args);
+}
+
+bool Runtime::execute(Element &element, const std::vector<Value> &events, const Match &match, const Args &args) {
     if (_depth >= kDeepest) {
         report("events running events without end, from " + element.object->name);
         return false;
     }
     const ElementPtr kept = element.shared_from_this();
     // The first that answers is the only one run.
-    for (const Value &event : element.object->get("Events").list) {
+    for (const Value &event : events) {
         if (!event.object || !match(*event.object))
             continue;
         if (!event.object->flag("Commented")) {
@@ -756,6 +802,95 @@ bool Runtime::execute(Element &element, const char *type, const Args &args) {
             return event.get("Flag").kind == Value::Kind::kNone || event.flag("Flag") == args.inside;
         },
         args);
+}
+
+Runtime::Match Runtime::ofType(const char *type) {
+    return [type](const Object &event) { return event.type == type; };
+}
+
+void Runtime::changeNode(Element &element, int action) {
+    const Match match = [action](const Object &event) {
+        return event.type == "cVRToChangeEvent" && event.number("Action", kEntering) == action;
+    };
+    // The node's own event, else the element's.
+    if (!executeNode(element, 0, match, {}))
+        execute(element, match, {});
+}
+
+bool Runtime::executeNode(Element &element, int hotSpot, const Match &match, const Args &args) {
+    const int node = element.panorama->node();
+    for (const Value &item : listItems(*element.object, "NodeList")) {
+        if (!item.object || item.object->number("NodeID") != node)
+            continue;
+        if (hotSpot)
+            for (const Value &spot : listItems(*item.object, "HotSpots"))
+                if (spot.object && spot.object->number("HSID") == hotSpot && spot.object->flag("HSEnabled", true) &&
+                    execute(element, spot.object->get("Events").list, match, args))
+                    return true;
+        // The node's own are for what isn't on a hot spot, or on one with none of its own if it takes those.
+        if ((!hotSpot || item.object->flag("HandleOrphan")) &&
+            execute(element, item.object->get("Events").list, match, args))
+            return true;
+        break;
+    }
+    return false;
+}
+
+void Runtime::followLink(Element &element, int hotSpot) {
+    const SceneHotSpot *spot = element.panorama->findHotSpot(hotSpot);
+    if (!spot || !spot->toNode)
+        return;
+    const SceneHotSpot link = *spot;
+    goToNode(element, link.toNode, [&](Panorama &panorama) {
+        if (link.toFov)
+            panorama.setAngle(2, double(*link.toFov), false);
+        if (link.toTilt)
+            panorama.setAngle(1, double(*link.toTilt), false);
+        if (link.toPan)
+            panorama.setAngle(0, double(*link.toPan), false);
+    });
+}
+
+void Runtime::goToNode(Element &element, int node, const std::function<void(Panorama &)> &arrive) {
+    if (!element.panorama->hasNode(node)) {
+        report("no node " + std::to_string(node));
+        return;
+    }
+    changeNode(element, kLeaving);
+    if (!element.panorama)
+        return;
+    if (Error err = element.panorama->goToNode(node))
+        report("node " + std::to_string(node) + ": " + err.message);
+    if (arrive)
+        arrive(*element.panorama);
+    changeNode(element, kEntering);
+    invalidate();
+}
+
+void Runtime::pointInPanorama(Element &element, int x, int y) {
+    int left = 0;
+    int top = 0;
+    origin(element, left, top);
+    Panorama &panorama = *element.panorama;
+    const int spot = panorama.hotSpotAt(x - left, y - top);
+    const int was = panorama.hotSpot();
+    if (spot == was)
+        return;
+    if (was)
+        executeNode(element, was, ofType("cMouseLeaveEvent"), {x, y, {}});
+    panorama.setHotSpot(spot);
+    if (spot && element.alive)
+        executeNode(element, spot, ofType("cMouseEnterEvent"), {x, y, {}});
+}
+
+void Runtime::pressPanorama(Element &element, int x, int y) {
+    const std::shared_ptr<Panorama> panorama = element.panorama;
+    pointInPanorama(element, x, y);
+    executeNode(element, panorama->hotSpot(), ofType("cMouseDownEvent"), {x, y, {}});
+    int left = 0;
+    int top = 0;
+    origin(element, left, top);
+    panorama->press(x - left, y - top, now());
 }
 
 bool Runtime::executeToken(Element &element, const std::string &name) {

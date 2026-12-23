@@ -76,7 +76,8 @@ Each phase ends with something that runs, is tested and is committed.
    document; movies, sounds, ambient loops and QuickTime's transitions.
    Gate: from the logos to the main menu, the intro and the credits, with
    the game's own documents.
-7. **Panoramas:** cylindrical drawing with the pan, tilt and zoom limits
+7. **Panoramas** (its gate met: every hot spot of every world leads where it
+   should): cylindrical drawing with the pan, tilt and zoom limits
    from the file; hot spots; object nodes; the move tables, with the view
    swung to its start angle before each movie. Gate: World 1 walked end to
    end.

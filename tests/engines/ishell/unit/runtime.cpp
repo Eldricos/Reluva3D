@@ -72,6 +72,11 @@ void testCookies() {
 }
 
 void testRegion() {
+    // As Windows wrote some, each number's halves swapped.
+    Region swapped;
+    CHECK(swapped.parse({0x000affff, 0x000a0014, 0x001e0028}));
+    CHECK(swapped.contains(10, 20) && !swapped.contains(9, 20) && !swapped.contains(10, 40));
+
     // Bounds (10, 20) to (30, 40), less its middle's (15, 25) to (25, 35).
     const std::vector<uint32_t> data = {0xffff0000 | 48, 0x0014000a, 0x0028001e, 0x0014000a, 0x001e7fff, 0x0019000f,
                                         0x00197fff,      0x0023000f, 0x00197fff, 0x0028000a, 0x001e7fff, 0x7fff0000};

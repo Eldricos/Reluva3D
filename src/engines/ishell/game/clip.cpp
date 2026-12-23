@@ -7,14 +7,19 @@
 #include "common/bytes.h"
 #include "common/stream.h"
 
-#include <algorithm>
+#include <array>
+#include <fstream>
+#include <string_view>
 
 namespace reluva::ishell {
 
 Error Clip::open(const std::filesystem::path &file) {
-    std::string extension = file.extension().string();
-    std::transform(extension.begin(), extension.end(), extension.begin(), [](char c) { return char(c | 0x20); });
-    if (extension == ".aif" || extension == ".aiff") {
+    // By what it is, not its name: one of The Crystal Key's sounds is a movie named as an AIFF file.
+    std::array<char, 4> tag{};
+    std::ifstream in(file, std::ios::binary);
+    if (!in.read(tag.data(), tag.size()))
+        return Error::fail(file.filename().string() + " can't be read");
+    if (std::string_view(tag.data(), tag.size()) == "FORM") {
         std::vector<uint8_t> data;
         auto sound = std::make_shared<audio::Sound>();
         if (!readFile(file, data))

@@ -20,11 +20,17 @@ None yet.
   ([svq1.md](../../../../common/video/svq1.md#colour)).
 - **Regions cut off drawing**
   ([drawing.md](systems/drawing.md#open-questions)).
+- **Links with a script** aren't followed, and the tilt's limits hold the
+  view's edges ([panorama.md](systems/panorama.md#how-it-works)).
 - **Text is compared by case**
   ([commands.md](systems/commands.md#conditions-and-loops)).
 
 ## Guessed
 
+- **Turning the view.** How fast a drag turns it, how long a swing takes,
+  how fast it zooms, and the pointer over a hot spot. A recording of the
+  original's first world would settle them
+  ([panorama.md](systems/panorama.md#in-reluva)).
 - **Moving pointers' speed** ([cursors.md](formats/cursors.md#in-reluva)).
 
 ## Settled

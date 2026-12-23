@@ -22,7 +22,6 @@ None yet.
 
 - **Text** is in Reluva's own letters, not Helvetica
   ([drawing.md](systems/drawing.md#in-reluva)).
-- **The panoramas aren't shown yet,** so the worlds can't be played. See [PLAN.md](PLAN.md).
 
 ## Additions outside the game
 

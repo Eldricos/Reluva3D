@@ -9,6 +9,7 @@
 #include "engines/ishell/game/runtime.h"
 #include "image/image.h"
 
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -55,7 +56,7 @@ bool save(const Surface &screen, const std::string &file) {
 const char *const kStatus[] = {"none", "ready", "offscreen", "onscreen"};
 
 void tree(const Element &element, int depth, bool hidden) {
-    if (!hidden && !element.shown)
+    if ((!hidden && !element.shown) || element.kind == ElementKind::kList)
         return;
     std::printf("%*s%s %s (%d, %d) %dx%d %s%s%s%s %s\n", depth * 2, "", element.object->type.c_str(),
                 element.object->name.c_str(), element.x, element.y, element.width, element.height,
@@ -63,6 +64,57 @@ void tree(const Element &element, int depth, bool hidden) {
                 element.clock.running ? " running" : "", element.url.c_str());
     for (const auto &child : element.children)
         tree(*child, depth + 1, hidden);
+}
+
+// The scene shown, if one is.
+const Element *findPanorama(const Element &element) {
+    if (!element.shown)
+        return nullptr;
+    if (element.panorama)
+        return &element;
+    for (const auto &child : element.children)
+        if (const Element *found = findPanorama(*child))
+            return found;
+    return nullptr;
+}
+
+void listSpots(const Panorama &panorama) {
+    std::printf("  node %d at %.2f %.2f %.2f\n", panorama.node(), panorama.view().pan, panorama.view().tilt,
+                panorama.view().fov);
+    for (const SceneHotSpot &spot : panorama.hotSpots()) {
+        View view;
+        if (panorama.viewOf(spot.id, view))
+            std::printf("  %d to %s, at pan %.1f tilt %.1f\n", spot.id, spot.name.c_str(), view.pan, view.tilt);
+        else
+            std::printf("  %d to %s, not in the picture\n", spot.id, spot.name.c_str());
+    }
+}
+
+// A point of the hot spot on the screen, once the view is turned to its middle, as a player would.
+bool turnTo(const Element &element, int spot, int &x, int &y) {
+    Panorama &panorama = *element.panorama;
+    View view;
+    if (!panorama.viewOf(spot, view))
+        return false;
+    panorama.setAngle(0, view.pan, false);
+    panorama.setAngle(1, view.tilt, false);
+    panorama.idle(0);
+    // The nearest to the middle, as one with a hole doesn't cover its own.
+    int nearest = INT_MAX;
+    for (int py = 0; py < panorama.height(); py += 3)
+        for (int px = 0; px < panorama.width(); px += 3) {
+            const int away = std::abs(px - panorama.width() / 2) + std::abs(py - panorama.height() / 2);
+            if (away < nearest && panorama.hotSpotAt(px, py) == spot) {
+                nearest = away;
+                x = px;
+                y = py;
+            }
+        }
+    for (const Element *e = &element; e; e = e->parent) {
+        x += e->x;
+        y += e->y;
+    }
+    return nearest != INT_MAX;
 }
 
 int play(const std::vector<std::string> &args) {
@@ -111,6 +163,16 @@ int play(const std::vector<std::string> &args) {
             double seconds = 0;
             words >> seconds;
             run(int(seconds * 1000));
+        } else if (what == "arrive") {
+            // Until a scene has been shown again for a while, or for so many seconds without.
+            constexpr double kSettled = 1;
+            double seconds = 0;
+            words >> seconds;
+            double shown = 0;
+            for (double t = 0; t < seconds && shown < kSettled; t += 0.1) {
+                run(100);
+                shown = runtime.root() && findPanorama(*runtime.root()) ? shown + 0.1 : 0;
+            }
         } else if (what == "over") {
             words >> x >> y;
             runtime.mouseOver(x, y);
@@ -149,8 +211,29 @@ int play(const std::vector<std::string> &args) {
             words >> name;
             if (runtime.root())
                 tree(*runtime.root(), 1, name == "all");
+        } else if (what == "spots" || what == "spot") {
+            const Element *found = runtime.root() ? findPanorama(*runtime.root()) : nullptr;
+            int spot = 0;
+            words >> spot;
+            if (!found)
+                std::printf("  ! no scene shown\n");
+            else if (what == "spots")
+                listSpots(*found->panorama);
+            else if (!turnTo(*found, spot, x, y))
+                std::printf("  ! no hot spot %d in node %d\n", spot, found->panorama->node());
+            else
+                click(x, y, kStepMs * 5);
+        } else if (what == "node") {
+            const Element *found = runtime.root() ? findPanorama(*runtime.root()) : nullptr;
+            words >> x;
+            if (!found || !found->panorama->hasNode(x) || found->panorama->goToNode(x))
+                std::printf("  ! no node %d\n", x);
+        } else if (what == "open") {
+            words >> name;
+            runtime.start(name);
         } else if (what == "cursor") {
-            std::printf("  %s\n", runtime.cursor().c_str());
+            const auto under = runtime.underMouse();
+            std::printf("  %s over %s\n", runtime.cursor().c_str(), under ? under->object->name.c_str() : "nothing");
         } else if (what == "trace") {
             words >> name;
             if (name == "off")

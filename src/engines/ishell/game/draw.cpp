@@ -242,7 +242,7 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
             break;
         case ElementKind::kPanorama:
             if (element.panorama)
-                if (const Surface *view = element.panorama->view())
+                if (const Surface *view = element.panorama->picture())
                     drawFrame(element, *view, out, shape);
             break;
         default:
@@ -281,6 +281,8 @@ void Runtime::showScreen() {
     _host.present(_screen);
 }
 
+constexpr int kEffectStepMs = 8;
+
 void Runtime::dissolve(const Surface &from, const Surface &to) {
     if (from.pixels == to.pixels)
         return;
@@ -293,7 +295,7 @@ void Runtime::dissolve(const Surface &from, const Surface &to) {
         for (size_t n = 0; n < to.pixels.size(); n++)
             _screen.pixels[n] = uint8_t((from.pixels[n] * (256 - weight) + to.pixels[n] * weight) >> 8);
         _host.present(_screen);
-        _host.wait(1);
+        _host.wait(kEffectStepMs);
     }
 }
 

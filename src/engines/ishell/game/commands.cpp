@@ -641,22 +641,7 @@ void Runtime::setVr(Element &element, const Object &command, const Args & /*args
     if (!to || !to->panorama)
         return;
     if (command.number("Kind", 2) == 2) {
-        const int node = command.flag("Default") ? Panorama::kDefaultNode : command.number("Value");
-        // The node it leaves, then the one it comes to, hear of it.
-        const auto tell = [&](int action) {
-            execute(*to,
-                    [&](const Object &event) {
-                        return event.type == "cVRToChangeEvent" && event.number("Action", 1) == action;
-                    },
-                    {});
-        };
-        if (!to->panorama->hasNode(node)) {
-            report("no node " + std::to_string(node));
-            return;
-        }
-        tell(2);
-        to->panorama->goToNode(node);
-        tell(1);
+        goToNode(*to, command.flag("Default") ? Panorama::kDefaultNode : command.number("Value"));
     } else {
         const std::string value = command.text("Value");
         const double angle =
@@ -671,7 +656,7 @@ void Runtime::swingVr(Element &element, const Object &command, const Args & /*ar
     const ElementPtr to = target(element, command);
     if (!to || !to->panorama)
         return;
-    to->panorama->swing(command.number("transitionSpeed", 5), now());
+    to->panorama->swing(now());
     invalidate();
 }
 

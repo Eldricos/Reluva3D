@@ -78,12 +78,19 @@ public:
     /** A key struck, or a character typed: the keys that aren't one are Escape, Return and Backspace, as in ASCII. */
     void keyDown(char key);
 
+    /** Whether a field has the keys. */
+    bool typing() const;
+    /** Zooms the panorama shown in (1) or out (-1) until told to stop (0). */
+    void zoom(int direction);
+
     /** Whether a script has ended the title. */
     bool ended() const { return _ended; }
     /** The pointer's name now ("oArrowCursor"), and whether it's shown. */
     ///@{
     const std::string &cursor() const { return _cursor; }
     bool cursorShown() const { return _cursorShown; }
+    /** The element the mouse is over; null for none. */
+    std::shared_ptr<Element> underMouse() const { return _cursorElement.lock(); }
     ///@}
 
     /** For tools and tests: what it holds, and what it has reported since the last time. */
@@ -103,6 +110,10 @@ private:
     using Handler = void (Runtime::*)(Element &, const Object &, const Args &);
 
     enum class Status { kEmpty, kLoading, kReady, kOffscreen, kOnscreen };
+
+    // What cVRToChangeEvent tells of, by its Action.
+    static constexpr int kEntering = 1;
+    static constexpr int kLeaving = 2;
 
     // Loading.
     void load(const std::string &url);
@@ -155,6 +166,14 @@ private:
     bool execute(Element &element, const Match &match, const Args &args);
     bool execute(Element &element, const char *type);
     bool execute(Element &element, const char *type, const Args &args);
+    bool execute(Element &element, const std::vector<Value> &events, const Match &match, const Args &args);
+    static Match ofType(const char *type);
+    bool executeNode(Element &element, int hotSpot, const Match &match, const Args &args);
+    void changeNode(Element &element, int action);
+    void followLink(Element &element, int hotSpot);
+    void goToNode(Element &element, int node, const std::function<void(Panorama &)> &arrive = {});
+    void pointInPanorama(Element &element, int x, int y);
+    void pressPanorama(Element &element, int x, int y);
     bool executeToken(Element &element, const std::string &name);
     void broadcast(const ElementPtr &element, const std::function<void(Element &)> &each);
     void broadcastToken(const ElementPtr &element, const std::string &name);
