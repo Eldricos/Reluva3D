@@ -28,10 +28,11 @@ the pointer, letting go `cMouseUpEvent`, and coming over one or leaving it
 `cMouseEnterEvent` and `cMouseLeaveEvent`. A hot spot with none of its own
 leaves it to the node's, if the node is `HandleOrphan`.
 
-A `link` in the scene is followed on a click where no script answers
-*(inferred)*: 43 of the game's hot spots have no script, and are the only
-way between their nodes. Six have both, and there the script moves the
-player.
+A `link` in the scene is followed on a click, after any script: the plugin
+runs the events, then passes the button on to the scene *(from the code)*.
+Of the game's hot spots, 45 have a link and no script. Six have both: four
+lead into the cone by the link, where the script only changes the sound,
+and two by either, to the same node.
 
 The game's scripts take it for a click only if the button was held under
 half a second and the view hasn't turned.

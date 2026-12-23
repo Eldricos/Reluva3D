@@ -8,6 +8,7 @@
 #include "engines/ishell/game/runtime.h"
 
 #include "tests/engines/ishell/archive.h"
+#include "tests/engines/ishell/scene_writer.h"
 #include "tests/support/test.h"
 
 #include <fstream>
@@ -294,6 +295,32 @@ void testDocuments(const std::filesystem::path &tmp) {
     CHECK(title.runtime.document() == "SECOND.K");
 }
 
+// A hot spot's link is followed after its script.
+void testLinks(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "Content");
+    ishell::test::writeScene(tmp / "Content" / "a.scene");
+    const std::string main =
+        "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oView];\nend;\n"
+        "object oView is cVRElement\nwith\nWidth is 16; Height is 8; URL is \"a.scene\"; CurrentNode is 10; "
+        "Pan is 45; NodeList is cNodeList with Items is [cNodeListElement with NodeID is 10; "
+        "HotSpots is cHotSpotList with Items is [cHotSpotElement with HSID is 7; HSEnabled is true; "
+        "Events is [cMouseUpEvent with Commands is [" +
+        assign("ran", "1") + "]; end]; end]; end; end]; end;\nend;\n";
+    Title title(tmp, {{"MAIN.K", main}});
+    title.run(20);
+    const Element *root = title.runtime.root();
+    Panorama *panorama = root ? root->children[0]->panorama.get() : nullptr;
+    CHECK(panorama && panorama->node() == 10);
+    if (!panorama)
+        return;
+    panorama->setAngle(0, 45, false);
+    title.run(20);
+    title.runtime.mouseOver(8, 4);
+    title.runtime.mouseDown(8, 4);
+    title.runtime.mouseUp(8, 4);
+    CHECK(title.get("ran") == "1" && panorama->node() == 20);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("ishell.unit.runtime",
@@ -309,4 +336,5 @@ static const reluva::test::Suite kSuite("ishell.unit.runtime",
                                             {"the mouse", testMouse},
                                             {"clocks", testClock},
                                             {"documents in documents", testDocuments},
+                                            {"links", testLinks},
                                         });

@@ -20,8 +20,8 @@ None yet.
   ([svq1.md](../../../../common/video/svq1.md#colour)).
 - **Regions don't cut off pictures**
   ([drawing.md](systems/drawing.md#open-questions)).
-- **Links with a script** aren't followed, and the tilt's limits hold the
-  view's edges ([panorama.md](systems/panorama.md#how-it-works)).
+- **The tilt's limits** hold the view's edges
+  ([panorama.md](systems/panorama.md#how-it-works)).
 - **Text is compared by case**
   ([commands.md](systems/commands.md#conditions-and-loops)).
 

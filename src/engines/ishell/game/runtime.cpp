@@ -712,9 +712,12 @@ void Runtime::mouseUp(int x, int y) {
     if (pressed && pressed->panorama)
         pressed->panorama->release();
     if (pressed && pressed->enabled && pressed->panorama) {
+        const int node = pressed->panorama->node();
         const int spot = pressed->panorama->hotSpot();
         const bool clicked = pressed->panorama->clicked(now());
-        if (!executeNode(*pressed, spot, ofType("cMouseUpEvent"), {x, y, {}}) && clicked && pressed->panorama)
+        executeNode(*pressed, spot, ofType("cMouseUpEvent"), {x, y, {}});
+        // The way into the cone has a script that only changes the sound.
+        if (clicked && pressed->panorama && pressed->panorama->node() == node)
             followLink(*pressed, spot);
     } else if (pressed && pressed->enabled) {
         execute(*pressed, "cMouseUpEvent", {x, y, pressed->mouseInside});
