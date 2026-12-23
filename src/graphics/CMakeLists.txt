@@ -11,6 +11,7 @@ add_library(reluva_graphics STATIC
     gfx3d.cpp
     gpu_compute.cpp
     help_viewer.cpp
+    message_box.cpp
     palette.cpp
     truetype.cpp
     truetype_hinting.cpp

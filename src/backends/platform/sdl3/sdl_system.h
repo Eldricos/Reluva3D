@@ -5,6 +5,7 @@
 #include "common/pause_clock.h"
 #include "common/frame_pacer.h"
 
+#include "common/message_queue.h"
 #include "common/system.h"
 #include "common/settings.h"
 
@@ -160,6 +161,7 @@ public:
     void setWheelPedals(int accelerator, int brake) override;
     bool confirmQuit(const std::string &text, bool toLauncher, const std::string &caption) override;
     void showError(const std::string &title, const std::string &text) override;
+    void showMessage(const std::string &title, const std::string &text) override { _messages.add({title, text}); }
     /** Recover after a cancelled native modal dialog; also usable by other platform dialogs. */
     void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;
@@ -202,6 +204,13 @@ private:
     // The software cursor drawn at the mouse, in the picture's coordinates.
     void drawSoftwareCursor();
     void drawFocusOverlay();
+    // The 2D game's picture with what goes over it, ready to present.
+    void drawGamePicture();
+    // showMessage's message over the picture; and the picture presented
+    // again when one comes or goes while the game shows nothing new.
+    void drawMessage();
+    void refreshMessage();
+    void releaseMessage();
     void updateGameWindowTitle();
     void recordPresentedFrame();
     void captureRequestedFrame();
@@ -304,7 +313,13 @@ private:
     // in the picture's coordinates
     float _mouseX = 0;
     float _mouseY = 0;
-    uint64_t _lastPresent = 0; // when the 2D picture was last shown (ms)
+    uint64_t _lastPresent = 0; // when the picture was last shown (ms)
+    MessageQueue _messages;
+    uint64_t _messageDrawn = 0; // the message over the picture last shown (its id); 0: none
+    SDL_Texture *_messageTexture = nullptr;
+    // the picture's size on the screen _messageTexture was drawn for
+    int _messageForW = 0;
+    int _messageForH = 0;
     FocusPauseScreen _focusScreen = FocusPauseScreen::kDimmed;
     bool _focusPauseAllowed = true;
     bool _focusPaused = false;

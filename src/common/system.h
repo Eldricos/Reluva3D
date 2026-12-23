@@ -201,6 +201,12 @@ public:
      */
     virtual void showError(const std::string &title, const std::string &text) { (void)title, (void)text; }
     /**
+     * Shows a message over the game's picture for a few seconds, after any
+     * already waiting, while the game goes on. From any thread. Without a
+     * way to show it, nothing.
+     */
+    virtual void showMessage(const std::string &title, const std::string &text) { (void)title, (void)text; }
+    /**
      * How the picture is shown (the player's display settings): taken up by
      * the next initGraphics() or init3D(); vsync at once. Backends without a
      * window ignore it.

@@ -6,6 +6,7 @@
 #include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/networking/sockets/socket_net.h"
 
+#include "graphics/message_box.h"
 #include "image/image.h"
 
 #include <fstream>
@@ -112,6 +113,7 @@ SdlSystem::~SdlSystem() {
     stopAudio();
     release3D();
     releaseCursor();
+    releaseMessage();
     if (_gameTexture)
         SDL_DestroyTexture(_gameTexture);
     if (_joystick)
@@ -188,8 +190,10 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
             drawFocusOverlay();
         else {
             drawSoftwareCursor();
+            drawMessage();
             captureRequestedFrame();
             recordPresentedFrame();
+            _lastPresent = SDL_GetTicks();
         }
     });
     applyPresentation(width, height);
@@ -223,6 +227,8 @@ void SdlSystem::resetForLauncher() {
     _titleName.clear();
     _lastWindowTitle.clear();
     _fallbackGameTitle.clear();
+    _messages.clear();
+    releaseMessage();
     _pauseFailureUntil = 0;
     _fpsReady = false;
     _fpsFrames = 0;
@@ -345,6 +351,14 @@ void SdlSystem::setPalette(const Color *colors, int start, int count) {
         _palette[start + i] = packRgba(colors[i].r, colors[i].g, colors[i].b, 255);
 }
 
+void SdlSystem::drawGamePicture() {
+    SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
+    SDL_RenderClear(_renderer);
+    SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
+    drawSoftwareCursor();
+    drawMessage();
+}
+
 void SdlSystem::updateScreen(const Surface &surface) {
     if (!_gameTexture || surface.w != _gameW || surface.h != _gameH || surface.format != _gameFormat)
         return;
@@ -361,10 +375,7 @@ void SdlSystem::updateScreen(const Surface &surface) {
         SDL_UpdateTexture(_gameTexture, nullptr, surface.pixels.data(), surface.pitch);
     }
 
-    SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
-    SDL_RenderClear(_renderer);
-    SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
-    drawSoftwareCursor();
+    drawGamePicture();
     captureRequestedFrame();
     recordPresentedFrame();
     SDL_RenderPresent(_renderer);
@@ -517,6 +528,7 @@ void SdlSystem::drawFocusOverlay() {
 }
 
 void SdlSystem::presentPausedFrame() {
+    _messageDrawn = 0; // left out, so it's shown again when the game goes on
     if (_renderer3d) {
         _renderer3d->presentLastFrame();
         return;
@@ -780,6 +792,7 @@ uint16_t SdlSystem::deliveredModifiers() const {
 }
 
 bool SdlSystem::pollEvent(Event &out) {
+    refreshMessage();
     if (_pauseFailureUntil && SDL_GetTicks() >= _pauseFailureUntil) {
         _pauseFailureUntil = 0;
         updateGameWindowTitle();
@@ -909,10 +922,7 @@ bool SdlSystem::pollEvent(Event &out) {
             // show the last one again, not more often than the display can.
             if (_softwareCursor && _cursorVisible && !_relativeMouse && _gameTexture && !_renderer3d &&
                 SDL_GetTicks() - _lastPresent >= 8) {
-                SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
-                SDL_RenderClear(_renderer);
-                SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
-                drawSoftwareCursor();
+                drawGamePicture();
                 SDL_RenderPresent(_renderer);
                 _lastPresent = SDL_GetTicks();
             }
@@ -1212,6 +1222,70 @@ void SdlSystem::drawSoftwareCursor() {
     const SDL_FRect dst{std::floor(_mouseX) - float(_cursor->hotX), std::floor(_mouseY) - float(_cursor->hotY),
                         float(_cursor->w), float(_cursor->h)};
     SDL_RenderTexture(_renderer, _cursorTexture, nullptr, &dst);
+}
+
+void SdlSystem::drawMessage() {
+    const auto shown = _messages.current(getMillis());
+    if (!shown) {
+        releaseMessage();
+        return;
+    }
+    // The picture's place in the window, in the window's pixels, and how
+    // many of them a unit of the picture's coordinates takes.
+    int lw = 0;
+    int lh = 0;
+    SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
+    SDL_GetRenderLogicalPresentation(_renderer, &lw, &lh, &mode);
+    SDL_FRect picture{};
+    if (lw <= 0 || !SDL_GetRenderLogicalPresentationRect(_renderer, &picture) || !(picture.w > 0))
+        return;
+    const float unit = picture.w / float(lw);
+    const int width = int(picture.w);
+    const int height = int(picture.h);
+    if (_messageDrawn != shown->id || _messageForW != width || _messageForH != height) {
+        releaseMessage();
+        const Surface box = drawMessageBox(shown->message.title, shown->message.text, width, height);
+        _messageTexture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, box.w, box.h);
+        if (_messageTexture) {
+            SDL_UpdateTexture(_messageTexture, nullptr, box.pixels.data(), box.pitch);
+            SDL_SetTextureBlendMode(_messageTexture, SDL_BLENDMODE_BLEND);
+            SDL_SetTextureScaleMode(_messageTexture, SDL_SCALEMODE_NEAREST);
+        }
+        _messageDrawn = shown->id;
+        _messageForW = width;
+        _messageForH = height;
+    }
+    if (!_messageTexture)
+        return;
+    const int boxW = _messageTexture->w;
+    const int boxH = _messageTexture->h;
+    const SDL_FRect dst{float((width - boxW) / 2) / unit, float(height / 40) / unit, float(boxW) / unit,
+                        float(boxH) / unit};
+    SDL_RenderTexture(_renderer, _messageTexture, nullptr, &dst);
+}
+
+void SdlSystem::refreshMessage() {
+    // A game showing its picture now and then does it itself; this is for a still one.
+    constexpr uint64_t kStillMillis = 250;
+    if ((!_gameTexture && !_renderer3d) || SDL_GetTicks() - _lastPresent < kStillMillis)
+        return;
+    const auto shown = _messages.current(getMillis());
+    if ((shown ? shown->id : 0) == _messageDrawn)
+        return;
+    if (_renderer3d) {
+        _renderer3d->presentLastFrame();
+        return;
+    }
+    drawGamePicture();
+    SDL_RenderPresent(_renderer);
+    _lastPresent = SDL_GetTicks();
+}
+
+void SdlSystem::releaseMessage() {
+    if (_messageTexture)
+        SDL_DestroyTexture(_messageTexture);
+    _messageTexture = nullptr;
+    _messageDrawn = 0;
 }
 
 void SdlSystem::setVideoMode(int width, int height, bool fullscreen) {

@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace reluva {
 
@@ -34,6 +35,9 @@ public:
     bool pollEvent(Event &) override { return false; }
     uint64_t getMillis() const override { return _millis; }
     void delayMillis(uint32_t ms) override { _millis += ms; }
+    void showMessage(const std::string &title, const std::string &text) override {
+        _messages.push_back(title + "\n" + text);
+    }
     Error startAudio(AudioCallback) override { return Error::fail("no sound output"); }
     void stopAudio() override {}
     int audioRate() const override { return 22050; }
@@ -45,6 +49,8 @@ public:
     ///@}
     /** How many times updateScreen() was called. */
     int frames() const { return _frames; }
+    /** Every showMessage()'s title and text, a line break between them. */
+    const std::vector<std::string> &messages() const { return _messages; }
     /** The last setWindowTitle()'s. */
     const std::string &title() const { return _title; }
     /**
@@ -63,6 +69,7 @@ private:
     int _frames = 0;
     uint64_t _millis = 0;
     std::string _title;
+    std::vector<std::string> _messages;
     Cursor _cursor;
     bool _cursorVisible = true;
     int _cursorChanges = 0;
