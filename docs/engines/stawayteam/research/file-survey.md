@@ -220,3 +220,21 @@ Bink, revision `i` (`BIKi`) in the two checked (`Paramount.bik`,
 `Paramount.bik`, `Reflexive.bik`), `Intro.bik`, `EndGame.bik`, the
 main menu's background (`Main Screen Background.bik`, `STAT Logo for
 Main.bik`), the transporter, a starfield, and three missions' briefings.
+
+## Patches, expansions and other releases
+
+December 2026, from what's published about the game; no other release's
+files have been seen.
+
+- **No official patch.** TrekCore's FAQ for the game says it "did not
+  need any patches" (gaming.trekcore.com/awayteam/faq.html), and no
+  patch from Activision or Reflexive turns up elsewhere. The retail
+  program is 1.0. *(Fairly sure: an absence of evidence.)*
+- **No expansion.** Nothing published names one.
+- **GOG's release** (2021, installer version 1.0.8, gogdb.org) isn't
+  described anywhere as changing the game. Its files haven't been
+  compared: with the same names they're recognised as an unknown release
+  (`kFallback`), and play if their formats are the retail ones.
+  *(Unchecked.)*
+- Fan-made no-CD programs aren't patches: Reluva never asks for the CD.
+

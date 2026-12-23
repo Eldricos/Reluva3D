@@ -286,10 +286,21 @@ public:
         } else {
             plan.notes.push_back("No movies were found (DATA/Movies): the game plays without them.");
         }
-        // No patch or expansion is known for the game.
         plan.addPatchLabel.clear();
         plan.addFolderLabel.clear();
         return {plan};
+    }
+
+    // The game had no official patch or expansion (research/file-survey.md),
+    // so there's none to offer, add or find installed.
+    GameAddons addons(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const override {
+        return {};
+    }
+
+    bool addToImport(ImportPlan & /*plan*/, const std::filesystem::path & /*file*/,
+                     std::string &message) const override {
+        message = "Star Trek: Away Team had no official patch or expansion, so Reluva has none to add.";
+        return false;
     }
 
     // The program and DATA.dat as the release has them, every file in the

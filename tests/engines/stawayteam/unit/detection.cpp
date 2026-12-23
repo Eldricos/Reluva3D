@@ -80,6 +80,15 @@ void testImportFromCd(const std::filesystem::path &tmp) {
     CHECK(!runImport(plan, tmp / "library", [](uint64_t, uint64_t) { return true; }));
     CHECK(engine->detect(tmp / "library").size() == 1);
     CHECK(engine->missingContent("stawayteam", tmp / "library").empty());
+    // It had no patch or expansion: none offered or found, and a file
+    // given as one refused, saying so.
+    const GameAddons addons = engine->addons("stawayteam", tmp / "library");
+    CHECK(addons.patch == AddonStatus::kUnsupported && addons.expansion == AddonStatus::kUnsupported);
+    ImportPlan patched = plan;
+    std::string message;
+    CHECK(!engine->addToImport(patched, tmp / "cd" / "AUTORUN.EXE", message));
+    CHECK(message.find("no official patch or expansion") != std::string::npos);
+    CHECK(patched.files.size() == plan.files.size());
 }
 
 // An install without its movies is imported, with a note saying so, and

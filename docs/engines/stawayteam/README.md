@@ -14,7 +14,10 @@ Engine id `stawayteam`, in `src/engines/stawayteam/`.
 ## Where it stands
 
 - **Recognising the game:** done for the US English retail release, and
-  *Import Game...* from its CD.
+  *Import Game...* from its CD. The game had no official patch or
+  expansion, so *Apply Patch...* and *Add Expansion...* offer none; GOG's
+  release hasn't been compared, and is recognised as an unknown release
+  ([research/file-survey.md](research/file-survey.md#patches-expansions-and-other-releases)).
 - **Reading the game's files:** `DATA.dat`, the archive holding nearly
   all of them ([formats/data-dat.md](formats/data-dat.md)); the objects
   in text that hold its rules, maps and missions
