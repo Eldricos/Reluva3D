@@ -6,6 +6,7 @@
 # interface the backends implement). No SDL here. Includes are from src/
 # ("common/fs.h"), for everything that links it.
 add_library(reluva_common STATIC
+    achievements.cpp
     input_actions.cpp
     native_binding_sync.cpp
     native_key_translation.cpp
