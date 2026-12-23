@@ -78,10 +78,15 @@ std::optional<std::filesystem::path> findPatchFolder(const std::filesystem::path
 }
 
 // Adds the patch's files over the plan's own (the game's folder's top),
-// each where the plan has it already.
+// each where the plan has it already. Cluedo's keep its own dialogInfo.res:
+// the patch's is the US game's text ("exit Clue?", Mr. Green), and the
+// rest is the same for both (the CD's UI files are, and it has one
+// Clue.exe and one clue.lvl).
 bool addPatch(ImportPlan &plan, const std::filesystem::path &patch) {
     bool added = false;
     for (const char *name : kPatchFiles) {
+        if (plan.game.gameId == "clue-uk" && fs::toLower(name) == "dialoginfo.res")
+            continue;
         const auto from = fs::findFile(patch, name);
         std::error_code ec;
         const uint64_t size = std::filesystem::file_size(*from, ec);
@@ -109,11 +114,12 @@ void noteClueImport(ImportPlan &plan, bool fromCd) {
     plan.notes.clear();
     plan.notes.push_back(fromCd ? "The CD's files, copied whole: the game plays from them as from the CD."
                                 : "The installed game's folder, copied whole.");
-    plan.notes.push_back(patched(plan) ? "With the 2.2 patch's files, over the game's own."
-                         : plan.game.gameId == "clue"
-                             ? "Add the 2.2 patch too (Add Patch..., then its Patch.exe or any "
-                               "file beside it), if you have it."
-                             : "Cluedo stays 2.0: the 2.2 patch known is the US game's.");
+    const bool uk = plan.game.gameId == "clue-uk";
+    plan.notes.push_back(!patched(plan) ? "Add the 2.2 patch too (Add Patch..., then its Patch.exe or any "
+                                          "file beside it), if you have it."
+                         : uk           ? "With the 2.2 patch's files, over the game's own, but for its dialogs: the "
+                                          "patch's are the US game's, so Cluedo keeps its own."
+                                        : "With the 2.2 patch's files, over the game's own.");
     plan.notes.push_back("Its music is the CD's audio tracks, which a copy of the files doesn't hold: rip them into "
                          "the game's folder with reluva-tool cue-rip.");
 }
@@ -222,12 +228,8 @@ public:
             plan.game = game;
             addFolderToImport(plan, source);
             noteClueImport(plan, !fs::findDirectory(source, "Data/Classic"));
-            if (game.gameId == "clue") {
-                plan.addPatchLabel = "Add Patch...";
-                plan.addPatchTooltip = "The 2.2 patch, unzipped: its Patch.exe, or any file beside it";
-            } else {
-                plan.addPatchLabel.clear();
-            }
+            plan.addPatchLabel = "Add Patch...";
+            plan.addPatchTooltip = "The 2.2 patch, unzipped: its Patch.exe, or any file beside it";
             plan.addFolderLabel.clear();
             plans.push_back(std::move(plan));
         }
@@ -240,8 +242,8 @@ public:
 
     // The 2.2 patch: for an import, or alone (Apply Patch on a game's folder).
     bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
-        if (plan.game.gameId != "clue") {
-            message = "the 2.2 patch's dialogs are the US game's: Cluedo's would say Clue";
+        if (plan.game.gameId != "clue" && plan.game.gameId != "clue-uk") {
+            message = "not a Clue game";
             return false;
         }
         const auto patch = findPatchFolder(file);
@@ -255,7 +257,11 @@ public:
             return false;
         }
         if (alone)
-            plan.notes = {"The 2.2 patch's files, beside the game's Clue.exe: they're found before the game's own."};
+            plan.notes = {plan.game.gameId == "clue-uk"
+                              ? "The 2.2 patch's files, beside the game's Clue.exe: they're found before the "
+                                "game's own. Cluedo keeps its own dialogs: the patch's are the US game's."
+                              : "The 2.2 patch's files, beside the game's Clue.exe: they're found before the "
+                                "game's own."};
         else
             noteClueImport(plan, !std::any_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
                                return fs::toLower(f.to).rfind("data/classic/", 0) == 0;
@@ -263,9 +269,8 @@ public:
         return true;
     }
 
-    // 2.2 is the last patch known; a release not in the table isn't offered
-    // it, nor Cluedo, as the patch's dialogInfo.res is the US game's (its
-    // exit question says Clue).
+    // 2.2 is the last patch known, for both games (Cluedo keeps its own
+    // dialogs, addPatch); a release not in the table isn't offered it.
     GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != "clue" && gameId != "clue-uk")
             return {};
@@ -274,7 +279,7 @@ public:
             return {};
         if (exe[0].description == "2.2")
             return {AddonStatus::kInstalled, AddonStatus::kUnsupported};
-        return {gameId == "clue" ? AddonStatus::kAvailable : AddonStatus::kUnsupported, AddonStatus::kUnsupported};
+        return {AddonStatus::kAvailable, AddonStatus::kUnsupported};
     }
 
     // The game's readme.txt, beside Clue.exe in an install and at the CD's

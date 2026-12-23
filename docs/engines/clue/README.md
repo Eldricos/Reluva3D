@@ -108,17 +108,30 @@ from version 2.00": it reads the install's folders from the registry
 (`Software\Hasbro Interactive\Clue\`: `Path`, `Base_Path`, `levels_path`,
 `ui_path`), backs `Clue.exe` up as `Clue.exe.bak`, and copies the other
 seven files *(from its strings; where each goes inferred from the value
-names)*. Its `dialogInfo.res` is the US game's: "Are you sure you wish to
-exit Clue?", no "Cluedo" in it.
+names)*. It says it's for both games ("Clue/Cluedo has been successfully
+updated"), and all but one of its files are the same for both: the CD has
+one `Clue.exe` and one `clue.lvl`, and the same `small` and `ticker` UI
+files in `Data/US` and `Data/UK`. The one that isn't is `dialogInfo.res`,
+the menus' and dialogs' text, which is the US game's: the US 2.0 file with
+"Entering the mansion ..." made "Entering the mansion...", where the UK's
+has "Are you sure you want to exit Cluedo?", Miss Scarlett, Rev. Green,
+Lead Piping and "Loading ..." for the US's "exit Clue?", Miss Scarlet,
+Mr. Green and "Entering the mansion ..." (the CD's files compared,
+December 2026).
 
 **In Reluva:** *Apply Patch...* (for a 2.0 install or CD copy) and Import
 Game's *Add Patch...* take the patch unzipped: `Patch.exe` or any file
 beside it, or its folder. Its eight game files go beside `Clue.exe`,
 where Reluva looks first (`GameData`), not into the Levels and UI
 folders the copier uses, so an install and a CD copy are patched alike.
-Only the US game is offered it: on Cluedo the patch's dialogs would say
-Clue. Import Game copies an install or the CD whole (a plan for each of
-the CD's languages), with the patch if it's added.
+Both games are offered it; Cluedo takes all of it but `dialogInfo.res`,
+keeping its own dialogs, and in a copy of the CD patched for Clue (whose
+`dialogInfo.res`, the patch's, is beside `Clue.exe`) Cluedo still reads
+its own, from `Data/UK` ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)).
+Import Game copies an install or the CD whole, with the patch if it's
+added. From the CD it imports Clue: the launcher's choice of language is
+between one game's languages, and Clue and Cluedo are two games to it;
+Cluedo is found in the copy as well.
 
 ## Where it stands
 

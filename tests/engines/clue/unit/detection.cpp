@@ -9,6 +9,7 @@
 
 #include "common/detection.h"
 #include "common/input_actions.h"
+#include "engines/clue/game_data.h"
 #include "engines/registry.h"
 #include "tests/engines/clue/support.h"
 #include "tests/support/test.h"
@@ -100,7 +101,9 @@ void testMissingMusic(const std::filesystem::path &tmp) {
 // The import: an install or the CD copied whole, a plan for each of the
 // CD's languages, the US game first. The patch's own files can't be made
 // here (it's known by its Clue.exe's hash), so only what isn't it, and
-// Cluedo, which isn't offered it, are refused.
+// Cluedo is offered it as Clue is. A copy of the CD patched for Clue has the
+// patch's dialogInfo.res, the US game's, beside Clue.exe: Cluedo there
+// still reads its own.
 void testImport(const std::filesystem::path &tmp) {
     const MetaEngine *clue = findEngine("clue");
     if (!clue)
@@ -114,18 +117,29 @@ void testImport(const std::filesystem::path &tmp) {
     if (plans.size() != 2)
         return;
     CHECK(plans[0].game.gameId == "clue" && plans[0].files.size() == 3 && plans[0].addPatchLabel == "Add Patch...");
-    CHECK(plans[1].game.gameId == "clue-uk" && plans[1].addPatchLabel.empty());
+    CHECK(plans[1].game.gameId == "clue-uk" && plans[1].addPatchLabel == "Add Patch...");
     std::string message;
     CHECK(!clue->addToImport(plans[0], cd, message) && message.find("2.2") != std::string::npos);
     const auto unpatched = tmp / "unknown";
     test::writeFile(unpatched / "Clue.exe", {'M', 'Z'});
     CHECK(!clue->addToImport(plans[0], unpatched / "Clue.exe", message));
-    CHECK(!clue->addToImport(plans[1], unpatched, message) && message.find("Cluedo") != std::string::npos);
+    CHECK(!clue->addToImport(plans[1], unpatched, message) && message.find("2.2 patch") != std::string::npos);
     CHECK(!runImport(plans[0], tmp / "copied", nullptr));
     CHECK(found(tmp / "copied") == found(cd));
     // An unknown release isn't offered the patch.
     CHECK(clue->addons("clue", cd).patch == AddonStatus::kUnsupported);
     CHECK(clue->planImport(tmp / "missing").empty());
+
+    test::writeFile(cd / "dialogInfo.res", {'U', 'S', '2', '2'});
+    test::writeFile(cd / "Data" / "US" / "dialogInfo.res", {'U', 'S'});
+    test::writeFile(cd / "Data" / "UK" / "dialogInfo.res", {'U', 'K'});
+    for (const auto &[language, expected] : {std::pair{clue::Language::kUS, cd / "dialogInfo.res"},
+                                             std::pair{clue::Language::kUK, cd / "Data" / "UK" / "dialogInfo.res"}}) {
+        clue::GameData data;
+        CHECK(!data.open(cd, language));
+        const std::filesystem::path *file = data.find("dialogInfo.res");
+        CHECK(file && *file == expected);
+    }
 }
 
 // Verify Game Files reads each of the data's files with the game's own

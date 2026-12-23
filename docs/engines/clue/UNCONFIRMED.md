@@ -121,11 +121,16 @@ Placed by EagleM.dll, not by Clue.exe.
 
 ### The 2.2 patch on Cluedo
 
-- **Reluva:** offers the 2.2 patch to the US game only
+- **Reluva:** offers the 2.2 patch to both games; Cluedo takes all of it
+  but its `dialogInfo.res`, keeping its own dialogs
   ([README.md](README.md#the-22-patch)).
-- **Known:** the patch's `dialogInfo.res` is the US game's text, and its
-  copier says it updates "Clue/Cluedo". Whether a UK patch existed, or UK
-  players took this one, isn't known.
+- **Known:** the patch's copier says it's for "Clue/Cluedo", and all its
+  files but `dialogInfo.res` are the same for both games; that one is the
+  US game's text.
+- **Not known:** whether a UK patch existed, or what a UK install patched
+  with this one showed: its copier would most likely have put the US
+  dialogs over Cluedo's, so Reluva's Cluedo 2.2 may not be what UK
+  players had.
 - **To settle it:** a UK 2.2 install's files, or a UK patch.
 
 ### The loser's window (dialog 40)

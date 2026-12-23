@@ -2267,8 +2267,9 @@ files not yet recorded.
 - **Added: Clue 2.2,** from a zip of the patch's files
   ([README](engines/clue/README.md#the-22-patch)).
   - Recognised by `Clue.exe`: 2.2 installed, 2.0 available, an unknown
-    release unsupported. Cluedo isn't offered it: the patch's dialogs are
-    the US game's.
+    release unsupported. Cluedo is offered it too, but keeps its own
+    dialogs, as the patch's `dialogInfo.res` is the US game's; the rest
+    is the same for both languages.
   - *Apply Patch...* and Import Game's *Add Patch...* take `Patch.exe`
     (or any file beside it) once unzipped, and put its eight game files
     beside `Clue.exe`, where Reluva looks first. Import Game copies an
@@ -2291,7 +2292,8 @@ files not yet recorded.
 - **Tested** by nfs.unit.detection's "voodoo3 patch" (made-up DLLs of
   each size: recognised, applied to a game's folder from the CD, and to
   an import from a file in the patch's folder) and clue.unit.detection's
-  "import" (the CD's plans; what isn't the patch, and Cluedo, refused).
+  "import" (the CD's plans; what isn't the patch refused; Cluedo's own
+  dialogs read in a copy of the CD patched for Clue).
   Clue's patch can't be made up (it's known by its `Clue.exe`'s hash):
   `reluva-tool import` of a made-up 2.0 install with the real patch
   (`-patch <its Patch.exe>`, and its folder) gave Clue 2.2 with the eight

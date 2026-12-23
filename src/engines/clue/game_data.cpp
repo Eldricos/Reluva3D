@@ -6,6 +6,7 @@
 #include "common/fs.h"
 
 #include <algorithm>
+#include <optional>
 
 namespace reluva::clue {
 
@@ -40,9 +41,15 @@ Error GameData::open(const std::filesystem::path &gameDir, Language language) {
     _objects.clear();
     _folders.push_back(gameDir);
     std::vector<std::filesystem::path> roots;
+    std::optional<std::filesystem::path> ownDialogs;
     if (auto classic = fs::findDirectory(gameDir, "Data/Classic")) {
         roots.push_back(*classic);
     } else {
+        // A CD copy patched to 2.2 has the patch's dialogInfo.res beside
+        // Clue.exe, which is the US game's text: Cluedo keeps its own.
+        if (language == Language::kUK)
+            if (auto uk = fs::findDirectory(gameDir, "Data/UK"))
+                ownDialogs = fs::findFile(*uk, "dialogInfo.res");
         // The CD: the language's own files first, then the shared ones.
         for (const char *name :
              {language == Language::kUK ? "Data/UK" : "Data/US", "Data/ClueSpecific", "Data/LangIndepend"})
@@ -63,6 +70,8 @@ Error GameData::open(const std::filesystem::path &gameDir, Language language) {
             if (it->is_regular_file(ec))
                 _files.emplace(fs::toLower(it->path().filename().string()), it->path()); // first one wins
     }
+    if (ownDialogs)
+        _files["dialoginfo.res"] = *ownDialogs;
     return Error::success();
 }
 
