@@ -24,6 +24,7 @@
 #include <cstring>
 #include <deque>
 #include <functional>
+#include <limits>
 #include <mutex>
 #include <thread>
 #if defined(__SSE2__) || defined(_M_X64)
@@ -127,10 +128,19 @@ struct Fractions {
     }
 };
 const Fractions kFractions;
+// Toward 0; the lowest int for one an int doesn't hold and for a NaN, as an
+// x86 has it (an ARM gives the nearest, or 0).
+int truncateInt(float v) {
+#ifdef RELUVA_SPAN4
+    return _mm_cvttss_si32(_mm_set_ss(v));
+#else
+    return v >= -0x1p31f && v < 0x1p31f ? int(v) : std::numeric_limits<int>::min();
+#endif
+}
 // std::floor to an int, for values an int holds.
 int floorInt(float v) {
-    const int i = int(v);
-    return i - (float(i) > v);
+    const int i = truncateInt(v);
+    return int(uint32_t(i) - uint32_t(float(i) > v)); // wrapping past the lowest, as floor4 does
 }
 
 Color unpack(uint32_t argb) {
