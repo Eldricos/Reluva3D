@@ -12,6 +12,7 @@
 #include "common/stream.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/phoenixvr/controls.h"
 #include "engines/phoenixvr/detection.h"
 #include "engines/phoenixvr/formats/save.h"
 #include "engines/phoenixvr/formats/script.h"
@@ -126,7 +127,8 @@ int windowsKey(uint32_t k) {
  */
 class PhoenixvrEngine : public Engine {
 public:
-    PhoenixvrEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
+    PhoenixvrEngine(System &system, const GameTarget &target)
+        : _sys(system), _target(target), _controls(target.settings) {}
 
     Error run() override {
         if (Error err = _sys.initGraphics(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32))
@@ -226,14 +228,6 @@ private:
         const uint64_t start = _sys.getMillis();
         uint64_t last = start;
         uint64_t steps = 0; // since the start
-        bool clicked = false;
-        bool left = false;
-        bool right = false;
-        // A button pressed since the last step counts as held in it, though let go since.
-        bool pressedLeft = false;
-        bool pressedRight = false;
-        float moveX = 0;
-        float moveY = 0;
         while (!_quit && !_game.ended() && !_game.quitAsked()) {
             // While the gauge runs out a puzzle's time (levels 3 to 5), a pause hides the screen from study.
             const bool timed = _game.gauge().shown();
@@ -241,47 +235,21 @@ private:
                 _sys.setFocusPauseScreen(timed ? FocusPauseScreen::kBlack : FocusPauseScreen::kDimmed);
                 _timed = timed;
             }
-            Event ev;
-            while (_sys.pollEvent(ev)) {
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
-                    _quit = true;
-                } else if (kDeveloperKeys && ev.type == EventType::kKeyDown && ev.key == key::kF1 + 11 &&
-                           (ev.mods & keymod::kShift)) {
-                    logState();
-                } else if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) {
-                    _game.setKey(windowsKey(ev.key), ev.type == EventType::kKeyDown);
-                } else if (ev.type == EventType::kMouseMove) {
-                    moveX += ev.moveX;
-                    moveY += ev.moveY;
-                    const float dx = std::trunc(moveX);
-                    const float dy = std::trunc(moveY);
-                    _game.moveMouse(int(dx), int(dy));
-                    moveX -= dx;
-                    moveY -= dy;
-                } else if (ev.type == EventType::kMouseDown &&
-                           (ev.button == MouseButton::kLeft || ev.button == MouseButton::kRight)) {
-                    // Either button clicks, as the game's window takes both (0x437dc0).
-                    clicked = true;
-                    (ev.button == MouseButton::kLeft ? left : right) = true;
-                    (ev.button == MouseButton::kLeft ? pressedLeft : pressedRight) = true;
-                } else if (ev.type == EventType::kMouseUp) {
-                    if (ev.button == MouseButton::kLeft)
-                        left = false;
-                    else if (ev.button == MouseButton::kRight)
-                        right = false;
-                }
-            }
+            pollEvents();
+            applyControls();
             const uint64_t now = _sys.getMillis();
             const uint64_t due = (now - start) * kStepsASecond / 1000;
             if (due > steps) {
-                _game.setButtons(left || pressedLeft, right || pressedRight);
+                stepControls(float(now - last) / 1000);
+                applyControls();
+                // A button pressed since the last step counts as held in it, though let go since.
+                const bool pressedLeft = _controls.takePressed(false);
+                const bool pressedRight = _controls.takePressed(true);
+                _game.setButtons(_controls.left() || pressedLeft, _controls.right() || pressedRight);
                 // The gauge goes by the clock, not by the steps (0x41c64d), so a slow machine doesn't slow it;
                 // a movie the step played counts too, as nothing sets the clock's mark again after one.
-                _game.step(clicked, float(now - last) / 1000);
+                _game.step(pressedLeft || pressedRight, float(now - last) / 1000);
                 last = now;
-                pressedLeft = false;
-                pressedRight = false;
-                clicked = false;
                 logReports();
                 // Behind, the game steps slower rather than catching up, as it steps once a frame.
                 steps = due;
@@ -299,7 +267,7 @@ private:
         }
     }
 
-    /** Plays a movie to its end, or until Esc or the space bar (0x43c97c: keys 27 and 32). */
+    /** Plays a movie to its end, or until Esc or the space bar, or what they're bound to (0x43c97c: keys 27 and 32). */
     void playMovie(const std::filesystem::path &file, int track, audio::Mixer *mixer) {
         if (_quit)
             return;
@@ -313,14 +281,15 @@ private:
         screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
         movie.start(mixer);
         const uint64_t start = _sys.getMillis();
+        (void)_controls.takeSkip();
+        uint64_t last = start;
         for (bool playing = true; playing;) {
-            Event ev;
-            while (_sys.pollEvent(ev)) {
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
-                    _quit = true;
-                else if (ev.type == EventType::kKeyDown && (ev.key == key::kEscape || ev.key == key::kSpace))
-                    playing = false;
-            }
+            pollEvents();
+            const uint64_t now = _sys.getMillis();
+            stepControls(float(now - last) / 1000);
+            last = now;
+            if (_controls.takeSkip())
+                playing = false;
             if (_quit)
                 break;
             playing = movie.step(double(_sys.getMillis() - start) / 1000) && playing;
@@ -329,7 +298,41 @@ private:
             _sys.delayMillis(5);
         }
         movie.stop();
+        // What the pointer and its buttons did over the movie isn't the game's; the keys are, let go or not.
+        (void)_controls.takeMove();
+        (void)_controls.takePressed(false);
+        (void)_controls.takePressed(true);
         log::debug(1, "phoenixvr: movie over");
+    }
+
+    void pollEvents() {
+        Event ev;
+        while (_sys.pollEvent(ev)) {
+            if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
+                _quit = true;
+            else if (kDeveloperKeys && ev.type == EventType::kKeyDown && ev.key == key::kF1 + 11 &&
+                     (ev.mods & keymod::kShift))
+                logState();
+            else
+                _controls.event(ev);
+        }
+    }
+
+    void stepControls(float seconds) {
+        std::array<GamepadState, 2> states;
+        std::array<const GamepadState *, 2> pads{};
+        for (int player = 0; player < 2; player++)
+            if (_sys.readGamepad(player, states[size_t(player)]))
+                pads[size_t(player)] = &states[size_t(player)];
+        _controls.step(pads, seconds);
+    }
+
+    // The keys and the pointer's moves the controls have given since the last time, to the game.
+    void applyControls() {
+        for (const auto &[k, down] : _controls.takeKeys())
+            _game.setKey(windowsKey(k), down);
+        if (const auto [dx, dy] = _controls.takeMove(); dx || dy)
+            _game.moveMouse(dx, dy);
     }
 
     // Shift+F12, a developer key: where the player is, for a test to point the mouse by.
@@ -351,6 +354,7 @@ private:
     System &_sys;
     GameTarget _target;
     Game _game;
+    Controls _controls;
     bool _quit = false;
     bool _everyRefresh = false; // the frames setting's "display": drawn every pass, between steps
     bool _timed = false;        // the pause's screen set black for the gauge
@@ -435,8 +439,9 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        // The mouse plays it; its keys are only kept, but for the filter's (0x43f790, 0x43ec36), and none is set.
+        // It has no controls menu: every control is Reluva's to bind (playActions).
         caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.actionBindings = true;
         caps.resume = true;
         // The steps and the gauge go by the clock, which the pause stops, and the sound is paused with it.
         caps.manualPause = true;
@@ -444,6 +449,10 @@ public:
         caps.minimumSafeFps = 60;
         caps.maximumSafeFps = 240;
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? playActions() : std::vector<InputAction>{};
     }
 
     // Each slot the game's own menus would list, read whole as a load reads it.

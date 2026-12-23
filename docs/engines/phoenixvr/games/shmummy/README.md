@@ -71,11 +71,14 @@ screen, so the puzzle can't be studied with the clock stopped.
 
 Left as the launcher's defaults, for these reasons: no *Missing
 Content*, as a Full install and an import hold the whole game; no
-patches or expansions, as none is recorded for this release; no Game
-Controls, as the game is played with the mouse, and its keys are fixed
-(the filter's, and those the scripts set with `Set_Jump_Key`); one
-player, and no joystick or driving devices: its ReadMe names only a
-mouse and a keyboard.
+patches or expansions, as none is recorded for this release; one
+player, and no joystick events or driving devices: its ReadMe names only
+a mouse and a keyboard.
+
+Every control is in *Game Controls*, bound to any key, mouse or
+controller input: the pointer, its buttons, the keys that skip a movie
+and the scripts' two jump keys, the pointer also moved by a controller's
+stick ([controls.md](systems/controls.md)).
 
 `reluva-viewer` shows what its files hold, a tab for each kind: the
 pictures (stills, a panorama looked round as in the game or its six

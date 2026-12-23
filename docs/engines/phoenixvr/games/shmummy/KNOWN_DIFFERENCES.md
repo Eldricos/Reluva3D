@@ -69,3 +69,6 @@ None yet.
 - **An install that isn't Full** isn't played from its folder, as the
   game would play it with its CD in the drive: it's imported with the
   CD's files ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
+- **Controls bound anywhere**: each of the game's controls in Game
+  Controls, to any key, mouse or controller input, and a controller's
+  stick moving the pointer ([controls.md](systems/controls.md)).
