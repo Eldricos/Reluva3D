@@ -15,31 +15,74 @@ an engine.
 
 ## Checklist
 
-Every game goes through every row: implement it, or leave the default and
-say why in the game's docs where the launcher doesn't say it already.
+This is the one checklist for adding a game, to a new engine or one that
+has others. Go through every item for each game: do it, or leave what
+happens without it and say why in the game's docs, where the launcher
+doesn't say it already.
 
-| Feature | Hook or file | Default | Needed |
-|---|---|---|---|
-| [Game details](#game-details) | `metadata/<game-id>.ini` | Facts shown as *Unknown*, compatibility as *Not assessed* | Always |
-| [Icon](#icon) | `iconCandidates` | A generated icon | Always, where the game has one |
-| [Name and window title](#name-and-window-title) | `titleInfo` | The detection description | Always |
-| [Several games](#several-games) | `runsSeveralGames` | One game | Engines made for several games |
-| [Discs Needed](#discs-needed) | `missingParts` | Playable from anywhere | Games that can't be played, or finished, without files on their CDs |
-| [Missing content](#missing-content) | `missingContent` | Nothing missing | Games that can be played, with less, without files on their CDs |
-| [Import, patches and expansions](#import-patches-and-expansions) | `planImport`, `addToImport`, `addons` | Unsupported | Games with installers or add-ons |
-| [Options](#options) | `options`, `engineOptions` | None | Where the game or engine has choices |
-| [Documents](#documents) | `documents` | None | Where a manual or readme is known |
-| [Verify Game Files](#verify-game-files) | `verifyGameFiles` | Detection's check | Always tested; overridden where more can be checked |
-| [Saves and backups](#saves-and-backups) | `GameTarget::savePath` | | Always |
-| [Continue Game](#continue-game) | `savedGames`, `resume` | Not offered, no reason | A reason at least |
-| [Pause](#pause-and-focus) | `manualPause`, `System` calls | Focus pause only | A reason at least for manual pause |
-| [Frame rate](#frame-rate) | `maximumSafeFps`, `minimumSafeFps` | No override, no reason | A reason at least |
-| [Remapping controls](#remapping-controls) | `inputActions`, `actionBindings` | No Game Controls | Always: every control, to any input |
-| [The game's own controls](#the-games-own-controls) | `nativeControls` | Unreviewed | Every playable game |
-| [Players and driving devices](#players-and-driving-devices) | `localPlayers`, `drivingControls` | One player, no wheel devices | Two-player and driving games |
-| [Joystick events](#joystick-events) | `joystickEventMode` | Unspecified: raw events, and the launcher warns of possible overlaps | Games reading joystick events |
-| [Display, mouse, sound and screenshots](#display-mouse-sound-and-screenshots) | `System` | Shared | Checked, not implemented |
-| [Tests that list every game](#tests-that-list-every-game) | `tests/gui/library_maintenance.cpp` | | Always |
+**Always:** every game needs these.
+
+- [ ] [Game details](#game-details): `metadata/<game-id>.ini`, every fact
+  with its source. Without it, facts show as *Unknown* and compatibility
+  as *Not assessed*.
+- [ ] [Icon](#icon): `iconCandidates`. Without it, a generated icon.
+- [ ] [Name and window title](#name-and-window-title): `titleInfo`.
+  Without it, the detection description.
+- [ ] [Verify Game Files](#verify-game-files): `verifyGameFiles`, tested on
+  the made-up install. Without an override, detection's check only.
+- [ ] [Saves and backups](#saves-and-backups): everything the game writes
+  under `GameTarget::savePath`.
+- [ ] [Remapping controls](#remapping-controls): `inputActions` and
+  `actionBindings`, for every control, to any input. Without them, no Game
+  Controls.
+- [ ] [The game's own controls](#the-games-own-controls): `nativeControls`.
+  Without it, *Not reviewed*.
+- [ ] [Tests that list every game](#tests-that-list-every-game): the game
+  added to `tests/gui/library_maintenance.cpp`.
+- [ ] [Checking by hand](#checking-by-hand): done with the game's own
+  files, and what isn't supported written in the game's docs.
+
+**If it applies:** only some games need these.
+
+- [ ] [Several games](#several-games): `runsSeveralGames`, for an engine
+  made to run more than one. Without it, it runs one.
+- [ ] [Discs Needed](#discs-needed): `missingParts`, for a game that can't
+  be played, or finished, without files on its CDs. Without it, any folder
+  the game is found in is added.
+- [ ] [Missing content](#missing-content): `missingContent`, for a game that
+  can be played, with less, without files on its CDs. Without it, nothing
+  is said to be missing.
+- [ ] [Import, patches and expansions](#import-patches-and-expansions):
+  `planImport`, `addToImport` and `addons`, for a game with an installer,
+  a CD to copy, a patch or an expansion. Without them, none is offered.
+- [ ] [Options](#options): `options` and `engineOptions`, where the game or
+  its engine has choices to offer.
+- [ ] [Documents](#documents): `documents`, where a manual or readme is
+  known.
+- [ ] [Players and driving devices](#players-and-driving-devices):
+  `localPlayers` and `drivingControls`, for two players at one computer,
+  and driving games. Without them, one player and no wheel devices.
+- [ ] [Joystick events](#joystick-events): `joystickEventMode`, for a game
+  that reads them. Without it, raw events, and the launcher warns of
+  possible overlaps.
+
+**Offer or explain:** support these, or give the reason the player is
+shown. There's no reason by default, and a test fails without one.
+
+- [ ] [Continue Game](#continue-game): `savedGames` and `resume`, or
+  `resumeRestriction`.
+- [ ] [Manual pause](#pause-and-focus): `manualPause`, or
+  `pauseRestriction`. Pausing when the window loses focus works without
+  it.
+- [ ] [Frame rate](#frame-rate): `maximumSafeFps` and `minimumSafeFps`, or
+  `fpsRestriction`.
+
+**Check only:** Reluva does these already; check they work with the game.
+
+- [ ] [Pause on losing focus](#pause-and-focus): the game stops and goes on
+  cleanly, and never pauses where it can't.
+- [ ] [Display, mouse, sound and
+  screenshots](#display-mouse-sound-and-screenshots).
 
 ## The library
 
@@ -81,6 +124,8 @@ the installed expansion, and the version and language where known.
   and the player chooses which the window title shows.
 - Return the name from `gameId` even when `dir` has none of the game's
   files: the list still shows a game whose folder has gone.
+- Elite Force (`src/engines/idtech3/idtech3.cpp`) is an example, with its
+  expansion's status from `addons`.
 - Tested by *list titles* in `gui.unit.library_maintenance`.
 
 ### Several games
@@ -156,9 +201,11 @@ the CD, not broken, and how to get it.
 ### Import, patches and expansions
 
 - `planImport(source)`: the games in an installer or CD that can be copied
-  into a folder of their own. One plan for each install language, the
-  default first; the launcher offers a choice when there are two or more.
-  While something the game can't play without is missing,
+  into a folder of their own. For several install languages, one plan
+  each, the default first: the same engine, game ID and platform, a
+  language code of its own, and every file needed to play in it, the shared
+  ones too. The launcher offers a choice when there are two or more. While
+  something the game can't play without is missing,
   `ImportPlan::incomplete` says what, as a sentence for the player, and
   Import Game waits for it; empty, the import can go ahead.
 - `addToImport(plan, file, message)`: adds a patch, an expansion or a disc

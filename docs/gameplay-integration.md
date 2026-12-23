@@ -1994,7 +1994,7 @@ detection-only default, broken.
 ## LEGO Island and Ultimate Yahtzee in the launcher
 
 Both came from `main` before the launcher checklist
-([ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md#launcher-integration-checklist-every-new-game))
+([launcher-integration.md](launcher-integration.md#checklist))
 applied to them, and were brought in line in December 2026:
 
 - **Game details:** `metadata/legoisland.ini` and `metadata/yahtzee.ini`,
