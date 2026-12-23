@@ -12,8 +12,8 @@ from them. No game is added here. Done means:
   output) work for programs Reluva hosts;
 - each has its tests, and its page in `docs/common/`.
 
-The audit below was read from the code at `5e437594`. Nothing was built
-or run for it.
+The audit below was read from the code at `5e437594`, before any phase,
+and its rows are kept up as phases are done.
 
 ## What's there now
 
@@ -27,11 +27,11 @@ executables are 32-bit, so on Windows 3.1 they would need Win32s
 
 | System | Now | Missing for the era |
 |---|---|---|
-| Bitmaps (`src/image/bmp.cpp`) | 1, 4, 8, 16, 24 and 32 bits, RLE8 | RLE4; the 12-byte `BITMAPCOREHEADER` |
-| Icons and cursors | Icons, inside the launcher only (`src/gui/game_icon.cpp`) | A shared reader for ICO, CUR and their resources, with masks and hotspots |
-| Metafiles | The one full bitmap in a help file's WMF (`src/common/winhelp.cpp`) | A WMF player, placeable header included |
-| Fonts | A built-in bitmap font; TrueType with hinting | Windows' own FNT and FON files, raster and vector |
-| Resources (`src/common/pe.cpp`) | 32-bit PE files | NE files, which hold a 16-bit program's pictures, fonts and sounds |
+| Bitmaps (`src/image/bmp.cpp`) | 1, 4, 8, 16, 24 and 32 bits, RLE4 and RLE8 ([page](common/graphics/bitmaps.md)) | Nothing known |
+| Icons and cursors | ICO, CUR and their resources, with masks and hotspots ([page](common/graphics/icons.md)) | Nothing known |
+| Metafiles | A WMF player ([page](common/graphics/metafile.md)) | Regions, flood fills, turned text |
+| Fonts | A built-in bitmap font; TrueType with hinting; Windows' FNT and FON files, bitmap and vector ([page](common/graphics/windows-fonts.md)) | Nothing known |
+| Resources | 32-bit PE files (`src/common/pe.cpp`) and 16-bit NE ones ([page](common/ne.md)) | Nothing known |
 | GDI (`src/emulation/x86/win32_gdi.cpp`) | 8 bits a pixel and up; blits, DIB sections, solid brushes, text | 1- and 4-bit bitmaps; lines and shapes; pattern and hatch brushes, and blits that use them; `SetDIBitsToDevice`, `GetPixel`, `SaveDC`, `SetMapMode`, `GetTextMetricsA`, `CreateFontIndirectA`; clipping of blits and text |
 | GDI, Yahtzee's own (`src/engines/yahtzee/gdi.cpp`) | 1- and 4-bit DIBs, `LoadBitmapA`, `CreateBitmap`, `CreateDIBitmap`, `SetDIBits`, `SetPixel`, `DrawTextA`, `SetSystemPaletteUse` | Nothing new, but no other engine can use it |
 | The system palette | Palettes kept; entries mapped on an 8-bit desktop | One hardware palette shared by windows: the 20 static colours, realizing, `WM_QUERYNEWPALETTE` and `WM_PALETTECHANGED`, and animation showing at once |
@@ -96,7 +96,7 @@ they're hosted, which also needs phase 7.
 Each phase is a pull request of its own, one format or API a commit, with
 its tests in `tests/common/` and its page in `docs/common/`.
 
-1. **Pictures, fonts and resources** (next):
+1. **Pictures, fonts and resources** (done):
    - RLE4 and `BITMAPCOREHEADER` in the bitmap reader;
    - an NE reader: its resources by type and name, strings included;
    - an ICO and CUR reader, which the launcher's icons then use, and so
@@ -104,7 +104,7 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - FNT and FON fonts, drawn to CLUT8 and RGBA32;
    - a WMF player, which the help file reader then uses. Its lines, shapes
      and brushes are the drawing routines phase 4 gives GDI.
-2. **Sound files and MIDI music:**
+2. **Sound files and MIDI music** (next):
    - Microsoft ADPCM, A-law, mu-law and VOC;
    - the MIDI file reader, and a sequencer with tempo, looping, seeking,
      pausing and position, playing through the mixer;

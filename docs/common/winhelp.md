@@ -10,7 +10,8 @@ Help files of Windows 3.1 and later (minor version above 16): topic
 titles, text, links, numbered pictures (`|bm<n>`), local contents from
 a companion CNT, and keyword targets from `|KWBTREE` and `|KWDATA`.
 The viewer uses its own fonts and searches decoded topic text.
-Windows metafiles supply embedded bitmaps. Picture hot spots, font
+Windows metafiles that are one whole bitmap give that bitmap; others are
+[played](graphics/metafile.md) at the size they ask for. Picture hot spots, font
 records and macros remain outside the supported subset.
 
 ## The format
@@ -189,7 +190,9 @@ data and hot spots. In `YAHTZEE.HLP`, the packed data is plain or LZ77.
 After unpacking, a Windows metafile has a nine-word header and records
 with a 32-bit word count and a 16-bit function. The rule illustrations
 carry a `META_STRETCHDIB` (`0x0f43`) record with `SRCCOPY` and RGB
-palette entries. Reluva extracts the full bitmap from that record.
+palette entries. Reluva extracts the full bitmap from that record, at
+the bitmap's own size. A metafile without one is drawn, 96 pixels to the inch
+*(guessed)*, by the function the caller gives (`image::drawHelpMetafile`).
 The DIB starts 28 bytes from the record start, with the same palette
 and bottom-up rows described above. The WMF header's file size excludes
 some trailing bytes in the Yahtzee data.

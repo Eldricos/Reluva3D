@@ -61,4 +61,4 @@ for it. A character's strokes run up to where the next one's start.
 
 ## Used by
 
-- No engine yet.
+- [Metafiles](metafile.md), for text in a font they're given.

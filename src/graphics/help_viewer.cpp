@@ -357,7 +357,7 @@ const winhelp::Picture *HelpViewer::picture(int number) const {
     auto it = _pictures.find(number);
     if (it == _pictures.end()) {
         winhelp::Picture p;
-        if (winhelp::readPicture(_file, number, p))
+        if (winhelp::readPicture(_file, number, p, _drawMetafile))
             p = winhelp::Picture{}; // not read: nothing shown
         it = _pictures.emplace(number, std::move(p)).first;
     }

@@ -780,6 +780,20 @@ Error decodePicturePixels(std::span<const uint8_t> pixels, uint32_t width, uint3
 }
 
 // Yahtzee's help illustrations wrap a DIB in one full-size META_STRETCHDIB record.
+// A metafile's extent in pixels, at Windows' usual 96 to the inch; 0 for
+// one that makes no sense.
+int metafilePixels(uint32_t mode, int extent) {
+    constexpr uint32_t kText = 1;
+    constexpr int kMaxPixels = 4096;
+    // Units to the inch, by mapping mode: tenths and hundredths of a
+    // millimetre, hundredths and thousandths of an inch, twips.
+    constexpr int kPerInch[] = {254, 2540, 100, 1000, 1440};
+    int pixels = std::abs(extent);
+    if (mode != kText) // isotropic and anisotropic ones give hundredths of a millimetre
+        pixels = int(int64_t(pixels) * 96 / (mode >= 2 && mode <= 6 ? kPerInch[mode - 2] : 2540));
+    return pixels <= kMaxPixels ? pixels : 0;
+}
+
 Error readMetafileBitmap(std::span<const uint8_t> bytes, Picture &out) {
     constexpr size_t kHeaderSize = 18;
     if (bytes.size() < kHeaderSize || le16(bytes.data() + 2) != kHeaderSize / 2)
@@ -847,7 +861,7 @@ Error listPictures(const std::vector<uint8_t> &file, std::vector<int> &out) {
     return Error::success();
 }
 
-Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
+Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out, const DrawMetafile &draw) {
     out = Picture{};
     HelpFile help{file, {}};
     if (Error err = openHelp(file, help))
@@ -871,8 +885,11 @@ Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
         return Error::fail(name + ": a packing that isn't read");
     Reader r{picture.data() + 2, data + size};
     if (type == 8) {
-        r.word();  // mapping mode
-        r.skip(4); // x and y extents
+        const uint32_t mode = r.word();
+        const uint8_t *extents = r.p;
+        r.skip(4);
+        const int width = r.bad ? 0 : metafilePixels(mode, int16_t(le16(extents)));
+        const int height = r.bad ? 0 : metafilePixels(mode, int16_t(le16(extents + 2)));
         const uint32_t unpackedSize = r.longWord();
         const uint32_t packedSize = r.longWord();
         r.longWord(); // hot spots' size
@@ -883,8 +900,18 @@ Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
         const auto metafile = unpackPicture(picture.subspan(packedAt, packedSize), packing);
         if (metafile.size() != unpackedSize)
             return Error::fail(name + ": its metafile size doesn't match");
-        if (Error err = readMetafileBitmap(metafile, out))
+        // A whole bitmap comes out at its own size.
+        Error err = readMetafileBitmap(metafile, out);
+        if (err && draw && width && height) {
+            out.width = width;
+            out.height = height;
+            out.rgba.assign(size_t(width) * size_t(height) * 4, 255);
+            err = draw(metafile, out);
+        }
+        if (err) {
+            out = Picture{};
             return Error::fail(name + ": " + err.message);
+        }
         return Error::success();
     }
     if (type != 5 && type != 6)

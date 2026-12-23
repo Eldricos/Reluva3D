@@ -48,5 +48,5 @@ they are, padded to 16 bits. Pixels skipped stay at colour 0.
 
 ## Used by
 
-- [Icons](icons.md).
+- [Icons](icons.md) and [metafiles](metafile.md).
 - `yahtzee` and `stgenerations` for the games' own bitmaps.

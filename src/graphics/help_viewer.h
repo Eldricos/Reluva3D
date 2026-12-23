@@ -37,6 +37,8 @@ public:
     using PrintPage = std::function<PrintResult(int, const winhelp::Topic &, const std::vector<uint8_t> &)>;
     /** Sets the action for Save for Print and Ctrl+P. */
     void setPrintPage(PrintPage action) { _printPage = std::move(action); }
+    /** Sets what draws the help's metafiles (image::drawHelpMetafile); without it, only their whole bitmaps show. */
+    void setDrawMetafile(winhelp::DrawMetafile draw) { _drawMetafile = std::move(draw); }
     /** Whether the desktop should send text input to the search field. */
     bool wantsTextInput() const;
     /** Whether load() found topics to list. */
@@ -116,6 +118,7 @@ private:
     bool _querySelected = false;
     int _scrollDrag = -1;
     PrintPage _printPage;
+    winhelp::DrawMetafile _drawMetafile;
     std::optional<PrintResult> _printResult;
     // the list's chosen topic, and its first shown
     int _row = 0;

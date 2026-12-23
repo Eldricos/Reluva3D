@@ -12,6 +12,7 @@
 #include "engines/yahtzee/pages/rle.h"
 #include "graphics/font.h"
 #include "image/image.h"
+#include "image/metafile.h"
 #include "video/smacker.h"
 
 #include <algorithm>
@@ -276,7 +277,7 @@ private:
             break;
         case Category::kHelp: {
             winhelp::Picture picture;
-            error = winhelp::readPicture(bytes, asset.picture, picture);
+            error = winhelp::readPicture(bytes, asset.picture, picture, image::drawHelpMetafile);
             if (!error)
                 _picture = {picture.width, picture.height, std::move(picture.rgba)};
             break;

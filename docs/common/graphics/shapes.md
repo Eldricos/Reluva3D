@@ -40,4 +40,5 @@ can leave out its border.
 
 ## Used by
 
+- [Metafiles](metafile.md).
 - [Windows' vector fonts](windows-fonts.md).

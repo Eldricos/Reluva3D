@@ -2,21 +2,26 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The file formats of Windows 3.1: 16-bit executables (NE) and their
-// resources, icons and cursors, bitmap and vector fonts, and GDI's shapes.
+// resources, icons and cursors, bitmap and vector fonts, metafiles, and the
+// shapes metafiles draw.
 //
 //   reluva-tests common.unit.windows_formats
 
 #include "common/ne.h"
+#include "common/winhelp.h"
 #include "graphics/shapes.h"
 #include "graphics/windows_font.h"
 #include "gui/game_icon.h"
 #include "image/icon.h"
+#include "image/metafile.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -359,6 +364,132 @@ void testShapes() {
           !shapes::usesPattern(0x66));
 }
 
+using Records = std::vector<std::pair<uint16_t, std::vector<uint8_t>>>;
+
+std::vector<uint8_t> metafile(const Records &records, const Rect *bounds = nullptr) {
+    Builder f;
+    if (bounds) {
+        f.u32(0x9ac6cdd7).u16(0);
+        f.u16(uint32_t(bounds->left)).u16(uint32_t(bounds->top));
+        f.u16(uint32_t(bounds->right)).u16(uint32_t(bounds->bottom)).u16(1440).u32(0).u16(0);
+    }
+    f.u16(1).u16(9).u16(0x0300).u32(0).u16(4).u32(0).u16(0);
+    for (const auto &[function, parameters] : records)
+        f.u32(uint32_t(3 + parameters.size() / 2)).u16(function).add(parameters);
+    f.u32(3).u16(0);
+    return f.bytes;
+}
+
+std::vector<uint8_t> words(std::initializer_list<int> values) {
+    Builder b;
+    for (const int v : values)
+        b.u16(uint32_t(v));
+    return b.bytes;
+}
+
+image::Image blank(int w, int h) {
+    return {w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4, 255)};
+}
+
+uint32_t rgb(const image::Image &i, int x, int y) {
+    const uint8_t *p = i.pixel(x, y);
+    return uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
+}
+
+void testMetafile() {
+    // A red 10 x 10 rectangle with a blue border, in a 20 x 20 window drawn at half size.
+    const Records records = {
+        {0x020b, words({0, 0})},
+        {0x020c, words({20, 20})},
+        {0x02fc, words({0, 0x00ff, 0, 0})},  // a red brush: object 0
+        {0x02fa, words({0, 0, 0, 0, 0xff})}, // a blue pen: object 1
+        {0x012d, words({0})},
+        {0x012d, words({1})},
+        {0x041b, words({14, 14, 4, 4})},
+    };
+    auto picture = blank(10, 10);
+    const auto file = metafile(records);
+    CHECK(!image::drawMetafile(file, picture));
+    CHECK(rgb(picture, 2, 2) == 0x0000ff && rgb(picture, 6, 6) == 0x0000ff && rgb(picture, 4, 4) == 0xff0000);
+    CHECK(rgb(picture, 1, 4) == 0xffffff && rgb(picture, 7, 4) == 0xffffff);
+    image::MetafileInfo info;
+    CHECK(!image::readMetafileInfo(file, info) && info.bounds.right == 20 && info.unitsPerInch == 0);
+    for (size_t size = 0; size < file.size(); ++size) {
+        image::MetafileInfo cutInfo;
+        const auto cut = std::span(file).first(size);
+        auto scrap = blank(4, 4);
+        image::drawMetafile(cut, scrap);
+        image::readMetafileInfo(cut, cutInfo);
+    }
+
+    // A placeable one gives its own bounds, here running upwards.
+    const Rect bounds{0, 10, 10, 0};
+    const auto up = metafile({{0x041f, words({0x00ff, 0, 10, 0})}}, &bounds);
+    CHECK(!image::readMetafileInfo(up, info) && info.unitsPerInch == 1440 && info.bounds.top == 10);
+    picture = blank(10, 10);
+    CHECK(!image::drawMetafile(up, picture) && rgb(picture, 0, 0) == 0xff0000);
+
+    // XOR over the same place twice puts back what was there, the figure's corners too.
+    const Records inverted = {{0x0104, words({7})},
+                              {0x02fc, words({0, -1, 0xff, 0})},
+                              {0x012d, words({0})},
+                              {0x041b, words({8, 8, 1, 1})},
+                              {0x041b, words({8, 8, 1, 1})}};
+    picture = blank(10, 10);
+    CHECK(!image::drawMetafile(metafile(inverted), picture));
+    CHECK(rgb(picture, 1, 1) == 0xffffff && rgb(picture, 4, 4) == 0xffffff);
+
+    // A 2 x 2 bitmap stretched to 4 x 4, and only its bottom left pixel (counted from the DIB's last row).
+    Builder dib;
+    dib.u32(40).u32(2).u32(2).u16(1).u16(8).u32(0).u32(0).u32(0).u32(0).u32(4).u32(0);
+    dib.u32(0xff0000).u32(0x00ff00).u32(0x0000ff).u32(0);
+    dib.u32(0x0100).u32(0x0302); // the bottom row red, green; the top blue, black
+    auto stretch = [&](std::initializer_list<int> placing) {
+        Builder b;
+        b.u32(0x00cc0020).add(words(placing)).add(dib.bytes);
+        return b.bytes;
+    };
+    picture = blank(4, 4);
+    CHECK(!image::drawMetafile(metafile({{0x0f43, stretch({0, 2, 2, 0, 0, 4, 4, 0, 0})}}), picture));
+    CHECK(rgb(picture, 0, 0) == 0x0000ff && rgb(picture, 3, 3) == 0x00ff00 && rgb(picture, 1, 2) == 0xff0000);
+    CHECK(!image::drawMetafile(metafile({{0x0f43, stretch({0, 1, 1, 0, 0, 4, 4, 0, 0})}}), picture));
+    CHECK(rgb(picture, 0, 0) == 0xff0000 && rgb(picture, 3, 3) == 0xff0000);
+    // Mirrored left to right.
+    CHECK(!image::drawMetafile(metafile({{0x0f43, stretch({0, 2, 2, 0, 0, 4, -4, 0, 4})}}), picture));
+    CHECK(rgb(picture, 3, 3) == 0xff0000 && rgb(picture, 0, 3) == 0x00ff00);
+
+    // Text in the font of the name asked for, and in the built-in one.
+    std::vector<WindowsFont> fonts(1);
+    CHECK(!fonts[0].load(rasterFont(0x200)));
+    Builder fontRecord;
+    fontRecord.add(words({8, 0, 0, 0, 400})).u32(0).u32(0).text("TESTER").u16(0);
+    Builder textRecord;
+    textRecord.u16(1).text("B").u8(0).u16(1).u16(2);
+    const auto written = metafile({{0x02fb, fontRecord.bytes},
+                                   {0x012d, words({0})},
+                                   {0x0102, words({1})},
+                                   {0x0209, words({0x00ff, 0})},
+                                   {0x0521, textRecord.bytes}});
+    picture = blank(16, 16);
+    CHECK(!image::drawMetafile(written, picture, {fonts, nullptr}));
+    CHECK(rgb(picture, 2, 1) == 0xff0000 && rgb(picture, 4, 1) == 0xff0000 && rgb(picture, 5, 1) == 0xffffff);
+    picture = blank(16, 16);
+    CHECK(!image::drawMetafile(written, picture));
+    CHECK(std::count(picture.rgba.begin(), picture.rgba.end(), 0) > 0);
+
+    // What isn't drawn is said, and the rest still is.
+    std::set<uint16_t> skipped;
+    picture = blank(4, 4);
+    CHECK(!image::drawMetafile(metafile({{0x0419, words({0, 0, 0, 0})}, {0x041f, words({0, 0, 1, 1})}}), picture,
+                               {{}, &skipped}));
+    CHECK(skipped == std::set<uint16_t>{0x0419} && rgb(picture, 1, 1) == 0);
+    CHECK(image::drawMetafile(metafile({{0x041b, words({1})}}), picture));
+
+    winhelp::Picture help{4, 4, std::vector<uint8_t>(64, 255)};
+    CHECK(!image::drawHelpMetafile(metafile({{0x041f, words({0, 0, 1, 1})}}), help));
+    CHECK(help.rgba.size() == 64 && help.rgba[20] == 0 && help.rgba[23] == 255);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.windows_formats",
@@ -367,4 +498,5 @@ static const reluva::test::Suite kSuite("common.unit.windows_formats",
                                             {"icons and cursors", testIcons},
                                             {"fonts", [](const std::filesystem::path &) { testFonts(); }},
                                             {"shapes", [](const std::filesystem::path &) { testShapes(); }},
+                                            {"metafiles", [](const std::filesystem::path &) { testMetafile(); }},
                                         });

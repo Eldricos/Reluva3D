@@ -11,6 +11,8 @@
 #include "common/types.h"
 
 #include <cstdint>
+#include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -62,8 +64,14 @@ struct Picture {
 };
 /** The numbered picture entries in a .hlp file, in numeric order. */
 Error listPictures(const std::vector<uint8_t> &file, std::vector<int> &out);
-/** Picture `number` of a .hlp file (the `<n>` of `|bm<n>`). */
-Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out);
+/** Draws a Windows metafile over a picture of the size it's to have, all white. */
+using DrawMetafile = std::function<Error(std::span<const uint8_t> metafile, Picture &picture)>;
+/**
+ * Picture `number` of a .hlp file (the `<n>` of `|bm<n>`).
+ * @param draw For metafiles that are more than one whole bitmap, which fail without it
+ *             (image::drawHelpMetafile is one).
+ */
+Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out, const DrawMetafile &draw = {});
 
 /**
  * The pieces, for tests: the help compiler's LZ77, and its numbers that
