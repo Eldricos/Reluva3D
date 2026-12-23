@@ -33,9 +33,9 @@ and the same everywhere.
 
 ## What can still differ between systems
 
-- **Random numbers:** the standard library's distributions
-  (`std::uniform_int_distribution`...) and `std::rand` are each library's
-  own.
+- **Random numbers drawn twice in one expression:** the order is the
+  compiler's. The numbers themselves are the same everywhere
+  ([random.md](random.md)).
 - **Sorting:** the order `std::sort` leaves equal entries in.
 - **Which NaN an invalid operation gives:** negative on x86, positive on
   ARM.

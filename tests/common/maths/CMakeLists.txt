@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-# The maths functions' test alone (../maths.cpp), without SDL or the rest of
-# Reluva, so CI can run it in a minute on every system and processor:
+# The tests of what has to be the same everywhere, the maths functions'
+# (../maths.cpp) and random numbers' (../random.cpp), without SDL or the
+# rest of Reluva, so CI can run it in a minute on every system and processor:
 #
 #   cmake -S tests/common/maths -B build-maths && cmake --build build-maths --config Release
 #   ctest --test-dir build-maths -C Release
@@ -25,9 +26,11 @@ endif()
 
 get_filename_component(top "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 add_subdirectory("${top}/third_party/musl" musl)
-add_executable(maths-test "${top}/tests/common/maths.cpp" "${top}/tests/support/main.cpp")
+add_executable(maths-test "${top}/tests/common/maths.cpp" "${top}/tests/common/random.cpp"
+    "${top}/tests/support/main.cpp")
 target_include_directories(maths-test PRIVATE "${top}" "${top}/src")
 target_link_libraries(maths-test PRIVATE reluva_musl_maths)
 
 enable_testing()
 add_test(NAME maths COMMAND maths-test common.unit.maths)
+add_test(NAME random COMMAND maths-test common.unit.random)
