@@ -51,6 +51,9 @@ the cars' data is in both. The CD's 3dfx program, `NFS2SEA.EXE`, is in
   screens in the race's palette, as the software game draws them),
   strings, fonts, sounds, music, and movies with their sound. Its retail files were surveyed in
   [research/first-survey.md](research/first-survey.md).
+- **Partial** in the launcher (`compatibility`): no playthrough by hand
+  in Reluva is recorded, only the runs on the host and the checks in
+  [TESTING.md](TESTING.md#last-checked).
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

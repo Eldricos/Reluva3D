@@ -14,7 +14,7 @@ interfaces; `reluva-viewer` has a data viewer of the games' files.
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
 | [Need for Speed III: Hot Pursuit](games/nfs3/README.md) | `nfs3` | Electronic Arts, 1998 | Windows | US "Classics" CD (English) | Plays: the retail game hosted, every race type, single player and network; a data viewer of its files |
-| [Need for Speed II SE](games/nfs2se/README.md) | `nfs2se` | Electronic Arts, 1997 | Windows | US CD (English and Spanish set-up) | Plays: the retail game hosted, its software and 3dfx programs, every race type, single player and two players over IPX, a serial link or a modem; a data viewer of its files |
+| [Need for Speed II SE](games/nfs2se/README.md) | `nfs2se` | Electronic Arts, 1997 | Windows | US CD (English and Spanish set-up) | Partial: the retail game hosted, its software and 3dfx programs, every race type, single player and two players over IPX, a serial link or a modem; no playthrough by hand recorded; a data viewer of its files |
 
 ## Where it stands
 

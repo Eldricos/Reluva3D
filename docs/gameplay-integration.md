@@ -1854,7 +1854,8 @@ answer for it: it offers the feature, or says why not.
 - **Compatibility**, reviewed with the maintainer: attwn playable (a new
   game to the credits, all four endings); mots playable (jk's evidence);
   botf detection_only; mm2 partial (no playthrough by hand recorded), its
-  pages and the README matching.
+  pages and the README matching; nfs2se partial, for the same reason
+  (the maintainer, December 2026).
 - **Still blank, no source found:** ESRB for nfs2se (only Need for Speed
   II's listing) and stgenerations; maximum players for mm2, botf, stvef,
   nfs3, jk and mots. Other games' manuals wait for the maintainer's list
