@@ -16,6 +16,7 @@
 #include "common/types.h"
 #include "emulation/x86/a3d.h"
 #include "emulation/x86/cdaudio.h"
+#include "emulation/x86/mci.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/directx/sound3d.h"
 #include "emulation/x86/dplay.h"
@@ -2252,6 +2253,7 @@ static void testCdAudio(const std::filesystem::path &tmp) {
     cd.disc = [&] { return x86::CdAudio::discIn(second ? tmp / "second" : tmp); };
     audio::Mixer mixer(44100);
     cd.mixer = &mixer;
+    x86::Mci commands(process, {&cd, nullptr, nullptr, nullptr});
     uint32_t r = 0;
     auto mci = [&](uint32_t device, uint32_t message, uint32_t flags, uint32_t parms) {
         CHECK(!cpu.call(process.provided("WINMM.dll", "mciSendCommandA"), {device, message, flags, parms}, r));
@@ -2305,8 +2307,8 @@ static void testCdAudio(const std::filesystem::path &tmp) {
     CHECK(cd.trackPlaying() == 0 && status(3) == 2 && status(4) == 525);
     CHECK(mci(1, 0x804, 0, parms) == 0);       // MCI_CLOSE
     CHECK(mci(1, 0x814, 0x100, parms) == 257); // closed: no such device
-    cpu.writeString(type, "waveaudio", 16);
-    CHECK(mci(0, 0x803, 0x2000, parms) == 263);            // only the CD
+    cpu.writeString(type, "videodisc", 16);
+    CHECK(mci(0, 0x803, 0x2000, parms) == 263);            // no such device here
     CHECK(x86::CdAudio::discIn(tmp / "none").tracks == 0); // no disc
     // Tracks ripped as Ogg Vorbis and FLAC: the 0.2 s tones.
     std::filesystem::create_directories(tmp / "compressed");

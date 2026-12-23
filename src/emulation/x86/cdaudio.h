@@ -18,8 +18,8 @@ namespace reluva::x86 {
 
 /**
  * A CD drive's audio, as programs of the 1990s play their music: WINMM's
- * MCI `cdaudio` device (mciSendCommandA) and its auxiliary volume
- * (auxGetNumDevs, auxGetDevCapsA, auxGetVolume, auxSetVolume), written
+ * MCI `cdaudio` device, whose commands Mci hands on, and its auxiliary
+ * volume (auxGetNumDevs, auxGetDevCapsA, auxGetVolume, auxSetVolume), written
  * from Microsoft's documentation. The disc's audio tracks come from the
  * engine (disc), and are played through Reluva's mixer as the program asks.
  * A track's play position follows the process's clock, so a program that
@@ -43,7 +43,7 @@ public:
      */
     static Disc discIn(const std::filesystem::path &folder);
 
-    /** Provides WINMM's MCI and auxiliary functions to `process`; it has to outlive their use. */
+    /** Provides WINMM's auxiliary functions to `process`; it has to outlive their use. */
     explicit CdAudio(Win32Process &process);
     ~CdAudio();
 
@@ -53,6 +53,18 @@ public:
     // Where the music goes; none, and it plays in silence (its position
     // still moves).
     audio::Mixer *mixer = nullptr;
+    /**
+     * For Mci: the device opened (its disc read, its time format MSF) and
+     * closed, and a command of any other kind done.
+     * @return MCI's error, 0 for none.
+     */
+    ///@{
+    void open();
+    void close();
+    uint32_t command(Cpu &cpu, uint32_t message, uint32_t flags, uint32_t parms);
+    ///@}
+    /** Whether it's playing: a play's end on the process's clock not come. */
+    bool playing() const;
     /** The track playing now, 0 if none. */
     int trackPlaying() const;
     /**

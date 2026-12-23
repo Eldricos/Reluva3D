@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// MCI's cdaudio device and the auxiliary CD volume, as Microsoft's WINMM
+// What MCI's cdaudio device plays, and the auxiliary CD volume, as Microsoft's WINMM
 // documentation describes them (mmsystem.h's commands, flags, structures
 // and errors).
 
@@ -28,8 +28,6 @@ namespace reluva::x86 {
 namespace {
 
 // Commands.
-constexpr uint32_t kOpen = 0x803;
-constexpr uint32_t kClose = 0x804;
 constexpr uint32_t kPlay = 0x806;
 constexpr uint32_t kSeek = 0x807;
 constexpr uint32_t kStop = 0x808;
@@ -41,8 +39,6 @@ constexpr uint32_t kResume = 0x855;
 constexpr uint32_t kFrom = 0x4;
 constexpr uint32_t kTo = 0x8;
 constexpr uint32_t kTrack = 0x10;
-constexpr uint32_t kOpenTypeId = 0x1000;
-constexpr uint32_t kOpenType = 0x2000;
 constexpr uint32_t kSetTimeFormat = 0x400;
 constexpr uint32_t kStatusItem = 0x100;
 constexpr uint32_t kStatusStart = 0x200;
@@ -69,17 +65,13 @@ constexpr uint32_t kTrackOther = 0x441;
 constexpr uint32_t kMilliseconds = 0;
 constexpr uint32_t kMsf = 2;
 constexpr uint32_t kTmsf = 10;
-constexpr uint32_t kDeviceTypeCdAudio = 516; // MCI_DEVTYPE_CD_AUDIO
 // Errors.
-constexpr uint32_t kErrInvalidDeviceId = 257;
 constexpr uint32_t kErrUnrecognizedCommand = 261;
-constexpr uint32_t kErrInvalidDeviceName = 263;
 constexpr uint32_t kErrDeviceNotReady = 276;
 constexpr uint32_t kErrOutOfRange = 282;
 constexpr uint32_t kErrBadTimeFormat = 293;
 constexpr uint32_t kErrBadDeviceId = 2; // MMSYSERR_BADDEVICEID, the aux functions'
 
-constexpr uint32_t kDevice = 1; // the one device's ID
 constexpr int kRate = 44100;
 
 // Plays the parts of a run of tracks, one after another: from `from`
@@ -245,7 +237,7 @@ struct CdAudio::State {
     Win32Process &process;
     Disc disc;
     bool open = false;
-    uint32_t timeFormat = kMilliseconds;
+    uint32_t timeFormat = kMsf;
     // Where play is on the disc (milliseconds, the tracks end to end):
     // from `fromMs` since `startMs` on the process's clock, up to `toMs`.
     bool playing = false;
@@ -356,40 +348,12 @@ struct CdAudio::State {
         silence();
     }
 
-    uint32_t command(Cpu &c, uint32_t device, uint32_t message, uint32_t flags, uint32_t parms);
+    uint32_t command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parms);
 };
 
-uint32_t CdAudio::State::command(Cpu &c, uint32_t device, uint32_t message, uint32_t flags, uint32_t parms) {
+uint32_t CdAudio::State::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parms) {
     auto field = [&](uint32_t at) { return c.valid(parms + at, 4) ? c.read32(parms + at) : 0u; };
-    if (message == kOpen) {
-        // MCI_OPEN_PARMS: callback, device ID out, device type, element, alias.
-        if (!c.valid(parms, 12))
-            return kErrInvalidDeviceName;
-        bool cd = false;
-        if (flags & kOpenTypeId) {
-            cd = (field(8) & 0xffff) == kDeviceTypeCdAudio;
-        } else if (flags & kOpenType) {
-            std::string type = field(8) ? c.string(field(8)) : std::string();
-            std::transform(type.begin(), type.end(), type.begin(),
-                           [](unsigned char ch) { return char(std::tolower(ch)); });
-            cd = type == "cdaudio";
-        }
-        if (!cd)
-            return kErrInvalidDeviceName;
-        disc = owner.disc ? owner.disc() : Disc();
-        open = true;
-        timeFormat = kMilliseconds;
-        stoppedMs = 0;
-        c.write32(parms + 4, kDevice);
-        return 0;
-    }
-    if (device != kDevice || !open)
-        return kErrInvalidDeviceId;
     switch (message) {
-    case kClose:
-        stop();
-        open = false;
-        return 0;
     case kSet:
         if (flags & kSetTimeFormat) {
             const uint32_t format = field(4);
@@ -485,9 +449,6 @@ uint32_t CdAudio::State::command(Cpu &c, uint32_t device, uint32_t message, uint
 CdAudio::CdAudio(Win32Process &process) : _s(std::make_unique<State>(*this, process)) {
     State *s = _s.get();
     const char *dll = "WINMM.dll";
-    // mciSendCommandA(device, message, flags, parameters)
-    process.provideStdcall(dll, "mciSendCommandA", 4,
-                           [s](Cpu &c) { return s->command(c, c.arg(0), c.arg(1), c.arg(2), c.arg(3)); });
     // The CD's volume, as an auxiliary device: AUXCAPSA is a manufacturer,
     // product, version, 32-character name, technology (AUXCAPS_CDAUDIO 1)
     // and support (AUXCAPS_VOLUME 1, AUXCAPS_LRVOLUME 2).
@@ -533,6 +494,27 @@ void CdAudio::discChanged() {
     _s->stoppedMs = 0;
     if (_s->open)
         _s->disc = disc ? disc() : Disc();
+}
+
+void CdAudio::open() {
+    _s->disc = disc ? disc() : Disc();
+    _s->open = true;
+    _s->timeFormat = kMsf;
+    _s->stoppedMs = 0;
+}
+
+void CdAudio::close() {
+    _s->stop();
+    _s->open = false;
+}
+
+uint32_t CdAudio::command(Cpu &cpu, uint32_t message, uint32_t flags, uint32_t parms) {
+    return _s->command(cpu, message, flags, parms);
+}
+
+bool CdAudio::playing() const {
+    _s->position(); // a track played to its end stops
+    return _s->playing;
 }
 
 int CdAudio::trackPlaying() const {

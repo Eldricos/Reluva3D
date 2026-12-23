@@ -12,8 +12,10 @@
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
+#include "emulation/x86/mci.h"
 #include "emulation/x86/mciwnd.h"
 #include "emulation/x86/midi_out.h"
+#include "emulation/x86/play_sound.h"
 #include "emulation/x86/wave_out.h"
 
 namespace reluva::x86 {
@@ -25,9 +27,15 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
       _movies(std::make_unique<MciWnd>(process)), _waveOut(std::make_unique<WaveOut>(process, machine.waveMixer)) {
     if (machine.directSound)
         _directSound = std::make_unique<DirectSound>(process);
-    if (machine.midiMixer)
-        _midiOut = std::make_unique<MidiOut>(process, *machine.midiMixer,
-                                             machine.midiInstruments ? machine.midiInstruments : audio::generalMidi());
+    std::shared_ptr<const audio::MidiInstruments> instruments = machine.midiInstruments;
+    if (machine.midiMixer) {
+        if (!instruments)
+            instruments = audio::generalMidi();
+        _midiOut = std::make_unique<MidiOut>(process, *machine.midiMixer, instruments);
+    }
+    _mci =
+        std::make_unique<Mci>(process, Mci::Machine{_cdAudio.get(), machine.waveMixer, machine.midiMixer, instruments});
+    _playSound = std::make_unique<PlaySound>(process, machine.waveMixer);
     if (machine.a3d)
         _a3d = std::make_unique<A3d>(process);
 }

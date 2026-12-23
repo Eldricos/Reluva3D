@@ -7,6 +7,7 @@
 # stand-in served to programs as glide2x.dll and glide3x.dll.
 add_library(reluva_emulation STATIC
     x86/a3d.cpp
+    x86/avi_movie.cpp
     x86/cdaudio.cpp
     x86/joystick.cpp
     x86/com.cpp
@@ -17,6 +18,8 @@ add_library(reluva_emulation STATIC
     x86/format.cpp
     x86/fpu.cpp
     x86/jit.cpp
+    x86/mci.cpp
+    x86/mci_string.cpp
     x86/mciwnd.cpp
     x86/media_libraries.cpp
     x86/media_needs.cpp
@@ -37,6 +40,7 @@ add_library(reluva_emulation STATIC
     x86/win32_user.cpp
     x86/win32_midi.cpp
     x86/win32_mmio.cpp
+    x86/play_sound.cpp
     x86/wave_out.cpp
     x86/directx/d3d5.cpp
     x86/directx/d3d6.cpp

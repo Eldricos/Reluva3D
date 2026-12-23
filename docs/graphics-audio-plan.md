@@ -53,7 +53,7 @@ the COM host does when a method isn't stood in for
 | A3D | The version 4 object (A3D 3) | A3D 1 and 2's objects and `a3d.dll`; reflections, occlusion, Doppler and cones are accepted and not heard |
 | WINMM wave out | Open, write, reset, volume, callbacks | `waveOutPause`, `waveOutRestart`, `waveOutGetPosition`, `waveOutGetVolume`, `waveOutBreakLoop`; wave in |
 | WINMM MIDI | `midiOut` and `midiStream`, on a synthesizer with instruments of Reluva's own | MIDI in, which has no device |
-| WINMM, the rest | `mciSendCommandA` for CD audio, joysticks, `mmio` | The mixer functions, `PlaySound`, `mciSendStringA`, MCI's wave, MIDI and movie devices, `MCI_NOTIFY` |
+| WINMM, the rest | MCI's CD, wave, MIDI and movie devices, by message and in words, `PlaySound`, joysticks, `mmio` | The mixer functions |
 | **Audio Compression Manager** | Nothing | `msacm32.dll`, for ADPCM and other compressed waves |
 | DirectShow (ActiveMovie) | Nothing | A program's films and MP3 music through `quartz.dll` |
 

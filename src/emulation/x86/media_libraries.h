@@ -20,8 +20,10 @@ class DirectPlay;
 class DirectSound;
 class DirectX;
 class Joysticks;
+class Mci;
 class MciWnd;
 class MidiOut;
+class PlaySound;
 class WaveOut;
 class Win32Process;
 
@@ -35,10 +37,11 @@ class MediaLibraries {
 public:
     /** The PC the program finds. */
     struct Machine {
-        // Where waveOut's sound goes; none, and there's no wave device. The
-        // other libraries' mixers are set on each.
+        // Where waveOut's sound goes, and MCI's and PlaySound's; none, and
+        // there's no wave device. The other libraries' mixers are set on each.
         audio::Mixer *waveMixer = nullptr;
-        // Where MIDI's goes; none, and there's no MIDI device. On these
+        // Where MIDI's goes (midiOut, and MCI's sequencer); none, and
+        // there's no MIDI device. On these
         // instruments, or Reluva's own (audio/general_midi.h).
         audio::Mixer *midiMixer = nullptr;
         std::shared_ptr<const audio::MidiInstruments> midiInstruments;
@@ -84,6 +87,8 @@ private:
     std::unique_ptr<MciWnd> _movies;
     std::unique_ptr<WaveOut> _waveOut;
     std::unique_ptr<MidiOut> _midiOut;
+    std::unique_ptr<Mci> _mci; // holds _cdAudio
+    std::unique_ptr<PlaySound> _playSound;
     std::unique_ptr<A3d> _a3d;
 };
 

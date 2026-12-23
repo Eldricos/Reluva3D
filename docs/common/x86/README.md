@@ -24,7 +24,9 @@ documentation. It's all in `src/emulation/x86/`.
 | [a3d.md](a3d.md) | Aureal A3D, on Reluva's mixer |
 | [dplay.md](dplay.md) | DirectPlay 3: sessions over TCP/IP between copies of Reluva |
 | [joystick.md](joystick.md) | WINMM's joysticks, from the player's game controller |
+| [mci.md](mci.md) | WINMM's MCI: CD audio, waves, MIDI files and movies, by message or in words |
 | [midi-out.md](midi-out.md) | WINMM's MIDI output and streams, on a synthesizer |
+| [play-sound.md](play-sound.md) | WINMM's PlaySound |
 | [wave-out.md](wave-out.md) | Windows PCM buffers and completion callbacks |
 | [msvcp60.md](msvcp60.md) | Visual C++ 6's C++ library, rebuilt with its layouts |
 | [disasm.md](disasm.md) | A disassembler, for studying a game's executable |

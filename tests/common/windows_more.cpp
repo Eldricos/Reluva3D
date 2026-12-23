@@ -11,6 +11,7 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/mciwnd.h"
 #include "emulation/x86/win32.h"
+#include "tests/common/three_colour_movie.h"
 #include "tests/support/test.h"
 
 #include <cstdint>
@@ -271,68 +272,6 @@ void testGdi() {
     CHECK(h.call(g, "GdiSetBatchLimit", {1}) == 20 && h.call(g, "GdiSetBatchLimit", {0}) == 1);
 }
 
-// An AVI of three 8 x 4 frames of Microsoft Video 1, ten a second: red,
-// green, then blue, each two blocks of one colour.
-std::vector<uint8_t> threeColourMovie() {
-    std::vector<uint8_t> b;
-    auto u32 = [&](uint32_t v) {
-        for (int i = 0; i < 4; ++i)
-            b.push_back(uint8_t(v >> (8 * i)));
-    };
-    auto tag = [&](const char *t) { b.insert(b.end(), t, t + 4); };
-    // Each chunk's size is put in once its data is.
-    std::vector<size_t> open;
-    auto begin = [&](const char *id, const char *type) {
-        tag(id);
-        open.push_back(b.size());
-        u32(0);
-        if (type)
-            tag(type);
-    };
-    auto end = [&]() {
-        const size_t at = open.back();
-        open.pop_back();
-        const uint32_t size = uint32_t(b.size() - at - 4);
-        for (int i = 0; i < 4; ++i)
-            b[at + size_t(i)] = uint8_t(size >> (8 * i));
-    };
-    begin("RIFF", "AVI ");
-    begin("LIST", "hdrl");
-    begin("avih", nullptr);
-    u32(100000);
-    b.resize(b.size() + 52);
-    end();
-    begin("LIST", "strl");
-    begin("strh", nullptr);
-    tag("vids");
-    tag("MSVC");
-    b.resize(b.size() + 48);
-    end();
-    begin("strf", nullptr);
-    u32(40);
-    u32(8);
-    u32(4);
-    u32(16u << 16 | 1); // planes, bits
-    tag("CRAM");
-    b.resize(b.size() + 20);
-    end();
-    end();
-    end();
-    begin("LIST", "movi");
-    // A block of one colour: the colour with its top bit set, as b >= 0x80.
-    for (uint32_t colour : {0xfc00u, 0x83e0u, 0x801fu}) {
-        begin("00dc", nullptr);
-        for (int block = 0; block < 2; ++block) {
-            b.push_back(uint8_t(colour));
-            b.push_back(uint8_t(colour >> 8));
-        }
-        end();
-    }
-    end();
-    end();
-    return b;
-}
-
 // A movie opened in an MCIWnd, played by the process's clock, sought and
 // closed.
 void testMciWnd(const std::filesystem::path &tmp) {
@@ -340,7 +279,7 @@ void testMciWnd(const std::filesystem::path &tmp) {
     x86::Win32Process &process = h.process;
     x86::MciWnd movies(process);
     std::filesystem::create_directories(tmp);
-    const std::vector<uint8_t> avi = threeColourMovie();
+    const std::vector<uint8_t> avi = test::threeColourMovie();
     std::ofstream(tmp / "movie.avi", std::ios::binary)
         .write(reinterpret_cast<const char *>(avi.data()), std::streamsize(avi.size()));
     process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
