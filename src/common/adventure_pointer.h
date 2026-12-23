@@ -12,6 +12,13 @@
 
 namespace reluva::input {
 
+/** The commands a game takes besides the pointer, its left button, Escape and Enter. */
+enum class PointerCommands {
+    kBasic,      ///< None: Clue's board and menus.
+    kHarbinger,  ///< The right button, and M for the deck map.
+    kGenerations ///< The right and middle buttons, the wheel, Space and Tab.
+};
+
 /** Controller pointer and key adapter for native adventure-platform event loops.
  * Native events remain authoritative; mapped outputs are additional sources.
  * The game continues to interpret its own scene, menu and combat commands.
@@ -19,32 +26,32 @@ namespace reluva::input {
 class AdventurePointer {
 public:
     /** Common declarations, plus commands supported by the particular game. */
-    static std::vector<Action> actions(bool generations) {
-        std::vector<Action> result = {
-            {"pointer_left", "Pointer Left", "interface", {"axis:0-"}, true},
-            {"pointer_right", "Pointer Right", "interface", {"axis:0+"}, true},
-            {"pointer_up", "Pointer Up", "interface", {"axis:1-"}, true},
-            {"pointer_down", "Pointer Down", "interface", {"axis:1+"}, true},
-            {"left_click", "Left Mouse Button", "interface", {"pad:GamepadFaceDown"}, false},
-            {"right_click", "Right Mouse Button", "interface", {"pad:GamepadFaceRight"}, false},
-            {"escape", "Escape", "interface", {"pad:GamepadBack"}, false},
-            {"enter", "Enter", "interface", {"pad:GamepadStart"}, false}};
-        if (generations) {
+    static std::vector<Action> actions(PointerCommands commands) {
+        std::vector<Action> result = {{"pointer_left", "Pointer Left", "interface", {"axis:0-"}, true},
+                                      {"pointer_right", "Pointer Right", "interface", {"axis:0+"}, true},
+                                      {"pointer_up", "Pointer Up", "interface", {"axis:1-"}, true},
+                                      {"pointer_down", "Pointer Down", "interface", {"axis:1+"}, true},
+                                      {"left_click", "Left Mouse Button", "interface", {"pad:GamepadFaceDown"}, false}};
+        if (commands != PointerCommands::kBasic)
+            result.push_back({"right_click", "Right Mouse Button", "interface", {"pad:GamepadFaceRight"}, false});
+        result.push_back({"escape", "Escape", "interface", {"pad:GamepadBack"}, false});
+        result.push_back({"enter", "Enter", "interface", {"pad:GamepadStart"}, false});
+        if (commands == PointerCommands::kGenerations) {
             result.push_back({"middle_click", "Middle Mouse Button", "interface", {}, false});
             result.push_back({"wheel_up", "Wheel Up", "interface", {"pad:GamepadDpadUp"}, false});
             result.push_back({"wheel_down", "Wheel Down", "interface", {"pad:GamepadDpadDown"}, false});
             result.push_back({"space", "Space", "interface", {"pad:GamepadFaceLeft"}, false});
             result.push_back({"tab", "Tab / Next Target", "interface", {}, false});
-        } else {
+        } else if (commands == PointerCommands::kHarbinger) {
             result.push_back({"deck_map", "Deck Map (M)", "interface", {"pad:GamepadFaceUp"}, false});
         }
         return result;
     }
 
     /** Configure the adapter only for actual game launches, not viewers/tests. */
-    void configure(bool generations, const std::map<std::string, std::string> &settings) {
-        _generations = generations;
-        _actions = actions(generations);
+    void configure(PointerCommands commands, const std::map<std::string, std::string> &settings) {
+        _commands = commands;
+        _actions = actions(commands);
         _reserved.clear();
         for (auto &action : _actions) {
             action.exclusive = true;
@@ -195,7 +202,9 @@ private:
     }
     int keyIndex(uint32_t key) const {
         for (int i = 0; i < 5; ++i)
-            if (keyFor(i) == key && (i < 2 || (_generations ? i < 4 : i == 4)))
+            if (keyFor(i) == key && (i < 2 || (_commands == PointerCommands::kGenerations ? i < 4
+                                               : _commands == PointerCommands::kHarbinger ? i == 4
+                                                                                          : false)))
                 return i;
         return -1;
     }
@@ -245,7 +254,10 @@ private:
     void syncDigital() {
         auto value = [&](const char *id) { return _armed && !_text ? std::abs(_resolver.value(id)) : 0.0f; };
         const char *buttons[] = {"left_click", "right_click", "middle_click"};
-        for (int i = 0; i < (_generations ? 3 : 2); ++i) {
+        const int buttonCount = _commands == PointerCommands::kGenerations ? 3
+                                : _commands == PointerCommands::kHarbinger ? 2
+                                                                           : 1;
+        for (int i = 0; i < buttonCount; ++i) {
             const bool down = value(buttons[i]) != 0;
             if (down && !_mapped[i])
                 _virtualPointer = true;
@@ -257,7 +269,7 @@ private:
             _held[i] = !_text && value(ids[i]) != 0;
             sendKey(i);
         }
-        if (_generations) {
+        if (_commands == PointerCommands::kGenerations) {
             const bool up = value("wheel_up") != 0;
             const bool down = value("wheel_down") != 0;
             const int wheel = int(up && !_wheelUp) - int(down && !_wheelDown);
@@ -316,7 +328,7 @@ private:
     std::vector<std::string> _reserved;
     std::deque<Event> _pending;
     bool _enabled = false;
-    bool _generations = false;
+    PointerCommands _commands = PointerCommands::kBasic;
     bool _focused = true;
     bool _text = false;
     bool _armed = false;

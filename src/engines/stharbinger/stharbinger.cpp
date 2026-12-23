@@ -391,8 +391,9 @@ public:
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameplayCapabilities(gameId).actionBindings ? input::AdventurePointer::actions(false)
-                                                           : std::vector<InputAction>{};
+        return gameplayCapabilities(gameId).actionBindings
+                   ? input::AdventurePointer::actions(input::PointerCommands::kHarbinger)
+                   : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

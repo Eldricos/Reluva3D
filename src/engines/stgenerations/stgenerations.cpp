@@ -282,7 +282,7 @@ public:
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         if (!gameplayCapabilities(gameId).actionBindings)
             return {};
-        auto actions = input::AdventurePointer::actions(true);
+        auto actions = input::AdventurePointer::actions(input::PointerCommands::kGenerations);
         const auto controls = controlActions();
         actions.insert(actions.end(), controls.begin(), controls.end());
         return actions;

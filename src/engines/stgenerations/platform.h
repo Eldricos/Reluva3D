@@ -94,7 +94,7 @@ public:
     Platform(System &system, audio::Mixer *mixer, std::filesystem::path saveDir);
     /** Enable shared controller pointer mappings for this game launch. */
     void configureInput(const std::map<std::string, std::string> &settings) {
-        _adventureInput.configure(true, settings);
+        _adventureInput.configure(input::PointerCommands::kGenerations, settings);
     }
     /**
      * Actions play takes from inputs the game itself has no key for (a
