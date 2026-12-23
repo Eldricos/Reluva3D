@@ -31,8 +31,10 @@ std::vector<input::Action> playActions();
  */
 class Controls {
 public:
+    /** With the bindings kept in the settings given, or the defaults where there are none. */
     explicit Controls(const std::map<std::string, std::string> &settings);
 
+    /** A key, mouse or focus event, as it comes. */
     void event(const Event &ev);
 
     /** The controllers' state at a step, `seconds` after the last; null for one not there. */
@@ -41,8 +43,11 @@ public:
     /** The pointer's move since the last call, in the mouse's own units, whole ones only. */
     std::pair<int, int> takeMove();
 
+    /** Whether the game's left or right button is held now. */
+    ///@{
     bool left() const { return _held[kLeft]; }
     bool right() const { return _held[kRight]; }
+    ///@}
     /** Whether a button was pressed since the last call, though let go since. */
     bool takePressed(bool rightButton);
 

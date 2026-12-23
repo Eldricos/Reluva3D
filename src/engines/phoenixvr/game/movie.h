@@ -46,6 +46,7 @@ public:
     /** Stops its sound. */
     void stop();
 
+    /** The movie's file, read. */
     const fourxm::Decoder &decoder() const { return _decoder; }
 
 private:

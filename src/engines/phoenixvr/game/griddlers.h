@@ -44,6 +44,7 @@ public:
      * filled: game.exe's own (0x47df14), read by readPattern().
      */
     void setPattern(std::vector<std::string> rows) { _pattern = std::move(rows); }
+    /** Whether the picture to make has been set. */
     bool hasPattern() const { return _pattern.size() == size_t(kRows); }
 
     /** Reads the picture from game.exe, its table of row pointers at 0x47df14; fails if it isn't there. */

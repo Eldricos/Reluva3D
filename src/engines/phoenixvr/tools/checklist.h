@@ -24,6 +24,7 @@ namespace reluva::phoenixvr::checks {
 struct Checksum {
     uint64_t h = 0xcbf29ce484222325ull;
 
+    /** Adds `n` bytes. */
     void bytes(const void *data, size_t n) {
         const auto *p = static_cast<const uint8_t *>(data);
         for (size_t i = 0; i < n; ++i)
@@ -36,6 +37,7 @@ struct Checksum {
         bytes(v.data(), v.size() * sizeof(T));
     }
 
+    /** The sum so far, as 16 hex digits. */
     std::string hex() const {
         char s[17];
         std::snprintf(s, sizeof s, "%016llx", static_cast<unsigned long long>(h));

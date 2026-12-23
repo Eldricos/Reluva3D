@@ -43,6 +43,7 @@ public:
     /** `Gauge_Hide`: it stays as it was, not shown. */
     void hide() { _state.shown = false; }
 
+    /** Whether the gauge is on the screen. */
     bool shown() const { return _state.shown; }
 
     /** Whether it has the torches' callback: saved as the function's address, any not 0 (0x410fce). */
@@ -103,8 +104,10 @@ public:
     /** `Timer_Stop(variable)`: the last one started for it taken out, no event run. */
     void stop(const std::string &variable);
 
+    /** Takes every timer out, no event run. */
     void clear() { _timers.clear(); }
 
+    /** The timers running, in the order they started. */
     const std::vector<Timer> &timers() const { return _timers; }
 
     /**

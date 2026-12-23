@@ -26,6 +26,7 @@ struct Condition {
 
 /** A line of a script that does something, or a condition and the lines it governs. */
 struct Statement {
+    /** What the line does. */
     enum class Kind {
         kCommand, // name(args...)
         kAssign,  // name = args[0]

@@ -162,5 +162,4 @@ inventory, as above.
 
 ## Open questions
 
-
 None.

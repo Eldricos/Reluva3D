@@ -65,6 +65,7 @@ public:
     /** Puts the view at `view`, the pointer looking where the view does. */
     void setView(const ViewAngles &view);
 
+    /** Where the view looks. */
     const ViewAngles &view() const { return _view; }
 
     /**
@@ -76,14 +77,16 @@ public:
     bool pointAt(float yaw, float pitch, int width, int height);
 
     /** Where the pointer is, -1 at the view's left or top to 1 at its right or bottom. */
+    ///@{
     float pointerX() const { return _pointerX; }
-
     float pointerY() const { return _pointerY; }
+    ///@}
 
     /** The direction under the pointer, as hot spots are tested (0x4497a0). */
+    ///@{
     float pointerYaw() const { return _pointerYaw; }
-
     float pointerPitch() const { return _pointerPitch; }
+    ///@}
 
     /**
      * Where the pointer will be once the mouse's motion since the last step

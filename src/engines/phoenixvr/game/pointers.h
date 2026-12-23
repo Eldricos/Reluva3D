@@ -70,6 +70,7 @@ public:
      */
     const Pointer *shown(bool overHotSpot) const;
 
+    /** Pointer `n` of the set, or nullptr if it isn't loaded. */
     const Pointer *pointer(int n) const;
 
     /**
@@ -88,6 +89,7 @@ public:
     /** `SH_Sprite_Cursor()`: carries nothing. */
     void drop() { _carried.reset(); }
 
+    /** The sprite carried beside the pointer, or nullptr. */
     const Carried *carried() const { return _carried ? &*_carried : nullptr; }
 
 private:

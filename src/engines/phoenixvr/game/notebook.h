@@ -28,6 +28,7 @@ public:
     static constexpr int kWidth = 200;
     static constexpr int kHeight = 400;
 
+    /** A message noted, and when. */
     struct Entry {
         int message = 0; // from 0, the list's entry
         std::tm time{};
@@ -42,6 +43,7 @@ public:
      */
     void clear() { _entries.clear(); }
 
+    /** The messages noted, in the order they came. */
     const std::vector<Entry> &entries() const { return _entries; }
 
     /** The page shown, from 0; it stays when the notebook is closed. */

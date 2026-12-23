@@ -309,4 +309,3 @@ and does nothing else. Not as the original:
 - Whether, on Windows, the panels' place catches up with the pointer
   once it's put back at the screen's middle, as Reluva has it, or stays
   a move behind, as under emulation.
-

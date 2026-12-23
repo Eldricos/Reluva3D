@@ -42,10 +42,6 @@
 namespace reluva::phoenixvr {
 
 /**
- * A level being played. It knows the commands that move between warps,
- * look and point; the others are reported once each and passed over.
- */
-/**
  * A Windows folder as `game.exe` takes its own (0x4082fd, `GetShortPathNameA`):
  * in short names, each ending in `\`. A name already short is kept as
  * written; a longer one is made as Windows makes the first short name for it,
@@ -54,6 +50,10 @@ namespace reluva::phoenixvr {
  */
 std::string shortWindowsFolder(const std::string &folder);
 
+/**
+ * A level being played. It knows the commands that move between warps,
+ * look and point; the others are reported once each and passed over.
+ */
 class Game {
 public:
     /** The game's view, as game.exe's window: what the pointer's moves and the pictures are sized for. */
@@ -154,6 +154,7 @@ public:
      * movie found is passed over.
      */
     using MoviePlayer = std::function<void(const std::filesystem::path &, int track)>;
+    /** Sets what plays the movies. */
     void setMoviePlayer(MoviePlayer player) { _moviePlayer = std::move(player); }
 
     /**
@@ -231,6 +232,8 @@ public:
     /** Whether a script has ended the level (`End`, `End_Script`). */
     bool ended() const { return _interpreter.ended(); }
 
+    /** The game's parts, for the drawing, the saves and the tests. */
+    ///@{
     Interpreter &interpreter() { return _interpreter; }
     const Look &look() const { return _look; }
     const Pointers &pointers() const { return _pointers; }
@@ -244,6 +247,7 @@ public:
     const Timers &timers() const { return _timers; }
     const SavedTorches &torches() const { return _torches; }
     const Griddlers &griddlers() const { return _griddlers; }
+    ///@}
 
     /** The options' "Show Notes" (0x47cdf0): with it off, the messages aren't shown or heard, but are noted. */
     bool messagesOn() const { return _messagesOn; }
@@ -258,20 +262,24 @@ public:
     /** Whether this frame's panorama is drawn through the filter (0x438a40). */
     bool filtering() const;
 
-    /**
-     * `Display(on, panel)` (0x40c430): a panel shown, or the one shown taken
-     * away; the inventory's goes to its warp, `inventory.vr`, and back.
-     * False if nothing changed.
-     */
     /** Chooses a scripts' pointer and keeps it as the game's (0x47ce00, 0x47ce04), for a save. */
     void choosePointer(int kind, int n);
     /** The pointers a menu or a box chooses when shown: idle the pipe, over a hot spot 1 (0x429430). */
     void menuPointers();
     /** A load's sounds and music, as Load_Context's events 10 and 11 start them. */
     void restoreSounds();
+    /**
+     * `Display(on, panel)` (0x40c430): a panel shown, or the one shown taken
+     * away; the inventory's goes to its warp, `inventory.vr`, and back.
+     * False if nothing changed.
+     */
     bool display(int panel, bool on);
+
+    /** The sounds playing, and the music. */
+    ///@{
     const Sounds &sounds() const { return _sounds; }
     Sounds &sounds() { return _sounds; }
+    ///@}
 
     /** The warp's picture as it is now, its animations' frames on it: a still, or a panorama's strip. */
     const image::Image &picture() const { return _picture; }

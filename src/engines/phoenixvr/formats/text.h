@@ -45,6 +45,7 @@ std::vector<Message> parseMessages(const std::vector<uint8_t> &data);
 
 /** What `display_message(n)` does with a level's messages (0x412740). */
 struct MessageShown {
+    /** What happens to the text on screen. */
     enum class Kind {
         kNothing, ///< n is past the end, or the message is used up: the text on screen stays
         kClear,   ///< n is 0: the text on screen goes

@@ -36,16 +36,19 @@ public:
      * if they aren't there as this release has them.
      */
     Error read(const std::vector<uint8_t> &exe);
+    /** Whether read() found the boxes. */
     bool hasBoxes() const { return _read; }
 
     /** The box under (x, y), or -1 (0x4340e2). */
     int boxAt(int x, int y) const;
 
+    /** Box `n`, from 0. */
     const Box &box(int n) const { return _boxes[size_t(n)]; }
 
     /** Puts a letter, or -1, in a box. */
     void set(int box, int letter);
 
+    /** The letter in a box, or -1. */
     int at(int box) const { return _cells[size_t(box)]; }
 
     /** `Exit_Mouse_Clip`: every box emptied (0x4342c0). */

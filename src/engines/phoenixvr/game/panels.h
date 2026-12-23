@@ -43,6 +43,7 @@ struct Button {
     bool hovered = false; // the pointer over it at its last frame (+8)
     bool held = false;    // pressed with the pointer over it, and not let go (+9)
 
+    /** Whether a point of the screen is on it, edges in. */
     bool contains(int px, int py) const {
         return px >= x - halfWidth && px <= x + halfWidth && py >= y - halfHeight && py <= y + halfHeight;
     }

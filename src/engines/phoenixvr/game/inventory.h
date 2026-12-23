@@ -169,6 +169,7 @@ public:
 
     /** The cell shown under a point of the screen, edges in, or -1. */
     static int slotAt(int x, int y);
+    /** A cell's place on the screen. */
     static Rect slotRect(int slot);
 
     /**
@@ -184,6 +185,7 @@ public:
     bool locked() const { return _locked; }
     ///@}
 
+    /** The items in the cells shown, in order. */
     const std::vector<Item> &shown() const { return _shown; }
 
     /** What `I_PACKAGE` holds, each with its line of items.txt (0x47e668). */

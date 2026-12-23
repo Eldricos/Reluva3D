@@ -30,6 +30,7 @@ class Sounds {
 public:
     static constexpr int kChannels = 127;
 
+    /** Playing through `mixer`, or heard nowhere without one. */
     explicit Sounds(audio::Mixer *mixer = nullptr) : _mixer(mixer) {}
 
     /** The folder the files are named in: the level's. */
