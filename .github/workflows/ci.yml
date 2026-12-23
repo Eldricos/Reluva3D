@@ -344,7 +344,7 @@ jobs:
           - name: Windows, Visual Studio
             os: windows-2022
           - name: macOS, ARM
-            os: macos-14
+            os: macos-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

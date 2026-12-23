@@ -10,6 +10,11 @@
 #include <math.h>
 #include <stdint.h>
 
+/* Not in every <math.h>: Visual Studio's has it only when asked. */
+#ifndef M_PI_2
+#define M_PI_2 1.57079632679489661923
+#endif
+
 /* The names, after <math.h> has declared the system's. */
 #undef sin
 #define sin reluva_musl_sin

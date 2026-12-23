@@ -8,9 +8,10 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 # An undeclared function, which C takes to return an int, is an error: a
 # name libm.h lacks would otherwise only show in the results.
+# (4116 is about the macros that read a number's bits.)
 # As written, whatever the options around it: no fused steps, no liberties.
 if(MSVC)
-    target_compile_options(reluva_musl_maths PRIVATE /fp:precise /we4013 "/FIlibm.h")
+    target_compile_options(reluva_musl_maths PRIVATE /fp:precise /we4013 /wd4116 "/FIlibm.h")
 else()
     target_compile_options(reluva_musl_maths PRIVATE -ffp-contract=off -fno-fast-math
         -Werror=implicit-function-declaration -include libm.h)
