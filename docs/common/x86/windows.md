@@ -56,7 +56,11 @@ C++ library have pages of their own ([directx.md](directx.md),
     x87 stack, `_ftol` and `_controlfp`;
   - `printf` and `scanf` formatting, and `FILE` files over the process's
     file handles;
-  - `_stat` with Visual C++ 6's structure, and time;
+  - `_stat` with Visual C++ 6's structure, `remove`, and time;
+  - a `FILE`'s `_flag` word (offset 12) kept as Visual C++ 6's is: read,
+    write and `+` as `fopen` opens it, end of file and error after each
+    read and seek, for a program that reads the word itself rather than
+    calling `feof`;
   - the start-up helpers (`__getmainargs`, `_initterm`, its variables);
   - `_EH_prolog`'s exception frame, and the `exception` class.
 
@@ -76,7 +80,7 @@ C++ library have pages of their own ([directx.md](directx.md),
   `FileTimeToLocalFileTime`, `FileTimeToSystemTime`). No console can be
   made; what's written to one goes to `output`. The environment stays
   empty: `SetEnvironmentVariableA` is accepted, not kept. There's one thread, so critical
-  sections do nothing, `Sleep` returns at once and a wait on an event finds
+  sections do nothing, `InterlockedExchange` is a plain exchange, `Sleep` returns at once and a wait on an event finds
   it signalled. No other program can be run: `WinExec` and `LoadModule`
   fail with `ERROR_FILE_NOT_FOUND`, as for a program that isn't there,
   saying so to `output`. `DebugBreak` ends the run, naming it, there being
@@ -115,7 +119,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   - COMCTL32's `InitCommonControls`, by its ordinal, does nothing;
   - `LoadStringA` reads the module's string table resources, from its
     image in memory, as Latin-1 ('?' beyond);
-  - `wsprintfA` formats as MSVCRT's `sprintf` does (a superset of its
+  - `GetKeyboardState` says which keys the engine holds down;
+  - `wsprintfA` and `wvsprintfA` format as MSVCRT's `sprintf` does (a superset of its
     conversions: it would print no floating point), at most 1024 bytes;
   - a window's text: `SetWindowTextA`, `GetWindowTextA`,
     `GetWindowTextLengthA`; `GetParent`; `DestroyWindow` destroys a
@@ -152,7 +157,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   window's size changes; after each blit into it (`BitBlt`, `StretchBlt`,
   `StretchDIBits`) the engine is given the client area's pixels
   (`Win32Process::windowDrawn`): a game windowed shows its frames so. The
-  desktop's (`GetDC(0)`) draws nowhere and reads as black. Fonts
+  desktop's (`GetDC(0)`) draws nowhere; it reads as the engine's
+  `desktopPixels` gives the screen, else as black. Fonts
   (`CreateFontA`) keep their height; `TextOutA` draws in Reluva's built-in
   bitmap font scaled to it, in the text colour, over the background colour
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque
@@ -190,6 +196,14 @@ C++ library have pages of their own ([directx.md](directx.md),
   own process, and `CreateProcessA` runs nothing (not found);
   `MoveFileA` moves a file where writes go, or copies one from where
   they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`).
+  WINMM's buffered file functions (`win32_mmio.cpp`): `mmioOpenA` on a
+  file, its reads, seeks, `mmioDescend` and `mmioAscend` through RIFF
+  chunks, and the direct buffer access of `mmioGetInfo`, `mmioSetInfo`
+  and `mmioAdvance`, for reading only. SHELL32's special folders
+  (`SHGetSpecialFolderLocation`, `SHGetPathFromIDListA`) give Windows XP's
+  folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
+  engine is to make where C:'s writes go; `GetShortPathNameA` gives the
+  path back as it is.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
   values and hear of the program's writes. `RegDeleteKeyA` deletes a key
@@ -252,7 +266,8 @@ a host folder:
 - a CD drive is read-only, with its label and serial;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
-  drives, volume labels, free space and read-only file mappings;
+  drives, volume labels, free space and file mappings, a view mapped
+  for writing put back into its file when flushed or let go;
 - handles are kernel objects (`addHandle`, `object<T>`), from 0x10000000;
 - `COM1` to `COM9` are devices the engine provides (`openSerialPort`, a
   `DeviceObject`), read plainly or overlapped: an overlapped read with

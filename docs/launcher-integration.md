@@ -233,9 +233,9 @@ the CD, not broken, and how to get it.
 - `engineOptions()`: settings for all the engine's games that each can
   also set for itself (sound volumes, developer options). They make the
   engine's tab in Settings, and join the game's in Game Settings.
-- A `GameOption` is a checkbox (`defaultOn`) or a list (`choices`, the
-  first the default). Labels in Title Case; `tools/check-labels.py`
-  checks them.
+- A `GameOption` is a checkbox (`defaultOn`), a list (`choices`, the
+  first the default) or a line typed in (`text`, empty by default).
+  Labels in Title Case; `tools/check-labels.py` checks them.
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.
 
