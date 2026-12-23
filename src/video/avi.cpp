@@ -8,14 +8,26 @@
 
 namespace reluva::avi {
 
+namespace {
+
+// Writers spelled Microsoft Video 1's code in either case, as either name.
+bool isMsVideo1(uint32_t code) {
+    return code == fourcc("CRAM") || code == fourcc("cram") || code == fourcc("MSVC") || code == fourcc("msvc");
+}
+
+} // namespace
+
 bool Decoder::load(std::unique_ptr<SeekableReadStream> stream) {
     _stream = std::move(stream);
     _cinepak.reset();
+    _msvideo1.reset();
     _frames.clear();
     _audio.clear();
     _width = _height = 0;
     _frameMicros = 41666;
-    _videoCodec = 0;
+    _videoCodec = _compression = 0;
+    _bits = 0;
+    _palette.fill(0);
     _streams = 0;
     _videoStream = _audioStream = -1;
     _audioRate = _audioChannels = _audioBits = 0;
@@ -38,6 +50,11 @@ bool Decoder::load(std::unique_ptr<SeekableReadStream> stream) {
         _audio.clear();
     if (_videoCodec == fourcc("cvid") || _videoCodec == fourcc("CVID"))
         _cinepak = std::make_unique<cinepak::Decoder>(_width, _height);
+    else if (isMsVideo1(_videoCodec) || isMsVideo1(_compression))
+        if (_bits == 16 || _bits == 8) {
+            _msvideo1 = std::make_unique<msvideo1::Decoder>(_width, _height, _bits);
+            _msvideo1->setPalette(_palette);
+        }
     return true;
 }
 
@@ -81,6 +98,23 @@ bool Decoder::readList(uint32_t end, int depth) {
                 _stream->readUint32LE(); // biSize
                 _width = int32_t(_stream->readUint32LE());
                 _height = std::abs(int32_t(_stream->readUint32LE()));
+                if (size >= 20) {
+                    _stream->readUint16LE(); // planes
+                    _bits = _stream->readUint16LE();
+                    _compression = _stream->readUint32LE();
+                }
+                // An 8-bit picture's palette follows the 40-byte header, as
+                // blue, green, red and a byte unused.
+                if (size >= 44 && _bits == 8) {
+                    _stream->seek(start + 32);
+                    uint32_t used = _stream->readUint32LE();
+                    if (!used || used > 256)
+                        used = 256;
+                    used = std::min(used, (size - 40) / 4);
+                    _stream->seek(start + 40);
+                    for (uint32_t i = 0; i < used; ++i)
+                        _palette[i] = _stream->readUint32LE() & 0xffffff;
+                }
             } else if (streamType == 1 && size >= 16) {
                 const uint16_t format = _stream->readUint16LE();
                 _audioChannels = _stream->readUint16LE();
@@ -123,19 +157,24 @@ bool Decoder::readFrame(int index, std::vector<uint8_t> &out) {
 }
 
 bool Decoder::decodeNextFrame() {
-    if (!_cinepak || endOfVideo())
+    if (!canDecode() || endOfVideo())
         return false;
     ++_current;
     std::vector<uint8_t> data;
     if (!readFrame(_current, data))
         return false;
-    _cinepak->decode(data.data(), uint32_t(data.size()));
+    if (_cinepak)
+        _cinepak->decode(data.data(), uint32_t(data.size()));
+    else
+        _msvideo1->decode(data.data(), uint32_t(data.size()));
     return true;
 }
 
 const Surface &Decoder::surface() const {
     static const Surface kEmpty;
-    return _cinepak ? _cinepak->surface() : kEmpty;
+    if (_cinepak)
+        return _cinepak->surface();
+    return _msvideo1 ? _msvideo1->surface() : kEmpty;
 }
 
 } // namespace reluva::avi
