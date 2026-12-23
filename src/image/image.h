@@ -28,9 +28,10 @@ struct Image {
 
 /**
  * Decodes a TGA (uncompressed or RLE; true-colour, grey or colour-mapped,
- * either row order), JPEG (baseline or progressive), PNG or BMP file, told
- * apart by their contents. Uses stb_image (third_party/stb).
- * @return An error with stb_image's reason if it can't; `out` is then empty.
+ * either row order), JPEG (baseline or progressive), PNG, BMP, Photoshop
+ * (its flattened picture) or uncompressed TIFF file, told apart by their
+ * contents. Uses stb_image (third_party/stb), but for TIFFs.
+ * @return An error with the reason if it can't; `out` is then empty.
  */
 Error decode(const std::vector<uint8_t> &data, Image &out);
 

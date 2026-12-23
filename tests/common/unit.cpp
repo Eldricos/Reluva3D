@@ -1937,6 +1937,37 @@ static void testCursors() {
     CHECK(sys.cursor().empty() && !sys.cursorVisible() && sys.cursorChanges() == 2);
 }
 
+static void testTiff() {
+    // Little-endian: two pixels across, two strips of one row.
+    std::vector<uint8_t> file(200);
+    const auto put16 = [&](size_t at, int v) { writeLE16(&file[at], uint16_t(v)); };
+    writeLE32(file.data(), 0x002a4949);
+    writeLE32(&file[4], 8);
+    const std::vector<std::vector<uint32_t>> fields = {{256, 3, 1, 2}, {257, 3, 1, 2}, {258, 3, 3, 120},
+                                                       {259, 3, 1, 1}, {262, 3, 1, 2}, {273, 4, 2, 130},
+                                                       {277, 3, 1, 3}, {278, 3, 1, 1}};
+    put16(8, int(fields.size()));
+    for (size_t i = 0; i < fields.size(); ++i) {
+        put16(10 + i * 12, int(fields[i][0]));
+        put16(12 + i * 12, int(fields[i][1]));
+        writeLE32(&file[14 + i * 12], fields[i][2]);
+        writeLE32(&file[18 + i * 12], fields[i][3]);
+    }
+    for (size_t i = 0; i < 3; ++i)
+        put16(120 + i * 2, 8);
+    writeLE32(&file[130], 150);
+    writeLE32(&file[134], 160);
+    for (size_t i = 0; i < 6; ++i) {
+        file[150 + i] = uint8_t(i);
+        file[160 + i] = uint8_t(10 + i);
+    }
+    image::Image out;
+    CHECK(!image::decode(file, out) && out.w == 2 && out.h == 2);
+    CHECK(out.pixel(1, 0)[0] == 3 && out.pixel(1, 1)[2] == 15 && out.pixel(1, 1)[3] == 255);
+    writeLE32(&file[134], 198);
+    CHECK(image::decode(file, out));
+}
+
 static const reluva::test::Suite
     kImageSuite("common.unit.image",
                 {
@@ -1945,6 +1976,7 @@ static const reluva::test::Suite
                     {"8-bit drawing and palettes", [](const std::filesystem::path &) { testDrawAndPalette(); }},
                     {"cursors", [](const std::filesystem::path &) { testCursors(); }},
                     {"bmp with its palette", [](const std::filesystem::path &) { testBmp(); }},
+                    {"tiff", [](const std::filesystem::path &) { testTiff(); }},
                 });
 
 // Cinepak frames and an AVI holding them, built here: an 8 x 4 picture
