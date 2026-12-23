@@ -4044,6 +4044,18 @@ seen only on MISSIONS, which stays unlit when there is none:
     *(inferred)*. What frees the widgets wasn't traced: the destructor's
     callers end at WinMain's return (0x6c6b7d), the frames between
     keeping no chain.
+  - Nor does the purchase alone bring it on *(confirmed)*. In a new
+    Romulan vs the ISC campaign (prestige set to 30,000, the shipyard
+    left open while its list changed, every 2,100 to 2,700 frames), an
+    R-FSPL and an R-FSPh (freighters, as `shiplist.txt` has them) were
+    each bought beside the frigate, then an R-RHK bought and the frigate
+    traded in from SUPPLY, then an R-FSPL bought beside it, the fleet of
+    the run that stopped. SUPPLY after each, from 100 to 1,200 frames
+    after BUY, opened its panel and ran on 1,500 frames. So what frees
+    the widgets comes from something else in that save, which these
+    runs didn't have: its earlier missions, or the Deep Space Encounter
+    named in it *(inferred)*. Named in the new save, the purchases
+    differed (two frigates), so that wasn't tried.
   - The battle grew with the fleet: six Gorns in three pairs, GCS Snarl
     and Szkor, Serpenticon and Drakorra, Selot and Protector, against
     the R-RHK and the battleship, RIS Shikra, with three allied
