@@ -768,6 +768,7 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             }
         } else if (!ship.goal) {
             freighter.state = State::kUnloading;
+            freighter.docked = true;
         } else if (std::hypot(ship.at[0] - dock[0], ship.at[2] - dock[2]) < 100 && (freighter.timer += seconds) > 5) {
             // Kept from the middle by its station's own cells (a Klingon
             // station's), it circles it at 80 for good, as Sto'Vo'Kor's did:
@@ -3436,6 +3437,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
     _moons.clear();
     _planets.clear();
     _moonsLeft.clear();
+    _moonSpheres.clear();
     _saidAt.clear();
     if (std::vector<uint8_t> text; !_files.read("events.odf", text))
         (void)_events.parse(std::string_view(reinterpret_cast<const char *>(text.data()), text.size()));
@@ -3477,6 +3479,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
         // an `infinite` one never runs dry, its health left as it is (0x450730).
         if (text::equalsIgnoreCase(def.string("classLabel"), "scrap")) {
             _moons.push_back(o.position);
+            _moonSpheres.push_back(_scene.sphereOf(o.odf));
             _moonsLeft.push_back(def.number("infinite") != 0 ? std::numeric_limits<float>::infinity()
                                                              : float(def.number("maxHealth", 20000)));
         }
@@ -4002,6 +4005,7 @@ void MissionView::stop() {
     _moons.clear();
     _planets.clear();
     _moonsLeft.clear();
+    _moonSpheres.clear();
     _freighters.clear();
     _docks.clear();
     _moves.clear();
@@ -5278,6 +5282,12 @@ void MissionView::draw(uint64_t millis) {
         // A Gravity Mine's weight: what it has left of its speed above
         // impulse.
         Movement::Physics physics = *_physics[i];
+        // A freighter flies by its own physics file until it first docks: it
+        // turns at full bank at its impulse over its turnRadius. Assimilation's
+        // Klingon freighter, full, turned at 0.47 to 0.49 radians a second by
+        // cnstphys.odf's 20 over 40 (+0x488) *(confirmed)*.
+        physics.own = std::any_of(_freighters.begin(), _freighters.end(),
+                                  [i](const Freighter &f) { return f.unit == i && !f.docked; });
         if (i < _effects.size() && _effects[i].slowed())
             physics.topSpeed =
                 std::max(physics.cornerSpeed,
@@ -5384,6 +5394,23 @@ void MissionView::draw(uint64_t millis) {
         // Up or down only as the way chosen climbs or dives: towards the
         // plane its points are on, or 15 degrees past another.
         _ships[i].at[1] = Movement::climb(_ships[i].at[1], float(steer[1] * std::abs(_ships[i].speed) * seconds));
+        // Kept out of each moon: put back from its middle, in the plane, to
+        // where their spheres touch, its height, heading and speed left as
+        // they are, so it slides round what it flies into (0x461530,
+        // 0x4613c0). Assimilation's Klingon freighter, full and turning
+        // for its way back, was held at 81.1 from its moon's middle, its
+        // 24.5 and the moon's 56.6, from 22.8 to 26.8 seconds *(confirmed)*.
+        const float own = _scene.units()[i].radius();
+        for (size_t m = 0; m < _moons.size() && m < _moonSpheres.size(); ++m) {
+            const float reach = own + _moonSpheres[m];
+            const float dx = _ships[i].at[0] - _moons[m][0];
+            const float dz = _ships[i].at[2] - _moons[m][2];
+            const float apart = std::hypot(dx, dz);
+            if (apart < reach && apart > 0) {
+                _ships[i].at[0] = _moons[m][0] + dx * reach / apart;
+                _ships[i].at[2] = _moons[m][2] + dz * reach / apart;
+            }
+        }
         if (!outside)
             inside(_ships[i].at);
         if (!_ships[i].goal && std::abs(_ships[i].speed) < 0.01f)

@@ -272,10 +272,11 @@ public:
         size_t unit = 0;
         size_t station = 0;
         State state = State::kToMoon;
-        float cargo = 0;    // dilithium aboard
-        double timer = 0;   // its mining's seconds, or near its station's; -1 on its way to the moon
-        double carry = 0;   // dilithium unloaded, not yet a whole one
-        bool lined = false; // near the point it comes back to, on its way in to the dock
+        float cargo = 0;     // dilithium aboard
+        double timer = 0;    // its mining's seconds, or near its station's; -1 on its way to the moon
+        double carry = 0;    // dilithium unloaded, not yet a whole one
+        bool lined = false;  // near the point it comes back to, on its way in to the dock
+        bool docked = false; // has unloaded once: it flies by fastphys.odf from then
     };
     /**
      * A freighter on by `seconds`, its ship `ship` (arrived when it has no
@@ -490,7 +491,8 @@ private:
     // The last black hole in the map's order within `reach` of `at`, as the
     // program finds one (0x44dc80); null if none.
     const BlackHole *blackHoleNear(const gfx::Vec3 &at, float reach) const;
-    std::vector<float> _moonsLeft; // and the dilithium each has left
+    std::vector<float> _moonsLeft;   // and the dilithium each has left
+    std::vector<float> _moonSpheres; // and each one's sphere with its glow, scaled (MapScene::sphereOf)
     std::vector<Freighter> _freighters;
     std::map<size_t, std::pair<gfx::Vec3, gfx::Vec3>> _docks; // dockOf's, by station
     // By unit: its shields and hull, its weapons, what it attacks (-1:

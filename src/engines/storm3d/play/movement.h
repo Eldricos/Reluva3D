@@ -34,6 +34,13 @@ public:
         // impulseSpeed over its frontBackInertia, which every ship flies by
         // once it's moved (0x455ac0).
         float response = 20 / 7.5f;
+        // Its own file's impulseSpeed over its turnRadius, radians a second:
+        // its most turn at full bank while it flies by that file; 0 if it
+        // gives no turnRadius.
+        float ownTurn = 0;
+        // While set, it turns no faster than ownTurn: a freighter until it
+        // first docks (mining.md).
+        bool own = false;
     };
     /** A ship's physics from its definition, through its `physicsFile`; the defaults if it has none. */
     static Physics physicsOf(const Odf &unit, const Odf::Loader &loader);

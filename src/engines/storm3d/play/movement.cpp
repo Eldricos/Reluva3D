@@ -39,8 +39,8 @@ float wrapAngle(float a) {
 }
 
 // Turns `ship` towards `off` radians from its heading, under way.
-void turnUnderWay(Movement::Ship &ship, float off, float seconds) {
-    const float want = std::clamp(kTurnGain * off, -kMostTurn, kMostTurn);
+void turnUnderWay(Movement::Ship &ship, float off, float seconds, float most = kMostTurn) {
+    const float want = std::clamp(kTurnGain * off, -most, most);
     ship.turning += (want - ship.turning) * std::min(1.0f, seconds / kTurnLag);
     ship.heading = wrapAngle(ship.heading + ship.turning * seconds);
 }
@@ -60,6 +60,8 @@ Movement::Physics Movement::physicsOf(const Odf &unit, const Odf::Loader &loader
     p.turnFrom = float(physics.number("tooCloseToTurn", p.turnFrom));
     p.lead = float(physics.number("pathLeadDistance", p.lead));
     p.borg = physics.number("borgPhysics", 0) != 0;
+    if (const double radius = physics.number("turnRadius", 0); radius > 0)
+        p.ownTurn = float(physics.number("impulseSpeed", p.cornerSpeed) / radius);
     Odf fast;
     if (!fast.load("fastphys.odf", loader) && fast.number("frontBackInertia") > 0)
         p.response = float(fast.number("impulseSpeed", 20) / fast.number("frontBackInertia"));
@@ -297,7 +299,8 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
                 share = std::min(1.0, std::sqrt(double((*steer)[0]) * (*steer)[0] + double((*steer)[1]) * (*steer)[1] +
                                                 double((*steer)[2]) * (*steer)[2]));
             }
-            turnUnderWay(ship, aim, float(seconds));
+            turnUnderWay(ship, aim, float(seconds),
+                         physics.own && physics.ownTurn > 0 ? std::min(kMostTurn, physics.ownTurn) : kMostTurn);
             // Round others, at the share of its top speed the way chosen
             // gives: that way's length is the program's speed, which drops
             // the braking for its end that the way to it carries (0x42dd10).

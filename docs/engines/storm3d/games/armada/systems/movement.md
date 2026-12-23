@@ -132,6 +132,17 @@ program's group move below has it.
   says).
 - **Speed** comes up to what it wants over `frontBackInertia` over
   `impulseSpeed` seconds (0x456780).
+- **Into a moon or an asteroid field's rock** (+0xbc 0x100000, 0x8000)
+  a ship can't fly: each frame, for each ship that isn't a station
+  (+0x235), what's within three times its sphere is found (0x461530),
+  and from each such object its middle is put back, in the plane, to
+  where their two spheres touch, its height, heading and velocity left
+  as they are (0x4613c0); a black hole's by 1.5 times a field of its
+  own (0x461425) *(from the code)*. So a ship that turns into a moon slides
+  round its edge. Assimilation's Klingon freighter, turning for its
+  way back, was held at 81.10 from its moon's middle, its 24.5 and the
+  moon's 56.6, from 22.8 to 26.8 seconds, its velocity turning with its
+  nose all the while, and climbed from 13 to 28 *(confirmed)*.
 - **`pathLeadDistance`** (150), from the physics file and kept
   squared (0x4529bb), is how far ahead on its way the point is that a
   ship steers for, and when it goes on to the next leg. The point is
@@ -622,7 +633,10 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
     built from them, the search, the rubber band and the funnel as above,
     the leaves' links in Reluva's own order. Each leg of the way then
     goes round each standing unit it would come too near, nearest first,
-    on the side away from it. For a player with wormhole leave, the
+    on the side away from it. A ship is kept out of each moon by
+    their spheres, in the plane, after it moves; not out of the
+    asteroid fields' rocks, which Reluva doesn't place one by one.
+    For a player with wormhole leave, the
     planner may also take a linked pair's link, at 500 a step's length
     over open space, and its way then ends at the wormhole
     ([wormholes](wormholes.md#in-reluva)), the leaves' middles to it

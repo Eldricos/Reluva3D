@@ -95,11 +95,17 @@ The original's rounds, read each second in its memory (its clock at
 - **From the start,** 137 from the moon's middle, it came up to 19 a
   second over ten seconds and no faster, within 120 at 4.0 seconds, its
   first 15 by 5.7 and its 150 by 19.7, a shot each 1.5 seconds.
-- **Full,** it lapped on, slowed, stopped at (9225, 9354) at 24, and
-  turned back north, round the moon's north side about 100 from its
-  middle, by (8526, 9138), west of its station, at 44.7, and came in
-  from the west, unloading from about 52.3. Its later rounds went round
-  the south from about the same place.
+- **Full,** it turned right at full bank, 0.47 to 0.49 radians a
+  second, its own `cnstphys.odf`'s impulse over its `turnRadius` (20
+  over 40, +0x488), at 16 to 19 a second, round towards its way back.
+  That turn took it into the moon: from 22.4 it was held at 81.1 from
+  the moon's middle, the two spheres together (movement.md), and slid
+  south along it, slowing, to (9225, 9354) at 24.1, and then north as
+  its velocity came round with its nose, off the moon by 26.8. It went
+  round the moon's north side about 100 from its middle, by (8526,
+  9138), west of its station, at 44.7, and came in from the west,
+  unloading from about 52.3. Its later rounds went round the south
+  from about the same place *(confirmed)*.
 - **Its way back** was planned once, as it filled at (9212, 9419) at
   about 18.6, to its dock line's point (8635, 9031): by (9200, 9450),
   (9000, 9450), (8900, 9400) and (8650, 9200). The moon's cells cost
@@ -123,9 +129,12 @@ The original's rounds, read each second in its memory (its clock at
 
 Reluva's Assimilation freighter was within range at 1.2, full at 15.2
 at (9224, 9401), and planned the original's way back round the north,
-unloading from 37.2; its second round went round the south. It turns
-straight to its way's first point, where the original's lapped on and
-stopped first. Tried with its own physics' inertia until it's
+unloading from 44.2, 29 seconds after it filled against the
+original's 33.7; its second round went round the south. Until it first
+docks it turns no faster than its file's impulse over `turnRadius`,
+and it's held off the moon by their spheres: it met the moon at
+(9232, 9341) at 19.2 and slid off it north. It's at warp sooner, its
+inertia `fastphys.odf`'s from the start. Tried with its own physics' inertia until it's
 first sent in to its dock, the first shot's delay, and the moon's
 middle and impulse from 175, it came within range at 3.7, was full at
 about 19 and unloaded from 41.5, its rounds each 56.6 seconds: out 9.4
@@ -203,7 +212,4 @@ mined never lessens it, and its info panel shows the
 
 - How much a moon holds: 20,000, its `maxHealth`, isn't sure.
 - A factor of 40 in where freighters line up, not followed.
-- How Assimilation's Klingon freighter, full, lapped on and stopped
-  before it turned about on its own physics, and so came in 15 seconds
-  later than Reluva's; and what slows a freighter to its impulse about
-  175 from the moon.
+- What slows a freighter to its impulse about 175 from the moon.
