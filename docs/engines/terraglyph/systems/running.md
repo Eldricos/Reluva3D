@@ -1,6 +1,6 @@
 # TerraGlyph: running the game's own program
 
-> **Status:** partial · **Code:** `src/engines/terraglyph/host/game_process.cpp`, `src/engines/terraglyph/tools/run.cpp` · **Checked against:** the English GSP CD's program, running in Reluva's x86 interpreter · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/terraglyph/host/game_process.cpp`, `src/engines/terraglyph/host/player.cpp`, `src/engines/terraglyph/tools/run.cpp`, `src/engines/terraglyph/tools/play.cpp` · **Checked against:** the English GSP CD's program, running in Reluva's x86 interpreter · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -24,6 +24,7 @@ The program imports 205 functions:
 Bink's library imports 100, its sound going through WinMM's `waveOut`.
 Each is now stood in for
 ([windows.md](../../../common/x86/windows.md),
+[dsound.md](../../../common/x86/dsound.md),
 [wave-out.md](../../../common/x86/wave-out.md)). The printing functions
 are there only for the program to find no printer.
 
@@ -46,10 +47,17 @@ In order (the frames with no input):
      frame 468.
 4. It shows the Guest Book, where a player signs in: the book, the
    alphabet and digits to spell a name with, *Sign In*, *Quit* and
-   *Play*. With Escape pressed at frame 700, it's there by frame 721.
-   A run with Escape at frames 40, 400 and 700 was still there at frame
-   1,303: 12 billion instructions, 53 seconds on the machine it was
-   tried on.
+   *Play*. With Escape pressed at frame 700, it's there by frame 721;
+   played in real time, about 44 seconds in. A name is spelt by
+   clicking its letters.
+5. *Play*, with a name, has Shaggy say so (`Sign_In.SHAGGY.Click_Play`,
+   by 0x423d60), writes the player's save, and shows the difficulty:
+   *Spooky*, *Spookier* and *Spooktacular*. With none, he asks for one
+   (`Type_Name_Idle`). The save is `<name>.sav` (`%s%s%s.sav`,
+   0x422fd1) in `My Documents\The Learning Company\Scooby-Doo(TM),
+   Phantom of the Knight(TM)\`, the folder from
+   `SHGetSpecialFolderLocation`.
+6. Choosing one plays the opening film: the gang in the van, by night.
 
 - **Skipping:** Escape skips the title film, straight to the Guest Book.
   Neither logo film skips, by Escape, Space or a click, and a click
@@ -57,6 +65,17 @@ In order (the frames with no input):
 - **Input:** the films' loop polls `GetAsyncKeyState` for the four
   arrow keys (0x43f840, from the table at 0x4702c4), and DirectInput's
   keyboard and mouse.
+- **The pointer** is the program's own. It reads the mouse's motion
+  from DirectInput (`GetDeviceState`, 0x43f4a0), raises it to a power
+  (1.0, at 0x45f848), and adds it to where its input manager has the
+  pointer (+0x144 and +0x148), held to the screen. It reads the buttons
+  there too, as they are, once a frame.
+- **Its sound** is four streams, each a DirectSound buffer it asks to
+  be told of as it plays (`IDirectSoundNotify`). Each stream's thread
+  sleeps until it's given a sound (0x446860), then fills its buffer. A
+  voice that can't be played this way is never finished, and the
+  program waits for it: *Play* went no further than Shaggy's line until
+  the notifications were stood in for.
 
 ## In Reluva
 
@@ -79,6 +98,18 @@ In order (the frames with no input):
     settings;
   - Bink's library makes a thread for a film's sound.
 - The screen is 640 by 480.
+- **The pointer:** the program moves its pointer by the mouse's
+  motion, from where it was, so the host's pointer is written into its
+  input manager instead (`GameProcess::pointTo`). That manager is found
+  from the factory at 0x474d68, at +0xc, and checked by its vtable
+  (0x45f808) before it's written. Before the manager is made, nothing
+  is written.
+- **The engine** runs the program on a thread of its own (`Player`),
+  as Jinx's runs its own: frames are copied out as the program shows
+  them, its sound is played through the mixer, and pausing suspends
+  its threads. A button's or key's change is given to it once a frame,
+  at most: given a press and its release in one frame, it would see
+  only the release.
 
 ### Running it by hand
 
@@ -98,7 +129,24 @@ Other options:
 - `-key <frame>@<key>` and `-click <frame>@<x>,<y>` press a key or click
   at a frame, let go at the next;
 - `-save <folder>` is where the program's writes go;
-- `-limit` caps the instructions run.
+- `-limit` caps the instructions run; reaching the Guest Book's frames
+  past 900 takes 30 to 60 billion;
+- `-at <address>` prints the registers and the top of the stack each
+  time the program gets there.
+
+`reluva-tool terraglyph play <game folder>` runs the engine itself, in
+real time, as a player would, with no window:
+
+- `-for <seconds>` is how long, 60 unless said;
+- `-click <second>@<x>,<y>` and `-key <second>@<key>` give input then;
+- `-shots <folder>` writes a frame a second;
+- `-save <folder>` is where its saves go.
+
+Signing in as SCOOBY and choosing *Spooky*:
+
+```bash
+reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder> -click 47@250,425 -click 48@105,390 -click 49@70,425 -click 50@70,425 -click 51@70,390 -click 52@475,425 -click 55@580,330 -click 75@100,420
+```
 
 ## Sources and checks
 
@@ -108,9 +156,13 @@ Other options:
 - **How it was checked:**
   - `reluva-tool terraglyph run` on an import of the English GSP CD,
     looking at the frames it wrote;
+  - `reluva-tool terraglyph play`, signing in and choosing *Spooky*,
+    on to the opening film, and finding the save written;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
-    ([windows.md](../../../common/x86/windows.md#sources-and-checks)).
+    ([windows.md](../../../common/x86/windows.md#sources-and-checks));
+  - `terraglyph.unit.player`: a folder it can't run stops it, saying
+    why.
 
 ## Open questions
 
@@ -118,6 +170,7 @@ Other options:
   skips them doesn't reach the program.
 - A white band across the top of TerraGlyph's logo, as it turns red:
   whether the film has it *(seen, not traced)*.
-- What the four sound streams play, and whether sound comes out: the
-  tool runs with no mixer, so `waveOut` has no device.
-- Which settings file it reads, and where it writes.
+- What the four sound streams each play; and whether what comes out
+  sounds right: it hasn't been listened to.
+- Which settings file it reads, and what else it writes.
+- What's past the opening film.

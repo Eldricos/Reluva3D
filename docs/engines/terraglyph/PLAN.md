@@ -18,10 +18,11 @@ Each phase ends with something that runs, is tested and is committed.
 3. **The program hosted** (under way): `Scooby.exe` run in the x86
    interpreter, with Bink's own library loaded beside it and `cd/` as its
    CD drive ([systems/running.md](systems/running.md)). Done: every
-   function the two import stood in for, and a run tool, by which it
-   reaches the Guest Book. Next: a player for the engine (its thread,
-   its frames shown, input, pause), sound through the mixer, and signing
-   in and playing on.
+   function the two import stood in for; the engine's player (its
+   thread, its frames shown, the pointer and input, pause, sound
+   through the mixer); a run tool and a play tool. It signs in and
+   reaches the opening film. Next: playing on through the game, and
+   listening to its sound.
 4. **The launcher's checklist**: every item of
    [launcher-integration.md](../../launcher-integration.md#checklist)
    done or explained.

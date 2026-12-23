@@ -27,21 +27,23 @@ Not yet.
 
 ### What the automated checks don't cover
 
-The program runs only from the developer tool, so nothing of its play is
-checked automatically. The stand-ins it needed are checked by
-`common.unit.windows` and `common.unit.windows_more`.
+The program needs the game's files, so nothing of its play is checked
+automatically. The stand-ins it needed are checked by
+`common.unit.windows` and `common.unit.windows_more`, and the player
+with a folder it can't run by `terraglyph.unit.player`.
 
 ## A playthrough by hand
 
-Not yet: the engine doesn't run the game. With your own import, the
-developer tool runs it to the Guest Book:
+Play it from the launcher, or, with no window, with the developer
+tool. Signing in as SCOOBY and choosing *Spooky*:
 
 ```bash
-build/reluva-tool terraglyph run <import folder> -files -limit 30000000000 -until 900 -key 700@escape -shots <folder>
+build/reluva-tool terraglyph play <import folder> -for 110 -save <folder> -shots <folder> -click 47@250,425 -click 48@105,390 -click 49@70,425 -click 50@70,425 -click 51@70,390 -click 52@475,425 -click 55@580,330 -click 75@100,420
 ```
 
 The frames should show The Learning Company's logo, TerraGlyph's, the
-title, and then the Guest Book
+title, the Guest Book with the name spelt, the choice of how hard, and
+then the opening film; the save folder should hold `SCOOBY.sav`
 ([systems/running.md](systems/running.md#how-far-it-gets)).
 
 ## Last checked
@@ -50,3 +52,4 @@ title, and then the Guest Book
 |---|---|---|---|
 | December 2026 | English, GSP CD | Linux | `reluva-tool import` on the CD's image, and `reluva-tool detect` on the result: the English release found |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph run` on the import: the logos, the title and the Guest Book shown |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play` on the import: signed in as SCOOBY, *Spooky* chosen, the opening film shown, `SCOOBY.sav` written |

@@ -35,7 +35,8 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `files` | Lists every file in a game's folder, with its size |
-| `run` | Runs `Scooby.exe` and Bink's library in the x86 interpreter: what nothing stands in for, the stand-ins called, the files opened, frames written, keys and clicks at given frames ([systems/running.md](systems/running.md#running-it-by-hand)) |
+| `run` | Runs `Scooby.exe` and Bink's library in the x86 interpreter: what nothing stands in for, the stand-ins called, the files opened, frames written, keys and clicks at given frames, the registers at given addresses ([systems/running.md](systems/running.md#running-it-by-hand)) |
+| `play` | Plays the game as the engine does, with no window, in real time: clicks and keys at given seconds, a frame a second written ([systems/running.md](systems/running.md#running-it-by-hand)) |
 
 ## Working files not included
 

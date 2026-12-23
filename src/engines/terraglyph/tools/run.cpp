@@ -62,7 +62,7 @@ int cmdRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool terraglyph run <game folder> [-log] [-files] [-limit instructions] "
                              "[-calls count] [-save folder] [-shots folder] [-every frames] [-until frame] "
-                             "[-click frame@x,y]... [-key frame@key]...\n");
+                             "[-click frame@x,y]... [-key frame@key]... [-at address]...\n");
         return 2;
     }
     // A line at a time: a long run is often stopped, and what it said so far is wanted.
@@ -90,6 +90,7 @@ int cmdRun(int argc, char **argv) {
         std::string name;
     };
     std::vector<KeyPress> keys;
+    std::vector<uint32_t> at;
     auto keyNamed = [](const std::string &n) -> uint32_t {
         static const std::map<std::string, uint32_t> kNames = {
             {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}};
@@ -113,6 +114,8 @@ int cmdRun(int argc, char **argv) {
             shotsDir = argv[++a];
         else if (arg == "-every" && a + 1 < argc)
             every = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
+        else if (arg == "-at" && a + 1 < argc)
+            at.push_back(uint32_t(std::strtoul(argv[++a], nullptr, 0)));
         else if (arg == "-until" && a + 1 < argc)
             untilFrame = std::strtoull(argv[++a], nullptr, 0);
         else if (arg == "-click" && a + 1 < argc) {
@@ -159,7 +162,7 @@ int cmdRun(int argc, char **argv) {
             cpu.requestStop();
         for (const Click &k : clicks)
             if (frames == k.frame || frames == k.frame + 1) {
-                process.mouseMoveTo(f.x + k.x, f.y + k.y);
+                game.pointTo(k.x, k.y);
                 process.mouseButton(0, frames == k.frame);
                 std::printf("[click] %s at %d,%d, frame %llu\n", frames == k.frame ? "down" : "up", k.x, k.y,
                             static_cast<unsigned long long>(frames));
@@ -201,6 +204,22 @@ int cmdRun(int argc, char **argv) {
         last = name;
         repeats = 1;
     };
+    // -at: the registers and the stack's top each time the code gets to an
+    // address that starts a block (a function's, a jump's target).
+    if (!at.empty())
+        cpu.transferTrace = [&](x86::Cpu &c, uint32_t) {
+            if (std::find(at.begin(), at.end(), c.eip) == at.end())
+                return;
+            std::printf("[at] %s, frame %llu:", where(game, c.eip).c_str(), static_cast<unsigned long long>(frames));
+            const char *names[] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
+            for (int r = 0; r < 8; ++r)
+                std::printf(" %s=%08x", names[r], c.reg[r]);
+            std::printf("\n     stack:");
+            for (uint32_t i = 0; i < 6; ++i)
+                if (c.valid(c.reg[x86::Cpu::ESP] + 4 * i, 4))
+                    std::printf(" %08x", c.read32(c.reg[x86::Cpu::ESP] + 4 * i));
+            std::printf("\n");
+        };
     auto report = [&](const char *stage, const Error &e) {
         std::printf("%s failed after %llu instructions: %s\nlast stand-ins called:", stage,
                     static_cast<unsigned long long>(cpu.executed()), e.message.c_str());
@@ -250,7 +269,7 @@ const reluva::tool::Commands kCommands(
     {
         {"run",
          "<game folder> [-log] [-files] [-limit instructions] [-calls count] [-save folder] [-shots folder] "
-         "[-every frames] [-until frame] [-click frame@x,y]... [-key frame@key]...",
+         "[-every frames] [-until frame] [-click frame@x,y]... [-key frame@key]... [-at address]...",
          "run Scooby.exe and binkw32.dll in the x86 interpreter, and say how far they get: what nothing stands "
          "in for, the stand-ins called, the frames shown, where a failure was",
          cmdRun},

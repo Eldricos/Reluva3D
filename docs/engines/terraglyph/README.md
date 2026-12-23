@@ -10,7 +10,7 @@ TerraGlyph's is found to share the program's engine
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Scooby-Doo! Phantom of the Knight | `phantom` | The Learning Company, 2000 | Windows | English (by `Scooby.exe` and `object.ini`); others by file names, as "unknown release" | Recognised and imported; not yet run |
+| Scooby-Doo! Phantom of the Knight | `phantom` | The Learning Company, 2000 | Windows | English (by `Scooby.exe` and `object.ini`); others by file names, as "unknown release" | Recognised and imported; runs, through signing in to the opening film |
 
 The game is the first of the series that Jinx at the Sphinx belongs to,
 but not on the same engine. Jinx's program is built on ImageBuilder
@@ -25,11 +25,11 @@ rooms' objects in `object.ini`, and its films are Bink's
 ## Where it stands
 
 The game is recognised and imported from its CD, an image of the CD, or
-an install with the CD added. Its own program runs in Reluva's x86
-interpreter from the developer tool, through its logo and title films
-to the Guest Book where a player signs in
-([systems/running.md](systems/running.md)). The engine doesn't run it
-yet: it shows an empty screen. The plan is in [PLAN.md](PLAN.md).
+an install with the CD added. The engine runs its own program in
+Reluva's x86 interpreter: its logo and title films, the Guest Book
+where a player signs in, the choice of how hard, and the opening film
+([systems/running.md](systems/running.md)). What's past that hasn't
+been tried. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
