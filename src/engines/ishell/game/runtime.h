@@ -122,6 +122,8 @@ private:
     ElementPtr build(const std::string &url);
     ElementPtr create(const std::shared_ptr<const Object> &object, const std::shared_ptr<Scope> &scope,
                       Element *parent);
+    // All of an element's own before any is initialized, as one's load may send the later ones tokens.
+    void wake(Element &element);
     void initialize(Element &element);
     void loadMedia(Element &element);
     void loadDocument(Element &element);
@@ -163,6 +165,11 @@ private:
     bool hitSelf(const Element &element, int x, int y) const;
     void origin(const Element &element, int &x, int &y) const;
     void updateCursor();
+    void giveKeys(const ElementPtr &element);
+    // To the next field that can be typed into, or the first; the root when there is none.
+    void giveNextKeys(const Element *after);
+    // To a field that can be typed into and has just been shown, itself or in the element shown.
+    void keysToShown(const ElementPtr &element);
     bool execute(Element &element, const Match &match, const Args &args);
     bool execute(Element &element, const char *type);
     bool execute(Element &element, const char *type, const Args &args);
@@ -269,6 +276,7 @@ private:
     std::weak_ptr<Element> _mouseElement;  // being pressed
     std::weak_ptr<Element> _cursorElement; // under the pointer
     std::weak_ptr<Element> _keyElement;    // given the keys
+    bool _textSelected = false;            // all of its text, which the next character typed replaces
 
     // The background sound: one, whatever document is shown.
     std::shared_ptr<const audio::Sound> _ambient;

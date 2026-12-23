@@ -183,7 +183,7 @@ void Runtime::doCookie(Element & /*element*/, const Object &command, const Args 
         return;
     }
     int result = *a + *b;
-    if (mode == "ExecuteSubtract")
+    if (mode == "ExecuteSubstract")
         result = *a - *b;
     else if (mode == "ExecuteMultiply")
         result = *a * *b;
@@ -341,6 +341,15 @@ void Runtime::showCommand(Element &element, const Object &command, const Args & 
     if (shown != to->shown) {
         to->shown = shown;
         invalidate();
+        // A field shown takes the keys, and one hidden gives them up.
+        if (shown)
+            keysToShown(to);
+        else if (const ElementPtr typed = _keyElement.lock(); typed && typed->kind == ElementKind::kField)
+            for (const Element *e = typed.get(); e; e = e->parent)
+                if (e == to.get()) {
+                    giveNextKeys(typed.get());
+                    break;
+                }
     }
 }
 
@@ -430,7 +439,7 @@ void Runtime::setFlipbook(Element &element, const Object &command, const Args & 
 
 void Runtime::focus(Element &element, const Object &command, const Args & /*args*/) {
     if (const ElementPtr to = target(element, command))
-        _keyElement = to;
+        giveKeys(to);
 }
 
 // Documents and files.

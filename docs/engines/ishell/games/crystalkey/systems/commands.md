@@ -30,7 +30,7 @@ Most name a `Target`, the element itself unless given.
 
 | Command | What it does |
 |---|---|
-| `cDoCookieCommand` | sets a cookie, or adds (numbers, else joined text), subtracts, multiplies, divides |
+| `cDoCookieCommand` | sets a cookie, or adds (numbers, else joined text), subtracts (`ExecuteSubstract`, its own spelling), multiplies, divides |
 | `cFieldCookieCommand` | a field's text to a cookie, or back |
 | `cTimeCookieCommand` | a clock's time to a cookie in its `TimeScale`, or back |
 | `cMouseCookieCommand` | the pointer's x or y, on the screen |

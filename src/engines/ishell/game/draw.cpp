@@ -92,7 +92,7 @@ void drawFrame(const Element &e, const Surface &frame, Surface &out, const Place
     });
 }
 
-void drawText(const Element &e, Surface &out, const Place &place, bool typing) {
+void drawText(const Element &e, Surface &out, const Place &place, bool typing, bool selected) {
     const Object &object = *e.object;
     if (!object.flag("Transparent", true))
         eachPixel(out, place, [](uint8_t *to, int, int) { to[0] = to[1] = to[2] = 255; });
@@ -104,10 +104,20 @@ void drawText(const Element &e, Surface &out, const Place &place, bool typing) {
     letters.spacing = font::Spacing::kProportional;
     letters.weight = object.flag("Bold") ? font::Weight::kBold : font::Weight::kRegular;
     const Color color{part(object, "FontRed", 0), part(object, "FontGreen", 0), part(object, "FontBlue", 0)};
+    const Color inverse{uint8_t(255 - color.r), uint8_t(255 - color.g), uint8_t(255 - color.b)};
     const int lineHeight = size * 6 / 5;
     int y = place.y + 1;
     const auto line = [&](const std::string &text) {
-        letters.draw(out, place.x + 1, y, text, color, place.clip);
+        if (selected && !text.empty()) {
+            Rect behind = {place.x + 1, y - 1, place.x + 1 + letters.measure(text), y + letters.capHeight + 2};
+            behind.clip(place.clip);
+            eachPixel(out, {behind, place.x, place.y}, [&](uint8_t *to, int, int) {
+                to[0] = color.r;
+                to[1] = color.g;
+                to[2] = color.b;
+            });
+        }
+        letters.draw(out, place.x + 1, y, text, selected ? inverse : color, place.clip);
         y += lineHeight;
     };
     std::string text; // the line so far
@@ -132,7 +142,7 @@ void drawText(const Element &e, Surface &out, const Place &place, bool typing) {
         }
     }
     endWord();
-    line(typing ? text + "|" : text);
+    line(typing && !selected ? text + "|" : text);
 }
 
 } // namespace
@@ -233,8 +243,10 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
             }
             break;
         case ElementKind::kField:
-            drawText(element, out, place,
-                     element.object->flag("Editable", true) && _keyElement.lock().get() == &element);
+            if (_keyElement.lock().get() == &element && element.object->flag("Editable", true))
+                drawText(element, out, place, true, _textSelected);
+            else
+                drawText(element, out, place, false, false);
             break;
         case ElementKind::kPanorama:
             if (element.panorama)

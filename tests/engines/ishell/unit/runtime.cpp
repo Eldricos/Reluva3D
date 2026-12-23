@@ -10,6 +10,8 @@
 #include "tests/engines/ishell/archive.h"
 #include "tests/support/test.h"
 
+#include <fstream>
+
 using namespace reluva;
 using namespace reluva::ishell;
 
@@ -122,9 +124,13 @@ void testArithmetic(const std::filesystem::path &tmp) {
     const std::string repeat = "cRepeatCommand with repeatMode is repeatWith; StartValue is \"i\"; StartValueFlag is "
                                "true; initValue is 1; EndValue is 4; StepValue is 1; Commands is [" +
                                add + "]; end";
-    Title title(tmp, {{"MAIN.K", box("cOffscreenEvent with Commands is [" + assign("n", "10") + ", " + repeat + ", " +
-                                     assign("t", "a") + ", " + join + "]; end")}});
+    // The game's own spelling.
+    const std::string less = "cDoCookieCommand with CookieName is \"m\"; Mode is ExecuteSubstract; Value is \"3\"; end";
+    Title title(tmp,
+                {{"MAIN.K", box("cOffscreenEvent with Commands is [" + assign("n", "10") + ", " + repeat + ", " +
+                                assign("m", "5") + ", " + less + ", " + assign("t", "a") + ", " + join + "]; end")}});
     CHECK(title.get("n") == "18" && title.get("i") == "4" && title.get("t") == "ab");
+    CHECK(title.get("m") == "2");
 }
 
 void testCollections(const std::filesystem::path &tmp) {
@@ -199,6 +205,56 @@ void testClock(const std::filesystem::path &tmp) {
     CHECK(looping.get("half") == "3" && looping.get("done").empty());
 }
 
+void testSaving(const std::filesystem::path &tmp) {
+    // The table comes before the box it tells of its row, which has to hear of it all the same.
+    const std::string main =
+        "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oSaves, oSlot];\nEvents is ["
+        "cKeyboardEvent with Value is \"s\"; Commands is [" +
+        assign("Name", "mine") +
+        ", cASTableDoRowCommand with Target is oSaves; OperationMode is SetRow; SelectionMode is SelectCurrent; end, "
+        "cASTableDoTableCommand with Target is oSaves; end]; end];\nend;\n"
+        "object oSaves is cASTable\nwith\nURL is \"Content/Saves.tab\"; URLOption is GetDiskURL;\nEvents is ["
+        "cLoadedEvent with Commands is [cASTableDoRowCommand with Target is oTargetSelf; SelectionMode is SelectNext; end]; "
+        "end, cASTableDoneEvent with Commands is [cTokenCommand with TokenName is \"row\"; Mode is "
+        "ExecuteTargetDownwards; Target is oSlot; end]; end];\nend;\n"
+        "object oSlot is cBox\nwith\nEvents is [" +
+        onToken("row", "cDoCookieCommand with CookieName is \"shown\"; Value is \"Name\"; ValueFlag is true; end") +
+        "];\nend;\n";
+    std::filesystem::create_directories(tmp / "Content");
+    std::ofstream(tmp / "Content" / "Saves.tab", std::ios::binary) << "\t2\t1\rID\tName\rINTEGER\tSTRING\r1\tEmpty\r";
+    {
+        Title title(tmp, {{"MAIN.K", main}});
+        CHECK(title.get("shown") == "Empty");
+        title.runtime.keyDown('s');
+    }
+    Title again(tmp, {{"MAIN.K", main}});
+    CHECK(again.get("shown") == "mine");
+}
+
+void testTyping(const std::filesystem::path &tmp) {
+    const std::string main =
+        "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oDialog];\nEvents is ["
+        "cTokenEvent with MessageData is \"open\"; Commands is [cShowCommand with Target is oDialog; end]; end, "
+        "cTokenEvent with MessageData is \"close\"; Commands is ["
+        "cFieldCookieCommand with Target is oName; CookieName is \"typed\"; end, "
+        "cShowCommand with Target is oDialog; Mode is Clear; end]; end, "
+        "cKeyboardEvent with Value is \"o\"; Commands is [cTokenCommand with TokenName is \"open\"; end]; end];\nend;\n"
+        "object oDialog is cBox\nwith\nShown is false; Width is 200; Height is 100; Elements is [oName];\n"
+        "Events is [cKeyboardEvent with Test is IsReturn; Commands is ["
+        "cTokenCommand with TokenName is \"close\"; end]; end];\nend;\n"
+        "object oName is cField\nwith\nWidth is 100; Height is 20; Text is \"Empty\";\nend;\n";
+    Title title(tmp, {{"MAIN.K", main}});
+    title.run(20);
+    CHECK(!title.runtime.typing());
+    title.runtime.keyDown('o');
+    CHECK(title.runtime.typing());
+    // The first character replaces the text, the next go after it.
+    for (const char c : {'a', 'x', '\b', 'b', '\r'})
+        title.runtime.keyDown(c);
+    CHECK(title.get("typed") == "ab");
+    CHECK(!title.runtime.typing());
+}
+
 void testDocuments(const std::filesystem::path &tmp) {
     const std::string main =
         "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oPlace];\nEvents is ["
@@ -243,6 +299,8 @@ void testDocuments(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("ishell.unit.runtime",
                                         {
                                             {"cookies", [](const std::filesystem::path &) { testCookies(); }},
+                                            {"typing", testTyping},
+                                            {"saving", testSaving},
                                             {"regions", [](const std::filesystem::path &) { testRegion(); }},
                                             {"tables", [](const std::filesystem::path &) { testTable(); }},
                                             {"conditions", testConditions},

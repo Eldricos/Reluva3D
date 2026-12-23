@@ -24,6 +24,10 @@ one's name to go back to, turns the mouse off, and shows the new one once
 it's loaded. A `cDocument` has its own names to go back to, and doesn't
 load a document it's already inside.
 
+All of a document's elements are there before the first one's file is
+loaded (`InitializeK`, then `InitializeC`), so an element can send tokens
+to those after it as soon as it's loaded; the save page's table does.
+
 An element whose file is changed is taken out and put back, with all it
 holds: it comes on again as if new.
 
@@ -78,6 +82,12 @@ for "over something", "over nothing" and "loading".
 A key goes to the element that has the focus, then to each one around it,
 until an event is for it. An editable field takes what is typed, and its
 events still hear of it.
+
+A field takes the focus when it is shown, itself or in something around
+it, and all of its text is selected, so the first character typed replaces
+it; the save page's name box relies on this (`ShowData`, `RunText.dll`
+0x1000dd58). Pressing the mouse on a field gives it the focus too. Hidden,
+it passes the focus to the next field, or to the root *(from the code)*.
 
 ### Clocks
 

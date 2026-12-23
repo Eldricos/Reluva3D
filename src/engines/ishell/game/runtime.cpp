@@ -214,6 +214,7 @@ void Runtime::loadRoot(const std::string &url) {
     _pendingDocuments.clear();
     _root = std::move(root);
     _url = documentName(url);
+    wake(*_root);
     initialize(*_root);
     _dirty = true;
 }
@@ -224,6 +225,7 @@ void Runtime::loadDocument(Element &element) {
         return;
     child->parent = &element;
     element.children.push_back(child);
+    wake(*child);
     initialize(*child);
     mediaReady(element);
 }
@@ -274,8 +276,13 @@ Runtime::ElementPtr Runtime::create(const std::shared_ptr<const Object> &object,
     return element;
 }
 
-void Runtime::initialize(Element &element) {
+void Runtime::wake(Element &element) {
     element.alive = true;
+    for (const ElementPtr &child : element.children)
+        wake(*child);
+}
+
+void Runtime::initialize(Element &element) {
     element.status = ElementStatus::kReady;
     if (isMedia(element.kind)) {
         element.status = ElementStatus::kNone;
@@ -405,6 +412,7 @@ void Runtime::setUrl(Element &element, const std::string &url, const std::string
     element.table = {};
     if (element.kind == ElementKind::kMovie)
         element.clock.duration = -1;
+    wake(element);
     initialize(element);
 }
 
@@ -415,6 +423,7 @@ void Runtime::setDocumentUrl(Element &element, const std::string &url, const std
     terminate(element);
     element.url = url;
     element.urlOption = option;
+    wake(element);
     initialize(element);
 }
 
@@ -426,6 +435,7 @@ void Runtime::backDocument(Element &element) {
     const ElementPtr kept = element.shared_from_this();
     terminate(element);
     element.url = url;
+    wake(element);
     initialize(element);
 }
 
@@ -471,7 +481,7 @@ void Runtime::refresh() {
         _status = Status::kOnscreen;
         afterDisplay(_root);
         if (_keyElement.expired())
-            _keyElement = _root;
+            giveNextKeys(nullptr);
     }
 }
 
@@ -658,8 +668,8 @@ void Runtime::mouseDown(int x, int y) {
         if (const ElementPtr pressed = _mouseElement.lock()) {
             pressed->mouseInside = true;
             if (isEditable(*pressed)) {
-                _keyElement = pressed;
-                invalidate();
+                giveKeys(pressed);
+                _textSelected = false; // the press puts the cursor in the text
             }
             if (pressed->panorama)
                 pressPanorama(*pressed, x, y);
@@ -714,6 +724,46 @@ void Runtime::mouseUp(int x, int y) {
     refresh();
 }
 
+void Runtime::giveKeys(const ElementPtr &element) {
+    if (_keyElement.lock() == element)
+        return;
+    _keyElement = element;
+    _textSelected = element && isEditable(*element);
+    invalidate();
+}
+
+void Runtime::giveNextKeys(const Element *after) {
+    ElementPtr first;
+    ElementPtr next;
+    bool passed = false;
+    const std::function<void(const ElementPtr &)> each = [&](const ElementPtr &element) {
+        if (!element->shown)
+            return;
+        if (isEditable(*element)) {
+            if (!first)
+                first = element;
+            if (passed && !next)
+                next = element;
+        }
+        passed = passed || element.get() == after;
+        for (const ElementPtr &child : element->children)
+            each(child);
+    };
+    if (_root)
+        each(_root);
+    giveKeys(next ? next : first ? first : _root);
+}
+
+void Runtime::keysToShown(const ElementPtr &element) {
+    for (const Element *e = element.get(); e; e = e->parent)
+        if (!e->shown)
+            return;
+    if (isEditable(*element))
+        giveKeys(element);
+    for (const ElementPtr &child : element->children)
+        keysToShown(child);
+}
+
 bool Runtime::typing() const {
     const ElementPtr element = _keyElement.lock();
     return element && isEditable(*element);
@@ -750,10 +800,13 @@ void Runtime::keyDown(char key) {
          e = e->parent ? e->parent->shared_from_this() : ElementPtr()) {
         // Typed into a field, a key is still one its events, and those around it, hear of.
         if (isEditable(*e)) {
-            if (key == kBackspace && !e->text.empty())
+            if (_textSelected && (key == kBackspace || uint8_t(key) >= ' '))
+                e->text.clear();
+            else if (key == kBackspace && !e->text.empty())
                 e->text.pop_back();
-            else if (uint8_t(key) >= ' ')
+            if (uint8_t(key) >= ' ')
                 e->text += key;
+            _textSelected = false;
             invalidate();
         }
         if (execute(*e, matches, {_mouseX, _mouseY, {}}))
