@@ -17,6 +17,7 @@
 #include "engines/sith/formats/gob.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/player.h"
+#include "engines/sith/action_keys.h"
 #include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/sith/import.h"
 #include "engines/sith/render/scene_gpu.h"
@@ -61,7 +62,8 @@ public:
             if (const auto it = settings.find("binding.keyboard." + std::string(function.id)); it != settings.end())
                 keyboard[function.id] = input::bindings(it->second);
         _keys.configure(std::move(keyboard));
-        if (_keys.active())
+        _actionKeys.configure(keyboardActions(_target.gameId), settings);
+        if (_keys.active() || _actionKeys.active())
             readNativeKeys();
         const Error err = play();
         if (!err)
@@ -93,7 +95,9 @@ private:
     void readNativeKeys() {
         std::ifstream in(playerFile(_target.savePath, findFolders(_target.path, _target.settings).install),
                          std::ios::binary);
-        _keys.setNative(readPlayerKeys(std::string(std::istreambuf_iterator<char>(in), {}), _target.gameId));
+        auto keys = readPlayerKeys(std::string(std::istreambuf_iterator<char>(in), {}), _target.gameId);
+        _actionKeys.setNative(keys);
+        _keys.setNative(std::move(keys));
     }
 
     // A key in play, through the launcher's keys moved onto the game's.
@@ -155,7 +159,27 @@ private:
                 _sys.setWheelPedals(i, accelerator, brake);
         }
         VirtualJoystickMapping mapping(_target.settings);
-        auto pollPad = [&] { mapping.sample(_sys, player, joystick); };
+        // A controller's input bound to a Keyboard action isn't the game's joystick's too.
+        mapping.reserve(_actionKeys.reserved());
+        // The game's key for a Keyboard action bound to a mouse or controller input.
+        const ActionKeys::Send press = [&](int scan, bool down) {
+            Event key;
+            key.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+            key.key = scanKey(scan);
+            if (key.key)
+                player.input(key);
+        };
+        auto pollPad = [&] {
+            mapping.sample(_sys, player, joystick);
+            if (!_actionKeys.active())
+                return;
+            for (int i = 0; i < 2; ++i) {
+                GamepadState pad;
+                const bool connected = joystick && _sys.readGamepad(i, pad);
+                _actionKeys.controller(i, connected ? &pad : nullptr);
+            }
+            _actionKeys.update(press);
+        };
         pollPad();
         // `drawing` gpu: the game's Direct3D scenes drawn on the GPU, its 2D
         // over them; in software, as the game's own, without a GPU.
@@ -244,6 +268,7 @@ private:
             if (const bool shown = player.pointerShown(); shown != pointer) {
                 pointer = shown;
                 mapping.setGameplay(!pointer);
+                _actionKeys.setGameplay(!pointer, press);
                 _sys.setRelativeMouse(!pointer);
                 _sys.setMouseCursorVisible(pointer);
             }
@@ -266,13 +291,14 @@ private:
                 if (frameX)
                     ev.mouseX = std::clamp(ev.mouseX - frameX, 0, width - 2 * frameX - 1);
                 mapping.event(ev);
+                _actionKeys.event(ev, press);
                 if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp)
                     passKey(player, ev, !pointer);
-                else
+                else if (!_actionKeys.withhold(ev))
                     player.input(ev);
             }
             // The game writes the player's file as it changes its controls.
-            if (_keys.active()) {
+            if (_keys.active() || _actionKeys.active()) {
                 const auto now = std::chrono::steady_clock::now();
                 if (now - _keysRead >= std::chrono::seconds(1)) {
                     _keysRead = now;
@@ -374,6 +400,7 @@ private:
     System &_sys;
     GameTarget _target;
     input::NativeKeyTranslation _keys;
+    ActionKeys _actionKeys;
     std::chrono::steady_clock::time_point _keysRead{};
     Surface _screen;
     SceneGpu _scenes;

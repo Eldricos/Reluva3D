@@ -30,8 +30,9 @@ but where Reluva reaches into it; one known:
 
 ## Additions outside the game
 
-- **Remapped controls** work from keys only for the *Keyboard* actions, as
-  for Jedi Knight ([../jk/KNOWN_DIFFERENCES.md](../jk/KNOWN_DIFFERENCES.md)).
+- **Remapped controls:** the *Keyboard* actions work from the mouse and a
+  controller too, by the game's own keys, as for Jedi Knight
+  ([../jk/KNOWN_DIFFERENCES.md](../jk/KNOWN_DIFFERENCES.md)).
 - The engine's settings, as for Jedi Knight
   ([../jk/KNOWN_DIFFERENCES.md](../jk/KNOWN_DIFFERENCES.md)): the 3D on the
   graphics card, larger and smoothed; *Frame Rate*, the world moved

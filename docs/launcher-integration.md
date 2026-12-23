@@ -343,13 +343,14 @@ The engine:
 A hosted game (its own program, run in the emulator) reads its keys
 itself, so the engine sends it the key it expects when the player uses the
 input they chose. `input::NativeKeyTranslation` does this for keys only:
-mouse and controller inputs need the engine to send the key as well.
+mouse and controller inputs need the engine to send the key as well, as
+Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`).
 
 **Known gaps**, still to be brought up to this:
 
 | Game | What's missing |
 |---|---|
-| Need for Speed III, Jedi Knight, Mysteries of the Sith | Their *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
+| Need for Speed III | Its *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
 | Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
 
