@@ -2176,6 +2176,10 @@ be recorded where an install has it, not guessed.
     has, as it copies the CD whole ([net.md](engines/nfs/games/nfs3/systems/net.md)).
   - **LEGO Alpha Team:** `readme.txt` and `license.txt`, which are on
     the CD only, once its import has copied them beside the game.
+  - **Harbinger:** disc 1's `README.TXT`, at the CD's top and in an
+    import's `disc1/`, by a listing of both CDs
+    ([stharbinger](engines/stharbinger/README.md#in-the-launcher)).
+    Where an install keeps one isn't recorded.
 - **Not added, and why:**
   - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
     whose content isn't recorded.
