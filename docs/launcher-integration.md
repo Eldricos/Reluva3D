@@ -250,6 +250,8 @@ docs or reported from a real install. `reader` is empty for the platform's
 viewer, or says where the game shows the document itself. Tested by
 *game documents*.
 
+- A Windows Write one (`.wri`) opens as a web page made of it
+  ([winwrite.md](common/winwrite.md)).
 - An entry whose file isn't in the install isn't shown, so a document
   some installs lack does no harm; anything about it that's only
   inferred is marked so in the game's UNCONFIRMED.md.

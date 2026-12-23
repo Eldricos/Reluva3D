@@ -2,8 +2,12 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "common/stream.h"
+#include "common/text.h"
+#include "common/winwrite.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
+#include "image/write_html.h"
 
 #include <SDL3/SDL.h>
 #include <fstream>
@@ -456,6 +460,26 @@ Error openFile(const fs::path &path) {
     if (!fs::is_regular_file(path, ec))
         return failure("File not found", path, ec);
     return openUrlFor(path);
+}
+
+Error documentToOpen(const fs::path &document, const std::string &title, const fs::path &pages, fs::path &out) {
+    out = document;
+    std::vector<uint8_t> data;
+    if (!text::hasSuffixIgnoreCase(document.extension().string(), ".wri") || !readFile(document, data) ||
+        !winwrite::isWriteFile(data))
+        return Error::success();
+    winwrite::Document read;
+    if (Error err = winwrite::readDocument(data, read))
+        return err;
+    const std::string html = image::writeDocumentHtml(read, title);
+    std::error_code ec;
+    fs::create_directories(pages, ec);
+    fs::path page = pages / document.stem();
+    page += ".html";
+    if (!writeFile(page, {html.begin(), html.end()}))
+        return failure("Cannot write", page, ec);
+    out = page;
+    return Error::success();
 }
 
 Error backupGame(const Config &config, const std::string &target, const fs::path &saveRoot,
