@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/events.h"
+#include "common/frame_pacer.h"
 
 #include <chrono>
 #include <cstdint>
@@ -40,6 +41,8 @@ public:
 
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
+    /** Request acknowledged worker suspension, or release it. */
+    bool pause(bool suspend);
     /**
      * Queues an input event for the game (mouse movement as relative
      * movement, buttons, the wheel, keys); the game takes it at its next
@@ -78,7 +81,7 @@ private:
     int _height = 0;
     uint64_t _frameNumber = 0;
     uint64_t _frameTaken = 0;
-    std::chrono::steady_clock::time_point _nextFlip{}; // the next vertical blank a flip may show at
+    FramePacer _flipPacer; // worker only: native virtual display cadence
     bool _stopping = false;
     bool _finished = false;
     bool _ended = false;

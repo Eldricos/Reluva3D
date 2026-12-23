@@ -32,6 +32,7 @@ reluva_add_engine(stgenerations
         game/campaign.cpp
         game/combat.cpp
         game/combatrender.cpp
+        game/controls.cpp
         game/dissolve.cpp
         game/frontend.cpp
         game/generations.cpp

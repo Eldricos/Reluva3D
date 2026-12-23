@@ -1,6 +1,6 @@
 # Need for Speed III: THRASH, the renderer interface
 
-> **Status:** partial · **Code:** `src/engines/nfs/host/thrash_native.cpp`, `thrash.cpp`, `src/engines/nfs/render/thrash_gpu.cpp` · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/nfs/nfs3/host/thrash_native.cpp`, `thrash.cpp`, `src/engines/nfs/nfs3/render/thrash_gpu.cpp` · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -594,7 +594,13 @@ choice's "Thrash Driver" for the game, which Reluva sets itself.
 in `voodoo2a.dll`'s place (the CD's file, never copied into the repo);
 one that names `glide3x.dll` gets Reluva's Glide 3 stand-in on a
 Voodoo3 (docs/common/graphics/glide.md, The Glide 3 front end). The Play page
-takes `glidedll=<file>` with `renderer=glide`. Its C library (Microsoft's)
+takes `glidedll=<file>` with `renderer=glide`; or the patch is applied, as
+its readme says (*Apply Patch...* or *Add Voodoo3 Patch...* in the
+launcher: its `voodoo2a.dll` over the install's, its `3ddata.dat` into
+`3dSetup`), and `renderer=glide` alone runs it, the host telling it from
+the retail DLL by its `glide3x.dll` (`GameHost::addGlide`). The launcher
+knows the patch's DLL by its size, 110,592 bytes, and that name in it
+(`addons`); no hash of it is recorded. Its C library (Microsoft's)
 also needed `CompareStringA`/`W`, `GetWindowThreadProcessId` (to post to
 the window's thread) and `IsProcessorFeaturePresent` (looked up, absent,
 as on Windows 95). What it does on Glide 3, from the run of the clicks
@@ -671,7 +677,7 @@ instructions, 3,829 frames) and the code:
 ## In Reluva
 
 Partly implemented. Native drawing is in
-`src/engines/nfs/host/thrash_native.cpp`; `reluva-tool nfs host -native`
+`src/engines/nfs/nfs3/host/thrash_native.cpp`; `reluva-tool nfs host -native`
 uses it. The renderer DLL still keeps its own books (textures, windows,
 page flips). Native drawing takes over only its triangles, quads, lines
 and points.
@@ -721,7 +727,7 @@ waits are spent elsewhere.
 ### On the GPU
 
 With a GPU, the Play page draws THRASH's frames with it
-(`src/engines/nfs/render/thrash_gpu.cpp`). `GameHost` (with `gpuThrash`)
+(`src/engines/nfs/nfs3/render/thrash_gpu.cpp`). `GameHost` (with `gpuThrash`)
 records each frame's drawing as a list, and the page draws the lists.
 
 - **Triangles.** Each triangle gets its three vertices of its own, so

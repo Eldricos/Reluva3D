@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// A 0.2 s, 440 Hz sine tone, 22050 Hz mono, as Ogg Vorbis, for the Vorbis
-// decoder test. Generated, not game data:
+// A 0.2 s, 440 Hz sine tone, 22050 Hz mono, as Ogg Vorbis (libvorbis, quality 0), for
+// the Ogg Vorbis decoder test. Generated, not game data:
 //   ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=22050:duration=0.2"
-//          -ac 1 -c:a libvorbis -q:a 0 -map_metadata -1 -fflags +bitexact
-//          -flags:a +bitexact tone.ogg
+//          -ac 1 -c:a libvorbis -q:a 0 -map_metadata -1 -fflags +bitexact -flags:a +bitexact tone.ogg
 #pragma once
 #include <cstdint>
 inline constexpr uint8_t kTone440Ogg[3642] = {

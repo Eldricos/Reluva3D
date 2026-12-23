@@ -7,7 +7,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **Where it writes.** The game writes its saves and settings to Reluva's
   save folder for the game, never into the install (the emulator's drive C:
-  keeps what's written apart, `Win32Process::Drive::writable`).
+  keeps what's written apart, `Win32Process::Drive::writable`). Its copy of
+  a race's music off the CD (`GameData/temp.mus`, made again for each
+  race) is deleted once the game ends, to keep it out of backups.
+- **No pause in a race over a link.** Pause/Break and leaving the window
+  don't pause a game over a modem, a serial link or the network: the
+  others would wait on it, and the game would drop it.
 - **The CD.** The music and movies are read from a copy of the CD's files
   (in the install, beside it, or at `cdpath=`); no disc is needed.
 - **Drawn larger.** With a GPU the game is drawn at twice its 640x480
@@ -17,10 +22,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   draws as for one, with fog; `renderer=direct3d` tells it of its Direct3D
   renderer instead, `renderer=glide` runs its own Voodoo 2 renderer on the
   Glide stand-in.
-- **Movies' black lines** between the picture's lines are filled in
+- **Movies' Black Lines** between the picture's lines are filled in
   (`movielines=keep` keeps them).
 - **Exit Game** goes back to the launcher.
-- **Network play** uses the machine's network: TCP on port 1030, IPX on the
+- **Network Play** uses the machine's network: TCP on port 1030, IPX on the
   local network, and serial and modem links as TCP connections between two
   machines (`serial=`, `modem=`).
 
@@ -47,6 +52,16 @@ None yet.
   device.
 - Game controllers offered to the game as a joystick (a racing wheel as a
   wheel), with force feedback to a wheel's motor or a pad's rumble.
+  Player 2's controller is a second joystick, for split screen, without
+  forces.
+- **Added without its CD:** Add Game takes an install whose CD's files
+  Reluva can't find, and doesn't say that its music and movies are
+  missing. Import Game asks for the CD first.
+- **Remapped controls:** Game Controls' *Keyboard* actions work from keys
+  only, so far. With sync off, one bound to a mouse or controller input
+  alone does nothing, and the game's own key for it is off too. A
+  controller is bound under *Controller* instead, and given its use in
+  the game's menu.
 - `positionalupdates=on`: network races with the game's positional
   updates, meant for slow links.
 - `reluva-tool nfs` commands for studying the game's files and running

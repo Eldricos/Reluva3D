@@ -35,7 +35,8 @@ style), so the port's own changes stayed. They add:
 - **Keys:** the original's key maps, changed on the Controls screen
   ([formats/menu.md](formats/menu.md#keys)), with Run, Mouse Look and
   Lookspring in missions; `game/keymap.h` is new. The maps are kept in
-  `settings.ini` as `away_keys` and `starship_keys`.
+  `settings.ini` as `away_keys` and `starship_keys`, and their actions are
+  also the launcher's (`game/controls.h`).
 - **Space combat:** the enemy view placed as the original places it, the
   viewscreen's zoom and the radar's range sliders, the radar as the
   original draws it, the start facing the nearest enemy, the system and

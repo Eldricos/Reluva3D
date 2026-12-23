@@ -36,7 +36,7 @@ gives their detail.
   game itself only fills a screen of that size) is filled with the
   frame's pixels each as wide as the next, a stroke's edge a little soft
   where it falls between two (SDL's pixel-art scaling); the launcher's
-  *Whole multiples only* keeps every pixel sharp, *Smoothed* blurs them.
+  *Whole Multiples Only* keeps every pixel sharp, *Smoothed* blurs them.
 
 ### Characters and animation
 

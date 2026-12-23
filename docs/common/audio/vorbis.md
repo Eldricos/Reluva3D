@@ -3,8 +3,8 @@
 ## What it is
 
 Ogg Vorbis sound files, decoded whole into a `Sound`:
-`reluva::audio::decodeVorbis` (`src/audio/vorbis.cpp`), and
-`decodeSound` for any file starting `OggS`. The decoding is Xiph's
+`reluva::audio::decodeVorbis` (`src/audio/compressed.h`, made in
+`src/audio/vorbis.cpp`), and `decodeSound` for any file starting `OggS`. The decoding is Xiph's
 reference libvorbis 1.3.7 with libogg 1.3.6 (BSD licence), downloaded
 and built by CMake (the top `CMakeLists.txt`); Reluva's part reads the
 file from memory through vorbisfile's callbacks.
@@ -22,8 +22,8 @@ file from memory through vorbisfile's callbacks.
 ## Sources and checks
 
 - **Where the facts come from:** the decoding is libvorbis's own.
-- **How it was checked:** a unit test (`common.unit.audio`, its `vorbis`
-  case) on a 0.2 s tone made with FFmpeg's libvorbis encoder
+- **How it was checked:** a unit test (`common.unit.audio`, its `vorbis and
+  flac` case) on a 0.2 s tone made with FFmpeg's libvorbis encoder
   (`tests/common/data/tone440_ogg.h`): its rate, channels, exact length
   and pitch. And 27 of Star Trek: Away Team's sounds, made with libVorbis
   of October 2000 and January 2001, compared with FFmpeg's decoder: the

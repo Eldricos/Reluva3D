@@ -85,7 +85,7 @@ void FontViewer::show() {
                    std::to_string(_current + 1) + "/" + std::to_string(_names.size()) + "  " + name + "  " + status,
                    {230, 230, 230});
     font::drawText(_screen, 8, _screen.h - 16, "Left/Right: font  +/-: sample size  Tab: next page", {140, 140, 160});
-    _sys.setWindowTitle("Reluva - Birth of the Federation - fonts " + std::to_string(_current + 1) + "/" +
+    _sys.setWindowTitle("Reluva - Birth of the Federation - Fonts " + std::to_string(_current + 1) + "/" +
                         std::to_string(_names.size()) + ": " + name);
 }
 

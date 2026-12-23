@@ -24,6 +24,7 @@
 #include "tests/engines/clue/support.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
@@ -434,9 +435,16 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/clue/engine.cpp");
 }
 
+// Verify Game Files checks what detection does.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp);
+    test::checkVerifyGameFiles("clue", "clue", tmp, "Clue.exe");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("clue.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

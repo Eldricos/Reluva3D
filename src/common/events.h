@@ -5,6 +5,8 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace reluva {
 
@@ -119,6 +121,7 @@ struct Event {
     int joyAxis = 0;    // JoyAxis
     int joyValue = 0;   // JoyAxis: -32768 to 32767
     uint8_t joyHat = 0; // JoyHat: joyhat bits held
+    int joyPlayer = 0;  ///< Player index for calibrated events; legacy physical events use zero.
 };
 
 /**
@@ -127,15 +130,35 @@ struct Event {
  * the wheel as the left stick's X, the brake and accelerator as the
  * triggers, its buttons as the pad's.
  */
+struct AuxiliaryInputState {
+    float axes[32] = {};         ///< Raw joystick axes, separate from primary axes.
+    uint32_t buttons = 0;        ///< Raw button indices.
+    bool connected = false;      ///< False when disabled or unavailable.
+    int axisCount = 0;           ///< Number of sampled physical axes.
+    bool inputReady = true;      ///< False for suppressed reconnect samples.
+    uint64_t deviceInstance = 0; ///< Backend connection identity.
+};
+
+/** A player controller sample, including explicitly assigned auxiliary devices. */
 struct GamepadState {
     // Sticks -1..1 (left X, left Y, right X, right Y; +Y down), then the
     // triggers 0..1 (left, right).
     float axes[6] = {};
+    float physicalAxes[32] = {};  ///< Raw physical axes, separate from calibrated axes.
+    uint32_t virtualButtons = 0;  ///< Engine-local extended virtual joystick outputs, not physical input.
+    uint32_t physicalButtons = 0; ///< Physical button indices, including shifters, up to 32.
+    ///< Independent auxiliary samples.
+    AuxiliaryInputState pedals;
+    AuxiliaryInputState shifter;
+    float clutch = 0; ///< Optional calibrated clutch pedal, zero when unavailable.
     // A bit for each GamepadButton held.
     uint32_t buttons = 0;
     std::string name;
     bool wheel = false;         // a racing wheel
     bool forceFeedback = false; // it can be given forces (a wheel's motor) or rumble (System::setGamepadForce)
+    std::vector<std::pair<std::string, std::string>> bindingAliases; ///< Player-qualified mappings for this sample.
+    uint64_t deviceInstance = 0; ///< Backend connection identity, zero when unavailable.
+    bool inputReady = true;      ///< False while backend neutral-input arming suppresses a sample.
 };
 
 /**

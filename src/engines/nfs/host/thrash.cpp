@@ -125,19 +125,18 @@ uint32_t GameHost::wrapThrash(const std::string &name, uint32_t address) {
 }
 
 void GameHost::addGlide() {
-    // A DLL from outside the install (the CD's Voodoo3 patch) that loads
-    // glide3x.dll gets Glide 3 on a Voodoo3; the retail voodoo2a.dll Glide
-    // 2 on a Voodoo 2 with 4 MB of frame buffer and two TMUs of 4 MB (the
-    // 12 MB board), which it reads as a Voodoo 2 (thrash.md, The Glide
-    // stand-in).
-    bool glide3 = false;
-    if (!_options.glideDll.empty()) {
-        std::ifstream in(_options.glideDll, std::ios::binary);
-        std::string file((std::istreambuf_iterator<char>(in)), {});
-        for (char &ch : file)
-            ch = char(std::tolower(uint8_t(ch)));
-        glide3 = file.find("glide3x.dll") != std::string::npos;
-    }
+    // A renderer that loads glide3x.dll (the CD's Voodoo3 patch, from
+    // outside the install or copied over its own) gets Glide 3 on a
+    // Voodoo3; the retail voodoo2a.dll Glide 2 on a Voodoo 2 with 4 MB of
+    // frame buffer and two TMUs of 4 MB (the 12 MB board), which it reads
+    // as a Voodoo 2 (thrash.md, The Glide stand-in).
+    std::ifstream in(_options.glideDll.empty() ? _process->hostPath("C:\\" + _options.renderer, false)
+                                               : std::filesystem::path(_options.glideDll),
+                     std::ios::binary);
+    std::string file((std::istreambuf_iterator<char>(in)), {});
+    for (char &ch : file)
+        ch = char(std::tolower(uint8_t(ch)));
+    const bool glide3 = file.find("glide3x.dll") != std::string::npos;
     // The board: Options::glideBoard if given (a Voodoo Graphics for the
     // install's voodooa.dll...), else the Voodoo2 or the Voodoo3.
     glide::Board board = glide3 ? glide::voodoo3Board() : glide::voodoo2Board();
@@ -314,7 +313,7 @@ bool GameHost::nativeDraw(const std::string &name, const std::vector<uint32_t> &
         if (!_options.gpuThrash || _options.gpuAndSoftware)
             presentBuffer(buffer, int(pitch), x0, y0, width, height);
         if (_options.gpuThrash) {
-            ThrashFrame frame = _native->takeFrame();
+            nfs3::ThrashFrame frame = _native->takeFrame();
             // The rectangle the flip copies to the screen: elsewhere, what's
             // there stays (a loading screen's picture, drawn with DirectDraw).
             frame.flip[0] = x0;
@@ -338,7 +337,7 @@ bool GameHost::nativeDraw(const std::string &name, const std::vector<uint32_t> &
         return true; // nothing known to draw into: as if drawn
     const auto &[address, pitch, width, height] = buffer->second;
     _native->setTarget(address, int(pitch), int(width), int(height));
-    NativeThrash &n = *_native;
+    nfs3::NativeThrash &n = *_native;
     auto at = [&](uint32_t base, uint32_t i) { return base + 32 * i; };
     auto index = [&](uint32_t list, uint32_t i) { return _cpu->read32(list + 4 * i); };
     const uint32_t count = args.empty() ? 0 : std::min<uint32_t>(args[0], 65536);

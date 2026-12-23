@@ -20,13 +20,18 @@ Each engine is a module that can run a family of games.
 | `stharbinger` | Star Trek: Deep Space Nine - Harbinger (DOS, two CDs) | Every part of the game runs; being checked against the original | [docs/engines/stharbinger](docs/engines/stharbinger/README.md) |
 | `newworlds` | Star Trek: New Worlds | Data viewer, first missions playable on their maps; off by default | [docs/engines/newworlds](docs/engines/newworlds/README.md) |
 | `stgenerations` | Star Trek: Generations (Windows, two CDs) | Every part of the game runs; a full playthrough to come | [docs/engines/stgenerations](docs/engines/stgenerations/README.md) |
-| `awe` | Agatha Christie: Murder on the Orient Express (English 1.0); later, AWE's other Agatha Christie games | Playable from a new game to the credits; being checked against the original | [docs/engines/awe](docs/engines/awe/README.md) |
+| `awe` | Agatha Christie: Murder on the Orient Express (English 1.0) and And Then There Were None (English); later, AWE's other Agatha Christie games | Playable from a new game to the credits; being checked against the original | [docs/engines/awe](docs/engines/awe/README.md) |
 | `clue` | Clue: Murder at Boddy Mansion, and in the UK Cluedo: Murder at Blackwell Grange (Windows, 2.0 and 2.2) | Playable: against computer players at three levels, hot seat, network play; being checked against the original | [docs/engines/clue](docs/engines/clue/README.md) |
 | `netimmerse` | LEGO Alpha Team (English, Windows); later, other NetImmerse games | Playable: menus, saving, options, sound in 3D, every mission; slower than the original in busy scenes; a data viewer of its files | [docs/engines/netimmerse](docs/engines/netimmerse/README.md) |
-| `nfs` | Need for Speed III: Hot Pursuit (US "Classics" CD); later, High Stakes | Playable: the retail game hosted, from its menus through every race type, single player and network (TCP, IPX, serial, modem); a data viewer of its files | [docs/engines/nfs](docs/engines/nfs/README.md) |
+| `nfs` | Need for Speed III: Hot Pursuit (US "Classics" CD); Need for Speed II SE (US CD) | NFS III playable: the retail game hosted, from its menus through every race type, single player and network (TCP, IPX, serial, modem); a data viewer of its files. NFS II SE playable: the retail game hosted (its software and 3dfx programs), every race type, single player and two players over IPX, serial or modem; a data viewer of its files | [docs/engines/nfs](docs/engines/nfs/README.md) |
 | `unreal` | Star Trek: Deep Space Nine - The Fallen (Windows); later, other Unreal Engine 1 games | Playable: the intro, the title and its menus, New Game into the missions; every level with its scripts, HUD, saves and sound; being checked against a recording of the original | [docs/engines/unreal](docs/engines/unreal/README.md) |
-| `age` | Midtown Madness 2 (English, Windows); later, Midtown Madness | Playable: races, Crash Course and cruising in both cities from the game's menus, city life, multiplayer between copies of Reluva; the handling not yet checked against the original; a data viewer of its files | [docs/engines/age](docs/engines/age/README.md) |
+| `age` | Midtown Madness 2 (English, Windows); later, Midtown Madness | Partial: races, Crash Course and cruising in both cities from the game's menus, city life, multiplayer between copies of Reluva, as a first version; no playthrough by hand recorded; the handling not yet checked against the original; a data viewer of its files | [docs/engines/age](docs/engines/age/README.md) |
 | `botf` | Star Trek: Birth of the Federation (English retail, Windows) | The main menu and its screens (options, loading and saving, Hall of Fame, multiplayer setup) and the start of a new game (game setup, empire selection); a data viewer of its files | [docs/engines/botf](docs/engines/botf/README.md) |
+| `sith` | Jedi Knight: Dark Forces II (US retail, two CDs); later, Mysteries of the Sith | Recognised and imported from its CDs; played through its menus, cut scenes and levels by its own program in the x86 emulator, with its sound, the CDs' music and multiplayer between copies of Reluva; a data viewer of its pictures, materials, fonts, strings, sounds, episodes and cut scenes | [docs/engines/sith](docs/engines/sith/README.md) |
+| `yahtzee` | Ultimate Yahtzee (Windows) | All five modes tested in English, French and German | [docs/engines/yahtzee](docs/engines/yahtzee/README.md) |
+| `legoisland` | LEGO Island (English 1.0, Windows) | Playable: the retail game hosted, from its intro through Acts 1, 2 and 3, its builds and saving; its 3D drawn on the GPU or the processor; a data viewer of its files | [docs/engines/legoisland](docs/engines/legoisland/README.md) |
+| `phoenixvr` | Sherlock Holmes: The Mystery of the Mummy (English, Windows); later, other Phoenix VR games | Playable from a new game to the credits: its panoramas, puzzles, inventory, movies, sound, saving and loading; a data viewer of its files; being checked against the original | [docs/engines/phoenixvr](docs/engines/phoenixvr/README.md) |
+| `scoobydoo` | Scooby-Doo! Jinx at the Sphinx (English, Windows); later, perhaps the series' other mysteries | Playable: the retail game hosted, from its logos and Sign In through a whole mystery to the credits, at each of its three levels, with its saves and settings; a data viewer of its files | [docs/engines/scoobydoo](docs/engines/scoobydoo/README.md) |
 | `stawayteam` | Star Trek: Away Team (US English retail, Windows) | Recognised; the rebuild is starting: see its plan | [docs/engines/stawayteam](docs/engines/stawayteam/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
 
@@ -205,6 +210,8 @@ The summary line, `Reluva engines: ...`, shows what's built.
 | `RELUVA_BUILD_TESTS` | the unit tests | on |
 | `RELUVA_USE_SYSTEM_SDL` | use an installed SDL3 instead of building it | off |
 | `RELUVA_ENGINES_FILE` | another engine list, instead of `engines.cfg` | `engines.cfg` |
+| `RELUVA_UPDATE_CHECKS` | check for new releases, when libcurl is installed | on |
+| `RELUVA_DISCORD_APP_ID` | the Discord application id presence needs | none: no presence |
 
 In Visual Studio the options are under **Project > CMake Settings**.
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has debug builds, tests, the
@@ -219,22 +226,68 @@ render check and troubleshooting.
 - **Import Game...** copies a game from its CD, a disc image, or an install
   into Reluva's own library folder. It takes only the files Reluva needs, so
   nothing has to be installed, on any system. Some engines can apply a
-  game's patches and expansions as they're copied.
+  game's patches and expansions as they're copied. If the source offers
+  more than one supported language for the game, **Language** lets you
+  pick the edition to import.
 - **Start** (or a double-click) plays the selected game. Settings for the
   selected game, where an engine has them, are shown below the buttons.
+- **Keys** in the list: Enter starts the selected game, Delete asks
+  whether to remove it, Ctrl+F goes to the search box.
+
+### The library
+
+- **Views:** *Details* (columns), *Compact List* or *Large Icons*, under
+  *View*. *Customize Columns...* picks the columns, among them Date
+  Added, Last Played and Time Spent Playing; a column's header sorts by
+  it, with blanks last.
+- **Finding a game:** the search box matches names; the filters narrow by
+  genre, developer, publisher, release year, theme, engine and whether
+  it's installed; *Favourites Only* and a
+  collection show just those. *Favourites First* keeps favourites at the
+  top whatever the order. *Manage Collections...* adds, renames and
+  deletes collections.
+- **Scan for Games...** looks through a folder and every folder below it
+  and offers each game found that isn't in the list yet.
+- **A game whose folder has gone** shows *Locate Game...* in place of
+  *Start*: pick where it is now, and it keeps its settings and history.
+
+A game's *More* menu:
+
+- **Verify Game Files** checks the files the game needs, and names any
+  that are missing or damaged.
+- **Move Game...** copies the game to one of the library folders, checks
+  the copy, and plays it from there. A game Reluva imported is moved: the
+  old folder is deleted, unless anything in it changed while it was
+  copied. An install of your own is copied, and the original is left for
+  you to delete; Remove can uninstall the copy.
+- **Backup Game...** and **Restore Backup...** save and bring back its
+  settings and saved games. A restore keeps the saves it replaces.
+- **Create Desktop Shortcut** starts the game from the desktop or the
+  system's menu of programs.
+- **View Logs...**, **Save Diagnostic Report**, **Reset Settings...**
+  (its settings back to the defaults; its saves, history and install are
+  kept), and the game's folders.
+- **Remove...** takes the game off the list. A game Reluva imported can
+  be uninstalled with it; any other install is left where it is.
 
 ### Settings
 
 Settings are kept at three levels, and a game takes the most specific one
 set:
 
-- **Every game:** **Settings...**, with *Every game* chosen.
-- **An engine's games:** **Settings...**, with *All <engine> games* chosen.
-  An engine's own settings, where it has some, are here too.
+- **Every game:** **Settings...**, with *Every Game* chosen.
+- **An engine's games:** **Settings...**, with *All <engine> Games* chosen,
+  for an engine made for several games (Sith's Jedi Knight and Mysteries
+  of the Sith, say). An engine's own settings, where it has some, are here
+  too, and with each of its games. An engine named for its one game (Clue,
+  Ultimate Yahtzee) isn't offered: its game's settings do the same.
 - **One game:** *This game's settings*, under the selected game's buttons.
 
 Each setting starts out unset: Reluva's default, or what's set at the
-level above (the list shows which). The settings every engine has:
+level above. Its list has each choice once, the one it has now marked
+with where that comes from ("Off (default)", "On (every game's)");
+picking that one leaves it unset, following the level above if that
+changes. The settings every engine has:
 
 | Setting | Choices | Default |
 |---|---|---|
@@ -301,6 +354,18 @@ In it:
 - **`reluva.log`:** Reluva's messages (errors, warnings, what an engine
   reports), also written to the console; the run before's is kept as
   `reluva-previous.log`. Send it with a problem report.
+- **`logs/<name>/`:** each game's last five runs' messages, one file a
+  run, named by the date and time it started. *View Logs...* in the
+  game's *More* shows them.
+- **`reports/`:** diagnostic reports, saved by *Save Diagnostic Report*
+  in a game's *More* or in *System Information*, to attach to a bug
+  report: the system, the game's settings and logs, with the home folder
+  written `~`. Reluva sends nothing itself.
+
+**Portable mode** (*Settings*, restart required) keeps all of this in
+`reluva-data/` beside the program instead, for a copy of Reluva on a
+removable drive; a `portable.flag` file beside the program turns it on.
+Turning it on offers to copy the existing data over first.
 
 ## Repository layout
 
@@ -331,7 +396,7 @@ tests/               the tests (reluva-tests) and their data: shared code's in c
                      engine's in engines/<engine>/
 tools/               scripts for working on Reluva (docs checks, moving files)
 third_party/         outside code built in, each with its licence (minimp3, stb_image,
-                     stb_truetype)
+                     stb_truetype, dr_flac)
 docs/                documentation: shared in docs/common/, each engine's in docs/engines/<engine>/
 ```
 

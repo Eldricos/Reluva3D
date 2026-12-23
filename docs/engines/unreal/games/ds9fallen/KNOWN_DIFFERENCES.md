@@ -18,6 +18,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Settings are written to Reluva's folder for the game** (`Config`),
   not into the game's `System` folder as the original writes them, so
   the install is left as it is ([script-vm.md](systems/script-vm.md)).
+- **The left mouse button drags to look** in play, as Reluva's view has
+  no captured mouse, so the game's LeftMouse binding (`Fire`) isn't run;
+  it's still listed and synchronized as the game has it. The other
+  buttons, the wheel and the joystick's buttons do what the game binds
+  ([playing.md](systems/playing.md#the-players-input)).
 - **The recording's later build.** Where the recording differs from these
   files only by being a later build (its end credits' "Thanks to" block,
   which `DS9_Credits` here doesn't have), Reluva follows its own scripts

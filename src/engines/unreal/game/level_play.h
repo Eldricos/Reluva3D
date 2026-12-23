@@ -3,12 +3,15 @@
 
 #pragma once
 
+#include <functional>
+
 // A level being played: its scripts run live (vm_level.h) with a player
 // logged in, ticked in fixed steps as real time passes, steered by the
 // controls, seen from where the game's own PlayerCalcView puts the camera.
 // The Maps page draws it; reluva-tool ue-play drives it without a window.
 // See docs/engines/unreal/games/ds9fallen/systems/playing.md.
 
+#include "common/input_actions.h"
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/formats/package_set.h"
 #include "engines/unreal/vm/vm.h"
@@ -16,6 +19,8 @@
 
 #include <array>
 #include <map>
+#include <optional>
+#include <set>
 #include <memory>
 #include <utility>
 #include <string>
@@ -23,6 +28,61 @@
 #include <vector>
 
 namespace reluva::unreal {
+
+/** Expand pipe-separated native input commands using lowercase alias names.
+ * Expansion is bounded to retain the existing interpreter's recursion limit.
+ */
+std::vector<std::string> expandInputCommands(const std::string &binding,
+                                             const std::map<std::string, std::string> &aliases);
+
+/** Match a complete native expression against an explicitly approved action table.
+ * Lookup keys are lowercase, with outer spaces removed from each command.
+ * Reject aliases, empty segments and control characters.
+ */
+std::string exactInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
+                             const std::map<std::string, std::string> &expressions);
+
+/** Name the movement or look action a binding drives, by its axis and speed.
+ * Empty for any other speed, so a binding the game changed isn't taken for one it knows.
+ */
+std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases);
+
+/** Name the button action (jump, duck, fire, ...) a binding drives.
+ * Its parts must give the whole effect, in any order, and nothing more.
+ */
+std::string buttonInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases);
+
+/** Read an effective native key setting, distinguishing absence from an empty value.
+ * The VM resolves inherited settings; this is not a target-local storage snapshot.
+ */
+std::optional<std::string> nativeInputSetting(Vm &vm, const std::string &key);
+
+/** Read Aliases[n] definitions from one [Engine.Input] section, by lowercase name.
+ * Rejects malformed definitions rather than skipping them. */
+bool parseInputAliases(const std::map<std::string, std::string> &settings, std::map<std::string, std::string> &out);
+
+/** Track native script button ownership independently of binding edits. */
+class NativeButtonOwners {
+public:
+    /** Update a normalized button/key pair and return the remaining held state. */
+    bool update(const std::string &button, const std::string &key, bool down) {
+        if (down) {
+            _owners[button].insert(key);
+            return true;
+        }
+        const auto found = _owners.find(button);
+        if (found == _owners.end())
+            return false;
+        found->second.erase(key);
+        if (!found->second.empty())
+            return true;
+        _owners.erase(found);
+        return false;
+    }
+
+private:
+    std::map<std::string, std::set<std::string>> _owners;
+};
 
 /** A level being played (see the top of this file). */
 class LevelPlay {
@@ -46,9 +106,9 @@ public:
     /**
      * Moves the level on by `seconds` of real time, in whole ticks: at
      * most `maxTicks` at once, so when the scripts can't keep up the game
-     * runs slower than real time rather than falling ever further behind.
+     * runs slower than real time rather than falling ever further behind. Returns ticks executed.
      */
-    void advance(float seconds, int maxTicks = 4);
+    int advance(float seconds, int maxTicks = 4, const std::function<void()> &afterFirstTick = {});
     /** The controls held now, for the page to set. */
     ScriptLevel::Controls &controls() { return _level->controls; }
     /** A key bound to an exec function pressed: the player's Jump, Fire... */
@@ -59,6 +119,24 @@ public:
      * functions it names, the buttons it holds. False if it's bound to none.
      */
     bool pressKey(const std::string &key, bool down = true);
+    /**
+     * Run a binding as pressKey runs a key's, for a launcher action: on the
+     * press `binding` (an alias name, say) is expanded and kept under `owner`;
+     * the release replays that snapshot. Owners share pressKey's namespace,
+     * so name them apart from keys ("action:strafe").
+     */
+    bool pressCommand(const std::string &owner, const std::string &binding, bool down);
+    /**
+     * The game's binding of a key, read now from [Engine.Input].
+     * @param inputKey An EInputKey, named by the game's own Console.
+     * @return Empty for a key the game names but leaves unbound; nullopt for
+     *         one it doesn't name (no Console, or not in its enum).
+     */
+    std::optional<std::string> keyBinding(int inputKey);
+    /** The movement, jump, duck or fire action a binding is, read through the game's aliases; else empty. */
+    std::string bindingAction(const std::string &binding);
+    /** Release native commands held by the current input context. */
+    void releaseNativeKeys();
     /**
      * A key going down or up as the engine first hands it on: to the
      * console's KeyEvent (`inputKey` an EInputKey: 13 Enter, 27 Escape, 37
@@ -367,9 +445,14 @@ public:
     /** The name of the state the player's pawn is in ("none" if none). */
     std::string playerState();
 
+    /** A key's binding in [Engine.Input] by its name ("W", "Ctrl"); empty if it has none. */
+    std::string inputSetting(const std::string &key) const;
+
 private:
     ObjectRef refOf(const Value *v) const;
-    std::string inputSetting(const std::string &key) const;
+    void refreshInputAliases();
+    NativeButtonOwners _buttonOwners;
+    std::map<std::string, std::vector<std::string>> _pressedCommands;
     std::map<std::string, std::string> _aliases; // the input aliases, by name (lower case)
     // Where each property look() reads is in a class's values, found
     // once per class (looking properties up by name for every actor every

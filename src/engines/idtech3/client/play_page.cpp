@@ -50,6 +50,7 @@ constexpr float kPi = 3.14159265358979f;
 } // namespace
 
 PlayPage::PlayPage(PageContext &ctx) : Page(ctx) {
+    _input.configureActions(ctx.actionSettings);
     if (ctx.game.code != GameCode::kEliteForce || !ctx.files.has("vm/qagame.qvm") || !ctx.files.has("vm/cgame.qvm"))
         return;
     for (const std::string &n : ctx.files.list()) {
@@ -978,8 +979,9 @@ void PlayPage::openMenu() {
         return;
     }
     _menuOpen = true;
-    _menuCaught = _menus.open(); // they take the keys as they show the menu
-    _input.releaseAll();
+    _menuCaught = _menus.open();
+    _joystick.rearm();
+    _input.suspend();
     _ctx.sys.setRelativeMouse(false);
     _ctx.sys.setMouseCursorVisible(false);
     _ctx.sys.setTextInput(true);
@@ -988,7 +990,8 @@ void PlayPage::openMenu() {
 void PlayPage::closeMenu() {
     _menuOpen = false;
     _menuCaught = false;
-    _input.releaseAll();
+    _input.suspend();
+    _joystick.rearm();
     _ctx.sys.setTextInput(false);
     _ctx.sys.setRelativeMouse(true);
     if (!_menus.error().empty()) {
@@ -1037,8 +1040,9 @@ bool PlayPage::takesKey(const Event &ev) const {
 
 void PlayPage::openTyping(Typing t, int32_t client, uint32_t key) {
     // The keys held are let go, as the original's typing takes them.
-    _input.releaseAll();
+    _input.suspend();
     _typing = t;
+    _joystick.rearm();
     _tellClient = client;
     _field.clear();
     _cursor = 0;
@@ -1049,8 +1053,12 @@ void PlayPage::openTyping(Typing t, int32_t client, uint32_t key) {
 }
 
 void PlayPage::closeTyping() {
-    if (_typing != Typing::kNone && _renderer)
-        _ctx.sys.setTextInput(false);
+    if (_typing != Typing::kNone) {
+        _input.suspend();
+        _joystick.rearm();
+        if (_renderer)
+            _ctx.sys.setTextInput(false);
+    }
     _typing = Typing::kNone;
     _field.clear();
     _cursor = 0;
@@ -1173,7 +1181,10 @@ void PlayPage::typingEvent(const Event &ev) {
 }
 
 void PlayPage::handleEvent(const Event &ev) {
+    _input.actionEvent(ev, !_menuOpen && _typing == Typing::kNone && _renderer && _cgame && !playingDemo());
     // The joystick, read once a frame (pollJoystick).
+    if (ev.type == EventType::kFocusLost)
+        _joystick.event(ev);
     if (ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyButtonUp || ev.type == EventType::kJoyAxis ||
         ev.type == EventType::kJoyHat || ev.type == EventType::kJoyRemoved) {
         _joystick.event(ev);
@@ -1219,7 +1230,7 @@ void PlayPage::handleEvent(const Event &ev) {
     case EventType::kKeyDown:
     case EventType::kKeyUp: {
         const bool down = ev.type == EventType::kKeyDown;
-        if (kDeveloperKeys && down && (ev.mods & keymod::kCtrl)) {
+        if (developerMode() && down && (ev.mods & keymod::kCtrl)) {
             // Reluva's own, for working on the engine: restart, another
             // map, the info.
             const int n = int(_names.size());
@@ -1238,6 +1249,8 @@ void PlayPage::handleEvent(const Event &ev) {
         }
         if (down && ev.repeat)
             return;
+        if (_input.reservesKey(ev.key))
+            return;
         // The key's character, in case its command opens typing (so it
         // isn't typed as well).
         _bindingKeyChar = ev.key < 128 ? ev.key : 0;
@@ -1248,11 +1261,16 @@ void PlayPage::handleEvent(const Event &ev) {
     }
     case EventType::kMouseDown:
     case EventType::kMouseUp:
+        if (_input.reservesToken(ev.button == MouseButton::kLeft     ? "mouse:left"
+                                 : ev.button == MouseButton::kRight  ? "mouse:right"
+                                 : ev.button == MouseButton::kMiddle ? "mouse:middle"
+                                                                     : ""))
+            break;
         if (const int32_t k = toQ3Button(ev.button))
             runBinding(_ctx.bindings.get(k), k, ev.type == EventType::kMouseDown);
         break;
     case EventType::kMouseWheel:
-        if (ev.wheelY) {
+        if (ev.wheelY && !_input.reservesToken(ev.wheelY > 0 ? "wheel:up" : "wheel:down")) {
             const int32_t k = ev.wheelY > 0 ? q3key::kWheelUp : q3key::kWheelDown;
             runBinding(_ctx.bindings.get(k), k, true);
             runBinding(_ctx.bindings.get(k), k, false);
@@ -1260,7 +1278,7 @@ void PlayPage::handleEvent(const Event &ev) {
         break;
     case EventType::kMouseMove:
         // Turned into looking once a frame (runGame), as the settings say.
-        _input.addMouse(ev.moveX, ev.moveY);
+        _input.addGameplayMouse(ev.moveX, ev.moveY);
         break;
     default:
         break;
@@ -1345,6 +1363,7 @@ eliteforce::GameHost::UserCommand PlayPage::buildCommand() {
     // frame: where they look, how they move, what they press.
     eliteforce::GameHost::UserCommand cmd;
     const PlayerInput::Command c = _input.command(_cvars, _ctx.game);
+    _input.consumeActionPulses();
     cmd.angles = c.angles;
     cmd.buttons = c.buttons;
     cmd.weapon = uint8_t(_cgame ? _cgame->weaponSelect() : 0);
@@ -1417,19 +1436,27 @@ void PlayPage::pollJoystick() {
     // As the original reads it each frame: its keys (buttons, and axes
     // and hat taken as keys) run their bindings, or go to the menus over
     // the match; its analog axes move and turn the player.
-    const JoystickInput::Frame f = _joystick.frame(_cvars);
     const bool playing = !_menuOpen && _typing == Typing::kNone;
+    input::BindingAliases aliases;
+    if (playing && _ctx.sys.normalizedJoystickEvents()) {
+        input::addNormalizedEventAliases(aliases, 0);
+        GamepadState sample;
+        if (_ctx.sys.joystickEventSample(0, sample))
+            aliases.insert(aliases.end(), sample.bindingAliases.begin(), sample.bindingAliases.end());
+    }
+    const JoystickInput::Frame f = playing && _cgame && !playingDemo()
+                                       ? _joystick.frame(_cvars, _input.reservedJoystickBindings(), aliases)
+                                       : _joystick.frame(_cvars);
     _input.setJoystick(playing ? f.x : 0, playing ? f.y : 0);
-    for (const auto &[k, down] : f.keys) {
+    _joystick.dispatchFrame(f, [&](int32_t k, bool down) {
         if (_menuOpen) {
             _menus.key(k, down);
             runMenuCommands();
         } else if (_typing == Typing::kNone) {
             runBinding(_ctx.bindings.get(k), k, down);
         }
-        if (!_renderer)
-            return;
-    }
+        return _renderer && _ctx.requestPage.empty();
+    });
 }
 
 void PlayPage::update(uint64_t nowMs) {
@@ -1438,6 +1465,7 @@ void PlayPage::update(uint64_t nowMs) {
     if (!_renderer)
         return;
     pollJoystick();
+    _input.updateActions(_ctx.sys, !_menuOpen && _typing == Typing::kNone && _renderer && _cgame && !playingDemo());
     if (!_renderer)
         return;
     if (!_shownMs)
@@ -1657,8 +1685,8 @@ void PlayPage::drawOverlay(uint64_t nowMs, bool haveView) {
     std::vector<std::string> lines;
     if (!_error.empty()) {
         lines.push_back(_error);
-        lines.push_back(kDeveloperKeys ? "Ctrl+R: start the level again, Ctrl+PageUp/PageDown: another map."
-                                       : "Esc: the menus.");
+        lines.push_back(developerMode() ? "Ctrl+R: start the level again, Ctrl+PageUp/PageDown: another map."
+                                        : "Esc: the menus.");
     }
     if (_showInfo) {
         char line[256];
@@ -1790,9 +1818,9 @@ void PlayPage::drawOverlay(uint64_t nowMs, bool haveView) {
         lines.push_back("The in-game menu ran: " + _lastMenuCommand);
     if (nowMs - _shownMs < kHintMs) {
         lines.push_back("Keys do what they're bound to (set in the menus' Controls). The mouse looks. ~: the console.");
-        lines.push_back(kDeveloperKeys ? "Ctrl+PageUp/PageDown: another map, Ctrl+I: info, Ctrl+R: restart, Esc: the "
-                                         "menus, Ctrl+Esc: launcher."
-                                       : "Esc: the menus, Ctrl+Esc: launcher.");
+        lines.push_back(developerMode() ? "Ctrl+PageUp/PageDown: another map, Ctrl+I: info, Ctrl+R: restart, Esc: the "
+                                          "menus, Ctrl+Esc: launcher."
+                                        : "Esc: the menus, Ctrl+Esc: launcher.");
     }
     for (size_t i = 0; i < lines.size(); ++i) {
         const int y = _frameH - int(lines.size() - i) * lh - 4;
