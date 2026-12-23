@@ -392,6 +392,18 @@ void testPict() {
     CHECK(!pict::decode(planes.data, out) && out.pixel(4, 1)[0] == 1 && out.pixel(4, 1)[1] == 2 &&
           out.pixel(4, 1)[2] == 4);
 
+    // Four parts to a pixel: the first is alpha to one who asks for it.
+    Writer alpha = start();
+    alpha.u16(0x009a).u32(255);
+    pixelMap(alpha, 36, 4, 32, 4);
+    places(alpha);
+    for (int row = 0; row < 2; ++row)
+        alpha.add({8, 0xf8, uint8_t(9 + row), 0xf8, 1, 0xf8, 2, 0xf8, 3});
+    alpha.u16(0x00ff);
+    CHECK(!pict::decode(alpha.data, out) && out.pixel(4, 1)[0] == 1 && out.pixel(4, 1)[3] == 255);
+    CHECK(!pict::decode(alpha.data, out, pict::Alpha::kKeep) && out.pixel(4, 0)[3] == 9 && out.pixel(4, 1)[3] == 10 &&
+          out.pixel(4, 1)[2] == 3);
+
     // A picture of one of QuickTime's codecs, two pixels to the right.
     Writer quick = start();
     Writer inner;

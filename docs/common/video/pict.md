@@ -30,7 +30,10 @@ Every number is big-endian; a rectangle is top, left, bottom, right.
 - **Rows** of 8 bytes or more are PackBits, each after its packed size (a
   byte, or 16 bits where rows are over 250 bytes): whole bytes for
   8-bit pictures, 16-bit units for 16-bit ones, and for 32-bit ones each
-  part's bytes in turn (all the row's reds, greens, then blues).
+  part's bytes in turn (all the row's reds, greens, then blues). With four
+  parts there's one before the reds, which QuickDraw doesn't use; some
+  programs keep alpha there, as The Crystal Key's main menu does. It's
+  read only when asked for (`Alpha::kKeep`).
 - **QuickTime's** order, 0x8200, has a 32-bit size, a version, a matrix
   that places the picture (its last row's first two numbers, 16.16 bits),
   a matte, the drawing mode, the source rectangle, an accuracy, a mask, an

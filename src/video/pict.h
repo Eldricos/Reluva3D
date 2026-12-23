@@ -15,11 +15,17 @@ namespace reluva::pict {
 bool isPict(const std::vector<uint8_t> &data);
 
 /**
+ * What to do with a fourth part to a bitmap's pixels: QuickDraw ignores it,
+ * and many programs left nothing of use there, but some use it as alpha.
+ */
+enum class Alpha { kIgnore, kKeep };
+
+/**
  * Decodes a Macintosh picture's bitmaps (docs/common/video/pict.md):
  * QuickDraw's own, 8, 16 or 32 bits a pixel, and those of QuickTime's
  * codecs. What it draws with lines or text isn't read: the first such
  * order ends the picture, as it fails one with no bitmap before it.
  */
-Error decode(const std::vector<uint8_t> &data, image::Image &out);
+Error decode(const std::vector<uint8_t> &data, image::Image &out, Alpha alpha = Alpha::kIgnore);
 
 } // namespace reluva::pict

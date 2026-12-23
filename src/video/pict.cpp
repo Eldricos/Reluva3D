@@ -100,7 +100,8 @@ void unpackBits(const uint8_t *p, const uint8_t *end, size_t unit, std::vector<u
 /** Reads one picture's orders, drawing its bitmaps. */
 class Drawing {
 public:
-    Drawing(const std::vector<uint8_t> &data, image::Image &out) : _in(data, kProgramHeader + 2), _out(out) {}
+    Drawing(const std::vector<uint8_t> &data, image::Image &out, Alpha alpha)
+        : _in(data, kProgramHeader + 2), _out(out), _alpha(alpha) {}
 
     Error run() {
         _frame = _in.rect();
@@ -159,14 +160,14 @@ public:
     }
 
 private:
-    void put(int x, int y, uint8_t r, uint8_t g, uint8_t b) {
+    void put(int x, int y, uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255) {
         if (x < 0 || y < 0 || x >= _out.w || y >= _out.h)
             return;
         uint8_t *p = _out.pixel(x, y);
         p[0] = r;
         p[1] = g;
         p[2] = b;
-        p[3] = 255;
+        p[3] = a;
     }
 
     /** A pixel map, its rows packed: `direct` when its pixels are colours, else they name a colour table's. */
@@ -226,7 +227,8 @@ private:
                 const size_t across = size_t(width);
                 if (planes) {
                     const size_t first = parts == 4 ? across : 0;
-                    put(toX, toY, row[first + n], row[first + across + n], row[first + 2 * across + n]);
+                    put(toX, toY, row[first + n], row[first + across + n], row[first + 2 * across + n],
+                        first && _alpha == Alpha::kKeep ? row[n] : uint8_t(255));
                 } else if (bits == 32) {
                     put(toX, toY, row[n * 4 + 1], row[n * 4 + 2], row[n * 4 + 3]);
                 } else if (bits == 16) {
@@ -281,6 +283,7 @@ private:
     Reader _in;
     image::Image &_out;
     Rect _frame;
+    Alpha _alpha;
     bool _drawn = false;
 };
 
@@ -290,10 +293,10 @@ bool isPict(const std::vector<uint8_t> &data) {
     return data.size() > kProgramHeader + 14 && readBE32(&data[kProgramHeader + 10]) == 0x001102ff;
 }
 
-Error decode(const std::vector<uint8_t> &data, image::Image &out) {
+Error decode(const std::vector<uint8_t> &data, image::Image &out, Alpha alpha) {
     if (!isPict(data))
         return Error::fail("Not a Macintosh picture");
-    return Drawing(data, out).run();
+    return Drawing(data, out, alpha).run();
 }
 
 } // namespace reluva::pict
