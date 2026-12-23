@@ -70,13 +70,22 @@ is found:
 (*Add CD or Installed Game...*) but for its setup. The CD alone can be
 imported too, as it plays alone; the install alone can't.
 
-Without it, the game says where to put it. The keys and mouse go to the
+An install whose CD's copy isn't found isn't added: *Discs Needed* says
+why and offers *Add Disc...*, which imports it with the CD (Developer
+Mode adds it as it is). Started without it, the game says where to put
+it. The keys and mouse go to the
 game, Esc included; Ctrl+F5 goes back to the launcher. A wheel's force
 feedback plays once the wheel is the game's controller: in *options*,
 *controls*, *setup*, re-map steering and the pedals by moving them. The game's
 *Renderer* setting picks its program: *Voodoo on Glide*
 (`renderer=glide` in `reluva.ini`) its 3dfx one, drawn on the GPU (or in
-software with `glide=software`), the others its software one. `reluva-viewer
+software with `glide=software`), the others its software one. Of the engine's other settings, *Textures*
+is the data viewer's alone, as both programs draw their own; *Dolby
+Surround*, *Game Controller*, *Force Feedback* and *Network Play* are
+the game's too; *Movies' Black Lines* fills a picture only where every
+other line is black, which isn't recorded of this game's movies. Pausing (Pause, and on losing
+focus) needs *Network Play* off: with it on, Reluva never stops the
+game, which a copy linked to it would be left waiting on. `reluva-viewer
 <its name in the launcher>` shows its files.
 
 ### H-pattern shifters and clutch

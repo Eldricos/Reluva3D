@@ -23,7 +23,11 @@ its record `tests/engines/nfs/data/engine-record-nfs2se.txt`: a small
 install and a CD's copy beside it, recognised and found; the viewer
 through its pages (Status, Textures with a pause picture in the HUD's
 palette, Strings with their places, Sounds, Music, Movies with a one-macroblock movie); the game, whose program is a
-stand-in, which says it can't start it; and the game without the CD's copy, which says where to put it.
+stand-in, which says it can't start it; and the game without the CD's
+copy, which says where to put it, and which the launcher won't add
+(Discs Needed) but with `cdpath=` naming where the copy went. Its
+`verify game files` case checks Verify Game Files on the small install:
+whole, then without `nfs2sen.exe` and with its `cardata.viv` damaged.
 
 ### The game-files test
 
@@ -102,8 +106,9 @@ What a person has to check, by hand or on real machines:
 
 ## A playthrough by hand
 
-1. Add the install in the launcher, with a copy of the CD beside it: it's
-   found as "Need for Speed II SE".
+1. Add the install in the launcher alone: *Discs Needed* says its tracks
+   are on the CD, and *Add Disc...* with the CD's copy imports both. Add
+   it again with the copy beside it: it's found as "Need for Speed II SE".
 2. Start it: the EA logo and the title movie (Enter skips it), then the
    main menu. Up and Down move along it, every press; the mouse moves its
    cursor. RACE starts a race at Proving Grounds: Up accelerates.

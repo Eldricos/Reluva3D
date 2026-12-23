@@ -2048,7 +2048,7 @@ release)") are left out, as the Version and Language columns show them.
 ## Discs Needed: games not added without their CDs
 
 A game whose install can't be played without its CDs isn't added to the
-library as it is. Three games are:
+library as it is. Four games are:
 
 - **Star Trek: Generations** reads its story, space combat, music and
   movies from its two CDs as it runs. It asks its resource search, the
@@ -2067,6 +2067,11 @@ library as it is. Three games are:
   side or imported, pass, and so does a folder with no CD's mark
   (`DS9/TORPEDOS/CD`: an install or an extracted copy), which can't be
   told apart from a complete one.
+- **Need for Speed II SE** reads its tracks from its CD; its install
+  has none ([README.md](engines/nfs/games/nfs2se/README.md#using-it)).
+  It looks for the CD's copy as the game does: where the entry's
+  `cdpath=` says, in the folder itself, or beside it. The CD, an import
+  and an install with the CD's copy beside it pass.
 
 The rule is each engine's (`MetaEngine::missingParts`). Then:
 
@@ -2079,7 +2084,8 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
 - **Import Game** won't start while the plan says it's incomplete
   (`ImportPlan::incomplete`): for Generations, until the install and both
   CDs' files are in it; for LEGO Island, until the game's own files and
-  the CD's scripts are; for Harbinger, until both CDs are. The reason is shown under the plan's notes and on
+  the CD's scripts are; for Harbinger, until both CDs are; for NFS II
+  SE, until its CD is. The reason is shown under the plan's notes and on
   the disabled Import button.
 - **Choose Game** (several games in one folder) goes the same way as Add
   Game. **Scan for Games** lists such an install unticked and greyed,
