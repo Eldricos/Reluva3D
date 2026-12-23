@@ -42,6 +42,25 @@ void testWin32Files() {
     CHECK(process.hostPath("config.txt", false) == root / "game" / "GameData" / "Config.TXT");
     CHECK(process.hostPath("C:\\GAMEDATA\\CONFIG.TXT", true) == root / "save" / "GameData" / "Config.TXT");
     CHECK(process.hostPath("D:\\x", false).empty());
+    // What's left out isn't there, until the program has written its own.
+    {
+        std::ofstream(root / "game" / "GameData" / "Won.dat") << "x";
+        x86::Win32Process other(cpu);
+        c.writable = root / "other save";
+        c.leftOut = {"gamedata\\won.dat"};
+        other.addDrive(c);
+        CHECK(!stdfs::exists(other.hostPath("C:\\GameData\\WON.DAT", false)));
+        CHECK(stdfs::exists(other.hostPath("C:\\GameData\\config.txt", false)));
+        const stdfs::path own = other.hostPath("C:\\gamedata\\won.dat", true);
+        stdfs::create_directories(own.parent_path());
+        std::ofstream(own) << "y";
+        CHECK(other.hostPath("C:\\GameData\\Won.dat", false) == own);
+        c.leftOut = {"gamedata"};
+        x86::Win32Process third(cpu);
+        c.writable = root / "third save";
+        third.addDrive(c);
+        CHECK(!stdfs::exists(third.hostPath("C:\\GameData\\config.txt", false)));
+    }
     // A new file goes into a folder only if the folder is there, in the
     // game's files or in the writes (NFS III tests folders so).
     auto call = [&](const char *name, const std::vector<uint32_t> &args) {

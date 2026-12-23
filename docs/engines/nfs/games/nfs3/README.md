@@ -150,7 +150,7 @@ naming something of the machine's (`cdpath`, `serial`, `modem`,
 |---|---|
 | This page | Where it stands, how to use it |
 | [formats/](formats/) | The game's own files, a page each: [fce.md](formats/fce.md), [frd.md](formats/frd.md), [col.md](formats/col.md), [hrz.md](formats/hrz.md), [tracks.md](formats/tracks.md), [mad.md](formats/mad.md), [3ddata.md](formats/3ddata.md); those it shares with NFS II SE are the engine's ([../../formats/](../../formats/)): [viv.md](../../formats/viv.md), [refpack.md](../../formats/refpack.md), [fsh.md](../../formats/fsh.md), [text.md](../../formats/text.md), [ffn.md](../../formats/ffn.md), [bnk.md](../../formats/bnk.md), [mus.md](../../formats/mus.md) |
-| [systems/](systems/) | How the game behaves, a page per part: [threads.md](systems/threads.md) (threads and the timer), [physics.md](systems/physics.md) (car handling), [net.md](systems/net.md) (network play), [thrash.md](systems/thrash.md) (the renderer interface) |
+| [systems/](systems/) | How the game behaves, a page per part: [threads.md](systems/threads.md) (threads and the timer), [achievements.md](systems/achievements.md) (what achievements read, the cheats, fair play), [physics.md](systems/physics.md) (car handling), [net.md](systems/net.md) (network play), [thrash.md](systems/thrash.md) (the renderer interface) |
 | [research/](research/README.md) | Working notes |
 | [PLAN.md](PLAN.md) | The plan, its phases (with the hosted game's progress in detail) and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

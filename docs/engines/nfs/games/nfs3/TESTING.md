@@ -14,6 +14,7 @@ the builders are in `tests/engines/nfs/fixtures.h`):
 | `nfs.unit.formats` | RefPack, `.viv`, `.fsh` and the cockpit's, text, fonts, `.fce`, the sky, collision, sound banks, music, movies |
 | `nfs.unit.track` | The Tracks page's models: lighting, weather, animation, reflections, placed sounds, headlights, the road frame, particles, the cars' effects and paint |
 | `nfs.unit.computer` | The computer cars' gears, air, driving, catching up, pursuits, hits and the cops' calls |
+| `nfs.unit.progress` | The facts achievements are judged by, in made-up memory; the files fair play checks, and each change to a made-up install found; what a fair session isn't shown |
 | `nfs.unit.host` | The hosted game's force effects and THRASH's fog, Direct3D look and blends |
 
 The shared code this game needs is tested with the rest of it:
@@ -47,6 +48,8 @@ game, one step each:
 | `release` | What the game is (`reluva-tool detect`), and whether the CD's files are beside it |
 | `survey` | The game's files in the install and on the CD by name, size and MD5, as one checksum: `GameData`, `FeData`, `Patch` and the programs and DLLs at the top, not the CD's set-up extras (`redist`, `ad`, `setup`, `eDocs`...) nor what the game writes as it's played (replays, ghosts); the listing is left in the step's output folder as `files.txt`. And every file the engine reads, read and counted (`survey`) |
 | `formats` | Every archive, picture, string table, font, model, track, collision file, sound, music section, movie frame and movie's sound decoded, each kind as a checksum (`survey -hash`) |
+| `play-files` | The files fair play checks, a digest of each kind and the release they are (`play-files`) |
+| `progress` | A fair session's game from the menus into a race, every code typed that does something: the codes taken and the facts as they change (`host -progress -fair`) |
 | `host` | The retail game run from the menus into a Hometown race by clicks, on an instruction clock (`host -deterministic 50000 -nomovie -native`, 3.5 billion instructions): its end state, its system calls and the last frame written (in the race), as checksums |
 | `host_glide` | The same with its own Voodoo 2 renderer on the Glide stand-in (`-glide`) |
 

@@ -21,6 +21,11 @@
 #   formats    every archive, picture, string table, font, model, track,
 #              collision file, sound, music section and movie frame
 #              decoded, each kind as a checksum (nfs survey -hash)
+#   play-files the files fair play checks, a digest of each kind and the
+#              release they are (nfs play-files)
+#   progress   the retail game, as in a fair session, from its menus into a
+#              race with every cheat code typed first (nfs host -progress):
+#              how many were taken, and what achievements are judged by
 #   host       the retail game run on an instruction clock (nfs host
 #              -deterministic 50000 -nomovie), natively drawn, from its menus
 #              into a Hometown race by clicks: its end state, its system
@@ -139,6 +144,39 @@ elseif(STEP STREQUAL "survey")
     record_run(survey "music segments" nfs survey "${game_dir}" ${cd_dir})
 elseif(STEP STREQUAL "formats")
     record_run(formats "movie frames" nfs survey "${game_dir}" ${cd_dir} -hash)
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release:" nfs play-files "${game_dir}")
+elseif(STEP STREQUAL "progress")
+    # Every code that does something, a letter each 0.2 s, then a race.
+    set(keys "")
+    set(ms 17000)
+    foreach(code IN ITEMS elnino merc jag dcop ecop cars gofast monkey tdrive rushhour bullhorn madland empire go05)
+        string(LENGTH "${code}" length)
+        math(EXPR last "${length} - 1")
+        foreach(i RANGE ${last})
+            string(SUBSTRING "${code}" ${i} 1 letter)
+            string(APPEND keys "${ms}:${letter},")
+            math(EXPR ms "${ms} + 200")
+        endforeach()
+    endforeach()
+    file(REMOVE_RECURSE "${OUTPUT}/progress/save")
+    file(MAKE_DIRECTORY "${OUTPUT}/progress/save")
+    execute_process(COMMAND "${TOOL}" nfs host "${game_dir}" -args "nfs3.exe -nomovie" -save "${OUTPUT}/progress/save"
+                    -deterministic 25000 -limit 1650000000 -native -progress -fair
+                    -keys "${keys}36000:click,40000:enter,44000:click,48000:move45/126,51000:click"
+                    OUTPUT_VARIABLE log ERROR_VARIABLE log RESULT_VARIABLE rc TIMEOUT 1800)
+    file(WRITE "${OUTPUT}/progress/progress.txt" "${log}")
+    if(NOT (rc EQUAL 1 AND log MATCHES "stopped: instruction limit reached"))
+        message(FATAL_ERROR "reluva-tool nfs host -progress failed (${rc}):\n${log}")
+    endif()
+    string(REGEX MATCHALL "a cheat code was typed" codes "${log}")
+    list(LENGTH codes codes)
+    set(record "${record}codes: ${codes}\n")
+    string(REGEX MATCHALL "fact ms [0-9]+: [^\n]+" facts "${log}")
+    foreach(fact IN LISTS facts)
+        string(REGEX REPLACE "fact ms [0-9]+: " "" fact "${fact}")
+        set(record "${record}${fact}\n")
+    endforeach()
 elseif(STEP STREQUAL "host")
     record_host(host -native)
 elseif(STEP STREQUAL "host_glide")

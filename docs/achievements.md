@@ -3,7 +3,7 @@
 > **Status:** the shared core, the messages, the launcher's list and the
 > shared part of fair play are built
 > ([common/achievements.md](common/achievements.md)); the rest is proposed.
-> Harbinger has a first set, not final, and has been checked for fair play;
+> Harbinger and Need for Speed III have first sets, not final, and has been checked for fair play;
 > the testbed has a made-up one. The rules of RetroAchievements quoted here
 > were read in December 2026.
 
@@ -180,7 +180,7 @@ can have a fair session. "None found" is an answer; "not looked for" isn't.
 | Game | What is known |
 |---|---|
 | `jk`, `mots` | Words typed in a level, through the chat key; those of Mysteries of the Sith are [listed with their handlers](engines/sith/games/mots/README.md#its-cheats) |
-| `nfs3` | `GOFAST`, `TDRIVE`, `MONKEY`, `RUSHHOUR`, `BULLHORN` and `MADLAND`: each a bit of one value in memory, `0x6fd4fc` ([physics.md](engines/nfs/games/nfs3/systems/physics.md)). Whether its table of codes (`0x5594e4`) has others isn't recorded |
+| `nfs3` | Codes typed in the menus, 21 names and `GO` with a number: they give cars and a track, or change how cars drive ([its page](engines/nfs/games/nfs3/systems/achievements.md#cheats)). Each one that does something drops the session |
 | `ds9harbinger` | None found: no codes, no options, and debug flags nothing sets ([cheats.md](engines/stharbinger/research/cheats.md)). Reluva's own *Developer: Start Scene* setting works from `reluva.ini` with developer features off, so it is refused |
 | `nfs2se` | Codes typed in the menus, checked at `0x404df4` ([host.md](engines/nfs/games/nfs2se/systems/host.md)); what they do isn't recorded |
 | `stvef` | Single player starts with `sv_cheats` at 1, as set in `src/engines/idtech3/eliteforce/sp_game_host.cpp`, so that value alone can't tell whether a cheat was used |
@@ -202,6 +202,7 @@ engine does and counted, not only hashed one by one.
 
 | Game | Release | Where the list is |
 |---|---|---|
+| `nfs3` | Classics (US), with or without the CD's Voodoo3 patch | [achievements.md](engines/nfs/games/nfs3/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `ds9harbinger` | English (DOS), both CDs | [discs.md](engines/stharbinger/formats/discs.md#the-files-that-decide-how-the-game-plays) |
 
 Hashing a large game takes time, so a result can be kept with each file's
@@ -217,6 +218,8 @@ separate save folders**, which needs nothing from the save's format:
 
 - A fair session gets a `GameTarget::savePath` of its own, with only what
   fair sessions wrote. Settings a game keeps there start afresh too.
+- What was won in the game's own install, before it was added to Reluva, is
+  kept from a fair session as well (`x86::Win32Process::Drive::leftOut`).
 - When a session drops to casual, the fair folder is copied before the
   game goes on. When it ends, what the game wrote since goes to a casual
   folder and the copy goes back as the fair one. A mark on disk lets the
@@ -286,9 +289,10 @@ Each is useful without the next, and only the last needs anything of RA.
    testbed.
 4. **The pilot games:** `nfs3` (in the emulator, with its cheats known) and
    `ds9harbinger` (rewritten), each with its file list and cheats. They
-   test both ways of finding facts. Harbinger's list, cheats and
-   facts are done, and its set is a first one
-   ([its page](engines/stharbinger/systems/achievements.md)).
+   test both ways of finding facts. Both games' lists, cheats and facts
+   are done, and their sets are first ones
+   ([nfs3](engines/nfs/games/nfs3/systems/achievements.md),
+   [ds9harbinger](engines/stharbinger/systems/achievements.md)).
 5. **More games,** each with its cheats looked for, its files listed and
    its set tested.
 6. **RA, if it agrees:** casual mode for games with a set there, then its
@@ -296,8 +300,8 @@ Each is useful without the next, and only the last needs anything of RA.
 
 ## Decisions to take
 
-- **Harbinger's set.** It hasn't been played through on its discs in Reluva
-  yet, so its achievements aren't final until it has.
+- **The two sets.** Neither has been earned by a person playing yet, so
+  they aren't final until they have.
 - **Whether a fair session needs the original's controls,** or any the
   player binds. This design allows any.
 

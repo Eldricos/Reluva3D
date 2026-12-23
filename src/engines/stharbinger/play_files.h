@@ -3,26 +3,12 @@
 
 #pragma once
 
+#include "common/play_files.h"
 #include "engines/stharbinger/detection.h"
 
-#include <cstddef>
-#include <string>
 #include <vector>
 
 namespace reluva::stharbinger {
-
-/** Some of the files that decide how the game plays, as the engine finds them. */
-struct PlayFiles {
-    std::string what;   ///< For the player: "scripts", say.
-    size_t count = 0;   ///< How many there are.
-    std::string digest; ///< An MD5 of their names, sizes and contents.
-};
-
-/** A release's PlayFiles::digest for each group, in playFiles()'s order. */
-struct PlayRelease {
-    std::string name;
-    std::vector<std::string> digests;
-};
 
 /**
  * The files that decide how the game in `parts` plays, in groups that are
@@ -35,12 +21,5 @@ std::vector<PlayFiles> playFiles(const std::vector<GamePart> &parts);
 
 /** The releases whose files are known, each with both its CDs. */
 const std::vector<PlayRelease> &playReleases();
-
-/** The release in `releases` all of `files` are of, or null. */
-const PlayRelease *playRelease(const std::vector<PlayFiles> &files, const std::vector<PlayRelease> &releases);
-
-/** What differs in `files` from the closest of `releases`, each a sentence for the player. */
-std::vector<std::string> alteredPlayFiles(const std::vector<PlayFiles> &files,
-                                          const std::vector<PlayRelease> &releases);
 
 } // namespace reluva::stharbinger

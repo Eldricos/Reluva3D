@@ -4,6 +4,7 @@
 #pragma once
 
 #include "engines/nfs/folders.h"
+#include "common/achievements.h"
 #include "common/input_actions.h"
 #include "common/native_key_translation.h"
 #include "common/settings.h"
@@ -24,6 +25,10 @@
 namespace reluva::nfs {
 
 class GameHost;
+
+namespace nfs3 {
+class Progress;
+}
 
 /**
  * The game itself: its retail program (NFS III's nfs3.exe, NFS II SE's
@@ -79,6 +84,13 @@ public:
      * ones (nfs3::keyboardActions), before starting the game.
      */
     void configureInput(const std::map<std::string, std::string> &settings);
+    /**
+     * NFS III's achievements (GameTarget::achievements), told from the
+     * game's thread; in a fair session the game isn't shown what was won
+     * in the install before. Set before configureInput().
+     * @param session Must outlive this; null for none.
+     */
+    void setAchievements(achievements::Session *session) { _achievements = session; }
     void setPositionalUpdates(bool on) { _positionalUpdates = on; }
     /**
      * Where the game's IPX broadcasts go instead of the local network
@@ -140,6 +152,9 @@ private:
     std::filesystem::path _programFile; // where it is, if not in the install
     std::filesystem::path _saveFolder;
     audio::Mixer *_mixer;
+    // Told by the game's thread as it runs, so gone after _host.
+    achievements::Session *_achievements = nullptr;
+    std::unique_ptr<nfs3::Progress> _progress;
     std::unique_ptr<GameHost> _host;
     std::thread _thread;
     audio::SoundHandle _sound = audio::kNoSound;
@@ -164,6 +179,10 @@ private:
     void releaseInput();
     // The game's keys from its config.dat, for the launcher's keys moved onto them.
     void readNativeKeys();
+    // Whether the game is kept from what was won in the install before.
+    bool playedFair() const { return _achievements && _achievements->play() == achievements::Play::kFair; }
+    // Has the game's progress judged by _achievements.
+    void followProgress();
     GamepadState mappedController(const GamepadState &primary, bool connected);
     // Player 2's controller, the game's second joystick (for split screen):
     // its own bindings (pad2:, axis2:...), without a transmission or forces.
@@ -265,9 +284,11 @@ private:
  * @param mixer Plays the game's sound; null without audio output.
  * @param program The game's program (PlayPage::setProgram): its file, or
  *        empty for NFS III's nfs3.exe in the install.
+ * @param achievements PlayPage::setAchievements's.
  */
 std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::filesystem::path &saveFolder,
                                        audio::Mixer *mixer, const std::map<std::string, std::string> &settings,
-                                       const std::filesystem::path &program = {});
+                                       const std::filesystem::path &program = {},
+                                       achievements::Session *achievements = nullptr);
 
 } // namespace reluva::nfs

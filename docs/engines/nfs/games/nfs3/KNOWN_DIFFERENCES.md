@@ -24,6 +24,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   Glide stand-in.
 - **Movies' Black Lines** between the picture's lines are filled in
   (`movielines=keep` keeps them).
+- **Fair play starts afresh.** With *Fair Play* on, the game isn't shown
+  the settings, wins and saves of its own install
+  ([achievements.md](systems/achievements.md#what-was-won-before)).
 - **Exit Game** goes back to the launcher.
 - **Network Play** uses the machine's network: TCP on port 1030, IPX on the
   local network, and serial and modem links as TCP connections between two

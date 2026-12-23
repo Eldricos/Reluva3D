@@ -15,6 +15,7 @@
 #include "engines/nfs/host/force_effects.h"
 #include "emulation/x86/directx/sound3d.h"
 #include "engines/nfs/nfs3/host/thrash_native.h"
+#include "engines/nfs/nfs3/progress.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -86,6 +87,8 @@ public:
         // this makes them choose it. Every player needs it the same.
         bool positionalUpdates = false;
         std::filesystem::path saveFolder; // what the game writes; the install folder stays as it is
+        // The install's files the game isn't shown (Drive::leftOut).
+        std::vector<std::string> leftOut;
         uint32_t memoryMb = 256;
         uint64_t instructionLimit = 0; // 0: none
         int callLog = 0;               // how many system calls to log with their arguments
@@ -205,6 +208,15 @@ public:
 
     /** Loads the program and binds its imports. */
     Error load();
+    /** What watchProgress() tells of, on the game's own thread, between two of its instructions. */
+    struct ProgressWatch {
+        std::function<void()> step;     ///< After each step of a race that is played, 64 a second.
+        std::function<void()> raceOver; ///< Once the game has given what a race won, before its results show.
+        std::function<void(nfs3::Cup cup)> cupWon; ///< Before raceOver, for the race that won it.
+        std::function<void()> code;                ///< Once a cheat code has been typed and taken.
+    };
+    /** Follows the player's progress in the retail nfs3.exe. After load(); fails for any other program. */
+    Error watchProgress(ProgressWatch watch);
     /** Runs it until it ends the process or fails. */
     Error run(uint32_t &exitCode);
 

@@ -8,6 +8,8 @@
 #include "graphics/glide/pipeline.h"
 #include "image/image.h"
 #include "engines/nfs/host/game_host.h"
+#include "engines/nfs/nfs3/play_files.h"
+#include "engines/nfs/nfs3/progress.h"
 #include "engines/nfs/ui/page_draw.h"
 
 #include <algorithm>
@@ -311,7 +313,8 @@ void PlayPage::readNativeKeys() {
     if (!_keyTranslation.active())
         return;
     const auto overlay = writtenFolder(_folders, _saveFolder);
-    std::ifstream in(nfs3::configFile(_folders.install, overlay, false), std::ios::binary);
+    std::ifstream in(nfs3::configFile(playedFair() ? std::filesystem::path() : _folders.install, overlay, false),
+                     std::ios::binary);
     const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     std::map<std::string, int> keys;
     // Unreadable, the launcher's keys go nowhere and the game's stay as they are.
@@ -542,6 +545,8 @@ void PlayPage::start() {
     if (_program.starts_with("nfs2se"))
         options.driveLabel = "NFS2SE";
     options.saveFolder = writtenFolder(_folders, _saveFolder);
+    if (playedFair())
+        options.leftOut = nfs3::earlierProgress(_folders.install);
     options.nativeThrash = true;
     options.pointSampled = !_smoothTextures;
     options.positionalUpdates = _positionalUpdates;
@@ -705,6 +710,8 @@ void PlayPage::start() {
         _host.reset();
         return;
     }
+    if (_achievements)
+        followProgress();
     if (_mixer)
         _sound = _mixer->playOutput(_host->soundStream(), audio::SoundType::kEffects);
     _running = true;
@@ -717,6 +724,33 @@ void PlayPage::start() {
         _exited = !err; // the player left it: back to the launcher
         _running = false;
     });
+}
+
+void PlayPage::followProgress() {
+    _progress = std::make_unique<nfs3::Progress>(_host->cpu());
+    const auto judge = [this] {
+        _achievements->tick([this](const std::string &name) { return _progress->fact(name); });
+    };
+    GameHost::ProgressWatch watch;
+    watch.step = [this, judge] {
+        _progress->stepped();
+        // However it came to be on: before anything it helped with is judged.
+        if (_progress->cheating())
+            _achievements->becomeCasual("One of the game's cheat codes is on.");
+        judge();
+    };
+    watch.raceOver = [this, judge] {
+        _progress->raceOver();
+        judge();
+    };
+    watch.cupWon = [this](nfs3::Cup cup) { _progress->cupWon(cup); };
+    watch.code = [this] {
+        _achievements->becomeCasual("A cheat code was typed.");
+        // A code can give cars and a track, too.
+        _achievements->interrupt();
+    };
+    if (Error err = _host->watchProgress(std::move(watch)))
+        say("No achievements: " + err.message);
 }
 
 Error PlayPage::failure() const {
@@ -1006,7 +1040,7 @@ void PlayPage::update(uint64_t nowMs) {
 
 std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::filesystem::path &saveFolder,
                                        audio::Mixer *mixer, const std::map<std::string, std::string> &settings,
-                                       const std::filesystem::path &program) {
+                                       const std::filesystem::path &program, achievements::Session *achievements) {
     auto setting = [&](const char *key) {
         auto it = settings.find(key);
         return it == settings.end() ? std::string() : it->second;
@@ -1018,6 +1052,7 @@ std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::fi
         setting("network") != "off", setting("movielines") != "keep", setting("serial"), setting("modem"),
         setting("renderer") == "glide", setting("renderer") == "direct3d", setting("glide") == "software",
         setting("glidedll"), setting("glideboard"));
+    play->setAchievements(achievements);
     play->configureInput(settings);
     play->setPositionalUpdates(setting("positionalupdates") == "on");
     play->setBroadcast(setting("broadcast"));

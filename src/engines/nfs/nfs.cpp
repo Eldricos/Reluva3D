@@ -26,6 +26,8 @@
 #include "engines/nfs/formats/viv.h"
 #include "engines/nfs/games.h"
 #include "engines/nfs/nfs3/controls.h"
+#include "engines/nfs/nfs3/play_files.h"
+#include "engines/nfs/nfs3/progress.h"
 #include "engines/nfs/nfs2se/files.h"
 #include "engines/nfs/nfs2se/status_page.h"
 #include "engines/nfs/ui/page.h"
@@ -64,7 +66,8 @@ public:
             std::vector<std::unique_ptr<nfs::Page>> pages;
             if (_game.game == nfs::Game::kNfs3) {
                 synchronizeKeys(folders.install, true, blocked, settings);
-                pages.push_back(nfs::makePlayPage(folders, _target.savePath, mixer, settings));
+                pages.push_back(
+                    nfs::makePlayPage(folders, _target.savePath, mixer, settings, {}, _target.achievements));
             } else if (const auto program = nfs::nfs2se::playProgram(folders, glideChosen()); !program.empty())
                 pages.push_back(nfs::makePlayPage(folders, _target.savePath, mixer, _target.settings, program));
             else
@@ -90,7 +93,10 @@ private:
         const auto actions = nfs::nfs3::keyboardActions();
         Config &config = *_target.bindingConfig;
         input::ConfigBindingAdapter launcher(config, _target.target, actions);
-        nfs::nfs3::KeyBindingAdapter native(install, _target.savePath / "game");
+        // In a fair session the game isn't shown the install's config.dat
+        // (nfs3::earlierProgress), nor may its keys bring a copy of it in.
+        const bool fair = _target.achievements && _target.achievements->play() == achievements::Play::kFair;
+        nfs::nfs3::KeyBindingAdapter native(fair ? std::filesystem::path() : install, _target.savePath / "game");
         native.preferBindings(launcher.readBindings());
         if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
             return;
@@ -444,9 +450,24 @@ public:
                                        "its own menus."
                                      : "The game has no saved games to load.";
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva would have to read the game's progress from its own program.";
+        if (gameId == "nfs3")
+            caps.achievementFacts = nfs::nfs3::Progress::facts();
+        else
+            caps.achievementsRestriction =
+                "None have been made yet: Reluva would have to read the game's progress from its own program.";
         return caps;
+    }
+
+    // The cheat codes end fair play when they're typed (PlayPage).
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != "nfs3")
+            return MetaEngine::fairPlayProblems(target);
+        std::vector<std::string> problems;
+        if (const auto dll = target.settings.find("glidedll"); dll != target.settings.end() && !dll->second.empty())
+            problems.push_back("Its glidedll setting is set, in reluva.ini.");
+        const auto altered = alteredPlayFiles(nfs::nfs3::playFiles(target.path), nfs::nfs3::playReleases());
+        problems.insert(problems.end(), altered.begin(), altered.end());
+        return problems;
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

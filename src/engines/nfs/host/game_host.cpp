@@ -114,6 +114,7 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
     c.root = _folders.install;
     c.writable = _options.saveFolder;
     c.label = _options.driveLabel;
+    c.leftOut = _options.leftOut;
     _process->addDrive(c);
     if (!_folders.cd.empty()) {
         x86::Win32Process::Drive d;

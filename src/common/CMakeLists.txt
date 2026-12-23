@@ -28,6 +28,7 @@ add_library(reluva_common STATIC
     md5.cpp
     net.cpp
     pe.cpp
+    play_files.cpp
     portmap.cpp
     riff.cpp
     settings.cpp

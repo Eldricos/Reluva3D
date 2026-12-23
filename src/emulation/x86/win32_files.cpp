@@ -313,6 +313,21 @@ std::string Win32Process::drivePath(const std::string &windowsPath) const {
     return out;
 }
 
+namespace {
+
+// Whether the path `names` make is one of `leftOut` (Drive), or in one.
+bool isLeftOut(const std::vector<std::string> &leftOut, const std::vector<std::string> &names) {
+    std::string path;
+    for (const std::string &name : names) {
+        path += (path.empty() ? "" : "\\") + lower(name);
+        if (std::find(leftOut.begin(), leftOut.end(), path) != leftOut.end())
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
 stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriting) const {
     const std::string full = drivePath(windowsPath);
     const Drive *drive = nullptr;
@@ -332,7 +347,7 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
             names = spelled;
         const stdfs::path copy = resolve(drive->writable, names);
         std::error_code ec;
-        if (forWriting || stdfs::exists(copy, ec))
+        if (forWriting || stdfs::exists(copy, ec) || isLeftOut(drive->leftOut, names))
             return copy;
     }
     return resolve(drive->root, names);

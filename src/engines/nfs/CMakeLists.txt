@@ -21,6 +21,8 @@ reluva_add_engine(nfs
         formats/bnk.cpp
         formats/mus.cpp
         nfs3/controls.cpp
+        nfs3/play_files.cpp
+        nfs3/progress.cpp
         nfs3/formats/mad.cpp
         nfs3/formats/fce.cpp
         nfs3/formats/frd.cpp
@@ -31,6 +33,7 @@ reluva_add_engine(nfs
         ui/page.cpp
         ui/play_page.cpp
         host/game_host.cpp
+        host/progress_watch.cpp
         host/directx.cpp
         host/force_effects.cpp
         host/native_sound.cpp
@@ -88,9 +91,10 @@ reluva_add_engine_tests(nfs
         ${tests}/unit/controls.cpp
         ${tests}/unit/host.cpp
         ${tests}/unit/nfs2se.cpp
+        ${tests}/unit/progress.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.track unit.computer unit.controls unit.host unit.nfs2se engine)
+        unit.detection unit.formats unit.track unit.computer unit.controls unit.host unit.nfs2se unit.progress engine)
 
 # Its engine test with the game's own files (tests/engines/nfs/gamedata.cmake):
 # RELUVA_NFS3=<the game's install> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -99,7 +103,7 @@ reluva_add_gamedata_test(nfs
     GAME nfs3
     ENV RELUVA_NFS3
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release survey formats host host_glide)
+    STEPS release survey formats play-files progress host host_glide)
 # NFS II SE's (tests/engines/nfs/gamedata-nfs2se.cmake):
 # RELUVA_NFS2SE=<the game's install> ctest -L gamedata.
 reluva_add_gamedata_test(nfs

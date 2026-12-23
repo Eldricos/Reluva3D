@@ -28,6 +28,7 @@
 #include "engines/nfs/host/game_host.h"
 #include "engines/nfs/nfs3/formats/hrz.h"
 #include "engines/nfs/nfs3/formats/mad.h"
+#include "engines/nfs/nfs3/play_files.h"
 #include "engines/nfs/formats/mus.h"
 #include "engines/nfs/formats/refpack.h"
 #include "engines/nfs/formats/text_table.h"
@@ -252,6 +253,20 @@ struct SurveyCount {
     }
     void add(int32_t v) { add(&v, 4); }
 };
+
+// The files fair play checks, for nfs3/play_files.cpp's table of releases.
+int cmdPlayFiles(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool nfs play-files <game folder>\n");
+        return 2;
+    }
+    const auto files = reluva::nfs::nfs3::playFiles(argv[2]);
+    for (const reluva::PlayFiles &f : files)
+        std::printf("%-16s %4zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    const auto *release = reluva::playRelease(files, reluva::nfs::nfs3::playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
 
 int cmdNfsSurvey(int argc, char **argv) {
     std::vector<stdfs::path> roots;
@@ -1302,6 +1317,10 @@ const reluva::tool::Commands kCommands(
          "what an install or CD holds: each kind of file, read and counted (-hash: each kind's decoded contents as a "
          "checksum)",
          cmdNfsSurvey},
+        {"play-files", "<game folder>",
+         "Need for Speed III's files that decide how it plays, which fair play checks: a digest of each kind, and "
+         "the release they are",
+         cmdPlayFiles},
         {"fce-info", "<file.fce | file.viv name>", "a car model's parts, vertices, triangles and colours", cmdFceInfo},
         {"fce-obj", "<file.fce | file.viv name> <out.obj>", "a car model as a Wavefront OBJ", cmdFceObj},
         {"frd-check", "<file.frd>...", "read tracks' .frd files and report what they hold", cmdFrdCheck},

@@ -367,6 +367,12 @@ public:
         uint32_t type = 3;
         std::string label;
         uint32_t serial = 0x12345678;
+        /**
+         * Files and folders of `root` the program isn't shown, as if they
+         * weren't there: in lower case from the root, by backslashes
+         * ("fedata\\save"). Its own writable copies it still has.
+         */
+        std::vector<std::string> leftOut = {};
     };
     /**
      * Adds a drive, in place of any of its letter. With the first, mapPath

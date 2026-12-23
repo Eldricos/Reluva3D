@@ -118,7 +118,8 @@ the humans (`0x6fd518`), with One 1, with None 0. The loop at
 Tournament and Knockout (and network games) skip the set-up sliders
 and the assists below: everyone drives the car as its `carp.txt` says.
 
-The cheat codes are bits of `0x6fd4fc`, set by `0x4525ed`-`0x452861`
+The cheat codes that change a race ([all of them](achievements.md#cheats))
+are bits of `0x6fd4fc`, set by `0x4525ed`-`0x452861`
 from the names at `0x5594e4` (each letter + 9): 1 `GOFAST`, 2 `TDRIVE`,
 4 `MONKEY`, 8 `RUSHHOUR`, 0x10 `BULLHORN`, 0x20 `MADLAND`. `MADLAND`
 makes the tyres slide more in rain and snow (`0x4abde0`, below).
