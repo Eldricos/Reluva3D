@@ -38,10 +38,12 @@ From its accelerator table (resource 705), and its keyboard routines
 | Ctrl+F6, Ctrl+F4 | Next window, close it |
 | Ctrl+N, L, S, A, Q | New, Load, Save, Save As, Quit |
 | Ctrl+G, J, K | AutoTrack, Music, Sound Effects |
+| F1 | Help |
+| Shift+F1, Delete | The help pointer, on or off (1:0de6) |
+| Escape | The help pointer off |
 
 The keypad's digits do as the others. Keys not in Game Controls go to the
-program as they are: F1, Escape, Delete (the right button), Alt with a
-menu's letter, and the rest.
+program as they are: Alt with a menu's letter, and the rest.
 
 ## In Reluva
 

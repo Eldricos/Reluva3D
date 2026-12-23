@@ -92,6 +92,10 @@ const std::vector<Control> &controls() {
         {"game", "autotrack", "AutoTrack", {"key:Ctrl+G"}, 'g', kCtrl},
         {"game", "music", "Music", {"key:Ctrl+J"}, 'j', kCtrl},
         {"game", "sound", "Sound Effects", {"key:Ctrl+K"}, 'k', kCtrl},
+
+        {"help", "contents", "Help", {"key:F1"}, key::kF1},
+        {"help", "pointer", "Help Pointer", {"key:Shift+F1", "key:Delete"}, key::kF1, kShift},
+        {"help", "cancel_pointer", "Cancel Help Pointer", {"key:Escape"}, key::kEscape},
     };
     return kControls;
 }

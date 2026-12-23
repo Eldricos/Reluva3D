@@ -183,7 +183,7 @@ public:
         if (gameId != kGameId)
             return {};
         return {{"README.WRI", "Readme (Windows Write)", ""},
-                {"SIMANT.HLP", "Help", "F1 in the game, or its Window menu"}};
+                {"SIMANT.HLP", "Help", "the Window menu in the game, or F1"}};
     }
 
     std::vector<GameOption> engineOptions() const override {

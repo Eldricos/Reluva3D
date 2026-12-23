@@ -40,7 +40,7 @@ there was sound; the pictures are left in `build/gamedata/simant/`.
 | `save` | A game saved, in Reluva's folder and not the game's |
 | `quit` | That game loaded, and the game's own Quit |
 | `controls` | Two controls changed, and the same keys typed in a dialog |
-| `help` | The help by F1, the `?` button, the menu and the help pointer: links, a picture clicked, the index, and leaving from it |
+| `help` | The help by F1, the `?` button, the menu and the help pointer: links, a picture clicked, the index, and leaving from it; then by a controller, with changed controls |
 | `screen-size` | The larger desktops, and the help on one |
 
 ### What the automated checks don't cover

@@ -1,0 +1,28 @@
+# The help by a controller's buttons, with Help on Back and the pointer on West.
+9000 click 320 300 # past the title
+11000 click 320 300
+14000 click 342 228 # Quick Game
+18000 key F1
+18500 shot no-help # it's no longer its key
+19000 pad Back
+19200 pad
+19500 shot contents
+19600 pad Right
+19700 pad
+19800 pad South
+19900 pad
+20000 shot first-link
+20100 pad East
+20200 pad
+20300 shot contents-again
+20400 pad East
+20500 pad
+21000 shot closed
+21500 pad West
+21700 pad
+22000 click 330 200
+22500 shot about-a-window
+22600 pad Start
+22700 pad
+23000 shot back
+23500 quit

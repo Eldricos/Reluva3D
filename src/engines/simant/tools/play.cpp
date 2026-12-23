@@ -20,6 +20,7 @@
 #include <deque>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -129,6 +130,12 @@ public:
             _loudest = std::max(_loudest, std::abs(int(s)));
     }
 
+    bool readGamepad(GamepadState &pad) override {
+        if (_pad)
+            pad = *_pad;
+        return _pad.has_value();
+    }
+
     bool confirmQuit(const std::string &text, bool, const std::string &) override {
         std::printf("asked: %s\n", text::split(text, '\n')[0].c_str());
         return true;
@@ -168,12 +175,30 @@ private:
             }
         } else if (step.command == "press" || step.command == "let") {
             button(e, step.command == "press", a.empty() ? "left" : a[0]);
+        } else if (step.command == "pad" && holdPad(a)) {
+            return;
         } else if ((step.command == "key" || step.command == "down" || step.command == "up") && a.size() == 1 &&
                    parseKey(a[0], e)) {
             keys(e, step.command != "up", step.command != "down");
         } else {
             fail(step);
         }
+    }
+
+    // The controller's buttons held from now on, instead of those before.
+    bool holdPad(const std::vector<std::string> &names) {
+        static const std::map<std::string, GamepadButton> kNames = {
+            {"South", kPadSouth}, {"East", kPadEast},   {"West", kPadWest},      {"North", kPadNorth},
+            {"Back", kPadBack},   {"Start", kPadStart}, {"Up", kPadUp},          {"Down", kPadDown},
+            {"Left", kPadLeft},   {"Right", kPadRight}, {"L", kPadLeftShoulder}, {"R", kPadRightShoulder}};
+        _pad.emplace();
+        for (const std::string &name : names) {
+            const auto found = kNames.find(name);
+            if (found == kNames.end())
+                return false;
+            _pad->buttons |= 1u << found->second;
+        }
+        return true;
     }
 
     void button(Event e, bool down, const std::string &name) {
@@ -220,6 +245,7 @@ private:
     std::filesystem::path _frames;
     std::deque<Event> _events;
     std::pair<int, int> _mouse;
+    std::optional<GamepadState> _pad;
     std::array<Color, 256> _palette{};
     image::Image _picture;
     AudioCallback _sound;
@@ -281,7 +307,7 @@ const reluva::tool::Commands
     kCommands("simant",
               {{"play", "<game folder> <save folder> <script> [--frames <folder>] [<setting>=<value>...]",
                 "play the game from a script (lines of a time in ms, then move or click <x> <y>, press, let, key, "
-                "down or up <key>, shot <name>, sound, quit)",
+                "down or up <key>, pad <buttons held>, shot <name>, sound, quit)",
                 cmdPlay}});
 
 } // namespace

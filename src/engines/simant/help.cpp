@@ -65,6 +65,11 @@ Point Help::read(System &system, const Surface &game, Point pointer,
     show();
     uint64_t shownAt = system.getMillis();
     while (_viewer.isOpen()) {
+        GamepadState pad;
+        if (_viewer.controller(system.readGamepad(pad) ? &pad : nullptr, system.getMillis())) {
+            show();
+            shownAt = system.getMillis();
+        }
         Event event;
         if (!system.pollEvent(event)) {
             system.delayMillis(1);

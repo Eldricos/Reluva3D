@@ -68,9 +68,13 @@ void testDefaults(const std::filesystem::path &) {
     p.key('2', false);
     CHECK(p.after(200).empty());
     // A key that's no control goes as it is.
-    p.key(key::kF1, true);
-    p.key(key::kF1, false);
-    CHECK(p.after() == "+70 -70 ");
+    p.key(key::kF1 + 1, true);
+    p.key(key::kF1 + 1, false);
+    CHECK(p.after() == "+71 -71 ");
+    // The help pointer by either of its keys is Shift and F1 to the game.
+    p.key(key::kDelete, true);
+    p.key(key::kDelete, false);
+    CHECK(p.after() == "+10 +70 " && p.after(200) == "-70 -10 ");
     p.mouse(MouseButton::kLeft, true);
     p.mouse(MouseButton::kLeft, false);
     p.mouse(MouseButton::kRight, true);
@@ -107,6 +111,15 @@ void testBindings(const std::filesystem::path &) {
     p.key('g', true);
     p.key('g', false);
     CHECK(p.after() == "+b0 -b0 ");
+    // The help pointer on a controller, and then not on its keys.
+    Player q({{"binding.help.pointer", "pad:GamepadBack"}});
+    q.hasPad = true;
+    q.pad.buttons = 1u << kPadBack;
+    CHECK(q.after() == "+10 +70 ");
+    q.pad.buttons = 0;
+    CHECK(q.after(200) == "-70 -10 ");
+    q.key(key::kDelete, true);
+    CHECK(q.after(200).empty());
 
     // In a dialog, everything is as the keyboard and mouse have it.
     p.plain = true;
