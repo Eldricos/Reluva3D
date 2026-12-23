@@ -2785,6 +2785,12 @@ void MissionView::forget(size_t unit) {
 }
 
 const Movement::Terrain &MissionView::terrain() {
+    // A pair once linked stays in the planner's list (0x409770); nothing
+    // takes it out.
+    if (!_openTerrain.paired)
+        _openTerrain.paired =
+            std::any_of(_wormholes.begin(), _wormholes.end(), [](const Wormhole &w) { return w.partner >= 0; });
+    _terrain.paired = _openTerrain.paired;
     // Destroyed ones too: the program's unmarking (0x409940) asks that a
     // dearer cost be kept, so a station's cells stay at 198 after it's
     // gone. A Line in the Sand's dead turrets' cells were so in its
@@ -2872,9 +2878,23 @@ void MissionView::build(double seconds) {
             return &o != &f && o.state == Freighter::State::kUnloading && o.station == f.station;
         });
         const int before = bank->dilithium;
+        const Freighter::State stateBefore = f.state;
         const auto [dock, approach] = dockOf(f.station);
         work(f, _ships[f.unit], _moons[*moon], station, dock, approach, bank->dilithium, seconds, moonTaken, dockTaken,
              _physics[f.unit] ? _physics[f.unit]->cornerSpeed : 20);
+        // Full, it's sent to its station by the program's move set-up
+        // (0x42caa0), its way planned round the planner's dear cells, its
+        // moon's among them (0x4505e0): Assimilation's Klingon freighter,
+        // full at (9212, 9419), went round the moon's north by (9200,
+        // 9450), (9000, 9450), (8900, 9400) and (8650, 9200); full further
+        // south, round its south *(confirmed)*.
+        if (stateBefore == Freighter::State::kMining && f.state == Freighter::State::kToStation && _ships[f.unit].goal)
+            if (std::optional<std::vector<gfx::Vec3>> way =
+                    Movement::plan(terrain(), _ships[f.unit].at, *_ships[f.unit].goal)) {
+                if (!way->empty())
+                    way->pop_back();
+                _ships[f.unit].route = std::move(*way);
+            }
         const int got = std::max(0, bank->dilithium - before);
         _tallies[_scene.units()[f.station].slot].collected += got;
         if (*moon < _moonsLeft.size() && _moonsLeft[*moon] > 0) {
@@ -3337,6 +3357,11 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
             _blackHoles.push_back({o.position, float(def.number("GravityRadius", 50))});
         } else if (label == "wormhole_obj") {
             _terrain.mark(o.position, sizeOf() + 80, 500);
+        } else if (label == "scrap") {
+            // A moon, its sphere with its glow each way at 198 (0x4505e0):
+            // Assimilation's 56.6, its cells from (9050, 9250) to (9250,
+            // 9450) in the program's quadtree *(confirmed)*.
+            _terrain.mark(o.position, _scene.sphereOf(o.odf), 198);
         }
     }
     _openTerrain = _terrain;

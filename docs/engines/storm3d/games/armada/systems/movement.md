@@ -367,6 +367,7 @@ quadtree, 0x40983a):
 | An asteroid field on no belt | 75, one square about its middle (0x44cfcd) | `IMPASSABLE_TERRAIN`, impassable: the planner's own value (0x44cff7) |
 | A black hole | its size × `BLACKHOLE_PATHING_SAFETY_COEFFICIENT` (1.5) (0x44dd25) | `BLACKHOLE_PATHING_COST`, impassable |
 | A wormhole | its size and 80 (0x451415) | 500 |
+| A moon (its class's mark, 0x4505e0) | a box of no size at its middle, widened by its sphere (+0x60), which counts its sprite nodes: Assimilation's 56.6, its glow's 40 each way with its meshes | 198 |
 | A standing unit whose definition's flag at +0x235 is set: every station | its model's box about where it stands, not widened (0x4697c9), kept when it goes (below) | 198 |
 
 One mark (0x4097c0) marks the placement grid too
@@ -450,7 +451,15 @@ finds another way than the memory's own order in 2 *(confirmed)*.
 
 The search (0x4083c0) goes from the start's leaf to the goal's, a
 leaf's guess its middle's straight distance to the goal leaf's times
-100, its values kept as 32-bit floats. The start is gone through first
+a scale, its values kept as 32-bit floats. The scale is the search's
+own (+0x20): the leaves' search (the planner's +0x14) has
+`DEFAULT_TERRAIN_VALUE`, 100, but 1 once the planner holds a linked
+wormhole pair (0x4094e6, 0x40c23f); the rubber band's (+0x18) keeps 100
+*(from the code)*. Each pair is added to the planner's list as it's
+linked, by the pairing (0x4511f0) and `LinkWormHoles` (0x4516a0), both
+by 0x409770, and nothing takes one out *(from the code)*. Assimilation's
+planner holds `mwrmhole0` and `mwrmhole1`, its leaves' scale 1 and its
+band's 100 *(confirmed)*. The start is gone through first
 and left in the heap (0x408800). Then the node of least f is taken from
 the heap, the standard library's, which reads each node's f as it is
 now, and closed, and each link out of it tried (0x408520): a node not
@@ -605,8 +614,10 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   `RTS_CFG.h`'s pathing settings:
   - **the way,** set as a ship's sent, by the program's planner
     (`Movement::plan`) over the map's terrain (`Movement::Terrain`), its
-    cells of 50 with the edge strips impassable and each standing
-    unit's box at 198, marked again as stations come and go: the
+    cells of 50 with the edge strips impassable, each moon's sphere
+    with its sprite nodes and each standing unit's box at 198, marked
+    again as stations come and go, the leaves' guess scaled by 1 once a
+    wormhole pair is linked: the
     quadtree's leaves
     built from them, the search, the rubber band and the funnel as above,
     the leaves' links in Reluva's own order. Each leg of the way then

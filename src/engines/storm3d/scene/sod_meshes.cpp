@@ -46,6 +46,10 @@ gfx::TextureId SodMeshes::texture(const std::string &name) {
     return id;
 }
 
+namespace {
+bool underSystem(const SodModel &model, size_t node);
+} // namespace
+
 SodMeshes::Built SodMeshes::build(const SodModel &model, int level) {
     Built built;
     if (!_renderer)
@@ -169,6 +173,35 @@ SodMeshes::Built SodMeshes::build(const SodModel &model, int level) {
             most = std::max(most, (p[0] - middle[0]) * (p[0] - middle[0]) + (p[1] - middle[1]) * (p[1] - middle[1]) +
                                       (p[2] - middle[2]) * (p[2] - middle[2]));
         built.radius = std::sqrt(most);
+        // About the middle of the box round the vertices and the sprites'
+        // corners, through the farthest: Assimilation's moons' in the
+        // program's memory, 56.6 and 57.9, its box (-40, -40, -27.8) to
+        // (40, 40, 31.74) for mdmoon (inferred: the program's ships come
+        // out within 1 percent of `radius` without them).
+        std::vector<gfx::Vec3> round = points;
+        for (size_t i = 0; i < model.nodes.size(); ++i)
+            if (model.nodes[i].type == SodModel::kSprite && !ModelTree::assimilationPart(model, i) &&
+                !underSystem(model, i))
+                if (const SpriteTable::SpriteNode *node = sprites()->spriteNodeFor(model.nodes[i].name))
+                    for (const float x : {-1.0f, 1.0f})
+                        for (const float y : {-1.0f, 1.0f})
+                            round.push_back(
+                                gfx::transformPoint(world[i], {x * float(node->width), y * float(node->height), 0}));
+        gfx::Vec3 lo = round.empty() ? gfx::Vec3{} : round.front();
+        gfx::Vec3 hi = lo;
+        for (const gfx::Vec3 &p : round)
+            for (size_t d = 0; d < 3; ++d) {
+                lo[d] = std::min(lo[d], p[d]);
+                hi[d] = std::max(hi[d], p[d]);
+            }
+        float glow = 0;
+        for (const gfx::Vec3 &p : round) {
+            float sum = 0;
+            for (size_t d = 0; d < 3; ++d)
+                sum += (p[d] - (lo[d] + hi[d]) / 2) * (p[d] - (lo[d] + hi[d]) / 2);
+            glow = std::max(glow, sum);
+        }
+        built.glowRadius = std::sqrt(glow);
         const float grow = farthest > 0 ? std::sqrt(farthest) : 1;
         const float longest = std::max({half[0], half[1], half[2]}) * grow;
         for (size_t d = 0; d < 3; ++d)

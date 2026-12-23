@@ -416,9 +416,6 @@ using Graph = Movement::Terrain::Tree::Graph;
 // come to in the planner (0x6170e8 +4, +8).
 constexpr int kShut = Movement::Terrain::kImpassable;
 constexpr float kShutLink = 1e6f;
-// The search's guess: the straight distance to the goal times
-// DEFAULT_TERRAIN_VALUE (the graph's +0x20).
-constexpr double kGuessScale = Movement::Terrain::kDefault;
 
 // The length of the line from (ax, az) to (bx, bz) inside a leaf.
 double lengthIn(const Leaf &l, double ax, double az, double bx, double bz) {
@@ -441,7 +438,7 @@ double lengthIn(const Leaf &l, double ax, double az, double bx, double bz) {
 // back to be gone through again (0x408520); its heap compares the nodes'
 // f as it stands, not as it was when they went in. Returns the nodes from
 // `start` to `goal`, or none when it runs out.
-std::optional<std::vector<int>> search(const Graph &g, int start, int goal) {
+std::optional<std::vector<int>> search(const Graph &g, int start, int goal, double scale) {
     struct Node {
         float f = 0;
         float g = 0;
@@ -500,7 +497,7 @@ std::optional<std::vector<int>> search(const Graph &g, int start, int goal) {
         const auto [x, z] = g.points[size_t(n)];
         const double dx = float(x - gx);
         const double dz = float(z - gz);
-        return float(std::sqrt(dx * dx + dz * dz) * kGuessScale);
+        return float(std::sqrt(dx * dx + dz * dz) * scale);
     };
     auto relax = [&](int n, int from, float weight) {
         Node &node = nodes[size_t(n)];
@@ -725,7 +722,12 @@ std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, con
             linked.links[size_t(in)].emplace_back(out, kLinkCost * Terrain::kDefault);
     }
     const Graph &g = links.empty() ? tree.graph : linked;
-    const std::optional<std::vector<int>> found = search(g, startLeaf, goalLeaf);
+    // Each search's guess is the straight distance to the goal times its
+    // own scale (+0x20): the leaves' DEFAULT_TERRAIN_VALUE, or 1 once a
+    // wormhole pair is linked (0x4094e6); the band's always
+    // DEFAULT_TERRAIN_VALUE.
+    const std::optional<std::vector<int>> found =
+        search(g, startLeaf, goalLeaf, terrain.paired ? 1.0 : double(Terrain::kDefault));
     if (!found)
         return std::nullopt;
     const std::vector<int> &leaves = *found;
@@ -781,7 +783,7 @@ std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, con
     band.points.push_back(goal);
     band.links.emplace_back();
     linkTo(end, leaves.back());
-    const std::optional<std::vector<int>> banded = search(band, 0, end);
+    const std::optional<std::vector<int>> banded = search(band, 0, end, Terrain::kDefault);
     if (!banded)
         return std::vector<gfx::Vec3>{to};
     std::vector<std::pair<float, float>> chain;

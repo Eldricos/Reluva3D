@@ -86,6 +86,12 @@ public:
         int across = 0;
         int down = 0;
         std::vector<int> cost; // by cell, row by row
+        /**
+         * Whether a wormhole pair has been linked: the leaf search's guess
+         * is then the straight distance alone, else that times kDefault
+         * (0x4094e6).
+         */
+        bool paired = false;
         /** The planner's quadtree over `cost`, made when a plan first wants it. */
         struct Tree;
         mutable std::shared_ptr<const Tree> tree;

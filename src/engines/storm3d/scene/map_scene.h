@@ -215,6 +215,8 @@ public:
     bool addUnit(const StartUnit &unit, float heading);
     /** A definition's model's box, scaled, about its own origin; none if it has no model. */
     std::optional<std::pair<gfx::Vec3, gfx::Vec3>> boxOf(const std::string &odf);
+    /** A definition's model's sphere, scaled, with its sprite nodes (SodMeshes::Built::glowRadius); 0 if it has no model. */
+    float sphereOf(const std::string &odf);
     /**
      * Draws a unit's model at a place, facing +z, after draw, without
      * adding it: a station being placed.

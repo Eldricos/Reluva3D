@@ -605,6 +605,12 @@ std::optional<std::pair<gfx::Vec3, gfx::Vec3>> MapScene::boxOf(const std::string
     return box;
 }
 
+float MapScene::sphereOf(const std::string &odf) {
+    const Look &look = lookFor(odf);
+    const SodMeshes::Built *built = look.model.empty() ? nullptr : _meshes.model(look.model);
+    return built ? built->glowRadius * look.scale : 0;
+}
+
 void MapScene::drawModelAt(const std::string &odf, const gfx::Vec3 &at) {
     const Look &look = lookFor(odf);
     const SodMeshes::Built *built = look.model.empty() ? nullptr : _meshes.model(look.model);

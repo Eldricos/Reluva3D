@@ -91,6 +91,10 @@ public:
         // Its sphere about the box's middle, in the model's own coordinates:
         // through the vertex farthest from it (0x548865).
         float radius = 0;
+        // The same with its sprite nodes, each by the corners of its size
+        // either way in its node's plane, but those that show a system's
+        // damage: the program's for a moon, its glow's 40 either way.
+        float glowRadius = 0;
         bool empty() const { return lo[0] > hi[0]; }
     };
 
