@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 /**
  * Numbers in a range, or one of several things, from a random number
@@ -60,6 +61,23 @@ inline float between(Generator &generator, float low, float high) {
 template<typename Generator, typename Items>
 inline const auto &pick(Generator &generator, const Items &items) {
     return items[size_t(below(generator, uint32_t(items.size())))];
+}
+
+/** Puts `items` (a vector or array, fewer than 65,536) in a random order, each as likely. */
+template<typename Generator, typename Items>
+inline void shuffle(Generator &generator, Items &items) {
+    // As libstdc++'s does, two places from each draw, for the same reason as below().
+    const uint32_t n = uint32_t(items.size());
+    uint32_t i = 1;
+    if (n > 0 && n % 2 == 0) {
+        std::swap(items[1], items[below(generator, 2)]);
+        i = 2;
+    }
+    for (; i + 1 < n; i += 2) {
+        const uint32_t places = below(generator, (i + 1) * (i + 2));
+        std::swap(items[i], items[places / (i + 2)]);
+        std::swap(items[i + 1], items[places % (i + 2)]);
+    }
 }
 
 /** Visual C++'s rand(), 0 to 32767, for games that draw from it. `seed` is srand()'s, 1 if the game never calls it. */

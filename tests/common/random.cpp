@@ -73,6 +73,13 @@ void testSameEverywhere() {
     same("unit", sumOf([&](int) { return random::unit(twister); }), 0x24aec1ceff41c994ull);
     std::minstd_rand small(7);
     same("unit, of minstd_rand", sumOf([&](int) { return random::unit(small); }), 0xe714fabf6821defcull);
+    std::mt19937 shuffler(1);
+    std::array<int, 8> even = {0, 1, 2, 3, 4, 5, 6, 7};
+    random::shuffle(shuffler, even);
+    CHECK((even == std::array<int, 8>{1, 0, 2, 5, 7, 4, 6, 3}));
+    std::array<int, 5> odd = {0, 1, 2, 3, 4};
+    random::shuffle(shuffler, odd);
+    CHECK((odd == std::array<int, 5>{3, 0, 4, 2, 1}));
 }
 
 void testRanges() {
@@ -96,6 +103,11 @@ void testRanges() {
     const std::array<int, 4> items = {10, 20, 30, 40};
     Told third({0x80000000u, 0, 0});
     CHECK(&random::pick(third, items) == &items[2]);
+    // Nothing to put in order takes no draw.
+    Told none({0, 0, 0});
+    std::array<int, 1> alone = {1};
+    random::shuffle(none, alone);
+    CHECK(alone[0] == 1 && none.drawn() == 0);
 }
 
 void testMsvcRand() {

@@ -4,7 +4,7 @@
 
 `src/common/random.h` (`reluva::random`) makes what a game needs of a random
 number generator: a whole number below another or between two, a fraction, one
-of several things. From one seed it gives the same on every system.
+of several things, a shuffle. From one seed it gives the same on every system.
 
 ## Why
 
@@ -18,6 +18,7 @@ match on Windows or macOS.
 
 - `below(g, n)`: 0 to n - 1. `between(g, low, high)`: whole numbers with both
   ends, or floats. `unit(g)`: 0 up to 1. `pick(g, items)`: one of them.
+- `shuffle(g, items)`: puts them in a random order.
 - `msvcRand(seed)`: Visual C++'s `rand()`, for games that draw from it.
 - `tools/check-maths.py` fails on the standard library's. The generators, and
   `std::random_device` where the numbers mustn't repeat, are fine.
@@ -42,6 +43,6 @@ right.
 
 ## Used by
 
-The AGE, AWE, id Tech 3, Unreal, Birth of the Federation and Star Trek:
-Harbinger engines, and DirectMusic. Clue, Star Trek:
+The AGE, AWE, id Tech 3, Unreal, Birth of the Federation, Star Trek:
+Harbinger and Scooby-Doo engines, and DirectMusic. Clue, Star Trek:
 Generations and others have generators of their own, the same everywhere too.
