@@ -9,6 +9,7 @@
 #include "common/maths.h"
 #include "emulation/x86/cpu.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>

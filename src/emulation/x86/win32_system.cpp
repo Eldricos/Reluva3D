@@ -11,9 +11,11 @@
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
 
 namespace reluva::x86 {
 
