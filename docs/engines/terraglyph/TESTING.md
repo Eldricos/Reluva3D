@@ -27,14 +27,26 @@ Not yet.
 
 ### What the automated checks don't cover
 
-The game doesn't run yet, so nothing of its play is checked.
+The program runs only from the developer tool, so nothing of its play is
+checked automatically. The stand-ins it needed are checked by
+`common.unit.windows` and `common.unit.windows_more`.
 
 ## A playthrough by hand
 
-Not yet: the game doesn't run.
+Not yet: the engine doesn't run the game. With your own import, the
+developer tool runs it to the Guest Book:
+
+```bash
+build/reluva-tool terraglyph run <import folder> -files -limit 30000000000 -until 900 -key 700@escape -shots <folder>
+```
+
+The frames should show The Learning Company's logo, TerraGlyph's, the
+title, and then the Guest Book
+([systems/running.md](systems/running.md#how-far-it-gets)).
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English, GSP CD | Linux | `reluva-tool import` on the CD's image, and `reluva-tool detect` on the result: the English release found |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph run` on the import: the logos, the title and the Guest Book shown |

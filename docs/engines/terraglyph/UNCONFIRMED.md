@@ -11,7 +11,12 @@ None yet.
 
 ## Seen running, not traced in the code
 
-None yet.
+- Escape skips the title film, and nothing skips the two logo films; to
+  settle, by the films' loop in the code
+  ([systems/running.md](systems/running.md#how-far-it-gets)).
+- TerraGlyph's logo shows a white band across its top as it turns red;
+  to settle, by the film's frames decoded by themselves
+  ([systems/running.md](systems/running.md#open-questions)).
 
 ## Inferred
 

@@ -7,12 +7,14 @@ reluva_add_engine(terraglyph
     ACCESSOR terraglyphMetaEngine
     SOURCES
         detection.cpp
+        host/game_process.cpp
         terraglyph.cpp)
 
 # Its reluva-tool commands (reluva-tool help terraglyph lists them).
 reluva_add_engine_tools(terraglyph
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/run.cpp)
 
 # Its tests (tests/engines/terraglyph/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in

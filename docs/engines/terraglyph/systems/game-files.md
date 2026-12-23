@@ -95,7 +95,8 @@ autorun menu, the installer, MessageMate and the CD's copies of the
 program and Bink's library stay behind. A copy of the CD without
 `phantom.cd` isn't taken for the CD, since the program wouldn't find it:
 its `scooby` folder is taken as an install, and the CD is still asked
-for. The game is to run with `cd/` as its CD drive, once it runs.
+for. The program runs with `cd/` as its CD drive
+([running.md](running.md#loading-and-starting)).
 
 ## Sources and checks
 

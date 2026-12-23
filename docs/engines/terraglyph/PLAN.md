@@ -15,13 +15,13 @@ Each phase ends with something that runs, is tested and is committed.
 2. **Detection and import** (done): `kVariants` keyed on `Scooby.exe`
    and `object.ini`; *Import Game...* from the CD, its image or an
    install with the CD ([systems/game-files.md](systems/game-files.md)).
-3. **The program hosted** (next): `Scooby.exe` run in the x86
+3. **The program hosted** (under way): `Scooby.exe` run in the x86
    interpreter, with Bink's own library loaded beside it and `cd/` as its
-   CD drive. The x86 host lacks stand-ins for 35 of the functions it
-   imports (printing, the input method, fonts' metrics, locales, icons,
-   `WritePrivateProfileStringA`, `ShellExecuteA`) and 6 of Bink's
-   library's (`waveOutPause`, `waveOutRestart`, `GetPixel`, `SetPixel`,
-   `GetClassLongA`, `UnregisterClassA`).
+   CD drive ([systems/running.md](systems/running.md)). Done: every
+   function the two import stood in for, and a run tool, by which it
+   reaches the Guest Book. Next: a player for the engine (its thread,
+   its frames shown, input, pause), sound through the mixer, and signing
+   in and playing on.
 4. **The launcher's checklist**: every item of
    [launcher-integration.md](../../launcher-integration.md#checklist)
    done or explained.

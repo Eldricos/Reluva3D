@@ -41,3 +41,5 @@ resume. The audio thread never calls into the emulated process.
 
 - [Ultimate Yahtzee](../../engines/yahtzee/systems/audio.md), through its
   bundled Miles and Smacker libraries.
+- [Phantom of the Knight](../../engines/terraglyph/systems/running.md),
+  through its Bink library.

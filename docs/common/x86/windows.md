@@ -516,3 +516,6 @@ executable's entry point on the main thread until it ends the process.
 - **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with
   host threads, each with its own windows and messages
   ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).
+- **`terraglyph`**: Phantom of the Knight's whole program and its Bink
+  library, on drives, with host threads
+  ([running.md](../../engines/terraglyph/systems/running.md)).

@@ -25,8 +25,11 @@ rooms' objects in `object.ini`, and its films are Bink's
 ## Where it stands
 
 The game is recognised and imported from its CD, an image of the CD, or
-an install with the CD added. It doesn't run yet: the engine shows an
-empty screen. The plan is in [PLAN.md](PLAN.md).
+an install with the CD added. Its own program runs in Reluva's x86
+interpreter from the developer tool, through its logo and title films
+to the Guest Book where a player signs in
+([systems/running.md](systems/running.md)). The engine doesn't run it
+yet: it shows an empty screen. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -41,7 +44,7 @@ whole game, and the CD isn't needed afterwards
 |---|---|
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
-| `systems/` | [game-files.md](systems/game-files.md): where the game's files are, and how a release is told |
+| `systems/` | [game-files.md](systems/game-files.md): where the game's files are, and how a release is told; [running.md](systems/running.md): the program run in the x86 interpreter, and how far it gets |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
