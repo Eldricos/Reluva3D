@@ -4184,7 +4184,8 @@ seen only on MISSIONS, which stays unlit when there is none:
     after Fang instead left the first at 0.98 by 72,000, the cruiser
     at 0.35.
 - **Homeworld Assault** (`Met_18HomeworldAssault`, "Capture the enemy
-  homeworld"), named in the R-RHK save: not won. It asks for a
+  homeworld"), named in the R-RHK save: not won with the R-RHK, won
+  with an R-K10R (below). It asks for a
   homeworld, yet it was offered in the empty hex the first move
   reached, and the next move was refused: "You are unable to move. You
   have missions that must either be played or forfeited" *(confirmed)*.
@@ -4206,6 +4207,33 @@ seen only on MISSIONS, which stays unlit when there is none:
     outside the planet's reach: they closed from 58 to 1 between
     23,400 and 38,400 and the battlecruiser went from 1.00 to 0.14,
     the Irongrip staying at 0.99. Destroyed at 39,960.
+  - **Won with an R-K10R alone** *(confirmed)*, in a new Romulan vs the
+    ISC campaign: the R-RHK, an R-NHK and the R-K10R (RIS Shrike) bought
+    at 30,000 prestige, then saved and the prestige set to 500, as at
+    30,000 Peace In Our Times was offered first. With the three ships,
+    ACCEPT ended the run with Base Assault's `std::out_of_range`: the
+    homeworld's side has one slot too. With the two battlecruisers
+    traded in, the battle was the homeworld GCS Reptilicon at
+    (800, 800), one guard, GCS Protector, and two Klingons, IKV
+    Incomparable and IKV Deepslayer, on our side.
+  - Protector, attacked at speed 12 at most, was destroyed by 25,000,
+    Shrike at 0.95. Attacked, the planet was orbited by the game's
+    own orbit command at range 77 from its middle, 25 on the target
+    readout. The planet is a ringed gas giant, radius 500 in the
+    world's units (50 of range), so the readout is the range from its
+    surface *(inferred)*. Nothing hit Shrike there in 20,000 frames,
+    but ALL MARINES sent no one: 20 defenders against 0.
+  - Bombarded from 22 at speed 12, Shrike was destroyed on the way in
+    (mission time 7:18). Flown in at speed 3 to 1.3 from the surface,
+    it was destroyed too (9:46), by the planet's fire or running into
+    it *(seen, not traced)*.
+  - Flown in at speed 3 and stopped 4 from the surface (`-hail-within
+    54`), the planet targeted 15 frames before each try and CAPTURE
+    and ALL MARINES clicked every 90 frames from 38,000: the marines
+    went across at about 42,600, the planet fell from 0.62 to 0.20
+    under Shrike's fire, and the panel read 0 against 17. "Job well
+    done. The enemy homeworld has been subdued." Mission time 15:58,
+    270 prestige, nothing lost.
 - **Starbase Construction** (`Met_StarbaseConstruction`), named in the
   same save: not offered. MISSIONS stayed grey after the move to the
   empty hex and after moves on to four others, the planet's among them,
