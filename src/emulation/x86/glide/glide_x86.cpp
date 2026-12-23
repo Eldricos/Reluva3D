@@ -161,6 +161,22 @@ const uint8_t *GlideDll::guest(uint32_t address, uint32_t size) const {
     return address && _cpu.valid(address, std::max<uint32_t>(size, 1)) ? _cpu.memory().data() + address : nullptr;
 }
 
+bool GlideDll::makeMirror(Mirror &m, const Glide2LfbLock &lock) {
+    const uint32_t size = uint32_t(lock.strideBytes) * uint32_t(_core->pipeline().height());
+    if (!m.address || size > _memory.size(m.address)) {
+        if (m.address)
+            _memory.free(m.address);
+        m.address = _memory.alloc(size, 4096);
+    }
+    if (!m.address) {
+        _core->notImplemented("the linear frame buffer", "no guest memory for the buffer's copy");
+        return false;
+    }
+    m.size = size;
+    m.lock = lock;
+    return true;
+}
+
 void GlideDll::fillMirror(Mirror &m) {
     const Pipeline &p = _core->pipeline();
     const int w = p.width();
@@ -253,16 +269,10 @@ uint32_t GlideDll::lfbLock(uint32_t type, uint32_t buffer, uint32_t writeMode, u
         return 0;
     const uint32_t key = uint32_t(lock.buffer) << 16 | uint32_t(lock.writeMode) << 1 | uint32_t(lock.originLowerLeft);
     Mirror &m = _mirrors[key];
-    if (!m.address) {
-        m.size = uint32_t(lock.strideBytes) * uint32_t(_core->pipeline().height());
-        m.address = _memory.alloc(m.size, 4096);
-        if (!m.address) {
-            _core->lfbUnlock(int(type), int(buffer));
-            _core->notImplemented("grLfbLock", "no guest memory for the buffer's copy");
-            return 0;
-        }
+    if (!makeMirror(m, lock)) {
+        _core->lfbUnlock(int(type), int(buffer));
+        return 0;
     }
-    m.lock = lock;
     if (m.locks++ == 0) {
         m.written = false;
         fillMirror(m);

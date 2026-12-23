@@ -110,15 +110,6 @@ protected:
     x86::Cpu &_cpu;
     x86::Arena &_memory;
 
-private:
-    Glide2 *_core = nullptr;
-    std::string _dllName;
-    std::map<std::string, uint32_t> _exports;
-    std::map<std::string, x86::Cpu::Native> _natives;
-    std::map<std::string, uint64_t> _calls;
-    std::map<std::string, std::map<uint32_t, uint64_t>> _modes;
-    std::vector<std::string> _stubs;
-
     // A linear frame buffer lock's guest copy: filled from the buffer when
     // first locked, and on the last unlock the pixels the program changed
     // written back (through the pixel pipeline if the lock said so).
@@ -130,9 +121,22 @@ private:
         bool written = false;
         std::vector<uint8_t> snapshot;
     };
-    std::map<uint32_t, Mirror> _mirrors; // by (buffer, write mode, origin)
+    // Makes `m` a copy for `lock` on the screen as it is now, its memory
+    // moved if the screen has grown; false if there's no memory for it.
+    bool makeMirror(Mirror &m, const Glide2LfbLock &lock);
     void fillMirror(Mirror &m);
     void flushMirror(Mirror &m);
+
+private:
+    Glide2 *_core = nullptr;
+    std::string _dllName;
+    std::map<std::string, uint32_t> _exports;
+    std::map<std::string, x86::Cpu::Native> _natives;
+    std::map<std::string, uint64_t> _calls;
+    std::map<std::string, std::map<uint32_t, uint64_t>> _modes;
+    std::vector<std::string> _stubs;
+
+    std::map<uint32_t, Mirror> _mirrors; // by (buffer, write mode, origin)
 };
 
 } // namespace reluva::glide
