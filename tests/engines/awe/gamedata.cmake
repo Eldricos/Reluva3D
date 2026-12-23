@@ -42,7 +42,8 @@
 #            checksummed, and the game started with it and no profile
 #            (run-copy)
 #   content  mod profiles over the game: the files it reads with none, an
-#            empty profile and a test mod (text/acts.txt with a line more,
+#            empty profile and a test mod (its acts' table, text/acts.txt or
+#            And Then There Were None's text/chapter01.txt, with a line more,
 #            from a package), a rival's files left out by choices, a
 #            script, runs of the game, safe mode, the game and mods
 #            unchanged (content-check)

@@ -12,4 +12,7 @@ namespace reluva::awe::motoe {
 /** What the shared AWE code needs to know of Murder on the Orient Express. */
 const GameInfo &game();
 
+/** The release's files, by signature, for telling them from a mod's in a captured copy. */
+std::vector<FileSignature> releaseFiles();
+
 } // namespace reluva::awe::motoe

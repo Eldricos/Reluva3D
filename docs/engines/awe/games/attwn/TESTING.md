@@ -53,8 +53,25 @@ the same script (`tests/engines/awe/gamedata.cmake`), with
 | `awe.attwn.gamedata.route` | The whole game by it, four ways (`awe game-check -quick`) |
 | `awe.attwn.gamedata.endings` | The four codas: the route played back, and changed to let Lombard die in 9A (his five minutes waited out before the rescue), Vera in 10A (another of her room's hotspots clicked for the marble chunk), and both, each to the credits with the coda its movie names (`awe game-run -play -v`) |
 | `awe.attwn.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_ATTWN_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's; skipped without it |
+| `awe.attwn.gamedata.content` | Mod profiles over the game, as below (`awe content-check`); about 3 minutes |
 
 The records are in `tests/engines/awe/data/gamedata/attwn-english/`.
+
+### Mod profiles: `reluva-tool awe content-check`
+
+As Orient Express's ([../motoe/TESTING.md](../motoe/TESTING.md)): the
+game under mod profiles of a content system of its own, as the
+launcher starts them. The test mod's file is the first chapter's table,
+`Text/Chapter01.act` (read as `text/chapter01.txt`), with a line more,
+which the game skips as it isn't an act's row. The check also covers a
+rival's files left out by the profile's choices, a script, runs of the
+game (the same screens with an empty profile as with none), safe mode,
+and the install and mods unchanged after. `capture-check <release>
+<changed copy> [scratch]` makes a mod of a copy changed outside Reluva,
+telling the game's own files by the release's list
+(`src/engines/awe/attwn/release_files.cpp`). Both gave 0 problems on
+the English install
+([content system](../../../../common/content-system.md#and-then-there-were-none-under-a-profile)).
 
 ### The whole game: `reluva-tool awe game-check`
 
@@ -170,6 +187,7 @@ show is in [Last checked](#last-checked).
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 23 December 2026 | English (retail, two CDs) | Linux | Under mod profiles: the `content` step, 0 problems (its record made); `capture-check` against a changed copy (two tables changed, a new file, the program changed, two `Thumbs.db`) and against a release missing a chapter's table, 0 problems; the `release`, `scripts` and `import` steps as their records; the install the CDs' import byte for byte |
 | 16 November 2026 | English (retail, two CDs) | Linux | The import from the CDs (`import` step): all 5,865 files the same as the installed game's and as `unshield x` gives, in about 12 s |
 | 16 November 2026 | English (retail, two CDs) | Linux, a virtual display | The route played by the mouse in a window (`awe game-run -play <route> -mouse -3d -draw -sound`, Vulkan on llvmpipe): all 2,162 actions to the credits, every frame drawn, the "both alive" coda, nothing but `sounda sfx\knock` missing (no such sound in the install); in about 3.5 hours. A save made through Escape, Save, a slot and OK, listed on the load screen with its 200 by 150 picture in the row |
 | 16 November 2026 | English (retail, two CDs) | Linux | Timings against the footage, at its 30 frames a second: the inventory panel's slide (0.63 s both ways, as Reluva's), the deposit boxes' swap (0.73 to 0.77 s after the second drawer, eight times; 0.75 in the code and Reluva), a chapter's title card (in 1.1 s, held 5.2, out 1.1; Reluva's 1.2, 5, 1.0), the screen's fades (0.75 to 0.9 s, one step a frame: fixed, Reluva's took as many steps as the time allowed); the object fades `fade in <object>` (fixed: Reluva's were at once) |

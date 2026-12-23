@@ -14,6 +14,7 @@ reluva_add_engine(awe
         attwn/overlay.cpp
         attwn/puzzles.cpp
         attwn/acts.cpp
+        attwn/release_files.cpp
         attwn/script.cpp
         awe.cpp
         content.cpp
@@ -123,7 +124,7 @@ reluva_add_gamedata_test(awe
     GAME attwn
     ENV RELUVA_ATTWN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts route-search route endings import)
+    STEPS release files scripts route-search route endings import content)
 # The route's search can take more than the hour each step is given.
 if(RELUVA_BUILD_TESTS)
     set_tests_properties(awe.gamedata.route-search awe.attwn.gamedata.route-search PROPERTIES TIMEOUT 7200)

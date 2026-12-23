@@ -246,10 +246,11 @@ void testScripts(const stdfs::path &tmp) {
 }
 
 // Orient Express's files: the cabinet's, each once and signed, and Patch
-// 1's four beside theirs; none for a game not listed.
+// 1's four beside theirs; And Then There Were None's cabinets', each once;
+// none for a game not listed.
 void testOfficialFiles(const stdfs::path &) {
     const auto files = awe::officialFiles("motoe");
-    CHECK(awe::officialFiles("attwn").empty() && awe::officialFiles("other").empty());
+    CHECK(awe::officialFiles("other").empty());
     // Patch 1's Athens.16_02.Radio.ac2 starts as the CD's does: told apart by size.
     std::set<std::tuple<std::string, std::string, int64_t>> signatures;
     for (const FileSignature &file : files) {
@@ -267,6 +268,14 @@ void testOfficialFiles(const stdfs::path &) {
     CHECK(count("ac.ico") == 1 && count("readme.txt") == 1 && count("file.txt") == 0);
     const MetaEngine *meta = findEngine("awe");
     CHECK(meta && meta->officialFiles("motoe").size() == files.size() && meta->secretFiles("motoe").empty());
+
+    const auto attwn = awe::officialFiles("attwn");
+    std::set<std::string> names;
+    for (const FileSignature &file : attwn)
+        CHECK(names.insert(file.name).second && file.name == normalizeArchiveName(file.name) && file.md5.size() == 32 &&
+              file.size > 0);
+    CHECK(attwn.size() == 5865 && names.count("ac.exe") && names.count("readme.txt") && !names.count("motoe.exe"));
+    CHECK(meta && meta->officialFiles("attwn").size() == attwn.size() && meta->secretFiles("attwn").empty());
 }
 
 // Orient Express as `game` has it, with its patch's program told by the

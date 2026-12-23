@@ -5,7 +5,9 @@
 
 #include "common/content_folders.h"
 #include "common/content_search.h"
+#include "engines/awe/attwn/attwn.h"
 #include "engines/awe/games.h"
+#include "engines/awe/motoe/motoe.h"
 
 #include <algorithm>
 #include <system_error>
@@ -182,6 +184,14 @@ ContentLayout contentLayout(const std::string &title, const stdfs::path &release
             layout.folders.push_back(it->path().filename().string());
     std::sort(layout.folders.begin(), layout.folders.end());
     return layout;
+}
+
+std::vector<FileSignature> officialFiles(std::string_view gameId) {
+    if (gameId == "motoe")
+        return motoe::releaseFiles();
+    if (gameId == "attwn")
+        return attwn::releaseFiles();
+    return {};
 }
 
 } // namespace reluva::awe

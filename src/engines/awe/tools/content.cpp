@@ -66,8 +66,10 @@ int cmdContentCheck(int argc, char **argv) {
         return runContentScripts(info, target.path, *target.content,
                                  {scriptLimits(), "awe", target.savePath, target.savePath / ".reluva-cache"}, out, log);
     };
-    // The acts' table, read a row at a time, a blank one skipped.
-    game.replaceable = [](const std::string &name) { return name == "text/acts.txt"; };
+    // The acts' table, read a row at a time, a blank one skipped: And Then
+    // There Were None's in a table for each chapter (attwn/acts.cpp).
+    const std::string table = game.base.gameId == "attwn" ? "text/chapter01.txt" : "text/acts.txt";
+    game.replaceable = [table](const std::string &name) { return name == table; };
     // The company's logos and the opening movie skipped, then its first scene.
     game.keys = {{3000, key::kEscape}, {6000, key::kEscape}, {9000, key::kEscape}};
     game.runMillis = 20000;
@@ -91,7 +93,8 @@ const tool::Commands kCommands(
     {
         {"content-check", "<game folder> [scratch folder]",
          "the game under mod profiles of a scratch content system, started as the launcher starts them: the files "
-         "it reads with an empty profile and a test mod (text/acts.txt with a line more, from a package), a "
+         "it reads with an empty profile and a test mod (its acts' table, text/acts.txt or text/chapter01.txt, "
+         "with a line more, from a package), a "
          "rival's files left out by the profile's choices, a script, against none; runs of the game; safe mode; "
          "the install and mods unchanged after",
          cmdContentCheck},

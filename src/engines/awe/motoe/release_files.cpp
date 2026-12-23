@@ -9,12 +9,12 @@
 // from them and the patch (an InstallShield setup program holding its
 // cabinet as it is): each installed file is the cabinet's, byte for byte.
 
-#include "engines/awe/content.h"
+#include "engines/awe/motoe/motoe.h"
 
 #include <cstdint>
 #include <iterator>
 
-namespace reluva::awe {
+namespace reluva::awe::motoe {
 
 namespace {
 
@@ -7979,9 +7979,7 @@ constexpr Signed kFiles[] = {
 
 } // namespace
 
-std::vector<FileSignature> officialFiles(std::string_view gameId) {
-    if (gameId != "motoe")
-        return {};
+std::vector<FileSignature> releaseFiles() {
     std::vector<FileSignature> out;
     out.reserve(std::size(kFiles));
     for (const Signed &file : kFiles)
@@ -7989,4 +7987,4 @@ std::vector<FileSignature> officialFiles(std::string_view gameId) {
     return out;
 }
 
-} // namespace reluva::awe
+} // namespace reluva::awe::motoe
