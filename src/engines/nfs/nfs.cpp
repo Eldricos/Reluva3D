@@ -23,9 +23,11 @@
 #include "common/native_binding_sync.h"
 #include "engines/engine.h"
 #include "engines/nfs/folders.h"
+#include "engines/nfs/formats/mus.h"
 #include "engines/nfs/formats/viv.h"
 #include "engines/nfs/games.h"
 #include "engines/nfs/nfs3/controls.h"
+#include "engines/nfs/nfs3/formats/mad.h"
 #include "engines/nfs/nfs2se/controls.h"
 #include "engines/nfs/nfs2se/files.h"
 #include "engines/nfs/nfs2se/status_page.h"
@@ -219,6 +221,31 @@ void noteNfsImport(ImportPlan &plan) {
                           : "Add the game's CD (or a copy of it) to import it: the game can't race without it.";
 }
 
+std::vector<uint8_t> readBytes(const std::filesystem::path &file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// A music file reads as a stream with at least one segment.
+FileTest musicTest() {
+    return [](const std::filesystem::path &file) -> std::string {
+        nfs::MusicStream stream;
+        if (Error err = stream.open(readBytes(file)))
+            return err.message;
+        return stream.segments().empty() ? "no music in it" : std::string();
+    };
+}
+
+// A movie reads as frames, its audio header with them.
+FileTest movieTest() {
+    return [](const std::filesystem::path &file) -> std::string {
+        nfs::nfs3::MadMovie movie;
+        if (Error err = movie.open(readBytes(file)))
+            return err.message;
+        return {};
+    };
+}
+
 class NfsMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "nfs"; }
@@ -377,7 +404,8 @@ public:
         return {isVoodoo3Dll(*dll) ? AddonStatus::kInstalled : AddonStatus::kAvailable, AddonStatus::kUnsupported};
     }
 
-    // NFS III's one known release is the Classics re-release: that is its version.
+    // NFS III's one known release, the Classics re-release: its version is
+    // the file version nfs3.exe's version resource gives (REVERSE_ENGINEERING.md).
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId == "nfs2se")
             return {"Need for Speed II SE", "", "", ""};
@@ -386,16 +414,23 @@ public:
         const auto known = detectFromTable(id(), nfs::detectionTable(), dir);
         const bool classics =
             std::any_of(known.begin(), known.end(), [](const DetectedGame &g) { return g.gameId == "nfs3"; });
-        return {"Need for Speed III: Hot Pursuit", "", classics ? "Classics" : "", ""};
+        return {"Need for Speed III: Hot Pursuit", "", classics ? "27, 2.0" : "", ""};
     }
 
     // The release's files, and every .viv archive in the install's game
     // data (the cars', the front end's); the tracks NFS II SE leaves on its
-    // CD aren't asked for.
+    // CD aren't asked for. Where NFS III's CD files are in the folder too
+    // (an import, or the CD), its music and movies.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         auto checks = releaseChecks(nfs::detectionTable(), nfs::fallbackTable(), gameId, dir);
         for (auto &check : filesIn(dir, "GameData", {".viv"}, archiveTest<nfs::VivArchive>(), true))
             checks.push_back(std::move(check));
+        if (gameId == "nfs3" && nfs::hasCdFiles(dir)) {
+            for (auto &check : filesIn(dir, "GameData/Audio/pc", {".mus"}, musicTest()))
+                checks.push_back(std::move(check));
+            for (auto &check : filesIn(dir, "FeData/movies", {".mad"}, movieTest()))
+                checks.push_back(std::move(check));
+        }
         return verifyFiles(dir, checks);
     }
 
