@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include <memory>
+
+namespace reluva::audio {
+class Mixer;
+}
+
+namespace reluva::x86 {
+
+class A3d;
+class CdAudio;
+class Direct3DRM;
+class DirectInput;
+class DirectPlay;
+class DirectSound;
+class DirectX;
+class Joysticks;
+class MciWnd;
+class WaveOut;
+class Win32Process;
+
+/**
+ * Every graphics, sound and input library a program of the time finds on
+ * a PC, given to a process at once (docs/common/x86/media-libraries.md):
+ * what Windows and DirectX install, and what a card's drivers add if the
+ * PC has the card.
+ */
+class MediaLibraries {
+public:
+    /** The PC the program finds. */
+    struct Machine {
+        // Where waveOut's sound goes; none, and there's no wave device. The
+        // other libraries' mixers are set on each.
+        audio::Mixer *waveMixer = nullptr;
+        // Programs, and the sound libraries they come with, choose between
+        // these and waveOut by which they find, so a host leaves out what
+        // it doesn't want its game to choose.
+        bool directSound = true;
+        bool a3d = false; // a card with Aureal A3D
+    };
+    /**
+     * Provides the libraries to `process`. They have to outlive the
+     * program's use of them, and are made before it's loaded, as imports
+     * are bound then. What the host provides of its own afterwards stands
+     * in place of these.
+     */
+    explicit MediaLibraries(Win32Process &process, const Machine &machine);
+    ~MediaLibraries();
+
+    /** The libraries, for the host to set up. */
+    ///@{
+    DirectX &directX() { return *_directX; }
+    Direct3DRM &retainedMode() { return *_retainedMode; }
+    DirectInput &directInput() { return *_directInput; }
+    DirectPlay &directPlay() { return *_directPlay; }
+    Joysticks &joysticks() { return *_joysticks; }
+    CdAudio &cdAudio() { return *_cdAudio; }
+    MciWnd &movies() { return *_movies; }
+    ///@}
+    /** Those a machine may not have; null on one without. */
+    ///@{
+    DirectSound *directSound() { return _directSound.get(); }
+    A3d *a3d() { return _a3d.get(); }
+    ///@}
+
+private:
+    std::unique_ptr<DirectX> _directX;
+    std::unique_ptr<Direct3DRM> _retainedMode; // holds _directX
+    std::unique_ptr<DirectSound> _directSound;
+    std::unique_ptr<DirectInput> _directInput;
+    std::unique_ptr<DirectPlay> _directPlay;
+    std::unique_ptr<Joysticks> _joysticks;
+    std::unique_ptr<CdAudio> _cdAudio;
+    std::unique_ptr<MciWnd> _movies;
+    std::unique_ptr<WaveOut> _waveOut;
+    std::unique_ptr<A3d> _a3d;
+};
+
+} // namespace reluva::x86

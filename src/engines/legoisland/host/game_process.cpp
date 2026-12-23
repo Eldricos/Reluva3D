@@ -73,20 +73,16 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
     // The engine's settings change some (setSetting).
     for (const auto &[name, value] : kSetupValues)
         _process->setRegistryString(kRegistryKey, name, value);
-    _directX = std::make_unique<x86::DirectX>(*_process);
-    _directSound = std::make_unique<x86::DirectSound>(*_process);
+    _media = std::make_unique<x86::MediaLibraries>(*_process, x86::MediaLibraries::Machine{});
     // Its bricks' chirps, at rolloff 3, fall off as the steeper rule has it
     // (docs/common/x86/dsound.md); the gentler one leaves them as loud far
     // off as near.
-    _directSound->setRolloff(x86::Rolloff::kPower);
-    _retainedMode = std::make_unique<x86::Direct3DRM>(*_process, *_directX);
-    _directInput = std::make_unique<x86::DirectInput>(*_process);
-    _joysticks = std::make_unique<x86::Joysticks>(*_process);
+    directSound().setRolloff(x86::Rolloff::kPower);
     // A newly connected joystick's registry settings written, by the
     // program's clock, so a run on the fixed clock repeats.
     _process->onSlice = [this](x86::Cpu &) {
         if (_process->milliseconds)
-            _joysticks->update(_process->milliseconds());
+            joysticks().update(_process->milliseconds());
     };
 }
 
@@ -157,7 +153,7 @@ Error GameProcess::run(uint32_t &exitCode) {
 
 void GameProcess::setJoystick(bool present) {
     static const x86::Joysticks::Device kJoystick{"Joystick", 2, 4, true};
-    _joysticks->connect(0, present ? &kJoystick : nullptr);
+    joysticks().connect(0, present ? &kJoystick : nullptr);
     _joystick = present;
 }
 

@@ -73,9 +73,12 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
     };
     _process->cdLabel = "LEGOATEN";
     x86::addMsvcrt(*_process);
-    _directX = std::make_unique<x86::DirectX>(*_process);
-    _directInput = std::make_unique<x86::DirectInput>(*_process);
-    _a3d = std::make_unique<x86::A3d>(*_process);
+    // Its sound is A3D's; what it would do on finding DirectSound too isn't
+    // known.
+    x86::MediaLibraries::Machine machine;
+    machine.directSound = false;
+    machine.a3d = true;
+    _media = std::make_unique<x86::MediaLibraries>(*_process, machine);
 }
 
 Error GameProcess::load() {
