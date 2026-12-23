@@ -35,7 +35,8 @@ executables are 32-bit, so on Windows 3.1 they would need Win32s
 | GDI (`src/emulation/x86/win32_gdi.cpp`, `src/emulation/x86/win32_gdi_era.cpp`) | Bitmaps of every depth, blits, shapes, brushes, clipping and text, where an engine asks ([page](common/x86/windows.md)) | Regions that aren't rectangles; mapping modes but `MM_TEXT`; dithered brushes; RLE DIBs |
 | GDI, Yahtzee's own (`src/engines/yahtzee/gdi.cpp`) | 1- and 4-bit DIBs, `LoadBitmapA`, `CreateBitmap`, `CreateDIBitmap`, `SetDIBits`, `SetPixel`, `DrawTextA`, `SetSystemPaletteUse` | Nothing new, but no other engine can use it |
 | The system palette | One shared by windows, with its messages and animation ([page](common/graphics/system-palette.md)) | `UpdateColors` |
-| WinG, DISPDIB | Nothing | All of both |
+| WinG (`src/emulation/x86/wing.cpp`) | `WING32.DLL`, where an engine asks ([page](common/x86/wing.md)) | `WING.DLL`, for 16-bit programs; the halftone palette's own order |
+| DISPDIB | Nothing | All of it, for 16-bit programs |
 
 DirectDraw, Direct3D and Glide came later and need nothing here.
 
@@ -138,11 +139,10 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - `sndPlaySound`, `PlaySound`, and the rest of `waveOut`;
    - `ICOpen` and the `ICDecompress` calls, and `DrawDib` with a codec.
      `AVIFile` waits for a game that needs it.
-6. **WinG** (next): `WING32.DLL` for Win32s programs, on phase 4's bitmaps and
-   palette, its halftone palette and brush included. DISPDIB is 16-bit
-   only, so just its host-neutral part (a full screen of 320x200 or
-   320x240) can be done here.
-7. **Hosting 16-bit programs**, on a branch of its own, as laid out in
+6. **WinG** (done): `WING32.DLL` for Win32s programs, on phase 4's bitmaps
+   and palette, its halftone palette and brush included. DISPDIB is 16-bit
+   only, so all of it waits for phase 7.
+7. **Hosting 16-bit programs** (next), on a branch of its own, as laid out in
    [its section](#hosting-16-bit-programs).
 
 Phases 1, 2 and 3 don't depend on each other, but for ADPCM sound in

@@ -543,6 +543,23 @@ void Win32Process::EraGdi::addBrushes() {
                                             std::move(table), pixels)
                                 .bitmap);
     });
+    // GetDIBColorTable(dc, first, count, RGBQUADs): of the DIB section of 8
+    // bits or fewer selected into the context; the entries written.
+    p.stdcall(kGdi, "GetDIBColorTable", 4, [this](Cpu &c) {
+        const auto dc = process._deviceContexts.find(c.arg(0));
+        if (dc == process._deviceContexts.end())
+            return 0u;
+        const auto found = process._bitmaps.find(dc->second.bitmap);
+        if (found == process._bitmaps.end() || !found->second.dibSection || !found->second.colors)
+            return 0u;
+        const std::vector<uint32_t> &colors = *found->second.colors;
+        uint32_t n = 0;
+        for (; n < c.arg(2) && uint64_t(c.arg(1)) + n < colors.size() && c.valid(c.arg(3) + 4 * n, 4); ++n) {
+            const uint32_t ref = colors[c.arg(1) + n];
+            c.write32(c.arg(3) + 4 * n, (ref >> 16 & 0xff) | (ref & 0xff00) | (ref & 0xff) << 16);
+        }
+        return n;
+    });
     // LOGBRUSH: the style, the colour, and a hatch or a bitmap.
     p.stdcall(kGdi, "CreateBrushIndirect", 1, [this, colorArg, hatched, ofBitmap](Cpu &c) {
         const uint32_t at = c.arg(0);

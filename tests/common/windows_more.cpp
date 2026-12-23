@@ -18,6 +18,7 @@
 #include "emulation/x86/mciwnd.h"
 #include "emulation/x86/play_sound.h"
 #include "emulation/x86/video_codecs.h"
+#include "emulation/x86/wing.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
 #include "video/avi.h"
@@ -954,6 +955,74 @@ void testVideoCodecs(const std::filesystem::path &tmp) {
     CHECK(draw(data, 0) == 0 && h.call(v, "DrawDibClose", {hdd}) == 1 && draw(data, 0) == 0);
 }
 
+// A frame drawn by the program into WinG's bitmap, on an 8-bit display and a deep one.
+void testWinG(int depth) {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.screenBits = depth;
+    const x86::WinG wing(h.process);
+    const char *w = "WING32.dll";
+    const char *g = "GDI32.dll";
+    const uint32_t info = h.process.memory().alloc(40 + 1024);
+    CHECK(h.call(w, "WinGRecommendDIBFormat", {info}) == 1 && cpu.read16(info + 14) == 8);
+    CHECK(h.call(w, "WinGRecommendDIBFormat", {0xfffffff0}) == 0);
+    cpu.write32(info + 4, 8);
+    cpu.write32(info + 8, cpu.read32(info + 8) * 4);
+    const uint32_t out = h.process.memory().alloc(64);
+    const uint32_t dc = h.call(w, "WinGCreateDC", {});
+    const uint32_t bitmap = h.call(w, "WinGCreateBitmap", {dc, info, out});
+    const uint32_t pixels = cpu.read32(out);
+    const uint32_t before = h.call(g, "SelectObject", {dc, bitmap});
+    CHECK(dc && bitmap && pixels && before);
+    CHECK(h.call(w, "WinGGetDIBPointer", {bitmap, out}) == pixels && cpu.read32(out + 4) == 8 &&
+          cpu.read32(out + 8) == 4 && cpu.read16(out + 14) == 8);
+    CHECK(h.call(w, "WinGGetDIBPointer", {bitmap, 0}) == pixels && h.call(w, "WinGGetDIBPointer", {before, 0}) == 0 &&
+          h.call(w, "WinGGetDIBPointer", {0x12345, 0}) == 0);
+    cpu.write32(out, 0x112233);
+    cpu.write32(out + 4, 0x445566);
+    CHECK(h.call(w, "WinGSetDIBColorTable", {dc, 100, 2, out}) == 2);
+    CHECK(h.call(w, "WinGGetDIBColorTable", {dc, 101, 1, out + 8}) == 1 && cpu.read32(out + 8) == 0x445566);
+    CHECK(h.call(w, "WinGGetDIBColorTable", {dc, 255, 9, out}) == 1 &&
+          h.call(w, "WinGGetDIBColorTable", {dc, 0xffffffff, 9, out}) == 0 &&
+          h.call(w, "WinGGetDIBColorTable", {dc, 0, 9, 0xfffffff0}) == 0);
+
+    // The top row's first pixels, onto a deep picture: as they are, and at twice the size.
+    cpu.write8(pixels + 3 * 8, 100);
+    cpu.write8(pixels + 3 * 8 + 1, 101);
+    const uint32_t deep = h.process.memory().alloc(40);
+    for (uint32_t at = 0; at < 40; at += 4)
+        cpu.write32(deep + at, 0);
+    cpu.write32(deep, 40);
+    cpu.write32(deep + 4, 16);
+    cpu.write32(deep + 8, uint32_t(-8));
+    cpu.write16(deep + 12, 1);
+    cpu.write16(deep + 14, 32);
+    const uint32_t to = h.call(g, "CreateCompatibleDC", {0});
+    h.call(g, "SelectObject", {to, h.call(g, "CreateDIBSection", {to, deep, 0, out, 0, 0})});
+    const uint32_t drawn = cpu.read32(out);
+    const auto at = [&](uint32_t x, uint32_t y) { return cpu.read32(drawn + y * 64 + x * 4) & 0xffffff; };
+    CHECK(h.call(w, "WinGBitBlt", {to, 1, 1, 8, 4, dc, 0, 0}) != 0 && at(1, 1) == 0x112233 && at(2, 1) == 0x445566);
+    const uint32_t mode = h.call(g, "SetStretchBltMode", {to, 1});
+    CHECK(h.call(w, "WinGStretchBlt", {to, 0, 0, 16, 8, dc, 0, 0, 8, 4}) != 0 && at(1, 1) == 0x112233 &&
+          at(3, 1) == 0x445566 && h.call(g, "SetStretchBltMode", {to, mode}) == 1);
+
+    // The palette and a brush of it, whose dots are its colours on any display.
+    const uint32_t palette = h.call(w, "WinGCreateHalftonePalette", {});
+    CHECK(h.call(g, "GetPaletteEntries", {palette, 0, 1, out}) == 1 && cpu.read32(out) == 0 &&
+          h.call(g, "GetPaletteEntries", {palette, 255, 1, out}) == 1 && cpu.read32(out) == 0xffffff);
+    const uint32_t brush = h.call(w, "WinGCreateHalftoneBrush", {to, 25, 0});
+    CHECK(brush != 0 && h.call(w, "WinGCreateHalftoneBrush", {to, 25, 3}) == 0);
+    h.call(g, "SelectObject", {to, brush});
+    CHECK(h.call(g, "PatBlt", {to, 0, 0, 16, 8, 0xf00021}) == 1);
+    int red = 0;
+    for (uint32_t i = 0; i < 128; ++i) {
+        CHECK(at(i % 16, i / 16) == 0 || at(i % 16, i / 16) == 0x330000);
+        red += at(i % 16, i / 16) != 0;
+    }
+    CHECK(red == 64);
+    CHECK(h.call(g, "DeleteObject", {bitmap}) == 1 && h.call(w, "WinGGetDIBPointer", {bitmap, 0}) == 0);
+}
+
 const test::Suite
     kSuite("common.unit.windows_more",
            {
@@ -964,6 +1033,8 @@ const test::Suite
                {"shared palette", [](const std::filesystem::path &) { testSharedPalette(); }},
                {"mciwnd", [](const std::filesystem::path &tmp) { testMciWnd(tmp / "mciwnd"); }},
                {"mci", [](const std::filesystem::path &tmp) { testMci(tmp / "mci"); }},
+               {"wing, 8-bit display", [](const std::filesystem::path &) { testWinG(8); }},
+               {"wing, 32-bit display", [](const std::filesystem::path &) { testWinG(32); }},
                {"play sound", [](const std::filesystem::path &tmp) { testPlaySound(tmp / "sounds"); }},
                {"play sound waits", [](const std::filesystem::path &tmp) { testPlaySoundWaits(tmp / "waits"); }},
                {"video codecs", [](const std::filesystem::path &tmp) { testVideoCodecs(tmp / "codecs"); }},

@@ -268,7 +268,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     every raster operation. A solid brush is its nearest colour, not
     dithered;
   - bitmaps of 1 and 4 bits: `CreateBitmap`, `CreateDIBitmap`,
-    `LoadBitmapA`, `SetDIBits`, `SetDIBitsToDevice` and the calls above.
+    `LoadBitmapA`, `SetDIBits`, `SetDIBitsToDevice` and the calls above;
+    `GetDIBColorTable`.
     A monochrome one becomes the text and background colours when blitted
     to colour; the other way, the background colour becomes 1. RLE DIBs
     fail;
