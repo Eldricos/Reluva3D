@@ -26,6 +26,12 @@ shown as *a release Reluva doesn't know*; it runs the same way. To add one
 to the table, `reluva-tool stgenerations files <game folder>` prints every
 file's size and signature.
 
+No patch or expansion is known for the game: the
+[Wikipedia article](https://en.wikipedia.org/wiki/Star_Trek_Generations_(video_game))
+names none, and no other build has been seen. So Import Game offers no
+*Add Patch*, and the details panel shows both as not supported
+(`MetaEngine::addons`' default).
+
 ## Where it stands
 
 Every part of the game runs on the game's own files: the title, the menu,
@@ -175,6 +181,13 @@ save). The format is STG-Engine's: its saves (`<target>.s00` and so on, in
 `%APPDATA%\STG-Engine\stg\` on Windows) load once copied in and renamed to
 `stg.s<nn>`. STG-Engine's `stg.ini` isn't read; set its volumes and
 difficulty again in the menu.
+
+The original keeps its saves in its install folder, as
+`SAVEGAME\GENSAVE.DA0` to `GENSAVE.DA9` (9 the automatic save), and its
+settings in `SGENS.CFG` there
+([research/frontend.md](research/frontend.md#5-files)). Reluva neither
+reads nor writes them: their format isn't this engine's
+([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 
 ## This folder
 
