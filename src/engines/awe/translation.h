@@ -7,9 +7,11 @@
 #include "common/content_session.h"
 #include "common/translation.h"
 #include "common/types.h"
+#include "engines/awe/games.h"
 #include "engines/awe/ui/game_text.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -41,6 +43,14 @@ std::vector<TranslatableText> translatableText(const Archive &files);
  * None's dialogue keeps its translations apart, not yet read.
  */
 bool showsTranslations(std::string_view gameId);
+
+/**
+ * How far the pack in `packFolder` is with the game's text in `gameFolder`,
+ * as its release has it (not as a profile's mods change it), its letters
+ * checked against the game's fonts.
+ */
+Error translationProgress(const GameInfo &game, const std::filesystem::path &gameFolder,
+                          const std::filesystem::path &packFolder, TranslationProgress &out);
 
 /**
  * The pack's table a line of the game's `file` is exported to:

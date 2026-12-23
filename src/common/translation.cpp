@@ -258,4 +258,8 @@ TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, cons
     return check;
 }
 
+TranslationProgress translationProgress(const TranslationCheck &check, size_t lines) {
+    return {lines, check.applied.size(), check.outOfDate.size(), check.unknown.size(), check.missingLetters.size()};
+}
+
 } // namespace reluva

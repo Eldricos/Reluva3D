@@ -115,6 +115,8 @@ public:
     void setStatus(std::string message) { _status = std::move(message); }
     /** What the status bar shows: what the last action did, or why it failed. */
     const std::string &status() const { return _status; }
+    /** What the Mods window's Language section says of the chosen translation: how far it is, or why not known. */
+    const std::string &languageText() const { return _languageText; }
     /** Where imported games go by default (a folder each). */
     void setLibraryDir(std::filesystem::path dir);
     /**
@@ -677,6 +679,19 @@ private:
     // the game's own files, and the name its changes are to be kept under;
     // offered only for a game Reluva imported, whose files are the originals.
     bool _modsCanCapture = false;
+    // Whether the game shows a profile's translation (ContentSupport::translations),
+    // and how far the chosen one is with its text, worked out on a thread of
+    // its own, as reading the game's text can take a second or two.
+    bool _modsTranslations = false;
+    struct LanguageProgress {
+        std::string error;
+        TranslationProgress progress;
+    };
+    std::string _languageFor; // the translation's local ID and folder the progress is of
+    std::future<LanguageProgress> _languageWork;
+    std::optional<LanguageProgress> _language;
+    std::string _languageText;
+    void drawModsLanguage(const StoredContentProfile *editing);
     std::optional<ContentCaptureSurvey> _capture;
     std::vector<char> _captureName;
     void surveyCapture(const std::string &folder);

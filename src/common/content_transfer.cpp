@@ -40,10 +40,13 @@ Error validatePortable(const PortableContentProfile &profile) {
         profile.mods.size() > kMaxPortableMods || profile.officialContent.size() > kMaxPortableMods ||
         !validContentIds(profile.officialContent) ||
         (profile.nativeIndex && *profile.nativeIndex >= profile.mods.size()) ||
+        (profile.translationIndex &&
+         (*profile.translationIndex >= profile.mods.size() || profile.nativeIndex == profile.translationIndex)) ||
         profile.resourceChoices.size() > kMaxResourceChoices)
         return Error::fail("Invalid portable profile");
     for (const auto &[name, slot] : profile.resourceChoices)
-        if (!validResourceChoiceName(name) || (slot && *slot >= profile.mods.size()))
+        if (!validResourceChoiceName(name) || (slot && *slot >= profile.mods.size()) ||
+            (slot && slot == profile.translationIndex))
             return Error::fail("Invalid portable per-resource choice: " + name);
     for (const auto &mod : profile.mods)
         if (mod.name.empty() || (!mod.packageId.empty() && !validContentId(mod.packageId)) || !validSource(mod.source))
@@ -111,9 +114,6 @@ Error exportContentProfile(const StoredContentProfile &profile, std::string_view
         return e;
     if (!validContentIds(profile.choices.enabledMods))
         return Error::fail("Invalid enabled mod list");
-    // Rather than share a profile that plays in another language than its own.
-    if (!profile.choices.translation.empty())
-        return Error::fail("A profile with a translation can't be shared yet");
     PortableContentProfile next;
     next.engine = engine;
     next.game = game;
@@ -130,6 +130,15 @@ Error exportContentProfile(const StoredContentProfile &profile, std::string_view
     }
     if (!profile.choices.nativeMod.empty() && !next.nativeIndex)
         return Error::fail("Native selection is not enabled");
+    // After the enabled mods, so that their slots are their places in the order.
+    if (const auto &id = profile.choices.translation; !id.empty()) {
+        const auto it = byId.find(id);
+        if (it == byId.end() || !compatible(next, *it->second) || !it->second->translation)
+            return Error::fail("Missing or incompatible export candidate: " + id);
+        const auto &mod = *it->second;
+        next.translationIndex = next.mods.size();
+        next.mods.push_back({mod.packageId, mod.version, mod.name, false, mod.source});
+    }
     for (const auto &[name, id] : profile.choices.resourceChoices) {
         std::optional<size_t> slot;
         if (!id.empty()) {
@@ -154,7 +163,10 @@ Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std:
         return e;
     auto combined = catalog;
     std::set<std::string> lastKnown;
-    for (const auto &id : profile.choices.enabledMods) {
+    std::vector<std::string> named = profile.choices.enabledMods;
+    if (!profile.choices.translation.empty())
+        named.push_back(profile.choices.translation);
+    for (const auto &id : named) {
         if (indexed.contains(id))
             continue;
         const auto it = std::find_if(registry.records().begin(), registry.records().end(),
@@ -169,13 +181,15 @@ Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std:
         if (name.empty())
             name = "Unknown mod";
         combined.push_back({id, it->packageId, it->metadata.version, name, std::string(engine), std::string(game)});
+        // The profile chose it as its language, which only a translation can be.
+        combined.back().translation = id == profile.choices.translation;
         lastKnown.insert(id);
     }
     PortableContentProfile next;
     if (Error e = exportContentProfile(profile, engine, game, combined, next))
         return e;
     for (size_t i = 0; i < next.mods.size(); ++i)
-        next.mods[i].lastKnown = lastKnown.contains(profile.choices.enabledMods[i]);
+        next.mods[i].lastKnown = lastKnown.contains(named[i]);
     out = std::move(next);
     return Error::success();
 }
@@ -230,6 +244,15 @@ Error portableModCandidates(const PortableContentProfile &profile, size_t index,
     return Error::success();
 }
 
+std::vector<std::string> portableEnabledMods(const PortableContentProfile &profile,
+                                             const std::vector<std::string> &selected) {
+    std::vector<std::string> out;
+    for (size_t i = 0; i < selected.size(); ++i)
+        if (profile.translationIndex != i)
+            out.push_back(selected[i]);
+    return out;
+}
+
 Error importContentProfile(const PortableContentProfile &profile, std::string_view engine, std::string_view game,
                            std::string_view targetId, const std::vector<PortableModCandidate> &catalog,
                            const std::vector<std::string> &selected, StoredContentProfile &out) {
@@ -249,13 +272,18 @@ Error importContentProfile(const PortableContentProfile &profile, std::string_vi
         const auto &reference = profile.mods[i];
         if (!reference.packageId.empty() && !matches(reference, *it->second))
             return Error::fail("Selected copy does not match package/version reference");
+        if (it->second->translation != (profile.translationIndex == i))
+            return Error::fail(it->second->translation ? "A translation chosen as a mod: " + selected[i]
+                                                       : "The profile's language isn't a translation: " + selected[i]);
     }
     StoredContentProfile next;
     next.targetId = targetId;
     if (Error e = newContentIdentity(next.profileId))
         return e;
     next.name = profile.name;
-    next.choices.enabledMods = selected;
+    next.choices.enabledMods = portableEnabledMods(profile, selected);
+    if (profile.translationIndex)
+        next.choices.translation = selected[*profile.translationIndex];
     next.choices.officialContent = profile.officialContent;
     if (profile.nativeIndex)
         next.choices.nativeMod = selected[*profile.nativeIndex];
@@ -272,6 +300,24 @@ namespace {
 constexpr const char *kChoicesSection = "resources";
 constexpr const char *kChoicesFeature = "resource-choices";
 constexpr std::string_view kReleaseChoice = "release";
+// The language, the same way: a Reluva without it would enable the pack as a mod.
+constexpr const char *kTranslationSection = "translation";
+constexpr const char *kTranslationFeature = "translation";
+
+Error decodePortableTranslation(const Config &file, PortableContentProfile &out) {
+    if (!file.hasSection(kTranslationSection))
+        return Error::success();
+    const auto values = file.values(kTranslationSection);
+    const auto feature = values.find("required_features");
+    const auto slot = values.find("slot");
+    size_t index = 0;
+    if (feature == values.end() || feature->second != kTranslationFeature)
+        return Error::fail("Unsupported translation");
+    if (values.size() != 2 || slot == values.end() || !parseIndex(slot->second, index))
+        return Error::fail("Invalid translation slot");
+    out.translationIndex = index;
+    return Error::success();
+}
 
 Error decodePortableChoices(const Config &file, PortableContentProfile &out) {
     if (!file.hasSection(kChoicesSection))
@@ -308,6 +354,9 @@ Error decodePortable(const Config &file, PortableContentProfile &out, bool draft
     Config features = file;
     if (features.hasSection(kChoicesSection) && features.get(kChoicesSection, "required_features") == kChoicesFeature)
         features.unset(kChoicesSection, "required_features");
+    if (features.hasSection(kTranslationSection) &&
+        features.get(kTranslationSection, "required_features") == kTranslationFeature)
+        features.unset(kTranslationSection, "required_features");
     if (Error e = features.checkRequiredFeatures())
         return e;
     if (file.get("portable", "schema") != "1" || !file.has("portable", "native"))
@@ -317,8 +366,9 @@ Error decodePortable(const Config &file, PortableContentProfile &out, bool draft
     if (!parseIndex(file.get("portable", "mods"), count) || count > kMaxPortableMods ||
         !parseIndex(file.get("portable", "official"), officialCount) || officialCount > kMaxPortableMods)
         return Error::fail("Invalid portable profile counts");
-    if (file.sections().size() !=
-        1 + count + officialCount + (draft ? 1 : 0) + (file.hasSection(kChoicesSection) ? 1 : 0))
+    if (file.sections().size() != 1 + count + officialCount + (draft ? 1 : 0) +
+                                      (file.hasSection(kChoicesSection) ? 1 : 0) +
+                                      (file.hasSection(kTranslationSection) ? 1 : 0))
         return Error::fail("Unexpected portable profile sections");
     PortableContentProfile next;
     next.engine = file.get("portable", "engine");
@@ -352,8 +402,10 @@ Error decodePortable(const Config &file, PortableContentProfile &out, bool draft
         next.officialContent.push_back(file.get("official:" + std::to_string(i), "id"));
     if (Error e = decodePortableChoices(file, next))
         return e;
+    if (Error e = decodePortableTranslation(file, next))
+        return e;
     for (const auto &section : file.sections()) {
-        if ((draft && section == "draft") || section == kChoicesSection)
+        if ((draft && section == "draft") || section == kChoicesSection || section == kTranslationSection)
             continue;
         for (const auto &[key, value] : file.values(section))
             if (key.starts_with("meta."))
@@ -397,6 +449,11 @@ void encodePortable(Config &file, const PortableContentProfile &profile) {
         for (const auto &[name, slot] : profile.resourceChoices)
             file.set(kChoicesSection, std::to_string(++i),
                      (slot ? std::to_string(*slot) : std::string(kReleaseChoice)) + ":" + name);
+    }
+    file.removeSection(kTranslationSection);
+    if (profile.translationIndex) {
+        file.set(kTranslationSection, "required_features", kTranslationFeature);
+        file.set(kTranslationSection, "slot", std::to_string(*profile.translationIndex));
     }
     for (const auto &[section, values] : profile.metadata)
         for (const auto &[key, value] : values)
@@ -1042,9 +1099,13 @@ Error inspectContentTargetInventory(const Config &config, const std::string &tar
                     const auto &choices = profile.profile.choices;
                     const auto native =
                         draft.portable.nativeIndex ? draft.selected[*draft.portable.nativeIndex] : std::string{};
-                    const bool matches =
-                        profile.profile.name == draft.portable.name && choices.enabledMods == draft.selected &&
-                        choices.officialContent == draft.portable.officialContent && choices.nativeMod == native;
+                    const auto translation = draft.portable.translationIndex
+                                                 ? draft.selected[*draft.portable.translationIndex]
+                                                 : std::string{};
+                    const bool matches = profile.profile.name == draft.portable.name &&
+                                         choices.enabledMods == portableEnabledMods(draft.portable, draft.selected) &&
+                                         choices.officialContent == draft.portable.officialContent &&
+                                         choices.nativeMod == native && choices.translation == translation;
                     entry.state = matches ? ContentDraftLifecycle::kMatchingProfile : ContentDraftLifecycle::kDivergent;
                     if (!matches)
                         entry.diagnostic = "Reserved profile differs from draft choices";

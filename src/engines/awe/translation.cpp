@@ -307,6 +307,25 @@ Error fillTranslations(std::string_view file, const std::vector<uint8_t> &table,
     return Error::success();
 }
 
+Error translationProgress(const GameInfo &game, const std::filesystem::path &gameFolder,
+                          const std::filesystem::path &packFolder, TranslationProgress &out) {
+    std::unique_ptr<Archive> files;
+    if (Error e = openGameFiles(&game, gameFolder, files))
+        return e;
+    ModDirectoryArchive folder;
+    if (Error e = folder.open(packFolder))
+        return e;
+    std::vector<TranslationLine> pack;
+    if (Error e = readTranslationPack(folder, pack))
+        return e;
+    // If fonts.txt can't be read, no letters are checked.
+    GameFonts fonts;
+    (void)fonts.load(*files);
+    const auto text = translatableText(*files);
+    out = translationProgress(checkTranslation(pack, text, translationFonts(fonts)), text.size());
+    return Error::success();
+}
+
 bool showsTranslations(std::string_view gameId) {
     return gameId == "motoe";
 }

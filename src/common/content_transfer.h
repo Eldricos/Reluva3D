@@ -38,6 +38,8 @@ struct PortableModCandidate {
     std::vector<std::string> packages{};
     /** Its latest package, as an export names it. */
     PortableModSource source{};
+    /** A translation pack, which a profile chooses as its language, not as a mod. */
+    bool translation = false;
 };
 
 /** A portable reference, with a display hint for manifestless mods. */
@@ -58,6 +60,8 @@ struct PortableContentProfile {
     std::vector<PortableModReference> mods;
     std::vector<std::string> officialContent;
     std::optional<size_t> nativeIndex;
+    /** The index in `mods` of the profile's translation, chosen as its language and not enabled. */
+    std::optional<size_t> translationIndex;
     /**
      * Per-resource choices (ContentProfile::resourceChoices) by normalized
      * name: the index in `mods` of the one that supplies it, or none for
@@ -68,6 +72,10 @@ struct PortableContentProfile {
     std::map<std::string, std::map<std::string, std::string>> metadata;
     bool operator==(const PortableContentProfile &) const = default;
 };
+
+/** The copies chosen for a portable profile's slots that it enables: all but its translation's. */
+std::vector<std::string> portableEnabledMods(const PortableContentProfile &profile,
+                                             const std::vector<std::string> &selected);
 
 /** Export choices using a caller-validated installed-copy catalog. */
 Error exportContentProfile(const StoredContentProfile &profile, std::string_view engine, std::string_view game,

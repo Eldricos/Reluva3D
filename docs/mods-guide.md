@@ -99,6 +99,18 @@ signer. If a later package is signed by someone else, you're warned:
 - **Settings...**, on a mod with a script, shows the script's settings
   for the profile.
 
+## Playing in another language
+
+A translation of the game's text is added as a mod is, with **Add Mod
+Folder...** or **Add Mod Package...**. It is chosen under **Language**,
+not with the box beside a mod: **The Game's Own Text**, or one of the
+translations, for the selected profile. Beside it, how many of the
+game's lines it translates, and how many are out of date (the game's
+English changed since; those are shown in English). Only Murder on the
+Orient Express can show one so far. A profile you share takes its
+translation with it. How to make one:
+[translation.md](common/translation.md#the-translators-tools).
+
 ## Starting with mods
 
 - **Code a mod brings** (a patch to the game's program, a script) is

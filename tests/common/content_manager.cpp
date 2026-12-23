@@ -642,8 +642,7 @@ void testTranslation(const std::filesystem::path &tmp) {
     std::filesystem::rename(fixture.mods / "Moved", fixture.mods / "French");
     CHECK(ok(manager.refresh()));
 
-    // Not shared yet; not removed while a profile plays in it.
-    CHECK(manager.exportProfile(profile, tmp / "shared.reluva-profile"));
+    // Not removed while a profile plays in it.
     CHECK(manager.removeMod(french));
     CHECK(ok(manager.setTranslation(profile, "")));
     CHECK(manager.findProfile(profile)->choices.translation.empty());
@@ -652,6 +651,30 @@ void testTranslation(const std::filesystem::path &tmp) {
     CHECK(ok(manager.setEnabled(profile, alpha, false)));
     CHECK(ok(manager.removeMod(french)));
     CHECK(!manager.findMod(french));
+
+    CHECK(ok(manager.addModFolder(fixture.mods / "French", french)));
+    CHECK(ok(manager.setEnabled(profile, alpha, true)));
+    CHECK(ok(manager.setTranslation(profile, french)));
+    // Shared with its language, which comes back as the language, and goes
+    // when it's left out.
+    CHECK(ok(manager.exportProfile(profile, tmp / "shared.reluva-profile")));
+    ContentProfileImport import;
+    CHECK(ok(manager.readProfileImport(tmp / "shared.reluva-profile", import)));
+    CHECK(import.portable.translationIndex == 1u && import.matches.size() == 2);
+    std::string copy;
+    CHECK(ok(manager.importProfile(import, {alpha, french}, copy)));
+    if (const auto *imported = manager.findProfile(copy)) {
+        CHECK(imported->choices.translation == french);
+        CHECK((imported->choices.enabledMods == std::vector<std::string>{alpha}));
+    }
+    std::string without;
+    CHECK(ok(manager.importProfile(import, {alpha, ""}, without, true)));
+    if (const auto *imported = manager.findProfile(without))
+        CHECK(imported->choices.translation.empty() && imported->choices.enabledMods.size() == 1);
+    std::string onlyLanguage;
+    CHECK(ok(manager.importProfile(import, {"", french}, onlyLanguage, true)));
+    if (const auto *imported = manager.findProfile(onlyLanguage))
+        CHECK(imported->choices.translation == french && imported->choices.enabledMods.empty());
 }
 
 } // namespace

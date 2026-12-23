@@ -408,6 +408,8 @@ void Launcher::reviewMods() {
     _modsSplitLayers.clear();
     _modsAddOns.clear();
     _modsCanCapture = false;
+    _modsTranslations = false;
+    _languageFor.clear();
     if (const MetaEngine *meta = findEngine(_config.get(_selected, "engine"))) {
         const GameTarget target = targetFromConfig(_config, _selected);
         _modsCanCapture = importedFolder(target.path);
@@ -417,9 +419,10 @@ void Launcher::reviewMods() {
                 _modsSplitLayers.push_back(split.plan.id);
         }
         _modsAddOns = _mods.untakenAddOns(meta->addOnsIn(target));
+        const ContentGame base = meta->contentGame(target);
+        _modsTranslations = base.support.translations;
         ContentGame game;
-        if (Error err = _mods.officialGame(meta->contentGame(targetFromConfig(_config, _selected)), game,
-                                           _modsOfficialProblems))
+        if (Error err = _mods.officialGame(base, game, _modsOfficialProblems))
             _modsOfficialError = err.message;
         else if (Error err = officialReleaseChoices(game, _modsReleases))
             _modsOfficialError = err.message;
@@ -478,6 +481,9 @@ void Launcher::drawModsWindow() {
     drawModsList(editing);
     if (editing && !editing->choices.enabledMods.empty())
         drawModsOrder(*editing);
+
+    ImGui::SeparatorText("Language");
+    drawModsLanguage(editing);
 
     ImGui::SeparatorText("Enhancements");
     ImGui::TextDisabled("None for this game.");
@@ -742,11 +748,19 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             bool on = editing && contains(editing->choices.enabledMods, id);
-            ImGui::BeginDisabled(!editing);
-            if (ImGui::Checkbox("##on", &on) && editing)
-                modsLater([this, profile = editing->profileId, id, on] { return _mods.setEnabled(profile, id, on); },
-                          (on ? "Enabled " : "Disabled ") + label);
-            ImGui::EndDisabled();
+            if (mod.metadataUsable && mod.observed.kind == ContentKind::kTranslation) {
+                // A language, not a mod: chosen under Language.
+                ImGui::TextDisabled("-");
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("A translation: chosen under Language, not turned on here");
+            } else {
+                ImGui::BeginDisabled(!editing);
+                if (ImGui::Checkbox("##on", &on) && editing)
+                    modsLater(
+                        [this, profile = editing->profileId, id, on] { return _mods.setEnabled(profile, id, on); },
+                        (on ? "Enabled " : "Disabled ") + label);
+                ImGui::EndDisabled();
+            }
             ImGui::TableNextColumn();
             if (ImGui::Selectable(label.c_str(), _modsDetail == id))
                 _modsDetail = _modsDetail == id ? std::string() : id;
@@ -838,6 +852,93 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Let identical files in Reluva's own mod and layer folders share disk space, where the disk "
                           "can (Btrfs, XFS, APFS); your own mod folders aren't touched");
+}
+
+void Launcher::drawModsLanguage(const StoredContentProfile *editing) {
+    _languageText.clear();
+    std::vector<const RegisteredModObservation *> packs;
+    for (const RegisteredModObservation &mod : _mods.mods())
+        if (mod.metadataUsable && mod.observed.kind == ContentKind::kTranslation)
+            packs.push_back(&mod);
+    const std::string chosen = editing ? editing->choices.translation : std::string();
+    const RegisteredModObservation *current = chosen.empty() ? nullptr : _mods.findMod(chosen);
+    if (!_modsTranslations && chosen.empty()) {
+        ImGui::TextDisabled(packs.empty() ? "This game can't show a translation yet."
+                                          : "This game can't show a translation yet; its translations are kept for "
+                                            "when it can.");
+        return;
+    }
+    if (!_modsTranslations)
+        ImGui::TextWrapped("This game can't show a translation yet: a profile that plays in one doesn't start.");
+    constexpr const char *kOwn = "The Game's Own Text";
+    ImGui::BeginDisabled(!editing);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 18);
+    if (ImGui::BeginCombo("##language", current          ? modLabel(*current).c_str()
+                                        : chosen.empty() ? kOwn
+                                                         : chosen.c_str())) {
+        if (ImGui::Selectable(kOwn, chosen.empty()) && editing && !chosen.empty())
+            modsLater([this, profile = editing->profileId] { return _mods.setTranslation(profile, ""); },
+                      "Playing in the game's own text");
+        for (const RegisteredModObservation *pack : packs) {
+            const std::string label = modLabel(*pack);
+            const std::string item = label + " (" + pack->observed.translationLanguage + ")##" + pack->record.id;
+            if (ImGui::Selectable(item.c_str(), chosen == pack->record.id) && editing && chosen != pack->record.id)
+                modsLater([this, profile = editing->profileId,
+                           id = pack->record.id] { return _mods.setTranslation(profile, id); },
+                          "Playing in " + label);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", pack->record.folder.string().c_str());
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    if (!editing)
+        ImGui::TextDisabled("Select or create a profile to choose its language.");
+    if (packs.empty())
+        ImGui::TextDisabled("No translations added: add one as a mod is, with Add Mod Folder... or Add Mod "
+                            "Package....");
+    if (!current || !_modsTranslations || current->folderState != LocalModFolderState::kAvailable)
+        return;
+    // Worked out again for another pack, or after Refresh.
+    const std::string key = current->record.id + "\n" + current->record.folder.string();
+    if (_languageFor != key && !_languageWork.valid()) {
+        _languageFor = key;
+        _language.reset();
+        const MetaEngine *meta = findEngine(_config.get(_selected, "engine"));
+        _languageWork = std::async(
+            std::launch::async, [meta, target = targetFromConfig(_config, _selected), folder = current->record.folder] {
+                LanguageProgress out;
+                if (!meta)
+                    out.error = "This game's engine isn't in this build";
+                else if (Error err = meta->translationProgress(target, folder, out.progress))
+                    out.error = err.message;
+                return out;
+            });
+    }
+    if (_languageWork.valid() && _languageWork.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        _language = _languageWork.get();
+    if (!_language || _languageFor != key) {
+        _languageText = "Reading the game's text...";
+        ImGui::TextDisabled("%s", _languageText.c_str());
+        return;
+    }
+    if (!_language->error.empty()) {
+        _languageText = "Its lines can't be counted: " + _language->error;
+        ImGui::TextWrapped("%s", _languageText.c_str());
+        return;
+    }
+    const TranslationProgress &p = _language->progress;
+    std::string text = std::to_string(p.translated) + " of the game's " + std::to_string(p.lines) + " lines translated";
+    if (p.outOfDate)
+        text += "; " + std::to_string(p.outOfDate) + " out of date, shown in English";
+    if (p.unknown)
+        text += "; " + std::to_string(p.unknown) + " for text the game hasn't got";
+    if (p.missingLetters)
+        text += "; " + std::to_string(p.missingLetters) + " with letters its font can't draw";
+    _languageText = text;
+    ImGui::TextWrapped("%s", text.c_str());
+    if (p.outOfDate || p.unknown || p.missingLetters)
+        ImGui::TextDisabled("reluva-tool's translation-check names each line.");
 }
 
 void Launcher::drawModDetails(const RegisteredModObservation &mod) {
@@ -1429,6 +1530,10 @@ void Launcher::drawProfileImport() {
         if (import.portable.nativeIndex == i) {
             ImGui::SameLine();
             ImGui::TextDisabled("(runs as the game)");
+        }
+        if (import.portable.translationIndex == i) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("(its language)");
         }
         if (choices.empty()) {
             ImGui::SameLine();

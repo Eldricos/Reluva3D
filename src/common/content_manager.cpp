@@ -633,6 +633,7 @@ std::vector<PortableModCandidate> ContentManager::portableCatalog() const {
             continue;
         PortableModCandidate candidate{mod.record.id,     mod.packageId, mod.observed.version,
                                        mod.observed.name, _engine,       _gameId};
+        candidate.translation = mod.observed.kind == ContentKind::kTranslation;
         // A copy whose record can't be read is offered all the same, as one whose packages aren't known.
         ContentProvenance provenance;
         if (!loadContentProvenance(contentProvenancePath(_provenanceRoot, mod.record.id), provenance) &&
@@ -710,6 +711,7 @@ Error ContentManager::importProfile(const ContentProfileImport &import, const st
     if (leaveOutEmpty) {
         portable.mods.clear();
         portable.nativeIndex.reset();
+        portable.translationIndex.reset();
         portable.resourceChoices.clear();
         chosen.clear();
         std::map<size_t, size_t> kept; // slot in the import -> slot kept
@@ -718,6 +720,8 @@ Error ContentManager::importProfile(const ContentProfileImport &import, const st
                 continue;
             if (import.portable.nativeIndex == i)
                 portable.nativeIndex = portable.mods.size();
+            if (import.portable.translationIndex == i)
+                portable.translationIndex = portable.mods.size();
             kept.emplace(i, portable.mods.size());
             portable.mods.push_back(import.portable.mods[i]);
             chosen.push_back(selected[i]);

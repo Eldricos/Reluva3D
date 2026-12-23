@@ -11,6 +11,7 @@
 #include "common/detection.h"
 #include "common/input_actions.h"
 #include "common/system.h"
+#include "common/translation.h"
 #include "common/types.h"
 
 #include <filesystem>
@@ -319,6 +320,15 @@ public:
      * plays its folder under a profile as it is.
      */
     virtual std::vector<ContentAddOn> addOnsIn(const GameTarget & /*target*/) const { return {}; }
+    /**
+     * How far the translation pack in `pack` is with `target`'s text, as
+     * the game's release has it. Refused by default, for a game whose
+     * engine can't show a translation (ContentSupport::translations).
+     */
+    virtual Error translationProgress(const GameTarget & /*target*/, const std::filesystem::path & /*pack*/,
+                                      TranslationProgress & /*out*/) const {
+        return Error::fail("This game can't show a translation yet");
+    }
     /**
      * The files of `gameId`'s official releases and patches the engine
      * knows, by signature: an install's file that matches one is official,

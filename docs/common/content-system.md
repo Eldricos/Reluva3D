@@ -1397,6 +1397,9 @@ P6.1, `content_profile.*`, `content_search.*`, `content_transfer.*`,
   `reluva.ini` can't hold them and refuse to. A portable profile keeps
   them the same way by slot (`<index>:<name>`), so an import maps each
   to the copy chosen for its slot.
+  A portable profile's translation is kept the same way, a slot in a
+  `[translation]` section with `required_features = translation`
+  ([translation.md](translation.md#shared-profiles)).
 - The launch plan freezes them (`ContentLaunchPlan::resourceChoices`).
   `applyResourceChoices` lays them on a session's layers: a choice whose
   chosen mod or release has the file hides the name in every mod layer

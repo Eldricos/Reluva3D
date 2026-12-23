@@ -27,8 +27,9 @@ mods are, and never committed here.
 ## What Reluva supports
 
 The pack and a profile's choice of it (T2), shared by every engine,
-Orient Express's text in it (T3), and the translator's two commands for
-it (T4). Every other game, And Then There Were
+Orient Express's text in it (T3), the translator's two commands for it
+(T4), and the launcher's choice of it, with profiles shared with their
+language (T5). Every other game, And Then There Were
 None included, says it can't show a translation, and a profile that
 chooses one doesn't start.
 
@@ -189,8 +190,37 @@ checked again as the game starts: its folder still there, still a
 translation for this game, and the engine one that can show it
 (`ContentSupport::translations`). Safe mode plays without it. Removing
 the pack from the library is refused while a profile, or a profile's
-previous copy, still names it. A profile with a translation can't be
-shared yet (T5).
+previous copy, still names it.
+
+### In the launcher
+
+The Mods window has a **Language** section under Community Mods: a list
+of **The Game's Own Text** and each translation added for the game, with
+its language, choosing the selected profile's (`drawModsLanguage` in
+`gui/launcher_mods.cpp`). A translation is added as a mod is, with **Add
+Mod Folder...** or **Add Mod Package...**, and listed with the mods, but
+has no box to turn it on there. Beside the chosen one, how far it is
+with the game's text: *1,234 of the game's 4,621 lines translated; 3
+out of date, shown in English*, and lines for text the game hasn't got
+or with letters its font lacks, if any (`MetaEngine::translationProgress`,
+counted as `translation-check` counts, against the game's release, not
+the profile's mods). That is worked out on a thread of its own; with the
+real install it takes about 60 ms. A game that can't show a translation
+has no list, and says so.
+
+### Shared profiles
+
+A shared profile (**Export...**) names its translation as it names its
+mods, in its list of mods after them, with its package and where it
+came from. Its slot (`PortableContentProfile::translationIndex`) is kept
+in a `[translation]` section that names a required feature,
+`required_features = translation`, as per-resource choices are kept: a
+Reluva that doesn't know it refuses the file, instead of enabling the
+pack as a mod. On import, the copy chosen for that slot must be a
+translation, and every other slot's must not; it becomes the new
+profile's language. **Import Without Them** leaves the language out
+with the slot. A per-resource choice can't name the translation's slot,
+nor can the mod that runs as the game.
 
 ### The plan
 
@@ -219,9 +249,9 @@ real game:
    translated; `translation-check` reports what is untranslated, out of
    date, too wide for its box in the font it's drawn in, or in letters
    the font lacks.
-5. **T5, the launcher** (next): a language list in the Mods window, the pack's
+5. **T5, the launcher** (done: [In the launcher](#in-the-launcher), [Shared profiles](#shared-profiles)): a language list in the Mods window, the pack's
    progress shown with it, and a pack added as a mod is.
-6. **T6, Central European letters**: a font in the pack, named by
+6. **T6, Central European letters** (next): a font in the pack, named by
    `Text/fonts.txt`'s rows (a mod's change to that table), drawn in
    Calisto MT's place; or Reluva drawing a missing letter from a
    fallback font, if that looks right.
@@ -247,6 +277,8 @@ subtitles drawn over a game that has none, then other scripts.
 | 2026-12-23 | A line with letters its font lacks is shown | The player chose the language; T6 gives such letters a font |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
+| 2026-12-23 | A shared profile's translation is one of its mods' slots | Matching, locating and drafts are the mods'; a section of its own, a required feature, keeps an older Reluva from enabling it |
+| 2026-12-23 | The launcher's progress is the release's, not the profile's | A mod's change to the text would make it the profile's; the start's log says what the profile's mods leave |
 | 2026-12-23 | A pack brought up to the game keeps every line it has | An out-of-date or unknown line is the translator's work; the check names it, and deleting it is theirs to choose |
 | 2026-12-23 | Too long means longer than the game's own longest English | Where the original program cuts or overflows a box isn't traced; its English is what its boxes were made to fit |
 | 2026-12-23 | Exits' labels left for a later round | The original reads them (`0x416ae3`), Reluva draws none yet: a gap in the game, not in the translation |

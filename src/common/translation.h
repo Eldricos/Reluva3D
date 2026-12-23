@@ -92,6 +92,18 @@ struct TranslationCheck {
     std::vector<std::pair<TranslationKey, std::u32string>> missingLetters;
 };
 
+/** How far a pack is with a game's text, in lines; what the launcher shows beside it. */
+struct TranslationProgress {
+    size_t lines = 0;          ///< the game's
+    size_t translated = 0;     ///< shown
+    size_t outOfDate = 0;      ///< shown in English, as the game's English changed
+    size_t unknown = 0;        ///< the pack's lines for text the game hasn't got
+    size_t missingLetters = 0; ///< shown, with letters their font lacks
+};
+
+/** The counts of a check of a pack against `lines` of the game's text. */
+TranslationProgress translationProgress(const TranslationCheck &check, size_t lines);
+
 /**
  * Holds `pack` up to `game`'s text. A line made from other English than
  * the game's isn't shown, since what it says may have changed (a patch,

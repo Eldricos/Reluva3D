@@ -614,10 +614,93 @@ void testPortableSources(const std::filesystem::path &tmp) {
     CHECK(readPortableContentProfile(tmp / "edited.ini", read));
 }
 
+// A profile's language goes with it: a slot of its own after the mods,
+// chosen again on import as the language, and refused by a Reluva that
+// doesn't know it.
+void testPortableTranslation(const std::filesystem::path &tmp) {
+    const std::string mod(32, 'a');
+    const std::string french(32, 'b');
+    const std::string target(32, 'e');
+    std::vector<PortableModCandidate> catalog{{mod, "pack", "1", "Pack", "engine", "game"},
+                                              {french, "motoe-fr", "2", "French", "engine", "game"}};
+    catalog[1].translation = true;
+    StoredContentProfile source{target, std::string(32, 'c'), "En français", {{mod}, {}, ""}, ""};
+    source.choices.resourceChoices = {{"text/a.txt", mod}};
+    source.choices.translation = french;
+    PortableContentProfile portable;
+    CHECK(!exportContentProfile(source, "engine", "game", catalog, portable));
+    CHECK(portable.mods.size() == 2 && portable.mods[1].packageId == "motoe-fr");
+    CHECK(portable.translationIndex == 1u);
+    CHECK(portable.resourceChoices.at("text/a.txt") == 0u);
+    // Only a translation is a language.
+    auto notOne = catalog;
+    notOne[1].translation = false;
+    PortableContentProfile refused;
+    CHECK(exportContentProfile(source, "engine", "game", notOne, refused));
+
+    const auto path = tmp / "french.ini";
+    CHECK(!writePortableContentProfile(path, portable));
+    PortableContentProfile loaded;
+    CHECK(!readPortableContentProfile(path, loaded));
+    CHECK(loaded == portable);
+    StoredContentProfile imported;
+    CHECK(!importContentProfile(loaded, "engine", "game", target, catalog, {mod, french}, imported));
+    CHECK(imported.choices.enabledMods == std::vector<std::string>{mod});
+    CHECK(imported.choices.translation == french);
+    CHECK(imported.choices.resourceChoices == source.choices.resourceChoices);
+    CHECK((portableEnabledMods(loaded, {mod, french}) == std::vector<std::string>{mod}));
+    // The copies swapped: the translation as a mod, the mod as the language.
+    CHECK(importContentProfile(loaded, "engine", "game", target, catalog, {french, mod}, imported));
+    CHECK(importContentProfile(loaded, "engine", "game", target, notOne, {mod, french}, imported));
+
+    std::string original;
+    {
+        std::ifstream in(path, std::ios::binary);
+        original.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    const auto readChanged = [&](const std::string &from, const std::string &to) {
+        std::string text = original;
+        const auto at = text.find(from);
+        CHECK(at != std::string::npos);
+        if (at != std::string::npos)
+            text.replace(at, from.size(), to);
+        const auto changed = tmp / "changed.ini";
+        std::filesystem::remove(changed);
+        std::ofstream(changed, std::ios::binary) << text;
+        PortableContentProfile out;
+        return bool(readPortableContentProfile(changed, out));
+    };
+    CHECK(original.find("[translation]") != std::string::npos);
+    CHECK(readChanged("slot=1", "slot=2"));
+    CHECK(readChanged("slot=1", "slot=x"));
+    CHECK(readChanged("required_features=translation", "required_features=translation,more"));
+    CHECK(readChanged("required_features=translation", "kind=translation"));
+    CHECK(!readChanged("slot=1", "slot=1"));
+    // A per-resource choice can't be the language's.
+    auto choice = portable;
+    choice.resourceChoices = {{"text/a.txt", 1}};
+    CHECK(writePortableContentProfile(tmp / "bad.ini", choice));
+    // Nor can the mod that runs as the game.
+    choice = portable;
+    choice.nativeIndex = 1;
+    CHECK(writePortableContentProfile(tmp / "bad.ini", choice));
+
+    // A draft keeps it.
+    const auto drafts = std::filesystem::canonical(tmp);
+    std::filesystem::create_directory(drafts / ("target-" + target));
+    ContentImportDraft draft{target, std::string(32, 'd'), "", portable, {mod, ""}, {}, {}};
+    CHECK(!writeContentImportDraft(drafts, draft));
+    ContentImportDraft reopened;
+    CHECK(!readContentImportDraft(drafts, target, draft.draftId, reopened));
+    CHECK(reopened.portable.translationIndex == 1u);
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.content_transfer", {
-                                                                            {"portable profile transfer", testTransfer},
-                                                                            {"portable choices", testPortableChoices},
-                                                                            {"portable sources", testPortableSources},
-                                                                        });
+static const reluva::test::Suite kSuite("common.unit.content_transfer",
+                                        {
+                                            {"portable profile transfer", testTransfer},
+                                            {"portable choices", testPortableChoices},
+                                            {"portable sources", testPortableSources},
+                                            {"portable translation", testPortableTranslation},
+                                        });

@@ -150,6 +150,13 @@ public:
         game.support.translations = awe::showsTranslations(target.gameId);
         return game;
     }
+    Error translationProgress(const GameTarget &target, const std::filesystem::path &pack,
+                              TranslationProgress &out) const override {
+        const awe::GameInfo *game = awe::findGame(target.gameId);
+        if (!game || !awe::showsTranslations(target.gameId))
+            return MetaEngine::translationProgress(target, pack, out);
+        return awe::translationProgress(*game, target.path, pack, out);
+    }
     Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
                             ContentCodeReview &out) const override {
         ContentCodeReview review;

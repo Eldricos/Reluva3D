@@ -12,6 +12,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -20,6 +21,7 @@
 #include <memory>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -294,10 +296,59 @@ void testAddOns(const std::filesystem::path &tmp) {
     CHECK(std::string(std::istreambuf_iterator<char>(left), {}) == "an add-on");
 }
 
+// A profile's language, chosen under Language, not turned on as a mod;
+// how far it is with the game's text shown beside it.
+void testLanguage(const std::filesystem::path &tmp) {
+    if (!findEngine("awe"))
+        return;
+    ContentFixture fixture(tmp, "awe", "motoe", "Orient Express");
+    // A table as the game's are saved: UTF-16 with its mark.
+    std::string items = "\xff\xfe";
+    for (const char c : std::string("Item Name\tIn-game Item Description\tTranslation\r\n"
+                                    "knife\tA knife.\t0\r\nrope\tA rope.\t0\r\n"))
+        items += std::string{c, '\0'};
+    test::writeFile(fixture.game / "Text" / "itemlist.txt", items);
+    test::writeFile(fixture.mods / "French" / "reluva.mod.ini",
+                    "[mod]\nschema=1\nname=French\ntype=translation\n[compatibility]\nengine=awe\ngame=motoe\n"
+                    "[translation]\nlanguage=fr\n");
+    // One line translated, one from English the game no longer has.
+    test::writeFile(fixture.mods / "French" / "items.tsv",
+                    "file\tkey\tcolumn\tenglish\ttranslation\n"
+                    "text/itemlist.txt\tknife\tIn-game Item Description\tA knife.\tUn couteau.\n"
+                    "text/itemlist.txt\trope\tIn-game Item Description\tAn old rope.\tUne vieille corde.\n");
+    std::string french;
+    CHECK(test::succeeded(fixture.manager.addModFolder(fixture.mods / "French", french)));
+    auto screen = openMods(fixture);
+    CHECK(!screen->inRow("French", "##on"));
+    CHECK(screen->choose(screen->byId({"###mods", "##language"}), "French (fr)"));
+    const auto translation = [&] {
+        const StoredContentProfile *profile = reread(fixture).findProfile(fixture.profile);
+        return profile ? profile->choices.translation : std::string("(no profile)");
+    };
+    CHECK(translation() == french);
+    for (int i = 0; i < 500 && screen->launcher->languageText().find("translated") == std::string::npos; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        screen->frame();
+    }
+    CHECK(screen->launcher->languageText() == "1 of the game's 2 lines translated; 1 out of date, shown in English");
+    CHECK(screen->choose(screen->byId({"###mods", "##language"}), "The Game's Own Text"));
+    CHECK(translation().empty());
+    CHECK(screen->launcher->languageText().empty());
+}
+
+// A game that can't show one has no choice of language.
+void testNoLanguage(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    CHECK(!screen->byId({"###mods", "##language"}));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.unit.mods", {
                                                              {"select", testSelect},
+                                                             {"language", testLanguage},
+                                                             {"no language", testNoLanguage},
                                                              {"names", testNames},
                                                              {"retire", testRetire},
                                                              {"enable", testEnable},
