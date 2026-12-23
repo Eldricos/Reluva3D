@@ -9,7 +9,7 @@ are text documents. Reluva plays those documents itself. Engine id
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [The Crystal Key](games/crystalkey/README.md) | `crystalkey` | DreamCatcher Interactive, 1999 | Windows | English 1.1 | Plays from a new game to its ending; not yet compared with the original |
+| [The Crystal Key](games/crystalkey/README.md) | `crystalkey` | DreamCatcher Interactive, 1999 | Windows | English 1.1 | Plays from a new game to its ending; compared in part with a recording of the original |
 
 iShell made other titles, for Windows and the Macintosh. None has been
 looked at.

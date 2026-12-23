@@ -85,8 +85,9 @@ which leaves one code unused.
 ### Colour
 
 Y, U and V are taken as BT.601's, 16 to 235, with each chroma sample used
-for all its 16 pixels *(inferred: the usual way; what QuickTime showed
-hasn't been compared)*.
+for all its 16 pixels *(confirmed)*: a frame of The Crystal Key's intro
+has these colours in a recording of the original, and not those of the
+full range, 0 to 255.
 
 ## Sources and checks
 

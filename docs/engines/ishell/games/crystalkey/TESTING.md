@@ -14,7 +14,7 @@ files):
 | `ishell.unit.detection` | Recognising the game's releases |
 | `ishell.unit.documents` | Reading the archive and the documents, whole and damaged |
 | `ishell.unit.import` | Importing from two CDs, from images, and from an install; what is asked for |
-| `ishell.unit.panorama` | Reading a made-up scene, looking around in it, its limits and hot spots |
+| `ishell.unit.panorama` | Reading a made-up scene, looking around in it, its limits, hot spots and pointers, and how fast it turns |
 | `ishell.unit.runtime` | Cookies, regions, tables; conditions, loops and lists; the mouse, clocks and documents inside documents, on made-up titles |
 | `ishell.unit.saves` | Listing the saved games, whole and damaged, and when each was made |
 
@@ -56,8 +56,8 @@ Without the variable or a launcher entry the steps show as skipped.
 
 ### What the automated checks don't cover
 
-- **How it compares with the original**, which hasn't been seen running
-  ([UNCONFIRMED.md](UNCONFIRMED.md)).
+- **How it compares with the original.** Parts of it were compared with a
+  recording by hand (below, and [UNCONFIRMED.md](UNCONFIRMED.md)).
 - **Sound as heard**, and how turning the view feels.
 - **What the route misses:** the losing endings, wrong answers to the
   puzzles, and most pages of the books.
@@ -99,3 +99,4 @@ Look for, on the way:
 | 23 December 2026 | English 1.1 | Linux, `reluva-tool ishell play` | The whole game, from a new game to the winning ending, saving and restoring on the way |
 | 23 December 2026 | English 1.1 | Linux, in a window (Xvfb, no speakers) | The logos, the menu, the intro; a save restored; pausing in the intro and while turning the view: the picture and the turn stop, the sound is silent, and all go on after; closing the window while paused |
 | 23 December 2026 | English 1.1 | Linux, without a window | *Continue Game* from three saves; *Verify Game Files*; the same turn of the view at 30, 250 and 1,000 frames a second, within 3 degrees |
+| 23 December 2026 | English 1.1 | Linux, against a recording of the original | The main menu's and the intro's colours; the restore page, its dialog and pressed button; the keypad's lit button; one move's swing, wait, dissolve and film; how a drag turns the view, its limits and pointers |

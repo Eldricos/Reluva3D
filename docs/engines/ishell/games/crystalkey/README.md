@@ -17,9 +17,9 @@ release.
 
 Playable. It has been played from a new game to its winning ending without
 a window, by `reluva-tool ishell play`: every world, the puzzles on the
-way, and saving and restoring between them. No person has played it
-through yet, and it hasn't been compared with the original running
-([UNCONFIRMED.md](UNCONFIRMED.md)).
+way, and saving and restoring between them. It has been compared in part
+with a recording of the original ([TESTING.md](TESTING.md#last-checked)).
+No person has played it through yet.
 
 The launcher can go on from a saved game, check the game's files, pause
 it and cap its frame rate. What comes next is in [PLAN.md](PLAN.md).

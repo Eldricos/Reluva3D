@@ -24,7 +24,9 @@ extended. The facts themselves are on their pages, each with its source.
 - **FFmpeg,** run as a program to compare its output. Its source, and
   ScummVM's, weren't read.
 
-The original hasn't been seen running.
+- **A recording of the original,** a playthrough streamed on YouTube, in
+  37 parts of 1280 x 720 at 60 frames a second, on a computer of today. The
+  game's picture is scaled by 1.5 up to part 9, and by 1.33 after it.
 
 ## Methods
 
@@ -42,6 +44,11 @@ The original hasn't been seen running.
   were disassembled where needed.
 - **The CDs' `Setup.exe`** was taken apart by comparing its list with an
   installed folder ([setup-factory.md](../../../../common/setup-factory.md)).
+
+- **The recording** was measured, frame by frame: a scene's own picture was
+  fitted to the frame to find where the view looks, and the pointer was
+  found by its shape. The menu, whose colours are known, showed that the
+  recording keeps colours.
 
 ## The tools
 

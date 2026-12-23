@@ -87,7 +87,7 @@ Each phase ends with something that runs, is tested and is committed.
    menu) and loading, with the table kept under the player's saves folder.
    Every command the documents use is then done or explained.
 9. **The launcher checklist and a playthrough** (done but for a person's
-   playthrough and the comparison with the original): every item of the
+   playthrough; compared in part with a recording): every item of the
    [launcher checklist](../../../../launcher-integration.md#checklist);
    the basic engine test on a small made-up title; the game-files test
    (`RELUVA_CRYSTALKEY`) with a scripted route; a whole playthrough by a
@@ -100,9 +100,10 @@ Each phase ends with something that runs, is tested and is committed.
   enough, and the original running. Order of events, token delivery and
   the numbered options of the panorama commands (`Kind`, `DataTarget`,
   `DataType`) are the likeliest to be subtle.
-- **The original has to be seen running.** Timing, transitions and the
-  panorama's feel need recordings, or a Windows machine with QuickTime 4
-  to 6. Without them those facts stay in `UNCONFIRMED.md`.
+- **The original has to be seen running.** A recording settled the
+  panorama's feel, the swing and the pointers. What it doesn't show, such
+  as zooming, needs a Windows machine with QuickTime 4 to 6, and stays in
+  `UNCONFIRMED.md`.
 
 ## Decisions
 
