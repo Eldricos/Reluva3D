@@ -2186,6 +2186,11 @@ be recorded where an install has it, not guessed.
   - **LEGO Island:** `README.HLP`, a Windows Help readme, on the CD's top
     and copied beside the program by the installer and by Reluva's
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
+  - **Star Trek: Generations:** `readme.txt`, the European release's
+    readme, which the setup copies beside `sgens.exe` from disc 1's
+    `README.TXT` (the same file, by its hash) and opens in Notepad; the
+    import copies it too
+    ([README.md](engines/stgenerations/README.md#releases)).
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.
