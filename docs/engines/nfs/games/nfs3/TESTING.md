@@ -124,6 +124,7 @@ These need a person, or real hardware the tests don't have:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 23 December 2026 | Classics (`27, 2.0`) | Linux | `nfs.gamedata`, with new records for `survey`, `formats`, `host` and `host_glide`. The tool's newer count of `.can` scripts is all that changed in the first two. The code of 25 November still gives the old records of the other two; since then the frames and system calls are the same, and the memory differs by where the emulator keeps its stand-ins for Windows functions |
 | 23 December 2026 | Classics (`27, 2.0`) | Linux | `nfs.unit`, `nfs.engine` and `gui.unit` passed. In `reluva-tool nfs host`, a split-screen race with two joysticks: player 2's car steered by the second alone. In `reluva` on a virtual display with Network Play on: Pause/Break paused the game and resumed it. `nfs.gamedata.release` passed; `survey`, `formats`, `host` and `host_glide` differed from the Windows records (`survey` and `host` differ the same way without this change) |
 | 28 November 2026 | Classics (`27, 2.0`) | Windows 10 | `nfs.gamedata` passed, after the host's changes for NFS II SE (input delivered before the main thread's functions; a hook for file reads' time, not set for NFS III; the DirectX key, NFS II SE's only) |
 | 13 November 2026 | Classics (`27, 2.0`) | Linux, after the merge into main | The automated checks; `reluva-tool nfs host` into a Hometown race natively and with `-glide`; a two-copy TCP race; the Tracks page |
