@@ -1526,6 +1526,33 @@ void testNetImmerseShortInput() {
     CHECK(sink.events.size() == 2);
     for (const auto &ev : sink.events)
         CHECK(ev.type == EventType::kMouseWheel && ev.wheelY == 1);
+
+    // Tab, the next camera view, from the key it's bound to; unbound, Tab
+    // itself reaches the game.
+    netimmerse::PointerInput<Sink> view({{"binding.pointer.tab", "key:C"}});
+    view.update(sys, sink, 1);
+    sink.events.clear();
+    auto tapView = [&](uint32_t key) {
+        Event ev{};
+        ev.type = EventType::kKeyDown;
+        ev.key = key;
+        view.event(sink, ev);
+        ev.type = EventType::kKeyUp;
+        view.event(sink, ev);
+    };
+    tapView('c');
+    CHECK(sink.events.size() == 2);
+    if (sink.events.size() == 2)
+        CHECK(sink.events[0].type == EventType::kKeyDown && sink.events[0].key == key::kTab &&
+              sink.events[1].type == EventType::kKeyUp && sink.events[1].key == key::kTab);
+    sink.events.clear();
+    netimmerse::PointerInput<Sink> plain({});
+    plain.update(sys, sink, 1);
+    Event tab{};
+    tab.type = EventType::kKeyDown;
+    tab.key = key::kTab;
+    plain.event(sink, tab);
+    CHECK(sink.events.size() == 1 && sink.events[0].type == EventType::kKeyDown && sink.events[0].key == key::kTab);
 }
 
 void testAdventurePointerShortInput() {
