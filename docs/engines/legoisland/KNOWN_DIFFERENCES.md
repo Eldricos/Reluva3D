@@ -49,6 +49,32 @@ None yet.
   (17 ms at 60 frames a second) between the player's input and what's
   shown.
 
+### Not supported
+
+What the launcher offers other games, or the original had, that LEGO
+Island doesn't have in Reluva, and why:
+
+- **Releases but English 1.0:** 1.1 and the other languages are found by
+  their files' names, as an unknown release, and started, but not
+  promised to work: Reluva knows 1.0 alone by its files, and has run only
+  its code ([systems/game-files.md](systems/game-files.md#telling-releases-apart)).
+  Verify Game Files checks theirs by name and by reading them, not by
+  size or hash.
+- **Remapping controls:** no Game Controls. The game reads the arrow
+  keys, the mouse and the joystick as they are, and its setup has no
+  controls to set.
+- **Continue Game:** the game keeps its saved games and picks a player
+  from its own register book.
+- **Pause/Break:** not offered until pausing by hand has been checked
+  with the game; losing the window's focus pauses it.
+- **The shared frame cap:** the engine's *Frame Rate* setting does it,
+  as with turning by frame the frame rate is how fast the player turns.
+- **Mindscape's Windows 95 guide** (`W95TECHS.HLP`, on the CD) isn't
+  copied or offered: it's the publisher's troubleshooting for Windows 95,
+  not the game's. The readme (`README.HLP`) is a Windows Help file,
+  which today's Windows opens only with Microsoft's WinHlp32 added.
+- **256 colours**, above.
+
 ## Additions outside the game
 
 <!-- What Reluva adds around the game: viewers, tools, settings. -->

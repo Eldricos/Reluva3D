@@ -91,6 +91,10 @@ These need a person, or real hardware the tests don't have:
 - **Other releases:** the original 1998 retail, the UK and German
   releases and patched copies, each with its own hashes
   ([UNCONFIRMED.md](UNCONFIRMED.md#guessed), [README.md](README.md)).
+- **Split screen with two real controllers:** player 2's joystick was
+  checked in `reluva-tool nfs host` alone, with split screen poked
+  (PLAN.md, Player 2's joystick), not played from the game's own menus
+  with two pads, nor with player 2's bindings changed in Game Controls.
 - **The network under strain:** positional updates over a slow or lossy
   link, and a joystick's analogue controls over the network, which no
   run has used ([systems/net.md](systems/net.md#open-questions)).
@@ -109,10 +113,46 @@ These need a person, or real hardware the tests don't have:
 5. Two copies on two machines (or two addresses on one): a network race
    over TCP.
 6. `renderer=glide` and `renderer=direct3d`: the same race, its look.
+7. Two controllers, Player 2's set in Game Settings: a split-screen race,
+   each pad driving its own car.
+8. With *Manual Pause* on, Pause/Break in a single race pauses it; in a
+   network race it doesn't.
+
+### The launcher by hand
+
+What the [launcher checklist](../../../../launcher-integration.md#checklist)
+asks to be seen working, and what has been
+(December 2026, `reluva` on a virtual X display without a GPU):
+
+| Check | Seen | How |
+|---|---|---|
+| The icon (`nfs3.exe`'s) in the list | Yes | The launcher's list, its entry |
+| The details panel | Yes | Developer, publisher, year, genre and theme as `nfs3.ini` has them |
+| The window title | Yes | "Need for Speed III: Hot Pursuit", and "- Paused" with its reason while paused; with `title_version`, "- Version 27, 2.0" |
+| Verify Game Files | Yes, in code | `nfs.engine`: an install, and an import with a damaged music file and movie, each named. On the import, every music file (19) and movie (4) read by `mus-info` and `mad-info` |
+| A downloaded car offered to Add Expansion | Yes, in code | `nfs.unit.detection`: refused, `addons` says no expansion |
+| Missing files, then restored | Yes | The install moved away: the entry dimmed, *Locate Game* in *Start*'s place; moved back, as before |
+| Locate Game's folder picker | No | Its dialog wasn't driven |
+| Added without its CD | Yes, in code | `missingParts`, by `nfs.engine`; the game itself refused to start (REVERSE_ENGINEERING.md, CD check) |
+| Import: install alone, CD alone, both, with the Voodoo3 patch | Yes | `reluva-tool import`: the install alone asks for the CD; the CD alone or both are "everything the game needs"; with the patch, its `voodoo2a.dll` (110,592 bytes, for Glide 3) replaces the game's. The import started without the CD message box and drew its menus, and its renderer ran on `-glide -glideboard voodoo3` (1,019 frames) |
+| Apply Patch, `addons` | Yes, in code | The patch is found in `Patch/Voodoo3` (above); `addons` says installed for the import's renderer and available for the install's (93,382 bytes) |
+| Focus lost and regained | Yes | Another window focused: "Paused (focus lost)", no frames for 6 s; focused again, it went on |
+| Pause/Break | Yes | With Network Play on, in the menus |
+| Screenshot (F12) | Yes, without a GPU | A PNG of the game's 4:3 picture (1066x800 in a 1280x800 window) in the game's `screenshots/` |
+| Screenshot of what a GPU presents | No | No GPU here |
+| Resizing the window | Yes | 800x600: the picture scaled to it, and the size kept for next time |
+| Fullscreen (Alt+Enter) | Not shown | With no window manager the window kept its size; to be seen on a desktop |
+| Play statistics | Yes | After a run left with Ctrl+F5: `launch_count` up by one, `play_seconds` by the run's time, `last_played` its date; the list's Last Played and Time Spent Playing |
+| Game Settings, Game Controls | Yes | Game Settings' NFS III options; Players 1 and 2's controllers; Game Controls with *Bindings For* both players |
+| Live Action Preview, binding a controller or wheel | No | No controller here |
+| Keyboard actions on a mouse button or a controller | Yes, in code | `nfs.unit.controls`; not yet played |
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 23 December 2026 | Classics (`27, 2.0`) | Linux | The window title's version, in `reluva`; Verify Game Files' music and movies; a downloaded car refused by Add Expansion |
+| 23 December 2026 | Classics (`27, 2.0`) | Linux | The launcher by hand (above); the CD check; the imports; all the automated checks |
+| 23 December 2026 | Classics (`27, 2.0`) | Linux | `nfs.unit`, `nfs.engine` and `gui.unit` passed. In `reluva-tool nfs host`, a split-screen race with two joysticks: player 2's car steered by the second alone. In `reluva` on a virtual display with Network Play on: Pause/Break paused the game and resumed it. `nfs.gamedata.release` passed; `survey`, `formats`, `host` and `host_glide` differed from the Windows records (`survey` and `host` differ the same way without this change) |
 | 28 November 2026 | Classics (`27, 2.0`) | Windows 10 | `nfs.gamedata` passed, after the host's changes for NFS II SE (input delivered before the main thread's functions; a hook for file reads' time, not set for NFS III; the DirectX key, NFS II SE's only) |
 | 13 November 2026 | Classics (`27, 2.0`) | Linux, after the merge into main | The automated checks; `reluva-tool nfs host` into a Hometown race natively and with `-glide`; a two-copy TCP race; the Tracks page |

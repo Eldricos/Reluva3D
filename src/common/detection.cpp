@@ -71,8 +71,11 @@ std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans) 
     std::vector<size_t> choices;
     for (size_t index = 0; index < plans.size(); ++index) {
         const DetectedGame &game = plans[index].game;
-        if (game.engineId == first.engineId && game.gameId == first.gameId && game.platform == first.platform &&
-            !game.language.empty() && seen.insert(game.language).second)
+        const bool sameGame =
+            game.gameId == first.gameId ||
+            (!plans.front().languageGroup.empty() && plans[index].languageGroup == plans.front().languageGroup);
+        if (game.engineId == first.engineId && sameGame && game.platform == first.platform && !game.language.empty() &&
+            seen.insert(game.language).second)
             choices.push_back(index);
     }
     return choices.size() > 1 ? choices : std::vector<size_t>{};
@@ -171,13 +174,15 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
         done += f.size;
         return Error::success();
     }
-    if (f.packed || f.cabinetFile || f.archiveFile) {
+    if (f.contents || f.packed || f.cabinetFile || f.archiveFile) {
         // Out of an installer or a cabinet: unpacked whole, then written.
         std::vector<uint8_t> bytes;
-        if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
-                        : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
-                        : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
-                                        : Error::fail("No cabinet for " + f.to))
+        if (f.contents)
+            bytes = *f.contents;
+        else if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
+                             : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
+                             : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
+                                             : Error::fail("No cabinet for " + f.to))
             return err;
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size())))

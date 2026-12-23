@@ -403,6 +403,11 @@ void Win32Process::setProgram(const std::string &exeName, const std::string &fol
     _cpu.writeString(_commandLine, line, size);
 }
 
+void Win32Process::setProgramArea(uint32_t base, uint32_t size) {
+    _programArea = base & ~(Cpu::kPageSize - 1);
+    _programAreaSize = (base + size - _programArea + Cpu::kPageSize - 1) & ~(Cpu::kPageSize - 1);
+}
+
 void Win32Process::timeStampFromClock() {
     // The time stamp counter of a 1 GHz processor, going by the process's
     // clock: programs measure the processor's speed with it across a Sleep
@@ -512,21 +517,19 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     // Windows loads the program before its DLLs, at its base. A DLL loaded
     // here first that asks for the same place (JK.EXE's SMACKW32.DLL, both
     // at 0x400000) is moved, as the program may not be relocatable.
-    constexpr uint32_t kProgramArea = 0x400000;
-    constexpr uint32_t kProgramAreaSize = 0xc00000;
     const bool isDll = (pe.characteristics & 0x2000) != 0;
     const bool programsPlace = _loadsExe && isDll && !module(_exeName) &&
-                               pe.imageBase < kProgramArea + kProgramAreaSize &&
-                               pe.imageBase + uint64_t(size) > kProgramArea;
+                               pe.imageBase < uint64_t(_programArea) + _programAreaSize &&
+                               pe.imageBase + uint64_t(size) > _programArea;
     uint32_t base = 0;
     if (!programsPlace && pe.imageBase + uint64_t(size) <= _cpu.nativeBase() &&
         _arena->claim(uint32_t(pe.imageBase), size))
         base = uint32_t(pe.imageBase);
     else if (pe.relocationCount || !(pe.characteristics & 1)) {
-        const bool kept = programsPlace && _arena->claim(kProgramArea, kProgramAreaSize);
+        const bool kept = programsPlace && _arena->claim(_programArea, _programAreaSize);
         base = _arena->alloc(size, 0x10000);
         if (kept)
-            _arena->free(kProgramArea);
+            _arena->free(_programArea);
     }
     if (!base)
         return Error::fail("No room for " + name + " (" + std::to_string(size) + " bytes)");
@@ -717,6 +720,7 @@ void Win32Process::addStandIns() {
     stdcall(k, "GlobalAlloc", 2, allocMemory);
     stdcall(k, "GlobalFree", 1, freeMemory);
     stdcall(k, "GlobalLock", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
+    stdcall(k, "GlobalSize", 1, [this](Cpu &c) { return _arena->size(c.arg(0)); });
     stdcall(k, "GlobalHandle", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
     stdcall(k, "GlobalUnlock", 1, [this](Cpu &) {
         _lastError = 0;

@@ -8,8 +8,8 @@
 // - DirectDraw: the display, and surfaces in emulated memory that the
 //   renderer DLL locks and draws into; a flip of the primary surface shows
 //   a frame (onFrame).
-// - DirectInput: the keyboard, the mouse and a joystick, with force
-//   feedback effects (force_effects.h) when the controller can give them.
+// - DirectInput: the keyboard, the mouse and up to two joysticks, the first
+//   with force feedback effects (force_effects.h) when it can give them.
 // - DirectSound: buffers the sound DLL fills, played in time (their
 //   positions move as they would) and mixed for the speakers (mixSound),
 //   with DirectSound 3D's buffers and listener (emulation/x86/directx/sound3d.h) for the
@@ -90,6 +90,7 @@ void writeDesc(Cpu &c, uint32_t p, int w, int h, int bits, int pitch, uint32_t m
 constexpr uint32_t kJoystickInstance = 0x52e1a000;
 constexpr uint32_t kJoystickProduct = 0x52e1a001;
 constexpr uint32_t kJoystickFFDriver = 0x52e1a002;
+constexpr uint32_t kJoystick2Instance = 0x52e1a003; // the second (Options::joystick2)
 constexpr int kJoystickAxes = 5;
 constexpr int kJoystickButtons = 12;
 constexpr uint32_t kPovOffset = 32;
@@ -636,18 +637,20 @@ void GameHost::addDirectX() {
         // DIDEVCAPS: attached, a gamepad, its axes, buttons and hats.
         // With force feedback (DIDC_FORCEFEEDBACK), its timings in
         // microseconds: samples every millisecond.
-        add("GetCapabilities", 2, [this, kind](Cpu &c) {
+        const bool stick = kind == "joystick" || kind == "joystick2";
+        const bool second = kind == "joystick2";
+        add("GetCapabilities", 2, [this, kind, stick, second](Cpu &c) {
             const uint32_t p = c.arg(1);
             const uint32_t size = c.read32(p);
             for (uint32_t o = 4; o + 4 <= size && o < 44; o += 4)
                 c.write32(p + o, 0);
             c.write32(p + 4, 1); // DIDC_ATTACHED
-            if (kind == "joystick") {
-                c.write32(p + 8, joystickType());
+            if (stick) {
+                c.write32(p + 8, joystickType(second));
                 c.write32(p + 12, kJoystickAxes);
                 c.write32(p + 16, kJoystickButtons);
                 c.write32(p + 20, 1);
-                if (_options.forceFeedback) {
+                if (_options.forceFeedback && !second) {
                     c.write32(p + 4, 1 | 0x100);
                     if (size >= 32) {
                         c.write32(p + 24, 1000);
@@ -672,21 +675,21 @@ void GameHost::addDirectX() {
                     out.push_back(a);
             return out;
         };
-        add("GetProperty", 3, [this, kind, axes](Cpu &c) {
-            if (kind != "joystick" || c.arg(1) != 4)
+        add("GetProperty", 3, [this, stick, second, axes](Cpu &c) {
+            if (!stick || c.arg(1) != 4)
                 return 0x80004001u; // E_NOTIMPL
             for (size_t a : axes(c)) {
-                c.write32(c.arg(2) + 16, uint32_t(_axisRange[a].first));
-                c.write32(c.arg(2) + 20, uint32_t(_axisRange[a].second));
+                c.write32(c.arg(2) + 16, uint32_t(_axisRange[second][a].first));
+                c.write32(c.arg(2) + 20, uint32_t(_axisRange[second][a].second));
             }
             return kOk;
         });
         // ... and the force feedback gain (DIPROP_FFGAIN, 7) and
         // auto-centring (DIPROP_AUTOCENTER, 9), DIPROPDWORDs.
-        add("SetProperty", 3, [this, kind, axes](Cpu &c) {
-            if (kind == "joystick" && c.arg(1) == 4)
+        add("SetProperty", 3, [this, kind, stick, second, axes](Cpu &c) {
+            if (stick && c.arg(1) == 4)
                 for (size_t a : axes(c))
-                    _axisRange[a] = {int32_t(c.read32(c.arg(2) + 16)), int32_t(c.read32(c.arg(2) + 20))};
+                    _axisRange[second][a] = {int32_t(c.read32(c.arg(2) + 16)), int32_t(c.read32(c.arg(2) + 20))};
             if (kind == "joystick" && (c.arg(1) == 7 || c.arg(1) == 9)) {
                 std::lock_guard<std::mutex> lock(_forceMutex);
                 const uint32_t value = c.read32(c.arg(2) + 16);
@@ -701,9 +704,9 @@ void GameHost::addDirectX() {
         add("Unacquire", 1, ok);
         // GetDeviceState: the keys' states, or the mouse's movement since
         // last asked and its buttons (DIMOUSESTATE).
-        add("GetDeviceState", 3, [this, kind](Cpu &c) {
-            if (kind == "joystick") {
-                joystickState(c, c.arg(2), c.arg(1));
+        add("GetDeviceState", 3, [this, kind, stick, second](Cpu &c) {
+            if (stick) {
+                joystickState(c, c.arg(2), c.arg(1), second);
                 return kOk;
             }
             for (uint32_t i = 0; i < c.arg(1); ++i)
@@ -764,17 +767,17 @@ void GameHost::addDirectX() {
         // joystick's objects by their offset (how 1) in DIJOYSTATE.
         // With force feedback, X is the axis forces act on (DIDFT_FFACTUATOR,
         // DIDOI_FFACTUATOR), as a wheel's is.
-        add("GetObjectInfo", 4, [this, kind](Cpu &c) {
+        add("GetObjectInfo", 4, [this, kind, stick](Cpu &c) {
             uint32_t guid = 0;
             uint32_t type = 0;
             std::string name;
-            if (kind != "joystick" || c.arg(3) != 1 || !joystickObject(c.arg(2), guid, type, name))
+            if (!stick || c.arg(3) != 1 || !joystickObject(c.arg(2), guid, type, name))
                 return 0x80070002u; // DIERR_OBJECTNOTFOUND
             const uint32_t p = c.arg(1);
             const uint32_t size = c.read32(p);
             for (uint32_t o = 4; o + 4 <= size; o += 4)
                 c.write32(p + o, 0);
-            const bool actuator = _options.forceFeedback && c.arg(2) == 0;
+            const bool actuator = _options.forceFeedback && kind == "joystick" && c.arg(2) == 0;
             writeGuid(c, p + 4, guid);
             c.write32(p + 20, c.arg(2));
             c.write32(p + 24, type | (actuator ? 0x01000000u : 0));
@@ -875,13 +878,19 @@ void GameHost::addDirectX() {
     const uint32_t keyboard = makeDevice("keyboard");
     const uint32_t mouse = makeDevice("mouse");
     const uint32_t joystick = makeDevice("joystick");
+    const uint32_t joystick2 = makeDevice("joystick2");
     addForceEffects(unknown);
-    _axisRange.fill({0, 65535});
+    for (auto &ranges : _axisRange)
+        ranges.fill({0, 65535});
     std::vector<Method> di = unknown("IDirectInput");
-    di.push_back({"CreateDevice", 4, [this, keyboard, mouse, joystick](Cpu &c) {
+    di.push_back({"CreateDevice", 4, [this, keyboard, mouse, joystick, joystick2](Cpu &c) {
                       const uint32_t id = c.read32(c.arg(1));
                       if (id == kJoystickInstance && !_options.joystick.empty()) {
                           c.write32(c.arg(2), joystick);
+                          return kOk;
+                      }
+                      if (id == kJoystick2Instance && !_options.joystick.empty() && !_options.joystick2.empty()) {
+                          c.write32(c.arg(2), joystick2);
                           return kOk;
                       }
                       if (id != 0x6f1d2b61 && id != 0x6f1d2b60) {
@@ -891,26 +900,34 @@ void GameHost::addDirectX() {
                       c.write32(c.arg(2), id == 0x6f1d2b61 ? keyboard : mouse);
                       return kOk;
                   }});
-    // EnumDevices(this, type, callback, ref, flags): the joystick, if one is
-    // offered, for all devices (0) or joysticks (4), as a DIDEVICEINSTANCEA.
+    // EnumDevices(this, type, callback, ref, flags): the joysticks offered,
+    // for all devices (0) or joysticks (4), as DIDEVICEINSTANCEAs; with
+    // DIEDFL_FORCEFEEDBACK (0x100) only those that give forces, the first.
     di.push_back({"EnumDevices", 5, [this](Cpu &c) {
-                      if (_options.joystick.empty() || (c.arg(1) != 0 && c.arg(1) != 4) ||
-                          (c.arg(4) & 0x100 && !_options.forceFeedback)) // DIEDFL_FORCEFEEDBACK
+                      if (_options.joystick.empty() || (c.arg(1) != 0 && c.arg(1) != 4))
                           return kOk;
+                      const bool forcesOnly = c.arg(4) & 0x100;
                       const uint32_t d = _process->memory().alloc(0x244);
-                      for (uint32_t i = 0; i < 0x244; i += 4)
-                          c.write32(d + i, 0);
-                      c.write32(d, 0x244);
-                      writeGuid(c, d + 4, kJoystickInstance);
-                      writeGuid(c, d + 20, kJoystickProduct);
-                      c.write32(d + 36, joystickType());
-                      c.writeString(d + 40, _options.joystick, 260);
-                      c.writeString(d + 300, _options.joystick, 260);
-                      if (_options.forceFeedback)
-                          writeGuid(c, d + 560, kJoystickFFDriver);
-                      uint32_t more = 0;
-                      if (Error e = c.call(c.arg(2), {d, c.arg(3)}, more))
-                          c.abort(e.message);
+                      for (bool second : {false, true}) {
+                          const std::string &name = second ? _options.joystick2 : _options.joystick;
+                          if (name.empty() || (forcesOnly && (second || !_options.forceFeedback)))
+                              continue;
+                          for (uint32_t i = 0; i < 0x244; i += 4)
+                              c.write32(d + i, 0);
+                          c.write32(d, 0x244);
+                          writeGuid(c, d + 4, second ? kJoystick2Instance : kJoystickInstance);
+                          writeGuid(c, d + 20, kJoystickProduct);
+                          c.write32(d + 36, joystickType(second));
+                          c.writeString(d + 40, name, 260);
+                          c.writeString(d + 300, name, 260);
+                          if (_options.forceFeedback && !second)
+                              writeGuid(c, d + 560, kJoystickFFDriver);
+                          uint32_t more = 0;
+                          if (Error e = c.call(c.arg(2), {d, c.arg(3)}, more))
+                              c.abort(e.message);
+                          if (!more) // DIENUM_STOP
+                              break;
+                      }
                       _process->memory().free(d);
                       return kOk;
                   }});
@@ -924,12 +941,12 @@ void GameHost::addDirectX() {
     });
 }
 
-uint32_t GameHost::joystickType() const {
+uint32_t GameHost::joystickType(bool second) const {
     // DIDEVTYPE_JOYSTICK, and a wheel (DIDEVTYPEJOYSTICK_WHEEL, 6) or a
     // plain joystick (DIDEVTYPEJOYSTICK_TRADITIONAL, 2). Not a gamepad (4),
     // even for one: the game reads a gamepad's axes as on or off
     // (0x43c000), and a pad's sticks and triggers are better analog.
-    return 4 | (_options.joystickWheel ? 6 : 2) << 8;
+    return 4 | ((second ? _options.joystick2Wheel : _options.joystickWheel) ? 6 : 2) << 8;
 }
 
 uint32_t GameHost::effectInfo(Cpu &c, uint32_t at, uint32_t guidData1) {
@@ -1068,12 +1085,12 @@ GamepadForce GameHost::gamepadForce() {
     return f;
 }
 
-void GameHost::joystickState(Cpu &c, uint32_t to, uint32_t size) {
+void GameHost::joystickState(Cpu &c, uint32_t to, uint32_t size, bool second) {
     for (uint32_t i = 0; i < size; ++i)
         c.write8(to + i, 0);
     if (size < kJoyStateSize)
         return;
-    const GamepadState &j = _joystick;
+    const GamepadState &j = _joystick[second];
     // Axes: -1..1, a dead zone round the middle, over the range the game set.
     // A wheel's pedals are on Y as well, together as a wheel's were then:
     // the accelerator up (forward, as a stick's), the brake down.
@@ -1083,7 +1100,7 @@ void GameHost::joystickState(Cpu &c, uint32_t to, uint32_t size) {
         float v = std::clamp(values[a], -1.0f, 1.0f);
         const float dead = 0.1f;
         v = std::fabs(v) < dead ? 0 : (v - std::copysign(dead, v)) / (1 - dead);
-        const auto [low, high] = _axisRange[size_t(a)];
+        const auto [low, high] = _axisRange[second][size_t(a)];
         c.write32(to + 4 * uint32_t(a), uint32_t(int32_t(std::lround(low + (v + 1) / 2 * double(high - low)))));
     }
     // The hat: hundredths of a degree clockwise from up, or centred.

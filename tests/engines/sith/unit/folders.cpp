@@ -11,6 +11,8 @@
 #include "tests/engines/sith/fixtures.h"
 #include "tests/support/test.h"
 
+#include <fstream>
+
 using namespace reluva::sith;
 using namespace reluva::sith::testing;
 
@@ -109,6 +111,63 @@ void testSettings(const stdfs::path &tmp) {
     CHECK(f.cds[1] == tmp / "Disc 2");
 }
 
+// Discs Needed: each CD the game asks for as it runs, named until a copy
+// is found; Mysteries of the Sith's second is Jedi Knight's CD 2.
+void testMissingDiscs(const stdfs::path &tmp) {
+    const stdfs::path install = tmp / "jk" / "Jedi Knight";
+    makeInstall(install);
+    std::string missing = missingDiscs(findFolders(install, {}));
+    CHECK(missing.find("Copies of CD 1 and CD 2 aren't") != std::string::npos);
+    makeCd(tmp / "jk" / "Disc 1", 1);
+    missing = missingDiscs(findFolders(install, {}));
+    CHECK(missing.find("A copy of CD 2 isn't") != std::string::npos);
+    makeCd(install / "cd2", 2);
+    CHECK(missingDiscs(findFolders(install, {})).empty());
+
+    const stdfs::path mots = tmp / "mots" / "Mysteries";
+    makeMotsInstall(mots);
+    missing = missingDiscs(findFolders(mots, {}));
+    CHECK(missing.find("Copies of its own CD and Jedi Knight's CD 2 aren't") != std::string::npos);
+    makeMotsCd(mots / "cd1");
+    missing = missingDiscs(findFolders(mots, {}));
+    CHECK(missing.find("A copy of Jedi Knight's CD 2 isn't") != std::string::npos);
+    // Where a setting says.
+    makeCd(tmp / "mots" / "far" / "two", 2);
+    CHECK(!missingDiscs(findFolders(mots, {})).empty());
+    CHECK(missingDiscs(findFolders(mots, {{"cd2path", "../far/two"}})).empty());
+}
+
+// Missing content: a CD copy without its audio tracks, until they're
+// ripped beside it or come with its image's cue sheet.
+void testMissingMusic(const stdfs::path &tmp) {
+    const stdfs::path install = tmp / "Jedi Knight";
+    makeInstall(install);
+    makeCd(install / "cd1", 1);
+    makeCd(install / "cd2", 2);
+    std::string missing = missingMusic(findFolders(install, {}));
+    CHECK(missing.find("the copy of CD 1 and CD 2 have none") != std::string::npos);
+    touch(install / "cd1" / "track02.wav");
+    missing = missingMusic(findFolders(install, {}));
+    CHECK(missing.find("the copy of CD 2 has none") != std::string::npos);
+    touch(install / "cd2" / "Track07.ogg");
+    CHECK(missingMusic(findFolders(install, {})).empty());
+
+    // A cue sheet with only its data track is no music.
+    const stdfs::path mots = tmp / "Mysteries";
+    makeMotsInstall(mots);
+    makeMotsCd(mots / "cd1");
+    std::ofstream(mots / "cd1" / "Disc.cue")
+        << "FILE \"Disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n";
+    touch(mots / "cd1" / "Disc.bin");
+    CHECK(missingMusic(findFolders(mots, {})).find("the copy of its CD has none") != std::string::npos);
+    // Ripped tracks instead; Jedi Knight's CD 2 isn't Mysteries of the
+    // Sith's music.
+    stdfs::remove(mots / "cd1" / "Disc.cue");
+    touch(mots / "cd1" / "track02.wav");
+    makeCd(mots / "cd2", 2);
+    CHECK(missingMusic(findFolders(mots, {})).empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -119,4 +178,6 @@ static const reluva::test::Suite
                {"beside the install", [](const std::filesystem::path &tmp) { testBeside(tmp); }},
                {"in the install", [](const std::filesystem::path &tmp) { testInInstall(tmp); }},
                {"settings", [](const std::filesystem::path &tmp) { testSettings(tmp); }},
+               {"missing discs", [](const std::filesystem::path &tmp) { testMissingDiscs(tmp); }},
+               {"missing music", [](const std::filesystem::path &tmp) { testMissingMusic(tmp); }},
            });

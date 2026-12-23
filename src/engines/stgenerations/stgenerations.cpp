@@ -150,6 +150,14 @@ public:
         return gameId == "stgenerations" ? std::vector<std::string>{"sgens.exe"} : std::vector<std::string>{};
     }
 
+    // The setup copies the CD's README.TXT beside sgens.exe and opens it in
+    // Notepad (SETUP.INS); the import copies it too.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"readme.txt", "Readme", ""}};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         std::vector<DetectedGame> found = detectInstall(id(), kVariants, dir);
         // Without its CDs the game has no story to play: say so.
@@ -177,8 +185,11 @@ public:
                "and their files aren't in this folder.";
     }
 
-    // The release's files, and each data file the installer copies to
-    // DATA (resources.cpp), all zips. Those left on the CDs aren't asked for.
+    // The release's files, each data file the installer copies to DATA
+    // (resources.cpp), and in an import the CDs' files too, each the copy the
+    // game reads (ResourceManager::addSearchPaths). CDs found through the
+    // entry's settings aren't seen here, so without disc1/ and disc2/ only
+    // the install is checked.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         // An unlisted release is known by its program alone (detectInstall).
         static const std::vector<GameVariant> kByName = {{kGameId, "", "", "", {{"DATA/COMMON.DAT", "", -1}}}};
@@ -186,6 +197,21 @@ public:
         for (const DataFileLocation *f = dataFiles(); f->name; f++)
             if (f->installed)
                 checks.push_back({std::string("DATA/") + f->name, archiveTest<ZipArchive>()});
+        if (!fs::findDirectory(dir, "disc1") && !fs::findDirectory(dir, "disc2"))
+            return verifyFiles(dir, checks);
+        for (const DataFileLocation *f = dataFiles(); f->name; f++) {
+            if (f->installed)
+                continue;
+            // Missing everywhere, it's named on the first disc that has it.
+            std::string where = std::string(f->onDisc1 ? "disc1" : "disc2") + "/GENS/" + f->name;
+            for (const char *folder : {"DATA/", "disc1/GENS/", "disc2/GENS/"})
+                if (fs::findFile(dir, std::string(folder) + f->name)) {
+                    where = std::string(folder) + f->name;
+                    break;
+                }
+            const bool archive = text::hasSuffixIgnoreCase(f->name, ".dat") || text::matchGlob(f->name, "MUSIC.?");
+            checks.push_back({where, archive ? archiveTest<ZipArchive>() : FileTest()});
+        }
         return verifyFiles(dir, checks);
     }
 
@@ -267,8 +293,8 @@ public:
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
-        caps.fpsRestriction =
-            "Generations retains its native frame cadence while combat animation and simulation timing are reviewed.";
+        caps.fpsRestriction = "Generations paces itself at 60 frames a second, and its punch moves on at most one "
+                              "picture a frame, so a lower cap would slow it.";
         return caps;
     }
 
@@ -282,7 +308,7 @@ public:
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
         if (!gameplayCapabilities(gameId).actionBindings)
             return {};
-        auto actions = input::AdventurePointer::actions(true);
+        auto actions = input::AdventurePointer::actions(input::PointerCommands::kGenerations);
         const auto controls = controlActions();
         actions.insert(actions.end(), controls.begin(), controls.end());
         return actions;

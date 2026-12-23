@@ -52,7 +52,7 @@ public:
     Platform(System &system, audio::Mixer *mixer, std::filesystem::path saveDir);
     /** Enable shared controller pointer mappings for this game launch. */
     void configureInput(const std::map<std::string, std::string> &settings) {
-        _adventureInput.configure(false, settings);
+        _adventureInput.configure(input::PointerCommands::kHarbinger, settings);
     }
 
     /** Opens an 8-bit screen of that size; again only if the size changes. */

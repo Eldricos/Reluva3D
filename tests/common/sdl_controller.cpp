@@ -1165,7 +1165,8 @@ void testAdventurePointerOwnership() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
     input::AdventurePointer pointer;
-    pointer.configure(true, {{"binding.interface.enter", "key:A"}, {"binding.interface.left_click", "key:B"}});
+    pointer.configure(input::PointerCommands::kGenerations,
+                      {{"binding.interface.enter", "key:A"}, {"binding.interface.left_click", "key:B"}});
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     Event out{};
     auto drain = [&] {
@@ -1234,6 +1235,55 @@ void testAdventurePointerOwnership() {
     expect(EventType::kKeyUp, key::kReturn);
     keyEvent(SDL_EVENT_KEY_UP, SDLK_A);
     expect(EventType::kKeyUp, 'a');
+}
+
+// The basic set (Clue's) maps the left button, Escape and Enter alone: the
+// right button and M stay the keyboard's and the mouse's own.
+void testAdventurePointerBasic() {
+    std::vector<std::string> ids;
+    for (const auto &action : input::AdventurePointer::actions(input::PointerCommands::kBasic))
+        ids.push_back(action.id);
+    CHECK(ids == (std::vector<std::string>{"pointer_left", "pointer_right", "pointer_up", "pointer_down", "left_click",
+                                           "escape", "enter"}));
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    input::AdventurePointer pointer;
+    pointer.configure(input::PointerCommands::kBasic,
+                      {{"binding.interface.escape", "key:A"}, {"binding.interface.left_click", "key:B"}});
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    Event out{};
+    auto step = [&] {
+        SDL_Delay(2);
+        std::vector<Event> events;
+        for (int i = 0; i < 128 && pointer.poll(sys, out, 640, 480); ++i)
+            events.push_back(out);
+        return events;
+    };
+    auto keyEvent = [](SDL_EventType type, SDL_Keycode code) {
+        SDL_Event ev{};
+        ev.type = type;
+        ev.key.key = code;
+        CHECK(SDL_PushEvent(&ev));
+    };
+    step(); // establish neutral input
+    keyEvent(SDL_EVENT_KEY_DOWN, SDLK_A);
+    auto events = step();
+    CHECK(events.size() == 1 && events[0].type == EventType::kKeyDown && events[0].key == key::kEscape);
+    keyEvent(SDL_EVENT_KEY_UP, SDLK_A);
+    events = step();
+    CHECK(events.size() == 1 && events[0].type == EventType::kKeyUp && events[0].key == key::kEscape);
+    keyEvent(SDL_EVENT_KEY_DOWN, SDLK_B);
+    events = step();
+    CHECK(events.size() == 1 && events[0].type == EventType::kMouseDown && events[0].button == MouseButton::kLeft);
+    keyEvent(SDL_EVENT_KEY_UP, SDLK_B);
+    events = step();
+    CHECK(events.size() == 1 && events[0].type == EventType::kMouseUp);
+    // M is an ordinary key here, not Harbinger's deck map.
+    keyEvent(SDL_EVENT_KEY_DOWN, SDLK_M);
+    events = step();
+    CHECK(events.size() == 1 && events[0].type == EventType::kKeyDown && events[0].key == 'm');
+    keyEvent(SDL_EVENT_KEY_UP, SDLK_M);
+    step();
 }
 
 void testNetImmersePointerOwnership() {
@@ -1476,15 +1526,42 @@ void testNetImmerseShortInput() {
     CHECK(sink.events.size() == 2);
     for (const auto &ev : sink.events)
         CHECK(ev.type == EventType::kMouseWheel && ev.wheelY == 1);
+
+    // Tab, the next camera view, from the key it's bound to; unbound, Tab
+    // itself reaches the game.
+    netimmerse::PointerInput<Sink> view({{"binding.pointer.tab", "key:C"}});
+    view.update(sys, sink, 1);
+    sink.events.clear();
+    auto tapView = [&](uint32_t key) {
+        Event ev{};
+        ev.type = EventType::kKeyDown;
+        ev.key = key;
+        view.event(sink, ev);
+        ev.type = EventType::kKeyUp;
+        view.event(sink, ev);
+    };
+    tapView('c');
+    CHECK(sink.events.size() == 2);
+    if (sink.events.size() == 2)
+        CHECK(sink.events[0].type == EventType::kKeyDown && sink.events[0].key == key::kTab &&
+              sink.events[1].type == EventType::kKeyUp && sink.events[1].key == key::kTab);
+    sink.events.clear();
+    netimmerse::PointerInput<Sink> plain({});
+    plain.update(sys, sink, 1);
+    Event tab{};
+    tab.type = EventType::kKeyDown;
+    tab.key = key::kTab;
+    plain.event(sink, tab);
+    CHECK(sink.events.size() == 1 && sink.events[0].type == EventType::kKeyDown && sink.events[0].key == key::kTab);
 }
 
 void testAdventurePointerShortInput() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
     input::AdventurePointer pointer;
-    pointer.configure(true, {{"binding.interface.enter", "key:A"},
-                             {"binding.interface.left_click", "key:B"},
-                             {"binding.interface.wheel_up", "wheel:down"}});
+    pointer.configure(input::PointerCommands::kGenerations, {{"binding.interface.enter", "key:A"},
+                                                             {"binding.interface.left_click", "key:B"},
+                                                             {"binding.interface.wheel_up", "wheel:down"}});
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     Event out{};
     auto drain = [&] {
@@ -1633,7 +1710,7 @@ void testAdventurePointerFocusOrder() {
     options.pauseOnFocusLoss = false;
     sys.setDisplayOptions(options);
     input::AdventurePointer pointer;
-    pointer.configure(true, {});
+    pointer.configure(input::PointerCommands::kGenerations, {});
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     SDL_Event keyboard{};
     keyboard.type = SDL_EVENT_KEY_DOWN;
@@ -1985,6 +2062,7 @@ static const reluva::test::Suite kSuite(
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
         {"adventure pointer short input", [](const std::filesystem::path &) { testAdventurePointerShortInput(); }},
         {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
+        {"adventure pointer basic set", [](const std::filesystem::path &) { testAdventurePointerBasic(); }},
         {"NetImmerse short input", [](const std::filesystem::path &) { testNetImmerseShortInput(); }},
         {"NetImmerse pointer ownership", [](const std::filesystem::path &) { testNetImmersePointerOwnership(); }},
         {"Sith virtual joystick mapping", [](const std::filesystem::path &) { testSithVirtualJoystickMapping(); }},

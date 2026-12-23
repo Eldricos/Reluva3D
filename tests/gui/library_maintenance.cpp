@@ -269,12 +269,14 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
+                                                            {"ishell", "crystalkey"},
                                                             {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
+                                                            {"scoobydoo", "jinx"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
@@ -352,6 +354,8 @@ const std::vector<KnownGame> &everyGame() {
         {"legoisland", "legoisland", "LEGO Island"},
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
+        {"ishell", "crystalkey", "The Crystal Key"},
+        {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -386,6 +390,8 @@ void testNativeControlsGroups(const fs::path &) {
         {"botf", "botf", Group::kLauncherOnly},
         {"netimmerse", "legoalphateam", Group::kLauncherOnly},
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
+        {"phoenixvr", "shmummy", Group::kLauncherOnly},
+        {"scoobydoo", "jinx", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
@@ -394,9 +400,9 @@ void testNativeControlsGroups(const fs::path &) {
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
-        {"phoenixvr", "shmummy", Group::kLauncherOnly},
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
+        {"ishell", "crystalkey", Group::kLauncherOnly},
         {"testbed", "testbed", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())
@@ -452,13 +458,21 @@ void testDocuments(const fs::path &tmp) {
                                                             {"awe", "motoe"},
                                                             {"awe", "attwn"},
                                                             {"botf", "botf"},
+                                                            {"clue", "clue"},
+                                                            {"clue", "clue-uk"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"newworlds", "newworlds"},
                                                             {"idtech3", "stvef"},
+                                                            {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
+                                                            {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
+                                                            {"ishell", "crystalkey"},
+                                                            {"stgenerations", "stgenerations"},
+                                                            {"stharbinger", "ds9harbinger"},
+                                                            {"unreal", "ds9fallen"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
@@ -469,15 +483,14 @@ void testDocuments(const fs::path &tmp) {
     }
     if (const auto *age = builtEngine("age")) {
         const auto help = age->documents("mm2");
-        CHECK(help.size() == 1 && !help[0].reader.empty());
+        // Only the help file is shown by the game itself.
+        CHECK(help.size() == 4 &&
+              std::count_if(help.begin(), help.end(), [](const GameDocument &d) { return !d.reader.empty(); }) == 1);
     }
     if (const auto *nfs = builtEngine("nfs")) {
         CHECK(nfs->documents("nfs3").size() == 2);
-        CHECK(nfs->documents("nfs2se").empty()); // its readme's name isn't recorded
+        CHECK(nfs->documents("nfs2se").size() == 2);
     }
-    // A game whose documents aren't recorded names none.
-    if (const auto *generations = builtEngine("stgenerations"))
-        CHECK(generations->documents("stgenerations").empty());
     CHECK(maintenance::openFile(tmp / "missing.pdf"));
     fs::create_directories(tmp / "folder.pdf");
     CHECK(maintenance::openFile(tmp / "folder.pdf"));
@@ -494,7 +507,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age", "awe", "idtech3", "netimmerse", "nfs", "phoenixvr", "sith", "unreal"};
+    const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
+                                           "nfs", "phoenixvr", "sith",    "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

@@ -366,7 +366,8 @@ std::vector<SavedGameInfo> Game::localSaves(const std::filesystem::path &saveRoo
         SaveReader reader(bytes);
         const auto disc = reader.u16();
         reader.bytes(16);
-        if (reader.cstr() != "ds9" || (disc != 1 && disc != 2))
+        // The disc is CDCHANGE's 0 or 1 (0x71DC4), as every scene script sets it.
+        if (reader.cstr() != "ds9" || disc > 1)
             continue;
         const auto description = reader.cstr();
         reader.bytes(640 * 480 + 768 + 6);
@@ -589,7 +590,7 @@ bool Game::loadGame(const std::string &fileName, bool strict) {
             return false;
         log::warning("%s is truncated; loaded what was there", fileName.c_str());
     }
-    if (strict && (resume >= _scene->script.size() || disc < 1 || disc > 2))
+    if (strict && (resume >= _scene->script.size() || disc < 0 || disc > 1))
         return false;
 
     // The picture, the palette and the sounds.

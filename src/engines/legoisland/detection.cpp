@@ -8,8 +8,11 @@
 
 #include "common/fs.h"
 #include "common/text.h"
+#include "engines/legoisland/formats/si.h"
+#include "engines/legoisland/formats/wdb.h"
 
 #include <algorithm>
+#include <fstream>
 #include <system_error>
 
 namespace reluva::legoisland {
@@ -82,6 +85,44 @@ std::string installedPath(const std::string &rel) {
     return "lego" + rel.substr(first);
 }
 
+// A reader's reason, without the file's path, which Verify names already.
+std::string reason(const Error &e, const std::filesystem::path &file) {
+    std::string out = e.message;
+    for (const std::string &name : {file.string(), file.filename().string()})
+        for (size_t at = out.find(name); !name.empty() && at != std::string::npos; at = out.find(name))
+            out.erase(at, name.size());
+    const size_t start = out.find_first_not_of(": ");
+    out = start == std::string::npos ? "" : text::trim(out.substr(start));
+    return out.empty() ? "can't be read" : out;
+}
+
+// An SI archive whole: as long as its RIFF header says, and its objects read
+// (formats/si.md). The game streams it as it plays, so a damaged one stops
+// it only where it's reached.
+std::string siProblem(const std::filesystem::path &file) {
+    std::ifstream in(file, std::ios::binary);
+    uint8_t head[8] = {};
+    if (!in.read(reinterpret_cast<char *>(head), 8))
+        return "too short to be an SI archive";
+    std::error_code ec;
+    const uint64_t size = std::filesystem::file_size(file, ec);
+    const uint64_t riff =
+        8 + (uint64_t(head[4]) | uint64_t(head[5]) << 8 | uint64_t(head[6]) << 16 | uint64_t(head[7]) << 24);
+    SiFile si;
+    if (Error e = si.open(file))
+        return reason(e, file);
+    if (!ec && size < riff)
+        return "cut short: " + std::to_string(size) + " bytes of " + std::to_string(riff);
+    return {};
+}
+
+std::string wdbProblem(const std::filesystem::path &file) {
+    WdbFile wdb;
+    if (Error e = wdb.open(file))
+        return reason(e, file);
+    return {};
+}
+
 } // namespace
 
 std::vector<DetectedGame> detectGame(const std::string &engineId, const std::filesystem::path &dir) {
@@ -96,9 +137,14 @@ bool knownRelease(const std::filesystem::path &dir) {
 std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir) {
     std::vector<FileCheck> checks = releaseChecks(kVariants, kFallback, kGameId, dir);
     checks.push_back({"ISLE.EXE", {}});
+    checks.push_back({"lego/data/WORLD.WDB", wdbProblem});
+    // Another release's CD may hold other archives: those there are read.
     if (knownRelease(dir))
         for (const std::string &name : cdScripts())
-            checks.push_back({kScriptsFolder + name, {}});
+            checks.push_back({kScriptsFolder + name, siProblem});
+    else
+        for (FileCheck &check : filesIn(dir, kScriptsFolder, {".si"}, siProblem, true))
+            checks.push_back(std::move(check));
     return checks;
 }
 
@@ -161,6 +207,9 @@ void addPartToImport(ImportPlan &plan, const GamePart &part) {
         }
         return;
     }
+    // The readme the installer copies beside the program, from the CD's top.
+    if (const auto readme = fs::findFile(part.dir, "README.HLP"); readme && !planned(plan, "README.HLP"))
+        plan.files.push_back({*readme, "README.HLP", sizeOf(*readme), std::nullopt, std::nullopt});
     const std::filesystem::path scripts = *fs::findDirectory(part.dir, "LEGO/SCRIPTS");
     for (const std::string &rel : listTree(scripts)) {
         const std::string to = kScriptsFolder + rel;

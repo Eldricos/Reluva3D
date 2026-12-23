@@ -104,12 +104,20 @@ struct ImportPlan {
         // the track's image file), and the file's first sector there.
         std::optional<IsoTrack> disc;
         uint32_t discSector = 0;
+        // When it was unpacked already, from a small installer: its bytes.
+        std::shared_ptr<const std::vector<uint8_t>> contents;
     };
     std::vector<File> files;
     // The cabinet files are taken out of (a game's CDs'), when there is
     // one: kept while the plan waits for its other volumes, too.
     std::shared_ptr<const InstallShieldCabinet> cabinet;
     std::vector<std::string> notes;
+    /**
+     * Plans sharing a non-empty group are offered as each other's languages
+     * though their game IDs differ: one game sold under another name in
+     * another country (Clue and Cluedo, from one CD).
+     */
+    std::string languageGroup;
     /** Why the game couldn't be played if it were imported now (its CDs not added yet, say); empty when it could. */
     std::string incomplete;
     // What else the person importing may add (MetaEngine::addToImport): a
@@ -157,7 +165,11 @@ size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, co
                          const std::vector<std::string> &skip = {},
                          const std::function<bool(const std::string &relative)> &take = {});
 
-/** Plan indices for distinct languages of the first game's platform, or empty for a single language. */
+/**
+ * Plan indices for distinct languages of the first game's platform, or empty
+ * for a single language. A plan is the first game's when its game ID is, or
+ * when both share a languageGroup.
+ */
 std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans);
 
 /** Every variant in `table` whose files all match inside `dir` (a variant without files never does). */

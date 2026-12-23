@@ -212,6 +212,23 @@ private:
 // (docs/engines/netimmerse/games/legoalphateam/formats/install.md).
 constexpr const char *kCdOnly[] = {"lmiintro.avi", "readme.txt", "license.txt"};
 
+// The language of the install's one locale archive, Locale_<xx>.pac, by its
+// code; "" when it has none or several. Only Locale_en.pac has been seen:
+// that other languages name theirs so is guessed (formats/install.md).
+std::string localeLanguage(const std::filesystem::path &dir) {
+    std::string found;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = fs::toLower(it->path().filename().string());
+        if (name.size() != 13 || name.rfind("locale_", 0) != 0 || name.substr(9) != ".pac")
+            continue;
+        if (!found.empty())
+            return {};
+        found = name.substr(7, 2);
+    }
+    return found;
+}
+
 // The installer's cabinets mark the CD; the install already holds what
 // they unpack, so they aren't copied.
 bool isAlphaTeamCd(const std::filesystem::path &dir) {
@@ -292,8 +309,21 @@ public:
         return found.empty() ? detectFromTable(id(), kFallback, dir) : found;
     }
 
-    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
-        return {gameId == "legoalphateam" ? "LEGO Alpha Team" : "", "", "", ""};
+    // No version is known by the files, only the one release.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "legoalphateam")
+            return {};
+        return {"LEGO Alpha Team", "", "", localeLanguage(dir)};
+    }
+
+    // The installer leaves the intro movie on the CD, and the game plays
+    // without it.
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "legoalphateam" || fs::findFile(dir, "lmiintro.avi"))
+            return {};
+        return "Its intro movie (lmiintro.avi) stays on the CD when the game is installed, so it doesn't play. To "
+               "add it, import the game with its CD (Import Game..., then Add CD or Installed Game...), or copy "
+               "lmiintro.avi from the CD into the game's folder.";
     }
 
     // Left on the CD by the installer; an import copies them in.

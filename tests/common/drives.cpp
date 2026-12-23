@@ -94,6 +94,19 @@ void testWin32Files() {
     std::string mapped;
     std::ifstream(root / "save" / "GameData" / "mapped.bin") >> mapped;
     CHECK(mapped == "abcd");
+    // The shell's folders: My Documents made among the writes when asked
+    // to, and by SHFOLDER.DLL as by SHELL32 (Scooby.exe asks so).
+    const uint32_t path = process.memory().alloc(260);
+    cpu.writeString(mem, "shfolder.dll", 64);
+    const uint32_t shfolder = call("LoadLibraryA", {mem});
+    cpu.writeString(mem, "SHGetFolderPathA", 64);
+    const uint32_t folderPath = call("GetProcAddress", {shfolder, mem});
+    CHECK(shfolder != 0 && folderPath != 0);
+    uint32_t r = 0;
+    CHECK(!cpu.call(folderPath, {0, 5, 0, 0, path}, r) && r == 1); // S_FALSE: not there, not made
+    CHECK(!cpu.call(folderPath, {0, 0x8005, 0, 0, path}, r) && r == 0);
+    CHECK(cpu.string(path) == "C:\\My Documents" && stdfs::is_directory(root / "save" / "My Documents"));
+    CHECK(!cpu.call(folderPath, {0, 0x7f, 0, 0, path}, r) && r == 0x80070057u); // E_INVALIDARG
     stdfs::remove_all(root);
 }
 // A serial port the host provides (Win32Process::openSerialPort): plain

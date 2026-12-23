@@ -345,7 +345,9 @@ LEGO Island (`legoisland`, `RELUVA_LEGOISLAND`, see
 [its TESTING.md](engines/legoisland/TESTING.md)),
 Need for Speed III and II SE (`nfs`, `RELUVA_NFS3` and `RELUVA_NFS2SE`, see
 [NFS III's TESTING.md](engines/nfs/games/nfs3/TESTING.md) and
-[NFS II SE's](engines/nfs/games/nfs2se/TESTING.md)), and Jedi Knight and
+[NFS II SE's](engines/nfs/games/nfs2se/TESTING.md)), Scooby-Doo: Jinx at
+the Sphinx (`scoobydoo`, `RELUVA_JINX`, see
+[its TESTING.md](engines/scoobydoo/games/jinx/TESTING.md)), and Jedi Knight and
 Mysteries of the Sith (`sith`, `RELUVA_JK` and `RELUVA_MOTS`, see
 [Jedi Knight's TESTING.md](engines/sith/games/jk/TESTING.md) and
 [Mysteries of the Sith's](engines/sith/games/mots/TESTING.md)).

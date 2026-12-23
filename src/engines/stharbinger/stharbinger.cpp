@@ -201,9 +201,22 @@ public:
         return gameId == kGameId ? GameTitleInfo{kTitle, "", "", ""} : GameTitleInfo{};
     }
 
+    // DEEP.EXE is a DOS program with no icon, and on the CDs it's packed
+    // in SSE/SSE.ALL; the CDs have no icon file. So an installed copy's
+    // DEEP.EXE is all there is to name, and the launcher draws an icon of
+    // its own (README.md, "Using it").
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {
-        return gameId == "ds9harbinger" ? std::vector<std::string>{"DEEP.EXE", "SSE/DEEP.EXE"}
-                                        : std::vector<std::string>{};
+        return gameId == kGameId ? std::vector<std::string>{"DEEP.EXE", "install/DEEP.EXE"}
+                                 : std::vector<std::string>{};
+    }
+
+    // Disc 1's readme (README.md, "Using it"): at the top of the CD, and of
+    // its copy under disc1/, which an import copies whole. Where an install
+    // keeps one isn't recorded.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"README.TXT", "Readme", ""}, {"disc1/README.TXT", "Readme", ""}};
     }
 
     // Disc 2's scenes are read from it when they're reached, and the game
@@ -392,8 +405,9 @@ public:
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameplayCapabilities(gameId).actionBindings ? input::AdventurePointer::actions(false)
-                                                           : std::vector<InputAction>{};
+        return gameplayCapabilities(gameId).actionBindings
+                   ? input::AdventurePointer::actions(input::PointerCommands::kHarbinger)
+                   : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

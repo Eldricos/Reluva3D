@@ -35,17 +35,25 @@ Laid out as `src/common/` is, a page per component:
 - **[audio/](common/audio/):** [DirectMusic](common/audio/directmusic.md)
   music, played on [DLS](common/audio/dls.md) instruments by a
   synthesizer of Reluva's own; [the tracker music player](common/audio/tracker.md)
-  (MOD, S3M, XM, IT); and [the mixer](common/audio/mixer.md)'s filters,
-  reverb and muffling.
+  (MOD, S3M, XM, IT); [AIFF sounds](common/audio/aiff.md) and
+  [IMA 4:1](common/audio/ima4.md); and [the mixer](common/audio/mixer.md)'s
+  filters, reverb and muffling.
 - **[video/](common/video/):** [Bink](common/video/bink.md),
   [Smacker](common/video/smacker.md),
   [SMUSH](common/video/smush.md),
   [Cinepak](common/video/cinepak.md),
+  [Microsoft Video 1](common/video/msvideo1.md),
   [AVI files](common/video/avi.md),
   [Intel Indeo 5](common/video/indeo5.md),
   [MDEC frames](common/video/mdec.md),
-  [FLIC animations](common/video/flic.md) and
-  [4X movies](common/video/fourxm.md).
+  [FLIC animations](common/video/flic.md),
+  [4X movies](common/video/fourxm.md), and
+  [QuickTime movies](common/video/quicktime.md) with
+  [Sorenson Video 1](common/video/svq1.md),
+  [Apple Graphics](common/video/smc.md),
+  [Apple Video](common/video/rpza.md) and
+  [Apple Animation](common/video/qtrle.md); and pictures:
+  [Macintosh ones](common/video/pict.md) and [TIFF](common/video/tiff.md).
 - **[maths.md](common/maths.md):** the maths functions, the same to the
   last bit on every system, and what can still differ between them.
 - **[random.md](common/random.md):** random numbers, the same from one seed
@@ -57,6 +65,8 @@ Laid out as `src/common/` is, a page per component:
   cabinets (`data1.hdr`, `data1.cab`...), as games' CDs held their files.
 - **[installshield-z.md](common/installshield-z.md):** Early InstallShield
   `.Z` archives with PKWARE DCL compression.
+- **[setup-factory.md](common/setup-factory.md):** Setup Factory 5
+  installers, taken apart without running them.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows
   draws them: their hinting programs run by Reluva's own interpreter.
 - **[winhelp.md](common/winhelp.md):** Windows Help files (`.hlp`): their

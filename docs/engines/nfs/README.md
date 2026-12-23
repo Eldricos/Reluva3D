@@ -14,7 +14,7 @@ interfaces; `reluva-viewer` has a data viewer of the games' files.
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
 | [Need for Speed III: Hot Pursuit](games/nfs3/README.md) | `nfs3` | Electronic Arts, 1998 | Windows | US "Classics" CD (English) | Plays: the retail game hosted, every race type, single player and network; a data viewer of its files |
-| [Need for Speed II SE](games/nfs2se/README.md) | `nfs2se` | Electronic Arts, 1997 | Windows | US CD (English and Spanish set-up) | Plays: the retail game hosted, its software and 3dfx programs, every race type, single player and two players over IPX, a serial link or a modem; a data viewer of its files |
+| [Need for Speed II SE](games/nfs2se/README.md) | `nfs2se` | Electronic Arts, 1997 | Windows | US CD (English and Spanish set-up) | Partial: the retail game hosted, its software and 3dfx programs, every race type, single player and two players over IPX, a serial link or a modem; no playthrough by hand recorded; a data viewer of its files |
 
 ## Where it stands
 
@@ -63,7 +63,7 @@ found to share its format, then comes here
 | `ui/` | The window's pages and running them (`runPages`), and the Play page, which shows the game and passes it the input |
 | `pages/` | The data viewer, in `reluva-viewer` only: the folders found, pictures, text, sounds, movies, with the Play page and each game's own pages among them |
 | `host/` | The retail games hosted: `GameHost` (Windows, DirectX, sound, input, the network, serial links), on which `nfs3.exe`, `nfs2sen.exe` and (on Reluva's Glide) `nfs2sea.exe` play; NFS III's THRASH calls and sound mixer stood in for in its own methods (`thrash.cpp`, `native_sound.cpp`), where its code is as expected |
-| `nfs2se/` | NFS II SE's own, in `reluva::nfs::nfs2se`: its tracks, car models and programs found (`files.cpp`), its formats (`formats/`: `.trk`, `.col`, `.hrz`, `.can`, `.geo`, `.dct`), the host tool's road driver (`host/`), the viewer's Tracks, Cars and Movies pages (`pages/`), and the Status page, what was found of it (`status_page.cpp`), shown when neither of its programs is found |
+| `nfs2se/` | NFS II SE's own, in `reluva::nfs::nfs2se`: its tracks, car models and programs found (`files.cpp`), its keys read from its `config.dat` (`controls.cpp`), its formats (`formats/`: `.trk`, `.col`, `.hrz`, `.can`, `.geo`, `.dct`), the host tool's road driver (`host/`), the viewer's Tracks, Cars and Movies pages (`pages/`), and the Status page, what was found of it (`status_page.cpp`), shown when neither of its programs is found |
 | `nfs3/` | NFS III's own, in `reluva::nfs::nfs3`: its formats (`formats/`: `.fce`, `.frd`, `.hrz`, `.mad`), its tracks' particles and THRASH's frames on the GPU (`render/`), THRASH drawn natively (`host/`), and the viewer's Tracks and Cars pages (`pages/`) |
 | `tools/` | `reluva-tool nfs` commands (`reluva-tool help nfs` lists them) |
 

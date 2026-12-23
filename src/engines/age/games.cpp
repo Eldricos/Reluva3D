@@ -51,4 +51,44 @@ const std::vector<GameVariant> &fallbackTable() {
     return kTable;
 }
 
+// From a retail install (English): every file the game reads from its
+// folder. mm2audex.ar isn't among them: the setup's minimum install
+// leaves it on the CD (docs/engines/age/games/mm2/README.md).
+const std::vector<GameVariant> &requiredFiles() {
+    static const std::vector<GameVariant> kTable = {
+        {"mm2",
+         "Midtown Madness 2",
+         "en",
+         "windows",
+         {{"mm2core.ar", "8ba3c06f784f6f7abff1d4b902ef3440", 21430272},
+          {"mm2tex.ar", "27dd94a1e010c39bd7ad77ad82f4cb2b", 113573888},
+          {"mm2aud.ar", "887a50a3eaab9a2a0abc95ba52e19303", 119619584},
+          {"mmlang.dll", "bc4d46c0c7d1f444d14851798f7fff63", 53248},
+          {"Midtown2.exe", "", -1}}},
+    };
+    return kTable;
+}
+
+const std::vector<GameVariant> &requiredFilesFallback() {
+    static const std::vector<GameVariant> kTable = {
+        {"mm2",
+         "Midtown Madness 2 (unknown release)",
+         "",
+         "windows",
+         {{"mm2core.ar", "", -1},
+          {"mm2tex.ar", "", -1},
+          {"mm2aud.ar", "", -1},
+          {"mmlang.dll", "", -1},
+          {"Midtown2.exe", "", -1}}},
+    };
+    return kTable;
+}
+
+const std::vector<GameVariant> &cdOnlyFiles() {
+    static const std::vector<GameVariant> kTable = {
+        {"mm2", "Midtown Madness 2", "en", "windows", {{"mm2audex.ar", "7a9747583573b41882867ae1cd13edaf", 144146432}}},
+    };
+    return kTable;
+}
+
 } // namespace reluva::age

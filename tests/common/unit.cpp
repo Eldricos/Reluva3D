@@ -3,6 +3,8 @@
 
 // Small self-contained tests for common/.
 
+#include "audio/aiff.h"
+#include "audio/ima4.h"
 #include "audio/decode.h"
 #include "audio/mixer.h"
 #include "audio/compressed.h"
@@ -20,6 +22,7 @@
 #include "common/config.h"
 #include "common/cue.h"
 #include "common/iso9660.h"
+#include "common/setup_factory.h"
 #include "common/log.h"
 #include "graphics/cursor.h"
 #include "common/dcl.h"
@@ -43,6 +46,7 @@
 #include "video/avi.h"
 #include "video/bink.h"
 #include "video/cinepak.h"
+#include "video/msvideo1.h"
 #include "video/flic.h"
 #include "video/movie.h"
 #include "video/smacker.h"
@@ -54,8 +58,10 @@
 #include "common/inflate.h"
 #include "common/installshield.h"
 #include "common/wise.h"
+#include "tests/support/big_endian_writer.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
+#include "tests/support/setup_factory_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -157,6 +163,11 @@ static void testImportLanguageChoices() {
     plans.pop_back();
     CHECK(importLanguageChoices(plans).empty());
     CHECK(importLanguageChoices({}).empty());
+    // Another game ID counts in the first one's group only.
+    plans[1].game.language = "en-gb";
+    CHECK(importLanguageChoices(plans).empty());
+    plans[0].languageGroup = plans[1].languageGroup = "group";
+    CHECK(importLanguageChoices(plans) == std::vector<size_t>({0, 1}));
 }
 
 static void testConfig(const std::filesystem::path &tmp) {
@@ -807,6 +818,54 @@ static void testIso(const std::filesystem::path &tmp) {
     CHECK(image.openFile(tmp / "lost.cue"));
 }
 
+// Joliet's tree beside the primary one, naming the same file.
+static void testJoliet(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    constexpr size_t kSector = 2048;
+    std::vector<uint8_t> image = test::makeIsoImage({{"LONGNA~1.TXT", {'h', 'i'}}}, "DISC");
+    test::writeFile(tmp / "plain.iso", image);
+    IsoImage disc;
+    CHECK(!disc.openFile(tmp / "plain.iso", IsoImage::Names::kLong) && disc.find("LONGNA~1.TXT"));
+    const uint32_t fileSector = disc.files()[0].sector;
+
+    const uint32_t root = uint32_t(image.size() / kSector);
+    image.resize(image.size() + kSector);
+    const auto record = [&](uint8_t *p, uint32_t sector, uint32_t size, int flags, const std::vector<uint8_t> &name) {
+        p[0] = uint8_t((33 + name.size() + 1) & ~size_t(1));
+        writeLE32(p + 2, sector);
+        writeBE32(p + 6, sector);
+        writeLE32(p + 10, size);
+        writeBE32(p + 14, size);
+        p[25] = uint8_t(flags);
+        p[32] = uint8_t(name.size());
+        std::copy(name.begin(), name.end(), p + 33);
+        return size_t(p[0]);
+    };
+    std::vector<uint8_t> name;
+    for (const char c : std::string("Long Name \xe9.txt;1")) {
+        name.push_back(0);
+        name.push_back(uint8_t(c));
+    }
+    uint8_t *folder = &image[size_t(root) * kSector];
+    folder += record(folder, root, kSector, 2, {0});
+    folder += record(folder, root, kSector, 2, {1});
+    record(folder, fileSector, 2, 0, name);
+    uint8_t *joliet = &image[17 * kSector];
+    std::copy_n(&image[16 * kSector], kSector, joliet);
+    joliet[0] = 2;
+    joliet[88] = '%';
+    joliet[89] = '/';
+    joliet[90] = 'E';
+    record(joliet + 156, root, kSector, 2, {0});
+    test::writeFile(tmp / "joliet.iso", image);
+    CHECK(!disc.openFile(tmp / "joliet.iso") && disc.files().size() == 1 && disc.find("LONGNA~1.TXT"));
+    CHECK(!disc.openFile(tmp / "joliet.iso", IsoImage::Names::kLong) && disc.files().size() == 1);
+    const IsoFile *found = disc.find("Long Name \xc3\xa9.txt");
+    std::vector<uint8_t> bytes;
+    CHECK(found && !disc.readAll(*found, bytes) && bytes == std::vector<uint8_t>({'h', 'i'}) &&
+          disc.volume() == "DISC");
+}
+
 // A patch that fails or is stopped leaves the game as it was.
 static void testImportUndo(const std::filesystem::path &tmp) {
     const auto source = tmp / "patch";
@@ -1225,6 +1284,21 @@ static void testX86Dll() {
     const x86::Win32Process::Module *moved = nullptr;
     CHECK(!withProgram.load("early.dll", atProgram, moved));
     CHECK(moved && (moved->base + moved->size <= 0x400000 || moved->base >= 0x1000000));
+
+    // Told the program's real place (LEGO Alpha Team's: 60 KB at 0x400000),
+    // a DLL that asks for somewhere past it keeps its place, as NiDirect3d.dll
+    // does at 0x6f0000 on Windows; one asking for the program's is moved.
+    std::vector<uint8_t> pastProgram = file;
+    writeLE32(&pastProgram[peHeader + 0x34], 0x6f0000);
+    x86::Cpu cpu3(64u << 20);
+    x86::Win32Process small(cpu3, "game.exe", true);
+    small.setProgramArea(0x400000, 0xf000);
+    const x86::Win32Process::Module *kept = nullptr;
+    CHECK(!small.load("past.dll", pastProgram, kept));
+    CHECK(kept && kept->base == 0x6f0000);
+    const x86::Win32Process::Module *movedAgain = nullptr;
+    CHECK(!small.load("early.dll", atProgram, movedAgain));
+    CHECK(movedAgain && (movedAgain->base + movedAgain->size <= 0x400000 || movedAgain->base >= 0x40f000));
 }
 
 static void testStreams(const std::filesystem::path &tmp) {
@@ -1313,6 +1387,31 @@ static void testDcl() {
     CHECK(std::string(out.begin(), out.end()) == "AIAIAIAIAIAIA");
     const uint8_t bad[] = {0x02, 0x09, 0xff};
     CHECK(!decompressDCL(bad, sizeof(bad), out));
+}
+
+static void testSetupFactory(const std::filesystem::path &tmp) {
+    const std::vector<uint8_t> first = test::toBytes("module oFirst is cBox");
+    const std::vector<uint8_t> installer =
+        test::makeSetupFactory({{"\\Scripts", "First.k", first}, {"", "Readme.txt", {7, 8, 9}}});
+    std::vector<SetupFactoryFile> files;
+    CHECK(!unpackSetupFactory(installer, files) && files.size() == 2);
+    if (files.size() == 2) {
+        CHECK(files[0].path == "Scripts/First.k" && files[0].data == first);
+        CHECK(files[1].path == "Readme.txt" && files[1].data == std::vector<uint8_t>({7, 8, 9}));
+        // As an import copies one.
+        ImportPlan plan;
+        plan.files.emplace_back(tmp / "Setup.exe", "Scripts/First.k", first.size());
+        plan.files.back().contents = std::make_shared<const std::vector<uint8_t>>(files[0].data);
+        CHECK(!runImport(plan, tmp / "out", nullptr));
+        std::vector<uint8_t> copied;
+        CHECK(readFile(tmp / "out/Scripts/First.k", copied) && copied == first);
+    }
+    std::vector<uint8_t> damaged = installer;
+    damaged.back() ^= 1;
+    CHECK(unpackSetupFactory(damaged, files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(installer.begin(), installer.end() - 1), files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(installer.begin(), installer.begin() + 0x80), files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(200), files) && unpackSetupFactory({}, files));
 }
 
 static void testDrawAndPalette() {
@@ -1750,6 +1849,7 @@ static const reluva::test::Suite kFilesSuite(
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
         {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},
+        {"Joliet names", [](const std::filesystem::path &tmp) { testJoliet(tmp / "joliet"); }},
     });
 
 static const reluva::test::Suite kArchivesSuite(
@@ -1760,6 +1860,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
+        {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
         {"import undo", [](const std::filesystem::path &tmp) { testImportUndo(tmp / "undo"); }},
@@ -1804,11 +1905,54 @@ static void testMixerPause() {
     CHECK(out[0] == 1 && !m.allPaused());
 }
 
+static void testAiff() {
+    using Bytes = std::vector<uint8_t>;
+    using Writer = test::BigEndianWriter;
+    const auto file = [](const char *form, const Bytes &format, const Bytes &sound) {
+        const auto chunk = [](const char *name, const Bytes &contents) {
+            return Writer().tag(name).u32(uint32_t(contents.size())).add(contents).data;
+        };
+        return chunk("FORM", Writer()
+                                 .tag(form)
+                                 .add(chunk("COMM", format))
+                                 .add(chunk("SSND", Writer().u32(0).u32(0).add(sound).data))
+                                 .data);
+    };
+    // 22050 as an 80-bit number: 0x5622 at 2 to the 14th.
+    const auto format = [](int channels, uint32_t frames, int bits) {
+        return Writer().u16(channels).u32(frames).u16(bits).u16(0x400d).u32(0xac440000).u32(0).data;
+    };
+    audio::Sound sound;
+    CHECK(!audio::decodeSound(file("AIFF", format(2, 2, 16), Writer().u16(1).u16(-1).u16(300).u16(-300).data), sound));
+    CHECK(sound.rate == 22050 && sound.channels == 2 && sound.samples == std::vector<int16_t>({1, -1, 300, -300}));
+    CHECK(!audio::decodeAiff(file("AIFF", format(1, 2, 8), {1, 0xff}), sound));
+    CHECK(sound.samples == std::vector<int16_t>({256, -256}));
+
+    // A packet starting at 128, step index 0: code 7 adds 11, then nothing is added.
+    Bytes packet(audio::kIma4PacketBytes);
+    packet[1] = 0x80;
+    packet[2] = 0x07;
+    const Bytes compressed = Writer().add(format(1, 1, 16)).tag("ima4").u16(0).data;
+    CHECK(!audio::decodeAiff(file("AIFC", compressed, packet), sound));
+    CHECK(sound.frames() == audio::kIma4PacketSamples && sound.samples[0] == 128 + 11);
+    // The next packet's header rounds where the first left off (139, step index 0) down to 128.
+    Bytes second = packet;
+    second[2] = 0;
+    std::vector<int16_t> samples;
+    packet.insert(packet.end(), second.begin(), second.end());
+    audio::decodeIma4(packet.data(), packet.size(), 1, samples);
+    CHECK(samples.size() == 128 && samples[64] == samples[63]);
+    Bytes other = compressed;
+    other[18] = 'x';
+    CHECK(audio::decodeAiff(file("AIFC", other, packet), sound) && audio::decodeAiff(Bytes(50), sound));
+}
+
 static const reluva::test::Suite
     kAudioSuite("common.unit.audio",
                 {
                     {"wav", [](const std::filesystem::path &) { testWav(); }},
                     {"ima without a header", [](const std::filesystem::path &) { testImaWithoutHeader(); }},
+                    {"aiff", [](const std::filesystem::path &) { testAiff(); }},
                     {"mp3", [](const std::filesystem::path &) { testMp3(); }},
                     {"vorbis and flac", [](const std::filesystem::path &) { testVorbisAndFlac(); }},
                     {"mixer", [](const std::filesystem::path &) { testMixer(); }},
@@ -1887,6 +2031,37 @@ static void testCursors() {
     CHECK(sys.cursor().empty() && !sys.cursorVisible() && sys.cursorChanges() == 2);
 }
 
+static void testTiff() {
+    // Little-endian: two pixels across, two strips of one row.
+    std::vector<uint8_t> file(200);
+    const auto put16 = [&](size_t at, int v) { writeLE16(&file[at], uint16_t(v)); };
+    writeLE32(file.data(), 0x002a4949);
+    writeLE32(&file[4], 8);
+    const std::vector<std::vector<uint32_t>> fields = {{256, 3, 1, 2}, {257, 3, 1, 2}, {258, 3, 3, 120},
+                                                       {259, 3, 1, 1}, {262, 3, 1, 2}, {273, 4, 2, 130},
+                                                       {277, 3, 1, 3}, {278, 3, 1, 1}};
+    put16(8, int(fields.size()));
+    for (size_t i = 0; i < fields.size(); ++i) {
+        put16(10 + i * 12, int(fields[i][0]));
+        put16(12 + i * 12, int(fields[i][1]));
+        writeLE32(&file[14 + i * 12], fields[i][2]);
+        writeLE32(&file[18 + i * 12], fields[i][3]);
+    }
+    for (size_t i = 0; i < 3; ++i)
+        put16(120 + i * 2, 8);
+    writeLE32(&file[130], 150);
+    writeLE32(&file[134], 160);
+    for (size_t i = 0; i < 6; ++i) {
+        file[150 + i] = uint8_t(i);
+        file[160 + i] = uint8_t(10 + i);
+    }
+    image::Image out;
+    CHECK(!image::decode(file, out) && out.w == 2 && out.h == 2);
+    CHECK(out.pixel(1, 0)[0] == 3 && out.pixel(1, 1)[2] == 15 && out.pixel(1, 1)[3] == 255);
+    writeLE32(&file[134], 198);
+    CHECK(image::decode(file, out));
+}
+
 static const reluva::test::Suite
     kImageSuite("common.unit.image",
                 {
@@ -1895,6 +2070,7 @@ static const reluva::test::Suite
                     {"8-bit drawing and palettes", [](const std::filesystem::path &) { testDrawAndPalette(); }},
                     {"cursors", [](const std::filesystem::path &) { testCursors(); }},
                     {"bmp with its palette", [](const std::filesystem::path &) { testBmp(); }},
+                    {"tiff", [](const std::filesystem::path &) { testTiff(); }},
                 });
 
 // Cinepak frames and an AVI holding them, built here: an 8 x 4 picture
@@ -2095,11 +2271,11 @@ static void testCinepak() {
     CHECK(!decoder.decode(stub, 4));
 }
 
-// The two frames in an AVI, with a PCM stereo soundtrack of two chunks.
-static cinepak_test::Bytes cinepakAvi() {
+// Two frames in an AVI, with a PCM stereo soundtrack of two chunks. The
+// picture is 8 x 4; `format` is strf's after its size, width and height.
+static cinepak_test::Bytes testAviFile(const char *codec, const cinepak_test::Bytes &format,
+                                       const cinepak_test::Bytes &video1, const cinepak_test::Bytes &video2) {
     using namespace cinepak_test;
-    const Bytes video1 = firstFrame();
-    const Bytes video2 = secondFrame();
     auto tag = [](Bytes &b, const char *t) { b.insert(b.end(), t, t + 4); };
     auto riff = [&](Bytes &b, const char *t, const Bytes &body) {
         tag(b, t);
@@ -2127,12 +2303,13 @@ static cinepak_test::Bytes cinepakAvi() {
     le(avih, 50000, 4);
     avih.resize(56);
     tag(vstrh, "vids");
-    tag(vstrh, "cvid");
+    tag(vstrh, codec);
     vstrh.resize(56);
     le(vstrf, 40, 4);
     le(vstrf, 8, 4);
     le(vstrf, 4, 4);
-    vstrf.resize(40);
+    vstrf.insert(vstrf.end(), format.begin(), format.end());
+    vstrf.resize(std::max<size_t>(vstrf.size(), 40));
     tag(astrh, "auds");
     astrh.resize(56);
     le(astrf, 1, 2);
@@ -2159,6 +2336,11 @@ static cinepak_test::Bytes cinepakAvi() {
     return file;
 }
 
+static cinepak_test::Bytes cinepakAvi() {
+    using namespace cinepak_test;
+    return testAviFile("cvid", {}, firstFrame(), secondFrame());
+}
+
 static void testAvi() {
     using namespace cinepak_test;
     const Bytes video2 = secondFrame();
@@ -2177,11 +2359,100 @@ static void testAvi() {
     // Not an AVI, or one in another codec.
     reluva::avi::Decoder other;
     CHECK(!other.load(std::make_unique<reluva::MemoryReadStream>(Bytes{'R', 'I', 'F', 'F', 0, 0, 0, 0})));
-    Bytes msvc = file;
-    const auto at = std::search(msvc.begin(), msvc.end(), std::begin("cvid"), std::begin("cvid") + 4);
-    std::copy_n("MSVC", 4, at);
-    CHECK(other.load(std::make_unique<reluva::MemoryReadStream>(msvc)) && !other.canDecode() &&
-          other.videoCodec() == reluva::avi::fourcc("MSVC") && !other.decodeNextFrame() && other.surface().w == 0);
+    Bytes indeo = file;
+    const auto at = std::search(indeo.begin(), indeo.end(), std::begin("cvid"), std::begin("cvid") + 4);
+    std::copy_n("IV32", 4, at);
+    CHECK(other.load(std::make_unique<reluva::MemoryReadStream>(indeo)) && !other.canDecode() &&
+          other.videoCodec() == reluva::avi::fourcc("IV32") && !other.decodeNextFrame() && other.surface().w == 0);
+}
+
+// Microsoft Video 1 frames of 8 x 4 pixels (two blocks), in RGB555: the
+// first a block of two colours and one of one; the second skips the first
+// block and gives the next a pair for each quarter. Colours are pure red,
+// green, blue and white.
+namespace msvideo1_test {
+using cinepak_test::Bytes;
+Bytes firstFrame16() {
+    // Bit 0, the bottom left pixel, picks the first colour (red), the rest
+    // the second (blue); then 0x83e0, which is a block of green.
+    return {0x01, 0x00, 0x00, 0x7c, 0x1f, 0x00, 0xe0, 0x83};
+}
+Bytes secondFrame16() {
+    // The bottom two rows take each pair's first colour, the top two its
+    // second: white, red, (black, green), (black, blue).
+    return {0x01, 0x84, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00, 0x7c,
+            0x00, 0x00, 0x00, 0x00, 0xe0, 0x03, 0x00, 0x00, 0x1f, 0x00};
+}
+// In 8 bits: a block of index 5, then one of four pairs (1 2, 3 4, 5 6,
+// 7 8) whose flags set the top row's corners.
+Bytes frame8() {
+    return {0x05, 0x80, 0x00, 0x90, 1, 2, 3, 4, 5, 6, 7, 8};
+}
+} // namespace msvideo1_test
+
+static void testMsVideo1() {
+    using namespace msvideo1_test;
+    using cinepak_test::is;
+    reluva::msvideo1::Decoder decoder(8, 4, 16);
+    const reluva::Surface &p = decoder.surface();
+    CHECK(p.w == 8 && p.h == 4 && is(p, 0, 0, 0, 0, 0));
+    const Bytes f = firstFrame16();
+    CHECK(decoder.decode(f.data(), uint32_t(f.size())));
+    CHECK(is(p, 0, 3, 255, 0, 0) && is(p, 1, 3, 0, 0, 255) && is(p, 0, 0, 0, 0, 255) && is(p, 7, 0, 0, 255, 0));
+    const Bytes g = secondFrame16();
+    CHECK(decoder.decode(g.data(), uint32_t(g.size())));
+    CHECK(is(p, 0, 3, 255, 0, 0) && is(p, 4, 3, 255, 255, 255) && is(p, 7, 2, 255, 0, 0) && is(p, 5, 0, 0, 255, 0) &&
+          is(p, 6, 1, 0, 0, 255));
+    // A dropped frame keeps the picture; one cut short draws what it has.
+    CHECK(decoder.decode(nullptr, 0) && is(p, 4, 3, 255, 255, 255));
+    const Bytes cut(g.begin(), g.begin() + 10);
+    CHECK(!decoder.decode(f.data(), 3) && !decoder.decode(cut.data(), uint32_t(cut.size())));
+
+    reluva::msvideo1::Decoder indexed(8, 4, 8);
+    std::array<uint32_t, 256> palette{};
+    for (uint32_t i = 0; i < 9; ++i)
+        palette[i] = i * 0x010203;
+    indexed.setPalette(palette);
+    const Bytes h = frame8();
+    CHECK(indexed.decode(h.data(), uint32_t(h.size())));
+    const reluva::Surface &q = indexed.surface();
+    CHECK(is(q, 3, 0, 5, 10, 15) && is(q, 4, 3, 2, 4, 6) && is(q, 4, 0, 5, 10, 15) && is(q, 7, 0, 7, 14, 21) &&
+          is(q, 6, 0, 8, 16, 24));
+}
+
+// An AVI in Microsoft Video 1, named either way, at 16 bits and at 8 with
+// its palette in strf.
+static void testMsVideo1Avi() {
+    using namespace msvideo1_test;
+    using cinepak_test::Bytes;
+    using cinepak_test::is;
+    using cinepak_test::le;
+    Bytes format16;
+    le(format16, 1, 2);
+    le(format16, 16, 2);
+    format16.insert(format16.end(), {'C', 'R', 'A', 'M'});
+    reluva::avi::Decoder movie;
+    CHECK(movie.load(
+        std::make_unique<reluva::MemoryReadStream>(testAviFile("MSVC", format16, firstFrame16(), secondFrame16()))));
+    CHECK(movie.canDecode() && movie.decodeNextFrame() && is(movie.surface(), 0, 3, 255, 0, 0));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 4, 3, 255, 255, 255) && movie.endOfVideo());
+
+    Bytes format8;
+    le(format8, 1, 2);
+    le(format8, 8, 2);
+    format8.insert(format8.end(), {'m', 's', 'v', 'c'});
+    format8.resize(28); // to the end of the header, with every colour used
+    for (uint32_t i = 0; i < 256; ++i)
+        le(format8, i * 0x030201, 4); // blue, green, red
+    reluva::avi::Decoder indexed;
+    CHECK(indexed.load(std::make_unique<reluva::MemoryReadStream>(testAviFile("\0\0\0\0", format8, frame8(), {}))));
+    CHECK(indexed.canDecode() && indexed.decodeNextFrame() && is(indexed.surface(), 0, 0, 15, 10, 5));
+    // Only 8 and 16 bits are coded.
+    format16[2] = 24;
+    reluva::avi::Decoder deep;
+    CHECK(deep.load(std::make_unique<reluva::MemoryReadStream>(
+              testAviFile("CRAM", format16, firstFrame16(), secondFrame16()))) &&
+          !deep.canDecode());
 }
 
 // A Cinepak movie played: on a screen larger than it, in its middle on
@@ -2411,6 +2682,8 @@ static const reluva::test::Suite
                     {"flic", [](const std::filesystem::path &) { testFlic(); }},
                     {"cinepak movie", [](const std::filesystem::path &tmp) { testCinepakMovie(tmp); }},
                     {"avi", [](const std::filesystem::path &) { testAvi(); }},
+                    {"msvideo1", [](const std::filesystem::path &) { testMsVideo1(); }},
+                    {"msvideo1 avi", [](const std::filesystem::path &) { testMsVideo1Avi(); }},
                     {"bink file", [](const std::filesystem::path &) { testBinkFile(); }},
                     {"bink audio", [](const std::filesystem::path &) { testBinkAudio(); }},
                 });
