@@ -10,7 +10,7 @@
 
 #include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
-#include "emulation/x86/dplay.h"
+#include "emulation/x86/dplay4.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
 
@@ -28,7 +28,7 @@ namespace {
 struct Fixture {
     x86::Cpu cpu{16u << 20};
     x86::Win32Process process{cpu};
-    x86::DirectPlay play{process};
+    x86::DirectPlay4 play{process};
     uint32_t mem = 0;
     Fixture() { mem = process.memory().alloc(4096); }
     uint32_t exported(const char *name, const std::vector<uint32_t> &args) {
@@ -133,7 +133,7 @@ void testDirectPlay() {
 // A DirectPlay object on `network`, through TCP/IP, as the game makes it.
 struct Peer : Fixture {
     uint32_t dp = 0; // its IDirectPlay4A
-    explicit Peer(const std::shared_ptr<x86::DirectPlay::Network> &network) {
+    explicit Peer(const std::shared_ptr<x86::DirectPlay4::Network> &network) {
         play.network = network;
         CHECK(exported("#1", {guid(mem + 32, kTcpIp), mem, 0}) == 0);
         const uint32_t first = cpu.read32(mem);
@@ -195,7 +195,7 @@ struct Peer : Fixture {
 };
 
 void testNetwork() {
-    auto network = x86::DirectPlay::Network::inMemory();
+    auto network = x86::DirectPlay4::Network::inMemory();
     Peer host(network);
     Peer guest(network);
 

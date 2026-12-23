@@ -7,43 +7,58 @@
 # stand-in served to programs as glide2x.dll and glide3x.dll.
 add_library(reluva_emulation STATIC
     x86/a3d.cpp
+    x86/cdaudio.cpp
+    x86/joystick.cpp
     x86/com.cpp
     x86/cpu.cpp
     x86/cpu_cache.cpp
     x86/disasm.cpp
     x86/dplay.cpp
+    x86/dplay4.cpp
     x86/dplay4_reliable.cpp
     x86/dplay4_wire.cpp
     x86/dplay_session.cpp
-    x86/dsound.cpp
     x86/format.cpp
     x86/fpu.cpp
     x86/jit.cpp
     x86/mci.cpp
+    x86/mciwnd.cpp
     x86/mmx.cpp
     x86/msvcp60.cpp
     x86/msvcrt.cpp
     x86/pokes.cpp
     x86/gdi.cpp
     x86/win32.cpp
-    x86/win32_dialogs.cpp
-    x86/win32_shell.cpp
+    x86/win32_controls.cpp
+    x86/win32_dialog.cpp
     x86/win32_files.cpp
+    x86/win32_gdi.cpp
     x86/win32_ini.cpp
     x86/win32_locale.cpp
+    x86/win32_resources.cpp
+    x86/win32_shell.cpp
     x86/win32_registry.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp
     x86/win32_user.cpp
     x86/win32_windows.cpp
+    x86/win32_midi.cpp
+    x86/win32_mmio.cpp
+    x86/wave_out.cpp
+    x86/directx/d3d5.cpp
     x86/directx/d3d7.cpp
+    x86/directx/d3drm.cpp
     x86/directx/ddraw.cpp
     x86/directx/dinput.cpp
+    x86/directx/dsound.cpp
     x86/directx/interfaces.cpp
+    x86/directx/gpu_raster.cpp
     x86/directx/raster.cpp
+    x86/directx/sound3d.cpp
     x86/directx/surface.cpp
     x86/glide/glide2_x86.cpp
     x86/glide/glide3_x86.cpp
     x86/glide/glide_x86.cpp)
-# graphics: the Glide stand-in's pipeline (src/graphics/glide/), which x86/glide/ serves to programs.
+# graphics: the Glide stand-in's pipeline (src/graphics/glide/), which x86/glide/ serves to programs;
+# image: the bitmaps LoadImageA reads; video: the AVI decoder the movie windows play through.
 target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_image reluva_video PRIVATE reluva_warnings)

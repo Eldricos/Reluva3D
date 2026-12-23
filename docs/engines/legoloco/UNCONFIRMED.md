@@ -23,7 +23,7 @@ None now.
   publishes them, with the readings taken where the specification
   leaves room; checked only between copies of Reluva. A game against
   the original on Windows would settle it
-  ([common/x86/dplay.md](../../common/x86/dplay.md#directplay-4s-own-protocol-the-originals-games)).
+  ([common/x86/dplay4.md](../../common/x86/dplay4.md#directplay-4s-own-protocol-the-originals-games)).
 
 ## Guessed
 

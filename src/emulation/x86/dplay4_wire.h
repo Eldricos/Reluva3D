@@ -5,7 +5,7 @@
 
 // DirectPlay 4's own messages on the wire, as Microsoft publishes them
 // ([MC-DPL4CS]), for finding the original's games and answering its
-// searches: session enumeration only (docs/common/x86/dplay.md).
+// searches: session enumeration only (docs/common/x86/dplay4.md).
 
 #include "emulation/x86/dplay_session.h"
 

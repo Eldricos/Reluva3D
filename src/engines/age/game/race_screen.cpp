@@ -78,11 +78,217 @@ RaceKind racePageKind(int index) {
 RaceScreen::RaceScreen(ScreenContext &ctx) : Page(ctx), _cities(findCities(ctx.files)), _cars(findCars(ctx.files)) {
 }
 
+namespace {
+
+// Stable IDs are independent of the game's localized control labels.
+struct DriveAction {
+    Control control;
+    const char *id;
+    bool analogue;
+};
+constexpr DriveAction kDriveActions[] = {{Control::kThrottle, "accelerator", true},
+                                         {Control::kBrakes, "brake", true},
+                                         {Control::kSteerLeft, "steer_left", true},
+                                         {Control::kSteerRight, "steer_right", true},
+                                         {Control::kHandbrake, "handbrake", false},
+                                         {Control::kHorn, "horn", false},
+                                         {Control::kShiftUp, "shift_up", false},
+                                         {Control::kShiftDown, "shift_down", false},
+                                         {Control::kReverse, "reverse", false},
+                                         {Control::kTransmission, "transmission", false},
+                                         {Control::kChangeCamera, "camera", false},
+                                         {Control::kMapZoom, "map_zoom", false},
+                                         {Control::kMapToggle, "map_toggle", false},
+                                         {Control::kHudToggle, "hud_toggle", false},
+                                         {Control::kRearViewMirror, "mirror", false},
+                                         {Control::kNextCheckpoint, "next_checkpoint", false},
+                                         {Control::kPrevCheckpoint, "prev_checkpoint", false},
+                                         {Control::kThrillCam, "thrill_camera", false},
+                                         {Control::kLookLeft, "look_left", false},
+                                         {Control::kLookRight, "look_right", false},
+                                         {Control::kLookBack, "look_back", false},
+                                         {Control::kLookForward, "look_forward", false},
+                                         {Control::kWideAngle, "wide_angle", false},
+                                         {Control::kDashboard, "dashboard", false},
+                                         {Control::kRotatingMap, "rotating_map", false},
+                                         {Control::kCameraPan, "camera_pan", false},
+                                         {Control::kOpponentPosition, "opponent_position", false}};
+
+uint32_t controlBit(Control control) {
+    switch (control) {
+    case Control::kThrottle:
+        return kDriveThrottle;
+    case Control::kBrakes:
+        return kDriveBrake;
+    case Control::kSteerLeft:
+        return kDriveLeft;
+    case Control::kSteerRight:
+        return kDriveRight;
+    case Control::kHandbrake:
+        return kDriveHandbrake;
+    case Control::kHorn:
+        return kDriveHorn;
+    case Control::kReverse:
+        return kDriveReverse;
+    default:
+        return 0;
+    }
+}
+} // namespace
+
+std::vector<input::Action> RaceScreen::inputActions() {
+    std::vector<input::Action> actions;
+    for (const auto &a : kDriveActions)
+        actions.push_back({a.id, controlFallbackName(a.control), "driving", {}, a.analogue, true});
+    return actions;
+}
+
+std::map<std::string, Control> RaceScreen::nativeBindingControls() {
+    std::map<std::string, Control> controls;
+    const auto actions = inputActions();
+    for (size_t i = 0; i < actions.size(); ++i)
+        controls.emplace(input::bindingKey(actions[i]), kDriveActions[i].control);
+    return controls;
+}
+
+std::map<std::string, std::string> RaceScreen::nativeRuntimeSettings(const std::map<std::string, std::string> &settings,
+                                                                     const input::BindingSnapshot &acknowledged,
+                                                                     const GameOptions &options) {
+    auto runtime = settings;
+    // Native pad axes and synthesized pad keys are not equivalent to an
+    // explicit keyboard-only shared override. Keep those overrides active
+    // unless the native controller path is disabled. Nonempty keyboard
+    // bindings also retain shared modifier semantics; only empty slots
+    // are equivalent without further input-path acceptance.
+    if (options.controller != GameOptions::kKeyboardOnly)
+        return runtime;
+    for (const auto &[key, control] : nativeBindingControls()) {
+        const auto confirmed = acknowledged.find(key);
+        const auto configured = settings.find(key);
+        std::vector<std::string> native;
+        if (confirmed != acknowledged.end() && configured != settings.end() &&
+            readControlBindings(options, control, native) && native.empty() && native == confirmed->second &&
+            configured->second == input::encodeBindings(native))
+            runtime.erase(key);
+    }
+    return runtime;
+}
+
+void RaceScreen::configureInput(const std::map<std::string, std::string> &settings) {
+    _transmission = settings::transmissionProfile(settings, 0);
+    _gearRequest = {};
+    _clutch = 0;
+    _gearSelector.reset();
+    _driveOverrides.clear();
+    for (const auto &a : kDriveActions)
+        if (settings.count(std::string("binding.driving.") + a.id))
+            _driveOverrides.insert(a.control);
+    _driveInput.configure(inputActions(), settings);
+    _reservedNativeBindings.clear();
+    for (const auto &a : kDriveActions) {
+        const auto it = settings.find(std::string("binding.driving.") + a.id);
+        if (it == settings.end())
+            continue;
+        const auto tokens = input::bindings(it->second);
+        _reservedNativeBindings.insert(_reservedNativeBindings.end(), tokens.begin(), tokens.end());
+    }
+    _driveInput.setContext("driving");
+    _driveConfigured = true;
+}
+
+bool RaceScreen::drivingInputActive() const {
+    return _driveFocused && _state != State::kMenu && _state != State::kFinished && !_racers.empty() && !_paused &&
+           !_results && !_replaying && !_chatting && !(_game && _game->isOpen()) && !(_help && _help->isOpen()) &&
+           !((_hudMap.fullScreen() || _view.controlsList) && !_netGame);
+}
+
+void RaceScreen::releaseDriveInput() {
+    for (Control control : _driveHeld)
+        _view.press(control, false);
+    _view.press(Control::kCameraPan, false);
+    _driveHeld.clear();
+    _driveInput.clear();
+    _driveArmed = false;
+    _gearRequest = {};
+    _clutch = 0;
+    _gearSelector.reset();
+    _driveContext = false;
+    _pad.rearm();
+    _nativeDriveKeys = 0;
+    if (!_replaying) {
+        _keys = 0;
+        _shift = 0;
+        _pad.steer = _pad.throttle = _pad.brake = 0;
+    }
+    _shaker.stop(_ctx.sys);
+    _ctx.sys.setGamepadForce({});
+}
+
+void RaceScreen::updateDriveInput(const GamepadState *primary) {
+    if (!drivingInputActive()) {
+        if (_driveContext)
+            releaseDriveInput();
+        return;
+    }
+    _driveContext = true;
+    const bool controllers = currentOptions().controller != GameOptions::kKeyboardOnly;
+    input::BindingAliases aliases;
+    if (_ctx.sys.normalizedJoystickEvents())
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(aliases, player);
+    _driveInput.setBindingAliases(std::move(aliases));
+    _driveInput.controller(0, controllers ? primary : nullptr);
+    GamepadState secondary;
+    _driveInput.controller(1, controllers && _ctx.sys.readGamepad(1, secondary) ? &secondary : nullptr);
+    _clutch = controllers && primary && std::isfinite(primary->clutch) ? std::clamp(primary->clutch, 0.0f, 1.0f) : 0;
+    if (!controllers || !primary || !primary->inputReady) {
+        _gearSelector.reset();
+        _gearRequest = {};
+    } else {
+        _gearRequest = _gearSelector.update(_transmission, primary->shifter, 8);
+    }
+    bool neutral = true;
+    for (const auto &a : kDriveActions)
+        if (_driveOverrides.count(a.control))
+            neutral &= std::abs(_driveInput.value(a.id)) < 0.01f;
+    if (!_driveArmed)
+        _driveArmed = neutral;
+    auto amount = [&](Control c, const char *id, float nativeValue) {
+        return _driveOverrides.count(c) ? (_driveArmed ? std::clamp(std::abs(_driveInput.value(id)), 0.0f, 1.0f) : 0.0f)
+                                        : nativeValue;
+    };
+    _pad.throttle = amount(Control::kThrottle, "accelerator", _pad.throttle);
+    _pad.brake = amount(Control::kBrakes, "brake", _pad.brake);
+    const float left = amount(Control::kSteerLeft, "steer_left", std::max(0.0f, -_pad.steer));
+    const float right = amount(Control::kSteerRight, "steer_right", std::max(0.0f, _pad.steer));
+    _pad.steer = right - left;
+    _keys = _nativeDriveKeys;
+    for (const auto &a : kDriveActions) {
+        if (a.analogue || !_driveOverrides.count(a.control))
+            continue;
+        const bool down = _driveArmed && _driveInput.value(a.id) != 0;
+        if (const uint32_t bit = controlBit(a.control)) {
+            if (down)
+                _keys |= bit;
+        } else if (down != _driveHeld.count(a.control)) {
+            pressDriveControl(a.control, down);
+        }
+        if (down)
+            _driveHeld.insert(a.control);
+        else
+            _driveHeld.erase(a.control);
+    }
+    _driveInput.beginFrame();
+}
+
 RaceScreen::~RaceScreen() {
     deactivate();
 }
 
 void RaceScreen::deactivate() {
+    _ctx.sys.setFocusPauseAllowed(true);
+    _ctx.sys.setFrameLimitAllowed(true);
+    releaseDriveInput();
     _net.reset(); // out of any session
     _netGame = _netMenus = _garageForNet = _chatting = false;
     _showCar.reset();
@@ -137,6 +343,11 @@ void RaceScreen::activate() {
         else {
             _game->setDrivers(&_roster, &_record, &_cities);
             _game->setFrontEnd(_front.get());
+            _game->setOptionsCommitted([this] {
+                releaseDriveInput();
+                if (_optionsCommitted)
+                    _optionsCommitted();
+            });
         }
     }
     _quit = false;
@@ -275,6 +486,7 @@ void RaceScreen::recordResult() {
 }
 
 void RaceScreen::startRace() {
+    releaseDriveInput();
     const std::string &map = _cities[size_t(_city)].map;
     if (_raceNames.empty())
         return;
@@ -476,6 +688,7 @@ void RaceScreen::startRace() {
 }
 
 void RaceScreen::endRace() {
+    releaseDriveInput();
     _replaying = false;
     _paused = _results = false;
     if (_front)
@@ -588,6 +801,7 @@ void RaceScreen::stepRace(float dt) {
                 c.shift = _shift;
                 _shift = 0;
                 sim.manual = _manual;
+                transmissionControls(c, sim.manual);
                 if (_replaying) {
                     sim.autoReverse = _playback.autoReverse;
                     sim.steerRate = _playback.steerRate;
@@ -625,7 +839,9 @@ void RaceScreen::stepRace(float dt) {
             _sounds.update(dt, sim, started && (_keys & kDriveHorn));
             _wear.update(dt, *r.car, _smoke.get());
             impact = sim.impact;
-            if (const float shake = padRumble(impact); shake > 0 && currentOptions().forceFeedback && !_replaying)
+            if (const float shake = padRumble(impact); shake > 0 && currentOptions().forceFeedback &&
+                                                       currentOptions().controller != GameOptions::kKeyboardOnly &&
+                                                       drivingInputActive())
                 _shaker.knock(_ctx.sys, shake, _ctx.sys.getMillis()); // a knock shakes the game controller
             sim.impact = 0;
             if (sim.position[1] < _scene->psdl().min[1] - 50) { // fallen out: back to the last checkpoint
@@ -821,8 +1037,30 @@ void RaceScreen::judgeLesson(float dt, bool checkpoint, float impact) {
 }
 
 void RaceScreen::handleEvent(const Event &ev) {
-    if (!_renderer)
+    // Refresh on every exit, including transitions into a network lobby.
+    struct PausePolicy {
+        RaceScreen &race;
+        ~PausePolicy() {
+            const bool local =
+                !race._netGame && !race._netMenus && !race._garageForNet && !(race._net && race._net->session());
+            race._ctx.sys.setFocusPauseAllowed(local);
+            race._ctx.sys.setFrameLimitAllowed(local && !race._replaying);
+        }
+    } policy{*this};
+    if (ev.type == EventType::kFocusLost) {
+        _driveFocused = false;
+        releaseDriveInput();
         return;
+    }
+    if (ev.type == EventType::kFocusGained) {
+        _driveFocused = true;
+        releaseDriveInput();
+        return;
+    }
+    if (!_renderer || !_driveFocused)
+        return;
+    if (_driveConfigured && drivingInputActive())
+        _driveInput.event(ev);
     if (_help && _help->isOpen()) {
         _help->handle(ev);
         return;
@@ -834,6 +1072,11 @@ void RaceScreen::handleEvent(const Event &ev) {
     if (netEvent(ev))
         return;
     if (ev.type == EventType::kKeyUp) {
+        // Shared overrides own release as well as press. A native key-up
+        // must not release a view action held by another shared alternative.
+        if (_driveConfigured && _driveOverrides.count(controlOf(ev.key)))
+            return;
+        _nativeDriveKeys &= ~driveKeyOf(ev.key);
         _keys &= ~driveKeyOf(ev.key);
         _view.press(controlOf(ev.key), false);
         return;
@@ -958,9 +1201,22 @@ void RaceScreen::handleEvent(const Event &ev) {
         return;
     }
     const Control control = controlOf(ev.key);
+    if (_driveConfigured && _driveOverrides.count(control))
+        return;
     if (const uint32_t d = driveKeyOf(ev.key)) {
+        _nativeDriveKeys |= d;
         _keys |= d;
-    } else if (control == Control::kChangeCamera) {
+        return;
+    }
+    pressDriveControl(control, true);
+}
+
+void RaceScreen::pressDriveControl(Control control, bool down) {
+    if (!down) {
+        _view.press(control, false);
+        return;
+    }
+    if (control == Control::kChangeCamera) {
         _camera = (_camera + 1) % int(_cameras.size());
         _cameraReset = true;
         _blend.start(_lastView, _cameras[size_t(_camera)].blendTime);
@@ -999,8 +1255,11 @@ void RaceScreen::menuEvent(const Event &ev) {
         // The game's help file, read the first time it's asked for.
         if (!_help) {
             _help = std::make_unique<HelpViewer>();
-            if (Error err = _help->load(_ctx.files))
+            std::vector<uint8_t> file;
+            if (Error err = _ctx.files.read("MM2HELP.HLP", file))
                 _error = err.message;
+            else if (Error loadError = _help->load(std::move(file), "Midtown Madness 2 Help"))
+                _error = "MM2HELP.HLP: " + loadError.message;
         }
         _help->open();
         return;
@@ -1601,16 +1860,41 @@ void RaceScreen::update(uint64_t nowMs) {
     // its own), its buttons press keys.
     {
         const bool driving = _state != State::kMenu && !_racers.empty() && !_paused && !_results && !_replaying &&
-                             !(_game && _game->isOpen()) && !(_help && _help->isOpen());
-        std::vector<Event> keys;
-        pollPad(_ctx.sys, _pad, driving, !_replaying, currentOptions(), keys);
-        for (const Event &ev : keys)
-            handleEvent(ev);
-        _shaker.update(_ctx.sys, nowMs);
+                             !(_game && _game->isOpen()) && !(_help && _help->isOpen()) && !_chatting;
+        if (_driveConfigured && !drivingInputActive() && _driveContext)
+            releaseDriveInput();
+        if (_driveFocused) {
+            std::vector<Event> keys;
+            GamepadState primary;
+            const bool connected = pollPad(_ctx.sys, _pad, driving, !_replaying, currentOptions(), keys, &primary,
+                                           _reservedNativeBindings, _ctx.sys.normalizedJoystickEvents());
+            // Native pad events are already represented by the sampled pad.
+            // Do not feed their synthetic key events back into the resolver.
+            const bool configured = _driveConfigured;
+            for (const Event &ev : keys) {
+                if (configured && driving && _driveOverrides.count(controlOf(ev.key)))
+                    continue;
+                _driveConfigured = false;
+                handleEvent(ev);
+                _driveConfigured = configured;
+            }
+            if (configured)
+                updateDriveInput(connected ? &primary : nullptr);
+        }
+        if (!_driveFocused && !_replaying)
+            _pad.steer = _pad.throttle = _pad.brake = 0;
+        if (!drivingInputActive() || !currentOptions().forceFeedback ||
+            currentOptions().controller == GameOptions::kKeyboardOnly)
+            _shaker.stop(_ctx.sys);
+        else
+            _shaker.update(_ctx.sys, nowMs);
     }
     if (_net)
         netUpdate(nowMs);
-    const float dt = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
+    const bool local = !_netGame && !_netMenus && !_garageForNet && !(_net && _net->session());
+    _ctx.sys.setFocusPauseAllowed(local);
+    _ctx.sys.setFrameLimitAllowed(local && !_replaying);
+    const float dt = _lastMs && nowMs >= _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
     _resultsTime = _results ? _resultsTime + dt : 0;
     _lastMs = nowMs;
 

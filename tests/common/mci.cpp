@@ -89,6 +89,7 @@ struct Fixture {
     x86::MciVideo video{process};
     uint32_t mem = 0;
     explicit Fixture(const std::filesystem::path &tmp) {
+        process.drawWindows = true;
         mem = process.memory().alloc(4096);
         const Bytes file = movie();
         std::ofstream(tmp / "spin.avi", std::ios::binary)

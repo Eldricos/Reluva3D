@@ -37,16 +37,28 @@ struct FileChoice {
  */
 struct DisplayOptions {
     static constexpr int kAutoScale = -1;
-    bool fullscreen = false;     // start in full screen (Alt+Enter still switches)
-    int windowScale = 0;         // the window as a multiple of the game's size; 0: as it is;
-                                 // kAutoScale: 2 where it fits, else 1
-    bool integerScaling = false; // whole multiples only, with borders
-    bool smooth = false;         // smoothed (linear) instead of sharp pixels, when scaled
-    bool vsync = true;           // wait for the display's refresh
+    std::string fullscreenMode = "borderless"; ///< Desktop or exclusive fullscreen, when fullscreen is active.
+    int fpsLimit = 0;                          ///< Zero leaves the engine's presentation rate unchanged.
+    bool confineMouse = false;                 ///< Confine the visible pointer while the game has focus.
+    bool manualPause = false;                  ///< Opt in only after the engine has verified safe pause behaviour.
+    std::string audioDevice;                   ///< Preferred playback device name, empty means system default.
+    bool fullscreen = false;                   // start in full screen (Alt+Enter still switches)
+    int windowScale = 0;                       // the window as a multiple of the game's size; 0: as it is;
+                                               // kAutoScale: 2 where it fits, else 1
+    bool integerScaling = false;               // whole multiples only, with borders
+    bool smooth = false;                       // smoothed (linear) instead of sharp pixels, when scaled
+    bool pauseOnFocusLoss = true;              // suspend gameplay when the window loses focus
+    bool titleLanguage = false;
+    bool titleVersion = false;
+    bool titleFps = false;
+    bool vsync = true; // wait for the display's refresh
 
     /** Compared field by field: equal to DisplayOptions{} when nothing is set. */
     bool operator==(const DisplayOptions &) const = default;
 };
+
+/** How the engine's last frame is presented during automatic focus pause. */
+enum class FocusPauseScreen { kNormal, kDimmed, kBlack };
 
 /**
  * Everything an engine may ask of the platform: the window, input, time,
@@ -92,6 +104,19 @@ public:
 
     // Input, and the window.
 
+    /** Opt into unmodified physical joystick events. The default preserves legacy behaviour. */
+    virtual void setRawJoystickEvents(bool raw) { (void)raw; }
+    /** Whether joystick events are synthesized from normalized controller samples. */
+    virtual bool normalizedJoystickEvents() const { return false; }
+    /** Controller sample associated with the normalized event batch, without advancing polling state. */
+    virtual bool joystickEventSample(int player, GamepadState &out) const {
+        (void)player;
+        out = {};
+        return false;
+    }
+    /** Opt into calibrated events for both players; older adapters receive player one only. */
+    virtual void setJoystickEventPlayers(int players) { (void)players; }
+
     /** The next event that has come, without waiting; false when there's none. */
     virtual bool pollEvent(Event &event) = 0;
     /** Whether typed text arrives as TextInput events (off by default). */
@@ -123,17 +148,38 @@ public:
         return false;
     }
     /**
+     * Controller `index`: 0 is readGamepad's, 1 the next pad connected or
+     * else a racing wheel other than the first, for a game with a second
+     * player's joystick; false when there's none.
+     */
+    virtual bool readGamepad(int index, GamepadState &out) {
+        if (index == 0)
+            return readGamepad(out);
+        out = GamepadState{};
+        return false;
+    }
+    /**
      * The forces the controller readGamepad gives is to give, until called
      * again: a wheel's motor, or a pad's rumble (roughly: its pushes and
      * vibration). A GamepadForce{} stops them.
      */
     virtual void setGamepadForce(const GamepadForce &force) { (void)force; }
+    /** The forces controller `index` (readGamepad(index, ...)) is to give: 0 is setGamepadForce's. */
+    virtual void setGamepadForce(int index, const GamepadForce &force) {
+        if (index == 0)
+            setGamepadForce(force);
+    }
     /**
      * For a wheel SDL has no layout for: which of its axes are the
      * accelerator and brake (-1 for either: the first two, after the wheel,
      * that rest at an end of their travel).
      */
     virtual void setWheelPedals(int accelerator, int brake) { (void)accelerator, (void)brake; }
+    /** The pedals of controller `index`'s wheel (readGamepad(index, ...)): 0 is setWheelPedals's. */
+    virtual void setWheelPedals(int index, int accelerator, int brake) {
+        if (index == 0)
+            setWheelPedals(accelerator, brake);
+    }
     /**
      * The window for a game's video mode: the whole screen, or a window of
      * width x height (when it fits on the screen; the frame is letterboxed
@@ -154,12 +200,12 @@ public:
     }
     /**
      * After a Quit event (or, with `toLauncher`, a ReturnToLauncher one):
-     * asks the player whether to leave after all, showing `text`. True to
-     * leave; false keeps the game going and the event is forgotten. Without
-     * a way to ask, leaves.
+     * asks the player whether to leave after all, showing `text`. An empty
+     * `caption` uses the backend's default title. True to leave; false keeps
+     * the game going and the event is forgotten. Without a way to ask, leaves.
      */
-    virtual bool confirmQuit(const std::string &text, bool toLauncher = false) {
-        (void)text, (void)toLauncher;
+    virtual bool confirmQuit(const std::string &text, bool toLauncher = false, const std::string &caption = {}) {
+        (void)text, (void)toLauncher, (void)caption;
         return true;
     }
     /**
@@ -183,11 +229,33 @@ public:
         return false;
     }
     /**
+     * Tells the player a game stopped because of an error, showing `text`
+     * under `title`, and waits for them to read it. Without a way to show
+     * it, nothing: the launcher's status line still says it.
+     */
+    virtual void showError(const std::string &title, const std::string &text) { (void)title, (void)text; }
+    /**
      * How the picture is shown (the player's display settings): taken up by
      * the next initGraphics() or init3D(); vsync at once. Backends without a
      * window ignore it.
      */
     virtual void setDisplayOptions(const DisplayOptions &options) { (void)options; }
+
+    /** Change the paused display policy at any point, e.g. black for a timed puzzle.
+     * The backend defaults to dimmed and resets the policy between games.
+     */
+    virtual void setFocusPauseScreen(FocusPauseScreen mode) { (void)mode; }
+    /** Multiplayer or other real-time modes may temporarily forbid automatic pausing. */
+    virtual void setFocusPauseAllowed(bool allowed) { (void)allowed; }
+    /** Temporarily bypass a user presentation cap in timing-sensitive modes. */
+    virtual void setFrameLimitAllowed(bool allowed) { (void)allowed; }
+    /** Optional worker handshake: true requests suspension, false releases it.
+     * A failed request leaves gameplay running. Clear before destroying the worker.
+     */
+    virtual void setPauseHandshake(const std::function<bool(bool)> &handshake) { (void)handshake; }
+
+    /** Engines may release ordinary cursor confinement during menus or dialogs. */
+    virtual void setMouseConfinementAllowed(bool allowed) { (void)allowed; }
 
     // Time.
 

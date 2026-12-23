@@ -26,7 +26,7 @@ the original's way. -->
   the original offers it, and is the same network as TCP/IP. A
   meeting server (the `meeting_server` setting) and the router's port
   being opened while hosting are Reluva's
-  ([common/x86/dplay.md](../../common/x86/dplay.md),
+  ([common/x86/dplay4.md](../../common/x86/dplay4.md),
   [systems/running.md](systems/running.md#network-play)).
 - **The screen's size:** the game fills the desktop at whatever size it
   is. Reluva gives it 1024 by 768, as a recording of the original was

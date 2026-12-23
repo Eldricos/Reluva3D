@@ -7,7 +7,7 @@
 // it: the envelope a session made with DPSESSION_DIRECTPLAYPROTOCOL puts
 // round every message between joined machines, over UDP. One link to one
 // peer, with no socket in it: what it sends comes out of takeFrames(),
-// what arrives goes into receive() (docs/common/x86/dplay.md).
+// what arrives goes into receive() (docs/common/x86/dplay4.md).
 
 #include <cstddef>
 #include <cstdint>

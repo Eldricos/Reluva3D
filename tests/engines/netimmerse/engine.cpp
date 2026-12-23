@@ -25,6 +25,7 @@
 #include "tests/engines/netimmerse/fixtures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <algorithm>
 #include <cmath>
@@ -335,9 +336,23 @@ void engineTest(const std::filesystem::path &tmp) {
     finish();
 }
 
+// Verify Game Files checks the release's files, the program's libraries and every pac.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp);
+    // The program and its libraries, being there is enough.
+    for (const char *name : {"LEGOATeam.exe", "BaseClassComp.dll", "BehaviorComp.dll", "LegoLogicComp.dll",
+                             "LoadComp.dll", "DDPackedDirFileLib.dll", "NiMain.dll", "NiAnimation.dll",
+                             "NiCollision.dll", "NiDirect3d.dll", "NiA3dSound.dll"})
+        writeFile(tmp / name, {'M', 'Z'});
+    for (const char *name : {"Ambient.pac", "Audio.pac", "Bhvr.pac", "LMap.pac"})
+        writeFile(tmp / name, buildPac({file("EMPTY.TXT", "")}));
+    test::checkVerifyGameFiles("netimmerse", "legoalphateam", tmp, "NiMain.dll", "Fin.pac", "Etc.pac");
+}
+
 const test::Suite kSuite("netimmerse.engine", {
                                                   {"the data viewer on an install of its own",
                                                    [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                                  {"verify game files", verifyTest},
                                               });
 
 } // namespace

@@ -4,7 +4,7 @@
 #pragma once
 
 #include "common/events.h"
-#include "emulation/x86/dplay.h"
+#include "emulation/x86/dplay4.h"
 #include "emulation/x86/gdi.h"
 #include "emulation/x86/win32.h"
 #include "graphics/cursor.h"
@@ -42,7 +42,7 @@ public:
      * network games are played on `network`, if there's one.
      */
     Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer = nullptr,
-           std::shared_ptr<x86::DirectPlay::Network> network = nullptr);
+           std::shared_ptr<x86::DirectPlay4::Network> network = nullptr);
     /** Stops the game and waits for its thread. */
     ~Player();
 
@@ -129,7 +129,7 @@ private:
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
-    std::shared_ptr<x86::DirectPlay::Network> _network;
+    std::shared_ptr<x86::DirectPlay4::Network> _network;
     int _desktopWidth = 1024; // as the game was played: its boards fit it
     int _desktopHeight = 768;
     x86::Gdi::ColourScheme _colours = x86::Gdi::ColourScheme::kWindows98;

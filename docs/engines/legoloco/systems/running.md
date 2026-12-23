@@ -471,7 +471,7 @@ calls named were seen made, from the addresses given:
   ends the run where the steps are taken: the same run every time, as
   the game-files test needs ([TESTING.md](../TESTING.md)).
 - Network games: the engine plays them over the system's UDP sockets
-  ([dplay.md](../../../common/x86/dplay.md)), searching each network the
+  ([dplay.md](../../../common/x86/dplay4.md)), searching each network the
   computer is on, and this computer's other copies. The game's
   `meeting_server` setting (`host` or `host:port`, written into
   Reluva's config file: the game has nowhere to type it) lists hosted
@@ -488,12 +488,12 @@ calls named were seen made, from the addresses given:
   finds the original program's games, and lets them be joined and the
   original join its own, by DirectPlay's own protocol (as the engine's
   "Find games of the original on Windows" setting, `find_original`,
-  does; [dplay.md](../../../common/x86/dplay.md); untried against
+  does; [dplay.md](../../../common/x86/dplay4.md); untried against
   Windows).
 - `reluva-tool legoloco pair <game folder> [options] [A's steps] --
   [B's steps]` runs two copies, A and B, each on a thread of its own,
   their DirectPlay on one network, in memory unless `-udp` is given
-  ([dplay.md](../../../common/x86/dplay.md)), so one can host a network
+  ([dplay.md](../../../common/x86/dplay4.md)), so one can host a network
   game and the other join it. The options are `run`'s; each copy's
   steps are as `run`'s, with its own `-save` folder (B's after the
   `--`) and `-log`; what each reports is marked `[A]` or `[B]`.
@@ -526,7 +526,7 @@ reluva-tool legoloco run <game folder> -save <folder> -limit 4000000 -seconds 40
 ```
 
 DirectPlay is stood in for with no network unless one's given
-([dplay.md](../../../common/x86/dplay.md)), so `run` finds no network
+([dplay.md](../../../common/x86/dplay4.md)), so `run` finds no network
 connection without `-udp`. Two copies get through the network screens
 into a game, one hosting and one joining ([above](#network-play)): in
 one process on the in-memory network or over UDP, and in two processes

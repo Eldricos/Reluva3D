@@ -138,7 +138,10 @@ struct Fixture {
     x86::Cpu cpu{16u << 20};
     x86::Win32Process process{cpu};
     uint32_t mem = 0;
-    Fixture() { mem = process.memory().alloc(1024); }
+    Fixture() {
+        process.drawWindows = true;
+        mem = process.memory().alloc(1024);
+    }
     uint32_t user(const char *name, const std::vector<uint32_t> &args) {
         uint32_t r = 0;
         CHECK(!cpu.call(process.standIn("USER32.dll", name), args, r));

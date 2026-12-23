@@ -6,9 +6,11 @@
 #include "engines/idtech3/cvars.h"
 
 #include "common/events.h"
+#include "common/input_actions.h"
 
 #include <array>
 #include <cstdint>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -45,16 +47,42 @@ public:
         int32_t x = 0;
         int32_t y = 0;
     };
+    /** Require neutral controls before emitting input in a new context. */
+    void rearm() {
+        _armed = false;
+        ++_contextGeneration;
+    }
+    /** Changes even if a callback leaves and re-enters the same context. */
+    uint64_t contextGeneration() const { return _contextGeneration; }
+    template<class Dispatch>
+    void dispatchFrame(const Frame &frame, Dispatch dispatch) {
+        const auto generation = _contextGeneration;
+        for (size_t i = 0; i < frame.keys.size(); ++i) {
+            const auto [key, down] = frame.keys[i];
+            if (!dispatch(key, down) || generation != _contextGeneration) {
+                // The frame already advanced its sampled state. Roll back
+                // undispatched changes so the next frame cannot release a
+                // key whose press never reached the game.
+                for (size_t k = i + 1; k < frame.keys.size(); ++k)
+                    rollbackKey(frame.keys[k].first, frame.keys[k].second);
+                break;
+            }
+        }
+    }
+
     /** This frame's reading, at the settings in `cvars`. */
-    Frame frame(const CvarStore &cvars);
+    Frame frame(const CvarStore &cvars, const std::vector<std::string> &reserved = {},
+                const input::BindingAliases &aliases = {});
 
 private:
     // JOY1 to JOY32 held
+    bool _armed = true;
+    uint64_t _contextGeneration = 0;
     uint32_t _buttons = 0;
-    uint32_t _lastButtons = 0;
+    std::set<int32_t> _lastKeys;
     std::array<int32_t, 4> _axes{}; // -32768 to 32767
     uint8_t _hat = 0;
-    uint32_t _lastWays = 0; // the axes' and hat's keys held (the original's bits)
+    void rollbackKey(int32_t key, bool down);
 };
 
 } // namespace reluva::idtech3

@@ -35,6 +35,8 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     // (the multimedia timer's among them) wait on each other.
     _process = std::make_unique<x86::Win32Process>(*_cpu, kProgram, true);
     _process->useHostThreads();
+    // Its windows are what's seen: Reluva draws them as Windows does.
+    _process->drawWindows = true;
     x86::Win32Process::Drive c;
     c.letter = 'C';
     c.root = _dir;
@@ -46,7 +48,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     // As the installer leaves it.
     _process->setRegistryString("HKEY_LOCAL_MACHINE\\SOFTWARE\\Intelligent Games\\LEGO LOCO", "Path", kExeFolder);
     _directX = std::make_unique<x86::DirectX>(*_process);
-    _directPlay = std::make_unique<x86::DirectPlay>(*_process);
+    _directPlay = std::make_unique<x86::DirectPlay4>(*_process);
     _video = std::make_unique<x86::MciVideo>(*_process);
     _directSound = std::make_unique<x86::DirectSound>(*_process);
 }

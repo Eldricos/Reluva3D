@@ -201,8 +201,8 @@ private:
     // Its network games over the system's UDP sockets: a search goes to
     // each network's broadcast address, to this machine's own copies, and
     // to the meeting server if one's set.
-    std::shared_ptr<x86::DirectPlay::Network> network() {
-        auto network = std::make_shared<x86::DirectPlay::Network>();
+    std::shared_ptr<x86::DirectPlay4::Network> network() {
+        auto network = std::make_shared<x86::DirectPlay4::Network>();
         System &sys = _sys;
         network->open = [&sys](uint16_t port) {
             std::unique_ptr<net::UdpSocket> socket;

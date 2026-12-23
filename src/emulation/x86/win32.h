@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include "common/pause_clock.h"
+#include "emulation/x86/pause_gate.h"
+
 #include "common/pe.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
@@ -54,6 +57,7 @@ public:
     uint32_t freeBytes() const;
 
 private:
+    friend class Gdi; // the drawing it does is with the process's device contexts and windows
     Cpu &_cpu;
     // start -> size
     std::map<uint32_t, uint32_t> _free;
@@ -160,6 +164,8 @@ public:
      * @param out The module loaded, or null if it failed.
      */
     Error load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out);
+    /** Optional notification after imports are bound and before the module can run. */
+    std::function<void(const Module &)> moduleLoaded;
     /** The modules loaded, in order. */
     std::vector<const Module *> modules() const {
         std::vector<const Module *> all;
@@ -252,6 +258,22 @@ public:
     int64_t dateTimeSeconds() const;
     /** The minutes local time is behind UTC (TIME_ZONE_INFORMATION's Bias): 0 with dateTime set. */
     int32_t timeZoneBias() const;
+    /** Default elapsed virtual time, excluding cooperative suspension. Worker only. */
+    uint64_t elapsedGuestMillis() const;
+    /** Request cooperative suspension of guest execution (controller thread).
+     * Only valid after the worker starts; resume or close before joining it.
+     */
+    bool suspendExecution(std::chrono::milliseconds timeout) { return _pauseGate->suspend(timeout); }
+    /** Shared request handle, safe to retain after the process exits. */
+    std::shared_ptr<PauseGate> suspensionHandle() const { return _pauseGate; }
+    /** Worker callback to drain release events before acknowledging suspension. */
+    std::function<void()> beforeSuspension;
+    /** Release a suspension request. */
+    void resumeExecution() { _pauseGate->resume(); }
+    /** Permanently release suspension waits before stopping the worker. */
+    void closeSuspension() { _pauseGate->close(); }
+    /** Worker-only safe execution boundary. */
+    void suspensionCheckpoint();
     /**
      * The milliseconds the main thread has asked to Sleep, in all. It
      * doesn't wait (the other threads run meanwhile, and it goes on), so a
@@ -465,6 +487,12 @@ public:
     /** The thread running, or null if none runs on a host thread. */
     Thread *currentThread() const { return _running; }
     /**
+     * Each thread's state, a line each: its id, priority, whether it runs,
+     * waits or is ready, the instructions run on it, and where it is. From
+     * the running thread, between instructions.
+     */
+    std::string describeThreads() const;
+    /**
      * From the running thread: waits until `ready` is true or `timeoutMs`
      * passes (0xffffffff: never), letting the others run.
      * @return False if it timed out, or if the process is ending (ending():
@@ -489,7 +517,10 @@ public:
      * From any thread: ends the process, as ExitProcess would; run() then
      * returns once every thread has unwound.
      */
-    void requestExit() { _exiting = true; }
+    void requestExit() {
+        _exiting = true;
+        closeSuspension();
+    }
     /**
      * Resets an event, then signals it as soon as `condition` holds (checked
      * whenever a thread waits on it), for overlapped I/O finishing.
@@ -497,12 +528,19 @@ public:
     void signalEventWhen(uint32_t handle, std::function<bool()> condition);
     // Instructions between thread changes.
     uint32_t slice = 20000;
+    // Nonzero: the time every file gives (a FILETIME), rather than the
+    // host's, for runs that must be the same each time.
+    uint64_t fixedFileTime = 0;
     // Called at each thread change, on the thread that ran (for checks by
     // the clock, such as memory written at a moment).
     std::function<void(Cpu &cpu)> onSlice;
     // Called when every thread waits, instead of sleeping a millisecond: for
     // a clock that isn't the real one (it should move that clock on).
     std::function<void()> idleTick;
+    // Called with the bytes of a file read (ReadFile, or a view mapped), not
+    // a device's: for a clock that isn't the real one, to add the time a
+    // disk would have taken.
+    std::function<void(uint32_t bytes)> fileRead;
     // Called when a thread of the program calls Sleep or SleepEx, before it
     // sleeps: for the host's own deliveries to a thread that polls so
     // (TAPI's callbacks, say).
@@ -602,9 +640,15 @@ public:
         bool visible = false;
         uint32_t classStyle = 0; // its class's (CS_DBLCLKS: it gets double clicks)
         uint32_t parent = 0;
-        uint32_t id = 0; // a child's (CreateWindowExA's menu argument), a dialog item's
-        bool enabled = true;
-        std::map<int32_t, uint32_t> longs; // SetWindowLongA's, by index
+        uint32_t instance = 0;
+        uint32_t userData = 0;  // GWL_USERDATA's
+        uint32_t controlId = 0; // a child's (CreateWindowExA's menu argument), a dialog item's
+        uint32_t checkState = 0;
+        uint32_t thread = 0x104; // the thread that made it, which gets its messages
+        // List and combo box state.
+        std::vector<std::string> items;    // a list box's or combo box's
+        int selection = -1;                // which item is chosen, -1 none
+        std::map<int32_t, uint32_t> longs; // SetWindowLongA's other indices
         /** A scroll bar's range and place, as SetScrollRange and SetScrollPos set them. */
         struct ScrollBar {
             int min = 0;
@@ -616,6 +660,8 @@ public:
     };
     /** The window with that handle, or null. */
     const Window *window(uint32_t handle) const;
+    /** Whether the guest control has keyboard focus. */
+    bool hasFocus(uint32_t handle) const { return handle != 0 && handle == _focusWindow; }
     /** A window's client area on the screen: left, top, width, height; nothing if there's no such window. */
     std::optional<std::array<int, 4>> clientArea(uint32_t handle) const;
     /** The whole window on the screen: left, top, width, height; nothing if there's no such window. */
@@ -667,9 +713,66 @@ public:
     void postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
     /** Calls a window's procedure as SendMessageA does; 0 if there's no such window. */
     uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    /**
+     * Registers a window class as RegisterClassA would, its procedure at
+     * `proc` (a native function, say), for the controls a DLL's stand-in
+     * brings. False if there's one of that name already.
+     */
+    bool registerWindowClass(const std::string &name, uint32_t proc, uint32_t classStyle = 0);
+    /**
+     * Draws pixels (0x00rrggbb, rows top first) into a window's client area
+     * at (x, y), cut to it, as a blit there would; windowDrawn is told.
+     * False if the window has no client area.
+     */
+    bool drawIntoWindow(uint32_t window, int x, int y, int width, int height, const uint32_t *pixels);
+    /** Whether a window paint or a queued repaint still needs to finish. */
+    bool windowPaintPending() const;
+    // Schedule the first paint when the host draws the window through GDI.
+    bool paintOnShow = false;
+    /**
+     * The program's windows shown as on Windows' own desktop, Reluva
+     * drawing what Windows draws (docs/common/x86/windows.md): their
+     * frames, captions and scroll bars, the standard controls and the
+     * desktop behind them painted onto the screen (Gdi::screen); the mouse
+     * given to the window under it, after WM_NCHITTEST and WM_SETCURSOR, the
+     * keys and the wheel to the focus; and timers going off on the system
+     * clock's ticks. For a program whose own windows are what's seen (LEGO
+     * Loco's), not one whose windows the engine draws. Set before the
+     * program starts.
+     */
+    bool drawWindows = false;
+    /**
+     * Whether a move of the pointer sends WM_SETCURSOR first, as Windows
+     * does, for a program that picks its cursor there.
+     */
+    bool setCursorMessages = false;
+    // Draws a standard window when its default procedure receives WM_PAINT.
+    std::function<void(uint32_t)> paintStockWindow;
+    // Reveals the area behind a window before it is hidden or destroyed.
+    std::function<void(uint32_t)> revealBehindWindow;
+    /** An entry in a popup menu presented by the host. */
+    struct PopupMenuItem {
+        std::string label;
+        bool enabled;
+        bool checked;
+        bool separator;
+    };
+    // The selected entry's index, if the host presents a menu and the user chooses an item.
+    std::function<std::optional<size_t>(const std::vector<PopupMenuItem> &, int, int, uint32_t)> selectPopupMenu;
+    static constexpr int kComboFieldHeight = 20;
+    static constexpr int kComboArrowWidth = 18;
+    // The bounds are those of the closed field, in screen coordinates.
+    std::function<std::optional<size_t>(const std::vector<std::string> &, const std::array<int, 4> &, size_t)>
+        selectComboItem;
     // The mouse pointer, on the screen.
     int cursorX = 0;
     int cursorY = 0;
+    /** Whether the program shows the mouse pointer (ShowCursor's count isn't below 0). */
+    bool cursorShown() const { return _cursorShown >= 0; }
+    /** The cursor SetCursor last set: 0 for none, else as LoadCursorA handed it out. */
+    uint32_t cursor() const { return _cursor; }
+    /** The cursor's resource number, as LoadCursorA was given it (IDC_ARROW is 32512); 0 for none. */
+    static uint32_t cursorResource(uint32_t cursor);
     // Called when the program looks for a message and none is queued.
     std::function<void()> idle;
     // Input, as the engine passes it on.
@@ -682,6 +785,9 @@ public:
      * window gets nothing.
      */
     void mouseMoveTo(int x, int y);
+
+    /** Whether the guest has set clipping bounds for the pointer. */
+    bool cursorClipped() const { return _clip.has_value(); }
     /**
      * A mouse button (0 left, 1 right, 2 middle) pressed or released where
      * the pointer is, to the window mouseMoveTo's would go to; a second
@@ -709,6 +815,30 @@ public:
     // What MessageBoxA shows: by default, passed to `output`.
     std::function<void(const std::string &caption, const std::string &text)> messageBox;
 
+    /** A dialog box the program has made, as the engine is told of it. */
+    struct DialogShown {
+        uint32_t window = 0;
+        std::string caption;
+        /** Its controls: identifier, class (Button, Edit, Static...) and text. */
+        struct Control {
+            uint32_t id = 0;
+            std::string className;
+            std::string text;
+        };
+        std::vector<Control> controls;
+        /** The button Enter presses: the one marked default, else IDOK (1). */
+        uint32_t defaultButton = 1;
+        /** Made by DialogBoxParamA, which waits for its answer. */
+        bool modal = false;
+    };
+    /**
+     * Told of each dialog box made, once its procedure has set it up; for
+     * a modal one, returns the button to press, 0 for its default. Unset,
+     * the dialog is passed to `output` and the default pressed, as a
+     * player pressing Enter would (docs/common/x86/windows.md).
+     */
+    std::function<uint32_t(const DialogShown &dialog)> dialogBox;
+
     // The registry (ADVAPI32).
 
     /**
@@ -727,6 +857,49 @@ public:
     ///@}
     std::function<void(const std::string &key, const std::string &name)> registryWritten;
 
+    // GDI's device contexts (win32_gdi.cpp).
+
+    /**
+     * A bitmap a device context draws into: pixels in the process's memory,
+     * the top row's at `memory`, rows `pitch` bytes apart (negative for a
+     * bitmap stored bottom up).
+     */
+    struct GdiBitmap {
+        uint32_t memory = 0;
+        int width = 0;
+        int height = 0;
+        int pitch = 0;
+        int bits = 0; // 8, 16, 24 or 32 per pixel
+        /** A COLORREF (0x00bbggrr) as a pixel's value in the bitmap. */
+        std::function<uint32_t(uint32_t colorRef)> pixelOf;
+        /** A pixel's value as a COLORREF; without it, blits copy only between bitmaps of the same depth. */
+        std::function<uint32_t(uint32_t pixel)> colorOf;
+    };
+    /**
+     * A device context drawing into `bitmap`, as DirectDraw's surfaces hand
+     * them out (GetDC), and its end.
+     */
+    ///@{
+    uint32_t createDeviceContext(GdiBitmap bitmap);
+    void deleteDeviceContext(uint32_t dc);
+    ///@}
+    /**
+     * A program's drawing reaching a window through GDI: a blit (BitBlt,
+     * StretchBlt, StretchDIBits) into a device context GetDC or BeginPaint
+     * gave for it. The window's client area's pixels follow, 0x00rrggbb, a
+     * row after another, top first; what a game windowed draws its frames
+     * with.
+     */
+    std::function<void(uint32_t window, const uint32_t *pixels, int width, int height)> windowDrawn;
+    /**
+     * What the whole display shows, for a blit from the desktop's device
+     * context (GetDC(0)), as a program takes a picture of the screen: its
+     * pixels 0x00rrggbb, a row after another, top first, and its size. A
+     * full-screen DirectDraw program's primary surface, say. Unset, or
+     * false, the desktop reads as nothing.
+     */
+    std::function<bool(std::vector<uint32_t> &pixels, int &width, int &height)> desktopPixels;
+
     // COM (ole32).
 
     // Makes the object CoCreateInstance asks for (its class and interface as
@@ -735,6 +908,7 @@ public:
     std::function<uint32_t(const std::string &clsid, const std::string &iid, uint32_t out)> createComObject;
 
 private:
+    friend class Gdi; // the drawing it does is with the process's device contexts and windows
     Cpu &_cpu;
     std::unique_ptr<Arena> _arena;
     std::vector<std::unique_ptr<Module>> _modules;
@@ -754,6 +928,7 @@ private:
     int _current = -1;          // the thread running (-1: the main one)
     uint32_t _threadReturn = 0; // where a thread's function returns to: a native that ends it
     std::string _exeName;
+    bool _loadsExe = false;
     std::string _programFolder = "C:\\STVEF\\";
     uint32_t _commandLine = 0;
     uint32_t _environment = 0;
@@ -762,22 +937,133 @@ private:
     uint32_t _heapHandle = 0x7ffe0000; // HeapCreate's handles: never dereferenced
     uint32_t _exceptionFilter = 0;
     uint64_t _startMs = 0;
+    PauseClock _guestClock;
+    std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();
     void addFileStandIns();
     void addSystemStandIns();
+    void addResourceStandIns();
+    uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
+    std::pair<uint32_t, uint32_t> resourceData(const Module &module, uint32_t handle) const;
     void addUserStandIns();
     void addRegistryStandIns();
+    void addGdiStandIns();
+    void addMidiStandIns();
+    void addMmioStandIns();
+    void addDialogStandIns();
+    void addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView);
+    // A dialog box: its procedure (DLGPROC), and its end (EndDialog).
+    struct Dialog {
+        uint32_t proc = 0;
+        uint32_t defaultButton = 1;
+        bool ended = false;
+        uint32_t result = 0;
+        int baseX = 8; // pixels for 4 dialog units across, 8 down
+        int baseY = 16;
+    };
+    std::map<uint32_t, Dialog> _dialogs;
+    uint32_t _dialogProc = 0;  // the dialogs' window procedure: DefDlgProc's work
+    uint32_t _controlProc = 0; // the controls': buttons, edits, lists
+    // A module's resource of a type and a name (a string) or id (below
+    // 0x10000): its address, and its size in `size`; 0 if there's none.
+    // Makes a dialog from its template (DLGTEMPLATE or DLGTEMPLATEEX in
+    // memory) and runs its WM_INITDIALOG; the window, 0 if it can't.
+    uint32_t makeDialog(uint32_t dialogTemplate, uint32_t parent, uint32_t proc, uint32_t param);
+    // Tells dialogBox (or `output`) of a dialog: the button it answers.
+    uint32_t showDialog(uint32_t dialog, bool modal);
+    struct DeviceContext {
+        std::optional<GdiBitmap> target; // none: a window's, drawn nowhere
+        uint32_t font = 0;
+        uint32_t textColor = 0;
+        uint32_t backColor = 0xffffff;
+        uint32_t backMode = 2;    // OPAQUE
+        bool memory = false;      // CreateCompatibleDC's, which takes bitmaps
+        uint32_t bitmap = 0;      // the bitmap selected into a memory one; 0: its first
+        uint32_t palette = 0;     // SelectPalette's; 0: the default
+        uint32_t stretchMode = 1; // BLACKONWHITE
+        uint32_t brush = 0;       // SelectObject's; 0: the white stock brush
+        uint32_t textAlign = 0;   // SetTextAlign's TA_ flags
+        int originX = 0;          // SetWindowOrgEx's: the logical point at the bitmap's top left
+        int originY = 0;
+        // SelectClipRgn's rectangle, in the bitmap's pixels: left, top, right, bottom; none: all of it.
+        std::optional<std::array<int, 4>> clip;
+    };
+    // CreateCompatibleBitmap's and CreateDIBSection's.
+    struct GdiBitmapObject {
+        GdiBitmap bitmap;
+        uint32_t block = 0; // its pixels' memory, freed with it
+        // An 8-bit one's colours (COLORREFs), shared with its pixelOf and colorOf.
+        std::shared_ptr<std::vector<uint32_t>> colors;
+        bool dibSection = false;
+    };
+    // CreateSolidBrush's and CreatePen's, as handles (addHandle).
+    struct SolidBrush : KernelObject {
+        explicit SolidBrush(uint32_t rgb) : color(rgb) {}
+        uint32_t color;
+    };
+    struct Pen : KernelObject {
+        Pen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
+        uint32_t style;
+        uint32_t width;
+        uint32_t color;
+    };
+    // Whether a handle is a brush: a solid one, or a stock one.
+    bool isBrush(uint32_t handle) const;
+    // The COLORREF a brush paints with: a solid brush's or a stock one's,
+    // or, where `systemColors`, a system colour's index + 1 (FillRect's);
+    // none for the null brush or what isn't a brush.
+    std::optional<uint32_t> brushColor(uint32_t brush, bool systemColors) const;
+    // Fills a rectangle of a device context's bitmap (left, top, right,
+    // bottom, in logical units) with a COLORREF, or inverts it (none),
+    // within its clipping rectangle; then tells windowDrawn.
+    bool fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom, std::optional<uint32_t> color);
+    // CreateRectRgn's rectangles: left, top, right, bottom.
+    std::map<uint32_t, std::array<int, 4>> _regions;
+    struct GdiFont {
+        int height = 16; // its cell's, in pixels
+        int weight = 400;
+        std::string face;
+    };
+    std::map<uint32_t, DeviceContext> _deviceContexts;
+    std::map<uint32_t, GdiFont> _fonts;
+    std::map<uint32_t, GdiBitmapObject> _bitmaps;
+    // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
+    std::map<uint32_t, std::vector<uint32_t>> _palettes;
+    // A bitmap of 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
+    GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,
+                               std::vector<uint32_t> colors, uint32_t memory = 0);
+    uint32_t _nextGdiObject = 0x48000;
+    // A device context, made as it's first used; a window's (GetDC's)
+    // draws into its client area's surface.
+    DeviceContext &deviceContext(uint32_t dc);
+    // GetDC's and BeginPaint's device contexts: this and the window's low
+    // 16 bits.
+    static constexpr uint32_t kWindowDeviceContexts = 0x30000;
+    // The windows' surfaces, 32 bits a pixel, each its client area's size.
+    std::map<uint32_t, GdiBitmapObject> _windowSurfaces;
+    GdiBitmapObject _desktopSurface; // desktopPixels' last picture, to blit from
+    // After a blit into `dc`: windowDrawn told, if it's a window's.
+    void drawnOn(uint32_t dc);
+    struct WindowClass {
+        std::array<uint32_t, 10> fields{};
+    };
+    std::map<std::string, WindowClass> _classes; // by lower-case name
+    uint32_t pointerWindow() const;
+    void movePointerTo(int x, int y, bool physical);
+    uint32_t _captureWindow = 0;
+    uint32_t _focusWindow = 0;
+    uint32_t _buttons = 0;                   // MK_ flags held
+    std::array<uint8_t, 256> _keysDown{};    // by virtual key
+    std::optional<std::array<int, 4>> _clip; // ClipCursor's: left, top, right, bottom
     void addLocaleStandIns();
     void addIniStandIns();
     void addWindowStandIns();
-    void addDialogStandIns();
+    void addControlStandIns();
     void addShellStandIns();
-    // The state of the standard controls dialogs are made of (win32_dialogs.cpp).
+    // An edit control's and a list box's state past its window's, with
+    // drawWindows (win32_controls.cpp).
     struct Control {
-        std::vector<std::string> items; // a list box's
-        std::vector<uint32_t> itemData;
-        int32_t selection = -1;
-        uint32_t check = 0; // a button's
+        std::vector<uint32_t> itemData; // a list box's
         // An edit control's: the selection, in characters (the caret at
         // its end), the most it takes, its font.
         int selStart = 0;
@@ -785,29 +1071,21 @@ private:
         uint32_t limit = 30000; // Windows 98's for a single line
         uint32_t font = 0;
     };
-    // An edit control's work (win32_dialogs.cpp): its text changed by a key
+    // An edit control's work (win32_controls.cpp): its text changed by a key
     // or a message, repainted.
     std::optional<uint32_t> editMessage(uint32_t h, uint32_t message, uint32_t wp, uint32_t lp);
     void editReplace(uint32_t h, const std::string &with);
     void paintEdit(uint32_t h);
     std::map<uint32_t, Control> _controls;
-    // A dialog's result once EndDialog is called, by its window.
+    // A drawn dialog's result once EndDialog is called, by its window.
     std::map<uint32_t, uint32_t> _dialogResults;
     /**
      * Makes a dialog from its template in a module's resources (an id, or a
-     * name's address), its items as child windows; WM_INITDIALOG is sent.
+     * name's address), its items as child windows of the standard
+     * controls, drawn; WM_INITDIALOG is sent.
      */
-    uint32_t createDialog(Cpu &c, uint32_t instance, uint32_t name, uint32_t parent, uint32_t proc, uint32_t param);
-    struct WindowClass {
-        uint32_t proc = 0;
-        uint32_t style = 0;
-        uint32_t cursor = 0; // shown on its windows' client areas, if not 0
-        uint32_t icon = 0;   // LoadIconA's handle, for its windows' captions
-    };
-    std::map<std::string, WindowClass> _classes; // by lower-case name
-    uint32_t _buttons = 0;                       // MK_ flags held
-    std::array<uint8_t, 256> _keysDown{};        // by virtual key
-    std::optional<std::array<int, 4>> _clip;     // ClipCursor's: left, top, right, bottom
+    uint32_t createDrawnDialog(Cpu &c, uint32_t instance, uint32_t name, uint32_t parent, uint32_t proc,
+                               uint32_t param);
     // A scroll bar held down (DefWindowProcA's, on WM_NCLBUTTONDOWN): it's
     // told SB_ENDSCROLL when the button's let go; a thumb being dragged
     // also SB_THUMBTRACK as it moves and SB_THUMBPOSITION at the end; an
@@ -844,20 +1122,58 @@ private:
         uint32_t message;
         uint32_t wParam;
         uint32_t lParam;
+        uint32_t thread;   // whose queue it's in: its window's thread, or the one it was posted to
+        bool seen = false; // looked at by a GetMessage or PeekMessage since it came
     };
+    // Every thread's queue, each message marked with its thread's.
     std::vector<Message> _messages;
-    // SetTimer's: WM_TIMER is made when one is due and nothing else is queued.
-    struct WindowTimer {
-        uint32_t window = 0;
-        uint32_t id = 0;
-        uint32_t intervalMs = 0;
-        uint64_t dueMs = 0;
-        uint32_t proc = 0;
+    // The running thread's id: the main thread's (0x104) when none runs on a host thread.
+    uint32_t runningThreadId() const { return _running ? _running->id : 0x104u; }
+    // Whether the running thread (or the one named: a wait's condition is
+    // also checked while another runs) has a message queued.
+    bool messageQueued() const { return messageQueued(runningThreadId()); }
+    bool messageQueued(uint32_t thread) const;
+    // Whether a thread has a message of a kind in the wake mask (QS_* bits)
+    // that no GetMessage or PeekMessage has seen yet.
+    bool newMessageQueued(uint32_t thread, uint32_t wakeMask) const;
+    // A message one thread sent to a window of another's, waiting for that
+    // thread to take it in a GetMessage, PeekMessage or WaitMessage.
+    struct SentMessage {
+        uint32_t window;
+        uint32_t message;
+        uint32_t wParam;
+        uint32_t lParam;
+        uint32_t thread; // the window's
+        uint32_t result = 0;
+        bool done = false;
     };
-    std::vector<WindowTimer> _windowTimers;
-    uint32_t _nextTimerId = 1;
-    uint32_t _capture = 0;
-    uint32_t _focus = 0;
+    std::vector<std::shared_ptr<SentMessage>> _sent;
+    // SendMessageA from the program: on the window's own thread, the sender
+    // waiting, when that's another thread that's still running.
+    uint32_t sendAcrossThreads(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    // Whether a message sent from another thread waits for this one.
+    bool sentMessageWaiting(uint32_t thread) const;
+    // Runs the window procedures of the messages sent to the running thread.
+    void takeSentMessages();
+    void postThreadMessage(uint32_t thread, uint32_t message, uint32_t wParam, uint32_t lParam) {
+        _messages.push_back({0, message, wParam, lParam, thread});
+    }
+    bool _paintingWindow = false;
+    int _cursorShown = 0;
+    uint32_t _cursor = 0x20000 + 32512; // IDC_ARROW as LoadCursorA hands it out: the desktop's to start with
+    // SetTimer's, by window and id: WM_TIMER is posted when one is due and
+    // the thread looks for a message.
+    struct WindowTimer {
+        uint32_t interval;
+        uint32_t deadline; // in milliseconds()
+        uint32_t callback;
+    };
+    std::map<std::pair<uint32_t, uint32_t>, WindowTimer> _windowTimers;
+    // Whether a timer of a window of `thread` (or the thread's own) is due.
+    bool timerDue(uint32_t thread) const;
+    // When a timer due at `deadline` goes off: then, or, with drawWindows,
+    // the system clock's next tick.
+    uint32_t timerFires(uint32_t deadline) const;
     // Gives a window the focus as SetFocus does: WM_KILLFOCUS to the one
     // that had it, WM_SETFOCUS to it. The one before.
     uint32_t setFocus(uint32_t h);
@@ -868,38 +1184,29 @@ private:
     // Moves the mouse's capture to h (0 releases it) and returns the window
     // that held it; that window gets WM_CAPTURECHANGED, as on Windows.
     uint32_t setCapture(uint32_t h);
-    // Whether a timer is due; the one due soonest (of a window's, or any if
-    // 0) as its WM_TIMER, its next due time set, or nothing.
-    bool timerDue() const;
-    // When a timer due at `dueMs` goes off: the system clock's next tick.
-    static uint64_t timerFires(uint64_t dueMs);
-    // Where the mouse's messages go, and the point in its client area.
+    // With drawWindows: where the mouse's messages go, and the point in its
+    // client area.
     uint32_t mouseTarget(int &x, int &y) const;
     // WM_NCHITTEST and WM_SETCURSOR to `window` before the mouse's
     // `message`: the hit-test code.
     uint32_t hitTest(uint32_t window, uint32_t message);
-    // WM_PAINT for a window just shown and its children shown, unless one is queued.
+    // With drawWindows: a window just shown painted (its frame now, its
+    // client area by WM_PAINT), and its children shown.
     void paintShown(uint32_t handle);
-    // WM_PAINT for each window shown over part of `area` (on the screen),
-    // which a window hidden or destroyed no longer covers.
+    // With drawWindows: the desktop and each window shown over part of
+    // `area` (on the screen) painted again, which a window hidden or
+    // destroyed no longer covers.
     void uncover(const std::array<int, 4> &area);
-    // A window, its children and the windows it owns gone, each told
-    // (WM_DESTROY, WM_NCDESTROY), and their timers.
-    void destroyWindow(uint32_t handle);
-    std::optional<Message> takeDueTimer(uint32_t window);
     std::unique_ptr<Gdi> _gdi;
     uint32_t _dialogError = 0; // CommDlgExtendedError's
-    int _cursorShown = 0;
-    // LoadCursorA's handles for Windows' own cursors: these, plus the IDC_ number.
-    static constexpr uint32_t kStandardCursors = 0x2d0000;
-    static constexpr uint32_t kIdcArrow = 32512;
-    uint32_t _cursor = kStandardCursors + kIdcArrow; // SetCursor's; Windows starts with the arrow
-    std::vector<std::filesystem::path> _fileCursors; // LoadCursorFromFileA's files, by handle
-    std::map<uint32_t, uint32_t> _iconModules;       // LoadIconA's handles: the instance each came from
-    std::map<uint32_t, Cursor> _iconPictures;        // their pictures as read, empty if they can't be
+    // LoadCursorFromFileA's files, by handle; their pictures, read when
+    // first shown (empty if they can't be).
+    std::vector<std::filesystem::path> _fileCursors;
+    std::map<uint32_t, CursorFile> _cursorPictures;
+    std::map<uint32_t, uint32_t> _iconModules; // LoadIconA's handles: the instance each came from
+    std::map<uint32_t, Cursor> _iconPictures;  // their pictures as read, empty if they can't be
     Cursor readIcon(Cpu &c, uint32_t instance, uint32_t id) const;
-    std::map<uint32_t, CursorFile> _cursorPictures; // the files', read when first shown; empty if they can't be
-    Cursor _arrow;                                  // Reluva's own, made when first shown
+    Cursor _arrow; // Reluva's own, made when first shown
     struct RegistryKey {
         std::string path; // as first given
         std::vector<std::pair<std::string, std::pair<uint32_t, std::vector<uint8_t>>>> values;
@@ -990,12 +1297,5 @@ private:
     uint32_t _nextThreadId = 0x104;
     std::vector<bool> _tlsUsed = std::vector<bool>(64);
 };
-
-/**
- * A resource's data in a module's image in memory, by type and by id (or
- * a name's address), the first language: its address, 0 if none.
- * @param size set to the data's size
- */
-uint32_t findResource(Cpu &c, const Win32Process::Module &m, uint32_t type, uint32_t name, uint32_t &size);
 
 } // namespace reluva::x86

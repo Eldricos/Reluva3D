@@ -12,6 +12,7 @@
 
 #include "audio/mixer.h"
 #include "common/events.h"
+#include "common/input_actions.h"
 #include "common/system.h"
 #include "engines/clue/game/ai.h"
 #include "engines/clue/game/board.h"
@@ -111,6 +112,16 @@ public:
 
     /** A mouse or key event from the player. */
     void handleEvent(const Event &ev);
+    /** Configure local camera actions without modifying board or network commands. */
+    void configureInput(const std::map<std::string, std::string> &settings);
+    /** Release camera input when leaving the board view. */
+    void clearInput();
+    /** Enable camera actions only while the board is the active screen. */
+    void setInputActive(bool active);
+    /** Whether a note is receiving text input. */
+    bool editingNote() const { return _editing >= 0; }
+    /** Action declarations used by the launcher and the board. */
+    static std::vector<input::Action> inputActions();
     /** Moves the game on to `nowMs`: walks, videos, the computer players' turns, the network's actions. */
     void update(uint64_t nowMs);
     /** Draws the game on the screen. */
@@ -258,6 +269,16 @@ private:
     bool _finished = false;
 
     // The view.
+    input::Resolver _cameraInput;
+    bool _cameraConfigured = false;
+    bool _cameraFocused = true;
+    bool _cameraActive = true;
+    input::Resolver _cameraEvents;
+    input::Resolver _cameraHeldEvents;
+    input::ActionEdges _cameraEventGate;
+    void moveCamera(const input::Resolver &resolver, int step);
+    uint64_t _cameraNextPad = 0;
+    input::ActionEdges _cameraPadGate;
     int _camX = 0;
     int _camY = 0;
     int _mouseX = 320;

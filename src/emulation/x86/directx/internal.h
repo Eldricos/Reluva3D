@@ -88,6 +88,16 @@ struct PixelFormat {
     uint32_t fromArgb(uint32_t argb) const;
     ///@}
 };
+
+/**
+ * The value a buffer is filled with where a scene kept for the engine
+ * shows through (DirectX::SceneCapture::kInstead): the faintest red,
+ * green and blue together, a colour programs rarely draw.
+ */
+inline uint32_t sceneKey(const PixelFormat &f) {
+    return (f.r & (~f.r + 1)) | (f.g & (~f.g + 1)) | (f.b & (~f.b + 1));
+}
+
 /**
  * PixelFormat::toArgb for many pixels of one format: each channel's
  * position worked out once, its scaling to 8 bits a table.
@@ -181,6 +191,7 @@ struct Rect {
 };
 
 class DirectDraw;
+class GpuRaster;
 class Surface;
 class Palette;
 class Clipper;
@@ -222,7 +233,13 @@ public:
 
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
+    /** A Direct3D 1 device asked of the surface by the device's IID (d3d5.cpp). */
+    std::shared_ptr<ComObject> aggregate(const std::string &iid, const ComInterface *&iface) override;
+    /** IDirect3DTexture's and IDirect3DTexture2's methods on the surface (d3d5.cpp). */
+    std::optional<uint32_t> invokeTexture(const ComInterface &iface, int index, Cpu &c);
     ~Surface() override;
+    std::shared_ptr<ComObject> legacyDevice; // the Direct3D 1 device on it, once asked for
+    uint32_t textureHandle = 0;              // its D3DTEXTUREHANDLE, once asked for
 
     /**
      * A pixel's value as stored, and one stored; unchecked against the
@@ -250,6 +267,18 @@ public:
     uint32_t blt(Cpu &c);
     uint32_t bltFast(Cpu &c);
     ///@}
+    /**
+     * Blt to the primary with DirectX::presentLate: a plain copy from a
+     * surface a device draws to, done in turn with its draws.
+     * @return False, having done nothing, for any other.
+     */
+    bool bltLate(Surface *src, uint32_t srcRect, const Rect &to, uint32_t flags, Cpu &c);
+    /**
+     * With DirectX::DrawThreads::kGpu, a copy onto this surface done on the
+     * GPU (GpuRaster::blit), if it keeps it.
+     * @return False, having done nothing, for any other.
+     */
+    bool bltOnGpu(const Surface &src, const Rect &from, const Rect &to, bool keyed, uint32_t keyLow, uint32_t keyHigh);
     /**
      * Copies src's `from` onto `to` here, stretching and clipped to both
      * surfaces, and to `limit` here if given (the stretch stays `to`'s);
@@ -291,8 +320,8 @@ public:
 class Device;
 
 /**
- * The DirectDraw object: IDirectDraw to IDirectDraw7, and IDirect3D7 (which
- * programs get from it with QueryInterface).
+ * The DirectDraw object: IDirectDraw to IDirectDraw7, and IDirect3D2 and
+ * IDirect3D7 (which programs get from it with QueryInterface).
  */
 class DirectDraw : public ComObject {
 public:
@@ -302,6 +331,8 @@ public:
     const ComInterface *query(const std::string &iid) override;
     /** IDirect3D7's methods (d3d7.cpp), as ComObject::invoke runs them. */
     std::optional<uint32_t> invoke3d(const ComInterface &iface, int index, Cpu &c);
+    /** IDirect3D's and IDirect3D2's methods (d3d5.cpp), as ComObject::invoke runs them. */
+    std::optional<uint32_t> invoke3d5(const ComInterface &iface, int index, Cpu &c) const;
 
 private:
     uint32_t createSurface(Cpu &c, const ComInterface &iface);
@@ -323,7 +354,19 @@ struct Interfaces {
     ComInterface palette;
     ComInterface clipper;
     ComInterface gammaControl;
+    ComInterface direct3d;
+    ComInterface direct3d2;
+    ComInterface device1;
+    ComInterface executeBuffer;
+    ComInterface viewport;
+    ComInterface viewport2;
+    ComInterface material;
+    ComInterface material2;
+    ComInterface light;
+    ComInterface texture;
+    ComInterface texture2;
     ComInterface direct3d7;
+    ComInterface device2;
     ComInterface device7;
     ComInterface vertexBuffer7;
     Interfaces();
@@ -343,7 +386,19 @@ extern const char *const kIidSurface7;
 extern const char *const kIidPalette;
 extern const char *const kIidClipper;
 extern const char *const kIidGammaControl;
+extern const char *const kIidDirect3D;
+extern const char *const kIidDirect3D2;
+extern const char *const kIidDevice1;
+extern const char *const kIidExecuteBuffer;
+extern const char *const kIidViewport;
+extern const char *const kIidViewport2;
+extern const char *const kIidMaterial;
+extern const char *const kIidMaterial2;
+extern const char *const kIidLight;
+extern const char *const kIidTexture;
+extern const char *const kIidRampDevice;
 extern const char *const kIidDirect3D7;
+extern const char *const kIidDevice2;
 extern const char *const kIidDevice7;
 extern const char *const kIidVertexBuffer7;
 extern const char *const kIidHalDevice;
@@ -401,11 +456,34 @@ struct DirectX::State {
     uint32_t videoUsed = 0;
     std::weak_ptr<dx::Surface> primary;
     std::shared_ptr<dx::DirectDraw> directDraw;
+    /**
+     * With DirectX::DrawThreads::kGpu, the GPU drawing the devices'
+     * triangles: made when first wanted; null if there's no GPU, when
+     * DirectX::drawThreads becomes kAuto.
+     */
+    dx::GpuRaster *gpuRaster();
+    std::shared_ptr<dx::GpuRaster> gpu; // (shared: its type is gpu_raster.h's)
+    bool gpuTried = false;
+    // Direct3D 1 and 2's handles, which the program passes in render states
+    // and execute buffers: textures (D3DTEXTUREHANDLE) and materials
+    // (D3DMATERIALHANDLE), from 1.
+    std::map<uint32_t, std::weak_ptr<dx::Surface>> textureHandles;
+    std::map<uint32_t, std::weak_ptr<ComObject>> materialHandles;
+    uint32_t nextHandle = 1;
+    // With DirectX::sceneCapture: the scene being drawn into each buffer of
+    // the flipping chain (by its memory), until it's shown.
+    std::map<uint32_t, std::shared_ptr<DirectX::Scene>> scenes;
 
     /** The state of `o`, whose objects live in `p`. */
     State(DirectX &o, Win32Process &p) : owner(o), process(p), cpu(p.cpu()), com(p) {}
     /** Waits for every device's draws to be done. */
     void finishDraws();
+    /**
+     * The same, but for the GPU's (DirectX::DrawThreads::kGpu) only those
+     * into `a` and `b` (either may be null): before their pixels are read
+     * or written.
+     */
+    void finishDrawsFor(const dx::Surface *a, const dx::Surface *b);
     /**
      * Copies the primary surface (with a window, its client area) to the
      * frame and tells the engine: once its draws are done, or
@@ -414,7 +492,20 @@ struct DirectX::State {
     ///@{
     void present();
     void presentShown();
+    // A window's picture drawn through GDI (Win32Process::windowDrawn), as
+    // a frame: how a game windowed shows its frames.
+    void presentWindow(uint32_t window, const uint32_t *pixels, int width, int height);
+    // The gamma ramp (IDirectDrawGammaControl's) on the frame.
+    void applyGamma();
     ///@}
+    /**
+     * With DirectX::presentLate: shows the frame before, once the draws
+     * queued by its flip or blt are done (or the primary as it is, if
+     * there's none).
+     */
+    void presentFrameBefore();
+    /** A Z buffer filled with `value` (Blt's depth fill): the scenes kept that use it clear their depth. */
+    void depthFilled(dx::Surface &z, uint32_t value);
 
     /** Makes a surface's memory, setting its pitch; 0 if there's no room. */
     uint32_t allocate(dx::SurfaceData &d);

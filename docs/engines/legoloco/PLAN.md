@@ -56,7 +56,7 @@ is in [the first survey](research/first-survey.md).
       with no real network in the way. Done: `reluva-tool legoloco
       pair` takes one copy hosting and one joining through the network
       screens into a game.
-   2. *DirectPlay's model, in the shared stand-in* (`x86::DirectPlay`,
+   2. *DirectPlay's model, in the shared stand-in* (`x86::DirectPlay4`,
       for any program that uses it): sessions with a host, players and
       groups, the system messages (players and groups made, gone,
       joined; the session lost), guaranteed messages in order and

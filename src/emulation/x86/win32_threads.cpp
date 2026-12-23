@@ -10,6 +10,9 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/fs.h"
+
+#include <cstdio>
 #include <algorithm>
 #include <chrono>
 
@@ -33,6 +36,11 @@ struct EventObject : KernelObject {
 struct MutexObject : KernelObject {
     uint32_t owner = 0; // thread id
     int count = 0;
+};
+
+struct SemaphoreObject : KernelObject {
+    int32_t count = 0;
+    int32_t maximum = 1;
 };
 
 } // namespace
@@ -106,8 +114,16 @@ std::shared_ptr<Win32Process::Thread> Win32Process::createThread(std::function<u
     t->context.reg[Cpu::ESP] = t->stackTop - 16;
     t->context.fsBase = t->tib;
     t->context.sreg = _cpu.sreg;
-    _threads.push_back(t);
-    t->host = std::thread([this, t] { runThread(t); });
+    try {
+        _threads.push_back(t);
+        t->host = std::thread([this, t] { runThread(t); });
+    } catch (...) {
+        if (!_threads.empty() && _threads.back() == t)
+            _threads.pop_back();
+        _arena->free(stack);
+        _arena->free(t->tib);
+        return nullptr;
+    }
     return t;
 }
 
@@ -124,7 +140,12 @@ void Win32Process::runThread(std::shared_ptr<Thread> t) {
     uint32_t code = 0;
     if (!_exiting && !t->terminate) {
         lock.unlock();
-        code = t->body();
+        try {
+            code = t->body();
+        } catch (...) {
+            _failure = "Unexpected host exception in guest thread.";
+            _exiting = true;
+        }
         lock.lock();
     }
     t->finished = true;
@@ -136,9 +157,14 @@ void Win32Process::runThread(std::shared_ptr<Thread> t) {
 bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
     Thread *self = _running;
     auto runnable = [this](const Thread &t) {
-        if (t.finished || t.suspendCount > 0)
+        if (t.finished)
             return false;
-        if (_exiting || t.terminate || !t.waitFor)
+        // Termination must be able to unwind even a suspended guest thread.
+        if (_exiting || t.terminate)
+            return true;
+        if (t.suspendCount > 0)
+            return false;
+        if (!t.waitFor)
             return true;
         if (t.waitUntil && now() >= t.waitUntil)
             return true;
@@ -153,6 +179,13 @@ bool Win32Process::schedule(std::unique_lock<std::mutex> &lock) {
             at = i;
     Thread *next = nullptr;
     while (!next) {
+        // Only the current guest thread owns the CPU. Park without the
+        // scheduler lock, including when all guest threads are waiting.
+        if (_pauseGate->requested()) {
+            lock.unlock();
+            suspensionCheckpoint();
+            lock.lock();
+        }
         for (size_t i = 1; i <= _threads.size(); ++i) {
             Thread *t = _threads[(at + i) % _threads.size()].get();
             if (runnable(*t) && (!next || t->priority > next->priority))
@@ -222,6 +255,27 @@ void Win32Process::yield() {
     schedule(lock);
 }
 
+std::string Win32Process::describeThreads() const {
+    std::string out;
+    for (const auto &t : _threads) {
+        const bool running = t.get() == _running;
+        const char *state = t->finished       ? "finished"
+                            : running         ? "running"
+                            : t->suspendCount ? "suspended"
+                            : t->waitFor      ? "waiting"
+                                              : "ready";
+        const uint32_t at = running ? _cpu.eip : t->context.eip;
+        const std::string *native = _cpu.nativeName(at);
+        char line[200];
+        std::snprintf(line, sizeof line, "thread %u%s%s: priority %d, %s, %llu instructions, at %08x%s%s\n", t->id,
+                      t->name.empty() ? "" : " ", t->name.c_str(), t->priority, state,
+                      (unsigned long long)(t->instructions + (running ? _cpu.executed() - _turnStart : 0)), at,
+                      native ? " in " : "", native ? native->c_str() : "");
+        out += line;
+    }
+    return out;
+}
+
 void Win32Process::preempt() {
     if (!_running)
         return;
@@ -240,6 +294,7 @@ bool Win32Process::ending() const {
 void Win32Process::exitAll(std::unique_lock<std::mutex> &lock) {
     // Each thread still running unwinds in turn: its waits fail, its slices stop.
     _exiting = true;
+    closeSuspension();
     for (auto &t : _threads) {
         if (t->finished || t.get() == _running)
             continue;
@@ -267,6 +322,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
     _threads.insert(_threads.begin(), main);
     _running = main.get();
     _cpu.setSlice(slice, [this](Cpu &c) {
+        suspensionCheckpoint();
         if (onSlice)
             onSlice(c);
         yield();
@@ -291,6 +347,7 @@ Error Win32Process::run(const Module &exe, uint32_t &exitCode) {
         if (t->host.joinable())
             t->host.join();
     _cpu.setSlice(0, nullptr);
+    closeSuspension();
     _running = nullptr;
     exitCode = _exitCode;
     return e;
@@ -383,6 +440,10 @@ void Win32Process::addThreadStandIns() {
                 return result;
             },
             (c.arg(4) & 4) != 0, "thread");
+        if (!t) {
+            _lastError = 8; // ERROR_NOT_ENOUGH_MEMORY
+            return 0u;
+        }
         if (c.arg(5))
             c.write32(c.arg(5), t->id);
         return addHandle(t);
@@ -510,14 +571,62 @@ void Win32Process::addThreadStandIns() {
         e->signaled = false;
         return 1u;
     });
-    stdcall(k, "CreateMutexA", 3, [this, selfId](Cpu &c) {
+    // Named mutexes, by lower-case name: CreateMutexA of a name made
+    // already, and OpenMutexA, give its handle. No other program runs, so
+    // a name the program hasn't made isn't there.
+    auto mutexNames = std::make_shared<std::map<std::string, uint32_t>>();
+    stdcall(k, "CreateMutexA", 3, [this, selfId, mutexNames](Cpu &c) {
+        const std::string name = c.arg(2) ? fs::toLower(c.string(c.arg(2))) : "";
+        if (!name.empty())
+            if (auto it = mutexNames->find(name); it != mutexNames->end() && object<MutexObject>(it->second)) {
+                _lastError = 183; // ERROR_ALREADY_EXISTS
+                return it->second;
+            }
         auto m = std::make_shared<MutexObject>();
         if (c.arg(1)) {
             m->owner = selfId();
             m->count = 1;
         }
-        _lastError = 0; // a new one (no other copy of the program runs)
-        return addHandle(m);
+        _lastError = 0;
+        const uint32_t h = addHandle(m);
+        if (!name.empty())
+            (*mutexNames)[name] = h;
+        return h;
+    });
+    stdcall(k, "OpenMutexA", 3, [this, mutexNames](Cpu &c) {
+        const std::string name = c.arg(2) ? fs::toLower(c.string(c.arg(2))) : "";
+        if (auto it = mutexNames->find(name); it != mutexNames->end() && object<MutexObject>(it->second))
+            return it->second;
+        _lastError = 2; // ERROR_FILE_NOT_FOUND
+        return 0u;
+    });
+    // A semaphore's count, from its initial one up to its maximum: a wait
+    // takes one, ReleaseSemaphore gives some back (no more than the most).
+    stdcall(k, "CreateSemaphoreA", 4, [this](Cpu &c) {
+        const int32_t initial = int32_t(c.arg(1));
+        const int32_t maximum = int32_t(c.arg(2));
+        if (maximum <= 0 || initial < 0 || initial > maximum) {
+            _lastError = 87; // ERROR_INVALID_PARAMETER
+            return 0u;
+        }
+        auto s = std::make_shared<SemaphoreObject>();
+        s->count = initial;
+        s->maximum = maximum;
+        _lastError = 0;
+        return addHandle(s);
+    });
+    stdcall(k, "ReleaseSemaphore", 3, [this](Cpu &c) {
+        auto s = object<SemaphoreObject>(c.arg(0));
+        const int32_t n = int32_t(c.arg(1));
+        if (!s || n <= 0 || s->count > s->maximum - n) {
+            _lastError = s ? 298u : 6u; // ERROR_TOO_MANY_POSTS, ERROR_INVALID_HANDLE
+            return 0u;
+        }
+        if (c.valid(c.arg(2), 4))
+            c.write32(c.arg(2), uint32_t(s->count));
+        s->count += n;
+        preempt();
+        return 1u;
     });
     stdcall(k, "ReleaseMutex", 1, [this, selfId](Cpu &c) {
         auto m = object<MutexObject>(c.arg(0));
@@ -542,6 +651,8 @@ void Win32Process::addThreadStandIns() {
         }
         if (auto m = object<MutexObject>(h))
             return m->owner == 0 || m->owner == selfId();
+        if (auto s = object<SemaphoreObject>(h))
+            return s->count > 0;
         return true; // a file or the like: signalled
     };
     auto take = [this, selfId](uint32_t h) {
@@ -551,6 +662,8 @@ void Win32Process::addThreadStandIns() {
         } else if (auto m = object<MutexObject>(h)) {
             m->owner = selfId();
             ++m->count;
+        } else if (auto s = object<SemaphoreObject>(h)) {
+            --s->count;
         }
     };
     stdcall(k, "WaitForSingleObject", 2, [this, isSignaled, take, endIfEnding](Cpu &c) {
@@ -599,24 +712,32 @@ void Win32Process::addThreadStandIns() {
             [waitMany](Cpu &c) { return waitMany(c, c.arg(0), c.arg(1), c.arg(2) != 0, c.arg(3)); });
     stdcall(k, "WaitForMultipleObjectsEx", 5,
             [waitMany](Cpu &c) { return waitMany(c, c.arg(0), c.arg(1), c.arg(2) != 0, c.arg(3)); });
-    // MsgWaitForMultipleObjects(count, handles, wait all, timeout, wake
-    // mask): as WaitForMultipleObjects, but a message in the queue (or a
-    // timer due) ends the wait too, as WAIT_OBJECT_0 + count.
+    // MsgWaitForMultipleObjects(count, handles, all, timeout, wake mask):
+    // as WaitForMultipleObjects, or WAIT_OBJECT_0 + count once a message
+    // of a kind in the mask comes that no Get or PeekMessage has seen: a
+    // PeekMessage that leaves it queued must not wake the next wait at
+    // once. With `all`, the objects must all be signalled. With
+    // drawWindows, a timer due (QS_TIMER) or a held scroll bar's repeat
+    // ends it too.
     stdcall("USER32.dll", "MsgWaitForMultipleObjects", 5, [this, isSignaled, take, endIfEnding](Cpu &c) {
         const uint32_t count = std::min(c.arg(0), 64u);
         std::vector<uint32_t> hs;
         for (uint32_t i = 0; i < count; ++i)
             hs.push_back(c.read32(c.arg(1) + 4 * i));
         const bool all = c.arg(2) != 0;
+        const uint32_t wakeMask = c.arg(4);
+        const uint32_t self = runningThreadId();
+        bool message = false;
         int which = -1;
         auto ready = [&] {
-            which = -1;
-            if (!_messages.empty() || timerDue() || scrollRepeatDue()) {
-                which = int(count);
+            message = newMessageQueued(self, wakeMask) ||
+                      (drawWindows && (((wakeMask & 0x10) && timerDue(self)) || scrollRepeatDue()));
+            if (message)
                 return true;
-            }
+            if (hs.empty())
+                return false;
             if (all)
-                return !hs.empty() && std::all_of(hs.begin(), hs.end(), isSignaled);
+                return std::all_of(hs.begin(), hs.end(), isSignaled);
             for (size_t i = 0; i < hs.size(); ++i)
                 if (isSignaled(hs[i])) {
                     which = int(i);
@@ -626,10 +747,9 @@ void Win32Process::addThreadStandIns() {
         };
         const bool ok = wait(ready, c.arg(3));
         endIfEnding(c);
-        if (!ok)
+        if (!ok || !ready())
             return kWaitTimeout;
-        ready();
-        if (which == int(count))
+        if (message)
             return count;
         if (all) {
             for (uint32_t h : hs)
@@ -730,6 +850,10 @@ void Win32Process::addThreadStandIns() {
         _timers[id] = t;
         if (!_timerThread) {
             _timerThread = createThread([this] { return runTimers(); }, false, "timer");
+            if (!_timerThread) {
+                _timers.erase(id);
+                return 0u;
+            }
             _timerThread->priority = 15; // THREAD_PRIORITY_TIME_CRITICAL
         }
         return id;
@@ -742,6 +866,8 @@ void Win32Process::addThreadStandIns() {
         c.write32(c.arg(0) + 4, 1000000); // wPeriodMax
         return 0u;
     });
+    // No joystick driver: games then leave the old joystick calls alone.
+    stdcall(w, "joyGetNumDevs", 0, [](Cpu &) { return 0u; });
     (void)kCurrentProcess;
 }
 

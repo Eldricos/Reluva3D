@@ -151,8 +151,9 @@ void testLocaleAndStrings(const stdfs::path &tmp) {
     CHECK(f.cpu.read16(buf + 16) == 2000 && f.cpu.read16(buf + 18) == 1 && f.cpu.read16(buf + 20) == 6 &&
           f.cpu.read16(buf + 22) == 1 && f.cpu.read16(buf + 24) == 0 && f.cpu.read16(buf + 30) == 500);
     // FormatMessageA allocating the buffer itself.
-    CHECK(f.call(k, "FormatMessageA", {0x1100, 0, 2, 0, buf, 0, 0}) == 10);
-    CHECK(f.cpu.string(f.cpu.read32(buf)) == "Error 2.\r\n");
+    const uint32_t n = f.call(k, "FormatMessageA", {0x1100, 0, 2, 0, buf, 0, 0});
+    CHECK(n != 0 && f.cpu.string(f.cpu.read32(buf)).size() == n);
+    CHECK(f.cpu.string(f.cpu.read32(buf)).rfind("The system cannot find the file specified.", 0) == 0);
 }
 
 } // namespace

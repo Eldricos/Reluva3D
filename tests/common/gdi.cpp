@@ -37,6 +37,7 @@ struct Fixture {
     uint32_t dc = 0;
 
     explicit Fixture(const stdfs::path &tmp) {
+        process.drawWindows = true;
         x86::Win32Process::Drive c;
         c.root = tmp;
         process.addDrive(c);

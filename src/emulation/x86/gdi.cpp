@@ -727,7 +727,28 @@ void Gdi::paintEdit(uint32_t window, const std::string &text, int selStart, int 
 }
 
 void Gdi::addStandIns() {
-    Win32Process &p = _process;
+    Win32Process &process = _process;
+    // These are the drawing of a program whose windows Reluva draws
+    // (Win32Process::drawWindows); for any other the stand-ins they're
+    // over (win32_gdi.cpp, win32_user.cpp) answer, with their own objects.
+    struct Layer {
+        Win32Process &process;
+        void provideStdcall(const char *dll, const char *name, int args, std::function<uint32_t(Cpu &)> fn) {
+            const uint32_t below = process.provided(dll, name);
+            process.provideStdcall(dll, name, args,
+                                   [&p = process, below, args, fn = std::move(fn)](Cpu &c) -> uint32_t {
+                                       if (p.drawWindows || !below)
+                                           return fn(c);
+                                       std::vector<uint32_t> forwarded;
+                                       for (int i = 0; i < args; ++i)
+                                           forwarded.push_back(c.arg(i));
+                                       uint32_t result = 0;
+                                       if (Error error = c.call(below, forwarded, result))
+                                           c.abort(error.message);
+                                       return result;
+                                   });
+        }
+    } p{process};
     const char *g = "GDI32.dll";
     const char *u = "USER32.dll";
     auto readRect = [](Cpu &c, uint32_t r, int &left, int &top, int &right, int &bottom) {

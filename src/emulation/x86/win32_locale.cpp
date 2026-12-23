@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// KERNEL32's locale and string functions, local and universal time, global
-// and local memory, and VERSION.dll's reading of a file's version
-// information, as Microsoft documents them. The locale is English (United
-// States), code page 1252, as the C runtimes of the time ask it.
+// KERNEL32's locale, the date and time a program is told (dateTime), the
+// user's name, and VERSION.dll's reading of a file's version information,
+// as Microsoft documents them. The locale is English (United States), code
+// page 1252, as the C runtimes of the time ask it; the system's stand-ins
+// (win32_system.cpp) say the rest of it.
 
 #include "common/pe.h"
 #include "emulation/x86/win32.h"
@@ -22,12 +23,8 @@ namespace reluva::x86 {
 namespace {
 
 constexpr uint32_t kErrorInsufficientBuffer = 122;
-constexpr uint32_t kErrorInvalidFlags = 1004;
 constexpr uint32_t kErrorFileNotFound = 2;
 constexpr uint32_t kErrorResourceTypeNotFound = 1813;
-// 100-nanosecond intervals from 1601 to 1970.
-constexpr uint64_t kUnixEpoch = 116444736000000000ull;
-
 std::tm toTm(std::time_t t, bool local) {
     std::tm tm{};
 #ifdef _WIN32
@@ -38,17 +35,6 @@ std::tm toTm(std::time_t t, bool local) {
     return tm;
 }
 
-void writeSystemTime(Cpu &c, uint32_t p, const std::tm &tm, int ms) {
-    c.write16(p, uint16_t(tm.tm_year + 1900));
-    c.write16(p + 2, uint16_t(tm.tm_mon + 1));
-    c.write16(p + 4, uint16_t(tm.tm_wday));
-    c.write16(p + 6, uint16_t(tm.tm_mday));
-    c.write16(p + 8, uint16_t(tm.tm_hour));
-    c.write16(p + 10, uint16_t(tm.tm_min));
-    c.write16(p + 12, uint16_t(tm.tm_sec));
-    c.write16(p + 14, uint16_t(ms));
-}
-
 // The minutes local time is behind universal time (TIME_ZONE_INFORMATION's Bias).
 int32_t biasMinutes() {
     const std::time_t t = std::time(nullptr);
@@ -56,83 +42,6 @@ int32_t biasMinutes() {
     std::tm local = toTm(t, true);
     utc.tm_isdst = local.tm_isdst;
     return int32_t(std::difftime(std::mktime(&utc), std::mktime(&local)) / 60);
-}
-
-// The answers GetLocaleInfo gives for English (United States), by LCTYPE.
-const char *localeInfo(uint32_t type) {
-    switch (type & 0xffff) {
-    case 0x01:
-        return "0409"; // LOCALE_ILANGUAGE
-    case 0x02:
-        return "English (United States)"; // LOCALE_SLANGUAGE
-    case 0x03:
-        return "ENU"; // LOCALE_SABBREVLANGNAME
-    case 0x04:
-        return "English"; // LOCALE_SNATIVELANGNAME
-    case 0x05:
-        return "1"; // LOCALE_ICOUNTRY
-    case 0x06:
-        return "United States"; // LOCALE_SCOUNTRY
-    case 0x07:
-        return "USA"; // LOCALE_SABBREVCTRYNAME
-    case 0x09:
-        return "0409"; // LOCALE_IDEFAULTLANGUAGE
-    case 0x0b:
-        return "437"; // LOCALE_IDEFAULTCODEPAGE
-    case 0x0c:
-        return ","; // LOCALE_SLIST
-    case 0x0e:
-        return "."; // LOCALE_SDECIMAL
-    case 0x0f:
-        return ","; // LOCALE_STHOUSAND
-    case 0x10:
-        return "3;0"; // LOCALE_SGROUPING
-    case 0x14:
-        return "$"; // LOCALE_SCURRENCY
-    case 0x1d:
-        return "/"; // LOCALE_SDATE
-    case 0x1e:
-        return ":"; // LOCALE_STIME
-    case 0x1f:
-        return "M/d/yyyy"; // LOCALE_SSHORTDATE
-    case 0x20:
-        return "dddd, MMMM dd, yyyy"; // LOCALE_SLONGDATE
-    case 0x1001:
-        return "English"; // LOCALE_SENGLANGUAGE
-    case 0x1002:
-        return "United States"; // LOCALE_SENGCOUNTRY
-    case 0x1004:
-        return "1252"; // LOCALE_IDEFAULTANSICODEPAGE
-    default:
-        return nullptr;
-    }
-}
-
-int compareText(std::string a, std::string b, bool ignoreCase) {
-    if (ignoreCase) {
-        for (char &ch : a)
-            ch = char(std::tolower(uint8_t(ch)));
-        for (char &ch : b)
-            ch = char(std::tolower(uint8_t(ch)));
-    }
-    const int r = a.compare(b);
-    return r < 0 ? 1 : r == 0 ? 2 : 3; // CSTR_LESS_THAN, CSTR_EQUAL, CSTR_GREATER_THAN
-}
-
-// A string given with its length, or -1 for one ending in a zero.
-std::string countedString(Cpu &c, uint32_t p, int32_t n) {
-    return n < 0 ? c.string(p) : c.string(p, uint32_t(n));
-}
-
-std::string countedWide(Cpu &c, uint32_t p, int32_t n) {
-    std::string out;
-    for (uint32_t i = 0; n < 0 || i < uint32_t(n); ++i) {
-        const uint16_t ch = c.read16(p + 2 * i);
-        if (n < 0 && ch == 0)
-            break;
-        out += ch < 0x100 ? char(ch) : '?';
-    }
-    return out;
 }
 
 // A version resource's node (VS_VERSIONINFO and its children): its key,
@@ -172,143 +81,6 @@ void Win32Process::addLocaleStandIns() {
         stdcall(k, name, 0, [](Cpu &) { return 0x409u; });
     for (const char *name : {"GetSystemDefaultLangID", "GetUserDefaultLangID"})
         stdcall(k, name, 0, [](Cpu &) { return 0x409u; });
-    // GetLocaleInfoA(lcid, type, buffer, size): with size 0, the size needed.
-    stdcall(k, "GetLocaleInfoA", 4, [this](Cpu &c) {
-        const char *info = localeInfo(c.arg(1));
-        if (!info) {
-            if (output)
-                output("GetLocaleInfoA: type " + std::to_string(c.arg(1)) + " isn't known here\n");
-            setLastError(kErrorInvalidFlags);
-            return 0u;
-        }
-        const uint32_t needed = uint32_t(std::strlen(info) + 1);
-        if (c.arg(3) == 0)
-            return needed;
-        if (c.arg(3) < needed) {
-            setLastError(kErrorInsufficientBuffer);
-            return 0u;
-        }
-        c.writeString(c.arg(2), info, needed);
-        return needed;
-    });
-    stdcall(k, "GetLocaleInfoW", 4, [this](Cpu &c) {
-        const char *info = localeInfo(c.arg(1));
-        if (!info) {
-            setLastError(kErrorInvalidFlags);
-            return 0u;
-        }
-        const uint32_t needed = uint32_t(std::strlen(info) + 1);
-        if (c.arg(3) == 0)
-            return needed;
-        if (c.arg(3) < needed) {
-            setLastError(kErrorInsufficientBuffer);
-            return 0u;
-        }
-        for (uint32_t i = 0; i < needed; ++i)
-            c.write16(c.arg(2) + 2 * i, uint8_t(info[i]));
-        return needed;
-    });
-    // CompareStringA(lcid, flags, a, aLength, b, bLength); NORM_IGNORECASE is 1.
-    stdcall(k, "CompareStringA", 6, [](Cpu &c) {
-        return uint32_t(compareText(countedString(c, c.arg(2), int32_t(c.arg(3))),
-                                    countedString(c, c.arg(4), int32_t(c.arg(5))), c.arg(1) & 1));
-    });
-    stdcall(k, "CompareStringW", 6, [](Cpu &c) {
-        return uint32_t(compareText(countedWide(c, c.arg(2), int32_t(c.arg(3))),
-                                    countedWide(c, c.arg(4), int32_t(c.arg(5))), c.arg(1) & 1));
-    });
-
-    // Strings and counters.
-    stdcall(k, "lstrlenA", 1, [](Cpu &c) { return c.arg(0) ? uint32_t(c.string(c.arg(0)).size()) : 0u; });
-    // One thread of the program runs at a time, so these needn't lock.
-    stdcall(k, "InterlockedIncrement", 1, [](Cpu &c) {
-        const uint32_t v = c.read32(c.arg(0)) + 1;
-        c.write32(c.arg(0), v);
-        return v;
-    });
-    stdcall(k, "InterlockedDecrement", 1, [](Cpu &c) {
-        const uint32_t v = c.read32(c.arg(0)) - 1;
-        c.write32(c.arg(0), v);
-        return v;
-    });
-    // The C runtime keeps its own copy of the environment; Windows' isn't read back.
-    stdcall(k, "SetEnvironmentVariableA", 2, [](Cpu &) { return 1u; });
-    // FormatMessageA(flags, source, id, language, buffer, size, arguments):
-    // a system message is "Error <id>." With FORMAT_MESSAGE_ALLOCATE_BUFFER
-    // (0x100) the buffer is made here and its address written to `buffer`.
-    stdcall(k, "FormatMessageA", 7, [this](Cpu &c) {
-        const std::string text = "Error " + std::to_string(c.arg(2)) + ".\r\n";
-        const uint32_t n = uint32_t(text.size());
-        uint32_t to = c.arg(4);
-        if (c.arg(0) & 0x100) {
-            const uint32_t block = memory().alloc(std::max(n + 1, c.arg(5)));
-            if (!block)
-                return 0u;
-            c.write32(to, block);
-            to = block;
-        } else if (c.arg(5) < n + 1) {
-            setLastError(kErrorInsufficientBuffer);
-            return 0u;
-        }
-        c.writeString(to, text, n + 1);
-        return n;
-    });
-
-    // Global and local memory: a block's handle is its address, so locking
-    // gives it back as it is.
-    stdcall(k, "GlobalAlloc", 2, [this](Cpu &c) {
-        const uint32_t size = std::max(c.arg(1), 1u);
-        const uint32_t p = memory().alloc(size);
-        if (p && (c.arg(0) & 0x40)) // GMEM_ZEROINIT
-            std::memset(c.memory().data() + p, 0, size);
-        return p;
-    });
-    stdcall(k, "GlobalLock", 1, [](Cpu &c) { return c.arg(0); });
-    stdcall(k, "GlobalUnlock", 1, [](Cpu &) { return 0u; });
-    stdcall(k, "GlobalHandle", 1, [](Cpu &c) { return c.arg(0); });
-    for (const char *name : {"GlobalFree", "LocalFree"})
-        stdcall(k, name, 1, [this](Cpu &c) {
-            memory().free(c.arg(0));
-            return 0u;
-        });
-
-    // Time: SYSTEMTIME is 8 WORDs (year, month, day of the week, day, hour,
-    // minute, second, milliseconds); FILETIME counts 100 ns from 1601, UTC.
-    stdcall(k, "GetLocalTime", 1, [this](Cpu &c) {
-        writeSystemTime(c, c.arg(0), dateTimeNow(true), 0);
-        return 0u;
-    });
-    stdcall(k, "GetSystemTime", 1, [this](Cpu &c) {
-        writeSystemTime(c, c.arg(0), dateTimeNow(false), 0);
-        return 0u;
-    });
-    // TIME_ZONE_INFORMATION: its Bias, the rest zero (no names, no
-    // daylight-saving dates): TIME_ZONE_ID_UNKNOWN.
-    stdcall(k, "GetTimeZoneInformation", 1, [this](Cpu &c) {
-        if (!c.valid(c.arg(0), 172))
-            return 0xffffffffu;
-        std::memset(c.memory().data() + c.arg(0), 0, 172);
-        c.write32(c.arg(0), uint32_t(timeZoneBias()));
-        return 0u;
-    });
-    stdcall(k, "FileTimeToLocalFileTime", 2, [this](Cpu &c) {
-        uint64_t t = uint64_t(c.read32(c.arg(0))) | uint64_t(c.read32(c.arg(0) + 4)) << 32;
-        t -= int64_t(timeZoneBias()) * 600000000ll;
-        c.write32(c.arg(1), uint32_t(t));
-        c.write32(c.arg(1) + 4, uint32_t(t >> 32));
-        return 1u;
-    });
-    stdcall(k, "FileTimeToSystemTime", 2, [](Cpu &c) {
-        const uint64_t t = uint64_t(c.read32(c.arg(0))) | uint64_t(c.read32(c.arg(0) + 4)) << 32;
-        if (t < kUnixEpoch) {
-            std::memset(c.memory().data() + c.arg(1), 0, 16);
-            return 0u;
-        }
-        const uint64_t since = t - kUnixEpoch;
-        writeSystemTime(c, c.arg(1), toTm(std::time_t(since / 10000000), false), int(since / 10000 % 1000));
-        return 1u;
-    });
-
     // The user: GetUserNameA(buffer, size*), the size counting the zero.
     stdcall("ADVAPI32.dll", "GetUserNameA", 2, [this](Cpu &c) {
         static const std::string kName = "Player";

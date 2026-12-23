@@ -165,7 +165,7 @@ void DataViewer::show() {
             y += font::kLineHeight;
         }
     }
-    _sys.setWindowTitle("Reluva - Birth of the Federation - data " + std::string(layout.file) + " " +
+    _sys.setWindowTitle("Reluva - Birth of the Federation - Data " + std::string(layout.file) + " " +
                         std::to_string(_record + 1) + "/" + std::to_string(n) + ": " + _table.name(_record));
 }
 

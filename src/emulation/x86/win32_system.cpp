@@ -11,14 +11,22 @@
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace reluva::x86 {
 
 namespace {
 
+constexpr uint32_t kErrorFileNotFound = 2;
 constexpr uint32_t kErrorBufferOverflow = 111;
 constexpr uint32_t kErrorInsufficientBuffer = 122;
 constexpr uint32_t kEventHandles = 0x7fd00000;
@@ -114,10 +122,211 @@ std::string formatPicture(const std::string &picture, const SystemTime &t) {
     return out;
 }
 
+// SYSTEMTIME's eight words: year, month, day of the week (0 Sunday), day,
+// hour, minute, second, milliseconds.
+void writeSystemTime(Cpu &c, uint32_t p, const std::tm &t, int milliseconds) {
+    const int fields[8] = {t.tm_year + 1900, t.tm_mon + 1, t.tm_wday, t.tm_mday,
+                           t.tm_hour,        t.tm_min,     t.tm_sec,  milliseconds};
+    for (uint32_t i = 0; i < 8; ++i)
+        c.write16(p + 2 * i, uint16_t(fields[i]));
+}
+
+// FILETIME's 100 ns units since 1601, from and to the Unix epoch.
+constexpr uint64_t kUnixEpochTicks = 116444736000000000ull;
+
 } // namespace
 
 void Win32Process::addSystemStandIns() {
     const char *k = "KERNEL32.dll";
+    // SHGetSpecialFolderLocation(window, folder, list*) and
+    // SHGetPathFromIDListA(list, path): the special folders as Windows XP
+    // lays them out on C:, the list a block holding the folder's number.
+    const auto specialFolder = [](uint32_t folder) -> std::string_view {
+        switch (folder) {
+        case 0x00:
+            return "C:\\Documents and Settings\\User\\Desktop"; // CSIDL_DESKTOP
+        case 0x05:
+            return "C:\\Documents and Settings\\User\\My Documents"; // CSIDL_PERSONAL
+        case 0x1a:
+            return "C:\\Documents and Settings\\User\\Application Data"; // CSIDL_APPDATA
+        case 0x19:
+            return "C:\\Documents and Settings\\All Users\\Desktop"; // CSIDL_COMMON_DESKTOPDIRECTORY
+        case 0x23:
+            return "C:\\Documents and Settings\\All Users\\Application Data"; // CSIDL_COMMON_APPDATA
+        case 0x26:
+            return "C:\\Program Files"; // CSIDL_PROGRAM_FILES
+        case 0x2e:
+            return "C:\\Documents and Settings\\All Users\\Documents"; // CSIDL_COMMON_DOCUMENTS
+        default:
+            return {};
+        }
+    };
+    constexpr uint32_t kListMark = 0x4c444953; // "SIDL"
+    stdcall("SHELL32.dll", "SHGetSpecialFolderLocation", 3, [this, specialFolder](Cpu &c) {
+        const uint32_t folder = c.arg(1) & 0xff;
+        if (specialFolder(folder).empty() || !c.valid(c.arg(2), 4))
+            return 0x80004005u; // E_FAIL
+        const uint32_t list = _arena->alloc(8);
+        c.write32(list, kListMark);
+        c.write32(list + 4, folder);
+        c.write32(c.arg(2), list);
+        return 0u;
+    });
+    stdcall("SHELL32.dll", "SHGetPathFromIDListA", 2, [specialFolder](Cpu &c) {
+        if (!c.valid(c.arg(0), 8) || c.read32(c.arg(0)) != kListMark)
+            return 0u;
+        const std::string_view path = specialFolder(c.read32(c.arg(0) + 4));
+        return !path.empty() && c.writeString(c.arg(1), std::string(path), 260) ? 1u : 0u;
+    });
+    constexpr uint32_t kEnglishUs = 0x0409;
+    stdcall(k, "IsValidLocale", 2, [](Cpu &thread) { return thread.arg(0) == kEnglishUs ? 1u : 0u; });
+    const auto localeInfo = [this](Cpu &thread, bool wide) {
+        const uint32_t type = thread.arg(1) & 0xffff;
+        std::string_view value;
+        const uint32_t locale = thread.arg(0);
+        if (locale != kEnglishUs && locale != 0x400 && locale != 0x800) {
+            setLastError(87); // ERROR_INVALID_PARAMETER
+            return 0u;
+        }
+        if (type >= 0x2a && type <= 0x37) {
+            const bool abbreviated = type >= 0x31;
+            const auto name = std::string_view(kDays[(type - (abbreviated ? 0x31 : 0x2a) + 1) % 7]);
+            value = abbreviated ? name.substr(0, 3) : name;
+        } else if (type >= 0x38 && type <= 0x4f) {
+            const bool abbreviated = type >= 0x44;
+            const auto name = std::string_view(kMonths[type - (abbreviated ? 0x44 : 0x38)]);
+            value = abbreviated ? name.substr(0, 3) : name;
+        } else
+            switch (type) {
+            case 0x1:
+                value = "0409";
+                break; // LOCALE_ILANGUAGE
+            case 0x2:
+                value = "English (United States)";
+                break; // LOCALE_SLANGUAGE
+            case 0x3:
+                value = "ENU";
+                break; // LOCALE_SABBREVLANGNAME
+            case 0x4:
+                value = "English";
+                break; // LOCALE_SNATIVELANGNAME
+            case 0x5:
+                value = "1";
+                break; // LOCALE_ICOUNTRY
+            case 0x6:
+                value = "United States";
+                break; // LOCALE_SCOUNTRY
+            case 0x7:
+                value = "USA";
+                break; // LOCALE_SABBREVCTRYNAME
+            case 0x9:
+                value = "0409";
+                break; // LOCALE_IDEFAULTLANGUAGE
+            case 0xc:
+                value = ",";
+                break; // LOCALE_SLIST
+            case 0x1d:
+                value = "/";
+                break; // LOCALE_SDATE
+            case 0x1e:
+                value = ":";
+                break; // LOCALE_STIME
+            case 0xb:
+                value = "437";
+                break; // LOCALE_IDEFAULTCODEPAGE
+            case 0xe:
+                value = ".";
+                break; // LOCALE_SDECIMAL
+            case 0xf:
+                value = ",";
+                break; // LOCALE_STHOUSAND
+            case 0x10:
+                value = "3;0";
+                break; // LOCALE_SGROUPING
+            case 0x14:
+                value = "$";
+                break; // LOCALE_SCURRENCY
+            case 0x15:
+                value = "USD";
+                break; // LOCALE_SINTLSYMBOL
+            case 0x16:
+                value = ".";
+                break; // LOCALE_SMONDECIMALSEP
+            case 0x17:
+                value = ",";
+                break; // LOCALE_SMONTHOUSANDSEP
+            case 0x18:
+                value = "3;0";
+                break; // LOCALE_SMONGROUPING
+            case 0x19:
+            case 0x1a:
+                value = "2";
+                break; // Currency decimal places.
+            case 0x1b:
+            case 0x1c:
+                value = "0";
+                break; // Currency formats.
+            case 0x1f:
+                value = "M/d/yy";
+                break; // LOCALE_SSHORTDATE
+            case 0x20:
+                value = "dddd, MMMM d, yyyy";
+                break; // LOCALE_SLONGDATE
+            case 0x28:
+                value = "AM";
+                break; // LOCALE_S1159
+            case 0x29:
+                value = "PM";
+                break; // LOCALE_S2359
+            case 0x50:
+                value = "";
+                break; // LOCALE_SPOSITIVESIGN
+            case 0x51:
+                value = "-";
+                break; // LOCALE_SNEGATIVESIGN
+            case 0x1001:
+                value = "English";
+                break; // LOCALE_SENGLANGUAGE
+            case 0x1002:
+                value = "United States";
+                break; // LOCALE_SENGCOUNTRY
+            case 0x1003:
+                value = "h:mm:ss tt";
+                break; // LOCALE_STIMEFORMAT
+            case 0x1004:
+                value = "1252";
+                break; // LOCALE_IDEFAULTANSICODEPAGE
+            default:
+                setLastError(1004); // ERROR_INVALID_FLAGS
+                return 0u;
+            }
+        const uint32_t length = uint32_t(value.size() + 1);
+        const uint32_t out = thread.arg(2);
+        if (!thread.arg(3))
+            return length;
+        if (!out || thread.arg(3) < length || !thread.valid(out, length * (wide ? 2u : 1u)))
+            return 0u;
+        if (!wide)
+            return thread.writeString(out, value, length) ? length : 0u;
+        for (uint32_t i = 0; i + 1 < length; ++i)
+            thread.write16(out + i * 2, uint8_t(value[i]));
+        thread.write16(out + (length - 1) * 2, 0);
+        return length;
+    };
+    stdcall(k, "GetLocaleInfoA", 4, [localeInfo](Cpu &thread) { return localeInfo(thread, false); });
+    stdcall(k, "GetLocaleInfoW", 4, [localeInfo](Cpu &thread) { return localeInfo(thread, true); });
+    stdcall(k, "GetLocalTime", 1, [this](Cpu &c) {
+        const uint32_t address = c.arg(0);
+        if (c.valid(address, 16)) {
+            const SystemTime time = fromTm(dateTimeNow(true));
+            const uint16_t fields[] = {
+                uint16_t(time.year), uint16_t(time.month),  uint16_t(time.dayOfWeek), uint16_t(time.day),
+                uint16_t(time.hour), uint16_t(time.minute), uint16_t(time.second),    0};
+            for (uint32_t i = 0; i < 8; ++i)
+                c.write16(address + i * 2, fields[i]);
+        }
+        return 0u;
+    });
 
     // A Pentium II-class single processor, 4 KB pages.
     stdcall(k, "GetSystemInfo", 1, [](Cpu &c) {
@@ -151,6 +360,29 @@ void Win32Process::addSystemStandIns() {
         c.write32(p + 24, 0x7ffe0000); // the address space
         c.write32(p + 28, free);
         return 0u;
+    });
+    // GetProfileStringA(section, key, default, buffer, size): WIN.INI,
+    // which holds nothing here, so a key reads as its default, trailing
+    // spaces taken off, cut to fit; the keys of a section (no key asked)
+    // are none.
+    stdcall(k, "GetProfileStringA", 5, [](Cpu &c) {
+        const uint32_t buffer = c.arg(3);
+        const uint32_t size = c.arg(4);
+        if (!size || !c.valid(buffer, size))
+            return 0u;
+        if (!c.arg(1)) {
+            c.write8(buffer, 0);
+            if (size > 1)
+                c.write8(buffer + 1, 0);
+            return 0u;
+        }
+        std::string text = c.arg(2) ? c.string(c.arg(2)) : "";
+        while (!text.empty() && text.back() == ' ')
+            text.pop_back();
+        if (text.size() >= size)
+            text.resize(size - 1);
+        c.writeString(buffer, text, uint32_t(text.size() + 1));
+        return uint32_t(text.size());
     });
     stdcall(k, "GetComputerNameA", 2, [this](Cpu &c) {
         static const std::string kName = "RELUVA";
@@ -244,6 +476,99 @@ void Win32Process::addSystemStandIns() {
         return 0u;
     });
 
+    // The time: the host's clock and time zone, or dateTime's (UTC, as
+    // local time too). FILETIMEs are UTC.
+    stdcall(k, "GetLocalTime", 1, [this](Cpu &c) {
+        if (c.valid(c.arg(0), 16))
+            writeSystemTime(c, c.arg(0), dateTimeNow(true), 0);
+        return 0u;
+    });
+    stdcall(k, "GetSystemTime", 1, [this](Cpu &c) {
+        if (c.valid(c.arg(0), 16))
+            writeSystemTime(c, c.arg(0), dateTimeNow(false), 0);
+        return 0u;
+    });
+    // GetTimeZoneInformation(TIME_ZONE_INFORMATION*): the bias (UTC less
+    // local, in minutes) and no names or changes; TIME_ZONE_ID_UNKNOWN.
+    stdcall(k, "GetTimeZoneInformation", 1, [this](Cpu &c) {
+        if (!c.valid(c.arg(0), 172))
+            return 0xffffffffu;
+        std::memset(c.memory().data() + c.arg(0), 0, 172);
+        c.write32(c.arg(0), uint32_t(timeZoneBias()));
+        return 0u;
+    });
+    stdcall(k, "FileTimeToLocalFileTime", 2, [this](Cpu &c) {
+        if (!c.valid(c.arg(0), 8) || !c.valid(c.arg(1), 8))
+            return 0u;
+        const uint64_t utc = uint64_t(c.read32(c.arg(0) + 4)) << 32 | c.read32(c.arg(0));
+        const uint64_t local = utc - uint64_t(int64_t(timeZoneBias()) * 600000000ll);
+        c.write32(c.arg(1), uint32_t(local));
+        c.write32(c.arg(1) + 4, uint32_t(local >> 32));
+        return 1u;
+    });
+    // FileTimeToSystemTime(FILETIME*, SYSTEMTIME*), by the civil calendar.
+    stdcall(k, "FileTimeToSystemTime", 2, [](Cpu &c) {
+        if (!c.valid(c.arg(0), 8) || !c.valid(c.arg(1), 16))
+            return 0u;
+        const uint64_t ticks = uint64_t(c.read32(c.arg(0) + 4)) << 32 | c.read32(c.arg(0));
+        if (ticks < kUnixEpochTicks) {
+            std::memset(c.memory().data() + c.arg(1), 0, 16);
+            c.write16(c.arg(1), 1601);
+            c.write16(c.arg(1) + 2, 1);
+            c.write16(c.arg(1) + 6, 1);
+            return 1u;
+        }
+        const uint64_t ms = (ticks - kUnixEpochTicks) / 10000;
+        const std::time_t t = std::time_t(ms / 1000);
+        std::tm tm{};
+#ifdef _WIN32
+        gmtime_s(&tm, &t);
+#else
+        gmtime_r(&t, &tm);
+#endif
+        writeSystemTime(c, c.arg(1), tm, int(ms % 1000));
+        return 1u;
+    });
+
+    // The environment stays empty: a variable set is accepted, not kept.
+    stdcall(k, "SetEnvironmentVariableA", 2, [](Cpu &) { return 1u; });
+    // lstrcpyA(to, from)
+    auto copyString = [](Cpu &c) {
+        for (uint32_t i = 0; i < (1u << 20); ++i) {
+            const uint8_t ch = c.read8(c.arg(1) + i);
+            c.write8(c.arg(0) + i, ch);
+            if (!ch)
+                break;
+        }
+        return c.arg(0);
+    };
+    stdcall(k, "lstrcpyA", 2, copyString);
+
+    // No console can be made; what's written to one goes to `output`.
+    stdcall(k, "AllocConsole", 0, [](Cpu &) { return 0u; });
+    stdcall(k, "FreeConsole", 0, [](Cpu &) { return 1u; });
+    stdcall(k, "FlushConsoleInputBuffer", 1, [](Cpu &) { return 1u; });
+    stdcall(k, "SetConsoleTitleA", 1, [](Cpu &) { return 1u; });
+    for (const char *name : {"SetConsoleTextAttribute", "SetConsoleCursorInfo", "SetConsoleCursorPosition"})
+        stdcall(k, name, 2, [](Cpu &) { return 1u; });
+    stdcall(k, "GetConsoleScreenBufferInfo", 2, [](Cpu &) { return 0u; });
+    stdcall(k, "FillConsoleOutputCharacterA", 5, [](Cpu &c) {
+        if (c.arg(4) && c.valid(c.arg(4), 4))
+            c.write32(c.arg(4), c.arg(2));
+        return 1u;
+    });
+    // WriteConsoleA(console, text, count, written out, reserved)
+    stdcall(k, "WriteConsoleA", 5, [this](Cpu &c) {
+        const uint32_t count = std::min(c.arg(2), 1u << 16);
+        if (!c.valid(c.arg(1), count))
+            return 0u;
+        if (output)
+            output(std::string(reinterpret_cast<const char *>(c.memory().data() + c.arg(1)), count));
+        if (c.arg(3) && c.valid(c.arg(3), 4))
+            c.write32(c.arg(3), count);
+        return 1u;
+    });
+
     // GetDateFormatA and GetTimeFormatA (locale, flags, time or 0 for now,
     // picture or 0 for the default, buffer, its size): the characters
     // written with the terminator, or with a size of 0 those needed.
@@ -281,6 +606,252 @@ void Win32Process::addSystemStandIns() {
                 picture += " tt";
         }
         return formatted(c, formatPicture(picture, t));
+    });
+
+    // No other program can be run. WinExec(command, show) and
+    // LoadModule(name, parameters) say so as Windows does when the file
+    // isn't there: ERROR_FILE_NOT_FOUND, which is below 32, so a failure.
+    // Jedi Knight's "control joy.cpl", to calibrate a joystick, ends here.
+    auto cannotRun = [this](const std::string &what) {
+        if (output)
+            output("not run (no other program can be): " + what + "\n");
+        _lastError = kErrorFileNotFound;
+        return kErrorFileNotFound;
+    };
+    stdcall(k, "WinExec", 2, [cannotRun](Cpu &c) { return cannotRun(c.string(c.arg(0))); });
+    stdcall(k, "LoadModule", 2, [cannotRun](Cpu &c) { return cannotRun(c.string(c.arg(0))); });
+    // A breakpoint for a debugger, which there isn't: the run ends there.
+    stdcall(k, "DebugBreak", 0, [](Cpu &c) {
+        c.abort("the program called DebugBreak");
+        return 0u;
+    });
+
+    // Code page 1252 has no double-byte characters.
+    stdcall(k, "IsDBCSLeadByte", 1, [](Cpu &) { return 0u; });
+
+    // The global atom table: strings by number from 0xc000, matched
+    // ignoring case and counted, so an atom goes when each add has been
+    // deleted; "#123" names the integer atom 123, which needs no table.
+    struct Atom {
+        std::string name;
+        uint32_t count = 0;
+    };
+    auto atoms = std::make_shared<std::map<uint32_t, Atom>>();
+    auto atomOf = [atoms](Cpu &c, uint32_t name, bool add) -> uint32_t {
+        if (name < 0x10000)
+            return name >= 1 && name < 0xc000 ? name : 0u;
+        const std::string text = c.string(name);
+        if (text.size() > 1 && text[0] == '#') {
+            const unsigned long n = std::strtoul(text.c_str() + 1, nullptr, 10);
+            return n >= 1 && n < 0xc000 ? uint32_t(n) : 0u;
+        }
+        if (text.empty() || text.size() > 255)
+            return 0u;
+        auto lower = [](std::string s) {
+            for (char &ch : s)
+                ch = char(std::tolower(uint8_t(ch)));
+            return s;
+        };
+        for (auto &[atom, entry] : *atoms)
+            if (lower(entry.name) == lower(text)) {
+                entry.count += add ? 1 : 0;
+                return atom;
+            }
+        if (!add)
+            return 0u;
+        uint32_t atom = 0xc000;
+        while (atoms->count(atom))
+            ++atom;
+        if (atom > 0xffff)
+            return 0u;
+        (*atoms)[atom] = {text, 1};
+        return atom;
+    };
+    stdcall(k, "GlobalAddAtomA", 1, [atomOf](Cpu &c) { return atomOf(c, c.arg(0), true); });
+    stdcall(k, "GlobalFindAtomA", 1, [this, atomOf](Cpu &c) {
+        const uint32_t atom = atomOf(c, c.arg(0), false);
+        if (!atom)
+            _lastError = kErrorFileNotFound;
+        return atom;
+    });
+    stdcall(k, "GlobalDeleteAtom", 1, [atoms](Cpu &c) {
+        const auto it = atoms->find(c.arg(0) & 0xffff);
+        if (it != atoms->end() && --it->second.count == 0)
+            atoms->erase(it);
+        return 0u;
+    });
+
+    // FormatMessageA(flags, source, id, language, buffer, size, arguments):
+    // a system error's text, or a format string of the caller's, with
+    // inserts left as they are (as FORMAT_MESSAGE_IGNORE_INSERTS gives),
+    // into the buffer or, with FORMAT_MESSAGE_ALLOCATE_BUFFER, a block
+    // LocalFree takes back. A module's message table isn't read.
+    stdcall(k, "FormatMessageA", 7, [this](Cpu &c) {
+        constexpr uint32_t kAllocateBuffer = 0x100;
+        constexpr uint32_t kFromString = 0x400;
+        constexpr uint32_t kFromSystem = 0x1000;
+        const uint32_t flags = c.arg(0);
+        std::string text;
+        if (flags & kFromString) {
+            text = c.string(c.arg(1));
+        } else if (flags & kFromSystem) {
+            switch (c.arg(2)) {
+            case 0:
+                text = "The operation completed successfully.";
+                break;
+            case 2:
+                text = "The system cannot find the file specified.";
+                break;
+            case 3:
+                text = "The system cannot find the path specified.";
+                break;
+            case 5:
+                text = "Access is denied.";
+                break;
+            case 8:
+                text = "Not enough storage is available to process this command.";
+                break;
+            default:
+                _lastError = 317; // ERROR_MR_MID_NOT_FOUND
+                return 0u;
+            }
+            text += "\r\n";
+        } else {
+            _lastError = 317;
+            return 0u;
+        }
+        uint32_t to = c.arg(4);
+        if (flags & kAllocateBuffer) {
+            const uint32_t block = _arena->alloc(std::max<uint32_t>(uint32_t(text.size() + 1), c.arg(5)));
+            if (!block || !c.valid(to, 4)) {
+                _lastError = 8; // ERROR_NOT_ENOUGH_MEMORY
+                return 0u;
+            }
+            c.write32(to, block);
+            to = block;
+        } else if (text.size() >= c.arg(5)) {
+            _lastError = kErrorInsufficientBuffer;
+            return 0u;
+        }
+        c.writeString(to, text, uint32_t(text.size() + 1));
+        return uint32_t(text.size());
+    });
+
+    // FileTimeToDosDateTime(FILETIME*, date*, time*): MS-DOS's packed date
+    // (years from 1980, month, day) and time (hours, minutes, seconds / 2),
+    // for 1980 to 2107 only.
+    stdcall(k, "FileTimeToDosDateTime", 3, [](Cpu &c) {
+        if (!c.valid(c.arg(0), 8) || !c.valid(c.arg(1), 2) || !c.valid(c.arg(2), 2))
+            return 0u;
+        const uint64_t ticks = uint64_t(c.read32(c.arg(0) + 4)) << 32 | c.read32(c.arg(0));
+        if (ticks < kUnixEpochTicks)
+            return 0u;
+        const std::time_t t = std::time_t((ticks - kUnixEpochTicks) / 10000000);
+        std::tm tm{};
+#ifdef _WIN32
+        gmtime_s(&tm, &t);
+#else
+        gmtime_r(&t, &tm);
+#endif
+        const int year = tm.tm_year + 1900 - 1980;
+        if (year < 0 || year > 127)
+            return 0u;
+        c.write16(c.arg(1), uint16_t(year << 9 | (tm.tm_mon + 1) << 5 | tm.tm_mday));
+        c.write16(c.arg(2), uint16_t(tm.tm_hour << 11 | tm.tm_min << 5 | tm.tm_sec / 2));
+        return 1u;
+    });
+
+    // GetPrivateProfileStringA(section, key, default, buffer, size, file):
+    // an INI file of the program's, read through mapPath (a name without
+    // a folder is in the Windows folder, as on Windows). With no section,
+    // the sections' names; with no key, the section's keys; each NUL
+    // ended, with a NUL after the last. A key that isn't there reads as
+    // its default, trailing spaces taken off.
+    stdcall(k, "GetPrivateProfileStringA", 6, [this](Cpu &c) {
+        const uint32_t buffer = c.arg(3);
+        const uint32_t size = c.arg(4);
+        if (!size || !c.valid(buffer, size))
+            return 0u;
+        std::string name = c.arg(5) ? c.string(c.arg(5)) : "win.ini";
+        if (name.find_first_of("\\/:") == std::string::npos)
+            name = "C:\\WINDOWS\\" + name;
+        std::vector<std::pair<std::string, std::vector<std::pair<std::string, std::string>>>> sections;
+        if (const auto host = mapPath ? mapPath(fullPath(name), false) : std::nullopt)
+            if (std::FILE *f = std::fopen(host->string().c_str(), "rb")) {
+                char line[1024];
+                auto trim = [](std::string s) {
+                    while (!s.empty() && std::isspace(uint8_t(s.back())))
+                        s.pop_back();
+                    size_t i = 0;
+                    while (i < s.size() && std::isspace(uint8_t(s[i])))
+                        ++i;
+                    return s.substr(i);
+                };
+                while (std::fgets(line, sizeof line, f)) {
+                    const std::string text = trim(line);
+                    if (text.size() > 1 && text.front() == '[' && text.find(']') != std::string::npos)
+                        sections.push_back({trim(text.substr(1, text.find(']') - 1)), {}});
+                    else if (!sections.empty() && text.find('=') != std::string::npos && text[0] != ';')
+                        sections.back().second.emplace_back(trim(text.substr(0, text.find('='))),
+                                                            trim(text.substr(text.find('=') + 1)));
+                }
+                std::fclose(f);
+            }
+        auto same = [](const std::string &a, const std::string &b) {
+            return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
+                       return std::tolower(uint8_t(x)) == std::tolower(uint8_t(y));
+                   });
+        };
+        // A list of names: each NUL ended, a NUL after; cut to fit, the
+        // count then being size - 2.
+        auto writeList = [&](const std::vector<std::string> &names) {
+            std::string out;
+            for (const std::string &n : names)
+                out += n + '\0';
+            if (out.size() + 1 > size) {
+                out.resize(size >= 2 ? size - 2 : 0);
+                out += '\0';
+                std::memcpy(c.memory().data() + buffer, out.data(), out.size());
+                if (size >= 2)
+                    c.write8(buffer + size - 1, 0);
+                return size >= 2 ? size - 2 : 0u;
+            }
+            std::memcpy(c.memory().data() + buffer, out.data(), out.size());
+            c.write8(buffer + uint32_t(out.size()), 0);
+            return uint32_t(out.empty() ? 0 : out.size());
+        };
+        if (!c.arg(0)) {
+            std::vector<std::string> names;
+            for (const auto &s : sections)
+                names.push_back(s.first);
+            return writeList(names);
+        }
+        const std::string section = c.string(c.arg(0));
+        const auto found =
+            std::find_if(sections.begin(), sections.end(), [&](const auto &s) { return same(s.first, section); });
+        if (!c.arg(1)) {
+            std::vector<std::string> names;
+            if (found != sections.end())
+                for (const auto &kv : found->second)
+                    names.push_back(kv.first);
+            return writeList(names);
+        }
+        const std::string key = c.string(c.arg(1));
+        std::optional<std::string> value;
+        if (found != sections.end())
+            for (const auto &kv : found->second)
+                if (same(kv.first, key)) {
+                    value = kv.second;
+                    break;
+                }
+        std::string text = value ? *value : c.arg(2) ? c.string(c.arg(2)) : "";
+        if (!value)
+            while (!text.empty() && text.back() == ' ')
+                text.pop_back();
+        if (text.size() >= size)
+            text.resize(size - 1);
+        c.writeString(buffer, text, uint32_t(text.size() + 1));
+        return uint32_t(text.size());
     });
 }
 

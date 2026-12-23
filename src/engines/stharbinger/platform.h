@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "common/adventure_pointer.h"
+
 #include "audio/mixer.h"
 #include "graphics/draw.h"
 #include "common/events.h"
@@ -27,6 +29,8 @@ struct InputEvent {
         kMouseMove, // to `mouse`
         kLeftDown,  // a click at `mouse`
         kRightDown,
+        kFocusLost, // release pending gameplay input
+        kFocusGained,
     } type = kNone;
     uint32_t key = 0;
     uint16_t mods = 0; // keymod bits
@@ -46,6 +50,10 @@ public:
      * `saveDir` is the game's own folder for its files (GameTarget::savePath).
      */
     Platform(System &system, audio::Mixer *mixer, std::filesystem::path saveDir);
+    /** Enable shared controller pointer mappings for this game launch. */
+    void configureInput(const std::map<std::string, std::string> &settings) {
+        _adventureInput.configure(false, settings);
+    }
 
     /** Opens an 8-bit screen of that size; again only if the size changes. */
     void initGraphics(int width, int height);
@@ -83,6 +91,10 @@ public:
     std::string getSavePath();
 
 private:
+    input::AdventurePointer _adventureInput;
+    bool _virtualCursor = false;
+    bool _mouseVisible = true;
+    Surface _pointerFrame;
     System &_system;
     audio::Mixer *_mixer;
     std::filesystem::path _saveDir;

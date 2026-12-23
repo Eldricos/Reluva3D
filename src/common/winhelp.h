@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::winhelp {
@@ -21,7 +22,7 @@ constexpr char kPictureMark = '\x01'; // kPictureMark, the picture's number (|bm
 constexpr char kLinkMark = '\x02';    // kLinkMark, the topic's index, kLinkMark, its words, kLinkEnd
 constexpr char kLinkEnd = '\x03';
 
-/** A help topic: a page of the help file. */
+/** A help topic with UTF-8 title and text. */
 struct Topic {
     std::string title;
     // Paragraphs separated by blank lines; a table's cells by tabs, its
@@ -32,8 +33,26 @@ struct Topic {
 /** A topic's text without the picture and link marks: the pictures dropped, the links' words kept. */
 std::string plainText(const std::string &text);
 
-/** Every topic of a .hlp file, in the file's order. Windows 3.0's help files fail: only 3.1's on are read. */
-Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out);
+/** Optional contents from the companion CNT and keyword targets from the HLP. */
+struct Navigation {
+    /** A contents heading (topic -1) or a link to a topic. Depth starts at 1. */
+    struct Entry {
+        int depth = 1;
+        std::string label;
+        int topic = -1;
+    };
+    /** A keyword can point to several topics. */
+    struct Keyword {
+        std::string label;
+        std::vector<int> topics;
+    };
+    std::vector<Entry> contents;
+    std::vector<Keyword> keywords;
+};
+
+/** Topics in file order. Optionally resolve the local contents and keyword index. */
+Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Navigation *navigation = nullptr,
+               std::string_view contents = {});
 
 /** A picture (`|bm<n>`: the help compiler's own form of a bitmap), as RGBA. */
 struct Picture {
@@ -41,6 +60,8 @@ struct Picture {
     int height = 0;
     std::vector<uint8_t> rgba;
 };
+/** The numbered picture entries in a .hlp file, in numeric order. */
+Error listPictures(const std::vector<uint8_t> &file, std::vector<int> &out);
 /** Picture `number` of a .hlp file (the `<n>` of `|bm<n>`). */
 Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out);
 

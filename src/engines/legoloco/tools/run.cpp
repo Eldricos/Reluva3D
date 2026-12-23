@@ -184,7 +184,7 @@ struct Copy {
     // instructions or `seconds` of its clock; the report printed. 0 if it
     // ran (or ended) as asked.
     int run(const std::string &gameDir, uint64_t limit, uint32_t seconds, bool noMovies, uint32_t perMs,
-            const std::shared_ptr<x86::DirectPlay::Network> &network) {
+            const std::shared_ptr<x86::DirectPlay4::Network> &network) {
         std::stable_sort(steps.begin(), steps.end(), [](const Step &a, const Step &b) { return a.at < b.at; });
         legoloco::GameProcess game(gameDir, save);
         game.video().endAtOnce = noMovies;
@@ -324,7 +324,7 @@ struct Copy {
         if (!shot.empty())
             saveShot(game.directX().frame(), game.process(), shot);
         // Its network game, if it played one: as a two-copy test checks.
-        if (const x86::DirectPlay::Summary net = game.directPlay().summary(); net.hosted || net.joined)
+        if (const x86::DirectPlay4::Summary net = game.directPlay().summary(); net.hosted || net.joined)
             say("DirectPlay: %s, %u players at most in its session; %llu messages sent, the longest %u bytes; %llu "
                 "received, the longest %u bytes\n",
                 net.hosted ? "hosted" : "joined", unsigned(net.players), (unsigned long long)net.sent,
@@ -403,8 +403,8 @@ struct Common {
 // DirectPlay over the system's UDP sockets: a search with no address
 // goes to each network's broadcast address, and the machine's own; and to
 // the meeting server at `meeting` ("host[:port]"), if it's given.
-std::shared_ptr<x86::DirectPlay::Network> systemNetwork(const std::string &meeting, bool broadcast, bool original) {
-    auto network = std::make_shared<x86::DirectPlay::Network>();
+std::shared_ptr<x86::DirectPlay4::Network> systemNetwork(const std::string &meeting, bool broadcast, bool original) {
+    auto network = std::make_shared<x86::DirectPlay4::Network>();
     network->open = [](uint16_t port) {
         std::string error;
         auto socket = net::openSystemUdp(port, error);
@@ -487,7 +487,7 @@ int cmdPair(int argc, char **argv) {
         return 2;
     }
     auto network = common.udp ? systemNetwork(common.meeting, common.broadcast, common.original)
-                              : x86::DirectPlay::Network::inMemory();
+                              : x86::DirectPlay4::Network::inMemory();
     int results[2] = {0, 0};
     std::thread second([&] {
         results[1] = copies[1].run(argv[2], common.limit, common.seconds, common.noMovies, common.perMs, network);

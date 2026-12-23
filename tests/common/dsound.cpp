@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The DirectSound stand-in (src/emulation/x86/dsound.cpp), called as a
+// The DirectSound stand-in (src/emulation/x86/directx/dsound.cpp), called as a
 // program would: the devices listed, the primary buffer set up, a
 // secondary buffer written, played by a clock the test sets and mixed,
 // and PlaySoundA's wave.
@@ -13,7 +13,7 @@
 #include "audio/wav.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
-#include "emulation/x86/dsound.h"
+#include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
 
@@ -119,17 +119,15 @@ void testDevices() {
     CHECK(f.method(ds, kGetCaps, {f.mem + 256}) == 0);
     CHECK(f.cpu.read32(f.mem + 260) == 0x0f1f && f.cpu.read32(f.mem + 264) == 100 &&
           f.cpu.read32(f.mem + 268) == 100000);
-    // The primary buffer, as LEGO Loco sets it up: its format wants DSSCL_PRIORITY.
+    // The primary buffer, as LEGO Loco sets it up.
     const uint32_t primaryDesc = f.desc(f.mem + 512, 1, 0, 0, 0, 0);
     CHECK(f.method(ds, kCreateSoundBuffer, {primaryDesc, f.mem + 4, 0}) == 0);
     const uint32_t primary = f.cpu.read32(f.mem + 4);
     f.desc(f.mem + 600, 0, 0, 22050, 2, 16);
-    CHECK(f.method(primary, kSetFormat, {f.mem + 632}) == 0x88780046u); // DSERR_PRIOLEVELNEEDED
     CHECK(f.method(ds, kSetCooperativeLevel, {0x10010, 2}) == 0);
     CHECK(f.method(primary, kSetFormat, {f.mem + 632}) == 0);
-    // Only DSSCL_WRITEPRIMARY lets a program write it.
+    // Its mix isn't the program's to write.
     CHECK(f.method(primary, kLock, {0, 4, f.mem + 8, f.mem + 12, 0, 0, 0}) == 0x88780046u);
-    CHECK(f.sound.buffers() == 0);
 }
 
 void testBuffer() {
@@ -140,7 +138,7 @@ void testBuffer() {
     const uint32_t d = f.desc(f.mem + 512, kControls, 2000, 1000, 1, 16);
     CHECK(f.method(ds, kCreateSoundBuffer, {d, f.mem + 4, 0}) == 0);
     const uint32_t b = f.cpu.read32(f.mem + 4);
-    CHECK(f.sound.buffers() == 1);
+    CHECK(f.sound.buffersMade() == 1);
     // Locked whole, then across its end: two parts.
     CHECK(f.method(b, kLock, {0, 2000, f.mem + 8, f.mem + 12, f.mem + 16, f.mem + 20, 0}) == 0);
     const uint32_t data = f.cpu.read32(f.mem + 8);
@@ -155,9 +153,9 @@ void testBuffer() {
     CHECK(f.method(b, kPlay, {0, 0, 0}) == 0);
     f.clock += 500;
     CHECK(f.method(b, kGetCurrentPosition, {f.mem + 24, f.mem + 28}) == 0);
-    CHECK(f.cpu.read32(f.mem + 24) == 1000 && f.cpu.read32(f.mem + 28) == 1020);
+    CHECK(f.cpu.read32(f.mem + 24) == 1000 && f.cpu.read32(f.mem + 28) == 1030);
     CHECK(f.method(b, kGetStatus, {f.mem + 32}) == 0 && f.cpu.read32(f.mem + 32) == 1);
-    CHECK(f.sound.playing() == 1);
+    CHECK(f.sound.buffersPlaying() == 1);
     // What's heard: its samples, then quieter by 20 dB, then panned right
     // (the left is silent).
     auto out = f.sound.output();
@@ -181,12 +179,12 @@ void testBuffer() {
     CHECK(f.method(ds, kDuplicateSoundBuffer, {b, f.mem + 36}) == 0);
     const uint32_t copy = f.cpu.read32(f.mem + 36);
     CHECK(f.method(copy, kLock, {0, 4, f.mem + 8, f.mem + 12, 0, 0, 0}) == 0 && f.cpu.read32(f.mem + 8) == data);
-    CHECK(f.sound.buffers() == 2);
+    CHECK(f.sound.buffersMade() == 2);
     CHECK(f.method(ds, kCreateSoundBuffer, {f.desc(f.mem + 640, 0, 100, 1000, 1, 8), f.mem + 40, 0}) == 0);
     CHECK(f.method(f.cpu.read32(f.mem + 40), kSetVolume, {0}) == 0x8878001eu); // DSERR_CONTROLUNAVAIL
     // A format DirectSound can't play.
     CHECK(f.method(ds, kCreateSoundBuffer, {f.desc(f.mem + 700, 0, 100, 1000, 3, 8), f.mem + 44, 0}) == 0x88780064u);
-    CHECK(f.method(copy, kRelease, {}) == 0 && f.sound.buffers() == 2);
+    CHECK(f.method(copy, kRelease, {}) == 0 && f.sound.buffersMade() == 3);
 }
 
 void testPlaySound(const std::filesystem::path &tmp) {

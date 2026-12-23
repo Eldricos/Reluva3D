@@ -1,0 +1,1 @@
+detect: 89d8fbeb03fa4de6 | yahtzee/yahtzee: Ultimate Yahtzee (en, windows)

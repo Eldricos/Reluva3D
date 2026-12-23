@@ -198,7 +198,7 @@ under a software GPU, so the present isn't a real card's), the 2D takes
 - **Adding it.** Add the installed game's folder (the one holding
   `motoe.exe`) in the launcher, or import it from its two CDs without
   installing: *Import Game...* (or *Add Game...*) on the first CD, then
-  *Add other disc...* for the second, copies the game's files out of their
+  *Add Other Disc...* for the second, copies the game's files out of their
   cabinets ([installshield.md](../../../../common/installshield.md)) into
   a folder of Reluva's, as the game's setup would install them: its
   "Program Executable Files" group with `motoe.exe`, `readme.txt` and

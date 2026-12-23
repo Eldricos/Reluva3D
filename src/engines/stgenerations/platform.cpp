@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/save_replace.h"
 #include "engines/stgenerations/platform.h"
 
 #include "common/text.h"
@@ -71,7 +72,31 @@ void Platform::updateScreen() {
             }
         }
     }
-    _system.updateScreen(_frame);
+    const bool virtualCursor = _adventureInput.virtualPointer() && _mouseVisible;
+    if (_virtualCursor != virtualCursor) {
+        _virtualCursor = virtualCursor;
+        _system.setMouseCursorVisible(_mouseVisible && !_virtualCursor);
+    }
+    if (_virtualCursor) {
+        _pointerFrame = _frame;
+        // Pick the lightest and darkest palette entries for indexed frames.
+        int light = 255;
+        int dark = 0;
+        int high = -1;
+        int low = 766;
+        for (int i = 0; i < 256; ++i) {
+            const uint8_t *rgb = _palette.data() + 3 * i;
+            const int sum = int(rgb[0]) + rgb[1] + rgb[2];
+            if (sum > high)
+                high = sum, light = i;
+            if (sum < low)
+                low = sum, dark = i;
+        }
+        _adventureInput.drawMarker(_pointerFrame, uint8_t(light), uint8_t(dark));
+        _system.updateScreen(_pointerFrame);
+    } else {
+        _system.updateScreen(_frame);
+    }
 }
 
 void Platform::setWindowCaption(const std::string &caption) {
@@ -81,7 +106,7 @@ void Platform::setWindowCaption(const std::string &caption) {
 bool Platform::showMouse(bool visible) {
     const bool was = _mouseVisible;
     _mouseVisible = visible;
-    _system.setMouseCursorVisible(visible);
+    _system.setMouseCursorVisible(visible && !_virtualCursor);
     return was;
 }
 
@@ -107,6 +132,7 @@ void Platform::refreshCursor() {
 }
 
 void Platform::setTextInput(bool on) {
+    _adventureInput.textInput(on);
     if (on == _textInput)
         return;
     _textInput = on;
@@ -221,16 +247,101 @@ bool Platform::translate(const reluva::Event &in, Event &out) {
 }
 
 bool Platform::pollEvent(Event &event) {
-    if (!_queue.empty()) {
-        event = _queue.front();
-        _queue.pop_front();
-        return true;
+    if (_queue.empty()) {
+        reluva::Event in;
+        while (_adventureInput.poll(_system, in, _screen.w, _screen.h)) {
+            observeControls(in);
+            if (translate(in, event))
+                return true;
+        }
+        sampleControls();
     }
-    reluva::Event in;
-    while (_system.pollEvent(in))
-        if (translate(in, event))
-            return true;
-    return false;
+    if (_queue.empty())
+        return false;
+    event = _queue.front();
+    _queue.pop_front();
+    return true;
+}
+
+void Platform::configureControls(const std::vector<std::pair<std::string, std::vector<std::string>>> &controls) {
+    releaseControls();
+    _controlIds.clear();
+    std::vector<input::Action> actions;
+    std::map<std::string, std::string> settings;
+    for (const auto &[id, tokens] : controls) {
+        _controlIds.push_back(id);
+        actions.push_back({std::to_string(actions.size()), id, "play", {}, false});
+        actions.back().exclusive = true;
+        settings["binding.play." + actions.back().id] = input::encodeBindings(tokens);
+    }
+    _controlHeld.assign(_controlIds.size(), false);
+    _controlInput.configure(actions, settings);
+    _controlInput.setContext("play");
+}
+
+void Platform::setControlContext(const std::string &context) {
+    if (context == _controlContext)
+        return;
+    releaseControls();
+    _controlContext = context;
+}
+
+void Platform::releaseControls() {
+    for (size_t i = 0; i < _controlHeld.size(); ++i)
+        if (_controlHeld[i]) {
+            _controlHeld[i] = false;
+            Event up;
+            up.type = kEventControlUp;
+            up.mouse = _mouse;
+            up.control = int(i);
+            _queue.push_back(up);
+        }
+    _controlsArmed = false;
+}
+
+void Platform::observeControls(const reluva::Event &in) {
+    if (_controlIds.empty())
+        return;
+    if (in.type == reluva::EventType::kFocusLost || in.type == reluva::EventType::kFocusGained) {
+        _controlInput.clear();
+        releaseControls();
+        return;
+    }
+    _controlInput.event(in);
+}
+
+void Platform::sampleControls() {
+    if (_controlIds.empty())
+        return;
+    input::BindingAliases aliases;
+    if (_system.normalizedJoystickEvents())
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(aliases, player);
+    _controlInput.setBindingAliases(std::move(aliases));
+    for (int player = 0; player < 2; ++player) {
+        GamepadState pad;
+        _controlInput.controller(player, _system.readGamepad(player, pad) ? &pad : nullptr);
+    }
+    bool neutral = true;
+    for (size_t i = 0; i < _controlIds.size(); ++i)
+        neutral &= _controlInput.value(std::to_string(i)) == 0;
+    // An input held into play from a menu does nothing until let go.
+    if (!_controlsArmed)
+        _controlsArmed = neutral;
+    const std::string prefix = _controlContext + ".";
+    for (size_t i = 0; i < _controlIds.size(); ++i) {
+        const bool down = _controlsArmed && !_controlContext.empty() && _controlIds[i].starts_with(prefix) &&
+                          _controlInput.value(std::to_string(i)) != 0;
+        if (down == _controlHeld[i])
+            continue;
+        _controlHeld[i] = down;
+        Event ev;
+        ev.type = down ? kEventControlDown : kEventControlUp;
+        ev.mouse = _mouse;
+        ev.control = int(i);
+        _queue.push_back(ev);
+    }
+    _controlInput.beginFrame();
 }
 
 uint32_t Platform::getMillis() const {
@@ -251,15 +362,7 @@ std::unique_ptr<SeekableReadStream> Platform::openForLoading(const std::string &
 bool Platform::saveFile(const std::string &name, const std::vector<uint8_t> &data) {
     if (_saveDir.empty())
         return false;
-    std::error_code ec;
-    std::filesystem::create_directories(_saveDir, ec);
-    // Written beside it first, so a failed write leaves the old one.
-    const std::filesystem::path path = _saveDir / name;
-    const std::filesystem::path part = _saveDir / (name + ".part");
-    if (!writeFile(part, data))
-        return false;
-    std::filesystem::rename(part, path, ec);
-    return !ec;
+    return replaceSaveFile(_saveDir / name, data);
 }
 
 bool Platform::removeFile(const std::string &name) {

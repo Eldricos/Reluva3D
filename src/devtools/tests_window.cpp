@@ -117,7 +117,7 @@ std::vector<const TestEntry *> TestsWindow::stepsFor(const TestGame &g) const {
 void TestsWindow::drawButtons(const std::string &selected) {
     const ImVec2 size(-1, 0);
     const bool running = _runner && _runner->running();
-    if (ImGui::Button(running ? "Tests... (running)" : "Tests...", size))
+    if (ImGui::Button(running ? "Tests... (Running)" : "Tests...", size))
         _open = true;
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Run the build's tests, the game-files steps on the games in this list");
@@ -164,15 +164,15 @@ void TestsWindow::drawWindows() {
     ImGui::EndChild();
 
     if (_confirmUpdate) {
-        ImGui::OpenPopup("Update the committed records?");
+        ImGui::OpenPopup("Update the Committed Records?");
         _confirmUpdate = false;
     }
-    if (ImGui::BeginPopupModal("Update the committed records?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (ImGui::BeginPopupModal("Update the Committed Records?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextUnformatted("This run's records will be written over the repository's, in\n"
                                "tests/engines/<engine>/data/gamedata/, for each step that runs.\n\n"
                                "Every developer and CI compare with those: check the change\n"
                                "with git diff before committing it.");
-        if (ImGui::Button("Run and write them")) {
+        if (ImGui::Button("Run and Write Them")) {
             if (_confirmingAll)
                 runAll();
             else
@@ -212,7 +212,7 @@ void TestsWindow::drawChoices() {
 
     // By engine, then by area: the steps (run on the games ticked), then
     // the tests that need no game files.
-    ImGui::SeparatorText("Game-files steps");
+    ImGui::SeparatorText("Game-Files Steps");
     std::map<std::string, std::vector<const TestEntry *>> steps;
     std::map<std::string, std::vector<const TestEntry *>> others;
     for (const TestEntry &t : _tests)
@@ -235,7 +235,7 @@ void TestsWindow::drawChoices() {
         ImGui::SameLine();
         // Its ID is the group's alone, not its count, so it stays open as
         // tests are ticked.
-        if (ImGui::TreeNode("tests", "%s", label.c_str())) {
+        if (ImGui::TreeNode("##tests", "%s", label.c_str())) {
             for (const TestEntry *t : tests) {
                 pickBox(t->name.c_str(), _picked, t->name);
                 if (hasLabel(*t, "gamedata") && ImGui::IsItemHovered())
@@ -251,7 +251,7 @@ void TestsWindow::drawChoices() {
     for (const auto &[engine, tests] : steps)
         group(engine, tests);
     ImGui::PopID();
-    ImGui::SeparatorText("Tests without game files");
+    ImGui::SeparatorText("Tests Without Game Files");
     ImGui::PushID("others");
     for (const auto &[area, tests] : others)
         group(area, tests);
@@ -259,8 +259,8 @@ void TestsWindow::drawChoices() {
     ImGui::EndChild();
 
     ImGui::SeparatorText("Records");
-    const char *kinds[] = {"The committed ones", "Compare with my baseline", "Make my baseline",
-                           "Update the committed ones"};
+    const char *kinds[] = {"The Committed Ones", "Compare with My Baseline", "Make My Baseline",
+                           "Update the Committed Ones"};
     int kind = int(_records);
     ImGui::SetNextItemWidth(-1);
     if (ImGui::Combo("##records", &kind, kinds, 4))
@@ -277,7 +277,7 @@ void TestsWindow::drawChoices() {
             _recordsFolder = folder;
     }
     ImGui::SetNextItemWidth(120 * ImGui::GetStyle().FontScaleDpi);
-    ImGui::SliderInt("tests at once", &_jobs, 1, std::max(1, SDL_GetNumLogicalCPUCores()));
+    ImGui::SliderInt("Tests at Once", &_jobs, 1, std::max(1, SDL_GetNumLogicalCPUCores()));
 
     ImGui::Spacing();
     // Writing over the committed records is asked about first.
@@ -408,7 +408,7 @@ void TestsWindow::drawResults() {
         ImGui::EndTable();
     }
 
-    ImGui::Checkbox("ctest's output", &_showLog);
+    ImGui::Checkbox("Show ctest's Output", &_showLog);
     if (_shown < results.size()) {
         const TestResult &r = results[_shown];
         // A game-files step keeps each command's whole output, and the
@@ -419,7 +419,7 @@ void TestsWindow::drawResults() {
                 entry = &t;
         if (entry && entry->needsGame()) {
             ImGui::SameLine();
-            if (ImGui::Button("Open its output folder")) {
+            if (ImGui::Button("Open Its Output Folder")) {
                 const std::string dir = (_buildDir / "gamedata" / entry->engine).generic_string();
                 // file:///C:/... on Windows, file:///home/... elsewhere.
                 SDL_OpenURL(((dir.rfind('/', 0) == 0 ? "file://" : "file:///") + dir).c_str());

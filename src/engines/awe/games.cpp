@@ -92,7 +92,7 @@ void planCabinet(ImportPlan &plan, const std::shared_ptr<const InstallShieldCabi
     for (int v : wanted)
         names += (names.empty() ? "" : ", ") + cabinet->volumeName(v);
     plan.notes.push_back("The game is on two CDs: add the other (with " + names +
-                         ") with \"Add other disc...\" to import it");
+                         ") with \"Add Other Disc...\" to import it");
     plan.files.clear();
 }
 
@@ -120,7 +120,7 @@ std::vector<ImportPlan> planImport(const std::filesystem::path &source) {
         plan.game = {"awe", variant->gameId, variant->description, variant->language, variant->platform};
         planCabinet(plan, cabinet, groups);
         plan.addPatchLabel.clear();
-        plan.addFolderLabel = "Add other disc...";
+        plan.addFolderLabel = "Add Other Disc...";
         plan.addFolderTooltip = "Copy the game's other CD too (or a copy of it)";
         return {plan};
     }

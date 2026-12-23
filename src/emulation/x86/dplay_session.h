@@ -7,7 +7,7 @@
 // DirectPlay stand-in (dplay.cpp) needs of a network, with no emulator in
 // it. Reluva's own protocol, not DirectPlay's: the host keeps the session
 // and passes on what its members do, and when it goes, one of the others
-// takes over if the session allows (docs/common/x86/dplay.md).
+// takes over if the session allows (docs/common/x86/dplay4.md).
 
 #include "common/meeting.h"
 #include "common/net.h"

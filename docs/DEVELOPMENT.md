@@ -15,12 +15,34 @@ Notes for developers. Building and running are covered in the
 - **Release builds for players** turn the developer keys off:
   `-DRELUVA_DEVELOPER_KEYS=OFF` leaves out the games' debug keys and the
   launcher's *Developer:* settings (`src/common/developer.h`). They're on
-  by default, for working on the engines and for the tests. The data
-  viewer is never in `reluva` either way ([below](#the-data-viewer)).
+  by default, for working on the engines and for the tests. In such a
+  build `reluva` still keeps them off until *Developer Mode* is switched
+  on in the launcher's settings (`developer_mode` in `reluva.ini`); the
+  data viewer and the tests have them on. The data viewer is never in
+  `reluva` either way ([below](#the-data-viewer)).
 - **SDL and Dear ImGui** are fetched and built by CMake. The first configure
   needs internet access and takes a few minutes; later ones reuse them.
   `-DRELUVA_USE_SYSTEM_SDL=ON` uses an installed SDL3 instead, found through
   its CMake package (e.g. via `CMAKE_PREFIX_PATH`).
+
+## Update checks and Discord presence
+
+Both are optional. At the end of the configure step CMake prints whether
+each is built in (`Reluva update checks: ...`, `Reluva Discord presence:
+...`) and, when it isn't, why; the launcher's settings say the same to
+the player.
+
+- **Update Checks** ask GitHub for the latest release over HTTPS, through
+  libcurl. They're built in when CMake finds libcurl's development files:
+  `libcurl4-openssl-dev` on Debian and Ubuntu, `libcurl-devel` on Fedora;
+  macOS has libcurl already; on Windows, an installed curl found through
+  `CMAKE_PREFIX_PATH` (vcpkg's `curl` package, for one). After installing
+  it, configure again. `-DRELUVA_UPDATE_CHECKS=OFF` leaves them out even
+  where libcurl is installed.
+- **Discord Presence** needs the numeric id of an application registered
+  in Discord's developer portal: `-DRELUVA_DISCORD_APP_ID=<id>`. Without
+  one it's left out, and the launcher's checkbox is greyed. The project
+  hasn't registered one yet.
 
 ## Programs
 
@@ -112,6 +134,16 @@ program (another lays code out differently):
 - **`python3 tools/check-headers.py`** lists source files without the
   license and copyright lines every file starts with; `--fix` adds them.
 
+- **`python3 tools/check-labels.py`** lists the launcher's and the data
+  viewer's labels (buttons, menus, tabs, headers, columns, checkboxes,
+  the details panel's fields, the viewers' page names and window titles)
+  that aren't in Title Case, with what each should be; `--fix` rewrites
+  them, a popup's id with its title. It reads `src/gui/`, `src/devtools/`,
+  the engines' pages and the Import Game buttons engines name
+  (`addFolderLabel`, `addPatchLabel`); the labels engines give the launcher (settings, their
+  choices, game actions) are checked by the `gui.unit.labels` test, by
+  the same rule (`src/gui/title_case.h`).
+
 - **`python3 tools/comments.py`** flags comments that break the guide's
   Comments rules in ways a script can be sure of: commented-out code,
   history ("Fixed: …", "previously"), Doxygen tags that say only the
@@ -129,10 +161,10 @@ program (another lays code out differently):
 
 Before a pull request, run `format.py`, `tidy.py`, `split_members.py`,
 `comments.py` and `check-doxygen.py` with `--changed`, and
-`check-headers.py`, which looks at every file. CI's "Code style" job does
-the same, and fails on an unformatted file, a clang-tidy finding or
-members declared together in a changed file, or a file without its
-license lines; what `comments.py` flags shows as a warning on the pull
+`check-headers.py` and `check-labels.py`, which look at every file.
+CI's "Code style" job does the same, and fails on an unformatted file, a
+clang-tidy finding or members declared together in a changed file, a
+file without its license lines, or a label not in Title Case; what `comments.py` flags shows as a warning on the pull
 request's lines, without failing it. `check-doxygen.py` runs in the
 "Docs" job, its findings in changed headers warnings too.
 A name that has to stay as it is (see the guide's Naming: Exceptions)
@@ -239,8 +271,8 @@ unreal engines have theirs).
 ## Tests
 
 - **Names.** Tests come in suites named `<area>.<kind>.<topic>`: the area is
-  `common` (the shared code), `devtools` (the developer programs) or an
-  engine, the kind is `unit`, `engine` or `gamedata`. For example
+  `common` (the shared code), `devtools` (the developer programs), `gui`
+  (the launcher's library, without a window) or an engine, the kind is `unit`, `engine` or `gamedata`. For example
   `common.unit.audio`, `idtech3.unit.collision`, `idtech3.engine` (the
   basic engine test, below) and `idtech3.gamedata.maps`. An engine running
   several games names the game after the engine where the tests are one
@@ -248,6 +280,8 @@ unreal engines have theirs).
 - **Running them:**
   - `ctest --test-dir build --output-on-failure` runs them all;
   - with Visual Studio's generator, add `-C Release` (or `Debug`);
+  - built in Visual Studio with its presets, the folder is the preset's:
+    `ctest --test-dir out\build\x64-release` (Ninja's: no `-C`);
   - `ctest -L <label>` runs some: a kind (`unit`, `engine`, `gamedata`) or an
     area (`common`, `idtech3`);
   - `reluva-tests` runs them directly: alone, every suite; with names, those
@@ -266,6 +300,7 @@ unreal engines have theirs).
   ```
   tests/support/           the framework (test.h) and reluva-tests' main
   tests/common/            the shared code's tests and their data
+  tests/gui/               the launcher's: library view, locate and scan, maintenance
   tests/engines/<engine>/  each engine's: unit/, engine.cpp, gamedata.cmake, data/
   tests/render/            the render check's reference frames
   ```
@@ -298,8 +333,16 @@ what an engine does is caught, even where no unit test looks. Elite Force
 Express (`awe`, `RELUVA_MOTOE`, see [its TESTING.md](engines/awe/games/motoe/TESTING.md)),
 LEGO Alpha Team (`netimmerse`, `RELUVA_ALPHATEAM`, see
 [its TESTING.md](engines/netimmerse/games/legoalphateam/TESTING.md)),
-Need for Speed III (`nfs`, `RELUVA_NFS3`, see
-[its TESTING.md](engines/nfs/games/nfs3/TESTING.md)), and LEGO Loco
+LEGO Island (`legoisland`, `RELUVA_LEGOISLAND`, see
+[its TESTING.md](engines/legoisland/TESTING.md)),
+Need for Speed III and II SE (`nfs`, `RELUVA_NFS3` and `RELUVA_NFS2SE`, see
+[NFS III's TESTING.md](engines/nfs/games/nfs3/TESTING.md) and
+[NFS II SE's](engines/nfs/games/nfs2se/TESTING.md)), Scooby-Doo: Jinx at
+the Sphinx (`scoobydoo`, `RELUVA_JINX`, see
+[its TESTING.md](engines/scoobydoo/games/jinx/TESTING.md)), Jedi Knight and
+Mysteries of the Sith (`sith`, `RELUVA_JK` and `RELUVA_MOTS`, see
+[Jedi Knight's TESTING.md](engines/sith/games/jk/TESTING.md) and
+[Mysteries of the Sith's](engines/sith/games/mots/TESTING.md)), and LEGO Loco
 (`legoloco`, `RELUVA_LEGOLOCO`, see
 [its TESTING.md](engines/legoloco/TESTING.md)).
 
@@ -342,8 +385,23 @@ Need for Speed III (`nfs`, `RELUVA_NFS3`, see
   RELUVA_STVEF=/path/to/EliteForce ctest --test-dir build -L gamedata
   ```
 
-  On Windows: `set RELUVA_STVEF=C:\Games\EliteForce`, then
-  `ctest --test-dir build -C Release -L gamedata`.
+  On Windows, in PowerShell (Visual Studio 2022's Developer PowerShell
+  too), from the top of the repository, with Visual Studio's preset's
+  build folder (`out\build\x64-release` for **x64 Release (fast)**; its
+  builds are Ninja's, so no `-C`):
+
+  ```powershell
+  $env:RELUVA_STVEF = "C:\Games\EliteForce"
+  ctest --test-dir out\build\x64-release -L gamedata
+  ```
+
+  PowerShell's `set` makes a variable of PowerShell's own, which ctest
+  never sees: use `$env:`. In the Command Prompt, `set
+  RELUVA_STVEF=C:\Games\EliteForce`; and with Visual Studio's generator
+  (`build`), add `-C Release`. "No tests were found" means none by that
+  name in that folder: the folder isn't the build, or the build was made
+  before the test was added (build again, which reconfigures).
+  `ctest --test-dir <folder> -N -L gamedata` lists what's there.
 - **Or from the launcher's list.** Without the variable, a step takes the
   game's folder from the launcher's entry for it (`reluva.ini`), so a game
   added in the launcher needs nothing set: `ctest --test-dir build -L
@@ -470,10 +528,15 @@ already. Then:
        SCRIPT ${tests}/gamedata.cmake
        STEPS release maps ...)
    ```
-3. **Make runs repeatable.** Any clock or random seed the game's code sees
+3. **Verify Game Files.** Add a "verify game files" case to `engine.cpp`
+   that runs `test::checkVerifyGameFiles` (`tests/support/verify.h`) on
+   the made-up install, naming a file of the release to delete and an
+   archive to damage. It checks a whole install passes and both are
+   named.
+4. **Make runs repeatable.** Any clock or random seed the game's code sees
    must be fixed for the tests (as `-fixedclock` does), or the records
    won't repeat.
-4. **Make the first records.** Run with `--update` or
+5. **Make the first records.** Run with `--update` or
    `RELUVA_GAMEDATA_UPDATE=1`, and check that a second run passes. Then
    prove the test catches something: change a constant in code the engine
    uses, and see a step fail.
@@ -485,8 +548,9 @@ renderer and compares them with the reference frames there:
 
 - **The frames.** The first is a grid of cells, each trying one feature:
   textures and filtering, vertex colours, blending, the alpha test, depth,
-  culling, lighting, mipmaps, texture-coordinate transforms, the stencil and
-  vertex deforms. The second tries the brightness pass.
+  culling, lighting, mipmaps, texture-coordinate transforms, the stencil,
+  vertex deforms, Direct3D's specular colour and vertex fog, and an alpha
+  test of a function and reference. The second tries the brightness pass.
 - **The comparison.** Probe points must match within a tolerance, and the
   whole frame must match in 4×4 blocks, but for a few at edges, which GPUs
   rasterize slightly differently.

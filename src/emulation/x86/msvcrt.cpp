@@ -950,6 +950,12 @@ void addMsvcrt(Win32Process &process) {
         Win32Process::OpenFile *f = s->p.file(it->second);
         return f ? f->file : nullptr;
     };
+    // A FILE's _flag (+12) as Visual C++'s stdio.h reads it, for feof and
+    // ferror expanded inline: _IOEOF (0x10) at the end, _IOERR (0x20).
+    auto keepFlags = [](Cpu &c, uint32_t file, std::FILE *f) {
+        const uint32_t flags = c.read32(file + 12) & ~0x30u;
+        c.write32(file + 12, flags | (std::feof(f) ? 0x10u : 0u) | (std::ferror(f) ? 0x20u : 0u));
+    };
     // The next character of a file the program opened, with what ungetc
     // put back and text mode's CR-LF read as LF; EOF at the end.
     auto getChar = [s](uint32_t file, std::FILE *f) -> int {
@@ -981,6 +987,8 @@ void addMsvcrt(Win32Process &process) {
         }
         const uint32_t file = s->alloc(kFileSize);
         c.write32(file + 16, handle); // _file
+        // _IOREAD, _IOWRT, or _IORW with "+"
+        c.write32(file + 12, mode.find('+') != std::string::npos ? 0x80u : mode[0] == 'r' ? 1u : 2u);
         s->handles[file] = handle;
         if (text)
             s->text.insert(file);
@@ -1022,7 +1030,7 @@ void addMsvcrt(Win32Process &process) {
             return 0u;
         return output(c.arg(3), std::string(s->ptr(c.arg(0)), bytes)) ? c.arg(2) : 0u;
     });
-    provideCdecl("fread", [s, hostFile, getChar](Cpu &c) {
+    provideCdecl("fread", [s, hostFile, getChar, keepFlags](Cpu &c) {
         std::FILE *f = hostFile(c.arg(3));
         const uint32_t size = c.arg(1);
         const uint32_t bytes = c.arg(1) * c.arg(2);
@@ -1032,6 +1040,7 @@ void addMsvcrt(Win32Process &process) {
             uint32_t n = 0;
             for (int ch; n < bytes && (ch = getChar(c.arg(3), f)) != EOF; ++n)
                 c.write8(c.arg(0) + n, uint8_t(ch));
+            keepFlags(c, c.arg(3), f);
             return n / size;
         }
         uint32_t at = 0;
@@ -1041,11 +1050,16 @@ void addMsvcrt(Win32Process &process) {
             at = 1;
         }
         const size_t n = std::fread(s->ptr(c.arg(0)) + at, 1, bytes - at, f) + at;
+        keepFlags(c, c.arg(3), f);
         return uint32_t(n / size);
     });
-    provideCdecl("fgetc", [hostFile, getChar](Cpu &c) {
+    provideCdecl("fgetc", [hostFile, getChar, keepFlags](Cpu &c) {
         std::FILE *f = hostFile(c.arg(0));
-        return f ? uint32_t(getChar(c.arg(0), f)) : 0xffffffffu;
+        if (!f)
+            return 0xffffffffu;
+        const int ch = getChar(c.arg(0), f);
+        keepFlags(c, c.arg(0), f);
+        return uint32_t(ch);
     });
     provideCdecl("ungetc", [s](Cpu &c) {
         if (int32_t(c.arg(0)) == -1)
@@ -1053,7 +1067,7 @@ void addMsvcrt(Win32Process &process) {
         s->ungot[c.arg(1)] = int(c.arg(0) & 0xff);
         return c.arg(0) & 0xff;
     });
-    provideCdecl("fgets", [hostFile, getChar](Cpu &c) -> uint32_t {
+    provideCdecl("fgets", [hostFile, getChar, keepFlags](Cpu &c) -> uint32_t {
         std::FILE *f = hostFile(c.arg(2));
         const int32_t n = int32_t(c.arg(1));
         if (!f || n <= 0 || !c.valid(c.arg(0), uint32_t(n)))
@@ -1067,16 +1081,20 @@ void addMsvcrt(Win32Process &process) {
             if (ch == '\n')
                 break;
         }
+        keepFlags(c, c.arg(2), f);
         if (!i)
             return 0u;
         c.write8(c.arg(0) + uint32_t(i), 0);
         return c.arg(0);
     });
-    provideCdecl("fseek", [s, hostFile](Cpu &c) {
+    provideCdecl("fseek", [s, hostFile, keepFlags](Cpu &c) {
         std::FILE *f = hostFile(c.arg(0));
         s->ungot.erase(c.arg(0));
         static const int kWhence[3] = {SEEK_SET, SEEK_CUR, SEEK_END};
-        return f && c.arg(2) <= 2 && std::fseek(f, int32_t(c.arg(1)), kWhence[c.arg(2)]) == 0 ? 0u : 0xffffffffu;
+        const bool done = f && c.arg(2) <= 2 && std::fseek(f, int32_t(c.arg(1)), kWhence[c.arg(2)]) == 0;
+        if (f)
+            keepFlags(c, c.arg(0), f);
+        return done ? 0u : 0xffffffffu;
     });
     provideCdecl("ftell", [s, hostFile](Cpu &c) {
         std::FILE *f = hostFile(c.arg(0));
@@ -1109,6 +1127,17 @@ void addMsvcrt(Win32Process &process) {
         const auto path = host(c.arg(0), (c.arg(1) & 2) != 0);
         std::error_code ec;
         if (!path || !std::filesystem::exists(*path, ec)) {
+            s->setErrno(kErrnoNoEntry);
+            return 0xffffffffu;
+        }
+        return 0u;
+    });
+    // remove(path): only a file the program can write (on a drive, its
+    // written copy) is deleted.
+    provideCdecl("remove", [s, host](Cpu &c) {
+        const auto path = host(c.arg(0), true);
+        std::error_code ec;
+        if (!path || !std::filesystem::is_regular_file(*path, ec) || !std::filesystem::remove(*path, ec)) {
             s->setErrno(kErrnoNoEntry);
             return 0xffffffffu;
         }
