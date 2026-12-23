@@ -36,9 +36,8 @@ comments. In short, for comments:
 ## Adding games
 
 For every new game, including one added to an existing engine, follow the
-[launcher integration checklist](docs/ADDING_AN_ENGINE.md#launcher-integration-checklist-every-new-game).
-Each item, with its hook and test, is in
-[docs/launcher-integration.md](docs/launcher-integration.md).
+[launcher integration checklist](docs/launcher-integration.md#checklist);
+the same page explains each item, with its hook and test.
 Never add original game assets. Document and test any unsupported cases.
 
 ## Commits

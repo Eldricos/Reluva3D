@@ -18,7 +18,8 @@ None yet.
 
 - **Music:** from each CD's audio tracks beside its files (a cue sheet
   and its image, or ripped tracks); without them, none, as with the CD
-  missing ([README.md](README.md#using-it)).
+  missing ([README.md](README.md#using-it)). The launcher doesn't say
+  they're missing.
 - **Joysticks:** the players' game controllers, laid out as Reluva
   chooses ([joystick.md](../../../../common/x86/joystick.md)), a racing
   wheel as either. Two, as the game itself reads no more. *Calibrate
@@ -82,6 +83,11 @@ None yet.
   level 21 save, didn't. Not found, and not seen with the game's own
   frame rate ([TESTING.md](TESTING.md#last-checked)).
 
+- **Remapped controls:** Game Controls' *Keyboard* actions work from keys
+  only, so far. With sync off, one bound to a mouse or controller input
+  alone does nothing in play, and the game's own keys for it are off too.
+  A controller is bound under the joysticks' actions instead, and given
+  its use in the game's *Setup*.
 - **Copies of the CDs:** the original reads its cut scenes from the CD in
   the drive; Reluva finds copies of both CDs' files in or beside the
   install, or where the `cd1path` and `cd2path` settings say
