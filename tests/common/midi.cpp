@@ -21,6 +21,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -416,6 +417,26 @@ void testSoundFont() {
     }
 }
 
+// The file a player chose: played, or an error that names it.
+void testLoadInstruments(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    const auto write = [&](const char *name, const Bytes &data) {
+        std::ofstream(tmp / name, std::ios::binary)
+            .write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+        return tmp / name;
+    };
+    MidiPlayer::MakeSynth make;
+    for (const auto &bad : {tmp / "none.sf2", tmp, write("text.sf2", Bytes(100, 'x')), write("empty.dls", {})}) {
+        const Error e = loadInstruments(bad, make);
+        CHECK(e && e.message.find(bad.string()) != std::string::npos && !make);
+    }
+    CHECK(!loadInstruments(write("font.sf2", soundFont()), make));
+    const auto synth = make(44100);
+    synth->send(0xc0, 5, 0);
+    synth->send(0x90, 57, 127);
+    CHECK(measure(*synth, 4410).level > 0.05);
+}
+
 void testMidiPlayer() {
     // A quarter of a second's rest, a note for as long, and no more.
     auto file = std::make_shared<MidiFile>();
@@ -448,5 +469,6 @@ static const reluva::test::Suite kSuite("common.unit.midi",
                                             {"sequencer", [](const std::filesystem::path &) { testSequencer(); }},
                                             {"FM synthesizer", [](const std::filesystem::path &) { testFMSynth(); }},
                                             {"SoundFont", [](const std::filesystem::path &) { testSoundFont(); }},
+                                            {"a player's instruments", testLoadInstruments},
                                             {"MIDI player", [](const std::filesystem::path &) { testMidiPlayer(); }},
                                         });

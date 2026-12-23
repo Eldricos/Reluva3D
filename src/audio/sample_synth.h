@@ -4,11 +4,13 @@
 #pragma once
 
 #include "audio/dls.h"
+#include "audio/midi_player.h"
 #include "audio/midi_synth.h"
 #include "audio/synth.h"
 #include "common/types.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <vector>
 
@@ -41,5 +43,11 @@ private:
     std::shared_ptr<const DlsCollection> _collection;
     DlsSynth _synth;
 };
+
+/**
+ * Reads the DLS or SoundFont file a player has chosen
+ * (settings::kMidiInstruments). What `out` makes plays it, sharing one copy.
+ */
+Error loadInstruments(const std::filesystem::path &file, MidiPlayer::MakeSynth &out);
 
 } // namespace reluva::audio
