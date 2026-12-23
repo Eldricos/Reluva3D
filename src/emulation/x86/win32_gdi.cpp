@@ -734,6 +734,22 @@ void Win32Process::addGdiStandIns() {
     // What a device context draws into, to read from: a window's own
     // surface for a window's.
     auto sourceOf = [this](uint32_t dc) -> const GdiBitmap * {
+        if (dc == kWindowDeviceContexts && desktopPixels) {
+            std::vector<uint32_t> pixels;
+            int width = 0;
+            int height = 0;
+            if (!desktopPixels(pixels, width, height) || width <= 0 || height <= 0 ||
+                pixels.size() < size_t(width) * size_t(height))
+                return nullptr;
+            if (_desktopSurface.bitmap.width != width || _desktopSurface.bitmap.height != height) {
+                if (_desktopSurface.block)
+                    _arena->free(_desktopSurface.block);
+                _desktopSurface = makeBitmap(width, height, 32, false, {0xff0000, 0xff00, 0xff}, {});
+            }
+            std::memcpy(_cpu.memory().data() + _desktopSurface.bitmap.memory, pixels.data(),
+                        size_t(width) * size_t(height) * 4);
+            return &_desktopSurface.bitmap;
+        }
         if (!_deviceContexts.count(dc) && (dc <= kWindowDeviceContexts || dc > kWindowDeviceContexts + 0xffff))
             return nullptr;
         const DeviceContext &d = deviceContext(dc);

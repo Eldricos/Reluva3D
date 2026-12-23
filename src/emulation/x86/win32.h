@@ -752,6 +752,14 @@ public:
      * with.
      */
     std::function<void(uint32_t window, const uint32_t *pixels, int width, int height)> windowDrawn;
+    /**
+     * What the whole display shows, for a blit from the desktop's device
+     * context (GetDC(0)), as a program takes a picture of the screen: its
+     * pixels 0x00rrggbb, a row after another, top first, and its size. A
+     * full-screen DirectDraw program's primary surface, say. Unset, or
+     * false, the desktop reads as nothing.
+     */
+    std::function<bool(std::vector<uint32_t> &pixels, int &width, int &height)> desktopPixels;
 
     // COM (ole32).
 
@@ -801,6 +809,7 @@ private:
     void addRegistryStandIns();
     void addGdiStandIns();
     void addMidiStandIns();
+    void addMmioStandIns();
     void addDialogStandIns();
     void addMappingLookups(const std::function<uint32_t(Cpu &)> &mapView);
     // A dialog box: its procedure (DLGPROC), and its end (EndDialog).
@@ -892,6 +901,7 @@ private:
     static constexpr uint32_t kWindowDeviceContexts = 0x30000;
     // The windows' surfaces, 32 bits a pixel, each its client area's size.
     std::map<uint32_t, GdiBitmapObject> _windowSurfaces;
+    GdiBitmapObject _desktopSurface; // desktopPixels' last picture, to blit from
     // After a blit into `dc`: windowDrawn told, if it's a window's.
     void drawnOn(uint32_t dc);
     struct WindowClass {

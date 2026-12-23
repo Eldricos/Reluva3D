@@ -13,6 +13,7 @@
 #include "gui/library_layout.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <exception>
 #include <imgui.h>
@@ -108,7 +109,7 @@ namespace {
 
 // A checkbox option as a list, for showing it beside its inherited value.
 GameOption asChoices(const GameOption &o) {
-    if (!o.choices.empty())
+    if (!o.choices.empty() || o.text)
         return o;
     GameOption c = o;
     c.choices = o.defaultOn ? std::vector<std::pair<std::string, std::string>>{{"1", "On"}, {"0", "Off"}}
@@ -682,7 +683,7 @@ std::string Launcher::inheritedValue(const std::string &section, const std::stri
         return _config.get(Config::kGlobalSection, o.key);
     }
     from = "default";
-    return o.choices.front().first;
+    return o.text ? std::string() : o.choices.front().first;
 }
 
 bool Launcher::drawSetting(const std::string &section, const std::string &engineId, const GameOption &option,
@@ -696,6 +697,21 @@ bool Launcher::drawSetting(const std::string &section, const std::string &engine
     const std::string value = _config.get(section, o.key);
     // Set here to what the level above has: shown as the one entry for it.
     const std::string shown = set && value != inherited ? shownValue(o, value) : inheritedText;
+    if (o.text) {
+        // Typed in, kept as it's typed; emptied, the level above's again.
+        if (labelRow(o.label.c_str()))
+            ImGui::SetTooltip("%s%s", o.tooltip.empty() ? "" : (o.tooltip + "\n\n").c_str(),
+                              "Left empty: as the level above has it (engine's: all this engine's games; every "
+                              "game's: Settings..., Every game).");
+        std::array<char, 512> line{};
+        (set ? value : std::string()).copy(line.data(), line.size() - 1);
+        const std::string hint = inherited.empty() ? "Not set" : inherited + " (" + from + ")";
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::InputTextWithHint(("##" + section + o.key).c_str(), hint.c_str(), line.data(), line.size()) &&
+            ImGui::IsItemEdited())
+            saveSetting(section, o.key, line[0] ? std::optional<std::string>(line.data()) : std::nullopt);
+        return false;
+    }
     if (labelRow(o.label.c_str()))
         ImGui::SetTooltip("%s%s", o.tooltip.empty() ? "" : (o.tooltip + "\n\n").c_str(),
                           set ? "Set here; the choice marked with where it comes from takes the level above's again."

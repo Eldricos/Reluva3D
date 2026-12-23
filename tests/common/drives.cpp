@@ -76,6 +76,24 @@ void testWin32Files() {
     std::string original;
     std::ifstream(root / "game" / "GameData" / "Config.TXT") >> original;
     CHECK(original == "x");
+    // A view mapped for writing goes back into its file when let go, the
+    // file made as long as the mapping (Mummy's grid, pieces.tga); a view
+    // only read doesn't.
+    cpu.writeString(mem, "C:\\GameData\\mapped.bin", 64);
+    const uint32_t file = call("CreateFileA", {mem, 0xc0000000u, 0, 0, 2, 0x80, 0});
+    const uint32_t mapping = call("CreateFileMappingA", {file, 0, 4, 0, 4, 0}); // PAGE_READWRITE
+    const uint32_t view = call("MapViewOfFile", {mapping, 2, 0, 0, 0});         // FILE_MAP_WRITE
+    CHECK(stdfs::file_size(root / "save" / "GameData" / "mapped.bin") == 4);
+    cpu.write32(view, 0x64636261); // "abcd"
+    CHECK(call("UnmapViewOfFile", {view}) == 1);
+    const uint32_t read = call("MapViewOfFile", {mapping, 4, 0, 0, 0}); // FILE_MAP_READ
+    cpu.write8(read, 'z');
+    call("UnmapViewOfFile", {read});
+    call("CloseHandle", {mapping});
+    call("CloseHandle", {file});
+    std::string mapped;
+    std::ifstream(root / "save" / "GameData" / "mapped.bin") >> mapped;
+    CHECK(mapped == "abcd");
     // The shell's folders: My Documents made among the writes when asked
     // to, and by SHFOLDER.DLL as by SHELL32 (Scooby.exe asks so).
     const uint32_t path = process.memory().alloc(260);

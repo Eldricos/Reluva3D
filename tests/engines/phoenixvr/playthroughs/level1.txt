@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# Level 1 of The Mystery of the Mummy played from its start to its end:
+#   reluva-tool phoenixvr play <game folder> level1 <this file>
+# A click is on a hot spot of the warp, by its number; "hold" takes an item
+# in the hand through the inventory. See docs/engines/phoenixvr/games/shmummy/TESTING.md.
+
+click 4  # warpaa.vr -> warpaf.vr
+click 0  # the safe, warp_a_safe.vr
+click 1  # its up arrows: 2200, 1650, 1069, 0332
+click 1
+click 3
+click 3
+click 9
+click 11
+click 11
+click 11
+click 11
+click 11
+click 11
+click 13
+click 13
+click 13
+click 13
+click 13
+click 17
+click 21
+click 21
+click 21
+click 21
+click 21
+click 21
+click 23
+click 23
+click 23
+click 23
+click 23
+click 23
+click 23
+click 23
+click 23
+click 27
+click 27
+click 27
+click 29
+click 29
+click 29
+click 31
+click 31
+click 0  # the diamond: the key's place opens
+click 2  # warpaf.vr -> warpah.vr
+click 4  # the key
+click 3  # warpah.vr -> warpab.vr
+click 0  # warpab.vr -> warpad.vr
+click 0  # warpad.vr -> warpac.vr
+click 2  # warpac.vr -> warpai.vr
+click 1  # the first seal
+click 0  # warpai.vr -> warpac.vr
+hold I_KEY_AC
+click 3  # the door unlocked
+click 3  # and through it
+click 1  # warpba.vr -> warpbb.vr
+click 2  # the second seal
+click 0  # warpbb.vr -> warpba.vr
+click 3  # warpba.vr -> warpbc.vr
+click 3  # the tie pin
+click 2  # warpbc.vr -> warpbd.vr
+click 4  # the tool box opened: the oil, the hammer, the screwdriver
+click 4
+click 4
+click 4
+click 0  # warpbd.vr -> warpbb.vr
+click 3  # warpbb.vr -> warpca.vr
+click 2  # warpca.vr -> warpcb.vr
+click 5  # the statue slides aside
+hold I_SCREW
+click 3  # the padlock broken
+click 3  # opened
+click 3  # the silver key
+click 1  # warpcb.vr -> warpce.vr
+click 4  # the fourth seal
+hold I_LAMP
+click 0  # the doors oiled
+hold I_KEY_CE
+click 0  # and unlocked
+click 0  # through them
+click 2  # warpda.vr -> warpdb.vr
+click 1  # the mummy in the mirror
+click 0  # warpdb.vr -> warpdc.vr
+hold I_HAMMER
+click 1  # the box opened
+click 1  # three gears, a seal and wood
+click 1
+click 1
+click 1
+click 1
+click 0  # warpdc.vr -> warpdd.vr
+hold I_TIEPIN
+click 1  # the cupboard unlocked
+click 1  # the whisky
+click 0  # warpdd.vr -> warpdc.vr
+click 2  # warpdc.vr -> warpdb.vr
+click 2  # warpdb.vr -> warpda.vr
+click 0  # warpda.vr -> warpce.vr
+click 2  # warpce.vr -> warpcc.vr
+click 2  # warpcc.vr -> warpca.vr
+click 0  # warpca.vr -> warpbb.vr
+click 0  # warpbb.vr -> warpba.vr
+click 3  # warpba.vr -> warpbc.vr
+click 0  # warpbc.vr -> warpea.vr
+click 1  # warpea.vr -> warped.vr
+click 2  # the fifth seal
+click 1  # warped.vr -> warpec.vr
+click 4  # the bandage
+click 3  # the photos
+click 2  # one turned
+click 2  # and kept with the letters
+click 0  # the letters closed
+click 0  # back to warpec.vr
+click 5  # the door of four seals, warp_e_door.vr
+hold I_SEAL1
+click 1
+hold I_SEAL2
+click 2
+hold I_SEAL3
+click 3
+hold I_SEAL4
+click 4  # the four in their slots: the door opens
+click 2  # warpec.vr -> warpfa.vr, the study
+click 1  # warpfa.vr -> warpfb.vr
+click 3  # the papers
+click 4  # the article, kept with the letters
+click 0  # the letters closed
+click 2  # warpfb.vr -> warpfc.vr
+click 1  # the matches
+hold I_MATCHES
+click 2  # the candle lit
+click 3  # warpfc.vr -> warpfd.vr
+click 3  # the stove opened
+hold I_NEWSPAPER
+click 3  # into the stove
+hold I_WHISKEY
+click 3  # into the stove
+hold I_WOOD
+click 3  # into the stove
+hold I_GEAR1
+click 2  # into the lock
+hold I_GEAR2
+click 2  # into the lock
+hold I_GEAR3
+click 2  # into the lock
+hold I_MATCHES
+click 3  # the fire lit: the movie, and the level ends
+wait 2
