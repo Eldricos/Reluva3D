@@ -1222,6 +1222,12 @@ void Vm::scanNatives() {
     }
 }
 
+VmObject *Vm::keep(std::unique_ptr<VmObject> object) {
+    _objects.push_back(std::move(object));
+    _objects.back()->serial = uint32_t(_objects.size());
+    return _objects.back().get();
+}
+
 VmObject *Vm::classObject(VmClass *cls) {
     if (cls->object)
         return cls->object;
@@ -1230,8 +1236,7 @@ VmObject *Vm::classObject(VmClass *cls) {
     o->name = cls->nameId;
     o->package = cls->package;
     o->exportIndex = cls->exportIndex;
-    cls->object = o.get();
-    _objects.push_back(std::move(o));
+    cls->object = keep(std::move(o));
     return cls->object;
 }
 
@@ -1261,8 +1266,7 @@ VmObject *Vm::objectAt(const Package &package, int32_t ref) {
     o->name = name(r.package->objectName(r.exportIndex + 1));
     o->package = r.package;
     o->exportIndex = r.exportIndex;
-    VmObject *out = o.get();
-    _objects.push_back(std::move(o));
+    VmObject *out = keep(std::move(o));
     _exportObjects[key] = out;
     // Its outer, if that's an object of its package (a saved game's
     // effect pools are their actors').
@@ -1303,8 +1307,7 @@ VmObject *Vm::create(VmClass *cls, NameId objName, VmObject *outer) {
     for (const VmClass *c = cls; c; c = c->parent())
         if (lower(c->name) == "actor")
             o->isActor = true;
-    VmObject *out = o.get();
-    _objects.push_back(std::move(o));
+    VmObject *out = keep(std::move(o));
     return out;
 }
 

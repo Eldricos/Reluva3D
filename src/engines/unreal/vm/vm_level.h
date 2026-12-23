@@ -969,7 +969,7 @@ public:
     /** The decal taken off the world. */
     void detachDecal(VmObject *decal) { _decals.erase(decal); }
     /** The decals stuck to the world, by their actor. */
-    const std::map<VmObject *, Decal> &decals() const { return _decals; }
+    const std::map<VmObject *, Decal, MadeFirst> &decals() const { return _decals; }
     /**
      * The Fallen's player climbing (vm_climbing.cpp): what's ahead (a
      * wall, a ladder on it, a ledge on top), checked as it walks or falls,
@@ -1253,15 +1253,16 @@ private:
     size_t _collidingCount = 0;
     bool _collidingDirty = true;
     size_t _collidersCount = 0;
-    std::map<VmObject *, std::vector<VmObject *>> _touching;
-    std::map<VmObject *, Goal> _goals;
-    std::set<VmObject *> _fallers;        // falling since a tick before
-    std::map<VmObject *, int> _animWaits; // actors in a latent FinishAnim, by their state serial then
-    std::map<VmObject *, std::map<NameId, AnimLayer>> _layers;
-    std::map<VmObject *, SkinChannels> _skins;
+    std::map<VmObject *, std::vector<VmObject *>, MadeFirst> _touching;
+    std::map<VmObject *, Goal, MadeFirst> _goals;
+    std::set<VmObject *, MadeFirst> _fallers;        // falling since a tick before
+    std::map<VmObject *, int, MadeFirst> _animWaits; // actors in a latent FinishAnim, by their state serial then
+    std::map<VmObject *, std::map<NameId, AnimLayer>, MadeFirst> _layers;
+    std::map<VmObject *, SkinChannels, MadeFirst> _skins;
     std::map<VmObject *, TweenFrom> _tweenFrom;
     void noteTweenFrom(VmObject *actor, bool tweening);
-    std::map<VmObject *, std::pair<NameId, int>> _layerWaits; // in C3DFinishAnim: the group, the state serial
+    std::map<VmObject *, std::pair<NameId, int>, MadeFirst>
+        _layerWaits; // in C3DFinishAnim: the group, the state serial
     struct ActorMesh;
     ActorMesh *actorMesh(VmObject *actor);
     const std::vector<Vec> *posedVertices(VmObject *actor, ActorMesh &mesh); // packed, as this tick has them
@@ -1285,7 +1286,7 @@ private:
         NameId parentPoint = 0;
         NameId childPoint = 0;
     };
-    std::map<VmObject *, Attachment> _attachments;
+    std::map<VmObject *, Attachment, MadeFirst> _attachments;
     struct Bends {
         /**
          * One of the scripts' turns this tick, in order (the engine's last
@@ -1327,7 +1328,7 @@ private:
     };
     Bends::Op &newBoneOp(VmObject *actor);
     void clearStaleBoneOps(VmObject *actor);
-    std::map<VmObject *, Bends> _bends;
+    std::map<VmObject *, Bends, MadeFirst> _bends;
     void loadPaths();
     Hud _hud;
     HudView _hudView;
@@ -1526,10 +1527,10 @@ private:
     int _editorOnly = 0;
     std::vector<VmObject *> _actors;
     std::vector<VmObject *> _ghosts;
-    LevelExtras _saved;                            // a saved game's Level extras (a map's are empty)
-    std::map<VmObject *, StateFrame> _savedFrames; // the state each saved actor was in
+    LevelExtras _saved;                                       // a saved game's Level extras (a map's are empty)
+    std::map<VmObject *, StateFrame, MadeFirst> _savedFrames; // the state each saved actor was in
     SurfaceSwaps _surfaceSwaps;
-    std::map<VmObject *, Decal> _decals;
+    std::map<VmObject *, Decal, MadeFirst> _decals;
     std::map<VmObject *, float> _sparkFlash; // sparks' lights, on for this long yet
     std::map<VmObject *, Clamber> _clambers; // pulls up onto ledges under way
     std::map<VmObject *, float> _copyStarts; // effects' copies: the life each started with

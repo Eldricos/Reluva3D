@@ -236,21 +236,23 @@ bool LevelAudio::makeRoom(float wanted) {
     // The least important one-off or ambient sound, if no more important.
     float least = wanted;
     Playing *lowest = nullptr;
-    VmObject *lowestAmbient = nullptr;
+    size_t lowestAmbient = _ambient.size();
     for (Playing &p : _playing)
         if (const float q = p.everywhere ? p.volume : priority(p.at, p.radius, p.volume); q <= least)
-            least = q, lowest = &p, lowestAmbient = nullptr;
-    for (auto &[actor, a] : _ambient)
+            least = q, lowest = &p;
+    for (size_t i = 0; i < _ambient.size(); ++i) {
+        const Ambient &a = _ambient[i].second;
         if (const float q = a.music ? a.volume : priority(a.at, a.radius, a.volume); q <= least)
-            least = q, lowest = nullptr, lowestAmbient = actor;
+            least = q, lowest = nullptr, lowestAmbient = i;
+    }
     if (lowest) {
         _mixer.stop(lowest->handle);
         _playing.erase(_playing.begin() + (lowest - _playing.data()));
         return true;
     }
-    if (lowestAmbient) {
-        _mixer.stop(_ambient[lowestAmbient].handle);
-        _ambient.erase(lowestAmbient);
+    if (lowestAmbient < _ambient.size()) {
+        _mixer.stop(_ambient[lowestAmbient].second.handle);
+        _ambient.erase(_ambient.begin() + std::ptrdiff_t(lowestAmbient));
         return true;
     }
     return false;
@@ -438,7 +440,7 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
     }
     const bool musicOn = _music != audio::kNoSound || !_fading.empty();
     for (const LevelPlay::Ambient &a : _ambientNow) {
-        auto it = _ambient.find(a.actor);
+        auto it = std::find_if(_ambient.begin(), _ambient.end(), [&](const auto &s) { return s.first == a.actor; });
         if (it == _ambient.end()) {
             if (!inRange(a.at, a.radius) || (a.music && musicOn))
                 continue;
@@ -455,7 +457,7 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
                 _mixer.play(sound, a.streamed ? audio::SoundType::kMusic : audio::SoundType::kEffects, 0, 0, true);
             if (am.handle == audio::kNoSound)
                 continue;
-            it = _ambient.emplace(a.actor, am).first;
+            it = _ambient.emplace(_ambient.end(), a.actor, am);
         }
         Ambient &am = it->second;
         am.volume = a.volume;
