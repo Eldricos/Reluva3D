@@ -47,6 +47,11 @@ public:
     void sendExclusive(std::vector<uint8_t> message, double ms = 0);
     /** Forgets the messages still to come, and cuts every note and controller back to the start. */
     void reset();
+    /**
+     * As reset(), but of the notes and the messages still to come alone:
+     * programs and controllers stay as they were last sent. At `ms`.
+     */
+    void clear(double ms = 0);
     /** The left and right volume, 0 to 1, besides the messages' own. */
     void setVolume(double left, double right);
     /** How many voices are sounding. */

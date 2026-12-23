@@ -270,7 +270,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   where no address is asked for; `OpenProcess` opens only the program's
   own process, and `CreateProcessA` runs nothing (not found);
   `MoveFileA` moves a file where writes go, or copies one from where
-  they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`).
+  they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`),
+  unless there's [one](midi-out.md).
   WINMM's buffered file functions (`win32_mmio.cpp`): `mmioOpenA` on a
   file, its reads, seeks, `mmioDescend` and `mmioAscend` through RIFF
   chunks, and the direct buffer access of `mmioGetInfo`, `mmioSetInfo`

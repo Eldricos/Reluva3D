@@ -7,7 +7,8 @@
 
 namespace reluva::audio {
 class Mixer;
-}
+class MidiInstruments;
+} // namespace reluva::audio
 
 namespace reluva::x86 {
 
@@ -20,6 +21,7 @@ class DirectSound;
 class DirectX;
 class Joysticks;
 class MciWnd;
+class MidiOut;
 class WaveOut;
 class Win32Process;
 
@@ -36,6 +38,10 @@ public:
         // Where waveOut's sound goes; none, and there's no wave device. The
         // other libraries' mixers are set on each.
         audio::Mixer *waveMixer = nullptr;
+        // Where MIDI's goes; none, and there's no MIDI device. On these
+        // instruments, or Reluva's own (audio/general_midi.h).
+        audio::Mixer *midiMixer = nullptr;
+        std::shared_ptr<const audio::MidiInstruments> midiInstruments;
         // Programs, and the sound libraries they come with, choose between
         // these and waveOut by which they find, so a host leaves out what
         // it doesn't want its game to choose.
@@ -77,6 +83,7 @@ private:
     std::unique_ptr<CdAudio> _cdAudio;
     std::unique_ptr<MciWnd> _movies;
     std::unique_ptr<WaveOut> _waveOut;
+    std::unique_ptr<MidiOut> _midiOut;
     std::unique_ptr<A3d> _a3d;
 };
 

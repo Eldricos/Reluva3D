@@ -153,6 +153,17 @@ void MidiSynth::reset() {
     start();
 }
 
+void MidiSynth::clear(double ms) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    std::erase_if(_events, [](const Event &e) { return (e.message & 0xe0) == 0x80; });
+    for (Event &e : _events)
+        e.ms = std::min(e.ms, ms);
+    for (uint32_t channel = 0; channel < _channels.size(); ++channel) {
+        _events.push_back({ms, 0x40b0 | channel, {}}); // the pedal up
+        _events.push_back({ms, 0x7bb0 | channel, {}});
+    }
+}
+
 void MidiSynth::start() {
     _channels = {};
     if (!_synth)

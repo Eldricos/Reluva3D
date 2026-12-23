@@ -3,6 +3,7 @@
 
 #include "emulation/x86/media_libraries.h"
 
+#include "audio/general_midi.h"
 #include "emulation/x86/a3d.h"
 #include "emulation/x86/cdaudio.h"
 #include "emulation/x86/directx/d3drm.h"
@@ -12,6 +13,7 @@
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/mciwnd.h"
+#include "emulation/x86/midi_out.h"
 #include "emulation/x86/wave_out.h"
 
 namespace reluva::x86 {
@@ -23,6 +25,9 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
       _movies(std::make_unique<MciWnd>(process)), _waveOut(std::make_unique<WaveOut>(process, machine.waveMixer)) {
     if (machine.directSound)
         _directSound = std::make_unique<DirectSound>(process);
+    if (machine.midiMixer)
+        _midiOut = std::make_unique<MidiOut>(process, *machine.midiMixer,
+                                             machine.midiInstruments ? machine.midiInstruments : audio::generalMidi());
     if (machine.a3d)
         _a3d = std::make_unique<A3d>(process);
 }

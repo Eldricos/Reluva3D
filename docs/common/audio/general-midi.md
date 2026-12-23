@@ -80,4 +80,4 @@ moves with the sound.
 
 ## Used by
 
-No engine yet.
+- **WINMM's MIDI output** in the emulator ([midi-out.md](../x86/midi-out.md)).
