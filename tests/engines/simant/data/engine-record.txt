@@ -1,0 +1,13 @@
+# The record of simant.engine (tests/engines/simant/engine.cpp).
+# Written by `reluva-tests simant.engine --update`; review its diff before committing.
+detect.empty: 0
+detect.games: 1
+run.640x480.ended: 1
+run.640x480.width: 640
+run.640x480.height: 480
+run.800x600.ended: 1
+run.800x600.width: 800
+run.800x600.height: 600
+run.1024x768.ended: 1
+run.1024x768.width: 1024
+run.1024x768.height: 768

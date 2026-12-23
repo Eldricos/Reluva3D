@@ -75,4 +75,5 @@ The core knows a program only through `mci::Host`
 ## Used by
 
 - [Sound for 16-bit programs](win16-multimedia.md).
-- No engine yet.
+- **`simant`**: SimAnt's music, through
+  [MMSYSTEM](win16-multimedia.md).

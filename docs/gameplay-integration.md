@@ -1338,6 +1338,7 @@ The titles, and why each is where it is:
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
+| SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
 New Worlds is viewer-only and the testbed diagnostic: neither has a group.
 
@@ -2186,9 +2187,12 @@ be recorded where an install has it, not guessed.
   - **LEGO Island:** `README.HLP`, a Windows Help readme, on the CD's top
     and copied beside the program by the installer and by Reluva's
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
+  - **SimAnt:** `README.WRI`, in the install.
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.
+  - **SimAnt's `SIMANT.HLP`:** no Windows of today opens Windows 3.0's help,
+    nor does Reluva yet.
   - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
     whose content isn't recorded.
   - **Need for Speed II SE:** the setup copies a readme and licence per

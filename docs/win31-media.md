@@ -189,7 +189,8 @@ Its steps, each ending in something tested:
 6. **A real game:** SimAnt for Windows (Maxis, 1.34 of 1992). The calls it imports
    decide which are written first: 51 of `KERNEL`'s, 105 of `USER`'s, 32 of
    `GDI`'s, 5 of `SOUND`'s, and `MMSYSTEM`'s if it finds it. `reluva-tool
-   ne-info` lists them.
+   ne-info` lists them. Done: it's in the launcher, as
+   [`simant`](engines/simant/README.md).
 
 Not included: Windows' 386 device drivers (VxDs), and programs that write
 to the hardware themselves. DOS games are another matter altogether.

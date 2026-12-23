@@ -32,6 +32,7 @@ Each engine is a module that can run a family of games.
 | `legoisland` | LEGO Island (English 1.0, Windows) | Playable: the retail game hosted, from its intro through Acts 1, 2 and 3, its builds and saving; its 3D drawn on the GPU or the processor; a data viewer of its files | [docs/engines/legoisland](docs/engines/legoisland/README.md) |
 | `phoenixvr` | Sherlock Holmes: The Mystery of the Mummy (English, Windows); later, other Phoenix VR games | Playable from a new game to the credits: its panoramas, puzzles, inventory, movies, sound, saving and loading; a data viewer of its files; being checked against the original | [docs/engines/phoenixvr](docs/engines/phoenixvr/README.md) |
 | `scoobydoo` | Scooby-Doo! Jinx at the Sphinx (English, Windows); later, perhaps the series' other mysteries | Playable: the retail game hosted, from its logos and Sign In through a whole mystery to the credits, at each of its three levels, with its saves and settings; a data viewer of its files | [docs/engines/scoobydoo](docs/engines/scoobydoo/README.md) |
+| `simant` | SimAnt (1.34, English, Windows 3.1) | Partial: the retail 16-bit program hosted; the tutorial, quick, full and experimental games start and play, with music, sound effects, saving and loading; none played to a win yet, and its help isn't shown | [docs/engines/simant](docs/engines/simant/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
 
 ## Requirements

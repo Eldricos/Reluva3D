@@ -73,4 +73,5 @@ of Windows' whose functions are given in C++.
 
 ## Used by
 
-- No engine yet.
+- **`simant`**: SimAnt's music and sound effects
+  ([running.md](../../engines/simant/systems/running.md#sound)).

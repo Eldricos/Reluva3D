@@ -54,4 +54,5 @@ drums are moved to channel 10.
 
 ## Used by
 
-- No engine yet.
+- **`simant`**: SimAnt's music, through
+  [MMSYSTEM](../x86/win16-multimedia.md).
