@@ -341,7 +341,9 @@ in the table above has them but Birth of the Federation and New Worlds.
 
 Where each mod came from is shown with it, and a package signed by its
 author (minisign or SSH) is checked, with a warning if its signer
-changes. How it all works, and what each game supports, is in
+changes. A guide to the window is
+[docs/mods-guide.md](docs/mods-guide.md); how it all works, and what
+each game supports, is in
 [docs/common/content-system.md](docs/common/content-system.md).
 
 ### The data viewer
