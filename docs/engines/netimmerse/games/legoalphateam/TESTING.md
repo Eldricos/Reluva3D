@@ -86,7 +86,16 @@ frame kept. A step passes when its record is the one committed.
 - **The routes are the reference** for changes to the emulator, the JIT
   and the drawing: those must leave `mission-one` and `mission-one-1024`
   as recorded (frames to the byte, the same instruction count) unless
-  the change is meant to alter what the game does.
+  the change is meant to alter what the game does. Code added for other
+  games can move where the game's memory is (each COM interface and
+  Windows function the emulator offers takes some at start-up), and the
+  runs then go a little differently with nothing broken: four such
+  changes, from Jedi Knight's, Yahtzee's and LEGO Island's engines, are
+  why the records were made again in December 2026.
+- **The records are of a new install:** the folder as the installer
+  leaves it, with an empty `Config.txt` and without `lmiintro.avi`. The
+  `Config.txt` the game writes when run, or the movie copied in, change
+  the runs: test a copy without them.
 - **On Windows and macOS** the records may differ with nothing broken:
   the game's code calls the x87's `sin`, `cos` and the like, which Reluva
   works out with the system's maths library, and the last bit of those
@@ -250,6 +259,7 @@ The launcher's own checks for this game
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | November 2026 | English retail CD, installed | Windows (Visual Studio 2022) | `reluva-tests` all pass; the game-files test passes against a baseline of its own (`RELUVA_GAMEDATA_RECORDS`) |
+| 2026-12-23 | English retail CD, installed | Linux (GCC) | All tests pass; the game-files test's `start`, `mission-one` and `mission-one-1024` records made again, after the loader's fix (`NiDirect3d.dll` at its own address again), each run repeating exactly and Mission One running its solution at both sizes |
 | 2026-11-07 | English retail CD, installed | Linux (GCC) | All tests pass; the game-files test's records made, and its six steps repeat exactly; M1010, M1020, M2010 and M3010 solved by `at-sweep -solved` |
 | Not recorded | English retail CD, installed | Windows | Mission One played through by hand ([The missions](#the-missions)) |
 | Not recorded | English retail CD, installed | Linux | Every mission run past Go, and every Adventure mission solved by its solved layout, by `at-sweep` |
