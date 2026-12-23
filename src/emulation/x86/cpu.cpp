@@ -793,6 +793,8 @@ void Cpu::step() {
     if (_stop.load(std::memory_order_relaxed))
         fault("stopped");
     execute();
+    if (transferTrace)
+        transferTrace(*this, _instructionStart);
 }
 
 // One instruction at eip, decoded from its bytes.
@@ -1270,10 +1272,14 @@ void Cpu::callNative(uint32_t address) {
     }
     eip = pop();
     reg[ESP] += popBytes;
+    if (transferTrace)
+        transferTrace(*this, address);
 }
 
-// Runs instructions through the decoded-instruction cache (cpu_cache.cpp),
-// and native functions, until eip reaches `returnAddress`.
+// Runs instructions, and native functions, until eip reaches
+// `returnAddress` or the thread yields: through the decoded-instruction
+// cache (cpu_cache.cpp), but one at a time while it's off, or something
+// traces or watches them.
 void Cpu::runUntil(uint32_t returnAddress) {
     const uint32_t nativeStart = _nativeBase - kNativeStride * kReturnSlots;
     ++_codeEpoch; // the host may have written memory since the last run
@@ -1301,6 +1307,8 @@ Error Cpu::call(uint32_t address, const std::vector<uint32_t> &args, uint32_t &r
             push(*it);
         push(returnAddress);
         eip = address;
+        if (transferTrace)
+            transferTrace(*this, 0);
         runUntil(returnAddress);
         if (_yield) { // a call can't stop part way: out to the thread's resume()
             _yield = false;

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stgenerations/game/generations.h"
+#include "engines/stgenerations/game/controls.h"
 #include "common/developer.h"
 #include "common/bytes.h"
 
@@ -9,6 +10,8 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <chrono>
+#include <fstream>
 
 #include "engines/stgenerations/audio.h"
 #include "engines/stgenerations/debug.h"
@@ -89,6 +92,7 @@ Error Generations::run() {
 
     uint32_t lastFrame = _system->getMillis();
     while (!shouldQuit()) {
+        _eventMan->setControlContext(controlContext());
         Event event;
         while (_eventMan->pollEvent(event))
             handleEvent(event);
@@ -185,12 +189,37 @@ void Generations::loadFont() {
 }
 
 void Generations::handleEvent(const Event &event) {
+    if (event.type == kEventFocusLost || event.type == kEventFocusGained) {
+        const bool lost = event.type == kEventFocusLost;
+        releaseWalkKeys();
+        _proceedPressed = false;
+        if (_combat)
+            _combat->cancelInput();
+        if (_bridge)
+            _bridge->cancelInput();
+        if (_menu)
+            _menu->cancelInput();
+        if (_focusSuspended != lost) {
+            _focusSuspended = lost;
+            pauseEngine(lost);
+        }
+        _dirty = true;
+        return;
+    }
     if (_menuOpen) {
         handleMenuEvent(event);
         return;
     }
+    const bool control = event.type == kEventControlDown || event.type == kEventControlUp;
+    const auto &controls = controlTable();
+    if (control && (event.control < 0 || size_t(event.control) >= controls.size()))
+        return;
     if (_combat) {
         switch (event.type) {
+        case kEventControlDown:
+        case kEventControlUp:
+            _combat->controlAction(controls[size_t(event.control)].code, event.type == kEventControlDown);
+            break;
         case kEventKeydown:
             _combat->keyDown(event.kbd);
             break;
@@ -277,6 +306,11 @@ void Generations::handleEvent(const Event &event) {
     if (walking && (event.type == kEventKeydown || event.type == kEventKeyup) &&
         handleWalkKey(event.kbd, event.type == kEventKeydown))
         return;
+    if (control) {
+        if (walking)
+            walkAction(controls[size_t(event.control)].code, event.type == kEventControlDown);
+        return;
+    }
 
     switch (event.type) {
     case kEventKeydown:
@@ -317,14 +351,6 @@ void Generations::handleEvent(const Event &event) {
         }
         if (event.type == kEventLbuttondown)
             click(event.mouse.x, event.mouse.y);
-        break;
-    case kEventFocusLost:
-        releaseWalkKeys();
-        pauseEngine(true);
-        break;
-    case kEventFocusGained:
-        pauseEngine(false);
-        _dirty = true;
         break;
     default:
         break;
@@ -901,7 +927,7 @@ void Generations::showLevelPage(int page) {
 
 bool Generations::handleWalkKey(const KeyState &state, bool down) {
     // The player's key map first (0x43E8FB), as the Controls panel sets it.
-    uint8_t action = _settings.awayKeys.get(KeyMap::virtualKey(state.keycode));
+    uint8_t action = playAwayKeys().get(KeyMap::virtualKey(state.keycode));
     if (action != KeyMap::kNone && walkAction(action, down))
         return true;
 
@@ -927,7 +953,7 @@ bool Generations::handleWalkKey(const KeyState &state, bool down) {
         return true;
     case 'c':
         // Shift+C walks through walls (for testing); C alone crouches.
-        if (kDeveloperKeys && state.hasFlags(kKbdShift)) {
+        if (developerMode() && state.hasFlags(kKbdShift)) {
             if (down) {
                 _walker->setCollisionEnabled(!_walker->isCollisionEnabled());
                 updateWalkStatus();
@@ -940,7 +966,7 @@ bool Generations::handleWalkKey(const KeyState &state, bool down) {
         return walkAction(KeyMap::kAwayJump, down);
     case 'l':
         // Lighting off, to see the level's textures as they are (for testing).
-        if (!kDeveloperKeys)
+        if (!developerMode())
             return false;
         if (down) {
             _levelRenderer->setLightingEnabled(!_levelRenderer->isLightingEnabled());
@@ -1062,9 +1088,25 @@ void Generations::viewButton(int vk, bool down) {
         return;
     else
         _viewButtons &= ~bit;
-    uint8_t action = _settings.awayKeys.get(vk);
+    uint8_t action = playAwayKeys().get(vk);
     if (action != KeyMap::kNone)
         walkAction(action, down);
+}
+
+std::string Generations::controlContext() const {
+    if (_menuOpen || isPaused())
+        return {};
+    if (_combat)
+        return "starship";
+    return _level && _levelPage == kLevelPage3D && !_awaitingProceed && !_bridgeMode ? "away" : "";
+}
+
+KeyMap Generations::playAwayKeys() const {
+    return playKeyMap(_settings.awayKeys, "away", _options.bindings);
+}
+
+KeyMap Generations::playStarshipKeys() const {
+    return playKeyMap(_settings.starshipKeys, "starship", _options.bindings);
 }
 
 void Generations::updateWalk(uint32_t delta) {
@@ -1325,8 +1367,8 @@ void Generations::updatePunch(uint32_t delta, Canvas &view) {
     int frames = _punchFrameHeight ? _punchOverlay.getRowCount() / _punchFrameHeight : 0;
     // One frame per tick at most (0x431E57); the blow lands on the first
     // frame showing the hit frame.
-    _punchTime += delta;
-    _punchFrame = std::min<int>(_punchTime / punch.msPerFrame, _punchFrame + 1);
+    _punchTime += std::min(delta, UINT32_MAX - _punchTime);
+    _punchFrame = std::min<int>(_punchTime / std::max<uint32_t>(1, punch.msPerFrame), _punchFrame + 1);
     if (!_punchLanded && (_punchFrame >= punch.hitFrame || frames == 0)) {
         _punchLanded = true;
         _mission->punch(_levelRenderer->getPick());
@@ -1354,7 +1396,7 @@ void Generations::updateWalkStatus() {
         _shownHealth = _mission->getHealth();
     // The line above is a developer's readout, shown on the HUD's text
     // line when no one is speaking: players get the HUD's line clear.
-    if (!kDeveloperKeys) {
+    if (!developerMode()) {
         _status.clear();
         return;
     }
@@ -1370,8 +1412,8 @@ void Generations::updateWalkStatus() {
 
 Error Generations::start() {
     // Numbers drawn and not used, as the data viewer draws its 400 stars
-    // (resource_viewer.cpp): the game-files records (front_end, mission,
-    // combat) were made with the sequence that follows them.
+    // (resource_viewer.cpp): the game-files test's records (front_end,
+    // mission, combat) were made with the sequence that follows them.
     for (int i = 0; i < 400; i++) {
         _random.getRandomNumberRng(0, 2000);
         _random.getRandomNumberRng(0, 2000);
@@ -1489,6 +1531,71 @@ bool Generations::playMovie(const std::string &name) {
 
 std::string Generations::getSaveFileName(int slot) {
     return text::format("stg.s%02d", slot);
+}
+
+int Generations::resumeSlot(const std::string &id) {
+    for (int slot = 0; slot <= OptionsMenu::kAutoSaveSlot; ++slot)
+        if (getSaveFileName(slot) == id)
+            return slot;
+    return -1;
+}
+
+std::vector<SavedGameInfo> Generations::localSaves(const std::filesystem::path &root) {
+    std::vector<SavedGameInfo> saves;
+    std::error_code ec;
+    if (root.empty() || !std::filesystem::is_directory(std::filesystem::symlink_status(root, ec)) || ec)
+        return saves;
+    for (int slot = 0; slot <= OptionsMenu::kAutoSaveSlot; ++slot) {
+        const auto id = getSaveFileName(slot);
+        const auto file = root / id;
+        if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
+            continue;
+        const auto size = std::filesystem::file_size(file, ec);
+        if (ec || size < 24 || size > 64 * 1024 * 1024)
+            continue;
+        std::ifstream in(file, std::ios::binary);
+        if (!in)
+            continue;
+        // Only read the bounded metadata prefix; full state validation happens on load.
+        auto number = [&](unsigned bytes) {
+            uint32_t value = 0;
+            for (unsigned i = 0; i < bytes; ++i) {
+                const int c = in.get();
+                if (c == EOF)
+                    return uint32_t(0);
+                value |= uint32_t(c) << (8 * i);
+            }
+            return value;
+        };
+        char magic[4] = {};
+        if (!in.read(magic, 4) || std::memcmp(magic, "STGS", 4) != 0)
+            continue;
+        const auto version = number(4);
+        if (version < kFirstBridgeSaveVersion || version > kSaveVersion)
+            continue;
+        const auto length = number(2);
+        std::string description(length, '\0');
+        if (!in.read(description.data(), length))
+            continue;
+        const auto dateLength = number(2);
+        in.ignore(dateLength);
+        in.ignore(8); // image and sound indices
+        if (!in || in.get() != 1 || in.peek() == EOF)
+            continue; // exclude resource-viewer positions and incomplete headers
+        const auto modified = std::filesystem::last_write_time(file, ec);
+        if (ec)
+            continue;
+        saves.push_back(
+            {id, description.empty() ? (slot == OptionsMenu::kAutoSaveSlot ? "Automatic save" : id) : description,
+             std::chrono::duration_cast<std::chrono::seconds>(
+                 (modified - std::filesystem::file_time_type::clock::now()) +
+                 std::chrono::system_clock::now().time_since_epoch())
+                 .count()});
+    }
+    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+    return saves;
 }
 
 Error Generations::saveGameState(int slot, const std::string &description) {

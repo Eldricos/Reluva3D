@@ -1,6 +1,6 @@
 # Murder on the Orient Express: puzzle screens
 
-> **Status:** done · **Code:** `src/engines/awe/game/scene_puzzles.cpp` · **Checked against:** the code (`motoe.exe`, English 1.0); the torn letter's solution by compositing its pieces, its arrows against a recording · **Confidence:** from the code unless marked
+> **Status:** done · **Code:** `src/engines/awe/motoe/puzzles.cpp` · **Checked against:** the code (`motoe.exe`, English 1.0); the torn letter's solution by compositing its pieces, its arrows against a recording · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -141,16 +141,16 @@ the place's scenes are kept, and a saved game doesn't keep it, so a save
 made in the close-up after opening loads as a box from the start, whose
 solving gives the locket again (in the game as in Reluva).
 
-Reluva had kept the tags at the last move and nothing to say the box was
-open, so coming back to it, or loading there, left it one move from
-giving the locket again; it now removes them, and keeps the box open
-until a new place (`_boxOpenedHere`). The route's search (`awe game-run
--solve`), which loads its saves all the time, had gone round taking
-lockets.
+Reluva removes the tags at the last move and keeps the box open until a
+new place (`_boxOpenedHere`). With the tags kept and nothing to say the
+box was open, coming back to it, or loading there, would leave it one
+move from giving the locket again, and the route's search (`awe
+game-run -solve`), which loads its saves all the time, would go round
+taking lockets.
 
 ## In Reluva
 
-`scene_puzzles.cpp` follows the above, in a game and when browsing
+`motoe/puzzles.cpp` follows the above, in a game and when browsing
 scenes. Supporting changes:
 
 - **Moved pieces.** Pictures a puzzle moves and turns are drawn by

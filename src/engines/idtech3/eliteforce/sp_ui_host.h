@@ -27,45 +27,61 @@
 
 namespace reluva::idtech3::eliteforce {
 
-// Elite Force's single-player menus (efuix86.dll), run in the x86
-// interpreter in a process of their own, with the engine's side of their
-// interface (docs/engines/idtech3/games/stvef/systems/sp-interface.md, "The menus"):
-// the 59 functions Init is handed, and calls into the 12 GetUIAPI hands
-// back. Drawing is recorded, as the client game's, for the page to show.
+/**
+ * Elite Force's single-player menus (efuix86.dll), run in the x86
+ * interpreter in a process of their own, with the engine's side of their
+ * interface (docs/engines/idtech3/games/stvef/systems/sp-interface.md, "The menus"):
+ * the 59 functions Init is handed, and calls into the 12 GetUIAPI hands
+ * back. Drawing is recorded, as the client game's, for the page to show.
+ */
 class SpUiHost : public SpMenuHost {
 public:
     static constexpr int32_t kApiVersion = 2;
     static constexpr uint32_t kMemory = 64u << 20;
 
+    /** Over the game's files and the cvars the menus share, which must outlive it. */
     SpUiHost(const SearchSet &files, CvarStore &cvars);
     ~SpUiHost() override;
 
-    // Loads the DLL (efuix86.dll's bytes), runs GetUIAPI and Init.
+    /** Loads the DLL (efuix86.dll's bytes), runs GetUIAPI and Init. */
     Error load(const std::vector<uint8_t> &dll);
 
-    // The engine's calls into the menus.
-    Error keyEvent(int32_t key) override; // a press (key | 1024: a typed character)
+    /**
+     * The engine's calls into the menus: a key press (key | 1024: a typed
+     * character), and the mouse moved.
+     */
+    ///@{
+    Error keyEvent(int32_t key) override;
     Error mouseEvent(int32_t dx, int32_t dy) override;
-    // Draws them (pictures(), scene()) at `time`, the real time in ms.
+    ///@}
+    /** Draws them (pictures(), scene()) at `time`, the real time in ms. */
     Error refresh(int32_t time) override;
-    // Whether they cover the whole screen (the game isn't drawn under).
+    /** Whether they cover the whole screen (the game isn't drawn under). */
     bool fullscreen() override;
-    // The loading screen (export 8) as a level loads, into pictures(): the
-    // capture if there is one (a saved game's picture), else the menus'
-    // own, with `server` and `info` as the original's engine gives them.
+    /**
+     * The loading screen (export 8) as a level loads, into pictures(): the
+     * capture if there is one (a saved game's picture), else the menus'
+     * own, with `server` and `info` as the original's engine gives them.
+     */
     Error drawLoadingScreen(const std::string &server, const std::string &info) override;
-    // The connect text alone (export 9), over the client game's loading
-    // screen as it loads; into pictures().
+    /**
+     * The connect text alone (export 9), over the client game's loading
+     * screen as it loads; into pictures().
+     */
     Error drawConnectText(const std::string &server, const std::string &info) override;
-    // Opens a menu ("main", "ingame", "turbolift"), or closes them ("").
+    /** Opens a menu ("main", "ingame", "turbolift"), or closes them (""). */
     Error setActiveMenu(const std::string &name) override;
-    // A console command for them; `handled` gets whether they knew it.
+    /** A console command for them; `handled` gets whether they knew it. */
     Error consoleCommand(const std::string &text, bool *handled) override;
 
-    // The capture is kept in the menus' memory, where they draw it from
-    // (upside down).
+    /**
+     * The capture is kept in the menus' memory, where they draw it from
+     * (upside down).
+     */
+    ///@{
     void setCapture(const std::vector<uint8_t> &rgba) override;
     std::vector<uint8_t> capture() const override;
+    ///@}
 
     // --- What the engine provides, besides SpMenuHost's ----------------------
     // The clock the game's code reads (milliseconds: GetTickCount,
@@ -78,8 +94,9 @@ public:
     std::filesystem::path modInstall;
     std::string modBaseDir;
 
-    // Calls they made that aren't answered yet, by import slot.
+    /** Calls they made that aren't answered yet, by import slot, with how many times. */
     const std::map<int, int> &unhandled() const { return _unhandled; }
+    /** The interpreter they run in (valid after load()). */
     x86::Cpu &cpu() { return *_cpu; }
 
 private:

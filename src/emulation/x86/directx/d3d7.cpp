@@ -4,6 +4,7 @@
 // IDirect3D7, IDirect3DDevice7's states, and vertex buffers, as the DirectX
 // 7 documentation describes them. The drawing is raster.cpp's.
 
+#include "emulation/x86/directx/gpu_raster.h"
 #include "emulation/x86/directx/device.h"
 
 #include <algorithm>
@@ -44,8 +45,8 @@ void writeMatrix(Cpu &c, uint32_t p, const Matrix &m) {
         c.write32(p + 4 * i, asBits(m[i]));
 }
 
-// The devices offered, best first as programs expect to find them listed
-// last: software emulation, then the hardware one.
+// The devices offered, in the order programs expect, the best last:
+// software emulation, then the hardware one.
 struct DeviceKind {
     const char *description;
     const char *name;
@@ -56,6 +57,8 @@ const DeviceKind kDevices[] = {
     {"Microsoft Direct3D RGB Software Emulation", "RGB Emulation", kIidRgbDevice, false},
     {"Microsoft Direct3D Hardware acceleration through Direct3D HAL", "Direct3D HAL", kIidHalDevice, true},
 };
+
+} // namespace
 
 void writePrimCaps(Cpu &c, uint32_t p) {
     const uint32_t v[14] = {
@@ -76,8 +79,6 @@ void writePrimCaps(Cpu &c, uint32_t p) {
     for (uint32_t i = 0; i < 14; ++i)
         c.write32(p + 4 * i, v[i]);
 }
-
-} // namespace
 
 void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid) {
     std::memset(c.memory().data() + p, 0, 236);
@@ -154,7 +155,7 @@ VertexLayout::VertexLayout(uint32_t fvf) {
     size = at;
 }
 
-// --- IDirect3D7 (on the DirectDraw object)
+// IDirect3D7 (on the DirectDraw object)
 
 // Direct3D 7 puts the calling thread's FPU in single precision (24 bits),
 // when it makes a device and when it's called, unless the program asked it
@@ -244,7 +245,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
     return std::nullopt;
 }
 
-// --- Vertex buffers
+// Vertex buffers.
 
 VertexBuffer::~VertexBuffer() {
     if (s && memory)
@@ -277,7 +278,7 @@ std::optional<uint32_t> VertexBuffer::invoke(const ComInterface &iface, int inde
     return std::nullopt;
 }
 
-// --- The device's states
+// The device's states.
 
 Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : target(std::move(renderTarget)) {
     s = state;
@@ -326,6 +327,8 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
 }
 
 const ComInterface *Device::query(const std::string &iid) {
+    if (iid == s->interfaces.device2.iid)
+        return &s->interfaces.device2;
     return iid == s->interfaces.device7.iid ? &s->interfaces.device7 : nullptr;
 }
 
@@ -336,6 +339,11 @@ void Device::setRenderState(uint32_t state, uint32_t value) {
 
 std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu &c) {
     const std::string_view m = iface.methods[size_t(index)].name;
+    // DirectX 5's interface: its own methods there, the rest as DirectX 7's
+    // of the same name, which take the same arguments.
+    if (&iface == &s->interfaces.device2)
+        if (std::optional<uint32_t> r = invoke2(m, c))
+            return r;
     if (m == "GetCaps") {
         writeDeviceDesc(c, c.arg(1), kIidHalDevice);
         return kDDOk;
@@ -357,6 +365,8 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
         singlePrecision(*s, c);
         return kDDOk;
     }
+    if (m == "EndScene")
+        endScene();
     if (m == "EndScene" || m == "PreLoad")
         return kDDOk;
     if (m == "GetDirect3D") {
@@ -655,6 +665,17 @@ namespace reluva::x86 {
 void DirectX::State::finishDraws() {
     for (dx::Device *d : devices)
         d->finishDraws();
+}
+
+void DirectX::State::finishDrawsFor(const dx::Surface *a, const dx::Surface *b) {
+    if (owner.drawThreads != DirectX::DrawThreads::kGpu || !gpu) {
+        finishDraws();
+        return;
+    }
+    for (dx::Device *d : devices) // drawn here instead (a clear, a copy, what the GPU can't draw)
+        d->finishQueue();
+    gpu->sync(a);
+    gpu->sync(b);
 }
 
 } // namespace reluva::x86

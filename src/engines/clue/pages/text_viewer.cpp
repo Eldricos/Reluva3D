@@ -123,7 +123,7 @@ void TextViewer::draw() {
     drawInfo(_screen, name + "   file " + std::to_string(_current + 1) + "/" + std::to_string(_files.size()),
              "lines " + std::to_string(_top + 1) + "-" + std::to_string(std::min(int(_lines.size()), _top + kRows)) +
                  " of " + std::to_string(_lines.size()));
-    _sys.setWindowTitle(std::string(gameName(_data.language())) + " text: " + name);
+    _sys.setWindowTitle(std::string(gameName(_data.language())) + " Text: " + name);
 }
 
 } // namespace reluva::clue

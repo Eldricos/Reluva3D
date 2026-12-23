@@ -20,7 +20,9 @@ cdecl; pointers are addresses in the emulated process.
 
 ## How it works
 
-### Loading (0x4368e0 on)
+### Loading
+
+From 0x4368e0 on.
 
 1. The engine fills its table on the stack (0x4368e0–0x436cf5) and
    calls `GetGameAPI` (looked up at 0x440703) with it.
@@ -31,7 +33,9 @@ cdecl; pointers are addresses in the emulated process.
    kept (0x440740). `dllEntry` itself already calls the handler: it
    registers settings (call 3).
 
-### Starting a level (0x437250 on)
+### Starting a level
+
+From 0x437250 on.
 
 The level's clock starts at 1000 ms; the game's `Init`, then three
 frames 100 ms apart, a player still connected from the last level

@@ -5,7 +5,8 @@
 // (dialog 9), Host or Join (10), Host Game (11), Join Game (12), the
 // players' picker with its chat (13), and the set-up of a suspect (18-23).
 // The Internet Game Zone is gone: its button joins a game by its address
-// instead, on the Host Game window relabelled (docs/engines/clue/systems/network.md).
+// instead, on the Host Game window relabelled
+// (docs/engines/clue/systems/network.md).
 
 #include "engines/clue/ui/frontend.h"
 
@@ -70,13 +71,13 @@ void FrontEnd::netShow(Screen s) {
         }
         _dialog->setText(1, _netName);
         _dialog->focus(0);
-        _sys.setTextInput(true);
+        setTextInput(true);
         break;
     case Screen::kNetJoin: {
         showDialog(kNetJoinDialog);
         _dialog->setText(6, _netName);
         _dialog->focus(6);
-        _sys.setTextInput(true);
+        setTextInput(true);
         // Asking at each network the machine is on.
         std::vector<net::Address> askAt{net::Address::broadcast(netplay::kDefaultPort)};
         for (uint32_t ip : _sys.broadcastAddresses())
@@ -93,7 +94,7 @@ void FrontEnd::netShow(Screen s) {
     case Screen::kNetLobby:
         showDialog(kNetLobbyDialog);
         _dialog->focus(64);
-        _sys.setTextInput(true);
+        setTextInput(true);
         refreshLobby();
         break;
     case Screen::kNetSetup:
@@ -101,7 +102,7 @@ void FrontEnd::netShow(Screen s) {
         refreshNetSetup();
         break;
     case Screen::kNetMessage:
-        _sys.setTextInput(false);
+        setTextInput(false);
         showDialog(_netMessage == "host" ? kHostGone : kSessionLost);
         if (_netMessage != "host")
             _dialog->setTextAt(1, _netMessage);
@@ -299,7 +300,7 @@ void FrontEnd::netLeave() {
         _net->leave();
     _net.reset();
     _netChat.clear();
-    _sys.setTextInput(false);
+    setTextInput(false);
     go(Screen::kMainMenu);
 }
 
@@ -349,7 +350,7 @@ void FrontEnd::netUpdate() {
     case State::kPlaying:
         // The game begun: in, as a game at one machine is.
         if (_at == Screen::kNetLobby || _at == Screen::kNetSetup) {
-            _sys.setTextInput(false);
+            setTextInput(false);
             _play.reset();
             go(Screen::kLoading);
         }

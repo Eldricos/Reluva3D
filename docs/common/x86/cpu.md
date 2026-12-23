@@ -83,7 +83,11 @@ for the cache's blocks is [jit.md](jit.md).
 - **For debugging**: stores into a range watched (`watchStart`,
   `watchEnd`, `onWatchedStore`; instructions then run one at a time), a
   callback before each native function (`nativeTrace`), and how often
-  each native was called (`nativeCallCounts`).
+  each native was called (`nativeCallCounts`). The optional
+  `transferTrace` reports the next EIP after a decoded block or a
+  stepped instruction, a native return, and entry into a host call.
+  It keeps decoded-block caching and bypasses the JIT dispatcher so
+  none of those boundaries are folded away.
 - **Native functions.** The engine's functions, and stand-ins for the
   system's, live at reserved addresses at the top of memory; a call there
   runs a C++ function, which reads its arguments off the stack and sets
@@ -138,11 +142,31 @@ what they write. The natives called most that write only that way, or
 nothing at all, are marked so (`Cpu::setWritesTracked`): those three,
 malloc, free, operator new and delete, `_EH_prolog`, and Direct3D's and
 A3D's per-frame setters and draws (a draw fills its surface later on the
-drawing threads, which never hold code). On Visual Studio's build, the
-checks had taken about a sixth of the game's thread (a profile of LEGO
-Alpha Team). Then one block run in four still checked, nearly all after
-operator new, free and Direct3D's calls; now hardly any do, and the
-game's thread takes a tenth less time on GCC's build too.
+drawing threads, which never hold code). On Visual Studio's build,
+checking every run takes about a sixth of the game's thread (a profile
+of LEGO Alpha Team). Without the marks, one block run in four checks,
+nearly all after operator new, free and Direct3D's calls; with them
+hardly any do, and the game's thread takes a tenth less time, on GCC's
+build too.
+
+The epoch is a 32-bit count, and blocks and the Jit's links are stamped
+with it: come round again, a stamp from before would pass for current,
+and code changed meanwhile would run as it was. It moves on about a
+million times a second in Jedi Knight (measured over a skim of the
+whole game: 2^28 at 4.5 minutes, faster in the credits and menus), so
+it would come round in an hour or so of play. So at 0xf0000000
+(`Cpu::codeEpochRenewal`) it's taken back to 1 (`Cpu::renewCodeEpoch`):
+every block's stamp set to 0, which no epoch is, and the Jit's code and
+links forgotten, at the top of `runCached`'s loop once no made code is
+under it (`Cpu::_jitDepth`, as the Jit's reset waits for). The test
+lowers the mark to 40 and rewrites a function, runs another until the
+epoch is back at the stamp the first was checked at, and calls it both
+from the host and from made code: without each part of the renewal, one
+of them runs the old code. With the mark at 2^20 (a renewal about every
+second), Jedi Knight played into Nar Shaddaa and on for half a minute,
+its threads, natives and every-frame updates as ever, and was skimmed
+through all 21 of the light side's levels to its ending and out, some
+1,500 renewals.
 
 Whether an address is in memory (`Cpu::valid`, asked by every load and
 store) is one compare with the size less the first page kept by itself:

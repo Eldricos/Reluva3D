@@ -36,8 +36,18 @@
 
 namespace reluva::idtech3 {
 
+/**
+ * The Play page (page.h): a Holomatch level run by the game's own code,
+ * on its own server, a server on another machine, or from a recorded
+ * demo.
+ */
 class PlayPage : public Page {
 public:
+    /**
+     * Lists the game's maps, a Holomatch one (hm_) first to start; none
+     * unless the game is Elite Force with its vm/qagame.qvm and
+     * vm/cgame.qvm.
+     */
     explicit PlayPage(PageContext &ctx);
     ~PlayPage() override;
     const char *name() const override { return "Play"; }
@@ -251,7 +261,7 @@ private:
     Screenshot _screenshot;
     std::vector<uint8_t> _shotOverlay; // the overlay's part a screenshot keeps (RGBA)
     void saveScreenshot();
-    bool _showInfo = kDeveloperKeys; // without the keys, nothing could hide it
+    bool _showInfo = developerMode(); // without the keys, nothing could hide it
     uint64_t _shownMs = 0;
     uint64_t _lastMs = 0;
     int32_t _clientTime = 0; // the player's time in the level, ms

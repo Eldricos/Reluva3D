@@ -6,15 +6,19 @@
 // it from its CDs, its settings, making an Engine to run it) and its Engine.
 // The game itself is Harbinger (harbinger.h) and Game (game/game.h).
 
+#include "common/bytes.h"
 #include "common/developer.h"
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/settings.h"
+#include "common/stream.h"
 #include "common/text.h"
+#include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/stharbinger/detection.h"
 #include "engines/stharbinger/harbinger.h"
+#include "engines/stharbinger/game/game.h"
 #include "engines/stharbinger/platform.h"
 
 #include <algorithm>
@@ -102,7 +106,8 @@ void addPart(ImportPlan &plan, const GamePart &part) {
             continue;
         const uint64_t size = it->file_size(ec);
         const std::string rel = it->path().lexically_relative(part.folder).generic_string();
-        plan.files.push_back({it->path(), to + "/" + std::string(fs::withoutIsoVersion(rel)), size, std::nullopt});
+        plan.files.push_back(
+            {it->path(), to + "/" + std::string(fs::withoutIsoVersion(rel)), size, std::nullopt, std::nullopt});
     }
     std::sort(plan.files.begin() + std::ptrdiff_t(first), plan.files.end(),
               [](const ImportPlan::File &a, const ImportPlan::File &b) { return fs::windowsNameLess(a.to, b.to); });
@@ -126,10 +131,13 @@ void addNotes(ImportPlan &plan, const std::vector<GamePart> &parts) {
     const bool disc2 = std::any_of(parts.begin(), parts.end(), [](const GamePart &p) { return p.disc == 1; });
     if (!disc1 || !disc2)
         plan.notes.push_back(std::string("Add disc ") + (disc1 ? "2" : "1") +
-                             " too (Add other disc...): the game needs both for all of its scenes.");
+                             " too (Add Other Disc...): the game needs both for all of its scenes.");
+    plan.incomplete.clear();
     if (!playable(parts))
         plan.notes.push_back("This isn't enough to play yet: the game needs disc 1 (its scene scripts) and the "
                              "data on the discs.");
+    if (!disc1 || !disc2)
+        plan.incomplete = "Add both of the game's CDs (or copies of them) to import it.";
 }
 
 class StharbingerEngine : public Engine {
@@ -143,9 +151,14 @@ public:
         if (options.paths.empty())
             return Error::fail("Harbinger isn't found in " + _target.path.string() + " any more");
         options.original = flag(_target, kOriginal);
-        options.debug = kDeveloperKeys && flag(_target, kDebug);
+        options.debug = developerMode() && flag(_target, kDebug);
         if (!text::equalsIgnoreCase(setting(_target, kStartMode), "video"))
             options.startScene = setting(_target, kStartScene);
+        if (!_target.resumeSave.empty()) {
+            if (!options.startScene.empty() || text::equalsIgnoreCase(setting(_target, kStartMode), "video"))
+                return Error::fail("Continue Game is unavailable with a developer start mode");
+            options.resumeSave = _target.resumeSave;
+        }
         log::setDebugLevel(options.debug ? std::atoi(setting(_target, kDebugLevel).c_str()) : 0);
 
         // The sound: the game's three kinds at the player's volumes.
@@ -161,6 +174,7 @@ public:
         } audioOff{_sys};
 
         Platform platform(_sys, audioOut ? &mixer : nullptr, _target.savePath);
+        platform.configureInput(_target.settings);
         try {
             Harbinger game(&platform, options);
             game.run();
@@ -181,6 +195,92 @@ class StharbingerMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "stharbinger"; }
     const char *name() const override { return kTitle; }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        return gameId == kGameId ? GameTitleInfo{kTitle, "", "", ""} : GameTitleInfo{};
+    }
+
+    // DEEP.EXE is a DOS program with no icon, and on the CDs it's packed
+    // in SSE/SSE.ALL; the CDs have no icon file. So an installed copy's
+    // DEEP.EXE is all there is to name, and the launcher draws an icon of
+    // its own (README.md, "Using it").
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kGameId ? std::vector<std::string>{"DEEP.EXE", "install/DEEP.EXE"}
+                                 : std::vector<std::string>{};
+    }
+
+    // Disc 1's readme (README.md, "Using it"): at the top of the CD, and of
+    // its copy under disc1/, which an import copies whole. Where an install
+    // keeps one isn't recorded.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"README.TXT", "Readme", ""}, {"disc1/README.TXT", "Readme", ""}};
+    }
+
+    // Disc 2's scenes are read from it when they're reached, and the game
+    // can't ask for it (KNOWN_DIFFERENCES.md): a folder with only disc 1
+    // stops partway. An install or extracted copy (no CD's mark) is taken
+    // as it is.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        if (gameId != kGameId)
+            return {};
+        const std::vector<GamePart> parts = findGameParts(dir);
+        const bool cd = std::any_of(parts.begin(), parts.end(), [](const GamePart &p) { return p.disc >= 0; });
+        const bool disc2 = std::any_of(parts.begin(), parts.end(), [](const GamePart &p) { return p.disc == 1; });
+        if (!cd || disc2)
+            return {};
+        return "Harbinger reads its later scenes from its second CD as it plays, and that CD's files aren't in "
+               "this folder.";
+    }
+
+    // Every archive in each part of the game (each CD, or the install) as
+    // its reader takes it (formats/archives.md): its .ALL there, and each
+    // offset its .LST gives ascending and within it. Disc 1's installer
+    // archive, where the release is known, by its signature too.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        const std::vector<GamePart> parts = findGameParts(dir);
+        if (!playable(parts))
+            return Error::fail("Harbinger's scene scripts and data aren't in " + dir.string());
+        std::vector<FileCheck> checks;
+        const FileTest lstTest = [](const std::filesystem::path &lst) -> std::string {
+            const auto all = fs::findFile(lst.parent_path(), lst.stem().string() + ".ALL");
+            if (!all)
+                return "its " + lst.stem().string() + ".ALL is missing";
+            std::vector<uint8_t> offsets;
+            std::error_code ec;
+            const uintmax_t size = std::filesystem::file_size(*all, ec);
+            if (ec || !readFile(lst, offsets))
+                return "can't be read";
+            uint32_t last = 0;
+            for (size_t i = 0; i + 4 <= offsets.size(); i += 4) {
+                const uint32_t at = readLE32(&offsets[i]);
+                if (at < last || at > size)
+                    return "doesn't match its .ALL (cut short or damaged)";
+                last = at;
+            }
+            return {};
+        };
+        static const std::vector<GameVariant> kAnyRelease = {
+            {kGameId, kTitle, "", "dos", {{"SSE/SSE.ALL", "", -1}, {"SSE/SSE.LST", "", -1}}}};
+        for (const GamePart &part : parts) {
+            const std::string prefix =
+                part.folder == dir ? "" : part.folder.lexically_relative(dir).generic_string() + "/";
+            if (fs::findFile(part.folder, "SSE/SSE.LST"))
+                for (FileCheck check : releaseChecks(kVariants, kAnyRelease, kGameId, part.folder)) {
+                    check.name = prefix + check.name;
+                    checks.push_back(std::move(check));
+                }
+            for (FileCheck check : filesIn(part.folder, "", {".lst"}, lstTest, true)) {
+                check.name = prefix + check.name;
+                checks.push_back(std::move(check));
+            }
+        }
+        return verifyFiles(dir, checks);
+    }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         // Enough to play from (disc 1, or an install beside the CDs'
@@ -208,7 +308,7 @@ public:
             addPart(plan, part);
         addNotes(plan, parts);
         plan.addPatchLabel.clear(); // the game had no patches
-        plan.addFolderLabel = "Add other disc...";
+        plan.addFolderLabel = "Add Other Disc...";
         plan.addFolderTooltip = "Copy the game's other CD too (or a copy of it)";
         return {plan};
     }
@@ -251,35 +351,62 @@ public:
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
             {kOriginal,
-             "Play exactly as the original",
+             "Play Exactly as the Original",
              "Leaves out what Reluva adds: Esc for the game menu (and back), Y/N/Enter/Esc for its\n"
              "questions, M to close the deck map too, the menu on the very first start, and the\n"
              "menu's own colours behind a saved game's picture.",
              false,
              {}},
-            volumeOption(kMusicVolume, "Music volume", "The action sequences' music and the videos' soundtracks"),
-            volumeOption(kSpeechVolume, "Speech volume", "The conversations and the action sequences' voices"),
-            volumeOption(kEffectsVolume, "Effects volume", "Every other sound"),
+            volumeOption(kMusicVolume, "Music Volume", "The action sequences' music and the videos' soundtracks"),
+            volumeOption(kSpeechVolume, "Speech Volume", "The conversations and the action sequences' voices"),
+            volumeOption(kEffectsVolume, "Effects Volume", "Every other sound"),
         };
         // Developer settings (docs/engines/stharbinger/README.md): not part
-        // of the game, for studying it; not in release builds.
-        if (!kDeveloperKeys)
+        // of the game, for studying it; in developer mode only.
+        if (!developerMode())
             return options;
         options.insert(options.end(),
                        {
                            {kDebug,
-                            "Developer: debug keys",
+                            "Developer: Debug Keys",
                             "F2 shows the hotspots, F10 prints the variables that are set, and the title bar\n"
                             "names the scene, the hotspot under the mouse and anything skipped.",
                             false,
                             {}},
                            {kDebugLevel,
-                            "Developer: console output",
+                            "Developer: Console Output",
                             "How much the engine prints, with the debug keys on.",
                             true,
                             {{"0", "None"}, {"1", "Some"}, {"2", "More"}, {"3", "All"}}},
                        });
         return options;
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == kGameId;
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kLauncherOnly; // M, the deck map, is its one key
+        caps.resume = gameId == kGameId;
+        caps.manualPause = caps.resume;
+        caps.minimumSafeFps = 50;
+        caps.maximumSafeFps = caps.resume ? 60 : 0;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        if (target.gameId != kGameId || !setting(target, kStartScene).empty() ||
+            text::equalsIgnoreCase(setting(target, kStartMode), "video"))
+            return {};
+        return Game::localSaves(target.savePath);
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings
+                   ? input::AdventurePointer::actions(input::PointerCommands::kHarbinger)
+                   : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

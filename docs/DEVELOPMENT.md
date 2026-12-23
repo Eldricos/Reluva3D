@@ -15,8 +15,11 @@ Notes for developers. Building and running are covered in the
 - **Release builds for players** turn the developer keys off:
   `-DRELUVA_DEVELOPER_KEYS=OFF` leaves out the games' debug keys and the
   launcher's *Developer:* settings (`src/common/developer.h`). They're on
-  by default, for working on the engines and for the tests. The data
-  viewer is never in `reluva` either way ([below](#the-data-viewer)).
+  by default, for working on the engines and for the tests. In such a
+  build `reluva` still keeps them off until *Developer Mode* is switched
+  on in the launcher's settings (`developer_mode` in `reluva.ini`); the
+  data viewer and the tests have them on. The data viewer is never in
+  `reluva` either way ([below](#the-data-viewer)).
 - **Hunting a crash:** `-DRELUVA_SANITIZE=ON` (GCC and Clang) builds with
   AddressSanitizer and UndefinedBehaviorSanitizer, which stop at a bad
   memory access or undefined behaviour and say where, even one that
@@ -30,6 +33,25 @@ Notes for developers. Building and running are covered in the
   needs internet access and takes a few minutes; later ones reuse them.
   `-DRELUVA_USE_SYSTEM_SDL=ON` uses an installed SDL3 instead, found through
   its CMake package (e.g. via `CMAKE_PREFIX_PATH`).
+
+## Update checks and Discord presence
+
+Both are optional. At the end of the configure step CMake prints whether
+each is built in (`Reluva update checks: ...`, `Reluva Discord presence:
+...`) and, when it isn't, why; the launcher's settings say the same to
+the player.
+
+- **Update Checks** ask GitHub for the latest release over HTTPS, through
+  libcurl. They're built in when CMake finds libcurl's development files:
+  `libcurl4-openssl-dev` on Debian and Ubuntu, `libcurl-devel` on Fedora;
+  macOS has libcurl already; on Windows, an installed curl found through
+  `CMAKE_PREFIX_PATH` (vcpkg's `curl` package, for one). After installing
+  it, configure again. `-DRELUVA_UPDATE_CHECKS=OFF` leaves them out even
+  where libcurl is installed.
+- **Discord Presence** needs the numeric id of an application registered
+  in Discord's developer portal: `-DRELUVA_DISCORD_APP_ID=<id>`. Without
+  one it's left out, and the launcher's checkbox is greyed. The project
+  hasn't registered one yet.
 
 ## Programs
 
@@ -98,9 +120,7 @@ Notes for developers. Building and running are covered in the
 
 ## Code style
 
-Code follows [CODING_GUIDE.md](CODING_GUIDE.md); how the existing code
-was brought in line is in [code-style-migration.md](code-style-migration.md).
-Five tools check it; the first three need version 18 of their LLVM
+Code follows [CODING_GUIDE.md](CODING_GUIDE.md). Six tools check it; the first three need version 18 of their LLVM
 program (another lays code out differently):
 
 - **`python3 tools/format.py`** formats with clang-format
@@ -124,6 +144,16 @@ program (another lays code out differently):
 - **`python3 tools/check-headers.py`** lists source files without the
   license and copyright lines every file starts with; `--fix` adds them.
 
+- **`python3 tools/check-labels.py`** lists the launcher's and the data
+  viewer's labels (buttons, menus, tabs, headers, columns, checkboxes,
+  the details panel's fields, the viewers' page names and window titles)
+  that aren't in Title Case, with what each should be; `--fix` rewrites
+  them, a popup's id with its title. It reads `src/gui/`, `src/devtools/`,
+  the engines' pages and the Import Game buttons engines name
+  (`addFolderLabel`, `addPatchLabel`); the labels engines give the launcher (settings, their
+  choices, game actions) are checked by the `gui.unit.labels` test, by
+  the same rule (`src/gui/title_case.h`).
+
 - **`python3 tools/comments.py`** flags comments that break the guide's
   Comments rules in ways a script can be sure of: commented-out code,
   history ("Fixed: …", "previously"), Doxygen tags that say only the
@@ -131,12 +161,22 @@ program (another lays code out differently):
   the author and reviewer to judge. With `--changed` it looks only at the
   lines added.
 
-Before a pull request, run `format.py`, `tidy.py`, `split_members.py` and
-`comments.py` with `--changed`, and `check-headers.py`, which looks at
-every file. CI's "Code style" job does the same, and fails on an
-unformatted file, a clang-tidy finding or members declared together in a
-changed file, or a file without its license lines; what `comments.py`
-flags shows as a warning on the pull request's lines, without failing it.
+- **`python3 tools/check-doxygen.py`** builds the API pages with Doxygen
+  (the `Doxyfile` at the top; Ubuntu: `apt install doxygen`) into
+  `build-docs/html/`, and lists the public classes, functions, enums and
+  type aliases in headers without a Doxygen block, and blocks Doxygen
+  can't read. Every header, the ones named, or `--changed` (the headers
+  changed since the branch left `main`); `--summary` gives a count per
+  folder instead.
+
+Before a pull request, run `format.py`, `tidy.py`, `split_members.py`,
+`comments.py` and `check-doxygen.py` with `--changed`, and
+`check-headers.py` and `check-labels.py`, which look at every file.
+CI's "Code style" job does the same, and fails on an unformatted file, a
+clang-tidy finding or members declared together in a changed file, a
+file without its license lines, or a label not in Title Case; what `comments.py` flags shows as a warning on the pull
+request's lines, without failing it. `check-doxygen.py` runs in the
+"Docs" job, its findings in changed headers warnings too.
 A name that has to stay as it is (see the guide's Naming: Exceptions)
 gets a `// NOLINT(<check>): reason`, or `// NOLINTNEXTLINE(<check>): reason`
 on the line before when the reason is long. Generated files and `third_party/`
@@ -145,16 +185,113 @@ or rename go in `.git-blame-ignore-revs`; run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once, and
 `git blame` passes over them.
 
+**The tools' settings.** `.clang-format` and `.clang-tidy` name, for each
+setting and check, the guide's section it carries out. Use version 18 of
+both, the same everywhere: clang-format's output changes between versions,
+and the one Visual Studio comes with may be older.
+
+- **Not formatted:** `third_party/` (it has its own `.clang-format`), the
+  build folder, where CMake downloads SDL3 and Dear ImGui (CMake writes a
+  `.clang-format` and a `.clang-format-ignore` there), and generated
+  files.
+- **clang-tidy** looks at Reluva's own files only, by a pattern at the top
+  of `.clang-tidy`: the compile database lists SDL's and ImGui's too.
+- **Checks set to the guide:** a `const` local isn't taken for a named
+  constant (`const int cx` needs no `kCx`); the `_` prefix is for private
+  and protected members only; one-statement bodies needn't have braces,
+  but `while (...);` is still caught; the fall-through and empty-body
+  warnings are on; checks for rules the guide doesn't have are off; and
+  namespaces are lower case.
+
+## A branch made before the reorganisation
+
+In November 2026 `main` moved its files into the layout the main README
+describes, then reformatted, renamed and split its code to the guide,
+each step in commits of its own. A branch made before then catches up in
+the same steps, merging `main` a step at a time, so that only real
+conflicts come up. The newworlds engine's branch is one.
+
+**Files moved.** `tools/relocate.py` makes each move from a list in
+`tools/relocations/`: it `git mv`s whatever is still at an old path, then
+rewrites every reference to it (`#include`s, CMake source lists, CI,
+scripts, comments, doc links). It can be run any number of times, on any
+branch. A file the branch added in a new folder of `src/common/` stays
+where it is; move it by hand to its subject's folder.
+
+**The steps,** from the repository's top. Build and run the tests after
+each, and fix what they find in the branch's own code:
+
+1. **The layout and the formatting.** `fe53fda185` is the last commit
+   before the formatting, `53d91d0401` the last formatting commit:
+
+   ```text
+   git merge fe53fda185
+   python3 tools/relocate.py tools/relocations/2026-11-src-layout.txt
+   python3 tools/relocate.py tools/relocations/2026-11-engine-layout.txt
+   git add -A && git commit -m "Layout as main"
+   python3 tools/format.py
+   git commit -am "Format: as main"
+   git merge -s ours 53d91d0401
+   ```
+
+2. **The renames.** `18f1ed0` comes before them, `afc8e38` after:
+
+   ```text
+   git merge 18f1ed0
+   grep -v '^#' tools/renames/2026-11-identifiers.txt | while read -r args; do
+       python3 tools/tidy.py $args || break; done
+   python3 tools/format.py --changed 18f1ed0
+   git commit -am "Rename: as main"
+   git diff --stat afc8e38
+   git merge -s ours afc8e38
+   ```
+
+   `git diff --stat` should list only files the branch changed. A branch
+   adding an engine renames that engine's own names too:
+   `python3 tools/tidy.py --rename-declared-in src/engines/<it>
+   --rename-declared-in tests/engines/<it> src/engines/<it>
+   tests/engines/<it>`. clang-tidy runs on Linux, so code only Windows or
+   macOS compiles (`#ifdef _WIN32`, `__APPLE__`), code without SSE2, and
+   `cmake/engine-template/` are renamed by hand; CI's Windows and macOS
+   builds find what's missed.
+
+3. **Members one to a declaration.** `ccd6d12` comes before the split,
+   `ef4b761` after:
+
+   ```text
+   git merge ccd6d12
+   python3 tools/tidy.py --changed ccd6d12
+   python3 tools/split_members.py --fix
+   git commit -am "Split: as main"
+   git merge -s ours ef4b761
+   ```
+
+4. **The rest:** `git merge main`, as usual.
+
+`-s ours` is right only for those three merges: each takes in commits
+that change nothing but what the step before did to the branch. Merging
+`main` in one go instead, or formatting before the first merge, gives
+far more conflicts (47 and 118 on the nfs branch); done this way, they
+come only in the first merge.
+
+An engine merged in after this keeps its files in the standard layout,
+with a list of its moves in `tools/relocations/` (the nfs, age, awe and
+unreal engines have theirs).
+
 ## Tests
 
 - **Names.** Tests come in suites named `<area>.<kind>.<topic>`: the area is
-  `common` (the shared code) or an engine, the kind is `unit`, `engine` or
-  `gamedata`. For example `common.unit.audio`, `idtech3.unit.collision`,
-  `idtech3.engine` (the basic engine test, below) and
-  `idtech3.gamedata.maps`. ctest uses the same names.
+  `common` (the shared code), `devtools` (the developer programs), `gui`
+  (the launcher's library, without a window) or an engine, the kind is `unit`, `engine` or `gamedata`. For example
+  `common.unit.audio`, `idtech3.unit.collision`, `idtech3.engine` (the
+  basic engine test, below) and `idtech3.gamedata.maps`. An engine running
+  several games names the game after the engine where the tests are one
+  game's: `awe.attwn.gamedata.route`. ctest uses the same names.
 - **Running them:**
   - `ctest --test-dir build --output-on-failure` runs them all;
   - with Visual Studio's generator, add `-C Release` (or `Debug`);
+  - built in Visual Studio with its presets, the folder is the preset's:
+    `ctest --test-dir out\build\x64-release` (Ninja's: no `-C`);
   - `ctest -L <label>` runs some: a kind (`unit`, `engine`, `gamedata`) or an
     area (`common`, `idtech3`);
   - `reluva-tests` runs them directly: alone, every suite; with names, those
@@ -173,6 +310,7 @@ or rename go in `.git-blame-ignore-revs`; run
   ```
   tests/support/           the framework (test.h) and reluva-tests' main
   tests/common/            the shared code's tests and their data
+  tests/gui/               the launcher's: library view, locate and scan, maintenance
   tests/engines/<engine>/  each engine's: unit/, engine.cpp, gamedata.cmake, data/
   tests/render/            the render check's reference frames
   ```
@@ -204,9 +342,17 @@ what an engine does is caught, even where no unit test looks. Elite Force
 [its TESTING.md](engines/stharbinger/TESTING.md)), Murder on the Orient
 Express (`awe`, `RELUVA_MOTOE`, see [its TESTING.md](engines/awe/games/motoe/TESTING.md)),
 LEGO Alpha Team (`netimmerse`, `RELUVA_ALPHATEAM`, see
-[its TESTING.md](engines/netimmerse/games/legoalphateam/TESTING.md)), and
-Need for Speed III (`nfs`, `RELUVA_NFS3`, see
-[its TESTING.md](engines/nfs/games/nfs3/TESTING.md)).
+[its TESTING.md](engines/netimmerse/games/legoalphateam/TESTING.md)),
+LEGO Island (`legoisland`, `RELUVA_LEGOISLAND`, see
+[its TESTING.md](engines/legoisland/TESTING.md)),
+Need for Speed III and II SE (`nfs`, `RELUVA_NFS3` and `RELUVA_NFS2SE`, see
+[NFS III's TESTING.md](engines/nfs/games/nfs3/TESTING.md) and
+[NFS II SE's](engines/nfs/games/nfs2se/TESTING.md)), Scooby-Doo: Jinx at
+the Sphinx (`scoobydoo`, `RELUVA_JINX`, see
+[its TESTING.md](engines/scoobydoo/games/jinx/TESTING.md)), and Jedi Knight and
+Mysteries of the Sith (`sith`, `RELUVA_JK` and `RELUVA_MOTS`, see
+[Jedi Knight's TESTING.md](engines/sith/games/jk/TESTING.md) and
+[Mysteries of the Sith's](engines/sith/games/mots/TESTING.md)).
 
 ### The basic engine test: no game files
 
@@ -247,8 +393,23 @@ Need for Speed III (`nfs`, `RELUVA_NFS3`, see
   RELUVA_STVEF=/path/to/EliteForce ctest --test-dir build -L gamedata
   ```
 
-  On Windows: `set RELUVA_STVEF=C:\Games\EliteForce`, then
-  `ctest --test-dir build -C Release -L gamedata`.
+  On Windows, in PowerShell (Visual Studio 2022's Developer PowerShell
+  too), from the top of the repository, with Visual Studio's preset's
+  build folder (`out\build\x64-release` for **x64 Release (fast)**; its
+  builds are Ninja's, so no `-C`):
+
+  ```powershell
+  $env:RELUVA_STVEF = "C:\Games\EliteForce"
+  ctest --test-dir out\build\x64-release -L gamedata
+  ```
+
+  PowerShell's `set` makes a variable of PowerShell's own, which ctest
+  never sees: use `$env:`. In the Command Prompt, `set
+  RELUVA_STVEF=C:\Games\EliteForce`; and with Visual Studio's generator
+  (`build`), add `-C Release`. "No tests were found" means none by that
+  name in that folder: the folder isn't the build, or the build was made
+  before the test was added (build again, which reconfigures).
+  `ctest --test-dir <folder> -N -L gamedata` lists what's there.
   Each game has its own variable (Jedi Outcast's is `RELUVA_JK2`, the
   folder holding `base`); its game's page in `docs/engines/` names it.
 - **Or from the launcher's list.** Without the variable, a step takes the
@@ -377,10 +538,15 @@ already. Then:
        SCRIPT ${tests}/gamedata.cmake
        STEPS release maps ...)
    ```
-3. **Make runs repeatable.** Any clock or random seed the game's code sees
+3. **Verify Game Files.** Add a "verify game files" case to `engine.cpp`
+   that runs `test::checkVerifyGameFiles` (`tests/support/verify.h`) on
+   the made-up install, naming a file of the release to delete and an
+   archive to damage. It checks a whole install passes and both are
+   named.
+4. **Make runs repeatable.** Any clock or random seed the game's code sees
    must be fixed for the tests (as `-fixedclock` does), or the records
    won't repeat.
-4. **Make the first records.** Run with `--update` or
+5. **Make the first records.** Run with `--update` or
    `RELUVA_GAMEDATA_UPDATE=1`, and check that a second run passes. Then
    prove the test catches something: change a constant in code the engine
    uses, and see a step fail.
@@ -392,8 +558,9 @@ renderer and compares them with the reference frames there:
 
 - **The frames.** The first is a grid of cells, each trying one feature:
   textures and filtering, vertex colours, blending, the alpha test, depth,
-  culling, lighting, mipmaps, texture-coordinate transforms, the stencil and
-  vertex deforms. The second tries the brightness pass.
+  culling, lighting, mipmaps, texture-coordinate transforms, the stencil,
+  vertex deforms, Direct3D's specular colour and vertex fog, and an alpha
+  test of a function and reference. The second tries the brightness pass.
 - **The comparison.** Probe points must match within a tolerance, and the
   whole frame must match in 4×4 blocks, but for a few at edges, which GPUs
   rasterize slightly differently.

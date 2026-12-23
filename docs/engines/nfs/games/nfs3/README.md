@@ -1,8 +1,9 @@
 # Need for Speed III: Hot Pursuit
 
-Game id `nfs3`, on the [Need for Speed engine](../../README.md); its code
-is in `src/engines/nfs/` (the game's own executable run in the x86
-emulator in `host/`).
+Game id `nfs3`, on the [Need for Speed engine](../../README.md); its own
+code is in `src/engines/nfs/nfs3/`, and what it shares with the engine's
+other games in `src/engines/nfs/` (the game's own executable run in the
+x86 emulator in `host/`).
 
 ## Releases
 
@@ -37,7 +38,10 @@ Need for Speed III is found from its install folder or a copy of its CD. It read
 the music and movies from the CD's files: in the install if they were copied there,
 in a copy of the CD beside the install (a folder with `nfs3.exe` and
 `GameData/Audio/pc`), or wherever `cdpath=` in the game's section of `reluva.ini`
-says. It starts straight into the game: the retail `nfs3.exe` in the x86
+says. The game won't start without its CD, so Add Game won't take an install
+whose CD's files aren't found: *Discs Needed* offers to import it with them.
+*Import Game...* copies the install and the CD (but for its setup)
+into one folder, or the CD alone; not the install alone. *Manual and Documents* offers its `readme.txt`, and, in an import, the CD's `Patch/README.txt`. It starts straight into the game: the retail `nfs3.exe` in the x86
 interpreter. The keyboard and mouse go to the game, **Esc** included; **Ctrl+F5**
 goes back to the launcher. If the game can't start, or stops, the launcher says why.
 The data viewer is `reluva-viewer` (`reluva-viewer <its name in the launcher>`, or
@@ -45,24 +49,54 @@ The data viewer is `reluva-viewer` (`reluva-viewer <its name in the launcher>`, 
 and cars), the game itself (the **Play** page, started when first shown), the
 tracks and cars in 3D, textures, strings, fonts, sounds, music and movies; **Esc**
 leaves it, but for the Play page's (Ctrl+F5 there). It writes its saves and
-settings to Reluva's save folder for the game, never to the install. It plays its
+settings, tournaments and knockouts to Reluva's save folder for the game, never
+to the install; it loads them from its own menus. It plays its
 own movies (Esc skips the intro), and races run at about real time. With a GPU
 the game is drawn with it, at twice its 640x480 unless `renderscale=` (1 to 4) in
 the game's section of `reluva.ini` says otherwise. Its textures are filtered, as
 the game's renderers ask for; `texturefilter=point` point-samples them instead. The game is told it has a Voodoo 2 and draws as for one (with fog);
 `renderer=direct3d` tells it it has its Direct3D renderer instead, and it draws its
 Direct3D look (no fog, flatter clouds, filtered textures), and `renderer=glide` runs
-its own Voodoo 2 renderer on Reluva's Glide stand-in. A game controller connected when the game starts is offered to it as a
+its own Voodoo 2 renderer on Reluva's Glide stand-in (or, with the Classic CD's
+Voodoo3 patch applied, by *Apply Patch...* or *Add Voodoo3 Patch...* in an import, the
+patch's renderer on a Voodoo3). A game controller connected when the game starts is offered to it as a
 joystick (a racing wheel as a wheel), and the game's own Controllers screen binds it
-(`joystick=off` leaves it out). The window holds the mouse while the game is shown,
+(`joystick=off` leaves it out). Player 2's controller, set in Game Settings, is
+offered as a second joystick, which the game gives player 2 in split screen; Game
+Controls' *Bindings For* Player 2 sets what it does. **Pause/Break** pauses the game
+(with *Manual Pause* on), and so does leaving the window, but not in a race over a
+modem, a serial link or the network. The window holds the mouse while the game is shown,
 the game drawing its own pointer. The black lines the game leaves between a movie's
 are filled in (`movielines=keep` keeps them). Exit Game goes back to the launcher. The game's force feedback goes to a wheel's motor or a
 pad's rumble (`forcefeedback=off` leaves it out); `wheelpedals=2,3` names a wheel's
 accelerator and brake axes if they aren't found.
 
+### H-pattern shifters and clutch
+
+Reluva's controller profile can expose an H-pattern shifter to the hosted game
+as DirectInput buttons 1–9 (reverse, then forward gears 1–8), with button 12
+representing the clutch threshold. Neutral releases the gear buttons. Buttons
+10 and 11 and the directional hat remain available for other assignments.
+Connect and configure the controller before starting the hosted executable;
+the guest discovers its joystick at startup. If the controller was not offered
+then, restart the Play page after connecting it.
+
+These are virtual button assignments, not direct writes to the game's
+transmission. The game's own controls must support and bind the relevant gear
+actions. The shared host interface provides the buttons, but direct gear and
+clutch binding support in the retail executables has not been verified.
+Use the standard/sequential controller configuration if the guest offers only
+shift-up and shift-down actions. The clutch-required option gates the virtual
+gear selection in Reluva; it does not add a native clutch simulation to the
+guest. The hosted joystick is player one only.
+
+### Network play
+
 Its network play (Connect Players,
 Network (TCP)) uses the machine's network, other players joining on TCP port 1030
-(`network=off` leaves it out); Network (IPX) works on the local network too.
+(`network=off` leaves it out); Network (IPX) works on the local network too, and
+`broadcast=<host>` (addresses or host names, by commas) sends its searches to
+machines outside it, such as over a VPN.
 `serial=listen:2300` on one machine and `serial=host:2300` on the other make
 Serial a link between them, and `modem=listen:2400` / `modem=host:2400` do the
 same for Modem (Answer and Dial). `positionalupdates=on` has network races use the
@@ -117,7 +151,7 @@ naming something of the machine's (`cdpath`, `serial`, `modem`,
 | Page | What's in it |
 |---|---|
 | This page | Where it stands, how to use it |
-| [formats/](formats/) | The game's own files, a page each: [viv.md](formats/viv.md), [refpack.md](formats/refpack.md), [fsh.md](formats/fsh.md), [text.md](formats/text.md), [ffn.md](formats/ffn.md), [fce.md](formats/fce.md), [frd.md](formats/frd.md), [col.md](formats/col.md), [hrz.md](formats/hrz.md), [tracks.md](formats/tracks.md), [bnk.md](formats/bnk.md), [mus.md](formats/mus.md), [mad.md](formats/mad.md), [3ddata.md](formats/3ddata.md) |
+| [formats/](formats/) | The game's own files, a page each: [fce.md](formats/fce.md), [frd.md](formats/frd.md), [col.md](formats/col.md), [hrz.md](formats/hrz.md), [tracks.md](formats/tracks.md), [mad.md](formats/mad.md), [3ddata.md](formats/3ddata.md); those it shares with NFS II SE are the engine's ([../../formats/](../../formats/)): [viv.md](../../formats/viv.md), [refpack.md](../../formats/refpack.md), [fsh.md](../../formats/fsh.md), [text.md](../../formats/text.md), [ffn.md](../../formats/ffn.md), [bnk.md](../../formats/bnk.md), [mus.md](../../formats/mus.md) |
 | [systems/](systems/) | How the game behaves, a page per part: [threads.md](systems/threads.md) (threads and the timer), [physics.md](systems/physics.md) (car handling), [net.md](systems/net.md) (network play), [thrash.md](systems/thrash.md) (the renderer interface) |
 | [research/](research/README.md) | Working notes |
 | [PLAN.md](PLAN.md) | The plan, its phases (with the hosted game's progress in detail) and decisions |
@@ -140,4 +174,4 @@ with its host threads and drives, and the Glide stand-in
 - **Virtual road:** the track's road as a line of points with their
   lanes and walls, in the `.col` files ([formats/col.md](formats/col.md)).
 - **Pathfinder map:** a `.map` choosing the next music section as the race
-  goes ([formats/mus.md](formats/mus.md)).
+  goes ([mus.md](../../formats/mus.md)).

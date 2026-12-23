@@ -28,7 +28,9 @@ where it differs, the executables are followed.
 
 ## How it works
 
-### Commands (0x48ed50, 0x49c570)
+### Commands
+
+Single player's at 0x48ed50, multiplayer's at 0x49c570.
 
 The first word names what's meant:
 
@@ -60,7 +62,9 @@ prints a warning naming a shader and keeps what was read.
 - **Fog** (0x499af0): `fog density <a>` (0.3), taken by the first misty
   fog there is; without one, `fog` makes one and the rest is ignored.
 
-### Each frame (0x48eca0, 0x49c4d0)
+### Each frame
+
+Single player's at 0x48eca0, multiplayer's at 0x49c4d0.
 
 The pass moves the weather on by the renderer's frame time (in seconds),
 the rain first then the snow, and each draws: its effects, then its
@@ -92,7 +96,9 @@ does. Multiplayer's renderer never frees it: nothing but the parser,
 the pass and the getters touches it, so it lasts from level to level
 until `remove`.
 
-### The rain (0x48e210 on, 0x49bb50 on)
+### The rain
+
+Single player's from 0x48e210 on, multiplayer's from 0x49bb50 on.
 
 - **Its picture:** `gfx/world/rain` (a `.jpg` in the paks), not
   mipmapped, drawn nearest. Single player's has its red copied into its
@@ -125,7 +131,9 @@ until `remove`.
   there (source alpha, one minus source alpha), depth tested but not
   written, both sides.
 
-### The snow (0x49aca0 on)
+### The snow
+
+From 0x49aca0 on (multiplayer's).
 
 - **Its box** round the eye is cut into 16 x 16 x 8 cells, their sizes
   from the spread it starts with (a later `spread` doesn't change them).
@@ -153,7 +161,9 @@ until `remove`.
   10 pixels over the square root of 1 + 0.0004 x the distance squared,
   1 to 4 (0x49babf on; 2 without the point parameters extension).
 
-### Winds (0x49a010 on)
+### Winds
+
+From 0x49a010 on (multiplayer's).
 
 A wind has a point, a velocity and a size; its box is three planes: along
 the velocity, towards the point, and across both, its sides the size
@@ -164,7 +174,9 @@ A flake it misses stops it for that frame: the loop tries the same flake
 again till its count runs out. With `debug wind`, its three near sides
 are drawn red, green and blue, half see-through (0x49a500).
 
-### The misty fog (0x499910 on)
+### The misty fog
+
+From 0x499910 on (multiplayer's).
 
 - **What it is:** a grid of 30 x 30 points over the view, drawn in a
   projection of its own (80 degrees, square, 4 to 2048: 0x499e51) at 10
@@ -185,7 +197,9 @@ are drawn red, green and blue, half see-through (0x49a500).
   alpha, the density and the fade, over 255 (0x499c70). The picture is
   read a byte a point, as its RGBA bytes are, wrapping.
 
-### The surface sprites (0x4882ef on, 0x495c86 on)
+### The surface sprites
+
+Single player's from 0x4882ef on, multiplayer's from 0x495c86 on.
 
 Both programs' code is the same, through the same getters (single
 player's 0x48f050 to 0x48f0f0, multiplayer's 0x49c8b0 to 0x49c9b6).

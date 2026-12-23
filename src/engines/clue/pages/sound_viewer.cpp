@@ -155,7 +155,7 @@ void SoundViewer::draw() {
                  std::to_string(_files.size()),
              state);
     _sys.setWindowTitle(std::string(gameName(_data.language())) +
-                        " sounds: " + _files[size_t(_current)].filename().string());
+                        " Sounds: " + _files[size_t(_current)].filename().string());
 }
 
 } // namespace reluva::clue

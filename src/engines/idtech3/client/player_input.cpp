@@ -27,6 +27,166 @@ float setting(const CvarStore &cvars, const char *name, float fallback) {
 
 } // namespace
 
+std::vector<input::Action> PlayerInput::inputActions() {
+    return {{"forward", "Move Forward", "gameplay", {}, false},
+            {"back", "Move Backward", "gameplay", {}, false},
+            {"moveleft", "Strafe Left", "gameplay", {}, false},
+            {"moveright", "Strafe Right", "gameplay", {}, false},
+            {"moveup", "Jump / Move Up", "gameplay", {}, false},
+            {"movedown", "Crouch / Move Down", "gameplay", {}, false},
+            {"attack", "Primary Attack", "gameplay", {}, false},
+            {"altattack", "Alternate Attack", "gameplay", {}, false},
+            {"speed", "Walk / Run Modifier", "gameplay", {}, false},
+            {"left", "Turn Left", "gameplay", {}, false},
+            {"right", "Turn Right", "gameplay", {}, false},
+            {"lookup", "Look Up", "gameplay", {}, false},
+            {"lookdown", "Look Down", "gameplay", {}, false},
+            {"strafe", "Strafe Modifier", "gameplay", {}, false},
+            {"mlook", "Mouse Look Modifier", "gameplay", {}, false}};
+}
+
+void PlayerInput::configureActions(const std::map<std::string, std::string> &settings) {
+    releaseAll();
+    _overridden.clear();
+    _reservedJoystickBindings.clear();
+    std::vector<input::Action> actions;
+    for (const auto &action : inputActions())
+        if (settings.count("binding." + action.context + "." + action.id)) {
+            _overridden.insert(action.id);
+            const auto tokens = input::bindings(settings.at("binding." + action.context + "." + action.id));
+            _reservedJoystickBindings.insert(_reservedJoystickBindings.end(), tokens.begin(), tokens.end());
+            actions.push_back(action);
+            actions.back().exclusive = true;
+        }
+    _actions.configure(actions, settings);
+    _actions.setContext("gameplay");
+}
+
+void PlayerInput::releaseActions(bool preserveHeld) {
+    for (const auto &name : _overridden)
+        _buttons[name].erase(-1);
+    _actionPulses.clear();
+    _observedActions.clear();
+    if (preserveHeld)
+        _actions.beginFrame();
+    else
+        _actions.clear();
+    _actionsArmed = false;
+}
+
+void PlayerInput::releaseAll() {
+    _buttons.clear();
+    releaseActions();
+    _joyX = _joyY = 0;
+    _mouseX = _mouseY = _lastMouseX = _lastMouseY = 0;
+}
+
+void PlayerInput::suspend() {
+    _buttons.clear();
+    releaseActions(true);
+    _joyX = _joyY = 0;
+    _mouseX = _mouseY = _lastMouseX = _lastMouseY = 0;
+}
+
+void PlayerInput::actionEvent(const Event &ev, bool playing) {
+    if (ev.type == EventType::kFocusLost) {
+        _actionsFocused = false;
+        releaseAll();
+        return;
+    }
+    if (ev.type == EventType::kFocusGained) {
+        _actionsFocused = true;
+        releaseAll();
+        return;
+    }
+    if (ev.type == EventType::kJoyRemoved && ev.joyPlayer == 0)
+        _joyX = _joyY = 0;
+    if (_overridden.empty())
+        return;
+    if (!_actionsFocused)
+        return;
+    if (!playing) {
+        releaseActions(true);
+        _actions.event(ev);
+        return;
+    }
+    _actions.event(ev);
+    if (ev.type == EventType::kJoyRemoved) {
+        // Do not carry commands from a disconnected device into the next tick.
+        releaseActions(true);
+        return;
+    }
+    if (_actionsArmed) {
+        for (const auto &name : _overridden) {
+            const bool down = _actions.value(name) != 0;
+            if (down) {
+                _buttons[name].insert(-1);
+                if (_observedActions.insert(name).second)
+                    _actionPulses.insert(name);
+            } else {
+                _buttons[name].erase(-1);
+                _observedActions.erase(name);
+            }
+        }
+    }
+    if (ev.type == EventType::kMouseWheel) {
+        _actions.clearWheel();
+        for (const auto &name : _overridden)
+            if (_actions.value(name) == 0) {
+                _buttons[name].erase(-1);
+                _observedActions.erase(name);
+            }
+    }
+}
+
+void PlayerInput::updateActions(System &sys, bool playing) {
+    if (_overridden.empty())
+        return;
+    if (!playing || !_actionsFocused) {
+        releaseActions(_actionsFocused);
+        return;
+    }
+    input::BindingAliases aliases;
+    if (sys.normalizedJoystickEvents())
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(aliases, player);
+    _actions.setBindingAliases(std::move(aliases));
+    for (int player = 0; player < 2; ++player) {
+        GamepadState pad;
+        _actions.controller(player, sys.readGamepad(player, pad) ? &pad : nullptr);
+    }
+    reconcileActions();
+}
+
+void PlayerInput::reconcileActions() {
+    if (!_actionsFocused)
+        return;
+    bool neutral = true;
+    for (const auto &name : _overridden)
+        neutral &= _actions.value(name) == 0;
+    // A control held across a menu or focus transition must be released
+    // before it can begin a new gameplay action.
+    if (!_actionsArmed)
+        _actionsArmed = neutral;
+    for (const auto &name : _overridden) {
+        if (_actionsArmed && _actions.value(name) != 0) {
+            _buttons[name].insert(-1);
+            if (_observedActions.insert(name).second)
+                _actionPulses.insert(name);
+        } else {
+            _buttons[name].erase(-1);
+            _observedActions.erase(name);
+        }
+    }
+    _actions.beginFrame();
+    // Transient mouse motion must not leave a held button after the frame.
+    for (const auto &name : _overridden)
+        if (_actions.value(name) == 0) {
+            _buttons[name].erase(-1);
+            _observedActions.erase(name);
+        }
+}
+
 bool PlayerInput::isButton(const std::string &name) {
     static const char *const kButtons[] = {"forward", "back",      "moveleft", "moveright", "moveup", "movedown",
                                            "left",    "right",     "lookup",   "lookdown",  "speed",  "strafe",
@@ -49,6 +209,10 @@ void PlayerInput::runBinding(const std::string &line, int32_t key, bool down,
                 continue; // a key bound to "-x" alone does nothing useful
             const std::string name = fs::toLower(w[0].substr(1));
             if (isButton(name) || _named.count(name)) {
+                // Preserve compound/mod-specific bindings: only a standalone
+                // native command is replaced by a launcher override.
+                if (_overridden.count(name) && key > 0 && splitCommands(line).size() == 1 && w.size() == 1)
+                    continue;
                 if (down)
                     _buttons[name].insert(key);
                 else
@@ -68,7 +232,7 @@ void PlayerInput::runBinding(const std::string &line, int32_t key, bool down,
 
 bool PlayerInput::held(const char *button) const {
     const auto it = _buttons.find(button);
-    return it != _buttons.end() && !it->second.empty();
+    return _actionPulses.count(button) || (it != _buttons.end() && !it->second.empty());
 }
 
 void PlayerInput::turn(const CvarStore &cvars, int32_t dtMs) {
@@ -82,6 +246,8 @@ void PlayerInput::turn(const CvarStore &cvars, int32_t dtMs) {
         my = (my + _lastMouseY) / 2;
         _lastMouseX = px;
         _lastMouseY = py;
+    } else {
+        _lastMouseX = _lastMouseY = 0;
     }
     // Degrees per unit moved are the sensitivity times m_yaw and m_pitch
     // (negative m_pitch: inverted); m_filter averages this move with the
@@ -104,26 +270,29 @@ void PlayerInput::turn(const CvarStore &cvars, int32_t dtMs) {
     // Not held within straight up and down here: the game keeps the view
     // there, adding its own offset (the player state's delta angles, set
     // when spawning to face the spawn point's way). Holding the command's
-    // pitch as well left the view stuck above level whenever that offset
-    // pointed upwards. Kept to a turn either way, as it wraps anyway.
+    // pitch as well would leave the view stuck above level whenever that
+    // offset points upwards. Kept to a turn either way, as it wraps anyway.
     pitch = std::remainder(pitch, 360.0f);
 }
 
 PlayerInput::Command PlayerInput::command(const CvarStore &cvars, const GameInfo &game) const {
     Command cmd;
     cmd.angles = {toShort(pitch), toShort(yaw), 0};
-    for (const auto &[name, keys] : _buttons) {
-        if (keys.empty())
-            continue;
-        if (name == "attack")
-            cmd.buttons |= game.buttonAttack;
-        else if (name == "altattack")
-            cmd.buttons |= game.buttonAltAttack;
-        else if (name.rfind("button", 0) == 0)
-            cmd.buttons |= 1 << std::clamp(std::atoi(name.c_str() + 6), 0, 31);
+    if (held("attack"))
+        cmd.buttons |= game.buttonAttack;
+    if (held("altattack"))
+        cmd.buttons |= game.buttonAltAttack;
+    const auto addButton = [&](const std::string &name) {
+        if (name.rfind("button", 0) == 0)
+            cmd.buttons |= int32_t(uint32_t(1) << std::clamp(std::atoi(name.c_str() + 6), 0, 31));
         else if (const auto it = _named.find(name); it != _named.end())
-            cmd.buttons |= 1 << std::clamp(it->second, 0, 31);
-    }
+            cmd.buttons |= int32_t(uint32_t(1) << std::clamp(it->second, 0, 31));
+    };
+    for (const auto &[name, keys] : _buttons)
+        if (!keys.empty())
+            addButton(name);
+    for (const auto &name : _actionPulses)
+        addButton(name);
     const int speed = (cvars.find("cl_run") ? cvars.integer("cl_run") != 0 : true) != held("speed") ? 127 : 64;
     int side = held("moveright") - held("moveleft");
     if (held("strafe"))

@@ -276,7 +276,7 @@ void addMsvcrt(Win32Process &process) {
         });
     };
 
-    // --- Variables -------------------------------------------------------------
+    // Variables.
     st.iob = st.alloc(3 * kFileSize);
     st.tm = st.alloc(36);
     st.ctimeText = st.alloc(32);
@@ -300,7 +300,7 @@ void addMsvcrt(Win32Process &process) {
     provideCdecl("__p__commode", [s](Cpu &) { return s->commode; });
     provideCdecl("_errno", [s](Cpu &) { return s->errnoAt; });
 
-    // --- Start-up and ending -----------------------------------------------------
+    // Start-up and ending.
     provideCdecl("__set_app_type", [](Cpu &) { return 0u; });
     provideCdecl("__setusermatherr", [](Cpu &) { return 0u; });
     // __getmainargs(argc*, argv*, envp*, wildcards, startinfo*)
@@ -350,7 +350,7 @@ void addMsvcrt(Win32Process &process) {
         return 0u;
     });
 
-    // --- Exceptions -----------------------------------------------------------------
+    // Exceptions.
     // Structured and C++ exceptions aren't dispatched yet: the handlers are
     // only called when one is, so reaching them, or throwing, ends the run
     // (naming the C++ type thrown, from its ThrowInfo).
@@ -463,7 +463,7 @@ void addMsvcrt(Win32Process &process) {
     process.provideData(kDll, "?what@exception@@UBEPBDXZ", what);
     thiscall("??1type_info@@UAE@XZ", 0, [](Cpu &, uint32_t) { return 0u; });
 
-    // --- Memory -----------------------------------------------------------------------
+    // Memory.
     provideCdecl("malloc", [s](Cpu &c) { return s->p.memory().alloc(std::max(c.arg(0), 1u)); });
     provideCdecl("??2@YAPAXI@Z", [s](Cpu &c) { return s->p.memory().alloc(std::max(c.arg(0), 1u)); }); // operator new
     provideCdecl("calloc", [s](Cpu &c) {
@@ -533,7 +533,7 @@ void addMsvcrt(Win32Process &process) {
         return hit ? c.arg(0) + uint32_t(static_cast<const char *>(hit) - s->ptr(c.arg(0))) : 0u;
     });
 
-    // --- Strings (the "C" locale's) --------------------------------------------------
+    // Strings (the "C" locale's)
     provideCdecl("strlen", [s](Cpu &c) { return uint32_t(s->length(c.arg(0))); });
     provideCdecl("strcpy", [s](Cpu &c) {
         const size_t n = s->length(c.arg(1));
@@ -682,7 +682,7 @@ void addMsvcrt(Win32Process &process) {
     });
     provideCdecl("tolower", [](Cpu &c) { return uint32_t(lowerAscii(int32_t(c.arg(0)))); });
 
-    // --- Numbers ------------------------------------------------------------------------
+    // Numbers.
     provideCdecl("atoi", [s](Cpu &c) { return uint32_t(int32_t(std::strtol(s->str(c.arg(0)).c_str(), nullptr, 10))); });
     provideCdecl("atol", [s](Cpu &c) { return uint32_t(int32_t(std::strtol(s->str(c.arg(0)).c_str(), nullptr, 10))); });
     cdeclDouble("atof", [s](Cpu &c) { return std::strtod(s->str(c.arg(0)).c_str(), nullptr); });
@@ -787,7 +787,7 @@ void addMsvcrt(Win32Process &process) {
         return 0u;
     });
 
-    // --- Maths ----------------------------------------------------------------------------
+    // Maths.
     cdeclDouble("floor", [](Cpu &c) { return std::floor(argDouble(c, 0)); });
     cdeclDouble("ceil", [](Cpu &c) { return std::ceil(argDouble(c, 0)); });
     cdeclDouble("fabs", [](Cpu &c) { return std::fabs(argDouble(c, 0)); });
@@ -894,7 +894,7 @@ void addMsvcrt(Win32Process &process) {
         return wanted;
     });
 
-    // --- Formatted text ----------------------------------------------------------------------
+    // Formatted text.
     // The arguments after the fixed ones are on the stack from slot `first`.
     auto varargs = [](const Cpu &c, int first) { return c.reg[Cpu::ESP] + 4 + 4 * uint32_t(first); };
     auto put = [s](uint32_t to, const std::string &text) {
@@ -922,7 +922,7 @@ void addMsvcrt(Win32Process &process) {
         return uint32_t(scanFormat(c, s->str(c.arg(0)), s->str(c.arg(1)), varargs(c, 2)));
     });
 
-    // --- Files (FILE) -------------------------------------------------------------------------
+    // Files (FILE)
     // A FILE is 32 bytes in the program's memory; the ones it opens are
     // backed by the process's file handles. stdout and stderr go to the
     // process's output, stdin is empty. A file opened in text mode (no
@@ -949,6 +949,12 @@ void addMsvcrt(Win32Process &process) {
             return nullptr;
         Win32Process::OpenFile *f = s->p.file(it->second);
         return f ? f->file : nullptr;
+    };
+    // A FILE's _flag (+12) as Visual C++'s stdio.h reads it, for feof and
+    // ferror expanded inline: _IOEOF (0x10) at the end, _IOERR (0x20).
+    auto keepFlags = [](Cpu &c, uint32_t file, std::FILE *f) {
+        const uint32_t flags = c.read32(file + 12) & ~0x30u;
+        c.write32(file + 12, flags | (std::feof(f) ? 0x10u : 0u) | (std::ferror(f) ? 0x20u : 0u));
     };
     // The next character of a file the program opened, with what ungetc
     // put back and text mode's CR-LF read as LF; EOF at the end.
@@ -981,6 +987,8 @@ void addMsvcrt(Win32Process &process) {
         }
         const uint32_t file = s->alloc(kFileSize);
         c.write32(file + 16, handle); // _file
+        // _IOREAD, _IOWRT, or _IORW with "+"
+        c.write32(file + 12, mode.find('+') != std::string::npos ? 0x80u : mode[0] == 'r' ? 1u : 2u);
         s->handles[file] = handle;
         if (text)
             s->text.insert(file);
@@ -1022,7 +1030,7 @@ void addMsvcrt(Win32Process &process) {
             return 0u;
         return output(c.arg(3), std::string(s->ptr(c.arg(0)), bytes)) ? c.arg(2) : 0u;
     });
-    provideCdecl("fread", [s, hostFile, getChar](Cpu &c) {
+    provideCdecl("fread", [s, hostFile, getChar, keepFlags](Cpu &c) {
         std::FILE *f = hostFile(c.arg(3));
         const uint32_t size = c.arg(1);
         const uint32_t bytes = c.arg(1) * c.arg(2);
@@ -1032,6 +1040,7 @@ void addMsvcrt(Win32Process &process) {
             uint32_t n = 0;
             for (int ch; n < bytes && (ch = getChar(c.arg(3), f)) != EOF; ++n)
                 c.write8(c.arg(0) + n, uint8_t(ch));
+            keepFlags(c, c.arg(3), f);
             return n / size;
         }
         uint32_t at = 0;
@@ -1041,11 +1050,16 @@ void addMsvcrt(Win32Process &process) {
             at = 1;
         }
         const size_t n = std::fread(s->ptr(c.arg(0)) + at, 1, bytes - at, f) + at;
+        keepFlags(c, c.arg(3), f);
         return uint32_t(n / size);
     });
-    provideCdecl("fgetc", [hostFile, getChar](Cpu &c) {
+    provideCdecl("fgetc", [hostFile, getChar, keepFlags](Cpu &c) {
         std::FILE *f = hostFile(c.arg(0));
-        return f ? uint32_t(getChar(c.arg(0), f)) : 0xffffffffu;
+        if (!f)
+            return 0xffffffffu;
+        const int ch = getChar(c.arg(0), f);
+        keepFlags(c, c.arg(0), f);
+        return uint32_t(ch);
     });
     provideCdecl("ungetc", [s](Cpu &c) {
         if (int32_t(c.arg(0)) == -1)
@@ -1053,7 +1067,7 @@ void addMsvcrt(Win32Process &process) {
         s->ungot[c.arg(1)] = int(c.arg(0) & 0xff);
         return c.arg(0) & 0xff;
     });
-    provideCdecl("fgets", [hostFile, getChar](Cpu &c) -> uint32_t {
+    provideCdecl("fgets", [hostFile, getChar, keepFlags](Cpu &c) -> uint32_t {
         std::FILE *f = hostFile(c.arg(2));
         const int32_t n = int32_t(c.arg(1));
         if (!f || n <= 0 || !c.valid(c.arg(0), uint32_t(n)))
@@ -1067,16 +1081,20 @@ void addMsvcrt(Win32Process &process) {
             if (ch == '\n')
                 break;
         }
+        keepFlags(c, c.arg(2), f);
         if (!i)
             return 0u;
         c.write8(c.arg(0) + uint32_t(i), 0);
         return c.arg(0);
     });
-    provideCdecl("fseek", [s, hostFile](Cpu &c) {
+    provideCdecl("fseek", [s, hostFile, keepFlags](Cpu &c) {
         std::FILE *f = hostFile(c.arg(0));
         s->ungot.erase(c.arg(0));
         static const int kWhence[3] = {SEEK_SET, SEEK_CUR, SEEK_END};
-        return f && c.arg(2) <= 2 && std::fseek(f, int32_t(c.arg(1)), kWhence[c.arg(2)]) == 0 ? 0u : 0xffffffffu;
+        const bool done = f && c.arg(2) <= 2 && std::fseek(f, int32_t(c.arg(1)), kWhence[c.arg(2)]) == 0;
+        if (f)
+            keepFlags(c, c.arg(0), f);
+        return done ? 0u : 0xffffffffu;
     });
     provideCdecl("ftell", [s, hostFile](Cpu &c) {
         std::FILE *f = hostFile(c.arg(0));
@@ -1099,7 +1117,7 @@ void addMsvcrt(Win32Process &process) {
     });
     provideCdecl("setvbuf", [](Cpu &) { return 0u; });
 
-    // --- Files by name ------------------------------------------------------------------------
+    // Files by name.
     auto host = [s](uint32_t name, bool writing) {
         const std::string full = s->p.fullPath(s->str(name));
         return s->p.mapPath ? s->p.mapPath(full, writing) : std::nullopt;
@@ -1109,6 +1127,17 @@ void addMsvcrt(Win32Process &process) {
         const auto path = host(c.arg(0), (c.arg(1) & 2) != 0);
         std::error_code ec;
         if (!path || !std::filesystem::exists(*path, ec)) {
+            s->setErrno(kErrnoNoEntry);
+            return 0xffffffffu;
+        }
+        return 0u;
+    });
+    // remove(path): only a file the program can write (on a drive, its
+    // written copy) is deleted.
+    provideCdecl("remove", [s, host](Cpu &c) {
+        const auto path = host(c.arg(0), true);
+        std::error_code ec;
+        if (!path || !std::filesystem::is_regular_file(*path, ec) || !std::filesystem::remove(*path, ec)) {
             s->setErrno(kErrnoNoEntry);
             return 0xffffffffu;
         }
@@ -1211,7 +1240,7 @@ void addMsvcrt(Win32Process &process) {
         return 0u;
     });
 
-    // --- Time -------------------------------------------------------------------------------------
+    // Time.
     provideCdecl("time", [](Cpu &c) {
         const uint32_t now = uint32_t(std::time(nullptr));
         if (c.arg(0))
@@ -1243,7 +1272,7 @@ void addMsvcrt(Win32Process &process) {
         return s->ctimeText;
     });
 
-    // --- Threads ------------------------------------------------------------------------------------
+    // Threads.
     // _beginthread(start, stack size, arg): run in turns with the main
     // thread (Win32Process::startThread).
     provideCdecl("_beginthread", [s](Cpu &c) { return s->p.startThread(c.arg(0), c.arg(2)); });

@@ -13,7 +13,7 @@ and needing no game files, so they run in CI:
 
 | Suite | What it checks |
 |---|---|
-| `clue.unit.detection` | Finding the game: an install's language by `Sounds/end turn.wav` (the UK's alone have it), the CD as both, a `Clue.exe` not in the table as an unknown release |
+| `clue.unit.detection` | Finding the game: an install's language by `Sounds/end turn.wav` (the UK's alone have it), the CD as both, a `Clue.exe` not in the table as an unknown release; the import (the CD copied whole, a plan for each language), and what isn't the 2.2 patch refused, and Cluedo reading its own dialogs in a CD copy patched for Clue; Verify Game Files reading the layouts, the level and each drive, and naming one damaged or missing; Game Controls' twelve controls |
 | `clue.unit.formats` | Packed archives, images, animations (their rate and play flags), the game's folders (an install's, the CD's), objects, levels, `dialogInfo.res` |
 | `clue.unit.mansion` | What's drawn in front of what, the hot spots' boxes, lighting, a mansion built from a level |
 | `clue.unit.frontend` | A dialog drawn and clicked, typing in its boxes; the original's `Prefs.ini` |
@@ -233,6 +233,58 @@ ripped (`reluva-tool cue-rip CLUE.cue <game folder>`) for the music checks.
 - **Pace** [rec]: a computer player's turn without a suggestion takes 5-9 s
   from one "..., it is your turn." to the next; with one, about 20 s.
 
+### The launcher
+
+What the launcher offers for Clue and Cluedo
+([README.md](README.md#using-it)). The shared tests in
+`gui.unit.library_maintenance` check it without the game's files: the
+metadata record (both editions share it), the names without the files,
+`Clue.exe` as the icon, the readme as a document, the controls' group
+(Launcher only), and that each capability is offered or explained.
+`clue.unit.detection` checks the import, the 2.2 patch, Missing
+Content and the controls declared (every one, in one conflict scope, no
+two sharing a default input); `common.unit.sdl_controller` the pointer's
+basic set as Clue has it; and `clue.engine` Verify Game Files on its
+made-up install, and the game played through the pointer.
+None of these has been tried with the game's own files yet:
+
+- **The icon** [shot]: the library shows `Clue.exe`'s icon, for an
+  install and for a copy of the CD; and the generated one for a folder
+  whose `Clue.exe` has none.
+- **The details panel** [shot]: the record's details; Version 2.0 or 2.2
+  from `Clue.exe`; Language English (US) or English (UK); the readme
+  under Documents, for an install and a copy of the CD; Missing
+  Content until the music is ripped.
+- **The window's title** [shot]: the game's name, and the version and
+  language as the title options choose (Cluedo's language as English
+  (UK)).
+- **Import** [shot]: the CD offers English (US), Clue, and English (UK),
+  Cluedo, the folder named after the one chosen; both are found in the
+  copy, the one chosen added; the 2.2 patch is offered for both, and Cluedo patched keeps
+  its own dialogs (Miss Scarlett, "exit Cluedo?").
+- **Display** [shot]: full screen and back, a resized window, and
+  Ctrl+F5 back to the launcher with the pointer shown again.
+- **Focus** [rec]: the window left and come back to, in the menus, in a
+  game and in a video: it pauses, dimmed, and goes on where it was (the
+  clocks, sound, weather and video); in a network game it doesn't pause.
+- **Pause** [rec]: Pause/Break in a game at one computer, its sound and
+  timers held and let go, and quitting while paused; not offered in a
+  network game or its lobby.
+- **Frame rate** [rec]: caps of 30 and 60, VSync on and off: walks, the
+  ticker, the animations and the weather at the same pace as without one;
+  no cap in a network game.
+- **Continue Game** [shot]: the saves listed with their names and times;
+  one started; a damaged one reported, not a new game.
+- **Game Controls** [rec]: each of the twelve controls rebound to another
+  key, a mouse button and a controller input, with the Live Action
+  Preview; the defaults back. With a controller alone: the intro skipped,
+  the menus and the players' set-up clicked through, a game played (the
+  die, a walk, a suggestion, the notepad), Esc's menu opened and left.
+  Camera Faster, rebound away from Shift, speeds the view and Shift no
+  longer does; a name and a note typed with a letter bound to a control
+  type the letter. No automated test builds a board to check Camera
+  Faster.
+
 ## Last checked
 
 Runs of the automated checks above. The playthrough list hasn't been
@@ -240,6 +292,9 @@ worked through yet.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-23 | The 2.0 CD, imported as Cluedo with the 2.2 patch | Linux (x86-64, GCC) | After the CD's languages were offered as Clue and Cluedo: `reluva-tool import --language en-gb -patch` took Cluedo's plan, without the patch's `dialogInfo.res`; Clue and Cluedo found there as 2.2. Not run by hand: the launcher's Language list |
+| 2026-12-23 | The 2.0 CD's UK game, imported with the 2.2 patch; the CD imported with it for Clue | Linux (x86-64, GCC) | After Cluedo was offered the patch: imported alone, Cluedo took all but `dialogInfo.res` and was found as 2.2; every file read, and `game-run -uk` played through and saved; in the copy patched for Clue, Cluedo read its own dialogs and played the same screens (`35c3c428ae5534d8`); the players' set-up shows Miss Scarlett and Rev. Green, the same picture as Cluedo 2.0's |
+| 2026-12-23 | The 2.0 CD, US and UK (a second copy, not the one recorded); it imported with the 2.2 patch | Linux (x86-64, GCC) | After every control was made bindable: on the CD, `release`, `levels`, `boards` and `play` (both languages) as recorded, the game played the same through the pointer; `files` and `viewer` differ from the records, with the same counts and screens, and the tool as of 2026-11-14 differs from them the same way on this copy, so it's the copy, not the code (and `main`'s viewer titles in Title Case change `viewer` on any copy). The CD imported with the 2.2 patch (`reluva-tool import -patch`): found as 2.2, every file read, and `game-run` the same screens as the patched install's record (`6453a4e88192ae85`); but Cluedo is found in it as 2.2 too, and would take the patch's US `dialogInfo.res`. Both `Clue.exe`s hold an icon. Not run by hand: the launcher's windows (no display here) |
 | 2026-11-14 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | After the source layout, formatting and renames, and the data viewer's move to `reluva-viewer`: the unit tests, `clue.engine`'s game and the game-files test as recorded (the game draws every screen as before); the viewer, driven through all its pages on the 2.2 install, the same pixel for pixel as the viewer before the move (behind F9 in the game, at commit `63860aa6`); the viewer's new records made; the style checks clean; the 47 harnesses built, `doorwalk` and `roomwalk` as before |
 | 2026-11-12 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | After walks into rooms took the way-finder: the unit tests, `clue.engine` and the game-files test, all as recorded; `harness/doorwalk` on the 2.2 install, all 17 doors' ways and the 4 passages' good |
 | 2026-11-12 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | The unit tests, `clue.engine`, and every step of the game-files test: all as recorded |

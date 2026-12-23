@@ -572,7 +572,7 @@ Public classes, methods and structures, in headers, get Doxygen blocks;
 everything else (private members, code inside functions, `.cpp` files)
 plain `//` comments. The rules above hold for both.
 
-New code uses Doxygen blocks from the start. Existing code has plain `//` comments: when you work on a file, turn the comments on its public classes, methods and structures into Doxygen blocks.
+Every header's public classes, methods and structures have Doxygen blocks, and new code has them from the start.
 
 A block starts with one sentence saying what it is or does, then more
 only if there is more to say. Use `@param` and `@return` only when they
@@ -606,7 +606,72 @@ public:
  */
 ```
 
+Members that one sentence covers (a pair of getters, a run of `readLE16`,
+`readLE32`...) share one block, put before a `///@{` ... `///@}` group,
+rather than each repeating it:
+
+```cpp
+/** The size it was made with, in pixels. */
+///@{
+int width() const { return _width; }
+int height() const { return _height; }
+///@}
+```
+
+Data members keep plain `//` comments beside them. A class's blocks say
+how to use it; how it works inside goes in `//` comments in the `.cpp`.
+
+`tools/check-doxygen.py` lists the public classes, functions, enums and
+type aliases in headers that have no block
+([DEVELOPMENT.md](DEVELOPMENT.md#code-style)). In a block, write a
+placeholder in backticks (`` `<name>` ``): bare, Doxygen takes it for an
+HTML tag.
+
 ---
+
+## Launcher Text
+
+A **label**, in the launcher or the data viewer, names something the
+player picks or reads a value by: a button, menu item, tab, header,
+column, filter, checkbox, a setting's name and each of its choices, a
+game action, a popup's title, a field in the details panel, a viewer's
+page and the name in its window title. Labels are in Title Case: every word capitalised but
+the small ones (a, an, the, and, but, or, nor, for, so, yet, as, at, by,
+of, to, via, vs, per, from, into, onto, with), which stay lowercase unless
+they come first or last or start a phrase after a colon or bracket.
+After a hyphen the word is capitalised too, but after a prefix ("Re-arm").
+"up", "off", "on", "in", "out" and "over" may be either, as they're
+particles as often as prepositions ("Back Up Saves", "Turn off").
+
+```cpp
+ImGui::Button("Add to Collection");
+ImGui::SeparatorText("Backup and Restore");
+choices = {{"time", "By Time"}, {"frame", "By Frame"}};
+```
+
+Everything that's a sentence keeps sentence case: tooltips, messages,
+errors, notes, a game's description and the status lines and values
+shown in the details panel ("Not reviewed", "None found in the install"),
+a viewer's key help ("Left/Right: picture"), and the prompt in an empty
+dropdown ("Select device"). A game's own menus, which Reluva redraws,
+stay as the original wrote them.
+`tools/check-labels.py` checks the launcher's own labels and the
+`gui.unit.labels` test the engines'
+([DEVELOPMENT.md](DEVELOPMENT.md)).
+
+## Not decided yet
+
+The guide has no rule yet on these; until it has, follow the file you're
+in.
+
+- **Include order.** Most files include their own header, then the
+  project's, then the system's; `stgenerations` puts the system's first.
+- **Casts.** The code has both C-style casts and `static_cast`.
+- **`enum` or `enum class`.** Both are used.
+- **Names that must match something outside Reluva,** such as the Win32
+  and MSVC exports in `src/emulation/x86/runtime/msvcp60.cpp` and the QVM
+  system calls in the idtech3 test programs, keep the outside names (see
+  Naming: Exceptions) with a `NOLINT` saying why.
 
 ## Special Keywords
 

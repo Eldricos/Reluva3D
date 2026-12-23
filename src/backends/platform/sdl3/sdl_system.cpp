@@ -6,6 +6,10 @@
 #include "backends/graphics/sdl3/sdl_gpu.h"
 #include "backends/networking/sockets/socket_net.h"
 
+#include "image/image.h"
+
+#include <fstream>
+#include <ctime>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -95,17 +99,6 @@ uint32_t translateKey(SDL_Keycode k) {
     return key::kUnknown;
 }
 
-uint16_t translateMods(SDL_Keymod m) {
-    uint16_t out = 0;
-    if (m & SDL_KMOD_SHIFT)
-        out |= keymod::kShift;
-    if (m & SDL_KMOD_CTRL)
-        out |= keymod::kCtrl;
-    if (m & SDL_KMOD_ALT)
-        out |= keymod::kAlt;
-    return out;
-}
-
 MouseButton translateButton(uint8_t b) {
     switch (b) {
     case SDL_BUTTON_LEFT:
@@ -124,6 +117,8 @@ MouseButton translateButton(uint8_t b) {
 SdlSystem::SdlSystem() = default;
 
 SdlSystem::~SdlSystem() {
+    stopForceTest();
+    closeAuxiliary();
     closeController();
     stopAudio();
     release3D();
@@ -197,14 +192,69 @@ Error SdlSystem::init3D(int width, int height, gfx::Renderer3D *&out) {
     auto r = std::make_unique<SdlGpuRenderer>(_gpu, _renderer);
     if (Error err = r->init(width, height))
         return err;
+    _framePacer.reset();
     _renderer3d = std::move(r);
-    _renderer3d->setBeforePresent([this] { drawSoftwareCursor(); });
+    _renderer3d->setBeforePresent([this] {
+        if (_focusPaused)
+            drawFocusOverlay();
+        else {
+            drawSoftwareCursor();
+            captureRequestedFrame();
+            recordPresentedFrame();
+        }
+    });
     applyPresentation(width, height);
     out = _renderer3d.get();
     return Error::success();
 }
 
 void SdlSystem::resetForLauncher() {
+    stopForceTest();
+    setAuxiliaryDevices(0, {}, {});
+    setAuxiliaryDevices(1, {}, {});
+    closeController();
+    closeSecond();
+    _rawJoystickEvents = true;
+    _joystickEventPlayers = 1;
+    for (int i = 0; i < 2; ++i) {
+        _eventPad[i] = {};
+        _eventPadConnected[i] = false;
+    }
+    _controllerEvents.clear();
+    _controllerProfile[0] = {};
+    _controllerProfile[1] = {};
+    _controllerDevice[0].clear();
+    _controllerDevice[1].clear();
+    _lastAutomaticDevice[0].clear();
+    _lastAutomaticDevice[1].clear();
+    setWheelPedals(0, -1, -1);
+    setWheelPedals(1, -1, -1);
+    _screenshotDirectory.clear();
+    _screenshotRequested = false;
+    _titleName.clear();
+    _lastWindowTitle.clear();
+    _fallbackGameTitle.clear();
+    _pauseFailureUntil = 0;
+    _fpsReady = false;
+    _fpsFrames = 0;
+    _focusPaused = false;
+    _focusLostPending = false;
+    _manualPaused = false;
+    _modalRecovery = 0;
+    _controllerFocusLost = false;
+    clearNativeInput();
+    _framePacer.reset();
+    _confinementAllowed = true;
+    SDL_SetWindowMouseGrab(_window, false);
+    _focusPauseAllowed = true;
+    _frameLimitAllowed = true;
+    _pauseHandshake = {};
+    _focusScreen = FocusPauseScreen::kDimmed;
+    {
+        std::lock_guard lock(_pauseClockMutex);
+        _pauseClock.resume(SDL_GetTicks());
+    }
+    // Keep the cumulative offset so getMillis never goes backwards across games.
     stopAudio();
     SDL_StopTextInput(_window);
     _cursor.reset();
@@ -234,13 +284,16 @@ void SdlSystem::resetForLauncher() {
 }
 
 Error SdlSystem::initGraphics(int width, int height, PixelFormat format) {
+    _framePacer.reset();
     release3D();
     if (_gameTexture)
         SDL_DestroyTexture(_gameTexture);
     _gameTexture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
     if (!_gameTexture)
         return Error::fail(std::string("SDL_CreateTexture failed: ") + SDL_GetError());
-    SDL_SetTextureScaleMode(_gameTexture, _display.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+    // Unsmoothed, PIXELART rather than nearest: the same as it at a whole
+    // scale, but at one that isn't, each pixel as wide as the next.
+    SDL_SetTextureScaleMode(_gameTexture, _display.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART);
 
     _gameW = width;
     _gameH = height;
@@ -288,10 +341,12 @@ void SdlSystem::applyPresentation(int width, int height) {
 
 void SdlSystem::setDisplayOptions(const DisplayOptions &options) {
     _display = options;
-    SDL_SetRenderVSync(_renderer, options.vsync ? 1 : 0);
-    if (options.fullscreen && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN)) {
-        SDL_SetWindowFullscreenMode(_window, nullptr);
-        SDL_SetWindowFullscreen(_window, true);
+    _framePacer.reset();
+    refreshMouseConfinement();
+    if (_renderer)
+        SDL_SetRenderVSync(_renderer, options.vsync ? 1 : 0);
+    if (_window && options.fullscreen && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN)) {
+        applyFullscreen(true);
         SDL_SyncWindow(_window);
     }
 }
@@ -321,53 +376,543 @@ void SdlSystem::updateScreen(const Surface &surface) {
     SDL_RenderClear(_renderer);
     SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
     drawSoftwareCursor();
+    captureRequestedFrame();
+    recordPresentedFrame();
     SDL_RenderPresent(_renderer);
     _lastPresent = SDL_GetTicks();
 }
 
 void SdlSystem::setWindowTitle(const std::string &title) {
-    SDL_SetWindowTitle(_window, title.c_str());
+    if (_titleName.empty()) {
+        _fallbackGameTitle = title;
+        updateGameWindowTitle();
+    }
+}
+
+void SdlSystem::setGameWindowTitle(std::string name, std::string expansion, std::string language, std::string version) {
+    _titleName = std::move(name);
+    _titleExpansion = std::move(expansion);
+    _titleLanguage = std::move(language);
+    _titleVersion = std::move(version);
+    _lastWindowTitle.clear();
+    _fpsSampleStart = SDL_GetTicks();
+    _fpsFrames = 0;
+    _fpsReady = false;
+    updateGameWindowTitle();
+}
+
+void SdlSystem::updateGameWindowTitle() {
+    if (!_window || (_titleName.empty() && _fallbackGameTitle.empty()))
+        return;
+    std::string title = _titleName.empty() ? _fallbackGameTitle : _titleName;
+    if (!_titleExpansion.empty())
+        title += " - " + _titleExpansion;
+    if (_display.titleLanguage && !_titleLanguage.empty())
+        title += " - " + _titleLanguage;
+    if (_display.titleVersion && !_titleVersion.empty())
+        title += " - Version " + _titleVersion;
+    if (_pauseFailureUntil && SDL_GetTicks() < _pauseFailureUntil)
+        title += " - Pause unavailable (game still running)";
+    if (_focusPaused)
+        title += _manualPaused ? " - Paused (Pause/Break to resume)" : " - Paused (focus lost)";
+    if (!_focusPaused && _display.titleFps && _fpsReady && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN))
+        title += " - " + std::to_string(_titleFps) + " FPS";
+    if (title != _lastWindowTitle) {
+        SDL_SetWindowTitle(_window, title.c_str());
+        _lastWindowTitle = std::move(title);
+    }
+}
+
+void SdlSystem::setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key) {
+    _screenshotDirectory = std::move(path);
+    _screenshotKey = key;
+    _screenshotRequested = false;
+}
+
+void SdlSystem::captureRequestedFrame() {
+    if (!_screenshotRequested)
+        return;
+    _screenshotRequested = false;
+    if (_focusPaused || _focusLostPending || _screenshotDirectory.empty())
+        return;
+    try {
+        // Read the composed backbuffer before present; never capture a concealed pause frame.
+        SDL_Surface *raw = SDL_RenderReadPixels(_renderer, nullptr);
+        if (!raw) {
+            SDL_Log("Screenshot readback failed: %s", SDL_GetError());
+            return;
+        }
+        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> source(raw, SDL_DestroySurface);
+        if (raw->w <= 0 || raw->h <= 0 || uint64_t(raw->w) * raw->h > 64ULL * 1024 * 1024)
+            return;
+        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgba(
+            SDL_ConvertSurface(raw, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+        if (!rgba)
+            return;
+        image::Image frame;
+        frame.w = rgba->w;
+        frame.h = rgba->h;
+        const size_t rowBytes = static_cast<size_t>(frame.w) * 4;
+        frame.rgba.resize(rowBytes * frame.h);
+        for (int y = 0; y < frame.h; ++y)
+            std::memcpy(frame.rgba.data() + rowBytes * y,
+                        static_cast<const uint8_t *>(rgba->pixels) + size_t(rgba->pitch) * y, rowBytes);
+        for (size_t i = 3; i < frame.rgba.size(); i += 4)
+            frame.rgba[i] = 255;
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        fs::create_directories(_screenshotDirectory, ec);
+        if (ec || !fs::is_directory(fs::symlink_status(_screenshotDirectory, ec)) || ec)
+            return;
+        const auto stem = "screenshot-" + std::to_string(std::time(nullptr)) + "-" + std::to_string(SDL_GetTicksNS());
+        const auto file = _screenshotDirectory / (stem + ".png");
+        const auto temp = _screenshotDirectory / (stem + ".part");
+        if (fs::exists(file, ec) || ec || fs::exists(temp, ec) || ec)
+            return;
+        const auto bytes = image::encodePng(frame);
+        std::ofstream out(temp, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        out.close();
+        if (!out || bytes.empty()) {
+            fs::remove(temp, ec);
+            SDL_Log("Screenshot write failed");
+            return;
+        }
+        fs::rename(temp, file, ec);
+        if (ec) {
+            fs::remove(temp, ec);
+            SDL_Log("Screenshot publication failed");
+            return;
+        }
+        SDL_Log("Screenshot saved: %s", file.string().c_str());
+    } catch (const std::exception &err) {
+        SDL_Log("Screenshot failed: %s", err.what());
+    }
+}
+
+void SdlSystem::recordPresentedFrame() {
+    if (!_focusPaused && _frameLimitAllowed && _display.fpsLimit > 0) {
+        const auto wait = _framePacer.wait(SDL_GetTicksNS(), _display.fpsLimit);
+        if (wait)
+            SDL_DelayPrecise(wait);
+        _framePacer.submitted(SDL_GetTicksNS());
+    }
+    if (_titleName.empty() || !_display.titleFps || _focusPaused)
+        return;
+    ++_fpsFrames;
+    const auto now = SDL_GetTicks();
+    const auto elapsed = now - _fpsSampleStart;
+    if (elapsed >= 1000) {
+        _titleFps = static_cast<unsigned>((uint64_t(_fpsFrames) * 1000 + elapsed / 2) / elapsed);
+        _fpsReady = true;
+        _fpsSampleStart = now;
+        _fpsFrames = 0;
+        updateGameWindowTitle();
+    }
+}
+
+void SdlSystem::drawFocusOverlay() {
+    if (_focusScreen == FocusPauseScreen::kNormal)
+        return;
+    if (_focusScreen == FocusPauseScreen::kBlack) {
+        SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
+        SDL_RenderClear(_renderer);
+        return;
+    }
+    SDL_BlendMode previous = SDL_BLENDMODE_NONE;
+    SDL_GetRenderDrawBlendMode(_renderer, &previous);
+    SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 160);
+    SDL_RenderFillRect(_renderer, nullptr);
+    SDL_SetRenderDrawBlendMode(_renderer, previous);
+}
+
+void SdlSystem::presentPausedFrame() {
+    if (_renderer3d) {
+        _renderer3d->presentLastFrame();
+        return;
+    }
+    if (!_renderer)
+        return;
+    SDL_SetRenderDrawColor(_renderer, 0, 0, 0, 255);
+    SDL_RenderClear(_renderer);
+    if (_gameTexture && _focusScreen != FocusPauseScreen::kBlack)
+        SDL_RenderTexture(_renderer, _gameTexture, nullptr, nullptr);
+    drawFocusOverlay();
+    SDL_RenderPresent(_renderer);
+}
+
+bool SdlSystem::waitForFocus(Event &out) {
+    // The engine already received FocusLost, so it can release held input.
+    _focusLostPending = false;
+    bool acknowledged = true;
+    if (_pauseHandshake) {
+        try {
+            acknowledged = _pauseHandshake(true);
+        } catch (const std::exception &err) {
+            SDL_Log("Pause handshake failed: %s", err.what());
+            acknowledged = false;
+        } catch (...) {
+            acknowledged = false;
+        }
+    }
+    if (!acknowledged) {
+        // Cancel even a partially completed request before restoring input.
+        if (_pauseHandshake) {
+            try {
+                if (!_pauseHandshake(false)) {
+                    out = Event{};
+                    out.type = EventType::kReturnToLauncher;
+                    return true;
+                }
+            } catch (...) {
+                SDL_Log("Could not cancel game suspension request");
+                out = Event{};
+                out.type = EventType::kReturnToLauncher;
+                return true;
+            }
+        }
+        _pauseFailureUntil = SDL_GetTicks() + 3000;
+        updateGameWindowTitle();
+        _manualPaused = false;
+        SDL_Log("Game worker did not acknowledge suspension; gameplay continues");
+        _controllerFocusLost = _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS);
+        if (_controllerFocusLost)
+            return false;
+        out = Event{};
+        out.type = EventType::kFocusGained;
+        return true;
+    }
+    _pauseFailureUntil = 0;
+    {
+        std::lock_guard lock(_pauseClockMutex);
+        _pauseClock.suspend(SDL_GetTicks());
+    }
+    _focusPaused = true;
+    updateGameWindowTitle();
+    if (_audioStream)
+        SDL_PauseAudioStreamDevice(_audioStream);
+    if (_window) {
+        SDL_SetWindowRelativeMouseMode(_window, false);
+        SDL_SetWindowMouseGrab(_window, false);
+    }
+    suspendControllerInput();
+    presentPausedFrame();
+    bool quit = false;
+    bool returnToLauncher = false;
+    SDL_Event ev;
+    while (_manualPaused ||
+           (_window && _display.pauseOnFocusLoss && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))) {
+        if (!SDL_WaitEventTimeout(&ev, 50))
+            continue;
+        if (ev.type == SDL_EVENT_QUIT || (ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && _window &&
+                                          ev.window.windowID == SDL_GetWindowID(_window))) {
+            quit = true;
+            break;
+        }
+        if (_window) {
+            const auto window = SDL_GetWindowFromEvent(&ev);
+            if (window && window != _window)
+                continue;
+        }
+        if (ev.type == SDL_EVENT_WINDOW_EXPOSED || ev.type == SDL_EVENT_WINDOW_RESIZED ||
+            ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || ev.type == SDL_EVENT_WINDOW_RESTORED)
+            presentPausedFrame();
+        if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_F5 && (ev.key.mod & SDL_KMOD_CTRL)) {
+            returnToLauncher = true;
+            break;
+        }
+        if (_manualPaused && ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_PAUSE) {
+            _manualPaused = false;
+            updateGameWindowTitle();
+        }
+        // Gameplay input is deliberately discarded while suspended.
+    }
+    {
+        std::lock_guard lock(_pauseClockMutex);
+        _pauseClock.resume(SDL_GetTicks());
+    }
+    _focusPaused = false;
+    _manualPaused = false;
+    _controllerFocusLost = _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS);
+    _framePacer.reset();
+    _fpsSampleStart = SDL_GetTicks();
+    _fpsFrames = 0;
+    _fpsReady = false;
+    updateGameWindowTitle();
+    if (_audioStream)
+        SDL_ResumeAudioStreamDevice(_audioStream);
+    if (_pauseHandshake) {
+        try {
+            if (!_pauseHandshake(false))
+                returnToLauncher = true;
+        } catch (...) {
+            SDL_Log("Game worker failed to resume; returning to launcher");
+            returnToLauncher = true;
+        }
+    }
+    if (_window && _relativeMouse && !quit && !returnToLauncher && !_controllerFocusLost)
+        SDL_SetWindowRelativeMouseMode(_window, true);
+    if (!quit && !returnToLauncher && !_controllerFocusLost)
+        refreshMouseConfinement();
+    out = Event{};
+    if (quit) {
+        _quitRequested = true;
+        out.type = EventType::kQuit;
+    } else if (returnToLauncher) {
+        out.type = EventType::kReturnToLauncher;
+    } else {
+        if (_controllerFocusLost)
+            return false;
+        out.type = EventType::kFocusGained;
+    }
+    return true;
+}
+
+void SdlSystem::setRawJoystickEvents(bool raw) {
+    if (_rawJoystickEvents == raw)
+        return;
+    // Mode transitions must not replay controls held in the old mode.
+    suspendControllerInput();
+    _rawJoystickEvents = raw;
+    closeRawJoystick();
+    _controllerEvents.clear();
+    for (int i = 0; i < 2; ++i) {
+        _eventPad[i] = {};
+        _eventPadConnected[i] = false;
+    }
+    for (int player = 0; player < 2; ++player) {
+        Event released{};
+        released.type = EventType::kJoyRemoved;
+        released.joyPlayer = player;
+        _controllerEvents.push_back(released);
+    }
+}
+
+void SdlSystem::setJoystickEventPlayers(int players) {
+    const int next = std::clamp(players, 1, 2);
+    if (next == _joystickEventPlayers)
+        return;
+    // Player one is unchanged by adding or removing player two.
+    invalidateNormalizedEvents(1);
+    _joystickEventPlayers = next;
+    closeSecond();
+    for (auto &armed : _auxiliaryArmed[1])
+        armed = false;
+    _analogueFilter[1].reset();
+}
+
+bool SdlSystem::joystickEventSample(int player, GamepadState &out) const {
+    out = {};
+    if (_rawJoystickEvents || !controllerInputAllowed() || player < 0 || player >= _joystickEventPlayers ||
+        !_eventPadConnected[player])
+        return false;
+    out = _eventPad[player];
+    return true;
+}
+
+void SdlSystem::sampleControllerEvents() {
+    if (_rawJoystickEvents)
+        return;
+    for (int player = 0; player < _joystickEventPlayers; ++player) {
+        auto &previousPad = _eventPad[player];
+        auto &wasConnected = _eventPadConnected[player];
+        GamepadState current;
+        const bool connected = controllerInputAllowed() && readGamepad(player, current);
+        if (!connected) {
+            if (wasConnected) {
+                Event e{};
+                e.joyPlayer = player;
+                e.type = EventType::kJoyRemoved;
+                _controllerEvents.push_back(e);
+            }
+            wasConnected = false;
+            previousPad = {};
+            continue;
+        }
+        if (wasConnected && settings::controllerSourceChanged(previousPad, current)) {
+            Event e{};
+            e.joyPlayer = player;
+            e.type = EventType::kJoyRemoved;
+            _controllerEvents.push_back(e);
+            previousPad = {};
+            wasConnected = false;
+        }
+        for (int i = 0; i < 6; ++i) {
+            const int value = static_cast<int>(std::lround(std::clamp(current.axes[i], -1.0f, 1.0f) * 32767));
+            const int previous = static_cast<int>(std::lround(std::clamp(previousPad.axes[i], -1.0f, 1.0f) * 32767));
+            if (!wasConnected || value != previous) {
+                Event e{};
+                e.joyPlayer = player;
+                e.type = EventType::kJoyAxis;
+                e.joyAxis = i;
+                e.joyValue = value;
+                _controllerEvents.push_back(e);
+            }
+        }
+        for (int i = 0; i < kPadButtons; ++i) {
+            const bool down = (current.buttons & (1u << i)) != 0;
+            const bool previous = (previousPad.buttons & (1u << i)) != 0;
+            if (down != previous) {
+                Event e{};
+                e.joyPlayer = player;
+                e.type = down ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
+                e.joyButton = i;
+                _controllerEvents.push_back(e);
+            }
+        }
+        auto hat = [](uint32_t buttons) {
+            return uint8_t(((buttons & (1u << kPadUp)) ? joyhat::kUp : 0) |
+                           ((buttons & (1u << kPadDown)) ? joyhat::kDown : 0) |
+                           ((buttons & (1u << kPadLeft)) ? joyhat::kLeft : 0) |
+                           ((buttons & (1u << kPadRight)) ? joyhat::kRight : 0));
+        };
+        if (hat(current.buttons) != hat(previousPad.buttons)) {
+            Event e{};
+            e.joyPlayer = player;
+            e.type = EventType::kJoyHat;
+            e.joyHat = hat(current.buttons);
+            _controllerEvents.push_back(e);
+        }
+        previousPad = current;
+        wasConnected = true;
+    }
+}
+
+uint16_t SdlSystem::deliveredModifiers() const {
+    uint16_t mods = 0;
+    if (_deliveredKeys.count(SDLK_LSHIFT) || _deliveredKeys.count(SDLK_RSHIFT))
+        mods |= keymod::kShift;
+    if (_deliveredKeys.count(SDLK_LCTRL) || _deliveredKeys.count(SDLK_RCTRL))
+        mods |= keymod::kCtrl;
+    if (_deliveredKeys.count(SDLK_LALT) || _deliveredKeys.count(SDLK_RALT))
+        mods |= keymod::kAlt;
+    return mods;
 }
 
 bool SdlSystem::pollEvent(Event &out) {
-    // The first joystick connected, opened when there's none: the launcher
-    // takes SDL's events itself, connection notices included.
-    if (!_joystick && SDL_HasJoystick()) {
-        int count = 0;
-        if (SDL_JoystickID *ids = SDL_GetJoysticks(&count)) {
-            if (count > 0 && (_joystick = SDL_OpenJoystick(ids[0])))
-                _joystickId = ids[0];
-            SDL_free(ids);
+    if (_pauseFailureUntil && SDL_GetTicks() >= _pauseFailureUntil) {
+        _pauseFailureUntil = 0;
+        updateGameWindowTitle();
+    }
+    if (_modalRecovery) {
+        out = {};
+        if (_modalRecovery == 2) {
+            _modalRecovery = 1;
+            out.type = EventType::kFocusLost;
+            return true;
+        }
+        _modalRecovery = 0;
+        _controllerFocusLost = _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS);
+        if (!_controllerFocusLost) {
+            out.type = EventType::kFocusGained;
+            return true;
         }
     }
+    if (_focusLostPending) {
+        _focusLostPending = false;
+        if (_focusPauseAllowed && (_manualPaused || (_display.pauseOnFocusLoss && _window &&
+                                                     !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))))
+            return waitForFocus(out);
+        if (_manualPaused) {
+            _manualPaused = false;
+            if (!_controllerFocusLost) {
+                out = Event{};
+                out.type = EventType::kFocusGained;
+                return true;
+            }
+        }
+    }
+    // Configuration changes may have closed the raw source between polls.
+    // Deliver its release before opening or forwarding input from a replacement.
+    if (_rawJoystickEvents && !_controllerEvents.empty() && controllerInputAllowed()) {
+        out = _controllerEvents.front();
+        _controllerEvents.erase(_controllerEvents.begin());
+        return true;
+    }
+    // Deliver device-loss notification before selecting a replacement.
+    if (_joystick && !SDL_JoystickConnected(_joystick)) {
+        closeRawJoystick();
+        if (_rawJoystickEvents) {
+            out = Event{};
+            out.type = EventType::kJoyRemoved;
+            return true;
+        }
+    }
+    openRawJoystick();
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
-        SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
+        // Ignore events belonging to auxiliary windows, not the game window.
+        if (_window) {
+            const auto window = SDL_GetWindowFromEvent(&ev);
+            if (window && window != _window)
+                continue;
+        }
+        if (_renderer)
+            SDL_ConvertEventToRenderCoordinates(_renderer, &ev);
         out = Event{};
+        // FocusLost is a release boundary for engines. Do not forward
+        // gameplay input queued while unfocused, even without auto-pause.
+        if (_controllerFocusLost &&
+            (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP || ev.type == SDL_EVENT_MOUSE_MOTION ||
+             ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP ||
+             ev.type == SDL_EVENT_MOUSE_WHEEL || ev.type == SDL_EVENT_TEXT_INPUT))
+            continue;
         switch (ev.type) {
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         case SDL_EVENT_QUIT:
             _quitRequested = true;
             out.type = EventType::kQuit;
             return true;
         case SDL_EVENT_KEY_DOWN:
-        case SDL_EVENT_KEY_UP:
+        case SDL_EVENT_KEY_UP: {
+            if (!_screenshotDirectory.empty() && ev.key.key == _screenshotKey) {
+                if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && !_focusPaused && !_focusLostPending)
+                    _screenshotRequested = true;
+                continue;
+            }
+            if (_display.manualPause && ev.key.key == SDLK_PAUSE) {
+                if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && _focusPauseAllowed) {
+                    _manualPaused = true;
+                    clearNativeInput();
+                    suspendControllerInput();
+                    _focusLostPending = true;
+                    out.type = EventType::kFocusLost;
+                    return true;
+                }
+                continue;
+            }
+            // A repeat belongs to its original press, not a newly held
+            // modifier. Global shortcuts consume their initial down; the
+            // ordinary ownership filter below discards subsequent repeats.
+            const bool fresh = ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && !_deliveredKeys.count(ev.key.key);
             // Ctrl+F5 is the global "return to launcher" hotkey.
-            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_F5 && (ev.key.mod & SDL_KMOD_CTRL)) {
+            if (fresh && ev.key.key == SDLK_F5 && (deliveredModifiers() & keymod::kCtrl)) {
                 out.type = EventType::kReturnToLauncher;
                 return true;
             }
             // Alt+Enter toggles fullscreen.
-            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_ALT)) {
+            if (fresh && ev.key.key == SDLK_RETURN && (deliveredModifiers() & keymod::kAlt)) {
                 bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
-                SDL_SetWindowFullscreen(_window, !fs);
+                applyFullscreen(!fs, _gameW, _gameH);
+                updateGameWindowTitle();
+                continue;
+            }
+            if (ev.type == SDL_EVENT_KEY_DOWN) {
+                if (ev.key.repeat && !_deliveredKeys.count(ev.key.key))
+                    continue;
+                if (!_deliveredKeys.insert(ev.key.key).second && !ev.key.repeat)
+                    continue;
+            } else if (!_deliveredKeys.erase(ev.key.key)) {
                 continue;
             }
             out.type = ev.type == SDL_EVENT_KEY_DOWN ? EventType::kKeyDown : EventType::kKeyUp;
             out.key = translateKey(ev.key.key);
             out.consoleKey = ev.key.scancode == SDL_SCANCODE_GRAVE;
-            out.mods = translateMods(ev.key.mod);
+            out.mods = deliveredModifiers();
             out.repeat = ev.key.repeat;
             return true;
+        }
         case SDL_EVENT_MOUSE_MOTION:
             _mouseX = ev.motion.x;
             _mouseY = ev.motion.y;
@@ -388,52 +933,82 @@ bool SdlSystem::pollEvent(Event &out) {
             out.mouseY = static_cast<int>(ev.motion.y);
             out.moveX = ev.motion.xrel;
             out.moveY = ev.motion.yrel;
-            out.mods = translateMods(SDL_GetModState());
+            out.mods = deliveredModifiers();
             return true;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                if (!_deliveredMouseButtons.insert(ev.button.button).second)
+                    continue;
+            } else if (!_deliveredMouseButtons.erase(ev.button.button))
+                continue;
             out.type = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? EventType::kMouseDown : EventType::kMouseUp;
             out.button = translateButton(ev.button.button);
             out.mouseX = static_cast<int>(ev.button.x);
             out.mouseY = static_cast<int>(ev.button.y);
             out.clicks = ev.button.clicks;
-            out.mods = translateMods(SDL_GetModState());
+            out.mods = deliveredModifiers();
             return true;
         case SDL_EVENT_MOUSE_WHEEL:
             out.type = EventType::kMouseWheel;
             out.wheelY = ev.wheel.integer_y;
+            if (ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED)
+                out.wheelY = -out.wheelY;
             return true;
         case SDL_EVENT_JOYSTICK_ADDED:
-            // The first joystick connected is the one used, as the
-            // original's engine read joystick 1.
-            if (!_joystick)
-                if ((_joystick = SDL_OpenJoystick(ev.jdevice.which)))
-                    _joystickId = ev.jdevice.which;
+            openRawJoystick();
             break;
-        case SDL_EVENT_JOYSTICK_REMOVED:
-            if (_joystick && ev.jdevice.which == _joystickId) {
-                SDL_CloseJoystick(_joystick);
-                _joystick = nullptr;
+        case SDL_EVENT_GAMEPAD_REMAPPED:
+            refreshControllerMapping(ev.gdevice.which);
+            if (_rawJoystickEvents && _joystick && ev.gdevice.which == _joystickId) {
+                _rawJoystickArmed = false;
                 out.type = EventType::kJoyRemoved;
                 return true;
             }
             break;
+        case SDL_EVENT_JOYSTICK_REMOVED:
+            // A normalized batch can still contain presses from the old
+            // source. Invalidate only players whose sample used that device.
+            if (!_rawJoystickEvents) {
+                for (int player = 0; player < 2; ++player) {
+                    const auto &pad = _eventPad[player];
+                    if (_eventPadConnected[player] &&
+                        (pad.deviceInstance == ev.jdevice.which || pad.pedals.deviceInstance == ev.jdevice.which ||
+                         pad.shifter.deviceInstance == ev.jdevice.which))
+                        invalidateNormalizedEvents(player);
+                }
+            }
+            if (_joystick && ev.jdevice.which == _joystickId) {
+                closeRawJoystick();
+                if (_rawJoystickEvents) {
+                    out.type = EventType::kJoyRemoved;
+                    return true;
+                }
+            }
+            break;
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
         case SDL_EVENT_JOYSTICK_BUTTON_UP:
-            if (!_joystick || ev.jbutton.which != _joystickId)
+            if (!_rawJoystickEvents)
+                break;
+            if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jbutton.which != _joystickId)
                 break;
             out.type = ev.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN ? EventType::kJoyButtonDown : EventType::kJoyButtonUp;
             out.joyButton = ev.jbutton.button;
             return true;
         case SDL_EVENT_JOYSTICK_AXIS_MOTION:
-            if (!_joystick || ev.jaxis.which != _joystickId)
+            if (!_rawJoystickEvents)
+                break;
+            if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jaxis.which != _joystickId)
                 break;
             out.type = EventType::kJoyAxis;
             out.joyAxis = ev.jaxis.axis;
             out.joyValue = ev.jaxis.value;
             return true;
         case SDL_EVENT_JOYSTICK_HAT_MOTION:
-            if (!_joystick || ev.jhat.which != _joystickId || ev.jhat.hat != 0)
+            if (!_rawJoystickEvents)
+                break;
+            if (!controllerInputAllowed() || !_rawJoystickArmed || !_joystick || ev.jhat.which != _joystickId ||
+                ev.jhat.hat != 0)
                 break;
             out.type = EventType::kJoyHat;
             out.joyHat = uint8_t((ev.jhat.value & SDL_HAT_UP ? joyhat::kUp : 0) |
@@ -448,9 +1023,21 @@ bool SdlSystem::pollEvent(Event &out) {
             SDL_strlcpy(out.text, ev.text.text, sizeof out.text);
             return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            if (_controllerFocusLost)
+                break;
+            _controllerFocusLost = true;
+            clearNativeInput();
+            suspendControllerInput();
+            SDL_SetWindowMouseGrab(_window, false);
+            if (_display.pauseOnFocusLoss && _focusPauseAllowed)
+                _focusLostPending = true;
             out.type = EventType::kFocusLost;
             return true;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            if (!_controllerFocusLost)
+                break;
+            _controllerFocusLost = false;
+            refreshMouseConfinement();
             if (_relativeMouse) {
                 SDL_SetWindowRelativeMouseMode(_window, false);
                 SDL_SetWindowRelativeMouseMode(_window, true);
@@ -481,6 +1068,21 @@ bool SdlSystem::pollEvent(Event &out) {
         default:
             break; // ignore everything else
         }
+    }
+    // Arm only after draining queued events, so held or stale events from
+    // before the neutral sample cannot leak into the newly armed device.
+    if (_rawJoystickEvents)
+        armRawJoystick();
+    if (!controllerInputAllowed()) {
+        suspendControllerInput();
+        return false;
+    }
+    if (_controllerEvents.empty())
+        sampleControllerEvents();
+    if (!_controllerEvents.empty()) {
+        out = _controllerEvents.front();
+        _controllerEvents.erase(_controllerEvents.begin());
+        return true;
     }
     return false;
 }
@@ -616,7 +1218,7 @@ void SdlSystem::refreshCursor() {
         }
     }
     if (_cursorTexture)
-        SDL_SetTextureScaleMode(_cursorTexture, _display.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureScaleMode(_cursorTexture, _display.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_PIXELART);
     _softwareCursor = true;
     if (!_mouseInside)
         _mouseInside = SDL_GetMouseFocus() == _window;
@@ -637,8 +1239,7 @@ void SdlSystem::setVideoMode(int width, int height, bool fullscreen) {
     // Fullscreen at the desktop's own mode (null), which needs no mode switch.
     const bool wasFullscreen = (SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN) != 0;
     if (fullscreen != wasFullscreen) {
-        SDL_SetWindowFullscreenMode(_window, nullptr);
-        SDL_SetWindowFullscreen(_window, fullscreen);
+        applyFullscreen(fullscreen, width, height);
     }
     SDL_Rect usable{};
     int w = 0;
@@ -670,42 +1271,95 @@ bool SdlSystem::desktopMode(int &width, int &height, int &bits) {
     return bits > 0;
 }
 
+void SdlSystem::applyFullscreen(bool enabled, int width, int height) {
+    if (enabled && _display.fullscreenMode == "exclusive") {
+        SDL_DisplayMode mode{};
+        const auto display = SDL_GetDisplayForWindow(_window);
+        const auto *desktop = SDL_GetDesktopDisplayMode(display);
+        if (desktop &&
+            SDL_GetClosestFullscreenDisplayMode(display, width > 0 ? width : desktop->w,
+                                                height > 0 ? height : desktop->h, 0.0f, true, &mode) &&
+            SDL_SetWindowFullscreenMode(_window, &mode) && SDL_SetWindowFullscreen(_window, true))
+            return;
+    }
+    SDL_SetWindowFullscreenMode(_window, nullptr);
+    SDL_SetWindowFullscreen(_window, enabled);
+}
+
+void SdlSystem::refreshMouseConfinement() {
+    if (_window)
+        SDL_SetWindowMouseGrab(_window, _display.confineMouse && _confinementAllowed && !_relativeMouse &&
+                                            !_focusPaused && (SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS));
+}
+
 void SdlSystem::setRelativeMouse(bool on) {
     _relativeMouse = on;
     if (_window)
         SDL_SetWindowRelativeMouseMode(_window, on);
+    refreshMouseConfinement();
 }
 
 // A message box of the window's: the mouse is let go while it shows.
-bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher) {
+void SdlSystem::showError(const std::string &title, const std::string &text) {
+    if (_window)
+        SDL_SetWindowRelativeMouseMode(_window, false);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title.c_str(), text.c_str(), _window);
+}
+
+bool SdlSystem::confirmQuit(const std::string &text, bool toLauncher, const std::string &caption) {
+    clearNativeInput();
+    suspendControllerInput();
     const bool held = _relativeMouse;
     if (_window && held)
         SDL_SetWindowRelativeMouseMode(_window, false);
+    if (_window)
+        SDL_SetWindowMouseGrab(_window, false);
     const SDL_MessageBoxButtonData buttons[] = {
         {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Keep playing"},
         {0, 1, toLauncher ? "Return to launcher" : "Quit"},
     };
-    const SDL_MessageBoxData box{SDL_MESSAGEBOX_WARNING,
-                                 _window,
-                                 toLauncher ? "Return to the launcher?" : "Quit Reluva?",
-                                 text.c_str(),
-                                 SDL_arraysize(buttons),
-                                 buttons,
-                                 nullptr};
+    const char *title = caption.empty() ? (toLauncher ? "Return to the launcher?" : "Quit Reluva?") : caption.c_str();
+    const SDL_MessageBoxData box{SDL_MESSAGEBOX_WARNING, _window, title,  text.c_str(),
+                                 SDL_arraysize(buttons), buttons, nullptr};
     int chosen = 0;
     if (!SDL_ShowMessageBox(&box, &chosen))
         chosen = 1; // no box to show: quit, as without asking
     const bool quit = chosen == 1;
     if (!quit) {
         _quitRequested = false;
+        recoverModalInput();
         if (_window && held)
             SDL_SetWindowRelativeMouseMode(_window, true);
+        refreshMouseConfinement();
     }
     return quit;
 }
 
+void SdlSystem::recoverModalInput() {
+    // The native dialog may consume focus changes or leave its input
+    // queued. Preserve device/window management and quit events, but
+    // never let the dialog's presses reach the resumed game.
+    SDL_PumpEvents();
+    for (const auto type :
+         {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP, SDL_EVENT_TEXT_INPUT, SDL_EVENT_MOUSE_MOTION,
+          SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP, SDL_EVENT_MOUSE_WHEEL, SDL_EVENT_JOYSTICK_AXIS_MOTION,
+          SDL_EVENT_JOYSTICK_BUTTON_DOWN, SDL_EVENT_JOYSTICK_BUTTON_UP, SDL_EVENT_JOYSTICK_HAT_MOTION,
+          SDL_EVENT_WINDOW_FOCUS_LOST, SDL_EVENT_WINDOW_FOCUS_GAINED})
+        SDL_FlushEvent(type);
+    clearNativeInput();
+    suspendControllerInput();
+    _focusLostPending = false;
+    _modalRecovery = 2;
+}
+
 uint64_t SdlSystem::getMillis() const {
-    return SDL_GetTicks();
+    std::lock_guard lock(_pauseClockMutex);
+    return _pauseClock.time(SDL_GetTicks());
+}
+
+uint64_t SdlSystem::focusPausedMillis() const {
+    std::lock_guard lock(_pauseClockMutex);
+    return _pauseClock.paused(SDL_GetTicks());
 }
 
 void SdlSystem::delayMillis(uint32_t ms) {
@@ -727,9 +1381,27 @@ Error SdlSystem::startAudio(AudioCallback callback) {
     return startAudioChannels(2, std::move(callback));
 }
 
+SDL_AudioDeviceID SdlSystem::selectedAudioDevice() const {
+    if (_display.audioDevice.empty())
+        return SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+    int count = 0;
+    SDL_AudioDeviceID selected = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+    if (auto *devices = SDL_GetAudioPlaybackDevices(&count)) {
+        for (int i = 0; i < count; ++i) {
+            const char *name = SDL_GetAudioDeviceName(devices[i]);
+            if (name && _display.audioDevice == name) {
+                selected = devices[i];
+                break;
+            }
+        }
+        SDL_free(devices);
+    }
+    return selected;
+}
+
 int SdlSystem::audioDeviceChannels() const {
     SDL_AudioSpec spec{};
-    if (!SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr) || spec.channels <= 0)
+    if (!SDL_GetAudioDeviceFormat(selectedAudioDevice(), &spec, nullptr) || spec.channels <= 0)
         return 2;
     return spec.channels;
 }
@@ -741,7 +1413,10 @@ Error SdlSystem::startAudioChannels(int channels, AudioCallback callback) {
     _audioCallback = std::move(callback);
     _audioChannels = channels;
     const SDL_AudioSpec spec{SDL_AUDIO_S16, channels, kAudioRate};
-    _audioStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audioThunk, this);
+    const auto device = selectedAudioDevice();
+    _audioStream = SDL_OpenAudioDeviceStream(device, &spec, audioThunk, this);
+    if (!_audioStream && device != SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK)
+        _audioStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audioThunk, this);
     if (!_audioStream) {
         _audioCallback = nullptr;
         return Error::fail(std::string("Cannot open audio: ") + SDL_GetError());
@@ -768,8 +1443,22 @@ bool SdlSystem::resolveHost(const std::string &host, uint32_t &ip) {
     return net::resolveSystemHost(host, ip);
 }
 
+void SdlSystem::minimizeWindow() {
+    if (_window)
+        SDL_MinimizeWindow(_window);
+}
+
 std::vector<uint32_t> SdlSystem::broadcastAddresses() {
     return net::systemBroadcastAddresses();
+}
+
+bool SdlSystem::httpExchange(const net::Address &to, const std::string &request, std::string &response,
+                             uint32_t &localIp, int timeoutMs) {
+    return net::systemHttpExchange(to, request, response, localIp, timeoutMs);
+}
+
+std::vector<uint32_t> SdlSystem::gateways() {
+    return net::systemGateways();
 }
 
 std::shared_ptr<net::Sockets> SdlSystem::sockets() {

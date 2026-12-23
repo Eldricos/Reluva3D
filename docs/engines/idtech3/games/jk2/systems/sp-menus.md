@@ -216,7 +216,9 @@ of them); each file is `{ assetGlobalDef { ... } menuDef { ... } ... }`.
   focus back to the top of it (0x49d710).
 - At start-up the engine plays `cinematic openinglogos` (0x4d8f8c).
 
-### Edit fields (0x4a3e50)
+### Edit fields
+
+At 0x4a3e50.
 
 A click on an edit or numeric field, or Enter on it, starts typing in
 it: its cursor at its start and the engine's typing over on (the one

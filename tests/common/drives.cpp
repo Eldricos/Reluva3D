@@ -59,6 +59,54 @@ void testWin32Files() {
     CHECK(h != 0xffffffffu);
     call("CloseHandle", {h});
     CHECK(stdfs::exists(root / "save" / "GameData" / "exist.nam"));
+    // A file of the game's opened for writing is read from where it is
+    // until it's written; then it's copied, with what was read kept.
+    cpu.writeString(mem, "C:\\GameData\\Config.txt", 64);
+    const uint32_t config = call("CreateFileA", {mem, 0xc0000000u, 0, 0, 3, 0x80, 0}); // OPEN_EXISTING
+    const uint32_t buffer = mem + 128;
+    const uint32_t done = mem + 192;
+    CHECK(config != 0xffffffffu && call("ReadFile", {config, buffer, 1, done, 0}) == 1 && cpu.read8(buffer) == 'x');
+    CHECK(!stdfs::exists(root / "save" / "GameData" / "Config.TXT"));
+    cpu.write8(buffer, 'y');
+    CHECK(call("WriteFile", {config, buffer, 1, done, 0}) == 1);
+    call("CloseHandle", {config});
+    std::string copied;
+    std::ifstream(root / "save" / "GameData" / "Config.TXT") >> copied;
+    CHECK(copied == "xy");
+    std::string original;
+    std::ifstream(root / "game" / "GameData" / "Config.TXT") >> original;
+    CHECK(original == "x");
+    // A view mapped for writing goes back into its file when let go, the
+    // file made as long as the mapping (Mummy's grid, pieces.tga); a view
+    // only read doesn't.
+    cpu.writeString(mem, "C:\\GameData\\mapped.bin", 64);
+    const uint32_t file = call("CreateFileA", {mem, 0xc0000000u, 0, 0, 2, 0x80, 0});
+    const uint32_t mapping = call("CreateFileMappingA", {file, 0, 4, 0, 4, 0}); // PAGE_READWRITE
+    const uint32_t view = call("MapViewOfFile", {mapping, 2, 0, 0, 0});         // FILE_MAP_WRITE
+    CHECK(stdfs::file_size(root / "save" / "GameData" / "mapped.bin") == 4);
+    cpu.write32(view, 0x64636261); // "abcd"
+    CHECK(call("UnmapViewOfFile", {view}) == 1);
+    const uint32_t read = call("MapViewOfFile", {mapping, 4, 0, 0, 0}); // FILE_MAP_READ
+    cpu.write8(read, 'z');
+    call("UnmapViewOfFile", {read});
+    call("CloseHandle", {mapping});
+    call("CloseHandle", {file});
+    std::string mapped;
+    std::ifstream(root / "save" / "GameData" / "mapped.bin") >> mapped;
+    CHECK(mapped == "abcd");
+    // The shell's folders: My Documents made among the writes when asked
+    // to, and by SHFOLDER.DLL as by SHELL32 (Scooby.exe asks so).
+    const uint32_t path = process.memory().alloc(260);
+    cpu.writeString(mem, "shfolder.dll", 64);
+    const uint32_t shfolder = call("LoadLibraryA", {mem});
+    cpu.writeString(mem, "SHGetFolderPathA", 64);
+    const uint32_t folderPath = call("GetProcAddress", {shfolder, mem});
+    CHECK(shfolder != 0 && folderPath != 0);
+    uint32_t r = 0;
+    CHECK(!cpu.call(folderPath, {0, 5, 0, 0, path}, r) && r == 1); // S_FALSE: not there, not made
+    CHECK(!cpu.call(folderPath, {0, 0x8005, 0, 0, path}, r) && r == 0);
+    CHECK(cpu.string(path) == "C:\\My Documents" && stdfs::is_directory(root / "save" / "My Documents"));
+    CHECK(!cpu.call(folderPath, {0, 0x7f, 0, 0, path}, r) && r == 0x80070057u); // E_INVALIDARG
     stdfs::remove_all(root);
 }
 // A serial port the host provides (Win32Process::openSerialPort): plain
@@ -84,7 +132,8 @@ void testWin32SerialPort() {
     };
     x86::Cpu cpu(16u << 20);
     x86::Win32Process process(cpu);
-    // Devices are the drives' stand-ins', and their events the host threads'.
+    // A drive, as devices are opened by the drives' stand-ins (CreateFileA),
+    // and host threads, which signal the overlapped reads' events.
     x86::Win32Process::Drive c;
     c.root = std::filesystem::temp_directory_path();
     process.addDrive(c);

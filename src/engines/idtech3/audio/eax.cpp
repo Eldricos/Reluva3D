@@ -82,12 +82,12 @@ std::array<int, 2> faceAxes(int face) {
 
 } // namespace
 
-audio::Mixer::Filter sourceFilter(const SourcePath &path) {
+audio::Mixer::RoomPaths sourceFilter(const SourcePath &path) {
     const float occlusion = float(path.occlusion);
     const float obstruction = float(path.obstruction);
     const float direct = occlusion * path.occlusionDirectRatio;
     const float room = occlusion * path.occlusionRoomRatio;
-    audio::Mixer::Filter f;
+    audio::Mixer::RoomPaths f;
     f.directHigh = audio::millibelGain(obstruction + direct);
     f.directLow = audio::millibelGain(obstruction * path.obstructionLFRatio + direct * path.occlusionLFRatio);
     f.roomHigh = audio::millibelGain(room);

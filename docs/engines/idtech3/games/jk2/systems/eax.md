@@ -100,7 +100,7 @@ it. When a level loads with it set, `eagle/<map>.eal` is read into
 environment, morph and underwater state as above, and sets each sound's
 filter when the original would.
 
-The card's part is Reluva's own (`audio::Reverb`, `Mixer::setFilter`):
+The card's part is Reluva's own (`audio::Reverb`, `Mixer::setRoom` and `setRoomPaths`):
 
 - **The reverb**: from EAX 3.0's documented parameters, a textbook
   design: the input's highs and lows set by the room HF and LF levels; a

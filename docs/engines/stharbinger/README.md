@@ -1,8 +1,9 @@
 # The Star Trek: Deep Space Nine - Harbinger engine
 
 Engine id `stharbinger`, in `src/engines/stharbinger/`. It runs *Star Trek:
-Deep Space Nine – Harbinger* (Viacom New Media, 1996, DOS, two CDs) from the
-player's own copy. It came to Reluva from STDS9H (the stand-alone engine for
+Deep Space Nine – Harbinger* (Viacom New Media, 1996, DOS, two CDs), a
+point-and-click adventure with arcade action sequences, from the player's
+own copy. It came to Reluva from STDS9H (the stand-alone engine for
 this game it was first written as), ported with its game logic as it was
 ([PORTING.md](PORTING.md)).
 
@@ -34,6 +35,8 @@ hash match. `SSE.LST` and `SSE.CAT` were rebuilt from `SSE.ALL`'s 76
 entries (their offsets, and their names from the installed files) and match
 too, byte for byte. With the three files, Reluva's matcher (`detectFromTable`)
 finds this release; with one byte of `SSE.LST` changed, it finds none.
+In December 2026 the CD's own `SSE.LST` and `SSE.CAT` matched too, from a
+copy of both CDs.
 
 For another release or language, run `reluva --hash` on disc 1's files
 from the CD's root (so the names include `SSE/`) and add its entry:
@@ -78,13 +81,15 @@ giving the viewer a way to start and run a `Game`'s video.
 The game needs both CDs for all of its scenes (disc 1 has the scripts; each
 disc has its part of the data and videos).
 
-- **Import Game...** (best): pick disc 1 (or a copy of it), then **Add other
-  disc...** for disc 2. Both are copied into Reluva's library, as
+- **Import Game...** (best): pick disc 1 (or a copy of it), then **Add Other
+  Disc...** for disc 2. Both are copied into Reluva's library, as
   `disc1/` and `disc2/`, and played from there.
 - **Add Game...** plays from where the game is: a folder holding copies of
-  both CDs side by side (any names), one CD (*disc 1* is shown in the list:
-  disc 2's scenes will be missing), or a folder the game was installed or
-  extracted to, beside the CDs' data. CD folders whose names show a `;1`
+  both CDs side by side (any names), or a folder the game was installed or
+  extracted to, beside the CDs' data. Disc 1 alone is asked to be imported
+  with disc 2 (*Discs Needed*), as its later scenes are read from disc 2;
+  Developer Mode can still add it as it is (*disc 1* is shown in the list,
+  and disc 2's scenes will be missing). CD folders whose names show a `;1`
   version are fine.
 
 ### Playing
@@ -96,13 +101,35 @@ conveniences ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)): **Esc** also opens
 (and resumes from) the game menu, confirmations take **Y/N/Enter/Esc** as
 well as the mouse, **M** also closes the deck map, the menu appears on the
 very first start too, and it keeps its own colours behind a saved game's
-picture. *Play exactly as the original* turns these off.
+picture. *Play Exactly as the Original* turns these off.
 
 **Ctrl+F5** goes back to the launcher, **Alt+Enter** switches full screen.
 
+### In the launcher
+
+- **Icon:** the launcher draws one of its own. `DEEP.EXE` is a DOS program
+  with no icon, and the CDs have no icon file.
+- **Manual and Documents:** disc 1's `README.TXT`, on the CD and in an
+  import's `disc1/` (where an install keeps one isn't recorded). Its copy in
+  `SSE/SSE.ALL`, a little longer, isn't offered.
+- **Game Controls:** the pointer, the left and right mouse buttons, Esc,
+  Enter and the deck map (**M**), to any key, mouse or controller input. The
+  game has no controls menu of its own. Y and N in the menu's questions
+  aren't listed: they're Reluva's addition, and the mouse answers every
+  question.
+- **Continue Game:** lists the game's saved games, and the game starts in
+  the one picked; one that can't be read is reported. Not with a developer
+  start scene.
+- **Pause:** Pause/Break pauses the game, and so does leaving its window;
+  held fire buttons in the action sequences are let go.
+- **Frame rate:** 50 to 60 a second. The game steps every 20 ms whatever
+  the rate.
+- **Patches and expansions:** none is offered; none is known for the game
+  ([UNCONFIRMED.md](UNCONFIRMED.md)).
+
 ### Settings
 
-Set for every game (**Settings...**, *Every game*), for all Harbinger games
+Set for every game (**Settings...**, *Every Game*), for all Harbinger games
 (*All Star Trek: Deep Space Nine - Harbinger games*) or for one (*This
 game's settings*). Reluva's own (display, master volume) are in the main
 [README](../../../README.md#settings). The engine's, kept in `reluva.ini` as:
@@ -123,7 +150,8 @@ game does.
 They show in the launcher's lists with *Developer:* before them, and are off
 unless set. The launcher's two, and the keys they turn on, are only in
 builds with `RELUVA_DEVELOPER_KEYS` on (the default; release builds turn it
-off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)).
+off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)), and with the
+launcher's *Developer Mode* switched on.
 
 | Setting | `reluva.ini` key | What it does |
 |---|---|---|
@@ -159,8 +187,8 @@ settings (difficulty, autosave, the last save shown) in
 copied in, and saves made in Reluva copied back. STDS9H kept them in its own
 folder (`~/.local/share/STDS9H/stds9h/harbinger/` on Linux,
 `%APPDATA%\STDS9H\stds9h\harbinger\` on Windows): copy its `savegame` folder
-and `dlas.ds9` across. STDS9H's `stds9h.ini` isn't read; its settings are
-Reluva's now.
+and `dlas.ds9` across. STDS9H's `stds9h.ini` isn't read: Reluva keeps its
+own settings.
 
 ## This folder
 

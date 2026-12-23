@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# Level 3 of The Mystery of the Mummy played from its start to its end, after
+# levels 1 and 2:
+#   reluva-tool phoenixvr play <game folder> level1 level1.txt level2.txt level3.txt
+# A click is on a hot spot of the warp, by its number; "hold" takes an item
+# in the hand through the inventory; "put" puts one to another in the
+# inventory; "sprite" clicks a warp sprite. See
+# docs/engines/phoenixvr/games/shmummy/TESTING.md.
+
+# The wine cellar: the rags, the sticks, the bottles, the matches and the flask; the divan's statuette;
+# the bar's bottles and its tiles; a torch made.
+click 3  # WINE_RAG
+click 4  # warp3wa.vr -> warp3we.vr
+click 1  # WINE_STICK
+click 2  # W_BOTTLE4
+click 0  # warp3we.vr -> warp3wd.vr
+click 2  # W_BOTTLE1
+click 3  # W_BOTTLE3
+click 4  # W_BOTTLEMP
+click 5  # W_BOTTLE2
+click 0  # warp3wd.vr -> warp3wc.vr
+click 2  # WINE_RAG2
+click 0  # warp3wc.vr -> warp3wh.vr
+click 2  # warp3wh.vr -> warp3wg.vr
+click 3  # WINE_BATON
+click 0  # warp3wg.vr -> warp3wf.vr
+click 2  # W_MATCHES
+click 3  # WINE_STICK2
+click 4  # WINE_FLASK
+hold WINE_BATON
+click 5  # the mattress opened
+click 6  # the box broken by the baton
+click 6  # WINE_ANUBIS
+click 8  # warp3wf.vr -> warp3wb.vr
+click 1  # warp3wb.vr -> warp3wh.vr
+click 3  # the bar: the gin and the whisky, W_BOTTLE5, WINE_BOTTLWISK
+click 3  # its bottom, for round things
+hold W_BOTTLE1
+click 3  # the bottles put back, one by one
+hold W_BOTTLE2
+click 3
+hold W_BOTTLE3
+click 3
+hold W_BOTTLE4
+click 3
+hold W_BOTTLE5
+click 3  # the last, the bar opens (warp3wh.vr -> enigma3w.vr)
+sprite 3 click  # the eight tiles slid into their places (17 moves)
+sprite 2 click
+sprite 1 click
+sprite 4 click
+sprite 7 click
+sprite 5 click
+sprite 6 click
+sprite 3 click
+sprite 8 click
+sprite 6 click
+sprite 3 click
+sprite 1 click
+sprite 4 click
+sprite 7 click
+sprite 5 click
+sprite 3 click
+sprite 1 click
+click 0  # enigma3w.vr -> warp3wh.vr
+put WINE_RAG WINE_STICK  # the torch: the rag, the whisky, the matches
+put WINE_BOTTLWISK WINE_TORCH1
+put W_MATCHES WINE_TORCH3  # lit: the gauge starts
+click 2  # warp3wh.vr -> warp3wg.vr
+click 2  # the wall opens, with the bar's enigma solved and a torch lit (warp3wg.vr -> warp3labh.vr)
+
+# The laboratory: the jar's key, the shelf's keys, the oil; the chair, and the shelf's statuette.
+hold WINE_BATON
+click 2  # the jar broken
+click 2  # LAB_KEY2
+click 0  # warp3labh.vr -> warp3labd.vr
+click 2  # LAB_KEY
+click 3  # warp3labd.vr -> warp3laba.vr
+click 4  # Montcalfe's enigma
+click 0  # the letters closed
+click 2  # warp3laba.vr -> warp3labf.vr
+click 1  # LAB_BOTTLE
+click 0  # warp3labf.vr -> warp3laba.vr
+click 1  # warp3laba.vr -> warp3labb.vr
+click 4  # the chair taken
+click 3  # and put under the shelf
+click 3  # warp3labb.vr -> warp3labg.vr
+click 1  # LAB_KEY1
+click 0  # warp3labg.vr -> warp3labb.vr
+hold LAB_BOTTLE
+click 1  # the door oiled
+click 5  # warp3labb.vr -> laba3enigma.vr
+hold LAB_KEY  # the two keys in the shelf's locks
+click 1
+hold LAB_KEY1
+click 2
+sprite 1 click  # the left key turned left
+sprite 6 click  # the right key turned right
+sprite 0 click  # the shelf opens
+click 6  # Anubis's note
+click 0  # the letters closed
+click 2  # warp3labb.vr -> warp3labe.vr
+click 3  # LAB_SAND
+click 0  # warp3labe.vr -> warp3labb.vr
+hold LAB_KEY2
+click 1  # the store room, by the jar's key (warp3labb.vr -> warp3std.vr)
+
+# The store room: the four elements, the oil lamp, the panel, the colossus's statuette.
+hold W_BOTTLEMP
+click 3  # air: the empty bottle
+click 2  # warp3std.vr -> warp3stc.vr
+hold LAB_SAND
+click 2  # sand
+click 0  # warp3stc.vr -> warp3ste.vr
+click 0  # warp3ste.vr -> warp3sta.vr
+click 3  # ST_BOTTLE
+hold W_MATCHES
+click 2  # fire: the matches
+click 1  # warp3sta.vr -> warp3stb.vr
+click 3  # ST_LAMP
+put ST_BOTTLE ST_LAMP  # the oil lamp, which puts the torch out and stops the gauge
+hold WINE_FLASK
+click 2  # water: the flask
+click 0  # warp3stb.vr -> warp3ste.vr
+click 3  # warp3ste.vr -> warp3std.vr
+click 4  # warp3std.vr -> warp3stenigma.vr
+sprite 3 click  # the panel: piece 4 at 1
+click 1
+sprite 1 click  # piece 2 at 2
+click 2
+sprite 0 click  # piece 1 at 3
+click 3  # done: the coin (warp3stenigma.vr -> warp3std.vr)
+click 1  # warp3std.vr -> warp3ste.vr
+click 0  # warp3ste.vr -> warp3sta.vr
+click 4  # ST_ANUBIS
+click 0  # warp3sta.vr -> warp3ste.vr
+click 3  # warp3ste.vr -> warp3std.vr
+click 0  # warp3std.vr -> warp3labb.vr
+click 2  # warp3labb.vr -> warp3labe.vr
+
+# The mirrors' room: the four mirrors, the plate's statuette, the treasure's door; the coin.
+click 2  # warp3labe.vr -> warp3ma.vr
+click 2  # warp3ma.vr -> warp3mb.vr
+click 3  # the four mirrors
+click 4
+click 2  # warp3mb.vr -> warp3mg.vr
+click 2  # warp3mg.vr -> warp3mc.vr
+click 3
+click 4  # the last: the plate falls
+click 2  # warp3mc.vr -> warp3mf.vr
+click 0  # warp3mf.vr -> warp3ma.vr
+click 3  # M_ANUBIS
+click 2  # warp3ma.vr -> warp3mb.vr
+click 2  # warp3mb.vr -> warp3mg.vr
+click 2  # warp3mg.vr -> warp3mc.vr
+click 2  # warp3mc.vr -> warp3mf.vr
+click 2  # warp3mf.vr -> warp3me.vr
+click 1  # warp3me.vr -> warp3md.vr
+click 4  # the treasure's door (warp3md.vr -> question.vr)
+click 0  # question.vr -> warp3md.vr
+click 1  # warp3md.vr -> warp3mf.vr
+click 0  # warp3mf.vr -> warp3ma.vr
+click 0  # warp3ma.vr -> warp3labe.vr
+click 0  # warp3labe.vr -> warp3labb.vr
+click 1  # warp3labb.vr -> warp3std.vr
+click 1  # warp3std.vr -> warp3ste.vr
+hold ST_ENICOIN
+click 4  # the coin in the colossus
+click 3  # warp3ste.vr -> warp3std.vr
+click 0  # warp3std.vr -> warp3labb.vr
+click 2  # warp3labb.vr -> warp3labe.vr
+click 2  # warp3labe.vr -> warp3ma.vr
+click 2  # warp3ma.vr -> warp3mb.vr
+click 2  # warp3mb.vr -> warp3mg.vr
+click 2  # warp3mg.vr -> warp3mc.vr
+click 2  # warp3mc.vr -> warp3mf.vr
+click 2  # warp3mf.vr -> warp3me.vr
+click 1  # warp3me.vr -> warp3md.vr
+
+# The tomb: four measures of water for the bucket, and the statuettes put down.
+click 0  # the door opens (warp3md.vr -> warp3ta.vr)
+click 2  # warp3ta.vr -> warp3td.vr
+click 2  # warp3td.vr -> enigma3t.vr
+sprite 1 click  # the jugs: five filled, poured to three
+click 1
+sprite 0 click
+click 4  # put down
+sprite 0 click
+click 2  # three emptied
+click 4
+sprite 1 click
+sprite 0 click  # two poured to three
+click 1  # five filled
+sprite 0 click  # poured to three: four left
+click 3  # into the bucket (enigma3t.vr -> warp3td.vr)
+click 3  # warp3td.vr -> enigma3t2.vr
+hold LAB_ANUBIS  # the four statuettes on their places
+click 0
+hold WINE_ANUBIS
+click 1
+hold M_ANUBIS
+click 2
+hold ST_ANUBIS
+click 3  # enigma3t2.vr -> LoadBack.vr

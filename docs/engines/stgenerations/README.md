@@ -19,12 +19,18 @@ One game: MicroProse's Star Trek: Generations (1997, Windows, two CDs).
 
 | Release | Recognised by |
 |---|---|
-| The 2 CD Windows release (English), installed | `sgens.exe` and `DATA/COMMON.DAT` (`kVariants`, `src/engines/stgenerations/stgenerations.cpp`) |
+| The 2 CD Windows release (English, sold in Europe: its `readme.txt` is the "Read Me File (Europe)"), installed | `sgens.exe` and `DATA/COMMON.DAT` (`kVariants`, `src/engines/stgenerations/stgenerations.cpp`) |
 
 Any other release is still found by its executable naming the game, and is
 shown as *a release Reluva doesn't know*; it runs the same way. To add one
 to the table, `reluva-tool stgenerations files <game folder>` prints every
 file's size and signature.
+
+No patch or expansion is known for the game: the
+[Wikipedia article](https://en.wikipedia.org/wiki/Star_Trek_Generations_(video_game))
+names none, and no other build has been seen. So Import Game offers no
+*Add Patch*, and the details panel shows both as not supported
+(`MetaEngine::addons`' default).
 
 ## Where it stands
 
@@ -59,13 +65,23 @@ Wine), or use an install made before.
   library (the CDs' files in `disc1/` and `disc2/`). Pick a folder holding
   the install and both CDs (or copies of them) side by side, and all three
   are found at once; or start from any one of them and add the rest with
-  **Add CD or installed game...**. Where copies of an archive differ (one
+  **Add CD or Installed Game...**. Where copies of an archive differ (one
   read badly when it was copied), the whole one is copied: between the two
   CDs, and between the install and a CD for the archives the setup copied
   in (it still goes in the install's `DATA/`).
-- **Add Game...** on the install alone works too, but without the CDs
-  there's no story to play: the launcher says so. The CDs can then be given
-  in `reluva.ini` (`cd1=` and `cd2=`, below).
+- **Add Game...** on the install alone doesn't add it: without the CDs
+  there's no story to play. The launcher asks for them instead (*Discs
+  Needed*), and with the first one given goes on to Import Game, which
+  imports only once both are added. A folder that has the CDs' files in
+  `disc1/` and `disc2/`, as an import leaves them, is added as it is: the
+  check is the game's own search for its files when it starts
+  (`MetaEngine::missingParts`). Scan for Games lists an install without
+  them unticked, with *Add Discs...* beside it; Locate Game asks the same
+  way, and points the entry at the import, keeping its settings and play
+  history. In developer mode the popup also offers *Add Folder as It Is*
+  (*Use Folder as It Is* for Locate Game), to play from the CDs where they
+  are: give their folders in `reluva.ini` (`cd1=` and `cd2=`, below),
+  which Locate Game also takes into account.
 
 ### Playing
 
@@ -134,8 +150,9 @@ Under **Settings...** for all of the engine's games, or with the game:
 | Subtitles | The crew's words under the picture |
 
 The game's own Settings in its menu set these too, and once they have,
-theirs win: they're kept in the game's folder (`settings.ini`), as the
-original kept its own. Reluva's master volume and display settings (full
+theirs win: they're kept in the game's save folder of Reluva's
+(`games/<entry>/settings.ini`), as the original kept its own in its
+install folder. Reluva's master volume and display settings (full
 screen, window size, whole-multiple scaling, smoothing) apply as for every
 game.
 
@@ -145,7 +162,8 @@ Not part of the game, for studying it. The launcher's settings here, and
 the 3D view's **L** (lighting off) and **Shift+C** (walk through walls)
 with its readout of the position on the HUD's text line, are only in
 builds with `RELUVA_DEVELOPER_KEYS` on (the default; release builds turn
-it off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)):
+it off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)), and with
+the launcher's *Developer Mode* switched on:
 
 | Setting | Where | What it does |
 |---|---|---|
@@ -164,6 +182,13 @@ save). The format is STG-Engine's: its saves (`<target>.s00` and so on, in
 `%APPDATA%\STG-Engine\stg\` on Windows) load once copied in and renamed to
 `stg.s<nn>`. STG-Engine's `stg.ini` isn't read; set its volumes and
 difficulty again in the menu.
+
+The original keeps its saves in its install folder, as
+`SAVEGAME\GENSAVE.DA0` to `GENSAVE.DA9` (9 the automatic save), and its
+settings in `SGENS.CFG` there
+([research/frontend.md](research/frontend.md#5-files)). Reluva neither
+reads nor writes them: their format isn't this engine's
+([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original)).
 
 ## This folder
 

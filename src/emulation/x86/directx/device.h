@@ -22,10 +22,14 @@
 
 namespace reluva::x86::dx {
 
-using Matrix = std::array<float, 16>; // row-major, row vectors (D3DMATRIX)
+/** A D3DMATRIX: row-major, for row vectors. */
+using Matrix = std::array<float, 16>;
+/** The identity matrix. */
 Matrix identity();
+/** `a` then `b`: a × b, as row vectors take them. */
 Matrix multiply(const Matrix &a, const Matrix &b);
 
+/** A D3DCOLORVALUE: red, green, blue and alpha, 0 to 1 for a colour. */
 struct Color {
     float r = 0;
     float g = 0;
@@ -33,7 +37,7 @@ struct Color {
     float a = 0;
 };
 
-// D3DLIGHT7
+/** A D3DLIGHT7, and whether it's on. */
 struct Light {
     uint32_t type = 3; // POINT 1, SPOT 2, DIRECTIONAL 3
     Color diffuse;
@@ -49,9 +53,10 @@ struct Light {
     float theta = 0;
     float phi = 0;
     bool enabled = false;
+    bool attenuationAtMostOne = false; // Retained Mode's lights: never brighter for it
 };
 
-// D3DMATERIAL7
+/** A D3DMATERIAL7. */
 struct Material {
     Color diffuse;
     Color ambient;
@@ -60,7 +65,7 @@ struct Material {
     float power = 0;
 };
 
-// A vertex on its way through the pipeline.
+/** A vertex on its way through the pipeline. */
 struct ClipVertex {
     // clip space; after projection, screen x, y, z and 1/w
     float x;
@@ -73,9 +78,12 @@ struct ClipVertex {
     float tex[8][2];
 };
 
-// A texture's pixels decoded to 0xAARRGGBB, one array per mip level, kept
-// until the surface changes.
+/**
+ * A texture's pixels decoded to 0xAARRGGBB, one array per mip level, kept
+ * until the surface changes.
+ */
 struct DecodedTexture {
+    /** One mip level's pixels. */
     struct Level {
         int width;
         int height;
@@ -85,11 +93,16 @@ struct DecodedTexture {
     std::vector<Level> levels;
     std::vector<uint64_t> versions; // each level's surface's, when decoded
     std::weak_ptr<Surface> owner;
+    // The top level as scenes kept for the engine take it, made once (by
+    // a draw holding the texture as it's bound, const).
+    mutable std::shared_ptr<const DirectX::Scene::Texture> scene;
 };
 
 class Device;
+class GpuRaster;
 struct VertexLayout;
 
+/** A D3DVIEWPORT7: the area drawn to, in pixels, and the depths it maps z to. */
 struct Viewport {
     int x = 0;
     int y = 0;
@@ -99,12 +112,37 @@ struct Viewport {
     float maxZ = 1;
 };
 
-// One draw's pixels: the states they go through, taken from the device
-// when it's made, and the drawing itself. A draw holds what it draws into,
-// so it can be drawn later, on another thread, whatever the device does
-// meanwhile.
+/**
+ * How a device's triangles are set up for drawing, from its states when
+ * they're given: clipped to the view volume (unless they came projected),
+ * projected to the viewport, and culled by their winding.
+ */
+struct TriangleSetup {
+    Viewport viewport;
+    bool projected = false; // the vertices came transformed (XYZRHW)
+    bool flat = false;      // flat shaded: the first vertex's colours
+    uint32_t cull = 1;      // D3DCULL: 1 none, 2 clockwise, 3 counter-clockwise
+
+    /** A clip-space vertex on the screen: x, y, z and 1/w. */
+    ClipVertex project(const ClipVertex &v) const;
+    /** Adds what's left of the triangle to `out`, as triangles on the screen. */
+    void add(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c,
+             std::vector<std::array<ClipVertex, 3>> &out) const;
+    /** How many triangles a list, strip or fan (D3DPRIMITIVETYPE 4 to 6) of so many indices makes. */
+    static size_t count(uint32_t primitive, size_t indices);
+    /** Adds such a primitive's triangles `first` to `last` (not included), `order` indexing `v`. */
+    void addRange(uint32_t primitive, const std::vector<ClipVertex> &v, const std::vector<uint32_t> &order,
+                  size_t first, size_t last, std::vector<std::array<ClipVertex, 3>> &out) const;
+};
+
+/**
+ * One draw's pixels: the states they go through, taken from the device
+ * when it's made, and the drawing itself. A draw holds what it draws into,
+ * so it can be drawn later, on another thread, whatever the device does
+ * meanwhile.
+ */
 struct Draw {
-    // What the pixels go through, taken from the states once per draw.
+    /** A texture stage's states, taken once per draw. */
     struct StageConfig {
         uint32_t colorOp;
         uint32_t colorArg1;
@@ -124,6 +162,7 @@ struct Draw {
         uint8_t source[4];
         bool usesTexture;
     };
+    /** What the pixels go through, taken from the render states once per draw. */
     struct PixelConfig {
         bool zTest = false;
         bool zWrite = false;
@@ -149,6 +188,7 @@ struct Draw {
         // Every stage SELECTARG1, SELECTARG2 or MODULATE (alpha also
         // DISABLE) of plain arguments: they're combined the quick way.
         bool simpleStages = false;
+        /** The target's format, where a quick path knows it: 565, X888, or any other. */
         enum class Target { kGeneric, kRgb565, kRgb888 } target = Target::kGeneric;
         double zMax = 0;
         uint32_t zBytes = 0;
@@ -164,8 +204,10 @@ struct Draw {
         int depthPitch = 0;
         uint32_t targetBytes = 0;
     };
-    // Each stage's texture as it's sampled for the triangle being drawn
-    // (its mip level, by `lod`), set by prepareSamplers.
+    /**
+     * A stage's texture as it's sampled for the triangle being drawn (its
+     * mip level, by Raster::lod), set by prepareSamplers.
+     */
     struct Sampler {
         const uint32_t *argb = nullptr; // none: no texture
         const uint8_t *keyed = nullptr;
@@ -180,9 +222,11 @@ struct Draw {
         uint32_t addressV = 0;
         uint32_t border = 0;
     };
-    // What a thread drawing needs of its own: the triangle's mip levels
-    // and samplers, and which rows are its (groups of 8, every `bands`th
-    // from `band`).
+    /**
+     * What a thread drawing needs of its own: the triangle's mip levels
+     * and samplers, and which rows are its (groups of 8, every `bands`th
+     * from `band`).
+     */
     struct Raster {
         float lod[8]{}; // the mip level each stage samples
         Sampler samplers[8];
@@ -197,12 +241,18 @@ struct Draw {
     std::shared_ptr<Surface> target;
     std::shared_ptr<Surface> depth;
 
-    // Fills a projected triangle.
+    /**
+     * Fills a projected triangle, within the viewport and the target: the
+     * pixels of `r`'s rows whose centres are inside, or on a top or left edge.
+     */
     void rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c) const;
-    // One pixel: depth test, texture stages, alpha test, fog, blending.
-    // `attributes` are the vertex attributes there (diffuse, specular, then
-    // each stage's u and v).
+    /**
+     * One pixel: depth test, texture stages, alpha test, fog, blending.
+     * `attributes` are the vertex attributes there (diffuse, specular, then
+     * each stage's u and v).
+     */
     void pixel(Raster &r, int x, int y, float z, float eyeW, const float *attributes) const;
+    /** Sets `r`'s samplers for its mip levels (Raster::lod). */
     void prepareSamplers(Raster &r) const;
 
 private:
@@ -230,6 +280,7 @@ private:
 
 struct DrawQueue;
 
+/** An IDirect3DVertexBuffer7: `count` vertices of the `fvf` layout, in the process's memory. */
 class VertexBuffer : public ComObject {
 public:
     uint32_t fvf = 0;
@@ -242,6 +293,11 @@ public:
     ~VertexBuffer() override;
 };
 
+/**
+ * An IDirect3DDevice7, drawing into its target surface (and the Z buffer
+ * attached to it). Its draws are queued and drawn on threads of their own,
+ * unless DirectX::drawThreads is kOne.
+ */
 class Device : public ComObject {
 public:
     DirectX::State *s = nullptr;
@@ -251,13 +307,21 @@ public:
     std::array<std::array<uint32_t, 32>, 8> stageStates{};
     std::array<std::shared_ptr<Surface>, 8> textures;
     std::map<uint32_t, Matrix> transforms; // by D3DTRANSFORMSTATETYPE
+    /** The viewport's type, by the name the device's methods use. */
     using Viewport = dx::Viewport;
     Viewport viewport;
     Material material;
     std::map<uint32_t, Light> lights;
+    /**
+     * Retained Mode's lighting: the lights falling on a vertex added up and
+     * held to white, then taken on its colour (its material's ambient and
+     * diffuse, the same there), where Direct3D's holds only what comes of
+     * them; so lights adding up past white don't wash a colour out.
+     */
+    bool lightsAtMostWhite = false;
     std::vector<uint32_t> clipStatus = std::vector<uint32_t>(6, 0);
 
-    // State blocks: what a block sets, replayed by ApplyStateBlock.
+    /** A state block: what it sets, replayed by ApplyStateBlock. */
     struct StateBlock {
         std::map<uint32_t, uint32_t> renderStates;
         std::map<std::pair<uint32_t, uint32_t>, uint32_t> stageStates;
@@ -273,36 +337,84 @@ public:
 
     std::unordered_map<const Surface *, DecodedTexture> decoded;
 
+    /**
+     * A device drawing into `renderTarget`, with the Z buffer attached to
+     * it if there is one, and Direct3D 7's default states.
+     */
     Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget);
     ~Device() override;
-    // Waits for the draws given so far to be drawn (they may be drawing on
-    // another thread): before anything else reads or writes the surfaces.
+    /**
+     * Waits for the draws given so far to be drawn (they may be drawing on
+     * another thread): before anything else reads or writes the surfaces.
+     */
     void finishDraws();
-    // Draws (and clears) queued so far, and waiting for the first so many.
+    /** Waits for the draws drawing on threads here (not the GPU's). */
+    void finishQueue();
+    /** The draws (and clears) queued so far, and waiting for the first so many to be drawn. */
+    ///@{
     uint64_t drawsQueued();
     void finishDrawsThrough(uint64_t count);
+    ///@}
+    /** IDirect3DDevice2's own methods (d3d5.cpp); nothing for those it shares with IDirect3DDevice7. */
+    std::optional<uint32_t> invoke2(std::string_view method, Cpu &c) const;
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
 
-    // Draws vertices in the program's memory (FVF layout, `stride` apart);
-    // `indices` are 16-bit, or none.
+    /**
+     * Draws vertices in the program's memory (FVF layout, `stride` apart);
+     * `indices` are 16-bit, or none.
+     */
     void draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t stride, uint32_t vertexCount,
               uint32_t indices, uint32_t indexCount);
+    /** As draw, but the vertices (and the indices, if any) are the host's. */
+    void drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *vertices, uint32_t stride, uint32_t vertexCount,
+                      const std::vector<uint32_t> *indices);
+    /**
+     * IDirect3DDevice7::Clear: the target to `color` (0xAARRGGBB, flag 1)
+     * and the Z buffer to `z` (0 to 1, flag 2), within the viewport.
+     * @param rects `count` D3DRECTs in the program's memory, clipped to the
+     *        viewport; 0 for the whole viewport.
+     */
     void clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z);
+    /**
+     * Work on the target's pixels done in turn with the draws, on their
+     * threads: `rows(band, bands)` does the rows a thread draws (groups of
+     * 8, dealt round: those with (y >> 3) % bands == band; all with one
+     * band). With one draw thread, here and now.
+     * @param area The pixels it comes to, roughly.
+     */
+    void queueRows(std::function<void(int band, int bands)> rows, double area);
+    /** EndScene: with DirectX::SceneCapture::kAlso, the scene kept gets the picture drawn. */
+    void endScene();
+    /** The Z buffer filled with `value` (Blt's depth fill), in the scene kept if there is one. */
+    void depthFilled(uint32_t value);
 
 private:
+    // The scene kept for the target, made if need be; none if draws into it
+    // are drawn here (DirectX::sceneCapture).
+    DirectX::Scene *capturing();
+    // With SceneCapture::kInstead: what the batch's triangles would draw
+    // over filled with sceneKey, by each one's pixels' bounds.
+    void cover();
+    // The batch's triangles kept in the scene, with the states.
+    void keep(DirectX::Scene &scene);
     void setRenderState(uint32_t state, uint32_t value);
-    void transformAndLight(const VertexLayout &layout, uint32_t vertices, uint32_t stride, uint32_t count,
+    void transformAndLight(const VertexLayout &layout, const uint8_t *vertices, uint32_t stride, uint32_t count,
                            std::vector<ClipVertex> &out);
     void triangle(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
     void line(const ClipVertex &a, const ClipVertex &b);
     void point(const ClipVertex &a);
     ClipVertex project(const ClipVertex &v) const;
+    TriangleSetup setup() const;
+    GpuRaster *gpu() const;                // with DirectX::DrawThreads::kGpu, if there's a GPU
+    DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
+    bool drawOnGpu(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
+    void drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices, std::vector<uint32_t> order);
     const DecodedTexture *texture(int stage);
     // The draw as the states are now.
     Draw current() const;
     // A draw's triangles, projected: drawn by rows on several threads, and
-    // (but with DirectX::DrawThreads::One) on threads of their own while
+    // (but with DirectX::DrawThreads::kOne) on threads of their own while
     // the program goes on (DrawQueue).
     std::vector<std::array<ClipVertex, 3>> _batch;
     bool _batching = false;
@@ -317,7 +429,7 @@ private:
     void configure();
 };
 
-// D3DFVF layout of one vertex.
+/** Where a vertex's parts are, by its D3DFVF code; offsets in bytes, -1 for none. */
 struct VertexLayout {
     int position = 0; // floats: 3 (XYZ), 4 (XYZRHW), 3 + blend weights
     bool rhw = false;
@@ -332,10 +444,16 @@ struct VertexLayout {
     int specularAt = -1;
     int texAt[8]{};
     int size = 0; // bytes
+    /** The layout `fvf` gives; `position` 0 if it has none. */
     explicit VertexLayout(uint32_t fvf);
 };
 
-// The D3DDEVICEDESC7 we describe ourselves with.
+/**
+ * Writes the D3DDEVICEDESC7 at `p` for the device `iid` names: the same
+ * for each, but the hardware one (kIidHalDevice) says it's hardware.
+ */
 void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid);
+/** Writes the D3DPRIMCAPS (56 bytes) every device offers for lines and triangles at `p`. */
+void writePrimCaps(Cpu &c, uint32_t p);
 
 } // namespace reluva::x86::dx

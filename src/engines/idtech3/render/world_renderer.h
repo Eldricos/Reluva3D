@@ -20,107 +20,157 @@
 
 namespace reluva::idtech3 {
 
-// Draws a map's surfaces (every model's: the world's and brush entities')
-// with their shaders through a ShaderCache: sorted by the shaders' sort
-// order, the sky box and cloud layers behind, fog passes over fogged
-// surfaces. See docs/engines/idtech3/README.md for what's approximate or missing.
+/**
+ * Draws a map's surfaces (every model's: the world's and brush entities')
+ * with their shaders through a ShaderCache: sorted by the shaders' sort
+ * order, the sky box and cloud layers behind, fog passes over fogged
+ * surfaces. See docs/engines/idtech3/README.md for what's approximate or missing.
+ *
+ * The draws go between the renderer's beginFrame() and endFrame(), `time`
+ * seconds into the map. Drawing opaque surfaces, then models, then
+ * translucent surfaces keeps what's behind glass right.
+ */
 class WorldRenderer {
 public:
+    /** Drawing with `renderer` and `shaders`, which must outlive it. */
     WorldRenderer(gfx::Renderer3D &renderer, ShaderCache &shaders) : _r(renderer), _shaders(shaders) {}
     ~WorldRenderer() { clear(); }
     WorldRenderer(const WorldRenderer &) = delete;
     WorldRenderer &operator=(const WorldRenderer &) = delete;
 
-    // The video settings for the next load: the level lit by its vertices
-    // instead of its lightmaps; how far curves may stray from round, in
-    // units; the sky left plain (the frame's clear colour shows).
+    /**
+     * The video settings for the next load: the level lit by its vertices
+     * instead of its lightmaps; how far curves may stray from round, in
+     * units; the sky left plain (the frame's clear colour shows).
+     */
     void setOptions(bool vertexLight, float subdivisions, bool fastSky) {
         _vertexLight = vertexLight;
         _subdivisions = subdivisions;
         _fastSky = fastSky;
     }
-    // Whether load() doubles the level's light (brightenLight): on unless
-    // the game draws it as stored (Jedi Outcast in a window).
+    /**
+     * Whether load() doubles the level's light (brightenLight): on unless
+     * the game draws it as stored (Jedi Outcast in a window).
+     */
     void setOverbright(bool on) { _overbright = on; }
-    // Builds the GPU data for `bsp`.
+    /**
+     * Builds the GPU data for `bsp`, its shaders from `library`.
+     * @return An error if the map has nothing to draw.
+     */
     Error load(const Bsp &bsp, const ShaderLibrary &library);
+    /** Frees the GPU data of the map loaded, if any. */
     void clear();
-    // Raven's light styles' colours, as the game's code sets them: the
-    // lightmaps and vertex colours that use a style that changed are made
-    // again (docs/engines/idtech3/formats/rbsp.md). All full after load().
+    /**
+     * Raven's light styles' colours, as the game's code sets them: the
+     * lightmaps and vertex colours that use a style that changed are made
+     * again (docs/engines/idtech3/formats/rbsp.md). All full after load().
+     */
     void setLightStyles(const LightStyleColors &colors);
-    // Raven's surface sprites: the wind and weather settings, and once
-    // for each frame's time its first view's horizontal field of view
-    // (SurfaceSpriteSet::frame).
+    /** Raven's surface sprites' wind and weather settings. */
     void setSurfaceSpriteWeather(const SurfaceSpriteWeather &weather) { _spriteWeather = weather; }
-    // How much detail far curves keep (r_lodCurveError, 250 by default);
-    // `negativeIsZero` as jk2mp.exe takes a setting under 0 (curveLodError).
+    /**
+     * How much detail far curves keep (r_lodCurveError, 250 by default);
+     * `negativeIsZero` as jk2mp.exe takes a setting under 0 (curveLodError).
+     */
     void setCurveDetail(float lodCurveError, bool negativeIsZero) {
         _lodCurveError = lodCurveError;
         _lodCurveNegativeIsZero = negativeIsZero;
     }
+    /**
+     * Moves the surface sprites on, once for each frame's time, with its
+     * first view's horizontal field of view (SurfaceSpriteSet::frame).
+     */
     void surfaceSpriteFrame(int32_t timeMs, float fovX) { _surfaceSprites.frame(timeMs, fovX, _spriteWeather); }
-    // The engine's flrand its surface sprites' gusts draw from.
+    /** The engine's flrand its surface sprites' gusts draw from. */
     void setSpriteRandom(std::function<float(float, float)> flrand) { _surfaceSprites.flrand = std::move(flrand); }
-    // The sky, then the map's surfaces whose shaders sort in sortMin..sortMax,
-    // `time` seconds into the map; call between beginFrame() and endFrame().
-    // Drawing opaque surfaces, then models, then translucent surfaces keeps
-    // what's behind glass right.
+    /**
+     * The sky box and its cloud layers round the camera, first, as the rest
+     * covers them; call between beginFrame() and endFrame(). Drawing opaque
+     * surfaces, then models, then translucent surfaces keeps what's behind
+     * glass right.
+     */
     void drawSky(float time) const;
-    // The level's sky surfaces seen (setView), drawn with `state`: where the
-    // sky shows, as the original draws it only there (cracks in the level
-    // elsewhere show nothing behind them, not the sky).
+    /**
+     * The level's sky surfaces seen (setView), drawn with `state`: where the
+     * sky shows, as the original draws it only there (cracks in the level
+     * elsewhere show nothing behind them, not the sky).
+     */
     void drawSkyShape(const gfx::DrawState &state) const;
+    /** Whether the map has a sky. */
     bool hasSky() const { return _skyMesh != 0; }
-    // The level's fog a model is drawn in, as the original picks it for a
-    // sphere about it (see the .cpp); none without the level's fogs.
+    /**
+     * The level's fog a model is drawn in, as the original picks it for a
+     * sphere about it (see the .cpp); none without the level's fogs.
+     */
     const ShaderCache::Fog *fogFor(const std::array<float, 3> &center, float radius) const;
-    // The same for a box: a polygon's bounds (`touching`: a box only
-    // touching a fog's is in it, as Quake III's polygons), or an effect's.
+    /**
+     * The same for a box: a polygon's bounds (`touching`: a box only
+     * touching a fog's is in it, as Quake III's polygons), or an effect's.
+     */
     const ShaderCache::Fog *fogForBox(const std::array<float, 3> &low, const std::array<float, 3> &high,
                                       bool touching = false) const;
-    bool raven() const { return _raven; } // Raven's RBSP, Jedi Outcast's
-    // What each frame starts from with the level loaded: the whole level's
-    // fog colour (in bytes, cut down) where it has one (0x45d09e; RBSP's
-    // fog of brush -1, the last if several, 0x45f160), else black.
+    /** Whether the map is Raven's RBSP (Jedi Outcast's). */
+    bool raven() const { return _raven; }
+    /**
+     * What each frame starts from with the level loaded: the whole level's
+     * fog colour (in bytes, cut down) where it has one (0x45d09e; RBSP's
+     * fog of brush -1, the last if several, 0x45f160), else black.
+     */
     Color clearColor() const;
-    // Single player's light amplification goggles this frame (R_LAGoggles,
-    // jk2sp.exe 0x45fa60), with their fog; null: off. On, every surface
-    // and model is in that fog, frames clear to its colour and the level
-    // is drawn unlit (lightmaps white, vertex light white).
+    /**
+     * Single player's light amplification goggles this frame (R_LAGoggles,
+     * jk2sp.exe 0x45fa60), with their fog; null: off. On, every surface
+     * and model is in that fog, frames clear to its colour and the level
+     * is drawn unlit (lightmaps white, vertex light white).
+     */
     void setGoggles(const ShaderCache::Fog *fog);
+    /** The goggles' fog while they're on, else null. */
     const ShaderCache::Fog *goggles() const { return _goggles ? &*_goggles : nullptr; }
-    // `worldOnly`: the level's own surfaces, not its brush entities' (doors,
-    // lifts), which the game places (drawModel).
+    /**
+     * The map's surfaces whose shaders sort in sortMin..sortMax, `time`
+     * seconds into the map.
+     * @param worldOnly The level's own surfaces, not its brush entities'
+     *        (doors, lifts), which the game places (drawModel).
+     */
     void drawSurfaces(float time, float sortMin = 0, float sortMax = 1e9f, bool worldOnly = false) const;
-    // Brush entity `model` (*1, *2...) placed by `transform`, its surfaces
-    // that sort in sortMin..sortMax; `animFrame` as ShaderCache::draw's.
+    /**
+     * Brush entity `model` (*1, *2...) placed by `transform`, its surfaces
+     * that sort in sortMin..sortMax.
+     * @param animFrame As ShaderCache::draw's.
+     */
     void drawModel(int model, const gfx::Mat4 &transform, float time, float sortMin = 0, float sortMax = 1e9f,
                    int animFrame = -1) const;
-    // Adds `lights` to the opaque surfaces within their reach, as the
-    // original's dynamic lights: each pixel brightened in proportion to
-    // its colour. After the opaque surfaces are drawn.
+    /**
+     * Adds `lights` to the opaque surfaces within their reach, as the
+     * original's dynamic lights: each pixel brightened in proportion to
+     * its colour. After the opaque surfaces are drawn.
+     */
     void drawDynamicLights(const std::vector<gfx::DynamicLight> &lights) const;
-    // Every sort its shaders have (brush entities' included), in order.
+    /** Every sort its shaders have (brush entities' included), in order. */
     const std::vector<float> &sorts() const { return _sorts; }
-    // Where a view is and which areas closed doors hide (refdef_t's area
-    // mask: a bit set for each hidden one): from then on the draws are of
-    // only the level's surfaces that can be seen from there, as the
-    // original's renderer does, until another setView. `viewProj` (the
-    // view's projection times its placement) leaves out, each frame, the
-    // surfaces wholly outside the view. Each view `slot` (0 the player's,
-    // 1 a mirror's or portal's) keeps its own selection. Without it, every
-    // surface is drawn.
+    /**
+     * Where a view is and which areas closed doors hide (refdef_t's area
+     * mask: a bit set for each hidden one): from then on the draws are of
+     * only the level's surfaces that can be seen from there, as the
+     * original's renderer does, until another setView. `viewProj` (the
+     * view's projection times its placement) leaves out, each frame, the
+     * surfaces wholly outside the view. Each view `slot` (0 the player's,
+     * 1 a mirror's or portal's) keeps its own selection. Without it, every
+     * surface is drawn.
+     */
     void setView(int slot, const std::array<float, 3> &eye, const std::array<uint8_t, 32> &areaMask,
                  const gfx::Mat4 &viewProj);
-    // Which way the current view looks (its left, up and forward axes, and
-    // whether it's a mirror's): autosprite surfaces are turned to face it,
-    // and text faces back along it.
+    /**
+     * Which way the current view looks (its left, up and forward axes, and
+     * whether it's a mirror's): autosprite surfaces are turned to face it,
+     * and text faces back along it.
+     */
     void setCamera(const std::array<float, 3> &left, const std::array<float, 3> &up,
                    const std::array<float, 3> &forward, bool mirrored);
-    // The mirror and portal surfaces the current view draws, nearest
-    // first: the plane they lie in (its normal facing `eye`), bounds, and
-    // how far off a portal's view is drawn (0: a mirror's always is).
+    /**
+     * A mirror or portal surface: the plane it lies in, its bounds, and how
+     * far off a portal's view is drawn (0: a mirror's always is).
+     */
     struct Portal {
         int surface = -1;
         std::array<float, 3> normal{};
@@ -129,15 +179,24 @@ public:
         std::array<float, 3> maxs{};
         float range = 0;
     };
+    /**
+     * The mirror and portal surfaces the current view draws, nearest
+     * first, their planes' normals turned to face `eye`.
+     */
     std::vector<Portal> visiblePortals(const std::array<float, 3> &eye) const;
-    // A mirror or portal surface's triangles in the current view, drawn
-    // with `state` (untextured: for marking where it is, or its depth).
+    /**
+     * A mirror or portal surface's triangles in the current view, drawn
+     * with `state` (untextured: for marking where it is, or its depth).
+     */
     void drawSurfaceShape(int surface, const gfx::DrawState &state) const;
 
+    /** How many draws the map's surfaces are batched into. */
     size_t batchCount() const { return _batches.size(); }
-    // What the last setView found, for the info line: the eye's cluster
-    // (-1 outside the map), whether only what's visible is drawn, how many
-    // of the level's surfaces are, of how many, and the areas hidden.
+    /**
+     * What the last setView found, for the info line: the eye's cluster
+     * (-1 outside the map), whether only what's visible is drawn, how many
+     * of the level's surfaces are, of how many, and the areas hidden.
+     */
     struct Visibility {
         int cluster = -1;
         bool culling = false;
@@ -147,7 +206,9 @@ public:
         size_t total = 0;
         int hiddenAreas = 0;
     };
+    /** What the last setView found. */
     Visibility visibility() const;
+    /** How many triangles the map's surfaces have. */
     size_t triangleCount() const { return _triangles; }
 
 private:
@@ -346,11 +407,13 @@ private:
     uint32_t _cloudCount = 0; // the box without its bottom, from index 0
 };
 
-// Doubles a light colour the way the original does on loading (it's
-// stored at half brightness), keeping its hue when a component would pass
-// 255. Used for lightmaps, vertex colours and the light grid. Jedi
-// Outcast's engine never does this itself (0x470230): its fullscreen
-// gamma ramp doubles the screen instead, and in a window nothing does.
+/**
+ * Doubles a light colour the way the original does on loading (it's
+ * stored at half brightness), keeping its hue when a component would pass
+ * 255. Used for lightmaps, vertex colours and the light grid. Jedi
+ * Outcast's engine never does this itself (0x470230): its fullscreen
+ * gamma ramp doubles the screen instead, and in a window nothing does.
+ */
 void brightenLight(uint8_t *rgb);
 
 } // namespace reluva::idtech3

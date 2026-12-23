@@ -95,14 +95,14 @@ void testMixerSend() {
     }
     {
         Mixer m(kRate);
-        m.setFilter(m.play(sound, SoundType::kEffects), Mixer::Filter{});
+        m.setRoomPaths(m.play(sound, SoundType::kEffects), Mixer::RoomPaths{});
         m.mix(kept.data(), 8820);
     }
     CHECK(plain == kept);
     Mixer m(kRate);
     ReverbSettings s;
-    m.setReverb(&s);
-    m.setFilter(m.play(sound, SoundType::kEffects), Mixer::Filter{1, 1, 1, 1});
+    m.setRoom(&s);
+    m.setRoomPaths(m.play(sound, SoundType::kEffects), Mixer::RoomPaths{1, 1, 1, 1});
     std::vector<int16_t> wet(8820 * 2);
     m.mix(wet.data(), 8820);
     int64_t tail = 0;
@@ -111,7 +111,7 @@ void testMixerSend() {
     CHECK(tail > 0);
     // Above the HF reference the direct path's high gain rules.
     Mixer muffled(kRate);
-    muffled.setFilter(muffled.play(sound, SoundType::kEffects), Mixer::Filter{1, 0, 0, 0});
+    muffled.setRoomPaths(muffled.play(sound, SoundType::kEffects), Mixer::RoomPaths{1, 0, 0, 0});
     std::vector<int16_t> low(8820 * 2);
     muffled.mix(low.data(), 8820);
     int64_t plainSum = 0;

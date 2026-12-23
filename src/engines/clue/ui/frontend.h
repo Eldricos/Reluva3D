@@ -10,6 +10,7 @@
 #include "audio/mixer.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "engines/engine.h"
 #include "engines/clue/game_data.h"
 #include "engines/clue/formats/level.h"
 #include "engines/clue/game/mansion.h"
@@ -28,18 +29,28 @@
 
 namespace reluva::clue {
 
-// The six suspects, in the game's order (Miss Scarlet plays first).
+/** Enumerate structurally recognized local saves, newest first; full loading validates the board state. */
+std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot);
+/** Convert an opaque launcher save identifier to a native zero-based slot, or -1. */
+int resumeSlot(const std::string &id);
+
+/** The six suspects, in the game's order (Miss Scarlet plays first). */
 constexpr int kSuspects = 6;
 
-// Where the windows over the game go (the Esc menu and what it opens,
-// dialogs 35-39 and 44; 231 x 395): Clue.exe 0x435C7F places its exit
-// window at 320 less half its width across and in the middle between the
-// top frame (5) and the bar (413) down.
+/**
+ * Where the windows over the game go (the Esc menu and what it opens,
+ * dialogs 35-39 and 44; 231 x 395): Clue.exe 0x435C7F places its exit
+ * window at 320 less half its width across and in the middle between the
+ * top frame (5) and the bar (413) down.
+ */
+///@{
 constexpr int kOverGameX = 205;
 constexpr int kOverGameY = 11;
+///@}
 
-// The preferences screen's settings, saved between runs.
+/** The preferences screen's settings, saved between runs. */
 struct Preferences {
+    /** The on-off settings, in the screen's (and Prefs.ini's) order; kSwitches counts them. */
     enum Switch {
         kSuggestMovies,
         kLighting,
@@ -56,23 +67,56 @@ struct Preferences {
     int musicVolume = 50;
     int masterVolume = 50;
 
+    /**
+     * Reads and writes Reluva's own file of them (key=value lines). A
+     * missing file or key leaves the setting as it was; save() to an empty
+     * path does nothing.
+     */
+    ///@{
     void load(const std::filesystem::path &file);
     void save(const std::filesystem::path &file) const;
-    // The original's Prefs.ini (16 bytes: the seven switches, a byte, the
-    // music's and the master volume 0-10 as 32-bit numbers); false if it
-    // isn't one.
+    ///@}
+    /**
+     * The original's Prefs.ini (16 bytes: the seven switches, a byte, the
+     * music's and the master volume 0-10 as 32-bit numbers); false if it
+     * isn't one.
+     */
     bool loadOriginal(const std::vector<uint8_t> &bytes);
 };
 
+/**
+ * The game as it starts: the intro, the menus and their screens, setting
+ * up the players, then the game itself (Play) with its Esc menu.
+ */
 class FrontEnd {
 public:
+    /**
+     * Shows itself on `screen`; everything given must outlive it. `mixer`
+     * may be null (no sound); the preferences are kept in `prefsFile` (none
+     * if empty).
+     */
     FrontEnd(System &sys, Surface &screen, const GameData &data, audio::Mixer *mixer, std::filesystem::path prefsFile);
+    /** Stops the video and the music. */
     ~FrontEnd();
-    Error open();
+    /**
+     * Reads dialogInfo.res and the preferences (the original's Prefs.ini the
+     * first time), and starts the intro; fails without dialogInfo.res.
+     */
+    Error open(const std::string &resume = {});
+    /** Pass launcher input preferences to subsequently created board views. */
+    void configureInput(const std::map<std::string, std::string> &settings) {
+        _inputSettings = settings;
+        _inputConfigured = true;
+    }
 
+    /** A mouse or key event from the player. */
     void handleEvent(const Event &ev);
+    /** Moves on to `nowMs` and draws the screen. */
     void update(uint64_t nowMs);
-    bool quit() const { return _quit; } // the player chose Exit Game, Yes
+    /** Whether the player chose Exit Game, Yes. */
+    bool quit() const { return _quit; }
+    /** Whether a name, a message or a note is being typed: keys are text, not controls. */
+    bool typing() const;
 
 private:
     enum class Screen {
@@ -163,6 +207,12 @@ private:
     Screen _prefsReturn = Screen::kMainMenu;
     Screen _rulesReturn = Screen::kMainMenu;
     bool _quit = false;
+    bool _textInput = false;
+    /** Typed text on or off, kept for typing(). */
+    void setTextInput(bool on) {
+        _textInput = on;
+        _sys.setTextInput(on);
+    }
     uint64_t _now = 0;
     int _mouseX = 320;
     int _mouseY = 240;
@@ -191,6 +241,8 @@ private:
     Level _level;
     std::unique_ptr<Mansion> _mansion;
     std::unique_ptr<Play> _play;
+    std::map<std::string, std::string> _inputSettings;
+    bool _inputConfigured = false;
     std::unique_ptr<DialogView> _gameMenu; // the Esc menu, or its Save window
     int _saveSlot = -1;
     int _loadSlot = -1;

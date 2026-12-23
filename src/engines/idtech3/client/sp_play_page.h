@@ -5,6 +5,7 @@
 
 #include "engines/idtech3/cinematic.h"
 #include "common/developer.h"
+#include "engines/engine.h"
 #include "engines/idtech3/client/console_drawer.h"
 #include "engines/idtech3/client/console_state.h"
 #include "engines/idtech3/client/page.h"
@@ -34,15 +35,30 @@
 
 namespace reluva::idtech3 {
 
-// Elite Force's single player: the retail game code (efgamex86.dll, run in
-// the x86 interpreter) on its maps, drawn as the Play page draws Holomatch.
+/**
+ * Elite Force's single player: the retail game code (efgamex86.dll, run in
+ * the x86 interpreter) on its maps, drawn as the Play page draws Holomatch.
+ */
 class SpPlayPage : public Page {
 public:
+    /**
+     * Reads the game code (and its menus' efuix86.dll, if there) from
+     * PageContext::singlePlayerPath, and lists the maps but multiplayer's,
+     * the game's first map to start. Shows nothing without the game code.
+     */
     explicit SpPlayPage(PageContext &ctx);
     ~SpPlayPage() override;
-    const char *name() const override { return "Single player"; }
+    const char *name() const override { return "Single Player"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
+    /** Enumerate saves compatible with the selected installed single-player code. */
+    static std::vector<SavedGameInfo> localSaves(const GameTarget &target);
+    /** Enumerate compatible native saves in a known original or expansion folder. */
+    static std::vector<SavedGameInfo> localSavesIn(const std::filesystem::path &folder, bool expansion);
+    /** Select an exact local save before activation. */
+    void setResumeSave(std::string id) { _resumeSave = std::move(id); }
+    /** Result of a requested startup resume. */
+    Error resumeError() const { return _resumeError; }
     void deactivate() override;
     void handleEvent(const Event &ev) override;
     void update(uint64_t nowMs) override;
@@ -83,7 +99,9 @@ private:
     bool hasMenus() const { return !_uiDll.empty() || jedi(); }
     // Whether the saved game was read and its level started. `command`: by
     // the load command, with its checks of the name ("*respawn" too).
-    bool loadGame(std::string name, bool command = true);
+    // `localOnly`: the launcher's Continue Game, from this version's own
+    // save folder only.
+    bool loadGame(std::string name, bool command = true, bool localOnly = false);
     // Jedi Outcast's loadtransition <map> [<spawn target>], for hubs.
     void loadTransition(const std::vector<std::string> &w);
     // A map's place in _names, from its name with or without ".bsp"; -1 if
@@ -184,6 +202,12 @@ private:
     void swapSettings();
     CvarStore _otherCvars;
     KeyBindings _otherBindings;
+    // The other side's config file as last read or written (PageContext's
+    // configSnapshot fields), so each side's save checks its own file.
+    std::filesystem::path _otherSnapshotPath;
+    std::string _otherSnapshotBytes;
+    bool _otherSnapshotExists = false;
+    bool _otherSnapshotValid = false;
     bool _ownSettings = false; // single player's are in the context
     bool _ownSettingsRead = false;
     bool _expansion = false;             // the Expansion Pack's game code is running
@@ -215,10 +239,13 @@ private:
     std::unique_ptr<raven::FeelForces> _feelForces;
     Surface _overlay;
     std::string _error;
+    std::string _resumeSave;
+    Error _resumeError = Error::success();
+    std::string _lastReport; // report()'s last line: why a Continue Game failed
     std::string _menuError;
     uint64_t _startMs = 0;
     uint64_t _nowMs = 0;
-    bool _showInfo = kDeveloperKeys; // without the keys, nothing could hide it
+    bool _showInfo = developerMode(); // without the keys, nothing could hide it
     uint64_t _lastMs = 0;
     int32_t _clientTime = 0;
     PlayerInput _input;

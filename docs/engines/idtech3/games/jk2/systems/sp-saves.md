@@ -16,7 +16,9 @@ new entries of the Ghoul2 table ([sp-ghoul2.md](sp-ghoul2.md)).
 
 ## How it works
 
-### A chunk (writer 0x4394e0, reader 0x4396d0)
+### A chunk
+
+Written at 0x4394e0, read at 0x4396d0.
 
 Nothing is written while `sv_testsave` is set. Each chunk is its id
 (four letters), then either:
@@ -38,7 +40,9 @@ the next -n bytes as they are. The encoder (0x439220) writes runs of up
 to 127 equal bytes, and between them literals of up to 127 bytes,
 ending a literal before three equal bytes in a row.
 
-### Saving (0x438aa0, `save(name, autosave)`)
+### Saving
+
+`save(name, autosave)`, at 0x438aa0.
 
 Any save but an autosave is checked first (0x438a20), silently:
 `cl_running` set, no in-game cinematic playing (the flag
@@ -77,7 +81,9 @@ as floats, 0xa0 to 0xa8; then 0x2e8, 0x344, 0x270, 0x2d4, 0x2e0,
 0x2dc), `playerammo` ten counts from 0x184, `playerinv` seven from
 0x1ac, `playerfplvl` the eleven force powers' levels from 0x350.
 
-### Loading (0x438fa0)
+### Loading
+
+At 0x438fa0.
 
 The version must be 1. The comment, time, picture (0x438950: decoded,
 it must be 512 x 512, and is kept for the loading screen) and map are
@@ -116,7 +122,9 @@ reads its own, `ReadLevel(autosave, loadTransition)`.
   level's own (`LVLC`), the reverse of the order its `WriteLevel` writes
   them in (0x200af901, 0x200af908), so the load stops with an error.
 
-### After a death: `load *respawn` (0x438230)
+### After a death: `load *respawn`
+
+At 0x438230.
 
 `auto` if nothing has been loaded. Otherwise, on `_brig`, `auto` if it
 can be read; else `auto` if it's of the level being played (its `MPCM`),

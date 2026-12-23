@@ -14,7 +14,9 @@ crawl (`jk0101_sw`) and the approach to Kejim (`jk0101`).
 
 ## How it works
 
-### Playing one (0x404920)
+### Playing one
+
+At 0x404920.
 
 `CL_PlayCinematic(name, how, in game)`:
 
@@ -55,7 +57,9 @@ same). The engine answers them as multiplayer's menus' videos
 registered and played in place of the video's own (0x403c49). The frame
 is drawn stretched at its extents (`DrawStretchRaw`, 0x404821).
 
-### The opening crawl (0x404cc0)
+### The opening crawl
+
+At 0x404cc0.
 
 Drawn over the held movie from 9 seconds after it starts, as a 3D
 scene with no world (`RDF_NOWORLDMODEL`):

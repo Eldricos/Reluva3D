@@ -26,8 +26,6 @@ std::string normalizeArchiveName(std::string_view name) {
     return out;
 }
 
-// --- DirectoryArchive ------------------------------------------------------------
-
 Error DirectoryArchive::open(const std::filesystem::path &dir, int maxDepth) {
     _dir = dir;
     _files.clear();
@@ -81,8 +79,6 @@ Error DirectoryArchive::read(std::string_view name, std::vector<uint8_t> &out) c
     return Error::success();
 }
 
-// --- FileArchive -----------------------------------------------------------------
-
 bool FileArchive::has(std::string_view name) const {
     return normalizeArchiveName(name) == normalizeArchiveName(_name);
 }
@@ -100,8 +96,6 @@ Error FileArchive::read(std::string_view name, std::vector<uint8_t> &out) const 
         return Error::fail("Cannot read " + _path.string());
     return Error::success();
 }
-
-// --- SearchSet --------------------------------------------------------------------
 
 void SearchSet::add(std::unique_ptr<Archive> archive, int priority) {
     // Before the first member of lower or equal priority: newest first

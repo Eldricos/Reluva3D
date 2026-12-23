@@ -259,13 +259,13 @@ void SoundSystem::respatialize(int entity, const Vec3f &origin, const std::array
         path.occlusion = -3000;
         path.occlusionLFRatio = 0;
         path.occlusionRoomRatio = 1.37f;
-        const audio::Mixer::Filter filter = sourceFilter(path);
+        const audio::Mixer::RoomPaths filter = sourceFilter(path);
         for (const Playing &p : _playing)
-            _mixer.setFilter(p.handle, filter);
+            _mixer.setRoomPaths(p.handle, filter);
         for (const auto &[key, handle] : _loops)
-            _mixer.setFilter(handle, filter);
+            _mixer.setRoomPaths(handle, filter);
         for (const auto &[key, handle] : _ambientLoops)
-            _mixer.setFilter(handle, filter);
+            _mixer.setRoomPaths(handle, filter);
         _inWater = true;
     } else if (!inWater && _inWater) {
         updateListener(false, false);
@@ -283,7 +283,7 @@ void SoundSystem::setRooms(std::shared_ptr<EaxRooms> rooms) {
     _inWater = false;
     _morphing = false;
     if (!_rooms) {
-        _mixer.setReverb(nullptr);
+        _mixer.setRoom(nullptr);
         return;
     }
     updateListener(true, false);
@@ -291,7 +291,7 @@ void SoundSystem::setRooms(std::shared_ptr<EaxRooms> rooms) {
 
 void SoundSystem::setEnvironment(const audio::ReverbSettings &settings) {
     _environment = settings;
-    _mixer.setReverb(&_environment);
+    _mixer.setRoom(&_environment);
 }
 
 void SoundSystem::updateListener(bool toDefault, bool morphTo) {
@@ -351,7 +351,7 @@ void SoundSystem::filterSource(audio::SoundHandle handle, const std::optional<Ve
     else if (!local && entity != _listener)
         if (const auto it = _entities.find(entity); it != _entities.end())
             at = it->second;
-    _mixer.setFilter(handle, sourceFilter(_rooms->source(ds3dPoint(at))));
+    _mixer.setRoomPaths(handle, sourceFilter(_rooms->source(ds3dPoint(at))));
 }
 
 void SoundSystem::startBackgroundTrack(const std::string &intro, const std::string &loop) {

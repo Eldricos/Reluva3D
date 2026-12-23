@@ -247,6 +247,12 @@ Server's map preview (owner draw 255) plays `video/<map>.roq` if there's
 one, else shows the levelshot. No release has such a video, so in the
 shipped games only a mod's would play.
 
+## In Reluva
+
+The menus' calls are answered by `jk2::UiHost` (`jk2/ui_host.cpp`), the
+server lists' by `client/server_lists.cpp`. Calls it doesn't handle yet
+are counted (`unhandled()`).
+
 ## Sources and checks
 
 - **Where the facts come from:** 1.02a's `ui.qvm`, through `qvm-info`

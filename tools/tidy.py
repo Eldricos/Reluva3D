@@ -121,7 +121,8 @@ def main():
     pattern = FILES
     if paths is not None:
         sources = [p for p in paths if p.endswith(".cpp")]
-        headers = [p for p in paths if p.endswith(".h")]
+        # Reluva's own headers: not third_party/'s, which nothing includes by that path.
+        headers = [p for p in paths if p.endswith(".h") and p.startswith(("src/", "tests/"))]
         if headers:
             # Its own .cpp, and else every file including it.
             for h in headers:

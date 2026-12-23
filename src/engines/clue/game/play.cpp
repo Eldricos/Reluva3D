@@ -2,8 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Where things go and what they say is the original's, as recordings show
-// it (docs/engines/clue/systems/screen.md); what follows what is the game's own texts'
-// (Data/<lang>/Text); the pictures, sounds and dialogs are its files'.
+// it (docs/engines/clue/systems/screen.md); what follows what is the game's
+// own texts' (Data/<lang>/Text); the pictures, sounds and dialogs are its
+// files'.
 
 #include "engines/clue/game/play.h"
 
@@ -35,8 +36,8 @@ constexpr int kVideoFrameX = 427;
 constexpr int kVideoFrameY = 5;
 constexpr int kVideoFrameW = 208;
 constexpr int kVideoFrameH = 408;
-// The card shown to a human, wider: from further left.
-// Clue.exe 0x435AA1: dialog 33
+// The card shown to a human (dialog 33), wider: from further left
+// (Clue.exe 0x435AA1).
 constexpr int kShownX = 398;
 constexpr int kShownY = 5;
 // The drawer's three places, over the logo: the die (then the number
@@ -56,10 +57,9 @@ constexpr int kToldMs = 3000;
 constexpr int kTurnPanMs = 2000;
 // The ticker: a sentence stays centred 8 s, then scrolls left at 3.5 pixels
 // a second, coming round again from the right (as in recordings), between
-// the ticker's ends.
-// its text: Clue.exe 0x435630, 41 in, 558 wide
+// the ticker's ends: its text's, 41 in and 558 wide (Clue.exe 0x435630).
 constexpr int kTickerStillMs = 8000;
-constexpr int kTickerSpeed = 35;
+constexpr int kTickerSpeed = 35; // tenths of a pixel a second
 constexpr int kTickerLeft = 41;
 constexpr int kTickerRight = 599;
 
@@ -179,13 +179,14 @@ const char *const kObjectSound[] = {
 // sound of each is the object's timing 1500, 1600 or 1700.
 constexpr uint16_t kReactionFirst = 20;
 constexpr uint16_t kReactionLast = 22;
-// The weather, as Clue.exe has it (0x41C690, docs/engines/clue/systems/sounds.md): a
-// cycle of 300 s, run each 66 ms tick. At set times the drapes blow
-// (state 23, light; 24, heavy; 0, still) and the wind's gusts loop; between
-// them, now and then (one tick in 100 or 80), a thunder. Each step: from
-// the cycle's ms on, to a state, the drapes' state then (-1 unchanged), the
-// gust looping then (0 none, 1 light, 2 heavy, -1 unchanged), and the
-// thunders heard by chance until the next step (0 none, 1 small, 2 middle).
+// The weather, as Clue.exe has it (0x41C690,
+// docs/engines/clue/systems/sounds.md): a cycle of 300 s, run each 66 ms
+// tick. At set times the drapes blow (state 23, light; 24, heavy; 0, still)
+// and the wind's gusts loop; between them, now and then (one tick in 100 or
+// 80), a thunder. Each step: from the cycle's ms on, to a state, the drapes'
+// state then (-1 unchanged), the gust looping then (0 none, 1 light, 2
+// heavy, -1 unchanged), and the thunders heard by chance until the next
+// step (0 none, 1 small, 2 middle).
 struct WeatherStep {
     int fromMs;
     int drapes;
@@ -416,7 +417,7 @@ Error Play::load(std::istream &in) {
     return Error::success();
 }
 
-// ---- The sequence of events ------------------------------------------------
+// The sequence of events
 
 void Play::pause(int ms) {
     then([this, ms] { _waitUntil = _now + uint64_t(ms); });
@@ -518,7 +519,7 @@ void Play::afterAction() {
         promptHuman();
 }
 
-// ---- Actions ----------------------------------------------------------------------
+// Actions
 
 void Play::perform(const netplay::Command &c) {
     if (!_net) {
@@ -1146,7 +1147,7 @@ void Play::accusationMade(const Accusation &a) {
     });
 }
 
-// ---- The windows ----------------------------------------------------------------
+// The windows
 
 void Play::showTold(int suspect, bool can) {
     // Dialog 31, with the suspect's own portrait: the box at the top right.
@@ -1319,14 +1320,151 @@ void Play::openLoser() {
     _window = Window::kLoser;
 }
 
-// ---- Clicks -------------------------------------------------------------------
+// Clicks
+
+namespace {
+
+// The moves, as the original's arrows (Shift+ too: it moves faster, below);
+// on a controller the right stick and the pad, as the left moves the pointer.
+std::vector<input::Action> cameraMoves() {
+    return {{"camera_left",
+             "Camera Left",
+             "board",
+             {"key:LeftArrow", "key:Shift+LeftArrow", "axis:2-", "pad:GamepadDpadLeft"},
+             false},
+            {"camera_right",
+             "Camera Right",
+             "board",
+             {"key:RightArrow", "key:Shift+RightArrow", "axis:2+", "pad:GamepadDpadRight"},
+             false},
+            {"camera_up",
+             "Camera Up",
+             "board",
+             {"key:UpArrow", "key:Shift+UpArrow", "axis:3-", "pad:GamepadDpadUp"},
+             false},
+            {"camera_down",
+             "Camera Down",
+             "board",
+             {"key:DownArrow", "key:Shift+DownArrow", "axis:3+", "pad:GamepadDpadDown"},
+             false}};
+}
+
+// Held with a move, four times the step, as Shift is in the original.
+input::Action cameraFaster() {
+    return {"camera_fast", "Camera Faster", "board", {"key:LeftShift", "key:RightShift", "pad:GamepadR1"}, false};
+}
+
+} // namespace
+
+std::vector<input::Action> Play::inputActions() {
+    auto actions = cameraMoves();
+    actions.push_back(cameraFaster());
+    return actions;
+}
+
+void Play::configureInput(const std::map<std::string, std::string> &settings) {
+    // The moves in resolvers cleared for each event, faster in one of its
+    // own that keeps what's held.
+    auto actions = cameraMoves();
+    for (auto &action : actions)
+        action.exclusive = true;
+    _cameraFast.configure({cameraFaster()}, settings);
+    _cameraFast.setContext("board");
+    _cameraInput.configure(actions, settings);
+    _cameraEvents.configure(actions, settings);
+    _cameraHeldEvents.configure(actions, settings);
+    _cameraHeldEvents.setContext("board");
+    _cameraEventGate.clear();
+    _cameraPadGate.clear();
+    _cameraConfigured = true;
+    clearInput();
+}
+
+void Play::clearInput() {
+    _cameraInput.clear();
+    _cameraEvents.clear();
+    _cameraFast.clear();
+    _cameraNextPad = 0;
+    _cameraPadGate.disarm();
+    _cameraEventGate.disarm();
+}
+
+void Play::setInputActive(bool active) {
+    if (_cameraActive != active) {
+        _cameraActive = active;
+        clearInput();
+    }
+}
+
+void Play::moveCamera(const input::Resolver &resolver, int step) {
+    _camX += step * (int(resolver.value("camera_right")) - int(resolver.value("camera_left")));
+    _camY += step * (int(resolver.value("camera_down")) - int(resolver.value("camera_up")));
+}
 
 void Play::handleEvent(const Event &ev) {
     if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
         _mouseX = ev.mouseX;
         _mouseY = ev.mouseY;
     }
-    if (ev.type == EventType::kKeyDown) {
+    if (ev.type == EventType::kFocusLost) {
+        _cameraFocused = false;
+        _cameraHeldEvents.clear();
+        _cameraEventGate.clear();
+        clearInput();
+    } else if (ev.type == EventType::kFocusGained) {
+        _cameraFocused = true;
+        _cameraHeldEvents.clear();
+        _cameraEventGate.clear();
+        clearInput();
+    }
+    const bool joystickEvent = ev.type == EventType::kJoyAxis || ev.type == EventType::kJoyHat ||
+                               ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyButtonUp ||
+                               ev.type == EventType::kJoyRemoved;
+    if (_cameraConfigured && _cameraFocused && joystickEvent) {
+        _cameraHeldEvents.event(ev);
+        if (ev.type == EventType::kJoyRemoved) {
+            _cameraEventGate.disarm();
+            _cameraPadGate.disarm();
+            _cameraNextPad = 0;
+            _cameraInput.clear();
+        }
+        _cameraEventGate.observe(_cameraHeldEvents, cameraMoves());
+    }
+    if (_cameraConfigured && _cameraFocused)
+        _cameraFast.event(ev);
+    const bool cameraActive =
+        _cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone;
+    if (!cameraActive) {
+        _cameraEventGate.disarm();
+        _cameraPadGate.disarm();
+    }
+    if (cameraActive) {
+        _cameraEvents.setContext("board");
+        // Evaluate a single input event independently of polled controllers.
+        // Preserve keyboard repeat and avoid repeating a held mouse button on
+        // unrelated events.
+        _cameraEvents.clear();
+        _cameraEvents.event(ev);
+        if (_sys.normalizedJoystickEvents() &&
+            (ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat || ev.type == EventType::kJoyAxis)) {
+            _cameraInput.setContext("board");
+            input::BindingAliases aliases;
+            for (int player = 0; player < 2; ++player) {
+                GamepadState pad;
+                _cameraInput.controller(player, _sys.joystickEventSample(player, pad) ? &pad : nullptr);
+                input::addNormalizedEventAliases(aliases, player);
+            }
+            _cameraEvents.suppressPolledEvents(_cameraInput, aliases);
+        }
+        if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseWheel ||
+            ev.type == EventType::kMouseMove || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
+            ev.type == EventType::kJoyAxis) {
+            const int step = cameraFast() ? 128 : 32;
+            if (!joystickEvent || (_cameraEventGate.armed() && _cameraPadGate.armed()))
+                moveCamera(_cameraEvents, step);
+        }
+        _cameraEvents.clear();
+    } else if (!_cameraConfigured && ev.type == EventType::kKeyDown && _editing < 0) {
         const int step = (ev.mods & keymod::kShift) ? 128 : 32;
         if (ev.key == key::kLeft)
             _camX -= step;
@@ -1794,15 +1932,41 @@ void Play::clickPanel(int x, int y) {
 }
 
 void Play::editNote(int card) {
+    clearInput();
     _editing = card;
     _sys.setTextInput(card >= 0);
 }
 
-// ---- Time --------------------------------------------------------------------
+// Time
 
 void Play::update(uint64_t nowMs) {
     const uint64_t dt = _now == 0 ? 0 : std::min<uint64_t>(nowMs - _now, 100);
     _now = nowMs;
+    const bool cameraActive =
+        _cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone;
+    if (cameraActive && (nowMs >= _cameraNextPad || !_cameraEventGate.armed() || !_cameraPadGate.armed())) {
+        _cameraInput.clear();
+        _cameraInput.setContext("board");
+        for (int player = 0; player < 2; ++player) {
+            GamepadState pad;
+            const bool connected = _sys.readGamepad(player, pad);
+            _cameraInput.controller(player, connected ? &pad : nullptr);
+            _cameraFast.controller(player, connected ? &pad : nullptr);
+        }
+        _cameraEventGate.observe(_cameraHeldEvents, cameraMoves());
+        _cameraPadGate.observe(_cameraInput, cameraMoves());
+        const bool armed = _cameraEventGate.armed() && _cameraPadGate.armed();
+        if (armed && nowMs >= _cameraNextPad) {
+            moveCamera(_cameraInput, cameraFast() ? 128 : 32);
+            _cameraNextPad = nowMs + 100;
+        }
+        _cameraEventGate.rearmTogether(_cameraPadGate);
+        _cameraInput.clear();
+    } else if (!cameraActive) {
+        _cameraEventGate.disarm();
+        _cameraPadGate.disarm();
+        _cameraNextPad = 0;
+    }
     updateAmbience();
     // The walks.
     for (int s = 0; s < kSuspectCount; ++s) {
@@ -1884,7 +2048,7 @@ void Play::update(uint64_t nowMs) {
     runSteps();
 }
 
-// ---- Sounds, words, videos -----------------------------------------------------
+// Sounds, words, videos
 
 std::string Play::line(int suspect, int index) const {
     const size_t n = size_t(suspect) * kTickerBlock + size_t(index);
@@ -1964,7 +2128,7 @@ void Play::centreOn(int suspect) {
     _camY = floorDiv(w.x + w.y, 2) - 60 - kBarTop / 2;
 }
 
-// ---- Drawing -------------------------------------------------------------------
+// Drawing
 
 void Play::drawAnimation(const std::string &name, int x, int y, int frame) {
     const Animation *a = _data.animation(name);

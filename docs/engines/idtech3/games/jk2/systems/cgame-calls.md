@@ -109,6 +109,14 @@ Reluva answers 285 as above (`Ghoul2Instances::kGetBoltUnturned`), 287
 with the triangles Reluva traces saber hits with, and the rest by their
 1.02a numbers.
 
+## In Reluva
+
+The client game runs in Elite Force's host, `eliteforce::CgameHost`
+(`cgame_host.cpp`): `jk2SharedCall` turns Jedi Outcast's numbers for the
+calls the two share into Elite Force's, and `jk2Call`
+(`jk2/cgame_calls.cpp`) answers Jedi Outcast's own. Calls it doesn't
+handle yet are counted (`unhandled()`).
+
 ## Sources and checks
 
 - **Where the facts come from:** 1.02a's `cgame.qvm` (its calls with

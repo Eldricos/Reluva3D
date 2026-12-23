@@ -5,14 +5,16 @@
 // direct-mapped, made the first time it runs: its operands decoded once
 // (the ModRM operand as base, index, scale and displacement; the
 // immediate), and a handler that runs it, in blocks that run straight
-// through. The instructions programs run
-// most (moves, the ALU operations, pushes and pops, jumps, calls and
-// returns, LEA, MOVZX/MOVSX, shifts, SETcc) have handlers of their own;
-// the rest, and those with prefixes other than FS, run from their bytes
-// as before (Cpu::execute); those that can't go elsewhere (x87, NOT, NEG,
-// MUL, DIV, REP string operations) without ending their block; RDTSC, which reads the count, ends its own. A block keeps its instructions' bytes and is
-// remade when they've changed, however they were written (a program's
-// loader copying code with a native memcpy, say).
+// through. The instructions programs run most (moves, the ALU operations,
+// pushes and pops, jumps, calls and returns, LEA, MOVZX/MOVSX, shifts,
+// SETcc, the x87 unit's commonest) have handlers of their own; the rest,
+// and those with prefixes other than FS, run from their bytes as the
+// interpreter runs them (Cpu::execute): those that can't go elsewhere (the
+// other x87 ones, NOT, NEG, MUL, DIV, REP string operations) without
+// ending their block. RDTSC, which reads the count, ends its own. A block
+// keeps its instructions' bytes and is remade when they've changed,
+// however they were written (a program's loader copying code with a
+// native memcpy, say).
 
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/jit.h"
@@ -513,7 +515,7 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
                 _jit.reset();
         }
     }
-    Jit *const jit = jitOn ? _jit.get() : nullptr;
+    Jit *const jit = jitOn && !transferTrace ? _jit.get() : nullptr;
     // This run's bounds, for the Jit's dispatch; the run this one is
     // inside of (a native's call back in) gets its own back after.
     struct Bounds {
@@ -529,7 +531,9 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
     Block *const blocks = _blocks.data();
     const uint8_t *const memory = _memory.data();
     do {
-        if (_stop.load(std::memory_order_relaxed)) { // counted, as one instruction at a time did
+        if (_codeEpoch >= codeEpochRenewal && _jitDepth == 0) [[unlikely]]
+            renewCodeEpoch();
+        if (_stop.load(std::memory_order_relaxed)) { // counted, as step() counts the one it stops at
             _instructionStart = eip;
             if (_executed + 1 > end)
                 events();
@@ -640,6 +644,8 @@ void Cpu::runCached(uint32_t returnAddress, uint32_t nativeStart) {
             if (sliced)
                 continue;
         }
+        if (transferTrace)
+            transferTrace(*this, _instructionStart);
         // (A native the Jit's dispatch called may have asked the thread to
         // yield: runUntil sees to it.)
     } while (eip != returnAddress && eip < nativeStart && !_yield);
@@ -790,6 +796,16 @@ void Cpu::compileBlock(Block &b) {
     }
     b.jit = code;
     b.jitGeneration = code ? _jit->generation() : 0;
+}
+
+void Cpu::renewCodeEpoch() {
+    // 0 is no stamp's after this (the epoch starts at 1 again), and links
+    // stamped in the old count go with the Jit's code.
+    for (Block &b : _blocks)
+        b.epoch = 0;
+    _codeEpoch = 1;
+    if (_jit)
+        _jit->reset();
 }
 
 void Cpu::jitMemoryFault(void *cpu, uint32_t address, uint32_t size) {

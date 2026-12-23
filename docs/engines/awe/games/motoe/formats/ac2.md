@@ -384,9 +384,9 @@ front, in three passes. A pass's first hit is the answer:
    (`GrannyGetPickingRay`) against the box (`OBBMin`, `OBBMax`) of each
    of its meshes' bone bindings whose bone's name has `Bip01` in it,
    posed as now (`GrannyGetWorldPose4x4`, `GrannyRayIntersectsBox`).
-   (Reluva first had this the other way round, bones for those with a
-   rectangle; a recording of the game putting the snowshoes on
-   Antoinette, whose record there has no rectangle, showed it wrong.)
+   (Not the other way round, bones for those with a rectangle: a
+   recording of the game putting the snowshoes on Antoinette, whose
+   record there has no rectangle, shows it.)
 3. Everything, by its hit test.
 
 The mouse and clicks use it with the same arguments; the torn letter
@@ -461,7 +461,7 @@ The record's fields are the Granny camera's, as
 | fov | f32 | `FOVY`, vertical, radians | 0.646 (37°) |
 | near, far | f32 | clip planes | 10, 10000 |
 | `238`, `23a`, cellSize | u16 | (the object's own: 1024 and 0, loaded and never read; then the walk grid's cell size, at +0x23c) | 1024, 0, 20 |
-| grid | u16 size, then size × size bytes (at +0x23e) | the walk grid | 64 × 64 |
+| grid | u16 size, then size × size bytes (at +0x23e): two of the counted fields, the size and the bytes (`0x406cc0`, `0x406ce9`) | the walk grid | 64 × 64 |
 | `1240`, whiteoutStart, whiteoutEnd | u32, f32, f32 | (the object's own: a u32 never read; then where the player starts to turn white and is all white, in z: [../systems/shadows.md](../systems/shadows.md), `0x402e20`) | |
 
 The view matrix is the inverse of
@@ -679,6 +679,13 @@ card, 7 taken away by `remove all`.
 `reluva-tool awe script-check` counts the words of the install's 2,175
 conditions. Reluva's evaluator is `testCondition`
 (`src/engines/awe/game/conditions.cpp`).
+
+## In Reluva
+
+`parseAc2` (`src/engines/awe/formats/ac2.cpp`) reads a scene into an
+`Ac2Scene` of records and fields. The data viewer's Scenes page shows
+and plays the scenes; `reluva-tool awe ac2-dump` prints a scene's
+records and fields. What it doesn't do yet is under "Open questions".
 
 ## Sources and checks
 

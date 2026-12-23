@@ -27,93 +27,127 @@
 
 namespace reluva::idtech3 {
 
-// refdef_t's flag for views without the level (the HUD's heads, the
-// menus' models).
+/**
+ * refdef_t's flag for views without the level (the HUD's heads, the
+ * menus' models).
+ */
 constexpr int32_t kNoWorldModel = 1;
 
-// Reading the structures the programs hand over, kept as bytes.
+/**
+ * A value at byte `at` of a structure a program handed over, kept as
+ * bytes; 0 where the bytes end.
+ */
+///@{
 int32_t readInt(const std::vector<uint8_t> &bytes, size_t at);
 float readFloat(const std::vector<uint8_t> &bytes, size_t at);
 gfx::Vec3 readVec(const std::vector<uint8_t> &bytes, size_t at);
+///@}
 
-// Draws what a game program (the client game, the menus) hands over:
-// its 2D pictures, and each RenderScene's view of its entities, polygons
-// and lights, the level with it when the view has it.
+/**
+ * Draws what a game program (the client game, the menus) hands over:
+ * its 2D pictures, and each RenderScene's view of its entities, polygons
+ * and lights, the level with it when the view has it.
+ */
 class SceneDrawer {
 public:
-    /** The C library's rand() its draws come from (electricity's kinks, the saber's hilt); unset, its own. */
+    // The C library's rand() its draws come from (electricity's kinks, the
+    // saber's hilt); unset, its own.
     std::function<int32_t()> rand;
-    /** Electricity shaped as single player's renderer does (raven::spElectricityStrips). */
+    // Electricity shaped as single player's renderer does (raven::spElectricityStrips).
     bool singlePlayerBolts = false;
-    /** Single player's bolts: how many times each step is split (2 - r_lodbias, 0x4860b0). */
+    // Single player's bolts: how many times each step is split (2 - r_lodbias, 0x4860b0).
     int boltDepth = 2;
-    /** r_lodbias: single player's lathes are coarser by it (jk2sp.exe 0x486ab8). */
+    // r_lodbias: single player's lathes are coarser by it (jk2sp.exe 0x486ab8).
     int lodBias = 0;
 
-    // `layout`: how the game lays out the entities it adds (kept).
+    /**
+     * Drawing with `renderer` and the caches, which must outlive it.
+     * @param layout How the game lays out the entities it adds (kept by
+     *        reference).
+     */
     SceneDrawer(gfx::Renderer3D &renderer, ShaderCache &shaders, ModelCache &models, const RefEntityLayout &layout)
         : _r(renderer), _shaders(shaders), _models(models), _layout(layout) {}
     ~SceneDrawer();
     SceneDrawer(const SceneDrawer &) = delete;
     SceneDrawer &operator=(const SceneDrawer &) = delete;
 
-    // The program's handles, by which it names models, skins and shaders.
+    /** The program's handles, by which it names models, skins and shaders. */
     struct Handles {
         const HandleTable *models = nullptr;
         const HandleTable *skins = nullptr;
         const HandleTable *shaders = nullptr;
     };
-    // Each program's handles have their own caches (the game's shader 5
-    // isn't the menus' shader 5): switching keeps the other's.
+    /**
+     * Draws with a program's handles. Each program's handles have their own
+     * caches (the game's shader 5 isn't the menus' shader 5): switching
+     * keeps the other's.
+     */
     void setHandles(const Handles &handles);
-    // Forgets what the handles were loaded as (a new program, or the
-    // caches cleared).
+    /**
+     * Forgets what the handles were loaded as (a new program, or the
+     * caches cleared).
+     */
     void reset();
 
-    // Pictures [first, last) over the frame, in the program's screen
-    // (screenW x screenH, scaled to the frame); `time` in seconds.
+    /**
+     * Pictures [first, last) over the frame, in the program's screen
+     * (screenW x screenH, scaled to the frame); `time` in seconds.
+     */
     void drawPictures(const std::vector<Picture> &pictures, size_t first, size_t last, int screenW, int screenH,
                       float time);
     // Pictures whose shader is one of the renderer's materials (the
     // engine's own, as its console), the same way.
     void drawMaterialPictures(const std::vector<Picture> &pictures, int screenW, int screenH, float time);
 
-    // An RGBA image (cols x rows, rows top first) over (x, y, w, h) of the
-    // program's screen: a movie's frame, a saved game's picture.
+    /**
+     * An RGBA image (cols x rows, rows top first) over (x, y, w, h) of the
+     * program's screen: a movie's frame, a saved game's picture.
+     */
     void drawImage(const uint8_t *rgba, int cols, int rows, float x, float y, float w, float h, int screenW,
                    int screenH);
-    // Loads the models and skins the program has registered so far, ahead
-    // of drawing them (as its loading screen updates, so the loading takes
-    // place there, stage by stage, as the original's).
+    /**
+     * Loads the models and skins the program has registered so far, ahead
+     * of drawing them (as its loading screen updates, so the loading takes
+     * place there, stage by stage, as the original's).
+     */
     void preload();
-    // Each frame, before drawing: images' textures from a few frames ago
-    // (the GPU done with them) are let go.
+    /**
+     * Each frame, before drawing: images' textures from a few frames ago
+     * (the GPU done with them) are let go.
+     */
     void newFrame();
 
-    // `view` of `scene`, its rectangle (refdef_t's x, y, width, height in
-    // the program's screen) scaled to the frame. With the level (`world`,
-    // `grid`) unless the view says it has none; then lit as the original
-    // lights models without one. After beginFrame(); `firstView` says
-    // whether depths are already clear. `time` in seconds is the shaders'
-    // clock; dynamic lights only if `dynamicLights`.
+    /**
+     * `view` of `scene`, its rectangle (refdef_t's x, y, width, height in
+     * the program's screen) scaled to the frame. With the level (`world`,
+     * `grid`) unless the view says it has none; then lit as the original
+     * lights models without one. After beginFrame(); `firstView` says
+     * whether depths are already clear. `time` in seconds is the shaders'
+     * clock; dynamic lights only if `dynamicLights`.
+     */
     void drawView(const Scene &scene, const View &view, int screenW, int screenH, float time, bool firstView,
                   WorldRenderer *world, const LightGrid *grid, bool dynamicLights);
 
-    // Triangles (three vertices each) drawn with `material` over everything
-    // else by the next view with the level: the weather. In the world, or
-    // with `ownView` in a projection of their own (`viewProj`, from the eye).
+    /**
+     * Triangles (three vertices each) drawn with `material` over everything
+     * else by the next view with the level: the weather. In the world, or
+     * with `ownView` in a projection of their own (`viewProj`, from the eye).
+     */
     struct WorldEffectBatch {
         int material = -1;
         std::vector<gfx::Vertex> vertices;
         bool ownView = false;
         gfx::Mat4 viewProj{};
     };
+    /** The weather to draw (see WorldEffectBatch). */
     void setWorldEffects(std::vector<WorldEffectBatch> batches);
     // Whether the weather waits for drawWorldEffectsOver() rather than
     // being drawn by the next view with the level.
     bool worldEffectsLast = false;
-    // The weather set, drawn as the last view drawn sees it, over all
-    // drawn since (the HUD, menus and console).
+    /**
+     * The weather set, drawn as the last view drawn sees it, over all
+     * drawn since (the HUD, menus and console).
+     */
     void drawWorldEffectsOver(float time);
     // cg_shadows: 2 darkens what models hide from their light, by stencil
     // volumes; 3 lays each model flagged with a shadow plane
@@ -127,20 +161,29 @@ public:
     // (jk2sp.exe 0x4802a9), or Quake III's 14 (stvoyHM.exe 0x468892,
     // stvoy.exe 0x459604).
     float volumeSort = 19;
-    // This frame's light amplification goggles' fog (null: none), for the
-    // views the program rendered with them on (View::laGoggles).
+    /**
+     * This frame's light amplification goggles' fog (null: none), for the
+     * views the program rendered with them on (View::laGoggles).
+     */
     void setGogglesFog(const ShaderCache::Fog *fog) {
         _gogglesFog = fog ? std::optional<ShaderCache::Fog>(*fog) : std::nullopt;
     }
 
-    // What the last view drew, for the info line.
+    /**
+     * What the last view drew, for the info line: where from, its models,
+     * effects and dynamic lights, and the entities of kinds not drawn.
+     */
+    ///@{
     const gfx::Vec3 &eye() const { return _eye; }
     size_t placedCount() const { return _placed.size(); }
     size_t effectCount() const { return _effects.size(); }
     size_t lightCount() const { return _lights.size(); }
     int otherEntities() const { return _otherEntities; }
-    // The last view's effects (sprites, beams, marks) by shader, the most
-    // first: "name x count, ...", the first few.
+    ///@}
+    /**
+     * The last view's effects (sprites, beams, marks) by shader, the most
+     * first: "name x count, ...", the first four.
+     */
     std::string effectSummary() const;
     // What's drawn of the program's entities (the original's
     // r_drawentities, and Reluva's own switch for effects alone).
@@ -149,7 +192,9 @@ public:
     // A Ghoul2 instance's models posed for a time (ms), for entities that
     // name one (Jedi Outcast's); unset, they aren't drawn.
     std::function<bool(int32_t instance, int32_t time, std::vector<Ghoul2Pose> &out)> ghoul2Poses;
+    /** How many mirror and portal views it has drawn, for the info line. */
     int portalViews() const { return _portalViews; }
+    /** The models the last view couldn't draw, by name. */
     const std::set<std::string> &unloadable() const { return _unloadable; }
 
 private:

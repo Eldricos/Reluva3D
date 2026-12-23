@@ -34,7 +34,7 @@ struct SourcePath {
 // occlusion (times the direct ratio), the reverb's by occlusion times the
 // room ratio; the lows by the LF ratios' parts *(inferred)*: EAX's SDK
 // describes them, not how a card applies them.
-audio::Mixer::Filter sourceFilter(const SourcePath &path);
+audio::Mixer::RoomPaths sourceFilter(const SourcePath &path);
 
 // EAX 3.0's "underwater" preset (environment 22), which Jedi Outcast sets
 // while the listener is underwater: its values as Creative published

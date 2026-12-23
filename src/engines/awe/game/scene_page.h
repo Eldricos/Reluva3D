@@ -9,6 +9,7 @@
 #include "image/image.h"
 #include "common/types.h"
 #include "video/bink.h"
+#include "engines/awe/ui/game_overlay.h"
 #include "engines/awe/formats/ac2.h"
 #include "engines/awe/game/actor.h"
 #include "engines/awe/game/conditions.h"
@@ -19,6 +20,7 @@
 #include "engines/awe/game/walk_grid.h"
 #include "engines/awe/ui/game_text.h"
 #include "engines/awe/ui/page.h"
+#include "engines/engine.h"
 #include "engines/awe/formats/gr2.h"
 #include "engines/awe/formats/model.h"
 #include "engines/awe/render/model_draw.h"
@@ -41,71 +43,101 @@
 
 namespace reluva::awe {
 
-// The game's settings, as its options screen sets them (0x490048..):
-// volumes and brightness 0..10, the rest on (1) or off.
+/**
+ * The game's settings, as its options screen sets them (0x490048..):
+ * volumes and brightness 0..10, the rest on (1) or off.
+ */
 struct GameOptions {
+    /** The settings, by their index in `values`. */
     enum { kMusic, kSound, kGamma, kCaptions, kShadows, kWater, kFog, kRain, kAntiAlias, kCount };
     int values[kCount];
+    /** The game's defaults. */
     GameOptions();
+    /** A setting, by its index. */
     int get(int i) const { return values[i]; }
 };
 
+namespace motoe {
+struct TornLetter;
+struct Safe;
+struct PuzzleBox;
+} // namespace motoe
+namespace attwn {
+struct DepositBox;
+} // namespace attwn
+
 /**
- * The game: its scenes (Locations/<location>/<scene>.ac2) shown and
+ * The game: its scenes (`Locations/<location>/<scene>.ac2`) shown and
  * played, with the scripts, the characters, the conversations and the
- * game's screens.
+ * game's screens. A game starts when the page is shown.
  *
- * With the scene browser on (the data viewer's Scenes page, and the
- * tools'), it opens on the scenes' files, each shown with its hotspots and
- * what it holds; Left/Right and the browser's other keys step through them
- * and show more, and N starts a game, where the keys the game doesn't take
- * still go to the browser. With it off (reluva's), a game starts when the
- * page is shown, and nothing reaches the browser.
+ * The data viewer's Scenes page (SceneBrowser, pages/scene_browser.h) is
+ * this page with the scene browser over it, through the hooks below;
+ * reluva has none of it.
  */
 class ScenePage : public Page, public ScriptHost, public DialogueHost {
 public:
-    /** Whether the scene browser, a part of the data viewer, is reachable. */
-    enum class Browser { kOn, kOff };
-
-    /**
-     * @param gameTitle The window's title without the browser (reluva's):
-     *                  the game's name. With it, the title is the page's
-     *                  and the scene file's, for the viewer.
-     */
-    ScenePage(ViewerContext &ctx, Browser browser, std::string gameTitle = {});
+    /** @param gameTitle The window's title: the game's name. */
+    explicit ScenePage(ViewerContext &ctx, std::string gameTitle = {});
     ~ScenePage() override;
-    // The viewer's page name, or the game's (its screenshots are named after it).
-    const char *name() const override { return _browser ? "Scenes" : "Game"; }
+    // The game's screenshots are named after it.
+    const char *name() const override { return "Game"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
+    /** Select a local save before activating the game page. */
+    void setResumeSave(std::string id) { _resumeSave = std::move(id); }
+    /** Startup or asynchronous restore failure, if any. */
+    Error sessionError() const override { return _resumeError; }
+    /** Enumerate parsed local saves for Murder on the Orient Express. */
+    static std::vector<SavedGameInfo> localSaves(const GameTarget &target);
     void deactivate() override;
     void handleEvent(const Event &ev) override;
+    /**
+     * Adventure shortcuts exposed to the launcher; mouse picking remains native.
+     * @param letterKeys whether the game opens its menus with P, S and L
+     *        (GameFlow::letterKeys), which are then actions too.
+     */
+    static std::vector<input::Action> inputActions(bool letterKeys);
+    /** Configure local shortcut overrides for the playable frontend only. */
+    void configureInput(const std::map<std::string, std::string> &settings);
     void update(uint64_t nowMs) override;
     bool uses3D() const override { return _renderer != nullptr && _drawing; }
     bool wantsEscape() const override { return _movie != nullptr || _playing; }
     bool quitRequested() const override { return _quit; }
 
-    // For tools (reluva-tool awe game-run; scene_autoplay.cpp): a game started
-    // without the menus at an act ("04a": its PreLoad, location and Post
-    // Load) or from a developer's save ("slot7"); every line of the script
-    // log passed on; and a player who only waits: movies skipped, the
-    // first choice taken, lines cut short (what it did, "" if nothing).
+    // For tools (reluva-tool awe game-run; scene_autoplay.cpp).
+
+    /**
+     * A new game started without the menus at an act ("04a": its PreLoad,
+     * location and Post Load) or from a developer's save ("slot7"); "new"
+     * leaves it at the main menu.
+     */
     void startAt(const std::string &where);
-    // A script run as the scenes' are (a tool's: "startpass michel").
+    /** A script run as the scenes' are (a tool's: "startpass michel"). */
     void runCommands(const std::string &script) { _runner->run(script); }
+    // Every line of the script log, passed on.
     std::function<void(const std::string &line)> onLog;
+    /**
+     * A player who only waits: the yes/no box closed, movies skipped, the
+     * choice `chooser` picks (else the one taken least) taken, lines cut
+     * short when cutLines.
+     * @return What it did, "" if nothing.
+     */
     std::string autoplay();
     // Whether autoplay cuts each line short (a tool in a hurry), or lets it
     // play out, its voice too.
     bool cutLines = true;
-    // Nothing drawn (a tool that only follows the scripts). Drawing again,
-    // the page is drawn at once, as it is now (the scene may have changed
-    // meanwhile).
+    /**
+     * Nothing drawn (a tool that only follows the scripts). Drawing again,
+     * the page is drawn at once, as it is now (the scene may have changed
+     * meanwhile).
+     */
     void setDrawing(bool on) {
         const bool was = std::exchange(_drawing, on);
         if (on && !was)
             draw();
     }
+    /** Where the game is and what it's busy with, for a tool's report. */
     struct GameStatus {
         std::string scene;
         std::string act;
@@ -117,47 +149,84 @@ public:
         bool puzzle = false;
         bool fading = false;
     };
+    /** The game's status now. */
     GameStatus status() const;
-    // The hotspots and characters that could be clicked now, and a click
-    // on one (its script run, as a click runs it).
+    // For the tools: And Then There Were None's timer (GameState::clock)
+    // stopped, so a route doesn't depend on how fast its lines go by, and
+    // time passed on purpose (passTime).
+    bool clockRuns = true;
+    /** Moves And Then There Were None's timer on by `seconds`. */
+    void passTime(float seconds) { _state.clock += seconds; }
+    /** Whether it shows one of the game's menus, the main menu among them. */
+    bool inMenu() const { return inMenuScene() || atMainMenu(); }
+    /**
+     * The hotspots, characters and pictures that could be clicked now, by
+     * their names (else their files), in the scene's order; and a click on
+     * one (its script run, as a click runs it; false if there's no such
+     * one).
+     */
+    ///@{
     std::vector<std::string> clickables() const;
     bool click(size_t i);
-    // Where a player's mouse would click the clickable i: a point where
-    // the game's pick finds it (0x435eb0) and clicks are taken, its
-    // rectangle tried first; false if there's none on the screen.
+    ///@}
+    /**
+     * Where a player's mouse would click the clickable i: a point where
+     * the game's pick finds it (0x435eb0) and clicks are taken, its
+     * rectangle tried first; false if there's none on the screen.
+     */
     bool pointFor(size_t i, int &x, int &y) const;
-    // The same with an item in hand (a use's point): the pick tries more.
+    /** The same with an item in hand (a use's point): the pick tries more. */
     bool pointFor(size_t i, int &x, int &y, const std::string &holding);
-    // An item taken up into the hand, as the inventory's click takes it.
+    /** An item taken up into the hand, as the inventory's click takes it. */
     void takeUp(const std::string &item) { holdItem(item); }
-    bool clickRuns(size_t i) const; // whether it has a script (Antoinette may not)
-    // The inventory (scene_inventory.cpp): an item used on an object, as
-    // the game does when one in hand is clicked on it (0x41c050: its
-    // conditional scripts asking for it, else uselist.txt for a
-    // character, else "can't"); items combined (combinelist.txt). The
-    // items the clickable i asks for, that Poirot has, and one used on it.
+    /** Whether the clickable i has a script (Antoinette may not). */
+    bool clickRuns(size_t i) const;
+
+    // The inventory (scene_inventory.cpp).
+
+    /**
+     * An item used on an object, as the game does when one in hand is
+     * clicked on it (0x41c050): its conditional scripts asking for it,
+     * else uselist.txt for a character, else "can't" (false then).
+     */
     bool useItem(const std::string &item, const Ac2Record &target);
+    /** Items combined (combinelist.txt), as the combine page or the game's own inventory does. */
     bool combineItems(const std::vector<std::string> &parts);
+    /** The items the clickable i asks for (its scripts' "use", uselist.txt) that Poirot has. */
     std::vector<std::string> itemsFor(size_t i);
-    // Of those, the ones the cursor shows would be taken (0x419e90).
+    /** Of those, the ones the cursor shows would be taken (0x419e90). */
     std::vector<std::string> usableItems(size_t i);
+    /** An item used on the clickable i, as useItem(). */
     bool useOn(const std::string &item, size_t i);
-    // The parts of each combinelist.txt row that could be combined now.
+    /** The parts of each combinelist.txt row that could be combined now. */
     std::vector<std::vector<std::string>> combinations();
-    // The items a combinelist.txt row lets be taken apart now, and one
-    // taken apart (the combine page's right-hand box, then the gears).
+    /**
+     * The items a combinelist.txt row lets be taken apart now, and one
+     * taken apart (the combine page's right-hand box, then the gears).
+     */
+    ///@{
     std::vector<std::string> decombinable();
     bool decombineItem(const std::string &item);
-    // For a player that searches (reluva-tool awe game-run -solve): the story
-    // state; the game saved to memory and loaded from it as the save and
-    // load screens do; who picks the dialogue's choices (the index, or -1
-    // for the tool's own: the one taken least); the items whose back has
-    // an Examine Event and that back looked at; the bar's cars that can
-    // be travelled to now and the travel; whether clicks are taken now
-    // (nothing runs, or the runner is unlocked).
+    ///@}
+    /**
+     * The game's own inventory's Examine (GameOverlay::examinable): what
+     * it would do something with now, and those items examined; none, or
+     * false, without a window of its own.
+     */
+    ///@{
+    std::vector<std::vector<std::string>> examinable() const;
+    bool examineItems(const std::vector<std::string> &items);
+    ///@}
+
+    // For a player that searches (reluva-tool awe game-run -solve).
+
+    /** The story state. */
     const GameState &gameState() const { return _state; }
-    // Every clause of a condition the game tests is told (GameState::onTest);
-    // and whether a condition holds now, untold.
+    /**
+     * Every clause of a condition the game tests is told
+     * (GameState::onTest); and whether a condition holds now, untold.
+     */
+    ///@{
     void watchConditions(std::function<void(std::string_view, bool)> f) { _state.onTest = std::move(f); }
     bool holds(const std::string &condition) {
         auto watch = std::move(_state.onTest);
@@ -166,64 +235,121 @@ public:
         _state.onTest = std::move(watch);
         return h;
     }
+    ///@}
+    /**
+     * The game saved to memory, and loaded from it as the save and load
+     * screens do (false if the save doesn't read).
+     */
+    ///@{
     std::vector<uint8_t> saveToMemory() const;
     bool loadFromMemory(const std::vector<uint8_t> &data);
-    // (For the tools' save and load: as if the scene had been entered with
-    // that scene left last, its objects tested again for "lastscene".)
+    ///@}
+    /**
+     * For the tools' save and load: as if the scene had been entered with
+     * that scene left last, its objects tested again for "lastscene".
+     */
     void setLastScene(const std::string &scene) {
         _state.lastScene = scene;
         retestObjects();
     }
+    // Who picks the dialogue's choices: the index, or -1 for the tool's
+    // own (the one taken least).
     std::function<int(const std::vector<std::string> &choices)> chooser;
+    /** The items whose back has an Examine Event, and that back looked at (false if it can't be). */
+    ///@{
     std::vector<std::string> flippableItems();
     bool flipItem(const std::string &item);
+    ///@}
+    /** The bar's cars that can be travelled to now, and the travel (false if it can't be). */
+    ///@{
     std::vector<int> travelCars();
     bool travel(int car);
-    // The fingerprint cards the magnifier would match (a person's print
-    // and a thing's whose Flipped Description names it), not compared yet;
-    // a pair compared, as the cards page does with them shown.
+    ///@}
+    /**
+     * The fingerprint cards the magnifier would match (a person's print
+     * and a thing's whose Flipped Description names it), not compared yet;
+     * a pair compared, as the cards page does with them shown.
+     */
+    ///@{
     std::vector<std::pair<std::string, std::string>> matchingPrints();
     bool comparePrintCards(const std::string &person, const std::string &thing);
+    ///@}
+    /** Whether clicks are taken now: the runner unlocked, no conversation or movie on. */
     bool clickable() const { return !_runner->locked() && !_dialogue->active() && !_movie; }
-    // The puzzle screen open ("tornletter", "safe", "puzzlebox"; "" none),
-    // whether it's solved, and the next of a player's inputs that solve it,
-    // worked out from the puzzle's own checks and made as the mouse makes
-    // them (false if there's none to make now).
+    /**
+     * The puzzle screen open ("tornletter", "puzzlebox", "depositbox", or
+     * the safe's SafeRules::kind; "" none), whether it's solved, and the
+     * next of a player's inputs that solve it, worked out from the
+     * puzzle's own checks and made as the mouse makes them (false if
+     * there's none to make now).
+     */
+    ///@{
     std::string puzzleOpen() const;
     bool puzzleSolved() const;
     bool puzzleStep();
+    ///@}
 
-    // A player's hand (scene_interface.cpp): what the mouse or a key does
-    // next towards a goal, decided from what's on the screen now. An item
-    // is taken up from the inventory window's page and the window put
-    // away before it's used; a car is gone to by the bar, shown by the
-    // mouse at the top; combining puts the parts in the combine page's
-    // boxes and turns the gears; and so on. So a route can be played by
-    // the mouse and keys alone (awe game-run -hand).
+    /**
+     * A player's hand (scene_interface.cpp): what the mouse or a key does
+     * next towards a goal, decided from what's on the screen now. An item
+     * is taken up from the inventory window's page and the window put
+     * away before it's used; a car is gone to by the bar, shown by the
+     * mouse at the top; combining puts the parts in the combine page's
+     * boxes and turns the gears; and so on. So a route can be played by
+     * the mouse and keys alone (awe game-run -hand).
+     */
     struct HandGoal {
-        enum class Kind { kClick, kUse, kTravel, kCombine, kFlip, kCompare } kind = Kind::kClick;
+        /** What's to be done. */
+        enum class Kind { kClick, kUse, kTravel, kCombine, kFlip, kCompare, kExamine } kind = Kind::kClick;
         size_t target = 0;              // Click, Use: the clickable
-        std::vector<std::string> items; // Use, Flip: the item; Combine: the parts; Compare: person, thing
+        std::vector<std::string> items; // Use, Flip: the item; Combine, Examine: the parts; Compare: person, thing
         int car = 0;                    // Travel
         bool done = false;              // the last input made
         bool failed = false;            // no way to do it from here
     };
+    /** An input a player makes: none now, the mouse moved, a click, a right click, or a key. */
     struct HandInput {
+        /** The kinds of input. */
         enum class Kind { kNone, kMove, kClick, kRightClick, kKey } kind = Kind::kNone;
         int x = 0;
         int y = 0;
         uint32_t key = 0;
     };
+    /** The next input towards `goal`, which it marks done or failed. */
     HandInput handStep(HandGoal &goal);
-    // The window and hand as words (for a tool's report).
+    /** The same through the game's own inventory (GameOverlay::hand). */
+    HandInput handStepOverlay(HandGoal &goal);
+    /** The window and hand as words (for a tool's report). */
     std::string handState() const;
-    // What the game asks of a player while it runs: a movie skipped
-    // (Escape), the yes/no box's Yes, the choice `chooser` picks (else the
-    // one taken least) clicked in the box, and, when cutLines, each line
-    // clicked through once a click ends it.
+    /**
+     * What the game asks of a player while it runs: a movie skipped
+     * (Escape), the yes/no box's Yes, the choice `chooser` picks (else the
+     * one taken least) clicked in the box, and, when cutLines, each line
+     * clicked through once a click ends it.
+     */
     HandInput handWhileRunning();
 
+protected:
+    // The viewer's hooks (SceneBrowser); the game's do nothing.
+    /** What's shown when the page is: a new game. */
+    virtual void showFirst() { newGame(); }
+    /** A scene about to be loaded. */
+    virtual void sceneLoading() {}
+    /** Drawn over the scene's pictures (`objects` its objects shown), under the interface. */
+    virtual void drawOverlays(const std::vector<const Ac2Record *> & /*objects*/) {}
+    /** Drawn last, under the cursor. */
+    virtual void drawFooter() {}
+    /** The window's title. */
+    virtual std::string windowTitle() { return gameTitle(); }
+    /**
+     * A mouse move, or a key the game didn't take; whether it was used.
+     * The game's own come first.
+     */
+    virtual bool viewerEvent(const Event & /*ev*/) { return false; }
+
 private:
+    friend class SceneBrowser;
+
     // A character placed in the scene, animated as the game animates
     // them (Actor).
     struct Character {
@@ -231,8 +357,7 @@ private:
         std::shared_ptr<GpuModel> model;
         std::unique_ptr<Actor> actor;
         gfx::Mat4 placement{};
-        // Its Bip01 bones' boxes as posed at pickFrame (the pick's, made
-        // again once the page has moved on).
+        /** A Bip01 bone's box as posed at pickFrame (the pick's, made again once the page has moved on). */
         struct PickBox {
             gfx::Mat4 m;
             const float *lo;
@@ -263,6 +388,9 @@ private:
         bool turnFirst = false;
         bool turningFirst = false;
         bool running = false;
+        // The cell a click sent it to: clicked again while it walks there,
+        // it runs (0x440de5, ac.exe 0x436169).
+        WalkGrid::Cell clickedGoal;
         bool follower = false; // follows the player (FLLW, its COND holding)
         bool shadow = true;    // casts a shadow (MODL shadow, hideshadow/showshadow)
         float walkIn = 0;      // walking in: the distance left
@@ -285,6 +413,7 @@ private:
         // Outdoors (scene_outdoors.cpp): the footprints it has left, the
         // time into its stride (+0x14f4) and the foot next down (+0x14f8),
         // and its breath in the cold.
+        /** A footprint left. */
         struct Footprint {
             std::shared_ptr<GpuModel> model;
             float x = 0;
@@ -324,7 +453,6 @@ private:
     void line(int x0, int y0, int x1, int y1, Color c);
     // A convex polygon (screen points), blended over the screen.
     void fillPolygon(const std::vector<std::pair<float, float>> &points, Color c, uint8_t alpha);
-    void drawGrid();
     // Walks the player's character to where the screen point is on the
     // floor, along a path through the grid.
     void walkTo(int sx, int sy);
@@ -362,6 +490,11 @@ private:
     // game's own format: Saved.Games/slot<N>.ac2 and .bmp, quick.ac2,
     // kept in Reluva's save folder for the game.
     std::filesystem::path savesFolder() const;
+    // The game's saves' extension and layout (GameInfo::saves).
+    std::string saveExtension() const;
+    SlotLayout slotLayout() const;
+    OptionsLayout optionsLayout() const;
+    SaveLayout saveLayout() const;
     SaveGame captureSave(const std::string &description) const;
     // "preload": the story state from a save; "load" then goes there.
     bool preload(const std::filesystem::path &file, bool fromGame);
@@ -373,7 +506,21 @@ private:
     // A game key: the in-game, save or load menu (the view kept for the
     // thumbnail), F2 quick save, F3 quick load. False if it isn't one.
     bool gameKey(uint32_t key);
+    bool adventureInputActive() const;
+    bool dispatchAdventureAction(const std::string &id);
+    bool handleAdventureInput(const Event &ev);
+    void updateAdventureInput();
+    input::Resolver _adventureEvents;
+    input::Resolver _adventurePads;
+    input::Resolver _adventureHeldEvents;
+    input::ActionEdges _adventureEventEdges;
+    std::vector<input::Action> _adventureActions; // inputActions() for this game
+    bool _adventureLetterKeys = true;             // GameFlow::letterKeys
+    bool _adventureConfigured = false;
+    bool _adventureFocused = true;
+    input::ActionEdges _adventurePadEdges;
     bool quickSave();
+    void saveLast();
     // The screen's message (0x4168c0): "Save Game" on the placard for 1.5
     // s after F2, put away early by a click or a key; and the caret's
     // blink, on and off every 0.33 s (0x414400).
@@ -391,6 +538,7 @@ private:
         int page = 0;
         int row = 0;
         std::string name; // save: the name typed
+        /** A row shown: its slot's save, if there is one. */
         struct Row {
             bool exists = false;
             std::string description;
@@ -412,9 +560,10 @@ private:
         int dragging = 0; // 1..3
     };
     std::unique_ptr<OptionsMenu> _optionsMenu;
-    // The puzzles (scene_puzzles.cpp; docs/engines/awe/games/motoe/systems/puzzles.md): the
-    // torn letter, the baggage car's safe, the puzzle box. Pictures they
-    // move and turn are drawn by overrides.
+    // Orient Express's puzzles (motoe/puzzles.cpp;
+    // docs/engines/awe/games/motoe/systems/puzzles.md): the torn letter, the
+    // baggage car's safe, the puzzle box. Pictures they move and turn are
+    // drawn by overrides.
     struct PictureOverride {
         float x = 0;
         float y = 0;
@@ -425,43 +574,23 @@ private:
         bool tint = false; // picked: blue x 0.75
     };
     std::map<const Ac2Record *, PictureOverride> _overrides;
-    struct TornLetter {
-        std::vector<const Ac2Record *> pieces;
-        int selected = -1;
-        bool dragging = false;
-        bool solved = false;
-        float topz = 0;
-        int dragX = 0;
-        int dragY = 0;
-    };
-    struct Safe {
-        const Ac2Record *dial = nullptr;
-        int spinning = 0; // 1 right, 2 left
-        float timer = 0;
-        float interval = 0.25f;
-        int number = 0;
-        int entered = 0;
-        int expected = 2;
-        bool opening = false; // a tool's step has pulled the handle
-    };
-    struct PuzzleBox {
-        int step = 0;
-        int selected = 0;
-        int misses = 0;
-        int state[5] = {0, 0, 0, 0, 0}; // by piece: 1 upper end, 2 lower end, 3 side, 4 lid
-        bool solved = false;
-    };
-    std::unique_ptr<TornLetter> _torn;
-    std::unique_ptr<Safe> _safe;
-    std::unique_ptr<PuzzleBox> _box;
+    // Orient Express's puzzles (motoe/puzzles.h, .cpp), behind the hooks
+    // below: the scene's PUZZ record opens one by its kind.
+    std::unique_ptr<motoe::TornLetter> _torn;
+    std::unique_ptr<motoe::Safe> _safe;
+    std::unique_ptr<motoe::PuzzleBox> _box;
+    // And Then There Were None's (attwn/puzzles.h, .cpp): the bookcase,
+    // which keeps nothing but its tags; the deposit boxes.
+    bool _bookcase = false;
+    std::unique_ptr<attwn::DepositBox> _deposit;
     unsigned _puzzleSeed = 1; // the game's rand()
-    bool puzzleActive() const { return _torn || _safe || _box; }
+    bool puzzleActive() const { return _torn || _safe || _box || _bookcase || _deposit; }
     void openPuzzle(const std::string &kind);
     void closePuzzle();
     void puzzleClick(int x, int y);
     void puzzleRelease(int x, int y);
     void puzzleUpdate(float seconds);
-    void puzzleAction(const std::string &word);
+    void puzzleAction(const std::string &word, const std::string &arg);
     bool puzzleCondition(const std::string &word) const;
     bool puzzleDraws(const Ac2Record &o) const;
     void drawPuzzleBox();
@@ -469,7 +598,18 @@ private:
     void saveTornPiece(int i);
     void snapTornPiece(int i);
     bool checkTornLetter();
+    // The bookcase and the deposit boxes.
+    void bookcaseAction(const std::string &word, const std::string &arg);
+    void openDepositBox();
+    void placeDepositLetters();
+    void saveDepositBox();
+    int depositSlotAt(int x, int y) const;
+    void depositClick(int x, int y);
+    void depositUpdate(float seconds);
+    bool depositSolved() const;
+    bool depositStep();
     // Safe.
+    const SafeRules &safeRules() const;
     void turnDial(int direction);
     void writeSafeTags();
     // The n-th object of the scene whose file's name is `file` (lower
@@ -510,9 +650,8 @@ private:
     bool slotClick(int x, int y);
     void slotKey(uint32_t key);
     void drawSlots();
-    // The yes/no box (0x432930): its question and its kind (0 quit the
-    // program, 1 quit the game, 2 overwrite a save); the choice's rows.
-    // The yes/no popup (0x432930): its question, what a yes does, Yes's
+    // The yes/no popup (0x432930): its question, its kind (what a yes
+    // does: 0 quit the program, 1 quit the game, 2 overwrite a save), Yes's
     // and No's places as last drawn, and which the mouse is over.
     struct YesNo {
         std::string text;
@@ -526,8 +665,18 @@ private:
     std::unique_ptr<YesNo> _yesNo;
     void answer(bool yes);
     void drawYesNo();
+    YesNoLayout yesNoLayout() const;
     int yesNoAt(int x, int y) const; // 0 Yes, 1 No, -1 neither (0x4330c0)
     std::string interfaceText(const std::string &tag);
+    /** The window's title when playing: the game's, as it names its window. */
+    const std::string &gameTitle();
+    // The game's own window (GameInfo::overlay), made afresh for a game.
+    void makeOverlay();
+    // Whether the scene is one of the game's menus, and the main menu's.
+    bool inMenuScene() const;
+    bool atMainMenu() const;
+    // Whether a character's model (its file) is the one named `who` in the item tables.
+    bool isModel(const std::string &model, const std::string &who) const;
     // "movie <name> [inscene] [silent]" (0x40a725); false if there's no
     // such movie. endMovie: it's over (or skipped).
     bool startMovie(ScriptRunner &runner, const ScriptEvent &e, bool wait);
@@ -708,6 +857,16 @@ private:
     // Where a scene object or character is (x, z); false if there's none.
     bool objectAt(const std::string &name, float &x, float &z) const;
     Character *characterNamed(const std::string &who);
+    // The scene file named so (`_names`' index), as the game finds it for
+    // the act; -1 if none.
+    int sceneIndex(const std::string &name) const;
+    // Whether "globalhide" hides the object (its hide_ tag).
+    bool globallyHidden(const Ac2Record &o) const;
+    // A scene's place, by its name (GameFlow::placeOf).
+    std::string placeOf(const std::string &scene) const;
+    // A line's speaker's character: by name, else by the other names the
+    // game's dialogue tries (DialogueRules::speakerElse).
+    Character *speakerNamed(const std::string &who);
     // A prop's model (models\objects\...), loaded once; null if none.
     std::shared_ptr<GpuModel> propModel(const std::string &file);
     // A character's routine: its first IDLE entry whose condition holds.
@@ -716,16 +875,22 @@ private:
     void lineEnded(const std::string &speaker) override;
     void mouth(const std::string &speaker, bool on) override;
     int voiceLevel() override;
+    int textRows(const std::string &text) override;
 
     std::vector<std::string> _names;
     int _index = 0;
     Ac2Scene _scene;
-    std::vector<bool> _lightConditions; // the objects' conditions on entering (lighting.h)
-    std::string _base;                  // the base scene an act's variant is shown over
+    std::vector<bool> _lightConditions;                // the objects' conditions on entering (lighting.h)
+    std::map<const Ac2Record *, bool> _lightsSwitched; // "light <name> on|off" since entering
+    // The scene's pictures as the night tints them (LightingRules::nightPictures), by the picture.
+    std::map<const image::Image *, image::Image> _nightTinted;
+    std::array<float, 3> _nightTint{};
+    // The file each picture is drawn from (LightingRules::nightFiles), for
+    // the time of day it was found at.
+    std::map<const Ac2Record *, std::string> _pictureFiles;
+    int _pictureFilesTime = -1;
+    std::string _base; // the base scene an act's variant is shown over
     std::string _error;
-    int _selected = -1; // object highlighted, -1 none
-    bool _hotspots = true;
-    bool _info = true;
     bool _showCharacters = true;
     // What the scene's conditions test: the train moving or not (M), the
     // weather (W), the act of the scene's variant.
@@ -741,13 +906,10 @@ private:
     };
     std::map<const Ac2Record *, Scroll> _scrolls;
     bool scrollPictures(float dt); // whether any moved
-    // The camera's walk grid (G shows it), the cell under the mouse and
-    // the last path found.
+    // The camera's walk grid and the last path found.
     WalkGrid _grid;
-    bool _showGrid = false;
-    WalkGrid::Cell _hover;
     std::vector<WalkGrid::Cell> _path;
-    // The scripts' state: tags, items and the act are state_'s.
+    // The scripts' state: tags, items and the act are _state's.
     std::unique_ptr<ScriptRunner> _runner;
     std::unique_ptr<DialogueManager> _dialogue;
     std::map<std::string, int> _autoChoices; // how often the tool's player took each choice
@@ -760,15 +922,41 @@ private:
     // and the runner waiting on it.
     std::unique_ptr<Story> _story;
     bool _playing = false;
-    bool _browser = true; // Browser::kOn
     std::string _gameTitle;
+    std::string _resumeSave;
+    Error _resumeError = Error::success();
+    bool _resumeInProgress = false;
+    bool _titleRead = false;
     std::map<std::string, audio::SoundHandle> _music;
     std::map<std::string, std::array<float, 3>> _positions; // the player's x, z and heading, by scene file left
     float _fade = 0;
     float _fadeTarget = 0;
-    // "movie": the one playing over everything, its subtitles, the runner
-    // waiting on it; and whether a scene is shown (one not "inscene" is
-    // left for the movie: black until the next scene).
+    float _fadeWait = 0.01f; // till the screen fade's next step
+    // Objects fading in or out (GameFlow::objectFade): their alpha, 0 to
+    // 255, and their faded pictures.
+    struct ObjectFade {
+        int level = 0;
+        int step = 8; // -8 fading out
+        float wait = 0;
+        ScriptRunner *runner = nullptr;
+        std::string name;
+    };
+    std::map<const Ac2Record *, ObjectFade> _objectFades;
+    std::map<const Ac2Record *, std::pair<int, image::Image>> _fadedPictures;
+    void updateObjectFades(float dt);
+    void nightParticles(std::vector<ParticleSystem::Point> &points) const;
+    // And Then There Were None's act change (GameFlow::actLoading): faded
+    // in to the loading picture, the act's characters a step each, faded
+    // out, then the start script and the "act" event over.
+    struct ActLoad {
+        int phase = 0; // 0 none, 1 fading in, 2 loading, 3 fading out
+        ScriptRunner *runner = nullptr;
+        bool start = true;
+        size_t step = 0;
+        size_t steps = 0;
+    } _actLoad;
+    void updateActLoad();
+    void drawActLoad();
     // The game's load state machine (0x422a90) for a location: an act's,
     // or a scene's in another place (after a fade out). Its scene files
     // are read one an update behind the loading screen; then the act's
@@ -797,6 +985,9 @@ private:
     // The location's scene files the game would load (0x423830): variants
     // for the act in place of their base; LOAD 0 ones are read on demand.
     std::vector<std::string> locationFiles(const std::string &location) const;
+    // "movie": the one playing over everything, its subtitles, the runner
+    // waiting on it; and whether a scene is shown (one not "inscene" is
+    // left for the movie: black until the next scene).
     std::unique_ptr<MoviePlayer> _movie;
     std::string _movieName;
     std::vector<Subtitle> _movieSubtitles;
@@ -812,7 +1003,7 @@ private:
     // loaded, 0x433290) keeps it, while its scenes are kept.
     bool _boxOpenedHere = false;
     // What else a character carried when its scene was left, by the same
-    // key as npcPositions_ (the game keeps the scene, and the character
+    // key as _npcPositions (the game keeps the scene, and the character
     // as scripts left it).
     struct KeptCharacter {
         bool paused = false;
@@ -827,8 +1018,15 @@ private:
     bool _grabDue = false;
     bool _quit = false;
     std::map<std::string, std::string> _interfaceTexts;
+    std::unique_ptr<OverlayHost> _overlayHost;
+    std::unique_ptr<GameOverlay> _overlay;
     ScriptRunner *_fadeRunner = nullptr;
-    std::string _dialogueAct = "-";               // the act whose table is loaded
+    std::string _dialogueAct = "-"; // the act whose table is loaded
+    // The places met since the act began, in turn (DialogueTables::places),
+    // and those whose tables are loaded.
+    std::string _placesAct;
+    std::vector<std::string> _actPlaces;
+    size_t _dialoguePlaces = 0;
     std::map<std::string, Table> _dialogueTables; // by file, as read
     audio::SoundHandle _voice = audio::kNoSound;
     std::shared_ptr<audio::Sound> _voiceSound; // for its level: the lips move
@@ -856,8 +1054,10 @@ private:
     // (opaque) before them all. Each is a texture, and where its pictures
     // take the shadows off (a byte a pixel; none for layer 0).
     struct PictureLayer {
-        // Drawn in turn: pictures put together over the whole frame, or
-        // one drawn alone where it is (one that scrolls, a video loop).
+        /**
+         * Drawn in turn: pictures put together over the whole frame, or
+         * one drawn alone where it is (one that scrolls, a video loop).
+         */
         struct Part {
             gfx::TextureId texture = 0; // put together; 0 for one alone
             const Ac2Record *alone = nullptr;
@@ -881,11 +1081,12 @@ private:
     };
     std::map<const Ac2Record *, AloneTexture> _aloneTextures;
     void aloneTexture(const Ac2Record &o, const image::Image &img);
+    const std::string &pictureFile(const Ac2Record &o);
     std::map<std::string, gfx::TextureId> _pointTextures; // particles' textures, by file
     void drawPointSprites(const ParticleSystem &system);
     uint64_t _layersMade = 0; // a new scene's layers are new
     std::vector<PictureLayer> _layers;
-    std::vector<ModelSlot> _characterOrder; // characters_ and footprints in depth order, as draw() found it
+    std::vector<ModelSlot> _characterOrder; // _characters and footprints in depth order, as draw() found it
     gfx::MeshId _quad = 0;
     std::vector<Character> _characters;
     std::map<std::string, std::shared_ptr<GpuModel>> _models;

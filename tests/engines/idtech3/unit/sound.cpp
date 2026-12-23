@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// id Tech 3 unit tests: Sounds: the library, the sound system, ambient sound sets,
-// dynamic music.
+// id Tech 3 unit tests: sounds: the library, the sound system, ambient
+// sound sets, dynamic music.
 
 #include "common/fs.h"
 #include "engines/idtech3/audio/dynamic_music.h"
@@ -624,7 +624,7 @@ static void testEax() {
     p.occlusion = -2000;
     p.occlusionRoomRatio = 0.5f;
     p.occlusionLFRatio = 0;
-    const audio::Mixer::Filter f = sourceFilter(p);
+    const audio::Mixer::RoomPaths f = sourceFilter(p);
     CHECK(std::fabs(f.roomHigh - 0.3162f) < 1e-3f && f.roomLow == 1.0f && std::fabs(f.directHigh - 0.1f) < 1e-4f);
 
     // Halfway: sizes geometrically, levels linearly.

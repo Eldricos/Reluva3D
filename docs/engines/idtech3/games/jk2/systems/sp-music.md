@@ -34,7 +34,9 @@ described in `ext_data/dms.dat`; the pieces are MP3s under
   After a cinematic ends, the music starts again from the names last
   asked for (0x405122, 0x427310).
 
-### `dms.dat` (0x42bcb0, 0x42bd40)
+### `dms.dat`
+
+Read at 0x42bcb0 and 0x42bd40.
 
 Two groups, `musicfiles` and `levelmusic`, each of named groups of
 `key value` lines:
@@ -72,7 +74,9 @@ The engine reads it each frame (0x428290) by its start: silence,
 action, boss and death (the last two only if the set has them), anything
 else explore.
 
-### Changing state (0x42d6e0, 0x4283a9)
+### Changing state
+
+At 0x42d6e0 and 0x4283a9.
 
 - **Who may cut in:** death always, and nothing cuts death; boss always,
   and only silence cuts boss; action always; explore and silence not
@@ -91,7 +95,9 @@ else explore.
 - A piece left keeps its place: going back to it goes on from there,
   but where a start or marker is given above.
 
-### Playing (0x427c00, 0x427f10)
+### Playing
+
+At 0x427c00 and 0x427f10.
 
 Each change fades the new piece in and the old one out, linearly, over
 a second; each frame the volume is smoothed, half the last and half the

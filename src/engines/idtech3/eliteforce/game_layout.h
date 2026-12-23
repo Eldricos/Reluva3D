@@ -10,24 +10,27 @@
 
 namespace reluva::idtech3::eliteforce {
 
-// The start of every entity, the part the engine reads and writes, and
-// the other structures the game module shares with the engine, as each
-// game lays them out. Elite Force's in two versions:
-//
-// - The CD's game code (1.0), found from the code itself: what it passes
-//   to traces and SetBrushModel, and the size of what it copies whole
-//   (see docs/engines/idtech3/games/stvef/systems/syscalls.md). An entity state of 204 bytes (Quake
-//   III's is 208), then entityShared_t at 204 with one field fewer than
-//   1.2's before the box (which of linkcount, svFlags and singleClient
-//   isn't known, so svFlags is found from the running game); a player
-//   state of 460 bytes.
-// - Patch 1.2's, as the GPL engine that runs it has them (see
-//   docs/engines/idtech3/games/stvef/systems/network.md): linked, linkcount, svFlags, singleClient,
-//   then the box; a player state of 468 bytes (an intro timer at 56, the
-//   rest after it 4 bytes on).
-//
-// The entity state's fields are the same in both. Jedi Outcast's
-// multiplayer (1.02a) is kLayoutJk2.
+/**
+ * The start of every entity, the part the engine reads and writes, and
+ * the other structures the game module shares with the engine, as each
+ * game lays them out: byte offsets in an entity. Elite Force's in two
+ * versions:
+ *
+ * - The CD's game code (1.0), found from the code itself: what it passes
+ *   to traces and SetBrushModel, and the size of what it copies whole
+ *   (see docs/engines/idtech3/games/stvef/systems/syscalls.md). An entity state of 204 bytes (Quake
+ *   III's is 208), then entityShared_t at 204 with one field fewer than
+ *   1.2's before the box (which of linkcount, svFlags and singleClient
+ *   isn't known, so svFlags is found from the running game); a player
+ *   state of 460 bytes.
+ * - Patch 1.2's, as the GPL engine that runs it has them (see
+ *   docs/engines/idtech3/games/stvef/systems/network.md): linked, linkcount, svFlags, singleClient,
+ *   then the box; a player state of 468 bytes (an intro timer at 56, the
+ *   rest after it 4 bytes on).
+ *
+ * The entity state's fields are the same in both. Jedi Outcast's
+ * multiplayer is kLayoutJk2 (1.02a) and kLayoutJk2Patched (1.03, 1.04).
+ */
 struct GameLayout {
     int32_t version = 10; // 10 for Elite Force 1.0, 12 for 1.2, 102 for Jedi Outcast 1.02
     int32_t playerStateSize = 460;
@@ -81,6 +84,8 @@ struct GameLayout {
     int32_t maxConfigstrings = 1024;
     int32_t glconfigWords = 5124;
 };
+/** The CD's layout (1.0) and patch 1.2's. */
+///@{
 constexpr GameLayout kLayout10{};
 constexpr GameLayout kLayout12{
     .version = 12,
@@ -101,12 +106,15 @@ constexpr GameLayout kLayout12{
     .psOrigin = 20,
     .psViewHeight = 180,
 };
-// Jedi Outcast 1.02a's: an entity state of 296 bytes and a player state of
-// 1,368 (the sizes its modules copy whole), entityShared_t after it as
-// Quake III's with mIsRoffing before ownerNum and two broadcastClients
-// words after it; a trace_t of 1,080 bytes (16 collision records); 1,400
-// configstrings (the client game's bound on them); see
-// docs/engines/idtech3/games/jk2/systems/game-calls.md.
+///@}
+/**
+ * Jedi Outcast 1.02a's: an entity state of 296 bytes and a player state of
+ * 1,368 (the sizes its modules copy whole), entityShared_t after it as
+ * Quake III's with mIsRoffing before ownerNum and two broadcastClients
+ * words after it; a trace_t of 1,080 bytes (16 collision records); 1,400
+ * configstrings (the client game's bound on them); see
+ * docs/engines/idtech3/games/jk2/systems/game-calls.md.
+ */
 constexpr GameLayout kLayoutJk2{
     .version = 102,
     .playerStateSize = 1368,
@@ -138,23 +146,28 @@ constexpr GameLayout kLayoutJk2{
     .maxConfigstrings = 1400,
     .glconfigWords = 3 * 1024 + 8192,
 };
-// Jedi Outcast 1.03's and 1.04's: a player state of 1,380 bytes (12
-// inserted at 608), the rest as 1.02a's (jk2mp.exe 1.03's state copies,
-// 0x564).
+/**
+ * Jedi Outcast 1.03's and 1.04's: a player state of 1,380 bytes (12
+ * inserted at 608), the rest as 1.02a's (jk2mp.exe 1.03's state copies,
+ * 0x564).
+ */
 constexpr GameLayout kLayoutJk2Patched = [] {
     GameLayout l = kLayoutJk2;
     l.version = 103;
     l.playerStateSize = 1380;
     return l;
 }();
-// A Jedi Outcast release's.
+/** A Jedi Outcast release's layout. */
 constexpr const GameLayout &jk2Layout(JediRelease release) {
     return release == JediRelease::k102a ? kLayoutJk2 : kLayoutJk2Patched;
 }
+/** The entity state's solid for a brush model (ServerWorld::packedSolid). */
 constexpr int32_t kSolidBrushModel = 0xffffff;
 
-// Which layout Elite Force's game code was built with: 1.2's copies
-// 468-byte player states whole, 1.0's 460-byte ones.
+/**
+ * Which layout Elite Force's game code was built with: 1.2's copies
+ * 468-byte player states whole, 1.0's 460-byte ones.
+ */
 inline const GameLayout &detectLayout(const Qvm &vm) {
     for (const auto &i : vm.code())
         if (i.op == qvmop::kBlockCopy && i.operand == kLayout12.playerStateSize)
@@ -162,7 +175,10 @@ inline const GameLayout &detectLayout(const Qvm &vm) {
     return kLayout10;
 }
 
+/** The entity numbers for nothing and for the world. */
+///@{
 constexpr int32_t kEntityNone = 1023;
 constexpr int32_t kEntityWorld = 1022;
+///@}
 
 } // namespace reluva::idtech3::eliteforce

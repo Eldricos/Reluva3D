@@ -98,6 +98,13 @@ The client's userinfo settings and their defaults are registered as
 `forcepowers`, `color1` 4, `color2` 5, `handicap` 100, `teamtask`,
 `sex` `male`, `cl_anonymous`, `password`, `cg_predictItems` 1.
 
+## In Reluva
+
+The game module runs in Elite Force's host, `eliteforce::GameHost`
+(`game_host.cpp`), with Jedi Outcast's layout (`jk2Layout`); calls past
+38 go to `jk2Call` (`jk2/game_calls.cpp`). Calls it doesn't handle yet
+are counted (`unhandled()`).
+
 ## Sources and checks
 
 - **Where the facts come from:** 1.02a's `jk2mpgame.qvm` and `cgame.qvm`

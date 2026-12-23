@@ -100,6 +100,14 @@ struct PageContext {
     // Multiplayer's console, the menus' and the match's both, as the
     // original has one.
     ConsoleState console;
+    std::map<std::string, std::string> actionSettings;
+    // The player's config file as last read or written (loadConfig,
+    // saveConfig): saving refuses to overwrite it once it has changed on
+    // disk since.
+    std::filesystem::path configSnapshotPath;
+    std::string configSnapshotBytes;
+    bool configSnapshotExists = false;
+    bool configSnapshotValid = false;
 };
 
 /**
@@ -114,7 +122,12 @@ void loadConfig(PageContext &ctx, bool singlePlayer = false);
  * to keep (Archive cvars), if any changed.
  * @param singlePlayer single player's own file, as for loadConfig().
  */
-void saveConfig(PageContext &ctx, bool singlePlayer = false);
+bool saveConfig(PageContext &ctx, bool singlePlayer = false);
+/** Check whether the native file still matches the loaded or last saved snapshot. */
+bool nativeConfigUnchanged(const PageContext &ctx);
+/** Save a native configuration only if its file is exactly as it was last seen. */
+bool saveConfigFile(const std::filesystem::path &path, const std::string &text, bool &expectedExists,
+                    std::string &expectedBytes);
 /**
  * The brightness setting (r_gamma, the menus' brightness slider; 1 unless
  * set), which 3D pages show their frames with.
@@ -155,6 +168,7 @@ void applyVideoSettings(const VideoSettings &v, ShaderCache &shaders, WorldRende
 /** A screen of a game, shown by a Session one at a time. */
 class Page {
 public:
+    /** On the game's shared context, which must outlive it. */
     explicit Page(PageContext &ctx) : _ctx(ctx) {}
     virtual ~Page() = default;
 
@@ -166,7 +180,9 @@ public:
     virtual void activate() = 0;
     /** Called before switching away. */
     virtual void deactivate() {}
+    /** An input event while the page is shown (but Esc, unless takesKey). */
     virtual void handleEvent(const Event &ev) = 0;
+    /** Called once a frame while the page is shown, with the system's clock in milliseconds. */
     virtual void update(uint64_t /*nowMs*/) {}
     /**
      * Whether the page draws with System::init3D; the session puts the 2D
@@ -177,9 +193,14 @@ public:
     virtual bool takesKey(const Event & /*ev*/) const { return false; }
 
 protected:
+    /** Fills the whole screen, or a rectangle of it (cut to the screen), with a colour. */
+    ///@{
     void clear(uint8_t r, uint8_t g, uint8_t b);
     void fill(int x, int y, int w, int h, uint8_t r, uint8_t g, uint8_t b);
+    ///@}
+    /** Draws text in the built-in font, its top left at (x, y). */
     void text(int x, int y, const std::string &s, Color c = {230, 230, 230});
+    /** Titles the window "Reluva - `game` (`mod`) - `page`: `detail`". */
     void setTitle(const std::string &detail);
 
     PageContext &_ctx;

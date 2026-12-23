@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The Clue engine's unit tests: Saved games: written and read back.
+// The Clue engine's unit tests: saved games: written and read back.
 
 #include "engines/clue/game/ai.h"
 #include "engines/clue/game/board.h"
@@ -22,6 +22,8 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <chrono>
 #include <random>
 #include <sstream>
 #include <string>
@@ -135,8 +137,37 @@ static void testRandomNumbers() {
     CHECK(!b.load(tooMany));
 }
 
+static void testResumeDiscovery(const std::filesystem::path &tmp) {
+    namespace fs = std::filesystem;
+    CHECK(localSaves(tmp).empty());
+    CHECK(localSaves({}).empty());
+    CHECK(resumeSlot("slot1.sav") == 0 && resumeSlot("slot8.sav") == 7);
+    CHECK(resumeSlot("../slot1.sav") == -1 && resumeSlot("slot9.sav") == -1);
+    fs::create_directory(tmp / "saves");
+    auto fixture = [&](int slot, int version, const std::string &name) {
+        std::ofstream out(tmp / "saves" / ("slot" + std::to_string(slot) + ".sav"), std::ios::binary);
+        out << "reluva-clue-save " << version << '\n';
+        saveio::putString(out, name);
+        out << "\nplay 1\n";
+    };
+    fixture(1, 1, "Older");
+    fixture(2, 1, "Newer");
+    fixture(3, 2, "Unsupported");
+    std::ofstream(tmp / "saves" / "slot4.sav") << "broken";
+    const auto now = fs::file_time_type::clock::now();
+    fs::last_write_time(tmp / "saves" / "slot1.sav", now - std::chrono::hours(1));
+    fs::last_write_time(tmp / "saves" / "slot2.sav", now);
+    const auto saves = localSaves(tmp);
+    CHECK(saves.size() == 2);
+    if (saves.size() == 2) {
+        CHECK(saves[0].id == "slot2.sav" && saves[0].label == "Newer");
+        CHECK(saves[1].id == "slot1.sav" && saves[1].label == "Older");
+    }
+}
+
 static const reluva::test::Suite
     kSuite("clue.unit.saves", {
                                   {"save and load", [](const std::filesystem::path &) { testSaveLoad(); }},
                                   {"random numbers", [](const std::filesystem::path &) { testRandomNumbers(); }},
+                                  {"resume discovery", testResumeDiscovery},
                               });

@@ -6,24 +6,36 @@
 # interface the backends implement). No SDL here. Includes are from src/
 # ("common/fs.h"), for everything that links it.
 add_library(reluva_common STATIC
+    input_actions.cpp
+    native_binding_sync.cpp
+    native_key_translation.cpp
     archive.cpp
     config.cpp
     crash_report.cpp
     cue.cpp
+    iso9660.cpp
     dcl.cpp
     detection.cpp
+    verify.cpp
     fs.cpp
     gamepad_effect.cpp
     inflate.cpp
+    installshield.cpp
+    installshield_z.cpp
     log.cpp
     md4.cpp
+    crypto.cpp
+    meeting.cpp
     md5.cpp
     net.cpp
     pe.cpp
+    portmap.cpp
+    riff.cpp
     settings.cpp
     stb_image.cpp
     stream.cpp
     text.cpp
+    winhelp.cpp
     wise.cpp
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)

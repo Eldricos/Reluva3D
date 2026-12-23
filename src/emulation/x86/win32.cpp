@@ -3,10 +3,14 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/text.h"
+
 #include <algorithm>
+#include <map>
 #include <cctype>
 #include <chrono>
 #include <cstring>
+#include <vector>
 
 namespace reluva::x86 {
 
@@ -39,7 +43,7 @@ constexpr uint32_t kInvalidHandle = 0xffffffffu;
 
 } // namespace
 
-// --- Arena ---------------------------------------------------------------------
+// Arena.
 
 Arena::Arena(Cpu &cpu, uint32_t start, uint32_t end) : _cpu(cpu) {
     if (end > start)
@@ -88,7 +92,7 @@ uint32_t Arena::alloc(uint32_t size, uint32_t align) {
         size = 1;
     // A size the rounding would wrap past 4 GB can't be had: none, rather
     // than a small block the caller then writes the whole size into.
-    if (size > 0xfffffff0u)
+    if (size > UINT32_MAX - 15)
         return 0;
     size = (size + 15) & ~15u;
     if (align < 16)
@@ -97,7 +101,7 @@ uint32_t Arena::alloc(uint32_t size, uint32_t align) {
         const uint32_t aligned = (start + align - 1) & ~(align - 1);
         return !(aligned < start || uint64_t(aligned - start) + size > length);
     };
-    // The first fit (the lowest start that holds it), as walking free_ in
+    // The first fit (the lowest start that holds it), as walking _free in
     // order finds it: the first of each bucket whose sizes all hold it, and
     // the blocks of the buckets that may, in order up to that.
     const uint64_t surely = uint64_t(size) + align - 1;
@@ -175,7 +179,7 @@ uint32_t Arena::freeBytes() const {
     return n;
 }
 
-// --- The process ---------------------------------------------------------------
+// The process.
 
 uint32_t Win32Process::Module::exportAddress(const std::string &function) const {
     for (const PeImage::Export &e : image.exports)
@@ -185,10 +189,10 @@ uint32_t Win32Process::Module::exportAddress(const std::string &function) const 
 }
 
 Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool stackAtTop)
-    : _cpu(cpu), _exeName(std::move(exeName)) {
+    : _cpu(cpu), _exeName(std::move(exeName)), _loadsExe(loadsExe) {
     _arena = std::make_unique<Arena>(cpu, 0x10000, cpu.nativeBase() & ~0xfffu);
     _startMs = steadyMs();
-    milliseconds = [this] { return uint32_t(steadyMs() - _startMs); };
+    milliseconds = [this] { return uint32_t(elapsedGuestMillis()); };
 
     // The thread: its stack, and its information block (which FS points
     // at): the exception handler chain's head, the stack's bounds, its own
@@ -239,7 +243,7 @@ Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool st
     addStandIns();
 }
 
-// --- Threads
+// Threads.
 
 namespace {
 constexpr uint32_t kThreadStackSize = 1u << 20;
@@ -401,6 +405,11 @@ void Win32Process::setProgram(const std::string &exeName, const std::string &fol
     _cpu.writeString(_commandLine, line, size);
 }
 
+void Win32Process::setProgramArea(uint32_t base, uint32_t size) {
+    _programArea = base & ~(Cpu::kPageSize - 1);
+    _programAreaSize = (base + size - _programArea + Cpu::kPageSize - 1) & ~(Cpu::kPageSize - 1);
+}
+
 void Win32Process::timeStampFromClock() {
     // The time stamp counter of a 1 GHz processor, going by the process's
     // clock: programs measure the processor's speed with it across a Sleep
@@ -507,11 +516,23 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     if (pe.machine != 0x14c || pe.pe32Plus)
         return Error::fail(name + " isn't a 32-bit x86 image");
     const uint32_t size = (pe.imageSize + Cpu::kPageSize - 1) & ~(Cpu::kPageSize - 1);
+    // Windows loads the program before its DLLs, at its base. A DLL loaded
+    // here first that asks for the same place (JK.EXE's SMACKW32.DLL, both
+    // at 0x400000) is moved, as the program may not be relocatable.
+    const bool isDll = (pe.characteristics & 0x2000) != 0;
+    const bool programsPlace = _loadsExe && isDll && !module(_exeName) &&
+                               pe.imageBase < uint64_t(_programArea) + _programAreaSize &&
+                               pe.imageBase + uint64_t(size) > _programArea;
     uint32_t base = 0;
-    if (pe.imageBase + uint64_t(size) <= _cpu.nativeBase() && _arena->claim(uint32_t(pe.imageBase), size))
+    if (!programsPlace && pe.imageBase + uint64_t(size) <= _cpu.nativeBase() &&
+        _arena->claim(uint32_t(pe.imageBase), size))
         base = uint32_t(pe.imageBase);
-    else if (pe.relocationCount || !(pe.characteristics & 1))
+    else if (pe.relocationCount || !(pe.characteristics & 1)) {
+        const bool kept = programsPlace && _arena->claim(_programArea, _programAreaSize);
         base = _arena->alloc(size, 0x10000);
+        if (kept)
+            _arena->free(_programArea);
+    }
     if (!base)
         return Error::fail("No room for " + name + " (" + std::to_string(size) + " bytes)");
     m->base = base;
@@ -545,14 +566,33 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     m->entry = pe.entryPoint ? base + pe.entryPoint : 0;
     _modules.push_back(std::move(m));
     out = _modules.back().get();
+    if (moduleLoaded)
+        moduleLoaded(*out);
     return Error::success();
+}
+
+uint64_t Win32Process::elapsedGuestMillis() const {
+    return _guestClock.time(steadyMs()) - _startMs;
+}
+
+void Win32Process::suspensionCheckpoint() {
+    if (_pauseGate->requested() && beforeSuspension)
+        beforeSuspension();
+    _pauseGate->checkpoint([this] { _guestClock.suspend(steadyMs()); }, [this] { _guestClock.resume(steadyMs()); });
 }
 
 Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
     exitCode = 0;
     if (!exe.entry)
         return Error::fail(exe.name + " has no entry point");
-    if (Error e = _cpu.call(exe.entry, {}, exitCode); e)
+    _cpu.setSlice(10000, [this](Cpu &) {
+        suspensionCheckpoint();
+        return true;
+    });
+    const Error e = _cpu.call(exe.entry, {}, exitCode);
+    _cpu.setSlice(0, nullptr);
+    closeSuspension();
+    if (e)
         return Error::fail(exe.name + ": " + e.message);
     return Error::success();
 }
@@ -568,7 +608,7 @@ Error Win32Process::attach(const Module &m) {
     return Error::success();
 }
 
-// --- KERNEL32's stand-ins ---------------------------------------------------------
+// KERNEL32's stand-ins.
 
 void Win32Process::addStandIns() {
     Cpu &c = _cpu;
@@ -591,6 +631,21 @@ void Win32Process::addStandIns() {
         c.write32(p + 16, 2); // VER_PLATFORM_WIN32_NT
         c.write8(p + 20, 0);
         return 1u;
+    });
+
+    const auto interlockedAdd = [](Cpu &cpu, uint32_t amount) {
+        const uint32_t address = cpu.arg(0);
+        const uint32_t result = cpu.read32(address) + amount;
+        cpu.write32(address, result);
+        return result;
+    };
+    stdcall(k, "InterlockedIncrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, 1); });
+    stdcall(k, "InterlockedDecrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, uint32_t(-1)); });
+    // InterlockedExchange(target, value): the value it held.
+    stdcall(k, "InterlockedExchange", 2, [](Cpu &cpu) {
+        const uint32_t was = cpu.read32(cpu.arg(0));
+        cpu.write32(cpu.arg(0), cpu.arg(1));
+        return was;
     });
 
     // The heap, and pages.
@@ -623,6 +678,55 @@ void Win32Process::addStandIns() {
         std::memmove(c.memory().data() + p, c.memory().data() + old, oldSize);
         _arena->free(old);
         return p;
+    });
+    const auto allocMemory = [this](Cpu &c) {
+        const uint32_t address = _arena->alloc(std::max(c.arg(1), 1u));
+        if (!address)
+            _lastError = 8; // ERROR_NOT_ENOUGH_MEMORY
+        return address;
+    };
+    const auto freeMemory = [this](Cpu &c) {
+        const uint32_t address = c.arg(0);
+        if (address && !_arena->size(address)) {
+            _lastError = 6; // ERROR_INVALID_HANDLE
+            return address;
+        }
+        _arena->free(address);
+        return 0u;
+    };
+    const auto resizeMemory = [this](Cpu &c) {
+        const uint32_t address = c.arg(0);
+        const uint32_t oldSize = _arena->size(address);
+        if (!oldSize) {
+            _lastError = 6; // ERROR_INVALID_HANDLE
+            return 0u;
+        }
+        const uint32_t size = c.arg(1);
+        const uint32_t flags = c.arg(2);
+        if ((flags & 0x80) || size <= oldSize)
+            return address;
+        if (!(flags & 2)) {
+            _lastError = 8; // ERROR_NOT_ENOUGH_MEMORY
+            return 0u;
+        }
+        const uint32_t replacement = _arena->alloc(size);
+        if (replacement) {
+            std::memcpy(c.memory().data() + replacement, c.memory().data() + address, oldSize);
+            _arena->free(address);
+        }
+        return replacement;
+    };
+    stdcall(k, "LocalAlloc", 2, allocMemory);
+    stdcall(k, "LocalFree", 1, freeMemory);
+    stdcall(k, "LocalReAlloc", 3, resizeMemory);
+    stdcall(k, "GlobalAlloc", 2, allocMemory);
+    stdcall(k, "GlobalFree", 1, freeMemory);
+    stdcall(k, "GlobalLock", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
+    stdcall(k, "GlobalSize", 1, [this](Cpu &c) { return _arena->size(c.arg(0)); });
+    stdcall(k, "GlobalHandle", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
+    stdcall(k, "GlobalUnlock", 1, [this](Cpu &) {
+        _lastError = 0;
+        return 0u;
     });
     // VirtualAlloc(address, size, type, protection): anywhere, or at an
     // address asked for if nothing's there (else ERROR_INVALID_ADDRESS, and
@@ -661,6 +765,53 @@ void Win32Process::addStandIns() {
         }
         return 1u;
     });
+    // VirtualQuery(address, MEMORY_BASIC_INFORMATION*, size): the region
+    // round an address: a block VirtualAlloc gave, a module's image, a page
+    // of the process's other memory (committed), or free.
+    auto virtualQuery = [this](Cpu &c, uint32_t address, uint32_t info, uint32_t size) -> uint32_t {
+        constexpr uint32_t kInfoSize = 28;
+        if (size < kInfoSize || !c.valid(info, kInfoSize))
+            return 0u;
+        uint32_t base = address & ~0xfffu;
+        uint32_t allocation = base;
+        uint32_t regionSize = 0x1000;
+        uint32_t state = 0x1000; // MEM_COMMIT
+        uint32_t type = 0x20000; // MEM_PRIVATE
+        uint32_t protect = 4;    // PAGE_READWRITE
+        auto it = _virtualBlocks.upper_bound(address);
+        bool found = false;
+        if (it != _virtualBlocks.begin()) {
+            --it;
+            if (address < it->first + it->second) {
+                allocation = it->first;
+                regionSize = it->first + it->second - base;
+                found = true;
+            }
+        }
+        if (!found)
+            for (const Module *m : modules())
+                if (address >= m->base && address < m->base + m->size) {
+                    allocation = m->base;
+                    regionSize = m->base + m->size - base;
+                    type = 0x1000000; // MEM_IMAGE
+                    found = true;
+                    break;
+                }
+        if (!found && !c.valid(base, 1)) {
+            state = 0x10000; // MEM_FREE
+            type = 0;
+            protect = 1; // PAGE_NOACCESS
+            allocation = 0;
+        }
+        const uint32_t fields[7] = {base, allocation, state == 0x10000 ? 0 : protect, regionSize, state, protect, type};
+        for (uint32_t i = 0; i < 7; ++i)
+            c.write32(info + 4 * i, fields[i]);
+        return kInfoSize;
+    };
+    stdcall(k, "VirtualQuery", 3, [virtualQuery](Cpu &c) { return virtualQuery(c, c.arg(0), c.arg(1), c.arg(2)); });
+    stdcall(k, "VirtualQueryEx", 4, [virtualQuery](Cpu &c) { return virtualQuery(c, c.arg(1), c.arg(2), c.arg(3)); });
+    // Every page stays in memory anyway.
+    stdcall(k, "VirtualLock", 2, [](Cpu &) { return 1u; });
     // Page protection isn't kept (every page is readable and writable).
     stdcall(k, "VirtualProtect", 4, [](Cpu &c) {
         if (c.arg(3))
@@ -671,6 +822,29 @@ void Win32Process::addStandIns() {
     stdcall(k, "IsBadWritePtr", 2, [](Cpu &c) { return c.arg(1) && !c.valid(c.arg(0), c.arg(1)) ? 1u : 0u; });
     stdcall(k, "IsBadCodePtr", 1, [](Cpu &c) { return c.valid(c.arg(0), 1) ? 0u : 1u; });
 
+    stdcall(k, "lstrcmpA", 2, [](Cpu &c) { return uint32_t(c.string(c.arg(0)).compare(c.string(c.arg(1)))); });
+    stdcall(k, "lstrcmpiA", 2, [](Cpu &c) {
+        return uint32_t(text::toLower(c.string(c.arg(0))).compare(text::toLower(c.string(c.arg(1)))));
+    });
+    stdcall(k, "lstrcpyA", 2, [](Cpu &c) {
+        if (!c.valid(c.arg(1), 1))
+            return 0u;
+        const std::string text = c.string(c.arg(1));
+        return c.writeString(c.arg(0), text, uint32_t(text.size() + 1)) ? c.arg(0) : 0u;
+    });
+    stdcall(k, "lstrcatA", 2, [](Cpu &c) {
+        if (!c.valid(c.arg(0), 1) || !c.valid(c.arg(1), 1))
+            return 0u;
+        const std::string text = c.string(c.arg(0)) + c.string(c.arg(1));
+        return c.writeString(c.arg(0), text, uint32_t(text.size() + 1)) ? c.arg(0) : 0u;
+    });
+    stdcall(k, "lstrcpynA", 3, [](Cpu &c) {
+        const uint32_t capacity = c.arg(2);
+        if (int32_t(capacity) <= 0 || !c.valid(c.arg(1), 1))
+            return 0u;
+        return c.writeString(c.arg(0), c.string(c.arg(1), capacity - 1), capacity) ? c.arg(0) : 0u;
+    });
+    stdcall(k, "lstrlenA", 1, [](Cpu &c) { return c.arg(0) ? uint32_t(c.string(c.arg(0)).size()) : 0u; });
     // The process: its command line, environment (empty), start-up details.
     stdcall(k, "GetCommandLineA", 0, [this](Cpu &) { return _commandLine; });
     stdcall(k, "GetEnvironmentStrings", 0, [this](Cpu &) { return _environment; });
@@ -742,6 +916,28 @@ void Win32Process::addStandIns() {
     stdcall(k, "DisableThreadLibraryCalls", 1, [](Cpu &) { return 1u; });
     stdcall(k, "GetCurrentProcess", 0, [](Cpu &) { return 0xffffffffu; });
     stdcall(k, "GetCurrentProcessId", 0, [](Cpu &) { return 0x100u; });
+    // OpenProcess(access, inherit, id): the program's own process is the
+    // only one there is.
+    // CreateProcessA(...): no other program can be run, so it isn't found;
+    // GetExitCodeProcess: the program's own process is still running.
+    stdcall(k, "CreateProcessA", 10, [this](Cpu &) {
+        _lastError = 2; // ERROR_FILE_NOT_FOUND
+        return 0u;
+    });
+    stdcall(k, "GetExitCodeProcess", 2, [this](Cpu &c) {
+        if (c.arg(0) != 0xffffffffu || !c.valid(c.arg(1), 4)) {
+            _lastError = 6; // ERROR_INVALID_HANDLE
+            return 0u;
+        }
+        c.write32(c.arg(1), 259); // STILL_ACTIVE
+        return 1u;
+    });
+    stdcall(k, "OpenProcess", 3, [this](Cpu &c) {
+        if (c.arg(2) == 0x100)
+            return 0xffffffffu; // GetCurrentProcess's handle
+        _lastError = 87;        // ERROR_INVALID_PARAMETER
+        return 0u;
+    });
     stdcall(k, "GetCurrentThreadId", 0, [](Cpu &) { return 0x104u; });
     stdcall(k, "GetLastError", 0, [this](Cpu &) { return _lastError; });
     stdcall(k, "SetLastError", 1, [this](Cpu &c) {
@@ -783,14 +979,19 @@ void Win32Process::addStandIns() {
     stdcall(k, "GetTickCount", 0, [this](Cpu &) { return milliseconds(); });
     stdcall("WINMM.dll", "timeGetTime", 0, [this](Cpu &) { return milliseconds(); });
 
-    // Files: only the standard handles, whose output is passed on.
+    // Files: the standard handles, whose output is passed on, and WriteFile
+    // to a file openFile opened; win32_files.cpp has the rest.
     stdcall(k, "GetStdHandle", 1, [](Cpu &c) {
         const int32_t which = int32_t(c.arg(0));
         return which >= -12 && which <= -10 ? kStdHandles + uint32_t(-10 - which) : kInvalidHandle;
     });
     stdcall(k, "SetStdHandle", 2, [](Cpu &) { return 1u; });
-    stdcall(k, "GetFileType", 1, [](Cpu &c) {
-        return c.arg(0) >= kStdHandles && c.arg(0) <= kStdHandles + 2 ? 2u : 0u; // FILE_TYPE_CHAR
+    // The standard handles are characters; a file opened is on a disk. A C
+    // runtime asks, and closes a handle of no known type at once.
+    stdcall(k, "GetFileType", 1, [this](Cpu &c) {
+        if (c.arg(0) >= kStdHandles && c.arg(0) <= kStdHandles + 2)
+            return 2u;                   // FILE_TYPE_CHAR
+        return file(c.arg(0)) ? 1u : 0u; // FILE_TYPE_DISK
     });
     stdcall(k, "WriteFile", 5, [this, say](Cpu &c) {
         const uint32_t handle = c.arg(0);
@@ -810,14 +1011,20 @@ void Win32Process::addStandIns() {
     });
     addFileStandIns();
     addSystemStandIns();
+    addResourceStandIns();
+    addDialogStandIns();
     addUserStandIns();
     addRegistryStandIns();
+    addGdiStandIns();
+    addMidiStandIns();
+    addMmioStandIns();
 
     // Text: code page 1252, mapped to Unicode's first 256 characters (the
     // C runtime's locale tables are built from these; the "C" locale only
     // looks at ASCII).
     stdcall(k, "GetACP", 0, [](Cpu &) { return 1252u; });
     stdcall(k, "GetOEMCP", 0, [](Cpu &) { return 437u; });
+    stdcall(k, "IsValidCodePage", 1, [](Cpu &c) { return c.arg(0) == 1252 || c.arg(0) == 437 ? 1u : 0u; });
     stdcall(k, "GetCPInfo", 2, [](Cpu &c) {
         const uint32_t p = c.arg(1);
         if (!c.valid(p, 20))
@@ -872,6 +1079,27 @@ void Win32Process::addStandIns() {
             c.write16(c.arg(3) + 2 * uint32_t(i), ctype(c.read16(c.arg(1) + 2 * uint32_t(i))));
         return 1u;
     });
+    stdcall(k, "CompareStringA", 6, [](Cpu &c) {
+        const auto read = [&c](uint32_t address, uint32_t count) -> std::optional<std::string> {
+            if (int32_t(count) == -1)
+                return c.valid(address, 1) ? std::optional(c.string(address)) : std::nullopt;
+            if (int32_t(count) <= 0 || !c.valid(address, count))
+                return std::nullopt;
+            return std::string(reinterpret_cast<const char *>(c.memory().data() + address), count);
+        };
+        auto first = read(c.arg(2), c.arg(3));
+        auto second = read(c.arg(4), c.arg(5));
+        if (!first || !second)
+            return 0u;
+        if (c.arg(1) & 1) {
+            for (std::string *value : {&*first, &*second})
+                for (char &ch : *value)
+                    if (ch >= 'A' && ch <= 'Z')
+                        ch = char(ch - 'A' + 'a');
+        }
+        const int order = first->compare(*second);
+        return order < 0 ? 1u : (order > 0 ? 3u : 2u);
+    });
     // LCMapString(locale, flags, source, length, out, outLength): case only.
     auto mapCase = [](uint32_t flags, uint32_t ch) -> uint32_t {
         if (ch > 0x7f)
@@ -911,6 +1139,37 @@ void Win32Process::addStandIns() {
             c.write16(c.arg(4) + 2 * uint32_t(i), uint16_t(mapCase(c.arg(1), c.read16(c.arg(2) + 2 * uint32_t(i)))));
         return uint32_t(n);
     });
+    // CompareStringA(locale, flags, text1, length1, text2, length2), and
+    // CompareStringW: CSTR_LESS_THAN (1), CSTR_EQUAL (2) or
+    // CSTR_GREATER_THAN (3); 0 for a missing string. A negative length
+    // reads to the NUL. Compared character by character, not by Windows'
+    // word sort: the locale is ignored, and so are the flags but
+    // NORM_IGNORECASE.
+    auto compareStrings = [this](Cpu &c, uint32_t unit) {
+        const uint32_t texts[2] = {c.arg(2), c.arg(4)};
+        const int32_t lengths[2] = {int32_t(c.arg(3)), int32_t(c.arg(5))};
+        if (!texts[0] || !texts[1]) {
+            _lastError = 87; // ERROR_INVALID_PARAMETER
+            return 0u;
+        }
+        const bool ignoreCase = c.arg(1) & 1;
+        std::vector<uint32_t> units[2];
+        for (int s = 0; s < 2; ++s)
+            for (uint32_t i = 0; lengths[s] < 0 ? i < (1u << 20) : i < uint32_t(lengths[s]); ++i) {
+                const uint32_t at = texts[s] + i * unit;
+                uint32_t ch = unit == 1 ? c.read8(at) : c.read16(at);
+                if (lengths[s] < 0 && !ch)
+                    break;
+                // Latin-1's lower-case letters, but for the division sign.
+                if (ignoreCase && ((ch >= 'a' && ch <= 'z') || (ch >= 0xe0 && ch <= 0xfe && ch != 0xf7)))
+                    ch -= 0x20;
+                units[s].push_back(ch);
+            }
+        const int order = units[0] < units[1] ? -1 : units[1] < units[0] ? 1 : 0;
+        return uint32_t(2 + order);
+    };
+    stdcall(k, "CompareStringA", 6, [compareStrings](Cpu &c) { return compareStrings(c, 1); });
+    stdcall(k, "CompareStringW", 6, [compareStrings](Cpu &c) { return compareStrings(c, 2); });
     // MultiByteToWideChar(codePage, flags, text, length, out, outLength)
     stdcall(k, "MultiByteToWideChar", 6, [](Cpu &c) {
         int32_t n = int32_t(c.arg(3));

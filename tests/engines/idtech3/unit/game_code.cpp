@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// id Tech 3 unit tests: The hosts that run the games' code: the server game, the client game, the menus, saved games.
+// id Tech 3 unit tests: the hosts that run the games' code: the server
+// game, the client game, the menus, saved games.
 
 #include "common/fs.h"
 #include "engines/idtech3/client/bindings.h"
+#include "engines/idtech3/client/sp_play_page.h"
+#include <fstream>
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/botlib/aas.h"
@@ -1018,6 +1021,37 @@ static void testJediMenuMotion(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+static void testResumeDiscovery(const std::filesystem::path &tmp) {
+    using namespace reluva::idtech3;
+    std::filesystem::create_directories(tmp);
+    auto fixture = [&](const char *name, size_t clientSize) {
+        raven::SaveWriter writer;
+        eliteforce::SaveHeader header;
+        header.map = "fixture";
+        header.comment = "Fixture save";
+        CvarStore cvars;
+        eliteforce::writeSaveHeader(writer, cvars, header);
+        writer.add(raven::chunkId("GCLI"), std::vector<uint8_t>(clientSize, 0));
+        std::ofstream out(tmp / name, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(writer.bytes().data()),
+                  static_cast<std::streamsize>(writer.bytes().size()));
+    };
+    fixture("original.sav", 2720);
+    fixture("expansion.sav", 3364);
+    fixture("unknown.sav", 1);
+    fixture("current.sav", 2720);
+    std::ofstream(tmp / "broken.sav") << "broken";
+    const auto original = SpPlayPage::localSavesIn(tmp, false);
+    const auto expansion = SpPlayPage::localSavesIn(tmp, true);
+    CHECK(original.size() == 1);
+    CHECK(expansion.size() == 1);
+    if (original.size() == 1)
+        CHECK(original[0].id == "original" && original[0].label == "Fixture save");
+    if (expansion.size() == 1)
+        CHECK(expansion[0].id == "expansion");
+    CHECK(SpPlayPage::localSavesIn(tmp / "missing", false).empty());
+}
+
 static const reluva::test::Suite kSuite(
     "idtech3.unit.game-code",
     {
@@ -1029,6 +1063,7 @@ static const reluva::test::Suite kSuite(
         {"Jedi Outcast's menu motion", [](const std::filesystem::path &tmp) { testJediMenuMotion(tmp / "jk2motion"); }},
         {"map commands", [](const std::filesystem::path &) { testMapCommands(); }},
         {"save chunks", [](const std::filesystem::path &) { testSaveChunks(); }},
+        {"resume discovery", testResumeDiscovery},
         {"compressed save chunks", [](const std::filesystem::path &) { testCompressedSaveChunks(); }},
         {"save picture", [](const std::filesystem::path &) { testSaveShot(); }},
         {"save kind", [](const std::filesystem::path &) { testSaveKind(); }},

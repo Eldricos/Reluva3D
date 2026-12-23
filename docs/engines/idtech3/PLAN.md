@@ -63,7 +63,7 @@ Every game built on the Quake III Arena engine, Elite Force first (see
    goals and weapons, follow routes (lifts included), predict moves and
    chat ([aas.md](formats/aas.md)). They don't answer chat:
    the retail data has no reply file for them.
-6. **Network play**: Elite Force's protocol 24, as the retail game patched to
+6. **Network Play**: Elite Force's protocol 24, as the retail game patched to
    1.2 speaks it ([games/stvef/systems/network.md](games/stvef/systems/network.md)).
    The Play page opens each level it starts to other players on port
    27960 (or the next free of 27961-27963), when the game code is

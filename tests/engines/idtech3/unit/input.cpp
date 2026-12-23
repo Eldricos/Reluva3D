@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// id Tech 3 unit tests: Input and settings: the joystick, key bindings, video settings.
+// id Tech 3 unit tests: input and settings: the joystick, key bindings,
+// video settings.
 
 #include "common/fs.h"
 #include "engines/idtech3/client/bindings.h"
@@ -35,6 +36,7 @@
 #include "engines/idtech3/formats/entities.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/info_string.h"
+#include "tests/support/native_binding_contract.h"
 #include "engines/idtech3/games.h"
 #include "engines/idtech3/jk2/patched_keys.h"
 #include "engines/idtech3/formats/lexer.h"
@@ -88,6 +90,117 @@ using namespace reluva::idtech3;
 namespace q3 = reluva::idtech3;
 using namespace reluva::idtech3::fixtures;
 
+static void testNativeConfigFile(const std::filesystem::path &dir) {
+    const auto path = dir / "reluva.cfg";
+    bool exists = false;
+    std::string bytes;
+    auto read = [&] {
+        std::ifstream in(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    auto external = [&](const std::string &text) {
+        std::ofstream out(path, std::ios::binary | std::ios::trunc);
+        out << text;
+    };
+    external("external");
+    CHECK(!saveConfigFile(path, "first", exists, bytes));
+    CHECK(read() == "external" && !exists && bytes.empty());
+    std::filesystem::remove(path);
+    CHECK(saveConfigFile(path, "first", exists, bytes));
+    CHECK(exists && bytes == "first" && read() == "first");
+    CHECK(saveConfigFile(path, "second", exists, bytes));
+    CHECK(bytes == "second" && read() == "second");
+    external("changed");
+    CHECK(!saveConfigFile(path, "third", exists, bytes));
+    CHECK(bytes == "second" && read() == "changed");
+    std::filesystem::remove(path);
+    CHECK(!saveConfigFile(path, "third", exists, bytes));
+    CHECK(!std::filesystem::exists(path) && exists && bytes == "second");
+    std::filesystem::create_directory(path);
+    CHECK(!saveConfigFile(path, "third", exists, bytes));
+    CHECK(std::filesystem::is_directory(path));
+}
+
+static void testNativeBindingAdapter() {
+    KeyBindings keys;
+    keys.set('w', "+forward");
+    keys.set(q3key::kUp, "+forward");
+    keys.set('x', "say hello");
+    keys.set('c', "+movedown; echo crouch");
+    keys.set(q3key::kShift, "+speed");
+    keys.set(185, "+attack");
+    keys.set(',', "+moveleft");
+    NativeKeyBindingAdapter adapter(keys);
+    const auto before = adapter.readBindings();
+    const std::string forward = "binding.gameplay.forward";
+    const std::string speed = "binding.gameplay.speed";
+    // The launcher's names, in key-number order.
+    CHECK(before.at(forward) == std::vector<std::string>({"key:W", "key:UpArrow"}));
+    CHECK(before.at("binding.gameplay.moveleft") == std::vector<std::string>({"key:Comma"}));
+    CHECK(before.at(speed) == std::vector<std::string>({"key:LeftShift", "key:RightShift"}));
+    // A compound binding leaves its action out; JOY1 stays the game's, unlisted.
+    CHECK(!before.count("binding.gameplay.movedown"));
+    CHECK(before.at("binding.gameplay.attack").empty());
+    // The same keys come back in the launcher's order.
+    adapter.preferOrder({{forward, {"key:UpArrow", "key:W"}}});
+    const auto ordered = adapter.readBindings();
+    CHECK(ordered.at(forward) == std::vector<std::string>({"key:UpArrow", "key:W"}));
+    CHECK(!adapter.applyBindings(before, {{forward, {"key:S"}}}));  // a stale snapshot
+    CHECK(!adapter.applyBindings(ordered, {{forward, {"key:X"}}})); // taken by another command
+    CHECK(!adapter.applyBindings(ordered, {{forward, {"pad:GamepadFaceDown"}}}));
+    CHECK(!adapter.applyBindings(ordered, {{forward, {"key:w"}}}));       // not a launcher name
+    CHECK(!adapter.applyBindings(ordered, {{speed, {"key:LeftShift"}}})); // half the game's Shift
+    CHECK(!adapter.applyBindings(ordered, {{forward, {"key:S"}}, {speed, {"key:S"}}}));
+    CHECK(keys.get('w') == "+forward" && keys.get('x') == "say hello");
+    CHECK(adapter.applyBindings(ordered, {{forward, {"key:S", "key:DownArrow"}}}));
+    CHECK(keys.get('w').empty() && keys.get(q3key::kUp).empty() && keys.get('s') == "+forward" &&
+          keys.get(q3key::kDown) == "+forward");
+    // Keys move between actions in one change.
+    auto now = adapter.readBindings();
+    CHECK(adapter.applyBindings(now, {{forward, {"key:LeftShift", "key:RightShift"}}, {speed, {"key:S"}}}));
+    CHECK(keys.get(q3key::kShift) == "+forward" && keys.get('s') == "+speed" && keys.get(q3key::kDown).empty());
+    now = adapter.readBindings();
+    CHECK(adapter.applyBindings(now, {{forward, {}}}));
+    CHECK(keys.get(q3key::kShift).empty() && adapter.readBindings().at(forward).empty());
+    CHECK(keys.get('c') == "+movedown; echo crouch" && keys.get(185) == "+attack");
+    input::BindingSettings settings = {{forward, ""}, {"binding.gameplay.attack", "pad:GamepadFaceDown"}};
+    useAcknowledgedNativeBindings(settings, {{forward, {}}}, adapter.readBindings());
+    CHECK(!settings.count(forward) && settings.count("binding.gameplay.attack"));
+}
+
+// The checks every native adapter passes, over a key table in memory as
+// the session's (saved with the game's config, which it checks itself).
+static void testNativeBindingContract(const std::filesystem::path &tmp) {
+    class Adapter : public NativeKeyBindingAdapter {
+    public:
+        explicit Adapter(std::shared_ptr<KeyBindings> keys) : NativeKeyBindingAdapter(*keys), _keys(std::move(keys)) {}
+
+    private:
+        std::shared_ptr<KeyBindings> _keys;
+    };
+    auto keys = std::make_shared<KeyBindings>();
+    keys->set('w', "+forward");
+    keys->set(q3key::kUp, "+forward");
+    keys->set(q3key::kCtrl, "+attack");
+    keys->set(q3key::kSpace, "+moveup");
+    keys->set('x', "say hello");
+    test::NativeBindingFixture f;
+    f.name = "idtech3";
+    f.actions = PlayerInput::inputActions();
+    f.open = [keys] { return std::make_unique<Adapter>(keys); };
+    f.stored = [keys] { return keys->write(); };
+    f.action = "binding.gameplay.forward";
+    f.setBehind = [keys, action = f.action](const std::vector<std::string> &tokens) {
+        Adapter menu(keys);
+        CHECK(menu.applyBindings(menu.readBindings(), {{action, tokens}}));
+    };
+    f.freeKeys = {"key:K"};
+    f.otherFreeKeys = {"key:J", "key:LeftAlt", "key:RightAlt"};
+    f.takenKeys = {"key:X"};
+    test::checkNativeAdapter(f);
+    test::checkNativeSynchronization(tmp, f);
+}
+
 static void testJoystick() {
     // As the original engines read the joystick (docs/engines/idtech3/games/stvef/systems/input.md).
     CvarStore cvars;
@@ -121,7 +234,16 @@ static void testJoystick() {
     event(EventType::kJoyAxis, 0, 32767);
     event(EventType::kJoyHat, joyhat::kUp);
     f = joy.frame(cvars);
-    CHECK(f.x == -126 && f.keys.size() == 1 && f.keys[0] == std::make_pair(208, true));
+    CHECK(f.x == -127 && f.keys.size() == 1 && f.keys[0] == std::make_pair(208, true));
+    // Both analogue axes reach the same magnitude at either endpoint.
+    event(EventType::kJoyAxis, 0, -32768);
+    event(EventType::kJoyAxis, 1, 32767);
+    f = joy.frame(cvars);
+    CHECK(f.x == 127 && f.y == -127 && f.keys.empty());
+    event(EventType::kJoyAxis, 0, 0);
+    event(EventType::kJoyAxis, 1, 0);
+    f = joy.frame(cvars);
+    CHECK(f.x == 0 && f.y == 0 && f.keys.empty());
     event(EventType::kJoyHat, joyhat::kUp | joyhat::kRight); // no diagonals
     f = joy.frame(cvars);
     CHECK(f.keys.size() == 1 && f.keys[0] == std::make_pair(208, false));
@@ -132,6 +254,32 @@ static void testJoystick() {
     CHECK(KeyBindings::keyName(185) == "JOY1" && KeyBindings::keyName(216) == "JOY32" &&
           KeyBindings::keyName(232) == "AUX16");
 
+    // Secondary events cannot change or remove the native primary joystick.
+    cvars.set("in_joystick", "1");
+    event(EventType::kJoyRemoved);
+    joy.frame(cvars);
+    event(EventType::kJoyButtonDown, 0);
+    event(EventType::kJoyAxis, 1, -32768);
+    f = joy.frame(cvars);
+    CHECK(f.keys.size() == 1 && f.y == 127);
+    Event secondary{};
+    secondary.joyPlayer = 1;
+    secondary.type = EventType::kJoyRemoved;
+    joy.event(secondary);
+    secondary.type = EventType::kJoyButtonDown;
+    secondary.joyButton = 1;
+    joy.event(secondary);
+    secondary.type = EventType::kJoyAxis;
+    secondary.joyAxis = 1;
+    secondary.joyValue = 32767;
+    joy.event(secondary);
+    f = joy.frame(cvars);
+    CHECK(f.keys.empty() && f.y == 127);
+    event(EventType::kFocusLost);
+    f = joy.frame(cvars);
+    CHECK(f.keys.size() == 1 && f.keys[0] == std::make_pair(185, false) && f.y == 0);
+    CHECK(joy.frame(cvars).keys.empty());
+
     // The player: y forward moves forward, added to the keys' and held to
     // 127; x turns at a hundredth of cl_yawspeed per step (right: negative).
     PlayerInput input;
@@ -140,6 +288,299 @@ static void testJoystick() {
     const GameInfo game = eliteforce::gameInfo();
     const PlayerInput::Command c = input.command(cvars, game);
     CHECK(c.forward == 127 && c.right == 0 && std::fabs(input.yaw + 140 * 1.27f) < 0.01f);
+}
+
+void testJoystickReservations() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    cvars.set("joy_xbutton", "0");
+    JoystickInput joy;
+    Event ev{};
+    ev.type = EventType::kJoyButtonDown;
+    ev.joyButton = 0;
+    joy.event(ev);
+    ev.type = EventType::kJoyAxis;
+    ev.joyAxis = 0;
+    ev.joyValue = -32768;
+    joy.event(ev);
+    ev.type = EventType::kJoyHat;
+    ev.joyHat = joyhat::kUp;
+    joy.event(ev);
+    auto f = joy.frame(cvars);
+    CHECK(f.keys.size() == 2 && f.x == 127);
+    input::BindingAliases aliases;
+    input::addNormalizedEventAliases(aliases, 0);
+    aliases.emplace_back("axis:0-", "physicalaxis:3+");
+    f = joy.frame(cvars, {"pad:GamepadFaceDown", "physicalaxis:3+", "pad:GamepadDpadUp"}, aliases);
+    CHECK(f.keys.size() == 2 && f.x == 0);
+    for (const auto &[key, down] : f.keys)
+        CHECK(!down);
+    f = joy.frame(cvars, {"axis:0+", "pad2:GamepadFaceDown"}, aliases);
+    CHECK(f.keys.size() == 2 && f.x == 127);
+    f = joy.frame(cvars, {"joybutton:0", "joyaxis:0-", "hat:up"});
+    CHECK(f.keys.size() == 2 && f.x == 0);
+    f = joy.frame(cvars); // menus and removed overrides retain native controls
+    CHECK(f.keys.size() == 2 && f.x == 127);
+    PlayerInput player;
+    player.configureActions({{"binding.gameplay.attack", "joybutton:0"}});
+    CHECK(player.reservedJoystickBindings().size() == 1);
+    player.configureActions({{"binding.gameplay.attack", ""}});
+    CHECK(player.reservedJoystickBindings().empty());
+}
+
+static void testJoystickRearm() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    Event ev{};
+    ev.type = EventType::kJoyButtonDown;
+    ev.joyButton = 0;
+    joy.event(ev);
+    ev.type = EventType::kJoyAxis;
+    ev.joyAxis = 1;
+    ev.joyValue = -32768;
+    joy.event(ev);
+    auto f = joy.frame(cvars);
+    CHECK(f.keys.size() == 1 && f.y == 127);
+    joy.rearm();
+    f = joy.frame(cvars);
+    CHECK(f.keys.size() == 1 && f.keys[0] == std::make_pair(185, false) && f.y == 0);
+    ev.type = EventType::kJoyButtonUp;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).y == 0);
+    ev.type = EventType::kJoyAxis;
+    ev.joyValue = 0;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).keys.empty());
+    ev.joyValue = -32768;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).y == 127);
+}
+
+static void testPlayerInputCommandPulses() {
+    PlayerInput input;
+    CvarStore cvars;
+    const GameInfo game = eliteforce::gameInfo();
+    input.configureActions({{"binding.gameplay.attack", "key:A"},
+                            {"binding.gameplay.moveup", "key:B"},
+                            {"binding.gameplay.movedown", "key:C"}});
+    input.reconcileActions();
+    auto key = [&](uint32_t code, bool down) {
+        Event ev{};
+        ev.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+        ev.key = code;
+        input.actionEvent(ev, true);
+    };
+    key('a', true);
+    key('a', false);
+    // A pulse must reach the command even before a polled update.
+    CHECK(input.command(cvars, game).buttons & game.buttonAttack);
+    input.consumeActionPulses();
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
+    key('b', true);
+    key('b', false);
+    input.reconcileActions();
+    CHECK(input.command(cvars, game).up == 127);
+    input.consumeActionPulses();
+    CHECK(input.command(cvars, game).up == 0);
+    key('c', true);
+    key('c', false);
+    CHECK(input.command(cvars, game).up == -127);
+    input.suspend();
+    CHECK(input.command(cvars, game).up == 0);
+    input.reconcileActions();
+    key('a', true);
+    input.reconcileActions();
+    input.consumeActionPulses();
+    key('a', false);
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
+    input.reconcileActions();
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
+    key('a', true);
+    key('a', false);
+    Event removed{};
+    removed.type = EventType::kJoyRemoved;
+    input.actionEvent(removed, true);
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
+    input.reconcileActions();
+    CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
+}
+
+static void testPlayerInputReservations() {
+    PlayerInput input;
+    input.configureActions({{"binding.gameplay.attack", "key:A;mouse:left"},
+                            {"binding.gameplay.moveup", "wheel:up"},
+                            {"binding.gameplay.left", "motion:x+"}});
+    CHECK(input.reservesKey('a') && !input.reservesKey('w'));
+    CHECK(input.reservesToken("mouse:left") && !input.reservesToken("mouse:right"));
+    CHECK(input.reservesToken("wheel:up") && !input.reservesToken("wheel:down"));
+    CvarStore cvars;
+    input.addGameplayMouse(12, 0);
+    input.turn(cvars, 16);
+    CHECK(input.yaw == 0);
+    input.addGameplayMouse(-12, 0);
+    input.turn(cvars, 16);
+    CHECK(input.yaw > 0);
+}
+
+static void testPlayerInputMouseFilterRecovery() {
+    PlayerInput input;
+    CvarStore cvars;
+    cvars.create("m_filter", "1", CvarStore::kArchive);
+    input.addMouse(20, 0);
+    input.turn(cvars, 16);
+    cvars.set("m_filter", "0");
+    input.turn(cvars, 16);
+    const float before = input.yaw;
+    cvars.set("m_filter", "1");
+    input.turn(cvars, 16);
+    CHECK(input.yaw == before);
+    input.addMouse(20, 0);
+    input.turn(cvars, 16);
+    input.suspend();
+    const float suspended = input.yaw;
+    input.turn(cvars, 16);
+    CHECK(input.yaw == suspended);
+}
+
+static void testInputReleaseBoundaries() {
+    CvarStore cvars;
+    const GameInfo game = eliteforce::gameInfo();
+    PlayerInput player;
+    player.setJoystick(0, -127);
+    Event ev{};
+    ev.type = EventType::kJoyRemoved;
+    ev.joyPlayer = 1;
+    player.actionEvent(ev, true);
+    CHECK(player.command(cvars, game).forward != 0);
+    ev.joyPlayer = 0;
+    player.actionEvent(ev, true);
+    CHECK(player.command(cvars, game).forward == 0);
+    player.runBinding("+forward", 'w', true, [](const std::string &) {});
+    ev.type = EventType::kFocusGained;
+    player.actionEvent(ev, true);
+    CHECK(!player.held("forward"));
+
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    ev.type = EventType::kJoyButtonDown;
+    ev.joyButton = 0;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).keys.size() == 1);
+    ev.type = EventType::kFocusGained;
+    joy.event(ev);
+    const auto released = joy.frame(cvars);
+    CHECK(released.keys.size() == 1);
+    CHECK(!released.keys.front().second);
+}
+
+static void testPlayerInputSuspension() {
+    PlayerInput input;
+    input.configureActions({{"binding.gameplay.attack", "key:A"}});
+    Event ev{};
+    ev.type = EventType::kKeyDown;
+    ev.key = 'a';
+    input.actionEvent(ev, true);
+    input.runBinding("+forward", 'w', true, [](const std::string &) {});
+    CHECK(input.held("forward"));
+    input.suspend();
+    CHECK(!input.held("forward") && !input.held("attack"));
+    ev.type = EventType::kKeyUp;
+    input.actionEvent(ev, false);
+    CHECK(!input.held("attack"));
+}
+
+static void testJoystickContextBatch() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    Event ev{};
+    ev.type = EventType::kJoyButtonDown;
+    joy.event(ev);
+    ev.joyButton = 1;
+    joy.event(ev);
+    const auto frame = joy.frame(cvars);
+    CHECK(frame.keys.size() == 2);
+    int count = 0;
+    joy.dispatchFrame(frame, [&](int32_t, bool) {
+        ++count;
+        joy.rearm();
+        return true;
+    });
+    CHECK(count == 1);
+    const auto released = joy.frame(cvars);
+    CHECK(released.keys.size() == 1);
+    for (const auto &key : released.keys)
+        CHECK(!key.second && key.first == frame.keys.front().first);
+}
+
+static void testJoystickSharedKeyOwnership() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    Event button{};
+    button.type = EventType::kJoyButtonDown;
+    button.joyButton = 15; // JOY16 also represents the third axis's negative direction.
+    Event axis{};
+    axis.type = EventType::kJoyAxis;
+    axis.joyAxis = 2;
+    axis.joyValue = -32768;
+    joy.event(button);
+    joy.event(axis);
+    const auto pressed = joy.frame(cvars);
+    CHECK(pressed.keys.size() == 1);
+    CHECK(pressed.keys.front().first == 200 && pressed.keys.front().second);
+    button.type = EventType::kJoyButtonUp;
+    joy.event(button);
+    CHECK(joy.frame(cvars).keys.empty());
+    axis.joyValue = 0;
+    joy.event(axis);
+    const auto released = joy.frame(cvars);
+    CHECK(released.keys.size() == 1);
+    CHECK(released.keys.front().first == 200 && !released.keys.front().second);
+    // The same ownership model handles interruption for directional keys.
+    button.type = EventType::kJoyButtonDown;
+    button.joyButton = 0;
+    axis.joyValue = -32768;
+    joy.event(button);
+    joy.event(axis);
+    const auto batch = joy.frame(cvars);
+    CHECK(batch.keys.size() == 2);
+    joy.dispatchFrame(batch, [&](int32_t, bool) {
+        joy.rearm();
+        return true;
+    });
+    const auto interrupted = joy.frame(cvars);
+    CHECK(interrupted.keys.size() == 1);
+    CHECK(interrupted.keys.front().first == 185 && !interrupted.keys.front().second);
+}
+
+static void testJoystickThreshold() {
+    CvarStore cvars;
+    JoystickInput::registerCvars(cvars);
+    cvars.set("in_joystick", "1");
+    JoystickInput joy;
+    Event ev{};
+    ev.type = EventType::kJoyAxis;
+    ev.joyAxis = 1;
+    cvars.set("joy_threshold", "-1");
+    joy.rearm();
+    CHECK(joy.frame(cvars).keys.empty());
+    ev.joyValue = -32768;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).y == 127);
+    cvars.set("joy_threshold", "2");
+    CHECK(joy.frame(cvars).y == 0);
+    cvars.set("joy_threshold", "0.15");
+    CHECK(joy.frame(cvars).y == 127);
+    ev.joyValue = 0;
+    joy.event(ev);
+    CHECK(joy.frame(cvars).y == 0);
 }
 
 void testKeyBindings() {
@@ -844,17 +1285,31 @@ static void testWorldEffects() {
     CHECK(s.command("snow remove").understood && !s.snowing());
 }
 
-static const reluva::test::Suite
-    kSuite("idtech3.unit.input",
-           {
-               {"console", [](const std::filesystem::path &) { testConsole(); }},
-               {"console state", [](const std::filesystem::path &) { testConsoleState(); }},
-               {"world effects", [](const std::filesystem::path &) { testWorldEffects(); }},
-               {"random", [](const std::filesystem::path &) { testRandom(); }},
-               {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
-               {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
-               {"console completion", [](const std::filesystem::path &) { testConsoleCompletion(); }},
-               {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
-               {"feel forces", [](const std::filesystem::path &) { testFeelForces(); }},
-               {"immersion forces", [](const std::filesystem::path &) { testImmersionForces(); }},
-           });
+static const reluva::test::Suite kSuite(
+    "idtech3.unit.input",
+    {
+        {"console", [](const std::filesystem::path &) { testConsole(); }},
+        {"console state", [](const std::filesystem::path &) { testConsoleState(); }},
+        {"world effects", [](const std::filesystem::path &) { testWorldEffects(); }},
+        {"random", [](const std::filesystem::path &) { testRandom(); }},
+        {"native configuration file", testNativeConfigFile},
+        {"native binding adapter", [](const std::filesystem::path &) { testNativeBindingAdapter(); }},
+        {"native binding contract", testNativeBindingContract},
+        {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
+        {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
+        {"player input command pulses", [](const std::filesystem::path &) { testPlayerInputCommandPulses(); }},
+        {"player input reservations", [](const std::filesystem::path &) { testPlayerInputReservations(); }},
+        {"player input mouse filter recovery",
+         [](const std::filesystem::path &) { testPlayerInputMouseFilterRecovery(); }},
+        {"input release boundaries", [](const std::filesystem::path &) { testInputReleaseBoundaries(); }},
+        {"player input suspension", [](const std::filesystem::path &) { testPlayerInputSuspension(); }},
+        {"joystick shared key ownership", [](const std::filesystem::path &) { testJoystickSharedKeyOwnership(); }},
+        {"joystick context batch", [](const std::filesystem::path &) { testJoystickContextBatch(); }},
+        {"joystick context rearming", [](const std::filesystem::path &) { testJoystickRearm(); }},
+        {"joystick reservations", [](const std::filesystem::path &) { testJoystickReservations(); }},
+        {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
+        {"console completion", [](const std::filesystem::path &) { testConsoleCompletion(); }},
+        {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
+        {"feel forces", [](const std::filesystem::path &) { testFeelForces(); }},
+        {"immersion forces", [](const std::filesystem::path &) { testImmersionForces(); }},
+    });

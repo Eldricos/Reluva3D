@@ -16,25 +16,38 @@
 
 namespace reluva {
 
-// gfx::Renderer3D on SDL's GPU API (Vulkan, Metal). Frames are drawn into a
-// texture of the requested size which SDL's renderer then scales into the
-// window, with the 2D overlay on top, so the launcher's renderer and this
-// share one GPU device.
+/**
+ * gfx::Renderer3D on SDL's GPU API (Vulkan, Metal). Frames are drawn into a
+ * texture of the requested size which SDL's renderer then scales into the
+ * window, with the 2D overlay on top, so the launcher's renderer and this
+ * share one GPU device.
+ */
 class SdlGpuRenderer : public gfx::Renderer3D {
 public:
+    /**
+     * A renderer on `device`, shown through `renderer` (SDL's renderer on the
+     * same device); both stay the caller's, and must outlive it.
+     */
     SdlGpuRenderer(SDL_GPUDevice *device, SDL_Renderer *renderer) : _device(device), _renderer(renderer) {}
     ~SdlGpuRenderer() override;
     SdlGpuRenderer(const SdlGpuRenderer &) = delete;
     SdlGpuRenderer &operator=(const SdlGpuRenderer &) = delete;
 
+    /** Makes the shaders, the frame of `width` x `height` and its depth buffer. */
     Error init(int width, int height);
-    // Called after each frame is drawn into the window, before it's
-    // presented (in the frame's coordinates): the backend's software cursor.
+    /**
+     * Called after each frame is drawn into the window, before it's
+     * presented (in the frame's coordinates): the backend's software cursor.
+     */
     void setBeforePresent(std::function<void()> fn) { _beforePresent = std::move(fn); }
+
+    // Re-present the last completed frame without advancing GPU simulation.
+    void presentLastFrame();
 
     Error createTexture(int width, int height, const uint8_t *rgba, const gfx::TextureParams &params,
                         gfx::TextureId &out) override;
     void destroyTexture(gfx::TextureId id) override;
+    Error updateTextures(const std::vector<gfx::TextureRegion> &regions) override;
     Error createMesh(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
                      gfx::MeshId &out) override;
     void destroyMesh(gfx::MeshId id) override;
@@ -52,11 +65,17 @@ public:
         _lights.assign(lights.begin(),
                        lights.begin() + std::min<ptrdiff_t>(ptrdiff_t(lights.size()), gfx::kMaxDynamicLights));
     }
+    void setVolumeLights(const std::vector<gfx::DynamicLight> &lights) override {
+        _volumes.assign(lights.begin(),
+                        lights.begin() + std::min<ptrdiff_t>(ptrdiff_t(lights.size()), gfx::kMaxDynamicLights));
+    }
     void setViewport(int x, int y, int w, int h) override;
     void setDepthRange(float maxDepth) override;
     void clearDepth() override;
+    void clearDepthAndStencil() override;
     bool hasStencil() const override { return _hasStencil; }
     void setStencilMode(StencilMode mode) override;
+    void setStencilLevel(uint8_t level) override;
     void setStencilReference(uint8_t ref) override;
     void setMirrored(bool mirrored) override { _mirrored = mirrored; }
     void setGamma(float gamma) override { _gamma = gamma > 0.05f ? gamma : 1.0f; }
@@ -77,7 +96,7 @@ public:
 
 private:
     void capture(SDL_GPUTexture *frame);
-    // The multisampled targets for samples_ (none for 1), made again
+    // The multisampled targets for _samples (none for 1), made again
     // when it changes; the pipelines go with them.
     bool makeMultisampleTargets();
     // A pass over the frame: cleared (with `clear`) or kept, its depth
@@ -85,7 +104,7 @@ private:
     SDL_GPURenderPass *beginPass(const SDL_FColor *clear, bool keepStencil);
     struct Texture {
         SDL_GPUTexture *texture = nullptr;
-        int sampler = 0; // index into samplers_
+        int sampler = 0; // index into _samplers
     };
     struct Mesh {
         SDL_GPUBuffer *vertices = nullptr;
@@ -108,8 +127,7 @@ private:
     uint8_t stencilReference() const;
     struct PendingUpload {
         SDL_GPUBuffer *buffer;
-        // in staging_
-        uint32_t offset;
+        uint32_t offset; // in _staging
         uint32_t size;
         bool cycle;
     };
@@ -137,7 +155,7 @@ private:
     static constexpr int kTexturesPerWait = 8;
     static constexpr int kFramesInFlight = 2;
     int _texturesUnwaited = 0;                        // made since the last wait for everything
-    SDL_GPUFence *_frameFences[kFramesInFlight] = {}; // the last frames sent, by frameIndex_
+    SDL_GPUFence *_frameFences[kFramesInFlight] = {}; // the last frames sent, by _frameIndex
     unsigned _frameIndex = 0;
     SDL_GPUGraphicsPipeline *pipeline(const gfx::DrawState &state);
 
@@ -150,14 +168,16 @@ private:
     StencilMode _stencilMode = StencilMode::kNone;
     uint8_t _stencilRef = 0xc0; // kStencilMarks: both kinds of mark
     bool _stencilWhole = false; // a reference set this frame: written and compared whole
+    uint8_t _stencilLevel = 1;  // the level modes' level
+    bool _clearStencil = false; // clearDepth clears the marks too
     bool _mirrored = false;
     bool _keepFrame = false;          // frames begin with the last one's contents
     bool _frameAlphaUnused = false;   // source-alpha blends share a pipeline (draw)
-    SDL_GPUTexture *_color = nullptr; // the frame, wrapped by colorView_ for the renderer
+    SDL_GPUTexture *_color = nullptr; // the frame, wrapped by _colorView for the renderer
     SDL_GPUTexture *_depth = nullptr;
     // Multisampling: the count wanted, the count the targets have, and
-    // those targets, resolved into color_ at the end of each pass. The
-    // passes over the frame use passSamples_ (1 for the brightness pass).
+    // those targets, resolved into _color at the end of each pass. The
+    // passes over the frame use _passSamples (1 for the brightness pass).
     SDL_GPUSampleCount _wantSamples = SDL_GPU_SAMPLECOUNT_1;
     SDL_GPUSampleCount _samples = SDL_GPU_SAMPLECOUNT_1;
     SDL_GPUSampleCount _passSamples = SDL_GPU_SAMPLECOUNT_1;
@@ -166,8 +186,11 @@ private:
     SDL_Texture *_colorView = nullptr;
     SDL_Texture *_overlay = nullptr;
     std::function<void()> _beforePresent;
+    bool _lastBrightened = false;
+    bool _lastOverlay = false;
+    bool _hasPresentedFrame = false;
     // The frame through the brightness curve, shown instead when it isn't
-    // 1: drawn from the frame (a texture of it, frameTexture_) with a quad
+    // 1: drawn from the frame (a texture of it, _frameTexture) with a quad
     // over the whole of it.
     SDL_GPUViewport _viewport{};
     float _maxDepth = 1;
@@ -198,6 +221,7 @@ private:
     int32_t _boundOffset = 0;
     int32_t _boundOldOffset = 0;
     std::vector<gfx::DynamicLight> _lights;
+    std::vector<gfx::DynamicLight> _volumes;
 };
 
 } // namespace reluva

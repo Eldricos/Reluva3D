@@ -1,0 +1,9 @@
+edition: yahtzee/yahtzee: Ultimate Yahtzee (en, windows)
+files-en: 16cc53fb23692fd5
+play-en: b39355e4ffb425fc | Classic: cancelled the localized Exit confirmation, rolled again, then confirmed Exit
+edition: yahtzee/yahtzee: Ultimate Yahtzee (French) (fr, windows)
+files-fr: f562d3946969e392
+play-fr: b39355e4ffb425fc | Classic: cancelled the localized Exit confirmation, rolled again, then confirmed Exit
+edition: yahtzee/yahtzee: Ultimate Yahtzee (German) (de, windows)
+files-de: 9f97f7afa6a149ea
+play-de: b39355e4ffb425fc | Classic: cancelled the localized Exit confirmation, rolled again, then confirmed Exit

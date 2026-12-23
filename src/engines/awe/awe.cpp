@@ -2,64 +2,55 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The AWE Productions engine (clean-room reimplementation): Agatha
-// Christie: Murder on the Orient Express. See docs/engines/awe/README.md.
+// Christie: Murder on the Orient Express, and And Then There Were None (its
+// files only, so far). See docs/engines/awe/README.md.
 //
 // Everything in this engine must come from the game's data files, observed
 // behaviour of the original, or documented reverse engineering of a legally
 // owned copy. Never from leaked source code. See CONTRIBUTING.md.
 //
-// The game is ScenePage (game/scene_page.h), started at its main menu.
-// Its data viewer is in pages/, built into reluva-viewer only.
+// The game is ScenePage (game/scene_page.h), started at its main menu;
+// each game's own code is in its folder (motoe/, attwn/), described to the
+// rest in games.h. The data viewer is in pages/, built into reluva-viewer
+// only.
 
+#include "common/stream.h"
+#include "common/verify.h"
 #include "engines/engine.h"
 
+#include "engines/awe/attwn/files.h"
+#include "engines/awe/formats/ac2.h"
 #include "engines/awe/game/scene_page.h"
+#include "engines/awe/games.h"
 #include "engines/awe/ui/page.h"
 
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace reluva {
 
 namespace {
 
-// Detection table. Built with `reluva --hash`: each entry needs the size and
-// the MD5 of the first kDetectionHashBytes bytes. Detection keys on the
-// item list: a patch is likelier to replace the executable than the text.
-const std::vector<GameVariant> kVariants = {
-    {"motoe",
-     "Agatha Christie: Murder on the Orient Express",
-     "en",
-     "windows",
-     {{"motoe.exe", "cdfcba4e6c8c7cee637959bc78bd46e7", 684032},
-      {"Text/itemlist.txt", "a2a0d2cd331a6fb36ffa79dced219aa5", 37328}}},
-};
-// The game's name, whatever its release.
-constexpr const char *kGameTitle = "Agatha Christie: Murder on the Orient Express";
-// Any other release: the same files, whatever their contents.
-const std::vector<GameVariant> kFallback = {
-    {"motoe",
-     "Agatha Christie: Murder on the Orient Express (unknown release)",
-     "",
-     "windows",
-     {{"motoe.exe", "", -1}, {"Text/itemlist.txt", "", -1}, {"granny2.dll", "", -1}}},
-};
-
 class AweEngine : public Engine {
 public:
     AweEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
 
     Error run() override {
+        const awe::GameInfo *game = awe::findGame(_target.gameId);
+        if (!game)
+            return Error::fail("No AWE game has the id '" + _target.gameId + "'");
+        if (!game->playable)
+            return Error::fail(_target.description + " can't be played yet, only looked at in reluva-viewer");
+        const std::string title = game->title;
         return awe::runPages(
             _sys, _target,
-            [](awe::ViewerContext &ctx) {
-                // The window has the game's name. The original's title is
-                // its command line (WinMain 0x4018f0, CreateWindowExW at
-                // 0x401a13), given by the installer's shortcut, which the
-                // install doesn't hold: the name is the one its readme and
-                // shortcut go by.
+            [&title, this](awe::ViewerContext &ctx) {
                 std::vector<std::unique_ptr<awe::Page>> pages;
-                pages.push_back(std::make_unique<awe::ScenePage>(ctx, awe::ScenePage::Browser::kOff, kGameTitle));
+                auto page = std::make_unique<awe::ScenePage>(ctx, title);
+                page->setResumeSave(_target.resumeSave);
+                page->configureInput(_target.settings);
+                pages.push_back(std::move(page));
                 return pages;
             },
             "scenes (Locations/**/*.ac2)");
@@ -75,11 +66,100 @@ public:
     const char *id() const override { return "awe"; }
     const char *name() const override { return "AWE (Agatha Christie)"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        std::vector<DetectedGame> found = detectFromTable(id(), kVariants, dir);
-        if (found.empty())
-            found = detectFromTable(id(), kFallback, dir);
-        return found;
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId == "attwn")
+            return {"ac.exe"};
+        if (gameId == "motoe")
+            return {"motoe.exe", "ac.ico"};
+        return {};
+    }
+    bool runsSeveralGames() const override { return true; }
+
+    // Both setups' "Txt Files", beside the program, in an install and in
+    // Reluva's import (docs/engines/awe/games/*/README.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "attwn" && gameId != "motoe")
+            return {};
+        return {{"readme.txt", "Readme", ""}};
+    }
+
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return awe::detectGames(dir); }
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        // The detection table's wording; GameInfo::title is the game window's own.
+        const awe::GameInfo *game = awe::findGame(gameId);
+        return {game && !game->variants.empty() ? game->variants.front().description : "", "", "", ""};
+    }
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return awe::planImport(source);
+    }
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        return awe::addToImport(plan, file, message);
+    }
+
+    // The release's files, every scene the game can enter (where the scene
+    // page lists them) through the scene reader, and And Then There Were
+    // None's scrambled text files (.act) as the game unscrambles them.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const awe::GameInfo *game = awe::findGame(gameId);
+        if (!game)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        std::vector<FileCheck> checks = releaseChecks(game->variants, game->fallback, gameId, dir);
+        const bool ac1 = std::string(game->flow.scenes) == ".ac1";
+        const FileTest scene = [ac1](const std::filesystem::path &file) -> std::string {
+            std::vector<uint8_t> data;
+            awe::Ac2Scene parsed;
+            if (!readFile(file, data))
+                return "can't be read";
+            const Error err = ac1 ? awe::parseAc1(data, parsed) : awe::parseAc2(data, parsed);
+            return err ? err.message : std::string();
+        };
+        for (const char *folder : {"Locations", "Cutscenes", "Interface/Scenes"})
+            for (FileCheck &check : filesIn(dir, folder, {game->flow.scenes}, scene, true))
+                checks.push_back(std::move(check));
+        if (gameId == "attwn")
+            for (FileCheck &check : filesIn(
+                     dir, "", {".act"},
+                     [](const std::filesystem::path &file) -> std::string {
+                         std::vector<uint8_t> act;
+                         std::vector<uint8_t> text;
+                         if (!readFile(file, act))
+                             return "can't be read";
+                         const Error err = awe::attwn::unscrambleText(act, text);
+                         return err ? err.message : std::string();
+                     },
+                     true))
+                checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "motoe" || gameId == "attwn";
+        // Both games' registry settings hold no keys; their shortcuts are fixed.
+        if (gameId == "motoe" || gameId == "attwn")
+            caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resume = gameId == "motoe";
+        caps.manualPause = caps.resume;
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = caps.resume ? 60 : 0;
+        if (gameId == "attwn") {
+            caps.resumeRestriction = "Not yet checked for And Then There Were None.";
+            caps.pauseRestriction = caps.resumeRestriction;
+            caps.fpsRestriction = caps.resumeRestriction;
+        }
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return awe::ScenePage::localSaves(target);
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        const awe::GameInfo *game = awe::findGame(gameId);
+        return game && gameplayCapabilities(gameId).actionBindings ? awe::ScenePage::inputActions(game->flow.letterKeys)
+                                                                   : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

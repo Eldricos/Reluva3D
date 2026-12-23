@@ -10,8 +10,10 @@ add_library(reluva_graphics STATIC
     font.cpp
     gfx3d.cpp
     gpu_compute.cpp
+    help_viewer.cpp
     palette.cpp
     truetype.cpp
+    truetype_hinting.cpp
     glide/antialias.cpp
     glide/glide2.cpp
     glide/glide3.cpp

@@ -21,6 +21,7 @@
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
 #include "gui/launcher.h"
+#include "gui/desktop_integration.h"
 
 #include <SDL3/SDL_main.h>
 
@@ -36,12 +37,7 @@ namespace {
 
 // The launcher's folder, so both programs share the list of games.
 std::filesystem::path dataDir() {
-    std::filesystem::path dir = ".";
-    if (char *pref = SDL_GetPrefPath("reluva", "reluva")) {
-        dir = pref;
-        SDL_free(pref);
-    }
-    return dir;
+    return desktop::dataDir();
 }
 
 int listViewers() {
@@ -100,6 +96,7 @@ int main(int argc, char **argv) {
 
     Config config;
     config.load(dataDir() / "reluva.ini");
+    desktop::resolvePortablePaths(config, dataDir());
 
     std::optional<GameTarget> direct;
     if (argc >= 2) {

@@ -32,7 +32,17 @@ an install made from it.
   `install.win` lists `D:\GameData\Audio\pc\` as the music path, so the
   game reads music (and movies) from the CD.
 - **CD check.** The executable calls `GetVolumeInformationA`. The CD's
-  label is `NFS3`.
+  label is `NFS3`. At start-up `0x4b6320` looks for the CD by its
+  program instead: for each drive from A: to Z: that `GetDriveTypeA`
+  calls a CD-ROM (`0x4f9410`), `FindFirstFileA` on `<drive>:NFS3.EXE`
+  (`0x4f0330`). If no drive has it, the game shows a message box asking
+  for the CD and quits (`0x4dfd04`), before any window or sound. It also
+  refuses to run from a CD drive itself. Run in `reluva-tool nfs host`
+  with the install alone and no drive D: (December 2026), it did just
+  that: 27 `GetDriveTypeA` calls, the message box, and exit code 0,
+  after 56,151 instructions. So the game can't be played without its
+  CD at all, and the launcher won't add an install without it
+  (`missingParts`).
 
 Detection signatures (MD5 of the first 5000 bytes, size):
 
@@ -52,10 +62,15 @@ Allowed under CONTRIBUTING.md:
 - **The retail data and executable** (this copy). Reverse engineering of
   the executable is for interoperability: the THRASH, iSND and Win32
   interfaces.
-- **Public format write-ups.** The NFS modding community's documents on
-  FRD/COL/FCE (Denis Auroux's NFS3 track and car format notes, as used
-  by T3ED and FCEFinish), the MultimediaWiki pages on EA formats
+- **Public format write-ups.** The MultimediaWiki pages on EA formats
   (RefPack, SHPI, SCHl/ASF, MAD), and fan wikis.
+- **Not used:** Denis Auroux's NFS III track notes (FRD and COL, in
+  T3ED's help file, 1998-99), which forbid using their information
+  commercially and so don't sit with the GPL, and the community's FCE
+  notes, whose terms couldn't be checked. They were the first guide to
+  the layouts; every fact on the format pages was found again on the
+  files and in `nfs3.exe`, and the one meaning only his notes gave is
+  dropped ([PLAN.md](PLAN.md#the-formats-sources-reviewed-done)).
 - **Open-source readers, as references only.** OpenNFS (MIT) and
   FFmpeg's EA demuxers and decoders (LGPL 2.1+) may be read to check our
   understanding of a format. No code is copied from them: Reluva's code is
