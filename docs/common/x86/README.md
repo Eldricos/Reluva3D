@@ -16,7 +16,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, MSVCRT, USER32 and GDI32, the registry, COM, input, threads |
 | [directx.md](directx.md) | DirectDraw, Direct3D 5 and 7 (in software) and DirectInput, to version 8 |
-| [dsound.md](dsound.md) | DirectSound and DirectSound 3D, on Reluva's mixer |
+| [dsound.md](dsound.md) | DirectSound, to version 8, and DirectSound 3D, on Reluva's mixer |
 | [cdaudio.md](cdaudio.md) | MCI's CD audio, from a disc image's or ripped tracks |
 | [mciwnd.md](mciwnd.md) | Video for Windows' movie window, playing AVI files |
 | [d3drm.md](d3drm.md) | Direct3D Retained Mode, on the DirectDraw and Direct3D stand-ins |

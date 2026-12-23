@@ -460,6 +460,9 @@ void Win32Process::addSystemStandIns() {
         if (it == _events.end() || !it->second.tracked)
             return 0u; // WAIT_OBJECT_0
         if (!it->second.set)
+            for (const auto &source : eventSources)
+                source();
+        if (!it->second.set)
             return 0x102u; // WAIT_TIMEOUT
         if (!it->second.manualReset)
             it->second.set = false;

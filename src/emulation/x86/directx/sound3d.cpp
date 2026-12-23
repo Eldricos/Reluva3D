@@ -59,6 +59,7 @@ Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source, Ro
         local = {dot(rel, right), dot(rel, up), dot(rel, front)};
     }
     const double d = length(local);
+    r.distance = d;
 
     // Distance.
     double gain = 1;

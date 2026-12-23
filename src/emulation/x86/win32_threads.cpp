@@ -647,6 +647,9 @@ void Win32Process::addThreadStandIns() {
                 e->signaled = true;
                 e->signalWhen = nullptr;
             }
+            if (!e->signaled)
+                for (const auto &source : eventSources)
+                    source();
             return e->signaled;
         }
         if (auto m = object<MutexObject>(h))

@@ -254,6 +254,12 @@ public:
     void trackEvent(uint32_t handle);
     bool setEvent(uint32_t handle);
     ///@}
+    /**
+     * Called before a wait finds an event not set, on the thread waiting or
+     * giving up its turn: for stand-ins to set those whose time has come
+     * (setEvent; DirectSound's notifications). They mustn't wait themselves.
+     */
+    std::vector<std::function<void()>> eventSources;
 
     /** The top of the main thread's stack, which grows down from it. */
     uint32_t stackTop() const { return _stackTop; }

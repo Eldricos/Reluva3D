@@ -26,7 +26,8 @@ namespace reluva::x86 {
  * A buffer's play position follows the process's clock at its frequency,
  * so programs that stream into a buffer or wait for one to end see it
  * move whether or not anything is heard. What's heard is the card's mix,
- * output(), read from each playing buffer's memory as it plays.
+ * output(), read from each playing buffer's memory as it plays. DirectX
+ * 8's DirectSound is there once asked for (provideVersion8).
  */
 class DirectSound {
 public:
@@ -37,6 +38,17 @@ public:
      */
     explicit DirectSound(Win32Process &process);
     ~DirectSound();
+
+    /**
+     * Provides DirectSoundCreate8 too, the classes to CoCreateInstance,
+     * buffers' position notifications, and the rest of DSOUND.dll, for a
+     * program of DirectX 8 or later; call it once, before the program is
+     * loaded. It's asked for, not always there, as its interfaces take room
+     * in the process's memory: the programs without it keep the addresses
+     * their tests' records have. An engine setting
+     * Win32Process::createComObject itself does so first.
+     */
+    void provideVersion8();
 
     /**
      * The card's output: every playing buffer mixed at its play position,
