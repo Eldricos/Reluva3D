@@ -1326,7 +1326,7 @@ void testSystemScreen() {
     // Only the Federation's layouts are there.
     SystemScreen other(assets, lexicon);
     CHECK(bool(other.load(0)));
-    const GameState state(solGame());
+    GameState state(solGame());
     screen.open(state, 0);
     CHECK(screen.system() == 0 && screen.tab() == SystemScreen::Tab::kProduction);
     Surface surface;
@@ -1391,6 +1391,28 @@ void testSystemScreen() {
     CHECK(clickAt(40, 170) && screen.tab() == SystemScreen::Tab::kShipbuilding);
     redraw();
     CHECK(shade(kPictureX, 269) == 0 && shade(kPictureX + 1, 269) == 200);
+    // Build queues the colony ship in place of trade goods, twice as one
+    // item; then a building after it, the first that isn't an upgrade.
+    const SavedSystem &sol = state.galaxy().systems[0];
+    CHECK(clickAt(630, 238) && clickAt(630, 238));
+    CHECK((sol.queue == std::vector<QueuedBuild>{{3, 0, 0, 2}}) && sol.buildOrder == 3 && sol.ship == 0);
+    redraw();
+    CHECK(clickAt(40, 140));
+    Buildings buildings;
+    CHECK(!buildings.load(archive.files.at("edifice.bst")));
+    const std::vector<BuildChoice> list = buildableStructures(state.data(), 0, buildings);
+    const auto plain = std::find_if(list.begin(), list.end(), [](const BuildChoice &c) { return !c.upgrading; });
+    CHECK(plain != list.end());
+    const int row = int(plain - list.begin());
+    CHECK(clickAt(171 + 100, 63 + (row + 1) * 16 + 4) && clickAt(630, 238));
+    CHECK(sol.queue.size() == 2 && sol.queue[1].buildOrder == 1 && sol.queue[1].building == plain->building->number);
+    redraw();
+    // A click on the ship takes it off: the building is built first, and
+    // taking that off leaves trade goods.
+    CHECK(clickAt(700, 270) && sol.queue.size() == 1 && sol.buildOrder == 1);
+    CHECK(clickAt(700, 270) && (sol.queue == std::vector<QueuedBuild>{{5}}) && sol.buildOrder == 5);
+    CHECK(clickAt(700, 270) && sol.queue.size() == 1);
+    redraw();
 }
 
 } // namespace

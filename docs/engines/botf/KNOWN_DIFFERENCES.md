@@ -36,16 +36,18 @@ None yet.
 - **The game menu** leads only to the galaxy and system screens and the
   main menu: its research, diplomacy and intelligence buttons close it, as
   those screens aren't there yet.
-- **The system screen** shows its five tabs, but choosing from the Build
-  List or Shipbuilding adds nothing to the queue, and the Production
-  tab's arrows, the Energy tab's buildings, Buy, Build and Systems do
-  nothing yet. The Energy tab puts the buildings outside the defense
+- **The system screen** shows its five tabs; Build adds the Build List's
+  or Shipbuilding's chosen row to the queue and a click on a queued item
+  takes it off, both guesses at the game's controls, and an upgrade can't
+  be queued yet. The Production tab's arrows, the Energy tab's buildings,
+  Buy and Systems do nothing yet. The Energy tab puts the buildings outside the defense
   category under Special, a guess; an armed ship's weapons read "Beam
   Weapons" and "Torpedoes" with their count and damage, Reluva's own
   wording; the lists' scroll bar shows past ten rows, a guess. Its credits
   after the first turn are the save's figure, which is less than the
-  game's (Xerxes' 3 for its 7), and the build queue shows only its first
-  item, a ship without its picture; the build mode is always "MANUAL"
+  game's (Xerxes' 3 for its 7), and an item of more than one shows its
+  count before its name ("2 Mark I Fabricator"), a guess; the build mode
+  is always "MANUAL"
   ([systems/system-screen.md](systems/system-screen.md#production)).
 - **A loaded game is only shown:** Load Game's Accept and Continue open
   the galaxy screen with the save's map, zoomed out or in, the empire's

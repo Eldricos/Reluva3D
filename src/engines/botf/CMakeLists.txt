@@ -24,6 +24,7 @@ reluva_add_engine(botf
         formats/text_table.cpp
         formats/window_layout.cpp
         game/build_list.cpp
+        game/build_queue.cpp
         game/game_state.cpp
         game/production.cpp
         ui/assets.cpp

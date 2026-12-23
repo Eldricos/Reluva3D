@@ -715,7 +715,12 @@ out of the treaty file, it's still listed and ending the turn crashes
 the game, so the three must agree. The screen's Event list shows the
 last turn's proposals and answers instead, from `result.lst` (the
 Romulans' "Let it be done!" has the proposal's record in it, number -1),
-and is empty the turn after. A
+and is empty the turn after. A player's system's production queue is
+written in place, an item past its end with build order and count 0 and
+its other words as they were, as the game leaves them; the economy
+orders' fields are written in place in `ordInfo`, the orders being the
+file's, none added or taken out. Whether the game plays on from a queue
+so changed isn't checked yet. A
 system's planets, or a system becoming the player's (whose record has a
 production queue more) isn't written yet, for want of the rest of their
 records.

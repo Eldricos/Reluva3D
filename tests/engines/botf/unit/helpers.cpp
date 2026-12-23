@@ -595,6 +595,7 @@ std::map<std::string, Bytes> systemAssets() {
     button(solars, 2003, 29, 194, 127, 24, "hs_strc0.tga");
     button(solars, 2007, 29, 165, 127, 24, "hs_shpb0.tga");
     button(solars, 2009, 619, 187, 53, 17, "hs_buy0.tga");
+    button(solars, 2056, 619, 231, 81, 15, "hs_buld0.tga");
     button(solars, 2054, 240, 7, 139, 23, "hs_sys0.tga");
     place(solars, 2010, 639, 74, 120, 100);
     place(solars, 2038, 171, 0, 443, 454);

@@ -9,11 +9,13 @@
 #include "engines/botf/formats/planet_populations.h"
 #include "engines/botf/formats/ship_classes.h"
 #include "engines/botf/game/build_list.h"
+#include "engines/botf/game/build_queue.h"
 #include "engines/botf/game/game_state.h"
 #include "engines/botf/game/production.h"
 #include "engines/botf/ui/layout_screen.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 // The system screen (?solars.wdf, the empire's letter first): one of the
@@ -45,8 +47,11 @@ public:
      * no planets' bonuses.
      */
     Error load(int empire);
-    /** Shows the system `system` (its number in systInfo) of `state`, which must outlive the screen while it's shown. */
-    void open(const GameState &state, int system);
+    /**
+     * Shows the system `system` (its number in systInfo) of `state`, which
+     * must outlive the screen while it's shown; the screen changes its queue.
+     */
+    void open(GameState &state, int system);
     /** The system shown, or -1. */
     int system() const { return _system; }
     /** The tab shown. */
@@ -58,6 +63,8 @@ public:
      * click on a tab shows it; the Structures tab's back and next scroll
      * its buildings, and a click on a row of the Build List's or
      * Shipbuilding's list shows its details, their arrows scrolling it.
+     * Build adds the row chosen to the build queue, and a click on a
+     * queued item takes it off.
      * @return Whether the screen changed.
      */
     bool handle(const Event &e);
@@ -72,6 +79,10 @@ private:
     void drawHeading(Surface &screen, int32_t textBox, const std::string &text) const;
     void drawInfo(Surface &screen, const SystemProduction &p) const;
     void drawQueue(Surface &screen) const;
+    // A queued item's pictures' name and its name; empty for none.
+    std::pair<std::string, std::string> queuedLook(const QueuedBuild &item) const;
+    // Dims the buttons that can't be used.
+    void dimButtons();
     void drawProduction(Surface &screen, const SystemProduction &p) const;
     void drawEnergy(Surface &screen, const SystemProduction &p) const;
     void drawStructures(Surface &screen, const SystemProduction &p) const;
@@ -95,7 +106,7 @@ private:
     // A line of text in a text box, ending `margin` pixels short of its right.
     void drawRight(Surface &screen, int32_t textBox, const std::string &text, Color color, int margin) const;
 
-    const GameState *_state = nullptr;
+    GameState *_state = nullptr;
     int _system = -1;
     int _empire = 1;
     char _letter = 'h';

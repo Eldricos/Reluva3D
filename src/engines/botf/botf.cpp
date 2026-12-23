@@ -364,7 +364,7 @@ public:
             } else if (choice == GameMenu::Choice::kGalaxy) {
                 showing = gameScreen = Showing::kGalaxy;
             } else if (choice == GameMenu::Choice::kSystem) {
-                const GameState &state = galaxy.state();
+                GameState &state = galaxy.state();
                 const auto [x, y] = galaxy.selected();
                 const int system = state.systemToShow(state.player(), x, y);
                 if (system < 0)

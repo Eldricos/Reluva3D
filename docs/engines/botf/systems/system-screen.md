@@ -74,7 +74,27 @@ the first slot its small one (`tg_30.tga`, 30x30) 3 pixels in from the
 slot's corner, with its name 39 pixels in and 3 down: "Trade Goods"; an
 empty slot shows `mt_30.tga`, an empty frame, and "empty". A building's
 pictures are its `edifice.bst` picture's name with the same endings, as
-every building has them in `stbof.res` *(inferred)*.
+every building has them in `stbof.res` *(inferred)*; a ship's are its
+model's with `i_` before it and no `_` before the size (the Scout's
+`i_rl2120.tga` and `i_rl230.tga`), the sizes `stbof.res` has for every
+ship *(inferred)*.
+
+The queue is saved with the system ([sav.md](../formats/sav.md#the-galaxy)):
+up to four items, each a building or ship and how many, the first the
+one being built, trade goods when nothing else is queued. Harrakis's
+"4 Mark I Fabricators" in the third tutorial, 2 left in the fourth, show
+an item counts more than one of a kind *(inferred)*.
+
+How the player adds to it isn't seen: the Build List's panel has no
+button, so Build (2056, `?s_buld0.tga`, beside the build mode) adding
+the row chosen is a guess *(guessed)*, as is a click on a queued item
+taking it off *(guessed)*. In Reluva, Build adds one of the row chosen:
+to the last item if it's the same, in place of trade goods if they're
+all the queue holds, and not with four items queued; a click on an item
+takes it off, and trade goods are left if it was the last. When the
+first item changes, the system builds the new one, not bought, in its
+own fields and its economy order. An item of more than one shows its
+count before its name, "2 Mark I Fabricator" *(guessed)*.
 
 ### The Production tab
 
@@ -273,16 +293,20 @@ the lists, from the save's technology (`readSavedTechnology()`). The engine open
 button (`GameState::systemToShow()`), draws the galaxy screen's strip
 under it with that system selected, and goes back to the galaxy screen by
 the menu's galaxy button; the main menu's Continue goes back to whichever
-of the two was shown. A click on a list's row chooses it, but nothing is
-added to the queue yet; the Production tab's arrows, Buy, Build, Systems
-and the Energy tab's buildings do nothing yet, and the credits after the first turn are the save's
-figure, not the screen's ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+of the two was shown. A click on a list's row chooses it;
+Build adds it to the build queue (`queueBuild()`, `game/build_queue.cpp`)
+and a click on a queued item takes it off (`unqueueBuild()`), but an
+upgrade can't be queued yet; the Production tab's arrows, Buy, Systems
+and the Energy tab's buildings do nothing yet, and the credits after the
+first turn are the save's figure, not the screen's ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 The unit tests cover the tables, the production rules on Sol's first
 turn and after a turn (`botf.unit.tables`: "buildings", "production"),
-the lists' rules (`botf.unit.tables`: "build list"), the sliders' cells,
-the energy's slider, the Structures tab's columns and scrolling, and the
-lists' pictures (`botf.unit.screens`: "system"); the engine test opens
-the screen and goes back.
+the lists' rules (`botf.unit.tables`: "build list"), the queue's
+(`botf.unit.tables`: "build queue"), the sliders' cells, the energy's
+slider, the Structures tab's columns and scrolling, the lists' pictures,
+and Build and the queue's slots (`botf.unit.screens`: "system"); the
+queue saved and read again (`botf.unit.saving`: "saved game written");
+the engine test opens the screen and goes back.
 
 Drawn so from both saves, every tab's screenshot above the strip is
 matched but for the pointer and Xerxes' credits.
@@ -309,7 +333,9 @@ matched but for the pointer and Xerxes' credits.
   intelligence gets anything; whether a planet's bonus needs it to be
   lived on or terraformed.
 - The credits after the first turn.
-- Where the build mode (manual or automatic) is saved, and the queue's
-  other items.
+- Where the build mode (manual or automatic) is saved; how the game adds
+  to the queue and takes off it, how it queues an upgrade, and how it
+  shows an item of more than one; what systInfo's 0x84 counts, and
+  whether it starts again when the first item changes.
 - Which cells the labor pool lights for idle workers: the first or the
   last.

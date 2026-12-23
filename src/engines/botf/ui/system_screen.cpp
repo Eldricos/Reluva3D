@@ -29,7 +29,7 @@ constexpr int32_t kModeText = 2030;    // "MANUAL"
 constexpr int32_t kQueueSlots[] = {2051, 2052, 2053, 2055};
 constexpr int32_t kSystemsButton = 2054;
 constexpr int32_t kBuyButton = 2009;
-constexpr int kTradeGoods = 5;   // a system's build order
+constexpr int32_t kBuildButton = 2056;
 constexpr int kBuildsShips = 18; // a building's output type: " Builds Ships"
 
 // The system's figures, a line each from the top: its morale, who lives
@@ -255,7 +255,7 @@ Error SystemScreen::load(int empire) {
     return Error::success();
 }
 
-void SystemScreen::open(const GameState &state, int system) {
+void SystemScreen::open(GameState &state, int system) {
     _state = &state;
     _system = system;
     showTab(Tab::kProduction);
@@ -268,18 +268,22 @@ void SystemScreen::open(const GameState &state, int system) {
             else
                 _hidden.insert(id);
         }
+    dimButtons();
+}
+
+void SystemScreen::dimButtons() {
     // Buttons that can't be used (dimmed on the screenshots): Systems with
     // one system to show, Buy while building trade goods, which can't be
     // bought, and Shipbuilding without a building that builds ships (" Builds
     // Ships", Xerxes').
     _disabled.clear();
-    const SavedSystem &shown = state.galaxy().systems[size_t(system)];
+    const SavedSystem &shown = _state->galaxy().systems[size_t(_system)];
     int held = 0;
-    for (const SavedSystem &other : state.galaxy().systems)
+    for (const SavedSystem &other : _state->galaxy().systems)
         held += other.controllingRace == shown.controllingRace;
     if (held <= 1)
         _disabled.insert(kSystemsButton);
-    if (shown.buildOrder == kTradeGoods)
+    if (shown.buildOrder == kBuildTradeGoods)
         _disabled.insert(kBuyButton);
     bool shipyard = false;
     for (const SavedBuildings &b : shown.buildings)
@@ -324,6 +328,13 @@ bool SystemScreen::handle(const Event &e) {
         setPulsing(0);
     if (e.type != EventType::kMouseDown || e.button != MouseButton::kLeft)
         return false;
+    // A queued item is taken off.
+    for (size_t i = 0; i < std::size(kQueueSlots); ++i)
+        if (const Placed *slot = find(kQueueSlots[i]); slot && slot->contains(e.mouseX, e.mouseY)) {
+            if (_state && unqueueBuild(_state->data(), _system, int(i)))
+                dimButtons();
+            return true;
+        }
     // A row of the list chooses what it shows.
     if (const Placed *list = find(kBuildList); list && panelShown(_builds) && list->contains(e.mouseX, e.mouseY)) {
         const int row = (e.mouseY - list->y) / kListRow - 1 + _firstChoice;
@@ -344,6 +355,15 @@ bool SystemScreen::handle(const Event &e) {
         return true;
     case kListDown:
         _firstChoice = std::max(0, std::min(_firstChoice + 1, int(_choices.size()) - listRows()));
+        return true;
+    case kBuildButton:
+        // An upgrade's place in the queue isn't known yet.
+        if (_chosen < int(_choices.size()) && !_choices[size_t(_chosen)].upgrading) {
+            const BuildChoice &c = _choices[size_t(_chosen)];
+            const QueuedBuild item = c.ship ? QueuedBuild{3, 0, c.ship->number} : QueuedBuild{1, c.building->number};
+            if (queueBuild(_state->data(), _system, item))
+                dimButtons();
+        }
         return true;
     case kStructuresBack:
         _firstStructure = std::max(0, _firstStructure - kStructureColumn);
@@ -444,38 +464,47 @@ void SystemScreen::drawInfo(Surface &screen, const SystemProduction &p) const {
     }
 }
 
+std::pair<std::string, std::string> SystemScreen::queuedLook(const QueuedBuild &item) const {
+    if (item.buildOrder == kBuildTradeGoods)
+        return {"tg", word(lex::kTradeGoods, "Trade Goods")};
+    if (const BuildingKind *kind = item.buildOrder == 1 ? _buildings.find(item.building) : nullptr)
+        return {kind->picture, kind->name};
+    // A ship's pictures are its model's, i_ first, with no _ before the size.
+    if (const ShipClass *ship = item.buildOrder == 3 ? _ships.find(item.ship) : nullptr)
+        return {"i_" + ship->model, ship->name};
+    return {};
+}
+
 void SystemScreen::drawQueue(Surface &screen) const {
     const SavedSystem &s = _state->galaxy().systems[size_t(_system)];
     const Colors &c = kColors[_empire];
     drawHeading(screen, kQueueTitle, upperAscii(word(lex::kBuildQueue, "BUILD QUEUE")));
     drawText(screen, kModeText, upperAscii(word(lex::kManual, "MANUAL")), c.label);
-    // What it's building first: trade goods, or a building; a ship's
-    // pictures aren't worked out yet.
-    std::string picture;
-    std::string name;
-    if (s.buildOrder == kTradeGoods) {
-        picture = "tg";
-        name = word(lex::kTradeGoods, "Trade Goods");
+    if (s.buildOrder == kBuildTradeGoods)
         drawText(screen, kCreditsText, upperAscii(word(lex::kGeneratedCredits, "Generated Credits")), c.figure);
-    } else if (const BuildingKind *kind = s.buildOrder == 1 ? _buildings.find(s.building) : nullptr) {
-        picture = kind->picture;
-        name = kind->name;
-    }
-    if (!picture.empty())
-        drawPicture(screen, kBuildPicture, picture + ".tga");
-    const Font *font = nullptr;
+    // A save's queue is never empty: one made by an older Reluva, or
+    // without one, shows what systInfo says is built.
+    std::vector<QueuedBuild> queue = s.queue;
+    if (queue.empty())
+        queue.push_back({s.buildOrder, s.building, s.ship});
+    const bool ship = queue[0].buildOrder == 3;
+    if (const auto [picture, name] = queuedLook(queue[0]); !picture.empty())
+        drawPicture(screen, kBuildPicture, picture + (ship ? "120.tga" : ".tga"));
+    const Placed *title = find(kQueueTitle);
+    const Font *font = title && !title->widget->fonts.empty() ? _assets.font(title->widget->fonts[0].file) : nullptr;
     for (size_t i = 0; i < std::size(kQueueSlots); ++i) {
         const Placed *slot = find(kQueueSlots[i]);
         if (!slot)
             continue;
-        const bool item = i == 0 && !picture.empty();
-        const image::Image *icon = _assets.picture(item ? picture + "_30.tga" : "mt_30.tga");
+        auto [picture, name] = i < queue.size() ? queuedLook(queue[i]) : std::pair<std::string, std::string>{};
+        const bool item = !picture.empty();
+        const bool small = item && queue[i].buildOrder == 3;
+        if (item && queue[i].count > 1)
+            name = std::to_string(queue[i].count) + " " + name;
+        const image::Image *icon = _assets.picture(item ? picture + (small ? "30.tga" : "_30.tga") : "mt_30.tga");
         if (icon)
             blitClipped(screen, *icon, slot->x + kSlotPictureX, slot->y + kSlotPictureY, slot->x, slot->y,
                         slot->widget->w, slot->widget->h);
-        if (!font)
-            font =
-                _assets.font(find(kQueueTitle)->widget->fonts.empty() ? "" : find(kQueueTitle)->widget->fonts[0].file);
         if (font)
             font->drawInColor(screen, slot->x + kSlotTextX, slot->y + kSlotTextY,
                               item ? name : word(lex::kEmpty, "empty"), c.blue);

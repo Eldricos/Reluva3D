@@ -11,6 +11,7 @@
 #include "engines/botf/formats/ship_classes.h"
 #include "engines/botf/formats/text_table.h"
 #include "engines/botf/game/build_list.h"
+#include "engines/botf/game/build_queue.h"
 #include "engines/botf/game/production.h"
 
 #include "tests/engines/botf/unit/helpers.h"
@@ -328,6 +329,41 @@ void testProduction() {
     CHECK(!line(WorkLine::kFood).kind && p.workers == 0);
 }
 
+void testBuildQueue() {
+    SavedGame g = solGame();
+    g.summary.empire = 1;
+    SavedSystem &sol = g.galaxy.systems[0];
+    sol.buying = true;
+    // The Federation's economy order for Sol, and another empire's.
+    SavedOrder order;
+    order.race = 1;
+    order.system = 0;
+    order.buy = 1;
+    order.buildOrder = 5;
+    g.orders = {order, order};
+    g.orders[1].race = 2;
+    // A building in place of trade goods: built now, not bought.
+    CHECK(queueBuild(g, 0, {1, 145, 0, 7}));
+    CHECK((sol.queue == std::vector<QueuedBuild>{{1, 145, 0, 1}}) && sol.buildOrder == 1 && sol.building == 145);
+    CHECK(!sol.buying && g.orders[0].buy == 0 && g.orders[0].buildOrder == 1 && g.orders[0].building == 145);
+    CHECK(g.orders[0].ship == -1 && g.orders[1].buildOrder == 5 && g.orders[1].buy == 1);
+    // More of the last one is one item; four items fill it.
+    CHECK(queueBuild(g, 0, {1, 145}) && sol.queue.size() == 1 && sol.queue[0].count == 2);
+    CHECK(queueBuild(g, 0, {3, 0, 2}) && queueBuild(g, 0, {1, 163}) && queueBuild(g, 0, {3, 0, 2}));
+    CHECK(!queueBuild(g, 0, {1, 135}) && sol.queue.size() == 4);
+    CHECK(queueBuild(g, 0, {3, 0, 2}) && sol.queue[3].count == 2);
+    // Trade goods aren't added to a queue of other things.
+    CHECK(!queueBuild(g, 0, {5}) && sol.queue.size() == 4);
+    // Taking the first off builds the next: the ship.
+    CHECK(unqueueBuild(g, 0, 0) && sol.buildOrder == 3 && sol.ship == 2 && sol.building == 145);
+    CHECK(g.orders[0].buildOrder == 3 && g.orders[0].ship == 2 && g.orders[0].building == -1);
+    CHECK(unqueueBuild(g, 0, 2) && sol.queue.size() == 2 && sol.buildOrder == 3);
+    CHECK(!unqueueBuild(g, 0, 2) && !unqueueBuild(g, 0, -1) && !unqueueBuild(g, 1, 0) && !queueBuild(g, 1, {1, 145}));
+    CHECK(unqueueBuild(g, 0, 0) && unqueueBuild(g, 0, 0));
+    CHECK((sol.queue == std::vector<QueuedBuild>{{5}}) && sol.buildOrder == 5 && g.orders[0].buildOrder == 5);
+    CHECK(!unqueueBuild(g, 0, 0));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -340,4 +376,5 @@ static const reluva::test::Suite
                {"buildings", [](const std::filesystem::path &) { testBuildings(); }},
                {"production", [](const std::filesystem::path &) { testProduction(); }},
                {"build list", [](const std::filesystem::path &) { testBuildList(); }},
+               {"build queue", [](const std::filesystem::path &) { testBuildQueue(); }},
            });
