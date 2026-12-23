@@ -3822,6 +3822,26 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
 
       Not won: the platform falls within about 100 to 300 frames of the
       last attacker's end.
+    - Won in the late era, with two I-BBs and an I-CVA *(confirmed)*. A
+      new ISC War of Pacification begun at CAPTAIN with LATE chosen
+      (448, 444) starts at stardate 2283, and its start hex's shipyard,
+      at 40,000 prestige, lists the I-BB (BPV 383, 8,272), the I-DN
+      (280) and the I-CVA (309, 3,337), none in the middle era's.
+      Bought at 26,100 and 26,600 (the list's I-BB rows then), the
+      frigate traded in, and the I-CVA bought at 28,600: Bold, Acceptor
+      and Purview. The save's prestige was then set to 500 and
+      `ISC_5Accuse` named; the first move, to (340, 330), offered it.
+      - This battle's attackers were GCS Firedrake, GCS Terrible Hand,
+        GCS Tail of Spikes, 1592 Mali, 1591 Mendoza and 1593 Udzha,
+        from about (-1,300, -15) to (-1,300, -590). Organia was at (200,
+        -400), the platforms at (300, -200) and (100, -600), and the
+        fleet started at (200, 0) *(seen, not traced)*.
+      - The pilot attacking the six in turn, without the agent's orders,
+        won three ways: at full speed (ended 86,130, 37:36, Bold at
+        0.22), held to 8 (39,480, 12:08) and held to 12 (35,670, 10:11,
+        Bold at 0.94). "Astounding Victory! Congratulations. The Organian
+        sector is secure", 300 prestige and 150 bonus; player losses 88,
+        no ship lost.
   - **Diplomatic Immunity** (`ISC_6Immunity`): a starbase at
     (-400,300), three ships about it (GCS Final Strike, HMS Juxirr,
     Wolverine), the fleet at (800,-700). Sent to board it alone
