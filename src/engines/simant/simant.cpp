@@ -197,8 +197,7 @@ public:
     std::vector<GameDocument> documents(const std::string &gameId) const override {
         if (gameId != kGameId)
             return {};
-        return {{"README.WRI", "Readme (Windows Write)", ""},
-                {"SIMANT.HLP", "Help", "the Window menu in the game, or F1"}};
+        return {{"README.WRI", "Readme", ""}, {"SIMANT.HLP", "Help", "the Window menu in the game, or F1"}};
     }
 
     std::vector<GameOption> engineOptions() const override {

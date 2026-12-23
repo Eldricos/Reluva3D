@@ -36,6 +36,8 @@ the original floppy disks: install from them first.
   file of your own for the music to play on. Without one it plays on
   Reluva's FM synthesizer, much as on a sound card of the time. A file that
   can't be used is said to be as the game starts, and FM plays.
+- **Readme** (Manual and Documents, by the game) shows its `README.WRI` in
+  your browser ([winwrite.md](../../common/winwrite.md)).
 - **The keys:** [systems/controls.md](systems/controls.md).
 
 ## This folder
