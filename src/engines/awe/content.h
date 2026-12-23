@@ -49,7 +49,8 @@ Error runContentScripts(const GameInfo *game, const std::filesystem::path &relea
                         const ContentFolderScripts &run, ContentScriptFolders &out, std::vector<std::string> &log);
 
 /**
- * The files a target plays with: the release's (openGameFiles), or under
+ * The files a target plays with: the release's (openGameFiles) with the
+ * official layers its entry plays (GameTarget::official), or under
  * a profile (`target.content`) its scripts run, then the layers over the
  * release, what they print and the choices left unmet told in `log`.
  * A profile's first start takes the game's own options (kOptionsFile);

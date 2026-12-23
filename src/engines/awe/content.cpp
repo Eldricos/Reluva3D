@@ -3,6 +3,7 @@
 
 #include "engines/awe/content.h"
 
+#include "common/content_folders.h"
 #include "common/content_search.h"
 #include "engines/awe/games.h"
 
@@ -31,7 +32,7 @@ public:
     std::vector<std::string> list() const override { return _set->list(); }
     bool has(std::string_view name) const override { return _set->has(name); }
     Error read(std::string_view name, std::vector<uint8_t> &out) const override { return _set->read(name, out); }
-    std::string describe() const override { return "the game's files with a mod profile's"; }
+    std::string describe() const override { return "the game's files with layers over them"; }
 
 private:
     std::shared_ptr<const SearchSet> _set;
@@ -67,6 +68,34 @@ Error mountFiles(const GameInfo *game, const stdfs::path &release, const Content
     return Error::success();
 }
 
+// Without a profile: the release with the official layers its entry plays
+// over it (an add-on kept apart, P9.5), each read as the install is.
+Error openOfficialFiles(const GameInfo *game, const GameTarget &target, std::unique_ptr<Archive> &out) {
+    std::vector<ContentFolderLayer> layers;
+    if (Error e = officialFolderLayers(target.official, game ? game->title : target.description, layers))
+        return e;
+    if (layers.empty())
+        return openGameFiles(game, target.path, out);
+    auto set = std::make_shared<SearchSet>();
+    std::unique_ptr<Archive> files;
+    if (Error e = openGameFiles(game, target.path, files))
+        return e;
+    set->add(std::move(files), kRelease);
+    int rank = kFirstLayer;
+    for (const ContentFolderLayer &layer : layers) {
+        auto folder = std::make_unique<DirectoryArchive>();
+        if (Error e = folder->open(layer.folder))
+            return e;
+        std::unique_ptr<Archive> read = std::move(folder);
+        if (game && game->layerFiles)
+            read = game->layerFiles(std::move(read));
+        set->add(std::move(read), rank);
+        rank += kLayerSpan;
+    }
+    out = std::make_unique<LayeredFiles>(std::move(set));
+    return Error::success();
+}
+
 } // namespace
 
 Error openContentFiles(const GameInfo *game, const stdfs::path &release, const ContentSession &session,
@@ -99,7 +128,7 @@ Error runContentScripts(const GameInfo *game, const stdfs::path &release, const 
 Error openTargetFiles(const GameInfo *game, const GameTarget &target, std::unique_ptr<Archive> &out,
                       std::vector<std::string> *log) {
     if (!target.content)
-        return openGameFiles(game, target.path, out);
+        return openOfficialFiles(game, target, out);
     std::vector<std::string> printed;
     ContentScriptFolders scripts;
     if (Error e = runContentScripts(game, target.path, *target.content,

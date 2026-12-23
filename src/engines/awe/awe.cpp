@@ -99,6 +99,38 @@ public:
         return awe::addToImport(plan, file, message);
     }
 
+    // Orient Express's Patch 1, offered on the release it's for, and kept
+    // as an official layer (P9.5) from its setup program's cabinet.
+    GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const awe::GameInfo *game = awe::findGame(gameId);
+        const std::optional<bool> patched = game ? awe::patchedFolder(*game, dir) : std::nullopt;
+        if (!patched)
+            return {};
+        return {*patched ? AddonStatus::kInstalled : AddonStatus::kAvailable, AddonStatus::kUnsupported};
+    }
+    AddonLayers addonLayers(const std::string &gameId) const override {
+        const awe::GameInfo *game = awe::findGame(gameId);
+        return game && game->patch.layer ? AddonLayers{game->patch.layer, ""} : AddonLayers{};
+    }
+    Error addOnLayers(const GameTarget &target, const ImportPlan &plan, bool expansion,
+                      std::vector<OfficialLayerPlan> &out) const override {
+        const awe::GameInfo *game = awe::findGame(target.gameId);
+        if (!game || !game->patch.layer || expansion)
+            return Error::fail("No add-on of " + target.description + "'s is known");
+        if (plan.files.empty())
+            return Error::fail(std::string(game->patch.label) + " has no files");
+        auto files = std::make_shared<const ImportPlan>(plan);
+        OfficialLayerPlan patch;
+        patch.id = game->patch.layer;
+        patch.kind = ContentKind::kOfficialPatch;
+        patch.sourceRelease = std::string(kBaseContentRelease);
+        patch.resultRelease = game->patch.release;
+        for (const ImportPlan::File &file : files->files)
+            patch.files.push_back(importLayerSource(files, file, file.to));
+        out = {std::move(patch)};
+        return Error::success();
+    }
+
     // Mods are folders of files read over the game's: it has no mods of its
     // own to switch between.
     ContentSupport contentSupport() const override { return {true, false}; }

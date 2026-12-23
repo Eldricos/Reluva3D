@@ -1,0 +1,8 @@
+official layers: patch-1
+result: ok
+Locations/Athens.16/Athens.16_02.Radio.ac2: 1289bbbd3787f967 94230
+Locations/Baggage/Baggage_Safe.01.ac2: 383841ce439df213 40078
+Text/acts.txt: 9ad32cf38cae1745 6346
+ac.ico: 84bdfaec84614304 22486
+motoe.exe: 53b3ee9271913ea8 684032
+readme.txt: 2206b799835ebe9a 8170

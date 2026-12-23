@@ -37,6 +37,10 @@
 #   import   the game imported from its two CDs (import, from the folder
 #            RELUVA_MOTOE_CDS or RELUVA_ATTWN_CDS names), each file
 #            compared with the installed game's.
+#   patch    Orient Express's Patch 1 (its setup program, from the file
+#            RELUVA_MOTOE_PATCH names) kept as an official layer, its files
+#            checksummed, and the game started with it and no profile
+#            (run-copy)
 #   content  mod profiles over the game: the files it reads with none, an
 #            empty profile and a test mod (text/acts.txt with a line more,
 #            from a package), a rival's files left out by choices, a
@@ -50,7 +54,8 @@
 # RELUVA_GAMEDATA_UPDATE=1, and check them (each game's TESTING.md).
 #
 # Environment: RELUVA_MOTOE or RELUVA_ATTWN, the game's folder;
-# RELUVA_MOTOE_CDS or RELUVA_ATTWN_CDS, the folder of its CDs (the import step); and those of the shared
+# RELUVA_MOTOE_CDS or RELUVA_ATTWN_CDS, the folder of its CDs (the import step);
+# RELUVA_MOTOE_PATCH, Patch 1's setup program (the patch step); and those of the shared
 # helpers (cmake/ReluvaGamedata.cmake): RELUVA_GAMEDATA_UPDATE=1,
 # RELUVA_GAMEDATA_RECORDS.
 
@@ -70,6 +75,8 @@ endif()
 set(release "${CMAKE_MATCH_1}")
 if(GAME STREQUAL "attwn" AND release MATCHES "\\(en, windows\\)$")
     set(slug "attwn-english")
+elseif(release MATCHES "\\(Patch 1\\) \\(en, windows\\)$")
+    set(slug "english-patch-1")
 elseif(release MATCHES "\\(en, windows\\)$")
     set(slug "english-1.0")
 elseif(GAME STREQUAL "attwn")
@@ -208,6 +215,33 @@ elseif(STEP STREQUAL "import")
     endforeach()
     set(record "${record}the same as the install: ${same} of ${count} files\n")
     file(REMOVE_RECURSE "${into}")
+elseif(STEP STREQUAL "patch")
+    # Patch 1 (RELUVA_MOTOE_PATCH: motoe_patch1.exe, unzipped from its
+    # download) kept as an official layer, as Apply Patch keeps it, and the
+    # game started with it and no profile (run-copy -release).
+    set(patch "$ENV{${GAME_ENV}_PATCH}")
+    if(patch STREQUAL "")
+        message("SKIPPED: set ${GAME_ENV}_PATCH to the patch's setup program to run this step")
+        return()
+    endif()
+    set(scratch "${OUTPUT}/patch-scratch")
+    file(REMOVE_RECURSE "${scratch}")
+    run_tool(out run-copy "${game_dir}" "${scratch}" -release -patch "${patch}" -seconds 2)
+    string(REGEX MATCH "official layers:[^\n]*" layers "${out}")
+    string(REGEX MATCH "result: [a-z]+" result "${out}")
+    set(record "${record}${layers}\n${result}\n")
+    # Each file of the layer as it was kept, which its signatures in the
+    # release list (officialFiles) are of.
+    file(GLOB_RECURSE kept RELATIVE "${scratch}" "${scratch}/content/data/rms/official/*/patch-1/files/*")
+    list(SORT kept)
+    foreach(name IN LISTS kept)
+        file(SHA256 "${scratch}/${name}" sum)
+        string(SUBSTRING "${sum}" 0 16 sum)
+        string(REGEX REPLACE "^.*/files/" "" short "${name}")
+        file(SIZE "${scratch}/${name}" size)
+        set(record "${record}${short}: ${sum} ${size}\n")
+    endforeach()
+    file(REMOVE_RECURSE "${scratch}")
 elseif(STEP STREQUAL "content")
     record_run(content "content check:" awe content-check "${game_dir}" "${OUTPUT}/content-scratch")
 else()

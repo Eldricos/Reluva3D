@@ -7,6 +7,8 @@
 #include "engines/awe/motoe/motoe.h"
 
 #include "common/fs.h"
+#include "common/md5.h"
+#include "common/text.h"
 
 #include <algorithm>
 
@@ -96,7 +98,82 @@ void planCabinet(ImportPlan &plan, const std::shared_ptr<const InstallShieldCabi
     plan.files.clear();
 }
 
+// The setup program of `game`'s patch: `picked`, or the one in that
+// folder; nothing if it isn't there.
+std::optional<std::filesystem::path> patchProgram(const GameInfo &game, const std::filesystem::path &picked) {
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(picked, ec))
+        return text::equalsIgnoreCase(picked.filename().string(), game.patch.file) ? std::optional(picked)
+                                                                                   : std::nullopt;
+    return fs::findFile(picked, game.patch.file);
+}
+
 } // namespace
+
+std::optional<bool> patchedFolder(const GameInfo &game, const std::filesystem::path &dir) {
+    if (!game.patch.layer)
+        return std::nullopt;
+    for (const auto &[signature, patched] : {std::pair{&game.patch.after, true}, std::pair{&game.patch.before, false}})
+        if (!detectFromTable("awe", {{game.id, "", "", "windows", {*signature}}}, dir).empty())
+            return patched;
+    return std::nullopt;
+}
+
+bool addGamePatch(const GameInfo &game, ImportPlan &plan, const std::filesystem::path &program, std::string &message) {
+    const std::string label = game.patch.label ? game.patch.label : "";
+    if (!game.patch.layer) {
+        message = "no patch of the game's is known";
+        return false;
+    }
+    if (plan.cabinet && plan.files.empty()) {
+        message = "add the game's other CD before " + label;
+        return false;
+    }
+    auto cabinet = std::make_shared<InstallShieldCabinet>();
+    std::vector<InstallShieldGroup> groups;
+    if (readInstallShieldSetup(program, *cabinet) || (groups = setupGroups(game, *cabinet)).empty()) {
+        message = "not " + label + "'s setup program";
+        return false;
+    }
+    // Its program's signature is of its first bytes, unpacked.
+    std::vector<uint8_t> exe;
+    long at = -1;
+    for (const InstallShieldGroup &g : groups)
+        if (at < 0)
+            at = cabinet->find(g, game.patch.after.name);
+    if (at < 0 || extractInstallShieldFile(*cabinet, size_t(at), exe) || int64_t(exe.size()) != game.patch.after.size) {
+        message = "not " + label + "'s setup program: its " + game.patch.after.name + " isn't the patch's";
+        return false;
+    }
+    Md5 md5;
+    md5.update(exe.data(), size_t(std::min<uint64_t>(exe.size(), kDetectionHashBytes)));
+    if (md5.hexDigest() != game.patch.after.md5) {
+        message = "not " + label + "'s setup program: its " + game.patch.after.name + " isn't the patch's";
+        return false;
+    }
+    bool added = false;
+    for (const InstallShieldGroup &g : groups)
+        for (size_t i = g.first; i <= g.last && i < cabinet->files.size(); ++i) {
+            const InstallShieldFile &f = cabinet->files[i];
+            if (f.path.empty() || !cabinet->reachable(i))
+                continue;
+            ImportPlan::File file{program, f.path, f.size, std::nullopt, i};
+            file.fileCabinet = cabinet;
+            const auto it = std::find_if(plan.files.begin(), plan.files.end(), [&](const ImportPlan::File &p) {
+                return text::equalsIgnoreCase(p.to, f.path);
+            });
+            if (it == plan.files.end()) {
+                plan.files.push_back(std::move(file));
+                added = true;
+            } else if (it->from != program) {
+                *it = std::move(file);
+                added = true;
+            }
+        }
+    if (!added)
+        message = label + " is being copied already";
+    return added;
+}
 
 std::vector<ImportPlan> planImport(const std::filesystem::path &source) {
     const auto header = fs::findFile(source, "data1.hdr");
@@ -119,7 +196,11 @@ std::vector<ImportPlan> planImport(const std::filesystem::path &source) {
         ImportPlan plan;
         plan.game = {"awe", variant->gameId, variant->description, variant->language, variant->platform};
         planCabinet(plan, cabinet, groups);
-        plan.addPatchLabel.clear();
+        if (game->patch.layer)
+            plan.addPatchTooltip = std::string("Apply ") + game->patch.label + " (its setup program, " +
+                                   game->patch.file + ", unzipped) as it's copied";
+        else
+            plan.addPatchLabel.clear();
         plan.addFolderLabel = "Add Other Disc...";
         plan.addFolderTooltip = "Copy the game's other CD too (or a copy of it)";
         return {plan};
@@ -129,6 +210,16 @@ std::vector<ImportPlan> planImport(const std::filesystem::path &source) {
 
 bool addToImport(ImportPlan &plan, const std::filesystem::path &folder, std::string &message) {
     const GameInfo *game = findGame(plan.game.gameId);
+    // The patch: for an import of the CDs once both are in, or alone
+    // (Apply Patch on a game's folder, the plan empty).
+    if (const auto program = game && game->patch.layer ? patchProgram(*game, folder) : std::nullopt) {
+        if (!addGamePatch(*game, plan, *program, message))
+            return false;
+        if (!plan.cabinet)
+            plan.notes = {std::string(game->patch.label) + "'s files, from its setup program: " +
+                          std::to_string(plan.files.size()) + " in place of the CD's."};
+        return true;
+    }
     if (!game || !plan.cabinet) {
         message = "not a file Reluva can use for this game";
         return false;

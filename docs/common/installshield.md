@@ -17,11 +17,15 @@ For older installers that use `DATA.Z`, see
 `common/installshield.cpp` (`readInstallShieldCabinet`,
 `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
 header, finds the volumes beside it or in another folder (the other CD),
-and takes a file out, its MD5 checked. Only version 7's header is read
+and takes a file out, its MD5 checked. `readInstallShieldSetup` reads a
+cabinet that a setup program carries in itself, as a patch's one
+program does ([below](#in-a-setup-program)), in place. Only version 7's header is read
 (InstallShield 7's; the only one seen yet). An engine's import says which
 groups are the game's, and takes them as setup would install them:
 Murder on the Orient Express's and And Then There Were None's (`awe`).
 `reluva-tool import <first CD> <dest> -patch <other CD>` shows and does it.
+Orient Express's Patch 1 (`motoe_patch1.exe`) is read from its setup
+program the same way.
 
 ## The format
 
@@ -96,6 +100,26 @@ Not read: the rest of a group's descriptor and the components, which say
 which groups setup offers; the link entries' other fields (+80, the next
 file sharing the data); flag 2 (never set here).
 
+### In a setup program
+
+A patch can be one Windows program that holds what its disk would: after
+the program's own image (its last section's raw data ends it), each
+file in turn, as four NUL-terminated strings and then its bytes:
+
+| Field | Patch 1's first |
+|---|---|
+| its name | `data1.cab` |
+| its name under the disk's folder | `Disk1\data1.cab` |
+| a version | `0.0.0.0` (`7.1.100.1248` for its `setup.exe`) |
+| its size, in decimal digits | `4897641` |
+
+The list runs to the end of the file. Reluva reads the names and sizes
+until a field doesn't fit, takes the one named `data1.hdr` as the header
+and the volumes by their names (`data1.cab`, `data2.cab`), and reads them
+at their offsets in the program, never written out. The rest (setup's
+own `setup.exe`, `setup.inx`, its skin, picture and `layout.bin`) isn't
+read.
+
 ## Sources and checks
 
 - **Worked out on** And Then There Were None's two English CDs: the first
@@ -125,11 +149,26 @@ file sharing the data); flag 2 (never set here).
   `unshield` writes with `_` for the `Ä` (0xc4 in Windows-1252) the
   header has, as the install has it
   (`Text/Dialogue/Events/gen_solutionexit_0_Ä3b.txt`).
+- **Checked on** Orient Express's Patch 1, `motoe_patch1.exe` (7,905,279
+  bytes, in its download's zip): its image ends at 0x1d800, then 11
+  files (`data1.cab`, `data1.hdr`, `data2.cab`, `engine32.cab`,
+  `layout.bin`, `setup.bmp`, `setup.boot`, `setup.exe`, `setup.ini`,
+  `setup.inx`, `setup.skin`), the last ending at the file's end. The
+  header is version 7, with the CDs' group names; its "Program
+  Executable Files" and "Txt Files" hold `motoe.exe`, `Text/acts.txt`,
+  two scenes, `ac.ico` and `readme.txt`, each taken out with its MD5
+  matched, and their first 5,000 bytes match the patch's signatures in
+  the release list (`awe.gamedata.patch`). The layout was worked out by
+  hand from the bytes (P7.8e, with `unshield` for the cabinet), and is
+  only what this one program shows. Setup's own support files in it
+  (`setup.inx`, its `setup.exe`) don't come out whole by this reader,
+  which isn't needed: they're setup's, not the game's.
 - **Confidence:** confirmed (worked out on these CDs, version 7's
-  header) unless marked.
+  header) unless marked; the setup program's layout is likely (one
+  program seen).
 
 ## Used by
 
 - **`awe`**: Murder on the Orient Express's and And Then There Were
-  None's CDs ([README](../engines/awe/games/motoe/README.md),
+  None's CDs, and Orient Express's Patch 1 ([README](../engines/awe/games/motoe/README.md),
   [README](../engines/awe/games/attwn/README.md)).

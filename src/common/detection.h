@@ -94,8 +94,11 @@ struct ImportPlan {
         uint64_t size = 0;
         // When `from` is an installer (a patch) holding the file: where.
         std::optional<WiseStream> packed;
-        // When `from` is `cabinet`'s header (data1.hdr): which of its files.
+        // When `from` is a cabinet's header (data1.hdr, or the setup
+        // program carrying it): which of its files. In `fileCabinet`, if
+        // set (a patch's, in a plan of the game's CDs), else the plan's.
         std::optional<size_t> cabinetFile;
+        std::shared_ptr<const InstallShieldCabinet> fileCabinet = nullptr;
         // When importing a CD audio track as a WAV.
         std::optional<CueTrack> audioTrack;
         // When `from` is an early InstallShield .Z archive: where.

@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -351,6 +352,19 @@ struct DialogueBoxLayout {
  * in its folder (motoe/, attwn/); everything here is what the rest of the
  * engine asks of it.
  */
+/**
+ * A game's patch that Reluva keeps as an official layer (P9.5): the
+ * program its setup is, holding a cabinet of the game's groups.
+ */
+struct GamePatch {
+    const char *layer = nullptr;   ///< the layer's ID ("patch-1"); null: no patch
+    const char *release = nullptr; ///< the release it makes of the CD's
+    const char *label = nullptr;   ///< how the launcher names it
+    const char *file = nullptr;    ///< its setup program's name, unzipped
+    FileSignature before;          ///< the game's program before it
+    FileSignature after;           ///< and after it
+};
+
 struct GameInfo {
     const char *id;    ///< as the launcher stores it: "motoe"
     const char *title; ///< the window's, as the original's
@@ -404,6 +418,7 @@ struct GameInfo {
     std::unique_ptr<GameOverlay> (*overlay)(OverlayHost &host) = nullptr;
     const char *exe = nullptr; ///< its executable, in the game's folder
     PathFinderCode pathFinder; ///< in that executable (the English release's)
+    GamePatch patch;           ///< its patch, if Reluva reads one
 };
 
 /** The AWE games, in the order they're recognised. */
@@ -417,6 +432,21 @@ std::vector<DetectedGame> detectGames(const std::filesystem::path &dir);
 
 /** The AWE game on the CD (or a copy of its files) in `source`, as an import from its cabinet. */
 std::vector<ImportPlan> planImport(const std::filesystem::path &source);
+
+/**
+ * Adds `game`'s patch, from its setup program `program`, to `plan`: its
+ * files in place of the plan's of the same names, or alone in an empty
+ * plan (Apply Patch). Fails, saying why in `message`, if it isn't the
+ * patch, if the plan still waits for the game's other CD, or if the
+ * patch's files are in it already.
+ */
+bool addGamePatch(const GameInfo &game, ImportPlan &plan, const std::filesystem::path &program, std::string &message);
+
+/**
+ * Whether `game`'s folder `dir` has its patch (true) or the release its
+ * patch is for (false), by its program; nothing for neither, or no patch.
+ */
+std::optional<bool> patchedFolder(const GameInfo &game, const std::filesystem::path &dir);
 
 /** Adds the volumes of `plan`'s cabinet in `folder` (its other CD's); false, with why in `message`, if none. */
 bool addToImport(ImportPlan &plan, const std::filesystem::path &folder, std::string &message);

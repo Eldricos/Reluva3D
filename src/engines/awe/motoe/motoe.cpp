@@ -20,6 +20,12 @@ const GameInfo &game() {
                       "en",
                       "windows",
                       {{"motoe.exe", "cdfcba4e6c8c7cee637959bc78bd46e7", 684032},
+                       {"Text/itemlist.txt", "a2a0d2cd331a6fb36ffa79dced219aa5", 37328}}},
+                     {"motoe",
+                      "Agatha Christie: Murder on the Orient Express (Patch 1)",
+                      "en",
+                      "windows",
+                      {{"motoe.exe", "594e7249cf21285aa650b3d5b3ac68bb", 684032},
                        {"Text/itemlist.txt", "a2a0d2cd331a6fb36ffa79dced219aa5", 37328}}}},
         .fallback = {{"motoe",
                       "Agatha Christie: Murder on the Orient Express (unknown release)",
@@ -54,6 +60,15 @@ const GameInfo &game() {
                        .operatorNew = {0x472551, {0x6a, 0x01, 0xff, 0x74, 0x24, 0x08, 0xe8, 0xdb}},
                        .operatorDelete = {0x4722d2, {0xff, 0x74, 0x24, 0x04, 0xe8, 0xe1, 0x11, 0x00}},
                        .objectSize = 0x4d4600},
+        // Patch 1, motoe_patch1.exe (unzipped from its download): its
+        // setup program holds a cabinet of the CD's two groups, with
+        // motoe.exe, Text/acts.txt and two scenes changed.
+        .patch = {.layer = "patch-1",
+                  .release = "patch-1",
+                  .label = "Patch 1",
+                  .file = "motoe_patch1.exe",
+                  .before = {"motoe.exe", "cdfcba4e6c8c7cee637959bc78bd46e7", 684032},
+                  .after = {"motoe.exe", "594e7249cf21285aa650b3d5b3ac68bb", 684032}},
     };
     return kGame;
 }

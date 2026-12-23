@@ -13,7 +13,12 @@
 #include "engines/content_start.h"
 #include "engines/registry.h"
 
+#include "common/content_official.h"
+#include "common/installshield.h"
+#include "common/md5.h"
+
 #include "tests/support/content_fixture.h"
+#include "tests/support/installshield_writer.h"
 
 #include <algorithm>
 #include <fstream>
@@ -264,6 +269,109 @@ void testOfficialFiles(const stdfs::path &) {
     CHECK(meta && meta->officialFiles("motoe").size() == files.size() && meta->secretFiles("motoe").empty());
 }
 
+// Orient Express as `game` has it, with its patch's program told by the
+// test's own bytes in place of the real patch's (which a test can't have).
+awe::GameInfo withPatchPrograms(const std::string &before, const std::string &after) {
+    awe::GameInfo game = *awe::findGame("motoe");
+    const auto signature = [](const std::string &bytes) {
+        Md5 md5;
+        md5.update(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size());
+        return FileSignature{"motoe.exe", md5.hexDigest(), int64_t(bytes.size())};
+    };
+    game.patch.before = signature(before);
+    game.patch.after = signature(after);
+    return game;
+}
+
+// Patch 1 (P9.5): its setup program's cabinet read into a plan, alone or
+// over the CD's files; kept as an official layer the game plays without
+// a profile and under one, the profile's mods over it.
+void testPatchLayer(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    writeFile(fixture.game / "Text" / "acts.txt", "the CD's acts");
+    writeFile(fixture.game / "readme.txt", "the CD's readme");
+    const std::vector<CabinetFile> files = {{"Text", "acts.txt", toBytes("patched acts")},
+                                            {"", "motoe.exe", toBytes("patched program")},
+                                            {"", "readme.txt", toBytes("the CD's readme")}};
+    test::writeCabinet({tmp / "disk1"}, files,
+                       {{"<Support>Setup", 0, 0}, {"Program Executable Files", 0, 0}, {"Txt Files", 1, 2}});
+    const auto bytes = [&](const char *name) {
+        std::ifstream in(tmp / "disk1" / name, std::ios::binary);
+        return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    const stdfs::path program = tmp / "download" / "motoe_patch1.exe";
+    test::writeSetupProgram(program, {{"data1.cab", bytes("data1.cab")}, {"data1.hdr", bytes("data1.hdr")}});
+    const awe::GameInfo game = withPatchPrograms("the CD's program", "patched program");
+
+    // Not the patch: the real one's program is told by its own signature.
+    ImportPlan plan;
+    plan.game.gameId = "motoe";
+    std::string message;
+    const MetaEngine *meta = findEngine("awe");
+    CHECK(meta && !meta->addToImport(plan, program.parent_path(), message) &&
+          message.find("isn't the patch's") != std::string::npos);
+    CHECK(meta && !meta->addToImport(plan, tmp / "disk1" / "data1.hdr", message) && plan.files.empty());
+    awe::GameInfo other = game;
+    other.patch.after.md5 = withPatchPrograms("", "another program, same size").patch.after.md5;
+    CHECK(!awe::addGamePatch(other, plan, program, message) && message.find("isn't the patch's") != std::string::npos);
+
+    // Over the CD's files: its own in their place, the others kept.
+    ImportPlan cd;
+    cd.game.gameId = "motoe";
+    cd.cabinet = std::make_shared<InstallShieldCabinet>();
+    CHECK(!awe::addGamePatch(game, cd, program, message) && message.find("other CD") != std::string::npos);
+    cd.files.push_back({fixture.game / "Text" / "acts.txt", "Text/acts.txt", 13});
+    cd.files.push_back({fixture.game / "only-base", "only-base", 4});
+    CHECK(awe::addGamePatch(game, cd, program, message) && cd.files.size() == 4);
+    CHECK(cd.files[0].from == program && cd.files[0].fileCabinet && cd.files[1].from == fixture.game / "only-base");
+    CHECK(!awe::addGamePatch(game, cd, program, message) && message.find("copied already") != std::string::npos);
+    CHECK(succeeded(runImport(cd, tmp / "imported", nullptr)));
+    CHECK(fileText(tmp / "imported" / "Text" / "acts.txt") == "patched acts" &&
+          fileText(tmp / "imported" / "motoe.exe") == "patched program" &&
+          fileText(tmp / "imported" / "only-base") == "base");
+
+    // Which folders are offered it, by their program.
+    CHECK(!awe::patchedFolder(game, fixture.game));
+    writeFile(fixture.game / "motoe.exe", "the CD's program");
+    CHECK(awe::patchedFolder(game, fixture.game) == false && awe::patchedFolder(game, tmp / "imported") == true);
+    CHECK(!awe::patchedFolder(*awe::findGame("attwn"), fixture.game));
+    CHECK(meta && meta->addons("motoe", fixture.game).patch == AddonStatus::kUnsupported);
+    CHECK(meta && meta->addonLayers("motoe").patch == "patch-1" && meta->addonLayers("attwn").patch.empty());
+
+    // Kept as a layer, as Apply Patch keeps it.
+    CHECK(awe::addGamePatch(game, plan, program, message) && plan.files.size() == 3);
+    std::vector<OfficialLayerPlan> layers;
+    const GameTarget target = makeTarget(fixture);
+    CHECK(meta && meta->addOnLayers(target, plan, true, layers));
+    CHECK(meta && succeeded(meta->addOnLayers(target, plan, false, layers)) && layers.size() == 1);
+    if (layers.size() != 1)
+        return;
+    CHECK(layers[0].id == "patch-1" && layers[0].resultRelease == "patch-1" && layers[0].files.size() == 3);
+    const auto content = baseContentGame("awe", "motoe", "install", {true, false});
+    CHECK(succeeded(fixture.manager.storeAddOnLayers(content, layers)));
+
+    GameTarget plain = makeTarget(fixture);
+    CHECK(succeeded(fixture.manager.vanillaLaunch(content, plain.official)) && plain.official.size() == 1);
+    std::unique_ptr<Archive> played;
+    CHECK(succeeded(awe::openTargetFiles(awe::findGame("motoe"), plain, played)) && played);
+    if (!played)
+        return;
+    CHECK(text(*played, "text/acts.txt") == "patched acts" && text(*played, "MOTOE.exe") == "patched program");
+    CHECK(text(*played, "asset") == "base" && text(*played, "only-base") == "base");
+    // Without its layer, the folder as it is.
+    plain.official.clear();
+    CHECK(succeeded(awe::openTargetFiles(awe::findGame("motoe"), plain, played)) &&
+          text(*played, "text/acts.txt") == "the CD's acts");
+
+    // The profile that played what the game did follows it, its mods over the patch.
+    const auto session = fixture.startGame(content);
+    CHECK(session && session->plan().officialContent().size() == 1);
+    if (!session)
+        return;
+    const auto modded = open(fixture, session);
+    CHECK(modded && text(*modded, "text/acts.txt") == "patched acts" && text(*modded, "asset") == "beta");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("awe.unit.content", {
@@ -275,4 +383,5 @@ static const reluva::test::Suite kSuite("awe.unit.content", {
                                                                 {"layout", testLayout},
                                                                 {"scripts", testScripts},
                                                                 {"official files", testOfficialFiles},
+                                                                {"patch layer", testPatchLayer},
                                                             });

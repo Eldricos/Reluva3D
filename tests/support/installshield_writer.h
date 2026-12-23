@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::test {
@@ -181,6 +182,39 @@ inline void writeCabinet(const std::vector<std::filesystem::path> &volumeDirs, c
         put(v.bytes, 0x4c, v.lastPacked, 8);
         writeFile(volumeDirs[n - 1] / ("data" + std::to_string(n) + ".cab"), v.bytes);
     }
+}
+
+/**
+ * Writes `program` as an InstallShield setup program carrying `files`
+ * (name, bytes) as docs/common/installshield.md says: a Windows program
+ * of one section, then each file's name, Disk1\ and the name, a version
+ * and its size, each NUL-ended, then its bytes.
+ */
+inline void writeSetupProgram(const std::filesystem::path &program,
+                              const std::vector<std::pair<std::string, std::vector<uint8_t>>> &files) {
+    std::vector<uint8_t> d(0x200, 0);
+    auto put = [&](size_t at, uint32_t x, int bytes) {
+        for (int i = 0; i < bytes; ++i)
+            d[at + size_t(i)] = uint8_t(x >> (8 * i));
+    };
+    d[0] = 'M';
+    d[1] = 'Z';
+    put(0x3c, 0x40, 4);
+    put(0x40, 0x4550, 4); // "PE\0\0"
+    put(0x46, 1, 2);      // one section
+    put(0x54, 0, 2);      // no optional header
+    // Its section table at 0x58: 0x100 bytes of it at 0x100.
+    put(0x58 + 16, 0x100, 4);
+    put(0x58 + 20, 0x100, 4);
+    for (const auto &[name, bytes] : files) {
+        for (const std::string &field :
+             {name, "Disk1\\" + name, std::string("0.0.0.0"), std::to_string(bytes.size())}) {
+            d.insert(d.end(), field.begin(), field.end());
+            d.push_back(0);
+        }
+        d.insert(d.end(), bytes.begin(), bytes.end());
+    }
+    writeFile(program, d);
 }
 
 } // namespace reluva::test

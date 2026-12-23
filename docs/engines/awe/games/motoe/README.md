@@ -7,6 +7,7 @@ Game id `motoe`, the first game on the [AWE engine](../../README.md).
 | Release | Recognised by | State |
 |---|---|---|
 | English 1.0 (retail, Windows) | `motoe.exe` and `Text/itemlist.txt` | Plays from a new game to the end credits |
+| English 1.0 with Patch 1 | Patch 1's `motoe.exe`, and `Text/itemlist.txt` | Imported and started; not played through with it |
 | Other releases | The same files, whatever their contents (a fallback) | Not tried |
 
 ## Where it stands
@@ -204,6 +205,20 @@ under a software GPU, so the present isn't a real card's), the 2D takes
   "Program Executable Files" group with `motoe.exe`, `readme.txt` and
   `ac.ico` (its "Txt Files") beside them, 7,875 files, 1.3 GB.
   `reluva-tool import <first CD> <folder> -patch <second CD>` does the same.
+- **Patch 1.** Its download's zip holds one program, `motoe_patch1.exe`:
+  unzipped, it can be picked with *Add Patch...* in the import (once both
+  CDs are in), or with *Apply Patch...* for a 1.0 game already added.
+  Reluva reads the cabinet the program carries
+  ([installshield.md](../../../../common/installshield.md#in-a-setup-program)),
+  never running it: `motoe.exe`, `Text/acts.txt`, two scenes
+  (`Baggage_Safe.01.ac2`, `Athens.16_02.Radio.ac2`), `ac.ico` and
+  `readme.txt`, the last two the CD's. In an import they take the place
+  of the CD's; with *Apply Patch...* they become the official layer
+  `patch-1` in the content system's store, the folder left as it is
+  ([P9.5](../../../../common/content-system.md#p95-carried-forward)),
+  and the button is disabled with the content system off. A folder whose
+  `motoe.exe` is the patch's is found as "(Patch 1)" and isn't offered
+  it.
 - **The game.** `reluva` starts it at its logos and main menu, as the
   original does. Escape is the game's (its menu, or a movie skipped); F12
   saves a screenshot. The window's title is the game's name, then the

@@ -4051,7 +4051,7 @@ owner's hardware.
 | P9.2 | Add-ons as official layers: the engine reads the add-on as it does now (`addToImport`), and its files become a new official layer in the content system's store, checked against the release's files, not copied into the game's folder; the release graph offers it, a profile chooses it; the buttons' *installed* state means the layer is there; a folder patched before (by main, or by the game's own installer) taken apart with *Keep Them as Releases*; with the content system off, the buttons disabled. Tested with synthetic add-ons, then the real ones | done, below |
 | P9.3 | Main's features under a profile: Continue Game lists and starts the selected profile's saves for each engine that has it, Elite Force's too when its Expansion Pack is a layer or a native mod runs; key bindings and gameplay settings kept in the profile's folder, never the install; Back Up, Restore, Move and Remove with profiles, driven headless as P8.2's windows | done, below |
 | P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | done, below |
-| P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | to do |
+| P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | done, below |
 | P9.6 | Ready for main: the branch's commits before the merge, which predate `tools/check-commits.py`, handled as the owner decides (history rewritten, an exception, or the check changed); the full CI a pull request runs (Windows' build and tests) run on the branch by hand; a player's guide to the Mods window. No pull request unless the owner asks | to do |
 | P9.7 | Acceptance: each round held to the obligations, with the real games; every content, capture and launcher check run again | to do |
 
@@ -4356,6 +4356,137 @@ Checked:
 - Before The Fallen had a renderer, its check failed the same way.
 - `idtech3.unit.content` checks `startedSettings`' folders, with and
   without a mod, under a profile and outside one.
+
+#### P9.5: carried forward
+
+**A game folder through a symbolic link.** The store refuses a folder
+it can't be sure of. The refusal said "Unsafe or inaccessible storage
+boundary ancestor", naming nothing. It now names the folder and why
+(`unplainFolderReason`): a symbolic link, with where it leads, "which mod
+profiles never go through, so another folder can't take its place
+unseen. Use the folder it leads to instead"; on Windows a junction the
+same way; a file where a folder should be; or the system's error.
+`common.unit.content_manager` ("game through a link") adds a game by a
+link: creating a profile is refused with the link and its target
+named, then the same game by its real folder works.
+
+**Open Folder and Open link through a hook.** The launcher opens a
+folder, a document or a link only through `Launcher::openUrl`, which
+calls the system (`SDL_OpenURL`) unless a test gave it an opener
+(`setOpener`). `library_maintenance` makes the URLs (`folderUrl`,
+`fileUrl`), percent-encoding each byte outside the unreserved set, so a
+space or a `#` in a folder's name no longer breaks it; each fails for a
+path that's missing or of the wrong kind. Tested headless:
+
+- `gui.unit.mods` ("open folder"): a mod's Open Folder opens its
+  folder's URL; once the folder is gone, the button is disabled.
+- `gui.unit.sharing` ("open link"): a shared profile's Open opens its
+  mod's `https:` link. One with a `file:` link is refused at import, and
+  nothing is opened.
+- `gui.unit.library_maintenance`: the URLs of a folder and a file with a
+  space, `é`, `#` and `%` in their names.
+
+**Orient Express's Patch 1.** Its download holds one program,
+`motoe_patch1.exe`: InstallShield's setup, with the files of its disk
+appended. `readInstallShieldSetup` reads the cabinet in it in place
+([installshield.md](installshield.md#in-a-setup-program)), and the
+engine (`addGamePatch`) takes the files of the CD's two groups from it:
+`motoe.exe`, `Text/acts.txt`, two scenes, `ac.ico` and `readme.txt`. A
+program whose `motoe.exe` doesn't have the patch's signature is refused.
+
+- In an import from the CDs, *Add Patch...* puts them in place of the
+  CD's, once both CDs are in.
+- *Apply Patch...* keeps them as the official layer `patch-1`, from the
+  base release to `patch-1` (`addOnLayers`). `addons` offers it to a
+  1.0 folder and calls a Patch 1 folder's installed, by `motoe.exe`.
+- Without a profile, the game now plays its entry's official layers over
+  the folder (`openTargetFiles`, through `officialFolderLayers`), as Clue
+  does. Under a profile they are its session's.
+- Detection knows a patched folder as "(Patch 1)". Its game-files
+  records would be `english-patch-1`'s.
+
+Tests: `common.unit.archives` ("installshield setup", a made-up setup
+program with two volumes, one without its second, one carrying no
+cabinet, one cut short, and a file that isn't a program) and
+`awe.unit.content` ("patch layer": the patch over a plan of the CD's
+files and alone, refused while the other CD is wanted and when added
+twice; its layer stored, played without a profile and under one, the
+profile's mods over it). With the real patch, the new step
+`awe.gamedata.patch` (`RELUVA_MOTOE_PATCH`) keeps it as a layer with
+`run-copy -release -patch` and starts the game from it. The six files
+are the patch's: the four the release list has for it match by their
+first 5,000 bytes and sizes. An import from the two CDs with the patch
+gave the same four in place of the CD's. It was found as "(Patch 1)" and
+started.
+
+**Code a patch can't reach yet.** What it would take for a mod's patch
+(P6.7: `<program>.rpatch`, reviewed against the program's bytes,
+applied as it loads) to reach the code the hosts don't load themselves.
+This is researched only; nothing is changed.
+
+*Ultimate Yahtzee's RenderWare DLLs.* The host loads `RWX20.DLL` itself
+(`loadRetailImage`, with `MFC40.DLL` and `MSVCRT40.DLL` from
+`DLLS/WIN95`), and applies approved patches to it by its bare name
+already. What stops it is the review. Yahtzee's `isProgram` names only
+the editions' programs, `MSS32.DLL` and `SMACKW32.DLL`, so a mod's
+`rwx20.dll.rpatch` is passed over as a plain file: never offered, never
+applied. Named a program, it would still find nothing to be checked
+against, as `reviewFolderPatches` sees only the game folder's top
+(`ContentExecutableReview::inspect`, "Not found"). `RWDX8D20.DLL` or
+`RWDX6D20.DLL`, RenderWare's driver, is loaded by `RWX20.DLL`'s own
+`LoadLibraryA`. The host's `mapPath` sends `C:\rwdx8d20.dll` to
+`DLLS/RWWIN`, and `Win32Process::loadFromDisk` loads and starts it,
+with no patch step. It would take:
+
+1. `isProgram` to name the five DLLs Reluva plays, and the review's
+   view of the release to hold them by their bare names (`DLLS/WIN31` and `DLLS/WINNT` are other
+   systems' copies, never loaded, so never targets). Patches stay at a
+   mod's top, `rwx20.dll.rpatch`.
+2. A step in `loadFromDisk` (beside `moduleLoaded`, with the file's
+   bytes) that a host sets to `applyContentPatches`, before the DLL
+   starts, so the driver is patched as the rest are.
+3. A test with a made-up patch to a DLL in `DLLS` (refused now, applied
+   after), and the content check with one to `RWX20.DLL`.
+
+That's a small round's work, with no new format.
+
+*Alpha Team's `Bhvr.pac` DLLs.* `DDPackedDirFileLib.dll` loads the 74
+puzzle-part DLLs itself, with no file written
+([pac.md](../engines/netimmerse/games/legoalphateam/formats/pac.md)). Its
+exports name a `DDDLL` class, made from a DLL's name, with a
+`GetProcAddress` of its own. It imports `VirtualAlloc`, `LoadLibraryA`
+and `GetProcAddress`, so it maps the DLL and binds its imports itself
+(read from its imports and exports, not traced). The
+emulator never loads them as modules, so there's no moment at which
+`applyContentPatches` could run, and no module to say where each went.
+Two ways in:
+
+- **Patch the archive's bytes** (the likelier). Before the game starts,
+  write a copy of `Bhvr.pac` in the profile's cache with each patched
+  member's bytes changed, and let `mapPath` give the game that copy in
+  place of the folder's (it's code, so today always the folder's). A
+  patch's addresses are the DLL's at the base it asks for. Each would be
+  turned into a file offset through the member's section table, and
+  refused if it falls outside a section's raw bytes (`.bss`, a section's
+  virtual tail). The directory is unchanged, as no size changes. The
+  rule the in-memory patcher needs no longer holds: there the old bytes
+  are compared as loaded. Here they'd be compared in the file, and the
+  game's loader then relocates. An edit over a relocated word would come
+  out moved, so edits that overlap a base relocation would be refused.
+  The patches would be named for the member, `bhvr.pac/T0001.DLL` (its
+  file at a mod's top, `T0001.DLL.rpatch`: the 74 members' names differ,
+  from each other and from the folder's files, in the English release), and reviewed against the member's
+  bytes (`pac-extract` reads them). Needed besides: the review's view
+  holding the members, a writer for the patched copy (the archive's
+  layout is [pac.md](../engines/netimmerse/games/legoalphateam/formats/pac.md)),
+  and tests with a made-up archive and the real game's content check.
+- **Hook the game's loader** after it maps a DLL and before it starts
+  it. Only the class is exported, not the steps inside its load, so this
+  needs an address inside `DDPackedDirFileLib.dll` found by tracing it.
+  It would hold only for this release's library.
+
+The first is one round and keeps patches to the release's bytes, as
+everywhere else; the second is tied to one build of the library.
 
 ### Later phases
 

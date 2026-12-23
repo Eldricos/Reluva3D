@@ -250,6 +250,7 @@ const GameInfo &game() {
                        .operatorNew = {0x46622c, {0x6a, 0x01, 0xff, 0x74, 0x24, 0x08, 0xe8, 0xec}},
                        .operatorDelete = {0x4661d2, {0xff, 0x74, 0x24, 0x04, 0xe8, 0xcd, 0x14, 0x00}},
                        .objectSize = 0x4d4600},
+        .patch = {}, // none of its patches is read
     };
     return kGame;
 }

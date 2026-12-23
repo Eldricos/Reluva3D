@@ -643,6 +643,61 @@ static void testInstallShield(const std::filesystem::path &tmp) {
     CHECK(readInstallShieldCabinet(tmp / "bad" / "data1.hdr", cab));
 }
 
+// A patch's one program carrying its cabinet (Orient Express's Patch 1's
+// way): the header and both volumes read where they are in it.
+static void testInstallShieldSetup(const std::filesystem::path &tmp) {
+    using test::CabinetFile;
+    using test::toBytes;
+    std::vector<uint8_t> big(0x8000 + 300);
+    for (size_t i = 0; i < big.size(); ++i)
+        big[i] = uint8_t(i * 5 + i / 253);
+    std::vector<CabinetFile> files(3);
+    files[0] = {"", "game.exe", toBytes("the patched program")};
+    files[1] = {"Text", "acts.txt", big, true, 1, -1, true};
+    files[2] = {"", "readme.txt", toBytes("Read me."), false, 2};
+    test::writeCabinet({tmp / "disk1", tmp / "disk1"}, files, {{"Game", 0, 2}});
+    const auto bytes = [&](const char *name) {
+        std::ifstream in(tmp / "disk1" / name, std::ios::binary);
+        return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    test::writeSetupProgram(tmp / "patch.exe", {{"data1.cab", bytes("data1.cab")},
+                                                {"data1.hdr", bytes("data1.hdr")},
+                                                {"layout.bin", toBytes("not read")},
+                                                {"data2.cab", bytes("data2.cab")}});
+
+    InstallShieldCabinet cab;
+    CHECK(!readInstallShieldSetup(tmp / "patch.exe", cab));
+    CHECK(cab.header == tmp / "patch.exe" && cab.headerName == "data1.hdr" && cab.headerStart > 0x200);
+    CHECK(cab.files.size() == 3 && cab.files[1].path == "Text/acts.txt" && cab.volumes.size() == 3);
+    CHECK(cab.volumes[1].path == tmp / "patch.exe" && cab.volumes[2].start > cab.volumes[1].start);
+    std::vector<uint8_t> out;
+    CHECK(!extractInstallShieldFile(cab, 0, out) && out == toBytes("the patched program"));
+    CHECK(!extractInstallShieldFile(cab, 1, out) && out == big);
+    CHECK(!extractInstallShieldFile(cab, 2, out) && out == toBytes("Read me."));
+
+    // Without its second volume: what's in the first is still there.
+    test::writeSetupProgram(tmp / "short.exe", {{"data1.hdr", bytes("data1.hdr")}, {"data1.cab", bytes("data1.cab")}});
+    CHECK(!readInstallShieldSetup(tmp / "short.exe", cab));
+    CHECK(cab.reachable(0) && !cab.reachable(1) && !cab.reachable(2));
+
+    // A program carrying no cabinet, a file cut short, and not a program.
+    test::writeSetupProgram(tmp / "none.exe", {{"setup.ini", toBytes("[Startup]")}});
+    const Error none = readInstallShieldSetup(tmp / "none.exe", cab);
+    CHECK(none && none.message.find("carries no InstallShield cabinet") != std::string::npos);
+    std::vector<uint8_t> cut = bytes("data1.hdr");
+    test::writeSetupProgram(tmp / "cut.exe", {{"data1.hdr", cut}});
+    {
+        std::ifstream in(tmp / "cut.exe", std::ios::binary);
+        cut.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    cut.resize(cut.size() - 10);
+    test::writeFile(tmp / "cut.exe", cut);
+    CHECK(readInstallShieldSetup(tmp / "cut.exe", cab));
+    test::writeFile(tmp / "text.exe", toBytes("not a program at all"));
+    const Error text = readInstallShieldSetup(tmp / "text.exe", cab);
+    CHECK(text && text.message.find("isn't a Windows program") != std::string::npos);
+}
+
 static void testInstallShieldZ(const std::filesystem::path &tmp) {
     constexpr std::array<uint8_t, 8> kPacked{0x00, 0x04, 0x82, 0x24, 0x25, 0x8f, 0x80, 0x7f};
     const std::string folder = "Data\\Sub";
@@ -1863,6 +1918,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"zip", [](const std::filesystem::path &tmp) { testZip(tmp / "zip"); }},
         {"inflate and wise", [](const std::filesystem::path &tmp) { testInflateAndWise(tmp / "wise"); }},
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
+        {"installshield setup", [](const std::filesystem::path &tmp) { testInstallShieldSetup(tmp / "iss"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
         {"bzip2 and lzma2", [](const std::filesystem::path &) { testBzip2AndLzma2(); }},

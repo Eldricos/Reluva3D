@@ -37,6 +37,7 @@ struct InstallShieldGroup {
 /** One volume (data<n>.cab) found: where, and the files whose data it starts or ends with. */
 struct InstallShieldVolume {
     std::filesystem::path path; ///< empty: not found yet
+    uint64_t start = 0;         ///< where in `path` it starts: past 0 in a setup program (readInstallShieldSetup)
     uint32_t first = 0;         ///< the file its data starts with
     uint32_t last = 0;
     uint64_t firstOffset = 0;     ///< where the first file's data is, when it began in the volume before
@@ -52,6 +53,8 @@ struct InstallShieldVolume {
  */
 struct InstallShieldCabinet {
     std::filesystem::path header;
+    uint64_t headerStart = 0;             ///< where in `header` it starts: past 0 in a setup program
+    std::string headerName;               ///< its own name ("data1.hdr"), which its volumes' are made from
     std::vector<InstallShieldFile> files; ///< by index; a file with no name isn't one
     std::vector<InstallShieldGroup> groups;
     std::vector<InstallShieldVolume> volumes; ///< [n] is volume n; [0] unused
@@ -66,6 +69,15 @@ struct InstallShieldCabinet {
 
 /** Reads `header` (data1.hdr), and the volumes beside it; fails if it isn't a cabinet header Reluva reads. */
 Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out);
+/**
+ * Reads the cabinet an InstallShield setup program (setup.exe, a patch's
+ * one program) carries in the files appended to it: after its program,
+ * each file's name, the name again under Disk1\, its version and its
+ * size in digits, each ended by a NUL, then its bytes. The header and
+ * its volumes are read where they are in `program`. Fails if it carries
+ * no cabinet Reluva reads.
+ */
+Error readInstallShieldSetup(const std::filesystem::path &program, InstallShieldCabinet &out);
 /** Adds the cabinet's volumes found in `dir` (another CD's); returns how many weren't found before. */
 int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesystem::path &dir);
 /** One file unpacked, its MD5 checked; fails if a volume it needs isn't found. */

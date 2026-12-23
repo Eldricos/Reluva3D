@@ -108,13 +108,14 @@ reluva_add_engine_tests(awe
 
 # Its engine test with the game's own files (tests/engines/awe/gamedata.cmake):
 # RELUVA_MOTOE=<Orient Express's folder> ctest -L gamedata, and for the import
-# step RELUVA_MOTOE_CDS=<a folder holding its two CDs>. See docs/DEVELOPMENT.md
+# step RELUVA_MOTOE_CDS=<a folder holding its two CDs>, for the patch step
+# RELUVA_MOTOE_PATCH=<motoe_patch1.exe, unzipped>. See docs/DEVELOPMENT.md
 # (Engine tests).
 reluva_add_gamedata_test(awe
     GAME motoe
     ENV RELUVA_MOTOE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts route-search route import content)
+    STEPS release files scripts route-search route import patch content)
 # And Then There Were None's: RELUVA_ATTWN=<its folder>, and for the import
 # step RELUVA_ATTWN_CDS=<a folder holding its two CDs>.
 reluva_add_gamedata_test(awe

@@ -48,9 +48,9 @@ struct Bytes {
     }
 };
 
-bool readFile(const std::filesystem::path &file, std::vector<uint8_t> &data, size_t limit) {
+bool readFile(const std::filesystem::path &file, std::vector<uint8_t> &data, size_t limit, uint64_t start = 0) {
     std::ifstream in(file, std::ios::binary);
-    if (!in)
+    if (!in || !in.seekg(std::streamoff(start)))
         return false;
     data.resize(limit);
     in.read(reinterpret_cast<char *>(data.data()), std::streamsize(limit));
@@ -98,7 +98,7 @@ bool pieces(const InstallShieldCabinet &cab, size_t index, std::vector<Piece> &o
 } // namespace
 
 std::string InstallShieldCabinet::volumeName(int n) const {
-    std::string stem = header.stem().string();
+    std::string stem = std::filesystem::path(headerName).stem().string();
     if (!stem.empty() && stem.back() == '1')
         stem.pop_back();
     return stem + std::to_string(n) + ".cab";
@@ -117,14 +117,16 @@ long InstallShieldCabinet::find(const InstallShieldGroup &group, std::string_vie
     return -1;
 }
 
-Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out) {
-    out = {};
-    out.header = header;
+namespace {
+
+// The header `out.header` holds at `out.headerStart`, at most `size` bytes
+// of it, read into `out`, its volumes still to be found.
+Error readHeader(InstallShieldCabinet &out, size_t size) {
     std::vector<uint8_t> d;
-    if (!readFile(header, d, size_t(64) << 20))
-        return Error::fail("Couldn't read " + header.string());
+    if (!readFile(out.header, d, size, out.headerStart))
+        return Error::fail("Couldn't read " + out.header.string());
     Bytes b{d};
-    const std::string name = header.filename().string();
+    const std::string &name = out.headerName;
     if (b.u32(0) != kSignature)
         return Error::fail(name + " isn't an InstallShield cabinet");
     // The version is 0x01007000 for InstallShield 7's, its 7 in bits 12-15.
@@ -198,7 +200,124 @@ Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShiel
     if (b.bad)
         return Error::fail(name + " is damaged");
     out.volumes.resize(size_t(lastVolume) + 1);
+    return Error::success();
+}
+
+// Volume `n` of `cabinet`, if `path` holds it at `start`.
+bool readVolume(InstallShieldCabinet &cabinet, size_t n, const std::filesystem::path &path, uint64_t start) {
+    std::vector<uint8_t> d;
+    if (!readFile(path, d, kCommonHeader + 0x40, start))
+        return false;
+    Bytes b{d};
+    // After the common header: its data's offset, a word not known, then
+    // the first and last files whose data it holds, the first's offset and
+    // its sizes here, then the last's.
+    const size_t v = kCommonHeader;
+    InstallShieldVolume vol;
+    vol.path = path;
+    vol.start = start;
+    vol.first = b.u32(v + 8);
+    vol.last = b.u32(v + 12);
+    vol.firstOffset = b.u64(v + 16);
+    vol.firstPackedSize = b.u64(v + 32);
+    vol.lastPackedSize = b.u64(v + 56);
+    // Another game's volume of the same name: its files aren't these.
+    if (b.bad || b.u32(0) != kSignature || vol.first > vol.last || vol.last >= cabinet.files.size() ||
+        cabinet.files[cabinet.files[vol.last].data].volume != n)
+        return false;
+    cabinet.volumes[n] = vol;
+    return true;
+}
+
+// Where a Windows program's own image ends in its file: past its last
+// section's bytes. 0 if it isn't one.
+uint64_t programEnd(const std::vector<uint8_t> &d) {
+    Bytes b{d};
+    if (d.size() < 0x40 || d[0] != 'M' || d[1] != 'Z')
+        return 0;
+    const size_t pe = b.u32(0x3c);
+    if (b.u32(pe) != 0x4550) // "PE\0\0"
+        return 0;
+    const size_t sections = b.u16(pe + 6);
+    const size_t table = pe + 24 + b.u16(pe + 20);
+    uint64_t end = 0;
+    for (size_t i = 0; i < sections && !b.bad; ++i)
+        end = std::max<uint64_t>(end, uint64_t(b.u32(table + i * 40 + 20)) + b.u32(table + i * 40 + 16));
+    return b.bad ? 0 : end;
+}
+
+} // namespace
+
+Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out) {
+    out = {};
+    out.header = header;
+    out.headerName = header.filename().string();
+    if (Error e = readHeader(out, size_t(64) << 20))
+        return e;
     findInstallShieldVolumes(out, header.parent_path());
+    return Error::success();
+}
+
+Error readInstallShieldSetup(const std::filesystem::path &program, InstallShieldCabinet &out) {
+    out = {};
+    std::error_code ec;
+    const uint64_t size = std::filesystem::file_size(program, ec);
+    std::vector<uint8_t> image;
+    // A setup program's own image is a few hundred KiB.
+    if (ec || !readFile(program, image, size_t(4) << 20))
+        return Error::fail("Couldn't read " + program.string());
+    uint64_t at = programEnd(image);
+    if (at == 0)
+        return Error::fail(program.filename().string() + " isn't a Windows program");
+    // Its files: name, Disk1\name, version, size, each NUL-ended, then the bytes.
+    struct Carried {
+        std::string name;
+        uint64_t start;
+        uint64_t size;
+    };
+    std::vector<Carried> carried;
+    while (at < size && carried.size() < 256) {
+        std::vector<uint8_t> head;
+        if (!readFile(program, head, 1024, at))
+            break;
+        std::string fields[4];
+        size_t p = 0;
+        bool whole = true;
+        for (std::string &field : fields) {
+            const auto end = std::find(head.begin() + std::ptrdiff_t(p), head.end(), uint8_t(0));
+            if (end == head.end()) {
+                whole = false;
+                break;
+            }
+            field.assign(head.begin() + std::ptrdiff_t(p), end);
+            p = size_t(end - head.begin()) + 1;
+        }
+        if (!whole || fields[0].empty() || fields[3].empty() ||
+            fields[3].find_first_not_of("0123456789") != std::string::npos || fields[3].size() > 12)
+            break;
+        const uint64_t bytes = std::stoull(fields[3]);
+        if (at + p + bytes > size)
+            break;
+        carried.push_back({fields[0], at + p, bytes});
+        at += p + bytes;
+    }
+    const auto find = [&](const std::string &name) -> const Carried * {
+        for (const Carried &c : carried)
+            if (text::equalsIgnoreCase(c.name, name))
+                return &c;
+        return nullptr;
+    };
+    const Carried *header = find("data1.hdr");
+    if (!header)
+        return Error::fail(program.filename().string() + " carries no InstallShield cabinet");
+    out.header = program;
+    out.headerStart = header->start;
+    out.headerName = header->name;
+    if (Error e = readHeader(out, size_t(header->size)))
+        return e;
+    for (size_t n = 1; n < out.volumes.size(); ++n)
+        if (const Carried *volume = find(out.volumeName(int(n))))
+            readVolume(out, n, program, volume->start);
     return Error::success();
 }
 
@@ -208,27 +327,8 @@ int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesyste
         if (!cabinet.volumes[n].path.empty())
             continue;
         const auto path = fs::findFile(dir, cabinet.volumeName(int(n)));
-        std::vector<uint8_t> d;
-        if (!path || !readFile(*path, d, kCommonHeader + 0x40))
-            continue;
-        Bytes b{d};
-        // After the common header: its data's offset, a word not known,
-        // then the first and last files whose data it holds, the first's
-        // offset and its sizes here, then the last's.
-        const size_t v = kCommonHeader;
-        InstallShieldVolume vol;
-        vol.path = *path;
-        vol.first = b.u32(v + 8);
-        vol.last = b.u32(v + 12);
-        vol.firstOffset = b.u64(v + 16);
-        vol.firstPackedSize = b.u64(v + 32);
-        vol.lastPackedSize = b.u64(v + 56);
-        // Another game's volume of the same name: its files aren't these.
-        if (b.bad || b.u32(0) != kSignature || vol.first > vol.last || vol.last >= cabinet.files.size() ||
-            cabinet.files[cabinet.files[vol.last].data].volume != n)
-            continue;
-        cabinet.volumes[n] = vol;
-        ++added;
+        if (path && readVolume(cabinet, n, *path, 0))
+            ++added;
     }
     return added;
 }
@@ -236,7 +336,7 @@ int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesyste
 Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index, std::vector<uint8_t> &out) {
     out.clear();
     if (index >= cabinet.files.size() || cabinet.files[index].path.empty())
-        return Error::fail("No such file in " + cabinet.header.filename().string());
+        return Error::fail("No such file in " + cabinet.headerName);
     const InstallShieldFile &named = cabinet.files[index];
     const InstallShieldFile &f = cabinet.files[named.data];
     std::vector<Piece> parts;
@@ -249,7 +349,7 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
         std::ifstream in(cabinet.volumes[p.volume].path, std::ios::binary);
         const size_t at = packed.size();
         packed.resize(at + size_t(p.size));
-        if (!in.seekg(std::streamoff(p.offset)) ||
+        if (!in.seekg(std::streamoff(cabinet.volumes[p.volume].start + p.offset)) ||
             !in.read(reinterpret_cast<char *>(packed.data() + at), std::streamsize(p.size)))
             return Error::fail("Couldn't read " + named.path + " from " + cabinet.volumes[p.volume].path.string());
     }
@@ -265,7 +365,7 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
             at += 2;
             const uint64_t want = std::min<uint64_t>(kChunk, f.size - out.size());
             if (at + length > packed.size() || want == 0 || inflateRaw(packed.data() + at, length, size_t(want), chunk))
-                return Error::fail(named.path + " is damaged in " + cabinet.header.filename().string());
+                return Error::fail(named.path + " is damaged in " + cabinet.headerName);
             out.insert(out.end(), chunk.begin(), chunk.end());
             at += length;
         }
@@ -276,7 +376,7 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
     for (uint8_t byte : f.md5)
         expected += text::format("%02x", byte);
     if (out.size() != f.size || md5.hexDigest() != expected)
-        return Error::fail(named.path + " doesn't come out whole from " + cabinet.header.filename().string());
+        return Error::fail(named.path + " doesn't come out whole from " + cabinet.headerName);
     return Error::success();
 }
 

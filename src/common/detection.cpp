@@ -176,6 +176,7 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
         std::vector<uint8_t> bytes;
         if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
                         : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
+                        : f.fileCabinet ? extractInstallShieldFile(*f.fileCabinet, *f.cabinetFile, bytes)
                         : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
                                         : Error::fail("No cabinet for " + f.to))
             return err;
