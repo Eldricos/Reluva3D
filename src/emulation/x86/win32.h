@@ -896,22 +896,34 @@ private:
         explicit SolidBrush(uint32_t rgb) : color(rgb) {}
         uint32_t color;
     };
+    // CreatePatternBrush's and CreateDIBPatternBrushPt's: up to 8 by 8
+    // COLORREFs, a row after another, top first, repeated from the corner of
+    // what's drawn into.
+    struct PatternBrush : KernelObject {
+        int width = 0;
+        int height = 0;
+        std::vector<uint32_t> colors;
+    };
+    // A bitmap's top left corner as a brush, or 0.
+    uint32_t patternBrush(const GdiBitmap &from);
     struct Pen : KernelObject {
         Pen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
         uint32_t style;
         uint32_t width;
         uint32_t color;
     };
-    // Whether a handle is a brush: a solid one, or a stock one.
+    // Whether a handle is a brush: a solid one, a pattern's or a stock one.
     bool isBrush(uint32_t handle) const;
     // The COLORREF a brush paints with: a solid brush's or a stock one's,
     // or, where `systemColors`, a system colour's index + 1 (FillRect's);
-    // none for the null brush or what isn't a brush.
+    // none for the null brush, a pattern's or what isn't a brush.
     std::optional<uint32_t> brushColor(uint32_t brush, bool systemColors) const;
     // Fills a rectangle of a device context's bitmap (left, top, right,
-    // bottom, in logical units) with a COLORREF, or inverts it (none),
-    // within its clipping rectangle; then tells windowDrawn.
-    bool fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom, std::optional<uint32_t> color);
+    // bottom, in logical units) with a pattern, or else a COLORREF, or
+    // inverts it (neither), within its clipping rectangle; then tells
+    // windowDrawn.
+    bool fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom, std::optional<uint32_t> color,
+                  const PatternBrush *pattern = nullptr);
     // CreateRectRgn's rectangles: left, top, right, bottom.
     std::map<uint32_t, std::array<int, 4>> _regions;
     struct GdiFont {
@@ -924,6 +936,8 @@ private:
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
     // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
+    std::vector<uint32_t> _systemPalette; // PALETTEENTRYs last realized, at 8 bits a pixel
+    uint32_t _realizedPalette = 0;        // the palette it's from
     // A bitmap of 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
     GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,
                                std::vector<uint32_t> colors, uint32_t memory = 0);

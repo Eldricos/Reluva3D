@@ -38,6 +38,7 @@ class OpenGl;
 class PlaySound;
 class SoundLines;
 class WaveOut;
+class WinG;
 class Win32Process;
 
 /**
@@ -107,6 +108,7 @@ private:
     std::unique_ptr<DirectX> _directX;
     std::unique_ptr<Direct3DRM> _retainedMode; // holds _directX
     std::unique_ptr<OpenGl> _openGl;           // and this
+    std::unique_ptr<WinG> _winG;
     std::unique_ptr<DirectSound> _directSound;
     std::unique_ptr<DirectInput> _directInput;
     std::unique_ptr<DirectPlay> _directPlay;

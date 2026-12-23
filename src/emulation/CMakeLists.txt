@@ -7,6 +7,7 @@
 # stand-in served to programs as glide.dll, glide2x.dll and glide3x.dll.
 add_library(reluva_emulation STATIC
     x86/a3d.cpp
+    x86/wing.cpp
     x86/a3d_echoes.cpp
     x86/a3d_geometry.cpp
     x86/a3d_interfaces.cpp

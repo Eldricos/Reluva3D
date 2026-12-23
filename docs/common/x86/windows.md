@@ -248,13 +248,19 @@ C++ library have pages of their own ([directx.md](directx.md),
     there's room, with its pixels' address), a palette, a font, a brush
     or a pen; `GdiSetBatchLimit` keeps the limit, every call being drawn
     at once;
+  - pattern brushes (`CreatePatternBrush`, `CreateDIBPatternBrushPt` with
+    a colour table of its own) fill with `FillRect` and `PatBlt`'s
+    PATCOPY, 8 by 8 pixels of the bitmap at most, from the corner of what's
+    drawn into (`common.unit.wing`);
   - `GetDIBits` gives a bitmap's format, or its scan lines in 16, 24 or
     32 bits (8 only from an 8-bit bitmap: colours aren't reduced to a
     table);
   - palettes: `CreatePalette`, `SelectPalette`, `GetNearestPaletteIndex`,
-    `AnimatePalette` (only PC_RESERVED entries change) and an 8-bit DIB
-    section's `SetDIBColorTable`. `RealizePalette` maps every entry on a
-    desktop of 8 bits and none above, where `GetSystemPaletteUse` says
+    `AnimatePalette` (only PC_RESERVED entries change),
+    `GetPaletteEntries`, `SetPaletteEntries`, and an 8-bit DIB section's
+    `SetDIBColorTable` and `GetDIBColorTable`. `RealizePalette` maps every
+    entry on a desktop of 8 bits, where `GetSystemPaletteEntries` then
+    gives them, and none above, where `GetSystemPaletteUse` says
     SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. A palette realized
     doesn't change how a DirectDraw surface's context matches colours.
 - **MSVFW32's `DrawDib`** (`win32_gdi.cpp`): `DrawDibDraw` draws an

@@ -575,7 +575,8 @@ bool Win32Process::windowPaintPending() const {
 }
 
 bool Win32Process::isBrush(uint32_t handle) const {
-    return (handle >= kStockObjects && handle <= kStockObjects + kNullBrush) || object<SolidBrush>(handle);
+    return (handle >= kStockObjects && handle <= kStockObjects + kNullBrush) || object<SolidBrush>(handle) ||
+           object<PatternBrush>(handle);
 }
 
 std::optional<uint32_t> Win32Process::brushColor(uint32_t brush, bool systemColors) const {
@@ -2551,7 +2552,7 @@ void Win32Process::addUserStandIns() {
         }
     });
     // GetSystemPaletteEntries: none unless the desktop has a palette, when
-    // they're greys.
+    // they're those realized, and greys past them.
     stdcall(g, "GetSystemPaletteEntries", 4, [this](Cpu &c) {
         const uint32_t start = c.arg(1);
         const uint32_t count = c.arg(2);
@@ -2563,7 +2564,7 @@ void Win32Process::addUserStandIns() {
         uint32_t n = 0;
         for (; n < count && start + n < 256 && c.valid(out + 4 * n, 4); ++n) {
             const uint32_t v = start + n;
-            c.write32(out + 4 * n, v | v << 8 | v << 16);
+            c.write32(out + 4 * n, v < _systemPalette.size() ? _systemPalette[v] & 0xffffff : v | v << 8 | v << 16);
         }
         return n;
     });
@@ -2573,7 +2574,8 @@ void Win32Process::addUserStandIns() {
             [this](Cpu &c) { return addHandle(std::make_shared<Pen>(c.arg(0), c.arg(1), c.arg(2) & 0x00ffffffu)); });
     stdcall(g, "DeleteObject", 1, [this](Cpu &c) {
         const uint32_t handle = c.arg(0);
-        return (object<SolidBrush>(handle) || object<Pen>(handle)) && closeHandle(handle);
+        return (object<SolidBrush>(handle) || object<PatternBrush>(handle) || object<Pen>(handle)) &&
+               closeHandle(handle);
     });
     stdcall(u, "GetSysColor", 1, [](Cpu &c) { return c.arg(0) < std::size(kSysColors) ? kSysColors[c.arg(0)] : 0u; });
     stdcall(g, "GetStockObject", 1, [](Cpu &c) { return kStockObjects + c.arg(0); });

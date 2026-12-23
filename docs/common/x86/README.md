@@ -17,6 +17,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, MSVCRT, USER32 and GDI32, the registry, COM, input, threads |
 | [media-libraries.md](media-libraries.md) | The graphics, sound and input libraries given at once, and what a program needs of them |
 | [directx.md](directx.md) | DirectDraw, Direct3D 5 and 7 (in software) and DirectInput |
+| [wing.md](wing.md) | WinG's bitmaps, blits, halftone palette and brushes, on GDI |
 | [opengl.md](opengl.md) | OpenGL 1.1, its extensions and GLU, drawn by Direct3D's pixel code |
 | [dsound.md](dsound.md) | DirectSound and DirectSound 3D, on Reluva's mixer |
 | [cdaudio.md](cdaudio.md) | MCI's CD audio, from a disc image's or ripped tracks |
