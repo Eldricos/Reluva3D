@@ -24,6 +24,8 @@ Laid out as `src/common/` is, a page per component:
 
 - **[content-system.md](common/content-system.md):** the integrated mod
   and official content system: its design, components and status.
+- **[translation.md](common/translation.md):** translating a game's text
+  and subtitles: what Orient Express has, and the plan.
 
 - **[x86/](common/x86/README.md):** the x86 emulator that runs 32-bit
   Windows game code: [the processor](common/x86/cpu.md),
