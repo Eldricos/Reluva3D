@@ -65,7 +65,7 @@ on:
           - comprehensive
           - clean
       macos:
-        description: Include the experimental macOS Metal check
+        description: Include the macOS build, tests and Metal check
         type: boolean
         default: false
 
@@ -156,8 +156,8 @@ jobs:
 
   macos:
     name: macOS (Metal)
-    # Opt in explicitly until a hosted Metal run succeeds.
-    if: (github.event_name == 'workflow_dispatch' && inputs.macos) || (github.event_name == 'pull_request' && vars.RELUVA_CI_MACOS == 'true')
+    # Every pull request; not each push, as it builds without a cache.
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.macos)
     timeout-minutes: 45
     runs-on: macos-latest
     steps:

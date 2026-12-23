@@ -323,9 +323,9 @@ unreal engines have theirs).
   window of the build's tests, the game-files steps beside the games in
   the launcher's list (see [below](#the-tests-window)).
 - **CI.** The workflow (`.github/workflows/ci.yml`) builds and runs the
-  tests on Linux, macOS and Windows for every push and pull request (macOS
-  is off for now: its job has `if: false`, as no macOS runner is available
-  to the repository; remove that line to turn it back on). It
+  tests on Linux and Windows for every push and pull request, and on macOS
+  for every pull request, or by hand (Actions, CI, Run workflow, with the
+  macOS box ticked). It
   also builds each engine alone, every other disabled, so no engine comes
   to rely on another's code. To try that locally, point
   `-DRELUVA_ENGINES_FILE` at a list of your own, or use
@@ -561,7 +561,7 @@ renderer and compares them with the reference frames there:
   whole frame must match in 4×4 blocks, but for a few at edges, which GPUs
   rasterize slightly differently.
 - **In CI** it runs on Linux (Vulkan, on Mesa's software driver), and on
-  macOS (Metal) when that job is on (it's off for now: see Tests, CI).
+  macOS (Metal) for pull requests.
 - **On Linux without a display,** run it under `xvfb-run`.
 - **`--out <folder>`** keeps the frames drawn, and where they differ.
 - **After a change meant to alter the frames,** `--update` writes new
