@@ -24,7 +24,8 @@ Under the Sun.
 
 - Murder on the Orient Express plays from a new game to the end credits:
   [games/motoe/](games/motoe/README.md#where-it-stands).
-- And Then There Were None plays from a new game to the credits:
+- And Then There Were None plays from a new game to the credits, its
+  four endings too:
   [games/attwn/](games/attwn/README.md#where-it-stands).
 - Evil Under the Sun plays from a new game to the credits:
   [games/euts/](games/euts/README.md#where-it-stands).

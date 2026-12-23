@@ -6,6 +6,8 @@
 #include "tests/engines/awe/fixtures.h"
 
 #include <filesystem>
+#include <fstream>
+#include "engines/awe/game/scene_page.h"
 
 using namespace reluva;
 using namespace reluva::awe;
@@ -81,10 +83,37 @@ void testNameLists() {
     CHECK(st.tags.begin()->first == "apprenticeup" && (st.tags.end() - 1)->second == 3);
 }
 
+void testResumeDiscovery(const std::filesystem::path &tmp) {
+    GameTarget target;
+    target.gameId = "motoe";
+    target.savePath = tmp;
+    CHECK(ScenePage::localSaves(target).empty());
+    const auto folder = tmp / "Saved.Games";
+    std::filesystem::create_directory(folder);
+    SaveGame save;
+    save.description = "Train";
+    save.location = "calais.hall";
+    save.scene = "Locations/Calais.Hall/Calais.Hall_03_06b.ac2";
+    auto bytes = writeSaveGame(save);
+    {
+        std::ofstream out(folder / "quick.ac2", std::ios::binary);
+        out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    }
+    std::ofstream(folder / "slot1.ac2") << "broken";
+    std::ofstream(folder / "slot2.bmp") << "thumbnail";
+    const auto saves = ScenePage::localSaves(target);
+    CHECK(saves.size() == 1);
+    if (saves.size() == 1)
+        CHECK(saves[0].id == "quick.ac2" && saves[0].label == "Train");
+    target.gameId = "attwn";
+    CHECK(ScenePage::localSaves(target).empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("awe.unit.saves",
                                         {
                                             {"save games", [](const std::filesystem::path &) { testSaveGame(); }},
                                             {"name lists", [](const std::filesystem::path &) { testNameLists(); }},
+                                            {"resume discovery", testResumeDiscovery},
                                         });

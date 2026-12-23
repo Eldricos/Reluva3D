@@ -30,10 +30,13 @@
 
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <thread>
@@ -229,6 +232,10 @@ void play(const MetaEngine &engine, const std::filesystem::path &tmp, Record &re
         rec.add("player.ended", ended ? "yes" : "no");
         rec.add("player.error", withoutDir(error, tmp));
         rec.add("player.frames", int64_t(player.framesShown()));
+        // Stopped, it can't be paused (the backend then goes on unpaused),
+        // and letting it go on succeeds.
+        CHECK(!player.pause(true));
+        CHECK(player.pause(false));
     }
     // The engine, as the launcher runs it: without the program it says so,
     // and with made-up files it stops with the player's error.
@@ -265,9 +272,58 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/legoisland/engine.cpp");
 }
 
+// A world database with no worlds, no shared textures and an empty shared
+// part, and an SI archive of its header alone: the least each reader takes
+// (formats/wdb.md, formats/si.md).
+void writeBytes(const std::filesystem::path &path, std::initializer_list<uint32_t> words) {
+    std::string bytes;
+    for (uint32_t w : words)
+        for (int i = 0; i < 4; ++i)
+            bytes += char(uint8_t(w >> (8 * i)));
+    writeText(path, bytes);
+}
+
+void makeReadableInstall(const std::filesystem::path &dir) {
+    makeInstall(dir);
+    writeBytes(dir / "lego" / "data" / "WORLD.WDB", {0, 4, 0, 12, 8, 0, 0});
+    constexpr uint32_t kRiff = 0x46464952; // "RIFF", "OMNI", "MxHd"
+    constexpr uint32_t kOmni = 0x494e4d4f;
+    constexpr uint32_t kMxHd = 0x6448784d;
+    for (const char *name : {"INTRO.SI", "ISLE/ISLE.SI"})
+        writeBytes(dir / "lego" / "Scripts" / name, {kRiff, 24, kOmni, kMxHd, 12, 0x00020002, 0x20000, 2});
+}
+
+// The made-up install is an unknown release (its files aren't 1.0's), so
+// the CD's scripts aren't asked for, being known only for 1.0, but those
+// there are read, and so is the world database.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp / "install");
+    if (const MetaEngine *engine = findEngine("legoisland")) {
+        const GameTitleInfo title = engine->titleInfo("legoisland", tmp / "install");
+        CHECK(title.name == "LEGO Island" && title.version.empty());
+        // "not a world" isn't one.
+        CHECK(engine->verifyGameFiles("legoisland", tmp / "install").message.find("lego/data/WORLD.WDB: ") !=
+              std::string::npos);
+    }
+    makeReadableInstall(tmp / "whole");
+    test::checkVerifyGameFiles("legoisland", "legoisland", tmp / "whole", "ISLE.EXE", "lego/Scripts/ISLE/ISLE.SI",
+                               "lego/Scripts/INTRO.SI");
+    makeReadableInstall(tmp / "world");
+    test::checkVerifyGameFiles("legoisland", "legoisland", tmp / "world", "LEGO1.DLL", "lego/data/WORLD.WDB",
+                               "lego/Scripts/ISLE/ISLE.SI");
+    // An archive cut short, its header saying it's longer.
+    makeReadableInstall(tmp / "short");
+    writeBytes(tmp / "short" / "lego" / "Scripts" / "INTRO.SI",
+               {0x46464952, 100, 0x494e4d4f, 0x6448784d, 12, 0x00020002, 0x20000, 2});
+    if (const MetaEngine *engine = findEngine("legoisland"))
+        CHECK(engine->verifyGameFiles("legoisland", tmp / "short").message.find("lego/Scripts/INTRO.SI: ") !=
+              std::string::npos);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("legoisland.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

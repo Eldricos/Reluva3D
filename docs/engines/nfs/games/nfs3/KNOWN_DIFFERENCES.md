@@ -17,10 +17,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   draws as for one, with fog; `renderer=direct3d` tells it of its Direct3D
   renderer instead, `renderer=glide` runs its own Voodoo 2 renderer on the
   Glide stand-in.
-- **Movies' black lines** between the picture's lines are filled in
+- **Movies' Black Lines** between the picture's lines are filled in
   (`movielines=keep` keeps them).
 - **Exit Game** goes back to the launcher.
-- **Network play** uses the machine's network: TCP on port 1030, IPX on the
+- **Network Play** uses the machine's network: TCP on port 1030, IPX on the
   local network, and serial and modem links as TCP connections between two
   machines (`serial=`, `modem=`).
 
@@ -47,6 +47,14 @@ None yet.
   device.
 - Game controllers offered to the game as a joystick (a racing wheel as a
   wheel), with force feedback to a wheel's motor or a pad's rumble.
+- **Added without its CD:** Add Game takes an install whose CD's files
+  Reluva can't find, and doesn't say that its music and movies are
+  missing. Import Game asks for the CD first.
+- **Remapped controls:** Game Controls' *Keyboard* actions work from keys
+  only, so far. With sync off, one bound to a mouse or controller input
+  alone does nothing, and the game's own key for it is off too. A
+  controller is bound under *Controller* instead, and given its use in
+  the game's menu.
 - `positionalupdates=on`: network races with the game's positional
   updates, meant for slow links.
 - `reluva-tool nfs` commands for studying the game's files and running

@@ -15,7 +15,7 @@ systems (a CD check, a mode the hardware no longer has). -->
   so on today's machines, drawing many more frames a second, far too
   fast (known among its players). Reluva turns it by time, as fast as
   at 20 frames a second, however many it draws; the *Turning* setting
-  gives back the original's way, with the *Frame rate* setting at 20 to
+  gives back the original's way, with the *Frame Rate* setting at 20 to
   match ([systems/running.md](systems/running.md#in-reluva)).
 
 ## Bugs fixed
@@ -39,7 +39,7 @@ None yet.
   8-bit surface: each shade matched to the palette, Retained Mode's
   shades (`SetShades`) and 8-bit textures, on the processor only, as the
   GPU draws 16- and 32-bit targets.
-- **3D drawn on the GPU** (the *3D drawn by* setting, the GPU unless
+- **3D drawn on the GPU** (the *3D Drawn By* setting, the GPU unless
   set; the processor where there's none): the same pictures as drawn by
   the processor but for a little rounding, about 1 pixel in 130 a colour
   step off on the island.
@@ -48,6 +48,32 @@ None yet.
   island's frames are 40 to 54% quicker for it, for a frame's delay
   (17 ms at 60 frames a second) between the player's input and what's
   shown.
+
+### Not supported
+
+What the launcher offers other games, or the original had, that LEGO
+Island doesn't have in Reluva, and why:
+
+- **Releases but English 1.0:** 1.1 and the other languages are found by
+  their files' names, as an unknown release, and started, but not
+  promised to work: Reluva knows 1.0 alone by its files, and has run only
+  its code ([systems/game-files.md](systems/game-files.md#telling-releases-apart)).
+  Verify Game Files checks theirs by name and by reading them, not by
+  size or hash.
+- **Remapping controls:** no Game Controls. The game reads the arrow
+  keys, the mouse and the joystick as they are, and its setup has no
+  controls to set.
+- **Continue Game:** the game keeps its saved games and picks a player
+  from its own register book.
+- **Pause/Break:** not offered until pausing by hand has been checked
+  with the game; losing the window's focus pauses it.
+- **The shared frame cap:** the engine's *Frame Rate* setting does it,
+  as with turning by frame the frame rate is how fast the player turns.
+- **Mindscape's Windows 95 guide** (`W95TECHS.HLP`, on the CD) isn't
+  copied or offered: it's the publisher's troubleshooting for Windows 95,
+  not the game's. The readme (`README.HLP`) is a Windows Help file,
+  which today's Windows opens only with Microsoft's WinHlp32 added.
+- **256 colours**, above.
 
 ## Additions outside the game
 

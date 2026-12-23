@@ -7,7 +7,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **Jedi Knight's CD 2 is linked once, at import.** The game asks for it
   on its first start; Reluva puts the copy of its marker, linked with
-  *Add other disc...*, in the drive then, and the game's own CD the rest
+  *Add Other Disc...*, in the drive then, and the game's own CD the rest
   of the time ([README.md](README.md#proof-of-owning-jedi-knight)).
 - **No second request for its own CD.** On the first start the original
   asks for its own CD right after Jedi Knight's, its search starting
@@ -30,9 +30,11 @@ but where Reluva reaches into it; one known:
 
 ## Additions outside the game
 
+- **Remapped controls** work from keys only for the *Keyboard* actions, as
+  for Jedi Knight ([../jk/KNOWN_DIFFERENCES.md](../jk/KNOWN_DIFFERENCES.md)).
 - The engine's settings, as for Jedi Knight
   ([../jk/KNOWN_DIFFERENCES.md](../jk/KNOWN_DIFFERENCES.md)): the 3D on the
-  graphics card, larger and smoothed; *Frame rate*, the world moved
+  graphics card, larger and smoothed; *Frame Rate*, the world moved
   at each frame up to 100 a second; and *Widescreen*, the scope's sight
   kept as it is at 4:3
   ([README.md](README.md#where-reluva-reaches-into-the-program)).

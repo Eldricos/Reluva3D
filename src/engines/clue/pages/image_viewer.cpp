@@ -144,7 +144,7 @@ void ImageViewer::draw() {
                  _files[size_t(_file)].filename().string() + " (file " + std::to_string(_file + 1) + "/" +
                  std::to_string(_files.size()) + ")",
              detail);
-    _sys.setWindowTitle(std::string(gameName(_data.language())) + " images: " + full);
+    _sys.setWindowTitle(std::string(gameName(_data.language())) + " Images: " + full);
 }
 
 } // namespace reluva::clue

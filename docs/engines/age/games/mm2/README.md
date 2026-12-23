@@ -9,7 +9,7 @@ its code is in `src/engines/age/`.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows (`Midtown2.exe` 1.00.3200) | `mm2core.ar` (MD5 `8ba3c06f784f6f7abff1d4b902ef3440`, 21,430,272 bytes) with `Midtown2.exe` | Playable; the game-files test's records are made from it |
+| English, Windows (`Midtown2.exe` 1.00.3200) | `mm2core.ar` (MD5 `8ba3c06f784f6f7abff1d4b902ef3440`, 21,430,272 bytes) with `Midtown2.exe` | Partial: everything runs as a first version, with no playthrough by hand recorded ([TESTING.md](TESTING.md)); the game-files test's records are made from it |
 | Any other (other languages, the demo) | `mm2core.ar` and `Midtown2.exe` by name | Shown as "unknown release"; not checked |
 
 The install folder and the CD's `GAME` folder (the same files with
@@ -20,6 +20,7 @@ upper-case names) are both found.
 | Part | State |
 |---|---|
 | Detection | Midtown Madness 2: the English Windows release by `mm2core.ar`'s hash (install folder or the CD's `GAME` folder); other releases by file names, shown as "unknown release" |
+| Import | done: *Import Game...* copies the CD's `GAME` folder, or the install, whole, the CD's setup left out ([Import for more games](../../../../gameplay-integration.md#import-for-more-games)); not tried with a real CD |
 | Archives | done: `.ar` ([ar.md](formats/ar.md)); all 13,288 retail files read. Every `.ar` in the game folder is mounted, loose files over them (`filesystem.cpp`); `reluva-tool age ar-list` and `ar-extract` |
 | Textures | done: `.tex` in its four formats ([tex.md](formats/tex.md)); all 3,665 retail textures decode; the flags' meanings still to work out; `reluva-tool age tex-info` |
 | Models | done: `.pkg` meshes, shaders with their paint jobs, placed models, and `.mtx` part placements ([pkg.md](formats/pkg.md)); 1,034 of 1,040 retail models load (the 6 that don't are unused); `reluva-tool age pkg-info` |
@@ -39,7 +40,9 @@ The opening movie, `logos.avi` (Indeo 5), is played by Reluva's own Indeo
 ## Using it
 
 - Add the game's install folder (the one holding `Midtown2.exe` and
-  `mm2core.ar`) in the launcher, or import it from the CD.
+  `mm2core.ar`) in the launcher, or import it (*Import Game...*): from
+  the CD, its `GAME` folder is copied whole, or from the install, the
+  folder.
 - The game needs Reluva's 3D renderer: without a GPU the race screen
   says so.
 - The keys are the game's, changeable in its Options (Control): the

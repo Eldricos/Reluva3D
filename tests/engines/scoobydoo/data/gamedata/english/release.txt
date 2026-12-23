@@ -1,0 +1,1 @@
+release: bd1d2be33dd1b417 | scoobydoo/jinx: Scooby-Doo! Jinx at the Sphinx (English) (en, windows)

@@ -8,8 +8,11 @@
 
 #include "common/fs.h"
 #include "common/text.h"
+#include "engines/legoisland/formats/si.h"
+#include "engines/legoisland/formats/wdb.h"
 
 #include <algorithm>
+#include <fstream>
 #include <system_error>
 
 namespace reluva::legoisland {
@@ -64,14 +67,6 @@ bool isInstall(const std::filesystem::path &dir) {
     return fs::findFile(dir, "LEGO1.DLL") && fs::findFile(dir, "lego/data/WORLD.WDB");
 }
 
-// The CD's scripts: any of its archives but NOCD.SI, which the installer
-// copies too.
-bool hasScripts(const std::filesystem::path &dir) {
-    return std::any_of(cdScripts().begin(), cdScripts().end(), [&](const std::string &name) {
-        return !text::equalsIgnoreCase(name, "NOCD.SI") && fs::findFile(dir, "LEGO/SCRIPTS/" + name);
-    });
-}
-
 // An install's file where an import puts it: the folders under lego/
 // spelt as the installer spells them, whatever case the copy has (the CD
 // has LEGO/DATA), so the CD's scripts join the same folder.
@@ -90,11 +85,74 @@ std::string installedPath(const std::string &rel) {
     return "lego" + rel.substr(first);
 }
 
+// A reader's reason, without the file's path, which Verify names already.
+std::string reason(const Error &e, const std::filesystem::path &file) {
+    std::string out = e.message;
+    for (const std::string &name : {file.string(), file.filename().string()})
+        for (size_t at = out.find(name); !name.empty() && at != std::string::npos; at = out.find(name))
+            out.erase(at, name.size());
+    const size_t start = out.find_first_not_of(": ");
+    out = start == std::string::npos ? "" : text::trim(out.substr(start));
+    return out.empty() ? "can't be read" : out;
+}
+
+// An SI archive whole: as long as its RIFF header says, and its objects read
+// (formats/si.md). The game streams it as it plays, so a damaged one stops
+// it only where it's reached.
+std::string siProblem(const std::filesystem::path &file) {
+    std::ifstream in(file, std::ios::binary);
+    uint8_t head[8] = {};
+    if (!in.read(reinterpret_cast<char *>(head), 8))
+        return "too short to be an SI archive";
+    std::error_code ec;
+    const uint64_t size = std::filesystem::file_size(file, ec);
+    const uint64_t riff =
+        8 + (uint64_t(head[4]) | uint64_t(head[5]) << 8 | uint64_t(head[6]) << 16 | uint64_t(head[7]) << 24);
+    SiFile si;
+    if (Error e = si.open(file))
+        return reason(e, file);
+    if (!ec && size < riff)
+        return "cut short: " + std::to_string(size) + " bytes of " + std::to_string(riff);
+    return {};
+}
+
+std::string wdbProblem(const std::filesystem::path &file) {
+    WdbFile wdb;
+    if (Error e = wdb.open(file))
+        return reason(e, file);
+    return {};
+}
+
 } // namespace
 
 std::vector<DetectedGame> detectGame(const std::string &engineId, const std::filesystem::path &dir) {
     std::vector<DetectedGame> found = detectFromTable(engineId, kVariants, dir);
     return found.empty() ? detectFromTable(engineId, kFallback, dir) : found;
+}
+
+bool knownRelease(const std::filesystem::path &dir) {
+    return !detectFromTable(kGameId, kVariants, dir).empty();
+}
+
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir) {
+    std::vector<FileCheck> checks = releaseChecks(kVariants, kFallback, kGameId, dir);
+    checks.push_back({"ISLE.EXE", {}});
+    checks.push_back({"lego/data/WORLD.WDB", wdbProblem});
+    // Another release's CD may hold other archives: those there are read.
+    if (knownRelease(dir))
+        for (const std::string &name : cdScripts())
+            checks.push_back({kScriptsFolder + name, siProblem});
+    else
+        for (FileCheck &check : filesIn(dir, kScriptsFolder, {".si"}, siProblem, true))
+            checks.push_back(std::move(check));
+    return checks;
+}
+
+// NOCD.SI doesn't count: the installer copies it too.
+bool hasCdScripts(const std::filesystem::path &dir) {
+    return std::any_of(cdScripts().begin(), cdScripts().end(), [&](const std::string &name) {
+        return !text::equalsIgnoreCase(name, "NOCD.SI") && fs::findFile(dir, "LEGO/SCRIPTS/" + name);
+    });
 }
 
 const std::vector<std::string> &cdScripts() {
@@ -117,7 +175,7 @@ std::vector<GamePart> findGameParts(const std::filesystem::path &dir) {
             parts.push_back({GamePart::kInstall, d});
         if (const auto disk = fs::findDirectory(d, "DATA/DISK"); disk && isInstall(*disk))
             parts.push_back({GamePart::kInstall, *disk});
-        if (hasScripts(d))
+        if (hasCdScripts(d))
             parts.push_back({GamePart::kScripts, d});
     };
     std::error_code ec;
@@ -149,6 +207,9 @@ void addPartToImport(ImportPlan &plan, const GamePart &part) {
         }
         return;
     }
+    // The readme the installer copies beside the program, from the CD's top.
+    if (const auto readme = fs::findFile(part.dir, "README.HLP"); readme && !planned(plan, "README.HLP"))
+        plan.files.push_back({*readme, "README.HLP", sizeOf(*readme), std::nullopt, std::nullopt});
     const std::filesystem::path scripts = *fs::findDirectory(part.dir, "LEGO/SCRIPTS");
     for (const std::string &rel : listTree(scripts)) {
         const std::string to = kScriptsFolder + rel;
@@ -159,7 +220,9 @@ void addPartToImport(ImportPlan &plan, const GamePart &part) {
 
 void noteImport(ImportPlan &plan) {
     plan.notes.clear();
-    if (!planned(plan, "LEGO1.DLL") || !planned(plan, "lego/data/WORLD.WDB"))
+    plan.incomplete.clear();
+    const bool install = planned(plan, "LEGO1.DLL") && planned(plan, "lego/data/WORLD.WDB");
+    if (!install)
         plan.notes.push_back("LEGO Island's own files aren't here: add its CD (or a copy of it), or the folder "
                              "it was installed to (the one with ISLE.EXE).");
     std::vector<std::string> missing;
@@ -182,6 +245,10 @@ void noteImport(ImportPlan &plan) {
         plan.notes.push_back("From the CD's LEGO\\SCRIPTS folder, not found: " + list +
                              ". The CD's copy may be incomplete, or another release's.");
     }
+    if (!install)
+        plan.incomplete = "Add LEGO Island's CD, or the folder it was installed to, to import it.";
+    else if (!anyScripts)
+        plan.incomplete = "Add LEGO Island's CD (or a copy of it) to import it: the game can't run without it.";
     if (plan.notes.empty())
         plan.notes.push_back("The game's files and its CD's: everything the game needs.");
 }

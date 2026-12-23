@@ -190,7 +190,7 @@ Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool st
     : _cpu(cpu), _exeName(std::move(exeName)), _loadsExe(loadsExe) {
     _arena = std::make_unique<Arena>(cpu, 0x10000, cpu.nativeBase() & ~0xfffu);
     _startMs = steadyMs();
-    milliseconds = [this] { return uint32_t(steadyMs() - _startMs); };
+    milliseconds = [this] { return uint32_t(elapsedGuestMillis()); };
 
     // The thread: its stack, and its information block (which FS points
     // at): the exception handler chain's head, the stack's bounds, its own
@@ -566,11 +566,28 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     return Error::success();
 }
 
+uint64_t Win32Process::elapsedGuestMillis() const {
+    return _guestClock.time(steadyMs()) - _startMs;
+}
+
+void Win32Process::suspensionCheckpoint() {
+    if (_pauseGate->requested() && beforeSuspension)
+        beforeSuspension();
+    _pauseGate->checkpoint([this] { _guestClock.suspend(steadyMs()); }, [this] { _guestClock.resume(steadyMs()); });
+}
+
 Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
     exitCode = 0;
     if (!exe.entry)
         return Error::fail(exe.name + " has no entry point");
-    if (Error e = _cpu.call(exe.entry, {}, exitCode); e)
+    _cpu.setSlice(10000, [this](Cpu &) {
+        suspensionCheckpoint();
+        return true;
+    });
+    const Error e = _cpu.call(exe.entry, {}, exitCode);
+    _cpu.setSlice(0, nullptr);
+    closeSuspension();
+    if (e)
         return Error::fail(exe.name + ": " + e.message);
     return Error::success();
 }
@@ -619,6 +636,12 @@ void Win32Process::addStandIns() {
     };
     stdcall(k, "InterlockedIncrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, 1); });
     stdcall(k, "InterlockedDecrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, uint32_t(-1)); });
+    // InterlockedExchange(target, value): the value it held.
+    stdcall(k, "InterlockedExchange", 2, [](Cpu &cpu) {
+        const uint32_t was = cpu.read32(cpu.arg(0));
+        cpu.write32(cpu.arg(0), cpu.arg(1));
+        return was;
+    });
 
     // The heap, and pages.
     stdcall(k, "HeapCreate", 3, [this](Cpu &) { return _heapHandle += 0x10; });
@@ -694,6 +717,7 @@ void Win32Process::addStandIns() {
     stdcall(k, "GlobalAlloc", 2, allocMemory);
     stdcall(k, "GlobalFree", 1, freeMemory);
     stdcall(k, "GlobalLock", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
+    stdcall(k, "GlobalSize", 1, [this](Cpu &c) { return _arena->size(c.arg(0)); });
     stdcall(k, "GlobalHandle", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
     stdcall(k, "GlobalUnlock", 1, [this](Cpu &) {
         _lastError = 0;
@@ -988,6 +1012,7 @@ void Win32Process::addStandIns() {
     addRegistryStandIns();
     addGdiStandIns();
     addMidiStandIns();
+    addMmioStandIns();
 
     // Text: code page 1252, mapped to Unicode's first 256 characters (the
     // C runtime's locale tables are built from these; the "C" locale only

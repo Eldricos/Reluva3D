@@ -6,7 +6,9 @@
 // language: the UK's alone have Sounds/end turn.wav. An install has one
 // language in Data/Classic, the CD both in Data/US and Data/UK.
 
+#include "common/detection.h"
 #include "engines/registry.h"
+#include "tests/engines/clue/support.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -50,9 +52,91 @@ void testDetection(const std::filesystem::path &tmp) {
     CHECK(found(none).empty());
 }
 
+// The music is the CD's tracks: missing until they're ripped into the game's
+// folder, as wav or mp3.
+void testMissingMusic(const std::filesystem::path &tmp) {
+    const MetaEngine *clue = findEngine("clue");
+    if (!clue)
+        return test::fail("clue isn't registered");
+    const auto game = tmp / "game";
+    test::writeFile(game / "Clue.exe", {'M', 'Z'});
+    test::writeFile(game / "Data" / "Classic" / "Sounds" / "turn_MS.wav", {'R', 'I', 'F', 'F'});
+    CHECK(clue->missingContent("clue", game).find("cue-rip") != std::string::npos);
+    test::writeFile(game / "Track03.MP3", {'I', 'D', '3'});
+    CHECK(clue->missingContent("clue", game).empty());
+}
+
+// The import: an install or the CD copied whole, a plan for each of the
+// CD's languages, the US game first. The patch's own files can't be made
+// here (it's known by its Clue.exe's hash), so only what isn't it, and
+// Cluedo, which isn't offered it, are refused.
+void testImport(const std::filesystem::path &tmp) {
+    const MetaEngine *clue = findEngine("clue");
+    if (!clue)
+        return test::fail("clue isn't registered");
+    const auto cd = tmp / "cd";
+    test::writeFile(cd / "Clue.exe", {'M', 'Z'});
+    test::writeFile(cd / "Data" / "US" / "Sounds" / "turn_MS.wav", {'R', 'I', 'F', 'F'});
+    test::writeFile(cd / "Data" / "UK" / "Sounds" / "end turn.wav", {'R', 'I', 'F', 'F'});
+    std::vector<ImportPlan> plans = clue->planImport(cd);
+    CHECK(plans.size() == 2);
+    if (plans.size() != 2)
+        return;
+    CHECK(plans[0].game.gameId == "clue" && plans[0].files.size() == 3 && plans[0].addPatchLabel == "Add Patch...");
+    CHECK(plans[1].game.gameId == "clue-uk" && plans[1].addPatchLabel.empty());
+    std::string message;
+    CHECK(!clue->addToImport(plans[0], cd, message) && message.find("2.2") != std::string::npos);
+    const auto unpatched = tmp / "unknown";
+    test::writeFile(unpatched / "Clue.exe", {'M', 'Z'});
+    CHECK(!clue->addToImport(plans[0], unpatched / "Clue.exe", message));
+    CHECK(!clue->addToImport(plans[1], unpatched, message) && message.find("Cluedo") != std::string::npos);
+    CHECK(!runImport(plans[0], tmp / "copied", nullptr));
+    CHECK(found(tmp / "copied") == found(cd));
+    // An unknown release isn't offered the patch.
+    CHECK(clue->addons("clue", cd).patch == AddonStatus::kUnsupported);
+    CHECK(clue->planImport(tmp / "missing").empty());
+}
+
+// Verify Game Files reads each of the data's files with the game's own
+// readers: a whole install passes, and a damaged drive, layout or level
+// is named, as is one missing.
+void testVerify(const std::filesystem::path &tmp) {
+    const MetaEngine *clue = findEngine("clue");
+    if (!clue)
+        return test::fail("clue isn't registered");
+    const auto game = tmp / "game";
+    const auto data = game / "Data" / "Classic";
+    test::writeFile(game / "Clue.exe", {'M', 'Z'});
+    test::writeFile(game / "dialogInfo.res", clue::testing::resiFile());
+    test::writeFile(data / "Levels" / "clue.lvl", clue::testing::levelFile({}, {}));
+    test::writeFile(data / "Resource" / "c_scarlet.res",
+                    clue::testing::drive({{"Imsidlee_01", clue::testing::image200()}}));
+    test::writeFile(data / "Resource" / "c_scarlet.a",
+                    clue::testing::drive({{"Ascarlet", clue::testing::animation(true)}}));
+    CHECK(!clue->verifyGameFiles("clue", game));
+
+    test::writeFile(data / "Resource" / "c_scarlet.a", {'D', 'D'});
+    const Error drive = clue->verifyGameFiles("clue", game);
+    CHECK(drive && drive.message.find("c_scarlet.a") != std::string::npos);
+    test::writeFile(data / "Resource" / "c_scarlet.a",
+                    clue::testing::drive({{"Ascarlet", clue::testing::animation(true)}}));
+    test::writeFile(game / "dialogInfo.res", {'R', 'E', 'S', 'I'});
+    const Error layout = clue->verifyGameFiles("clue", game);
+    CHECK(layout && layout.message.find("dialogInfo.res") != std::string::npos);
+    std::filesystem::remove(game / "dialogInfo.res");
+    std::filesystem::remove(data / "Levels" / "clue.lvl");
+    const Error missing = clue->verifyGameFiles("clue", game);
+    CHECK(missing && missing.message.find("dialogInfo.res") != std::string::npos &&
+          missing.message.find("clue.lvl") != std::string::npos);
+    CHECK(clue->verifyGameFiles("clue", tmp / "none"));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("clue.unit.detection",
                                         {
                                             {"detection", [](const std::filesystem::path &tmp) { testDetection(tmp); }},
+                                            {"missing music", testMissingMusic},
+                                            {"import", testImport},
+                                            {"verify game files", testVerify},
                                         });

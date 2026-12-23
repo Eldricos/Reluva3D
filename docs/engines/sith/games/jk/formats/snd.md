@@ -116,7 +116,7 @@ classes need it: `kybobafett.snd` writes a flag `x0`, read as the
 default `0x40` (`JKM.EXE` `0x5342e2`), and `kyfemale.snd` has a line of
 speech left without its `#`, which the game skips, its first word being
 no event (`0x534250`) *(from the code)*. The data
-viewer's Sound classes page lists each event and plays its sound.
+viewer's Sound Classes page lists each event and plays its sound.
 `reluva-tool sith formats <install>` reads them all.
 
 ## Sources and checks

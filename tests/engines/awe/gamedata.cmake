@@ -161,7 +161,7 @@ elseif(STEP STREQUAL "import")
     # From the CDs (RELUVA_MOTOE_CDS, RELUVA_ATTWN_CDS or RELUVA_EUTS_CDS:
     # a folder holding them all, each in a folder of its own), the disc
     # with data1.hdr planned and the others added, as the launcher's "Add
-    # other disc..." does.
+    # Other Disc..." does.
     set(cds "$ENV{${GAME_ENV}_CDS}")
     if(cds STREQUAL "")
         message("SKIPPED: set ${GAME_ENV}_CDS to a folder holding the game's two CDs to run this step")

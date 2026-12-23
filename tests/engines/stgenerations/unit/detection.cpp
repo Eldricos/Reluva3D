@@ -9,10 +9,13 @@
 #include "engines/registry.h"
 #include "engines/stgenerations/detection.h"
 #include "engines/stgenerations/formats/resources.h"
+#include "gui/library_maintenance.h"
 #include "tests/engines/stgenerations/support.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
+#include <fstream>
+#include <map>
 
 using namespace reluva;
 using namespace reluva::stgenerations;
@@ -159,7 +162,7 @@ static void importWithBothCds() {
 }
 
 // Started from one CD, the rest added as the launcher's "Add CD or
-// installed game..." does.
+// Installed Game..." does.
 static void importPieceByPiece() {
     stgtest::TempDir t;
     writeInstall(t, "install/");
@@ -173,17 +176,98 @@ static void importPieceByPiece() {
     ImportPlan plan = found[0];
     CHECK(plans(plan, "disc2/GENS/MUSIC.2") && plans(plan, "disc2/GENS/STELLAR.DAT"));
     CHECK(plan.notes.size() == 2); // no install; disc 1's files missing
+    CHECK(plan.incomplete.find("installed game") != std::string::npos);
     std::string message;
     CHECK(engine->addToImport(plan, t.path() / "install", message));
     CHECK(plans(plan, "sgens.exe") && plan.notes.size() == 1);
+    CHECK(plan.incomplete.find("CDs") != std::string::npos); // not imported without disc 1
     CHECK(engine->addToImport(plan, t.path() / "cd1", message));
     CHECK(plans(plan, "disc1/GENS/MUSIC.1") && !plans(plan, "disc1/GENS/STELLAR.DAT")); // from disc 2 already
     CHECK(plan.notes.size() == 1 && plan.notes[0].find("everything") != std::string::npos);
+    CHECK(plan.incomplete.empty());
     // Again, or something else: refused, saying why.
     CHECK(!engine->addToImport(plan, t.path() / "cd1", message) && !message.empty());
     stgtest::TempDir other;
     other.writeFile("x.txt", "x");
     CHECK(!engine->addToImport(plan, other.path(), message) && message.find("Generations") != std::string::npos);
+}
+
+// The launcher's Add Game on the installed game alone: it isn't added but
+// asked for its CDs (missingParts), and imported from that folder with
+// them, as the Discs Needed popup does; until both are added it can't be.
+static void addGameAsksForTheCds() {
+    stgtest::TempDir t;
+    writeInstall(t, "install/");
+    writeDisc(t, "cd1/", 1);
+    writeDisc(t, "cd2/", 2);
+    const MetaEngine *engine = findEngine("stgenerations");
+    CHECK(engine->missingParts("stgenerations", t.path() / "install", {}).find("CDs") != std::string::npos);
+    CHECK(engine->missingParts("other", t.path() / "install", {}).empty());
+    // An entry whose cd1/cd2 point at the CDs where they are (Locate Game).
+    const std::map<std::string, std::string> cds = {{"cd1", (t.path() / "cd1").string()},
+                                                    {"cd2", (t.path() / "cd2").string()}};
+    CHECK(engine->missingParts("stgenerations", t.path() / "install", cds).empty());
+    CHECK(!engine->missingParts("stgenerations", t.path() / "install", {{"cd1", cds.at("cd1")}}).empty());
+    std::vector<ImportPlan> found = engine->planImport(t.path() / "install");
+    CHECK_EQUAL(found.size(), size_t(1));
+    if (found.empty())
+        return;
+    ImportPlan plan = found[0];
+    CHECK(!plan.incomplete.empty());
+    std::string message;
+    CHECK(engine->addToImport(plan, t.path() / "cd1", message) && !plan.incomplete.empty());
+    CHECK(engine->addToImport(plan, t.path() / "cd2", message) && plan.incomplete.empty());
+    stgtest::TempDir dest;
+    CHECK(!runImport(plan, dest.path() / "stg", [](uint64_t, uint64_t) { return true; }));
+    CHECK(engine->missingParts("stgenerations", dest.path() / "stg", {}).empty());
+    // CDs beside the install aren't where the game looks: still asked for.
+    CHECK(!engine->missingParts("stgenerations", t.path(), {}).empty());
+}
+
+// The launcher's Locate Game on the install without its CDs: it doesn't
+// point the entry at it, but says what's missing (the launcher then asks
+// for the discs); with the entry's own cd1/cd2 naming the CDs it does.
+static void locateGameAsksForTheCds(const std::filesystem::path &tmp) {
+    namespace fs = std::filesystem;
+    using maintenance::LocateResult;
+    auto touch = [](const fs::path &file) {
+        fs::create_directories(file.parent_path());
+        std::ofstream(file, std::ios::binary) << "x";
+    };
+    const auto install = tmp / "Generations";
+    touch(install / "DATA/COMMON.DAT");
+    {
+        // An executable that names the game: an unlisted release, found by it.
+        std::string exe(0x200, '\0');
+        exe[0] = 'M';
+        exe[1] = 'Z';
+        const std::string title = "Star Trek Generations";
+        exe.replace(0x100, title.size(), title);
+        std::ofstream(install / "sgens.exe", std::ios::binary) << exe;
+    }
+    const auto cd = tmp / "CD";
+    for (const auto *f = dataFiles(); f->name; f++)
+        touch(f->installed ? install / "DATA" / f->name : cd / "GENS" / f->name);
+
+    Config config;
+    config.set("stg", "engine", "stgenerations");
+    config.set("stg", "gameid", "stgenerations");
+    config.set("stg", "path", (tmp / "gone").string());
+    const Config before = config;
+    const auto asked = maintenance::locateGame(config, "stg", install, tmp / "data");
+    CHECK(asked.outcome == LocateResult::Outcome::kPartsMissing);
+    CHECK(asked.missing.find("CDs") != std::string::npos && asked.game.gameId == "stgenerations");
+    CHECK(config.values("stg") == before.values("stg"));
+
+    // Developer mode's Use Folder as It Is: located without the check.
+    Config asIs = before;
+    CHECK(maintenance::locateGame(asIs, "stg", install, tmp / "data", false).outcome ==
+          LocateResult::Outcome::kLocated);
+    CHECK(maintenance::sameFolder(asIs.get("stg", "path"), install));
+
+    config.set("stg", "cd1", cd.string());
+    CHECK(maintenance::locateGame(config, "stg", install, tmp / "data").outcome == LocateResult::Outcome::kLocated);
+    CHECK(maintenance::sameFolder(config.get("stg", "path"), install));
 }
 
 // A CD copied with errors: the two CDs' STELLAR.DATs differ, and the
@@ -276,6 +360,8 @@ static const reluva::test::Suite
                {"releases", [](const std::filesystem::path &) { releases(); }},
                {"import with both cds", [](const std::filesystem::path &) { importWithBothCds(); }},
                {"import piece by piece", [](const std::filesystem::path &) { importPieceByPiece(); }},
+               {"add game asks for the CDs", [](const std::filesystem::path &) { addGameAsksForTheCds(); }},
+               {"locate game asks for the CDs", locateGameAsksForTheCds},
                {"import takes the whole copy", [](const std::filesystem::path &) { importTakesTheWholeCopy(); }},
                {"import takes the whole installed file",
                 [](const std::filesystem::path &) { importTakesTheWholeInstalledFile(); }},

@@ -138,7 +138,7 @@ std::vector<uint8_t> readAll(const stdfs::path &path) {
 
 // Mysteries of the Sith from its CD's image: the installer's files and the
 // cut scenes taken off the data track, the music's track and cue sheet
-// copied; Jedi Knight's CD 2 added with "Add other disc...", its marker
+// copied; Jedi Knight's CD 2 added with "Add Other Disc...", its marker
 // alone, as the game asks for it once.
 void testMotsImage(const stdfs::path &tmp) {
     const std::vector<uint8_t> mark = {0x29, 0x69, 0x42, 0x3b};

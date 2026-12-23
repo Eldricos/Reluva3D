@@ -61,6 +61,10 @@ Error runPages(System &sys, const GameTarget &target, const MakePages &make, con
     if (page == pages.size())
         return Error::fail("No " + nothing + " found in " + target.path.string());
     pages[page]->activate();
+    if (Error err = pages[page]->sessionError()) {
+        pages[page]->deactivate();
+        return err;
+    }
 
     int shots = 0;
     // Frames shown in the last second, after the title.
@@ -104,6 +108,10 @@ Error runPages(System &sys, const GameTarget &target, const MakePages &make, con
             }
         }
         pages[page]->update(sys.getMillis());
+        if (Error err = pages[page]->sessionError()) {
+            pages[page]->deactivate();
+            return err;
+        }
         // 3D pages are paced by presenting (vsync); the rest needn't spin.
         if (!pages[page]->uses3D())
             sys.delayMillis(10);

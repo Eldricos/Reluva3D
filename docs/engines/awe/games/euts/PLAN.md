@@ -135,7 +135,7 @@ did.
      (MP3 music among them), 1,690 text files read; the data viewer's
      Pictures, Text, Sounds and Movies pages show them.
    - **The import** from all three CDs (each one after the first added
-     with "Add other disc...", or `-patch` on the command line): 9,611
+     with "Add Other Disc...", or `-patch` on the command line): 9,611
      files, byte for byte the installed game's
      ([installshield.md](../../../../common/installshield.md)).
    - **Found on the way:** the movies' `binkw32.dll` 1.8s decodes to the

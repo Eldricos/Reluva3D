@@ -10,6 +10,7 @@
 #include "audio/mixer.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "engines/engine.h"
 #include "engines/clue/game_data.h"
 #include "engines/clue/formats/level.h"
 #include "engines/clue/game/mansion.h"
@@ -27,6 +28,11 @@
 #include <vector>
 
 namespace reluva::clue {
+
+/** Enumerate structurally recognized local saves, newest first; full loading validates the board state. */
+std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot);
+/** Convert an opaque launcher save identifier to a native zero-based slot, or -1. */
+int resumeSlot(const std::string &id);
 
 /** The six suspects, in the game's order (Miss Scarlet plays first). */
 constexpr int kSuspects = 6;
@@ -96,7 +102,12 @@ public:
      * Reads dialogInfo.res and the preferences (the original's Prefs.ini the
      * first time), and starts the intro; fails without dialogInfo.res.
      */
-    Error open();
+    Error open(const std::string &resume = {});
+    /** Pass launcher input preferences to subsequently created board views. */
+    void configureInput(const std::map<std::string, std::string> &settings) {
+        _inputSettings = settings;
+        _inputConfigured = true;
+    }
 
     /** A mouse or key event from the player. */
     void handleEvent(const Event &ev);
@@ -222,6 +233,8 @@ private:
     Level _level;
     std::unique_ptr<Mansion> _mansion;
     std::unique_ptr<Play> _play;
+    std::map<std::string, std::string> _inputSettings;
+    bool _inputConfigured = false;
     std::unique_ptr<DialogView> _gameMenu; // the Esc menu, or its Save window
     int _saveSlot = -1;
     int _loadSlot = -1;
