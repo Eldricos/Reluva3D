@@ -3539,8 +3539,17 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
       information"). The pilot's own hail of Clark at 36,010, 36,800 or
       37,400 brought no surrender either *(confirmed)*.
 
+    - The transport tractored (`-capture 'Dr. Sevrin'`): the pilot
+      reached it by about 24,500, its shields worn and its health down
+      to 0.08 on the way. Held, it was towed north-west, the Federation
+      ships following at (-270, 700) by 28,000, and the pilot took it
+      off the map by 28,968, ending the battle for the player. With
+      `-attack` on the Federation ships as well, the pilot went for
+      them instead and never took the transport *(confirmed)*.
+
     Not won outright: one ship, phasers only, can't bring down two
-    battleships in the 10,000 frames before they leave.
+    battleships in the 10,000 frames before they leave, and towing the
+    transport takes the ship off the map rather than holding them.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
