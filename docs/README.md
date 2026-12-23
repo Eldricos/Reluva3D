@@ -39,7 +39,8 @@ Laid out as `src/common/` is, a page per component:
   synthesizer of Reluva's own; [MIDI music](common/audio/general-midi.md)
   on instruments of its own too; [the tracker music player](common/audio/tracker.md)
   (MOD, S3M, XM, IT); [the mixer](common/audio/mixer.md)'s filters,
-  reverb and muffling; and [environments](common/audio/environments.md),
+  reverb and muffling; [ADPCM](common/audio/adpcm.md) sounds; and
+  [environments](common/audio/environments.md),
   EAX's reverberating places.
 - **[video/](common/video/):** [Bink](common/video/bink.md),
   [Smacker](common/video/smacker.md),

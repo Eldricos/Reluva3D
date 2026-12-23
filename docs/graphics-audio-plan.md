@@ -54,7 +54,7 @@ the COM host does when a method isn't stood in for
 | WINMM wave out | All of it for 8 and 16-bit PCM | Wave in, which has no device |
 | WINMM MIDI | `midiOut` and `midiStream`, on a synthesizer with instruments of Reluva's own | MIDI in, which has no device |
 | WINMM, the rest | MCI's CD, wave, MIDI and movie devices, by message and in words, `PlaySound`, the mixer functions, joysticks, `mmio` | Nothing known |
-| **Audio Compression Manager** | Nothing | `msacm32.dll`, for ADPCM and other compressed waves |
+| Audio Compression Manager | PCM, Microsoft and IMA ADPCM, both ways | Other codecs, filters, a program's own drivers |
 | DirectShow (ActiveMovie) | Nothing | A program's films and MP3 music through `quartz.dll` |
 
 Miles, Smacker, Bink, QMixer and the like need no work of their own: they
@@ -124,7 +124,7 @@ on the GPU.
 Done when: phase 1's list is empty for DirectDraw and Direct3D. It's empty
 for every interface.
 
-### 4. DirectSound in full, and EAX (next)
+### 4. DirectSound in full, and EAX (EAX 1's property sets left)
 
 - EAX 2 is done ([dsound.md](common/x86/dsound.md)). EAX 1 waits for its
   property sets' identifiers: its documentation leaves them to its own
@@ -138,7 +138,7 @@ for every interface.
 Done when: a test streams by notifications, and hears a source reverberate
 by its EAX environment.
 
-### 5. MIDI, and the rest of WINMM
+### 5. MIDI, and the rest of WINMM (done)
 
 - **A MIDI device**: `midiOut` and `midiStream` on the DLS synthesizer
   ([dls.md](common/audio/dls.md)).
@@ -152,11 +152,14 @@ by its EAX environment.
 - What wave out lacks; wave in, as a machine with none.
 - The Audio Compression Manager: PCM conversion, Microsoft and IMA ADPCM,
   then others as games need them.
+- No engine gives its game a MIDI device yet: each is to be tried with its
+  own game, as is the choice of `gm.dls`, which only `reluva-tool
+  midi-render` offers.
 
 Done when: a test plays a MIDI stream it made on Reluva's own instruments,
 hears its notes, and gets its callbacks on time.
 
-### 6. OpenGL
+### 6. OpenGL (next)
 
 - `opengl32.dll`: OpenGL 1.1's functions and `wgl`'s, GDI's pixel format
   functions, and `glu32.dll`'s.

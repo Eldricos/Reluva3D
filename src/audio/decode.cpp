@@ -25,6 +25,8 @@ const char *formatName(int format) {
     switch (format) {
     case 1:
         return "PCM";
+    case 2:
+        return "Microsoft ADPCM";
     case 0x11:
         return "IMA ADPCM";
     case kFormatMp3:

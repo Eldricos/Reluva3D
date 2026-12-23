@@ -5,6 +5,7 @@
 # tracker music (MOD, S3M, XM, IT), MIDI with its instruments, and
 # DirectMusic's player, on a DLS synthesizer.
 add_library(reluva_audio STATIC
+    adpcm.cpp
     compressed.cpp
     decode.cpp
     directmusic.cpp

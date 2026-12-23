@@ -13,6 +13,7 @@ class MidiInstruments;
 namespace reluva::x86 {
 
 class A3d;
+class AudioCompression;
 class CdAudio;
 class Direct3DRM;
 class DirectInput;
@@ -93,6 +94,7 @@ private:
     std::unique_ptr<Mci> _mci; // holds _cdAudio
     std::unique_ptr<PlaySound> _playSound;
     std::unique_ptr<MixerDevice> _mixerDevice;
+    std::unique_ptr<AudioCompression> _audioCompression;
     std::unique_ptr<A3d> _a3d;
 };
 

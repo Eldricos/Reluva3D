@@ -5,6 +5,7 @@
 
 #include "audio/general_midi.h"
 #include "emulation/x86/a3d.h"
+#include "emulation/x86/acm.h"
 #include "emulation/x86/cdaudio.h"
 #include "emulation/x86/directx/d3drm.h"
 #include "emulation/x86/directx/dinput.h"
@@ -44,6 +45,7 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
     const bool wave = machine.waveMixer || machine.directSound || machine.a3d;
     _mixerDevice = std::make_unique<MixerDevice>(
         process, _lines, MixerDevice::Card{wave || machine.midiMixer, wave, machine.midiMixer != nullptr});
+    _audioCompression = std::make_unique<AudioCompression>(process);
     if (machine.a3d)
         _a3d = std::make_unique<A3d>(process, _lines);
 }
