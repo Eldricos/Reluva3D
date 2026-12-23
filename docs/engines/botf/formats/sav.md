@@ -209,11 +209,30 @@ workers' shares) are all 0: the system screen works them out itself
 then, and the save a turn later has the screen's numbers, the last turn's
 fields in the table above (Sol's food 357, energy 265 less 55, industry
 234, research 34). The player's production
-queue, at the end, starts with the first item's build order (as at 0x80),
-8 bytes in its building and 16 bytes in its ship: they changed with the
-databank and the destroyer queued. Its last word is 1 when the first item
-is bought this turn (the editor's "buy first"): it was after the user
-bought the databank.
+queue, at the end, is four items of 24 bytes, then how many are queued
+(`i32` at 96), a word that is 1 in every save seen (100), and whether the
+first item is bought this turn (104, the editor's "buy first": 1 after
+the user bought the databank). An item:
+
+| Offset | Type | Field |
+|---|---|---|
+| 0 | `i32` | what it builds, as 0x80: 1 a building, 3 a ship, 5 trade goods; 0 past the queue's end |
+| 8 | `i16` | with 1, the building's `edifice.bst` number |
+| 16 | `i16` | with 3, the ship's `shiplist.sst` number |
+| 20 | `i32` | how many to build: 1, or 4 of the Mark I Fabricator queued at Harrakis in the third tutorial, 2 of them left in the fourth; 0 past the queue's end |
+
+The fields an item's kind doesn't use, and the items past the queue's
+end, keep what was there before (trade goods with a building's number;
+an empty item with a ship's), as do 0x88 and 0x90. The first item is the
+one 0x80 to 0x90 hold, and the system's economy order holds it too
+([below](#orders)): every one of the Romulans' four systems in the
+fourth tutorial. 0x84 rises with the turns spent on a building, 20 after
+four turns of Harrakis's 5 industry, so it may be the industry put into
+it so far *(inferred)*; 0x94 to 0x9C repeat 0x80 to 0x88 in some
+systems, for a reason not known. Worked out from the four tutorials'
+queues (the third's Harrakis: a Mark I Organics Plant, then 4 Mark I
+Fabricators; the fourth's Romulus: a ship, then 4 of another) and the
+user's game with the databank and the destroyer queued.
 
 **`stellInfo`**, 88 bytes an object:
 

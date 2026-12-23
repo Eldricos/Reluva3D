@@ -129,6 +129,14 @@ void testWriteSavedGame(const std::filesystem::path &tmp) {
     romulus.planets[0].terraformDone = 120;
     romulus.buildings[0].count = 4;
     romulus.buildings.push_back({30, 1, 1});
+    // The queue as read, then a ship after the databank; and the
+    // system's economy order building the ship.
+    CHECK((romulus.queue == std::vector<QueuedBuild>{{1, 154, 0, 1}}));
+    romulus.queue.push_back({3, 0, 30, 2});
+    CHECK(g.orders.size() == 1 && g.orders[0].system == 0 && g.orders[0].building == 154);
+    g.orders[0].buildOrder = 3;
+    g.orders[0].building = -1;
+    g.orders[0].ship = 30;
     g.galaxy.stellarObjects[0].name = "Nebula C2";
     g.empires[4].credits = 900;
     g.empires[4].territoryAccess[1] = true;
@@ -149,6 +157,8 @@ void testWriteSavedGame(const std::filesystem::path &tmp) {
     CHECK(r.name == "Romulus" && r.population == 360 && r.maxPopulation == 340 && r.controllingRace == -1);
     CHECK(!r.buying && r.planets[0].name == "Remus" && r.planets[0].terraformDone == 120);
     CHECK(r.buildings.size() == 2 && r.buildings[0].count == 4 && r.buildings[1].building == 30);
+    CHECK((r.queue == std::vector<QueuedBuild>{{1, 154, 0, 1}, {3, 0, 30, 2}}));
+    CHECK(b.orders.size() == 1 && b.orders[0].buildOrder == 3 && b.orders[0].building == -1 && b.orders[0].ship == 30);
     CHECK(b.galaxy.stellarObjects[0].name == "Nebula C2");
     CHECK(b.empires[4].credits == 900 && b.empires[4].territoryAccess[1] &&
           b.empires[4].systems == g.empires[4].systems);
@@ -162,6 +172,25 @@ void testWriteSavedGame(const std::filesystem::path &tmp) {
     CHECK(readLE32(&emps[4 * 444 + 0x98]) == 1000);
     const std::vector<uint8_t> &systems = *written.file("systInfo");
     CHECK(std::string(systems.begin() + 0x328, systems.begin() + 0x328 + 7) == std::string("Remus\n\0", 7));
+    // The queue's word after its count, not read, is kept; no building is
+    // 0x7FFF in an order.
+    const size_t queue = systems.size() - 108;
+    CHECK(readLE32(&systems[queue + 96]) == 2 && readLE32(&systems[queue + 100]) == 1);
+    CHECK(readLE32(&systems[queue + 24]) == 3 && readLE32(&systems[queue + 24 + 20]) == 2);
+    const std::vector<uint8_t> &orders = *written.file("ordInfo");
+    CHECK(orders[32 + 8] == 0xFF && orders[32 + 9] == 0x7F && orders[32 + 20] == 30);
+    // A queue emptied leaves its items' build orders and counts 0, their
+    // buildings and ships as they were.
+    GameState emptied;
+    CHECK(!GameState::load(tmp / "game5.sav", emptied));
+    emptied.data().galaxy.systems[0].queue.clear();
+    CHECK(!emptied.save(tmp / "game7.sav"));
+    SaveFiles empty;
+    CHECK(!empty.open(tmp / "game7.sav"));
+    const std::vector<uint8_t> &q = *empty.file("systInfo");
+    const size_t e = q.size() - 108;
+    CHECK(readLE32(&q[e]) == 0 && readLE32(&q[e + 20]) == 0 && q[e + 8] == 154 && readLE32(&q[e + 96]) == 0);
+    CHECK(readLE32(&q[e + 24]) == 0 && q[e + 24 + 16] == 30);
     // Saved again unchanged: the same file.
     GameState reread;
     CHECK(!GameState::load(tmp / "game5.sav", reread) && !reread.save(tmp / "game5.sav"));

@@ -315,7 +315,15 @@ std::vector<std::pair<std::string, Bytes>> galaxyFiles(int16_t systems, bool wit
     system.insert(system.end(), planet.begin(), planet.end());
     system.insert(system.end(), 4 + 4, 0); // the planet's word, the trade route's
     if (withQueue) {
+        // Its queue: the databank 0x80 has, one of it, as the game's
+        // tutorials hold theirs; the word after the count is 1 in each.
+        const size_t q = system.size();
         system.insert(system.end(), 108, 0);
+        set32(system, q, 1);
+        put16At(system, q + 8, 154);
+        set32(system, q + 20, 1);
+        set32(system, q + 96, 1);
+        set32(system, q + 100, 1);
         system.back() = 1; // the first item bought
     }
     Bytes stellar(88, 0);
@@ -958,6 +966,15 @@ Bytes makeFullSave(uint8_t empire, uint8_t holder) {
     files.push_back({"alienTFInfo4", Bytes{1, 0, 0, 0, 0, 0}});
     files.push_back({"ShipCntr", Bytes{1, 0, 0, 0}});
     files.push_back({"TForceCntr", Bytes{1, 0, 0, 0}});
+    // The system's economy order, building what its queue does first.
+    Bytes orders(32 + 52, 0);
+    set32(orders, 0, 7);
+    orders[8] = 4; // the Romulans'
+    set32(orders, 0x1C, 52);
+    orders[32 + 8] = 154;
+    set32(orders, 32 + 16, 1);
+    orders[32 + 20] = orders[32 + 21] = 0xFF; // no ship
+    files.push_back({"ordInfo", orders});
     files.push_back({"result.lst", resultList()});
     return makeLzssArchive("game0.sav", files, {"result.lst"});
 }

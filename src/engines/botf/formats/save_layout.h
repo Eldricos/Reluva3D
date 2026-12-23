@@ -86,6 +86,9 @@ constexpr size_t kSystemSize = 0x328;
 constexpr size_t kPlanetSize = 76;
 constexpr size_t kSpecialSize = 64;
 constexpr size_t kProductionQueueSize = 108;
+// The queue: four items, then how many are queued.
+constexpr size_t kQueueItemSize = 24;
+constexpr size_t kQueueCountAt = 96;
 
 // stellInfo: an 88-byte entry an object.
 constexpr size_t kStellarSize = 88;

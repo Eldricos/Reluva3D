@@ -118,10 +118,18 @@ Error readSystems(const std::vector<uint8_t> &d, SavedGalaxy &g) {
                             size_t(tradeRoutes) * 4 + (s.control == 2 ? kProductionQueueSize : 0);
         if (d.size() - at < size)
             return Error::fail("systInfo ends in a system");
-        // The production queue is the record's last part; its last word
-        // says the first item is to be bought.
-        if (s.control == 2)
+        // The production queue is the record's last part: four items of
+        // 24 bytes, how many are queued, a word always 1, and whether the
+        // first is to be bought.
+        if (s.control == 2) {
+            const size_t q = at + size - kProductionQueueSize;
+            const int queued = std::clamp(s32(d, q + kQueueCountAt), 0, kQueueItems);
+            for (int k = 0; k < queued; ++k) {
+                const size_t item = q + size_t(k) * kQueueItemSize;
+                s.queue.push_back({s32(d, item), s16(d, item + 8), s16(d, item + 16), s32(d, item + 20)});
+            }
             s.buying = s32(d, at + size - 4) != 0;
+        }
         for (int i = 0; i < planets; ++i) {
             const size_t p = at + kSystemSize + size_t(i) * kPlanetSize;
             SavedPlanet planet;
@@ -465,9 +473,14 @@ Error readSavedTechnology(const std::filesystem::path &path, std::array<SavedTec
 
 Error readSavedOrders(const std::filesystem::path &path, std::vector<SavedOrder> &orders) {
     orders.clear();
-    std::vector<uint8_t> d;
-    if (Error err = readFiles(path, {"ordInfo"}, {&d}))
+    AltResArchive save;
+    if (Error err = save.open(path))
         return err;
+    if (!save.has("ordInfo"))
+        return Error::success();
+    std::vector<uint8_t> d;
+    if (Error err = readFile(save, "ordInfo", d))
+        return Error::fail(path.string() + ": " + err.message);
     // Each order: a 32-byte head (its id, turn, race, type and how long
     // the rest is), then the rest, as its type lays it out.
     constexpr size_t kHeadSize = 32;
@@ -664,6 +677,8 @@ Error readSavedGame(const std::filesystem::path &path, SavedGame &game) {
     if (Error err = readSavedBuildings(path, game.galaxy.systems))
         return err;
     if (Error err = readSavedTechnology(path, game.technology))
+        return err;
+    if (Error err = readSavedOrders(path, game.orders))
         return err;
     return readSavedResults(path, game.results);
 }

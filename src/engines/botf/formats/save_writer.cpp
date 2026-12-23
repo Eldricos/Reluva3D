@@ -148,8 +148,22 @@ void writeSystemFields(const SavedSystem &s, std::vector<uint8_t> &d, size_t at,
     // Kept as ten times what the screen shows; the last digit isn't read.
     if (s32(d, at + 0xBC) / 10 != s.maxPopulation)
         put32(d, at + 0xBC, s.maxPopulation * 10);
-    if (s.control == 2)
+    if (s.control == 2) {
+        // An item past the queue's end has build order and count 0, as the
+        // game leaves them; its building and ship are kept, as it does.
+        const size_t q = at + size - kProductionQueueSize;
+        for (int k = 0; k < kQueueItems; ++k) {
+            const size_t item = q + size_t(k) * kQueueItemSize;
+            const QueuedBuild none{0, s16(d, item + 8), s16(d, item + 16), 0};
+            const QueuedBuild &b = size_t(k) < s.queue.size() ? s.queue[size_t(k)] : none;
+            put32(d, item, b.buildOrder);
+            put16(d, item + 8, b.building);
+            put16(d, item + 16, b.ship);
+            put32(d, item + 20, b.count);
+        }
+        put32(d, q + kQueueCountAt, int(s.queue.size()));
         putFlag32(d, at + size - 4, s.buying);
+    }
 }
 
 Error writeSystems(const std::vector<SavedSystem> &systems, std::vector<uint8_t> &d) {
@@ -767,6 +781,34 @@ std::vector<uint8_t> &SaveFiles::add(std::string_view name) {
     return _files.back().data;
 }
 
+// ordInfo's economy orders' fields, in place: the orders must be the
+// file's, in its order. 0x7FFF is no building.
+Error writeOrders(const std::vector<SavedOrder> &orders, SaveFiles &save) {
+    std::vector<uint8_t> *d = save.file("ordInfo");
+    if (!d)
+        return orders.empty() ? Error::success() : missing("orders");
+    constexpr size_t kHeadSize = 32;
+    size_t i = 0;
+    for (size_t at = 0; at < d->size(); ++i) {
+        const int32_t size = d->size() - at >= kHeadSize ? s32(*d, at + 0x1C) : -1;
+        if (size < 0 || d->size() - at - kHeadSize < size_t(size) || i >= orders.size())
+            return Error::fail("ordInfo's orders aren't the game's");
+        const SavedOrder &o = orders[i];
+        if (o.id != s32(*d, at) || o.type != s32(*d, at + 0x10))
+            return Error::fail("ordInfo's orders aren't the game's");
+        const size_t c = at + kHeadSize;
+        if (o.type == int(SavedOrder::Type::kEconomy) && size >= 24) {
+            put32(*d, c, o.buy);
+            put16(*d, c + 4, o.system);
+            put16(*d, c + 8, o.building < 0 ? 0x7FFF : o.building);
+            put32(*d, c + 16, o.buildOrder);
+            put16(*d, c + 20, o.ship);
+        }
+        at = c + size_t(size);
+    }
+    return i == orders.size() ? Error::success() : Error::fail("ordInfo's orders aren't the game's");
+}
+
 Error writeSavedGame(const SavedGame &game, SaveFiles &save) {
     Error err = writeSummary(game.summary, save);
     if (!err)
@@ -787,6 +829,8 @@ Error writeSavedGame(const SavedGame &game, SaveFiles &save) {
         err = writeTreaties(game, save);
     if (!err)
         err = writeRaces(game.races, save);
+    if (!err)
+        err = writeOrders(game.orders, save);
     return err;
 }
 

@@ -64,6 +64,22 @@ struct SavedBuildings {
     int powered = 0; // how many of them are switched on
 };
 
+/**
+ * An item of a player's system's production queue (systInfo's last 108
+ * bytes): 24 bytes each, the building and ship words as the game left them
+ * for the other kinds (docs/engines/botf/formats/sav.md).
+ */
+struct QueuedBuild {
+    int buildOrder = 0; // 1 a building, 3 a ship, 5 trade goods
+    int building = 0;   // edifice.bst's number, with build order 1
+    int ship = 0;       // shiplist.sst's number, with build order 3
+    int count = 1;      // how many to build
+    bool operator==(const QueuedBuild &) const = default;
+};
+
+/** How many items a production queue holds. */
+constexpr int kQueueItems = 4;
+
 /** A star system: a sector's star and its planets. */
 struct SavedSystem {
     std::string name;          // UTF-8: "Acamar"
@@ -84,6 +100,11 @@ struct SavedSystem {
     int building = 0;    // with build order 1, the building's edifice.bst number
     int ship = 0;        // with build order 3, the ship's shiplist.sst number
     bool buying = false; // the player's: the item being built is to be bought this turn
+    /**
+     * The player's: the production queue, at most kQueueItems, the first
+     * being built (its build order, building and ship as the fields above).
+     */
+    std::vector<QueuedBuild> queue;
     /**
      * What the last turn worked out, as the system screen shows it; all 0
      * in a save made before the first turn has passed.
@@ -315,7 +336,7 @@ struct SavedOrder {
     std::array<int, 6> values{};
 };
 
-/** Reads the orders of the turn the saved game at `path` was saved in (its ordInfo file). */
+/** Reads the orders of the turn the saved game at `path` was saved in (its ordInfo file); none without one. */
 Error readSavedOrders(const std::filesystem::path &path, std::vector<SavedOrder> &orders);
 
 /**
@@ -416,6 +437,7 @@ struct SavedGame {
     int nextTreatyNumber = 0; // the number the next treaty will have
     std::vector<SavedRace> races;
     std::array<SavedTechnology, 5> technology;
+    std::vector<SavedOrder> orders; // ordInfo's, the turn's orders
 };
 
 /**
