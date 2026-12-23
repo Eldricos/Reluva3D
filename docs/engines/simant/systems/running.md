@@ -40,7 +40,9 @@ which is then read in place of the original.
 
 `MMSYSTEM.DLL` ([win16-multimedia.md](../../../common/x86/win16-multimedia.md)):
 music from `SOUND/*.MID`, through MCI, and effects from `SOUND.DAT` as
-waves. Without a sound output, it's told of no such library and runs
+waves. The music plays on [FM](../../../common/audio/fm.md), or on
+[the player's own instruments](../../../common/audio/soundfont.md). Without a
+sound output, it's told of no such library and runs
 silently.
 
 When an effect cuts another short, the program frees the first's header

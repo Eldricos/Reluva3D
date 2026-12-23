@@ -9,6 +9,7 @@
 //   reluva-tests simant.engine [--update]
 
 #include "common/headless_system.h"
+#include "common/settings.h"
 #include "engines/registry.h"
 #include "tests/engines/simant/install.h"
 #include "tests/support/record.h"
@@ -17,6 +18,14 @@
 using namespace reluva;
 
 namespace {
+
+// A computer with sound, for what a player is told of the music's instruments.
+class SoundingSystem : public HeadlessSystem {
+public:
+    Error startAudio(AudioCallback) override { return Error::success(); }
+    void showError(const std::string &, const std::string &text) override { told = text; }
+    std::string told;
+};
 
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path dir = tmp / "install";
@@ -41,6 +50,13 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add(name + ".ended", static_cast<int64_t>(!e));
         rec.add(name + ".width", static_cast<int64_t>(system.width()));
         rec.add(name + ".height", static_cast<int64_t>(system.height()));
+    }
+    // Instruments that can't be used are said to be, and the game still runs.
+    for (const std::string file : {"", "none.sf2"}) {
+        target.settings[settings::kMidiInstruments] = file;
+        SoundingSystem system;
+        CHECK(!engine->create(system, target)->run());
+        CHECK(file.empty() ? system.told.empty() : system.told.find(file) != std::string::npos);
     }
     // Without its program, it says so.
     std::filesystem::remove(dir / "SIMANTW.EXE");

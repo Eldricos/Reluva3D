@@ -82,7 +82,7 @@ private:
         };
         _controls.button = [this](int button, bool down) { _user.mouseButton(button, down); };
         if (_options.mixer)
-            _multimedia = std::make_unique<x86::Win16Multimedia>(_process, _user, *_options.mixer);
+            _multimedia = std::make_unique<x86::Win16Multimedia>(_process, _user, *_options.mixer, _options.makeSynth);
     }
 
     // Called whenever the program asks for a message or the time, which may

@@ -29,4 +29,5 @@ None.
 ## Additions outside the game
 
 - Game Controls, for every key and button.
+- The Music Instruments option.
 - The Screen Size option. Windows took its size from its display driver.

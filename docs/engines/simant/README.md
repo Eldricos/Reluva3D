@@ -32,6 +32,10 @@ the original floppy disks: install from them first.
   already in the game's folder are listed with them, and can be loaded.
 - **Screen Size** (Game Settings) makes the desktop the game's windows are
   on larger: 640x480, as the game was made for, 800x600 or 1024x768.
+- **Music Instruments** (Game Settings) takes a sound font (`.sf2`) or DLS
+  file of your own for the music to play on. Without one it plays on
+  Reluva's FM synthesizer, much as on a sound card of the time. A file that
+  can't be used is said to be as the game starts, and FM plays.
 - **The keys:** [systems/controls.md](systems/controls.md).
 
 ## This folder

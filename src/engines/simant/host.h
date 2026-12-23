@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "audio/midi_player.h"
 #include "common/types.h"
 
 #include <filesystem>
@@ -14,10 +15,6 @@ namespace reluva {
 
 class System;
 
-namespace audio {
-class Mixer;
-} // namespace audio
-
 namespace simant {
 
 /** What running the game's own program needs. */
@@ -28,6 +25,7 @@ struct HostOptions {
     int height = 480;
     std::map<std::string, std::string> settings; ///< For the controls' bindings.
     audio::Mixer *mixer = nullptr;               ///< Null for a computer with no sound card.
+    audio::MidiPlayer::MakeSynth makeSynth;      ///< What its music plays on; without one, the FM synthesizer.
     /** Whether to leave after the window was closed, or `toLauncher`. */
     std::function<bool(bool toLauncher)> confirmQuit;
 };

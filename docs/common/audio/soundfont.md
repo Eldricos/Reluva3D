@@ -20,7 +20,9 @@ envelopes' delay and hold, loops that end when a note does, 24-bit samples,
 and samples in a sound card's own memory. Compressed fonts (`.sf3`) aren't
 read.
 
-Reluva comes with no font. A player's own is used.
+Reluva comes with no font. A player's own is used, picked in the launcher
+where an engine offers the setting (`midi_instruments`,
+`audio::loadInstruments`). The whole file is read as the game starts.
 
 ## The format
 
@@ -51,4 +53,4 @@ are added to them. Bank 128 holds the drum kits.
 
 ## Used by
 
-- `MidiPlayer`, where an engine asks for it. No engine does yet.
+- **`simant`**, for its music, with the player's own file.
