@@ -354,9 +354,9 @@ void Win16User::provideMessages() {
         constexpr uint16_t kRemove = 1;
         Message m;
         const bool remove = a.word(4) & kRemove;
-        if (!nextMessage(m, a.word(1), a.word(2), a.word(3), remove)) {
+        if (!nextMessage(m, a.word(1), a.word(2), a.word(3), remove, isInputTheMenus())) {
             idle(false);
-            if (!nextMessage(m, a.word(1), a.word(2), a.word(3), remove))
+            if (!nextMessage(m, a.word(1), a.word(2), a.word(3), remove, isInputTheMenus()))
                 return 0;
         }
         writeMessage(a.dword(0), m);

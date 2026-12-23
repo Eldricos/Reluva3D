@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,8 @@ struct Desk : Win16Desktop {
             name,
             [this](uint16_t w, uint16_t m, uint16_t p, uint32_t l) {
                 seen.push_back({w, m, p, l});
+                if (m == kUser && onUser)
+                    onUser();
                 if (m == kDestroy && closing)
                     userCall("PostQuitMessage", 5);
                 return defaultFor(w, m, p, l);
@@ -55,6 +58,7 @@ struct Desk : Win16Desktop {
             background, style);
     }
     bool closing = false;
+    std::function<void()> onUser;
     int count(uint16_t message, uint16_t window = 0) const {
         return int(std::ranges::count_if(
             seen, [&](const Seen &s) { return s.message == message && (!window || s.window == window); }));
@@ -465,6 +469,35 @@ void testMenus() {
     d.press(kKeyAlt);
     d.steps = {[&] { d.press(kKeyDownArrow); }, [&] { d.press(kKeyEnter); }};
     CHECK(chosen() == 101);
+
+    // A program that looks for messages meanwhile doesn't get the menu's keys,
+    // but does once a window has opened since.
+    const FarPointer looked = d.room(18);
+    const auto looks = [&] { return d.userCall("PeekMessage", Long{looked}, 0, kKeyDown, kKeyDown, 1) != 0; };
+    const auto lookWhileOpen = [&] { d.userCall("PostMessage", w, kUser, 0, Long{0}); };
+    d.onUser = [&] {
+        d.press('Q');
+        CHECK(!looks());
+    };
+    open('F');
+    d.steps = {lookWhileOpen};
+    CHECK(chosen() == 103);
+    d.onUser = [&] {
+        const uint16_t other = d.create("Watched", "", kPopup | kVisible, Rect(0, 0, 50, 50));
+        d.press('Q');
+        CHECK(looks());
+        d.userCall("DestroyWindow", other);
+    };
+    open('F');
+    d.steps = {lookWhileOpen, [&] { d.press(kKeyEscape); }, [&] { d.press(kKeyEscape); }};
+    CHECK(chosen() == 0 && d.steps.empty());
+    d.onUser = {};
+
+    // Alt held for something outside the program, as Alt+Tab, opens nothing.
+    d.user.key(kKeyAlt, 0, true);
+    d.user.key(kKeyAlt, 0, false, true);
+    d.settle();
+    CHECK(!d.user.takesKeys());
 
     // Alt+Space's menu gives system commands.
     open(kKeySpace);

@@ -81,6 +81,16 @@ program's timers go on. A program that looks for input itself from one of
 those messages may take the button's release: SimAnt does. So the loops for
 a held button also end once it isn't held.
 
+An open menu keeps the input: SimAnt's simulation goes on under one, by a
+timer, and calls `PeekMessage`, which would take a key or click from the
+menu every so often. `PeekMessage` passes input over until the menu closes
+or another window, such as a dialog, becomes active. What Windows did in
+this case isn't known *(guessed)*.
+
+**Alt** let go alone opens the menu bar. After Alt+Enter, which is Reluva's
+own, or as the window loses the keyboard, it's let go as after a shortcut,
+and opens nothing.
+
 **The order of messages** is: posted ones, input, `WM_QUIT`, `WM_PAINT`,
 timers. A program may look past some, for the mouse's only, say. The input
 it passes over waits, and `GetKeyState` answers as of the message last

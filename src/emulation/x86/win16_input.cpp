@@ -148,7 +148,7 @@ uint32_t Win16User::tickCount() {
 }
 
 // In Windows' order: posted messages, input, the end, painting, timers.
-bool Win16User::nextMessage(Message &m, uint16_t window, uint16_t first, uint16_t last, bool remove) {
+bool Win16User::nextMessage(Message &m, uint16_t window, uint16_t first, uint16_t last, bool remove, bool leaveInput) {
     const auto wanted = [&](uint16_t to, uint16_t message) {
         return (!window || isWithin(to, window)) && ((!first && !last) || (message >= first && message <= last));
     };
@@ -177,7 +177,7 @@ bool Win16User::nextMessage(Message &m, uint16_t window, uint16_t first, uint16_
     };
     // One at a time: what it does to the first may decide who gets the next.
     while (!takeReady()) {
-        if (_input.empty() || _ending) {
+        if (_input.empty() || leaveInput || _ending) {
             if (_quit && !_ending) {
                 m = {0, kQuit, *_quit, 0, now(), _pointer};
                 if (remove)
@@ -207,6 +207,13 @@ bool Win16User::nextMessage(Message &m, uint16_t window, uint16_t first, uint16_
             _keys = _keysMade;
     }
     return true;
+}
+
+// A program that goes on beside its open menu, on its timers, looks for
+// messages as it does: what the player does is for the menu all the same. With
+// a window opened since, such as a dialog, it's for that.
+bool Win16User::isInputTheMenus() const {
+    return !_openMenus.empty() && _active == _activeAtMenu;
 }
 
 bool Win16User::waitMessage(Message &m, uint16_t window, uint16_t first, uint16_t last) {
@@ -285,13 +292,13 @@ void Win16User::mouseButton(int button, bool down) {
     _input.push_back({uint16_t(kLeftDown + button * 3 + (down ? 0 : 1)), kKeys[size_t(button)], 0, at, now()});
 }
 
-void Win16User::key(uint8_t virtualKey, uint8_t scanCode, bool down) {
+void Win16User::key(uint8_t virtualKey, uint8_t scanCode, bool down, bool inShortcut) {
     uint8_t &state = _keysNow[virtualKey];
     if (down && !(state & kDown))
         state ^= kToggled;
     state = uint8_t(down ? state | kDown : state & ~kDown);
     const Point at = _input.empty() ? _pointer : _input.back().at;
-    _input.push_back({uint16_t(down ? kKeyDown : kKeyUp), virtualKey, scanCode, at, now()});
+    _input.push_back({uint16_t(down ? kKeyDown : kKeyUp), virtualKey, scanCode, at, now(), inShortcut});
 }
 
 bool Win16User::takesKeys() const {
@@ -355,7 +362,7 @@ bool Win16User::translateInput(const Input &i, Message &m) {
     // With Alt, or nothing that has the focus, they're the system's.
     const bool altItself = i.key == kKeyAlt;
     if ((alt && !(_keysMade[kKeyControl] & kDown)) || altItself || i.key == kKeyF10 || !_focus) {
-        if (altItself && !down && !_altAlone)
+        if (altItself && !down && (!_altAlone || i.inShortcut))
             m.message = kKeyUp; // it was held for something else
         else
             m.message = down ? kSysKeyDown : kSysKeyUp;

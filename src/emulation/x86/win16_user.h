@@ -60,8 +60,12 @@ public:
     void mouseMove(Point to);
     void mouseButton(int button, bool down);
     ///@}
-    /** A key goes down (again, if it's held) or up, by its virtual key and scan code. */
-    void key(uint8_t virtualKey, uint8_t scanCode, bool down);
+    /**
+     * A key goes down (again, if it's held) or up, by its virtual key and scan code.
+     * @param inShortcut For Alt let go: it was held for something outside the
+     * program, such as Alt+Tab, so it doesn't open the menu bar.
+     */
+    void key(uint8_t virtualKey, uint8_t scanCode, bool down, bool inShortcut = false);
     /**
      * Whether keys are Windows' own just now, with a menu or a dialog open
      * or text being typed, rather than the program's.
@@ -167,6 +171,7 @@ private:
         uint8_t scan = 0;
         Point at;
         uint32_t time = 0;
+        bool inShortcut = false; // key()'s
     };
     // A message made from input, not taken yet, and the keys as they were at it.
     struct Ready {
@@ -276,7 +281,9 @@ private:
     uint32_t send(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
     uint32_t callProcedure(FarPointer procedure, uint16_t instance, const std::vector<uint16_t> &arguments);
     uint32_t dispatch(const Message &m);
-    bool nextMessage(Message &m, uint16_t window, uint16_t first, uint16_t last, bool remove);
+    // `leaveInput` leaves the player's keys and clicks that aren't messages yet.
+    bool nextMessage(Message &m, uint16_t window, uint16_t first, uint16_t last, bool remove, bool leaveInput = false);
+    bool isInputTheMenus() const;
     bool waitMessage(Message &m, uint16_t window, uint16_t first, uint16_t last);
     void writeMessage(FarPointer to, const Message &m);
     Message readMessage(FarPointer from) const;
@@ -410,6 +417,7 @@ private:
     bool _swapped = false;  // the mouse's buttons
 
     std::map<uint16_t, Menu> _menus;
+    uint16_t _activeAtMenu = 0;       // the active window as the menu opened
     std::vector<OpenMenu> _openMenus; // while one is chosen from
     std::map<uint16_t, std::vector<Accelerator>> _accelerators;
     std::map<uint16_t, image::Icon> _pictures; // icons and cursors

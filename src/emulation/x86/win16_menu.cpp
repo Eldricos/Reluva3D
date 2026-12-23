@@ -462,6 +462,7 @@ uint16_t Win16User::trackMenu(uint16_t window, uint16_t popup, Point at, int bar
     send(window, kInitMenu, popup ? popup : bar, 0);
     if (!find(window))
         return 0;
+    _activeAtMenu = _active;
     if (popup) {
         openPopup(window, popup, at);
         if (fromKeyboard && !_openMenus.empty())
