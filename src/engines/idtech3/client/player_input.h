@@ -39,12 +39,20 @@ public:
     /** Release gameplay output but retain physical state across menus/text. */
     void suspend();
     /**
-     * The held commands Reluva's bindings can take over; native commands
+     * The controls Reluva's bindings can take over: the held commands, and
+     * those running a command once (choosing a weapon...); native commands
      * remain authoritative unless explicitly overridden in Reluva.
      * @param jediOutcast With Jedi Outcast's own (GameInfo::namedButtons and
-     *     spNamedButtons), each mode taking those it has.
+     *     spNamedButtons, its Force powers, saber and items), each mode
+     *     taking those it has.
      */
     static std::vector<input::Action> inputActions(bool jediOutcast = false);
+    /** The command a key runs for action `id`, as the game's config binds it, in lower case ("+forward", "weapon 1"). */
+    static std::string nativeCommand(const std::string &id);
+    /** Which mode's controls configureActions() takes; multiplayer's unless set. */
+    void setSinglePlayer(bool singlePlayer);
+    /** The commands controls pressed since the last call ran, to run now in the order pressed. */
+    std::vector<std::string> takeCommands();
     /** Configure only explicit launcher overrides, including empty/unbound values. */
     void configureActions(const std::map<std::string, std::string> &settings);
     /** Explicit gameplay bindings that reserve native joystick inputs. */
@@ -129,6 +137,10 @@ private:
     void releaseActions(bool preserveHeld = false);
     std::map<std::string, std::set<int32_t>> _buttons; // and the keys holding each
     std::map<std::string, int> _named;
+    std::map<std::string, std::string> _commands; // a control's command, for those running one
+    std::vector<std::string> _commandsDue;
+    bool _singlePlayer = false;
+    void pressed(const std::string &name);
     // moved since the last turn
     float _mouseX = 0;
     float _mouseY = 0;

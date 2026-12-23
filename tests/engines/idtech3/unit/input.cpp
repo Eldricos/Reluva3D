@@ -167,6 +167,18 @@ static void testNativeBindingAdapter() {
     input::BindingSettings settings = {{forward, ""}, {"binding.gameplay.attack", "pad:GamepadFaceDown"}};
     useAcknowledgedNativeBindings(settings, {{forward, {}}}, adapter.readBindings());
     CHECK(!settings.count(forward) && settings.count("binding.gameplay.attack"));
+    // A command with its argument: only that one's keys, and moved whole.
+    KeyBindings weapons;
+    weapons.set('1', "weapon 1");
+    weapons.set('2', "Weapon  2");
+    weapons.set(q3key::kWheelUp, "weapprev");
+    NativeKeyBindingAdapter native(weapons);
+    const auto read = native.readBindings();
+    CHECK(read.at("binding.gameplay.weapon1") == std::vector<std::string>({"key:1"}));
+    CHECK(read.at("binding.gameplay.weapon2") == std::vector<std::string>({"key:2"}));
+    CHECK(read.at("binding.gameplay.weapprev") == std::vector<std::string>({"wheel:up"}));
+    CHECK(native.applyBindings(read, {{"binding.gameplay.weapon1", {"key:F"}}}));
+    CHECK(weapons.get('1').empty() && weapons.get('f') == "weapon 1" && weapons.get('2') == "Weapon  2");
 }
 
 // The checks every native adapter passes, over a key table in memory as
@@ -414,8 +426,9 @@ static void testPlayerInputCommandPulses() {
 static void testJediOutcastActions() {
     const GameInfo game = jk2::gameInfo();
     const auto actions = PlayerInput::inputActions(true);
-    CHECK(actions.size() == PlayerInput::inputActions().size() + 8);
-    for (const std::string id : {"use", "useforce", "force_grip", "force_lightning"})
+    // Its eight held commands and sixteen run once.
+    CHECK(actions.size() == PlayerInput::inputActions().size() + 24);
+    for (const std::string id : {"use", "useforce", "force_grip", "force_lightning", "forcenext", "quicksave"})
         CHECK(std::any_of(actions.begin(), actions.end(), [&](const auto &a) { return a.id == id; }));
     CvarStore cvars;
     auto press = [](PlayerInput &input, uint32_t code) {
@@ -425,7 +438,10 @@ static void testJediOutcastActions() {
         input.actionEvent(ev, true);
     };
     const std::map<std::string, std::string> settings{{"binding.gameplay.use", "key:U"},
-                                                      {"binding.gameplay.block", "key:K"}};
+                                                      {"binding.gameplay.block", "key:K"},
+                                                      {"binding.gameplay.force_throw", "key:P"},
+                                                      {"binding.gameplay.quicksave", "key:Q"},
+                                                      {"binding.gameplay.weapon3", "key:3"}};
     PlayerInput multi;
     multi.setNamedButtons(game.namedButtons);
     multi.configureActions(settings);
@@ -434,12 +450,28 @@ static void testJediOutcastActions() {
     CHECK(multi.command(cvars, game).buttons == 1 << game.namedButtons.at("use"));
     press(multi, 'k');
     CHECK(multi.command(cvars, game).buttons == 1 << game.namedButtons.at("use"));
+    // Those run once: each press its command, once, and none of the other mode's.
+    press(multi, 'p');
+    press(multi, 'q');
+    press(multi, '3');
+    CHECK((multi.takeCommands() == std::vector<std::string>{"force_throw", "weapon 3"}));
+    CHECK(multi.takeCommands().empty());
+    CHECK(multi.command(cvars, game).buttons == 1 << game.namedButtons.at("use"));
     PlayerInput single;
     single.setNamedButtons(game.spNamedButtons);
+    single.setSinglePlayer(true);
     single.configureActions(settings);
     single.reconcileActions();
     press(single, 'k');
     CHECK(single.command(cvars, game).buttons == 1 << game.spNamedButtons.at("block"));
+    press(single, 'p');
+    press(single, 'q');
+    CHECK((single.takeCommands() == std::vector<std::string>{"save quik*"}));
+    // Elite Force has the weapons, not Jedi Outcast's own.
+    const auto eliteForce = PlayerInput::inputActions();
+    CHECK(std::any_of(eliteForce.begin(), eliteForce.end(), [](const auto &a) { return a.id == "weapnext"; }));
+    CHECK(std::none_of(eliteForce.begin(), eliteForce.end(), [](const auto &a) { return a.id == "forcenext"; }));
+    CHECK(PlayerInput::nativeCommand("weapon3") == "weapon 3" && PlayerInput::nativeCommand("attack") == "+attack");
 }
 
 static void testPlayerInputReservations() {

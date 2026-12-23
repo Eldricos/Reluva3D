@@ -266,10 +266,15 @@ with the game's own files:
 5. Each action in Game Controls with the keyboard, the mouse and a
    controller, in single player and in a match, and the controller
    monitor's Live Action Preview: Raven's controls each press their
-   button (use opens a door, block raises the saber in single player).
+   button (use opens a door, block raises the saber in single player),
+   and those run once their command (a weapon, the saber's style, the
+   next Force power; single player's quick save and load).
 6. F12 with the launcher's screenshot key on F12 (a screenshot), and on
    another key (single player's quick save).
-7. Play statistics after a session.
+7. Continue Game: the newest save first, loading where it was saved;
+   Pause/Break in single player.
+8. The mouse leaves the window in multiplayer's menus, not in play.
+9. Play statistics after a session.
 
 ### Other systems
 

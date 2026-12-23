@@ -168,10 +168,13 @@ with the game's own files:
 7. Each action in Game Controls with the keyboard, the mouse and a
    controller, and the controller monitor's Live Action Preview; with
    sync on, a key changed in the game's Controls menu is in Game Controls
-   after, and one changed in Game Controls is in the menu.
+   after, and one changed in Game Controls is in the menu; the weapons
+   too (a weapon's key moved in either is moved in the other).
 8. Continue Game: the newest save loads at start-up, and a damaged one is
    reported.
-9. Play statistics after a session.
+9. The mouse leaves the window in Holomatch's menus and on the start
+   screen, not in play.
+10. Play statistics after a session.
 
 ### Other systems
 

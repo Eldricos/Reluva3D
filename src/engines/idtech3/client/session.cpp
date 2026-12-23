@@ -306,10 +306,15 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
         ~RestorePausePolicy() {
             sys.setFocusPauseAllowed(true);
             sys.setFrameLimitAllowed(true);
+            sys.setMouseConfinementAllowed(true);
         }
     } restorePause{_sys};
+    // The window holds the mouse only in play; the start screen, the
+    // menus and the tools draw a pointer that may leave it.
+    const auto playing = [&] { return page == 1 || page == 3; };
     _sys.setFocusPauseAllowed(page <= 1);
     _sys.setFrameLimitAllowed(page <= 1);
+    _sys.setMouseConfinementAllowed(playing());
     pages[page]->activate();
     if (directResume) {
         if (Error err = singlePlayer->resumeError()) {
@@ -332,6 +337,7 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
         page = next;
         _sys.setFocusPauseAllowed(page <= 1);
         _sys.setFrameLimitAllowed(page <= 1);
+        _sys.setMouseConfinementAllowed(playing());
         pages[page]->activate();
         return Error::success();
     };

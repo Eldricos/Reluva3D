@@ -80,11 +80,13 @@ Left for after the rest is done and tested (its phase 11):
 
 ### The launcher
 
-- **Game Controls** has the held controls: moving, looking, attacking,
-  and Raven's (use, using the Force, grip, lightning, drain, block, walk
-  and taunt), each mode taking those it has. The one-shot commands
-  (choosing a weapon or a Force power, the saber's style, saving) are
-  left to the game's own keys.
+- **Game Controls** has the held controls (moving, looking, attacking,
+  and Raven's: use, using the Force, grip, lightning, drain, block, walk
+  and taunt) and those run once: the weapons, the next and previous
+  Force power, the saber's style, multiplayer's Force powers and items
+  by name, and single player's quick save and load. Each mode takes
+  those it has. The scores, chat and the datapad are left to the game's
+  own keys.
 - **The game's own Controls menus** keep their keys, single player's and
   multiplayer's apart; Reluva's bindings win for the controls set in it.
   The two aren't synced.
@@ -96,10 +98,14 @@ Left for after the rest is done and tested (its phase 11):
   can't apply them: their installers keep their files in LucasArts' own
   container, which it doesn't read ([README.md](README.md)). There's no
   expansion.
-- **Not offered yet:** Continue Game (load from the game's menu), manual
-  pause and the frame limit, which haven't been checked with this game.
-  Pausing when the window loses focus works in single player, not in
-  multiplayer.
+- **Pause and the frame limit, in single player only.** Pause/Break,
+  pausing when the window loses focus and the launcher's frame limit work
+  on the start screen and in single player; multiplayer, which may be
+  hosting or joining a match, and its menus go on.
+- **Continue Game** lists single player's saves, newest first, those
+  with a level after their header (one cut short won't load).
+- **The mouse is free** on the start screen, in multiplayer's menus and
+  the tools; the window holds it in play.
 - **No Discs Needed or Missing Content.** The game's folder holds the
   whole game in its paks, and Reluva takes nothing from the CD as it
   runs, so a folder it recognises is complete *(inferred: from what

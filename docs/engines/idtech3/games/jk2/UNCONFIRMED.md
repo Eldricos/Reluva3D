@@ -4,6 +4,11 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
+- Game Controls' `forcenext`, `forceprev` and `saberAttackCycle` in
+  single player: published, in the game's released source, not traced in
+  `jk2sp.exe` or tried in it (multiplayer's `saberAttackCycle` is
+  confirmed, [console.md](systems/console.md)).
+
 - EAX: each level's environments, the morph between them, under water,
   and how each sound is muffled, from `jk2sp.exe`'s and `EaxMan.dll`'s
   code; not heard against the original on an EAX card

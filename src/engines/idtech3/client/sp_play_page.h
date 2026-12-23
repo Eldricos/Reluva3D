@@ -55,6 +55,8 @@ public:
     static std::vector<SavedGameInfo> localSaves(const GameTarget &target);
     /** Enumerate compatible native saves in a known original or expansion folder. */
     static std::vector<SavedGameInfo> localSavesIn(const std::filesystem::path &folder, bool expansion);
+    /** Jedi Outcast's saved games in `folder` that would load: a header and a level after it. */
+    static std::vector<SavedGameInfo> jediSavesIn(const std::filesystem::path &folder);
     /** Select an exact local save before activation. */
     void setResumeSave(std::string id) { _resumeSave = std::move(id); }
     /** Result of a requested startup resume. */

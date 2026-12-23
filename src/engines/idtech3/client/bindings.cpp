@@ -477,19 +477,30 @@ int32_t nativeKey(const std::string &token) {
     return -1;
 }
 
+// A command's words in lower case, one space between.
+std::string joinedLower(const std::string &part) {
+    std::string joined;
+    for (const auto &word : splitCommand(part))
+        joined += (joined.empty() ? "" : " ") + fs::toLower(word);
+    return joined;
+}
+
+// `name` is the action's command: one word ("+forward"), or with its
+// argument ("weapon 1"), when the whole command must match.
 bool mentionsAction(const std::string &command, const std::string &name) {
+    const bool oneWord = name.find(' ') == std::string::npos;
     for (const auto &part : splitCommands(command)) {
         const auto words = splitCommand(part);
-        if (!words.empty() && fs::toLower(words.front()) == name)
+        if (!words.empty() && ((oneWord && fs::toLower(words.front()) == name) || joinedLower(part) == name))
             return true;
     }
     return false;
 }
 
-std::string trimmedLower(const std::string &text) {
-    const auto first = text.find_first_not_of(" \t");
-    const auto last = text.find_last_not_of(" \t");
-    return first == std::string::npos ? std::string() : fs::toLower(text.substr(first, last - first + 1));
+// Whether a key's binding is the action's command and nothing else.
+bool onlyAction(const std::string &line, const std::string &name) {
+    const auto parts = splitCommands(line);
+    return parts.size() == 1 && joinedLower(parts.front()) == name;
 }
 
 bool sameKeys(std::vector<std::string> a, std::vector<std::string> b) {
@@ -505,14 +516,14 @@ bool sameKeys(std::vector<std::string> a, std::vector<std::string> b) {
 input::BindingSnapshot nativeSnapshot(const KeyBindings &keys) {
     input::BindingSnapshot result;
     for (const auto &action : PlayerInput::inputActions()) {
-        const auto command = "+" + action.id;
+        const auto command = PlayerInput::nativeCommand(action.id);
         std::vector<std::string> tokens;
         bool complete = true;
         for (int32_t k = 0; k < q3key::kCount && complete; ++k) {
             const auto &line = keys.get(k);
             if (!mentionsAction(line, command))
                 continue;
-            complete = trimmedLower(line) == command;
+            complete = onlyAction(line, command);
             const auto names = sharedKeys(k);
             tokens.insert(tokens.end(), names.begin(), names.end());
         }
@@ -547,13 +558,13 @@ bool NativeKeyBindingAdapter::prepare(const input::BindingSnapshot &expected, co
         return false;
     std::map<std::string, std::string> commands;
     for (const auto &action : PlayerInput::inputActions())
-        commands.emplace(input::bindingKey(action), "+" + action.id);
+        commands.emplace(input::bindingKey(action), PlayerInput::nativeCommand(action.id));
     // Each changed action gives up its keys first, so they can move between actions.
     for (const auto &[key, tokens] : changes) {
         if (!expected.count(key) || !commands.count(key) || !input::validBindingList(tokens))
             return false;
         for (int32_t k = 0; k < q3key::kCount; ++k)
-            if (!sharedKeys(k).empty() && trimmedLower(next.get(k)) == commands.at(key))
+            if (!sharedKeys(k).empty() && onlyAction(next.get(k), commands.at(key)))
                 next.set(k, {});
     }
     std::map<int32_t, std::string> assigned;

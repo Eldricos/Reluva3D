@@ -57,6 +57,7 @@ bool shaderFound(const ShaderLibrary &shaders, const SearchSet &files, const std
 SpPlayPage::SpPlayPage(PageContext &ctx) : Page(ctx) {
     _console.clipboard = [this] { return _ctx.sys.clipboardText(); };
     _input.setNamedButtons(ctx.game.spNamedButtons);
+    _input.setSinglePlayer(true);
     _input.configureActions(ctx.actionSettings);
     // A game with its single-player game code beside the game folder.
     if ((ctx.game.code != GameCode::kEliteForce && ctx.game.code != GameCode::kJediOutcast) ||
@@ -112,7 +113,7 @@ bool readLocalSave(const std::filesystem::path &folder, const std::string &name,
 
 std::vector<SavedGameInfo> SpPlayPage::localSaves(const GameTarget &target) {
     std::vector<SavedGameInfo> out;
-    if (target.gameId != "stvef" || target.savePath.empty())
+    if ((target.gameId != "stvef" && target.gameId != "jk2") || target.savePath.empty())
         return out;
     const auto *game = findGame(target.gameId);
     if (!game)
@@ -127,8 +128,55 @@ std::vector<SavedGameInfo> SpPlayPage::localSaves(const GameTarget &target) {
     const auto dll = fs::findFile(dir, game->spGameDll);
     if (!dll)
         return out;
+    if (game->code == GameCode::kJediOutcast)
+        return jediSavesIn(target.savePath / "saves");
     const bool expansion = isExpansionDll(*dll);
     return localSavesIn(expansion ? target.savePath / "expansion" / "saves" : target.savePath / "saves", expansion);
+}
+
+namespace {
+// When a save was written, as the launcher sorts them.
+int64_t savedAt(const std::filesystem::directory_entry &entry, bool &ok) {
+    std::error_code ec;
+    const auto when = entry.last_write_time(ec);
+    ok = !ec;
+    return std::chrono::duration_cast<std::chrono::seconds>((when - std::filesystem::file_time_type::clock::now()) +
+                                                            std::chrono::system_clock::now().time_since_epoch())
+        .count();
+}
+
+void newestFirst(std::vector<SavedGameInfo> &saves) {
+    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+}
+} // namespace
+
+std::vector<SavedGameInfo> SpPlayPage::jediSavesIn(const std::filesystem::path &folder) {
+    std::vector<SavedGameInfo> out;
+    std::error_code ec;
+    if (!std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
+        return out;
+    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() != ".sav")
+            continue;
+        const auto name = it->path().stem().string();
+        std::vector<uint8_t> bytes;
+        if (!readLocalSave(folder, name, bytes))
+            continue;
+        raven::SaveReader reader(std::move(bytes));
+        CvarStore cvars;
+        jk2::SaveHeader header;
+        // A save without its level after the header won't load.
+        if (jk2::readSaveHeader(reader, cvars, header) || header.map.empty() || reader.atEnd())
+            continue;
+        bool ok = false;
+        const int64_t modified = savedAt(*it, ok);
+        if (ok)
+            out.push_back({name, header.comment.empty() ? name : header.comment, modified});
+    }
+    newestFirst(out);
+    return out;
 }
 
 std::vector<SavedGameInfo> SpPlayPage::localSavesIn(const std::filesystem::path &folder, bool expansion) {
@@ -151,19 +199,12 @@ std::vector<SavedGameInfo> SpPlayPage::localSavesIn(const std::filesystem::path 
         eliteforce::SaveHeader header;
         if (eliteforce::readSaveHeader(reader, cvars, header) || header.map.empty() || reader.atEnd())
             continue;
-        std::error_code fileError;
-        const auto when = it->last_write_time(fileError);
-        if (fileError)
-            continue;
-        out.push_back(
-            {name, header.comment.empty() ? name : header.comment,
-             std::chrono::duration_cast<std::chrono::seconds>((when - std::filesystem::file_time_type::clock::now()) +
-                                                              std::chrono::system_clock::now().time_since_epoch())
-                 .count()});
+        bool ok = false;
+        const int64_t modified = savedAt(*it, ok);
+        if (ok)
+            out.push_back({name, header.comment.empty() ? name : header.comment, modified});
     }
-    std::sort(out.begin(), out.end(), [](const auto &a, const auto &b) {
-        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
-    });
+    newestFirst(out);
     return out;
 }
 
@@ -1710,6 +1751,8 @@ void SpPlayPage::update(uint64_t nowMs) {
     pollJoystick();
     _input.updateActions(_ctx.sys, _renderer && _game && _game->clientGameRunning() && !menusHaveKeys() &&
                                        !_cinematic && !_textInput);
+    for (const std::string &command : _input.takeCommands())
+        runCommand(command);
     if (!_renderer)
         return;
     _nowMs = nowMs;

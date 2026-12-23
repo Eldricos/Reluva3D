@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <utility>
 #include <cstdlib>
 
 namespace reluva::idtech3 {
@@ -23,6 +24,57 @@ int32_t toShort(float degrees) {
 
 float setting(const CvarStore &cvars, const char *name, float fallback) {
     return cvars.find(name) ? cvars.value(name) : fallback;
+}
+
+// A control that runs one of the game's commands once, on the press, as a
+// key bound to it does.
+struct CommandAction {
+    const char *id;
+    const char *label;
+    const char *command;
+    bool jediOutcast; // Jedi Outcast's only
+    int modes;        // kSingle, kMulti or both
+};
+constexpr int kSingle = 1;
+constexpr int kMulti = 2;
+constexpr int kBoth = kSingle | kMulti;
+
+const std::vector<CommandAction> &commandActions() {
+    // Quake III's client game commands, which both games keep (Elite
+    // Force's cgame.qvm adds weapnext, eliteforce syscalls.md); Jedi
+    // Outcast's generic commands, multiplayer's numbered ones
+    // (jk2/systems/console.md); and single player's quick save and load
+    // (sp-saves.md). forcenext, forceprev and saberAttackCycle in single
+    // player are from the released source, not traced in jk2sp.exe.
+    static const std::vector<CommandAction> kActions{
+        {"weapnext", "Next Weapon", "weapnext", false, kBoth},
+        {"weapprev", "Previous Weapon", "weapprev", false, kBoth},
+        {"weapon1", "Weapon 1", "weapon 1", false, kBoth},
+        {"weapon2", "Weapon 2", "weapon 2", false, kBoth},
+        {"weapon3", "Weapon 3", "weapon 3", false, kBoth},
+        {"weapon4", "Weapon 4", "weapon 4", false, kBoth},
+        {"weapon5", "Weapon 5", "weapon 5", false, kBoth},
+        {"weapon6", "Weapon 6", "weapon 6", false, kBoth},
+        {"weapon7", "Weapon 7", "weapon 7", false, kBoth},
+        {"weapon8", "Weapon 8", "weapon 8", false, kBoth},
+        {"weapon9", "Weapon 9", "weapon 9", false, kBoth},
+        {"forcenext", "Next Force Power", "forcenext", true, kBoth},
+        {"forceprev", "Previous Force Power", "forceprev", true, kBoth},
+        {"saberattackcycle", "Saber Style", "saberAttackCycle", true, kBoth},
+        {"force_throw", "Force Push (Multiplayer)", "force_throw", true, kMulti},
+        {"force_pull", "Force Pull (Multiplayer)", "force_pull", true, kMulti},
+        {"force_speed", "Force Speed (Multiplayer)", "force_speed", true, kMulti},
+        {"force_heal", "Force Heal (Multiplayer)", "force_heal", true, kMulti},
+        {"force_protect", "Force Protect (Multiplayer)", "force_protect", true, kMulti},
+        {"force_absorb", "Force Absorb (Multiplayer)", "force_absorb", true, kMulti},
+        {"use_bacta", "Use Bacta (Multiplayer)", "use_bacta", true, kMulti},
+        {"use_seeker", "Use Seeker (Multiplayer)", "use_seeker", true, kMulti},
+        {"use_sentry", "Use Sentry (Multiplayer)", "use_sentry", true, kMulti},
+        {"use_field", "Use Forcefield (Multiplayer)", "use_field", true, kMulti},
+        {"zoom", "Zoom (Multiplayer)", "zoom", true, kMulti},
+        {"quicksave", "Quick Save (Single Player)", "save quik*", true, kSingle},
+        {"quickload", "Quick Load (Single Player)", "load quik", true, kSingle}};
+    return kActions;
 }
 
 } // namespace
@@ -56,17 +108,45 @@ std::vector<input::Action> PlayerInput::inputActions(bool jediOutcast) {
                                                {"taunt", "Taunt (Multiplayer)", "gameplay", {}, false}};
         actions.insert(actions.end(), raven.begin(), raven.end());
     }
+    for (const CommandAction &c : commandActions())
+        if (jediOutcast || !c.jediOutcast)
+            actions.push_back({c.id, c.label, "gameplay", {}, false});
     return actions;
+}
+
+std::string PlayerInput::nativeCommand(const std::string &id) {
+    for (const CommandAction &c : commandActions())
+        if (id == c.id)
+            return fs::toLower(c.command);
+    return "+" + id;
+}
+
+void PlayerInput::setSinglePlayer(bool singlePlayer) {
+    _singlePlayer = singlePlayer;
+}
+
+std::vector<std::string> PlayerInput::takeCommands() {
+    return std::exchange(_commandsDue, {});
+}
+
+void PlayerInput::pressed(const std::string &name) {
+    if (const auto it = _commands.find(name); it != _commands.end())
+        _commandsDue.push_back(it->second);
 }
 
 void PlayerInput::configureActions(const std::map<std::string, std::string> &settings) {
     releaseAll();
     _overridden.clear();
+    _commands.clear();
     _reservedJoystickBindings.clear();
+    const bool jedi = !_named.empty();
+    for (const CommandAction &c : commandActions())
+        if ((jedi || !c.jediOutcast) && (c.modes & (_singlePlayer ? kSingle : kMulti)))
+            _commands[c.id] = c.command;
     std::vector<input::Action> actions;
-    for (const auto &action : inputActions(!_named.empty()))
+    for (const auto &action : inputActions(jedi))
         // An action this mode hasn't (Jedi Outcast's other mode's) does nothing here.
-        if ((isButton(action.id) || _named.count(action.id)) &&
+        if ((isButton(action.id) || _named.count(action.id) || _commands.count(action.id)) &&
             settings.count("binding." + action.context + "." + action.id)) {
             _overridden.insert(action.id);
             const auto tokens = input::bindings(settings.at("binding." + action.context + "." + action.id));
@@ -82,6 +162,7 @@ void PlayerInput::releaseActions(bool preserveHeld) {
     for (const auto &name : _overridden)
         _buttons[name].erase(-1);
     _actionPulses.clear();
+    _commandsDue.clear();
     _observedActions.clear();
     if (preserveHeld)
         _actions.beginFrame();
@@ -137,8 +218,10 @@ void PlayerInput::actionEvent(const Event &ev, bool playing) {
             const bool down = _actions.value(name) != 0;
             if (down) {
                 _buttons[name].insert(-1);
-                if (_observedActions.insert(name).second)
+                if (_observedActions.insert(name).second) {
                     _actionPulses.insert(name);
+                    pressed(name);
+                }
             } else {
                 _buttons[name].erase(-1);
                 _observedActions.erase(name);
@@ -187,8 +270,10 @@ void PlayerInput::reconcileActions() {
     for (const auto &name : _overridden) {
         if (_actionsArmed && _actions.value(name) != 0) {
             _buttons[name].insert(-1);
-            if (_observedActions.insert(name).second)
+            if (_observedActions.insert(name).second) {
                 _actionPulses.insert(name);
+                pressed(name);
+            }
         } else {
             _buttons[name].erase(-1);
             _observedActions.erase(name);

@@ -1052,6 +1052,45 @@ static void testResumeDiscovery(const std::filesystem::path &tmp) {
     CHECK(SpPlayPage::localSavesIn(tmp / "missing", false).empty());
 }
 
+// Jedi Outcast's saves for Continue Game: those with a level after the
+// header, an Elite Force save not among them.
+static void testJediResumeDiscovery(const std::filesystem::path &tmp) {
+    using namespace reluva::idtech3;
+    std::filesystem::create_directories(tmp);
+    auto write = [&](const char *name, const raven::SaveWriter &writer) {
+        std::ofstream out(tmp / name, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(writer.bytes().data()),
+                  static_cast<std::streamsize>(writer.bytes().size()));
+    };
+    auto jedi = [&](const char *name, const char *comment, bool level) {
+        raven::SaveWriter writer;
+        jk2::SaveHeader header;
+        header.map = "kejim_post";
+        header.comment = comment;
+        CvarStore cvars;
+        jk2::writeSaveHeader(writer, cvars, header);
+        if (level)
+            writer.add(raven::chunkId("GCLI"), std::vector<uint8_t>(16, 0));
+        write(name, writer);
+    };
+    jedi("quick.sav", "Kejim", true);
+    jedi("noname.sav", "", true);
+    jedi("headeronly.sav", "Cut short", false);
+    raven::SaveWriter other;
+    eliteforce::SaveHeader header;
+    header.map = "borg1";
+    CvarStore cvars;
+    eliteforce::writeSaveHeader(other, cvars, header);
+    other.add(raven::chunkId("GCLI"), std::vector<uint8_t>(2720, 0));
+    write("eliteforce.sav", other);
+    std::ofstream(tmp / "broken.sav") << "broken";
+    const auto saves = SpPlayPage::jediSavesIn(tmp);
+    CHECK(saves.size() == 2);
+    for (const auto &save : saves)
+        CHECK((save.id == "quick" && save.label == "Kejim") || (save.id == "noname" && save.label == "noname"));
+    CHECK(SpPlayPage::jediSavesIn(tmp / "missing").empty());
+}
+
 static const reluva::test::Suite kSuite(
     "idtech3.unit.game-code",
     {
@@ -1064,6 +1103,7 @@ static const reluva::test::Suite kSuite(
         {"map commands", [](const std::filesystem::path &) { testMapCommands(); }},
         {"save chunks", [](const std::filesystem::path &) { testSaveChunks(); }},
         {"resume discovery", testResumeDiscovery},
+        {"jedi outcast resume discovery", testJediResumeDiscovery},
         {"compressed save chunks", [](const std::filesystem::path &) { testCompressedSaveChunks(); }},
         {"save picture", [](const std::filesystem::path &) { testSaveShot(); }},
         {"save kind", [](const std::filesystem::path &) { testSaveKind(); }},

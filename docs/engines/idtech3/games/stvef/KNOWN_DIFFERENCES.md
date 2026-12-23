@@ -238,6 +238,11 @@ Ctrl+Esc.
   whole game in its paks, and Reluva takes nothing from the CD as it
   runs, so a folder it recognises is complete *(inferred: from what
   Reluva itself reads, not from the original's setup)*.
+- **Game Controls** has the held controls and those run once: the next
+  and previous weapon and weapons 1 to 9. The scores, the zoom, chat and
+  the inventory are left to the game's own keys.
+- **The mouse is free** on the start screen, in Holomatch's menus and
+  the tools; the window holds it in play.
 
 ### Single player
 

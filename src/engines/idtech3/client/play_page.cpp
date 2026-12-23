@@ -61,13 +61,14 @@ PlayPage::PlayPage(PageContext &ctx) : Page(ctx) {
     _weather.loadPicture = [this](const std::string &name, WeatherPicture &out) {
         return loadWeatherPicture(_ctx.files, name, out);
     };
+    // (Jedi Outcast's held commands first, so its controls are taken.)
+    _input.setNamedButtons(ctx.game.namedButtons);
     _input.configureActions(ctx.actionSettings);
     // Elite Force's game module, or Jedi Outcast's multiplayer one.
     const char *gameModule = ctx.game.code == GameCode::kJediOutcast ? "vm/jk2mpgame.qvm" : "vm/qagame.qvm";
     if ((ctx.game.code != GameCode::kEliteForce && ctx.game.code != GameCode::kJediOutcast) ||
         !ctx.files.has(gameModule) || !ctx.files.has("vm/cgame.qvm"))
         return;
-    _input.setNamedButtons(ctx.game.namedButtons);
     // EAX, which 1.02a's multiplayer hasn't: 1.03's at 0x45d555, 1.04's at
     // 0x45d485.
     if (hasEax())
@@ -1296,6 +1297,7 @@ void PlayPage::openMenu(int32_t menu) {
     _joystick.rearm();
     _input.suspend();
     _ctx.sys.setRelativeMouse(false);
+    _ctx.sys.setMouseConfinementAllowed(false);
     _ctx.sys.setMouseCursorVisible(false);
     _ctx.sys.setTextInput(true);
 }
@@ -1306,6 +1308,7 @@ void PlayPage::closeMenu() {
     _input.suspend();
     _joystick.rearm();
     _ctx.sys.setTextInput(false);
+    _ctx.sys.setMouseConfinementAllowed(true);
     _ctx.sys.setRelativeMouse(true);
     if (!_menus.error().empty()) {
         addPrint(_menus.error() + "\n", false);
@@ -1815,6 +1818,8 @@ void PlayPage::update(uint64_t nowMs) {
         return;
     pollJoystick();
     _input.updateActions(_ctx.sys, !_menuOpen && _typing == Typing::kNone && _renderer && _cgame && !playingDemo());
+    for (const std::string &command : _input.takeCommands())
+        consoleCommand(command);
     if (!_renderer)
         return;
     if (!_shownMs)

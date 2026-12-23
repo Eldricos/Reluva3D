@@ -353,22 +353,13 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
-        if (gameId == "jk2") {
-            caps.actionBindings = true;
-            caps.nativeControls = NativeControls::kLimited;
+        const bool jedi = gameId == "jk2";
+        caps.actionBindings = jedi || gameId == "stvef";
+        if (caps.actionBindings)
+            caps.nativeControls = jedi ? NativeControls::kLimited : NativeControls::kSynced;
+        if (jedi)
             caps.nativeControlsNotice = "Single player and multiplayer each keep their own keys, set in their own "
                                         "Controls menus; those for controls not set in Reluva still work.";
-            caps.joystickEventMode = JoystickEventMode::kRaw;
-            caps.resumeRestriction = "Reluva doesn't list Jedi Outcast's saved games yet; load them from the "
-                                     "game's own menu.";
-            caps.pauseRestriction = "Not yet checked with Jedi Outcast; pausing when the window loses focus works "
-                                    "in single player.";
-            caps.fpsRestriction = "Not yet checked at each frame rate with Jedi Outcast.";
-            return caps;
-        }
-        caps.actionBindings = gameId == "stvef";
-        if (caps.actionBindings)
-            caps.nativeControls = NativeControls::kSynced;
         caps.resume = caps.actionBindings;
         caps.manualPause = caps.actionBindings;
         caps.minimumSafeFps = 60;
@@ -376,12 +367,14 @@ public:
         if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
             // Session::run allows both on the start screen and single
-            // player's page only: a Holomatch match, or its menus' server
+            // player's page only: a multiplayer match, or its menus' server
             // lists, can't stop for the player.
-            caps.pauseRestriction = "Pausing, with Pause/Break or by leaving the window, works only in single "
-                                    "player: Holomatch goes on.";
-            caps.fpsRestriction = "The frame limit applies in single player only: Holomatch, joining or hosting "
-                                  "a match, isn't held back.";
+            const std::string multi = jedi ? "multiplayer" : "Holomatch";
+            caps.pauseRestriction =
+                "Pausing, with Pause/Break or by leaving the window, works only in single player: " + multi +
+                " goes on.";
+            caps.fpsRestriction = "The frame limit applies in single player only: " + multi +
+                                  ", joining or hosting a match, isn't held back.";
         }
         return caps;
     }
