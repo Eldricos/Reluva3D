@@ -29,8 +29,8 @@ public:
     /** @param settings The game's, with the bindings changed. */
     explicit Controls(const std::map<std::string, std::string> &settings);
 
-    // Where it goes: a key by its virtual key and scan code; a button, 0 left, 1 right, 2 middle.
-    std::function<void(uint8_t virtualKey, uint8_t scanCode, bool down)> key;
+    // Where it goes: a key as Win16User::key takes it; a button, 0 left, 1 right, 2 middle.
+    std::function<void(uint8_t virtualKey, uint8_t scanCode, bool down, bool inShortcut)> key;
     std::function<void(int button, bool down)> button;
 
     /**
@@ -55,8 +55,8 @@ private:
     bool isOn(const Control &control) const;
     bool isOverridden(uint32_t key, uint16_t mods) const;
     void send(const Control &control, bool down);
-    void setModifiers();
-    void sendKey(uint32_t key, bool down) const;
+    void setModifiers(bool inShortcut = false);
+    void sendKey(uint32_t key, bool down, bool inShortcut = false) const;
 
     std::vector<input::Resolver> _resolvers; // one for each context
     std::vector<Held> _held;

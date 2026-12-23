@@ -77,7 +77,9 @@ private:
         _user.help = [this](const std::string &path, uint16_t command, uint32_t number) {
             return showHelp(path, command, number);
         };
-        _controls.key = [this](uint8_t key, uint8_t scan, bool down) { _user.key(key, scan, down); };
+        _controls.key = [this](uint8_t key, uint8_t scan, bool down, bool inShortcut) {
+            _user.key(key, scan, down, inShortcut);
+        };
         _controls.button = [this](int button, bool down) { _user.mouseButton(button, down); };
         if (_options.mixer)
             _multimedia = std::make_unique<x86::Win16Multimedia>(_process, _user, *_options.mixer);

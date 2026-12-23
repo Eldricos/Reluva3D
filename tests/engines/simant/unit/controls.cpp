@@ -14,12 +14,13 @@ namespace {
 
 using namespace reluva;
 
-// What the program was given, "+10" for a key pressed (in hex), "-b1" for a button let go.
+// What the program was given, "+10" for a key pressed (in hex), "-b1" for a
+// button let go, "-12s" for Alt after a shortcut that wasn't the program's.
 struct Player {
     explicit Player(const std::map<std::string, std::string> &settings = {}) : controls(settings) {
-        controls.key = [this](uint8_t key, uint8_t scan, bool down) {
+        controls.key = [this](uint8_t key, uint8_t scan, bool down, bool inShortcut) {
             char text[8];
-            std::snprintf(text, sizeof text, "%c%02x ", down ? '+' : '-', key);
+            std::snprintf(text, sizeof text, "%c%02x%s ", down ? '+' : '-', key, inShortcut ? "s" : "");
             got += text;
             CHECK(scan != 0);
         };
@@ -81,6 +82,16 @@ void testDefaults(const std::filesystem::path &) {
     CHECK(p.after() == "+b0 -b0 +b1 ");
     p.controls.release();
     CHECK(p.after() == "-b1 ");
+    // Alt alone, then for Alt+Enter, then for Alt+Tab.
+    p.key(key::kLAlt, true);
+    p.key(key::kLAlt, false);
+    CHECK(p.after() == "+12 -12 ");
+    p.key(key::kLAlt, true);
+    p.controls.event({.type = EventType::kKeyUp, .key = key::kLAlt, .inShortcut = true}, p.plain, p.now);
+    CHECK(p.after() == "+12 -12s ");
+    p.key(key::kLAlt, true);
+    p.controls.release();
+    CHECK(p.after() == "+12 -12s ");
 }
 
 void testRepeat(const std::filesystem::path &) {

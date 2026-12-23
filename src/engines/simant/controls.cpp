@@ -203,7 +203,7 @@ void Controls::event(const Event &event, bool plain, uint64_t now) {
     if (isKey)
         if (const uint16_t bit = modifierOf(event.key)) {
             _modifiers = uint16_t(down ? _modifiers | bit : _modifiers & ~bit);
-            setModifiers();
+            setModifiers(event.inShortcut);
         }
     // Before anything else: what went as it was is let go so.
     if (event.type == EventType::kKeyUp && _plainKeys.erase(event.key))
@@ -302,7 +302,7 @@ void Controls::release() {
     for (const int b : std::exchange(_plainButtons, {}))
         button(b, false);
     _modifiers = 0;
-    setModifiers();
+    setModifiers(true); // as Alt+Tab, not Alt alone
 }
 
 void Controls::send(const Control &control, bool down) {
@@ -314,22 +314,22 @@ void Controls::send(const Control &control, bool down) {
 
 // The game is to have Shift and Ctrl as the last control pressed needs them,
 // whatever the player holds to press it.
-void Controls::setModifiers() {
+void Controls::setModifiers(bool inShortcut) {
     uint16_t wanted = _modifiers;
     for (const Held &h : _held)
         if (h.control->button < 0)
             wanted = h.control->modifiers;
     for (const Modifier &m : kModifiers)
         if ((wanted ^ _sentModifiers) & m.bit)
-            sendKey(m.key, wanted & m.bit);
+            sendKey(m.key, wanted & m.bit, inShortcut);
     _sentModifiers = wanted;
 }
 
-void Controls::sendKey(uint32_t key, bool down) const {
+void Controls::sendKey(uint32_t key, bool down, bool inShortcut) const {
     uint32_t virtualKey = 0;
     uint32_t scanCode = 0;
     if (x86::windowsKey(key, virtualKey, scanCode))
-        this->key(uint8_t(virtualKey), uint8_t(scanCode), down);
+        this->key(uint8_t(virtualKey), uint8_t(scanCode), down, inShortcut);
 }
 
 } // namespace reluva::simant

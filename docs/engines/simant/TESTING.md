@@ -65,3 +65,4 @@ How it sounds; how fast it is; a game won; a controller in hand.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 2026-12-23 | 1.34 | Linux | By scripts, looking at the pictures: every step above; two games of 150 seconds with random clicks and keys. In Reluva's window, the launcher's entry and the title |
+| 2026-12-23 | 1.34 | Linux, on a virtual screen | In Reluva's window, by sent keys and clicks. Losing the focus, in play and in the help: the picture, time and sound stop and go on, and a held arrow is let go. Full screen and back, resizing, and the pointer's place in both. Screenshots in a window and full screen. Alt+Enter and Alt+Tab leave the menus shut; 25 times a menu opened and closed. Leaving by Ctrl+F5; the launch count, last played and play time without the pauses. Not checked: a real controller, or by a person |
