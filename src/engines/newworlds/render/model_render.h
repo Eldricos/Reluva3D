@@ -20,7 +20,7 @@ struct TexturedModel {
     GeoModel geo;
     std::vector<Texture> textures; // in the order its faces number them; empty where none was found
     std::vector<uint8_t>
-        glowSlots; // per slot: 1 where its metamodel draws the texture again unlit, by its alpha (MdlMaterial::glowSet)
+        glowSlots; // per slot: 1 where its model description draws the texture again unlit, by its alpha (MdlMaterial::glowSet)
 };
 
 // Reads a model by its full name ("geo/fed/fch.geo") from the first archive

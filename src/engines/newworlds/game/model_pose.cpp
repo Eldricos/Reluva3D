@@ -11,7 +11,7 @@
 
 namespace reluva::newworlds {
 
-Metamodels::Metamodels(const Archives &archives) : _archives(archives) {
+ModelDescriptions::ModelDescriptions(const Archives &archives) : _archives(archives) {
     for (size_t a = 0; a < _archives.size(); ++a) {
         const auto &entries = _archives[a]->entries();
         for (size_t i = 0; i < entries.size(); ++i)
@@ -20,12 +20,12 @@ Metamodels::Metamodels(const Archives &archives) : _archives(archives) {
                 std::string stem;
                 std::string ext;
                 splitName(entries[i].name, folder, stem, ext);
-                _metamodels.emplace(folder + "/" + stem, EntryRef{a, i});
+                _modelDescriptions.emplace(folder + "/" + stem, EntryRef{a, i});
             }
     }
 }
 
-// The metamodels the game's type table (STNW.exe 0x65b51c) gives under a
+// The model descriptions the game's type table (STNW.exe 0x65b51c) gives under a
 // name unlike their model's: the Federation's armed APC's fedapcwt (fapc2,
 // its turret and gun), the unarmed one's fedapc (fctp), the cargo bee's
 // cargobee (fcarb), the scout's ffscout (ffs).
@@ -38,8 +38,9 @@ static void renamed(const std::string &folder, std::string &stem) {
                 stem = mdl;
 }
 
-// The archive entry of a model's .mdl (Metamodels::find), or null.
-static const EntryRef *metamodelEntry(const std::map<std::string, EntryRef> &metamodels, const std::string &modelName) {
+// The archive entry of a model's .mdl (ModelDescriptions::find), or null.
+static const EntryRef *modelDescriptionEntry(const std::map<std::string, EntryRef> &modelDescriptions,
+                                             const std::string &modelName) {
     std::string folder;
     std::string stem;
     std::string ext;
@@ -51,22 +52,22 @@ static const EntryRef *metamodelEntry(const std::map<std::string, EntryRef> &met
             joined += c;
     const size_t u = stem.rfind('_');
     for (const std::string &want : {stem, joined, u == std::string::npos ? stem : stem.substr(0, u)}) {
-        auto found = metamodels.find(folder + "/" + want);
-        if (found != metamodels.end())
+        auto found = modelDescriptions.find(folder + "/" + want);
+        if (found != modelDescriptions.end())
             return &found->second;
     }
     return nullptr;
 }
 
-std::vector<MdlMaterial> Metamodels::materials(const std::string &modelName, size_t slots) const {
-    const EntryRef *ref = metamodelEntry(_metamodels, modelName);
+std::vector<MdlMaterial> ModelDescriptions::materials(const std::string &modelName, size_t slots) const {
+    const EntryRef *ref = modelDescriptionEntry(_modelDescriptions, modelName);
     std::vector<uint8_t> data;
     if (!ref || _archives[ref->archive]->read(_archives[ref->archive]->entries()[ref->entry], data))
         return {};
     return mdlMaterials(data, slots);
 }
 
-bool Metamodels::find(const std::string &modelName, MdlModel &out) const {
+bool ModelDescriptions::find(const std::string &modelName, MdlModel &out) const {
     std::string folder;
     std::string stem;
     std::string ext;
@@ -79,8 +80,8 @@ bool Metamodels::find(const std::string &modelName, MdlModel &out) const {
     const size_t u = stem.rfind('_');
     std::vector<uint8_t> data;
     for (const std::string &want : {stem, joined, u == std::string::npos ? stem : stem.substr(0, u)}) {
-        auto found = _metamodels.find(folder + "/" + want);
-        if (found == _metamodels.end())
+        auto found = _modelDescriptions.find(folder + "/" + want);
+        if (found == _modelDescriptions.end())
             continue;
         CatArchive &cat = *_archives[found->second.archive];
         out = MdlModel{};
@@ -99,7 +100,7 @@ bool Metamodels::find(const std::string &modelName, MdlModel &out) const {
 // Sets named like the model come first (fconb for fconbee), then those in
 // its folder, then the rest (every side's crewmen use the fed/ sets). The
 // actor archives repeat some sets (fcmwalk in each), so each frame counts once.
-std::vector<Animation> Metamodels::animations(const std::string &modelName, const MdlModel &mdl) const {
+std::vector<Animation> ModelDescriptions::animations(const std::string &modelName, const MdlModel &mdl) const {
     std::vector<Animation> out;
     if (mdl.animated.empty() || mdl.reference.size() != mdl.animated.size())
         return out;

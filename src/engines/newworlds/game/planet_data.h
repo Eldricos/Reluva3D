@@ -12,7 +12,7 @@ namespace reluva::newworlds {
 // by 0x4ddfc0; exe-tables.md#global-tables): its terrain (1 ice, 2 desert,
 // 3 volcanic, 4 alpine, 5 red, 6 alien), its sky (1-12: misc.cat's
 // mdl/sky/skym and skyb 00-11), its decor sets, its star system's
-// metamodel, the ambient sounds that loop on it (stems in soundArchive's
+// model description, the ambient sounds that loop on it (stems in soundArchive's
 // stnwsfx/), and its light: the fog's colour, the ambient and the diffuse
 // light's (red, green, blue, 0-1).
 struct PlanetInfo {

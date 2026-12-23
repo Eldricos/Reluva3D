@@ -62,7 +62,7 @@ struct ModelEntry {
 
 // Models by the scripts' building names. Upper case: matched in recordings
 // (play-f1.md and play-k1.md's tables); lower case: by the game's own names
-// for its models, the metamodels in misc.cat (fpgs "fedpowgen", ruh_a
+// for its models, the model descriptions in misc.cat (fpgs "fedpowgen", ruh_a
 // "romsickbay"; colony.md). The Romulan upper-case ones were matched by the
 // selection panel's portrait as well as the model's shape (colony.md). The
 // Klingons' accommodation block (kab) is the Colonial House. Upgrades stand

@@ -299,7 +299,7 @@ std::vector<size_t> tileModelOrder(const std::vector<std::string> &geoNames) {
             base = s.substr(0, s.size() - 3);
     }
     // Each tile slot's model, as STNW.exe's per-terrain tile tables give
-    // them (0x65c054: a metamodel id per slot, the same .mdl names as the
+    // them (0x65c054: a model description id per slot, the same .mdl names as the
     // archives' .geo files; exe-tables.md#global-tables). Each place lists
     // the names that can fill it ("" for none). Three slots, 19, 20 and 25,
     // all show base 07 (alien 29, 27 and 28 on the alien world).

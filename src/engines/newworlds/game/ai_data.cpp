@@ -186,7 +186,7 @@ constexpr CombatType kTypes[] = {
     {317, "metar-turret", "geo/bad/tsg.geo", 'M', true, 500, 1.2f, 0.0f, {WeaponKind::kBurst, 25, 30000.0f, 35, 4, 1, 3.14159f, 1.39631f, 0.08725f}, 0.0f, 1, 0, true, false, 0x10},
 };
 
-// Mission, slot, race, posture towards each of the seven slots (1 self or ally, 2 neutral,
+// Mission, slot, race, stance towards each of the seven slots (1 self or ally, 2 neutral,
 // 3 hostile), attack tolerance towards each (reluva-tool exe-dump's sides).
 constexpr SideInfo kSides[] = {
     {"C1", 0, 'F', {1, 3, 3, 3, 3, 3, 3}, {5, 5, 5, 5, 5, 5, 5}},
@@ -5766,7 +5766,7 @@ constexpr NpcOrder kOrders[] = {
 // Mission, the group's label, condition (2 held by the side; 3 its cell scanned; 4-9 scanned:
 // weak science, medical, engineering, strong science, medical, engineering), the side, and the
 // ticks (the game's, 20 a second) to start and then to hold; its own name, and the rivals' raids its success
-// sends Go_Futile to.
+// sends the futile message to.
 constexpr Raid kRaids[] = {
     {"C10", "rom-bop", 1, 1, 16, 16, "rom-bop-monitor", {"", ""}},
     {"C11", "fed-pod", 5, 2, 32, 320, "fed-pod-wmedscan", {"", ""}},

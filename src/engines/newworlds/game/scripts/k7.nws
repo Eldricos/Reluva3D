@@ -121,9 +121,9 @@ every signal metar-raid-8
 
 # Not expressible yet:
 # - Fail 9 (escape pod destroyed) hangs off the pod raids' "beaten to it" output, which
-#   only a Go_Futile message reaches, and nothing in K7 sends one. A pod destroyed while
+#   only the futile message reaches, and nothing in K7 sends one. A pod destroyed while
 #   its scan raid runs only makes the raid send "lost" (STNW.exe's raid update, 0x5b64d0;
-#   the beaten output is the Go_Futile handler's, 0x5b6a08), so the fail never comes,
+#   the beaten output is the futile message's handler, 0x5b6a08), so the fail never comes,
 #   as in R9: "on beaten" keeps the wiring.
 # - A second data-core line (no sign of the general, search the area) exists but nothing
 #   sends it.

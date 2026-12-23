@@ -292,7 +292,7 @@ on timer met-assault-federation-2
 # - The science officer's "scanning now" for an ordinary Metar scan: the game
 #   sends it to the Federation's mail by mistake, so the Klingon player never
 #   sees it (left out here).
-# - The scan "futile" lines are unreachable in J6 (nothing sends Go_Futile).
+# - The scan "futile" lines are unreachable in J6 (nothing sends the futile message).
 # - Messages caused by the other sides: their mission passed/failed
 #   announcements, the Federation's "Federation shields down" (swallowed by a
 #   relay in the game too). There's no event for a rival's pass.

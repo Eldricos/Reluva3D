@@ -281,7 +281,7 @@ int cmdMdlInfo(int argc, char **argv) {
                 key += (key.empty() ? "" : ", ") + (s.empty() ? std::string("(unnamed)") : s);
             ++states[key.empty() ? "(none listed)" : key];
         }
-        std::printf("%u metamodels, %u decode\nstates:\n", count, count - failed);
+        std::printf("%u model descriptions, %u decode\nstates:\n", count, count - failed);
         for (const auto &[k, n] : states)
             std::printf("  %4u  %s\n", n, k.c_str());
         return failed ? 1 : 0;
@@ -603,8 +603,8 @@ const Commands kCommands(
          "show which textures each model gets (by default only models with too few, with similar names)",
          cmdGeoTextures},
         {"geo-survey", "<file.cat>...", "decode every model, group failures by reason", cmdGeoSurvey},
-        {"mdl-info", "<file.mdl | file.cat>", "show a metamodel's names and states, or survey every one in an archive",
-         cmdMdlInfo},
+        {"mdl-info", "<file.mdl | file.cat>",
+         "show a model description's names and states, or survey every one in an archive", cmdMdlInfo},
     });
 
 } // namespace

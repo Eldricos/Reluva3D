@@ -476,16 +476,16 @@ void MissionViewer::flyScene(int index, uint64_t nowMs) {
         _sceneZ = std::max(_map.heightAt(_sceneX, _sceneY), sc->height + 1000);
     }
     if (craft) {
-        // STNW.exe's move director (0x5b6bb0, 0x5b6e80): a move order to
+        // STNW.exe's move node (0x5b6bb0, 0x5b6e80): a move order to
         // each waypoint in turn (its z the ground there plus the scene's
         // height), each leg T = max(10, its 3-D length / 100) ticks long
         // (0x5f7dd0), flown as a quintic in time (0x5f9790, each tick
         // 0x5fa170) from the shuttle's position, velocity and acceleration
         // to the waypoint, arriving with no acceleration at the next leg's
         // mean velocity (0x5f7e10), at rest at the last; then 100 ticks
-        // down to the ground. It starts at rest at its construct's place,
-        // at 1000 over the waypoints' height in the world (DEFAULT_SHUTTLE_
-        // HEIGHT + 1000; the F1 recording has it low over its plateau, as
+        // down to the ground. It starts at rest at its starting object's place,
+        // at 1000 over the waypoints' height in the world (the default
+        // shuttle height + 1000; the F1 recording has it low over its plateau, as
         // that height and not over the ground would put it). Its nose along its velocity
         // (0x5f9de0), kept while it is still.
         struct P {
@@ -879,7 +879,7 @@ void MissionViewer::startStep(int step) {
         (s.view == BriefingView::kGalaxy || s.view == BriefingView::kStarSystem || s.view == BriefingView::kModel)) {
         // (Its object as the map steps find it, 0x582ccc: the set's first
         // member, slots 0-6 in turn; one not in the starting world, such
-        // as the galaxy's construct, by its name.)
+        // as the galaxy's starting object, by its name.)
         std::string key = "n" + s.objectSet;
         bool loadTime = false;
         if (_briefingWorld) {
@@ -997,7 +997,7 @@ void MissionViewer::loadStarSystem() {
     _system = GeoModel{};
     _systemLayout = {};
     _systemTextures.clear();
-    // The mission planet's own system (its record's metamodel, 0x5a6393:
+    // The mission planet's own system (its record's model description, 0x5a6393:
     // mdl/solsys/<the system's first six letters>.mdl, its geometry the
     // .geo's); else the system the briefing's text names most.
     const PlanetInfo *planet = _hasMap ? _map.planet() : nullptr;
@@ -1028,7 +1028,7 @@ void MissionViewer::loadStarSystem() {
         _system = GeoModel{}; // nothing in it to draw (a corrupt model)
         return;
     }
-    // Its pictures: the metamodel's material list, one per texture number
+    // Its pictures: the model description's material list, one per texture number
     // (0x509660; every one plain lit, kind 0x0e): which body is the star,
     // which the planets, is the data's, not a rule.
     if (!mdlPath.empty()) {

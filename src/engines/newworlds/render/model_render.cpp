@@ -40,7 +40,7 @@ bool loadTexturedModel(const Archives &archives, const std::vector<TextureFile> 
         }
         out.textures.push_back(std::move(tex));
     }
-    // Its metamodel's materials (mdl/... beside geo/...): the slots whose
+    // Its model description's materials (mdl/... beside geo/...): the slots whose
     // unlit layer glows (MdlMaterial::glowSet).
     out.glowSlots.assign(out.textures.size(), 0);
     if (name.rfind("geo/", 0) == 0 && name.size() > 8 && name.compare(name.size() - 4, 4, ".geo") == 0) {

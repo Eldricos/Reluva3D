@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// New Worlds' unit tests: the game's file formats: textures, models, maps, metamodels, fonts, the level list.
+// New Worlds' unit tests: the game's file formats: textures, models, maps, model descriptions, fonts, the level list.
 //
 //   reluva-tests newworlds.unit.formats
 
@@ -148,7 +148,7 @@ void testGmf() {
     CHECK(parseGmf(bad, m));
 }
 
-// A metamodel: title, four name lists (the first with leftovers after it,
+// A model description: title, four name lists (the first with leftovers after it,
 // as when its count is larger than its entries), then u32 0 and the states.
 void testMdl() {
     std::vector<uint8_t> b;
@@ -158,7 +158,7 @@ void testMdl() {
         b.insert(b.end(), buf, buf + 32);
         put32(b, v);
     };
-    char title[32] = "testmetamodel";
+    char title[32] = "testmodel";
     b.insert(b.end(), title, title + 32);
     put32(b, 3);
     name("main", 0);
@@ -181,12 +181,12 @@ void testMdl() {
     MdlModel m;
     Error err = parseMdl(b, m);
     CHECK(!err);
-    CHECK(m.title == "testmetamodel" && m.parts.size() == 2 && m.parts[1].name == "turret_1" && m.parts[1].value == 1);
+    CHECK(m.title == "testmodel" && m.parts.size() == 2 && m.parts[1].name == "turret_1" && m.parts[1].value == 1);
     CHECK(m.points.size() == 1 && m.points[0].name == "gun_muzzle_1" && m.places.empty() && m.animated.empty());
     CHECK(m.states.size() == 2 && m.states[1] == "low detail");
 }
 
-// A ground tile's slots' node layers (the metamodel's last block), and
+// A ground tile's slots' node layers (the model description's last block), and
 // the ground of one layer under a point.
 void testFaceLayers() {
     std::vector<uint8_t> b;
@@ -252,7 +252,7 @@ void testDecorTables() {
     CHECK(decorBillboard(0, 0) == 0 && decorBillboard(7, 0) == 0);
 }
 
-// A material list as the units' and buildings' metamodels have it: a
+// A material list as the units' and buildings' model descriptions have it: a
 // plain texture, a layered one (type 1, one layer more), one whose first
 // layer is the environment map (a 28-byte record), and an animated sheet
 // (a lone 3, then a 40-byte record).

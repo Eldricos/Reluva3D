@@ -29,7 +29,7 @@ GeoModel::Vec3 geoGroundNormal(const GeoModel &geo, float lx, float ly);
 // each texture slot's layer (mdlSlotLayers); false if none is.
 bool geoLayerHeight(const GeoModel &geo, const std::vector<int> &slotLayers, int mask, float lx, float ly, float &z);
 
-// A ground tile's metamodel (misc.cat) for its .geo's folder and stem:
+// A ground tile's model description (misc.cat) for its .geo's folder and stem:
 // mdl/<planet>/<name>.mdl, the stem without its underscore (ice_01 ice01,
 // vol_01 volc01, a few by name).
 std::string groundMdlName(const std::string &folder, const std::string &stem);

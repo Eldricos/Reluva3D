@@ -9,7 +9,7 @@ objective 13
 objective 14 hidden
 
 # --- Greetings --------------------------------------------------------------
-# (the colony's commodity top-up runs from the start with an empty bundle: nothing to write)
+# (the colony's materials top-up runs from the start with nothing in it: nothing to write)
 on start
   timer taubat-plea 5
   timer caution 15

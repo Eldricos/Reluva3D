@@ -531,7 +531,7 @@ public:
     // the player's units also at those hostile to the player; otherwise
     // only to fire back.
     int stance(int from, int to) const;
-    void setStance(int from, int to, int posture);
+    void setStance(int from, int to, int stance);
     // Orders units to attack something: they give chase and fire.
     void attack(const std::vector<int> &ids, int target);
     // Units sent somewhere: they drop an ordered target.

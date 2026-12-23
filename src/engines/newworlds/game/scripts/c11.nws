@@ -164,7 +164,7 @@ on timer fail-message
   say command "You have not achieved your objectives."
 
 # Not expressible yet:
-# - The postures: Narok's last line also turns the Hubrin (slot 4) and the Metar guns
+# - The stances: Narok's last line also turns the Hubrin (slot 4) and the Metar guns
 #   (slot 5) hostile to the Romulans; `hostile <side>` only changes the Romulans' own
 #   stance.
 # - The Hubrin raiders' spawners make them slot 5's units (the Metar guns' slot), not

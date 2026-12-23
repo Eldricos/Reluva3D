@@ -200,7 +200,7 @@ std::vector<MdlMaterial> mdlMaterials(const std::vector<uint8_t> &data, size_t s
         return out;
     // (Every second byte: a state's list follows its copy of the model's
     // geometry, which ends on a 2-byte boundary, so in about half the
-    // metamodels, ptank's, fedapcwt's and fedapc's among them, the list
+    // model descriptions, ptank's, fedapcwt's and fedapc's among them, the list
     // lies 2 past a multiple of 4. Reluva had looked at multiples of 4
     // alone, found only the low-detail state's list, and guessed those
     // vehicles' textures by name, without their glow and reflections.)

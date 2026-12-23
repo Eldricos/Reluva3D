@@ -180,7 +180,7 @@ public:
     // side named ("klingon", "metar"). False if the mission lacks any of them.
     bool order(const std::string &side, const std::string &text);
     // A script's stance action (hostile, neutral, allied): the side named
-    // takes that stance towards the player (as the game's posture switch).
+    // takes that stance towards the player (as the game's stance switch).
     void stance(const std::string &side, const std::string &verb);
     // The slots a script's side name means: those of that race, or placing
     // its objects (R2's Orion tanks share the Taubat slot).

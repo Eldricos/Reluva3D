@@ -195,7 +195,7 @@ Error Ground::load(const std::vector<std::unique_ptr<CatArchive>> &archives, std
                 if (!cat->read(cat->entries()[geoEntries[order[n]]], data) && !parseGeo(data, _models[n]))
                     _loaded[n] = true;
             }
-            // Each model's slots' node layers, from its metamodel (misc.cat,
+            // Each model's slots' node layers, from its model description (misc.cat,
             // archive 0), as the drawn ground has them.
             _slotLayers.assign(order.size(), {});
             CatArchive *misc = nullptr;

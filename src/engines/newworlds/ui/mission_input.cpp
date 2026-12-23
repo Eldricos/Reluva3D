@@ -670,15 +670,15 @@ void MissionViewer::openPlaybook(int target, float gx, float gy) {
             shields = shields || u->name == "mobile-shield-generator";
         }
     const Unit *t = target ? _world->unit(target) : nullptr;
-    // By the player's posture towards it (exe.md#scans-and-captures): on a
+    // By the player's stance towards it (exe.md#scans-and-captures): on a
     // hostile one, scans (scouts and science vehicles) or attacks, and a
     // building's capture (armed APCs); on a neutral one only the scans; on
     // a friendly one nothing (as the ground). Props offer nothing.
-    const int posture = t && t->slot != _playerSlot ? _world->stance(_playerSlot, t->slot) : 1;
+    const int stance = t && t->slot != _playerSlot ? _world->stance(_playerSlot, t->slot) : 1;
     const CombatType *ct = t ? combatType(t->type) : nullptr;
     if (t && ct && (ct->mask & 0x800000))
         t = nullptr;
-    if (t && t->slot != _playerSlot && (posture == 3 || (posture == 2 && scanners))) {
+    if (t && t->slot != _playerSlot && (stance == 3 || (stance == 2 && scanners))) {
         if (scanners)
             _play.playbook = {{"science", "SCIENCE SCAN", 's'},
                               {"medical", "MEDICAL SCAN", 'm'},
@@ -686,7 +686,7 @@ void MissionViewer::openPlaybook(int target, float gx, float gy) {
         else
             _play.playbook = {{"pbattack", "FOLLOW AND ATTACK ENEMY", 'f'},
                               {"pbbombrd", "ASSAULT ENEMY/LOCATION", 'b'}};
-        if (!scanners && apcs && t->building && posture == 3 && _fieldWork && _fieldWork->capturable(*t))
+        if (!scanners && apcs && t->building && stance == 3 && _fieldWork && _fieldWork->capturable(*t))
             _play.playbook.push_back({"pbcaptre", "CAPTURE BUILDING", 'c'});
     } else if (t && t->building && t->slot == _playerSlot && shields) {
         _play.playbook = {{"pbprohre", "PROTECT AREA", 'a'}};

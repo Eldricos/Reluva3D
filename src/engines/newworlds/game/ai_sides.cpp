@@ -227,7 +227,7 @@ std::pair<float, float> AiSides::openSpot(float x, float y) const {
 void AiSides::start() {
     for (const SideInfo *s : slotsOf(_mission))
         for (int to = 0; to < 7; ++to)
-            _world.setStance(s->slot, to, s->posture[size_t(to)]);
+            _world.setStance(s->slot, to, s->stance[size_t(to)]);
     // The other colonies' economies, with the mission's stock (else the
     // game's default) and their officers.
     for (const auto &[slot, race] : _races)

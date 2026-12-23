@@ -272,7 +272,7 @@ on timer met-assault-federation-2
 # Not expressible yet:
 # - When the Federation destroys our shields the game means to tell us they
 #   took the device, but the line goes to a misspelt target and never shows.
-# - The scan "futile" lines are unreachable in J6 (nothing sends Go_Futile).
+# - The scan "futile" lines are unreachable in J6 (nothing sends the futile message).
 # - J6 gives the Romulans no "scan found nothing" lines (the other two sides
 #   have them).
 # - Messages caused by the other sides: their mission passed/failed

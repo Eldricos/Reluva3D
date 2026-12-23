@@ -677,7 +677,7 @@ void MissionViewer::update(uint64_t nowMs) {
     // it moves.
     if (_running && _briefing && !_playing && _briefingWorld) {
         // (The followed ground units round their patrols' points, from
-        // their step on: a scene's director sets its unit off as the step
+        // their step on: a scene's move node sets its unit off as the step
         // naming it starts, 0x5b7190; till then it stands at its start.)
         for (auto &[scene, unit] : _sceneUnits)
             if (const BriefingScene *sc = briefingScene(scene);
@@ -1347,7 +1347,7 @@ void MissionViewer::deliver(const ScriptEvent &fired, const std::vector<MissionR
             }
         } else if (o.kind == MissionRun::Output::kFailing)
             _walkNote += "; mission failing";
-        // (The AI's orders, postures, research and effects the simulation
+        // (The AI's orders, stances, research and effects the simulation
         // has seen to.)
     }
     if (!out.empty())

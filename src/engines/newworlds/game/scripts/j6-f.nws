@@ -305,7 +305,7 @@ on timer klingon-hub-falls
 #   "device transported", and the Romulans' "the Federation took the device"
 #   go to a misspelt target and never appear (left out here).
 # - The scan "futile" lines (a repeat success after a rival's) are never
-#   reachable in J6: nothing sends the raids Go_Futile.
+#   reachable in J6: nothing sends the raids the futile message.
 # - Messages caused by the other sides: their mission passed/failed
 #   announcements (sent to every side), and the Klingon science officer's
 #   "scanning now" for an ordinary Metar scan, which the game misroutes to the

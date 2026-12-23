@@ -1191,9 +1191,9 @@ int World::stance(int from, int to) const {
     return s ? s : 2;
 }
 
-void World::setStance(int from, int to, int posture) {
+void World::setStance(int from, int to, int stance) {
     if (from >= 0 && to >= 0 && from <= 6 && to <= 6)
-        _stances[size_t(from)][size_t(to)] = posture;
+        _stances[size_t(from)][size_t(to)] = stance;
 }
 
 bool World::keep(int id, HeldCall call) {

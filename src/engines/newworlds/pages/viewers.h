@@ -123,7 +123,7 @@ private:
     void updateTitle();
     void drawLine(float x0, float y0, float x1, float y1, const uint8_t *colour = nullptr);
     void loadTextures(const std::string &modelName);
-    void loadMetamodel(const std::string &modelName);
+    void loadModelDescription(const std::string &modelName);
 
     System &_sys;
     Surface &_screen;
@@ -141,7 +141,7 @@ private:
 
     GeoModel _model;
     std::string _status; // decode error, if any
-    Metamodels _metamodels;
+    ModelDescriptions _modelDescriptions;
     MdlModel _mdl;
     bool _hasMdl = false;
     bool _markers = true;
@@ -575,7 +575,7 @@ private:
         std::vector<Texture> textures; // in the order the faces number them
         std::vector<std::string> textureNames;
         std::vector<uint8_t>
-            envSlots; // per texture slot: 1 where its metamodel adds an environment map under its texture, 2 where it is the map alone
+            envSlots; // per texture slot: 1 where its model description adds an environment map under its texture, 2 where it is the map alone
         std::vector<Texture> ownEnv; // per texture slot: its own fixed map (kMdlFixedEnvironmentMap), else empty
         std::vector<int> slotLayers; // a ground tile's: per texture slot, its node layer (mdlSlotLayers; -1 none)
         std::vector<uint8_t>
@@ -608,7 +608,7 @@ private:
         std::array<std::vector<std::pair<uint32_t, int>>, 4> siteFaces{};
         std::array<float, 4> sections{-1, -1, -1, -1};
     };
-    // A model's moving parts: its metamodel, animations and turret.
+    // A model's moving parts: its model description, animations and turret.
     struct Motion {
         MdlModel mdl;
         std::vector<Animation> animations;
@@ -694,7 +694,7 @@ private:
     std::vector<Placed> _buildings;
     std::vector<bool> _hidden; // placed_ objects under a building
     std::vector<UnitDraw> _units;
-    Metamodels _metamodels;
+    ModelDescriptions _modelDescriptions;
     std::map<std::string, Motion> _motions;
     uint64_t _animClockMs = 0;
     std::optional<Placed> _ghost;

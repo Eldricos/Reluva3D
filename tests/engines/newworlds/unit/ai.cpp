@@ -430,7 +430,7 @@ void testRivalsAndGroups() {
         const auto held = ai.observe({});
         CHECK(share(held, "colony-size") < lost && share(held, "colony-total") == -1);
     }
-    // Go_Futile goes where each raid sends it: J2's three hangar captures
+    // The futile message goes where each raid sends it: J2's three hangar captures
     // to each other (not the destruction monitor), none of J4's.
     {
         auto hands = [](const char *mission, const char *name) {

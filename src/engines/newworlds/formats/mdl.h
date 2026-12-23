@@ -13,7 +13,7 @@
 
 namespace reluva::newworlds {
 
-// A .mdl "metamodel" (chunk tag 0x2c): the names of a model's parts and
+// A .mdl model description (chunk tag 0x2c): the names of a model's parts and
 // points, and its states. See docs/formats/newworlds/mdl.md. The geometry
 // that follows (each state's model, as in the .geo files) isn't read here.
 struct MdlModel {
@@ -34,7 +34,7 @@ struct MdlModel {
 
 Error parseMdl(const std::vector<uint8_t> &data, MdlModel &out);
 
-// A texture slot's material in a metamodel's state (after its geometry):
+// A texture slot's material in a model description's state (after its geometry):
 // how it's drawn (0x0e plain, 0x0a the sky's, 0x11 and 0x15 the decor's: a
 // texture; 8 and 9 a flat colour; 0x10 an environment map) and either the
 // texture set it shows, by resource id (a TextureSet container: an .mmb and
@@ -85,7 +85,7 @@ inline constexpr uint32_t kMdlOpaqueTexture = 0x0e;
 // alpha marks (lamps, windows, the Metar hub's spikes) glow. 293 of
 // misc.cat's layered materials are so.
 inline constexpr uint32_t kMdlUnlitTexture = 0x0a;
-// The first state's materials of a metamodel whose geometry has at least
+// The first state's materials of a model description whose geometry has at least
 // `slots` texture slots: the list is its slot count, then each slot's
 // material, a 16-byte record (kind, then 0, 0, texture set; or a colour
 // kind and three floats), or a layered one (two words, a type, 1, 2 or
@@ -95,7 +95,7 @@ inline constexpr uint32_t kMdlUnlitTexture = 0x0a;
 // and `glowSet` names an unlit layer after it.
 // Empty if no such list is found.
 std::vector<MdlMaterial> mdlMaterials(const std::vector<uint8_t> &data, size_t slots);
-// A ground tile's metamodel's last block: each texture slot's node layer
+// A ground tile's model description's last block: each texture slot's node layer
 // (0-2; -1 none), so each face's (STNW.exe's loader 0x509eea: u32 count,
 // u32 1, count values; read by GetLocalHeightAndGradient, 0x4f4294). Empty
 // if the file doesn't end with one for this many slots.

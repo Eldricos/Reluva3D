@@ -233,8 +233,8 @@ int cmdExeDump(int argc, char **argv) {
         for (size_t i = 0; i < lv.sides.size(); ++i) {
             const auto &sd = lv.sides[i];
             s += std::string(i ? "," : "") + "\n  {\"slot\":" + std::to_string(sd.slot) +
-                 ",\"address\":" + Json::hex(sd.address) + ",\"preTriggers\":" + Json::hex(sd.preTriggers);
-            if (sd.hasPosture) {
+                 ",\"address\":" + Json::hex(sd.address) + ",\"startUnlocks\":" + Json::hex(sd.startUnlocks);
+            if (sd.hasStances) {
                 s += ",\"stance\":[";
                 for (int k = 0; k < 7; ++k)
                     s += (k ? "," : "") + std::to_string(sd.stance[size_t(k)]);
@@ -254,11 +254,11 @@ int cmdExeDump(int argc, char **argv) {
             for (size_t k = 0; k < sd.selectionSets.size(); ++k)
                 s += (k ? "," : "") + Json::quote(sd.selectionSets[k]);
             s += "],\n   \"setup\":" + jsonCall(t, sd.setup);
-            s += ",\n   \"constructs\":" + jsonCalls(t, sd.constructs);
-            s += ",\n   \"lobbyists\":" + jsonCalls(t, sd.lobbyists);
-            s += ",\n   \"directors\":" + jsonCalls(t, sd.directors);
+            s += ",\n   \"startObjects\":" + jsonCalls(t, sd.startObjects);
+            s += ",\n   \"orders\":" + jsonCalls(t, sd.orders);
+            s += ",\n   \"scriptNodes\":" + jsonCalls(t, sd.scriptNodes);
             s += ",\n   \"research\":" + jsonCalls(t, sd.research);
-            s += ",\n   \"staff\":" + jsonCalls(t, sd.staff);
+            s += ",\n   \"officers\":" + jsonCalls(t, sd.officers);
             s += ",\n   \"pass\":" + jsonCalls(t, sd.pass);
             s += ",\n   \"fail\":" + jsonCalls(t, sd.fail) + "}";
         }
@@ -313,7 +313,7 @@ int cmdExeDump(int argc, char **argv) {
     for (size_t i = 0; i < entries.size(); ++i) {
         const auto &e = entries[i];
         s += std::string(i ? ",\n  " : "\n  ") + "{\"address\":" + Json::hex(e.address) +
-             ",\"name\":" + Json::quote(e.name) + ",\"triggers\":" + std::to_string(e.triggers) +
+             ",\"name\":" + Json::quote(e.name) + ",\"locks\":" + std::to_string(e.locks) +
              ",\"type\":" + std::to_string(e.type) + ",\"needs\":[" + std::to_string(e.needs[0]) + "," +
              std::to_string(e.needs[1]) + "," + std::to_string(e.needs[2]) + "," + std::to_string(e.needs[3]) + "]}";
     }
@@ -370,17 +370,17 @@ int cmdExeCheck(int argc, char **argv) {
         for (const auto &sd : lv.sides) {
             const std::string where = m + " slot " + std::to_string(sd.slot);
             // Stances.
-            if (sd.hasPosture) {
+            if (sd.hasStances) {
                 ++checked;
                 const nw::SideInfo *info = nw::sideInfo(m, sd.slot);
                 if (!info) {
                     differ(where + ": stances: Reluva has no row");
                 } else {
                     for (int k = 0; k < 7; ++k) {
-                        if (info->posture[size_t(k)] != sd.stance[size_t(k)])
+                        if (info->stance[size_t(k)] != sd.stance[size_t(k)])
                             differ(where + ": stance toward slot " + std::to_string(k) + " is " +
                                    std::to_string(sd.stance[size_t(k)]) + ", Reluva " +
-                                   std::to_string(info->posture[size_t(k)]));
+                                   std::to_string(info->stance[size_t(k)]));
                         if (info->tolerance[size_t(k)] != sd.tolerance[size_t(k)])
                             differ(where + ": tolerance toward slot " + std::to_string(k) + " is " +
                                    std::to_string(sd.tolerance[size_t(k)]) + ", Reluva " +
@@ -509,7 +509,7 @@ const Commands kCommands(
          "every direct call in the code (or in from..to), with the object it builds and its arguments", cmdExeCalls},
         {"exe-lengths", "<STNW.exe> <from> <to>", "the address of each instruction on a straight walk", cmdExeLengths},
         {"exe-dump", "<STNW.exe> [level name filter]",
-         "every level's tables as JSON: sides, stances and tolerances, stock, objects, directors, briefings...",
+         "every level's tables as JSON: sides, stances and tolerances, stock, objects, orders, script nodes, briefings...",
          cmdExeDump},
         {"exe-check", "<STNW.exe> [file.cat...]",
          "compare Reluva's tables (stances, starting stock, briefing steps, level flow; portraits, given the GUI archives) with the executable's",

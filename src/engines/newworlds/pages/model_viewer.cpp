@@ -39,7 +39,7 @@ constexpr uint8_t kPartColours[8][3] = {
 } // namespace
 
 ModelViewer::ModelViewer(System &sys, Surface &screen, const Archives &archives)
-    : _sys(sys), _screen(screen), _archives(archives), _metamodels(archives) {
+    : _sys(sys), _screen(screen), _archives(archives), _modelDescriptions(archives) {
     for (size_t a = 0; a < _archives.size(); ++a) {
         const auto &entries = _archives[a]->entries();
         for (size_t i = 0; i < entries.size(); ++i)
@@ -105,7 +105,7 @@ void ModelViewer::show(int index) {
     if (!_status.empty())
         _model = GeoModel{};
     loadTextures(cat.entries()[ref.entry].name);
-    loadMetamodel(cat.entries()[ref.entry].name);
+    loadModelDescription(cat.entries()[ref.entry].name);
     _selectedPoint = -1;
 
     // Frame the model: centre of its bounding box, distance to the farthest vertex.
@@ -135,9 +135,9 @@ void ModelViewer::show(int index) {
     updateTitle();
 }
 
-void ModelViewer::loadMetamodel(const std::string &modelName) {
-    _hasMdl = _metamodels.find(modelName, _mdl);
-    _animations = _hasMdl ? _metamodels.animations(modelName, _mdl) : std::vector<Animation>{};
+void ModelViewer::loadModelDescription(const std::string &modelName) {
+    _hasMdl = _modelDescriptions.find(modelName, _mdl);
+    _animations = _hasMdl ? _modelDescriptions.animations(modelName, _mdl) : std::vector<Animation>{};
     _turret = _hasMdl && hasTurret(_mdl);
     _animation = -1;
     _animFrame = 0;

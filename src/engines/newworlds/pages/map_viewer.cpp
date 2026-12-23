@@ -146,7 +146,7 @@ constexpr uint8_t kDepositColours[6][3] = {{255, 60, 60},  {255, 230, 40}, {60, 
 } // namespace
 
 MapViewer::MapViewer(System &sys, Surface &screen, const Archives &archives)
-    : _sys(sys), _screen(screen), _archives(archives), _metamodels(archives) {
+    : _sys(sys), _screen(screen), _archives(archives), _modelDescriptions(archives) {
     // The scene's large faces drawn on the machine's cores (up to 8).
     _raster.setThreads(int(std::min(8u, std::max(1u, std::thread::hardware_concurrency()))));
     _reliefRaster.setThreads(int(std::min(8u, std::max(1u, std::thread::hardware_concurrency()))));
@@ -901,11 +901,11 @@ void MapViewer::prepareModel(const std::vector<uint8_t> &geoData, TileModel &m, 
             addPadTextures(m.geo, m.name, _textureFiles, slots);
         }
     }
-    // A unit's or building's metamodel names each slot's texture set, and
+    // A unit's or building's model description names each slot's texture set, and
     // which slots add the environment map (mdl.h); the textures by name are
     // for models whose list Reluva can't read.
     if (!ground) {
-        const std::vector<MdlMaterial> materials = _metamodels.materials(m.name, needed);
+        const std::vector<MdlMaterial> materials = _modelDescriptions.materials(m.name, needed);
         if (materials.size() >= needed && bindTextureSets(materials, needed, m))
             return;
     }
@@ -921,11 +921,11 @@ void MapViewer::prepareModel(const std::vector<uint8_t> &geoData, TileModel &m, 
     }
 }
 
-// A ground tile's textures as the game binds them: its metamodel in
+// A ground tile's textures as the game binds them: its model description in
 // misc.cat (mdl/<planet>/<name>.mdl, the .geo's name without the
 // underscore: ice_01 ice01, vol_01 volc01) lists each texture slot's
 // texture set (mdl.h mdlMaterials), and each set's level 0 is the texture.
-// False if the metamodel, its list or a texture isn't found.
+// False if the model description, its list or a texture isn't found.
 bool MapViewer::groundMaterials(TileModel &m, const std::string &folder, const std::string &stem, size_t slots) {
     if (slots == 0)
         return false;
@@ -939,7 +939,7 @@ void MapViewer::setPlanet(const PlanetInfo *planet) {
     _dirty = true;
 }
 
-// The planet's environment map. The metamodels all name glblgame's
+// The planet's environment map. The model descriptions all name glblgame's
 // ice_env pair; STNW.exe swaps in the planet's own pair by its terrain
 // (the switch at 0x4e4d40: ice, des, vlc, alp, red, aln for terrains 1-6).
 // .eb0 is the upper half of the world seen in a reflection, .eb1 the lower
@@ -997,9 +997,9 @@ void MapViewer::loadSky() {
     }
 }
 
-// A model's textures from its metamodel's material list (mdl.h): each
+// A model's textures from its model description's material list (mdl.h): each
 // slot's texture set's level 0, or a one-texel texture of a colour slot's
-// colour. False if the metamodel, its list or a texture isn't found.
+// colour. False if the model description, its list or a texture isn't found.
 bool MapViewer::bindMaterials(const std::string &mdlName, size_t slots, TileModel &m) {
     auto archive = [&](uint32_t number) -> CatArchive * {
         for (const auto &a : _archives)
@@ -1479,8 +1479,8 @@ void MapViewer::setBuildings(const std::vector<Building> &buildings) {
 
 const MapViewer::Motion &MapViewer::motionOf(const std::string &model) {
     auto [it, added] = _motions.try_emplace(model);
-    if (added && _metamodels.find(model, it->second.mdl)) {
-        it->second.animations = _metamodels.animations(model, it->second.mdl);
+    if (added && _modelDescriptions.find(model, it->second.mdl)) {
+        it->second.animations = _modelDescriptions.animations(model, it->second.mdl);
         it->second.turret = hasTurret(it->second.mdl);
     }
     return it->second;
@@ -2445,7 +2445,7 @@ void MapViewer::render() {
     // -s, y along -f, z along the normal, for s = (0, 1, 0) x n and
     // f = n x s); ground is the tile it is, for terrain codes, or null.
     // The units' shadows (STNW.exe 0x5d7520 -> 0x504510, 0x5004d0,
-    // 0x5008e0): each one's shadow model (its metamodel's, the `_s` outline
+    // 0x5008e0): each one's shadow model (its model description's, the `_s` outline
     // beside its .geo), posed as the unit is drawn, dropped straight down:
     // its up-facing faces' outlines on the ground's plane. Where they fall,
     // the ground's faces are drawn again lit by the ambient light alone

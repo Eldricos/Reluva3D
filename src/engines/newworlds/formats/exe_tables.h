@@ -20,24 +20,24 @@ namespace reluva::newworlds {
 // docs/formats/newworlds/exe-tables.md for the records and their fields.
 // The constructor addresses below are that build's; another build would
 // need its own.
-namespace exector {
-constexpr uint32_t kLevel = 0x4bda50;      // a level: name, map, planet, data, ...
-constexpr uint32_t kLevelData = 0x582c77;  // (0, 0, the 7 sides' setups)
-constexpr uint32_t kSideSetup = 0x582acc;  // one side's tables (21 arguments)
-constexpr uint32_t kPosture = 0x582912;    // 7 x (stance, attack tolerance)
-constexpr uint32_t kStock = 0x57ccff;      // a starting stock: a chain of units
-constexpr uint32_t kStockUnit = 0x5babf0;  // (material, amount in kg), linked to the previous unit
-constexpr uint32_t kList = 0x500af0;       // (count, first entry): databases, pass/fail bindings
-constexpr uint32_t kBriefing = 0x4bda20;   // (first scene, count)
-constexpr uint32_t kScene = 0x4de050;      // a briefing scene (15 arguments)
-constexpr uint32_t kConstruct = 0x58229a;  // a starting object: type, position, name, ...
-constexpr uint32_t kStaff = 0x57cbe6;      // an officer
-constexpr uint32_t kResearch = 0x5821c4;   // a research topic
-constexpr uint32_t kRaid = 0x5810c4;       // a capture or scan raid director
-constexpr uint32_t kBuildEntry = 0x5b9140; // a build-menu entry
-constexpr uint32_t kCost = 0x5ae5fa;       // a type's cost: (type, build value, a chain of units)
-constexpr uint32_t kPlanet = 0x4ddfc0;     // a planet record (14 arguments)
-} // namespace exector
+namespace builders {
+constexpr uint32_t kLevel = 0x4bda50;       // a level: name, map, planet, data, ...
+constexpr uint32_t kLevelData = 0x582c77;   // (0, 0, the 7 sides' setups)
+constexpr uint32_t kSideSetup = 0x582acc;   // one side's tables (21 arguments)
+constexpr uint32_t kStances = 0x582912;     // 7 x (stance, attack tolerance)
+constexpr uint32_t kStock = 0x57ccff;       // a starting stock: a chain of units
+constexpr uint32_t kStockUnit = 0x5babf0;   // (material, amount in kg), linked to the previous unit
+constexpr uint32_t kList = 0x500af0;        // (count, first entry): the build lists, the pass and fail lists
+constexpr uint32_t kBriefing = 0x4bda20;    // (first scene, count)
+constexpr uint32_t kScene = 0x4de050;       // a briefing scene (15 arguments)
+constexpr uint32_t kStartObject = 0x58229a; // a starting object: type, position, name, ...
+constexpr uint32_t kOfficer = 0x57cbe6;     // an officer
+constexpr uint32_t kResearch = 0x5821c4;    // a research topic
+constexpr uint32_t kRaid = 0x5810c4;        // a raid: a script node watching a group's capture or scan
+constexpr uint32_t kBuildEntry = 0x5b9140;  // a build-menu entry
+constexpr uint32_t kCost = 0x5ae5fa;        // a type's cost: (type, build value, a chain of units)
+constexpr uint32_t kPlanet = 0x4ddfc0;      // a planet record (14 arguments)
+} // namespace builders
 
 // Tables at fixed addresses in that build.
 namespace exeaddr {
@@ -46,11 +46,11 @@ constexpr int kLevelFlowCount = 49;
 constexpr uint32_t kPortraitsSmall = 0x651264; // per actor type: resource id
 constexpr uint32_t kPortraitsLarge = 0x65175c;
 constexpr int kActorTypes = 318;
-constexpr uint32_t kTileSets = 0x65c054; // per terrain 1-6: 60 metamodel ids by tile slot
+constexpr uint32_t kTileSets = 0x65c054; // per terrain 1-6: 60 model description ids by tile slot
 constexpr int kTileSlots = 60;
 constexpr uint32_t kSkySets = 0x65c0d0; // per sky 1-12: (main model, band model)
 constexpr int kSkies = 12;
-constexpr uint32_t kDecorModels = 0x65c404; // per decor set 1-6: 32 metamodel ids by slot
+constexpr uint32_t kDecorModels = 0x65c404; // per decor set 1-6: 32 model description ids by slot
 constexpr uint32_t kDecorShadows = 0x65c6a0;
 constexpr uint32_t kDecorLowDetail = 0x65c9bc; // texture-set ids
 constexpr int kDecorSlots = 32;
@@ -64,27 +64,27 @@ struct ExeSide {
     int slot = 0;
     uint32_t address = 0;
     const X86Call *setup = nullptr;
-    std::vector<const X86Call *> lobbyists;
-    std::vector<const X86Call *> directors;
-    std::vector<const X86Call *> constructs;
+    std::vector<const X86Call *> orders;      // the AI's unit orders
+    std::vector<const X86Call *> scriptNodes; // timers, raids, scans, spawners, top-ups
+    std::vector<const X86Call *> startObjects;
     std::vector<const X86Call *> research;
-    std::vector<const X86Call *> staff;
+    std::vector<const X86Call *> officers;
     std::vector<const X86Call *> pass;
     std::vector<const X86Call *> fail;
     std::vector<std::string> selectionSets; // named objects (UTF-8)
-    bool hasPosture = false;
+    bool hasStances = false;
     // toward each slot
     std::array<int, 7> stance{};
     std::array<int, 7> tolerance{};
     bool hasStock = false;
     std::vector<std::pair<int, uint32_t>> stock; // (material 1-6, kg); material 0 entries dropped
-    uint32_t preTriggers = 0;                    // the race's table of things unlocked at the start
+    uint32_t startUnlocks = 0;                   // the race's table of things unlocked at the start
 };
 
 struct ExeBuildEntry {
     uint32_t address = 0;
     std::string name;           // "Federation cargo bee"
-    int triggers = 0;           // times its name must be sent before it shows in the menu
+    int locks = 0;              // times its name must be sent before it shows in the menu
     int type = 0;               // the actor type it builds
     std::array<int, 4> needs{}; // actor types (buildings, upgrades, labs) it needs; 1: nothing
 };
@@ -102,7 +102,7 @@ struct ExePlanet {
     int sky = 0;
     std::array<int, 3> decor{};              // decor model, shadow and low-detail set
     int systemType = 0;                      // the star system's actor type
-    uint32_t systemModel = 0;                // its metamodel id
+    uint32_t systemModel = 0;                // its model description id
     std::array<uint32_t, 4> ambientSounds{}; // resource ids; 0: none
     // red, green, blue
     std::array<float, 3> fog{};

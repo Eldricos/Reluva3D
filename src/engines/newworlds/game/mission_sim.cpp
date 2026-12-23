@@ -363,7 +363,7 @@ MissionSim::MissionSim(std::string_view mission, char side, Terrain terrain, con
     // Every side's starting tolerances towards those it is neutral to.
     for (const SideInfo *info : slotsOf(_mission))
         for (int to = 0; to < 7; ++to)
-            if (info->posture[size_t(to)] == 2)
+            if (info->stance[size_t(to)] == 2)
                 setNeutralThreshold(info->slot, to);
     std::set<const SidePlacement *> labelled;
     const std::vector<std::string> labels = colonyLabels(_colony, _mission, _player, labelled);
@@ -1139,14 +1139,14 @@ void MissionSim::useModels(const Archives &archives) {
     // has it.
     auto radii = std::make_shared<std::map<std::string, float>>();
     auto bottoms = std::make_shared<std::map<std::string, float>>(); // each model's lowest z
-    // Each model with a gun's muzzle, and its metamodel (the fire task's
+    // Each model with a gun's muzzle, and its model description (the fire task's
     // line, World::muzzleAt).
     struct Gun {
         GeoModel geo;
         MdlModel mdl;
     };
     auto guns = std::make_shared<std::map<std::string, Gun>>();
-    const Metamodels metamodels(archives);
+    const ModelDescriptions modelDescriptions(archives);
     for (const auto &a : archives)
         for (const CatEntry &e : a->entries()) {
             if (e.name.size() < 4 || e.name.compare(e.name.size() - 4, 4, ".geo") != 0)
@@ -1158,7 +1158,7 @@ void MissionSim::useModels(const Archives &archives) {
                 it->second = geo.radius, (*bottoms)[e.name] = geo.zMin;
                 Gun g;
                 GeoModel::Vec3 p{};
-                if (geo.attachments.size() > 0 && metamodels.find(e.name, g.mdl) &&
+                if (geo.attachments.size() > 0 && modelDescriptions.find(e.name, g.mdl) &&
                     (muzzlePoint(geo, g.mdl, -1, 0, 0, p) || muzzlePoint(geo, g.mdl, 0, 0, 0, p))) {
                     g.geo = std::move(geo);
                     (*guns)[e.name] = std::move(g);
@@ -2000,7 +2000,7 @@ void MissionSim::sightings(std::vector<ScriptEvent> &happened) {
 }
 
 // What the script said: the rules' part done here (the AI's orders and
-// postures, research opened, effects, the outcome); everything kept for
+// stances, research opened, effects, the outcome); everything kept for
 // the screen.
 void MissionSim::deliver(const ScriptEvent &fired, const std::vector<MissionRun::Output> &out) {
     for (const MissionRun::Output &o : out) {

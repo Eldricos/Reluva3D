@@ -3286,12 +3286,12 @@ void Economy::fly(Bee &b, float x, float y, bool approach, const ColonyStructure
 namespace {
 // A cargo bee's rig (Reluva's, from the models the game draws): each bay's
 // LOCK and CAPTURE points on the bee (the bays are 0x5bd910's slots, on
-// the points BAY_n_LOCK and BAY_n_CAPTURE, 0x5be4e0; fcarb's metamodel
+// the points BAY_n_LOCK and BAY_n_CAPTURE, 0x5be4e0; fcarb's model description
 // cargobee has two, rwbc's romcargobee one), its race's pod's pickup point
 // (crate's and rc's "pickup", the pod's 0x5beb50), and how far each model
 // reaches below its origin (the model component's +0x18, 0x5d64e0, which
 // the mover's mode 0 adds to a point over the ground, 0x5f6579). The
-// Klingons' cargo bee and pod have no metamodel (types 61 and 60 none in
+// Klingons' cargo bee and pod have no model description (types 61 and 60 none in
 // the type table 0x65b51c), so no named point: taken at their origins.
 struct CargoRig {
     std::array<std::array<float, 3>, 2> lock{};

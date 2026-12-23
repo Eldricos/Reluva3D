@@ -48,10 +48,10 @@ struct Animation {
     std::vector<std::vector<PartTransform>> frames;
 };
 
-// The metamodels and animations in a set of archives, found by model.
-class Metamodels {
+// The model descriptions and animations in a set of archives, found by model.
+class ModelDescriptions {
 public:
-    explicit Metamodels(const Archives &archives);
+    explicit ModelDescriptions(const Archives &archives);
     // A model's .mdl: the same folder and name under mdl/ (geo/kln/k_bop.geo:
     // mdl/kln/k_bop.mdl), or without the underscores (geo/map/ice/ice_07.geo:
     // mdl/ice/ice07.mdl), or without a suffix (k_bop_l: k_bop).
@@ -60,12 +60,12 @@ public:
     // those named like the model first, then those in its folder.
     std::vector<Animation> animations(const std::string &modelName, const MdlModel &mdl) const;
     // Its first state's materials (mdl.h mdlMaterials), for a geometry with
-    // that many texture slots; empty if it has no metamodel or no list.
+    // that many texture slots; empty if it has no model description or no list.
     std::vector<MdlMaterial> materials(const std::string &modelName, size_t slots) const;
 
 private:
     const Archives &_archives;
-    std::map<std::string, EntryRef> _metamodels; // by "folder/stem"
+    std::map<std::string, EntryRef> _modelDescriptions; // by "folder/stem"
 };
 
 // An animation frame's pose: each part moved by the animated part of its

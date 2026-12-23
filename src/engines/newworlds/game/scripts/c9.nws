@@ -110,5 +110,5 @@ on timer fail-message
 
 # Not expressible yet:
 # - The game wakes the "no Orion left" watch as group 2j beams in (its attack group's
-#   Go_Active); here it wakes at the group's first loss, so that a count still at 0 from
+#   wake message); here it wakes at the group's first loss, so that a count still at 0 from
 #   the waves before isn't taken for the end before the group has landed.

@@ -11,13 +11,13 @@ namespace reluva::newworlds {
 namespace {
 
 // Arrays whose record size the walk can't tell from the objects alone.
-constexpr uint32_t kDirectorSize = 0x170;
-constexpr uint32_t kLobbyistSize = 0xe4;
-constexpr uint32_t kConstructSize = 0x30;
+constexpr uint32_t kScriptNodeSize = 0x170;
+constexpr uint32_t kOrderSize = 0xe4;
+constexpr uint32_t kStartObjectSize = 0x30;
 constexpr uint32_t kSceneSize = 0x3c;
-constexpr uint32_t kStaffSize = 0x20;
+constexpr uint32_t kOfficerSize = 0x20;
 constexpr uint32_t kResearchSize = 0x48;
-constexpr uint32_t kBindingSize = 0x0c;
+constexpr uint32_t kOutcomeEntrySize = 0x0c;
 constexpr int kSides = 7;
 constexpr int kAlignments = 6;
 
@@ -104,7 +104,7 @@ std::vector<std::pair<int, uint32_t>> ExeTables::stockUnits(const X86Call &stock
         if (a.kind != X86Value::Kind::kField || a.v != 0 || a.object < 0)
             continue;
         const X86Call &unit = _calls[size_t(a.object)];
-        if (unit.target != exector::kStockUnit || std::find(seen.begin(), seen.end(), a.object) != seen.end())
+        if (unit.target != builders::kStockUnit || std::find(seen.begin(), seen.end(), a.object) != seen.end())
             continue;
         seen.push_back(a.object);
         const uint32_t material = immOr(unit, 0);
@@ -120,7 +120,7 @@ std::vector<std::pair<int, uint32_t>> ExeTables::stockUnits(const X86Call &stock
 std::vector<ExeLevel> ExeTables::levels() const {
     std::vector<ExeLevel> out;
     for (const X86Call &c : _calls) {
-        if (c.target != exector::kLevel || c.args.size() < 13)
+        if (c.target != builders::kLevel || c.args.size() < 13)
             continue;
         ExeLevel lv;
         lv.record = &c;
@@ -135,44 +135,44 @@ std::vector<ExeLevel> ExeTables::levels() const {
         if (const uint32_t briefings = immOr(c, 12); briefings && _exe.mapped(briefings))
             for (int a = 0; a < kAlignments; ++a)
                 if (const X86Call *b = builder(_exe.u32(briefings + uint32_t(4 * a)));
-                    b && b->target == exector::kBriefing)
+                    b && b->target == builders::kBriefing)
                     lv.briefing[size_t(a)] = table(immOr(*b, 0), int(immOr(*b, 1)), kSceneSize);
 
         // Sides: the level data's table of 7 side setups.
         const X86Call *data = builder(immOr(c, 3));
-        const uint32_t races = data && data->target == exector::kLevelData ? immOr(*data, 2) : 0;
+        const uint32_t races = data && data->target == builders::kLevelData ? immOr(*data, 2) : 0;
         for (int slot = 0; races && slot < kSides; ++slot) {
             const uint32_t addr = _exe.u32(races + uint32_t(4 * slot));
             const X86Call *s = addr ? builder(addr) : nullptr;
-            if (!s || s->target != exector::kSideSetup)
+            if (!s || s->target != builders::kSideSetup)
                 continue;
             ExeSide side;
             side.slot = slot;
             side.address = addr;
             side.setup = s;
-            side.lobbyists = table(immOr(*s, 0), int(immOr(*s, 1)), kLobbyistSize);
-            side.directors = table(immOr(*s, 2), int(immOr(*s, 3)), kDirectorSize);
-            side.constructs = table(immOr(*s, 4), int(immOr(*s, 5)), kConstructSize);
+            side.orders = table(immOr(*s, 0), int(immOr(*s, 1)), kOrderSize);
+            side.scriptNodes = table(immOr(*s, 2), int(immOr(*s, 3)), kScriptNodeSize);
+            side.startObjects = table(immOr(*s, 4), int(immOr(*s, 5)), kStartObjectSize);
             if (const uint32_t sel = immOr(*s, 6); sel)
                 for (uint32_t i = 0, n = immOr(*s, 7); i < n && i < 256; ++i)
                     side.selectionSets.push_back(_exe.wstr(_exe.u32(sel + 4 * i)));
-            side.preTriggers = immOr(*s, 10);
+            side.startUnlocks = immOr(*s, 10);
             side.research = table(immOr(*s, 12), int(immOr(*s, 13)), kResearchSize);
-            if (const X86Call *p = builder(immOr(*s, 14)); p && p->target == exector::kPosture) {
-                side.hasPosture = true;
+            if (const X86Call *p = builder(immOr(*s, 14)); p && p->target == builders::kStances) {
+                side.hasStances = true;
                 for (int k = 0; k < kSides; ++k) {
                     side.stance[size_t(k)] = int(immOr(*p, size_t(2 * k)));
                     side.tolerance[size_t(k)] = int(immOr(*p, size_t(2 * k + 1)));
                 }
             }
-            if (const X86Call *st = builder(immOr(*s, 15)); st && st->target == exector::kStock) {
+            if (const X86Call *st = builder(immOr(*s, 15)); st && st->target == builders::kStock) {
                 side.hasStock = true;
                 side.stock = stockUnits(*st);
             }
-            side.staff = table(immOr(*s, 17), int(immOr(*s, 18)), kStaffSize);
+            side.officers = table(immOr(*s, 17), int(immOr(*s, 18)), kOfficerSize);
             for (int k = 0; k < 2; ++k)
-                if (const X86Call *l = builder(immOr(*s, size_t(19 + k))); l && l->target == exector::kList)
-                    (k ? side.fail : side.pass) = table(immOr(*l, 1), int(immOr(*l, 0)), kBindingSize);
+                if (const X86Call *l = builder(immOr(*s, size_t(19 + k))); l && l->target == builders::kList)
+                    (k ? side.fail : side.pass) = table(immOr(*l, 1), int(immOr(*l, 0)), kOutcomeEntrySize);
             lv.sides.push_back(std::move(side));
         }
         out.push_back(std::move(lv));
@@ -203,12 +203,12 @@ std::vector<std::vector<uint32_t>> ExeTables::indexedTables(uint32_t addr, int c
 std::vector<ExeBuildEntry> ExeTables::buildEntries() const {
     std::vector<ExeBuildEntry> out;
     for (const X86Call &c : _calls) {
-        if (c.target != exector::kBuildEntry || c.args.size() < 7)
+        if (c.target != builders::kBuildEntry || c.args.size() < 7)
             continue;
         ExeBuildEntry e;
         e.address = c.self.kind == X86Value::Kind::kImm ? c.self.v : 0;
         e.name = _exe.cstr(immOr(c, 0));
-        e.triggers = int(immOr(c, 1));
+        e.locks = int(immOr(c, 1));
         e.type = int(immOr(c, 2));
         for (size_t k = 0; k < 4; ++k)
             e.needs[k] = int(immOr(c, 3 + k));
@@ -220,7 +220,7 @@ std::vector<ExeBuildEntry> ExeTables::buildEntries() const {
 std::vector<ExeCost> ExeTables::costs() const {
     std::vector<ExeCost> out;
     for (const X86Call &c : _calls) {
-        if (c.target != exector::kCost || c.args.size() < 2)
+        if (c.target != builders::kCost || c.args.size() < 2)
             continue;
         ExeCost e;
         e.type = int(immOr(c, 0));
@@ -242,7 +242,7 @@ std::vector<ExePlanet> ExeTables::planets() const {
         }
     };
     for (const X86Call &c : _calls) {
-        if (c.target != exector::kPlanet || c.args.size() < 14)
+        if (c.target != builders::kPlanet || c.args.size() < 14)
             continue;
         ExePlanet p;
         p.record = &c;

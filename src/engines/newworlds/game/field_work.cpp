@@ -380,7 +380,7 @@ bool FieldWork::conditionMet(const Watch &w) const {
     return w.condition == 1 && w.seen && !any;
 }
 
-// A watch's success sends Go_Futile to the rivals' raids it names (as
+// A watch's success sends the futile message to the rivals' raids it names (as
 // the mission wires it; most race-for-it raids name the other two): one
 // under way is beaten (the player hears it), the rest will find their
 // success futile.

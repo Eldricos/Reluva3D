@@ -108,9 +108,9 @@ struct SideInfo {
     const char *mission;
     int slot;
     char race;
-    std::array<int8_t, 7> posture; // towards each slot: 1 self or ally, 2 neutral, 3 hostile
+    std::array<int8_t, 7> stance; // towards each slot: 1 self or ally, 2 neutral, 3 hostile
     // Towards each slot, how many shots from it the side takes while
-    // neutral to it before it turns hostile to it (STNW.exe's posture
+    // neutral to it before it turns hostile to it (STNW.exe's stance
     // records, 0x582912: 1 mostly, 5 for the Taubat, 0 or 1 meaning the
     // first shot; exe-tables.md#levels).
     std::array<int8_t, 7> tolerance;
@@ -169,7 +169,7 @@ struct Raid {
     int start;
     int hold;
     const char *name;      // its own ("kli-hangar-capture-objective")
-    const char *futile[2]; // the rivals' raids its success sends Go_Futile to ("" none)
+    const char *futile[2]; // the rivals' raids its success sends the futile message to ("" none)
 };
 std::vector<const Raid *> raids(std::string_view mission);
 
