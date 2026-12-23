@@ -58,7 +58,7 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 | MIDI synthesis | [FM](common/audio/fm.md), and samples from a DLS file or a [SoundFont](common/audio/soundfont.md) | The setting for a player's own file, which waits for a game that plays MIDI |
 | WINMM's MIDI (`src/emulation/x86/midi_out.cpp`) | `midiOut`, `midiStream` and the Mapper, where an engine asks; else no device ([page](common/x86/midi-out.md)) | `midiConnect` |
 | WINMM's wave output (`src/emulation/x86/wave_out.cpp`) | Opening, writing, reset, volume, callbacks; where an engine asks, pause, position and loops ([page](common/x86/wave-out.md)); needs host threads | Nothing known |
-| Simple sounds | Nothing | `sndPlaySound` and `PlaySound`, from files, memory and resources |
+| Simple sounds (`src/emulation/x86/play_sound.cpp`) | `sndPlaySound` and `PlaySound`, from files, memory and resources ([page](common/x86/play-sound.md)) | The system's own sounds |
 | MCI (`src/emulation/x86/mci.cpp`) | `cdaudio`, `waveaudio`, `sequencer` and `avivideo`, by numbers and words ([page](common/x86/mci.md)) | Recording; movies in full screen |
 | CD audio, mixing, joystick, timer | All there | Nothing known |
 

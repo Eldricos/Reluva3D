@@ -16,6 +16,7 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/mci.h"
 #include "emulation/x86/mciwnd.h"
+#include "emulation/x86/play_sound.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
 
@@ -783,6 +784,82 @@ void testMciThreads(const std::filesystem::path &tmp) {
     CHECK(!process.run(exe, exitCode));
 }
 
+// Sounds from a file and from memory, over and over, and one that gives way.
+void testPlaySound(const std::filesystem::path &tmp) {
+    Harness h;
+    std::filesystem::create_directories(tmp);
+    audio::Sound tone;
+    tone.rate = 8000;
+    tone.channels = 1;
+    tone.samples.assign(80, 1000);
+    const std::vector<uint8_t> wav = audio::encodePcmWav(tone);
+    CHECK(writeFile(tmp / "ding.wav", wav));
+    h.process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+        return tmp / path.substr(path.rfind('\\') + 1);
+    };
+    uint32_t now = 0;
+    h.process.milliseconds = [&] { return now; };
+    audio::Mixer mixer(8000);
+    const x86::SoundPlayer player(h.process, &mixer);
+    std::vector<int16_t> samples(2 * 200);
+    const auto heard = [&] { // in the next 200 samples
+        mixer.mix(samples.data(), 200);
+        int count = 0;
+        for (size_t i = 0; i < samples.size(); i += 2)
+            count += samples[i] == 1000;
+        return count;
+    };
+    const auto play = [&](uint32_t name, uint32_t flags) {
+        return h.call("WINMM.dll", "sndPlaySoundA", {name, flags});
+    };
+    CHECK(play(h.text("ding"), 1) == 1 && heard() == 80);
+    CHECK(play(h.text("dong.wav"), 1) == 0 && heard() == 0);
+    const uint32_t memory = h.process.memory().alloc(uint32_t(wav.size()));
+    for (uint32_t i = 0; i < wav.size(); ++i)
+        h.cpu.write8(memory + i, wav[i]);
+    CHECK(play(memory, 1 | 4 | 8) == 1 && heard() == 200);
+    now += 100000;
+    CHECK(play(h.text("ding"), 1 | 0x10) == 0 && heard() == 200); // SND_NOSTOP, and it loops still
+    CHECK(play(0, 0) == 1 && heard() == 0);
+    h.cpu.write32(memory + 4, 0xfffffff0); // past the memory's end
+    CHECK(play(memory, 1 | 4) == 0);
+    CHECK(h.call("WINMM.dll", "PlaySoundA", {h.text("Beep"), 0, 0x40005}) == 0); // no such resource
+    // One there is, as the stand-ins for resources would have it.
+    h.cpu.write32(memory + 4, uint32_t(wav.size()) - 8);
+    h.process.provideStdcall("KERNEL32.dll", "FindResourceA", 3,
+                             [](x86::Cpu &c) { return c.string(c.arg(2)) == "WAVE" ? 1u : 0u; });
+    h.process.provideStdcall("KERNEL32.dll", "LoadResource", 2, [](x86::Cpu &c) { return c.arg(1); });
+    h.process.provideStdcall("KERNEL32.dll", "LockResource", 1, [&](x86::Cpu &c) { return c.arg(0) ? memory : 0; });
+    h.process.provideStdcall("KERNEL32.dll", "SizeofResource", 2, [&](x86::Cpu &) { return uint32_t(wav.size()); });
+    CHECK(h.call("WINMM.dll", "PlaySoundA", {h.text("Beep"), 0, 0x40005}) == 1 && heard() == 80);
+}
+
+// Without SND_ASYNC, the call takes as long as the sound.
+void testPlaySoundWaits(const std::filesystem::path &tmp) {
+    Harness h;
+    std::filesystem::create_directories(tmp);
+    audio::Sound tone;
+    tone.rate = 8000;
+    tone.channels = 1;
+    tone.samples.assign(400, 1000);
+    CHECK(writeFile(tmp / "ding.wav", audio::encodePcmWav(tone)));
+    h.process.mapPath = [&](const std::string &, bool) -> std::optional<std::filesystem::path> {
+        return tmp / "ding.wav";
+    };
+    h.process.useHostThreads();
+    const x86::SoundPlayer player(h.process, nullptr);
+    h.process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        const uint32_t started = h.process.milliseconds();
+        CHECK(h.call("WINMM.dll", "sndPlaySoundA", {h.text("ding.wav"), 0}) == 1);
+        CHECK(h.process.milliseconds() - started >= 50);
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = h.process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!h.process.run(exe, exitCode));
+}
+
 const test::Suite
     kSuite("common.unit.windows_more",
            {
@@ -793,6 +870,8 @@ const test::Suite
                {"shared palette", [](const std::filesystem::path &) { testSharedPalette(); }},
                {"mciwnd", [](const std::filesystem::path &tmp) { testMciWnd(tmp / "mciwnd"); }},
                {"mci", [](const std::filesystem::path &tmp) { testMci(tmp / "mci"); }},
+               {"play sound", [](const std::filesystem::path &tmp) { testPlaySound(tmp / "sounds"); }},
+               {"play sound waits", [](const std::filesystem::path &tmp) { testPlaySoundWaits(tmp / "waits"); }},
                {"mci with threads", [](const std::filesystem::path &tmp) { testMciThreads(tmp / "mci-threads"); }},
            });
 
