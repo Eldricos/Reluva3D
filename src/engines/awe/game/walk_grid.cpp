@@ -3,6 +3,8 @@
 
 #include "engines/awe/game/walk_grid.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -111,13 +113,13 @@ Real sqrt(Real a) {
     return x87(std::sqrt(a.v));
 }
 Real sin(Real a) {
-    return std::sin(a.v);
+    return maths::sin(a.v);
 }
 Real cos(Real a) {
-    return std::cos(a.v);
+    return maths::cos(a.v);
 }
 Real atan2(Real y, Real x) {
-    return std::atan2(y.v, x.v);
+    return maths::atan2(y.v, x.v);
 }
 bool isnan(Real a) {
     return std::isnan(a.v);

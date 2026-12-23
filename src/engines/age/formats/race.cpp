@@ -3,6 +3,7 @@
 
 #include "engines/age/formats/race.h"
 
+#include "common/maths.h"
 #include "engines/age/formats/aimap.h"
 #include "engines/age/formats/lang.h"
 
@@ -241,7 +242,7 @@ Error parseOpponentPath(const std::string &csv, RaceDefinition::Opponent &out) {
     }
     Vec3 to = out.path[0] - out.start;
     to[1] = 0;
-    out.startYaw = length(to) > 0.1f ? std::atan2(-to[0], -to[2]) : 0;
+    out.startYaw = length(to) > 0.1f ? maths::atan2(-to[0], -to[2]) : 0;
     return Error::success();
 }
 

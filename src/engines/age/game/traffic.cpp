@@ -7,6 +7,7 @@
 
 #include "engines/age/game/traffic.h"
 
+#include "common/maths.h"
 #include "engines/age/render/car_actor.h"
 #include "engines/age/formats/pkg.h"
 #include "engines/age/formats/tune.h"
@@ -45,7 +46,7 @@ std::vector<float> distances(const std::vector<Vec3> &points) {
 }
 
 float yawOf(const Vec3 &heading) {
-    return std::atan2(-heading[0], -heading[2]);
+    return maths::atan2(-heading[0], -heading[2]);
 }
 
 } // namespace
@@ -365,7 +366,7 @@ void Traffic::enterJunction(Car &c) {
         curve.push_back(p0 * (2 * t3 - 3 * t2 + 1) + d0 * ((t3 - 2 * t2 + t) * span) + p1 * (-2 * t3 + 3 * t2) +
                         d1 * ((t3 - t2) * span));
     }
-    const float turn = std::acos(std::clamp(d0[0] * d1[0] + d0[2] * d1[2], -1.0f, 1.0f));
+    const float turn = maths::acos(std::clamp(d0[0] * d1[0] + d0[2] * d1[2], -1.0f, 1.0f));
     c.crossing = true;
     c.path = std::move(curve);
     c.at = distances(c.path);

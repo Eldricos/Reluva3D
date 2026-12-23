@@ -9,6 +9,7 @@
 #include "audio/wav.h"
 #include "common/events.h"
 #include "common/fs.h"
+#include "common/maths.h"
 #include "image/image.h"
 #include "emulation/x86/pokes.h"
 #include "engines/nfs/formats/bnk.h"
@@ -56,6 +57,7 @@ using reluva::Error;
 using reluva::nfs::ShapeBank;
 using reluva::nfs::VivArchive;
 using namespace reluva::nfs::tools;
+namespace maths = reluva::maths;
 namespace stdfs = std::filesystem;
 
 // Runs the retail nfs3.exe, or NFS II SE's nfs2sen.exe in an install
@@ -554,7 +556,7 @@ int cmdNfsHost(int argc, char **argv) {
                     const float dz = tz - f(d.car + 0xa0);
                     const float across = dx * f(d.car + 0x190) + dz * f(d.car + 0x198);
                     const float along = dx * f(d.car + 0x1a8) + dz * f(d.car + 0x1b0);
-                    const float angle = std::atan2(across, along);
+                    const float angle = maths::atan2(across, along);
                     const float dist = std::sqrt(dx * dx + dz * dz);
                     auto speed = [&](uint32_t car) {
                         const float x = f(car + 0xa4);
@@ -575,7 +577,7 @@ int cmdNfsHost(int argc, char **argv) {
                         for (uint32_t j = 1; j <= ahead && n; ++j) {
                             const uint32_t q = roadPoints + 36 * ((slice + j) % n);
                             const float dot = fwd0[0] * s8(q + 20) + fwd0[1] * s8(q + 21) + fwd0[2] * s8(q + 22);
-                            bend = std::max(bend, std::acos(std::clamp(dot / (128.0f * 128.0f), -1.0f, 1.0f)));
+                            bend = std::max(bend, maths::acos(std::clamp(dot / (128.0f * 128.0f), -1.0f, 1.0f)));
                         }
                         const float wanted = std::clamp(60.0f - 45.0f * (bend - 0.2f), 16.0f, 60.0f);
                         gas = v < wanted ? 255 : 0;

@@ -4,6 +4,7 @@
 // reluva-tool's commands for Unreal Engine 1 games (Star Trek: Deep Space
 // Nine - The Fallen): see docs/engines/unreal/README.md.
 
+#include "common/maths.h"
 #include "devtools/tool.h"
 
 //                                                  as the file it holds
@@ -52,6 +53,8 @@
 #include <sstream>
 #include <string>
 #include <vector>
+
+namespace maths = reluva::maths;
 
 namespace {
 
@@ -1321,7 +1324,7 @@ int cmdUeLedges(int argc, char **argv) {
         const float feet = foot[2] - H;
         for (int d = 0; d < 8 && found < most; ++d) {
             const float yaw = float(d) * 3.14159265f / 4;
-            const Vec3f dir{std::cos(yaw), std::sin(yaw), 0};
+            const Vec3f dir{maths::cos(yaw), maths::sin(yaw), 0};
             const Vec3f far{foot[0] + dir[0] * 80, foot[1] + dir[1] * 80, foot[2]};
             const auto wall = col.trace(foot, far, stand);
             // A low gap: the ducked box from the feet goes on where the

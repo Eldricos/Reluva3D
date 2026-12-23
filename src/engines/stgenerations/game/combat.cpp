@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "common/maths.h"
 #include "engines/stgenerations/audio.h"
 #include "engines/stgenerations/debug.h"
 #include "engines/stgenerations/formats/bitmap.h"
@@ -488,7 +489,7 @@ void SpaceCombat::update(uint32_t ms) {
     // original's rate a frame taken as twenty frames a second.
     const Ship &enterprise = _ships[0];
     if (enterprise.cls && enterprise.cls->maxSpeed) {
-        double growth = std::pow(1 + enterprise.speed / enterprise.cls->maxSpeed * 0.075, dt * 20);
+        double growth = maths::pow(1 + enterprise.speed / enterprise.cls->maxSpeed * 0.075, dt * 20);
         for (Streak &streak : _streaks)
             streak.scale *= growth;
     }
@@ -555,8 +556,8 @@ void SpaceCombat::steer(Ship &ship, const Vec3 &point, double dt, bool away) {
     Vec3 local = ship.orientation.inverse(point - ship.position);
     if (away)
         local = local * -1;
-    double yaw = std::atan2(local.x, local.z);
-    double pitch = std::atan2(local.y, std::hypot(local.x, local.z));
+    double yaw = maths::atan2(local.x, local.z);
+    double pitch = maths::atan2(local.y, maths::hypot(local.x, local.z));
     ship.yawIn = clamp1(yaw * 2);
     ship.pitchIn = clamp1(pitch * 2);
     // Keep the wings level.

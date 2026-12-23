@@ -8,6 +8,7 @@
 // verbs and conditions. See docs/engines/awe/games/motoe/systems/puzzles.md.
 
 #include "engines/awe/attwn/puzzles.h"
+#include "common/maths.h"
 #include "engines/awe/motoe/puzzles.h"
 
 #include "engines/awe/game/scene_page.h"
@@ -596,8 +597,8 @@ const Ac2Record *ScenePage::tornPick(int x, int y) const {
         if (o->i("alpha") != 0) {
             const float dx = px - (ox + cx);
             const float dy = py - (oy + cy);
-            const float c = std::cos(roll);
-            const float s = std::sin(roll);
+            const float c = maths::cos(roll);
+            const float s = maths::sin(roll);
             const int u = int(std::floor(dx * c + dy * s + cx));
             const int v = int(std::floor(-dx * s + dy * c + cy));
             if (u < 0 || v < 0 || u >= img.w || v >= img.h || img.pixel(u, v)[3] == 0)

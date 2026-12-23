@@ -9,6 +9,7 @@
 #include "engines/clue/game/play.h"
 
 #include "audio/decode.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <climits>
@@ -1936,7 +1937,7 @@ void Play::update(uint64_t nowMs) {
             const auto [tx, ty] = w.route.front();
             const double dx = tx - w.fx;
             const double dy = ty - w.fy;
-            const double d = std::hypot(dx, dy);
+            const double d = maths::hypot(dx, dy);
             if (const int f = facingOf(tx - int(std::lround(w.fx)), ty - int(std::lround(w.fy))); f >= 0)
                 w.facing = f;
             if (d <= left) {

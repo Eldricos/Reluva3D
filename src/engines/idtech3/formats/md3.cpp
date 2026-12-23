@@ -4,6 +4,7 @@
 #include "engines/idtech3/formats/md3.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 
 #include <cmath>
 #include <cstring>
@@ -178,7 +179,7 @@ Error parseMd3(const std::vector<uint8_t> &data, Md3Model &out) {
             const uint16_t n = static_cast<uint16_t>(xr.i16());
             const float lat = float((n >> 8) & 0xff) * kTau / 256;
             const float lng = float(n & 0xff) * kTau / 256;
-            v.normal = {std::cos(lat) * std::sin(lng), std::sin(lat) * std::sin(lng), std::cos(lng)};
+            v.normal = {maths::cos(lat) * maths::sin(lng), maths::sin(lat) * maths::sin(lng), maths::cos(lng)};
             surf.vertices.push_back(v);
         }
         out.surfaces.push_back(std::move(surf));

@@ -10,6 +10,7 @@
 // (HudText), the speaker's mouth moved (C3DSpeechEvent), its events set
 // off, then the line it leads to. See docs/engines/unreal/games/ds9fallen/systems/dialogue.md.
 
+#include "common/maths.h"
 #include "engines/unreal/vm/vm_level.h"
 
 #include "engines/unreal/formats/package.h"
@@ -1047,8 +1048,8 @@ bool ScriptLevel::dialogueCamera(std::array<float, 3> &at, std::array<int32_t, 3
         const auto loc = Vm::vectorOf(*prop(s, "Location"));
         const auto rot = Vm::rotatorOf(*prop(s, "Rotation"));
         const float yaw = float(rot[1]) * 6.2831853f / 65536;
-        at = {loc[0] + v[0] * std::cos(yaw) - v[1] * std::sin(yaw),
-              loc[1] + v[0] * std::sin(yaw) + v[1] * std::cos(yaw), loc[2] + v[2]};
+        at = {loc[0] + v[0] * maths::cos(yaw) - v[1] * maths::sin(yaw),
+              loc[1] + v[0] * maths::sin(yaw) + v[1] * maths::cos(yaw), loc[2] + v[2]};
         rotation[1] += rot[1];
     }
     return true;

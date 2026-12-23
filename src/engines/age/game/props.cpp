@@ -3,6 +3,7 @@
 
 #include "engines/age/game/props.h"
 
+#include "common/maths.h"
 #include "engines/age/formats/bound.h"
 #include "engines/age/render/car_actor.h"
 #include "engines/age/formats/tune.h"
@@ -482,7 +483,7 @@ void Props::update(float dt, const std::vector<CarSim *> &cars, CollisionWorld &
             continue;
         if (p.angle < p.fallTo) {
             // A rod falling about its foot.
-            p.spin += 1.5f * kGravity / p.height * std::sin(std::max(p.angle, 0.05f)) * dt;
+            p.spin += 1.5f * kGravity / p.height * maths::sin(std::max(p.angle, 0.05f)) * dt;
             p.angle = std::min(p.fallTo, p.angle + p.spin * dt);
         }
         const float v = length(p.slide);

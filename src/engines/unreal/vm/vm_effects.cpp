@@ -10,6 +10,7 @@
 // Reluva's reading of what the scripts set and expect; the original code
 // isn't known. See docs/engines/unreal/games/ds9fallen/systems/effects.md.
 
+#include "common/maths.h"
 #include "engines/unreal/vm/vm_level.h"
 
 #include "engines/unreal/formats/actors.h"
@@ -53,8 +54,8 @@ Vec normal(const Vec &a) {
 }
 // A direction as a rotator (Unreal units), as rotator(Vector) gives it.
 std::array<int32_t, 3> rotatorOf(const Vec &d) {
-    const float yaw = std::atan2(d[1], d[0]);
-    const float pitch = std::atan2(d[2], std::sqrt(d[0] * d[0] + d[1] * d[1]));
+    const float yaw = maths::atan2(d[1], d[0]);
+    const float pitch = maths::atan2(d[2], std::sqrt(d[0] * d[0] + d[1] * d[1]));
     auto units = [](float r) { return int32_t(std::lround(r * 32768.0f / 3.14159265f)); };
     return {units(pitch), units(yaw), 0};
 }
@@ -297,7 +298,7 @@ void ScriptLevel::updateBeamSections(VmObject *beam, float seconds) {
             *c = *color;
         if (Value *s = prop(section, "AxisScale")) {
             const float r = frand();
-            const float pulse = 1 + 0.5f * amplitude * (1 + std::sin(float(k) * waveLength * 803.84f + offset));
+            const float pulse = 1 + 0.5f * amplitude * (1 + maths::sin(float(k) * waveLength * 803.84f + offset));
             _vm.setVector(*s, scale[0], (scale[1] + r * jitter) * pulse, (scale[2] + r * jitter) * pulse);
         }
     }
@@ -486,7 +487,7 @@ void ScriptLevel::weatherTick(VmObject *weather, float seconds, bool fill) {
             const float dx = seed[0] - bl.at[0];
             const float dy = seed[1] - bl.at[1];
             const bool near = bl.box ? std::fabs(dx) <= bl.size[0] / 2 + wide && std::fabs(dy) <= bl.size[1] / 2 + wide
-                                     : std::hypot(dx, dy) <= bl.radius + wide;
+                                     : maths::hypot(dx, dy) <= bl.radius + wide;
             if (Value *c = field(*bl.value, "bCheck"))
                 *c = Value::intValue(near ? 1 : 0);
             if (!near)
@@ -499,7 +500,7 @@ void ScriptLevel::weatherTick(VmObject *weather, float seconds, bool fill) {
             const float fy = feet[1] - bl.at[1];
             const bool over = bl.box ? std::fabs(fx) <= bl.size[0] / 2 && std::fabs(fy) <= bl.size[1] / 2 &&
                                            feet[2] + 70 <= bl.at[2] + bl.size[2] / 2
-                                     : std::hypot(fx, fy) <= bl.radius && feet[2] + 70 <= bl.at[2] + bl.height;
+                                     : maths::hypot(fx, fy) <= bl.radius && feet[2] + 70 <= bl.at[2] + bl.height;
             if (over)
                 setOn(weather, "bPlayerSheltered", Value::boolValue(true));
         }
@@ -543,7 +544,7 @@ void ScriptLevel::weatherTick(VmObject *weather, float seconds, bool fill) {
                 } else {
                     const float angle = frand() * 6.2831853f;
                     const float r = frand() * bl.radius;
-                    at = {bl.at[0] + std::cos(angle) * r, bl.at[1] + std::sin(angle) * r, bl.at[2] + bl.height};
+                    at = {bl.at[0] + maths::cos(angle) * r, bl.at[1] + maths::sin(angle) * r, bl.at[2] + bl.height};
                     life = 2 * bl.height / fall;
                 }
                 v[0] = 0;

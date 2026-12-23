@@ -3,6 +3,8 @@
 
 #include "engines/newworlds/star_system.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -104,7 +106,7 @@ StarSystemLayout readStarSystem(const GeoModel &model) {
         const GeoModel::Vec3 &c = info[i].centre;
         Cluster *home = nullptr;
         for (Cluster &k : clusters)
-            if (std::hypot(c.x - k.centre.x, c.y - k.centre.y, c.z - k.centre.z) < k.size + 400) {
+            if (maths::hypot(c.x - k.centre.x, c.y - k.centre.y, c.z - k.centre.z) < k.size + 400) {
                 home = &k;
                 break;
             }

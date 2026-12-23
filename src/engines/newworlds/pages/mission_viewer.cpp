@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/maths.h"
 #include "engines/newworlds/model_render.h"
 #include "engines/newworlds/star_system.h"
 #include "engines/newworlds/soft3d.h"
@@ -1607,8 +1608,8 @@ void MissionViewer::drawBackdrop(BriefingView view) {
             // A flattened disc of stars with a red and a blue arm.
             const float t = float(rnd() % 1000) / 1000.0f * 6.283f;
             const float rr = float(rnd() % 1000) / 1000.0f;
-            const int x = w / 2 + int(std::cos(t) * rr * float(w) * 0.32f);
-            const int y = h / 2 + int(std::sin(t) * rr * float(h) * 0.16f);
+            const int x = w / 2 + int(maths::cos(t) * rr * float(w) * 0.32f);
+            const int y = h / 2 + int(maths::sin(t) * rr * float(h) * 0.16f);
             const uint8_t v = uint8_t(120 + rnd() % 136);
             plot(x, y, v, v, v);
         }

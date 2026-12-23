@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "emulation/x86/msvcrt.h"
+#include "common/maths.h"
 #include "emulation/x86/format.h"
 
 #include <algorithm>
@@ -792,14 +793,14 @@ void addMsvcrt(Win32Process &process) {
     cdeclDouble("ceil", [](Cpu &c) { return std::ceil(argDouble(c, 0)); });
     cdeclDouble("fabs", [](Cpu &c) { return std::fabs(argDouble(c, 0)); });
     cdeclDouble("sqrt", [](Cpu &c) { return std::sqrt(argDouble(c, 0)); });
-    cdeclDouble("sin", [](Cpu &c) { return std::sin(argDouble(c, 0)); });
-    cdeclDouble("cos", [](Cpu &c) { return std::cos(argDouble(c, 0)); });
-    cdeclDouble("tan", [](Cpu &c) { return std::tan(argDouble(c, 0)); });
-    cdeclDouble("atan", [](Cpu &c) { return std::atan(argDouble(c, 0)); });
-    cdeclDouble("atan2", [](Cpu &c) { return std::atan2(argDouble(c, 0), argDouble(c, 2)); });
-    cdeclDouble("exp", [](Cpu &c) { return std::exp(argDouble(c, 0)); });
-    cdeclDouble("log", [](Cpu &c) { return std::log(argDouble(c, 0)); });
-    cdeclDouble("pow", [](Cpu &c) { return std::pow(argDouble(c, 0), argDouble(c, 2)); });
+    cdeclDouble("sin", [](Cpu &c) { return maths::sin(argDouble(c, 0)); });
+    cdeclDouble("cos", [](Cpu &c) { return maths::cos(argDouble(c, 0)); });
+    cdeclDouble("tan", [](Cpu &c) { return maths::tan(argDouble(c, 0)); });
+    cdeclDouble("atan", [](Cpu &c) { return maths::atan(argDouble(c, 0)); });
+    cdeclDouble("atan2", [](Cpu &c) { return maths::atan2(argDouble(c, 0), argDouble(c, 2)); });
+    cdeclDouble("exp", [](Cpu &c) { return maths::exp(argDouble(c, 0)); });
+    cdeclDouble("log", [](Cpu &c) { return maths::log(argDouble(c, 0)); });
+    cdeclDouble("pow", [](Cpu &c) { return maths::pow(argDouble(c, 0), argDouble(c, 2)); });
     cdeclDouble("fmod", [](Cpu &c) { return std::fmod(argDouble(c, 0), argDouble(c, 2)); });
     // modf(x, &whole): the fraction, the whole part stored.
     cdeclDouble("modf", [](Cpu &c) {
@@ -827,19 +828,19 @@ void addMsvcrt(Win32Process &process) {
             return 0u;
         });
     };
-    fpu1("_CIacos", [](double x) { return std::acos(x); });
-    fpu1("_CIasin", [](double x) { return std::asin(x); });
-    fpu1("_CIatan", [](double x) { return std::atan(x); });
+    fpu1("_CIacos", [](double x) { return maths::acos(x); });
+    fpu1("_CIasin", [](double x) { return maths::asin(x); });
+    fpu1("_CIatan", [](double x) { return maths::atan(x); });
     fpu1("_CIsqrt", [](double x) { return std::sqrt(x); });
-    fpu1("_CIsin", [](double x) { return std::sin(x); });
-    fpu1("_CIcos", [](double x) { return std::cos(x); });
-    fpu1("_CItan", [](double x) { return std::tan(x); });
-    fpu1("_CIexp", [](double x) { return std::exp(x); });
-    fpu1("_CIlog", [](double x) { return std::log(x); });
-    fpu1("_CIlog10", [](double x) { return std::log10(x); });
-    fpu2("_CIpow", [](double x, double y) { return std::pow(x, y); });
+    fpu1("_CIsin", [](double x) { return maths::sin(x); });
+    fpu1("_CIcos", [](double x) { return maths::cos(x); });
+    fpu1("_CItan", [](double x) { return maths::tan(x); });
+    fpu1("_CIexp", [](double x) { return maths::exp(x); });
+    fpu1("_CIlog", [](double x) { return maths::log(x); });
+    fpu1("_CIlog10", [](double x) { return maths::log10(x); });
+    fpu2("_CIpow", [](double x, double y) { return maths::pow(x, y); });
     fpu2("_CIfmod", [](double x, double y) { return std::fmod(x, y); });
-    fpu2("_CIatan2", [](double y, double x) { return std::atan2(y, x); });
+    fpu2("_CIatan2", [](double y, double x) { return maths::atan2(y, x); });
     // _ftol: the top of the FPU stack, popped, as a 64-bit integer cut
     // towards zero, in EDX:EAX.
     process.provide(kDll, "_ftol", [](Cpu &c) {

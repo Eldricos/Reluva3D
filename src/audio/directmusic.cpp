@@ -3,6 +3,7 @@
 
 #include "audio/directmusic.h"
 
+#include "common/maths.h"
 #include "common/riff.h"
 
 #include <algorithm>
@@ -102,7 +103,7 @@ float curveShape(int shape, float x) {
     case kShapeLog:
         return std::sqrt(x);
     case kShapeSine:
-        return 0.5f - 0.5f * std::cos(3.14159265f * x);
+        return 0.5f - 0.5f * maths::cos(3.14159265f * x);
     default:
         return x;
     }

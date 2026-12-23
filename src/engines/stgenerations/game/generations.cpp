@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stgenerations/game/generations.h"
+#include "common/maths.h"
 #include "engines/stgenerations/game/controls.h"
 #include "common/developer.h"
 #include "common/bytes.h"
@@ -461,7 +462,7 @@ void Generations::drawMissionScreen(uint32_t delta) {
     for (int y = 0; y < view.h; y++) {
         int dx = shakeX;
         if (hud.hasRipple())
-            dx += (int)std::lround(5.5 * std::sin(2 * 3.14159265358979 * (y + _levelTime / 64.0) / 168) + 0.5);
+            dx += (int)std::lround(5.5 * maths::sin(2 * 3.14159265358979 * (y + _levelTime / 64.0) / 168) + 0.5);
         int sy = y - shakeY;
         uint8_t *out = (uint8_t *)screen.getBasePtr(0, y);
         const uint8_t *src = sy >= 0 && sy < view.h ? (const uint8_t *)view.getBasePtr(0, sy) : nullptr;
@@ -1185,8 +1186,8 @@ void Generations::updateWalk(uint32_t delta) {
         across = 1 / length;
         up = -_camera.pitch / length;
     }
-    double dx = (std::cos(_camera.yaw) * forward * across + std::sin(_camera.yaw) * strafe) * step;
-    double dy = (std::sin(_camera.yaw) * forward * across - std::cos(_camera.yaw) * strafe) * step;
+    double dx = (maths::cos(_camera.yaw) * forward * across + maths::sin(_camera.yaw) * strafe) * step;
+    double dy = (maths::sin(_camera.yaw) * forward * across - maths::cos(_camera.yaw) * strafe) * step;
     if (swim)
         _walker->moveVertically(forward * up * step);
 
@@ -1239,7 +1240,7 @@ void Generations::mouseLookRates(double &turn, double &look) const {
             if (d < 0)
                 return 0.0;
         }
-        return -std::atan2((double)d, (double)edge) * 180 / kPi;
+        return -maths::atan2((double)d, (double)edge) * 180 / kPi;
     };
     turn = angle(_mouseX, _viewW, 32) / 5 / 15 * kTurnSpeed;
     // Up the view is a positive pitch in the original, a negative one here.

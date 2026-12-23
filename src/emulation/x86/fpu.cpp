@@ -6,6 +6,7 @@
 // which its results are a double's (the 80-bit format is converted on the
 // few instructions that load or store it).
 
+#include "common/maths.h"
 #include "emulation/x86/cpu.h"
 
 #include <cmath>
@@ -548,23 +549,23 @@ void Cpu::x87(uint8_t op) {
             fpuPush(0.0);
             return;
         case 0xf0:
-            st(0) = std::exp2(st(0)) - 1.0;
+            st(0) = maths::exp2(st(0)) - 1.0;
             return;
         case 0xf1: { // FYL2X
             const double x = st(0);
             fpuPop();
-            st(0) = st(0) * std::log2(x);
+            st(0) = st(0) * maths::log2(x);
             return;
         }
         case 0xf2: // FPTAN
-            st(0) = std::tan(st(0));
+            st(0) = maths::tan(st(0));
             fpuPush(1.0);
             setC(0);
             return;
         case 0xf3: { // FPATAN
             const double x = st(0);
             fpuPop();
-            st(0) = std::atan2(st(0), x);
+            st(0) = maths::atan2(st(0), x);
             return;
         }
         case 0xf4: { // FXTRACT
@@ -594,7 +595,7 @@ void Cpu::x87(uint8_t op) {
         case 0xf9: { // FYL2XP1
             const double x = st(0);
             fpuPop();
-            st(0) = st(0) * std::log1p(x) / std::log(2.0);
+            st(0) = st(0) * maths::log1p(x) / maths::log(2.0);
             return;
         }
         case 0xfa:
@@ -602,8 +603,8 @@ void Cpu::x87(uint8_t op) {
             return;
         case 0xfb: { // FSINCOS
             const double v = st(0);
-            st(0) = std::sin(v);
-            fpuPush(std::cos(v));
+            st(0) = maths::sin(v);
+            fpuPush(maths::cos(v));
             setC(0);
             return;
         }
@@ -614,11 +615,11 @@ void Cpu::x87(uint8_t op) {
             st(0) = fpuRound(std::ldexp(st(0), int(std::trunc(st(1)))));
             return;
         case 0xfe:
-            st(0) = std::sin(st(0));
+            st(0) = maths::sin(st(0));
             setC(0);
             return;
         case 0xff:
-            st(0) = std::cos(st(0));
+            st(0) = maths::cos(st(0));
             setC(0);
             return;
         }

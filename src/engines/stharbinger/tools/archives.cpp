@@ -29,6 +29,7 @@
 #include "common/bytes.h"
 #include "common/dcl.h"
 #include "common/fs.h"
+#include "common/maths.h"
 #include "image/image.h"
 #include "common/stream.h"
 #include "common/text.h"
@@ -322,7 +323,7 @@ double entropy(const std::vector<uint8_t> &d, size_t start = 0, size_t step = 1)
     for (size_t c : counts)
         if (c) {
             const double p = double(c) / double(n);
-            e -= p * std::log2(p);
+            e -= p * maths::log2(p);
         }
     return e;
 }

@@ -8,6 +8,7 @@
 // the effect's scripts set and leave undone; the original code isn't
 // known. See docs/engines/unreal/games/ds9fallen/systems/effects.md.
 
+#include "common/maths.h"
 #include "engines/unreal/vm/vm_level.h"
 #include "engines/unreal/formats/actors.h"
 
@@ -255,7 +256,8 @@ void ScriptLevel::moveMultiMeshes(VmObject *actor, float dt) {
         setv(mm, "Location", add(vec(mm, "Location"), mul(v, dt)));
     };
     auto facing = [&](const Vec &v) {
-        return _vm.rotatorValue(units(std::atan2(v[2], std::hypot(v[0], v[1]))), units(std::atan2(v[1], v[0])), 0);
+        return _vm.rotatorValue(units(maths::atan2(v[2], maths::hypot(v[0], v[1]))), units(maths::atan2(v[1], v[0])),
+                                0);
     };
     auto setRot = [&](VmObject *mm, const Value &r) {
         if (Value *p = prop(mm, "Rotation"))
@@ -351,7 +353,7 @@ void ScriptLevel::moveMultiMeshes(VmObject *actor, float dt) {
                 const float u = 1 - t;
                 Vec at = add(from, add(add(mul(p1, 3 * t * u * u), mul(p2, 3 * t * t * u)), mul(p3, t * t * t)));
                 if (waves)
-                    at = add(at, mul(wave, std::sin(freq * t)));
+                    at = add(at, mul(wave, maths::sin(freq * t)));
                 setv(mm, "Vect1", at);
                 t += step;
             }
@@ -484,7 +486,7 @@ void ScriptLevel::moveMultiMeshes(VmObject *actor, float dt) {
             setv(mm, "Location",
                  add(vec(mm, "Location"), {frand() * 0.2f - 0.1f, frand() * 0.2f - 0.1f, frand() * 0.2f - 0.1f}));
             Vec v = vec(mm, "Velocity");
-            if (const float across = std::hypot(v[0], v[1]); across > 100) {
+            if (const float across = maths::hypot(v[0], v[1]); across > 100) {
                 const float k = std::max(0.0f, across - 500 * dt) / across;
                 v[0] *= k;
                 v[1] *= k;
@@ -623,9 +625,10 @@ void ScriptLevel::moveMultiMeshes(VmObject *actor, float dt) {
             set(mm, "Phase", out);
             const float r = out * f(base, "Phase");
             const float angle = f(mm, "Angle");
-            setv(mm, "Location",
-                 add(add(origin, mul(vec(base, "Velocity"), out)),
-                     add(mul(vec(base, "Vect1"), r * std::sin(angle)), mul(vec(base, "Vect2"), r * std::cos(angle)))));
+            setv(
+                mm, "Location",
+                add(add(origin, mul(vec(base, "Velocity"), out)), add(mul(vec(base, "Vect1"), r * maths::sin(angle)),
+                                                                      mul(vec(base, "Vect2"), r * maths::cos(angle)))));
             float next = angle + 6.28f * dt;
             if (next > 6.28f)
                 next -= 6.28f;
@@ -923,7 +926,7 @@ void ScriptLevel::moveMultiMeshes(VmObject *actor, float dt) {
         const auto ro = rr ? Vm::rotatorOf(*rr) : std::array<int32_t, 3>{};
         const float yaw = float(ro[1]) * kPi / 32768;
         const float pitch = float(ro[0]) * kPi / 32768;
-        const Vec x{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
+        const Vec x{maths::cos(pitch) * maths::cos(yaw), maths::cos(pitch) * maths::sin(yaw), maths::sin(pitch)};
         const Vec hit = vec(owner, "MMEventLocation");
         const Vec n = vec(owner, "WindDir");
         const float reach = length(sub(hit, from));
@@ -1169,7 +1172,8 @@ void ScriptLevel::fallenPhysics(VmObject *a, int physics, float dt) {
                 const auto r = Vm::rotatorOf(*ownerRot);
                 const float yaw = float(r[1]) * kPi / 32768;
                 const float pitch = float(r[0]) * kPi / 32768;
-                const Vec x{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
+                const Vec x{maths::cos(pitch) * maths::cos(yaw), maths::cos(pitch) * maths::sin(yaw),
+                            maths::sin(pitch)};
                 to = sub(to, mul(x, f("Mass")));
             }
             _vm.setVector(*loc, to[0], to[1], to[2]);
@@ -1191,8 +1195,8 @@ void ScriptLevel::fallenPhysics(VmObject *a, int physics, float dt) {
         if (std::fabs(w[0]) < 1e-4f && std::fabs(w[1]) < 1e-4f && std::fabs(w[2]) < 1e-4f)
             *r = _vm.rotatorValue(16384, 0, 0);
         else
-            *r = _vm.rotatorValue(units(std::atan2(-w[2], std::hypot(w[0], w[1]))) & 0xffff,
-                                  units(std::atan2(-w[1], -w[0])) & 0xffff, 0);
+            *r = _vm.rotatorValue(units(maths::atan2(-w[2], maths::hypot(w[0], w[1]))) & 0xffff,
+                                  units(maths::atan2(-w[1], -w[0])) & 0xffff, 0);
         return;
     }
     case kPhysRotatingYaw:

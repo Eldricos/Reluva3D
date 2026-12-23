@@ -6,6 +6,7 @@
 #include "engines/age/game/police.h"
 
 #include "audio/decode.h"
+#include "common/maths.h"
 #include "engines/age/formats/race.h"
 
 #include <algorithm>
@@ -262,7 +263,7 @@ void Police::update(float dt, CarSim &player, const CollisionWorld &world, const
             Vec3 fwd = -sim.orientation.z;
             Vec3 right = sim.orientation.x;
             fwd[1] = right[1] = 0;
-            const float angle = std::atan2(dot(aim, normalized(right)), dot(aim, normalized(fwd)));
+            const float angle = maths::atan2(dot(aim, normalized(right)), dot(aim, normalized(fwd)));
             c.steer = std::clamp(angle * 2, -1.0f, 1.0f);
             if (d < 7 && playerSpeed < 4)
                 c.brake = 1;

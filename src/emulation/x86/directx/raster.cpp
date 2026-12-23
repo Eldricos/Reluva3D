@@ -14,6 +14,7 @@
 //   alpha test, fog and blending, into the render target and Z buffer,
 //   whatever their pixel formats.
 
+#include "common/maths.h"
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/gpu_raster.h"
 
@@ -464,13 +465,13 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                             atten = std::min(atten, 1.0f);
                         if (l.type == 2) { // spot
                             const float rho = -dot3(toLight, e.dir);
-                            const float cosPhi = std::cos(l.phi / 2);
-                            const float cosTheta = std::cos(l.theta / 2);
+                            const float cosPhi = maths::cos(l.phi / 2);
+                            const float cosTheta = maths::cos(l.theta / 2);
                             if (rho <= cosPhi)
                                 spot = 0;
                             else if (rho < cosTheta)
-                                spot = std::pow((rho - cosPhi) / std::max(cosTheta - cosPhi, 1e-6f),
-                                                l.falloff > 0 ? l.falloff : 1);
+                                spot = maths::pow((rho - cosPhi) / std::max(cosTheta - cosPhi, 1e-6f),
+                                                  l.falloff > 0 ? l.falloff : 1);
                         }
                     }
                     d = add(d, scale(mul(l.ambient, mAmbient), atten));
@@ -480,7 +481,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                     if (specularOn && ndotl > 0 && material.power > 0) {
                         float h[3] = {toLight[0] + toEye[0], toLight[1] + toEye[1], toLight[2] + toEye[2]};
                         normalize3(h);
-                        const float s = std::pow(std::max(0.0f, dot3(normal, h)), material.power);
+                        const float s = maths::pow(std::max(0.0f, dot3(normal, h)), material.power);
                         sp = add(sp, scale(mul(l.specular, mSpecular), atten * spot * s));
                     }
                 }
@@ -503,9 +504,9 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 if (fogMode == 3)
                     f = fogEnd != fogStart ? (fogEnd - dist) / (fogEnd - fogStart) : 1;
                 else if (fogMode == 1)
-                    f = std::exp(-fogDensity * dist);
+                    f = maths::exp(-fogDensity * dist);
                 else if (fogMode == 2)
-                    f = std::exp(-(fogDensity * dist) * (fogDensity * dist));
+                    f = maths::exp(-(fogDensity * dist) * (fogDensity * dist));
                 o.specular.a = std::clamp(f, 0.0f, 1.0f);
             }
         }
@@ -1179,7 +1180,7 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
         const double dv2 = (c.tex[st][1] - a.tex[st][1]) * t->levels[0].height;
         const double texels = std::fabs(du1 * dv2 - du2 * dv1);
         if (texels > 0)
-            r.lod[st] = float(0.5 * std::log2(texels / area));
+            r.lod[st] = float(0.5 * maths::log2(texels / area));
     }
     prepareSamplers(r);
     // z, 1/w and the attributes (divided by w) are planes on the screen:
@@ -2039,9 +2040,9 @@ RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const flo
             if (cf.fogTableMode == 3)
                 f = cf.fogEnd != cf.fogStart ? (cf.fogEnd - d) / (cf.fogEnd - cf.fogStart) : 1;
             else if (cf.fogTableMode == 1)
-                f = std::exp(-cf.fogDensity * d);
+                f = maths::exp(-cf.fogDensity * d);
             else
-                f = std::exp(-(cf.fogDensity * d) * (cf.fogDensity * d));
+                f = maths::exp(-(cf.fogDensity * d) * (cf.fogDensity * d));
         }
         f = std::clamp(f, 0.0f, 1.0f);
         const Color &fog = cf.fogColor;

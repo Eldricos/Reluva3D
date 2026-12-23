@@ -3,6 +3,8 @@
 
 #include "common/md5.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -23,7 +25,7 @@ struct Constants {
     uint32_t k[64];
     Constants() {
         for (int i = 0; i < 64; ++i)
-            k[i] = static_cast<uint32_t>(std::floor(std::fabs(std::sin(i + 1.0)) * 4294967296.0));
+            k[i] = static_cast<uint32_t>(std::floor(std::fabs(maths::sin(i + 1.0)) * 4294967296.0));
     }
 };
 

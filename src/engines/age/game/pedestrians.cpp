@@ -6,6 +6,7 @@
 
 #include "engines/age/game/pedestrians.h"
 
+#include "common/maths.h"
 #include "engines/age/render/car_actor.h"
 
 #include <algorithm>
@@ -27,7 +28,7 @@ float flat(const Vec3 &v) {
     return std::sqrt(v[0] * v[0] + v[2] * v[2]);
 }
 float yawOf(const Vec3 &d) {
-    return std::atan2(-d[0], -d[2]);
+    return maths::atan2(-d[0], -d[2]);
 }
 
 std::vector<float> distances(const std::vector<Vec3> &points) {

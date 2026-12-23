@@ -7,6 +7,7 @@
 //
 //   reluva-tests nfs.unit.track
 
+#include "common/maths.h"
 #include "tests/engines/nfs/fixtures.h"
 
 using namespace reluva::nfs::testing;
@@ -557,8 +558,8 @@ void testViewAndRoadFrame() {
     CHECK(std::fabs(s.sx - 320) < 1e-3f && std::fabs(s.sy + 330.332f) < 1e-2f && s.cx == 320 && s.cy == 240);
     CHECK(s.right == 640 && s.bottom == 480);
     const ViewScreen narrow = viewScreen(0, 0, 640, 480, 75, true);
-    CHECK(std::fabs(narrow.sx + 320 / std::tan(37 * 0.0174532925f)) < 1e-2f);
-    CHECK(std::fabs(narrow.sy + 240 / std::tan(30 * 0.0174532925f)) < 1e-2f);
+    CHECK(std::fabs(narrow.sx + 320 / maths::tan(37 * 0.0174532925f)) < 1e-2f);
+    CHECK(std::fabs(narrow.sy + 240 / maths::tan(30 * 0.0174532925f)) < 1e-2f);
 
     // The road's frame on a polygon: the virtual road vector its record's
     // byte 0 picks (up, forward as s16 / 32768), right up x forward, the
@@ -698,8 +699,9 @@ void testHeadlights() {
     const float kTilt = 0.39269908f; // 22.5 degrees
     const Headlight low = carHeadlight(1, true, {0, 1, 0}, 0);
     CHECK(low.fadeFrom == 10 && low.reach == 40 && low.colour == 0xB0B0B0B0u && low.nearPlane == 1);
-    CHECK(std::fabs(low.forward[1] + std::sin(kTilt)) < 1e-5f && std::fabs(low.forward[2] - std::cos(kTilt)) < 1e-5f);
-    CHECK(std::fabs(low.up[1] - std::cos(kTilt)) < 1e-5f && std::fabs(low.up[2] - std::sin(kTilt)) < 1e-5f);
+    CHECK(std::fabs(low.forward[1] + maths::sin(kTilt)) < 1e-5f &&
+          std::fabs(low.forward[2] - maths::cos(kTilt)) < 1e-5f);
+    CHECK(std::fabs(low.up[1] - maths::cos(kTilt)) < 1e-5f && std::fabs(low.up[2] - maths::sin(kTilt)) < 1e-5f);
     CHECK(low.right[0] == 1 && low.right[2] == 0);
     auto along = [&](const Headlight &h, float z, float x = 0) {
         return std::array<float, 3>{h.at[0] + h.forward[0] * z + h.right[0] * x, h.at[1] + h.forward[1] * z,
@@ -734,7 +736,7 @@ void testHeadlights() {
     // High beams, and without projection; a later car's dimmer reach.
     const Headlight high = carHeadlight(2, true, {0, 0, 0}, 0);
     CHECK(high.fadeFrom == 20 && high.reach == 60 && high.colour == 0xE0E0E0E0u);
-    CHECK(std::fabs(high.forward[1] + std::sin(kTilt / 2)) < 1e-5f);
+    CHECK(std::fabs(high.forward[1] + maths::sin(kTilt / 2)) < 1e-5f);
     const Headlight plain = carHeadlight(1, false, {0, 0, 0}, 0);
     CHECK(plain.fadeFrom == 20 && plain.reach == 40 && plain.colour == 0xFFFFFFFFu);
     const Headlight dim = carHeadlight(1, true, {0, 0, 0}, 0, 0.25f);
@@ -744,18 +746,18 @@ void testHeadlights() {
     CHECK(headlightIntensity(0, 8) == 1 && headlightIntensity(4, 8) == 0.625f && headlightIntensity(8, 8) == 0.25f);
     CHECK(headlightIntensity(0, 0) == 1);
     const Headlight east = carHeadlight(1, true, {0, 0, 0}, 1.5707963f);
-    CHECK(std::fabs(east.right[2] + 1) < 1e-5f && std::fabs(east.forward[0] - std::cos(kTilt)) < 1e-5f);
+    CHECK(std::fabs(east.right[2] + 1) < 1e-5f && std::fabs(east.forward[0] - maths::cos(kTilt)) < 1e-5f);
     // The light's place (0x42d160): up by +0x10C, a quarter of the half
     // length along the light's forward (tilted down).
     const std::array<float, 3> at = headlightPlace(low, {10, 2, 30}, 2.4f);
-    CHECK(std::fabs(at[0] - 10) < 1e-5f && std::fabs(at[2] - (30 + 0.6f * std::cos(kTilt))) < 1e-5f);
-    CHECK(std::fabs(at[1] - (3 - 0.6f * std::sin(kTilt))) < 1e-5f);
+    CHECK(std::fabs(at[0] - 10) < 1e-5f && std::fabs(at[2] - (30 + 0.6f * maths::cos(kTilt))) < 1e-5f);
+    CHECK(std::fabs(at[1] - (3 - 0.6f * maths::sin(kTilt))) < 1e-5f);
     // With the car's rows: the same light for an upright car; on a banked
     // car the place goes up its own up row.
     const Headlight rows = carHeadlight(1, true, {0, 1, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1});
     CHECK(std::fabs(rows.forward[1] - low.forward[1]) < 1e-6f && rows.reach == low.reach && rows.backColour == 0);
     const std::array<float, 3> banked = headlightPlace(low, {0, 0, 0}, {0.6f, 0.8f, 0}, 2.4f);
-    CHECK(std::fabs(banked[0] - 0.6f) < 1e-5f && std::fabs(banked[1] - (0.8f - 0.6f * std::sin(kTilt))) < 1e-5f);
+    CHECK(std::fabs(banked[0] - 0.6f) < 1e-5f && std::fabs(banked[1] - (0.8f - 0.6f * maths::sin(kTilt))) < 1e-5f);
 
     // The lights a race starts with (0x42bcb0): a human's high beams by
     // night, the computer's low; low for all in the weather by day.
@@ -982,8 +984,8 @@ void testLightEffects() {
     FogBeam b = fogBeam({0, 0, 0}, right, up, ahead, {0, 0, -50}, 0x80ffffffu);
     CHECK(b.shown && b.nearRing.size() == 7 && b.farRing.size() == 7 && b.colour == 0x80ffffffu);
     CHECK(std::fabs(b.farRing[0][2] - 6) < 1e-5f &&
-          std::fabs(std::hypot(b.farRing[2][0], b.farRing[2][1]) - 0.75f) < 1e-5f);
-    CHECK(std::fabs(std::hypot(b.nearRing[3][0], b.nearRing[3][1]) - 0.1f) < 1e-5f && b.nearRing[3][2] == 0);
+          std::fabs(maths::hypot(b.farRing[2][0], b.farRing[2][1]) - 0.75f) < 1e-5f);
+    CHECK(std::fabs(maths::hypot(b.nearRing[3][0], b.nearRing[3][1]) - 0.1f) < 1e-5f && b.nearRing[3][2] == 0);
     CHECK(fogBeam({0, 0, 0}, right, up, ahead, {0, 0, 98}, 0x80ffffffu).nearRing.size() == 4); // 3 quads at least
     CHECK(fogBeam({0, 0, 0}, right, up, ahead, {0, 0, 30}, 0x80ffffffu).colour == 0);          // looking into it
     CHECK(!fogBeam({0, 0, 0}, right, up, ahead, {0, 0, -150}, 0x80ffffffu).shown);

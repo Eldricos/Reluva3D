@@ -3,6 +3,7 @@
 
 #include "engines/unreal/vm/vm.h"
 
+#include "common/maths.h"
 #include "engines/unreal/vm/script.h"
 
 #include "common/fs.h"
@@ -2213,7 +2214,7 @@ private:
             const auto r = Vm::rotatorOf(v);
             const float p = float(r[0]) * 2 * kPi / 65536;
             const float y = float(r[1]) * 2 * kPi / 65536;
-            return _vm.vectorValue(std::cos(p) * std::cos(y), std::cos(p) * std::sin(y), std::sin(p));
+            return _vm.vectorValue(maths::cos(p) * maths::cos(y), maths::cos(p) * maths::sin(y), maths::sin(p));
         }
         case 0x3a:
         case 0x41:
@@ -2258,8 +2259,8 @@ private:
         }
         case 0x50: { // vector to rotator: pointing along it
             const auto a = Vm::vectorOf(v);
-            const float yaw = std::atan2(a[1], a[0]);
-            const float pitch = std::atan2(a[2], std::sqrt(a[0] * a[0] + a[1] * a[1]));
+            const float yaw = maths::atan2(a[1], a[0]);
+            const float pitch = maths::atan2(a[2], std::sqrt(a[0] * a[0] + a[1] * a[1]));
             return _vm.rotatorValue(int32_t(pitch * 32768 / kPi) & 0xffff, int32_t(yaw * 32768 / kPi) & 0xffff, 0);
         }
         case 0x51: {

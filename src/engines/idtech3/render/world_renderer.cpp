@@ -7,6 +7,7 @@
 // it. This is new code written from that description.
 
 #include "engines/idtech3/render/world_renderer.h"
+#include "common/maths.h"
 #include "engines/idtech3/render/patch.h"
 
 #include <algorithm>
@@ -123,8 +124,8 @@ void WorldRenderer::buildSky(const ShaderDef &sky) {
                                 (2 * len2);
                 const float c[3] = {x * p, y * p, z * p + kWorldRadius};
                 const float cl = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
-                v.uv2[0] = std::acos(c[0] / cl);
-                v.uv2[1] = std::acos(c[1] / cl);
+                v.uv2[0] = maths::acos(c[0] / cl);
+                v.uv2[1] = maths::acos(c[1] / cl);
                 v.normal[2] = 1;
                 v.color[0] = v.color[1] = v.color[2] = v.color[3] = 255;
                 verts.push_back(v);

@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 
+#include "common/maths.h"
 #include "engines/age/formats/pathset.h"
 #include "engines/age/formats/tune.h"
 
@@ -47,7 +48,7 @@ std::string iniValue(const std::string &text, const std::string &key) {
 
 // The direction a light's heading and pitch (radians) point to it from.
 gfx::Vec3 towards(float heading, float pitch) {
-    return {std::cos(pitch) * std::sin(heading), -std::sin(pitch), std::cos(pitch) * std::cos(heading)};
+    return {maths::cos(pitch) * maths::sin(heading), -maths::sin(pitch), maths::cos(pitch) * maths::cos(heading)};
 }
 
 } // namespace
@@ -134,7 +135,7 @@ Error CityScene::load(const std::string &map) {
             if (nearest < 0 || dx * dx + dz * dz < nearest) {
                 nearest = dx * dx + dz * dz;
                 start = m;
-                startYaw = std::atan2(-(next[0] - m[0]), -(next[2] - m[2]));
+                startYaw = maths::atan2(-(next[0] - m[0]), -(next[2] - m[2]));
             }
         }
 
@@ -408,7 +409,7 @@ size_t CityScene::draw(const gfx::Mat4 &viewProj, const gfx::Vec3 &eye, bool mod
     _textures->setTime(std::chrono::duration<float>(std::chrono::steady_clock::now() - _loadedAt).count());
     // What can be seen from the eye's block, again when it's in another.
     const size_t from = visibility() ? blockAt({eye[0], eye[1], eye[2]}) : 0;
-    const float moved = std::hypot(eye[0] - _detailFrom[0], eye[1] - _detailFrom[1], eye[2] - _detailFrom[2]);
+    const float moved = maths::hypot(eye[0] - _detailFrom[0], eye[1] - _detailFrom[1], eye[2] - _detailFrom[2]);
     if (!again && (from != _viewBlock || moved > kDetailStep)) {
         _viewBlock = from;
         _detailFrom = {eye[0], eye[1], eye[2]};
@@ -549,8 +550,8 @@ void CityScene::rebuildIndices() {
     std::vector<bool> far(_psdl.blocks.size(), false);
     for (size_t i = 1; i < _blockBounds.size() && i < far.size(); ++i) {
         const BlockBounds &bb = _blockBounds[i];
-        far[i] =
-            std::hypot((bb.minX + bb.maxX) / 2 - _detailFrom[0], (bb.minZ + bb.maxZ) / 2 - _detailFrom[2]) > kLowDetail;
+        far[i] = maths::hypot((bb.minX + bb.maxX) / 2 - _detailFrom[0], (bb.minZ + bb.maxZ) / 2 - _detailFrom[2]) >
+                 kLowDetail;
     }
     for (const CityMesh::Batch &b : _mesh.batches) {
         Batch out{uint32_t(indices.size()), 0, 0, false};

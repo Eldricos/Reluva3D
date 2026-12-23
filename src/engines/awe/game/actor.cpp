@@ -4,6 +4,7 @@
 #include "engines/awe/game/actor.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -245,7 +246,7 @@ Actor::Motion Actor::motion(const Animation &animation) {
             // a whole circle in a loop, as the vendors' rotatel, ends where
             // it began.)
             const int axis = std::abs(a[2]) < std::abs(a[6]) ? 0 : 4;
-            auto yaw = [&](const Mat4 &w) { return std::atan2(w[size_t(axis + 1)], w[size_t(axis)]); };
+            auto yaw = [&](const Mat4 &w) { return maths::atan2(w[size_t(axis + 1)], w[size_t(axis)]); };
             constexpr int kSteps = 32;
             float total = 0;
             float last = yaw(a);

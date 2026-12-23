@@ -6,6 +6,7 @@
 // name, parameters and flags, as `reluva-tool ue-script <game> Object`
 // shows them).
 
+#include "common/maths.h"
 #include "engines/unreal/vm/vm.h"
 
 #include "common/fs.h"
@@ -58,12 +59,12 @@ std::array<Vec, 3> axes(const Rot &r) {
     const float p = float(r[0]) * 2 * kPi / 65536;
     const float y = float(r[1]) * 2 * kPi / 65536;
     const float rl = float(r[2]) * 2 * kPi / 65536;
-    const float sp = std::sin(p);
-    const float cp = std::cos(p);
-    const float sy = std::sin(y);
-    const float cy = std::cos(y);
-    const float sr = std::sin(rl);
-    const float cr = std::cos(rl);
+    const float sp = maths::sin(p);
+    const float cp = maths::cos(p);
+    const float sy = maths::sin(y);
+    const float cy = maths::cos(y);
+    const float sr = maths::sin(rl);
+    const float cr = maths::cos(rl);
     return {Vec{cp * cy, cp * sy, sp}, Vec{sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp},
             Vec{-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp}};
 }
@@ -166,7 +167,7 @@ void registerCoreNatives(Vm &vm) {
 
     // float
     reg("Subtract_PreFloat", [=](NativeCall &c) { c.result = F(-c.f(0)); });
-    reg("MultiplyMultiply_FloatFloat", [=](NativeCall &c) { c.result = F(std::pow(c.f(0), c.f(1))); });
+    reg("MultiplyMultiply_FloatFloat", [=](NativeCall &c) { c.result = F(maths::pow(c.f(0), c.f(1))); });
     reg("Multiply_FloatFloat", [=](NativeCall &c) { c.result = F(c.f(0) * c.f(1)); });
     reg("Divide_FloatFloat", [=](NativeCall &c) {
         if (c.f(1) == 0)
@@ -189,12 +190,12 @@ void registerCoreNatives(Vm &vm) {
     reg("AddEqual_FloatFloat", [=](NativeCall &c) { setF(c, c.f(0) + c.f(1)); });
     reg("SubtractEqual_FloatFloat", [=](NativeCall &c) { setF(c, c.f(0) - c.f(1)); });
     reg("Abs", [=](NativeCall &c) { c.result = F(std::fabs(c.f(0))); });
-    reg("Sin", [=](NativeCall &c) { c.result = F(std::sin(c.f(0))); });
-    reg("Cos", [=](NativeCall &c) { c.result = F(std::cos(c.f(0))); });
-    reg("Tan", [=](NativeCall &c) { c.result = F(std::tan(c.f(0))); });
-    reg("Atan", [=](NativeCall &c) { c.result = F(std::atan(c.f(0))); });
-    reg("Exp", [=](NativeCall &c) { c.result = F(std::exp(c.f(0))); });
-    reg("Loge", [=](NativeCall &c) { c.result = F(c.f(0) > 0 ? std::log(c.f(0)) : 0); });
+    reg("Sin", [=](NativeCall &c) { c.result = F(maths::sin(c.f(0))); });
+    reg("Cos", [=](NativeCall &c) { c.result = F(maths::cos(c.f(0))); });
+    reg("Tan", [=](NativeCall &c) { c.result = F(maths::tan(c.f(0))); });
+    reg("Atan", [=](NativeCall &c) { c.result = F(maths::atan(c.f(0))); });
+    reg("Exp", [=](NativeCall &c) { c.result = F(maths::exp(c.f(0))); });
+    reg("Loge", [=](NativeCall &c) { c.result = F(c.f(0) > 0 ? maths::log(c.f(0)) : 0); });
     reg("Sqrt", [=](NativeCall &c) { c.result = F(c.f(0) > 0 ? std::sqrt(c.f(0)) : 0); });
     reg("Square", [=](NativeCall &c) { c.result = F(c.f(0) * c.f(0)); });
     reg("FRand", [=](NativeCall &c) { c.result = F(frand()); });
@@ -307,8 +308,8 @@ void registerCoreNatives(Vm &vm) {
         const Vec &z = out[2];
         const float u = 32768 / kPi;
         c.result =
-            R(int32_t(std::lround(std::atan2(x[2], std::sqrt(x[0] * x[0] + x[1] * x[1])) * u)),
-              int32_t(std::lround(std::atan2(x[1], x[0]) * u)), int32_t(std::lround(std::atan2(-y[2], z[2]) * u)));
+            R(int32_t(std::lround(maths::atan2(x[2], std::sqrt(x[0] * x[0] + x[1] * x[1])) * u)),
+              int32_t(std::lround(maths::atan2(x[1], x[0]) * u)), int32_t(std::lround(maths::atan2(-y[2], z[2]) * u)));
     });
     reg("Divide_RotatorFloat", [=](NativeCall &c) {
         const Rot r = scaled(rot(c.args[0]), c.f(1) != 0 ? 1 / c.f(1) : 0);
@@ -357,8 +358,8 @@ void registerCoreNatives(Vm &vm) {
         const Vec y = vec(c.args[1]);
         const Vec z = vec(c.args[2]);
         const float k = 32768 / kPi;
-        c.result = R(int32_t(std::atan2(x[2], std::sqrt(x[0] * x[0] + x[1] * x[1])) * k),
-                     int32_t(std::atan2(x[1], x[0]) * k), int32_t(std::atan2(-y[2], z[2]) * k));
+        c.result = R(int32_t(maths::atan2(x[2], std::sqrt(x[0] * x[0] + x[1] * x[1])) * k),
+                     int32_t(maths::atan2(x[1], x[0]) * k), int32_t(maths::atan2(-y[2], z[2]) * k));
     });
     reg("Normalize", [=](NativeCall &c) {
         const Rot r = rot(c.args[0]);

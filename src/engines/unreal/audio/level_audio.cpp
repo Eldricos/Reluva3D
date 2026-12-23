@@ -3,6 +3,7 @@
 
 #include "engines/unreal/audio/level_audio.h"
 
+#include "common/maths.h"
 #include "engines/unreal/formats/sound.h"
 
 #include <algorithm>
@@ -83,7 +84,7 @@ int LevelAudio::positionalPan(const Vec3f &at) const {
     if (len * 0.01905f > 0.0001f) {
         const float d = std::clamp(p[0] / len, -1.0f, 1.0f);
         const int i = int(std::lround((d + 1) * 1024));
-        const double a = std::acos(double(i) / 1024 - 1);
+        const double a = maths::acos(double(i) / 1024 - 1);
         pan = std::clamp(127 - int(std::ceil(a * 127 / 3.14159265358979)), 0, 127);
     }
     auto t = [](int i) { return i <= 62 ? 2 * i : 128; };
@@ -214,7 +215,7 @@ int LevelAudio::panOf(const Vec3f &at, float radius) const {
     float x = dot(d, _right);
     if (_reverse)
         x = -x;
-    float angle = std::atan2(x, std::fabs(dot(d, _forward)));
+    float angle = maths::atan2(x, std::fabs(dot(d, _forward)));
     const float distance = std::sqrt(dot(d, d));
     if (radius > 0 && distance < radius * 0.1f)
         angle *= distance / (radius * 0.1f);
@@ -265,9 +266,9 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
     _listener = listener;
     const float yaw = float(facing.yaw) * 6.2831853f / 65536;
     const float pitch = float(facing.pitch) * 6.2831853f / 65536;
-    _right = {-std::sin(yaw), std::cos(yaw), 0};
-    _forward = {std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
-    _up = {-std::sin(pitch) * std::cos(yaw), -std::sin(pitch) * std::sin(yaw), std::cos(pitch)};
+    _right = {-maths::sin(yaw), maths::cos(yaw), 0};
+    _forward = {maths::cos(pitch) * maths::cos(yaw), maths::cos(pitch) * maths::sin(yaw), maths::sin(pitch)};
+    _up = {-maths::sin(pitch) * maths::cos(yaw), -maths::sin(pitch) * maths::sin(yaw), maths::cos(pitch)};
     auto flag = [&](const char *key, bool otherwise) {
         const std::string v = play.audioSetting(key);
         return v.empty() ? otherwise : (v == "1" || v == "True" || v == "true" || v == "TRUE");
