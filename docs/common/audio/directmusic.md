@@ -138,8 +138,9 @@ from the style's. So: C major 7 in C major.
   1 and 4.
 - **Bands** set each channel's instrument, volume, pan and transpose as
   their time comes; a segment with none uses its style's first.
-- **Tempo**: the segment's tempo track, else the style's. A secondary
-  segment's counts only if it's a control segment.
+- **Tempo**: the segment's tempo track, else the style's, unless the
+  segment's `setsTempo` is off. A secondary segment's counts only if it's
+  a control segment.
 - **Mutes**: a mute track sends a channel's notes to another, or to none.
 - **Instruments**: a band's own DLS collection, else one the program set
   for the patch, else General MIDI's if the performance has them.
@@ -147,7 +148,7 @@ from the style's. So: C major 7 in C major.
   the segment repeats (-1: until stopped); at its length it ends.
 - **Changes**: one primary segment plays at a time. A new one starts at
   once, at the next grid, beat or measure of the one playing (what
-  `play` does), or once it ends; the old one's notes are let go, and
+  `play` does), or, queued, once the one before it ends; the old one's notes are let go, and
   its events still to come dropped. Secondary segments play over it, by
   its chords *(inferred)* unless a control segment has its own.
 - **Notices**: segments' starts, loops, ends and stops, music starting

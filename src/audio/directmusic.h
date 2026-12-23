@@ -52,8 +52,9 @@ struct DmTimeSig {
     int gridLength() const { return beatTicks() / (gridsPerBeat > 0 ? gridsPerBeat : 1); }
 };
 
-/** A reference to another file (DMRF): its name and file name. */
+/** A reference to another file (DMRF): its name and file name, and the object's own identifier if it's given. */
 struct DmReference {
+    std::optional<std::array<uint8_t, 16>> guid;
     std::string name;
     std::string file;
 };
@@ -216,6 +217,7 @@ struct DmSegment {
     int loopStart = 0;
     int loopEnd = 0;
     uint32_t resolution = 0; // where it starts if it isn't said (DMUS_SEGF_*)
+    bool setsTempo = true;   // whether its tempos, and its style's, are heeded
     DmReference style;
     /** The style `style` names, once it's read. */
     std::shared_ptr<const DmStyle> loadedStyle;

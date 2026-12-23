@@ -57,6 +57,10 @@ std::string unfoName(const RiffChunk &c) {
 
 DmReference reference(const RiffChunk &dmrf) {
     DmReference r;
+    if (const RiffChunk *guid = dmrf.find("guid"); guid && guid->size >= 16) {
+        r.guid.emplace();
+        std::copy_n(guid->data, 16, r.guid->begin());
+    }
     if (const RiffChunk *name = dmrf.find("name"))
         r.name = name->text16();
     if (const RiffChunk *file = dmrf.find("file"))
@@ -474,6 +478,8 @@ const DmChord &DmSegment::chordAt(double tick) const {
 
 std::optional<double> DmSegment::tempoAt(double tick) const {
     std::optional<double> tempo;
+    if (!setsTempo)
+        return tempo;
     if (loadedStyle && motif.empty())
         tempo = loadedStyle->tempo;
     for (const auto &[time, bpm] : tempos)
@@ -1073,9 +1079,9 @@ void DmPerformance::end(size_t index, int option, bool cut) {
     notice(DmNotice::Kind::kSegment, option, p.id);
     if (_playing.empty())
         notice(DmNotice::Kind::kPerformance, DmNotice::kMusicStopped, 0);
-    if (p.how.secondary || option == DmNotice::kAborted)
+    // The next one queued follows on, but not from one whose place another takes.
+    if (p.how.secondary || cut)
         return;
-    // The next one queued follows on.
     for (Playing &w : _waiting)
         if (!w.how.secondary && w.startTick == kNever) {
             w.startTick = _performanceTick;
@@ -1316,7 +1322,7 @@ void DmPerformance::composeSequence(Playing &p, double from, double to, double b
         add(std::move(e));
     }
     const auto due = [&](double time) { return time >= from && time < to; };
-    if (!p.how.secondary || p.how.control)
+    if (s.setsTempo && (!p.how.secondary || p.how.control))
         for (const auto &[time, bpm] : s.tempos)
             if (due(time))
                 add({base + time, Event::kTempo, p.id, 0, 0, 0, bpm});
