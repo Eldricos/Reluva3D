@@ -403,6 +403,7 @@ void testMetafile() {
     const Records records = {
         {0x020b, words({0, 0})},
         {0x020c, words({20, 20})},
+        {0x0234, words({7})},                // a palette there isn't, in one word
         {0x02fc, words({0, 0x00ff, 0, 0})},  // a red brush: object 0
         {0x02fa, words({0, 0, 0, 0, 0xff})}, // a blue pen: object 1
         {0x012d, words({0})},

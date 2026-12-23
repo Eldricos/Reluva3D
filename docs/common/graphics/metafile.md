@@ -35,7 +35,9 @@ version, file size, objects, largest record) and the records.
 
 A record is its size in words (32 bits), its function, and the call's
 parameters as 16-bit words, last first. Points in polygons and the data
-after the parameters keep their order. Function 0 ends the file.
+after the parameters keep their order. The function's high byte is how many
+parameters it has at least, but for `SelectPalette` (`0x0234`), which has
+one. Function 0 ends the file.
 
 Objects (pens, brushes, fonts, palettes) go into the first free place of a
 table, and are chosen and deleted by their number there.

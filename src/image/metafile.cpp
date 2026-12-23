@@ -598,9 +598,11 @@ void Player::textRecord(const Record &r) {
 
 Error Player::play(uint16_t function, const Record &r) {
     // Fixed parameters are as many words as the function's high byte says;
-    // those with data after them are checked where it's read.
-    if (r.words() < size_t(function >> 8) && function != kTextOut && function != kExtTextOut && function != kPolygon &&
-        function != kPolyline && function != kPolyPolygon && function != kEscape)
+    // those with data after them are checked where it's read. SelectPalette
+    // has one, though its number says two.
+    if (r.words() < size_t(function >> 8) && function != kSelectPalette && function != kTextOut &&
+        function != kExtTextOut && function != kPolygon && function != kPolyline && function != kPolyPolygon &&
+        function != kEscape)
         return Error::fail("A record in the metafile is too short");
     switch (function) {
     case kSaveDC:
