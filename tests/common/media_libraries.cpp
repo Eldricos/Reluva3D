@@ -174,10 +174,13 @@ struct Objects : test::ComProgram {
         cpu.write32(desc, 20);
         cpu.write32(desc + 4, 0x1 | 0x10); // the primary buffer, with 3D: the listener's
         make(sound, "CreateSoundBuffer", {desc, 0}, 1);
-        cpu.write32(desc + 4, 0x10);
+        cpu.write32(desc + 4, 0x10 | 0x100); // with 3D and notifications
         cpu.write32(desc + 8, 800);
         cpu.write32(desc + 16, format);
         make(sound, "CreateSoundBuffer", {desc, 0}, 1);
+        function("ole32.dll", "CoCreateInstance",
+                 {guid("{b0210780-89cd-11d0-af08-00a0c925cd16}"), 0, 1, guid("{b0210781-89cd-11d0-af08-00a0c925cd16}"),
+                  out});
     }
 
     void makeInput() {

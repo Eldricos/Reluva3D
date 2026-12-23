@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// IDirectSound, IDirectSoundBuffer, IDirectSound3DBuffer and
-// IDirectSound3DListener, as the DirectX 5 SDK's dsound.h declares them and
-// its documentation describes them.
+// IDirectSound, IDirectSoundBuffer, IDirectSoundNotify,
+// IDirectSound3DBuffer and IDirectSound3DListener, as the DirectX 5 SDK's
+// dsound.h declares them and its documentation describes them; capture, as
+// a machine with nothing to record from.
 
 #include "emulation/x86/directx/dsound.h"
 
@@ -23,6 +24,10 @@ namespace reluva::x86 {
 
 namespace {
 
+const char *const kClsidDirectSound = "{47d4d946-62e8-11cf-93bc-444553540000}";
+const char *const kClsidCapture = "{b0210780-89cd-11d0-af08-00a0c925cd16}";
+const char *const kIidCapture = "{b0210781-89cd-11d0-af08-00a0c925cd16}";
+const char *const kIidNotify = "{b0210783-89cd-11d0-af08-00a0c925cd16}";
 const char *const kIidDirectSound = "{279afa83-4981-11ce-a521-0020af0be560}";
 const char *const kIidBuffer = "{279afa85-4981-11ce-a521-0020af0be560}";
 const char *const kIidListener = "{279afa84-4981-11ce-a521-0020af0be560}";
@@ -34,6 +39,9 @@ constexpr uint32_t kErrInvalidCall = 0x88780032u;
 constexpr uint32_t kErrBadFormat = 0x88780064u;
 constexpr uint32_t kErrControlUnavailable = 0x8878001eu;
 constexpr uint32_t kErrPriorityNeeded = 0x88780046u;
+constexpr uint32_t kErrNoDriver = 0x88780078u;
+constexpr uint32_t kErrBufferLost = 0x88780096u;
+constexpr uint32_t kErrUninitialized = 0x887800aau;
 
 // DSBUFFERDESC's flags.
 constexpr uint32_t kPrimary = 0x1;
@@ -41,6 +49,8 @@ constexpr uint32_t kCtrl3d = 0x10;
 constexpr uint32_t kCtrlFrequency = 0x20;
 constexpr uint32_t kCtrlPan = 0x40;
 constexpr uint32_t kCtrlVolume = 0x80;
+constexpr uint32_t kCtrlPositionNotify = 0x100;
+constexpr uint32_t kMuteAtMaxDistance = 0x20000;
 // What the stand-in accepts of a buffer's flags, as hardware the card
 // says it hasn't (DSBCAPS_LOCHARDWARE) or software.
 constexpr uint32_t kLocHardware = 0x4;
@@ -50,6 +60,13 @@ constexpr uint32_t kDeferred = 1;
 // How far the write cursor runs ahead of the play cursor, as a card's
 // does: what's being played can't be written.
 constexpr uint32_t kWriteAheadMs = 15;
+// DSSCL_WRITEPRIMARY: the primary buffer's samples are the program's own.
+constexpr uint32_t kWritePrimary = 4;
+// The primary buffer's size when they are, which the card chooses: a tenth
+// to a fifth of a second at the usual formats.
+constexpr uint32_t kPrimaryBytes = 16384;
+// DSBPN_OFFSETSTOP: notified when the buffer stops.
+constexpr uint32_t kOffsetStop = 0xffffffffu;
 
 const std::vector<ComInterface::Method> kDirectSoundMethods = {
     {"QueryInterface", 2},      {"AddRef", 0},     {"Release", 0},
@@ -79,6 +96,11 @@ const std::vector<ComInterface::Method> kBufferMethods = {
     {"Stop", 0},
     {"Unlock", 4},
     {"Restore", 0},
+};
+const std::vector<ComInterface::Method> kNotifyMethods = {
+    {"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}, {"SetNotificationPositions", 2}};
+const std::vector<ComInterface::Method> kCaptureMethods = {
+    {"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}, {"CreateCaptureBuffer", 3}, {"GetCaps", 1}, {"Initialize", 1},
 };
 const std::vector<ComInterface::Method> k3DBufferMethods = {
     {"QueryInterface", 2},
@@ -166,6 +188,8 @@ struct DirectSound::State {
     std::unique_ptr<ComHost> com;
     ComInterface directSound{"IDirectSound", kIidDirectSound, kDirectSoundMethods};
     ComInterface buffer{"IDirectSoundBuffer", kIidBuffer, kBufferMethods};
+    ComInterface notify{"IDirectSoundNotify", kIidNotify, kNotifyMethods};
+    ComInterface capture{"IDirectSoundCapture", kIidCapture, kCaptureMethods};
     ComInterface buffer3d{"IDirectSound3DBuffer", kIid3DBuffer, k3DBufferMethods};
     ComInterface listener{"IDirectSound3DListener", kIidListener, kListenerMethods};
     // What the mixer's thread reads, under `mutex`: the buffers, the
@@ -178,11 +202,19 @@ struct DirectSound::State {
     Rolloff rolloff = Rolloff::kInverse;
     bool listenerPending = false; // listenerDeferred holds settings to commit
     int32_t masterVolume = 0;
+    // The program mixes into the primary buffer itself (SetCooperativeLevel):
+    // the other buffers are lost and not heard.
+    bool writePrimary = false;
+    // Events play has passed, set at the next wait: the mixer's thread may
+    // find a buffer at its end, and mustn't touch the process's objects.
+    std::vector<uint32_t> dueEvents;
     size_t made = 0;
     std::vector<int32_t> mix;
     explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(std::make_unique<ComHost>(p)) {}
     uint64_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
     void read(int16_t *out, int frames, int rate);
+    // Sets the events of the notifications play has passed.
+    void setDueEvents();
 };
 
 namespace {
@@ -201,6 +233,12 @@ struct Memory {
     }
 };
 
+// A DSBPOSITIONNOTIFY: the event to set as play passes an offset.
+struct Notification {
+    uint32_t offset;
+    uint32_t event;
+};
+
 // A sound buffer: its memory, format and controls, its playing, and its
 // place in 3D; also the primary buffer, which holds the listener.
 class Buffer : public ComObject {
@@ -217,6 +255,10 @@ public:
     uint64_t startMs = 0;
     uint32_t startPosition = 0;
     uint32_t frequency = 0;
+    // What play tells the program as it passes, and how far it has been
+    // told: bytes from the buffer's start, on past its end as it loops.
+    std::vector<Notification> notifications;
+    uint64_t notified = 0;
     int32_t volume = 0; // hundredths of a decibel
     int32_t pan = 0;    // -10000 left to 10000 right
     Ds3dSource place;
@@ -249,18 +291,62 @@ public:
         const uint64_t played = (nowMs - startMs) * frequency / 1000 * block();
         const uint64_t at = startPosition + played;
         if (!looping && at >= size()) {
+            notifyTo(size());
+            notifyStop();
             playing = false;
             startPosition = 0;
             return 0;
         }
+        notifyTo(at);
         return uint32_t(at % size()) / block() * block();
     }
     // Starts the clock again from where it is, for a change of frequency.
     void rebase() {
         const uint64_t now = s->now();
-        startPosition = position(now);
-        startMs = now;
+        moveTo(position(now), now);
     }
+    void moveTo(uint32_t at, uint64_t nowMs) {
+        startPosition = at;
+        startMs = nowMs;
+        notified = at;
+    }
+    // Queues the events of the offsets after `notified` up to `to`. An
+    // offset is reached by play arriving at it, not by starting on it.
+    void notifyTo(uint64_t to) {
+        for (const Notification &n : notifications) {
+            if (n.offset == kOffsetStop)
+                continue;
+            uint64_t next = n.offset;
+            if (looping && next <= notified)
+                next += ((notified - next) / size() + 1) * size();
+            if (next > notified && next <= to)
+                s->dueEvents.push_back(n.event);
+        }
+        notified = to;
+    }
+    void notifyStop() const {
+        for (const Notification &n : notifications)
+            if (n.offset == kOffsetStop)
+                s->dueEvents.push_back(n.event);
+    }
+    // Gives the primary buffer samples of its own, once the program is to
+    // write them.
+    void prepare() {
+        if (!primary || !s->writePrimary || memory)
+            return;
+        const uint32_t address = s->process.memory().alloc(kPrimaryBytes);
+        if (!address)
+            return;
+        memory = std::make_shared<Memory>(s->process, address, kPrimaryBytes);
+        frequency = format.rate;
+        silence();
+    }
+    void silence() const {
+        std::memset(s->cpu.memory().data() + memory->address, format.bits == 8 ? 0x80 : 0, memory->size);
+    }
+    // Whether the program has the primary buffer to itself, so that this
+    // one can't play.
+    bool lost() const { return !primary && s->writePrimary; }
 
     const ComInterface *query(const std::string &iid) override {
         if (iid == kIidBuffer)
@@ -269,6 +355,8 @@ public:
             return &s->buffer3d;
         if (iid == kIidListener && primary)
             return &s->listener;
+        if (iid == kIidNotify && (flags & kCtrlPositionNotify))
+            return &s->notify;
         return nullptr;
     }
 
@@ -281,7 +369,31 @@ public:
             return invoke3d(m, c, deferred);
         if (&iface == &s->listener)
             return invokeListener(m, c, deferred);
+        prepare();
+        if (&iface == &s->notify)
+            return setNotifications(c);
         return invokeBuffer(m, c);
+    }
+
+    // SetNotificationPositions(count, DSBPOSITIONNOTIFY*), in place of any
+    // set before.
+    uint32_t setNotifications(Cpu &c) {
+        const uint32_t count = c.arg(1);
+        const uint32_t p = c.arg(2);
+        if (count > 0x10000 || (count && !c.valid(p, 8 * count)))
+            return kErrInvalidParam;
+        std::vector<Notification> asked;
+        for (uint32_t i = 0; i < count; ++i) {
+            const Notification n{c.read32(p + 8 * i), c.read32(p + 8 * i + 4)};
+            if (n.offset != kOffsetStop && n.offset >= size())
+                return kErrInvalidParam;
+            asked.push_back(n);
+        }
+        position(s->now()); // those passed until now are the old ones'
+        notifications = std::move(asked);
+        for (const Notification &n : notifications)
+            s->process.trackEvent(n.event);
+        return kOk;
     }
 
     std::optional<uint32_t> invokeBuffer(std::string_view m, Cpu &c) {
@@ -309,8 +421,9 @@ public:
         if (m == "SetCurrentPosition") {
             if (primary || c.arg(1) >= std::max(size(), 1u))
                 return kErrInvalidParam;
-            startPosition = c.arg(1) / block() * block();
-            startMs = s->now();
+            const uint64_t now = s->now();
+            position(now);
+            moveTo(c.arg(1) / block() * block(), now);
             outSynced = false;
             return kOk;
         }
@@ -336,7 +449,12 @@ public:
             const WaveFormat f = WaveFormat::read(c, c.arg(1));
             if (!f.usable())
                 return kErrBadFormat;
+            if (memory && playing)
+                return kErrInvalidCall; // stopped first, when the samples are the program's
             format = f;
+            frequency = f.rate;
+            if (memory)
+                silence();
             return kOk;
         }
         if (m == "GetVolume" || m == "GetPan" || m == "GetFrequency") {
@@ -366,20 +484,22 @@ public:
             frequency = c.arg(1) ? c.arg(1) : format.rate;
             return kOk;
         }
-        if (m == "GetStatus") { // DSBSTATUS_PLAYING 1, _LOOPING 4
+        if (m == "GetStatus") { // DSBSTATUS_PLAYING 1, _BUFFERLOST 2, _LOOPING 4
             position(s->now());
-            out(1, (playing ? 1u : 0u) | (playing && looping ? 4u : 0u));
+            out(1, (playing ? 1u : 0u) | (lost() ? 2u : 0u) | (playing && looping ? 4u : 0u));
             return kOk;
         }
         if (m == "Play") { // (reserved, priority, flags): DSBPLAY_LOOPING 1
-            if (primary) {
+            if (lost())
+                return kErrBufferLost;
+            if (primary && !memory) {
                 playing = true;
                 looping = true;
                 return kOk;
             }
             const uint64_t now = s->now();
             if (!playing) {
-                startMs = now;
+                moveTo(startPosition, now);
                 outSynced = false;
             } else {
                 rebase();
@@ -390,6 +510,8 @@ public:
         }
         if (m == "Stop") {
             rebase();
+            if (playing)
+                notifyStop();
             playing = false;
             return kOk;
         }
@@ -397,8 +519,10 @@ public:
         // in two pieces when it wraps round the end. DSBLOCK_FROMWRITECURSOR
         // 1, DSBLOCK_ENTIREBUFFER 2.
         if (m == "Lock") {
-            if (primary)
+            if (primary && !memory)
                 return kErrPriorityNeeded; // its mix isn't the program's to write
+            if (lost())
+                return kErrBufferLost;
             uint32_t offset = c.arg(1);
             uint32_t bytes = c.arg(2);
             if (c.arg(7) & 1) {
@@ -417,7 +541,9 @@ public:
             out(6, bytes - first);
             return kOk;
         }
-        if (m == "Unlock" || m == "Restore" || m == "Initialize")
+        if (m == "Restore")
+            return lost() ? kErrPriorityNeeded : kOk;
+        if (m == "Unlock" || m == "Initialize")
             return kOk;
         return std::nullopt;
     }
@@ -661,6 +787,8 @@ public:
         const std::string_view m = iface.methods[size_t(index)].name;
         if (m == "SetCooperativeLevel") {
             level = c.arg(2);
+            std::lock_guard<std::mutex> lock(s->mutex);
+            s->writePrimary = level == kWritePrimary;
             return kOk;
         }
         if (m == "Initialize" || m == "Compact" || m == "SetSpeakerConfig")
@@ -739,6 +867,19 @@ public:
     }
 };
 
+// The IDirectSoundCapture object a program makes by its class: it finds no
+// device to be initialized with.
+class Capture : public ComObject {
+public:
+    DirectSound::State *s = nullptr;
+
+    const ComInterface *query(const std::string &iid) override { return iid == kIidCapture ? &s->capture : nullptr; }
+    std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &) override {
+        const std::string_view m = iface.methods[size_t(index)].name;
+        return m == "Initialize" ? kErrNoDriver : kErrUninitialized;
+    }
+};
+
 class Output : public audio::OutputStream {
 public:
     explicit Output(std::shared_ptr<DirectSound::State> s) : _s(std::move(s)) {}
@@ -760,7 +901,8 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
     const uint8_t *bytes = cpu.memory().data();
     const double master = decibels(masterVolume);
     for (Buffer *b : buffers) {
-        if (b->primary || !b->memory)
+        // The primary buffer alone, when the program mixes into it itself.
+        if (b->primary != writePrimary || !b->memory)
             continue;
         const uint32_t position = b->position(at);
         if (!b->playing)
@@ -777,15 +919,16 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
             b->outCursor = target;
             b->outSynced = true;
         }
-        const double gain = master * decibels(b->volume);
+        const double gain = b->primary ? master : master * decibels(b->volume);
         double left = gain * (b->pan > 0 ? decibels(-b->pan) : 1.0);
         double right = gain * (b->pan < 0 ? decibels(b->pan) : 1.0);
         double step = double(b->frequency) / double(rate);
         double muffle = 1; // the rear's low-pass coefficient: 1 passes all
-        if (b->flags & kCtrl3d) {
+        if ((b->flags & kCtrl3d) && !b->primary) {
             const Ds3dResult placed = spatialize(listenerNow, b->place, rolloff);
-            left = gain * placed.left;
-            right = gain * placed.right;
+            const bool muted = (b->flags & kMuteAtMaxDistance) && placed.beyond;
+            left = muted ? 0 : gain * placed.left;
+            right = muted ? 0 : gain * placed.right;
             step *= placed.doppler;
             if (placed.behind > 0)
                 muffle = lowPassCoefficient(rearCutoff(placed.behind), rate);
@@ -819,9 +962,25 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         out[i] = int16_t(std::clamp(mix[i], -32768, 32767));
 }
 
+void DirectSound::State::setDueEvents() {
+    std::vector<uint32_t> due;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (!open)
+            return;
+        const uint64_t at = now();
+        for (Buffer *b : buffers)
+            if (!b->notifications.empty())
+                b->position(at);
+        due.swap(dueEvents);
+    }
+    for (const uint32_t event : due)
+        process.setEvent(event);
+}
+
 DirectSound::DirectSound(Win32Process &process) : _s(std::make_shared<State>(process)) {
     State *s = _s.get();
-    for (ComInterface *f : {&s->directSound, &s->buffer, &s->buffer3d, &s->listener})
+    for (ComInterface *f : {&s->directSound, &s->buffer, &s->notify, &s->buffer3d, &s->listener, &s->capture})
         s->com->define(*f);
     // Called for each sound, many times a frame, writing no memory but
     // through Cpu::write32: the instruction cache needn't check its code
@@ -852,6 +1011,47 @@ DirectSound::DirectSound(Win32Process &process) : _s(std::make_shared<State>(pro
         c.call(c.arg(0), {0, names, names + 32, c.arg(1)}, keepGoing);
         return kOk;
     });
+    const uint32_t wideNames = process.memory().alloc(128);
+    for (uint32_t i = 0; i < 64; ++i)
+        process.cpu().write16(wideNames + 2 * i, process.cpu().read8(names + i));
+    process.provideStdcall(dll, "DirectSoundEnumerateW", 2, [wideNames](Cpu &c) {
+        uint32_t keepGoing = 0;
+        c.call(c.arg(0), {0, wideNames, wideNames + 64, c.arg(1)}, keepGoing);
+        return kOk;
+    });
+
+    // Nothing to record from: no device is listed, and none made.
+    process.provideStdcall(dll, "DirectSoundCaptureCreate", 3, [](Cpu &c) {
+        if (!c.valid(c.arg(1), 4))
+            return kErrInvalidParam;
+        c.write32(c.arg(1), 0);
+        return kErrNoDriver;
+    });
+    for (const char *name : {"DirectSoundCaptureEnumerateA", "DirectSoundCaptureEnumerateW"})
+        process.provideStdcall(dll, name, 2, [](Cpu &c) { return c.arg(0) ? kOk : kErrInvalidParam; });
+
+    process.addEventSource([weak = std::weak_ptr<State>(_s)] {
+        if (const auto state = weak.lock())
+            state->setDueEvents();
+    });
+
+    auto earlier = process.createComObject;
+    process.createComObject = [weak = std::weak_ptr<State>(_s), earlier](const std::string &clsid,
+                                                                         const std::string &iid, uint32_t out) {
+        const auto state = weak.lock();
+        if (!state || !state->com || (clsid != kClsidDirectSound && clsid != kClsidCapture))
+            return earlier ? earlier(clsid, iid, out) : kClassNotRegistered;
+        const auto give = [&](auto object) {
+            object->s = state.get();
+            const ComInterface *f = object->query(iid);
+            if (!f)
+                return kENoInterface;
+            if (state->cpu.valid(out, 4))
+                state->cpu.write32(out, state->com->pointer(object, *f));
+            return kOk;
+        };
+        return clsid == kClsidCapture ? give(std::make_shared<Capture>()) : give(std::make_shared<Device>());
+    };
 }
 
 DirectSound::~DirectSound() {

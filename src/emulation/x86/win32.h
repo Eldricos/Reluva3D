@@ -256,6 +256,12 @@ public:
     void trackEvent(uint32_t handle);
     bool setEvent(uint32_t handle);
     ///@}
+    /**
+     * Calls `source` whenever a wait is about to look at an event, on the
+     * thread looking: for what sets events as time passes (DirectSound's
+     * notifications), to set those now due with setEvent. It must not wait.
+     */
+    void addEventSource(std::function<void()> source) { _eventSources.push_back(std::move(source)); }
 
     /** The top of the main thread's stack, which grows down from it. */
     uint32_t stackTop() const { return _stackTop; }
@@ -1002,6 +1008,11 @@ private:
         bool tracked = false;
     };
     std::map<uint32_t, Event> _events;
+    std::vector<std::function<void()>> _eventSources; // addEventSource's
+    void setDueEvents() const {
+        for (const auto &source : _eventSources)
+            source();
+    }
     std::string _currentFolder = "C:\\";
     std::map<uint32_t, OpenFile> _files;
     uint32_t _nextFile = 0x2000;

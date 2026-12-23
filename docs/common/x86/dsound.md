@@ -11,7 +11,8 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
 
 - **The card:** one, mixing in software: 8 and 16 bits, mono and
   stereo, 100 to 100,000 Hz (`GetCaps`), no hardware buffers.
-  `DirectSoundCreate` makes it (also bound by its ordinal, 1); `DirectSoundEnumerateA` lists it.
+  `DirectSoundCreate` makes it (also bound by its ordinal, 1), and so does
+  `CoCreateInstance`; `DirectSoundEnumerateA` and `W` list it.
 - **Buffers** (`IDirectSoundBuffer`): PCM, in the program's memory, which
   it writes between `Lock` and `Unlock` (in two pieces when it wraps round
   the end, from the write cursor or the whole buffer). `Play` once or
@@ -22,9 +23,23 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   frequency, so a program streaming into a buffer, or waiting for one to
   end, sees it move whether or not anything is heard. The write cursor is
   15 ms ahead of it while it plays. A buffer played once stops at its end.
+- **Notifications** (`IDirectSoundNotify`, from a buffer made with
+  `DSBCAPS_CTRLPOSITIONNOTIFY`): events set as play reaches their offsets,
+  each time round a looping buffer, and when it stops, by `Stop` or at its
+  end (`DSBPN_OFFSETSTOP`). Play starting on an offset, or moved past it,
+  doesn't set its event *(inferred)*. They are set when a program waits:
+  every wait on an event first asks what sets events by the clock
+  (`Win32Process::addEventSource`).
 - **The primary buffer:** its format (`SetFormat`) and its volume, which
-  is the card's; it can't be locked (`DSERR_PRIOLEVELNEEDED`), its mix
-  isn't the program's to write.
+  is the card's. It can be locked, and its samples written, at the
+  write-primary cooperative level alone (`DSERR_PRIOLEVELNEEDED`
+  otherwise). At that level it is heard in place of the other buffers,
+  which are lost until the program takes another level and restores them.
+  It is 16384 bytes then, Reluva's choice, as a card makes its own.
+- **Capture:** none, as on a machine with nothing to record from.
+  `DirectSoundCaptureEnumerateA` and `W` list no device;
+  `DirectSoundCaptureCreate`, and `Initialize` on an object made by
+  `CoCreateInstance`, give `DSERR_NODRIVER` *(inferred)*.
 - **3D** (`IDirectSound3DBuffer` from a buffer made with
   `DSBCAPS_CTRL3D`, `IDirectSound3DListener` from the primary buffer):
   positions, velocities, cones, distances, modes, the listener's
@@ -38,7 +53,9 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
     distance 6 dB times the rolloff. The documentation says only that a
     rolloff of 2 is twice the real world's fall, and the two agree at 1.
     LEGO Island uses the steeper one: its bricks' chirps, at rolloff 3,
-    were heard as loud far off as near with the other;
+    were heard as loud far off as near with the other. A buffer made with
+    `DSBCAPS_MUTE3DATMAXDISTANCE` is silent past the maximum distance, but
+    goes on playing, where the documentation has it stop;
   - the cone's outside volume, in decibels linearly between its angles;
   - pan: the nearer speaker gets it all, the farther one turned down by
     up to 20 dB for a sound straight to one side;
@@ -62,7 +79,9 @@ output is silent.
 
 - **Where the facts come from:** the DirectX 5 documentation and SDK
   headers (`dsound.h`): the interfaces' methods in order, their
-  arguments, flags, structures and errors.
+  arguments, flags, structures and errors. That a buffer reaching its end
+  counts as stopping is from Microsoft's page on
+  [DSBPOSITIONNOTIFY](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee416819(v=vs.85)).
 - `testDirectSound` (`common.unit.windows`) streams into a looping buffer
   for two seconds as SMACKW32 does, a quarter at a time behind the play
   position, and checks every frame comes out once and in order; then
@@ -70,8 +89,12 @@ output is silent.
   setting committed, to its left, and checks each speaker's level.
   `testSound3d` checks the model: distance, pan, cone, the listener's
   turn, head-relative and disabled modes, Doppler and the rear.
-- **Confidence:** published, but the rear's muffling, which is Reluva's
-  own.
+- `common.unit.directsound` checks notifications as the clock moves, and a
+  program streaming by waiting on two of them in turn; the primary buffer
+  written by the program; the maximum distance; and capture and the
+  classes.
+- **Confidence:** published, but what's marked inferred, and the rear's
+  muffling, which is Reluva's own.
 
 ## Used by
 

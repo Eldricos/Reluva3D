@@ -47,7 +47,7 @@ the COM host does when a method isn't stood in for
 | **OpenGL** | Nothing | `opengl32.dll`, GDI's pixel formats, the MiniGLs |
 | **WinG, DCI** | Nothing | `wing32.dll`, `dciman32.dll` |
 | **Card makers' libraries** | Glide only | S3's S3D and MeTaL, Rendition's Speedy3D and RRedline, PowerSGL, ATI's 3D CIF, Matrox's MSI, Creative's CGL, NVIDIA's for the NV1 |
-| DirectSound | Playback, 3D buffers and listener | PCM only; `IDirectSoundNotify`, `IKsPropertySet` and capture aren't found; no hardware buffers reported; `DirectSoundEnumerateW` |
+| DirectSound | Playback, notifications, writing the primary buffer, 3D buffers and listener | PCM only; `IKsPropertySet` isn't found; no hardware buffers reported |
 | **EAX** | Nothing | EAX 1 and 2 |
 | **DirectMusic** | A player of its files for `age`, and a DLS synthesizer | The COM objects a hosted program asks for |
 | A3D | The version 4 object (A3D 3) | A3D 1 and 2's objects and `a3d.dll`; reflections, occlusion, Doppler and cones are accepted and not heard |
@@ -126,12 +126,10 @@ for every interface.
 
 ### 4. DirectSound in full, and EAX (next)
 
-- `IDirectSoundNotify`, needed by programs that stream by events.
 - `IKsPropertySet`, then EAX 1 and 2 over it: the environments, their
   reverb, and EAX 2's occlusion and obstruction, on the mixer's reverb
   and filters ([mixer.md](common/audio/mixer.md)).
 - Hardware buffers reported where a program will only then use 3D.
-- Capture, as a machine with no microphone.
 - Need for Speed III has a DirectSound of its own. Moving it to this one
   is a change apart, once this one does all it does.
 
