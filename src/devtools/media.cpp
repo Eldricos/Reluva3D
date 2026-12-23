@@ -2,10 +2,11 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's shared commands for games' media: a CD image's audio
-// tracks, AVI movies and FLIC animations (common/cue.h, video/avi.h,
-// video/flic.h).
+// tracks, MIDI files, AVI movies and FLIC animations (common/cue.h,
+// audio/midi.h, video/avi.h, video/flic.h).
 
 #include "audio/decode.h"
+#include "audio/midi.h"
 #include "audio/prologic.h"
 #include "audio/wav.h"
 #include "common/cue.h"
@@ -28,6 +29,7 @@
 #include <set>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -365,9 +367,58 @@ int cmdProLogic(int argc, char **argv) {
     return 0;
 }
 
+// A MIDI file as Reluva plays it, on its own instruments or a DLS
+// collection's.
+int cmdMidiRender(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: reluva-tool midi-render <file.mid> <out.wav> [instruments.dls]\n");
+        return 2;
+    }
+    Bytes data;
+    if (!readFile(argv[2], data))
+        return 1;
+    auto sequence = std::make_shared<reluva::audio::MidiSequence>();
+    if (reluva::Error error = reluva::audio::readMidiFile(data, *sequence)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], error.message.c_str());
+        return 1;
+    }
+    std::shared_ptr<const reluva::audio::MidiInstruments> instruments = reluva::audio::generalMidi();
+    if (argc > 4) {
+        reluva::audio::DlsCollection collection;
+        if (!readFile(argv[4], data))
+            return 1;
+        if (reluva::Error error = reluva::audio::readDls(data, collection)) {
+            std::fprintf(stderr, "%s: %s\n", argv[4], error.message.c_str());
+            return 1;
+        }
+        instruments = reluva::audio::dlsInstruments(std::move(collection));
+    }
+    std::printf("%zu events, %.2f s\n", sequence->events.size(), sequence->lengthMs / 1000);
+    reluva::audio::Sound out;
+    out.rate = 44100;
+    out.channels = 2;
+    constexpr double kTail = 2; // seconds for the last notes to die away
+    const size_t frames = size_t((sequence->lengthMs / 1000 + kTail) * out.rate);
+    out.samples.resize(frames * 2);
+    reluva::audio::MidiSong song(sequence, instruments, 0, sequence->lengthMs);
+    constexpr size_t kRead = 1024;
+    for (size_t at = 0; at < frames; at += kRead)
+        song.read(out.samples.data() + at * 2, int(std::min(kRead, frames - at)), out.rate);
+    const std::vector<uint8_t> bytes = reluva::audio::encodePcmWav(out);
+    std::ofstream f(argv[3], std::ios::binary);
+    f.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    if (!f) {
+        std::fprintf(stderr, "cannot write %s\n", argv[3]);
+        return 1;
+    }
+    return 0;
+}
+
 const Commands kCommands(
     "",
     {
+        {"midi-render", "<file.mid> <out.wav> [instruments.dls]",
+         "a MIDI file played on Reluva's own instruments, or a DLS collection's (Windows' gm.dls)", cmdMidiRender},
         {"avi-frames", "<file.avi> [output dir] [frame number... | all]",
          "an AVI's streams; decode every frame (Cinepak), timed, writing those asked for as TGA files", cmdAviFrames},
         {"flic-frames", "<file.flc> [output dir] [frame number... | all]",

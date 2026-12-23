@@ -54,10 +54,18 @@ public:
     void noteOn(int channel, int key, int velocity);
     /** Lets a channel's notes of that key go, each fading by its release. */
     void noteOff(int channel, int key);
-    /** Every voice, cut at once. */
+    /** Every voice, or a channel's, cut at once. */
+    ///@{
     void allNotesOff();
-    /** Lets every note go, each fading by its release, the sustain pedals let up. */
+    void allNotesOff(int channel);
+    ///@}
+    /** Lets every note go, or a channel's, each fading by its release, the sustain pedals let up. */
+    ///@{
     void releaseAll();
+    void releaseAll(int channel);
+    ///@}
+    /** The most voices at once (0, as at first: any number): a note beyond them cuts the oldest. */
+    void setVoiceLimit(size_t voices) { _voiceLimit = voices; }
 
     /**
      * Adds `frames` stereo frames to `out` (interleaved, so 2 x frames
@@ -124,7 +132,8 @@ private:
 
     int _rate;
     std::array<Channel, 64> _channels{};
-    std::vector<Voice> _voices;
+    std::vector<Voice> _voices; // oldest first
+    size_t _voiceLimit = 0;
 };
 
 } // namespace reluva::audio

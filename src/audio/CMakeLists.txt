@@ -2,8 +2,8 @@
 # Copyright (C) 2026 The Reluva contributors
 
 # reluva_audio: the mixer, streams and decoders (WAV, MP3, ADPCM, ...),
-# tracker music (MOD, S3M, XM, IT), and DirectMusic's player with its DLS
-# synthesizer.
+# tracker music (MOD, S3M, XM, IT), MIDI with its instruments, and
+# DirectMusic's player, on a DLS synthesizer.
 add_library(reluva_audio STATIC
     compressed.cpp
     decode.cpp
@@ -11,6 +11,8 @@ add_library(reluva_audio STATIC
     dls.cpp
     ea_audio.cpp
     environment.cpp
+    general_midi.cpp
+    midi.cpp
     mixer.cpp
     mp3.cpp
     prologic.cpp

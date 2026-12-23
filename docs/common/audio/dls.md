@@ -89,4 +89,6 @@ give the pitches their keys should (London's strings at keys 45 and 57:
 
 ## Used by
 
+- **MIDI music** ([general-midi.md](general-midi.md)): the synthesizer, and
+  a collection a player has, such as Windows' `gm.dls`.
 - **`age`**: Midtown Madness 2's `aud/dmusic/*.dls` (14 collections, 204 instruments, 368 waves), for its music ([music.md](../../engines/age/games/mm2/systems/music.md)).

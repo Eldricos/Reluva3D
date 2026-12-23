@@ -227,6 +227,8 @@ void DlsSynth::noteOn(int channel, int key, int velocity) {
         // Velocity: its square, as gain (DLS's default curve).
         const float vel = float(velocity) / 127;
         v.velocityGain = vel * vel * dbToGain(v.art.gainDb + float(v.info.gain) / 655360.0f);
+        if (_voiceLimit && _voices.size() >= _voiceLimit)
+            _voices.erase(_voices.begin());
         _voices.push_back(v);
         break;
     }
@@ -264,6 +266,22 @@ void DlsSynth::setSustain(int channel, bool down) {
 
 void DlsSynth::allNotesOff() {
     _voices.clear();
+}
+
+void DlsSynth::allNotesOff(int channel) {
+    _voices.erase(std::remove_if(_voices.begin(), _voices.end(), [&](const Voice &v) { return v.channel == channel; }),
+                  _voices.end());
+}
+
+void DlsSynth::releaseAll(int channel) {
+    for (Voice &v : _voices)
+        if (v.channel == channel && v.releasedAt < 0) {
+            v.held = false;
+            v.releasedAt = v.time;
+            v.releaseLevel = v.level;
+        }
+    if (channel >= 0 && size_t(channel) < _channels.size())
+        _channels[size_t(channel)].sustain = false;
 }
 
 void DlsSynth::releaseAll() {
