@@ -1538,6 +1538,27 @@ static void testX86Disassembler() {
     const uint8_t call[] = {0xe8, 0xfb, 0xff, 0xff, 0xff};
     const x86::Instruction c = x86::disassemble(call, sizeof call, 0x10000);
     CHECK(c.hasTarget && c.target == 0x10000 && !x86::disassemble(cases[0].bytes.data(), 1, 0).hasTarget);
+    // 16-bit code, with a prefix for what's 32-bit there; its jumps come round at 64 KB.
+    const std::vector<Case> cases16 = {
+        {{0x8b, 0x46, 0x08}, "mov ax, word ptr [bp + 8]"},
+        {{0x66, 0x8b, 0x46, 0x08}, "mov eax, dword ptr [bp + 8]"},
+        {{0x67, 0x8b, 0x04, 0x8b}, "mov ax, word ptr [ebx + ecx*4]"},
+        {{0x9a, 0x34, 0x12, 0x07, 0x00}, "lcall 0x7:0x1234"},
+        {{0xc8, 0x04, 0x00, 0x00}, "enter 4, 0"},
+        {{0x99}, "cwd"},
+        {{0xf3, 0xa5}, "rep movsw word ptr es:[di], word ptr [si]"},
+        {{0xca, 0x04, 0x00}, "retf 4"},
+        {{0xe8, 0xf0, 0xff}, "call 0x1fff3"},
+        {{0x67, 0xe3, 0x02}, "jecxz 0x10005"},
+    };
+    for (const Case &k : cases16) {
+        const x86::Instruction i = x86::disassemble(k.bytes.data(), k.bytes.size(), 0x10000, 16);
+        const std::string text = i.operands.empty() ? i.mnemonic : i.mnemonic + " " + i.operands;
+        if (!i.valid || i.size != int(k.bytes.size()) || text != k.text) {
+            std::printf("  disassembled \"%s\" (%d bytes), expected \"%s\"\n", text.c_str(), i.size, k.text);
+            CHECK(false);
+        }
+    }
     // Not instructions: one byte, to show as data; cut short too.
     const uint8_t bad[] = {0x0f, 0xff, 0x8f, 0xc8, 0xe8, 0x00};
     const x86::Instruction b0 = x86::disassemble(bad, 2, 0);

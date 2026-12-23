@@ -287,6 +287,38 @@ int cmdNeInfo(int argc, char **argv) {
     return 0;
 }
 
+// Instructions of one of a 16-bit file's segments, from an offset in it.
+int cmdNeDisasm(int argc, char **argv) {
+    if (argc < 5) {
+        std::fprintf(stderr, "usage: reluva-tool ne-disasm <file> <segment> <offset> [count]\n");
+        return 2;
+    }
+    Bytes d;
+    if (!readFile(argv[2], d))
+        return 1;
+    reluva::NeImage ne;
+    if (reluva::Error err = reluva::parseNe(d, ne)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+        return 1;
+    }
+    const size_t number = std::strtoul(argv[3], nullptr, 0);
+    if (!number || number > ne.segments.size()) {
+        std::fprintf(stderr, "%s has segments 1 to %zu\n", argv[2], ne.segments.size());
+        return 1;
+    }
+    const reluva::NeImage::Segment &segment = ne.segments[number - 1];
+    auto offset = uint32_t(std::strtoul(argv[4], nullptr, 0));
+    const int count = argc > 5 ? std::atoi(argv[5]) : 32;
+    for (int n = 0; n < count && offset < segment.size && segment.offset + offset < d.size(); ++n) {
+        const size_t at = segment.offset + offset;
+        const size_t left = std::min<size_t>(d.size() - at, segment.size - offset);
+        const reluva::x86::Instruction i = reluva::x86::disassemble(d.data() + at, left, offset, 16);
+        std::printf("%zu:%04x  %-6s %s\n", number, offset, i.valid ? i.mnemonic.c_str() : "db", i.operands.c_str());
+        offset += uint32_t(std::max(i.size, 1));
+    }
+    return 0;
+}
+
 const Commands kCommands(
     "",
     {
@@ -295,6 +327,8 @@ const Commands kCommands(
         {"ne-info", "<file>",
          "what a 16-bit Windows program, DLL or font file (.fon) holds and needs: its segments, imports and resources",
          cmdNeInfo},
+        {"ne-disasm", "<file> <segment> <offset> [count]",
+         "a 16-bit program's or DLL's instructions, from an offset in one of its segments (from 1)", cmdNeDisasm},
         {"pe-disasm", "<file.dll|file.exe> <address> [count]",
          "a Windows executable's or DLL's instructions from an address (as loaded at its own base)", cmdPeDisasm},
         {"x86-run", "<file.dll> [-call Export [arg|table]...]",
