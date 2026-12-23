@@ -29,7 +29,7 @@ and need none of it.
 
 ### What there is
 
-Read from the source in December 2026, phase 2 and the first part of 3 included. "Ends the run" is what
+Read from the source in December 2026, phases 2 and 3 included. "Ends the run" is what
 the COM host does when a method isn't stood in for
 (`src/emulation/x86/com.cpp`).
 
@@ -106,7 +106,7 @@ Done when: a test program draws a stencilled, multitextured, compressed
 scene through Direct3D 3, the same in software and, within a rounding step,
 on the GPU.
 
-### 3. The rest of DirectDraw and Direct3D 1 to 7 (next)
+### 3. The rest of DirectDraw and Direct3D 1 to 7 (done)
 
 - Done: every DirectDraw and Direct3D method on phase 1's list
   ([directx.md](common/x86/directx.md)).
@@ -118,9 +118,13 @@ on the GPU.
   ([d3drm.md](common/x86/d3drm.md)), though a progressive mesh stays
   empty: what its files hold isn't documented.
 
-Done when: phase 1's list is empty for DirectDraw and Direct3D.
+- Done: DirectInput's object lists and force feedback's answers, and the
+  A3D methods left.
 
-### 4. DirectSound in full, and EAX
+Done when: phase 1's list is empty for DirectDraw and Direct3D. It's empty
+for every interface.
+
+### 4. DirectSound in full, and EAX (next)
 
 - `IDirectSoundNotify`, needed by programs that stream by events.
 - `IKsPropertySet`, then EAX 1 and 2 over it: the environments, their

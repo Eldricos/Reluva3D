@@ -32,43 +32,7 @@ namespace {
 
 // The methods that end the run when called, "Interface::Method", in order.
 // Each is a gap: what's added is taken out, and nothing is put in.
-const std::set<std::string> kMissing = {
-    "IA3dMaterial::Duplicate",
-    "IA3dMaterial::Load",
-    "IA3dMaterial::Save",
-    "IA3dMaterial::Serialize",
-    "IA3dMaterial::UnSerialize",
-    "IA3dSource::LoadWaveFile",
-    "IDirectInput2A::FindDevice",
-    "IDirectInput7A::FindDevice",
-    "IDirectInputDevice2A::CreateEffect",
-    "IDirectInputDevice2A::EnumCreatedEffectObjects",
-    "IDirectInputDevice2A::EnumEffects",
-    "IDirectInputDevice2A::EnumObjects",
-    "IDirectInputDevice2A::Escape",
-    "IDirectInputDevice2A::GetEffectInfo",
-    "IDirectInputDevice2A::GetForceFeedbackState",
-    "IDirectInputDevice2A::GetObjectInfo",
-    "IDirectInputDevice2A::RunControlPanel",
-    "IDirectInputDevice2A::SendDeviceData",
-    "IDirectInputDevice2A::SendForceFeedbackCommand",
-    "IDirectInputDevice7A::CreateEffect",
-    "IDirectInputDevice7A::EnumCreatedEffectObjects",
-    "IDirectInputDevice7A::EnumEffects",
-    "IDirectInputDevice7A::EnumEffectsInFile",
-    "IDirectInputDevice7A::EnumObjects",
-    "IDirectInputDevice7A::Escape",
-    "IDirectInputDevice7A::GetEffectInfo",
-    "IDirectInputDevice7A::GetForceFeedbackState",
-    "IDirectInputDevice7A::GetObjectInfo",
-    "IDirectInputDevice7A::RunControlPanel",
-    "IDirectInputDevice7A::SendDeviceData",
-    "IDirectInputDevice7A::SendForceFeedbackCommand",
-    "IDirectInputDevice7A::WriteEffectToFile",
-    "IDirectInputDeviceA::EnumObjects",
-    "IDirectInputDeviceA::GetObjectInfo",
-    "IDirectInputDeviceA::RunControlPanel",
-};
+const std::set<std::string> kMissing = {};
 
 // A program with every library, and one of each object they make.
 struct Objects : test::ComProgram {

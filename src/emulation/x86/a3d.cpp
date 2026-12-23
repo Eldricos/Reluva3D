@@ -9,10 +9,13 @@
 #include "emulation/x86/a3d.h"
 
 #include "audio/mixer.h"
+#include "common/log.h"
+#include "common/riff.h"
 #include "emulation/x86/com.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <string_view>
 
@@ -332,6 +335,45 @@ public:
 
     const ComInterface *query(const std::string &iid) override { return iid == s->source.iid ? &s->source : nullptr; }
 
+    // A WAVE file's format and data.
+    uint32_t loadFile(const std::string &path) {
+        std::vector<uint8_t> bytes;
+        const uint32_t handle = s->process.openFile(path, "rb");
+        if (!handle)
+            return kEFail;
+        uint8_t buffer[65536];
+        for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, s->process.file(handle)->file)) > 0;)
+            bytes.insert(bytes.end(), buffer, buffer + n);
+        s->process.closeFile(handle);
+        RiffChunk riff;
+        if (readRiff(bytes, riff))
+            return kEFail;
+        const RiffChunk *format = riff.find("fmt ");
+        const RiffChunk *wave = riff.find("data");
+        if (riff.type != "WAVE" || !format || format->size < 16 || !wave || format->u16(0) != 1) {
+            log::warning("A3D: %s isn't a WAVE file of PCM", path.c_str());
+            return kEFail;
+        }
+        const uint32_t to = wave->size ? s->process.memory().alloc(uint32_t(wave->size)) : 0;
+        if (!to)
+            return kEOutOfMemory;
+        stop();
+        if (data)
+            s->process.memory().free(data);
+        data = to;
+        size = uint32_t(wave->size);
+        std::memcpy(s->cpu.memory().data() + data, wave->data, size);
+        formatSet = true;
+        formatTag = 1;
+        channels = std::max<uint16_t>(format->u16(2), 1);
+        rate = format->u32(4);
+        blockAlign = std::max<uint16_t>(format->u16(12), 1);
+        bitsPerSample = format->u16(14);
+        bytesPerSecond = rate * blockAlign;
+        stoppedPos = fed = 0;
+        return kSOk;
+    }
+
     // The play position (bytes, a whole block), as of the process's clock.
     uint32_t cursor() {
         if (!playing || !size)
@@ -499,6 +541,8 @@ public:
             data = size = 0;
             return kSOk;
         }
+        if (m == "LoadWaveFile") // (file)
+            return loadFile(c.string(c.arg(1)));
         if (m == "LoadWaveData") { // (data, bytes): a copy of it
             const uint32_t from = c.arg(1);
             const uint32_t bytes = c.arg(2);
@@ -712,6 +756,18 @@ public:
         }
         if (m.substr(0, 3) == "Set" || m == "SelectPreset")
             return kSOk;
+        if (m == "Duplicate") { // (out)
+            auto copy = std::make_shared<Material>();
+            copy->s = s;
+            if (!c.valid(c.arg(1), 4))
+                return kEInvalidArg;
+            c.write32(c.arg(1), s->com.pointer(copy, s->material));
+            return kSOk;
+        }
+        // No documentation found gives what a material is as a file or as
+        // bytes, so none is read or written.
+        if (m == "Load" || m == "Save" || m == "Serialize" || m == "UnSerialize")
+            return kEFail;
         return std::nullopt;
     }
 };

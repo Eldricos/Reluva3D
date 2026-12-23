@@ -154,6 +154,11 @@ are the SDK headers' (`directx/interfaces.cpp`).
     buffer of changes (`DIPROP_BUFFERSIZE`, `GetDeviceData`).
   - A key is its scan code, an extended key's with 0x80 (the up arrow,
     0x48 extended, is `DIK_UP`, 0xc8), as DirectInput numbers them.
+  - Their axes, buttons and keys are listed and described (`EnumObjects`,
+    `GetObjectInfo`), under English names of Reluva's own.
+  - Neither gives forces: no effects are listed or made, and the rest of
+    force feedback answers `DIERR_UNSUPPORTED` *(inferred)*. A device is
+    never found by name (`FindDevice`).
   - `DirectInput::mouseHeld` tells the engine when the program has the
     mouse acquired exclusively: it reads the mouse's movement then, and
     Windows' pointer is hidden, so the engine holds the mouse in its
@@ -410,6 +415,7 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   the RGB one's colours, the entries left alone, and which devices are
   listed.
 
+- `testInputObjects` checks the objects listed, and what neither device has.
 - `testInput` checks DirectInput's mouse (its state, its movement since
   the last read, its buffer) and keyboard.
 - **Confidence:** published unless marked. Inferred, with no game or

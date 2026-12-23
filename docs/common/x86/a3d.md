@@ -11,6 +11,7 @@ machine has an A3D card.
 - Sources hold their wave data (PCM, 8 or 16 bits, mono or stereo) in
   the program's memory. The program fills it through `Lock` and
   `Unlock`.
+- `LoadWaveFile` reads a WAVE file of PCM; a compressed one fails.
 - A playing source's position follows the process's clock (`milliseconds`)
   at its rate and pitch. It wraps round when looped, and a source played
   once stops at its end. `GetWavePosition`, `GetWaveTime` and `GetStatus`
@@ -40,6 +41,8 @@ machine has an A3D card.
   empty and silent. Only the streamed ones (music, voices) were heard.
 - Geometry (occlusion, reflections), materials, cones, Doppler and EQ
   are accepted and not heard. `IsFeatureAvailable` reports none.
+- A material can be copied, but not loaded, saved or put into bytes:
+  what it is as a file isn't in any documentation found, so those fail.
 - Wave events (`SetWaveEvent`) are set as play passes their offsets. They
   are the only events whose state the process keeps
   (`Win32Process::trackEvent`). Every other event reads as set to a
@@ -60,6 +63,7 @@ machine has an A3D card.
   fills the source through a `Lock` that wraps round, plays it once and
   then looped as the clock moves, and checks its position, its status,
   the samples the mixer hears, and a wave event set as play passes it.
+- `testA3dFiles` loads a WAVE file into a source, and copies a material.
 - **Confidence:** published unless marked.
 
 ## Used by
