@@ -98,6 +98,8 @@ public:
     std::function<std::optional<std::filesystem::path>(const std::string &path, bool forWriting)> mapPath;
     /** A path of the program's made whole, from the current folder, in capitals. */
     std::string fullPath(std::string_view path) const;
+    /** Makes a folder the current one, or its drive's if that's another drive; false if it isn't there. */
+    bool setFolder(std::string_view path);
     /** Settings in WIN.INI, by section and key in any case; empty if there's none. */
     std::string profileString(std::string_view section, std::string_view key) const;
 

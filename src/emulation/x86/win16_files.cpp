@@ -204,6 +204,17 @@ void Win16Process::dosResult(uint32_t result, int error) {
     _cpu.flags = error ? _cpu.flags | Cpu16::CF : _cpu.flags & ~uint32_t(Cpu16::CF);
 }
 
+bool Win16Process::setFolder(std::string_view path) {
+    const std::string folder = fullPath(path);
+    const auto host = hostPath(folder, false);
+    std::error_code ec;
+    if (folder.size() != 3 && !(host && stdfs::is_directory(*host, ec)))
+        return false;
+    if (folder.front() == _folder.front())
+        _folder = folder.ends_with('\\') ? folder : folder + "\\";
+    return true;
+}
+
 bool Win16Process::dosFunction(uint8_t function) {
     const uint16_t ax = _cpu.get16(Cpu16::AX);
     const uint16_t bx = _cpu.get16(Cpu16::BX);
@@ -292,12 +303,7 @@ bool Win16Process::dosFunction(uint8_t function) {
         return true;
     }
     case 0x3b: { // set the current folder
-        const std::string folder = fullPath(_cpu.string(dsDx));
-        const auto host = hostPath(folder, false);
-        const bool there = folder.size() == 3 || (host && stdfs::is_directory(*host, ec));
-        if (there && folder.front() == _folder.front())
-            _folder = folder.ends_with('\\') ? folder : folder + "\\";
-        give(there ? 0 : -kPathNotFound);
+        give(setFolder(_cpu.string(dsDx)) ? 0 : -kPathNotFound);
         return true;
     }
     case 0x47: { // get it, without its drive and first backslash

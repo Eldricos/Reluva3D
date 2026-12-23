@@ -49,3 +49,5 @@ bytes each, the last word the picture's resource number.
 
 - The launcher, for a game's icon, from its `.ico`, its 32-bit program or
   its [16-bit one](../ne.md).
+- [Windows for 16-bit programs](../x86/win16-windows.md)' icons and
+  cursors.

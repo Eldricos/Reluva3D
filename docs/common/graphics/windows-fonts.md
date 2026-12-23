@@ -62,3 +62,5 @@ for it. A character's strokes run up to where the next one's start.
 ## Used by
 
 - [Metafiles](metafile.md), for text in a font they're given.
+- [Windows for 16-bit programs](../x86/win16-windows.md), for fonts
+  they bring.

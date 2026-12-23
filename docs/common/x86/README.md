@@ -15,7 +15,8 @@ documentation. It's all in `src/emulation/x86/`.
 | [cpu.md](cpu.md) | The processor: the integer instructions, the x87 unit, native functions, and the decoded-instruction cache |
 | [cpu16.md](cpu16.md) | A 16-bit processor with segments, for Windows 3.1's own programs |
 | [ne-loader.md](ne-loader.md) | Loading Windows 3.1's own programs and DLLs for it |
-| [win16.md](win16.md) | Windows 3.1 for its own programs: `KERNEL` and DOS so far |
+| [win16.md](win16.md) | Windows 3.1 for its own programs: `KERNEL` and DOS |
+| [win16-windows.md](win16-windows.md) | Its windows, menus, dialogs and drawing: `USER` and `GDI` |
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, MSVCRT, USER32 and GDI32, the registry, COM, input, threads |
 | [directx.md](directx.md) | DirectDraw, Direct3D 5 and 7 (in software) and DirectInput |

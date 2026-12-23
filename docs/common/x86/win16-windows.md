@@ -1,0 +1,113 @@
+# Windows and drawing for 16-bit programs
+
+## What it is
+
+The `USER` and `GDI` of Windows 3.1, for a program on
+[Windows for 16-bit programs](win16.md): windows that overlap on a screen
+of 256 colours, with their frames, menus, dialogs and messages, all drawn
+by Reluva. `x86::Win16User` (`src/emulation/x86/win16_user.h`) is the one,
+`x86::Win16Gdi` (`src/emulation/x86/win16_gdi.h`) the other.
+
+An engine makes both, gives the player's input to `Win16User`, and shows
+`Win16Gdi`'s screen when `pump` is called.
+
+## What Reluva supports
+
+The functions SimAnt for Windows calls, and a few that go with them:
+
+- **Windows** (`win16_windows.cpp`): classes, creating and destroying,
+  children and owned windows, their order, minimizing and maximizing,
+  painting only what came into sight, and scrolling.
+- **Messages and input** (`win16_input.cpp`): sending, posting, timers, the
+  mouse with its capture and double clicks, the keyboard, who is active and
+  who has the focus.
+- **Frames** (`win16_frame.cpp`): captions, borders and scroll bars, moved,
+  sized and scrolled by the player, and `DefWindowProc`.
+- **Menus** (`win16_menu.cpp`): a window's bar, popups, submenus and the
+  system menu, by mouse and by keyboard.
+- **Dialogs** (`win16_dialog.cpp`): from templates, with the keys for moving
+  among controls; message boxes; lists of files.
+- **Controls** (`win16_controls.cpp`): push buttons, labels, lines of text to
+  edit, lists, and scroll bars.
+- **Resources and the rest** (`win16_user.cpp`): icons, cursors, shortcut
+  keys, `wsprintf`, atoms.
+- **Drawing** (`win16_gdi.cpp`): pens, solid brushes, polygons, text, clipping
+  and regions, [palettes](../graphics/system-palette.md), and
+  `SetDIBitsToDevice` for pictures of 1, 4 and 8 bits.
+
+These end the run with a message that names them:
+
+- buttons other than push buttons, text to edit on more than one line,
+  combo boxes, and dialogs with a menu or a class of their own;
+- menu items that are bitmaps or drawn by the program, and classes with a
+  menu;
+- mapping modes other than a unit to a pixel, and pictures that are
+  compressed or have more colours.
+
+Differences from Windows:
+
+- The program is alone on the screen: it's never made inactive, and
+  Alt+Tab, Ctrl+Esc and `Switch To...` do nothing. `Move` and `Size` in the
+  system menu do nothing either.
+- A window follows the mouse as it's dragged, rather than an outline.
+- A colour from outside the palette is drawn as the nearest of Windows' 20,
+  not as a pattern of two.
+- Message boxes have no icons, and Windows' own cursors are all the arrow.
+- The keyboard is an American one.
+- A dialog's font is Windows' system font, whatever its template says.
+- Text is in Reluva's own font (`src/graphics/font.h`), or in
+  [one the program brings](../graphics/windows-fonts.md): Windows' fonts
+  aren't ours to give.
+
+## How it works
+
+**Procedures.** A window's procedure is the program's code, called on its own
+stack from C++ while the function that sends the message is still running.
+Controls and dialogs have procedures too, in C++, at addresses the program
+can call. Any message may destroy the window it's for, so a window is looked
+up again after each.
+
+**What's in sight.** Each window keeps the part of the screen it still has to
+paint, as an `Area` (`src/graphics/area.h`): rectangles that don't overlap.
+When windows move, what was in sight before and after is compared; the
+frames and backgrounds of what's new are drawn at once, and `WM_PAINT` comes
+for the rest when there's nothing else to do.
+
+**Loops of Windows' own.** While a menu is open, a window is dragged or a
+dialog is up, C++ takes the input and gives out the other messages, so the
+program's timers go on. A program that looks for input itself from one of
+those messages may take the button's release: SimAnt does. So the loops for
+a held button also end once it isn't held.
+
+**The order of messages** is: posted ones, input, `WM_QUIT`, `WM_PAINT`,
+timers.
+
+**A child's caption.** Clicking one brings the child to the front with
+`WM_CHILDACTIVATE`. Windows never draws it as active: SimAnt does that
+itself, with `WM_NCACTIVATE`.
+
+## Sources and checks
+
+- **Where the facts come from:** Microsoft's documentation of Windows 3.1's
+  functions, messages and structures, much of it still in
+  [today's](https://learn.microsoft.com/en-us/windows/win32/winmsg/windowing);
+  ordinals and arguments are those of Open Watcom 1.9's `windows.lib` and
+  headers. The dialog template's layout is
+  [described by Microsoft](https://learn.microsoft.com/en-us/windows/win32/dlgbox/dlgbox-overviews)
+  for its 32-bit form; the 16-bit one is *(inferred)* from it and SimAnt's.
+- The frames' measures, such as a caption of 20 pixels and a scroll bar of
+  17, are those commonly given for Windows' VGA driver *(inferred)*. How
+  buttons, arrows, ticks and message boxes are laid out and drawn is
+  *(guessed)*: it hasn't been compared with Windows itself.
+- `common.unit.win16_windows` and `common.unit.win16_gdi` call the functions
+  as a program does, with a player who clicks and types;
+  `common.unit.area` compares `Area` with sets of pixels.
+- **Checked by hand** with SimAnt for Windows (1.34, 1992): its title and
+  new game, playing, its menus by mouse and keyboard, moving, scrolling,
+  maximizing and minimizing its windows, saving a game and loading it, and
+  quitting. Its sound functions were faked.
+- **Confidence:** published, unless marked.
+
+## Used by
+
+- No engine yet.

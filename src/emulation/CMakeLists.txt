@@ -16,8 +16,16 @@ add_library(reluva_emulation STATIC
     x86/ne_loader.cpp
     x86/segment_memory.cpp
     x86/win16.cpp
+    x86/win16_controls.cpp
+    x86/win16_dialog.cpp
     x86/win16_files.cpp
+    x86/win16_frame.cpp
+    x86/win16_gdi.cpp
+    x86/win16_input.cpp
     x86/win16_memory.cpp
+    x86/win16_menu.cpp
+    x86/win16_user.cpp
+    x86/win16_windows.cpp
     x86/cpu_cache.cpp
     x86/disasm.cpp
     x86/dplay.cpp
@@ -65,4 +73,4 @@ add_library(reluva_emulation STATIC
     x86/glide/glide_x86.cpp)
 # graphics: the Glide stand-in's pipeline (src/graphics/glide/), which x86/glide/ serves to programs;
 # video: the AVI decoder MCIWnd's movies play through.
-target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_video PRIVATE reluva_warnings)
+target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_video PRIVATE reluva_warnings reluva_image)

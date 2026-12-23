@@ -162,6 +162,8 @@ public:
     void abort(std::string message);
     /** Asks a run on another thread to end with an error. Safe from any thread. */
     void requestStop() { _stop.store(true, std::memory_order_relaxed); }
+    /** Whether either has been asked for and the run hasn't ended yet, for native code that waits. */
+    bool isStopping() const { return !_abort.empty() || _stop.load(std::memory_order_relaxed); }
     /** Ends a run with an error after so many more instructions (0: never). */
     void setInstructionLimit(uint64_t limit) { _limitAt = limit ? _executed + limit : ~uint64_t(0); }
     /** The instructions run so far. */

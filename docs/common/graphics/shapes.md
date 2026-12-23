@@ -43,3 +43,5 @@ can leave out its border.
 - [Metafiles](metafile.md).
 - [Hosted Windows programs](../x86/windows.md)' lines, shapes and brushes.
 - [Windows' vector fonts](windows-fonts.md).
+- [Windows for 16-bit programs](../x86/win16-windows.md)' lines and
+  polygons.

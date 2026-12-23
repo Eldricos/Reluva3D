@@ -41,8 +41,14 @@ struct Fixup {
 struct TestSegment {
     Bytes data;
     uint16_t flags = 0; // 1: data, 8: iterated
-    std::vector<Fixup> fixups;
+    std::vector<Fixup> fixups{};
     uint16_t memorySize = 0; // 0: the data's
+};
+/** A resource, its type and itself by number. */
+struct TestResource {
+    uint16_t type = 0;
+    uint16_t id = 0;
+    Bytes data;
 };
 /** A module; one that isn't a library has its stack in its automatic data segment. */
 struct TestModule {
@@ -57,6 +63,7 @@ struct TestModule {
     uint16_t heap = 0;
     uint16_t stack = 0;
     uint16_t start = 0; // in segment 1
+    std::vector<TestResource> resources;
 };
 
 /** The file. */
@@ -84,7 +91,22 @@ inline Bytes buildNe(const TestModule &m) {
     here(0x22);
     const size_t table = f.size();
     f.resize(table + m.segments.size() * 8);
+    // Each resource with its type by itself: a type, how many, and where they
+    // are, in units.
+    constexpr size_t kPerResource = 20;
+    const size_t resources = f.size();
     here(0x24);
+    if (!m.resources.empty()) {
+        add16(f, 4);
+        for (const TestResource &r : m.resources) {
+            add16(f, r.type | 0x8000u);
+            add16(f, 1);
+            f.resize(f.size() + 10);
+            add16(f, r.id | 0x8000u);
+            f.resize(f.size() + 4);
+        }
+        add16(f, 0);
+    }
     here(0x26);
     addName(f, m.name);
     add16(f, 0);
@@ -125,6 +147,16 @@ inline Bytes buildNe(const TestModule &m) {
             add16(f, x.second);
         }
     }
+    for (size_t i = 0; i < m.resources.size(); ++i) {
+        const Bytes &data = m.resources[i].data;
+        const size_t entry = resources + 2 + i * kPerResource + 8;
+        f.resize((f.size() + kUnit - 1) / kUnit * kUnit);
+        set16(f, entry, f.size() / kUnit);
+        set16(f, entry + 2, (data.size() + kUnit - 1) / kUnit);
+        f.insert(f.end(), data.begin(), data.end());
+    }
+    if (!m.resources.empty())
+        f.resize((f.size() + kUnit - 1) / kUnit * kUnit);
     return f;
 }
 
