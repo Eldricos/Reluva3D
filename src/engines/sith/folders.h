@@ -48,6 +48,22 @@ struct GameFolders {
  */
 GameFolders findFolders(const std::filesystem::path &install, const std::map<std::string, std::string> &settings);
 
+/**
+ * Why the game in `folders` can't be played to its end as it is: a copy
+ * of a CD it asks for as it runs wasn't found (Jedi Knight's CD 1 or 2;
+ * Mysteries of the Sith's own, or Jedi Knight's CD 2, which it asks for
+ * once). A sentence for the player; empty when every CD it needs is there.
+ */
+std::string missingDiscs(const GameFolders &folders);
+
+/**
+ * What the game in `folders` plays without: the music, when a copy of a CD
+ * whose audio tracks it plays has none (no cue sheet with audio tracks,
+ * nor tracks ripped as `trackNN`). A sentence for the player; empty when
+ * nothing is missing, or no copy was found (missingDiscs says so).
+ */
+std::string missingMusic(const GameFolders &folders);
+
 /** A cut scene on one of the CDs. */
 struct CutScene {
     /** Its file's name, as on the CD ("23A.SMK", "S1L1ECS.SAN"). */

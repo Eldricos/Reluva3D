@@ -275,6 +275,7 @@ void testMetadata(const fs::path &) {
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
+                                                            {"scoobydoo", "jinx"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
@@ -352,6 +353,7 @@ const std::vector<KnownGame> &everyGame() {
         {"legoisland", "legoisland", "LEGO Island"},
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
+        {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -386,6 +388,8 @@ void testNativeControlsGroups(const fs::path &) {
         {"botf", "botf", Group::kLauncherOnly},
         {"netimmerse", "legoalphateam", Group::kLauncherOnly},
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
+        {"phoenixvr", "shmummy", Group::kLauncherOnly},
+        {"scoobydoo", "jinx", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
@@ -394,7 +398,6 @@ void testNativeControlsGroups(const fs::path &) {
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
-        {"phoenixvr", "shmummy", Group::kLauncherOnly},
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
         {"testbed", "testbed", Group::kUnreviewed},
@@ -456,9 +459,12 @@ void testDocuments(const fs::path &tmp) {
                                                             {"sith", "mots"},
                                                             {"newworlds", "newworlds"},
                                                             {"idtech3", "stvef"},
+                                                            {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
+                                                            {"stgenerations", "stgenerations"},
+                                                            {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
@@ -476,9 +482,6 @@ void testDocuments(const fs::path &tmp) {
         CHECK(nfs->documents("nfs3").size() == 2);
         CHECK(nfs->documents("nfs2se").empty()); // its readme's name isn't recorded
     }
-    // A game whose documents aren't recorded names none.
-    if (const auto *generations = builtEngine("stgenerations"))
-        CHECK(generations->documents("stgenerations").empty());
     CHECK(maintenance::openFile(tmp / "missing.pdf"));
     fs::create_directories(tmp / "folder.pdf");
     CHECK(maintenance::openFile(tmp / "folder.pdf"));

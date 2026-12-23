@@ -6,7 +6,9 @@
 #include "common/stream.h"
 #include "common/types.h"
 #include "video/cinepak.h"
+#include "video/msvideo1.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -21,7 +23,8 @@ constexpr uint32_t fourcc(const char (&s)[5]) {
 
 /**
  * Video for Windows files (.avi, docs/common/video/avi.md): the first video
- * stream, with its frames decoded when it's Cinepak, and the first audio
+ * stream, with its frames decoded when it's Cinepak or Microsoft Video 1,
+ * and the first audio
  * stream when it's PCM, read whole.
  */
 class Decoder {
@@ -43,8 +46,8 @@ public:
     ///@}
     /** The video stream's codec (its strh handler), e.g. fourcc("cvid"). */
     uint32_t videoCodec() const { return _videoCodec; }
-    /** Whether its frames decode here (Cinepak). */
-    bool canDecode() const { return _cinepak != nullptr; }
+    /** Whether its frames decode here (Cinepak or Microsoft Video 1). */
+    bool canDecode() const { return _cinepak || _msvideo1; }
     /** How many frames there are, and the last decoded (-1 before the first). */
     ///@{
     int frameCount() const { return int(_frames.size()); }
@@ -61,7 +64,7 @@ public:
      * couldn't draw as it was.
      */
     bool decodeNextFrame();
-    /** A frame's bytes as stored (for another codec than Cinepak); false if it can't be read. */
+    /** A frame's bytes as stored (for a codec not decoded here); false if it can't be read. */
     bool readFrame(int index, std::vector<uint8_t> &out);
     /** The picture so far (RGBA32, opaque); empty unless canDecode(). */
     const Surface &surface() const;
@@ -88,10 +91,14 @@ private:
 
     std::unique_ptr<SeekableReadStream> _stream;
     std::unique_ptr<cinepak::Decoder> _cinepak;
+    std::unique_ptr<msvideo1::Decoder> _msvideo1;
     int _width = 0;
     int _height = 0;
     uint32_t _frameMicros = 41666;
     uint32_t _videoCodec = 0;
+    uint32_t _compression = 0; // strf's biCompression
+    int _bits = 0;             // strf's biBitCount
+    std::array<uint32_t, 256> _palette{};
     int _streams = 0;
     int _videoStream = -1;
     int _audioStream = -1;
