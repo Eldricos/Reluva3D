@@ -18,7 +18,7 @@ Each engine is a module that can run a family of games.
 |---|---|---|---|
 | `idtech3` | Star Trek: Voyager - Elite Force (1.0, 1.2, Expansion Pack); later, other Quake III engine games | Playable: single player, Holomatch (multiplayer, LAN and Internet), mods | [docs/engines/idtech3](docs/engines/idtech3/README.md) |
 | `stharbinger` | Star Trek: Deep Space Nine - Harbinger (DOS, two CDs) | Every part of the game runs; being checked against the original | [docs/engines/stharbinger](docs/engines/stharbinger/README.md) |
-| `newworlds` | Star Trek: New Worlds | Data viewer, first missions playable on their maps; off by default | [docs/engines/newworlds](docs/engines/newworlds/README.md) |
+| `newworlds` | Star Trek: New Worlds | Campaign playable from the front end, data viewer; launcher support in progress | [docs/engines/newworlds](docs/engines/newworlds/README.md) |
 | `stgenerations` | Star Trek: Generations (Windows, two CDs) | Every part of the game runs; a full playthrough to come | [docs/engines/stgenerations](docs/engines/stgenerations/README.md) |
 | `awe` | Agatha Christie: Murder on the Orient Express (English 1.0) and And Then There Were None (English); later, AWE's other Agatha Christie games | Playable from a new game to the credits; being checked against the original | [docs/engines/awe](docs/engines/awe/README.md) |
 | `clue` | Clue: Murder at Boddy Mansion, and in the UK Cluedo: Murder at Blackwell Grange (Windows, 2.0 and 2.2) | Playable: against computer players at three levels, hot seat, network play; being checked against the original | [docs/engines/clue](docs/engines/clue/README.md) |
@@ -179,7 +179,7 @@ per line:
 ```
 idtech3=enabled
 stharbinger=enabled
-newworlds=disabled
+newworlds=enabled
 stgenerations=enabled
 clue=enabled
 nfs=enabled
@@ -191,8 +191,6 @@ nfs=enabled
 - **Just for your machine.** Put the lines to change in `engines.local.cfg`
   beside it. Its lines win, and git ignores it.
 - **The testbed** is always built.
-- **New Worlds** is disabled by default: two of its files hold string
-  literals longer than Visual Studio accepts. With GCC or Clang, enable it.
 
 A typo is caught when CMake configures:
 
