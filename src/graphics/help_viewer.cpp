@@ -12,6 +12,7 @@
 #include <sstream>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 
 namespace reluva {
 
@@ -250,6 +251,8 @@ void HelpViewer::showList() {
 void HelpViewer::open() {
     _open = loaded();
     _openedAtTopic = false;
+    _padHeld = 0;
+    _padIgnored.reset();
     _reading = -1;
     _back.clear();
     _printResult.reset();
@@ -798,6 +801,84 @@ void HelpViewer::handle(const Event &ev) {
     default:
         break;
     }
+}
+
+bool HelpViewer::controller(const GamepadState *pad, uint64_t now) {
+    if (!_open)
+        return false;
+    if (!pad || !pad->inputReady) {
+        _padHeld = 0;
+        return false;
+    }
+    constexpr float kPushed = 0.5f;
+    constexpr uint64_t kRepeatAfterMs = 400;
+    constexpr uint64_t kRepeatEveryMs = 60;
+    constexpr uint32_t kRepeating = 1u << kPadUp | 1u << kPadDown | 1u << kPadLeftShoulder | 1u << kPadRightShoulder;
+    uint32_t down = pad->buttons;
+    down |= pad->axes[0] < -kPushed ? 1u << kPadLeft : pad->axes[0] > kPushed ? 1u << kPadRight : 0;
+    down |= pad->axes[1] < -kPushed ? 1u << kPadUp : pad->axes[1] > kPushed ? 1u << kPadDown : 0;
+    _padIgnored = _padIgnored.value_or(down) & down;
+    down &= ~*_padIgnored;
+    const uint32_t before = std::exchange(_padHeld, down);
+    uint32_t pressed = down & ~before;
+    if (pressed)
+        _padRepeatAt = now + kRepeatAfterMs;
+    else if (now >= _padRepeatAt && (down & kRepeating)) {
+        pressed = down & kRepeating;
+        _padRepeatAt = now + kRepeatEveryMs;
+    }
+    const uint32_t gone = before & ~down;
+    for (int i = 0; i < kPadButtons && _open; ++i) {
+        if (pressed >> i & 1)
+            press(GamepadButton(i));
+        if (gone >> i & 1)
+            let(GamepadButton(i));
+    }
+    return pressed || gone;
+}
+
+void HelpViewer::press(GamepadButton button) {
+    const auto key = [this](uint32_t k, uint16_t mods = 0) {
+        handle({.type = EventType::kKeyDown, .key = k, .mods = mods});
+    };
+    switch (button) {
+    case kPadUp:
+        key(key::kUp);
+        break;
+    case kPadDown:
+        key(key::kDown);
+        break;
+    case kPadLeftShoulder:
+        key(key::kPageUp);
+        break;
+    case kPadRightShoulder:
+        key(key::kPageDown);
+        break;
+    case kPadLeft: // a page's links, or the tabs
+        key(key::kTab, uint16_t(keymod::kShift | (_reading < 0 ? keymod::kCtrl : 0)));
+        break;
+    case kPadRight:
+        key(key::kTab, uint16_t(_reading < 0 ? keymod::kCtrl : 0));
+        break;
+    case kPadSouth:
+        key(key::kReturn);
+        break;
+    case kPadNorth:
+        if (_reading >= 0 && !_printResult)
+            showList();
+        break;
+    default:
+        break;
+    }
+}
+
+// What may close it waits until it's let go, so the game doesn't see it down.
+void HelpViewer::let(GamepadButton button) {
+    if (button == kPadStart)
+        _open = false;
+    else if (button == kPadEast)
+        handle({.type = EventType::kKeyDown,
+                .key = _reading >= 0 && !_back.empty() && !_printResult ? key::kBackspace : key::kEscape});
 }
 
 void HelpViewer::draw(Surface &o) const {

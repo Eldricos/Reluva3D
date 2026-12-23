@@ -62,6 +62,13 @@ public:
     ///@}
     /** Takes the keys and clicks while open. */
     void handle(const Event &ev);
+    /**
+     * Takes a controller's state while open, once a tick; null for none. The
+     * D-pad or left stick scrolls and chooses links or tabs, the south button
+     * reads, east goes back and closes, north lists the topics, Start closes
+     * and the shoulders turn pages. Whether anything changed.
+     */
+    bool controller(const GamepadState *pad, uint64_t now);
     /** Draws it over a 640 x 480 overlay. */
     void draw(Surface &overlay) const;
 
@@ -108,6 +115,8 @@ private:
     void setScrollOffset(int offset);
     Rect scrollThumb() const;
     bool handleScrollbar(const Event &ev);
+    void press(GamepadButton button);
+    void let(GamepadButton button);
     int pictureLinkAt(int x, int y) const;
     void follow(int link);
     void showLink(int link); // scrolled into view
@@ -133,6 +142,11 @@ private:
     bool _querySelected = false;
     int _scrollDrag = -1;
     PrintPage _printPage;
+    // The controller's buttons down, a bit each; those down since before it
+    // opened, which do nothing until let go; and when the held one repeats.
+    uint32_t _padHeld = 0;
+    std::optional<uint32_t> _padIgnored;
+    uint64_t _padRepeatAt = 0;
     winhelp::DrawMetafile _drawMetafile;
     std::function<std::string(const std::string &)> _editTitle;
     std::optional<PrintResult> _printResult;

@@ -705,6 +705,41 @@ void testOldHelp(const std::filesystem::path &) {
     press(key::kEscape);
     CHECK(viewer.reading() == -1 && viewer.isOpen());
 
+    // By a controller; the button it was opened with does nothing.
+    GamepadState pad;
+    uint64_t now = 0;
+    const auto hold = [&](uint32_t buttons) {
+        pad.buttons = buttons;
+        viewer.controller(&pad, now += 20);
+    };
+    viewer.openContext(0x100);
+    hold(1u << kPadEast);
+    hold(0);
+    CHECK(viewer.isOpen() && viewer.reading() == 0 && viewer.chosenLink() == 0);
+    hold(1u << kPadRight);
+    hold(0);
+    CHECK(viewer.chosenLink() == 1);
+    hold(1u << kPadSouth);
+    CHECK(viewer.reading() == 2);
+    hold(1u << kPadEast);
+    CHECK(viewer.reading() == 2); // only once let go
+    hold(0);
+    CHECK(viewer.reading() == 0 && viewer.isOpen());
+    hold(1u << kPadNorth);
+    CHECK(viewer.reading() == -1);
+    hold(0);
+    // The stick, which repeats while it's held.
+    pad.axes[1] = 1;
+    hold(0);
+    CHECK(viewer.controller(&pad, now += 500) && !viewer.controller(&pad, now + 1));
+    pad.axes[1] = 0;
+    hold(1u << kPadStart);
+    viewer.controller(nullptr, now); // unplugged: not let go
+    CHECK(viewer.isOpen());
+    hold(1u << kPadStart);
+    hold(0);
+    CHECK(!viewer.isOpen());
+
     // Cut short anywhere, or with any byte changed, it's read in part or refused.
     for (size_t i = 0; i < file.size(); i += 7) {
         std::vector<uint8_t> broken = file;
