@@ -104,6 +104,9 @@ struct ImportPlan {
         // the track's image file), and the file's first sector there.
         std::optional<IsoTrack> disc;
         uint32_t discSector = 0;
+        // When the file is the engine's own making (a setting an installer
+        // writes, which no file on the CD holds): its bytes, `from` unread.
+        std::optional<std::string> text;
     };
     std::vector<File> files;
     // The cabinet files are taken out of (a game's CDs'), when there is

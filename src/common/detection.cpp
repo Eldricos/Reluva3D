@@ -158,6 +158,16 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
                 std::vector<char> &buffer, uint64_t &done, uint64_t total,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress) {
     const auto cancelled = [&] { return progress && !progress(done, total); };
+    if (f.text) {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        if (!out.write(f.text->data(), std::streamsize(f.text->size())))
+            return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+        out.close();
+        if (!out)
+            return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+        done += f.size;
+        return cancelled() ? Error::fail("Import cancelled") : Error::success();
+    }
     if (f.audioTrack) {
         bool stopped = false;
         const auto result = writeCueTrackWav(*f.audioTrack, part, [&](uint64_t written) {

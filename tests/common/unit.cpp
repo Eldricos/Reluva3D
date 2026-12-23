@@ -852,6 +852,14 @@ static void testImportUndo(const std::filesystem::path &tmp) {
         CHECK(runImport(bad, game, nullptr));
     }
     CHECK(!std::filesystem::exists(tmp / "escape.dat"));
+
+    // A file the engine made, written as it is, over the game's own.
+    ImportPlan made;
+    ImportPlan::File setting({}, "a.dat", 4);
+    setting.text = "made";
+    made.files.push_back(setting);
+    CHECK(!runImport(made, game, nullptr));
+    CHECK(read(game / "a.dat") == "made");
 }
 
 static void testCue(const std::filesystem::path &tmp) {
