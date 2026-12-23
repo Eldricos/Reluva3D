@@ -453,6 +453,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"sith", "mots"},
                                                             {"newworlds", "newworlds"},
                                                             {"idtech3", "stvef"},
+                                                            {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs3"},
                                                             {"yahtzee", "yahtzee"}}) {

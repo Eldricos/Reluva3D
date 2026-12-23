@@ -13,7 +13,7 @@
 # build's output folder.
 #
 # Each step runs reluva-tool's legoisland commands on the game:
-#   release     what the game is (detect)
+#   release     what the game is (detect), and Verify Game Files (verify)
 #   scripts     every SI file's header and events (si-info, si-events)
 #   world       WORLD.WDB read: its worlds, parts, models and textures
 #               (wdb-info)
@@ -80,6 +80,8 @@ string(REPLACE " " "-" slug "${slug}")
 
 if(STEP STREQUAL "release")
     record_run(release "legoisland/legoisland" detect "${game_dir}")
+    # Verify Game Files: every file there, the archives read whole.
+    record_run(verify "all there and whole" legoisland verify "${game_dir}")
 endif()
 
 if(STEP STREQUAL "scripts")
