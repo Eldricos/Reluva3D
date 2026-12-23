@@ -221,8 +221,20 @@ uint16_t keyPlace(int code) {
     return 0;
 }
 
+bool reservedKey(int code) {
+    constexpr int kReserved[] = {0x15b, 0x15c, 0x3b, 0x42, 0x43, 0x44, 0x57, 0x58, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7};
+    return std::find(std::begin(kReserved), std::end(kReserved), code) != std::end(kReserved);
+}
+
 Controls::Controls() {
     reset();
+}
+
+void Controls::setLauncherOwned(size_t action, bool owned) {
+    if (_launcher.size() < _bindings.size())
+        _launcher.resize(_bindings.size());
+    if (action < _launcher.size())
+        _launcher[action] = owned;
 }
 
 void Controls::reset() {

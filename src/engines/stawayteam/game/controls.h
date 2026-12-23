@@ -62,6 +62,12 @@ int scanCode(const Event &ev);
 uint16_t keyPlace(int scanCode);
 
 /**
+ * Whether the keyboard screen refuses a key, kept for the program
+ * (0x63b6e8): the Windows keys, F1 and F8-F12, and 1-6.
+ */
+bool reservedKey(int scanCode);
+
+/**
  * The player's controls: each action's binding, kept with the game's
  * options, and how the mouse's buttons are used
  * (docs/engines/stawayteam/systems/menus.md#the-keyboard-screen).
@@ -76,6 +82,8 @@ public:
     void save(Config &file) const;
 
     const Binding &binding(size_t action) const { return _bindings[action]; }
+    /** Sets `action`'s whole binding, taking it from no other. */
+    void set(size_t action, const Binding &binding) { _bindings[action] = binding; }
     /**
      * Binds `action` to `key` (a scan code) held with `modifier` (0: none);
      * any other action bound to the same keys loses them.
@@ -95,11 +103,19 @@ public:
     /** A binding as the keyboard screen shows it ("], Wheel Down"). */
     std::string text(size_t action, const KeyLabels &labels = {}, const KeyLabels &systemNames = {}) const;
 
+    /**
+     * Whether the launcher has `action`, read from what Game Controls binds
+     * it to (LauncherBindings), so its binding here does nothing. Not saved.
+     */
+    bool launcherOwned(size_t action) const { return action < _launcher.size() && _launcher[action]; }
+    void setLauncherOwned(size_t action, bool owned);
+
     /** The mouse's scheme: 0, or 1 with its buttons reversed (the "Control Scheme" option). */
     int scheme = 0;
 
 private:
     std::vector<Binding> _bindings;
+    std::vector<bool> _launcher;
 };
 
 /**

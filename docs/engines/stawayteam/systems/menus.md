@@ -566,6 +566,38 @@ under "NO JOYSTICK".
   (`0x4ea165`). RESET asks "Are you sure you want to reset your controls?"
   (`0x63f160`) and puts every default back.
 
+### Game Controls
+
+Reluva's own, not the game's. The launcher's Game Controls lists the
+keyboard screen's 48 actions under its four tabs (`launcherActions` in
+`game/bindings.cpp`), each with the game's default, as tokens
+(`key:W`, `wheel:down`): ids are the names in lower case (`walk`,
+`chat_network_only`), saved as `binding.movement.walk`. No two actions
+may share an input, whichever tab, as on the game's screen.
+
+- **In play.** An action set in Game Controls is read from what it's bound
+  to there, any key, mouse button, wheel or controller input, through the
+  shared resolver, and its binding on the keyboard screen does nothing;
+  the others keep the game's. They work on the map only, with nothing
+  over it; one held as the map comes back waits to be let go. The mouse's
+  Move and Action buttons, Esc, Ctrl+S and the number keys stay the
+  game's, as its screen has them fixed too.
+- **Synchronized** (Import Native Controls, Export Launcher Controls,
+  then as the game starts and ends): options.ini's bindings
+  (`OptionsBindingAdapter`). An action is offered when the whole of its
+  binding has tokens: one key, held with Ctrl, Shift or Alt at most; the
+  middle button and the wheel; the joystick's buttons (`joybutton:N`), hat
+  (`hat:left`...) and stick (`joyaxis:0-`...). A key the launcher can't
+  name (; ' ` \, the locks, Esc), one held with another key or with the
+  right Ctrl, Shift or Alt leaves the action out, and the game's. Written,
+  only the actions changed are; the launcher's inputs the game can't hold
+  (two keys, a controller's, the keys it keeps for itself) and two actions
+  sharing one refuse the whole sync.
+- **Differences in play:** the launcher reads a key by what it types, the
+  game by its place, so on another layout a letter set in Game Controls
+  is where that layout has it. A stick set there is held past half its
+  travel, not a fifth, and isn't let go after 30 seconds still.
+
 ### The toolkit's sliders and check boxes
 
 - **Frames** (`0x408000`): as many pixels thick as a fifth of the font's

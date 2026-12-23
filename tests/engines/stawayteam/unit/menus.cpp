@@ -20,6 +20,7 @@
 #include "engines/stawayteam/ui/main_menu.h"
 #include "engines/stawayteam/ui/music.h"
 #include "engines/stawayteam/ui/objectives_window.h"
+#include "engines/stawayteam/game/bindings.h"
 #include "engines/stawayteam/game/controls.h"
 #include "engines/stawayteam/game/options.h"
 #include "engines/stawayteam/game/original_save.h"
@@ -549,6 +550,116 @@ std::string officer(const char *first, const char *last, const char *field, cons
     else
         out += "\t\tItem Count=0\n";
     return out + "\t}\n}\n";
+}
+
+// Game Controls: the keyboard screen's actions, their bindings as the
+// launcher's tokens, options.ini kept in step, and the actions it sets
+// read from what it binds them to.
+void testLauncherBindings(const std::filesystem::path &tmp) {
+    const auto actions = launcherActions();
+    CHECK(actions.size() == gameActions().size());
+    const auto find = [&](const char *id) {
+        for (size_t i = 0; i < actions.size(); ++i)
+            if (actions[i].id == id)
+                return i;
+        return actions.size();
+    };
+    const size_t walk = find("walk");
+    const size_t run = find("run");
+    const size_t pause = find("pause");
+    const size_t next = find("inventory_next");
+    CHECK(walk < actions.size() && actions[walk].context == "movement" && actions[walk].label == "Walk");
+    CHECK(actions[walk].defaultBindings == std::vector<std::string>({"key:W"}));
+    CHECK(actions[next].defaultBindings == std::vector<std::string>({"key:RightBracket", "wheel:down"}));
+    CHECK(actions[find("zoom_in")].defaultBindings == std::vector<std::string>({"key:KeypadAdd"}));
+    CHECK(actions[find("tricorder")].defaultBindings.empty());
+    CHECK(actions[find("skip_in_game_movie")].label == "Skip In-Game Movie");
+    CHECK(actions[find("chat_network_only")].context == "general");
+    for (const auto &a : actions)
+        CHECK(a.exclusive && a.conflictContext == "map" && input::validBindingList(a.defaultBindings));
+
+    // Each part of a binding has its token, or the whole has none.
+    CHECK(bindingTokens({0x13, 0x2a, 0, 0}) == std::vector<std::string>({"key:Shift+R"}));
+    CHECK(bindingTokens({0, 0, (1 << 2) | (1 << JoystickDirections::kFirstButton), 4}) ==
+          std::vector<std::string>({"mouse:middle", "joybutton:2", "hat:left"}));
+    CHECK(bindingTokens({0x14d, 0, 1 << 31, 0}) == std::vector<std::string>({"key:RightArrow", "joyaxis:1+"}));
+    CHECK(!bindingTokens({0x27, 0, 0, 0}));     // ; has no name
+    CHECK(!bindingTokens({0x11, 0x11d, 0, 0})); // held with Right Ctrl
+    CHECK(!bindingTokens({0x11, 0x1e, 0, 0}));  // held with A
+    CHECK(!bindingTokens({0, 0, 0, 1}));        // the Move Button
+    CHECK(tokensBinding({"key:Ctrl+Q", "wheel:up", "joybutton:0"}) == (Binding{0x10, 0x1d, 1, 16}));
+    CHECK(tokensBinding({}) == Binding{});
+    CHECK(!tokensBinding({"key:W", "key:R"}));
+    CHECK(!tokensBinding({"key:Ctrl+Shift+W"}));
+    CHECK(!tokensBinding({"key:F1"})); // kept for the program
+    CHECK(!tokensBinding({"key:2"}));
+    CHECK(!tokensBinding({"pad:GamepadFaceDown"}));
+    CHECK(!tokensBinding({"mouse:left"}));
+    CHECK(!tokensBinding({"joybutton:24"}));
+
+    // options.ini: the game's defaults, then a change written where the
+    // keyboard screen reads it; one that two actions would share refused,
+    // as one made against a file that's changed since.
+    const auto file = tmp / "Away" / "options.ini";
+    OptionsBindingAdapter native(file);
+    const auto defaults = native.readBindings();
+    CHECK(defaults.size() == actions.size());
+    for (const auto &a : actions)
+        CHECK(defaults.at(input::bindingKey(a)) == a.defaultBindings);
+    const auto walkKey = input::bindingKey(actions[walk]);
+    CHECK(native.canApplyBindings(defaults, {{walkKey, {"key:Ctrl+Q", "joybutton:3"}}}));
+    CHECK(!native.canApplyBindings(defaults, {{walkKey, {"key:R"}}}));
+    CHECK(!native.canApplyBindings(defaults, {{walkKey, {"pad:GamepadFaceDown"}}}));
+    CHECK(!native.canApplyBindings({}, {{walkKey, {"key:Q"}}}));
+    CHECK(native.applyBindings(defaults, {{walkKey, {"key:Ctrl+Q", "joybutton:3"}}}));
+    GameOptions written;
+    written.load(file);
+    CHECK(written.controls.binding(walk) == (Binding{0x10, 0x1d, 8, 0}));
+    CHECK(written.controls.binding(run) == gameActions()[run].defaults);
+    CHECK(native.readBindings().at(walkKey) == std::vector<std::string>({"key:Ctrl+Q", "joybutton:3"}));
+    CHECK(native.storageUnchanged());
+    // The keyboard screen binding a key the launcher can't name: the
+    // action's no longer offered, the rest are.
+    written.controls.bindKey(run, 0x27, 0);
+    written.save();
+    CHECK(!native.storageUnchanged());
+    OptionsBindingAdapter again(file);
+    CHECK(again.readBindings().size() == actions.size() - 1 &&
+          !again.readBindings().count(input::bindingKey(actions[run])));
+
+    // At play: only the actions set are the launcher's; one held as play
+    // starts waits to be let go; the wheel's a press let go at once.
+    Controls controls;
+    LauncherBindings bindings;
+    bindings.configure({{input::bindingKey(actions[pause]), "key:F5"}, {input::bindingKey(actions[next]), "wheel:up"}},
+                       controls);
+    CHECK(controls.launcherOwned(pause) && controls.launcherOwned(next) && !controls.launcherOwned(walk));
+    Event f5;
+    f5.type = EventType::kKeyDown;
+    f5.key = key::kF1 + 4;
+    bindings.event(f5);
+    CHECK(bindings.changes().empty());
+    f5.type = EventType::kKeyUp;
+    bindings.event(f5);
+    CHECK(bindings.changes().empty());
+    f5.type = EventType::kKeyDown;
+    bindings.event(f5);
+    CHECK(bindings.changes() == (std::vector<std::pair<size_t, bool>>{{pause, true}}));
+    bindings.clear();
+    CHECK(bindings.changes() == (std::vector<std::pair<size_t, bool>>{{pause, false}}));
+    Event wheel;
+    wheel.type = EventType::kMouseWheel;
+    wheel.wheelY = 1;
+    bindings.event(wheel);
+    CHECK(bindings.changes() == (std::vector<std::pair<size_t, bool>>{{next, true}, {next, false}}));
+    // The stick and hat made into buttons 24 on aren't the launcher's.
+    Event hat;
+    hat.type = EventType::kJoyButtonDown;
+    hat.joyButton = JoystickDirections::kFirstButton;
+    bindings.configure({{input::bindingKey(actions[pause]), "joybutton:24"}}, controls);
+    bindings.changes();
+    bindings.event(hat);
+    CHECK(bindings.changes().empty() && !controls.launcherOwned(next));
 }
 
 void testTeamSelection() {
@@ -1340,6 +1451,7 @@ static const reluva::test::Suite
                {"toolkit", [](const std::filesystem::path &) { testToolkit(); }},
                {"options", [](const std::filesystem::path &tmp) { testOptions(tmp); }},
                {"controls", [](const std::filesystem::path &) { testControls(); }},
+               {"launcher bindings", [](const std::filesystem::path &tmp) { testLauncherBindings(tmp); }},
                {"team selection", [](const std::filesystem::path &) { testTeamSelection(); }},
                {"briefing", [](const std::filesystem::path &) { testBriefing(); }},
                {"debriefing", [](const std::filesystem::path &) { testDebriefing(); }},

@@ -11,10 +11,12 @@
 #include "audio/mixer.h"
 #include "common/developer.h"
 #include "common/fs.h"
+#include "common/native_binding_sync.h"
 #include "common/settings.h"
 #include "common/verify.h"
 #include "common/zip.h"
 #include "engines/stawayteam/formats/text_object.h"
+#include "engines/stawayteam/game/bindings.h"
 #include "engines/stawayteam/game/options.h"
 #include "engines/stawayteam/ui/movies.h"
 #include "engines/stawayteam/ui/main_menu.h"
@@ -24,6 +26,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <system_error>
 
 namespace reluva::stawayteam {
@@ -124,9 +127,32 @@ public:
         audio::Mixer *sound = audioOut ? &mixer : nullptr;
 
         // The game's options, kept where Reluva keeps its files.
+        const std::filesystem::path optionsFile =
+            _target.savePath.empty() ? std::filesystem::path() : _target.savePath / "options.ini";
+        // Two-way synchronization with the keyboard screen's bindings there,
+        // opted into per target: as play starts, then once it's over.
+        auto settings = _target.settings;
+        bool blocked = false;
+        const auto synchronize = [&](bool entering) {
+            if (blocked || !_target.bindingConfig || optionsFile.empty() ||
+                _target.bindingConfig->get(_target.target, "native_binding_sync") != "1")
+                return;
+            const auto actions = launcherActions();
+            Config &config = *_target.bindingConfig;
+            OptionsBindingAdapter native(optionsFile);
+            if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) ||
+                !entering)
+                return;
+            // Bindings both sides now hold are the game's to play.
+            settings = config.settingsFor(_target.target);
+            input::ConfigBindingAdapter launcher(config, _target.target, actions);
+            std::set<std::string> invalid;
+            input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+        };
+        synchronize(true);
         GameOptions options;
-        if (!_target.savePath.empty())
-            options.load(_target.savePath / "options.ini");
+        if (!optionsFile.empty())
+            options.load(optionsFile);
         // The sound's volumes as the game sets them as it starts (0x56e7b5).
         options.applySound(mixer);
         // No pointer over the opening movies: the game's starts hidden
@@ -153,7 +179,9 @@ public:
         MainMenu menu(_sys, screen, _data, _target.path, _rules, options, sound, firstMission,
                       saves ? _target.savePath / "Save Games" : std::filesystem::path(),
                       saves ? _target.savePath / "Save Game" : std::filesystem::path());
+        menu.setLauncherBindings(settings);
         menu.run();
+        synchronize(false);
         return Error::success();
     }
 
@@ -285,9 +313,12 @@ public:
         GameplayCapabilities caps;
         if (gameId != "stawayteam")
             return caps;
-        // Game Controls and the game's own keyboard screen (Control
-        // Configuration) aren't matched yet, so nativeControls stays
-        // unreviewed.
+        // Every action of the game's keyboard screen, which Reluva reads
+        // and writes in options.ini; the game reads the joystick's events
+        // as they come.
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kSynced;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "Load saved games from the game's own Load Save Game screen; Continue Game "
                                  "doesn't list them yet.";
         caps.pauseRestriction = "The game stops time itself with Pause Time on a map; Pause/Break hasn't been "
@@ -295,6 +326,10 @@ public:
         caps.fpsRestriction = "The game steps its camera and zoom 30 times a second; a shared frame cap hasn't "
                               "been checked with it yet.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == "stawayteam" ? launcherActions() : std::vector<InputAction>{};
     }
 
     std::vector<GameOption> engineOptions() const override {

@@ -1330,6 +1330,7 @@ The titles, and why each is where it is:
 | Star Trek Generations | Synced | its Controls screen's two VK-indexed key maps, kept in Reluva's settings.ini (menu.md); Mouse Look takes buttons only, and the screen still shows two keys an action |
 | Jedi Knight, Mysteries of the Sith (Sith, hosted) | Synced | the player's `.plr` (jk formats/plr.md), each game with its own table of functions |
 | Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
+| Star Trek: Away Team | Synced | options.ini's keyboard screen bindings (stawayteam menus.md): one key an action, held with Ctrl, Shift or Alt at most, the middle button, the wheel, and the joystick's buttons, hat and stick; keys the launcher can't name (; ' ` \, the locks) and those held with another leave the action the game's |
 | NFS II SE (hosted) | Limited | its `config.dat` layout isn't recorded |
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
 | Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
@@ -1340,9 +1341,6 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 
 New Worlds is viewer-only and the testbed diagnostic: neither has a group.
-Star Trek: Away Team has none yet: its keyboard screen
-(docs/engines/stawayteam/systems/menus.md) is still to be matched to
-Game Controls.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not

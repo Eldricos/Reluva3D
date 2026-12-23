@@ -1548,8 +1548,8 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         // The objectives button closes it again, and its key with it
         // (0x476ab4).
         const int i = actionIndex("Display Objectives");
-        const bool again = ev.type == EventType::kKeyDown && i >= 0 && scanCode(ev) != 0 &&
-                           _options.controls.binding(size_t(i)).key == scanCode(ev);
+        const bool again = ev.type == EventType::kKeyDown && i >= 0 && !_options.controls.launcherOwned(size_t(i)) &&
+                           scanCode(ev) != 0 && _options.controls.binding(size_t(i)).key == scanCode(ev);
         if (again || _objectivesWindow->handleEvent(ev, mixer))
             _objectivesWindow.reset();
         return Choice::kNone;
@@ -1704,9 +1704,13 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         const int bit = ev.wheelY < 0 ? 8 : 16;
         const int next = actionIndex("Inventory Next");
         const int prev = actionIndex("Inventory Prev");
-        if (next >= 0 && (_options.controls.binding(size_t(next)).mouse & bit))
+        const auto wheel = [&](int i) {
+            return i >= 0 && !_options.controls.launcherOwned(size_t(i)) &&
+                   (_options.controls.binding(size_t(i)).mouse & bit) != 0;
+        };
+        if (wheel(next))
             issue(Command::stepItem(_selected, 1));
-        else if (prev >= 0 && (_options.controls.binding(size_t(prev)).mouse & bit))
+        else if (wheel(prev))
             issue(Command::stepItem(_selected, -1));
     }
     if (_pressed && ev.type == EventType::kMouseMove &&
@@ -1744,34 +1748,6 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         // a camera script plays (0x5c8980).
         if (down && !joystick && !middle && ev.key == 's' && (ev.mods & keymod::kCtrl) && !(ev.mods & keymod::kAlt))
             return Choice::kKeyboard;
-        // The keys bound to each action (the keyboard's settings), or the
-        // joystick's button bound to it, "Joystick Button" counted from 1
-        // (0x484f00), or the mouse's third, "Mouse Button 3" (bit 4).
-        const int code = joystick || middle ? 0 : scanCode(ev);
-        const auto bound = [&](const char *action) {
-            const int i = actionIndex(action);
-            if (i < 0)
-                return false;
-            const Binding &b = _options.controls.binding(size_t(i));
-            if (middle)
-                return (b.mouse & kMiddleButtonBit) != 0;
-            return joystick ? (unsigned(b.joystick) & (1u << unsigned(ev.joyButton & 31))) != 0
-                            : code != 0 && b.key == code;
-        };
-        if (bound("Scroll Map Left"))
-            _left = down;
-        if (bound("Scroll Map Right"))
-            _right = down;
-        if (bound("Scroll Map Up"))
-            _up = down;
-        if (bound("Scroll Map Down"))
-            _down = down;
-        if (down && bound("Walk"))
-            issue(Command::setMove(0));
-        if (down && bound("Run"))
-            issue(Command::setMove(1));
-        if (down && bound("Crouch"))
-            issue(Command::setMove(2));
         if (!joystick && !middle)
             _ctrlHeld = (ev.mods & keymod::kCtrl) != 0;
         // Ctrl and the key in the top row's place for 1 to 6, whatever the
@@ -1782,54 +1758,106 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         if (down && !joystick && !middle && (ev.mods & keymod::kCtrl) && !(ev.mods & keymod::kAlt) && digit >= 0 &&
             digit < 6 && numbersTaken)
             issue(Command::storeGroup(digit));
-        if (down && bound("Select Entire Team") && playing)
-            issue(Command::chooseAll());
-        // Pause stops time or starts it again; Cancel Orders presses its
-        // button (0x476c75); Toggle Vision Cones presses the vision
-        // button, from choosing to off (0x476c01); Cycle Vision Cones goes
-        // on to the next enemy, back to the one before with either Shift
-        // held (0x5bf303).
-        if (down && bound("Pause"))
-            issue(Command::plain(Command::Kind::kPause));
-        if (down && bound("Cancel Orders"))
-            issue(Command::plain(Command::Kind::kCancelOrders));
-        if (down && bound("Toggle Vision Cones"))
-            issue(Command::plain(Command::Kind::kVisionKey));
-        if (down && bound("Cycle Vision Cones"))
-            issue(Command::cycleVision((ev.mods & keymod::kShift) != 0));
-        // Display Objectives presses the objectives button (0x476c90).
-        if (down && bound("Display Objectives") && playing) {
-            _objectivesWindow = std::make_unique<ObjectivesWindow>(_data, _rules, 640, 480);
-            return Choice::kNone;
+        // The keys bound to each action (the keyboard's settings), or the
+        // joystick's button bound to it, "Joystick Button" counted from 1
+        // (0x484f00), or the mouse's third, "Mouse Button 3" (bit 4); not
+        // those the launcher has.
+        const int code = joystick || middle ? 0 : scanCode(ev);
+        for (size_t i = 0; i < gameActions().size(); ++i) {
+            if (_options.controls.launcherOwned(i))
+                continue;
+            const Binding &b = _options.controls.binding(i);
+            const bool bound = middle     ? (b.mouse & kMiddleButtonBit) != 0
+                               : joystick ? (unsigned(b.joystick) & (1u << unsigned(ev.joyButton & 31))) != 0
+                                          : code != 0 && b.key == code;
+            if (bound && act(i, down, ev.mods))
+                return Choice::kNone;
         }
-        // Skip In-game Movie goes to the host as a message (0x5bf1ac).
-        if (down && bound("Skip In-game Movie"))
-            issue(Command::plain(Command::Kind::kSkip));
-        // Toggle Sound Cones presses the sound button (0x476c3f).
-        if (down && bound("Toggle Sound Cones"))
-            issue(Command::plain(Command::Kind::kListen));
-        // Inventory Next and Prev go along the chosen officer's items; an
-        // item's own key chooses it (Command::kItemKey).
-        if (down && _selected >= 0 && (bound("Inventory Next") || bound("Inventory Prev")))
-            issue(Command::stepItem(_selected, bound("Inventory Next") ? 1 : -1));
-        // Toggle Minimap presses the info bar's open button (0x4dee47).
-        if (down && bound("Toggle Minimap"))
-            _hud->toggleInfoBar();
-        // Zoom In and Out while held, Reset as pressed (0x5bf25c).
-        if (bound("Zoom In"))
-            holdZoom(1, down);
-        if (bound("Zoom Out"))
-            holdZoom(-1, down);
-        if (down && bound("Zoom Reset"))
-            holdZoom(0, true);
-        if (down)
-            for (const auto &[action, item] : itemKeys())
-                if (bound(action))
-                    issue(Command::itemKey(item));
-        if (down && bound("Cycle Movement"))
-            issue(Command::cycleMove());
     }
     return Choice::kNone;
+}
+
+void MapScreen::handleAction(size_t action, bool down, uint16_t mods) {
+    // A let go is always taken, to end what's held: a scroll, a zoom.
+    if (!down) {
+        (void)act(action, false, mods);
+        return;
+    }
+    if (_endGame || _escape)
+        return;
+    if (_objectivesWindow) {
+        if (gameActions()[action].name == std::string_view("Display Objectives"))
+            _objectivesWindow.reset();
+        return;
+    }
+    (void)act(action, true, mods);
+}
+
+bool MapScreen::act(size_t action, bool down, uint16_t mods) {
+    const std::string_view name = gameActions()[action].name;
+    const bool playing = _teamShown;
+    if (name == "Scroll Map Left")
+        _left = down;
+    if (name == "Scroll Map Right")
+        _right = down;
+    if (name == "Scroll Map Up")
+        _up = down;
+    if (name == "Scroll Map Down")
+        _down = down;
+    // Zoom In and Out while held, Reset as pressed (0x5bf25c).
+    if (name == "Zoom In")
+        holdZoom(1, down);
+    if (name == "Zoom Out")
+        holdZoom(-1, down);
+    if (!down)
+        return false;
+    if (name == "Zoom Reset")
+        holdZoom(0, true);
+    if (name == "Walk")
+        issue(Command::setMove(0));
+    if (name == "Run")
+        issue(Command::setMove(1));
+    if (name == "Crouch")
+        issue(Command::setMove(2));
+    if (name == "Select Entire Team" && playing)
+        issue(Command::chooseAll());
+    // Pause stops time or starts it again; Cancel Orders presses its
+    // button (0x476c75); Toggle Vision Cones presses the vision button,
+    // from choosing to off (0x476c01); Cycle Vision Cones goes on to the
+    // next enemy, back to the one before with either Shift held
+    // (0x5bf303).
+    if (name == "Pause")
+        issue(Command::plain(Command::Kind::kPause));
+    if (name == "Cancel Orders")
+        issue(Command::plain(Command::Kind::kCancelOrders));
+    if (name == "Toggle Vision Cones")
+        issue(Command::plain(Command::Kind::kVisionKey));
+    if (name == "Cycle Vision Cones")
+        issue(Command::cycleVision((mods & keymod::kShift) != 0));
+    // Display Objectives presses the objectives button (0x476c90).
+    if (name == "Display Objectives" && playing) {
+        _objectivesWindow = std::make_unique<ObjectivesWindow>(_data, _rules, 640, 480);
+        return true;
+    }
+    // Skip In-game Movie goes to the host as a message (0x5bf1ac).
+    if (name == "Skip In-game Movie")
+        issue(Command::plain(Command::Kind::kSkip));
+    // Toggle Sound Cones presses the sound button (0x476c3f).
+    if (name == "Toggle Sound Cones")
+        issue(Command::plain(Command::Kind::kListen));
+    // Inventory Next and Prev go along the chosen officer's items; an
+    // item's own key chooses it (Command::kItemKey).
+    if (_selected >= 0 && (name == "Inventory Next" || name == "Inventory Prev"))
+        issue(Command::stepItem(_selected, name == "Inventory Next" ? 1 : -1));
+    // Toggle Minimap presses the info bar's open button (0x4dee47).
+    if (name == "Toggle Minimap")
+        _hud->toggleInfoBar();
+    for (const auto &[key, item] : itemKeys())
+        if (name == key)
+            issue(Command::itemKey(item));
+    if (name == "Cycle Movement")
+        issue(Command::cycleMove());
+    return false;
 }
 
 void MapScreen::issue(const Command &command) {

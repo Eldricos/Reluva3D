@@ -395,6 +395,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
+        {"stawayteam", "stawayteam", Group::kSynced},
         {"nfs", "nfs2se", Group::kLimited},
         {"nfs", "nfs3", Group::kSynced},
         // No key settings, and no Game Controls: the game's controls are fixed.
@@ -403,8 +404,6 @@ void testNativeControlsGroups(const fs::path &) {
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
         {"testbed", "testbed", Group::kUnreviewed},
-        // Its keyboard screen isn't matched to Game Controls yet.
-        {"stawayteam", "stawayteam", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())
         CHECK(std::any_of(std::begin(titles), std::end(titles), [&](const auto &title) {

@@ -44,6 +44,7 @@ reluva_add_engine(stawayteam
         ui/team_selection.cpp
         game/campaign.cpp
         game/ground_fractal.cpp
+        game/bindings.cpp
         game/controls.cpp
         game/options.cpp
         game/map.cpp

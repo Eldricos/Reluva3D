@@ -866,6 +866,20 @@ void testCommands() {
     CHECK(sent[1].kind == Command::Kind::kActionClick && sent[2] == Command::plain(Command::Kind::kPause));
     // Sent, not applied here.
     CHECK(o[1].chosen == chosen && !screen.paused());
+    // Pause set in Game Controls: Enter, the game's own key for it, does
+    // nothing; what it's bound to there presses it.
+    size_t pauseAction = 0;
+    while (gameActions()[pauseAction].name != std::string("Pause"))
+        ++pauseAction;
+    const size_t before = sent.size();
+    options.controls.setLauncherOwned(pauseAction, true);
+    screen.handleEvent(pause, nullptr, now);
+    CHECK(sent.size() == before);
+    screen.handleAction(pauseAction, true, 0);
+    screen.handleAction(pauseAction, false, 0);
+    CHECK(sent.size() == before + 1 && sent.back() == Command::plain(Command::Kind::kPause));
+    options.controls.setLauncherOwned(pauseAction, false);
+    sent.resize(before);
     // Applied: Bo added by the click on him, the two sent to the ground
     // clicked; nothing there to act on.
     screen.setCommandSink(nullptr);

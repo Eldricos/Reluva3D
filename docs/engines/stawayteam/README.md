@@ -34,7 +34,8 @@ Engine id `stawayteam`, in `src/engines/stawayteam/`.
   settings (brightness, scrolling, pausing when hit) and the sound's
   (volumes, voiceovers, stereo, mixing), the credits, and the dialog
   asking before quitting, and the keyboard's (the game's actions and
-  their keys, the mouse's buttons)
+  their keys, the mouse's buttons), with its actions in the launcher's
+  Game Controls too, kept in step with it if asked
   ([systems/menus.md](systems/menus.md)).
 - **Network games:** Choose Netgame and the Net Lobby, between copies of
   Reluva on a local network: making and finding a game, joining it, the
@@ -135,7 +136,7 @@ Engine id `stawayteam`, in `src/engines/stawayteam/`.
 | Path | What |
 |---|---|
 | `stawayteam.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
-| `game/` | The game's state: `options.cpp` (its options, kept between runs), `controls.cpp` (its actions and their keys), `team.cpp` (the roster, items and the missions' descriptions), `map.cpp` (the maps and their waypoints) |
+| `game/` | The game's state: `options.cpp` (its options, kept between runs), `controls.cpp` (its actions and their keys), `bindings.cpp` (the actions in Game Controls, read in play and kept in step with options.ini), `team.cpp` (the roster, items and the missions' descriptions), `map.cpp` (the maps and their waypoints) |
 | `ui/` | The game's screens: `movies.cpp` (playing a movie), `main_menu.cpp` (the main menu and the confirm dialog), `credits.cpp` (the credits), `difficulty.cpp` (the difficulty window), `settings.cpp` (the settings window), `sound_options.cpp` (the sound window), `key_config.cpp` (the keyboard screen), `briefing.cpp` (the briefing), `map_screen.cpp` (a map in the game's view, the team on it), `game_hud.cpp` (the interface around it), `animation.cpp` (sequences' frames in time), `team_selection.cpp` (the team selection), `static_text.cpp` (the menus' static texts), `widgets.cpp` (the window toolkit's buttons and toggles), `button.cpp` (the menus' buttons), `layout.cpp` (reading menus' places from `Rules.txt`), `font.cpp` (text in the game's fonts) |
 | `formats/` | Reading the game's files: `text_object.cpp` (objects in text), `binary_object.cpp` (objects in binary), `object_schema.cpp` and the generated `class_table.cpp` (the game's classes), `rds_script.cpp` (`.RDS` scripts), `frame.cpp` (pictures) |
 | `pages/` | The data viewer, in `reluva-viewer` only: `viewer.cpp` (its pages, Tab between them), a page each in `picture_viewer.cpp`, `sequence_viewer.cpp`, `model_viewer.cpp`, `font_viewer.cpp`, `sound_viewer.cpp`, `object_viewer.cpp`; what they share in `page.h`, `file_list.cpp`, `animation.cpp`, `draw.cpp` |

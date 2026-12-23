@@ -50,6 +50,11 @@ None yet.
   +, Left) keep Windows' English names, as only Windows names them in
   the player's language. On Windows they're Windows' own, as the game's
   ([systems/menus.md](systems/menus.md#the-keyboard-screen)).
+- **Actions set in Game Controls** are Reluva's, read by what a key
+  types rather than its place, and a stick there held past half its
+  travel; the game's own keys for them do nothing, though its keyboard
+  screen still shows them while sync is off
+  ([systems/menus.md](systems/menus.md#game-controls)).
 - **A character joining the team with its `CBorgAI`** loses it, where
   the program keeps it running. No map of the game's shows it: each
   takes its joiner's `CBorgAI` off first, as Mission 05 does Data's, or

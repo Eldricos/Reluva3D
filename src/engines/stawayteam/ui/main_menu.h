@@ -7,6 +7,7 @@
 #include "common/archive.h"
 #include "common/system.h"
 #include "engines/stawayteam/formats/text_object.h"
+#include "engines/stawayteam/game/bindings.h"
 #include "engines/stawayteam/game/campaign.h"
 #include "engines/stawayteam/game/controls.h"
 #include "engines/stawayteam/ui/briefing.h"
@@ -129,6 +130,15 @@ public:
     /** Whether a word to the player is shown, waiting for their OK. */
     bool noticeShown() const { return _notice != nullptr; }
 
+    /**
+     * The target's settings, for the actions set in Game Controls: read
+     * from what they're bound to there, on the map, in place of the game's
+     * own bindings for them.
+     */
+    void setLauncherBindings(const std::map<std::string, std::string> &settings) {
+        _launcherBindings.configure(settings, _options.controls);
+    }
+
     /** Shown until the player quits (then true), or the window is closed (then false). */
     bool run();
 
@@ -176,6 +186,8 @@ private:
     void showLoading();
     /** Turns the system's typed text on while a screen takes it, off otherwise. */
     void syncTextInput();
+    // Whether the map takes the player's input: shown, nothing over it.
+    bool mapInFront() const;
     void endMaps();
     // Officers sent between the maps, the map shown for one chosen, and a
     // camera script gone on to another map.
@@ -214,7 +226,8 @@ private:
     const Animation::Picture *_cursorShown = nullptr; // the pointer as it was last set
     std::unique_ptr<DebriefingScreen> _debriefing;
     MusicQueue _music;
-    JoystickDirections _joystick;          // the stick and hat as buttons
+    JoystickDirections _joystick; // the stick and hat as buttons
+    LauncherBindings _launcherBindings;
     std::optional<uint64_t> _fadeOutStart; // ms; the briefing's EXIT fading the screen out
     int _nextMission = 0;                  // the mission after the debriefing; 0 for the main menu
     Mission _mission;

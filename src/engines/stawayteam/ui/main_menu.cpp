@@ -224,6 +224,8 @@ bool MainMenu::run() {
         }
         if (!_sys.pollEvent(ev))
             return false;
+        if (mapInFront())
+            _launcherBindings.event(ev);
         for (const Event &e : _joystick.handle(ev, _sys.getMillis()))
             pending.push_back(e);
         return true;
@@ -448,6 +450,15 @@ bool MainMenu::run() {
             else if (chosen == int(kCreditsButton))
                 _credits = std::make_unique<CreditsWindow>(_data, _rules, _screen.w, _screen.h, _sys.getMillis());
         }
+        // The actions Game Controls has, on the map only; what's held as
+        // something comes over it is let go.
+        if (mapInFront())
+            _launcherBindings.sample(_sys);
+        else
+            _launcherBindings.clear();
+        for (const auto &[action, down] : _launcherBindings.changes())
+            if (_mapScreen)
+                _mapScreen->handleAction(action, down, _launcherBindings.mods());
         // The debriefing left once its panels have faded out.
         if (_debriefing && _debriefing->left()) {
             _debriefing.reset();
@@ -882,6 +893,11 @@ void MainMenu::syncTextInput() {
         _textInput = want;
         _sys.setTextInput(want);
     }
+}
+
+bool MainMenu::mapInFront() const {
+    return _mapScreen && !_fadeOutStart && !_notice && !_dialog && !_saveScreen && !_netLobby && !_chooseNetGame &&
+           !_difficultyWindow && !_keyConfig && !_soundOptions && !_settings;
 }
 
 void MainMenu::endMaps() {

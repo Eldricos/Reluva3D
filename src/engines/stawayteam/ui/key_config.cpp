@@ -24,8 +24,6 @@ constexpr uint64_t kChangeMs = 10000;                                           
 // (0x5efef0); what it's bound to just after it. The title and what an
 // action's bound to are labels with borders 2 wide (0x4ea588, 0x4e9a34).
 constexpr int kTitleGap = 0x18;
-constexpr std::array<int, 14> kReserved = {0x15b, 0x15c, 0x3b, 0x42, 0x43, 0x44, 0x57,
-                                           0x58,  0x2,   0x3,  0x4,  0x5,  0x6,  0x7};
 constexpr int kRowGap = 2;
 const char *const kRowWidth = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX";
 constexpr int kRowTextInset = 3;
@@ -181,10 +179,9 @@ bool KeyConfigScreen::handleEvent(const Event &ev, audio::Mixer *mixer, uint64_t
         }
         if (ev.type == EventType::kKeyDown && code && std::find(_down.begin(), _down.end(), code) == _down.end()) {
             _down.push_back(code);
-            // Keys kept for the program can't be bound (0x63b6e8): the
-            // Windows keys, F1 and F8-F12, and 1-6 (the game plays an
+            // Keys kept for the program can't be bound (the game plays an
             // Error.wav it hasn't got).
-            if (std::find(kReserved.begin(), kReserved.end(), code) != kReserved.end())
+            if (reservedKey(code))
                 return false;
             // Any key down before the last is held with it (0x4841c6).
             if (_key && !_held)

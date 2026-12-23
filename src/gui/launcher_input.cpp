@@ -1497,6 +1497,10 @@ void Launcher::drawInputBindings() {
                     ? "Synchronize keyboard controls with the Controls page of the game's Setup on launch and return, for "
                       "the player the game last used. Keys the launcher can't name, the mouse and the joystick "
                       "keep the game's bindings, and keys bound to anything else stay taken."
+                : engineId == "stawayteam"
+                    ? "Synchronize the keys, the middle button, the wheel and the joystick's buttons, hat and stick "
+                      "with the game's own keyboard screen on launch and return. Each action takes one key, held "
+                      "with Ctrl, Shift or Alt at most; keys the launcher can't name keep the game's bindings."
                 : engineId == "age"
                     ? "Synchronize keyboard controls with the game's own Controls options on launch, when its "
                       "options are saved, and on return. Each control holds at most two keys; controller choice, "
@@ -1615,7 +1619,8 @@ void Launcher::drawInputBindings() {
                 saveOrRestore(previous, _bindingError);
             }
         }
-        if ((engineId == "unreal" || engineId == "stgenerations" || engineId == "nfs" || engineId == "sith") &&
+        if ((engineId == "unreal" || engineId == "stgenerations" || engineId == "nfs" || engineId == "sith" ||
+             engineId == "stawayteam") &&
             capabilities.nativeControls == NativeControls::kSynced &&
             _config.get(_bindingsTarget, "native_binding_sync") != "1") {
             ImGui::SeparatorText("The Game's Own Controls");

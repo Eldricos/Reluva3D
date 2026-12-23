@@ -133,6 +133,12 @@ public:
 
     /** What `ev` does to it at `now` (milliseconds). */
     Choice handleEvent(const Event &ev, audio::Mixer *mixer, uint64_t now);
+    /**
+     * One of the game's actions (its index in gameActions()) pressed or let
+     * go other than by its own binding: by what Game Controls binds it to.
+     * @param mods The keyboard's modifiers held (keymod bits).
+     */
+    void handleAction(size_t action, bool down, uint16_t mods);
     /** Moves the camera on to `now`, then draws the view. */
     void draw(Surface &screen, uint64_t now);
 
@@ -852,6 +858,8 @@ public:
     image::Image viewPicture();
 
 private:
+    /** What an action does, pressed or let go; true if it opened a window over the map. */
+    bool act(size_t action, bool down, uint16_t mods);
     // Skip In-game Movie: the screenplay playing done with, else the camera
     // script playing on to its end; false if neither is.
     bool skipScript();
