@@ -24,6 +24,7 @@
 #include "engines/awe/formats/ac2.h"
 #include "engines/awe/game/scene_page.h"
 #include "engines/awe/games.h"
+#include "engines/awe/translation.h"
 #include "engines/awe/ui/page.h"
 
 #include <memory>
@@ -146,10 +147,7 @@ public:
     ContentGame contentGame(const GameTarget &target) const override {
         ContentGame game = MetaEngine::contentGame(target);
         game.capabilities.emplace_back(kContentScriptCapability);
-        // Its tables' Translation columns are read as the original program
-        // reads them (awe/translation.h); And Then There Were None's
-        // dialogue keeps its translations apart, not yet read.
-        game.support.translations = target.gameId == "motoe";
+        game.support.translations = awe::showsTranslations(target.gameId);
         return game;
     }
     Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,

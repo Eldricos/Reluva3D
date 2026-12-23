@@ -8,6 +8,7 @@
 #include "common/text.h"
 #include "engines/awe/formats/tables.h"
 
+#include <algorithm>
 #include <mutex>
 #include <set>
 #include <utility>
@@ -304,6 +305,92 @@ Error fillTranslations(std::string_view file, const std::vector<uint8_t> &table,
     if (filled)
         *filled = count;
     return Error::success();
+}
+
+bool showsTranslations(std::string_view gameId) {
+    return gameId == "motoe";
+}
+
+std::string translationTable(std::string_view file) {
+    if (file.starts_with("text/dialogue/"))
+        return "dialogue.tsv";
+    if (file.starts_with("text/movies/"))
+        return "movies.tsv";
+    if (file.starts_with("text/scrapbook/"))
+        return "journal.tsv";
+    if (file == "text/itemlist.txt")
+        return "items.tsv";
+    if (file == "text/interface.txt")
+        return "interface.tsv";
+    if (file == "text/navigation.txt")
+        return "exits.tsv";
+    return "text.tsv";
+}
+
+std::vector<TranslationLine> exportTranslation(const std::vector<TranslatableText> &game,
+                                               const std::vector<TranslationLine> &pack) {
+    std::vector<TranslationLine> out = pack;
+    std::set<TranslationKey> have;
+    for (const auto &line : pack)
+        have.insert(line.key);
+    for (const auto &text : game)
+        if (have.insert(text.key).second)
+            out.push_back({text.key, text.english, {}, translationTable(text.key.file), 0});
+    return out;
+}
+
+TranslationFonts translationFonts(const GameFonts &fonts) {
+    TranslationFonts out;
+    for (const TextStyle &style : fonts.styles())
+        if (style.font && !out.count(style.use)) {
+            const ttf::Font *font = style.font;
+            out.emplace(style.use, [font](uint32_t c) { return font->hasLetter(c); });
+        }
+    return out;
+}
+
+TranslationMeasure translationMeasure(const GameFonts &fonts, int wrap) {
+    TranslationMeasure out;
+    const TextStyle *dialogue = fonts.style("dialogue");
+    const TextStyle *exits = fonts.style("location descriptions");
+    if (dialogue && dialogue->font)
+        out.dialogueRows = [dialogue, wrap](const std::string &text) {
+            return int(lineRows(*dialogue->font, dialogue->pixels, text, wrap).size());
+        };
+    if (exits && exits->font)
+        out.exitWidth = [exits](const std::string &text) { return exits->font->width(text, exits->pixels); };
+    return out;
+}
+
+std::vector<TranslationOverflow> overlongTranslations(const std::vector<TranslatableText> &game,
+                                                      const std::map<TranslationKey, std::string> &applied,
+                                                      const TranslationMeasure &measure) {
+    const auto &rows = measure.dialogueRows;
+    const auto &width = measure.exitWidth;
+    int mostRows = 0;
+    int widest = 0;
+    for (const auto &text : game) {
+        if (text.font == "dialogue" && rows)
+            mostRows = std::max(mostRows, rows(text.english));
+        else if (text.font == "location descriptions" && width)
+            widest = std::max(widest, width(text.english));
+    }
+    std::vector<TranslationOverflow> out;
+    for (const auto &text : game) {
+        const auto it = applied.find(text.key);
+        if (it == applied.end())
+            continue;
+        if (text.font == "dialogue" && rows) {
+            if (const int n = rows(it->second); n > mostRows)
+                out.push_back(
+                    {text.key, std::to_string(n) + " rows; the game's lines take at most " + std::to_string(mostRows)});
+        } else if (text.font == "location descriptions" && width) {
+            if (const int w = width(it->second); w > widest)
+                out.push_back({text.key, std::to_string(w) + " pixels wide; the game's labels at most " +
+                                             std::to_string(widest)});
+        }
+    }
+    return out;
 }
 
 std::unique_ptr<Archive> translatedFiles(std::unique_ptr<Archive> files,

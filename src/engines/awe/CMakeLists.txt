@@ -87,7 +87,8 @@ reluva_add_engine_tools(awe
         tools/content.cpp
         tools/path.cpp
         tools/play.cpp
-        tools/scripts.cpp)
+        tools/scripts.cpp
+        tools/translation.cpp)
 
 # Its tests (tests/engines/awe/), in reluva-tests: the unit tests by topic,
 # on files built in the tests, and the engine test, without game files (a
@@ -118,7 +119,7 @@ reluva_add_gamedata_test(awe
     GAME motoe
     ENV RELUVA_MOTOE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts route-search route import patch content)
+    STEPS release files scripts route-search route import patch content translation)
 # And Then There Were None's: RELUVA_ATTWN=<its folder>, and for the import
 # step RELUVA_ATTWN_CDS=<a folder holding its two CDs>.
 reluva_add_gamedata_test(awe

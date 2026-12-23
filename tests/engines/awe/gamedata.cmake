@@ -47,6 +47,9 @@
 #            from a package), a rival's files left out by choices, a
 #            script, runs of the game, safe mode, the game and mods
 #            unchanged (content-check)
+#   translation  a translation pack for Orient Express made from its text
+#            (translation-export), its tables checksummed, made again over
+#            itself, and held up to the game (translation-check)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/awe/data/gamedata/<release>/<step>.txt. The step passes when
@@ -243,6 +246,22 @@ elseif(STEP STREQUAL "patch")
         set(record "${record}${short}: ${sum} ${size}\n")
     endforeach()
     file(REMOVE_RECURSE "${scratch}")
+elseif(STEP STREQUAL "translation")
+    # A pack made for the game, its six tables checksummed, brought up to
+    # the game again (nothing new) and held up to it.
+    set(pack "${OUTPUT}/translation-pack")
+    file(REMOVE_RECURSE "${pack}")
+    record_run(export "translation:" awe translation-export "${game_dir}" "${pack}" -language fr)
+    file(GLOB tables RELATIVE "${pack}" "${pack}/*.tsv")
+    list(SORT tables)
+    foreach(name IN LISTS tables)
+        file(SHA256 "${pack}/${name}" sum)
+        string(SUBSTRING "${sum}" 0 16 sum)
+        set(record "${record}${name}: ${sum}\n")
+    endforeach()
+    record_run(again "translation:" awe translation-export "${game_dir}" "${pack}")
+    record_run(check "translation check:" awe translation-check "${game_dir}" "${pack}")
+    file(REMOVE_RECURSE "${pack}")
 elseif(STEP STREQUAL "content")
     record_run(content "content check:" awe content-check "${game_dir}" "${OUTPUT}/content-scratch")
 else()

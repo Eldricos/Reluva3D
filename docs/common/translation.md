@@ -26,8 +26,9 @@ mods are, and never committed here.
 
 ## What Reluva supports
 
-The pack and a profile's choice of it (T2), shared by every engine, and
-Orient Express's text in it (T3). Every other game, And Then There Were
+The pack and a profile's choice of it (T2), shared by every engine,
+Orient Express's text in it (T3), and the translator's two commands for
+it (T4). Every other game, And Then There Were
 None included, says it can't show a translation, and a profile that
 chooses one doesn't start.
 
@@ -130,6 +131,53 @@ and its English is the one the translation was made from. It reports:
 - **missing letters**: letters the line's font can't draw, each once. The
   line is still shown.
 
+### The translator's tools
+
+Two commands of the awe tool, for Orient Express (any other AWE game is
+refused, as it can't show a pack yet):
+
+```bash
+reluva-tool awe translation-export <game folder> <pack folder> -language fr
+reluva-tool awe translation-check <game folder> <pack folder>
+```
+
+`translation-export` writes the pack's tables from the game's text,
+every line with its English and an empty translation, in six tables by
+where the text is shown: `dialogue.tsv`, `movies.tsv`, `journal.tsv`,
+`items.tsv`, `interface.tsv` and `exits.tsv`. A new pack gets a
+`reluva.mod.ini` for its language (`-language`, needed only then). Run
+over a pack, it keeps every line the pack has as it is, the out-of-date
+and unknown ones included, which are the translator's to update or
+delete, and adds the game's lines it hasn't got, untranslated, after
+them (`exportTranslation`). So a pack is brought up to a patch or a mod
+that adds lines without losing any work.
+
+`translation-check` holds the pack up to the game, as the start does,
+and lists, the first ten of each unless `-list` is given:
+
+- the lines untranslated, out of date, and not the game's text;
+- the letters each line's font can't draw, by the fonts
+  `Text\fonts.txt` names;
+- lines too long for where they are drawn (`overlongTranslations`): a
+  dialogue line or subtitle needing more rows at the dialogue box's
+  width (944 pixels, `DialogueTables::wrap`) than any of the game's own
+  English lines takes, 4 in the English 1.0 release, or an exit's label
+  wider than the widest English one (224 pixels). The game's boxes were
+  made for its English, so its longest is the limit taken, not a size
+  traced in the original program. Other text isn't measured.
+
+It ends with `translation check: N problem(s)` and fails if there are
+any; untranslated lines aren't problems.
+
+With the English 1.0 install (2026-12-23): the export writes all 4,621
+lines in six tables, and again over itself adds none and changes no
+byte; the check of a pack with a line of each kind found each: a line
+made from changed English, one for an item the game hasn't got, seven
+Polish letters Calisto MT lacks (its `ó` is there), a dialogue line of
+9 rows and a label of 530 pixels. The `translation` step of the
+game-files test does the export, the second export and the check
+([motoe's TESTING.md](../engines/awe/games/motoe/TESTING.md)).
+
 ### A profile's language
 
 A profile plays in at most one translation, chosen apart from its mods
@@ -166,12 +214,12 @@ real game:
    its code.
    Reluva's own English, any drawn that isn't from the tables, found
    and listed.
-4. **T4, the translator's tools** (next): two new commands of the awe tool.
+4. **T4, the translator's tools** (done: [The translator's tools](#the-translators-tools)): two new commands of the awe tool.
    `translation-export` writes a pack's tables with every line in English and nothing
    translated; `translation-check` reports what is untranslated, out of
    date, too wide for its box in the font it's drawn in, or in letters
    the font lacks.
-5. **T5, the launcher**: a language list in the Mods window, the pack's
+5. **T5, the launcher** (next): a language list in the Mods window, the pack's
    progress shown with it, and a pack added as a mod is.
 6. **T6, Central European letters**: a font in the pack, named by
    `Text/fonts.txt`'s rows (a mod's change to that table), drawn in
@@ -199,6 +247,8 @@ subtitles drawn over a game that has none, then other scripts.
 | 2026-12-23 | A line with letters its font lacks is shown | The player chose the language; T6 gives such letters a font |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
+| 2026-12-23 | A pack brought up to the game keeps every line it has | An out-of-date or unknown line is the translator's work; the check names it, and deleting it is theirs to choose |
+| 2026-12-23 | Too long means longer than the game's own longest English | Where the original program cuts or overflows a box isn't traced; its English is what its boxes were made to fit |
 | 2026-12-23 | Exits' labels left for a later round | The original reads them (`0x416ae3`), Reluva draws none yet: a gap in the game, not in the translation |
 | 2026-12-23 | The language is the profile's own choice, not one of its mods | One language at a time, never mounted as files, and above whatever the mods change |
 
@@ -258,5 +308,7 @@ place.
 
 ## Used by
 
-Planned for the `awe` engine first
-([Murder on the Orient Express](../engines/awe/games/motoe/README.md)).
+The `awe` engine's
+[Murder on the Orient Express](../engines/awe/games/motoe/README.md):
+its start (`awe/translation.h`) and its tools
+(`reluva-tool awe translation-export`, `translation-check`).

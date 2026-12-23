@@ -194,10 +194,79 @@ void testSession(const stdfs::path &tmp) {
     CHECK(!meta->contentGame(target).support.translations);
 }
 
+// A pack brought up to the game: its own lines kept as they are, the
+// game's others added untranslated, each in its table.
+void testExport(const stdfs::path &) {
+    const TranslationKey knife{"text/itemlist.txt", "knife", "Examine Description"};
+    const TranslationKey line{"text/dialogue/act01a.txt", "dia_mary / a / 1 / 0", "Line"};
+    const TranslationKey gone{"text/itemlist.txt", "lamp", "Examine Description"};
+    const std::vector<TranslatableText> game = {
+        {knife, "Sharp.", ""},
+        {line, "Good evening.", "dialogue"},
+        {{"text/movies/intro.txt", "intro / a / a / a", "Line"}, "Istanbul.", ""},
+        {{"text/scrapbook/clues.txt", "c1", "Text"}, "A clue.", ""},
+        {{"text/navigation.txt", "salon", "Text"}, "To Salon Car", ""},
+        {{"text/interface.txt", "quit2", "Text"}, "Quit program?", ""},
+        {{"text/other.txt", "x", "Text"}, "Other.", ""}};
+    // Its knife made from older English, and a line for an item gone.
+    const std::vector<TranslationLine> pack = {{knife, "Sharp!", "Tranchant !", "items.tsv", 2},
+                                               {gone, "A lamp.", "Une lampe.", "items.tsv", 3}};
+    const auto out = exportTranslation(game, pack);
+    CHECK(out.size() == 8);
+    if (out.size() != 8)
+        return;
+    CHECK(out[0].english == "Sharp!" && out[0].translation == "Tranchant !");
+    CHECK(out[1].key == gone && out[1].translation == "Une lampe.");
+    CHECK(out[2].key == line && out[2].english == "Good evening." && out[2].translation.empty());
+    const std::vector<std::string> tables = {"dialogue.tsv", "movies.tsv",    "journal.tsv",
+                                             "exits.tsv",    "interface.tsv", "text.tsv"};
+    for (size_t i = 0; i < tables.size(); i++)
+        CHECK(out[i + 2].table == tables[i]);
+    // Brought up again: nothing new.
+    CHECK(exportTranslation(game, out).size() == out.size());
+}
+
+// Too long for its place: more rows than the game's own lines take, or a
+// label wider than its own.
+void testLength(const stdfs::path &) {
+    const auto key = [](const std::string &name, const std::string &file) {
+        return TranslationKey{file, name, "Text"};
+    };
+    const std::vector<TranslatableText> game = {
+        {key("a", "text/dialogue/a.txt"), "Two rows of words.", "dialogue"},
+        {key("b", "text/dialogue/a.txt"), "One row.", "dialogue"},
+        {key("c", "text/navigation.txt"), "To Salon Car", "location descriptions"},
+        {key("d", "text/navigation.txt"), "Out", "location descriptions"},
+        {key("e", "text/itemlist.txt"), "Knife", "inventory item descriptions"}};
+    // A row for every ten letters; a pixel for each.
+    TranslationMeasure measure;
+    measure.dialogueRows = [](const std::string &text) { return int(text.size() + 9) / 10; };
+    measure.exitWidth = [](const std::string &text) { return int(text.size()); };
+    const std::map<TranslationKey, std::string> applied = {
+        {key("a", "text/dialogue/a.txt"), "Deux rangs, ici."},               // 2 rows: as many as the game's
+        {key("b", "text/dialogue/a.txt"), "Trois rangs de mots, ici."},      // 3
+        {key("c", "text/navigation.txt"), "Vers le salon"},                  // 13 > 12
+        {key("d", "text/navigation.txt"), "Sortie"},                         // 6, fits
+        {key("e", "text/itemlist.txt"), "Un couteau bien plus long que ça"}, // not measured
+    };
+    const auto out = overlongTranslations(game, applied, measure);
+    CHECK(out.size() == 2);
+    if (out.size() == 2) {
+        CHECK(out[0].key == key("b", "text/dialogue/a.txt") &&
+              out[0].detail == "3 rows; the game's lines take at most 2");
+        CHECK(out[1].key == key("c", "text/navigation.txt") &&
+              out[1].detail == "13 pixels wide; the game's labels at most 12");
+    }
+    // A font the game hasn't got: nothing measured.
+    CHECK(overlongTranslations(game, applied, {}).empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("awe.unit.translation", {
                                                                     {"text", testText},
                                                                     {"fill", testFill},
                                                                     {"session", testSession},
+                                                                    {"export", testExport},
+                                                                    {"length", testLength},
                                                                 });

@@ -59,6 +59,7 @@ the steps show as skipped.
 | `awe.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_MOTOE_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's, names ignoring case; skipped without it |
 | `awe.gamedata.patch` | Patch 1 (`RELUVA_MOTOE_PATCH`, `motoe_patch1.exe` unzipped) kept as an official layer, as *Apply Patch...* keeps it, each of its files checksummed, and the game started with it and no profile (`run-copy -release -patch`); skipped without it |
 | `awe.gamedata.content` | Mod profiles over the game, as below (`awe content-check`); about 8 minutes |
+| `awe.gamedata.translation` | A translation pack made from the game's text, its six tables checksummed, made again over itself (no line new), and held up to the game (`awe translation-export`, `awe translation-check`; [translation.md](../../../../common/translation.md#the-translators-tools)) |
 
 The search runs the first time only, and keeps the route in the build
 (`gamedata/awe/route.txt`), as it names the game's files; the record holds
@@ -229,6 +230,7 @@ wrong, and if possible compare with the same moment of a recording.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 23 December 2026 | English 1.0 | Linux | The translator's tools (T4): the `translation` step made and passed; a pack with a line of each problem checked by hand, each found; And Then There Were None refused |
 | 23 December 2026 | English 1.0 | Linux | A translation's lines (T3, [translation.md](../../../../common/translation.md#orient-express)): all 4,621 of the game's lines keyed with no key twice, each filled with a marked translation and read back from its own cell; the `content` step again, unchanged |
 | 23 December 2026 | English 1.0, Patch 1 | Linux | Patch 1 from its setup program: kept as a layer (`patch` step, its six files the patch's) and started from it; imported from the two CDs with it, `motoe.exe`, `acts.txt` and the two scenes the patch's, the folder found as "(Patch 1)" and started |
 | 16 November 2026 | English 1.0 (two CDs) | Linux | The import from the CDs (`import` step): all 7,875 files the same as the installed game's and as `unshield x` gives, in about 10 s; the game's steps again (release, files, scripts, route) passed |

@@ -7,8 +7,10 @@
 #include "common/content_session.h"
 #include "common/translation.h"
 #include "common/types.h"
+#include "engines/awe/ui/game_text.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -32,6 +34,60 @@ namespace reluva::awe {
  * on, in the table's order. The column is the text column's heading.
  */
 std::vector<TranslatableText> translatableText(const Archive &files);
+
+/**
+ * Whether the game shows a pack: Orient Express, whose tables' Translation
+ * columns are read as the original program reads them. And Then There Were
+ * None's dialogue keeps its translations apart, not yet read.
+ */
+bool showsTranslations(std::string_view gameId);
+
+/**
+ * The pack's table a line of the game's `file` is exported to:
+ * dialogue.tsv, movies.tsv, journal.tsv, items.tsv, interface.tsv,
+ * exits.tsv, or text.tsv for any other.
+ */
+std::string translationTable(std::string_view file);
+
+/**
+ * A pack's lines brought up to the game's text: each of `pack`'s as it is,
+ * its translation and the English it was made from kept (an out-of-date
+ * line is the translator's to update), then each line of `game` it hasn't
+ * got, untranslated, in its table (translationTable), in the game's order.
+ */
+std::vector<TranslationLine> exportTranslation(const std::vector<TranslatableText> &game,
+                                               const std::vector<TranslationLine> &pack);
+
+/** The game's fonts by their uses, for checkTranslation's letters. */
+TranslationFonts translationFonts(const GameFonts &fonts);
+
+/** A translated line too long for where the game draws it, and by how much. */
+struct TranslationOverflow {
+    TranslationKey key;
+    std::string detail;
+};
+
+/** How the game lays out text where a translation may not fit; either empty if its font isn't there. */
+struct TranslationMeasure {
+    std::function<int(const std::string &)> dialogueRows; ///< a dialogue line's or subtitle's rows in its box
+    std::function<int(const std::string &)> exitWidth;    ///< an exit's label's width in pixels
+};
+
+/**
+ * The game's measures, by its fonts.
+ * @param wrap The dialogue box's width (DialogueTables::wrap).
+ */
+TranslationMeasure translationMeasure(const GameFonts &fonts, int wrap);
+
+/**
+ * The translations that won't fit where the game draws them, where that's
+ * known: a dialogue line or subtitle needing more rows than any of the
+ * game's English lines; an exit's label wider than the widest English one.
+ * The game's boxes were made for its English, so that is the limit taken.
+ */
+std::vector<TranslationOverflow> overlongTranslations(const std::vector<TranslatableText> &game,
+                                                      const std::map<TranslationKey, std::string> &applied,
+                                                      const TranslationMeasure &measure);
 
 /**
  * A table's file with each line `applied` has for it in its Translation
