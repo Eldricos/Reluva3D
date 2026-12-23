@@ -57,7 +57,7 @@ What the launcher offers for it, item by item from the
 | Item | For this game |
 |---|---|
 | Game details | `src/engines/artech/metadata/wof2003.ini`, each fact with its source; the release year is left blank, as listings say 2003 and the program was built in August 2002 |
-| Icon | `Wheel3.exe`'s, at the top of an install and an import |
+| Icon | `Wheel3.exe`'s 256-colour wheel, at the top of an install and an import; its 16-colour icon, first, is blank, and the launcher passes it over |
 | Name and window title | "Wheel of Fortune 2003": one release is known, so no version, and it has no expansion |
 | Verify Game Files | The program, puzzles, archives and movies ([game-files.md](systems/game-files.md#in-reluva)) |
 | Saves and backups | `wheel.ini` and all else the program writes go to the save folder; it keeps nothing elsewhere ([game-files.md](systems/game-files.md#in-reluva)) |
