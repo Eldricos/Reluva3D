@@ -2,12 +2,19 @@
 
 ## What it is
 
-`src/emulation/x86/a3d.cpp`: Aureal's 3D sound API, for programs run in the
-[x86 emulator](README.md), played through Reluva's mixer. No current
-machine has an A3D card.
+Aureal's 3D sound API, for programs run in the [x86 emulator](README.md),
+played through Reluva's mixer. No current machine has an A3D card. In
+`src/emulation/x86/`: `a3d.cpp` (the objects), `a3d_interfaces.cpp` (their
+methods), `a3d_geometry.cpp` (the polygons) and `a3d_echoes.cpp` (the
+sound of reflections).
 
 ## What Reluva supports
 
+- A3D 2 and 3, from the class `A3dApi`: `IA3d3` to `IA3d5`, each with the
+  one before's methods first, `IA3dGeom` and `IA3dGeom2`, `IA3dSource` and
+  `IA3dSource2` (which has eleven methods by new names in the same places),
+  `IA3dListener`, `IA3dList` and `IA3dMaterial`. A source is made with the
+  interface of its A3D object's version, and gives the other when asked.
 - Sources hold their wave data (PCM, 8 or 16 bits, mono or stereo) in
   the program's memory. The program fills it through `Lock` and
   `Unlock`.
@@ -20,14 +27,15 @@ machine has an A3D card.
 - What a source has played is handed to the mixer as a `SoundStream`
   (`audio::Mixer::playStream`). That happens on every call into A3D, the
   same calls a program makes to keep its streaming buffers filled.
-- A positioned source (not created native, bit 0 of its type) gets a
+- A positioned source (not native or mono, by its render mode) gets a
   gain from its distance to the listener and a pan from its side:
   beyond its minimum distance the gain is
   `min / (min + scale * (distance - min))`, the distance going no
   further than its maximum and the scale being its own
   `SetDistanceModelScale` times the A3D object's (1: inverse distance).
   In `SetMinMaxDistance`'s mode 1 (`A3D_MUTE`) it's silent past its
-  maximum. The side comes from the listener's front and top in the
+  maximum. Unless set, they're 1 m and 5000 m in the program's units. The
+  side comes from the listener's front and top in the
   coordinate system `SetCoordinateSystem` chose (0 right-handed, 1
   left-handed).
 - The listener is the A3D object's `{c398e563-…}` interface, the IID
@@ -52,10 +60,35 @@ machine has an A3D card.
   heading, pitch and roll about y, x and z, applied in that order. Positive
   ones turn each axis's next towards the one after (y to z, z to x)
   *(inferred)*.
-- Geometry (occlusion, reflections), materials and EQ
-  are accepted and not heard. `IsFeatureAvailable` reports none.
-- A material can be copied, but not loaded, saved or put into bytes:
-  what it is as a file isn't in any documentation found, so those fail.
+- `SetEq`, the A3D object's and the source's, takes from a sound's high
+  frequencies: 1 leaves them, 0 leaves none.
+- Occlusion and reflections, where the host says its card has them
+  (`A3d::geometry`; without, `IsFeatureAvailable` reports neither). A
+  program asks for them in `Init` and turns each on with `Enable`; the
+  polygons' render mode and the source's each have to have it too.
+- Polygons (triangles and quadrilaterals) are sent between `Clear` and
+  `Flush`, through a stack of 32 matrices, which are by columns as
+  OpenGL's; those sent after `Flush` aren't in the frame. A list
+  (`IA3dList`) records them as the matrix puts them then, and adds them to
+  any frame. `BindSource` and `BindListener` have the matrix move a source
+  or the listener.
+- Occlusion: each polygon that the straight line from the source to the
+  listener goes through takes its material's transmittance off the sound,
+  its gain and its high frequencies. `GetOcclusionFactor` is how much is in
+  the way, whatever it's made of.
+- A subface lies on another polygon and opens it, as far as
+  `SetOpeningFactor` says, where they're both crossed.
+- Reflections: a polygon with a tag, which has the source and the listener
+  on the same side, sends the sound back from its mirror image behind it:
+  later by the extra way it goes (times both delay scales, and at most
+  `SetMaxReflectionDelayTime`, 0.3 s unless set), quieter by its whole way
+  and by the material's reflectance, and from that side. The source's cone
+  doesn't count. The nearest 16 of a source's are heard *(inferred)*, and
+  what's in their way is taken off where occlusion's on *(inferred)*.
+- Not heard: reverb, and reflections a program places itself
+  (`NewManualReflection`), which fail as features the card hasn't.
+- A material can be copied, but not loaded, saved, put into bytes or taken
+  from a preset, which Aureal's guide says aren't implemented.
 - Wave events (`SetWaveEvent`) are set as play passes their offsets. They
   are the only events whose state the process keeps
   (`Win32Process::trackEvent`). Every other event reads as set to a
@@ -67,12 +100,20 @@ machine has an A3D card.
 
 ## Sources and checks
 
-- **Where the facts come from:** names, method orders and constants come
-  from Aureal's public SDK documentation (`ia3dapi.h`). Each method a
-  program calls was checked against its call site: the vtable slot and the
-  number of words pushed.
-- The distance model, Doppler, cones and orientations: Aureal's *A3D 3.0
-  API Reference Guide* (DO3010-030100), read for its facts.
+- **Where the facts come from:** names, identifiers, method orders and
+  constants come from the header `ia3dapi.h` of Aureal's A3D 2.0 and 3.0
+  SDKs, in a [public copy](https://github.com/sigmaco/a3d-sdk). Only those
+  facts were taken from it. Aureal gave the SDK away, under a licence
+  agreement its documents mention and the copy doesn't have. The 1.2 SDK's
+  header, marked confidential, and the SDKs' sample and library source
+  weren't used.
+- Each method LEGO Alpha Team calls was checked against its call site: the
+  vtable slot and the number of words pushed.
+- What the methods do: Aureal's *A3D 3.0 API Reference Guide*
+  (DO3010-030100) and *A3D 2.0 API Reference Guide*, read for their facts.
+- Neither says where a sound's high frequencies start. Ours do at 2 kHz
+  *(inferred)*.
+- No game has been tried with occlusion and reflections.
 
 - `testA3d` creates A3D through `CoCreateInstance` and makes a source. It
   fills the source through a `Lock` that wraps round, plays it once and
@@ -80,7 +121,9 @@ machine has an A3D card.
   the samples the mixer hears, and a wave event set as play passes it.
 - `common.unit.a3d` listens to a source of known pitch and level: shifted
   by its movement, the listener's, the scales and the units, and quietened
-  by its cone; and turns angles into vectors and back.
+  by its cone; and turns angles into vectors and back. Through A3D 3's
+  interfaces and A3D 2's, it puts walls and a door in the way, and measures
+  how much later, how loud and from which side a wall sends a click back.
 - `testA3dFiles` loads a WAVE file into a source, and copies a material.
 - **Confidence:** published unless marked.
 

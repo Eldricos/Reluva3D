@@ -135,7 +135,9 @@ struct Objects : test::ComProgram {
                                       {guid("{92fa2c24-253c-11d2-90fb-006008a1f441}"), 0, 1,
                                        guid("{9ae07221-8ac4-11d3-b6aa-00600879f3ee}"), out});
         make(a3d, "NewSource", {1}, 1);
-        make(pointers.at("IA3dGeom"), "NewMaterial", {}, 0);
+        make(pointers.at("IA3d4"), "NewSource", {1}, 1);
+        make(pointers.at("IA3dGeom2"), "NewMaterial", {}, 0);
+        make(pointers.at("IA3dGeom2"), "NewList", {}, 0);
     }
 
     void makeRetained(uint32_t d3d2, uint32_t device2, uint32_t pixels) {

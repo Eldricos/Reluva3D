@@ -88,10 +88,11 @@ SDK documentation, through Reluva's mixer:
 - 3D sounds get a volume from their distance (A3D's inverse-distance
   model, with each source's minimum and maximum distance) and a stereo
   pan from their side of the listener.
-- **Not heard:** A3D's geometry (occlusion and reflections), materials,
-  EQ and its HRTF positioning (sounds behind you
-  sound like sounds beside you). `IsFeatureAvailable` reports none of
-  them, so the game takes the paths it takes on a card without them.
+- **Not heard:** its HRTF positioning (sounds behind you sound like sounds
+  beside you), and occlusion and reflections. `IsFeatureAvailable` reports
+  neither of these, so the game takes the paths it takes on a card without
+  them; the stand-in has them ([a3d.md](../../../../common/x86/a3d.md)), and
+  the game hasn't been tried with them.
 
 ### Not supported, and not needed
 

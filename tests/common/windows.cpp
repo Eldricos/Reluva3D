@@ -3897,9 +3897,9 @@ static void testA3dFiles(const std::filesystem::path &tmp) {
     p.cpu.writeString(name, "none.wav", 32);
     CHECK(p.call(source, "LoadWaveFile", {name}) != 0);
     p.cpu.writeString(name, "a.wav", 32);
-    CHECK(p.call(source, "LoadWaveFile", {name}) == 0 && p.call(source, "GetWaveSize", {}) == 4);
+    CHECK(p.call(source, "LoadWaveFile", {name}) == 0 && p.call(source, "GetAudioSize", {}) == 4);
     const uint32_t format = p.memory(18);
-    CHECK(p.call(source, "GetWaveFormat", {format}) == 0 && p.cpu.read32(format + 4) == 8000);
+    CHECK(p.call(source, "GetAudioFormat", {format}) == 0 && p.cpu.read32(format + 4) == 8000);
     CHECK(p.call(api, "QueryInterface", {p.guid("{4730c6c2-b797-11d3-a33d-00104b67d10e}"), out}) == 0);
     CHECK(p.call(p.cpu.read32(out), "NewMaterial", {out}) == 0);
     const uint32_t material = p.cpu.read32(out);
