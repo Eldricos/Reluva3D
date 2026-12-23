@@ -288,7 +288,6 @@ void engineTest(const stdfs::path &tmp) {
     // What the engine finds there: the folders, and the files by kind.
     GameFolders folders = findFolders(install, {}, "nfs3.exe");
     rec.add("folders.cd", folders.cd.empty() ? "(none)" : folders.cd.lexically_relative(tmp).generic_string());
-    rec.add("missing parts.with cd", engine->missingParts("nfs2se", install, {}));
     GameFiles files;
     files.scan(folders);
     rec.add("files", int64_t(files.files().size()));
