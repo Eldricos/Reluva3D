@@ -29,6 +29,7 @@ program is loaded, for a game that calls them.
 - **Where the facts come from:** Microsoft's documentation of
   [`PlaySound`](https://learn.microsoft.com/en-us/previous-versions/dd743680(v=vs.85)),
   and the flags' numbers from its `windows-sys` bindings.
+  That `.wav` is added to a name isn't there *(inferred)*.
 - `testPlaySound` (`common.unit.windows_more`) plays a sound of its own
   from a file, from memory and from a resource, checking what's heard: once,
   looped, refused, stopped and waited for; and one whose size is wrong.
