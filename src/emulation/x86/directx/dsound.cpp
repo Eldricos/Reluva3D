@@ -194,6 +194,13 @@ struct DirectSound::State {
     explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(std::make_unique<ComHost>(p)) {}
     uint64_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
     void read(int16_t *out, int frames, int rate);
+    // A thread of the process's own that gives the notifications as the
+    // play positions pass them, for a program that waits on them without
+    // asking where its buffers are. Started by the first that's asked for.
+    bool notifierStarted = false;
+    std::weak_ptr<State> self;
+    void startNotifier(const std::shared_ptr<State> &state);
+    void notifyPlaying();
 };
 
 namespace {
@@ -233,9 +240,10 @@ public:
     Ds3dSource place;
     Ds3dSource deferredPlace;
     // SetNotificationPositions's offsets and the events set as the play
-    // position passes them. They're set as the program's own calls find it
-    // has (the mixer's thread doesn't touch the process): up to
-    // `notifiedTo`, counted as startPosition is, from the play's start.
+    // position passes them, by the program's own calls and the notifier
+    // (the mixer's thread doesn't touch the process). Those before
+    // `notifiedTo` have been given, counted as startPosition is, from the
+    // play's start; one it starts on is taken as given.
     std::vector<std::pair<uint32_t, uint32_t>> notifications;
     uint64_t notifiedTo = 0;
     bool endPending = false; // played to its end, its notifications not yet given
@@ -288,16 +296,20 @@ public:
         }
         return now;
     }
-    // The events of the offsets in (notifiedTo, to], counted from the play's start.
+    // The events of the offsets passed since notifiedTo, up to `to`,
+    // counted from the play's start. Passed, not reached: a card's event
+    // comes a little after, and a program may wait to find the play
+    // position beyond an offset (Phantom of the Knight's streams find their
+    // end that way, 0x446c20, and would never find it on it).
     void notifyTo(uint64_t to) {
         if (to <= notifiedTo || !size())
             return;
         for (const auto &[offset, event] : notifications) {
             if (offset == kOffsetStop)
                 continue;
-            // The first time the play position is at `offset` past notifiedTo.
-            const uint64_t past = notifiedTo + 1 > offset ? (notifiedTo - offset) / size() + 1 : 0;
-            if (offset + past * size() <= to)
+            // Its first time at or after notifiedTo, which isn't yet passed.
+            const uint64_t laps = notifiedTo > offset ? (notifiedTo - offset + size() - 1) / size() : 0;
+            if (offset + laps * size() < to)
                 s->process.setEvent(event);
         }
         notifiedTo = to;
@@ -371,7 +383,7 @@ public:
             heardPosition(s->now());
             startPosition = c.arg(1) / block() * block();
             startMs = s->now();
-            notifiedTo = startPosition;
+            notifiedTo = startPosition + 1;
             outSynced = false;
             return kOk;
         }
@@ -442,7 +454,7 @@ public:
             heardPosition(now);
             if (!playing) {
                 startMs = now;
-                notifiedTo = startPosition;
+                notifiedTo = startPosition + 1;
                 outSynced = false;
             } else {
                 rebase();
@@ -508,6 +520,9 @@ public:
             list.emplace_back(offset, c.read32(p + 8 * i + 4));
         }
         notifications = std::move(list);
+        if (!notifications.empty() && !s->notifierStarted)
+            if (const std::shared_ptr<DirectSound::State> state = s->self.lock())
+                s->startNotifier(state);
         return kOk;
     }
 
@@ -839,6 +854,37 @@ private:
 
 } // namespace
 
+void DirectSound::State::startNotifier(const std::shared_ptr<State> &state) {
+    notifierStarted = true;
+    std::weak_ptr<State> weak = state;
+    // It polls by the clock: a wait's test may run under the process's
+    // lock, which isn't to be taken before `mutex` (setEvent takes it).
+    Win32Process &owner = process; // its threads' own, so outlives this one
+    owner.createThread(
+        [weak, &owner] {
+            constexpr uint32_t kEveryMs = 5;
+            while (!owner.ending()) {
+                owner.wait([] { return false; }, kEveryMs);
+                const std::shared_ptr<State> alive = weak.lock();
+                if (!alive || owner.ending())
+                    break;
+                alive->notifyPlaying();
+            }
+            return 0u;
+        },
+        false, "DirectSound notifications");
+}
+
+void DirectSound::State::notifyPlaying() {
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!open)
+        return;
+    const uint64_t at = now();
+    for (Buffer *b : buffers)
+        if (!b->notifications.empty() && (b->playing || b->endPending))
+            b->heardPosition(at);
+}
+
 void DirectSound::State::read(int16_t *out, int frames, int rate) {
     std::fill(out, out + size_t(std::max(frames, 0)) * 2, int16_t(0));
     std::lock_guard<std::mutex> lock(mutex);
@@ -910,6 +956,7 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
 
 DirectSound::DirectSound(Win32Process &process) : _s(std::make_shared<State>(process)) {
     State *s = _s.get();
+    s->self = _s;
     for (ComInterface *f : {&s->directSound, &s->buffer, &s->buffer3d, &s->listener, &s->notify})
         s->com->define(*f);
     // Called for each sound, many times a frame, writing no memory but

@@ -2148,6 +2148,9 @@ static void testDirectSoundNotify() {
     CHECK(call(notify, 3, {3, list}) == 0x88780032u); // not while it plays
     clock += 499;
     CHECK(call(buffer, 4, {play, 0}) == 0 && cpu.read32(play) == 499 && !isSet(half));
+    // At the offset it isn't yet passed; a sample on, it is.
+    clock += 1;
+    CHECK(call(buffer, 4, {play, 0}) == 0 && !isSet(half));
     clock += 1;
     CHECK(call(buffer, 4, {play, 0}) == 0 && isSet(half) && !isSet(start));
     // Round past the end: the start's offset, then the half's again.
@@ -2166,6 +2169,67 @@ static void testDirectSoundNotify() {
     cpu.write32(desc + 4, 0x80); // CTRLVOLUME only
     CHECK(call(ds, 3, {desc, out, 0}) == 0);
     CHECK(call(cpu.read32(out), 0, {iid, out}) != 0);
+}
+
+// A program's thread that only waits on a notification, never asking
+// where the buffer is: its event is set all the same, by the time the
+// play position passes the offset.
+static void testDirectSoundNotifyWaited() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    uint32_t clock = 0;
+    process.milliseconds = [&] { return clock; };
+    process.idleTick = [&] {
+        if (++clock > 5000)
+            process.requestExit();
+    };
+    x86::DirectSound sound(process);
+    uint32_t woke = 0;
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        uint32_t r = 0;
+        auto mem = [&](uint32_t size) { return process.memory().alloc(size); };
+        auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+            args.insert(args.begin(), self);
+            CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+            return r;
+        };
+        const uint32_t out = mem(4);
+        CHECK(!cpu.call(process.provided("DSOUND.dll", "DirectSoundCreate"), {0, out, 0}, r) && r == 0);
+        const uint32_t ds = cpu.read32(out);
+        // A second of 8-bit mono at 1000 Hz: a byte a millisecond.
+        const uint32_t format = mem(18);
+        const uint16_t wave[9] = {1, 1, 1000, 0, 1000, 0, 1, 8, 0};
+        for (uint32_t i = 0; i < 9; ++i)
+            cpu.write16(format + 2 * i, wave[i]);
+        const uint32_t desc = mem(20);
+        const uint32_t fields[5] = {20, 0x100, 1000, 0, format}; // CTRLPOSITIONNOTIFY
+        for (uint32_t i = 0; i < 5; ++i)
+            cpu.write32(desc + 4 * i, fields[i]);
+        CHECK(call(ds, 3, {desc, out, 0}) == 0);
+        const uint32_t buffer = cpu.read32(out);
+        const uint32_t iid = mem(16);
+        x86::ComHost::writeGuid(cpu, iid, "{b0210783-89cd-11d0-af08-00a0c925cd16}");
+        CHECK(call(buffer, 0, {iid, out}) == 0);
+        const uint32_t notify = cpu.read32(out);
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", "CreateEventA"), {0, 0, 0, 0}, r) && r != 0);
+        const uint32_t event = r;
+        const uint32_t list = mem(8);
+        cpu.write32(list, 500);
+        cpu.write32(list + 4, event);
+        CHECK(call(notify, 3, {1, list}) == 0);
+        CHECK(call(buffer, 12, {0, 0, 0}) == 0); // Play
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", "WaitForSingleObject"), {event, 0xffffffff}, r) && r == 0);
+        woke = clock;
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
+    // Past the offset, within the notifier's 5 ms and a millisecond's step
+    // of the clock.
+    CHECK(woke > 500 && woke <= 510);
 }
 
 static void testDirectSound() {
@@ -3939,6 +4003,7 @@ static const test::Suite
                {"cd audio", [](const std::filesystem::path &tmp) { testCdAudio(tmp / "cdaudio"); }},
                {"directsound", [](const std::filesystem::path &) { testDirectSound(); }},
                {"directsound notify", [](const std::filesystem::path &) { testDirectSoundNotify(); }},
+               {"directsound notify waited", [](const std::filesystem::path &) { testDirectSoundNotifyWaited(); }},
                {"sound 3d", [](const std::filesystem::path &) { testSound3d(); }},
                {"pixel conversion", [](const std::filesystem::path &) { testArgbConverter(); }},
            });
