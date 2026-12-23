@@ -1769,6 +1769,7 @@ remains open.
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
+| SimAnt (hosted) | No | Everywhere | Its program's pace |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 

@@ -201,7 +201,7 @@ public:
         caps.actionBindings = true;
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction = "The game loads its saves only from its own menus, not as it starts.";
-        caps.pauseRestriction = "Pausing the game from outside hasn't been tested. Its own Speed menu has a pause.";
+        caps.manualPause = true;
         caps.fpsRestriction = "The game's own program sets its pace; a shared frame cap hasn't been tested with it.";
         return caps;
     }

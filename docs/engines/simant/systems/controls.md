@@ -54,6 +54,8 @@ program as they are: Alt with a menu's letter, and the rest.
   so a save's name can be typed whatever is bound. The keyboard and mouse
   work there, not a controller.
 - The pointer and scrolling repeat while held, as a keyboard repeats.
+- **Pause/Break** pauses all of it, menus and help too, once Manual Pause is
+  on in Game Settings. The game's own Shift+0 stops only the ants.
 
 ## Sources and checks
 
