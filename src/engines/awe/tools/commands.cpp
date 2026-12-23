@@ -420,6 +420,16 @@ int cmdAweShot(int argc, char **argv) {
         return 2;
     }
     std::printf("%zu items\n", page->count());
+    // "resume:<save>": started as the launcher's Continue Game starts it;
+    // "controls": its Game Controls at their defaults, as the launcher sets
+    // them up.
+    for (int i = 5; i < argc; i++)
+        if (auto *scenes = dynamic_cast<awe::ScenePage *>(page.get())) {
+            if (std::strncmp(argv[i], "resume:", 7) == 0)
+                scenes->setResumeSave(argv[i] + 7);
+            else if (std::strcmp(argv[i], "controls") == 0)
+                scenes->configureInput({});
+        }
     page->activate();
     for (int i = 5; i < argc; i++) {
         std::string k = argv[i];
@@ -432,8 +442,25 @@ int cmdAweShot(int argc, char **argv) {
             }
             continue;
         }
-        if (k.rfind("savedir:", 0) == 0 || k == "-3d")
+        if (k.rfind("savedir:", 0) == 0 || k == "-3d" || k == "controls")
             continue;
+        if (k.rfind("resume:", 0) == 0) {
+            for (int quiet = 0, n = 0; n < 60000 && quiet < 300; n++) {
+                sys.now += 10;
+                page->update(sys.now);
+                if (const reluva::Error e = page->sessionError()) {
+                    std::printf("resume failed: %s\n", e.message.c_str());
+                    return 1;
+                }
+                if (auto *scenes = dynamic_cast<awe::ScenePage *>(page.get())) {
+                    const awe::ScenePage::GameStatus st = scenes->status();
+                    quiet = st.idle && !st.loading && !st.fading ? quiet + 1 : 0;
+                }
+            }
+            if (auto *scenes = dynamic_cast<awe::ScenePage *>(page.get()))
+                std::printf("resumed: act %s, %s\n", scenes->status().act.c_str(), scenes->status().scene.c_str());
+            continue;
+        }
         if (k.rfind("run:", 0) == 0) {
             // A script run, as a scene's.
             if (auto *scenes = dynamic_cast<awe::ScenePage *>(page.get()))

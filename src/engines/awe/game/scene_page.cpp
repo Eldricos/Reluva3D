@@ -179,7 +179,7 @@ void ScenePage::activate() {
         const auto saves = localSaves(target);
         if (std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == id; }) ||
             !preload(savesFolder() / id, false)) {
-            _resumeError = Error::fail("Requested Orient Express save is unavailable or damaged");
+            _resumeError = Error::fail("The save to continue from is missing or damaged");
             return;
         }
         const auto scene = normalizeArchiveName(_restoring->scene);
@@ -4149,6 +4149,11 @@ bool ScenePage::handleAdventureInput(const Event &ev) {
     // Escape remains the native menu/cancel key. Remapping does not alter
     // save-name entry, menu hotspots or the viewer's own event handling.
     if (ev.type == EventType::kKeyDown && ev.key == key::kEscape)
+        return false;
+    // Evil Under the Sun's Ctrl with P, S or L is the developers' lists',
+    // not the menus' (euts.exe 0x4196ae): left to the game's own keys.
+    if (ev.type == EventType::kKeyDown && (ev.mods & keymod::kCtrl) && _ctx.game &&
+        _ctx.game->flow.lettersWithoutCtrl && (ev.key == 'p' || ev.key == 's' || ev.key == 'l'))
         return false;
     _adventureEvents.setContext("adventure");
     _adventureEvents.clear();

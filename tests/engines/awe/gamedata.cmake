@@ -29,6 +29,8 @@
 #   route    the whole game by that route, four ways: by the mouse with
 #            sound, by the hand alone, saved and loaded after every action,
 #            and wandering off it (game-check -quick).
+#   resume   the launcher's Continue Game: a save made on the route, the
+#            game started from it (page-shot resume:)
 #   endings  And Then There Were None's four codas: the route played back
 #            as it is, and changed to let Lombard die in 9A (its five
 #            minutes waited out before his rescue), Vera in 10A (another
@@ -121,6 +123,34 @@ elseif(STEP STREQUAL "route")
         message(FATAL_ERROR "No route: the route-search step makes it (ctest -R gamedata.route-search)")
     endif()
     record_run(route "all passed|FAILED" awe game-check "${game_dir}" "${route}" -quick)
+elseif(STEP STREQUAL "resume")
+    # The launcher's Continue Game: a save made 40 actions into the route,
+    # then the game started from it as the launcher starts it.
+    set(route "${OUTPUT}/route.txt")
+    if(NOT EXISTS "${route}")
+        message(FATAL_ERROR "No route: the route-search step makes it (ctest -R gamedata.route-search)")
+    endif()
+    file(STRINGS "${route}" lines LIMIT_COUNT 40)
+    list(JOIN lines "\n" prefix)
+    file(WRITE "${OUTPUT}/resume/route.txt" "${prefix}\n")
+    if(GAME STREQUAL "attwn")
+        set(save slot1.ac1)
+    elseif(GAME STREQUAL "euts")
+        set(save slot1.ac3)
+    else()
+        set(save slot1.ac2)
+    endif()
+    file(REMOVE_RECURSE "${OUTPUT}/resume/Saved.Games")
+    file(MAKE_DIRECTORY "${OUTPUT}/resume/Saved.Games")
+    # (Not run_tool: a route that stops short of the credits fails.)
+    execute_process(COMMAND "${TOOL}" awe game-run "${game_dir}" -play "${OUTPUT}/resume/route.txt" -savegame
+                            "${OUTPUT}/resume/Saved.Games/${save}" RESUME
+        OUTPUT_VARIABLE out ERROR_VARIABLE out TIMEOUT 1800)
+    if(NOT EXISTS "${OUTPUT}/resume/Saved.Games/${save}")
+        message(FATAL_ERROR "No save made on the route:\n${out}")
+    endif()
+    record_run(resume "resumed|failed" awe page-shot "${game_dir}" scenes "${OUTPUT}/resume/shot.tga"
+               "savedir:${OUTPUT}/resume" "resume:${save}")
 elseif(STEP STREQUAL "endings")
     if(NOT GAME STREQUAL "attwn")
         message(FATAL_ERROR "Only And Then There Were None has endings to choose")

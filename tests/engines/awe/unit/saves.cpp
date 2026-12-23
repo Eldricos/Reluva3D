@@ -105,7 +105,20 @@ void testResumeDiscovery(const std::filesystem::path &tmp) {
     CHECK(saves.size() == 1);
     if (saves.size() == 1)
         CHECK(saves[0].id == "quick.ac2" && saves[0].label == "Train");
+    // And Then There Were None's are .ac1: Orient Express's aren't its.
     target.gameId = "attwn";
+    CHECK(ScenePage::localSaves(target).empty());
+    SaveLayout attwnLayout;
+    if (const GameInfo *attwn = findGame("attwn"))
+        attwnLayout = attwn->saves.layout;
+    bytes = writeSaveGame(save, attwnLayout);
+    {
+        std::ofstream out(folder / "slot3.ac1", std::ios::binary);
+        out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    }
+    const auto attwnSaves = ScenePage::localSaves(target);
+    CHECK(attwnSaves.size() == 1 && attwnSaves[0].id == "slot3.ac1");
+    target.gameId = "unknown";
     CHECK(ScenePage::localSaves(target).empty());
 }
 

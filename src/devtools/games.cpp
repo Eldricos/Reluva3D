@@ -24,13 +24,29 @@ using namespace reluva::tool;
 // destination, the files are copied there.
 int cmdDetect(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool detect <folder>\n");
+        std::fprintf(stderr, "usage: reluva-tool detect <folder> [-v]\n");
         return 1;
     }
     const auto found = reluva::detectGames(argv[2]);
-    for (const reluva::DetectedGame &g : found)
+    // -v: what the library shows of it too, its name, release and add-ons.
+    const bool verbose = argc > 3 && std::strcmp(argv[3], "-v") == 0;
+    for (const reluva::DetectedGame &g : found) {
         std::printf("%s/%s: %s (%s, %s)\n", g.engineId.c_str(), g.gameId.c_str(), g.description.c_str(),
                     g.language.c_str(), g.platform.c_str());
+        const reluva::MetaEngine *meta = verbose ? reluva::findEngine(g.engineId) : nullptr;
+        if (!meta)
+            continue;
+        const reluva::GameTitleInfo title = meta->titleInfo(g.gameId, argv[2]);
+        const reluva::GameAddons addons = meta->addons(g.gameId, argv[2]);
+        const auto status = [](reluva::AddonStatus a) {
+            return a == reluva::AddonStatus::kInstalled   ? "installed"
+                   : a == reluva::AddonStatus::kAvailable ? "available"
+                                                          : "unsupported";
+        };
+        std::printf("  title \"%s\", expansion \"%s\", version \"%s\", language \"%s\"; patch %s, expansion %s\n",
+                    title.name.c_str(), title.expansion.c_str(), title.version.c_str(), title.language.c_str(),
+                    status(addons.patch), status(addons.expansion));
+    }
     if (found.empty())
         std::printf("no game found\n");
     return found.empty() ? 1 : 0;
@@ -94,6 +110,8 @@ int cmdImport(int argc, char **argv) {
                     double(plan.totalBytes()) / (1024 * 1024));
         for (const std::string &note : plan.notes)
             std::printf("  %s\n", note.c_str());
+        if (!plan.incomplete.empty())
+            std::printf("  not yet: %s\n", plan.incomplete.c_str());
         for (const reluva::ImportPlan::File &f : plan.files) {
             std::string where;
             if (f.packed)
@@ -127,7 +145,8 @@ int cmdImport(int argc, char **argv) {
 
 const Commands kCommands("",
                          {
-                             {"detect", "<folder>", "what the launcher finds in a folder (Add Game)", cmdDetect},
+                             {"detect", "<folder> [-v]",
+                              "what the launcher finds in a folder (Add Game); -v its title and add-ons", cmdDetect},
                              {"import", "<source folder> [destination folder] [--language <code>] [-patch file]...",
                               "import a game as Import Game does: list what a folder holds to import, or copy it to a "
                               "destination, applying patches",

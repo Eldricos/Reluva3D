@@ -117,7 +117,7 @@ reluva_add_gamedata_test(awe
     GAME motoe
     ENV RELUVA_MOTOE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts route-search route import)
+    STEPS release files scripts route-search route resume import)
 # And Then There Were None's: RELUVA_ATTWN=<its folder>, and for the import
 # step RELUVA_ATTWN_CDS=<a folder holding its two CDs>.
 reluva_add_gamedata_test(awe
@@ -125,7 +125,7 @@ reluva_add_gamedata_test(awe
     GAME attwn
     ENV RELUVA_ATTWN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts route-search route endings import)
+    STEPS release files scripts route-search route resume endings import)
 # Evil Under the Sun's: RELUVA_EUTS=<its folder>, and for the import step
 # RELUVA_EUTS_CDS=<a folder holding its three CDs>.
 reluva_add_gamedata_test(awe
@@ -133,7 +133,7 @@ reluva_add_gamedata_test(awe
     GAME euts
     ENV RELUVA_EUTS
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts route-search route import)
+    STEPS release files scripts route-search route resume import)
 # The route's search can take more than the hour each step is given.
 if(RELUVA_BUILD_TESTS)
     set_tests_properties(awe.gamedata.route-search awe.attwn.gamedata.route-search awe.euts.gamedata.route-search

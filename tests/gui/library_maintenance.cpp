@@ -264,6 +264,7 @@ void testMetadata(const fs::path &) {
     for (const auto &[engine, game] :
          std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
                                                             {"awe", "attwn"},
+                                                            {"awe", "euts"},
                                                             {"awe", "motoe"},
                                                             {"botf", "botf"},
                                                             {"clue", "clue"},
@@ -338,6 +339,7 @@ const std::vector<KnownGame> &everyGame() {
         {"age", "mm2", "Midtown Madness 2"},
         {"awe", "motoe", "Agatha Christie: Murder on the Orient Express"},
         {"awe", "attwn", "Agatha Christie: And Then There Were None"},
+        {"awe", "euts", "Agatha Christie: Evil Under the Sun"},
         {"unreal", "ds9fallen", "Star Trek: Deep Space Nine - The Fallen"},
         {"botf", "botf", "Star Trek: Birth of the Federation"},
         {"netimmerse", "legoalphateam", "LEGO Alpha Team"},
@@ -385,6 +387,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"clue", "clue-uk", Group::kLauncherOnly},
         {"awe", "motoe", Group::kLauncherOnly},
         {"awe", "attwn", Group::kLauncherOnly},
+        {"awe", "euts", Group::kLauncherOnly},
         {"botf", "botf", Group::kLauncherOnly},
         {"netimmerse", "legoalphateam", Group::kLauncherOnly},
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
@@ -430,7 +433,8 @@ void testAdventureActions(const fs::path &) {
     };
     CHECK(ids("motoe") == std::vector<std::string>({"inventory", "menu", "save", "load", "quick_save", "quick_load"}));
     CHECK(ids("attwn") == std::vector<std::string>({"inventory", "quick_save", "quick_load"}));
-    CHECK(awe->gameplayCapabilities("attwn").actionBindings);
+    CHECK(ids("euts") == ids("motoe"));
+    CHECK(awe->gameplayCapabilities("attwn").actionBindings && awe->gameplayCapabilities("euts").actionBindings);
 }
 
 // Every game offers Continue Game, manual pause and the frame cap, or says
@@ -454,6 +458,7 @@ void testDocuments(const fs::path &tmp) {
          std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
                                                             {"awe", "motoe"},
                                                             {"awe", "attwn"},
+                                                            {"awe", "euts"},
                                                             {"botf", "botf"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},

@@ -439,12 +439,12 @@ void importTest(const std::filesystem::path &tmp) {
         return;
     ImportPlan &plan = plans[0];
     CHECK(plan.game.engineId == "awe" && plan.game.gameId == "attwn");
-    CHECK(plan.files.empty() && plan.notes.size() == 1 && plan.addFolderLabel == "Add Other Disc...");
+    CHECK(plan.files.empty() && !plan.incomplete.empty() && plan.addFolderLabel == "Add Other Disc...");
     const MetaEngine *engine = findEngine("awe");
     std::string message;
     CHECK(engine && !engine->addToImport(plan, tmp / "install", message) && !message.empty());
     CHECK(engine && engine->addToImport(plan, tmp / "cd2", message));
-    CHECK(plan.files.size() == paths.size() + 1 && plan.notes.empty());
+    CHECK(plan.files.size() == paths.size() + 1 && plan.incomplete.empty() && plan.notes.empty());
 
     const std::filesystem::path dest = tmp / "imported";
     CHECK(!runImport(plan, dest, nullptr));
@@ -461,10 +461,21 @@ void importTest(const std::filesystem::path &tmp) {
     CHECK(found.size() == 1 && found[0].gameId == "attwn");
 }
 
-// Verify Game Files checks what detection does.
+// Verify Game Files checks what detection does, and every scene: Evil
+// Under the Sun's, .ac3, through the same reader.
 void verifyTest(const std::filesystem::path &tmp) {
-    makeInstall(tmp);
-    test::checkVerifyGameFiles("awe", "motoe", tmp, "motoe.exe");
+    makeInstall(tmp / "motoe");
+    test::checkVerifyGameFiles("awe", "motoe", tmp / "motoe", "motoe.exe");
+    const std::filesystem::path euts = tmp / "euts";
+    putFile(euts / "euts.exe", {'M', 'Z', 0, 0});
+    putFile(euts / "granny2.dll", {'M', 'Z', 0, 0});
+    putFile(euts / "Text" / "itemlist.txt", utf16File("Item Name\tIn-game Item Description\n"));
+    putFile(euts / "Locations" / "Test" / "test_01.ac3",
+            scene("Locations\\Test\\test_01.ac3", "locations\\test\\one.tga", "", ""));
+    putFile(euts / "Locations" / "Test" / "test_02.ac3",
+            scene("Locations\\Test\\test_02.ac3", "locations\\test\\two.tga", "", ""));
+    test::checkVerifyGameFiles("awe", "euts", euts, "euts.exe", "Locations/Test/test_02.ac3",
+                               "Locations/Test/test_01.ac3");
 }
 
 } // namespace

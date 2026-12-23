@@ -25,6 +25,7 @@
 #include "engines/awe/ui/page.h"
 
 #include <memory>
+#include <string_view>
 #include <string>
 #include <vector>
 
@@ -61,33 +62,71 @@ private:
     GameTarget _target;
 };
 
+// The release a folder holds, by its files' signatures; null for none
+// the table knows (an unknown release's fallback included).
+const GameVariant *knownRelease(const std::string &gameId, const std::filesystem::path &dir) {
+    const awe::GameInfo *game = awe::findGame(gameId);
+    if (!game || dir.empty())
+        return nullptr;
+    for (const DetectedGame &found : awe::detectGames(dir))
+        if (found.gameId == gameId)
+            for (const GameVariant &v : game->variants)
+                if (found.description == v.description)
+                    return &v;
+    return nullptr;
+}
+
+bool isPatch(const GameVariant &release) {
+    return std::string_view(release.description).ends_with(", patch 1");
+}
+
 class AweMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "awe"; }
     const char *name() const override { return "AWE (Agatha Christie)"; }
 
+    // Each program, then the ac.ico setup puts beside it (all three
+    // installs have one).
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {
         if (gameId == "attwn")
-            return {"ac.exe"};
+            return {"ac.exe", "ac.ico"};
         if (gameId == "motoe")
             return {"motoe.exe", "ac.ico"};
+        if (gameId == "euts")
+            return {"euts.exe", "ac.ico"};
         return {};
     }
     bool runsSeveralGames() const override { return true; }
 
-    // Both setups' "Txt Files", beside the program, in an install and in
+    // The setups' "Txt Files", beside the program, in an install and in
     // Reluva's import (docs/engines/awe/games/*/README.md).
     std::vector<GameDocument> documents(const std::string &gameId) const override {
-        if (gameId != "attwn" && gameId != "motoe")
+        if (!awe::findGame(gameId))
             return {};
         return {{"readme.txt", "Readme", ""}};
     }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return awe::detectGames(dir); }
-    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
-        // The detection table's wording; GameInfo::title is the game window's own.
+    // The plain name, the release from the files: 1.0, or the patch 1
+    // Orient Express and Evil Under the Sun had (systems/releases.md).
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         const awe::GameInfo *game = awe::findGame(gameId);
-        return {game && !game->variants.empty() ? game->variants.front().description : "", "", "", ""};
+        if (!game || game->variants.empty())
+            return {};
+        GameTitleInfo info{game->variants.front().description, "", "", ""};
+        if (const GameVariant *release = knownRelease(gameId, dir)) {
+            info.version = isPatch(*release) ? "Patch 1" : "1.0";
+            info.language = release->language == "en" ? "English" : "";
+        }
+        return info;
+    }
+    // Reluva can't apply the patches' installers, so a game without one
+    // stays unsupported rather than available.
+    GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
+        GameAddons out;
+        if (const GameVariant *release = knownRelease(gameId, dir); release && isPatch(*release))
+            out.patch = AddonStatus::kInstalled;
+        return out;
     }
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return awe::planImport(source);
@@ -132,23 +171,27 @@ public:
         return verifyFiles(dir, checks);
     }
 
+    // All three games run on the same scene page, timed by getMillis, so
+    // what was reviewed for Orient Express (docs/gameplay-integration.md)
+    // holds for them: Continue Game by the page's own load, pause and a
+    // 30-60 cap outside puzzles and movies, which opt out as they run.
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
-        caps.actionBindings = gameId == "motoe" || gameId == "attwn";
-        // Both games' registry settings hold no keys; their shortcuts are fixed.
-        if (gameId == "motoe" || gameId == "attwn")
-            caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resume = gameId == "motoe";
-        caps.manualPause = caps.resume;
-        caps.minimumSafeFps = 30;
-        caps.maximumSafeFps = caps.resume ? 60 : 0;
-        if (gameId == "attwn") {
-            caps.resumeRestriction = "Not yet checked for And Then There Were None.";
+        const awe::GameInfo *game = awe::findGame(gameId);
+        if (!game || !game->playable) {
+            caps.resumeRestriction = "Can't be played yet, only looked at in reluva-viewer.";
             caps.pauseRestriction = caps.resumeRestriction;
             caps.fpsRestriction = caps.resumeRestriction;
+            return caps;
         }
-        if (caps.actionBindings)
-            caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.actionBindings = true;
+        // The games' registry settings hold no keys; their shortcuts are fixed.
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resume = true;
+        caps.manualPause = true;
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = 60;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;
     }
 

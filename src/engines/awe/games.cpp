@@ -104,6 +104,7 @@ void planCabinet(ImportPlan &plan, const std::shared_ptr<const InstallShieldCabi
     plan.cabinet = cabinet;
     plan.files.clear();
     plan.notes.clear();
+    plan.incomplete.clear();
     std::vector<int> wanted;
     for (const InstallShieldGroup &g : groups)
         for (size_t i = g.first; i <= g.last && i < cabinet->files.size(); ++i) {
@@ -123,9 +124,9 @@ void planCabinet(ImportPlan &plan, const std::shared_ptr<const InstallShieldCabi
     std::string names;
     for (int v : wanted)
         names += (names.empty() ? "" : ", ") + cabinet->volumeName(v);
-    plan.notes.push_back(std::string(wanted.size() == 1 ? "Another of the game's CDs is needed: add it (with "
-                                                        : "The game's other CDs are needed: add them (with ") +
-                         names + ") with \"Add Other Disc...\" to import it");
+    plan.incomplete = std::string(wanted.size() == 1 ? "Another of the game's CDs is needed: add it (with "
+                                                     : "The game's other CDs are needed: add them (with ") +
+                      names + ") with \"Add Other Disc...\" to import it.";
     plan.files.clear();
 }
 

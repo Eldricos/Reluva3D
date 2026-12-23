@@ -47,11 +47,10 @@ std::string slotName(int slot) {
 
 std::vector<SavedGameInfo> ScenePage::localSaves(const GameTarget &target) {
     std::vector<SavedGameInfo> saves;
-    if (target.gameId != "motoe" || target.savePath.empty())
-        return saves;
     const auto *game = findGame(target.gameId);
-    if (!game)
+    if (!game || !game->playable || target.savePath.empty())
         return saves;
+    const std::string extension = fs::toLower(game->saves.extension);
     namespace disk = std::filesystem;
     std::error_code ec;
     const auto folder = target.savePath / "Saved.Games";
@@ -60,9 +59,9 @@ std::vector<SavedGameInfo> ScenePage::localSaves(const GameTarget &target) {
     for (disk::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
         const auto id = it->path().filename().string();
         const auto lower = fs::toLower(id);
-        if (!lower.ends_with(".ac2"))
+        if (!lower.ends_with(extension))
             continue;
-        const auto stem = lower.substr(0, lower.size() - 4);
+        const auto stem = lower.substr(0, lower.size() - extension.size());
         const bool slot = stem.starts_with("slot") && stem.size() > 4 && stem.size() <= 10 &&
                           std::all_of(stem.begin() + 4, stem.end(), [](char c) { return c >= '0' && c <= '9'; });
         if (!slot && stem != "quick" && (!game->saves.last || stem != game->saves.last))
