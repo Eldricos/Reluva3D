@@ -89,7 +89,12 @@ cut scenes), the first of:
 
 A folder is taken for a CD by its `GAMEDATA/RESOURCE/JK_.CD`, so a copy
 of the whole CD, or of just its `GAMEDATA/RESOURCE` folder, will do.
-`reluva-tool sith folders <install>` shows what's found.
+`reluva-tool sith folders <install>` shows what's found. The game asks for
+its CDs as it plays, CD 1 for levels 1 to 8 and CD 2 for 9 to 21
+([formats/jk-cd.md](formats/jk-cd.md#behaviour)), so an install without a
+copy of each isn't added as it is: the launcher's *Discs Needed* asks for
+them and imports the game with them, and *Import Game...* waits for CD 2
+before it starts (`MetaEngine::missingParts`, `ImportPlan::incomplete`).
 
 The game's music is on the CDs' audio tracks, which a copy of a CD's
 files doesn't hold. Put each CD's tracks in its folder beside its files:
@@ -101,7 +106,9 @@ folder>` makes `.wav` ones). *Import Game...* copies them with each CD's files
 when they're in the CD's folder: a copy of the CD's files with its cue
 sheet and images (or ripped tracks) beside them. `reluva-tool sith
 folders` says how much music each CD has. Without them the game plays
-without music. Imported from a CD's image, the music comes with it.
+without music, and the game's details say so under Installation, as
+*Missing Content*, naming the CD (`MetaEngine::missingContent`). Imported
+from a CD's image, the music comes with it.
 
 For multiplayer, choose TCP/IP as the network provider. *Join Game*
 finds the games hosted by other copies of Reluva on the local network

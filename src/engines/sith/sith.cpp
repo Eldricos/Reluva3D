@@ -30,6 +30,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -430,6 +431,23 @@ public:
             for (auto &check : filesIn(dir, folder, {".gob", ".goo"}, archiveTest<sith::GobArchive>()))
                 checks.push_back(std::move(check));
         return verifyFiles(dir, checks);
+    }
+
+    // Without copies of its CDs the game can't be finished, or for
+    // Mysteries of the Sith started; the folder's settings may name them.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> &settings) const override {
+        const GameFolders folders = findFolders(dir, settings);
+        if (!folders.game || gameInstalled(dir) != folders.game || gameId != folders.game->gameId)
+            return {};
+        return missingDiscs(folders);
+    }
+
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const GameFolders folders = findFolders(dir, {});
+        if (!folders.game || gameInstalled(dir) != folders.game || gameId != folders.game->gameId)
+            return {};
+        return missingMusic(folders);
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {

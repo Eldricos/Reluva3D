@@ -2048,7 +2048,7 @@ release)") are left out, as the Version and Language columns show them.
 ## Discs Needed: games not added without their CDs
 
 A game whose install can't be played without its CDs isn't added to the
-library as it is. Three games are:
+library as it is. Five games are:
 
 - **Star Trek: Generations** reads its story, space combat, music and
   movies from its two CDs as it runs. It asks its resource search, the
@@ -2067,6 +2067,15 @@ library as it is. Three games are:
   side or imported, pass, and so does a folder with no CD's mark
   (`DS9/TORPEDOS/CD`: an install or an extracted copy), which can't be
   told apart from a complete one.
+- **Jedi Knight** checks for a CD before its opening and before each step
+  of its episode, and asks for it until it's in: CD 1 for levels 1 to 8,
+  CD 2 for 9 to 21 and their cut scenes
+  ([jk-cd.md](engines/sith/games/jk/formats/jk-cd.md)). **Mysteries of the
+  Sith** asks for its own CD the same way, and once for Jedi Knight's CD 2
+  on its first start ([README.md](engines/sith/games/mots/README.md#proof-of-owning-jedi-knight)).
+  Asked for while a copy of either CD isn't found where the engine finds
+  them (`sith::findFolders`): the entry's `cd1path`/`cd2path`, in the
+  folder (an import's `cd1/` and `cd2/`) or beside it.
 
 The rule is each engine's (`MetaEngine::missingParts`). Then:
 
@@ -2079,7 +2088,9 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
 - **Import Game** won't start while the plan says it's incomplete
   (`ImportPlan::incomplete`): for Generations, until the install and both
   CDs' files are in it; for LEGO Island, until the game's own files and
-  the CD's scripts are; for Harbinger, until both CDs are. The reason is shown under the plan's notes and on
+  the CD's scripts are; for Harbinger, until both CDs are; for Jedi
+  Knight, until CD 2 is, and for Mysteries of the Sith until Jedi Knight's
+  CD 2 is (CD 1 or the game's own CD is what the import starts from). The reason is shown under the plan's notes and on
   the disabled Import button.
 - **Choose Game** (several games in one folder) goes the same way as Add
   Game. **Scan for Games** lists such an install unticked and greyed,
@@ -2114,6 +2125,11 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
   parts; stharbinger.unit.detection, disc 1 alone asked for, both discs,
   an install and the import passing, and the plan incomplete until it has
   both discs. Neither has been tried in the popup with real discs.
+  sith.unit.folders' "missing discs" checks each game with neither CD,
+  one, both, and the second found through `cd2path`; sith.unit.import, each
+  plan incomplete until its CD 2 is added; library_scan's "locate game",
+  a Jedi Knight install alone asked for and taken as it is with the check
+  off. Not yet tried in the popup.
 
 ## Missing content: what a game plays without
 
@@ -2135,6 +2151,14 @@ and the games that still need one, are in
     Missing when none of `track02` to `track05` (`.wav` or `.mp3`) is
     among the game's files, run from the CD or an install. It names
     `reluva-tool cue-rip`.
+  - **Jedi Knight and Mysteries of the Sith:** the music is the audio
+    tracks of the CD in the drive, played from those beside a CD copy's
+    files: a cue sheet's, or ripped as `track02` and on
+    ([hosting.md](engines/sith/games/jk/systems/hosting.md)). Missing when
+    a CD copy that's found has none: either of Jedi Knight's, or
+    Mysteries of the Sith's own (Jedi Knight's CD 2 isn't its music).
+    It says which, and to import again from an image or put the ripped
+    tracks there. Tested by sith.unit.folders' "missing music".
   - **Ultimate Yahtzee:** the movies and every mode but Classic read the
     CD's files, found beside the game (`YAHTZEE.ID` above or in its
     folder). Missing when they aren't, as after an import from the SETUP
