@@ -18,7 +18,7 @@ None yet.
   BT.601 has it; what QuickTime showed hasn't been compared. A screenshot
   of the original's intro would settle it
   ([svq1.md](../../../../common/video/svq1.md#colour)).
-- **Regions cut off drawing**
+- **Regions don't cut off pictures**
   ([drawing.md](systems/drawing.md#open-questions)).
 - **Links with a script** aren't followed, and the tilt's limits hold the
   view's edges ([panorama.md](systems/panorama.md#how-it-works)).
@@ -31,6 +31,7 @@ None yet.
   how fast it zooms, and the pointer over a hot spot. A recording of the
   original's first world would settle them
   ([panorama.md](systems/panorama.md#in-reluva)).
+- **A lit button's shape** ([drawing.md](systems/drawing.md#how-it-works)).
 - **Moving pointers' speed** ([cursors.md](formats/cursors.md#in-reluva)).
 
 ## Settled

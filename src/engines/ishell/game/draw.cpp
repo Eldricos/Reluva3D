@@ -18,22 +18,18 @@ namespace {
 constexpr int kTransparentColour = 36;
 constexpr int kStraightAlpha = 256;
 
-// The part of the screen an element may draw in, and its shape there.
-struct Shape {
+// Where an element is, and the part of the screen it may draw in. Its region is for the mouse, not for this.
+struct Place {
     Rect clip;
-    const Region *region = nullptr; // null for all of the clip
-    int x = 0;                      // where the region's corner is
+    int x = 0;
     int y = 0;
-
-    bool contains(int px, int py) const { return !region || region->contains(px - x, py - y); }
 };
 
 template<typename Paint>
-void eachPixel(Surface &out, const Shape &shape, const Paint &paint) {
-    for (int y = shape.clip.top; y < shape.clip.bottom; y++)
-        for (int x = shape.clip.left; x < shape.clip.right; x++)
-            if (shape.contains(x, y))
-                paint(out.row(y) + size_t(x) * 4, x, y);
+void eachPixel(Surface &out, const Place &place, const Paint &paint) {
+    for (int y = place.clip.top; y < place.clip.bottom; y++)
+        for (int x = place.clip.left; x < place.clip.right; x++)
+            paint(out.row(y) + size_t(x) * 4, x, y);
 }
 
 void put(uint8_t *to, const uint8_t *from) {
@@ -48,7 +44,7 @@ uint8_t part(const Object &object, const char *name, int otherwise) {
     return uint8_t(value > 255 ? value >> 8 : value);
 }
 
-void drawPicture(const Element &e, Surface &out, const Shape &shape) {
+void drawPicture(const Element &e, Surface &out, const Place &place) {
     const image::Image &picture = *e.picture;
     const Object &object = *e.object;
     const std::string kind = e.boxKind.empty() ? "DrawDefault" : e.boxKind;
@@ -61,9 +57,9 @@ void drawPicture(const Element &e, Surface &out, const Shape &shape) {
         left = (e.cell - 1) % columns * e.width;
         top = (e.cell - 1) / columns * e.height;
     }
-    eachPixel(out, shape, [&](uint8_t *to, int x, int y) {
-        int px = x - shape.x + left;
-        int py = y - shape.y + top;
+    eachPixel(out, place, [&](uint8_t *to, int x, int y) {
+        int px = x - place.x + left;
+        int py = y - place.y + top;
         if (kind == "DrawScaled") {
             px = px * picture.w / std::max(e.width, 1);
             py = py * picture.h / std::max(e.height, 1);
@@ -85,21 +81,21 @@ void drawPicture(const Element &e, Surface &out, const Shape &shape) {
     });
 }
 
-void drawFrame(const Element &e, const Surface &frame, Surface &out, const Shape &shape) {
+void drawFrame(const Element &e, const Surface &frame, Surface &out, const Place &place) {
     const int width = std::max(e.width, 1);
     const int height = std::max(e.height, 1);
-    eachPixel(out, shape, [&](uint8_t *to, int x, int y) {
-        const int px = (x - shape.x) * frame.w / width;
-        const int py = (y - shape.y) * frame.h / height;
+    eachPixel(out, place, [&](uint8_t *to, int x, int y) {
+        const int px = (x - place.x) * frame.w / width;
+        const int py = (y - place.y) * frame.h / height;
         if (px >= 0 && py >= 0 && px < frame.w && py < frame.h)
             put(to, frame.row(py) + size_t(px) * 4);
     });
 }
 
-void drawText(const Element &e, Surface &out, const Shape &shape, bool typing) {
+void drawText(const Element &e, Surface &out, const Place &place, bool typing) {
     const Object &object = *e.object;
     if (!object.flag("Transparent", true))
-        eachPixel(out, shape, [](uint8_t *to, int, int) { to[0] = to[1] = to[2] = 255; });
+        eachPixel(out, place, [](uint8_t *to, int, int) { to[0] = to[1] = to[2] = 255; });
     // Reluva's own letters, about as tall and wide as the typeface's.
     const int size = object.number("FontSize", 12);
     font::RasterFont letters;
@@ -109,9 +105,9 @@ void drawText(const Element &e, Surface &out, const Shape &shape, bool typing) {
     letters.weight = object.flag("Bold") ? font::Weight::kBold : font::Weight::kRegular;
     const Color color{part(object, "FontRed", 0), part(object, "FontGreen", 0), part(object, "FontBlue", 0)};
     const int lineHeight = size * 6 / 5;
-    int y = shape.y + 1;
+    int y = place.y + 1;
     const auto line = [&](const std::string &text) {
-        letters.draw(out, shape.x + 1, y, text, color, shape.clip);
+        letters.draw(out, place.x + 1, y, text, color, place.clip);
         y += lineHeight;
     };
     std::string text; // the line so far
@@ -206,20 +202,20 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
         return;
     const int left = originX + element.x;
     const int top = originY + element.y;
-    Shape shape{{left, top, left + element.width, top + element.height},
-                element.hasRegion ? &element.region : nullptr,
-                left,
-                top};
-    shape.clip.clip(clip);
-    if (!shape.clip.isEmpty()) {
+    Place place{{left, top, left + element.width, top + element.height}, left, top};
+    place.clip.clip(clip);
+    if (!place.clip.isEmpty()) {
         switch (element.kind) {
         case ElementKind::kBox:
             if (element.boxKind == "DrawOpaque") {
                 const uint8_t fill[] = {part(*element.object, "Red", 0), part(*element.object, "Green", 0),
                                         part(*element.object, "Blue", 0)};
-                eachPixel(out, shape, [&](uint8_t *to, int, int) { put(to, fill); });
+                eachPixel(out, place, [&](uint8_t *to, int, int) { put(to, fill); });
             } else if (element.boxKind == "DrawFilter") {
-                eachPixel(out, shape, [&](uint8_t *to, int, int) {
+                const bool shaped = element.clipping && element.hasRegion;
+                eachPixel(out, place, [&](uint8_t *to, int x, int y) {
+                    if (shaped && !element.region.contains(x - left, y - top))
+                        return;
                     for (int n = 0; n < 3; n++)
                         to[n] = uint8_t(std::min(to[n] * element.brightness, 255.0));
                 });
@@ -227,30 +223,30 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
             break;
         case ElementKind::kImage:
             if (element.picture)
-                drawPicture(element, out, shape);
+                drawPicture(element, out, place);
             break;
         case ElementKind::kMovie:
             if (element.clip) {
                 element.shownFrame = element.clip->frameAt(element.clock.at(now()));
                 if (const Surface *frame = element.clip->picture(element.shownFrame))
-                    drawFrame(element, *frame, out, shape);
+                    drawFrame(element, *frame, out, place);
             }
             break;
         case ElementKind::kField:
-            drawText(element, out, shape,
+            drawText(element, out, place,
                      element.object->flag("Editable", true) && _keyElement.lock().get() == &element);
             break;
         case ElementKind::kPanorama:
             if (element.panorama)
                 if (const Surface *view = element.panorama->picture())
-                    drawFrame(element, *view, out, shape);
+                    drawFrame(element, *view, out, place);
             break;
         default:
             break;
         }
     }
     if (element.clipping)
-        clip = shape.clip;
+        clip = place.clip;
     if (!clip.isEmpty())
         for (const ElementPtr &child : element.children)
             drawElement(*child, out, left, top, clip);

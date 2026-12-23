@@ -22,7 +22,9 @@ left, centre, right, top, middle, bottom. Without them it keeps its
 
 An element, then its children in their order. A hidden one hides its
 children. One that is `Clipping` cuts its children off at its edges. An
-element's `Region` cuts off its own drawing *(inferred)*.
+element's `Region` is for the mouse and doesn't cut off its picture, as the
+close-ups' pictures are only whole that way *(inferred)*; a `DrawFilter`
+box that is `Clipping` too lights only what is in it *(guessed)*.
 
 ### Elements
 
@@ -58,4 +60,4 @@ differs a little where a colour is near white.
 
 ## Open questions
 
-- Whether a `Region` cuts off drawing.
+- Whether a button's light fills its region or its rectangle.
