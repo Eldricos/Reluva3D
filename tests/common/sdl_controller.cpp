@@ -1236,6 +1236,31 @@ void testAdventurePointerOwnership() {
     expect(EventType::kKeyUp, 'a');
 }
 
+// Alt let go tells whether it was for Alt+Enter, which the game doesn't see.
+void testAltInShortcut() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    const auto after = [&](SDL_EventType type, SDL_Keycode code) {
+        SDL_Event ev{};
+        ev.type = type;
+        ev.key.key = code;
+        CHECK(SDL_PushEvent(&ev));
+        std::vector<Event> events;
+        Event out;
+        while (sys.pollEvent(out))
+            events.push_back(out);
+        return events;
+    };
+    CHECK(after(SDL_EVENT_KEY_DOWN, SDLK_LALT).size() == 1);
+    CHECK(after(SDL_EVENT_KEY_DOWN, SDLK_RETURN).empty() && after(SDL_EVENT_KEY_UP, SDLK_RETURN).empty());
+    auto events = after(SDL_EVENT_KEY_UP, SDLK_LALT);
+    CHECK(events.size() == 1 && events[0].type == EventType::kKeyUp && events[0].inShortcut);
+    after(SDL_EVENT_KEY_DOWN, SDLK_LALT);
+    events = after(SDL_EVENT_KEY_UP, SDLK_LALT);
+    CHECK(events.size() == 1 && !events[0].inShortcut);
+}
+
 void testNetImmersePointerOwnership() {
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
     SdlSystem sys;
@@ -1985,6 +2010,7 @@ static const reluva::test::Suite kSuite(
         {"manual pause", [](const std::filesystem::path &) { testManualPause(); }},
         {"adventure pointer short input", [](const std::filesystem::path &) { testAdventurePointerShortInput(); }},
         {"adventure pointer ownership", [](const std::filesystem::path &) { testAdventurePointerOwnership(); }},
+        {"Alt in a shortcut", [](const std::filesystem::path &) { testAltInShortcut(); }},
         {"NetImmerse short input", [](const std::filesystem::path &) { testNetImmerseShortInput(); }},
         {"NetImmerse pointer ownership", [](const std::filesystem::path &) { testNetImmersePointerOwnership(); }},
         {"Sith virtual joystick mapping", [](const std::filesystem::path &) { testSithVirtualJoystickMapping(); }},

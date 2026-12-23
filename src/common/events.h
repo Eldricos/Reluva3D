@@ -103,6 +103,7 @@ struct Event {
     uint32_t key = key::kUnknown; // KeyDown/KeyUp
     uint16_t mods = 0;            // KeyDown/KeyUp, and the mouse events (keymod bits)
     bool repeat = false;          // KeyDown auto-repeat
+    bool inShortcut = false;      // KeyUp of Alt: it was for Alt+Enter or Alt+Tab, not the game
     // mouse events, in game framebuffer pixels
     int mouseX = 0;
     int mouseY = 0;
