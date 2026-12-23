@@ -17,6 +17,8 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   (`DSERR_ALLOCATED`) when none is left. They sound the same.
   `DirectSoundCreate` makes it (also bound by its ordinal, 1), and so does
   `CoCreateInstance`; `DirectSoundEnumerateA` and `W` list it.
+- **A3D 1:** on a card an engine says has it (`offerA3d`), Aureal's class
+  makes this same object with [A3D's interfaces](a3d.md) added.
 - **Buffers** (`IDirectSoundBuffer`): PCM, in the program's memory, which
   it writes between `Lock` and `Unlock` (in two pieces when it wraps round
   the end, from the write cursor or the whole buffer). `Play` once or

@@ -12,11 +12,14 @@
 #include "audio/mixer.h"
 #include "emulation/x86/sound_lines.h"
 #include "common/log.h"
+#include "emulation/x86/a3d_interfaces.h"
 #include "emulation/x86/com.h"
+#include "emulation/x86/com_values.h"
 #include "emulation/x86/directx/eax.h"
 #include "emulation/x86/directx/sound3d.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <mutex>
@@ -29,6 +32,7 @@ namespace reluva::x86 {
 
 namespace {
 
+const char *const kClsidA3d = "{d8f1eee0-f634-11cf-8700-00a0245d918b}";
 const char *const kClsidDirectSound = "{47d4d946-62e8-11cf-93bc-444553540000}";
 const char *const kClsidCapture = "{b0210780-89cd-11d0-af08-00a0c925cd16}";
 const char *const kIidCapture = "{b0210781-89cd-11d0-af08-00a0c925cd16}";
@@ -218,6 +222,9 @@ struct DirectSound::State {
     ComInterface capture{"IDirectSoundCapture", kIidCapture, kCaptureMethods};
     ComInterface buffer3d{"IDirectSound3DBuffer", kIid3DBuffer, k3DBufferMethods};
     ComInterface listener{"IDirectSound3DListener", kIidListener, kListenerMethods};
+    // A3D 1's, of a card that has it (offerA3d).
+    std::array<ComInterface, 2> a3d{a3dRoot(A3dVersion::k1), a3dRoot(A3dVersion::k12)};
+    bool offersA3d = false;
     // What the mixer's thread reads, under `mutex`: the buffers, the
     // listener, the primary buffer's volume; nothing once `open` is false.
     std::mutex mutex;
@@ -962,13 +969,67 @@ class Device : public ComObject {
 public:
     DirectSound::State *s = nullptr;
     uint32_t level = 0; // SetCooperativeLevel's: DSSCL_NORMAL 1 .. WRITEPRIMARY 4
+    // Made by A3D's class, and what the program set of A3D, only to be asked
+    // for again: `absorption` scales how the air muffles far sounds, and
+    // Aureal's documents don't say how much it does.
+    bool a3d = false;
+    std::array<uint32_t, 3> outputMode{2, 2, 1}; // wide speakers, twice; stereo
+    uint32_t resourceMode = 0;
+    uint32_t absorption = asBits(1);
 
     const ComInterface *query(const std::string &iid) override {
+        if (a3d)
+            for (const ComInterface &f : s->a3d)
+                if (iid == f.iid)
+                    return &f;
         return iid == kIidDirectSound ? &s->directSound : nullptr;
+    }
+
+    // IA3d's and IA3d2's methods.
+    std::optional<uint32_t> invokeA3d(std::string_view m, Cpu &c) {
+        constexpr uint32_t kLastResourceMode = 3;
+        if (m == "SetOutputMode") {
+            outputMode = {c.arg(1), c.arg(2), c.arg(3)};
+            return kOk;
+        }
+        if (m == "GetOutputMode") {
+            for (int i = 0; i < 3; ++i)
+                put32(c, c.arg(1 + i), outputMode[size_t(i)]);
+            return kOk;
+        }
+        if (m == "SetResourceManagerMode") {
+            if (c.arg(1) > kLastResourceMode)
+                return kErrInvalidParam;
+            resourceMode = c.arg(1);
+            return kOk;
+        }
+        if (m == "SetHFAbsorbFactor") {
+            if (!(asFloat(c.arg(1)) >= 0))
+                return kErrInvalidParam;
+            absorption = c.arg(1);
+            return kOk;
+        }
+        if (m == "GetResourceManagerMode" || m == "GetHFAbsorbFactor") {
+            put32(c, c.arg(1), m == "GetHFAbsorbFactor" ? absorption : resourceMode);
+            return kOk;
+        }
+        if (m == "RegisterVersion") { // A3D 1.0, 1.2, 2.0 and 3.0
+            const uint32_t v = c.arg(1);
+            return v == 10 || v == 12 || v == 20 || v == kA3dNewestVersion ? kOk : kErrInvalidParam;
+        }
+        if (m == "GetSoftwareCaps") { // (A3DCAPS_SOFTWARE*), of which only the version is given
+            put32(c, c.arg(1) + 4, kA3dNewestVersion);
+            return kOk;
+        }
+        if (m == "GetHardwareCaps") // nothing's given
+            return kOk;
+        return std::nullopt;
     }
 
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
         const std::string_view m = iface.methods[size_t(index)].name;
+        if (&iface != &s->directSound)
+            return invokeA3d(m, c);
         if (m == "SetCooperativeLevel") {
             level = c.arg(2);
             std::lock_guard<std::mutex> lock(s->mutex);
@@ -1222,6 +1283,8 @@ DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> line
     for (ComInterface *f : {&s->directSound, &s->buffer, &s->notify, &s->buffer3d, &s->listener, &s->dsProperties,
                             &s->ksProperties, &s->capture})
         s->com->define(*f);
+    for (ComInterface &f : s->a3d)
+        s->com->define(f);
     // Called for each sound, many times a frame, writing no memory but
     // through Cpu::write32: the instruction cache needn't check its code
     // after each (Cpu::setWritesTracked).
@@ -1279,7 +1342,8 @@ DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> line
     process.createComObject = [weak = std::weak_ptr<State>(_s), earlier](const std::string &clsid,
                                                                          const std::string &iid, uint32_t out) {
         const auto state = weak.lock();
-        if (!state || !state->com || (clsid != kClsidDirectSound && clsid != kClsidCapture))
+        const bool a3d = state && state->offersA3d && clsid == kClsidA3d;
+        if (!state || !state->com || (clsid != kClsidDirectSound && clsid != kClsidCapture && !a3d))
             return earlier ? earlier(clsid, iid, out) : kClassNotRegistered;
         const auto give = [&](auto object) {
             object->s = state.get();
@@ -1290,7 +1354,11 @@ DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> line
                 state->cpu.write32(out, state->com->pointer(object, *f));
             return kOk;
         };
-        return clsid == kClsidCapture ? give(std::make_shared<Capture>()) : give(std::make_shared<Device>());
+        if (clsid == kClsidCapture)
+            return give(std::make_shared<Capture>());
+        auto device = std::make_shared<Device>();
+        device->a3d = a3d;
+        return give(device);
     };
 }
 
@@ -1319,6 +1387,10 @@ void DirectSound::setRolloff(Rolloff rolloff) {
 void DirectSound::offerHardware(uint32_t buffers) {
     std::lock_guard<std::mutex> lock(_s->mutex);
     _s->hardwareBuffers = buffers;
+}
+
+void DirectSound::offerA3d() {
+    _s->offersA3d = true;
 }
 
 void DirectSound::silenceStale() {

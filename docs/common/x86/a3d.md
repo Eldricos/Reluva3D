@@ -15,6 +15,11 @@ sound of reflections).
   `IA3dSource2` (which has eleven methods by new names in the same places),
   `IA3dListener`, `IA3dList` and `IA3dMaterial`. A source is made with the
   interface of its A3D object's version, and gives the other when asked.
+- A3D 1, whose class makes a [DirectSound](dsound.md) object with `IA3d` and
+  `IA3d2` too, there on a machine with both: its 3D buffers are heard as
+  DirectSound's are. The resource manager's mode, the output's and the
+  absorption of high frequencies are kept and not heard: Aureal's documents
+  say how to change how much the air takes off, and not how much that is.
 - Sources hold their wave data (PCM, 8 or 16 bits, mono or stereo) in
   the program's memory. The program fills it through `Lock` and
   `Unlock`.
@@ -113,7 +118,9 @@ sound of reflections).
   (DO3010-030100) and *A3D 2.0 API Reference Guide*, read for their facts.
 - Neither says where a sound's high frequencies start. Ours do at 2 kHz
   *(inferred)*.
-- No game has been tried with occlusion and reflections.
+- What A3D 1's class makes, and what its methods take: Aureal's manual to the
+  A3D 1.2 SDK, from the same copy.
+- No game has been tried with A3D 1 or 2, or with occlusion and reflections.
 
 - `testA3d` creates A3D through `CoCreateInstance` and makes a source. It
   fills the source through a `Lock` that wraps round, plays it once and
@@ -124,6 +131,8 @@ sound of reflections).
   by its cone; and turns angles into vectors and back. Through A3D 3's
   interfaces and A3D 2's, it puts walls and a door in the way, and measures
   how much later, how loud and from which side a wall sends a click back.
+- `common.unit.directsound` makes A3D 1's object, and hears a 3D buffer fall
+  off with distance as `common.unit.a3d` hears a source do.
 - `testA3dFiles` loads a WAVE file into a source, and copies a material.
 - **Confidence:** published unless marked.
 

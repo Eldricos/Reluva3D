@@ -39,6 +39,8 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
             process.provideSame("opengl32.dll", name);
     if (machine.directSound)
         _directSound = std::make_unique<DirectSound>(process, _lines);
+    if (_directSound && machine.a3d)
+        _directSound->offerA3d();
     std::shared_ptr<const audio::MidiInstruments> instruments = machine.midiInstruments;
     if (!instruments && (machine.midiMixer || machine.directMusicMixer))
         instruments = audio::generalMidi();

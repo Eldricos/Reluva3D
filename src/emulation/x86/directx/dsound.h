@@ -59,6 +59,11 @@ public:
      */
     void offerHardware(uint32_t buffers);
     /**
+     * A card with Aureal's A3D 1: its class makes a DirectSound object,
+     * which has A3D's interfaces too and is heard as any other.
+     */
+    void offerA3d();
+    /**
      * What a program streaming into its buffers has kept up with, by blocks
      * of 256 bytes: those played, those played again without having been
      * written since, and of these the ones with something in them, and when

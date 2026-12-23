@@ -472,10 +472,44 @@ void testStale() {
     }
 }
 
+// A3D 1's class makes a DirectSound object with A3D's interfaces, whose 3D
+// buffers fall off with distance as A3D 3's sources do (common.unit.a3d).
+void testA3d1() {
+    Sounds s;
+    const char *const kClass = "{d8f1eee0-f634-11cf-8700-00a0245d918b}";
+    const auto create = [&s, kClass] {
+        return s.function("ole32.dll", "CoCreateInstance",
+                          {s.guid(kClass), 0, 1, s.guid("{279afa83-4981-11ce-a521-0020af0be560}"), s.out});
+    };
+    CHECK(create() != 0); // a card without it
+    s.sound.offerA3d();
+    const std::string kIa3d2 = "{fb80d1e0-98d3-11d1-90fb-006008a1f441}";
+    CHECK(s.call(s.device, "QueryInterface", {s.guid(kIa3d2), s.out}) != 0); // DirectSound's own has none
+    CHECK(create() == 0);
+    s.device = s.cpu.read32(s.out);
+    CHECK(s.call(s.device, "QueryInterface", {s.guid(kIa3d2), s.out}) == 0);
+    const uint32_t a3d = s.cpu.read32(s.out);
+    CHECK(s.call(a3d, "RegisterVersion", {12}) == 0 && s.call(a3d, "RegisterVersion", {11}) != 0);
+    CHECK(s.call(s.device, "Initialize", {0}) == 0);
+    const uint32_t caps = s.memory(40);
+    s.cpu.write32(caps, 40);
+    CHECK(s.call(a3d, "GetSoftwareCaps", {caps}) == 0 && s.cpu.read32(caps + 4) == 30);
+    CHECK(s.call(a3d, "GetHFAbsorbFactor", {s.out}) == 0 && s.cpu.read32(s.out) == bits(1));
+    CHECK(s.call(a3d, "SetHFAbsorbFactor", {bits(-1)}) != 0 && s.call(a3d, "SetHFAbsorbFactor", {0}) == 0);
+    CHECK(s.call(a3d, "SetResourceManagerMode", {4}) != 0 && s.call(a3d, "SetResourceManagerMode", {2}) == 0);
+    CHECK(s.call(a3d, "GetResourceManagerMode", {s.out}) == 0 && s.cpu.read32(s.out) == 2);
+
+    const uint32_t placed = s.buffer(kCtrl3d, 400);
+    CHECK(s.fill(placed, 400, 8000) == 0);
+    const uint32_t where = s.query(placed, "{279afa86-4981-11ce-a521-0020af0be560}");
+    CHECK(s.call(where, "SetPosition", {0, 0, bits(10), 0}) == 0 && s.call(placed, "Play", {0, 0, 1}) == 0);
+    CHECK(s.heard() == 800);
+}
+
 const test::Suite kSuite("common.unit.directsound",
                          {plain("notifications", testNotifications), plain("streaming", testStreaming),
                           plain("write primary", testWritePrimary), plain("maximum distance", testMaximumDistance),
                           plain("hardware", testHardware), plain("environment", testEnvironment), plain("eax", testEax),
-                          plain("stale", testStale), plain("classes", testClasses)});
+                          plain("stale", testStale), plain("classes", testClasses), plain("a3d 1", testA3d1)});
 
 } // namespace

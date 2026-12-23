@@ -176,6 +176,9 @@ struct Objects : test::ComProgram {
     void makeSound() {
         media.directSound()->offerHardware(1);
         const uint32_t sound = function("DSOUND.dll", "DirectSoundCreate", {0, out, 0});
+        function("ole32.dll", "CoCreateInstance",
+                 {guid("{d8f1eee0-f634-11cf-8700-00a0245d918b}"), 0, 1, guid("{d8f1eee1-f634-11cf-8700-00a0245d918b}"),
+                  out}); // A3D 1
         const uint32_t format = memory(18);
         cpu.write16(format, 1); // PCM, mono, 8000 Hz, 8 bits
         cpu.write16(format + 2, 1);
