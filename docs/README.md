@@ -56,6 +56,7 @@ Laid out as `src/common/` is, a page per component:
   cabinets (`data1.hdr`, `data1.cab`...), as games' CDs held their files.
 - **[installshield-z.md](common/installshield-z.md):** Early InstallShield
   `.Z` archives with PKWARE DCL compression.
+- **[ne.md](common/ne.md):** 16-bit Windows executables: their resources.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows
   draws them: their hinting programs run by Reluva's own interpreter.
 - **[winhelp.md](common/winhelp.md):** Windows Help files (`.hlp`): their

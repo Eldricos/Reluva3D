@@ -6,6 +6,7 @@
 
 #include "devtools/tool.h"
 
+#include "common/ne.h"
 #include "common/pe.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
@@ -251,11 +252,49 @@ int cmdX86Run(int argc, char **argv) {
     return 0;
 }
 
+std::string describe(const reluva::NeImage::Id &id) {
+    return id.name.empty() ? std::to_string(id.number) : id.name;
+}
+
+int cmdNeInfo(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool ne-info <file>\n");
+        return 2;
+    }
+    Bytes d;
+    if (!readFile(argv[2], d))
+        return 1;
+    reluva::NeImage ne;
+    if (reluva::Error err = reluva::parseNe(d, ne)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+        return 1;
+    }
+    std::printf("%s \"%s\" (%s), for Windows %u.%u, flags 0x%04x\n", ne.isLibrary() ? "library" : "program",
+                ne.name.c_str(), ne.description.c_str(), ne.windowsVersion >> 8, ne.windowsVersion & 0xffu, ne.flags);
+    std::printf("imports from:");
+    for (const std::string &module : ne.modules)
+        std::printf(" %s", module.c_str());
+    std::printf("\n\nsegments:\n");
+    for (size_t i = 0; i < ne.segments.size(); ++i) {
+        const auto &s = ne.segments[i];
+        std::printf("  %3zu %s file 0x%06x+0x%05x, 0x%05x in memory, flags 0x%04x\n", i + 1,
+                    (s.flags & 1) ? "data" : "code", s.offset, s.size, s.memorySize, s.flags);
+    }
+    std::printf("\nresources (type, name):\n");
+    for (const auto &r : ne.resources)
+        std::printf("  %-12s %-16s file 0x%06x+0x%05x\n", describe(r.type).c_str(), describe(r.id).c_str(), r.offset,
+                    r.size);
+    return 0;
+}
+
 const Commands kCommands(
     "",
     {
         {"pe-info", "<file.dll|file.exe>",
          "what a Windows executable or DLL holds and needs: its sections, exports, imports and relocations", cmdPeInfo},
+        {"ne-info", "<file>",
+         "what a 16-bit Windows program, DLL or font file (.fon) holds and needs: its segments, imports and resources",
+         cmdNeInfo},
         {"pe-disasm", "<file.dll|file.exe> <address> [count]",
          "a Windows executable's or DLL's instructions from an address (as loaded at its own base)", cmdPeDisasm},
         {"x86-run", "<file.dll> [-call Export [arg|table]...]",

@@ -25,6 +25,7 @@ add_library(reluva_common STATIC
     crypto.cpp
     meeting.cpp
     md5.cpp
+    ne.cpp
     net.cpp
     pe.cpp
     portmap.cpp
