@@ -58,6 +58,9 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
 - **What's missing of EAX:** 1.0's two property sets, whose identifiers
   aren't known from a source that may be used; and the functions and
   classes of `EAX.DLL`, which gave EAX to cards without it.
+- **A program that falls behind:** a card plays what a streamed buffer last
+  held again, heard as a stutter. An engine can have it silent instead, and
+  count it (`silenceStale`), by blocks of 256 bytes.
 - **Capture:** none, as on a machine with nothing to record from.
   `DirectSoundCaptureEnumerateA` and `W` list no device;
   `DirectSoundCaptureCreate`, and `Initialize` on an object made by
@@ -118,7 +121,10 @@ output is silent.
   program streaming by waiting on two of them in turn; the primary buffer
   written by the program; the maximum distance; hardware buffers and what
   they leave free; an environment; EAX 2.0's properties, and what's heard
-  of them; and capture and the classes.
+  of them; stale blocks; and capture and the classes.
+- `nfs.unit.host` ("sound") makes the calls eacsnd.dll makes, and checks
+  each frame of its stream, the silence when it stalls, and a 3D sound and
+  its duplicate.
 - **Confidence:** published, but what's marked inferred, and the rear's
   muffling, which is Reluva's own.
 
@@ -126,5 +132,6 @@ output is silent.
 
 - **`sith`**: Jedi Knight's sound, its cut scenes' through SMACKW32.DLL
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
-- **`nfs`**: Need for Speed III uses the 3D model in its own DirectSound
-  stand-in ([PLAN.md](../../engines/nfs/games/nfs3/PLAN.md)).
+- **`nfs`**: Need for Speed III's and II SE's sound, through eacsnd.dll,
+  on a card with 64 hardware buffers and with stale blocks silent
+  ([PLAN.md](../../engines/nfs/games/nfs3/PLAN.md)).

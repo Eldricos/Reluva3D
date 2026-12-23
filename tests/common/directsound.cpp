@@ -85,7 +85,7 @@ struct Sounds : test::ComProgram {
         const uint32_t result = call(pointer, "Lock", {0, bytes, pieces, pieces + 4, pieces + 8, pieces + 12, 0});
         for (uint32_t i = 0; result == 0 && i < cpu.read32(pieces + 4); i += 2)
             cpu.write16(cpu.read32(pieces) + i, uint16_t(value));
-        return result;
+        return result ? result : call(pointer, "Unlock", {cpu.read32(pieces), cpu.read32(pieces + 4), 0, 0});
     }
     // The loudest sample of the card's next hundredth of a second.
     int heard() {
@@ -440,10 +440,42 @@ void testEax() {
     CHECK(p.call(old, "GetProperty", {listener, 5, 0, value}) == 0 && p.cpu.read32(value) == bits(3.92f));
 }
 
+// A program that stops writing its stream: what it held is played again, or
+// is silent when that's asked for; a sound written once isn't a stream.
+void testStale() {
+    for (const bool silence : {false, true}) {
+        Sounds p;
+        if (silence)
+            p.sound.silenceStale();
+        const uint32_t stream = p.buffer(0, 400);
+        const uint32_t once = p.buffer(0, 2000);
+        CHECK(p.fill(stream, 400, 8000) == 0 && p.fill(stream, 400, 8000) == 0);
+        CHECK(p.call(stream, "Play", {0, 0, 1}) == 0);
+        auto tenth = [&] {
+            int loudest = 0;
+            for (int i = 0; i < 20; ++i) {
+                loudest = p.heard();
+                p.clock += 10;
+            }
+            return loudest;
+        };
+        CHECK(tenth() == 8000);
+        CHECK(tenth() == (silence ? 0 : 8000));
+        CHECK(p.fill(stream, 400, 8000) == 0 && p.heard() == 8000);
+        CHECK(p.call(stream, "Stop", {}) == 0);
+        const x86::DirectSound::Freshness f = p.sound.freshness();
+        CHECK(silence ? f.staleAudible > 0 && f.staleAudibleMs.size() == f.staleAudible && f.stale < f.blocks
+                      : f.blocks == 0);
+        CHECK(p.fill(once, 2000, 4000) == 0 && p.call(once, "Play", {0, 0, 1}) == 0);
+        for (int i = 0; i < 6; ++i)
+            CHECK(tenth() == 4000);
+    }
+}
+
 const test::Suite kSuite("common.unit.directsound",
                          {plain("notifications", testNotifications), plain("streaming", testStreaming),
                           plain("write primary", testWritePrimary), plain("maximum distance", testMaximumDistance),
                           plain("hardware", testHardware), plain("environment", testEnvironment), plain("eax", testEax),
-                          plain("classes", testClasses)});
+                          plain("stale", testStale), plain("classes", testClasses)});
 
 } // namespace

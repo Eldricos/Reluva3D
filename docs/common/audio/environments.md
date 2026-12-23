@@ -101,5 +101,5 @@ and ratios (`Environment`), and the reverb that makes them heard
 ## Used by
 
 - [DirectSound](../x86/dsound.md)'s 3D buffers, in the environment the
-  program sets. It can only on a card with hardware buffers, which no
-  engine offers yet.
+  program sets. It can only on a card with hardware buffers, which
+  only `nfs` offers, whose games don't use EAX.

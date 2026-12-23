@@ -441,7 +441,10 @@ void GameHost::provide(const char *dll, const char *name, int args, std::functio
         c.reg[Cpu::EAX] = fn(c);
         return pop;
     });
-    // LoadLibraryA of a system DLL gives a module with these as its exports.
+    addNativeExport(dll, name, address);
+}
+
+void GameHost::addNativeExport(const char *dll, const char *name, uint32_t address) {
     const std::string key = lower(dll);
     if (!_nativeModules.count(key))
         addNativeModule(key, 0x6d000000u + uint32_t(_nativeModules.size()) * 0x10000u);

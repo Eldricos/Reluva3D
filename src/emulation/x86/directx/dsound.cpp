@@ -71,6 +71,10 @@ constexpr uint32_t kDeferred = 1;
 // How far the write cursor runs ahead of the play cursor, as a card's
 // does: what's being played can't be written.
 constexpr uint32_t kWriteAheadMs = 15;
+// The blocks DirectSound::silenceStale goes by, in bytes, and the loudest
+// sample that counts as silence.
+constexpr uint32_t kFreshBlock = 256;
+constexpr int kQuiet = 64;
 // DSSCL_WRITEPRIMARY: the primary buffer's samples are the program's own.
 constexpr uint32_t kWritePrimary = 4;
 // The primary buffer's size when they are, which the card chooses: a tenth
@@ -241,6 +245,8 @@ struct DirectSound::State {
     audio::EnvironmentReverb reverb;
     std::vector<double> reflecting;
     std::vector<double> reflected;
+    bool silencesStale = false;
+    DirectSound::Freshness freshness;
     explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(std::make_unique<ComHost>(p)) {}
     uint64_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
     void read(int16_t *out, int frames, int rate);
@@ -299,6 +305,12 @@ public:
     double outCursor = 0;
     bool outSynced = false;
     EaxProperties eax{EaxProperties::Set::kSource};
+    // Whether each block was written since it was last played, and how much
+    // was written in all (DirectSound::silenceStale).
+    std::vector<bool> fresh;
+    uint64_t bytesWritten = 0;
+    uint32_t lastBlock = 0xffffffffu;
+    bool staleBlock = false; // the one playing is to be silent
     double rearLow[2]{};
     double directLow[2]{};
     double roomLow = 0;
@@ -668,9 +680,53 @@ public:
         }
         if (m == "Restore")
             return lost() ? kErrPriorityNeeded : kOk;
-        if (m == "Unlock" || m == "Initialize")
+        if (m == "Unlock") { // (p1, n1, p2, n2)
+            if (s->silencesStale && memory && !primary) {
+                written(c.arg(1), c.arg(2));
+                written(c.arg(3), c.arg(4));
+            }
+            return kOk;
+        }
+        if (m == "Initialize")
             return kOk;
         return std::nullopt;
+    }
+
+    void written(uint32_t address, uint32_t bytes) {
+        if (!bytes || address < memory->address || address - memory->address >= size())
+            return;
+        const uint32_t from = address - memory->address;
+        const uint32_t to = from + std::min(bytes, size() - from);
+        fresh.resize((size() + kFreshBlock - 1) / kFreshBlock);
+        for (uint32_t block = from / kFreshBlock; block <= (to - 1) / kFreshBlock; ++block)
+            fresh[block] = true;
+        bytesWritten += to - from;
+    }
+    // As play enters a block: counts it, and says whether it's stale.
+    void enter(uint32_t block, uint64_t at) {
+        if (block == lastBlock || block >= fresh.size() || (flags & kCtrl3d))
+            return;
+        lastBlock = block;
+        DirectSound::Freshness &f = s->freshness;
+        ++f.blocks;
+        const bool stale = !fresh[block];
+        fresh[block] = false;
+        staleBlock = stale && bytesWritten > size();
+        if (!stale)
+            return;
+        ++f.stale;
+        const uint32_t from = memory->address + block * kFreshBlock;
+        const uint32_t to = std::min(from + kFreshBlock, memory->address + size());
+        const bool eight = format.bits == 8;
+        for (uint32_t p = from; p + (eight ? 1 : 2) <= to; p += eight ? 1 : 2) {
+            const int v = eight ? (int(s->cpu.read8(p)) - 128) << 8 : int16_t(s->cpu.read16(p));
+            if (std::abs(v) > kQuiet) {
+                ++f.staleAudible;
+                if (f.staleAudibleMs.size() < 1000)
+                    f.staleAudibleMs.push_back(at);
+                return;
+            }
+        }
     }
 
     // DS3DBUFFER: size, position, velocity, inside and outside cone angles,
@@ -1104,6 +1160,11 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
                 b->outCursor = std::fmod(b->outCursor, double(count));
             }
             const uint32_t f = uint32_t(b->outCursor);
+            b->enter(f * block / kFreshBlock, at);
+            if (b->staleBlock) {
+                b->outCursor += step;
+                continue;
+            }
             double l = sample(f, 0);
             double r = channels > 1 ? sample(f, 1) : l;
             if (toRoom > 0)
@@ -1115,6 +1176,9 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
             if (muffle < 1) {
                 l = b->rearLow[0] += muffle * (l - b->rearLow[0]);
                 r = b->rearLow[1] += muffle * (r - b->rearLow[1]);
+            } else { // where it starts from once it's behind
+                b->rearLow[0] = l;
+                b->rearLow[1] = r;
             }
             mix[size_t(i) * 2] += int32_t(l * left);
             mix[size_t(i) * 2 + 1] += int32_t(r * right);
@@ -1250,6 +1314,16 @@ void DirectSound::setRolloff(Rolloff rolloff) {
 void DirectSound::offerHardware(uint32_t buffers) {
     std::lock_guard<std::mutex> lock(_s->mutex);
     _s->hardwareBuffers = buffers;
+}
+
+void DirectSound::silenceStale() {
+    std::lock_guard<std::mutex> lock(_s->mutex);
+    _s->silencesStale = true;
+}
+
+DirectSound::Freshness DirectSound::freshness() const {
+    std::lock_guard<std::mutex> lock(_s->mutex);
+    return _s->freshness;
 }
 
 void DirectSound::setEnvironment(const audio::Environment *environment) {

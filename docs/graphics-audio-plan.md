@@ -130,10 +130,10 @@ for every interface.
   property sets' identifiers: its documentation leaves them to its own
   `eax.h`, and version 2.0's doesn't have them. A game that asks for them
   has their GUIDs logged. Its reverb mix goes with them.
-- No engine offers a card with hardware buffers, without which games don't
-  use EAX: each is to be tried with its own game.
-- Need for Speed III has a DirectSound of its own. Moving it to this one
-  is a change apart, once this one does all it does.
+- Only Need for Speed III's engine offers a card with hardware buffers,
+  without which games don't use EAX, and that game doesn't ask for it. The
+  others are each to be tried with their own game.
+- Need for Speed III and II SE are on it too.
 
 Done when: a test streams by notifications, and hears a source reverberate
 by its EAX environment.

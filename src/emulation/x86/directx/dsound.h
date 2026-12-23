@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <vector>
 
 namespace reluva::audio {
 struct Environment;
@@ -54,6 +55,26 @@ public:
      * the card's own property sets.
      */
     void offerHardware(uint32_t buffers);
+    /**
+     * What a program streaming into its buffers has kept up with, by blocks
+     * of 256 bytes: those played, those played again without having been
+     * written since, and of these the ones with something in them, and when
+     * (by the process's clock, the first thousand). 3D buffers aren't
+     * counted, as each holds a sound to be played again.
+     */
+    struct Freshness {
+        uint64_t blocks = 0;
+        uint64_t stale = 0;
+        uint64_t staleAudible = 0;
+        std::vector<uint64_t> staleAudibleMs;
+    };
+    /**
+     * Counts blocks' freshness from here on, and plays a streamed buffer's
+     * stale ones (one written past its size) as silence. A card plays them
+     * as they are, heard as a stutter when the program stalls.
+     */
+    void silenceStale();
+    Freshness freshness() const;
     /** Where the listener is: what 3D buffers' sounds are reflected by (null, nothing). */
     void setEnvironment(const audio::Environment *environment);
     /** Buffers made so far (duplicates too), and those playing now. */
