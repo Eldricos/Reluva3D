@@ -3,7 +3,9 @@
 
 // More of the Windows a program sees in the x86 emulator: atoms, INI
 // files and messages; each thread's message queue; window properties and
-// the display's mode; brushes, regions and DrawDib; MCIWnd's movies.
+// the display's mode; brushes, regions and DrawDib; MCIWnd's movies; the
+// locale, text's size, pixels, the shell's allocator, no printers and no
+// input method.
 //
 //   reluva-tests common.unit.windows_more
 
@@ -394,12 +396,188 @@ void testMciWnd(const std::filesystem::path &tmp) {
     CHECK(h.call("USER32.dll", "DestroyWindow", {w}) == 1);
 }
 
+// An INI file written: a key changed, one added, one taken out, a section
+// made and one taken out, the rest of the file as it was.
+void testIniWrites(const std::filesystem::path &tmp) {
+    Harness h;
+    const char *k = "KERNEL32.dll";
+    std::filesystem::create_directories(tmp);
+    const std::string ini = "; kept\r\n[Settings]\r\nRoom=Title\r\nSpeed=2\r\n\r\n[Old]\r\nA=1\r\n";
+    CHECK(writeFile(tmp / "game.ini", std::vector<uint8_t>(ini.begin(), ini.end())));
+    h.process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+        if (path == "C:\\GAME\\GAME.INI")
+            return tmp / "game.ini";
+        return std::nullopt;
+    };
+    const uint32_t file = h.text("C:\\GAME\\GAME.INI");
+    const auto write = [&](const char *section, const char *key, const char *value) {
+        return h.call(k, "WritePrivateProfileStringA",
+                      {section ? h.text(section) : 0, key ? h.text(key) : 0, value ? h.text(value) : 0, file});
+    };
+    CHECK(write("settings", "ROOM", "Hall") == 1);
+    CHECK(write("Settings", "Volume", "7") == 1);
+    CHECK(write("Settings", "Speed", nullptr) == 1);
+    CHECK(write("Old", nullptr, nullptr) == 1);
+    CHECK(write("New", "B", "2") == 1);
+    CHECK(write("None", "C", nullptr) == 1);
+    std::vector<uint8_t> bytes;
+    CHECK(readFile(tmp / "game.ini", bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) ==
+          "; kept\r\n[Settings]\r\nROOM=Hall\r\nVolume=7\r\n\r\n[New]\r\nB=2\r\n");
+    // Read back as GetPrivateProfileStringA reads it.
+    const uint32_t out = h.process.memory().alloc(16);
+    CHECK(h.call(k, "GetPrivateProfileStringA", {h.text("Settings"), h.text("room"), 0, out, 16, file}) == 4 &&
+          h.cpu.string(out) == "Hall");
+    // Where nothing can be written, it fails.
+    CHECK(h.call(k, "WritePrivateProfileStringA", {h.text("A"), h.text("B"), h.text("C"), h.text("D:\\X.INI")}) == 0);
+}
+
+// The locale and keyboard of US English, characters made lower case, and
+// window classes' fields.
+void testLocaleAndClasses() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *k = "KERNEL32.dll";
+    const char *u = "USER32.dll";
+    CHECK(h.call(k, "GetSystemDefaultLangID", {}) == 0x409 && h.call(k, "GetUserDefaultLCID", {}) == 0x409);
+    CHECK(h.call(u, "GetKeyboardLayout", {0}) == 0x04090409);
+    std::vector<std::string> locales;
+    const uint32_t each = cpu.addNative("test!EachLocale", [&](x86::Cpu &c) {
+        locales.push_back(c.string(c.arg(0)));
+        c.reg[x86::Cpu::EAX] = 1;
+        return 4u;
+    });
+    CHECK(h.call(k, "EnumSystemLocalesA", {each, 1}) == 1 && locales == std::vector<std::string>{"00000409"});
+
+    // A string where it is, and a character by itself; code page 1252's
+    // letters, not its multiplication sign.
+    const uint32_t word = h.text("Scooby \xC9\xD7!");
+    CHECK(h.call(u, "CharLowerA", {word}) == word && cpu.string(word) == "scooby \xE9\xD7!");
+    CHECK(h.call(u, "CharLowerA", {'Q'}) == 'q' && h.call(u, "CharLowerA", {'7'}) == '7');
+
+    const uint32_t wc = h.process.memory().alloc(40);
+    const uint32_t proc = cpu.addNative("test!ClassProc", [](x86::Cpu &c) {
+        c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 ? 1 : 0;
+        return 16u;
+    });
+    cpu.write32(wc, 0x8);       // CS_DBLCLKS
+    cpu.write32(wc + 4, proc);  // the procedure
+    cpu.write32(wc + 24, 0x77); // the cursor
+    cpu.write32(wc + 36, h.text("Mystery"));
+    CHECK(h.call(u, "RegisterClassA", {wc}) != 0);
+    const uint32_t w = h.call("USER32.dll", "CreateWindowExA", {0, h.text("Mystery"), 0, 0, 0, 0, 8, 8, 0, 0, 0, 0});
+    CHECK(h.call(u, "GetClassLongA", {w, uint32_t(-26)}) == 0x8 &&
+          h.call(u, "GetClassLongA", {w, uint32_t(-24)}) == proc &&
+          h.call(u, "GetClassLongA", {w, uint32_t(-12)}) == 0x77 &&
+          h.call(u, "GetClassLongA", {0x1234, uint32_t(-26)}) == 0);
+    // Not while a window of it is there.
+    CHECK(h.call(u, "UnregisterClassA", {h.text("MYSTERY"), 0}) == 0);
+    h.call(u, "DestroyWindow", {w});
+    CHECK(h.call(u, "UnregisterClassA", {h.text("MYSTERY"), 0}) == 1);
+    CHECK(h.call(u, "UnregisterClassA", {h.text("Mystery"), 0}) == 0);
+    CHECK(h.call(u, "RegisterClassA", {wc}) != 0);
+
+    const uint32_t was = h.call(u, "SetCursor", {0x55});
+    CHECK(h.call(u, "GetCursor", {}) == 0x55);
+    h.call(u, "SetCursor", {was});
+    CHECK(h.call(u, "GetWindowRgn", {w, 0}) == 0);
+}
+
+// A font made from a LOGFONTA, its metrics and how much text fits;
+// pixels set and read, a region moved, and no printers.
+void testTextAndPixels() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *g = "GDI32.dll";
+    const uint32_t info = h.process.memory().alloc(40);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 8);
+    cpu.write32(info + 8, uint32_t(-4));
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 32);
+    const uint32_t bitsOut = h.process.memory().alloc(4);
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    const uint32_t dib = h.call(g, "CreateDIBSection", {dc, info, 0, bitsOut, 0, 0});
+    h.call(g, "SelectObject", {dc, dib});
+    const uint32_t pixels = cpu.read32(bitsOut);
+
+    const uint32_t logFont = h.process.memory().alloc(60);
+    cpu.write32(logFont, uint32_t(-16));
+    cpu.write32(logFont + 16, 700);
+    cpu.writeString(logFont + 28, "Arial", 32);
+    const uint32_t font = h.call(g, "CreateFontIndirectA", {logFont});
+    CHECK(font != 0);
+    h.call(g, "SelectObject", {dc, font});
+    const uint32_t size = h.process.memory().alloc(8);
+    CHECK(h.call(g, "GetTextExtentPoint32A", {dc, h.text("abcd"), 4, size}) == 1);
+    const uint32_t width = cpu.read32(size) / 4;
+    const uint32_t height = cpu.read32(size + 4);
+    const uint32_t metrics = h.process.memory().alloc(56);
+    CHECK(h.call(g, "GetTextMetricsA", {dc, metrics}) == 1 && cpu.read32(metrics) == height &&
+          cpu.read32(metrics + 4) + cpu.read32(metrics + 8) == height && cpu.read32(metrics + 20) == width &&
+          cpu.read32(metrics + 28) == 700);
+    const uint32_t fit = h.process.memory().alloc(4);
+    const uint32_t ends = h.process.memory().alloc(16);
+    CHECK(h.call(g, "GetTextExtentExPointA", {dc, h.text("abcd"), 4, width * 2 + 1, fit, ends, size}) == 1 &&
+          cpu.read32(fit) == 2 && cpu.read32(ends) == width && cpu.read32(ends + 12) == width * 4 &&
+          cpu.read32(size) == width * 4);
+
+    // A pixel set reads back as the colour; outside the bitmap or the clip, CLR_INVALID.
+    CHECK(h.call(g, "SetPixel", {dc, 3, 2, 0x0000ff}) == 0x0000ff &&
+          (cpu.read32(pixels + 2 * 32 + 12) & 0xffffff) == 0xff0000);
+    CHECK(h.call(g, "GetPixel", {dc, 3, 2}) == 0x0000ff && h.call(g, "GetPixel", {dc, 8, 0}) == 0xffffffff);
+    const uint32_t region = h.call(g, "CreateRectRgn", {0, 0, 2, 2});
+    CHECK(h.call(g, "OffsetRgn", {region, 4, 1}) == 2);
+    CHECK(h.call(g, "SelectClipRgn", {dc, region}) == 2);
+    CHECK(h.call(g, "SetPixel", {dc, 3, 2, 0}) == 0xffffffff &&
+          h.call(g, "SetPixel", {dc, 5, 2, 0xffffff}) == 0xffffff);
+    CHECK(h.call(g, "OffsetRgn", {0x1, 1, 1}) == 0);
+
+    CHECK(h.call(g, "CreateDCA", {0, h.text("Printer"), 0, 0}) == 0);
+    CHECK(h.call(g, "StartDocA", {dc, 0}) == 0xffffffff);
+    const uint32_t counts = h.process.memory().alloc(8);
+    CHECK(h.call("WINSPOOL.DRV", "EnumPrintersA", {2, 0, 2, 0, 0, counts, counts + 4}) == 1 &&
+          cpu.read32(counts) == 0 && cpu.read32(counts + 4) == 0);
+    CHECK(h.call("WINSPOOL.DRV", "OpenPrinterA", {h.text("Printer"), counts, 0}) == 0);
+}
+
+// The shell's IMalloc, which allocates in the process's memory; nothing to
+// open files with, and no input method.
+void testShell() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const uint32_t out = h.process.memory().alloc(4);
+    CHECK(h.call("SHELL32.dll", "SHGetMalloc", {out}) == 0);
+    const uint32_t malloc = cpu.read32(out);
+    CHECK(h.call("SHELL32.dll", "SHGetMalloc", {out}) == 0 && cpu.read32(out) == malloc);
+    const uint32_t vtable = cpu.read32(malloc);
+    const auto method = [&](uint32_t index, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(cpu.read32(vtable + 4 * index), args, r));
+        return r;
+    };
+    const uint32_t block = method(3, {malloc, 10});
+    CHECK(block != 0 && method(6, {malloc, block}) >= 10 && method(7, {malloc, block}) == 1);
+    cpu.writeString(block, "Velma", 10);
+    const uint32_t moved = method(4, {malloc, block, 100});
+    CHECK(moved != 0 && cpu.string(moved) == "Velma" && method(6, {malloc, moved}) >= 100);
+    method(5, {malloc, moved});
+    CHECK(method(7, {malloc, moved}) == 0);
+
+    CHECK(h.call("SHELL32.dll", "ShellExecuteA", {0, 0, h.text("ReadMe.txt"), 0, 0, 1}) <= 32);
+    CHECK(h.call("IMM32.dll", "ImmIsIME", {0x04090409}) == 0 && h.call("IMM32.dll", "ImmGetContext", {0}) == 0);
+}
+
 const test::Suite kSuite("common.unit.windows_more",
                          {
                              {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
                              {"user", [](const std::filesystem::path &) { testUser(); }},
                              {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                              {"mciwnd", [](const std::filesystem::path &tmp) { testMciWnd(tmp / "mciwnd"); }},
+                             {"ini writes", [](const std::filesystem::path &tmp) { testIniWrites(tmp / "ini"); }},
+                             {"locale and classes", [](const std::filesystem::path &) { testLocaleAndClasses(); }},
+                             {"text and pixels", [](const std::filesystem::path &) { testTextAndPixels(); }},
+                             {"shell", [](const std::filesystem::path &) { testShell(); }},
                          });
 
 } // namespace

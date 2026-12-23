@@ -115,7 +115,12 @@ static void testWaveOut() {
         CHECK(call("waveOutWrite", {device, header, 32}) == 0);
         CHECK(call("waveOutClose", {device}) == 33);
         CHECK(cpu.read32(header + 16) == 18); // WHDR_PREPARED | WHDR_INQUEUE
+        // Paused, it's silent and keeps its buffer; let go, it plays it.
         int16_t samples[12]{};
+        CHECK(call("waveOutPause", {device}) == 0);
+        mixer.mix(samples, 6);
+        CHECK(samples[0] == 0 && cpu.read32(header + 16) == 18);
+        CHECK(call("waveOutRestart", {device}) == 0);
         mixer.mix(samples, 6);
         CHECK(samples[0] == 16384 && samples[7] == 16384 && samples[8] == 0);
         CHECK(process.wait([&] { return messages.size() >= 2; }, 500));

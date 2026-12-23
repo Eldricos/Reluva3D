@@ -282,6 +282,22 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer) : _state(std::make_
         _state->setVolume(*dev);
         return 0u;
     });
+    // waveOutPause and waveOutRestart: the device's output held where it is,
+    // its buffers still queued, then let go.
+    add("waveOutPause", 1, [this](Cpu &cpu) {
+        const auto dev = _state->device(cpu.arg(0));
+        if (!dev)
+            return kInvalidHandle;
+        _state->mixer->setPaused(dev->output, true);
+        return 0u;
+    });
+    add("waveOutRestart", 1, [this](Cpu &cpu) {
+        const auto dev = _state->device(cpu.arg(0));
+        if (!dev)
+            return kInvalidHandle;
+        _state->mixer->setPaused(dev->output, false);
+        return 0u;
+    });
     add("waveOutReset", 1, [this](Cpu &cpu) {
         const auto dev = _state->device(cpu.arg(0));
         if (!dev)

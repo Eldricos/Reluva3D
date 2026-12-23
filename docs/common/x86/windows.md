@@ -98,7 +98,12 @@ C++ library have pages of their own ([directx.md](directx.md),
   - `GetPrivateProfileStringA` reads an INI file of the program's through
     `mapPath`, a name without a folder being in `C:\WINDOWS`: a key, a
     section's keys, or the sections. A key that isn't there reads as its
-    default.
+    default. `WritePrivateProfileStringA` sets a key, or takes a key or a
+    section out, making the section if it isn't there; the rest of the
+    file is kept line for line, and it's written where `mapPath` writes;
+  - the locale is US English's: `GetSystemDefaultLangID`,
+    `GetUserDefaultLCID`, and `EnumSystemLocalesA` names only `00000409`;
+  - `FatalAppExitA` ends the run with its text.
 - **`win32_user.cpp`: USER32 and GDI32.** Window classes and windows, kept
   as records (procedure, place, size, visibility) that the engine can show
   as it likes. Making one sends `WM_NCCREATE` and `WM_CREATE`. Showing a
@@ -171,6 +176,14 @@ C++ library have pages of their own ([directx.md](directx.md),
   - `LoadStringA` reads the module's string table resources, from its
     image in memory, as Latin-1 ('?' beyond);
   - `GetKeyboardState` says which keys the engine holds down;
+    `GetKeyboardLayout` is US English's;
+  - `CharLowerA` lowers a string where it is, or a character by itself,
+    by code page 1252's letters;
+  - a class's fields (`GetClassLongA`), and `UnregisterClassA` while no
+    window of it is left; `GetCursor` gives what `SetCursor` kept; no
+    window has a region (`GetWindowRgn`). Icons and cursors are only
+    numbers, so `GetIconInfo`, `DrawIcon` and SHELL32's `ExtractIconA`
+    give nothing;
   - `wsprintfA` and `wvsprintfA` format as MSVCRT's `sprintf` does (a superset of its
     conversions: it would print no floating point), at most 1024 bytes;
   - a window's text: `SetWindowTextA`, `GetWindowTextA`,
@@ -214,8 +227,12 @@ C++ library have pages of their own ([directx.md](directx.md),
   bitmap font scaled to it, in the text colour, over the background colour
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque
   and clipping rectangle; `GetTextExtentPoint32A` and
-  `GetTextExtentPointA` measure in the same font. The letters' shapes aren't the font's: no font of
-  Windows is at hand. Besides:
+  `GetTextExtentPointA` measure in the same font, and
+  `GetTextExtentExPointA` says how many characters fit and where each
+  ends. `CreateFontIndirectA` makes a font from a `LOGFONTA` as
+  `CreateFontA` does; `GetTextMetricsA` gives its cell, every character
+  as wide, the ascent four fifths of the height. The letters' shapes
+  aren't the font's: no font of Windows is at hand. Besides:
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
   - bitmaps are of 8, 16, 24 or 32 bits: `CreateDIBSection` (BI_RGB, or
@@ -243,6 +260,13 @@ C++ library have pages of their own ([directx.md](directx.md),
     (`SetWindowOrgEx`) moves them; blits and text don't take either yet.
     `SetTextAlign` is kept and given back, but text is drawn from its top
     left whatever it says;
+  - `OffsetRgn` moves a region;
+  - `SetPixel` and `GetPixel` write and read a context's bitmap, within
+    its clipping rectangle, `CLR_INVALID` outside;
+  - there are no printers: `CreateDCA` is only asked for one (`GetDC`
+    gives the display's), so it gives none, and a document can't begin
+    (`StartDocA`, `StartPage`, `EndPage`, `EndDoc`). WINSPOOL's
+    `EnumPrintersA` finds none and `OpenPrinterA` opens none;
   - `GetObjectA` describes a bitmap (a DIB section's `DIBSECTION`, if
     there's room, with its pixels' address), a palette, a font, a brush
     or a pen; `GdiSetBatchLimit` keeps the limit, every call being drawn
@@ -276,7 +300,11 @@ C++ library have pages of their own ([directx.md](directx.md),
   chunks, and the direct buffer access of `mmioGetInfo`, `mmioSetInfo`
   and `mmioAdvance`, for reading only. SHELL32's special folders
   (`SHGetSpecialFolderLocation`, `SHGetPathFromIDListA`) give Windows XP's
-  folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
+  folders under C:. `SHGetMalloc` gives the shell's `IMalloc`, one for
+  the process, its blocks in the program's memory; `ShellExecuteA`
+  has nothing to open things with (`SE_ERR_NOASSOC`). There's no input
+  method: IMM32's functions find no IME and no context, so text comes as
+  keys. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
   engine is to make where C:'s writes go; `GetShortPathNameA` gives the
   path back as it is.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
@@ -464,7 +492,11 @@ executable's entry point on the main thread until it ends the process.
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
     origin, `GetObjectA`, and `DrawDibDraw` stretching an 8-bit DIB.
-  - [MCIWnd](mciwnd.md) playing a movie.
+  - [MCIWnd](mciwnd.md) playing a movie;
+  - an INI file written and read back; the locale, `CharLowerA`, a
+    class's fields and its unregistering; a font's metrics and the text
+    that fits, pixels set and read in a moved region, no printers;
+    the shell's `IMalloc`, and no input method.
 
 ## Used by
 

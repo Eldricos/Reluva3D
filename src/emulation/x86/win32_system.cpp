@@ -8,6 +8,7 @@
 // (Win32Process::trackEvent). Host threads (win32_threads.cpp) put
 // stand-ins of their own in place of these.
 
+#include "common/text.h"
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
@@ -200,6 +201,130 @@ void Win32Process::addSystemStandIns() {
     });
     constexpr uint32_t kEnglishUs = 0x0409;
     stdcall(k, "IsValidLocale", 2, [](Cpu &thread) { return thread.arg(0) == kEnglishUs ? 1u : 0u; });
+    stdcall(k, "GetSystemDefaultLangID", 0, [](Cpu &) { return kEnglishUs; });
+    stdcall(k, "GetUserDefaultLCID", 0, [](Cpu &) { return kEnglishUs; });
+    // EnumSystemLocalesA(procedure, flags): the one locale there is, by its
+    // number in hex, as the C runtime's setlocale looks for its own.
+    stdcall(k, "EnumSystemLocalesA", 2, [this](Cpu &c) {
+        if (!c.arg(0))
+            return 0u;
+        const uint32_t name = _arena->alloc(16);
+        c.writeString(name, "00000409", 16);
+        uint32_t ignored = 0;
+        if (Error error = c.call(c.arg(0), {name}, ignored))
+            c.abort(error.message);
+        _arena->free(name);
+        return 1u;
+    });
+    // FatalAppExitA(action, text): the run ends, saying why.
+    stdcall(k, "FatalAppExitA", 2, [](Cpu &c) {
+        c.abort("FatalAppExitA: " + (c.arg(1) ? c.string(c.arg(1)) : std::string()));
+        return 0u;
+    });
+    // SHGetMalloc(IMalloc**): the shell's allocator, an IMalloc whose blocks
+    // come from the process's memory; one for the process.
+    stdcall("SHELL32.dll", "SHGetMalloc", 1, [this](Cpu &c) {
+        if (!c.valid(c.arg(0), 4))
+            return 0x80070057u; // E_INVALIDARG
+        if (!_shellMalloc) {
+            using Method = std::pair<const char *, Cpu::Native>;
+            const Method methods[] = {
+                {"QueryInterface",
+                 [](Cpu &t) { // E_NOINTERFACE, but for what is this
+                     if (t.valid(t.arg(2), 4))
+                         t.write32(t.arg(2), 0);
+                     t.reg[Cpu::EAX] = 0x80004002u;
+                     return 12u;
+                 }},
+                {"AddRef",
+                 [](Cpu &t) {
+                     t.reg[Cpu::EAX] = 1;
+                     return 4u;
+                 }},
+                {"Release",
+                 [](Cpu &t) {
+                     t.reg[Cpu::EAX] = 1;
+                     return 4u;
+                 }},
+                {"Alloc",
+                 [this](Cpu &t) {
+                     t.reg[Cpu::EAX] = _arena->alloc(std::max(1u, t.arg(1)));
+                     return 8u;
+                 }},
+                {"Realloc",
+                 [this](Cpu &t) {
+                     const uint32_t was = t.arg(1);
+                     const uint32_t size = t.arg(2);
+                     uint32_t now = size ? _arena->alloc(size) : 0;
+                     if (was && now) {
+                         const uint32_t keep = std::min(size, _arena->size(was));
+                         std::memmove(t.memory().data() + now, t.memory().data() + was, keep);
+                         t.noteWrite(now, keep);
+                     }
+                     if (was && (now || !size))
+                         _arena->free(was);
+                     t.reg[Cpu::EAX] = now;
+                     return 12u;
+                 }},
+                {"Free",
+                 [this](Cpu &t) {
+                     _arena->free(t.arg(1));
+                     t.reg[Cpu::EAX] = 0;
+                     return 8u;
+                 }},
+                {"GetSize",
+                 [this](Cpu &t) {
+                     const uint32_t size = _arena->size(t.arg(1));
+                     t.reg[Cpu::EAX] = size ? size : 0xffffffffu;
+                     return 8u;
+                 }},
+                {"DidAlloc",
+                 [this](Cpu &t) {
+                     t.reg[Cpu::EAX] = _arena->size(t.arg(1)) ? 1u : 0u;
+                     return 8u;
+                 }},
+                {"HeapMinimize",
+                 [](Cpu &t) {
+                     t.reg[Cpu::EAX] = 0;
+                     return 4u;
+                 }},
+            };
+            const uint32_t vtable = _arena->alloc(4 * uint32_t(std::size(methods)));
+            for (uint32_t i = 0; i < std::size(methods); ++i)
+                c.write32(vtable + 4 * i,
+                          _cpu.addNative(std::string("SHELL32.dll!IMalloc::") + methods[i].first, methods[i].second));
+            _shellMalloc = _arena->alloc(4);
+            c.write32(_shellMalloc, vtable);
+        }
+        c.write32(c.arg(0), _shellMalloc);
+        return 0u;
+    });
+    // ShellExecuteA: there's nothing to open things with, SE_ERR_NOASSOC.
+    stdcall("SHELL32.dll", "ShellExecuteA", 6, [](Cpu &) { return 31u; });
+    // ExtractIconA(instance, file, index): the icons are only numbers here.
+    stdcall("SHELL32.dll", "ExtractIconA", 3, [](Cpu &) { return 0u; });
+    // The input method: there's none, so text comes as keys.
+    stdcall("IMM32.dll", "ImmIsIME", 1, [](Cpu &) { return 0u; });
+    stdcall("IMM32.dll", "ImmGetContext", 1, [](Cpu &) { return 0u; });
+    stdcall("IMM32.dll", "ImmReleaseContext", 2, [](Cpu &) { return 1u; });
+    stdcall("IMM32.dll", "ImmGetOpenStatus", 1, [](Cpu &) { return 0u; });
+    stdcall("IMM32.dll", "ImmGetDefaultIMEWnd", 1, [](Cpu &) { return 0u; });
+    stdcall("IMM32.dll", "ImmAssociateContext", 2, [](Cpu &) { return 0u; });
+    // The print spooler: there are no printers.
+    const char *spooler = "WINSPOOL.DRV";
+    stdcall(spooler, "EnumPrintersA", 7, [](Cpu &c) {
+        for (const uint32_t p : {c.arg(5), c.arg(6)})
+            if (c.valid(p, 4))
+                c.write32(p, 0);
+        return 1u;
+    });
+    stdcall(spooler, "OpenPrinterA", 3, [this](Cpu &) {
+        setLastError(1801); // ERROR_INVALID_PRINTER_NAME
+        return 0u;
+    });
+    for (const auto &[function, arguments] :
+         {std::pair{"GetPrinterA", 5}, {"ClosePrinter", 1}, {"EnumJobsA", 8}, {"SetJobA", 5}})
+        stdcall(spooler, function, arguments, [](Cpu &) { return 0u; });
     const auto localeInfo = [this](Cpu &thread, bool wide) {
         const uint32_t type = thread.arg(1) & 0xffff;
         std::string_view value;
@@ -856,6 +981,94 @@ void Win32Process::addSystemStandIns() {
             text.resize(size - 1);
         c.writeString(buffer, text, uint32_t(text.size() + 1));
         return uint32_t(text.size());
+    });
+    // WritePrivateProfileStringA(section, key, value, file): the key set in
+    // the section, both made if they aren't there; with no value, the key
+    // taken out; with no key, the section. The file is found as
+    // GetPrivateProfileStringA finds it, and written where mapPath writes;
+    // the rest of it is kept as it was.
+    stdcall(k, "WritePrivateProfileStringA", 4, [this](Cpu &c) {
+        if (!c.arg(0) || !mapPath)
+            return 0u;
+        std::string name = c.arg(3) ? c.string(c.arg(3)) : "win.ini";
+        if (name.find_first_of("\\/:") == std::string::npos)
+            name = "C:\\WINDOWS\\" + name;
+        name = fullPath(name);
+        std::vector<std::string> lines;
+        if (const auto host = mapPath(name, false))
+            if (std::FILE *f = std::fopen(host->string().c_str(), "rb")) {
+                char line[1024];
+                while (std::fgets(line, sizeof line, f)) {
+                    std::string text = line;
+                    while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+                        text.pop_back();
+                    lines.push_back(text);
+                }
+                std::fclose(f);
+            }
+        auto trimmed = [](const std::string &t) {
+            const size_t a = t.find_first_not_of(" \t");
+            const size_t b = t.find_last_not_of(" \t");
+            return a == std::string::npos ? std::string() : t.substr(a, b - a + 1);
+        };
+        auto sectionOf = [&](const std::string &line) -> std::optional<std::string> {
+            const std::string t = trimmed(line);
+            if (t.size() < 2 || t.front() != '[' || t.find(']') == std::string::npos)
+                return std::nullopt;
+            return text::toLower(trimmed(t.substr(1, t.find(']') - 1)));
+        };
+        const std::string section = c.string(c.arg(0));
+        // The section's heading, and the line after its last.
+        size_t start = lines.size();
+        for (size_t i = 0; i < lines.size(); ++i)
+            if (sectionOf(lines[i]) == text::toLower(section)) {
+                start = i;
+                break;
+            }
+        size_t end = start == lines.size() ? start : start + 1;
+        while (end < lines.size() && !sectionOf(lines[end]))
+            ++end;
+        if (!c.arg(1)) {
+            if (start < lines.size())
+                lines.erase(lines.begin() + std::ptrdiff_t(start), lines.begin() + std::ptrdiff_t(end));
+        } else {
+            const std::string key = c.string(c.arg(1));
+            if (start == lines.size()) {
+                if (!c.arg(2))
+                    return 1u;
+                lines.push_back("[" + section + "]");
+                start = lines.size() - 1;
+                end = lines.size();
+            }
+            size_t at = end;
+            for (size_t i = start + 1; i < end; ++i) {
+                const size_t eq = lines[i].find('=');
+                if (eq != std::string::npos && text::toLower(trimmed(lines[i].substr(0, eq))) == text::toLower(key)) {
+                    at = i;
+                    break;
+                }
+            }
+            if (!c.arg(2)) {
+                if (at < end)
+                    lines.erase(lines.begin() + std::ptrdiff_t(at));
+            } else if (at < end) {
+                lines[at] = key + "=" + c.string(c.arg(2));
+            } else {
+                // After the section's last key, before the blank lines ending it.
+                while (at > start + 1 && trimmed(lines[at - 1]).empty())
+                    --at;
+                lines.insert(lines.begin() + std::ptrdiff_t(at), key + "=" + c.string(c.arg(2)));
+            }
+        }
+        const auto host = mapPath(name, true);
+        if (!host)
+            return 0u;
+        std::FILE *f = std::fopen(host->string().c_str(), "wb");
+        if (!f)
+            return 0u;
+        for (const std::string &line : lines)
+            std::fprintf(f, "%s\r\n", line.c_str());
+        return std::fclose(f) == 0 ? 1u : 0u;
     });
 }
 

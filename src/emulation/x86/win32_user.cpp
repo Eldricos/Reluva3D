@@ -672,6 +672,23 @@ void Win32Process::addUserStandIns() {
     stdcall("COMCTL32.dll", "#17", 0, [](Cpu &) { return 0u; });
     const char *u = "USER32.dll";
     const char *g = "GDI32.dll";
+    // CharLowerA(text): a character in the low word, or else text made lower
+    // case where it is; the alphabet of code page 1252.
+    stdcall(u, "CharLowerA", 1, [](Cpu &c) {
+        auto lowered = [](uint8_t ch) {
+            return uint8_t((ch >= 'A' && ch <= 'Z') || (ch >= 0xc0 && ch <= 0xde && ch != 0xd7) ? ch + 32 : ch);
+        };
+        const uint32_t text = c.arg(0);
+        if (!(text >> 16))
+            return uint32_t(lowered(uint8_t(text)));
+        for (uint32_t p = text; c.valid(p, 1) && c.read8(p); ++p)
+            c.write8(p, lowered(c.read8(p)));
+        return text;
+    });
+    // US English: keyboard layout 0409, device 0409.
+    stdcall(u, "GetKeyboardLayout", 1, [](Cpu &) { return 0x04090409u; });
+    // GetWindowRgn(window, region): none is set, ERROR.
+    stdcall(u, "GetWindowRgn", 2, [](Cpu &) { return 0u; });
     provideCdecl(u, "wsprintfA", [](Cpu &c) {
         const std::string text = formatPrintf(c, c.arg(1), c.reg[Cpu::ESP] + 12);
         const uint32_t length = uint32_t(std::min<size_t>(1023, text.size()));
@@ -718,6 +735,46 @@ void Win32Process::addUserStandIns() {
         return uint32_t(0xc000 + _classes.size()); // an atom
     };
     stdcall(u, "RegisterClassA", 1, [registerClass](Cpu &c) { return registerClass(c, c.arg(0)); });
+    // UnregisterClassA(name, instance): a class of no window shown.
+    stdcall(u, "UnregisterClassA", 2, [this](Cpu &c) {
+        const std::string name = c.arg(0) >> 16 ? lower(c.string(c.arg(0))) : std::string();
+        const bool used = std::any_of(_windows.begin(), _windows.end(),
+                                      [&](const auto &w) { return lower(w.second.className) == name; });
+        return !name.empty() && !used && _classes.erase(name) ? 1u : 0u;
+    });
+    // GetClassLongA(window, index): its class's WNDCLASSA fields, by the
+    // GCL_ numbers; the class's extra bytes are none.
+    stdcall(u, "GetClassLongA", 2, [this](Cpu &c) {
+        const Window *win = window(c.arg(0));
+        if (!win)
+            return 0u;
+        const auto found = _classes.find(lower(win->className));
+        if (found == _classes.end())
+            return 0u;
+        const auto &f = found->second.fields;
+        switch (int32_t(c.arg(1))) {
+        case -8: // GCL_MENUNAME
+            return f[8];
+        case -10: // GCL_HBRBACKGROUND
+            return f[7];
+        case -12: // GCL_HCURSOR
+            return f[6];
+        case -14: // GCL_HICON
+            return f[5];
+        case -16: // GCL_HMODULE
+            return f[4];
+        case -18: // GCL_CBWNDEXTRA
+            return f[3];
+        case -20: // GCL_CBCLSEXTRA
+            return f[2];
+        case -24: // GCL_WNDPROC
+            return f[1];
+        case -26: // GCL_STYLE
+            return f[0];
+        default:
+            return 0u;
+        }
+    });
     stdcall(u, "RegisterClassExA", 1, [registerClass](Cpu &c) { return registerClass(c, c.arg(0) + 4); });
     stdcall(u, "GetClassInfoA", 3, [this](Cpu &c) {
         const uint32_t instance = c.arg(0);
@@ -2455,6 +2512,11 @@ void Win32Process::addUserStandIns() {
         _cursor = c.arg(0);
         return was;
     });
+    stdcall(u, "GetCursor", 0, [this](Cpu &) { return _cursor; });
+    // GetIconInfo and DrawIcon: the icons and cursors are only numbers
+    // here, with no pictures to give or draw.
+    stdcall(u, "GetIconInfo", 2, [](Cpu &) { return 0u; });
+    stdcall(u, "DrawIcon", 4, [](Cpu &) { return 0u; });
     stdcall(u, "GetCursorPos", 1, [this](Cpu &c) {
         if (!c.valid(c.arg(0), 8))
             return 0u;

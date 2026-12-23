@@ -405,6 +405,21 @@ void Win32Process::addGdiStandIns() {
         _fonts[handle] = f;
         return handle;
     });
+    // CreateFontIndirectA(LOGFONTA*): as CreateFontA, from the height at 0,
+    // the weight at 16 and the face at 28.
+    stdcall(g, "CreateFontIndirectA", 1, [this](Cpu &c) {
+        const uint32_t p = c.arg(0);
+        if (!c.valid(p, 60))
+            return 0u;
+        const int32_t h = int32_t(c.read32(p));
+        GdiFont f;
+        f.height = h == 0 ? 16 : h < 0 ? -h * 5 / 4 : h;
+        f.weight = int(c.read32(p + 16));
+        f.face = c.string(p + 28, 32);
+        const uint32_t handle = _nextGdiObject++;
+        _fonts[handle] = f;
+        return handle;
+    });
     // SelectObject(dc, object): fonts are kept; the font selected before is
     // returned. A bitmap goes into a memory device context only, which then
     // draws into it; the one before is returned (0 for any other context).
@@ -482,6 +497,54 @@ void Win32Process::addGdiStandIns() {
     };
     stdcall(g, "GetTextExtentPoint32A", 4, extent);
     stdcall(g, "GetTextExtentPointA", 4, extent);
+    // GetTextExtentExPointA(dc, text, count, most, fit*, extents*, SIZE*):
+    // as GetTextExtentPoint32A, with how many characters fit in `most`
+    // pixels and where each of them ends. Every character is as wide.
+    stdcall(g, "GetTextExtentExPointA", 7, [this, fontScale](Cpu &c) {
+        const int scale = fontScale(deviceContext(c.arg(0)));
+        const uint32_t count = std::min(c.arg(2), 4096u);
+        const uint32_t advance = uint32_t(font::kAdvance * scale);
+        if (!c.valid(c.arg(6), 8))
+            return 0u;
+        if (c.arg(4) && c.valid(c.arg(4), 4))
+            c.write32(c.arg(4), std::min(count, int32_t(c.arg(3)) < 0 ? 0u : c.arg(3) / advance));
+        if (c.arg(5) && c.valid(c.arg(5), count * 4))
+            for (uint32_t i = 0; i < count; ++i)
+                c.write32(c.arg(5) + 4 * i, (i + 1) * advance);
+        c.write32(c.arg(6), count * advance);
+        c.write32(c.arg(6) + 4, uint32_t(font::kLineHeight * scale));
+        return 1u;
+    });
+    // GetTextMetricsA(dc, TEXTMETRICA*): the font's cell, its characters
+    // all of the one width, the ascent four fifths of the height.
+    stdcall(g, "GetTextMetricsA", 2, [this, fontScale](Cpu &c) {
+        const DeviceContext &dc = deviceContext(c.arg(0));
+        const uint32_t p = c.arg(1);
+        if (!c.valid(p, 56))
+            return 0u;
+        const int scale = fontScale(dc);
+        const auto found = _fonts.find(dc.font);
+        const uint32_t height = uint32_t(font::kLineHeight * scale);
+        const uint32_t ascent = height * 4 / 5;
+        const uint32_t width = uint32_t(font::kAdvance * scale);
+        const uint32_t fields[11] = {height,
+                                     ascent,
+                                     height - ascent,
+                                     0,
+                                     0,
+                                     width,
+                                     width,
+                                     uint32_t(found == _fonts.end() ? 400 : found->second.weight),
+                                     0,
+                                     96,
+                                     96};
+        for (uint32_t i = 0; i < 11; ++i)
+            c.write32(p + 4 * i, fields[i]);
+        const uint8_t chars[9] = {0x20, 0xff, 0x1f, 0x20, 0, 0, 0, 0x31, 0}; // fixed pitch, TrueType; ANSI
+        for (uint32_t i = 0; i < 9; ++i)
+            c.write8(p + 44 + i, chars[i]);
+        return 1u;
+    });
     // Text at (x, y) on a device context, within `clip` (left, top, right,
     // bottom): with the opaque background mode, on the background colour.
     auto drawText = [this, fontScale](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
@@ -911,6 +974,17 @@ void Win32Process::addGdiStandIns() {
     // Regions are rectangles only (CreateRectRgn's). A context's clipping
     // rectangle bounds FillRect and PatBlt; blits and text aren't clipped
     // by it yet.
+    // OffsetRgn(region, dx, dy): SIMPLEREGION, or NULLREGION if it's empty.
+    stdcall(g, "OffsetRgn", 3, [this](Cpu &c) {
+        const auto it = _regions.find(c.arg(0));
+        if (it == _regions.end())
+            return 0u;
+        auto &r = it->second;
+        const int dx = int32_t(c.arg(1));
+        const int dy = int32_t(c.arg(2));
+        r = {r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy};
+        return r[0] < r[2] && r[1] < r[3] ? 2u : 1u;
+    });
     stdcall(g, "CreateRectRgn", 4, [this](Cpu &c) {
         const uint32_t handle = _nextGdiObject++;
         _regions[handle] = {int32_t(c.arg(0)), int32_t(c.arg(1)), int32_t(c.arg(2)), int32_t(c.arg(3))};
@@ -931,6 +1005,45 @@ void Win32Process::addGdiStandIns() {
         dc.clip = it->second;
         return it->second[0] >= it->second[2] || it->second[1] >= it->second[3] ? 1u : 2u;
     });
+
+    // SetPixel(dc, x, y, colour) and GetPixel(dc, x, y): on the context's
+    // bitmap, within its clip; CLR_INVALID (-1) outside it.
+    auto pixelAt = [this](Cpu &c, uint32_t dc, int x, int y) -> const GdiBitmap * {
+        const DeviceContext &d = deviceContext(dc);
+        if (!d.target || x < 0 || y < 0 || x >= d.target->width || y >= d.target->height)
+            return nullptr;
+        if (d.clip && (x < (*d.clip)[0] || y < (*d.clip)[1] || x >= (*d.clip)[2] || y >= (*d.clip)[3]))
+            return nullptr;
+        const GdiBitmap &b = *d.target;
+        return c.valid(b.memory + uint32_t(y * b.pitch + x * (b.bits / 8)), uint32_t(b.bits / 8)) && b.pixelOf &&
+                       b.colorOf
+                   ? &b
+                   : nullptr;
+    };
+    stdcall(g, "SetPixel", 4, [this, pixelAt](Cpu &c) {
+        const int x = int32_t(c.arg(1));
+        const int y = int32_t(c.arg(2));
+        const GdiBitmap *b = pixelAt(c, c.arg(0), x, y);
+        if (!b)
+            return 0xffffffffu;
+        writePixel(c, *b, x, y, b->pixelOf(c.arg(3) & 0xffffff));
+        drawnOn(c.arg(0));
+        return b->colorOf(readPixel(c, *b, x, y));
+    });
+    stdcall(g, "GetPixel", 3, [pixelAt](Cpu &c) {
+        const int x = int32_t(c.arg(1));
+        const int y = int32_t(c.arg(2));
+        const GdiBitmap *b = pixelAt(c, c.arg(0), x, y);
+        return b ? b->colorOf(readPixel(c, *b, x, y)) : 0xffffffffu;
+    });
+
+    // Printing: there are no printers. CreateDCA is asked only for one
+    // here (DISPLAY is GetDC's), and a document can't be begun.
+    stdcall(g, "CreateDCA", 4, [](Cpu &) { return 0u; });
+    stdcall(g, "StartDocA", 2, [](Cpu &) { return 0xffffffffu; }); // SP_ERROR
+    stdcall(g, "StartPage", 1, [](Cpu &) { return 0xffffffffu; });
+    stdcall(g, "EndPage", 1, [](Cpu &) { return 0xffffffffu; });
+    stdcall(g, "EndDoc", 1, [](Cpu &) { return 0xffffffffu; });
 
     // PatBlt(dc, x, y, width, height, rop) with the context's brush:
     // PATCOPY, PATINVERT on a solid colour as a copy of its inverse when

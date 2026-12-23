@@ -787,6 +787,7 @@ private:
     std::vector<TurnThread> _turnThreads;
     int _current = -1;          // the thread running (-1: the main one)
     uint32_t _threadReturn = 0; // where a thread's function returns to: a native that ends it
+    uint32_t _shellMalloc = 0;  // SHGetMalloc's IMalloc, made when it's first asked for
     std::string _exeName;
     bool _loadsExe = false;
     std::string _programFolder = "C:\\STVEF\\";
