@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// iShell's runtime, on titles made here: its cookies, its commands and
+// events, its clocks, its mouse and what it draws.
+
+#include "engines/ishell/game/panorama.h"
+#include "engines/ishell/game/runtime.h"
+
+#include "tests/engines/ishell/archive.h"
+#include "tests/support/test.h"
+
+using namespace reluva;
+using namespace reluva::ishell;
+
+namespace {
+
+class TestHost : public Host {
+public:
+    void present(const Surface & /*screen*/) override { frames++; }
+    double now() override { return time; }
+    void wait(int milliseconds) override { time += milliseconds; }
+    bool leaving() override { return false; }
+
+    double time = 0;
+    int frames = 0;
+};
+
+/** A title of the documents given, begun with MAIN.K. */
+struct Title {
+    Title(const std::filesystem::path &folder, const std::map<std::string, std::string> &documents) : runtime(host) {
+        ishell::test::writeArchive(folder / "Content", documents);
+        CHECK(!runtime.open(folder, folder / "saves"));
+        runtime.start("Content/Main.k");
+        runtime.idle();
+    }
+    void run(double milliseconds) {
+        for (const double end = host.time + milliseconds; host.time < end; host.time += 10)
+            runtime.idle();
+        runtime.idle();
+    }
+    std::string get(const char *name) { return runtime.cookies().get(name); }
+    int red(int x, int y) const { return runtime.screen().row(y)[size_t(x) * 4]; }
+
+    TestHost host;
+    Runtime runtime;
+};
+
+// A document of one box, its events given.
+std::string box(const std::string &events, const std::string &more = {}) {
+    return "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; " + more + "\nEvents is [" + events +
+           "];\nend;\n";
+}
+
+// A token's event running the commands.
+std::string onToken(const char *name, const std::string &commands) {
+    return std::string("cTokenEvent with MessageData is \"") + name + "\"; Commands is [" + commands + "]; end";
+}
+
+std::string assign(const char *name, const char *value) {
+    return std::string("cDoCookieCommand with CookieName is \"") + name + "\"; Value is \"" + value + "\"; end";
+}
+
+void testCookies() {
+    Cookies cookies;
+    cookies.set("Name", "one");
+    CHECK(cookies.get("nAME") == "one" && cookies.get("other").empty());
+    CHECK(cookieNumber("12") == 12 && cookieNumber("-3") == -3 && !cookieNumber("1a") && !cookieNumber(""));
+    const std::vector<std::string> items = {"a", "b c", "3"};
+    CHECK(cookieList(listCookie(items)) == items);
+    CHECK(cookieList("").empty() && cookieList("text").empty());
+}
+
+void testRegion() {
+    // Bounds (10, 20) to (30, 40), less its middle's (15, 25) to (25, 35).
+    const std::vector<uint32_t> data = {0xffff0000 | 48, 0x0014000a, 0x0028001e, 0x0014000a, 0x001e7fff, 0x0019000f,
+                                        0x00197fff,      0x0023000f, 0x00197fff, 0x0028000a, 0x001e7fff, 0x7fff0000};
+    Region region;
+    CHECK(region.parse(data));
+    CHECK(region.contains(10, 20) && region.contains(29, 39) && !region.contains(30, 39) && !region.contains(9, 20));
+    CHECK(!region.contains(15, 25) && !region.contains(24, 34) && region.contains(25, 34) && region.contains(15, 35));
+    CHECK(!region.parse({0xffff0030}));
+    CHECK(!region.parse({data.begin(), data.end() - 3}));
+}
+
+void testTable() {
+    const std::string text = "\t2\t2\rID\tName\rINTEGER\tSTRING\r1\ta b\r2\t\r";
+    Table table;
+    CHECK(table.parse(text));
+    CHECK(table.columns.size() == 2 && table.rows.size() == 2 && table.rows[0][1] == "a b" && table.rows[1][1].empty());
+    CHECK(table.text() == text);
+    CHECK(!table.parse("") && !table.parse("\t2\t9\rID\tName\rINTEGER\tSTRING\r"));
+}
+
+void testConditions(const std::filesystem::path &tmp) {
+    const auto when = [](const char *type, const char *value, const char *then) {
+        return std::string(type) + " with CookieName is \"n\"; Value is \"" + value + "\"; Commands is [" +
+               assign("went", then) + "]; end";
+    };
+    const auto chain = [&](const char *n) {
+        return assign("n", n) + ", " + when("cIfCookieCommand", "1", "one") + ", " +
+               when("cElseIfCookieCommand", "2", "two") + ", cElseCookieCommand with Commands is [" +
+               assign("went", "else") + "]; end, ";
+    };
+    const auto keep = [](const char *name) {
+        return std::string("cDoCookieCommand with CookieName is \"") + name +
+               "\"; Value is \"went\"; ValueFlag is true; end";
+    };
+    Title title(tmp, {{"MAIN.K", box("cOffscreenEvent with Commands is [" + chain("1") + keep("a") + ", " + chain("2") +
+                                     keep("b") + ", " + chain("3") + keep("c") + "]; end")}});
+    CHECK(title.get("a") == "one" && title.get("b") == "two" && title.get("c") == "else");
+}
+
+void testArithmetic(const std::filesystem::path &tmp) {
+    const std::string add = "cDoCookieCommand with CookieName is \"n\"; Mode is ExecuteAdd; Value is \"2\"; end";
+    const std::string join = "cDoCookieCommand with CookieName is \"t\"; Mode is ExecuteAdd; Value is \"b\"; end";
+    const std::string repeat = "cRepeatCommand with repeatMode is repeatWith; StartValue is \"i\"; StartValueFlag is "
+                               "true; initValue is 1; EndValue is 4; StepValue is 1; Commands is [" +
+                               add + "]; end";
+    Title title(tmp, {{"MAIN.K", box("cOffscreenEvent with Commands is [" + assign("n", "10") + ", " + repeat + ", " +
+                                     assign("t", "a") + ", " + join + "]; end")}});
+    CHECK(title.get("n") == "18" && title.get("i") == "4" && title.get("t") == "ab");
+}
+
+void testCollections(const std::filesystem::path &tmp) {
+    const auto command = [](const char *what, const std::string &more) {
+        return std::string("cKR_CollectionCommand with CollectionCookie is \"list\"; CollectionCommand is ") + what +
+               "; " + more + " end, ";
+    };
+    Title title(tmp, {{"MAIN.K", box("cOffscreenEvent with Commands is [" + command("Append", "Para_String is \"a\";") +
+                                     command("Append", "Para_String is \"b\";") +
+                                     command("PutAt", "Para_ID is 2; Para_String is \"c\";") +
+                                     command("Push", "Para_String is \"z\";") +
+                                     command("GetAt", "Para_ID is 3; CollectionResult is \"third\";") +
+                                     command("GetAt", "Para_ID is 4; CollectionResult is \"fourth\";") +
+                                     command("Pop", "CollectionResult is \"first\";") +
+                                     command("Count", "CollectionResult is \"count\";") + "]; end")}});
+    CHECK(title.get("third") == "c" && title.get("fourth") == "void" && title.get("first") == "z");
+    CHECK(title.get("count") == "2");
+}
+
+void testMouse(const std::filesystem::path &tmp) {
+    // A button and, inside a hidden box, one that can't be reached; the button hidden is still pressed.
+    const std::string text =
+        "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oButton, oHidden];\nEvents is [" +
+        onToken("pressed", assign("told", "yes")) +
+        "];\nend;\n"
+        "object oButton is cBox\nwith\nX is 100; Y is 50; Width is 20; Height is 10; Shown is false; Cursor is "
+        "oFingerCursor;\nEvents is [cMouseDownEvent with Commands is [cTokenCommand with TokenName is \"pressed\"; "
+        "end, cMouseCookieCommand with CookieName is \"x\"; end]; end, cMouseUpEvent with Flag is false; Commands is "
+        "[" +
+        assign("up", "outside") + "]; end, cMouseUpEvent with Commands is [" + assign("up", "inside") +
+        "]; end, cMouseEnterEvent with Commands is [" + assign("over", "in") +
+        "]; end, cMouseLeaveEvent with Commands is [" + assign("over", "out") +
+        "]; end];\nend;\n"
+        "object oHidden is cBox\nwith\nEnabled is false; Shown is false; Elements is [oInner];\nend;\n"
+        "object oInner is cBox\nwith\nX is 200; Width is 20; Height is 10;\nEvents is [cMouseDownEvent with Commands "
+        "is [" +
+        assign("inner", "yes") + "]; end];\nend;\n";
+    Title title(tmp, {{"MAIN.K", text}});
+    title.runtime.mouseOver(105, 55);
+    CHECK(title.get("over") == "in" && title.runtime.cursor() == "oFingerCursor");
+    title.runtime.mouseDown(105, 55);
+    title.runtime.mouseUp(105, 55);
+    CHECK(title.get("told") == "yes" && title.get("x") == "105" && title.get("up") == "inside");
+    title.runtime.mouseDown(105, 55);
+    title.runtime.mouseDragged(300, 300);
+    title.runtime.mouseUp(300, 300);
+    CHECK(title.get("up") == "outside");
+    title.runtime.mouseOver(300, 300);
+    CHECK(title.get("over") == "out");
+    title.runtime.mouseDown(205, 5);
+    title.runtime.mouseUp(205, 5);
+    CHECK(title.get("inner").empty());
+}
+
+void testClock(const std::filesystem::path &tmp) {
+    const std::string run = "cOnscreenEvent with Commands is [cRunCommand with end]; end, ";
+    const std::string finished = "cFinishedEvent with Commands is [" + assign("done", "yes") + "]; end, ";
+    const std::string half = "cTimeEvent with Time is 30; TimeScale is 60; Commands is [cDoCookieCommand with "
+                             "CookieName is \"half\"; Mode is ExecuteAdd; Value is \"1\"; end]; end";
+    Title title(tmp / "once", {{"MAIN.K", box(run + finished + half, "Duration is 60; TimeScale is 60;")}});
+    title.run(400);
+    CHECK(title.get("half").empty() && title.get("done").empty());
+    title.run(200);
+    CHECK(title.get("half") == "1" && title.get("done").empty());
+    title.run(500);
+    CHECK(title.get("done") == "yes");
+
+    Title looping(tmp / "loops",
+                  {{"MAIN.K", box(run + finished + half, "Duration is 60; TimeScale is 60; Looping is true;")}});
+    looping.runtime.cookies().set("half", "0");
+    looping.run(2700);
+    CHECK(looping.get("half") == "3" && looping.get("done").empty());
+}
+
+void testDocuments(const std::filesystem::path &tmp) {
+    const std::string main =
+        "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oPlace];\nEvents is ["
+        "cKeyboardEvent with Value is \"s\"; Commands is [cBrowseCommand with URL is \"Second.k\"; end]; end];\nend;\n"
+        "object oPlace is cDocument\nwith\nX is 10; Y is 20; URL is \"Inner.k\"; AdjustWidth is GetDataWidth; "
+        "AdjustHeight is GetDataHeight;\nend;\n";
+    const auto colour = [](const char *red, const std::string &events) {
+        return std::string("module oRoot1 is cBox\nwith\nWidth is 30; Height is 40; Kind is DrawOpaque; Red is ") +
+               red + ";\nEvents is [" + events + "];\nend;\n";
+    };
+    const std::string first = "cMouseDownEvent with Commands is [cBrowseCommand with URL is \"Other.k\"; end, " +
+                              assign("rest", "ran") + "]; end";
+    const std::string other = "cMouseDownEvent with Commands is [cBackCommand with end]; end";
+    Title title(tmp, {{"MAIN.K", main},
+                      {"INNER.K", colour("65535", first)},
+                      {"OTHER.K", colour("32768", other)},
+                      {"SECOND.K", box(onToken("x", assign("a", "b")))}});
+    title.run(20);
+    CHECK(title.red(10, 20) == 255 && title.red(39, 59) == 255);
+    CHECK(title.red(9, 20) == 0 && title.red(40, 59) == 0);
+    const auto click = [&] {
+        title.runtime.mouseDown(15, 25);
+        title.runtime.mouseUp(15, 25);
+        title.run(20);
+    };
+    click();
+    // Its own document replaced, an element's commands go no further.
+    CHECK(title.red(10, 20) == 128 && title.get("rest").empty());
+    click();
+    CHECK(title.red(10, 20) == 255);
+    // A key goes outwards from the element given them, and one no event is for is no one's.
+    title.runtime.keyDown('n');
+    title.run(20);
+    CHECK(title.runtime.document() == "MAIN.K");
+    title.runtime.keyDown('s');
+    title.run(20);
+    CHECK(title.runtime.document() == "SECOND.K");
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("ishell.unit.runtime",
+                                        {
+                                            {"cookies", [](const std::filesystem::path &) { testCookies(); }},
+                                            {"regions", [](const std::filesystem::path &) { testRegion(); }},
+                                            {"tables", [](const std::filesystem::path &) { testTable(); }},
+                                            {"conditions", testConditions},
+                                            {"arithmetic and loops", testArithmetic},
+                                            {"lists", testCollections},
+                                            {"the mouse", testMouse},
+                                            {"clocks", testClock},
+                                            {"documents in documents", testDocuments},
+                                        });

@@ -9,7 +9,7 @@ are text documents. Reluva plays those documents itself. Engine id
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [The Crystal Key](games/crystalkey/README.md) | `crystalkey` | DreamCatcher Interactive, 1999 | Windows | English 1.1 | Recognised and imported; not played yet |
+| [The Crystal Key](games/crystalkey/README.md) | `crystalkey` | DreamCatcher Interactive, 1999 | Windows | English 1.1 | Plays to the main menu; its worlds aren't shown yet |
 
 iShell made other titles, for Windows and the Macintosh. None has been
 looked at.
@@ -41,6 +41,7 @@ moves up to this folder once another game is found to share it.
 | `ishell.cpp` | The `MetaEngine` (name, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The releases it recognises, and importing them |
 | `formats/` | Reading the documents and their archive |
+| `game/` | The runtime: elements, events, commands, drawing |
 | `metadata/` | What the launcher says of each game |
 | `tools/` | `reluva-tool ishell` commands (`reluva-tool help ishell` lists them) |
 

@@ -9,13 +9,24 @@ reluva_add_engine(ishell
         detection.cpp
         formats/document.cpp
         formats/media_db.cpp
+        formats/region.cpp
+        game/clip.cpp
+        game/commands.cpp
+        game/cookies.cpp
+        game/cursors.cpp
+        game/draw.cpp
+        game/element.cpp
+        game/panorama.cpp
+        game/runtime.cpp
+        game/scripts.cpp
         ishell.cpp)
 
 # Its reluva-tool commands (reluva-tool help ishell lists them).
 reluva_add_engine_tools(ishell
     SOURCES
         tools/documents.cpp
-        tools/files.cpp)
+        tools/files.cpp
+        tools/play.cpp)
 
 # Its tests (tests/engines/ishell/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -26,9 +37,10 @@ reluva_add_engine_tests(ishell
         ${tests}/unit/detection.cpp
         ${tests}/unit/documents.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/runtime.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.documents unit.import engine)
+        unit.detection unit.documents unit.import unit.runtime engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

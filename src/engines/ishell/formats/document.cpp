@@ -294,6 +294,11 @@ std::string Object::text(std::string_view property, const std::string &otherwise
     return value.kind == Value::Kind::kString || value.kind == Value::Kind::kWord ? value.text : otherwise;
 }
 
+std::string Object::written(std::string_view property) const {
+    const Value &value = get(property);
+    return value.kind == Value::Kind::kInteger ? std::to_string(int(value.number)) : value.text;
+}
+
 int Object::number(std::string_view property, int otherwise) const {
     return int(real(property, otherwise));
 }

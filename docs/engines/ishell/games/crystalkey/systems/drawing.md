@@ -1,0 +1,61 @@
+# The Crystal Key: drawing
+
+> **Status:** partial · **Code:** `src/engines/ishell/game/draw.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
+
+## Overview
+
+The screen is 640 x 480. The document's elements are drawn over each
+other, and the next picture may be dissolved into.
+
+## How it works
+
+### Layout
+
+Before a display, each element's size and place are worked out within its
+parent. `AdjustWidth` and `AdjustHeight` take its file's size
+(`GetDataWidth`) or its parent's (`GetLayoutWidth`); a `cDocument`'s own
+is its root element's. `AdjustX` and `AdjustY` line it up in its parent:
+left, centre, right, top, middle, bottom. Without them it keeps its
+`X`, `Y`, `Width` and `Height`.
+
+### Order
+
+An element, then its children in their order. A hidden one hides its
+children. One that is `Clipping` cuts its children off at its edges. An
+element's `Region` cuts off its own drawing *(inferred)*.
+
+### Elements
+
+- **Pictures** (`cImage`): by `Kind`, as they are and cut off (default),
+  one cell of a sheet (`DrawFlipbook`: the cells are the element's size,
+  counted from 1 along the rows), stretched, or tiled. `Mode` 36 leaves
+  out one colour, and 256 uses the picture's alpha.
+- **Movies**: the picture for their clock's time.
+- **Boxes** (`cBox`): nothing, or one colour with `DrawOpaque`.
+  `DrawFilter` runs a QuickTime effect over what is behind: the game's
+  only one makes it 1.3 or 1.51 times as light, for the ship's buttons.
+- **Fields** (`cField`): text, wrapped to their width, in Helvetica 12
+  or 14.
+
+### Dissolves
+
+A dissolve goes from what is shown to the next picture, evenly over its
+time. Nothing else happens meanwhile.
+
+## In Reluva
+
+The whole screen is drawn again when something changed. Text is in
+Reluva's own letters, about as large as the original's. The filter
+multiplies red, green and blue; the original's multiplies lightness, which
+differs a little where a colour is near white.
+
+## Sources and checks
+
+- **Where the facts come from:** the classes `cImage`, `cBox`, `cField`
+  and `cShellElement`; the numbers of the filter are in the documents.
+- **How it was checked:** by eye, on the logos, the main menu, the intro
+  and the credits.
+
+## Open questions
+
+- Whether a `Region` cuts off drawing.

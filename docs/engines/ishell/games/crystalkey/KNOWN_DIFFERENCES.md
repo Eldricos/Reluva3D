@@ -11,13 +11,18 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   QuickTime's files itself
   ([files.md](formats/files.md#in-reluva)).
 
+- **Saved games** go to the player's saves folder, not into the game's
+  ([tables.md](formats/tables.md#in-reluva)).
+
 ## Bugs fixed
 
 None yet.
 
 ## Not yet as the original
 
-- **The game isn't played yet.** See [PLAN.md](PLAN.md).
+- **Text** is in Reluva's own letters, not Helvetica
+  ([drawing.md](systems/drawing.md#in-reluva)).
+- **The panoramas aren't shown yet,** so the worlds can't be played. See [PLAN.md](PLAN.md).
 
 ## Additions outside the game
 

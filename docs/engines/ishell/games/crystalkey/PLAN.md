@@ -65,13 +65,13 @@ Each phase ends with something that runs, is tested and is committed.
    into one folder under their long names. `missingParts` asks for the CDs
    when only the install is added. Then `SETUP.EXE` unpacked, so that the
    CDs alone are enough.
-5. **Documents and the data viewer** (next): the `MEDIADB` reader, the document
+5. **Documents and the data viewer** (the reading done; the viewer to come): the `MEDIADB` reader, the document
    parser, and `reluva-tool ishell` commands that list and extract
    documents, print a parsed one, check that every document parses and
    every command is known, and check every scene, movie and picture.
    Viewer pages for documents, panoramas with their hot spots, movies and
    pictures.
-6. **The runtime:** elements drawn in order with their regions, cursors
+6. **The runtime** (its gate met): elements drawn in order with their regions, cursors
    and alignment; events, cookies and tokens; browsing from document to
    document; movies, sounds, ambient loops and QuickTime's transitions.
    Gate: from the logos to the main menu, the intro and the credits, with

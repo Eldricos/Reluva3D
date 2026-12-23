@@ -42,7 +42,7 @@ end;
 `module` marks the document's root, `object` the others it names. An
 object is a class, then its properties between `with` and `end`. A
 property set twice has its last value *(inferred)*. One not set has its
-class's default.
+class's default ([commands.md](../systems/commands.md)).
 
 `release Editor:` holds what only the authors' editor uses.
 

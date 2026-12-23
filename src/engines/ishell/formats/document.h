@@ -56,6 +56,8 @@ struct Object {
     double real(std::string_view property, double otherwise = 0) const;
     bool flag(std::string_view property, bool otherwise = false) const;
     ///@}
+    /** One as a script sees it, as text: a number's digits too. */
+    std::string written(std::string_view property) const;
 };
 
 /** A document (docs/engines/ishell/games/crystalkey/formats/documents.md): its objects, by name. */
