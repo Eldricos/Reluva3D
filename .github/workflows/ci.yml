@@ -21,10 +21,11 @@
 # with the code it uses (src/engines/engine.h, the tests' and tools'
 # frameworks).
 #
-# The "maths" jobs build the maths functions' test alone
+# The "maths" jobs build the maths functions' and random numbers' tests alone
 # (tests/common/maths/) with each system's compiler, macOS's on ARM: the
 # results have to be the same to the last bit on all of them, which is what
-# lets one system's test records stand for the others (docs/common/maths.md).
+# lets one system's test records stand for the others (docs/common/maths.md,
+# docs/common/random.md).
 #
 # The "style" job checks the code against docs/CODING_GUIDE.md and fails
 # the run on anything that isn't: formatting (tools/format.py, clang-format
@@ -624,7 +625,7 @@ jobs:
         shell: bash
         run: python3 tools/check-headers.py | tee headers.txt
       - name: Maths functions
-        # Every file: common/maths.h's, not the system's (docs/common/maths.md).
+        # Every file: common/maths.h's and random.h's, not the system's (docs/common/maths.md, random.md).
         if: always()
         shell: bash
         run: python3 tools/check-maths.py --github | tee maths.txt

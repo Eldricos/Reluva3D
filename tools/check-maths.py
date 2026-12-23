@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-"""Checks that the code takes its maths functions from common/maths.h.
+"""Checks that the code takes its maths functions from common/maths.h, and
+makes what it needs of random numbers with common/random.h.
 
     python3 tools/check-maths.py [--github]
 
@@ -11,6 +12,11 @@ the last bit from one to another, so a game or a test's record would too
 (docs/common/maths.md). It lists each use of one in src/ and tests/, by
 std::, :: or its bare name, and exits with 1 if there is any. A bare name
 is let be in a file that defines a function of that name itself.
+
+So are std::uniform_int_distribution and its like, std::shuffle, std::rand
+and such: each library makes other numbers of the same seed
+(docs/common/random.md). The generators (std::mt19937...) are the same
+everywhere, except std::default_random_engine.
 
 --github also marks them on the pull request's lines.
 
@@ -36,6 +42,10 @@ QUALIFIED = re.compile(rf"(?<!\w)(?:std)?::\s*({NAMES})([fl]?)\b(?=\s*[(,;)}}])"
 BARE = re.compile(rf"(?<![\w:.>~])(?!(?:log|exp)\b)({NAMES})([fl]?)\s*\(")
 # Its sine and cosine are the system's.
 STD_ONLY = re.compile(r"\bstd::(polar)\b")
+
+RANDOM = re.compile(
+    r"(\bstd::(?:ranges::)?(?:\w+_distribution|shuffle|sample|random_shuffle|generate_canonical|default_random_engine|s?rand)"
+    r"|(?<![\w:>])::s?rand)\b")
 
 # Comments and literals, raw strings (the shaders' text) first.
 SKIP = re.compile(
@@ -68,7 +78,7 @@ def findings(text):
     code = blanked(text)
     allowed = allowed_lines(text.split("\n"))
     found = []
-    for rx in (QUALIFIED, BARE, STD_ONLY):
+    for rx in (QUALIFIED, BARE, STD_ONLY, RANDOM):
         for m in rx.finditer(code):
             name = m[1]
             if rx is BARE and re.search(rf"^(?!\s*(?:return|else)\b)[\w:<>&* ]+[ &*]{name}\([^;]*?\)[^;]*?\{{", code, re.M):
@@ -88,6 +98,8 @@ CASES = [
     ("x = maths::sin(a); y = std::sqrt(a); log(line); this->tan(a); p.pow(a);", 0),
     ('// std::sin(a)\nputs("std::sin(a)"); R"msl(std::sin(a))msl";', 0),
     ("x = std::sin(a); // NOLINT(reluva-maths): a test", 0),
+    ("std::uniform_int_distribution<int>(0, 5)(g); std::shuffle(a, b, g); std::srand(1); x = ::rand();", 4),
+    ("std::mt19937 g(1); std::random_device d; x = random::unit(g); y = rand(); z = Actor::rand();", 0),
     ("Real sin(Real a) {\n    return a;\n}\nReal b = sin(c);", 0),
 ]
 
@@ -108,11 +120,12 @@ def main(argv):
             text = f.read()
         for line, name in findings(text):
             count += 1
-            message = f"{name}: use common/maths.h's, the same on every system"
+            header = "random" if RANDOM.match(name) else "maths"
+            message = f"{name}: use common/{header}.h's, the same on every system"
             print(f"{path}:{line}: {message}")
             if "--github" in argv:
                 print(f"::error file={path},line={line}::{message}")
-    print(f"{count} use{'' if count == 1 else 's'} of the system's maths functions")
+    print(f"{count} use{'' if count == 1 else 's'} of the system's maths functions and random numbers")
     return 1 if count else 0
 
 

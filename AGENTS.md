@@ -35,6 +35,9 @@ comments. In short, for comments:
 
 Use `maths::sin` and the like (`common/maths.h`), never `std::sin`, whose
 last bit differs between systems ([docs/common/maths.md](docs/common/maths.md)).
+Likewise `random::below` and the like (`common/random.h`), never `std::rand`
+or the standard distributions, and one random draw to a statement
+([docs/common/random.md](docs/common/random.md)).
 
 ## Adding games
 
