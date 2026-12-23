@@ -47,6 +47,11 @@ None yet.
   device.
 - Game controllers offered to the game as a joystick (a racing wheel as a
   wheel), with force feedback to a wheel's motor or a pad's rumble.
+- **Remapped controls:** Game Controls' *Keyboard* actions work from keys
+  only, so far. With sync off, one bound to a mouse or controller input
+  alone does nothing, and the game's own key for it is off too. A
+  controller is bound under *Controller* instead, and given its use in
+  the game's menu.
 - `positionalupdates=on`: network races with the game's positional
   updates, meant for slow links.
 - `reluva-tool nfs` commands for studying the game's files and running

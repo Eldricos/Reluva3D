@@ -93,7 +93,7 @@ hook, its default, when to opt in and how it's tested:
 - [ ] [Verify Game Files](launcher-integration.md#verify-game-files), tested on the made-up install
 - [ ] [Saves](launcher-integration.md#saves-and-backups) under `GameTarget::savePath`
 - [ ] [Capabilities](launcher-integration.md#capabilities): Continue Game, pause, frame rate, each offered or explained
-- [ ] [Controls](launcher-integration.md#controls): actions, players, driving devices, joystick events, the game's own controls
+- [ ] [Controls](launcher-integration.md#controls): every control remappable to any input, the game's own controls menu, players, driving devices, joystick events
 - [ ] [Display, mouse, sound and screenshots](launcher-integration.md#display-mouse-sound-and-screenshots) checked
 - [ ] [The tests that list every game](launcher-integration.md#tests-that-list-every-game) given the new one
 - [ ] [Checked by hand](launcher-integration.md#checking-by-hand), and what isn't supported written in the game's docs

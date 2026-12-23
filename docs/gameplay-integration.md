@@ -1386,7 +1386,9 @@ hat are launcher actions and take part in its sync, by DefUser.ini's
 names for them
 ([playing.md](engines/unreal/games/ds9fallen/systems/playing.md#the-players-input)).
 
-**Still open.** NFS II SE needs its
+**Still open.** The games whose controls can't all be remapped to any
+input are in [Remapping controls](launcher-integration.md#remapping-controls).
+NFS II SE needs its
 `config.dat` recorded (one key changed in its Controls menu, the file
 before and after); NFS III's menu hasn't been checked for Ctrl, Alt,
 Enter, Backspace, Period, Minus, Slash and the keys beside the keypad.

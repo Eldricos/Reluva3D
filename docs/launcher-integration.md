@@ -34,10 +34,10 @@ say why in the game's docs where the launcher doesn't say it already.
 | [Continue Game](#continue-game) | `savedGames`, `resume` | Not offered, no reason | A reason at least |
 | [Pause](#pause-and-focus) | `manualPause`, `System` calls | Focus pause only | A reason at least for manual pause |
 | [Frame rate](#frame-rate) | `maximumSafeFps`, `minimumSafeFps` | No override, no reason | A reason at least |
-| [Controls](#controls) | `inputActions`, `actionBindings` | No Game Controls | Games with controls to bind |
+| [Remapping controls](#remapping-controls) | `inputActions`, `actionBindings` | No Game Controls | Always: every control, to any input |
+| [The game's own controls](#the-games-own-controls) | `nativeControls` | Unreviewed | Every playable game |
 | [Players and driving devices](#players-and-driving-devices) | `localPlayers`, `drivingControls` | One player, no wheel devices | Two-player and driving games |
 | [Joystick events](#joystick-events) | `joystickEventMode` | Raw events | Games reading joystick events |
-| [The game's own controls](#the-games-own-controls) | `nativeControls` | Unreviewed | Every game with action bindings |
 | [Display, mouse, sound and screenshots](#display-mouse-sound-and-screenshots) | `System` | Shared | Checked, not implemented |
 | [Tests that list every game](#tests-that-list-every-game) | `tests/gui/library_maintenance.cpp` | | Always |
 
@@ -234,11 +234,78 @@ rate; test both VSync settings, low rates and the maximum.
 
 ## Controls
 
-### Input actions
+### Remapping controls
 
-`inputActions(gameId)` declares what the player can bind, and
-`actionBindings` turns on Game Controls. Each `input::Action`
-(`src/common/input_actions.h`):
+The player can remap any of a game's controls to any key, mouse or
+controller input Reluva knows, even one the game never supported: a
+controller in a game made for the keyboard, say. They do it in the
+launcher's *Game Controls* window.
+
+The engine:
+
+1. Lists every control the game has in `inputActions(gameId)`
+   ([Declaring actions](#declaring-actions)).
+2. Sets `actionBindings`, which turns on Game Controls.
+3. Makes each action work from whatever input it's bound to
+   ([Reading actions](#reading-actions)). Game Controls accepts any input
+   for any action, so one the engine ignores leaves the player with a
+   control that does nothing.
+
+A hosted game (its own program, run in the emulator) reads its keys
+itself, so the engine sends it the key it expects when the player uses the
+input they chose. `input::NativeKeyTranslation` does this for keys only:
+mouse and controller inputs need the engine to send the key as well.
+
+**Known gaps**, still to be brought up to this:
+
+| Game | What's missing |
+|---|---|
+| Need for Speed III, Jedi Knight, Mysteries of the Sith | Their *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
+| Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
+| LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
+
+### The game's own controls
+
+A game with a controls menu of its own has a second list of keys beside
+Reluva's. The player chooses how the two relate:
+
+| | Sync off (the default) | Sync on |
+|---|---|---|
+| Controls are changed in | Reluva | Reluva or the game |
+| Inputs allowed | Any Reluva knows | Only those the game's menu takes |
+| The game's own keys | Overridden for each action set in Reluva; the rest still work | The same as Reluva's |
+| The game's menu | May still show the keys it had | Matches Reluva's list |
+
+With sync on:
+
+- The player starts it with *Import Native Controls...* (take the game's)
+  or *Export Launcher Controls...* (take Reluva's).
+- The lists are matched as the game starts and after it ends without an
+  error, not as each key is changed.
+- If both lists changed the same action, the player is asked which to keep.
+- An input the game can't take, such as a controller button in a keyboard
+  menu, refuses the whole sync, and the launcher names the action.
+- An action the game's menu doesn't have isn't synced, and stays Reluva's.
+
+`nativeControls` says which kind of game it is, not whether sync is on:
+
+| Value | The game | Sync | What the engine adds |
+|---|---|---|---|
+| `kSynced` | Has a controls menu whose keys Reluva can read and write without loss | Offered | A `NativeBindingAdapter` (`src/common/input_actions.h`), and a sentence on what's synced in `src/gui/launcher_input.cpp` |
+| `kLimited` | Has a controls menu Reluva can't keep in step | Not offered | `nativeControlsNotice`: what that menu still changes |
+| `kLauncherOnly` | Has no controls menu | Not needed | Nothing |
+| `kUnreviewed` | Hasn't been looked at, or can't be played yet | Not offered | |
+
+How sync keeps both lists safe is in
+[Stage 4 native binding synchronization](gameplay-integration.md#stage-4-native-binding-synchronization),
+and why each game has its value in
+[Stage 4 native controls](gameplay-integration.md#stage-4-native-controls-groups-rules-and-decisions).
+*native controls groups* pins each game's.
+
+### Declaring actions
+
+`inputActions(gameId)` returns an `input::Action`
+(`src/common/input_actions.h`) for each control:
 
 - **`context` and `id`:** ASCII, no dots or INI delimiters, the ID unique
   in its context and stable across releases: it names the saved setting
@@ -266,6 +333,8 @@ for player 2 (`pad2:`, `axis2:`); the full list is in
 [Shared action resolver](gameplay-integration.md#shared-action-resolver).
 Add Binding produces only polled tokens; the joystick event tokens
 (`joyaxis:`, `joybutton:`, `hat:`) come from Developer Mode's Choose Input.
+
+### Reading actions
 
 The engine reads them through `input::Resolver`, not a parser of its own:
 configure it from the declarations and `GameTarget::settings`, set the
@@ -298,26 +367,6 @@ they come; `kNormalized` once it calls `System::setRawJoystickEvents(false)`
 and takes calibrated events instead (with `joystickEventPlayers` and
 `System::setJoystickEventPlayers(2)` for two). Don't calibrate them again.
 See [Action bindings and controller profiles](gameplay-integration.md#action-bindings-and-controller-profiles).
-
-### The game's own controls
-
-`nativeControls` says what the game's own key configuration is to the
-launcher's bindings, and Game Controls tells the player:
-
-- **`kLauncherOnly`:** it has none; the launcher's are its controls.
-- **`kSynced`:** it has one that translates without loss, kept in step
-  both ways when the player turns it on, through a
-  `NativeBindingAdapter` (`src/common/input_actions.h`). See
-  [Stage 4 native binding synchronization](gameplay-integration.md#stage-4-native-binding-synchronization).
-  The launcher's description of what each engine syncs is written per
-  engine in `src/gui/launcher_input.cpp`; a new synced engine adds its
-  sentence there.
-- **`kLimited`:** it has one that can't be kept in step;
-  `nativeControlsNotice` says what it still changes.
-
-The groups and the reasons for each title are in
-[Stage 4 native controls](gameplay-integration.md#stage-4-native-controls-groups-rules-and-decisions);
-*native controls groups* pins each title's.
 
 ## Display, mouse, sound and screenshots
 
