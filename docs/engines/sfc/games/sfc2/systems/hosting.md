@@ -1483,6 +1483,33 @@ lines (each script carries every empire's) give the orders:
     300 frames, or the DefSats attacked first, all three ships were lost
     by 56,550 to 59,520, the Starbase at 0.99. "The ISC base still
     stands", 75 prestige lost. Not won.
+- Won in the late era, with three F-BBs *(confirmed)*:
+  - A Federation vs ISC campaign begun with LATE chosen (448, 444)
+    starts at stardate 2283. Its start hex's shipyard lists nothing
+    bigger than the F-BB, as the middle era's. The stock was read and
+    bought from a snapshot taken with the shipyard open, each purchase
+    checked by a shot, and the last request's save folder (`b3.save`)
+    used as the campaign: USS Permit, USS Paris and a second USS
+    Permit. The mission was named, prestige set to 500, and offered on
+    the first move. This battle had DN-1 METRO in DN-4 Chief's place.
+  - The four warships attacked at speed 8: all gone by 48,000, none of
+    the three lost, the flagship at 0.12.
+  - LOWER SHIELDS clicked once, the Starbase targeted, at 50,500, while
+    the fleet was still at range 50 (`-bombard Starbase 3`, full
+    speed). The fleet reached the base about 72,000, and it fell from
+    0.93 at 74,600 to 0.12 by 88,700; a ship and a DefSat were lost.
+    Clicked at 52,000 or 54,000 instead, it reached only 0.49 or 0.54.
+  - From 76,000 in that run (base at 0.89), the photons set to OVERLOAD
+    (63, 453) and the pilot at range 2: the base was at 0.05 by 92,800
+    and both ships alive. Left at range 3 it stopped at 0.12; at 6.5 it
+    took no damage. At range 0 the panel showed the photons and phasers
+    with no charge.
+  - From 93,000 the pilot boarded it (`-board Starbase`, the base at
+    0.05): "boarded Starbase" at 93,751. The battle ended at 126,930
+    with one DefSat left: "I cannot believe it! You actually destroyed
+    the ISC base and escaped", 300 prestige at 53:31, player losses
+    390. Bombarding from 1 instead lost both ships by 99,480, the base
+    at 0.02.
 - **Insurrection** (`Uni_X1M1FInsurrection`), Smuggler's Blues' other
   branch: Smuggler's end reads the outcome and names `Uni_X1M2Trial` for
   0 or 1, `Uni_X1M1FInsurrection` for anything else (0x10002f30 in
