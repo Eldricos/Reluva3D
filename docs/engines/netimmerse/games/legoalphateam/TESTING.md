@@ -84,9 +84,9 @@ frame kept. A step passes when its record is the one committed.
   as recorded (frames to the byte, the same instruction count) unless
   the change is meant to alter what the game does.
 - **On Windows and macOS** the records may differ with nothing broken:
-  the game's code calls the x87's `sin`, `cos` and the like, which Reluva
-  works out with the system's maths library, and the last bit of those
-  can differ between systems. The committed records were made on Linux.
+  the committed ones were made on Linux with its maths library, before
+  Reluva had functions of its own that are the same on every system
+  ([maths.md](../../../../common/maths.md)). New ones are still to be made.
   Keep a baseline of your own before making changes:
 
   ```sh

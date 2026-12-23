@@ -623,6 +623,11 @@ jobs:
         if: always()
         shell: bash
         run: python3 tools/check-headers.py | tee headers.txt
+      - name: Maths functions
+        # Every file: common/maths.h's, not the system's (docs/common/maths.md).
+        if: always()
+        shell: bash
+        run: python3 tools/check-maths.py --github | tee maths.txt
       - name: Launcher labels
         # Every launcher and viewer file: a label in Title Case
         # (docs/CODING_GUIDE.md); the engines' settings and actions are
@@ -646,6 +651,8 @@ jobs:
             tail -n 1 comments.txt 2> /dev/null || echo "not run"
             echo "### License lines (tools/check-headers.py)"
             tail -n 1 headers.txt 2> /dev/null || echo "not run"
+            echo "### Maths functions (tools/check-maths.py)"
+            tail -n 1 maths.txt 2> /dev/null || echo "not run"
             echo "### Launcher labels (tools/check-labels.py)"
             tail -n 1 labels.txt 2> /dev/null || echo "not run"
           } >> "$GITHUB_STEP_SUMMARY"

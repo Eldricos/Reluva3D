@@ -111,7 +111,7 @@ the player.
 
 ## Code style
 
-Code follows [CODING_GUIDE.md](CODING_GUIDE.md). Six tools check it; the first three need version 18 of their LLVM
+Code follows [CODING_GUIDE.md](CODING_GUIDE.md). Seven tools check it; the first three need version 18 of their LLVM
 program (another lays code out differently):
 
 - **`python3 tools/format.py`** formats with clang-format
@@ -144,6 +144,10 @@ program (another lays code out differently):
   choices, game actions) are checked by the `gui.unit.labels` test, by
   the same rule (`src/gui/title_case.h`).
 
+- **`python3 tools/check-maths.py`** lists uses of the system's own maths
+  functions (`std::sin`, `std::pow`...), whose last bit differs between
+  systems: use `common/maths.h`'s ([maths.md](common/maths.md)).
+
 - **`python3 tools/comments.py`** flags comments that break the guide's
   Comments rules in ways a script can be sure of: commented-out code,
   history ("Fixed: …", "previously"), Doxygen tags that say only the
@@ -161,10 +165,11 @@ program (another lays code out differently):
 
 Before a pull request, run `format.py`, `tidy.py`, `split_members.py`,
 `comments.py` and `check-doxygen.py` with `--changed`, and
-`check-headers.py` and `check-labels.py`, which look at every file.
+`check-headers.py`, `check-labels.py` and `check-maths.py`, which look at
+every file.
 CI's "Code style" job does the same, and fails on an unformatted file, a
 clang-tidy finding or members declared together in a changed file, a
-file without its license lines, or a label not in Title Case; what `comments.py` flags shows as a warning on the pull
+file without its license lines, a use of the system's maths functions, or a label not in Title Case; what `comments.py` flags shows as a warning on the pull
 request's lines, without failing it. `check-doxygen.py` runs in the
 "Docs" job, its findings in changed headers warnings too.
 A name that has to stay as it is (see the guide's Naming: Exceptions)
@@ -437,11 +442,12 @@ Mysteries of the Sith (`sith`, `RELUVA_JK` and `RELUVA_MOTS`, see
   - If the change is meant, run again with `RELUVA_GAMEDATA_UPDATE=1`,
     review the records' diff, and commit them.
 - **On Windows and macOS.** The committed records were made on Linux.
-  When the game's code calls `sin`, `cos` and the like, Reluva uses the
-  system's maths library, which can differ in the last bit between
-  systems. So steps that run game code can differ from the records on
-  another system with nothing broken. Keep a baseline of your own before
-  making changes:
+  `sin`, `cos` and the like are Reluva's own and the same everywhere
+  ([maths.md](common/maths.md)), but records made before December 2026 used
+  Linux's, and a few smaller things can still differ between systems (the
+  same page lists them). So steps that run game code can differ from the
+  records on another system with nothing broken. Keep a baseline of your
+  own before making changes:
 
   ```sh
   RELUVA_STVEF=... RELUVA_GAMEDATA_RECORDS=~/ef-records RELUVA_GAMEDATA_UPDATE=1 ctest -L gamedata
@@ -587,6 +593,9 @@ The build turns off fused multiply-add (`-ffp-contract=off` with GCC and
 Clang). Fusing rounds differently, so game code would give different results
 on different machines: collision, movement, and what a networked game agrees
 on. Keep it off.
+
+For the same reason `sin`, `pow` and the like come from `common/maths.h`,
+not `<cmath>` ([maths.md](common/maths.md)).
 
 ## IDEs
 

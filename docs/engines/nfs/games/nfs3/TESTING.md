@@ -52,9 +52,10 @@ game, one step each:
 
 The records, in `tests/engines/nfs/data/gamedata/<release>/`, hold only
 counts and checksums. They were made on Linux with the US Classics CD's
-install (`classics`); the hosted steps' records depend on the system's
-maths library (docs/DEVELOPMENT.md, Engine tests), and they matched on
-Windows 10 too ([Last checked](#last-checked), 28 November 2026).
+install (`classics`), with its maths library, and matched on Windows 10
+too ([Last checked](#last-checked), 28 November 2026). The hosted steps are
+still to be run with Reluva's own maths functions, used since December
+2026 ([maths.md](../../../../common/maths.md)).
 
 **A baseline of your own in `reluva-viewer`'s Tests window**
 ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-tests-window)) is kept in a folder

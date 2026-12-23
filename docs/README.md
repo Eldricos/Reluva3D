@@ -46,6 +46,8 @@ Laid out as `src/common/` is, a page per component:
   [MDEC frames](common/video/mdec.md),
   [FLIC animations](common/video/flic.md) and
   [4X movies](common/video/fourxm.md).
+- **[maths.md](common/maths.md):** the maths functions, the same to the
+  last bit on every system, and what can still differ between them.
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
