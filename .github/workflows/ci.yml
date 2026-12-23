@@ -21,6 +21,11 @@
 # with the code it uses (src/engines/engine.h, the tests' and tools'
 # frameworks).
 #
+# The "maths" jobs build the maths functions' test alone
+# (tests/common/maths/) with each system's compiler, macOS's on ARM: the
+# results have to be the same to the last bit on all of them, which is what
+# lets one system's test records stand for the others (docs/common/maths.md).
+#
 # The "style" job checks the code against docs/CODING_GUIDE.md and fails
 # the run on anything that isn't: formatting (tools/format.py, clang-format
 # 18) on every file (fix: python3 tools/format.py --changed, and commit),
@@ -324,6 +329,32 @@ jobs:
           path: ninja
       - name: Compare test inventories and results
         run: python3 tools/ci/compare-windows-tests.py msbuild ninja
+
+  maths:
+    name: Maths (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux, GCC
+            os: ubuntu-24.04
+          - name: Linux, Clang
+            os: ubuntu-24.04
+            options: -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          - name: Windows, Visual Studio
+            os: windows-2022
+          - name: macOS, ARM
+            os: macos-14
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        run: cmake -S tests/common/maths -B build-maths ${{ matrix.options }}
+      - name: Build
+        run: cmake --build build-maths --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build-maths -C Release --verbose --no-tests=error
 
   engines:
     name: Engine list
