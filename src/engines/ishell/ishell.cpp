@@ -6,13 +6,14 @@
 
 #include "audio/mixer.h"
 #include "common/log.h"
+#include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/ishell/controls.h"
 #include "engines/ishell/detection.h"
 #include "engines/ishell/game/cursors.h"
 #include "engines/ishell/game/panorama.h"
 #include "engines/ishell/game/runtime.h"
-#include "common/settings.h"
+#include "engines/ishell/saves.h"
 
 #include <algorithm>
 #include <array>
@@ -26,6 +27,14 @@ const char *const kGameId = "crystalkey";
 // What a title begins with, by its Applic.run's MainURL.
 const char *const kFirstDocument = "Content/001_Main.k";
 
+// The Crystal Key's own way to a saved game: what a document's name is once it's shown, and as a script asks for it.
+const char *const kLogos = "001_LOGOVARS.K";
+const char *const kMenu = "001_CHOICE.K";
+const char *const kRestorePage = "001_RESTORE.K";
+const char *const kPlaying = "005_GAME.K";
+const char *const kMenuFile = "Content/001_Choice.k";
+const char *const kRestorePageFile = "Content/001_Restore.k";
+
 /** The game running, until the player or the title itself quits. */
 class IshellEngine : public Engine, private Host {
 public:
@@ -34,6 +43,12 @@ public:
           _controls(target.settings, Runtime::kWidth, Runtime::kHeight) {}
 
     Error run() override {
+        const std::string &save = _target.resumeSave;
+        if (!save.empty()) {
+            const std::vector<SavedGameInfo> saves = savedGames(_target.savePath);
+            if (std::none_of(saves.begin(), saves.end(), [&](const SavedGameInfo &s) { return s.id == save; }))
+                return Error::fail("ishell: no saved game " + save);
+        }
         if (Error err = _runtime.open(_target.path, _target.savePath))
             return err;
         if (Error err = _sys.initGraphics(Runtime::kWidth, Runtime::kHeight, PixelFormat::kRGBA32))
@@ -43,12 +58,19 @@ public:
         // The pointer is drawn on the screen, as a controller moves it too.
         _sys.setMouseCursorVisible(false);
         audio::Mixer mixer(_sys.audioRate());
-        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const int volume = settings::volume(_target.settings, settings::kMasterVolume);
+        mixer.setMasterVolume(save.empty() ? volume : 0);
         // Without sound the game plays on silent.
         const bool heard = !audio::startMixerOutput(_sys, mixer);
         _runtime.setMixer(heard ? &mixer : nullptr);
         _sys.setTextInput(true); // a saved game's name is typed
         _runtime.start(kFirstDocument);
+        if (!save.empty() && !resume(save) && !_quit) {
+            _runtime.setMixer(nullptr);
+            _sys.stopAudio();
+            return Error::fail("ishell: saved game " + save + " can't be loaded");
+        }
+        mixer.setMasterVolume(volume);
         while (!_quit && !_runtime.ended()) {
             pollEvents();
             applyControls();
@@ -66,13 +88,55 @@ public:
     }
 
 private:
-    void present(const Surface &screen) override { show(screen); }
-    double now() override { return double(_sys.getMillis()); }
+    void present(const Surface &screen) override {
+        if (!_resuming)
+            show(screen);
+    }
+    double now() override { return double(_sys.getMillis()) + _ahead; }
     void wait(int milliseconds) override {
         pollEvents();
+        if (_resuming) {
+            _ahead += milliseconds;
+            return;
+        }
         _sys.delayMillis(uint32_t(milliseconds));
     }
     bool leaving() override { return _quit; }
+
+    // Past the logos, to the menu's restore page and through it, unseen and in no time.
+    bool resume(const std::string &save) {
+        _resuming = true;
+        bool done = reach(kLogos);
+        if (done) {
+            _runtime.browse(kMenuFile);
+            done = reach(kMenu);
+        }
+        if (done) {
+            _runtime.cookies().set("menuChoice", "restore");
+            _runtime.browse(kRestorePageFile);
+            done = reach(kRestorePage);
+        }
+        if (done) {
+            _runtime.cookies().set("x", save);
+            _runtime.sendToken("restoreGame");
+            done = reach(kPlaying);
+        }
+        _resuming = false;
+        return done;
+    }
+
+    // Goes on until the document is shown; false if it never is.
+    bool reach(const std::string &document) {
+        constexpr int kMostTurns = 1000;
+        for (int turn = 0; turn < kMostTurns && !_quit && !_runtime.ended(); turn++) {
+            pollEvents();
+            _runtime.idle();
+            if (_runtime.document() == document)
+                return true;
+            _ahead += 1;
+        }
+        return false;
+    }
 
     // What's pressed meanwhile is kept, and reaches the title at the next turn.
     void pollEvents() {
@@ -144,10 +208,12 @@ private:
     Controls _controls;
     Surface _shown; // the screen with the pointer on it
     double _steppedAt = 0;
+    double _ahead = 0; // what the title's clock was moved on by to resume a game, in milliseconds
     int _x = -1;
     int _y = -1;
     bool _pressed = false;
     bool _quit = false;
+    bool _resuming = false;
 };
 
 /**
@@ -203,16 +269,26 @@ public:
         return ishell::addToImport(id(), plan, file, message);
     }
 
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return ishell::verifyGameFiles(gameId, dir);
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.actionBindings = true;
-        caps.resumeRestriction = "The Crystal Key isn't played yet";
-        caps.pauseRestriction = "The Crystal Key isn't played yet";
-        caps.fpsRestriction = "The Crystal Key isn't played yet";
+        caps.resume = true;
+        // Films, turns and timers go by the clock, which the pause stops, and the sound is paused with it.
+        caps.manualPause = true;
+        caps.maximumSafeFps = 240;
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return target.gameId == kGameId && !target.savePath.empty() ? ishell::savedGames(target.savePath)
+                                                                    : std::vector<SavedGameInfo>{};
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

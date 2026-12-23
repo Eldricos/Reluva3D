@@ -452,9 +452,7 @@ void Runtime::browse(Element &element, const Object &command, const Args & /*arg
                 setDocumentUrl(*e, url, command.text("URLOption", "GetRootURL"));
                 return;
             }
-    if (!_url.empty())
-        _historic.push_back(_url);
-    load(url);
+    browse(url);
 }
 
 void Runtime::back(Element &element, const Object &command, const Args & /*args*/) {

@@ -6,12 +6,12 @@
 
 #include "common/stream.h"
 #include "engines/ishell/game/runtime.h"
+#include "engines/ishell/saves.h"
 #include "graphics/draw.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
-#include <fstream>
 
 namespace reluva::ishell {
 
@@ -258,14 +258,8 @@ void Runtime::tableFile(Element &element, const Object &command, const Args & /*
         return;
     }
     // Saved apart from the game's own, which is left as it came.
-    const std::filesystem::path file = _saves / std::filesystem::path(held->url).filename();
-    std::error_code failed;
-    std::filesystem::create_directories(_saves, failed);
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    const std::string text = held->table.text();
-    out.write(text.data(), std::streamsize(text.size()));
-    if (!out)
-        report(file.filename().string() + " can't be written");
+    if (Error err = writeTable(held->table, _saves / std::filesystem::path(held->url).filename()))
+        report(err.message);
 }
 
 } // namespace reluva::ishell

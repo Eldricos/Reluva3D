@@ -1,3 +1,18 @@
 # The record of ishell.engine (tests/engines/ishell/engine.cpp).
 # Written by `reluva-tests ishell.engine --update`; review its diff before committing.
-detect.games: 0
+detect: crystalkey: The Crystal Key (unknown release)
+play.result: ok
+play.screens: 34 a126caefd2988945
+play.time: 3501
+play.saves: 1
+window: 640x480 Reluva - The Crystal Key
+resume.result: ok
+resume.screens: 1 f6653c29a94fe625
+resume.time: 501
+resume.saves: 1
+resume-missing.result: error: ishell: no saved game 2
+resume-missing.screens: 0 cbf29ce484222325
+resume-missing.time: 0
+resume-missing.saves: 1
+viewer.result: ok
+viewer.screens: 6 b70848f24f90035d

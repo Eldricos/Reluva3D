@@ -106,6 +106,12 @@ void Runtime::start(const std::string &document) {
     load(document);
 }
 
+void Runtime::browse(const std::string &url) {
+    if (!_url.empty())
+        _historic.push_back(_url);
+    load(url);
+}
+
 void Runtime::report(const std::string &text) {
     _reports.push_back(text);
 }

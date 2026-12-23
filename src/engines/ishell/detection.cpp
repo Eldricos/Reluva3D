@@ -7,6 +7,11 @@
 #include "common/iso9660.h"
 #include "common/setup_factory.h"
 #include "common/stream.h"
+#include "common/verify.h"
+#include "engines/ishell/formats/document.h"
+#include "engines/ishell/formats/media_db.h"
+#include "engines/ishell/formats/scene.h"
+#include "engines/ishell/game/element.h"
 
 #include <algorithm>
 #include <map>
@@ -150,6 +155,46 @@ std::string lacking(bool first, bool second) {
            which + ".";
 }
 
+bool readText(const stdfs::path &file, std::string &out) {
+    std::vector<uint8_t> data;
+    if (!readFile(file, data))
+        return false;
+    out.assign(data.begin(), data.end());
+    return true;
+}
+
+/** The documents' archive, by its index: each must read as one. */
+std::string testDocuments(const stdfs::path &index) {
+    MediaDb db;
+    if (Error err = db.open(index.parent_path()))
+        return err.message;
+    for (const MediaDb::Entry &entry : db.entries()) {
+        std::string text;
+        Document document;
+        if (!db.read(entry.name, text))
+            return entry.name + " can't be read";
+        if (Error err = parseDocument(text, document))
+            return entry.name + ": " + err.message;
+    }
+    return db.entries().empty() ? "has no documents" : std::string();
+}
+
+/** A text file of moves or of hot spots: columns between tabs. */
+std::string testMoves(const stdfs::path &file) {
+    std::string text;
+    if (!readText(file, text))
+        return "can't be read";
+    return text.find('\t') == std::string::npos ? "has no columns" : std::string();
+}
+
+std::string testSaves(const stdfs::path &file) {
+    std::string text;
+    Table table;
+    if (!readText(file, text))
+        return "can't be read";
+    return table.parse(text) ? std::string() : "isn't a table";
+}
+
 /** What the plan still needs, and how the launcher asks for it. */
 void setIncomplete(ImportPlan &plan) {
     const Gatherer has(plan);
@@ -208,6 +253,19 @@ std::vector<ImportPlan> planImport(const std::string &engineId, const stdfs::pat
 
 std::string missingParts(const stdfs::path &dir) {
     return lacking(fs::findFile(dir, kFirstCdFile).has_value(), fs::findFile(dir, kSecondCdFile).has_value());
+}
+
+Error verifyGameFiles(const std::string &gameId, const stdfs::path &dir) {
+    static const std::vector<GameVariant> kByName = {{kGameId, "", "", "", {{kProgram, "", -1}, {kDocuments, "", -1}}}};
+    std::vector<FileCheck> checks = releaseChecks(variants(), kByName, gameId, dir);
+    checks.push_back({"Content/MEDIADB.IN1", testDocuments});
+    checks.push_back({"Content/gmsv.tab", testSaves});
+    for (const char *scene : {"102_Out/world1", "102_Plat/platnew", "102_Jung/jung", "102_City/city", "102_Ship/ship2"})
+        checks.push_back({std::string("Content/Media/") + scene + ".scene", opensTest<Scene>()});
+    for (const char *moves :
+         {"out", "outh", "gate", "gateh", "platnew", "plath", "jung", "jungh", "city", "cityh", "ship", "shiph"})
+        checks.push_back({std::string("Content/Media/") + moves + ".txt", testMoves});
+    return verifyFiles(dir, checks);
 }
 
 bool addToImport(const std::string &engineId, ImportPlan &plan, const stdfs::path &source, std::string &message) {

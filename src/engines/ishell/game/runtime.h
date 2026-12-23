@@ -65,6 +65,11 @@ public:
     void setMixer(audio::Mixer *mixer) { _mixer = mixer; }
     /** Loads the document a title begins with. */
     void start(const std::string &document);
+    /** Goes to another document, as a script's cBrowseCommand would, and sends every element a message. */
+    ///@{
+    void browse(const std::string &url);
+    void sendToken(const std::string &name) { broadcastToken(_root, name); }
+    ///@}
 
     /** One turn of its loop: loads what was asked for, moves its clocks on, and shows what changed. */
     void idle();

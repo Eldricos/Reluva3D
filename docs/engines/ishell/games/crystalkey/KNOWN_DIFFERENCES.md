@@ -25,4 +25,6 @@ None yet.
 
 ## Additions outside the game
 
-None yet.
+- **Continue Game** in the launcher starts from a saved game. It goes
+  through the game's own restore page, unseen
+  ([tables.md](formats/tables.md#going-on-from-a-saved-game)).

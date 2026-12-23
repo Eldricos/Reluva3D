@@ -42,6 +42,13 @@ std::vector<ImportPlan> planImport(const std::string &engineId, const std::files
 std::string missingParts(const std::filesystem::path &dir);
 
 /**
+ * Checks the files the game can't do without: the release's two, its
+ * documents and moves, which must read, and its scenes. Every one missing
+ * or damaged is named.
+ */
+Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir);
+
+/**
  * Adds to `plan` the files at `source`, as planImport finds them there,
  * that it lacks.
  * @return False, with why in `message`, if there's nothing of the game's to add.

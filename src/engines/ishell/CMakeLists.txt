@@ -21,7 +21,8 @@ reluva_add_engine(ishell
         game/panorama.cpp
         game/runtime.cpp
         game/scripts.cpp
-        ishell.cpp)
+        ishell.cpp
+        saves.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(ishell
@@ -52,9 +53,10 @@ reluva_add_engine_tests(ishell
         ${tests}/unit/import.cpp
         ${tests}/unit/panorama.cpp
         ${tests}/unit/runtime.cpp
+        ${tests}/unit/saves.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.controls unit.detection unit.documents unit.import unit.panorama unit.runtime engine)
+        unit.controls unit.detection unit.documents unit.import unit.panorama unit.runtime unit.saves engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

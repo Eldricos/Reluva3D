@@ -8,17 +8,21 @@ Interactive in 1999 on two CDs. Game id `crystalkey`, run by
 
 | Release | Program | Documents | State |
 |---|---|---|---|
-| English 1.1, Windows, two CDs (USA) | `The Crystal Key v11.exe`, 172,032 bytes, dated 22 November 1999 | `Content/MEDIADB.DBB`, 2,086,270 bytes | Recognised |
+| English 1.1, Windows, two CDs (USA) | `The Crystal Key v11.exe`, 172,032 bytes, dated 22 November 1999 | `Content/MEDIADB.DBB`, 2,086,270 bytes | Plays from start to end |
 
 A folder with other versions of these two files is taken for an unknown
 release.
 
 ## Where it stands
 
-Recognised, and imported from its CDs. The logos, the main menu, the intro
-and the credits play, and the five worlds can be walked. The puzzles and
-saving haven't been checked.
-What comes next is in [PLAN.md](PLAN.md).
+Playable. It has been played from a new game to its winning ending without
+a window, by `reluva-tool ishell play`: every world, the puzzles on the
+way, and saving and restoring between them. No person has played it
+through yet, and it hasn't been compared with the original running
+([UNCONFIRMED.md](UNCONFIRMED.md)).
+
+The launcher can go on from a saved game, check the game's files, pause
+it and cap its frame rate. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
