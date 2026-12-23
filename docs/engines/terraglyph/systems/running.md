@@ -73,6 +73,23 @@ In order (the frames with no input):
    Scooby, the Scooby Snacks, the suspects, the clues and the van. A
    snack from the box given to Shaggy (or Scooby) closes it; the door
    clicked again, the gang walk through into the town.
+9. From the town, the door under "Joust for Fun" leads into the castle's
+   hall of doors (`ROOM_P11_Room_Of_Doors`). From there: the middle door
+   to the armoury (`ROOM_P20_Kings_Armory`), where a feather duster by a
+   knight's leg goes into the toolbar; the right-hand arch to the
+   throne room (`ROOM_P10_Throne_Room`), with Jane's film, where the
+   duster is given to her; and, once the jester has appeared and been
+   clicked, the left door to the dining room (`ROOM_P12_Dining_Room`),
+   where Maria's trays are balanced with bowls and cups picked up and
+   put down by clicks.
+
+- **The save** is written as the gang move between rooms: `[Game]`
+  holds `StartRoom`, the clues and suspects, the films seen and the
+  puzzles' state (some answers too, as `CrestSequence0`–`3` and
+  `SkullCombo0`–`3`); each room has a section, with `OpeningPlayed`,
+  `SnacksGiven` and its own state. A name from the save, picked in the
+  Guest Book, and *Play* go straight to `StartRoom`, with no choice of
+  how hard and no opening film.
 
 - **Skipping:** Escape skips the title film, straight to the Guest Book.
   Neither logo film skips, by Escape, Space or a click, and a click
@@ -195,7 +212,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   - `reluva-tool terraglyph play`, signing in and choosing *Spooky*,
     on to the opening film, and finding the save written; and with
     `-input`, the drawbridge's flags matched, a snack given to Shaggy,
-    and the gang into the town;
+    and the gang into the town, the castle's hall of doors, the
+    armoury, the throne room and the dining room; and a save from the
+    throne room loaded in a new run;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -211,7 +230,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
 - What the four sound streams each play; and whether what comes out
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
-- What's past the town.
+- What's past the dining room: the last two cups on Maria's trays were
+  put back on the floor each time, perhaps for the spoons' weight.
+- Whether the purple door in the hall of doors ever opens.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room

@@ -60,6 +60,11 @@ newest frame, and add lines to the file as you go:
 The gang should walk into the town
 ([systems/running.md](systems/running.md#how-far-it-gets)).
 
+To check a save loads, run again with the same `-save` folder and no
+`-click`s: `click 238,198` on SCOOBY in the Guest Book, then
+`click 580,330` on *Play*. It should go straight to the room the save
+was made in.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -68,3 +73,4 @@ The gang should walk into the town
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph run` on the import: the logos, the title and the Guest Book shown |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play` on the import: signed in as SCOOBY, *Spooky* chosen, the opening film shown, `SCOOBY.sav` written |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: the drawbridge's flags matched, a snack given to Shaggy, and the gang through the fallen door into the town |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: on from the town into the hall of doors, the armoury (the duster taken), the throne room (given to Jane) and the dining room; then a new run on that save, SCOOBY picked and *Play*, straight to the throne room |
