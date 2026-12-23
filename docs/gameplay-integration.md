@@ -142,11 +142,16 @@ Each engine reports what a title's own key configuration is to these
 bindings (`GameplayCapabilities::nativeControls`): Launcher only (it has
 none), Synced (opt-in two-way synchronization) or Limited (it has one that
 can't follow, with a notice the launcher shows in its controls editor).
-Clue and Cluedo expose the initial board-camera action adapter. Its four
-camera actions accept keyboard, mouse, joystick events and polled controller
-bindings; native arrow repeat and Shift acceleration are retained. Note entry
-and modal menus suppress camera input. Board commands and native mouse
-interaction are unchanged. The adapter has automated build and regression coverage; retail game acceptance remains open.
+Clue and Cluedo expose every control: the four camera moves and Camera
+Faster (Shift, held with a move), and `input::AdventurePointer`'s basic set
+(`PointerCommands::kBasic`: the pointer, the left button, Escape and Enter),
+whose mapped inputs reach the game as mouse and key events, so a controller
+plays the menus and the board. The camera accepts keyboard, mouse, joystick
+events and polled controller bindings, its controller defaults on the right
+stick and D-pad as the left moves the pointer; native arrow repeat is
+retained. Note entry and modal menus suppress camera input, and typed text
+suppresses mapped keys. The adapter has automated build and regression
+coverage; retail game acceptance remains open.
 AWE's Murder on the Orient Express exposes inventory, game menu, save/load
 menus and quick-save/load shortcuts in the adventure context. The adapter
 calls native handlers, keeps Escape and ordinary pointer interaction native,
@@ -2317,8 +2322,9 @@ files not yet recorded.
 - **Added: Clue 2.2,** from a zip of the patch's files
   ([README](engines/clue/README.md#the-22-patch)).
   - Recognised by `Clue.exe`: 2.2 installed, 2.0 available, an unknown
-    release unsupported. Cluedo isn't offered it: the patch's dialogs are
-    the US game's.
+    release unsupported. Cluedo is offered it too, but keeps its own
+    dialogs, as the patch's `dialogInfo.res` is the US game's; the rest
+    is the same for both languages.
   - *Apply Patch...* and Import Game's *Add Patch...* take `Patch.exe`
     (or any file beside it) once unzipped, and put its eight game files
     beside `Clue.exe`, where Reluva looks first. Import Game copies an
@@ -2341,7 +2347,9 @@ files not yet recorded.
 - **Tested** by nfs.unit.detection's "voodoo3 patch" (made-up DLLs of
   each size: recognised, applied to a game's folder from the CD, and to
   an import from a file in the patch's folder) and clue.unit.detection's
-  "import" (the CD's plans; what isn't the patch, and Cluedo, refused).
+  "import" (the CD's plans, offered as one game's two languages; what
+  isn't the patch refused; Cluedo's own dialogs read in a copy of the CD
+  patched for Clue).
   Clue's patch can't be made up (it's known by its `Clue.exe`'s hash):
   `reluva-tool import` of a made-up 2.0 install with the real patch
   (`-patch <its Patch.exe>`, and its folder) gave Clue 2.2 with the eight

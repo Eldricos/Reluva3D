@@ -11,6 +11,7 @@
 #include "common/frame_pacer.h"
 #include "engines/registry.h"
 #include "gui/launcher.h"
+#include "gui/launcher_parts.h"
 #include "gui/library_maintenance.h"
 #include "common/developer.h"
 #include "gui/desktop_integration.h"
@@ -26,7 +27,6 @@
 #include <cstring>
 #include <filesystem>
 #include <optional>
-#include <map>
 #include <limits>
 #include <string>
 
@@ -241,12 +241,8 @@ int main(int argc, char **argv) {
             }
         if (title.name.empty())
             title.name = description;
-        // Friendly names for common detection language codes; preserve others.
-        const std::map<std::string, std::string> languages = {
-            {"en", "English"},  {"de", "German"},  {"fr", "French"},     {"es", "Spanish"}, {"it", "Italian"},
-            {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"}, {"nl", "Dutch"},   {"pl", "Polish"}};
-        if (const auto it = languages.find(title.language); it != languages.end())
-            title.language = it->second;
+        // The language as the library names it ("English (UK)" for en-gb).
+        title.language = launcher_parts::languageName(title.language);
         system.setGameWindowTitle(title.name, title.expansion, title.language, title.version);
         // The game's own copy of what it logs, for the launcher's log viewer;
         // the newest few runs are kept.
