@@ -39,7 +39,7 @@ struct GameTarget {
 
 /**
  * A choice the launcher offers for a game, stored with it as `key` = "1"
- * or "0".
+ * or "0"; or one of a list, or a line of text.
  */
 struct GameOption {
     std::string key;
@@ -49,6 +49,9 @@ struct GameOption {
     // A list to pick from instead of a checkbox: each value (kept in the
     // entry's settings) and what's shown for it; the first is the default.
     std::vector<std::pair<std::string, std::string>> choices;
+    // A line typed in instead, empty by default (an engine's own settings
+    // alone, engineOptions): `choices` and `defaultOn` aren't used.
+    bool text = false;
 };
 
 /** Installed add-on status, determined from the actual game files.

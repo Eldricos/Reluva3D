@@ -164,6 +164,10 @@ public:
         // gamepadForce()).
         bool joystickWheel = false;
         bool forceFeedback = false;
+        // A second joystick, for the second player in split screen (whose
+        // bindings may name it: 0x43c040); a wheel or not, without forces.
+        std::string joystick2;
+        bool joystick2Wheel = false;
         // The network the game's sockets (WSOCK32) use; none if null, and
         // then it offers no network play.
         std::shared_ptr<net::Sockets> sockets;
@@ -305,15 +309,22 @@ public:
     void queueMouseButton(bool down, uint64_t atMs = 0);
     ///@}
     /**
-     * The joystick's state (Options::joystick), from any thread, applied
-     * once the game's clock reaches `atMs` (0: at once).
+     * A joystick's state (Options::joystick, or with `second`
+     * Options::joystick2), from any thread, applied once the game's clock
+     * reaches `atMs` (0: at once).
      */
-    void setJoystick(const GamepadState &state, uint64_t atMs = 0);
+    void setJoystick(const GamepadState &state, uint64_t atMs = 0, bool second = false);
     /**
      * What the force feedback effects the game plays add up to now
      * (Options::forceFeedback), from any thread.
      */
     GamepadForce gamepadForce();
+    /**
+     * Whether the game may be playing with others over a link, from any
+     * thread: for NFS III, its kind of play is a modem, a serial link or a
+     * network. True for any other program, which can't be told.
+     */
+    bool linkedPlay() const;
 
     /**
      * What the game's sound buffers play, as a stream for the mixer
@@ -480,12 +491,17 @@ private:
     };
     std::deque<MouseEvent> _pendingMouse;
     std::deque<MouseEvent> _bufferedMouse;
-    std::deque<std::pair<uint64_t, GamepadState>> _pendingJoystick;
-    GamepadState _joystick; // as applied
-    // Each axis's range (DIPROP_RANGE), by its offset in DIJOYSTATE / 4.
-    std::array<std::pair<int32_t, int32_t>, 8> _axisRange{};
-    void joystickState(x86::Cpu &c, uint32_t to, uint32_t size);
-    uint32_t joystickType() const; // DIDEVTYPE
+    struct JoystickInput {
+        uint64_t atMs;
+        GamepadState state;
+        bool second;
+    };
+    std::deque<JoystickInput> _pendingJoystick;
+    std::array<GamepadState, 2> _joystick; // as applied
+    // Each joystick's axes' ranges (DIPROP_RANGE), by offset in DIJOYSTATE / 4.
+    std::array<std::array<std::pair<int32_t, int32_t>, 8>, 2> _axisRange{};
+    void joystickState(x86::Cpu &c, uint32_t to, uint32_t size, bool second);
+    uint32_t joystickType(bool second) const; // DIDEVTYPE
     // Fills a DIEFFECTINFOA for the effect with that GUID; its DIEFT type.
     uint32_t effectInfo(x86::Cpu &c, uint32_t at, uint32_t guidData1);
     void addForceEffects(

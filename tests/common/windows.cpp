@@ -164,6 +164,65 @@ static void testMessageWaitPumpsIdle() {
     CHECK(!process.run(exe, exitCode) && polls == 2);
 }
 
+// A message sent to another thread's window runs on that thread, at its
+// PeekMessageA, the sender waiting for the answer.
+static void testSendAcrossThreads() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided("USER32.dll", name), args, result));
+        return result;
+    };
+    uint32_t ranOn = 0;
+    const uint32_t proc = cpu.addNative("test!SentProc", [&](x86::Cpu &c) {
+        if (c.arg(1) == 0x8007) {
+            ranOn = process.currentThread()->id;
+            c.reg[x86::Cpu::EAX] = 42;
+        } else {
+            c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 ? 1 : 0; // WM_NCCREATE
+        }
+        return 16u;
+    });
+    const uint32_t name = process.memory().alloc(8);
+    cpu.writeString(name, "Stage", 8);
+    const uint32_t wc = process.memory().alloc(40);
+    cpu.write32(wc + 4, proc);
+    cpu.write32(wc + 36, name);
+    const uint32_t msg = process.memory().alloc(28);
+    uint32_t stage = 0;
+    uint32_t stageThread = 0;
+    bool woke = false;
+    bool stop = false;
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        call("RegisterClassA", {wc});
+        process.createThread(
+            [&] {
+                stageThread = process.currentThread()->id;
+                stage = call("CreateWindowExA", {0, name, 0, 0, 0, 0, 32, 24, 0, 0, 0, 0});
+                // QS_SENDMESSAGE: woken by the send, which PeekMessageA takes.
+                woke = call("MsgWaitForMultipleObjects", {0, 0, 0, 0xffffffffu, 0x40}) == 0;
+                // Host code, not the program's: it must give up its turn itself.
+                while (!stop) {
+                    call("PeekMessageA", {msg, 0, 0, 0, 0});
+                    process.yield();
+                }
+                return 0u;
+            },
+            false, "stage");
+        CHECK(process.wait([&] { return stage != 0; }, 1000));
+        CHECK(call("SendMessageA", {stage, 0x8007, 0, 0}) == 42);
+        stop = true;
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
+    CHECK(woke && ranOn == stageThread && stageThread != 0 && stageThread != 0x104);
+}
+
 static void testThreads() {
     x86::Cpu cpu(64u << 20);
     x86::Win32Process process(cpu);
@@ -3300,6 +3359,56 @@ static void testJoysticks() {
 // A game windowed: an 8-bit DIB blitted into a window's device context
 // reaches the engine as the window's client area's pixels; and again
 // after the window grows.
+// The cursor: SetCursor's, and WM_SETCURSOR as a move of the pointer sends
+// it and DefWindowProcA answers it.
+static void testCursors() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    process.setCursorMessages = true;
+    uint32_t r = 0;
+    auto call = [&](const char *dll, const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided(dll, name), args, r));
+        return r;
+    };
+    bool parentTakes = false;
+    const uint32_t proc = cpu.addNative("test!CursorProc", [&](x86::Cpu &c) {
+        c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 || (c.arg(1) == 0x20 && parentTakes) ? 1 : 0;
+        return 16u;
+    });
+    const uint32_t ibeam = call("USER32.dll", "LoadCursorA", {0, 32513});
+    CHECK(x86::Win32Process::cursorResource(ibeam) == 32513);
+    const uint32_t wc = process.memory().alloc(40);
+    const uint32_t name = process.memory().alloc(8);
+    cpu.writeString(name, "Game", 8);
+    cpu.write32(wc + 4, proc);
+    cpu.write32(wc + 24, ibeam);
+    cpu.write32(wc + 36, name);
+    call("USER32.dll", "RegisterClassA", {wc});
+    const uint32_t hwnd = call("USER32.dll", "CreateWindowExA", {0, name, name, 0x80000000, 0, 0, 64, 64, 0, 0, 0, 0});
+    // The desktop starts with the arrow.
+    CHECK(x86::Win32Process::cursorResource(process.cursor()) == 32512);
+    // A move asks the window first: WM_SETCURSOR over its client area, then WM_MOUSEMOVE.
+    process.mouseMoveTo(5, 6);
+    const uint32_t msg = process.memory().alloc(28);
+    CHECK(call("USER32.dll", "PeekMessageA", {msg, 0, 0, 0, 1}) == 1 && cpu.read32(msg + 4) == 0x20 &&
+          cpu.read32(msg + 8) == hwnd && cpu.read32(msg + 12) == (1u | 0x200u << 16));
+    CHECK(call("USER32.dll", "PeekMessageA", {msg, 0, 0, 0, 1}) == 1 && cpu.read32(msg + 4) == 0x200);
+    // Left to DefWindowProcA, the class's cursor is set.
+    call("USER32.dll", "DefWindowProcA", {hwnd, 0x20, hwnd, 1u | 0x200u << 16});
+    CHECK(process.cursor() == ibeam);
+    // SetCursor gives back the one before; none is 0.
+    CHECK(call("USER32.dll", "SetCursor", {0}) == ibeam && process.cursor() == 0 &&
+          x86::Win32Process::cursorResource(0) == 0);
+    // A child asks its parent first, and a TRUE from it ends it there.
+    const uint32_t child =
+        call("USER32.dll", "CreateWindowExA", {0, name, name, 0x40000000, 0, 0, 8, 8, hwnd, 0, 0, 0});
+    parentTakes = true;
+    CHECK(call("USER32.dll", "DefWindowProcA", {child, 0x20, child, 1u | 0x200u << 16}) == 1 && process.cursor() == 0);
+    parentTakes = false;
+    call("USER32.dll", "DefWindowProcA", {child, 0x20, child, 1u | 0x200u << 16});
+    CHECK(process.cursor() == ibeam);
+}
+
 static void testWindowDrawing() {
     x86::Cpu cpu(16u << 20);
     x86::Win32Process process(cpu);
@@ -3728,6 +3837,7 @@ static const test::Suite
                {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
                {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
                {"message wait pumps idle", [](const std::filesystem::path &) { testMessageWaitPumpsIdle(); }},
+               {"send across threads", [](const std::filesystem::path &) { testSendAcrossThreads(); }},
                {"directx", [](const std::filesystem::path &) { testDirectX(); }},
                {"input", [](const std::filesystem::path &) { testInput(); }},
                {"a3d", [](const std::filesystem::path &) { testA3d(); }},
@@ -3743,6 +3853,7 @@ static const test::Suite
                {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},
                {"gdi", [](const std::filesystem::path &) { testGdi(); }},
                {"window drawing", [](const std::filesystem::path &) { testWindowDrawing(); }},
+               {"cursors", [](const std::filesystem::path &) { testCursors(); }},
                {"odds and ends", [](const std::filesystem::path &) { testOddsAndEnds(); }},
                {"cd audio", [](const std::filesystem::path &tmp) { testCdAudio(tmp / "cdaudio"); }},
                {"directsound", [](const std::filesystem::path &) { testDirectSound(); }},
