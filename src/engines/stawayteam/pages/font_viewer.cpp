@@ -114,7 +114,7 @@ void FontViewer::draw() {
         status = buf;
     }
     drawStatus(_screen, _files.position(), status);
-    _sys.setWindowTitle("Reluva - Star Trek: Away Team - fonts (Left/Right, Up/Down: scroll, B: background, Tab: "
+    _sys.setWindowTitle("Reluva - Star Trek: Away Team - Fonts (Left/Right, Up/Down: Scroll, B: Background, Tab: "
                         "next page)");
 }
 

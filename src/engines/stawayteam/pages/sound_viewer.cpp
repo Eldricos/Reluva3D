@@ -118,7 +118,7 @@ void SoundViewer::draw() {
         }
     }
     drawStatus(_screen, _files.position(), status);
-    _sys.setWindowTitle("Reluva - Star Trek: Away Team - sounds (Left/Right, F: next folder, Space: play/stop, A: "
+    _sys.setWindowTitle("Reluva - Star Trek: Away Team - Sounds (Left/Right, F: Next Folder, Space: play/stop, A: "
                         "play as chosen, Tab: next page)");
 }
 

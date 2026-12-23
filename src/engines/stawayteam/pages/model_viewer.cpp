@@ -135,7 +135,7 @@ void ModelViewer::draw() {
         }
     }
     drawStatus(_screen, _files.position(), status);
-    _sys.setWindowTitle("Reluva - Star Trek: Away Team - models (Left/Right, F: next folder, Up/Down: sequence, ,/.: "
+    _sys.setWindowTitle("Reluva - Star Trek: Away Team - Models (Left/Right, F: Next Folder, Up/Down: Sequence, ,/.: "
                         "turn, Space: pause, [/]: frame, B: background, Z: zoom, Tab: next page)");
 }
 

@@ -140,7 +140,7 @@ void ObjectViewer::draw() {
     drawStatus(_screen, _files.position(),
                "lines " + std::to_string(_lines.empty() ? 0 : _scroll + 1) + "-" +
                    std::to_string(std::min(_lines.size(), _scroll + page)) + " of " + std::to_string(_lines.size()));
-    _sys.setWindowTitle("Reluva - Star Trek: Away Team - objects (Left/Right, F: next folder, Up/Down: line, ,/.: "
+    _sys.setWindowTitle("Reluva - Star Trek: Away Team - Objects (Left/Right, F: Next Folder, Up/Down: Line, ,/.: "
                         "page, Tab: next page)");
 }
 

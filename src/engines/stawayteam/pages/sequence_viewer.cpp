@@ -101,7 +101,7 @@ void SequenceViewer::draw() {
         status = buf;
     }
     drawStatus(_screen, _files.position(), status);
-    _sys.setWindowTitle("Reluva - Star Trek: Away Team - sequences (Left/Right, F: next folder, Space: pause, ,/.: "
+    _sys.setWindowTitle("Reluva - Star Trek: Away Team - Sequences (Left/Right, F: Next Folder, Space: Pause, ,/.: "
                         "frame, B: background, Z: zoom, Tab: next page)");
 }
 

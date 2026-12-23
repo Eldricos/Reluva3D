@@ -62,7 +62,7 @@ void PictureViewer::show() {
     // The status line goes over the bottom of the page; I hides it.
     if (_info)
         drawStatus(_screen, _files.position(), status);
-    _sys.setWindowTitle("Reluva - Star Trek: Away Team - pictures (Left/Right, F: next folder, B: background, Z: "
+    _sys.setWindowTitle("Reluva - Star Trek: Away Team - Pictures (Left/Right, F: Next Folder, B: Background, Z: "
                         "zoom, I: info, Tab: next page, Esc: leave)");
 }
 
