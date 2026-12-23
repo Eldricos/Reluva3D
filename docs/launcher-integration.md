@@ -159,7 +159,6 @@ game itself looks as it starts.
 | Game | What's missing |
 |---|---|
 | Need for Speed II SE | Discs Needed: its tracks are on the CD, and it won't start without them, but Add Game takes an install alone and says nothing |
-| Need for Speed III | One or the other: its music and movies are on the CD, and Add Game doesn't say so. Import Game insists on the CD, as the game can't race without it, but that isn't recorded as checked |
 | Jedi Knight | Missing content: without its CDs' audio tracks it plays without music, and the launcher doesn't say so |
 
 ### Discs Needed

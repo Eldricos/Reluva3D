@@ -54,9 +54,6 @@ None yet.
   wheel), with force feedback to a wheel's motor or a pad's rumble.
   Player 2's controller is a second joystick, for split screen, without
   forces.
-- **Added without its CD:** Add Game takes an install whose CD's files
-  Reluva can't find, and doesn't say that its music and movies are
-  missing. Import Game asks for the CD first.
 - **Remapped controls:** Game Controls' *Keyboard* actions work from keys
   only, so far. With sync off, one bound to a mouse or controller input
   alone does nothing, and the game's own key for it is off too. A
