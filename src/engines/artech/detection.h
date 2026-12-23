@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/detection.h"
+#include "common/verify.h"
 
 #include <filesystem>
 #include <string>
@@ -20,6 +21,13 @@ inline constexpr const char *kWof2003 = "wof2003";
  * release.
  */
 std::vector<DetectedGame> detectGames(const std::string &engineId, const std::filesystem::path &dir);
+
+/**
+ * What Verify Game Files checks in `dir`: the files detection knows the
+ * release by, with the rest the game reads as it starts, each archive's
+ * table and each puzzle file read, and every movie in Video/ an AVI.
+ */
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 
 /**
  * Wheel of Fortune 2003 from its CD (`source` holding data1.hdr): the files

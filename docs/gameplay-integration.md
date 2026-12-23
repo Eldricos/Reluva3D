@@ -2234,6 +2234,9 @@ be recorded where an install has it, not guessed.
     file, by listings of a retail install and CD
     ([mm2](engines/age/games/mm2/README.md#the-install-and-the-cd)). The
     CD has the first two at its top, which its import copies too.
+  - **Wheel of Fortune 2003:** `ReadMe.txt` and `License.txt`, the CD's
+    setup's Help Files, at the top of an install and of Reluva's import
+    ([game-files.md](engines/artech/games/wof2003/systems/game-files.md)).
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.

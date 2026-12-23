@@ -48,6 +48,31 @@ own pointer; Ctrl+F5 goes back to the launcher. What the game writes
 (its settings and players) goes to the game's save folder.
 `reluva-viewer` shows its files.
 
+## In the launcher
+
+What the launcher offers for it, item by item from the
+[checklist](../../../../launcher-integration.md#checklist):
+
+| Item | For this game |
+|---|---|
+| Game details | `src/engines/artech/metadata/wof2003.ini`, each fact with its source; the release year is left blank, as listings say 2003 and the program was built in August 2002 |
+| Icon | `Wheel3.exe`'s, at the top of an install and an import |
+| Name and window title | "Wheel of Fortune 2003": one release is known, so no version, and it has no expansion |
+| Verify Game Files | The program, puzzles, archives and movies ([game-files.md](systems/game-files.md#in-reluva)) |
+| Saves and backups | `wheel.ini` and all else the program writes go to the save folder; it keeps nothing elsewhere ([game-files.md](systems/game-files.md#in-reluva)) |
+| Remapping controls | Not yet: Game Controls isn't offered |
+| The game's own controls | Launcher only: its Options have the turn's time and the sound, no keys |
+| Several games | Yes: the engine is meant for Artech's family of games |
+| Discs Needed, missing content | Not yet decided: an install has no movies, and how the game goes without them hasn't been tried |
+| Import, patches and expansions | Imported from its CD; no patch, expansion or other language is known |
+| Options | None: the game's own Options screen has its choices |
+| Documents | `ReadMe.txt` and `License.txt` |
+| Players and driving devices | One set of controls: up to three people take turns with the mouse and keyboard |
+| Joystick events | Not read: the game takes no controller |
+| Continue Game | Not offered: the game has no saved games, and a game left before its end is lost |
+| Manual pause | Not offered yet; Escape opens the game's own PAUSED screen during a turn |
+| Frame rate | Not offered: the program paces itself, on a timer every 16 ms (`timeSetEvent` at 0x4379a9) |
+
 ## This folder
 
 | Page | What's in it |

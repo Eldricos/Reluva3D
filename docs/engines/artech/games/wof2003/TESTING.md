@@ -20,7 +20,15 @@ game's files: a small install of its own (two archives with a
 background, sprites and a sound, and a puzzle file) recognised as an
 unknown release, then the data viewer taken through its pages, a sound
 played: its screens and sound against its record
-(`data/engine-record.txt`).
+(`data/engine-record.txt`). Then Verify Game Files on two copies of it
+with the Bonus Round's puzzles, Vanna's archive and a movie added
+(`test::checkVerifyGameFiles`): whole, they pass; without `Data/Vanna.dat`
+and with `Data/menus.dat` overwritten, and without `Bonus.bin` and with
+`Video/intro01.avi` overwritten, each file is named and no other.
+
+The launcher's own tests (`gui.unit.library_maintenance`) take it
+through its metadata, icon, name, documents, controls group and
+capability reasons, with every other game.
 
 ### The game-files test
 

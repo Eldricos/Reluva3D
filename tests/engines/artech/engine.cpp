@@ -17,6 +17,7 @@
 #include "tests/engines/artech/fixtures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
@@ -85,18 +86,23 @@ Event keyDown(int key) {
     return e;
 }
 
+// A tenth of a second of a square wave, at 22,050 Hz.
+std::vector<int16_t> tone() {
+    std::vector<int16_t> out(2205);
+    for (size_t i = 0; i < out.size(); ++i)
+        out[i] = int16_t((i / 25) % 2 ? 8000 : -8000);
+    return out;
+}
+
 // The files the viewer reads: archives with a background, a sprite and a
 // sound, and a few puzzles.
 void makeInstall(const std::filesystem::path &dir) {
     test::writeFile(dir / "Wheel3.exe", test::toBytes("MZ"));
-    std::vector<int16_t> tone(2205);
-    for (size_t i = 0; i < tone.size(); ++i)
-        tone[i] = int16_t((i / 25) % 2 ? 8000 : -8000);
     test::writeFile(
         dir / "Data" / "wheel.dat",
         buildDat({{1, buildBmp(80, 60, 30, 60, 160)},
                   {3, buildUap(6, 4, 2, 100, 200, {{255, 220, 0, 255}, {96, 96, 96, 96}}, {1, 1, 2, 0, 0, 2, 1, 1})},
-                  {8, buildWav(tone)},
+                  {8, buildWav(tone())},
                   {12, std::vector<uint8_t>(12)}}));
     test::writeFile(dir / "Data" / "menus.dat", buildDat({{3, buildUap(5, 2, 2, 0, 0, {{9, 9, 9, 0}}, {0, 0, 0, 0})}}));
     test::writeFile(dir / "Regular.bin",
@@ -133,7 +139,7 @@ void engineTest(const std::filesystem::path &tmp) {
         {600, keyDown(key::kDown)},   // the one with a Bonus Question
         {650, keyDown(key::kEscape)}, // to reluva-viewer's list
     };
-    const GameTarget target{"wof2003", "artech", "wof2003", "Wheel of Fortune 2003", install, tmp / "saves", {}};
+    const GameTarget target{"wof2003", "artech", "wof2003", "Wheel of Fortune 2003", install, tmp / "saves", {}, {}};
     const Error err = viewer->create(sys, target)->run();
     rec.add("run.result", err ? "error: " + err.message : std::string("ok"));
     rec.add("run.size", std::to_string(sys.width()) + "x" + std::to_string(sys.height()));
@@ -147,6 +153,26 @@ void engineTest(const std::filesystem::path &tmp) {
     const Error played = engine->create(playing, target)->run();
     rec.add("play.result", played ? "error: " + played.message : std::string("ok"));
     rec.add("play.size", std::to_string(playing.width()) + "x" + std::to_string(playing.height()));
+
+    // Verify Game Files, on copies with the rest of what the game reads:
+    // the Bonus Round's puzzles, Vanna's archive and a movie.
+    const auto whole = [&](const std::string &name) {
+        const std::filesystem::path copy = tmp / name;
+        std::filesystem::copy(install, copy, std::filesystem::copy_options::recursive);
+        test::writeFile(copy / "Bonus.bin", buildPuzzles({{{"", "ISLAND", "", ""}, 2, ""}}));
+        test::writeFile(copy / "Data" / "Vanna.dat", buildDat({{8, buildWav(tone())}}));
+        std::vector<uint8_t> movie = test::toBytes("RIFF");
+        put32(movie, 4);
+        for (const char c : std::string("AVI "))
+            movie.push_back(uint8_t(c));
+        test::writeFile(copy / "Video" / "intro01.avi", movie);
+        return copy;
+    };
+    test::checkVerifyGameFiles("artech", "wof2003", whole("verify1"), "Data/Vanna.dat", "Data/menus.dat",
+                               "Regular.bin");
+    test::checkVerifyGameFiles("artech", "wof2003", whole("verify2"), "Bonus.bin", "Video/intro01.avi",
+                               "Data/wheel.dat");
+
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/artech/data/engine-record.txt", "artech.engine",
               "tests/engines/artech/engine.cpp");
 }

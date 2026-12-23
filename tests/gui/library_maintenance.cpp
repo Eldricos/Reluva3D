@@ -263,6 +263,7 @@ void testMetadata(const fs::path &) {
     // Every game's known-issues page is in the repository.
     for (const auto &[engine, game] :
          std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
+                                                            {"artech", "wof2003"},
                                                             {"awe", "attwn"},
                                                             {"awe", "motoe"},
                                                             {"botf", "botf"},
@@ -354,6 +355,7 @@ const std::vector<KnownGame> &everyGame() {
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
+        {"artech", "wof2003", "Wheel of Fortune 2003"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -390,6 +392,8 @@ void testNativeControlsGroups(const fs::path &) {
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
         {"phoenixvr", "shmummy", Group::kLauncherOnly},
         {"scoobydoo", "jinx", Group::kLauncherOnly},
+        // Its Options have the turn's time and the sound; no keys.
+        {"artech", "wof2003", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
@@ -452,6 +456,7 @@ void testCapabilityReasons(const fs::path &) {
 void testDocuments(const fs::path &tmp) {
     for (const auto &[engine, game] :
          std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
+                                                            {"artech", "wof2003"},
                                                             {"awe", "motoe"},
                                                             {"awe", "attwn"},
                                                             {"botf", "botf"},
@@ -502,7 +507,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age", "awe", "idtech3", "netimmerse", "nfs", "phoenixvr", "sith", "unreal"};
+    const std::set<std::string> several = {"age", "artech",    "awe",  "idtech3", "netimmerse",
+                                           "nfs", "phoenixvr", "sith", "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

@@ -46,8 +46,9 @@ Each game's page says how to add it and play it:
 
 | Path | What |
 |---|---|
-| `artech.cpp` | The `MetaEngine` (name, recognising and importing games, making an `Engine`) and the `Engine`, which plays the game |
-| `detection.cpp` | The detection table, and importing Wheel of Fortune 2003 from its CD ([game-files.md](games/wof2003/systems/game-files.md)) |
+| `artech.cpp` | The `MetaEngine` (name, recognising and importing games, the launcher's hooks, making an `Engine`) and the `Engine`, which plays the game |
+| `metadata/` | Each game's details for the launcher (`wof2003.ini`) |
+| `detection.cpp` | The detection table, Verify Game Files' checks, and importing Wheel of Fortune 2003 from its CD ([game-files.md](games/wof2003/systems/game-files.md)) |
 | `formats/` | Reading the files: the data archives ([dat.md](games/wof2003/formats/dat.md)), the sprites ([uap.md](games/wof2003/formats/uap.md)), Wheel of Fortune 2003's puzzles ([puzzles.md](games/wof2003/formats/puzzles.md)) |
 | `pages/` | The data viewer, in `reluva-viewer` |
 | `host/` | Wheel of Fortune 2003's program run in the x86 emulator, on drives (`game_process.cpp`), and played on a thread of its own (`player.cpp`) ([hosting.md](games/wof2003/systems/hosting.md)) |

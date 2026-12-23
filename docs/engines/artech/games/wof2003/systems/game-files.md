@@ -75,6 +75,22 @@ program has too.
   the size and MD5 in [Telling the release apart](#telling-the-release-apart).
 - `reluva-tool import <CD folder> [destination folder]` shows what an
   import takes, and does it.
+- **Verify Game Files** (`gameFileChecks`): the program, both puzzle
+  files and the three archives, each by its size and MD5 where the
+  folder is the English release, else only there; each archive's table
+  read and each puzzle file parsed; and every AVI in `Video/` (an
+  install has none) starting as an AVI's RIFF. Each file at fault is
+  named. Tested on `artech.engine`'s made-up install.
+- **In the launcher:** its icon from `Wheel3.exe`; the name "Wheel of
+  Fortune 2003", with no version (one release is known) or expansion;
+  `ReadMe.txt` and `License.txt` under its documents. No patch,
+  expansion or other language of it is known, so none is offered.
+- **What the game writes:** `wheel.ini`, its players' records and the
+  folders it was run from, beside the program; Reluva keeps it in the
+  game's save folder, with anything else it writes to its drive C:
+  ([hosting.md](hosting.md)). The program imports no registry
+  functions, and writes no other profile (its imports list only
+  `WritePrivateProfileStringA`).
 
 ## Sources and checks
 

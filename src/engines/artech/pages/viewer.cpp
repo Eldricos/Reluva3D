@@ -115,7 +115,7 @@ public:
         _screen.create(kWidth, kHeight, PixelFormat::kRGBA32);
         _mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         _audioOut = !audio::startMixerOutput(_sys, _mixer);
-        _sys.setWindowTitle("Wheel of Fortune 2003 - Data viewer");
+        _sys.setWindowTitle("Wheel of Fortune 2003 - Data Viewer");
         loadSelection();
         while (true) {
             Event event;

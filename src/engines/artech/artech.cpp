@@ -8,6 +8,7 @@
 
 #include "audio/mixer.h"
 #include "common/settings.h"
+#include "common/verify.h"
 #include "engines/artech/detection.h"
 #include "engines/artech/host/player.h"
 #include "engines/engine.h"
@@ -125,7 +126,52 @@ public:
     const char *id() const override { return "artech"; }
     const char *name() const override { return "Artech"; }
 
+    // Made for Artech's family of games, though Reluva has only this one
+    // (docs/engines/artech/README.md).
+    bool runsSeveralGames() const override { return true; }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGames(id(), dir); }
+
+    // An install and an import both have it at the top.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kWof2003 ? std::vector<std::string>{"Wheel3.exe"} : std::vector<std::string>{};
+    }
+
+    // One release, the English one, known; no patch or expansion.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != kWof2003)
+            return {};
+        return {"Wheel of Fortune 2003", "", "", ""};
+    }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kWof2003)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, gameFileChecks(dir));
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kWof2003)
+            return caps;
+        // Its Options are the turn's time and the sound: no controls menu.
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resumeRestriction = "The game has no saved games: wheel.ini keeps only its players' records, and a game "
+                                 "left before its end is lost.";
+        caps.pauseRestriction = "Pause/Break hasn't been checked with the game yet; Escape opens the game's own "
+                                "PAUSED screen during a turn.";
+        caps.fpsRestriction = "The game's own program paces itself, on a timer every 16 ms; a shared frame cap "
+                              "hasn't been tested with it.";
+        return caps;
+    }
+
+    // The setup's Help Files, at the top of an install and an import
+    // (game-files.md); the game opens neither.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kWof2003)
+            return {};
+        return {{"ReadMe.txt", "Read Me", ""}, {"License.txt", "License Agreement", ""}};
+    }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return artech::planImport(id(), source);

@@ -8,10 +8,14 @@
 
 #include "common/fs.h"
 #include "common/installshield.h"
+#include "common/stream.h"
 #include "common/text.h"
+#include "engines/artech/formats/dat.h"
+#include "engines/artech/formats/puzzles.h"
 
 #include <algorithm>
 #include <array>
+#include <fstream>
 #include <memory>
 
 namespace reluva::artech {
@@ -39,6 +43,21 @@ const std::vector<GameVariant> kFallback = {
      {{"Wheel3.exe", "", -1}, {"Data/wheel.dat", "", -1}, {"Data/menus.dat", "", -1}}},
 };
 
+// Every file the game reads as it starts, for Verify Game Files: the
+// signatures of an import of the English CD. The movies are checked apart.
+const std::vector<GameVariant> kWholeRelease = {
+    {kWof2003,
+     kVariants[0].description,
+     "en",
+     "windows",
+     {{"Wheel3.exe", "ee5b48b6e0add5ac18d184f04ded0ebf", 565248},
+      {"Regular.bin", "d44d2b7756db4d29691add941c3d291f", 437365},
+      {"Bonus.bin", "82f8d25651cb9ec605635931a48a5779", 87542},
+      {"Data/wheel.dat", "7a9441d9862d7263ed4d6c46399fd8e0", 105907440},
+      {"Data/menus.dat", "c35687396e18510cca0235115cc31cab", 10400369},
+      {"Data/Vanna.dat", "a4758c86836e83c094da0d905e0d5106", 76970248}}},
+};
+
 // The program as the English CD's data1.hdr records it: its size, and the
 // MD5 of the whole file.
 constexpr uint64_t kProgramSize = 565248;
@@ -63,6 +82,48 @@ std::string hex(const std::array<uint8_t, 16> &md5) {
 std::vector<DetectedGame> detectGames(const std::string &engineId, const std::filesystem::path &dir) {
     std::vector<DetectedGame> found = detectFromTable(engineId, kVariants, dir);
     return found.empty() ? detectFromTable(engineId, kFallback, dir) : found;
+}
+
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir) {
+    std::vector<GameVariant> fallback = kWholeRelease;
+    fallback[0].description = kFallback[0].description;
+    for (FileSignature &file : fallback[0].files)
+        file = {file.name, "", -1};
+    std::vector<FileCheck> checks = releaseChecks(kWholeRelease, fallback, kWof2003, dir);
+    const FileTest opens = opensTest<DatArchive>();
+    const FileTest puzzles = [](const std::filesystem::path &file) -> std::string {
+        std::vector<uint8_t> data;
+        std::vector<Puzzle> list;
+        if (!readFile(file, data))
+            return "can't be read";
+        if (Error err = parsePuzzles(data, list))
+            return err.message;
+        return {};
+    };
+    for (FileCheck &check : checks) {
+        const bool dat = text::hasSuffixIgnoreCase(check.name, ".dat");
+        if (!dat && !text::hasSuffixIgnoreCase(check.name, ".bin"))
+            continue;
+        check.test = [size = check.test, test = dat ? opens : puzzles](const std::filesystem::path &file) {
+            if (size)
+                if (std::string wrong = size(file); !wrong.empty())
+                    return wrong;
+            return test(file);
+        };
+    }
+    // The movies an import has, each an AVI's RIFF; an install has none
+    // (game-files.md).
+    const FileTest avi = [](const std::filesystem::path &file) -> std::string {
+        std::array<char, 12> head{};
+        std::ifstream in(file, std::ios::binary);
+        if (!in.read(head.data(), head.size()) || std::string(head.data(), 4) != "RIFF" ||
+            std::string(head.data() + 8, 4) != "AVI ")
+            return "isn't an AVI movie";
+        return {};
+    };
+    const std::vector<FileCheck> movies = filesIn(dir, "Video", {".avi"}, avi, true);
+    checks.insert(checks.end(), movies.begin(), movies.end());
+    return checks;
 }
 
 std::vector<ImportPlan> planImport(const std::string &engineId, const std::filesystem::path &source) {

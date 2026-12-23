@@ -4,7 +4,7 @@ detect.games: 0
 detect.install: wof2003 Wheel of Fortune 2003 (unknown release)
 run.result: ok
 run.size: 1000x600
-run.title: Wheel of Fortune 2003 - Data viewer
+run.title: Wheel of Fortune 2003 - Data Viewer
 run.screens: 9 74281c9b6b593f4b
 run.sound: 14332 frames, peak 8000
 play.result: error: Wheel of Fortune 2003 stopped: Wheel3.exe: Not a PE executable
