@@ -126,6 +126,20 @@ void testSegments() {
     c.freeSelectors(huge, 2);
     CHECK(c.segment(Cpu16::ES) == 0 && !c.setSegment(Cpu16::ES, huge) && c.allocateSelectors(2) == huge);
     CHECK(c.allocateSelectors(9000) == 0);
+
+    // One alone is the last that was freed.
+    const uint16_t one = c.allocateSelectors();
+    const uint16_t two = c.allocateSelectors();
+    const uint16_t three = c.allocateSelectors();
+    CHECK(two == one + 8 && three == two + 8);
+    c.freeSelectors(three);
+    c.freeSelectors(one);
+    c.freeSelectors(two);
+    c.freeSelectors(two); // again: nothing to free
+    CHECK(c.allocateSelectors() == two && c.allocateSelectors() == one);
+    c.freeSelectors(two);
+    CHECK(c.allocateSelectors(2) == two); // with the one after it, which isn't given out again
+    CHECK(c.allocateSelectors() == three + 8);
     c.setDescriptor(m.data, {.base = 0x20000, .limit = 0xf, .present = true, .code = false, .writable = true});
     std::memcpy(&c.memory()[0x20008], "ABCDEFGHI", 9);
     CHECK(c.string(farPointer(m.data, 8)) == "ABCDEFGH" && c.string(farPointer(m.data, 8), 3) == "ABC");

@@ -16,7 +16,10 @@ to come.
 - **Segments:** 8,192 selectors each in a global and a local table, with a
   base, a limit, and whether they're code or may be written. An access past
   a limit, by a null selector, or that isn't allowed faults, as does a
-  selector that stands for nothing when it's loaded.
+  selector that stands for nothing when it's loaded. One freed is the next
+  given out: Windows does the same *(inferred)*, as SimAnt reads a sound's
+  header through a pointer it has freed (2:81b2), which works only if the
+  next header took its place.
 - **Native functions,** C++ ones with far addresses of their own, called
   from the program with their arguments on its stack, that may call code
   back.

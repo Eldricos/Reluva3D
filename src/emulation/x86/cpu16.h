@@ -75,7 +75,9 @@ public:
     std::vector<uint8_t> &memory() { return _memory; }
     /**
      * So many selectors never used before or freed since, one after another
-     * 8 apart, not standing for anything yet.
+     * 8 apart, not standing for anything yet. One alone is the last freed, as
+     * programs come to rely on: SimAnt looks at a block it has just freed
+     * and allocated again (2:81b2).
      * @return The first; 0 if there aren't enough.
      */
     uint16_t allocateSelectors(uint32_t count = 1);
@@ -248,6 +250,7 @@ private:
 
     std::vector<uint8_t> _memory;
     std::vector<Descriptor> _descriptors; // the GDT's, then the LDT's
+    std::vector<uint16_t> _freed;         // selectors free now but used before, the last freed at the end
     std::array<Segment, 6> _segments{};
     std::vector<NativeEntry> _natives; // by offset; the first is where calls return to
     uint16_t _nativeSelector = 0;

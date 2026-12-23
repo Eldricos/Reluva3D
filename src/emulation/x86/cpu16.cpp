@@ -53,6 +53,12 @@ Cpu16::~Cpu16() = default;
 
 uint16_t Cpu16::allocateSelectors(uint32_t count) {
     // One allocated is marked by a limit until it's given something to stand for.
+    if (count == 1 && !_freed.empty()) {
+        const uint16_t selector = _freed.back();
+        _freed.pop_back();
+        _descriptors[indexOf(selector)].limit = 1;
+        return selector;
+    }
     uint32_t run = 0;
     for (uint32_t i = kFirstFree; count && i < kSelectors; ++i) {
         const Descriptor &d = _descriptors[i];
@@ -61,7 +67,9 @@ uint16_t Cpu16::allocateSelectors(uint32_t count) {
             const uint32_t first = i + 1 - count;
             for (uint32_t k = first; k <= i; ++k)
                 _descriptors[k].limit = 1;
-            return uint16_t((first - kLocalTable) << 3 | 7);
+            const auto selector = uint16_t((first - kLocalTable) << 3 | 7);
+            std::erase_if(_freed, [&](uint16_t s) { return s >= selector && s < selector + count * 8; });
+            return selector;
         }
     }
     return 0;
@@ -79,6 +87,9 @@ void Cpu16::setDescriptor(uint16_t selector, const Descriptor &descriptor) {
 void Cpu16::freeSelectors(uint16_t first, uint32_t count) {
     for (uint32_t i = 0; i < count && indexOf(first) + i < kSelectors; ++i) {
         const auto selector = uint16_t(first + i * 8);
+        const Descriptor &d = descriptor(selector);
+        if (indexOf(selector) >= kFirstFree && (d.present || d.limit))
+            _freed.push_back(uint16_t(selector | 7));
         setDescriptor(selector, {});
         for (Segment &s : _segments)
             if ((s.selector & ~3) == (selector & ~3))
