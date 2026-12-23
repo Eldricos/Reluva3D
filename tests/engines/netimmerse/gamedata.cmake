@@ -33,7 +33,7 @@
 # with RELUVA_GAMEDATA_UPDATE=1, and check them (TESTING.md).
 #
 # The runs use the fixed clock (time follows the instructions run), so each
-# repeats exactly on one machine. The records were made with Linux's maths
+# repeats exactly. The records were made with Linux's maths
 # library, not the functions Reluva has now, the same on every system
 # (docs/common/maths.md): until new ones are made, a run can go a little
 # differently with nothing broken. Keep a baseline of your own

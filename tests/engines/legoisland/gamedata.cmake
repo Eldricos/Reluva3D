@@ -46,11 +46,10 @@
 # RELUVA_GAMEDATA_UPDATE=1, and check them (TESTING.md).
 #
 # The run's clock follows the instructions run, and its threads take turns
-# by them, so it repeats exactly on one machine. The game's code calls the
-# x87's sin and cos, which Reluva works out with the system's maths
-# library: on another system the last bit can differ, and the run can then
-# go a little differently with nothing broken. Keep a baseline of your own
-# there (RELUVA_GAMEDATA_RECORDS, docs/DEVELOPMENT.md).
+# by them, so it repeats exactly. Records made before the x87's sin and cos
+# were the same on every system (docs/common/maths.md) used Linux's: on
+# another the run can go a little differently with nothing broken. Keep a
+# baseline of your own there (RELUVA_GAMEDATA_RECORDS, docs/DEVELOPMENT.md).
 #
 # Acts 2 and 3 start from saves a tester made, as the walk there can't be
 # steered reliably: RELUVA_LEGOISLAND_SAVES names a folder holding act2

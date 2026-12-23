@@ -445,13 +445,13 @@ Mysteries of the Sith (`sith`, `RELUVA_JK` and `RELUVA_MOTS`, see
   - If the change is meant, run again with `RELUVA_GAMEDATA_UPDATE=1`,
     review the records' diff, and commit them.
 - **On Windows and macOS.** The committed records were made on Linux.
-  `sin`, `cos` and the like, and what's made of random numbers, are Reluva's
-  own and the same everywhere ([maths.md](common/maths.md),
-  [random.md](common/random.md)), but records made before December 2026 used
-  Linux's, and a few smaller things can still differ between systems (the
-  same page lists them). So steps that run game code can differ from the
-  records on another system with nothing broken. Keep a baseline of your
-  own before making changes:
+  Reluva is written to give the same results everywhere
+  ([maths.md](common/maths.md), [random.md](common/random.md)), but records
+  made before December 2026 used Linux's own maths functions and random
+  numbers. Until they're made again, and checked with the games on Windows
+  and macOS, steps that run game code can differ from them on another
+  system with nothing broken. Keep a baseline of your own before making
+  changes:
 
   ```sh
   RELUVA_STVEF=... RELUVA_GAMEDATA_RECORDS=~/ef-records RELUVA_GAMEDATA_UPDATE=1 ctest -L gamedata

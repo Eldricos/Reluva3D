@@ -51,8 +51,9 @@ These would, but for how the code is written:
 - **Paths:** `path.string()` has `\` on Windows. Print
   `path.generic_string()`, which has `/` everywhere.
 - **Which NaN an invalid operation gives:** negative on x86, positive on
-  ARM.
-- **The time and time zone, and files' dates.**
+  ARM. The x87 emulator makes it the x87's (`x87Result`).
+- **A float too large for an int, or a NaN, made one:** C++ leaves it to
+  the processor. Check the range first.
 
 ## Sources and checks
 
