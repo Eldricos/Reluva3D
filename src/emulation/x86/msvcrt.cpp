@@ -1164,13 +1164,9 @@ void addMsvcrt(Win32Process &process) {
         c.write16(out + 8, 1);
         c.write32(out + 16, drive);
         c.write32(out + 20, dir ? 0 : uint32_t(std::filesystem::file_size(*path, ec)));
-        const auto t = std::filesystem::last_write_time(*path, ec);
-        const int64_t unix = std::chrono::duration_cast<std::chrono::seconds>(
-                                 (t - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now())
-                                     .time_since_epoch())
-                                 .count();
+        const uint32_t written = uint32_t(s->p.fileDate(*path));
         for (uint32_t at : {24u, 28u, 32u})
-            c.write32(out + at, uint32_t(std::max<int64_t>(unix, 0)));
+            c.write32(out + at, written);
         return 0u;
     });
     provideCdecl("_chdir", [s](Cpu &c) {
@@ -1242,8 +1238,8 @@ void addMsvcrt(Win32Process &process) {
     });
 
     // Time.
-    provideCdecl("time", [](Cpu &c) {
-        const uint32_t now = uint32_t(std::time(nullptr));
+    provideCdecl("time", [s](Cpu &c) {
+        const uint32_t now = uint32_t(s->p.date());
         if (c.arg(0))
             c.write32(c.arg(0), now);
         return now;
@@ -1252,23 +1248,17 @@ void addMsvcrt(Win32Process &process) {
                  [s](Cpu &) { return s->p.milliseconds ? s->p.milliseconds() : 0u; }); // CLOCKS_PER_SEC is 1000
     // localtime(time_t*): a struct tm (nine ints) kept here.
     provideCdecl("localtime", [s](Cpu &c) -> uint32_t {
-        const std::time_t t = std::time_t(c.read32(c.arg(0)));
-        const std::tm *tm = std::localtime(&t);
-        if (!tm)
-            return 0u;
-        const int fields[9] = {tm->tm_sec,  tm->tm_min,  tm->tm_hour, tm->tm_mday, tm->tm_mon,
-                               tm->tm_year, tm->tm_wday, tm->tm_yday, tm->tm_isdst};
+        const std::tm tm = s->p.localTime(c.read32(c.arg(0)));
+        const int fields[9] = {tm.tm_sec,  tm.tm_min,  tm.tm_hour, tm.tm_mday, tm.tm_mon,
+                               tm.tm_year, tm.tm_wday, tm.tm_yday, tm.tm_isdst};
         for (uint32_t i = 0; i < 9; ++i)
             c.write32(s->tm + 4 * i, uint32_t(fields[i]));
         return s->tm;
     });
     provideCdecl("ctime", [s](Cpu &c) -> uint32_t {
-        const std::time_t t = std::time_t(c.read32(c.arg(0)));
-        const std::tm *tm = std::localtime(&t);
-        if (!tm)
-            return 0u;
+        const std::tm tm = s->p.localTime(c.read32(c.arg(0)));
         char buf[32];
-        std::strftime(buf, sizeof buf, "%a %b %d %H:%M:%S %Y\n", tm);
+        std::strftime(buf, sizeof buf, "%a %b %d %H:%M:%S %Y\n", &tm);
         c.writeString(s->ctimeText, buf, 32);
         return s->ctimeText;
     });

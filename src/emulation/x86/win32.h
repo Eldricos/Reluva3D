@@ -13,7 +13,9 @@
 #include <array>
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -486,9 +488,23 @@ public:
     void signalEventWhen(uint32_t handle, std::function<bool()> condition);
     // Instructions between thread changes.
     uint32_t slice = 20000;
-    // Nonzero: the time every file gives (a FILETIME), rather than the
-    // host's, for runs that must be the same each time.
-    uint64_t fixedFileTime = 0;
+    /**
+     * Nonzero: the date (Unix time) the process starts at, for runs that
+     * must be the same each time and on every system. Every file is dated
+     * so, and the date moves on with milliseconds(), in UTC; else they are
+     * the host's, in its time zone.
+     */
+    int64_t fixedDate = 0;
+    /** A date for fixedDate: 1 November 1997, midnight UTC. */
+    static constexpr int64_t kTestDate = 878342400;
+    /** The date now, as Unix time: the host's, or fixedDate moved on. */
+    int64_t date() const;
+    /** A Unix time in the process's time zone: the host's, or UTC with fixedDate. */
+    std::tm localTime(int64_t unixTime) const;
+    /** Local time less UTC now, in seconds. */
+    int64_t localOffset() const;
+    /** When a host file was last written, as Unix time; fixedDate if set, 0 if it can't be read. */
+    int64_t fileDate(const std::filesystem::path &file) const;
     // Called at each thread change, on the thread that ran (for checks by
     // the clock, such as memory written at a moment).
     std::function<void(Cpu &cpu)> onSlice;

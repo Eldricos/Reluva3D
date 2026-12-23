@@ -70,15 +70,9 @@ bool wildcard(const std::string &pattern, const std::string &name) {
     return pi == p.size();
 }
 
-uint64_t fileTimeOf(const std::filesystem::path &path) {
-    std::error_code ec;
-    const auto t = std::filesystem::last_write_time(path, ec);
-    if (ec)
-        return kUnixEpoch;
-    const auto sys = std::chrono::time_point_cast<std::chrono::seconds>(
-        t - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now());
-    const int64_t unix = sys.time_since_epoch().count();
-    return kUnixEpoch + uint64_t(std::max<int64_t>(unix, 0)) * 10000000ULL;
+// Unix time as a FILETIME.
+uint64_t fileTimeOf(int64_t unixTime) {
+    return kUnixEpoch + uint64_t(unixTime) * 10000000ULL;
 }
 
 } // namespace
@@ -700,7 +694,7 @@ void Win32Process::addDriveStandIns() {
             return 0u;
         std::error_code ec;
         const uint64_t t =
-            fixedFileTime ? fixedFileTime : fileTime(stdfs::last_write_time(hostPath(f->path, false), ec));
+            fixedDate ? fileTimeOf(fixedDate) : fileTime(stdfs::last_write_time(hostPath(f->path, false), ec));
         for (int i = 1; i <= 3; ++i)
             if (c.arg(i)) {
                 c.write32(c.arg(i), uint32_t(t));
@@ -733,7 +727,7 @@ void Win32Process::addDriveStandIns() {
         std::error_code ec;
         const bool dir = stdfs::is_directory(e.host, ec);
         c.write32(p, dir ? kDirectory : kArchive);
-        const uint64_t t = fixedFileTime ? fixedFileTime : fileTime(stdfs::last_write_time(e.host, ec));
+        const uint64_t t = fixedDate ? fileTimeOf(fixedDate) : fileTime(stdfs::last_write_time(e.host, ec));
         for (uint32_t at : {4u, 12u, 20u}) {
             c.write32(p + at, uint32_t(t));
             c.write32(p + at + 4, uint32_t(t >> 32));
@@ -1225,7 +1219,7 @@ void Win32Process::addFileStandIns() {
         if (!f)
             return 0u;
         const auto host = mapPath ? mapPath(f->windowsPath, false) : std::nullopt;
-        const uint64_t t = host ? fileTimeOf(*host) : kUnixEpoch;
+        const uint64_t t = host ? fileTimeOf(fileDate(*host)) : kUnixEpoch;
         for (int i = 1; i <= 3; ++i)
             if (c.arg(i)) {
                 c.write32(c.arg(i), uint32_t(t));
@@ -1365,14 +1359,14 @@ void Win32Process::addFileStandIns() {
     // Searches: FindFirstFileA(pattern, WIN32_FIND_DATAA*), FindNextFileA,
     // FindClose. WIN32_FIND_DATAA: attributes, three FILETIMEs, size (high,
     // low), two reserved words, the name (260), the short name (14).
-    auto fill = [](Cpu &c, uint32_t data, const std::filesystem::directory_entry &e) {
+    auto fill = [this](Cpu &c, uint32_t data, const std::filesystem::directory_entry &e) {
         if (!c.valid(data, 320))
             return;
         std::memset(c.memory().data() + data, 0, 320);
         std::error_code ec;
         const bool dir = e.is_directory(ec);
         c.write32(data, dir ? 0x10 : 0x80);
-        const uint64_t t = fileTimeOf(e.path());
+        const uint64_t t = fileTimeOf(fileDate(e.path()));
         for (uint32_t i = 0; i < 3; ++i) {
             c.write32(data + 4 + 8 * i, uint32_t(t));
             c.write32(data + 8 + 8 * i, uint32_t(t >> 32));
