@@ -152,7 +152,9 @@ menus and quick-save/load shortcuts in the adventure context. The adapter
 calls native handlers, keeps Escape and ordinary pointer interaction native,
 and suppresses polled actions during dialogue, movies, puzzles, menus, save
 name entry, loading and locked scripts. Controller shortcuts require a fresh
-press after returning to gameplay. And Then There Were None remains excluded.
+press after returning to gameplay. And Then There Were None (I, F2 and F3:
+Escape alone opens its menus) and Evil Under the Sun (Orient Express's,
+its Ctrl with P, S or L left to its developers' lists) were added later.
 Elite Force's id Tech 3 PlayerInput supports explicit launcher overrides of
 movement, turning, looking, jump/crouch, primary/alternate attack and
 modifiers in single player and Holomatch. Missing overrides leave native
@@ -1168,7 +1170,8 @@ every supported title.
   NFS has no new H-pattern logic or analogue clutch output; Sith needs an
   attached physical device for each advertised virtual joystick.
 - BOTF coverage is interface-only, not unimplemented strategy gameplay.
-  AWE's adapter excludes And Then There Were None.
+  AWE's adapter leaves the mouse, the wheel and Escape native in all three
+  games.
 - Horizontal wheel deltas are not exposed by the current shared Event API.
 - Serial-less identical controllers can change identity/order on reconnect.
   Hardware force features and rotation range depend on device/driver support.
@@ -1332,7 +1335,7 @@ The titles, and why each is where it is:
 | Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
 | NFS II SE (hosted) | Limited | its `config.dat` layout isn't recorded |
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
-| Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
+| Murder on the Orient Express, And Then There Were None, Evil Under the Sun | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's and Evil Under the Sun's Game Controls have I, P, S, L, F2 and F3 (Evil Under the Sun's Ctrl with P, S or L left to its developers' lists, `0x4196ae`); And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
 | LEGO Alpha Team | Launcher only | Options sets mouse speed only |
 | Harbinger | Launcher only | mouse-driven; M is its one key |
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
@@ -1758,7 +1761,7 @@ remains open.
 | Engine | Local resume | Manual pause | Explicit shared FPS range |
 |---|---|---|---|
 | AGE (MM2) | No | Local races | 60–120 |
-| AWE (Orient Express) | Yes | Outside active puzzles | 30–60 |
+| AWE (all three Agatha Christie games) | Yes | Outside active puzzles | 30–60 |
 | BOTF | No | Implemented menus only | 30–60 |
 | Clue / Cluedo | Yes | Local sessions | 30–60 |
 | id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
@@ -2167,10 +2170,12 @@ the files of five games. More games ship readmes, but each file has to
 be recorded where an install has it, not guessed.
 
 - **Added:**
-  - **Murder on the Orient Express** and **And Then There Were None:**
-    `readme.txt`, the setup's "Txt Files", beside the program in an
-    install and in Reluva's import ([motoe](engines/awe/games/motoe/README.md),
-    [attwn](engines/awe/games/attwn/README.md)).
+  - **Murder on the Orient Express**, **And Then There Were None** and
+    **Evil Under the Sun:** `readme.txt`, the setup's "Txt Files", beside
+    the program in an install and in Reluva's import
+    ([motoe](engines/awe/games/motoe/README.md),
+    [attwn](engines/awe/games/attwn/README.md),
+    [euts](engines/awe/games/euts/README.md)).
   - **Jedi Knight:** `README.TXT` and the troubleshooting guide,
     `Jedi.doc`. **Mysteries of the Sith:** `README.TXT`, the
     troubleshooting guide (`Sith.doc`) and `License.txt`. All in the
@@ -2335,19 +2340,20 @@ names every file at fault:
   by the release's signature where it's known. Each file is named with its
   part's folder (`disc2/...`). A folder without the scene scripts and data
   isn't checked: it can't be played.
-- **Murder on the Orient Express and And Then There Were None:** the
-  release's files (the executable and the item list, by signature where
+- **Murder on the Orient Express, And Then There Were None and Evil
+  Under the Sun:** the release's files (the executable and the item list, by signature where
   known); every scene in `Locations`, `Cutscenes` and `Interface/Scenes`
-  (`.ac2`, or `.ac1` for And Then There Were None) through the scene
-  reader; And Then There Were None's scrambled text files (`.act`)
-  unscrambled. The scene readers had read every retail scene of both
-  games without an error (their READMEs and TESTING.md), so a scene they
+  (`.ac2`, `.ac1` for And Then There Were None, `.ac3` for Evil Under the
+  Sun) through the scene reader; And Then There Were None's scrambled
+  text files (`.act`) unscrambled. The scene readers had read every
+  retail scene of the three games without an error (their READMEs and TESTING.md), so a scene they
   refuse is damaged, not unknown.
 - **Not checked:** what the readers don't read whole: Harbinger's `.ALL`
   entries, Clue's images one by one (the game's files test does), the
   AWE games' models and textures.
-- **Tested** by clue.unit.detection's, stharbinger.unit.detection's and
-  awe.unit.attwn's "verify game files": a whole made-up install passes,
+- **Tested** by clue.unit.detection's, stharbinger.unit.detection's,
+  awe.unit.attwn's "verify game files" and awe.engine's (Orient Express's
+  and Evil Under the Sun's made-up installs): a whole made-up install passes,
   and a damaged file of each kind, and one missing, is named. Not run on
   the real games yet.
 

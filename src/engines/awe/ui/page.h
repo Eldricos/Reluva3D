@@ -163,11 +163,14 @@ using MakePages = std::function<std::vector<std::unique_ptr<Page>>(ViewerContext
  * Runs pages in the engine's window, with the game's files, fonts and sound
  * (at the launcher's volume), until the player leaves (Escape no page takes,
  * or back to the launcher) or a page quits. The first page with something
- * to show starts; Tab moves on when there are several. F12 saves a
- * screenshot in the save folder (Shift+F12 where the page takes F12).
+ * to show starts; Tab moves on when there are several.
  * @param nothing What none of the pages found ("scenes"), for the error.
+ * @param screenshots F12 saves a screenshot in the save folder (Shift+F12
+ *     where the page takes F12): for the viewer, which has no launcher's
+ *     Screenshot Shortcut; the game leaves screenshots to it.
  */
-Error runPages(System &sys, const GameTarget &target, const MakePages &make, const std::string &nothing);
+Error runPages(System &sys, const GameTarget &target, const MakePages &make, const std::string &nothing,
+               bool screenshots = false);
 
 /** The part of `path` after its last slash or backslash. */
 std::string fileNameOf(const std::string &path);

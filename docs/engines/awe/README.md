@@ -37,6 +37,33 @@ Each game's page says how to add it and play it:
 [And Then There Were None](games/attwn/README.md#using-it),
 [Evil Under the Sun](games/euts/README.md#using-it).
 
+### In the launcher
+
+The launcher's checklist ([launcher-integration.md](../../launcher-integration.md#checklist)),
+for all three games, in `awe.cpp`:
+
+| Item | What the games have |
+|---|---|
+| Game details | `metadata/<game>.ini`: each fact's source beside it; languages left blank, as only the English releases are known |
+| Icon | The program (`motoe.exe`, `ac.exe`, `euts.exe`), then the `ac.ico` the setup puts beside it |
+| Name and window title | The plain name; the release (1.0 or Patch 1) and English from the files' signatures |
+| Verify Game Files | The release's files, every scene through the scene reader, And Then There Were None's `.act` text |
+| Saves and backups | Everything under the game's save folder: `Saved.Games/` (the saves and their pictures), `options.ini` (the options, the registry's in the original), `screenshots/`. The original keeps its saves in the install's own `Saved Games` folder; Reluva doesn't read those: copy them into its folder to use them |
+| Game Controls | The key shortcuts each game has (I, F2 and F3; P, S and L, except in And Then There Were None). The mouse, the wheel and Escape stay the game's: the game draws its own pointer, and Escape is its menu and movie skip and, at the main menu, the way back to the launcher |
+| The game's own controls | Launcher Only: the registry settings hold no keys |
+| Several games | Yes |
+| Discs Needed, Missing content | Neither: the setups copy everything the games read, and they never read the CDs once installed |
+| Import | From the CDs (two, or Evil Under the Sun's three): Import Game waits until every CD is added. No patch is offered: Reluva can't run the patches' installers; a patch 1 install is recognised and shown as installed |
+| Options | None: the games' own Options screens have them |
+| Documents | `readme.txt` |
+| Players, driving, joystick events | One player; raw joystick events |
+| Continue Game | The game's saves, listed and loaded as the game's own load screen does |
+| Manual pause, frame rate | Yes, and 30-60 frames a second, outside puzzles and movies: the puzzles' drags and timers haven't been checked for a pause, so focus loss doesn't pause one either |
+| Screenshots | The launcher's Screenshot Shortcut (F12 by default). The developers' code box is on F12 too: set the shortcut to another key to reach it ([games/motoe/systems/developers.md](games/motoe/systems/developers.md)) |
+| Mouse | Never released from the window: every menu is the game's, inside it |
+
+What each game has been checked for by hand is in its TESTING.md.
+
 ## This folder
 
 | Page | What's in it |

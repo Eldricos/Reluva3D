@@ -354,7 +354,7 @@ public:
                 pages.push_back(std::make_unique<awe::SoundPage>(ctx));
                 return pages;
             },
-            "scenes, models, pictures, text or sounds");
+            "scenes, models, pictures, text or sounds", true);
     }
 
 private:

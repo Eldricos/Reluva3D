@@ -27,7 +27,8 @@ bool startsWith(const std::string &name, const char *prefix) {
 
 } // namespace
 
-Error runPages(System &sys, const GameTarget &target, const MakePages &make, const std::string &nothing) {
+Error runPages(System &sys, const GameTarget &target, const MakePages &make, const std::string &nothing,
+               bool screenshots) {
     const GameInfo *game = findGame(target.gameId);
     // As the game opens them (attwn's renamed and scrambled ones).
     std::unique_ptr<Archive> archive;
@@ -86,7 +87,7 @@ Error runPages(System &sys, const GameTarget &target, const MakePages &make, con
                 p.deactivate();
                 return Error::success();
             }
-            if (ev.type == EventType::kKeyDown && ev.key == key::kF1 + 11 &&
+            if (screenshots && ev.type == EventType::kKeyDown && ev.key == key::kF1 + 11 &&
                 (!p.wantsF12() || (ev.mods & keymod::kShift))) {
                 char name[48];
                 std::snprintf(name, sizeof name, "screenshots/%s_%03d.tga", p.name(), ++shots);

@@ -250,7 +250,7 @@ viewer, or says where the game shows the document itself. Tested by
 - An entry whose file isn't in the install isn't shown, so a document
   some installs lack does no harm; anything about it that's only
   inferred is marked so in the game's UNCONFIRMED.md.
-- Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
+- Offered now: Midtown Madness 2, the three Agatha Christie games, Birth of the
   Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
   Mysteries of the Sith, Need for Speed III, New Worlds and Ultimate
   Yahtzee. What other
@@ -349,6 +349,7 @@ mouse and controller inputs need the engine to send the key as well.
 | Need for Speed III, Jedi Knight, Mysteries of the Sith | Their *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
 | Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
+| The three Agatha Christie games | Only their key shortcuts are listed. The mouse's buttons, the wheel and Escape stay the game's: pointing is the game's own cursor, and Escape is its menu and movie skip, which also leaves for the launcher at the main menu |
 
 ### The game's own controls
 

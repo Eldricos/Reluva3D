@@ -53,6 +53,7 @@ naming the folder that holds `euts.exe`:
 | `awe.euts.gamedata.scripts` | Every script's commands counted, and the verbs Reluva doesn't know (`awe script-check`) |
 | `awe.euts.gamedata.route-search` | A way from a new game to the credits, searched for once (`awe game-run -solve -mouse -characters`): 1,639 actions, in about 75 minutes |
 | `awe.euts.gamedata.route` | The whole game by it, four ways (`awe game-check -quick`): by the mouse with sound, by the hand alone, saved and loaded after every action, and wandering off it |
+| `awe.euts.gamedata.resume` | The launcher's Continue Game: a save made 40 actions into the route, the game started from it as the launcher starts it (`awe page-shot ... resume:`) |
 | `awe.euts.gamedata.import` | The game imported from its three CDs (`import`, with `RELUVA_EUTS_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's; skipped without it |
 
 The records are in `tests/engines/awe/data/gamedata/euts-english/`. As
@@ -154,6 +155,31 @@ show is in [Last checked](#last-checked).
 - [ ] Act 4: Smuggler's End, the darts and the tunnels, Hastings's call
       with the timeline in the flat.
 - [ ] Acts 7 and 8: the cave, the summation, the credits.
+
+### In the launcher
+
+The checks the launcher's checklist asks for by hand
+([../../README.md](../../README.md#in-the-launcher)), with the game's own
+files:
+
+- [ ] Add Game finds the folder; moved away, the game shows as missing,
+      and Locate Game finds it again. Verify Game Files passes, and names
+      a scene deleted or cut short.
+- [ ] The icon is the game's; the details panel shows its facts, the
+      release (1.0 or Patch 1) and English; the window title's options.
+- [ ] Import Game from the CDs waits until each is added.
+- [ ] Focus lost and regained mid-scene, in a conversation, and in a
+      puzzle (which doesn't pause): the music and timers stop and go on.
+- [ ] Pause/Break pauses and resumes; quitting while paused.
+- [ ] The frame cap at 30 and 60: walking and fades keep their speed.
+- [ ] Continue Game starts at the last save's scene; with the save
+      deleted, the launcher says so.
+- [ ] Game Controls: each action moved to another key, a mouse button
+      and a controller's button works from it; the controller monitor's
+      Live Action Preview shows it.
+- [ ] A screenshot with the Screenshot Shortcut; with it on F11, F12
+      opens the developers' code box.
+- [ ] Play statistics after a session.
 
 ## Last checked
 

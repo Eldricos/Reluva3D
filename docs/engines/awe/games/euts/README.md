@@ -38,8 +38,8 @@ launcher starts it at its main menu.
 ## Using it
 
 Add the installed game's folder (the one holding `euts.exe`) in the
-launcher, or import it from the CDs: the first, then *Add other
-disc...* for each of the other two.
+launcher, or import it from the CDs: the first, then *Add Other
+Disc...* for each of the other two.
 
 - **The game:** playable: the launcher starts it at its main menu. What
   it does otherwise than the original is in

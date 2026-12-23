@@ -56,6 +56,7 @@ the steps show as skipped.
 | `awe.gamedata.scripts` | Every script's commands counted, and any verb Reluva doesn't know (`awe script-check`) |
 | `awe.gamedata.route-search` | A way from a new game to the credits, searched for once (`awe game-run -solve`) |
 | `awe.gamedata.route` | The whole game by it, four ways, as below (`awe game-check -quick`) |
+| `awe.gamedata.resume` | The launcher's Continue Game: a save made 40 actions into the route, the game started from it as the launcher starts it (`awe page-shot ... resume:`) |
 | `awe.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_MOTOE_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's, names ignoring case; skipped without it |
 
 The search runs the first time only, and keeps the route in the build
@@ -210,6 +211,31 @@ wrong, and if possible compare with the same moment of a recording.
 - [ ] Act 7: Barnaby's radio, the fingerprint cards under the magnifier.
 - [ ] Act 8: the evidence choices with their pictures, the three
       solutions, the coda and the credits.
+
+### In the launcher
+
+The checks the launcher's checklist asks for by hand
+([../../README.md](../../README.md#in-the-launcher)), with the game's own
+files:
+
+- [ ] Add Game finds the folder; moved away, the game shows as missing,
+      and Locate Game finds it again. Verify Game Files passes, and names
+      a scene deleted or cut short.
+- [ ] The icon is the game's; the details panel shows its facts, the
+      release (1.0 or Patch 1) and English; the window title's options.
+- [ ] Import Game from the CDs waits until each is added.
+- [ ] Focus lost and regained mid-scene, in a conversation, and in a
+      puzzle (which doesn't pause): the music and timers stop and go on.
+- [ ] Pause/Break pauses and resumes; quitting while paused.
+- [ ] The frame cap at 30 and 60: walking and fades keep their speed.
+- [ ] Continue Game starts at the last save's scene; with the save
+      deleted, the launcher says so.
+- [ ] Game Controls: each action moved to another key, a mouse button
+      and a controller's button works from it; the controller monitor's
+      Live Action Preview shows it.
+- [ ] A screenshot with the Screenshot Shortcut; with it on F11, F12
+      opens the developers' code box.
+- [ ] Play statistics after a session.
 
 ## Last checked
 

@@ -77,8 +77,11 @@ and A to H its letter (`[0x48b08a]`).
 ## In Reluva
 
 - `GameInfo::developer` (`DeveloperMode`): the code, the build, and
-  Evil Under the Sun's differences. F12 in a game opens the box; there a
-  screenshot is Shift+F12.
+  Evil Under the Sun's differences. F12 opens the box only where the
+  launcher doesn't take it: its Screenshot Shortcut is F12 by default, so
+  set it to F11, Print Screen or Disabled (Game Settings) to reach the
+  box. In `reluva-viewer`, which has no such shortcut, F12 in a game opens
+  the box and Shift+F12 saves a screenshot.
 - The yes/no box takes `Y` and `N` and plays its click on Enter, as the
   game does (`YesNoLayout::initials`).
 - The lists walk the story's lists in their order, the order the values
