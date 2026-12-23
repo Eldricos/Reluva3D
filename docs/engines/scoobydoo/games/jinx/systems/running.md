@@ -134,6 +134,25 @@ ImageBuilder's in turn, then the title *(confirmed)*.
 - [MCIWnd](../../../../../common/x86/mciwnd.md), for the logos, with the
   [Microsoft Video 1](../../../../../common/video/msvideo1.md) decoder.
 
+The game's controls are the pointer, its button and Escape, and the
+player can bind each to any key, mouse button or controller input in
+the launcher's Game Controls (`scoobydoo::Controls`). They are the only
+ones: the program keeps the state of all three mouse buttons (0x431610),
+but nothing found acts on any but the left, and of its keys only Escape
+makes a command anything takes, its command 5
+([screens.md](screens.md#the-escape-key)). By default the mouse and
+Escape work as they do in the original, a controller's left stick or
+pad moves the pointer, its bottom button clicks and its right button is
+Escape. Bound elsewhere, the mouse's button and the Escape key do
+nothing more, and a key bound to an action isn't typed. The mouse's own
+movement always moves the pointer, and every other key goes to the game
+as it is, so names are typed as before. A pointer moved by keys or a
+controller doesn't move the system's, which shows only where the game
+draws none of its own. Joystick events reach the controls as the system
+gives them, uncalibrated, so the engine says they are raw
+(`joystickEventMode`), and Game Controls can tell when two bindings are
+the same input.
+
 When the launcher pauses, as the window loses focus, the engine holds
 the program too (`Player::suspend`, by the launcher's pause handshake).
 Its threads stop at their next change-over, and the clock its
@@ -1058,4 +1077,6 @@ speech-to-text program. What it shows is *(confirmed)* unless marked.
 
 ## Open questions
 
-None.
+- Whether the game does anything with the right or middle mouse button,
+  whose state it keeps (0x431610); they go to it as they are, and aren't
+  among the controls to bind.

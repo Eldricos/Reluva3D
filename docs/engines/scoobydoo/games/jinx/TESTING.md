@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `scoobydoo.unit.controls` | The controls as bound: the mouse and Escape by default, the button and Escape from other keys with the mouse's button and Escape off, the pointer moved by a stick at its speed and clamped, a stick held at the start ignored, and everything let go on losing focus |
 | `scoobydoo.unit.detection` | Recognising the game in a folder it runs from, by its files' names; not the program alone, nor the CD's root |
 | `scoobydoo.unit.mmfw` | MMFW resource files built in the test: the header, the names and times, an entry's bytes, the checksum (and its value for `123456789`), and files that are refused; Verify Game Files on a game folder built of them, whole, with a file missing and with one damaged |
 | `scoobydoo.unit.epac` | EPAC blocks built in the test, with made-up tables: long blocks against the transform written out the long way, the next block's overlap, an empty block's silence, mid and side, and blocks and tables that are refused |
@@ -76,10 +77,11 @@ The launcher's own checks of the game, in `gui.unit.library_maintenance`,
 take its details, its icon, its name, its controls' group and its
 reasons for what it doesn't offer. In the launcher's window, these are
 yet to be checked by hand: adding the game and an install without its
-CD, Locate Game, F12 screenshots, Backup and Restore of its saves, and
-the play statistics after a session. The library's entry, the details
-panel, Verify Game Files and the window losing focus have been tried
-(below).
+CD, Locate Game, F12 screenshots, Backup and Restore of its saves, the
+play statistics after a session, and the controls from a controller. The
+library's entry, the details panel, Verify Game Files, Game Controls,
+the controls rebound to keys and the window losing focus have been
+tried (below).
 
 ## A playthrough by hand
 
@@ -231,5 +233,6 @@ At *Spooktacular*, the same way
 | December 2026 | English | Linux, `reluva-tool scoobydoo play` | Steps 35 to 40: a game at *Spooktacular* to the end, by screenshots |
 | December 2026 | English | A published recording of the original at *Spookier* | The camp against Reluva's frame; the lines, by speech-to-text; steps 27 to 34's counts ([systems/running.md](systems/running.md#compared-with-a-recording)) |
 | December 2026 | English | Linux, `reluva` on a virtual display (Xvfb) | The window's focus taken away and given back during the logos: the game held, dimmed, and went on from where it was ([systems/running.md](systems/running.md#in-reluva)) |
+| December 2026 | English | Linux, `reluva` and the launcher on a virtual display (Xvfb) | Game Controls lists the six controls with their defaults. At Sign In, with Click / Drag bound to Space, the mouse's click on Quit did nothing, F was typed, and Space opened the *Quit?* screen; unbound, the click opened it |
 | December 2026 | English | Linux, the launcher on a virtual display (Xvfb) | The library lists the game by its name with `Scooby.exe`'s icon (Scooby's head on its own white square); the details panel shows its record; More's Verify Game Files finds every file whole |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play -wav` | The sound, listened to by a person: the start, the opening film, the fruit stall, the bottle game and the Sound screen ([systems/running.md](systems/running.md#the-sound-listened-to)) |

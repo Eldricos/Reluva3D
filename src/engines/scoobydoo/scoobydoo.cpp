@@ -10,12 +10,15 @@
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/scoobydoo/detection.h"
+#include "engines/scoobydoo/host/controls.h"
 #include "engines/scoobydoo/host/player.h"
 #include "engines/scoobydoo/host/preferences.h"
 
+#include <array>
 #include <chrono>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -72,13 +75,16 @@ public:
 private:
     Error play() {
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        Controls controls(_target.settings, [&player](const Event &ev) { player.input(ev); });
         player.start();
         // The launcher's pause holds the program too: its own threads would
         // otherwise go on, their timers and films with them. Cleared before
         // the player goes.
-        _sys.setPauseHandshake([&player](bool suspend) {
-            if (suspend)
+        _sys.setPauseHandshake([&player, &controls](bool suspend) {
+            if (suspend) {
+                controls.release();
                 return player.suspend(std::chrono::milliseconds(500));
+            }
             player.resume();
             return true;
         });
@@ -105,8 +111,13 @@ private:
                         return Error::success();
                     continue;
                 }
-                player.input(ev);
+                controls.event(ev);
             }
+            std::array<std::optional<GamepadState>, 2> pads;
+            for (int i = 0; i < 2; ++i)
+                if (GamepadState pad; _sys.readGamepad(i, pad))
+                    pads[size_t(i)] = pad;
+            controls.update(_sys.getMillis(), pads);
             if (player.frame(pixels)) {
                 for (int y = 0; y < Player::kHeight; ++y) {
                     uint8_t *row = screen.row(y);
@@ -185,8 +196,10 @@ public:
         GameplayCapabilities caps;
         if (gameId != kJinxId)
             return caps;
-        // The game is played with the mouse; its keys (a name typed, Escape)
-        // are fixed, and it has no settings for them (running.md).
+        caps.actionBindings = true;
+        // Controls takes SDL's joystick events as they come, and polls the pads.
+        caps.joystickEventMode = JoystickEventMode::kRaw;
+        // It has no controls menu: its keys (a name typed, Escape) are fixed (running.md).
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction = "The game keeps each player's mystery under their name, and picks it at its own "
                                  "Sign In screen.";
@@ -229,6 +242,10 @@ public:
                                 {"SCENE_SIGN_IN", "The Sign In Screen"},
                                 {"SCENE_SOUND_OPTIONS", "The Sound Screen"}}});
         return options;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kJinxId ? controlActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
