@@ -394,7 +394,8 @@ Error Movie::readSound(const Track &track, audio::Sound &out) {
 }
 
 int64_t Movie::trackTime(const Track &track, uint64_t movieTime) const {
-    const auto scaled = [&](uint64_t t) { return double(t) / _timeScale * track.timeScale; };
+    // Multiplied first, so that a whole time stays whole: rounded down, it would be the sample before's.
+    const auto scaled = [&](uint64_t t) { return double(t) * track.timeScale / _timeScale; };
     if (track.edits.empty())
         return int64_t(scaled(movieTime));
     uint64_t begin = 0;

@@ -14,6 +14,7 @@
 #include "video/svq1_tables.h"
 
 #include "tests/support/big_endian_writer.h"
+#include "tests/support/quicktime_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -27,92 +28,15 @@ namespace {
 
 using Writer = test::BigEndianWriter;
 using Bytes = std::vector<uint8_t>;
-
-Bytes atom(const char *name, const Bytes &contents) {
-    return Writer().u32(uint32_t(contents.size() + 8)).tag(name).add(contents).data;
-}
-
-Bytes joined(const std::vector<Bytes> &parts) {
-    Writer w;
-    for (const Bytes &p : parts)
-        w.add(p);
-    return w.data;
-}
-
-/** An image description; with `colors` (three bytes each) as its palette. */
-Bytes imageDescription(const char *codec, int width, int height, int depth, const Bytes &colors = {}) {
-    Writer w;
-    w.tag(codec).zeros(24).u16(width).u16(height).zeros(46).u16(depth);
-    if (colors.empty()) {
-        w.u16(0xffff);
-    } else {
-        w.u16(0).u32(0).u16(0).u16(int(colors.size() / 3) - 1);
-        for (size_t i = 0; i < colors.size(); i += 3)
-            w.u16(int(i / 3)).u16(colors[i] << 8).u16(colors[i + 1] << 8).u16(colors[i + 2] << 8);
-    }
-    return Writer().u32(uint32_t(w.data.size() + 4)).add(w.data).data;
-}
+using test::atom;
+using test::imageDescription;
+using test::joined;
+using test::movieAtom;
+using test::TestTrack;
 
 Bytes soundDescription(const char *kind, int channels, int bits, int rate) {
     const Bytes rest = Writer().tag(kind).zeros(16).u16(channels).u16(bits).zeros(4).u16(rate).u16(0).data;
     return Writer().u32(uint32_t(rest.size() + 4)).add(rest).data;
-}
-
-struct TestTrack {
-    uint32_t id = 1;
-    const char *type = "vide";
-    uint32_t timeScale = 100;
-    Bytes description;
-    std::vector<uint32_t> sizes; // of its samples, all in one chunk
-    uint32_t sampleTime = 10;
-    uint32_t chunk = 0; // where in the file
-    Bytes edits;        // 'elst' after its version and count
-    std::vector<uint32_t> keys;
-    Bytes references; // 'tref'
-};
-
-Bytes trackAtom(const TestTrack &t) {
-    const bool sound = std::string(t.type) == "soun";
-    const uint32_t count = sound ? t.sizes.front() : uint32_t(t.sizes.size());
-    Writer stsz;
-    stsz.u32(0).u32(sound ? 1 : 0).u32(count);
-    if (!sound)
-        for (const uint32_t s : t.sizes)
-            stsz.u32(s);
-    std::vector<Bytes> tables = {
-        atom("stsd", Writer().u32(0).u32(1).add(t.description).data),
-        atom("stts", Writer().u32(0).u32(1).u32(count).u32(sound ? 1 : t.sampleTime).data),
-        atom("stsz", stsz.data),
-        atom("stsc", Writer().u32(0).u32(1).u32(1).u32(count).u32(1).data),
-        atom("stco", Writer().u32(0).u32(1).u32(t.chunk).data),
-    };
-    if (!t.keys.empty()) {
-        Writer stss;
-        stss.u32(0).u32(uint32_t(t.keys.size()));
-        for (const uint32_t k : t.keys)
-            stss.u32(k);
-        tables.push_back(atom("stss", stss.data));
-    }
-    std::vector<Bytes> parts = {atom("tkhd", Writer().u32(1).u32(0).u32(0).u32(t.id).zeros(68).data)};
-    if (!t.edits.empty())
-        parts.push_back(
-            atom("edts", atom("elst", Writer().u32(0).u32(uint32_t(t.edits.size() / 12)).add(t.edits).data)));
-    if (!t.references.empty())
-        parts.push_back(atom("tref", t.references));
-    parts.push_back(
-        atom("mdia",
-             joined({atom("mdhd", Writer().u32(0).u32(0).u32(0).u32(t.timeScale).u32(count * t.sampleTime).u32(0).data),
-                     atom("hdlr", Writer().u32(0).tag("mhlr").tag(t.type).zeros(12).data),
-                     atom("minf", joined({atom("hdlr", Writer().u32(0).tag("dhlr").tag("alis").zeros(12).data),
-                                          atom("stbl", joined(tables))}))})));
-    return atom("trak", joined(parts));
-}
-
-Bytes movieAtom(const std::vector<TestTrack> &tracks) {
-    std::vector<Bytes> parts = {atom("mvhd", Writer().u32(0).u32(0).u32(0).u32(200).u32(400).zeros(80).data)};
-    for (const TestTrack &t : tracks)
-        parts.push_back(trackAtom(t));
-    return atom("moov", joined(parts));
 }
 
 /** The header as a compressed one: in zlib's form, its data stored as it is. */
@@ -174,6 +98,16 @@ void testMovie(const std::filesystem::path &tmp) {
         CHECK(!movie.readSound(*sounds, out));
         CHECK(out.rate == 1000 && out.channels == 2 && out.samples == std::vector<int16_t>({100, -100, 200, -200}));
     }
+    // Whole times stay whole, though not every one of the movie's is in seconds.
+    video.edits.clear();
+    test::writeFile(tmp / "e.mov", joined({mdat, movieAtom({video})}));
+    quicktime::Movie plain;
+    CHECK(!plain.open(tmp / "e.mov"));
+    bool whole = !plain.tracks().empty();
+    for (uint64_t t = 0; t < 400 && whole; t += 2)
+        whole = plain.trackTime(plain.tracks()[0], t) == int64_t(t / 2);
+    CHECK(whole);
+
     // Sound as its edits lay it out: two frames of silence, then the track.
     sound.edits = Writer().u32(1).u32(0xffffffff).u32(0x10000).u32(1).u32(0).u32(0x10000).data;
     sound.description = soundDescription("twos", 2, 16, 400);
