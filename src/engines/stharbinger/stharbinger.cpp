@@ -160,6 +160,7 @@ public:
                 return Error::fail("Continue Game is unavailable with a developer start mode");
             options.resumeSave = _target.resumeSave;
         }
+        options.achievements = _target.achievements;
         log::setDebugLevel(options.debug ? std::atoi(setting(_target, kDebugLevel).c_str()) : 0);
 
         // The sound: the game's three kinds at the player's volumes.
@@ -394,8 +395,8 @@ public:
         caps.maximumSafeFps = caps.resume ? 60 : 0;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
+        if (gameId == kGameId)
+            caps.achievementFacts = Progress::facts();
         return caps;
     }
 

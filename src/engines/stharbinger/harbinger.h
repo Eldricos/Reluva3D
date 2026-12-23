@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/achievements.h"
 #include "engines/stharbinger/formats/resources.h"
 #include "engines/stharbinger/platform.h"
 
@@ -51,7 +52,8 @@ struct Options {
     // Developer: keys and options that aren't part of the game (F2 hotspots,
     // F10 variables, the scene in the title bar).
     bool debug = false;
-    bool original = false; // none of the added conveniences: exactly as the original plays
+    bool original = false;                         // none of the added conveniences: exactly as the original plays
+    achievements::Session *achievements = nullptr; ///< Told of the game's progress; null for none. Outlives the game.
 };
 
 /**

@@ -10,9 +10,11 @@
 
 #include "common/headless_system.h"
 #include "common/log.h"
+#include "common/text.h"
 #include "engines/stharbinger/detection.h"
 #include "engines/stharbinger/formats/dialogue.h"
 #include "engines/stharbinger/game/game.h"
+#include "engines/stharbinger/game/progress.h"
 #include "engines/stharbinger/harbinger.h"
 #include "engines/stharbinger/platform.h"
 #include "engines/stharbinger/play_files.h"
@@ -164,6 +166,27 @@ int cmdPlayFiles(int argc, char **argv) {
     return 0;
 }
 
+// The script variables achievements are judged by, each as the game's own
+// list of its variables has it (DS9.LVM).
+int cmdProgress(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool stharbinger progress <game folder>\n");
+        return 2;
+    }
+    return withGame(argv[2], [](Harbinger &engine) {
+        const std::vector<std::string> &known = engine.getResources().getLinkVariables();
+        int missing = 0;
+        for (const std::string &name : Progress::variables()) {
+            const bool found = std::any_of(known.begin(), known.end(),
+                                           [&](const std::string &k) { return text::equalsIgnoreCase(k, name); });
+            missing += !found;
+            std::printf("%-12s %s\n", name.c_str(), found ? "found" : "not a variable of the game's");
+        }
+        std::printf("%d variables, %d missing\n", int(Progress::variables().size()), missing);
+        return missing ? 1 : 0;
+    });
+}
+
 const Commands kCommands(
     "stharbinger",
     {
@@ -181,6 +204,8 @@ const Commands kCommands(
          "the files that decide how the game plays, which fair play checks: how many and a digest of each kind, and "
          "the release they are",
          cmdPlayFiles},
+        {"progress", "<game folder>", "whether the game has the script variables achievements are judged by",
+         cmdProgress},
     });
 
 } // namespace

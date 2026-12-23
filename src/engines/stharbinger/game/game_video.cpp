@@ -203,6 +203,8 @@ bool Game::playActionSequenceVideo(int type, const Argument *resultVar) {
         startArcade(type, resultVar);
         return true;
     }
+    if (type == 0x17)
+        _progress.epilogueStarted();
     if (!startVideo(kDirNames[v.dir], v.name, v.x, v.y, v.kind == kPlainKeep)) {
         setVariable(resultVar, kVideoMissing);
         return true;
@@ -269,6 +271,7 @@ void Game::startArcade(int type, const Argument *resultVar) {
     _arcadeResultVariable = variableName(resultVar);
     _arcadeLeft = _arcadeRight = false;
     _arcadeStartMillis = _millis;
+    _progress.fightStarted(type, _arcadeDifficulty);
     _thread.wait = kWaitArcade;
     if (!_arcade->start(_screen, damage, _arcadeGroups)) {
         finishArcade();
@@ -283,6 +286,7 @@ void Game::updateArcade() {
     // Clicks wait for the next video frame.
     if (_arcade->update(_millis - _arcadeStartMillis, aim, _arcadeLeft, _arcadeRight))
         _arcadeLeft = _arcadeRight = false;
+    _progress.fightDamaged(_arcade->getDamage());
     if (_arcade->takePaletteChanged()) {
         const uint8_t *p = _arcade->palette();
         for (int i = 0; i < 256; i++)
@@ -297,6 +301,7 @@ void Game::updateArcade() {
 
 void Game::finishArcade() {
     uint16_t result = _arcade->getResult();
+    _progress.fightEnded(result);
     if (result != kArcadeMissing) {
         _lastArcadeDamage = _arcade->getDamage();
         _arcade->saveGroups(_arcadeGroups);

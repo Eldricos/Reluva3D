@@ -323,32 +323,6 @@ std::vector<uint8_t> makeBlock(int x, int y, int w, int h, uint8_t color) {
 
 namespace {
 
-// An arcade sprite: 8 header bytes, then `frames` 8x8 frames at (x, y) in the
-// video rectangle with gun 0 at (4, 4).
-std::vector<uint8_t> makeSprite(int start, int hp, int damage, int period, int gun, int id, int frames, int x, int y) {
-    std::vector<uint8_t> f = {uint8_t(start), uint8_t(start >> 8), uint8_t(hp),      uint8_t(damage), uint8_t(period),
-                              uint8_t(gun),   uint8_t(id),         uint8_t(id >> 8), uint8_t(frames), 0};
-    for (int i = 0; i < frames; i++) {
-        std::vector<uint8_t> body;
-        for (int row = 0; row < 8; row++) {
-            body.push_back(0x40);
-            body.push_back(0x08);
-            body.insert(body.end(), 8, 5);
-        }
-        std::vector<uint8_t> hdr(25, 0);
-        hdr[1] = 8;
-        hdr[3] = 8;
-        hdr[5] = uint8_t(x);
-        hdr[7] = uint8_t(y);
-        hdr[9] = 4;  // muzzle 0 x
-        hdr[15] = 4; // muzzle 0 y
-        hdr[21] = uint8_t(body.size());
-        f.insert(f.end(), hdr.begin(), hdr.end());
-        f.insert(f.end(), body.begin(), body.end());
-    }
-    return f;
-}
-
 // Runs ACTIONSEQ `type` in a one-scene game with the given sprites; `play`
 // drives it. Returns the result variable.
 template<class Play>

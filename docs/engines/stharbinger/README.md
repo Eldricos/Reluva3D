@@ -195,7 +195,7 @@ own settings.
 | Page | What's in it |
 |---|---|
 | [formats/](formats/) | The game's files: [discs](formats/discs.md), [archives](formats/archives.md), [backgrounds and palettes](formats/backgrounds.md), [animations](formats/animations.md), [sound](formats/audio.md), [deck maps](formats/deck-maps.md), [cursors](formats/cursors.md), [action sequences](formats/action-sequences.md), [videos](formats/videos.md), [saved games](formats/saves.md), [scripts](formats/scripts.md), [the executable](formats/executable.md) |
-| [systems/](systems/) | How the game runs its data: the [script reference](systems/script-reference.md) |
+| [systems/](systems/) | How the game runs its data: the [script reference](systems/script-reference.md); and what it tells of the player's progress, for [achievements](systems/achievements.md) |
 | [research/](research/) | The working notes from reading DEEP.EXE: the scene interpreter, dialogue, the menu and saves, the arcade sequences, cursors and video, special functions, and address lists |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, the notes from reading DEEP.EXE ([research/](research/)), and the tools |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where it knowingly differs from the original |
@@ -212,7 +212,8 @@ own settings.
 | `harbinger.*` | The game's data and options, and running the game |
 | `platform.*` | The game's side of Reluva's `System`: its 8-bit screen, the player's input as the game takes it, the time, the mixer, its save folder |
 | `formats/` | The game's files: archives and the search path over the discs, scripts, name lists, backgrounds, animations, sound, dialogues, fonts |
-| `game/` | The game: the scene scripts, conversations, videos and cursors, the action sequences, the menu and saved games, credits and deck map |
+| `achievements/` | The game's set of achievements |
+| `game/` | The game: the scene scripts, conversations, videos and cursors, the action sequences, the menu and saved games, credits and deck map, and the player's progress for achievements |
 | `pages/` | The scene viewer, and the viewer's `MetaViewer` (`meta_viewer.cpp`): built for `reluva-viewer` only, never into `reluva` |
 | `tools/` | Its `reluva-tool` commands ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)) |
 

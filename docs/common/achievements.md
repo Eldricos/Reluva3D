@@ -35,9 +35,10 @@ The whole design, with what is still to be built, is in
   build, `RELUVA_` environment variables, and what the game's engine gives.
 - **Saves of their own** for fair sessions.
 
-No game has achievements so far, and only Harbinger (`ds9harbinger`) has
-been checked for fair play. The testbed has a made-up set and a cheat, to
-try them with.
+Only Harbinger (`ds9harbinger`) has achievements so far, a first set, and
+has been checked for fair play
+([its page](../engines/stharbinger/systems/achievements.md)). The testbed has
+a made-up set and a cheat, to try them with.
 
 ## The format
 
@@ -157,4 +158,5 @@ choice of fair play. Fair play needs a build without developer features
 
 ## Used by
 
-The testbed. No game yet: each says why in the launcher.
+The testbed, and Harbinger. Every other game says in the launcher why it
+has none.

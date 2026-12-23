@@ -10,6 +10,7 @@
 #include "engines/stharbinger/formats/graphics.h"
 #include "engines/stharbinger/formats/resources.h"
 #include "engines/stharbinger/game/arcade.h"
+#include "engines/stharbinger/game/progress.h"
 #include "engines/stharbinger/platform.h"
 #include "engines/engine.h"
 
@@ -54,7 +55,7 @@ public:
 
     /** For tests and debugging: enters a scene (an index into Harbinger::getScenes()) without the real-time loop. */
     void start(int scene);
-    /** Runs `steps` game steps of 20 ms each. */
+    /** Runs `steps` game steps of 20 ms each, and judges achievements after each. */
     void runSteps(int steps);
     /** A left click at (x, y), and the scene change it may make. */
     void click(int x, int y);
@@ -398,6 +399,7 @@ private:
     bool soundsPlaying();
     void handleEvent(const InputEvent &event);
     void step();
+    void tickAchievements();
     void tickTimers();
     void updateFade();
     void applyPalette();
@@ -513,6 +515,8 @@ private:
     bool loadGame(const std::string &fileName, bool strict = false);
     static bool readSaveInfo(const std::string &path, SaveInfo &info);
     uint32_t getResumePc() const;
+    // What changes next isn't the player's doing: a game started or loaded.
+    void interruptProgress();
     void startNewGame();
     void loadSettings();
     void saveSettings();
@@ -592,6 +596,7 @@ private:
     int _arcadeDifficulty = 1; // 0..2; the game menu sets it (default 1)
     int _lastArcadeDamage = 0; // carried into some later sequences
     std::map<int, ArcadeGroupState> _arcadeGroups;
+    Progress _progress;
     std::vector<CursorImage> _cursors;
     bool _cursorsLoaded = false;
     uint32_t _nextCycleMillis = 0;

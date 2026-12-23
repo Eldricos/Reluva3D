@@ -421,6 +421,7 @@ bool Game::loadGame(const std::string &fileName, bool strict) {
     }
 
     // Leave whatever runs now and set the scene up as on entry, without its script.
+    interruptProgress();
     if (_conv.active) {
         _conv.ops.clear();
         _conv.result = -1;
@@ -643,8 +644,15 @@ bool Game::loadGame(const std::string &fileName, bool strict) {
     return true;
 }
 
+void Game::interruptProgress() {
+    _progress.clear();
+    if (_vm->getOptions().achievements)
+        _vm->getOptions().achievements->interrupt();
+}
+
 void Game::startNewGame() {
     // Everything zero, then OPENING (the first scene in DS9.LCC).
+    interruptProgress();
     _variables.clear();
     _dialogues.clear();
     _arcadeGroups.clear();

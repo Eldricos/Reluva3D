@@ -94,6 +94,7 @@ int Game::run(int startScene) {
         int steps = 0;
         while (int32_t(now - _nextStepTime) >= 0 && steps < 10) {
             step();
+            tickAchievements();
             _nextStepTime += kStepMillis;
             steps++;
         }
@@ -121,8 +122,10 @@ void Game::start(int scene) {
 }
 
 void Game::runSteps(int steps) {
-    for (int i = 0; i < steps; i++)
+    for (int i = 0; i < steps; i++) {
         step();
+        tickAchievements();
+    }
 }
 
 void Game::click(int x, int y) {
@@ -488,6 +491,14 @@ void Game::step() {
     draw::blit(_cleanScreen, _screen, 0, 0);
     if (!_video.active)
         drawCursor(_screen);
+}
+
+void Game::tickAchievements() {
+    // Not in the menu at start-up, before any game.
+    if (achievements::Session *session = _vm->getOptions().achievements; session && _scene)
+        session->tick([this](const std::string &name) {
+            return _progress.fact(name, [this](const std::string &variable) { return getVariable(variable); });
+        });
 }
 
 void Game::tickTimers() {

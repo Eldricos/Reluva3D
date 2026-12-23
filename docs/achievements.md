@@ -3,8 +3,8 @@
 > **Status:** the shared core, the messages, the launcher's list and the
 > shared part of fair play are built
 > ([common/achievements.md](common/achievements.md)); the rest is proposed.
-> Only the testbed has achievements, made up. Of the games, Harbinger has
-> been checked for fair play. The rules of RetroAchievements quoted here
+> Harbinger has a first set, not final, and has been checked for fair play;
+> the testbed has a made-up one. The rules of RetroAchievements quoted here
 > were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
@@ -286,8 +286,9 @@ Each is useful without the next, and only the last needs anything of RA.
    testbed.
 4. **The pilot games:** `nfs3` (in the emulator, with its cheats known) and
    `ds9harbinger` (rewritten), each with its file list and cheats. They
-   test both ways of finding facts. Harbinger's list and cheats are done;
-   its facts and set aren't.
+   test both ways of finding facts. Harbinger's list, cheats and
+   facts are done, and its set is a first one
+   ([its page](engines/stharbinger/systems/achievements.md)).
 5. **More games,** each with its cheats looked for, its files listed and
    its set tested.
 6. **RA, if it agrees:** casual mode for games with a set there, then its
@@ -295,8 +296,8 @@ Each is useful without the next, and only the last needs anything of RA.
 
 ## Decisions to take
 
-- **Harbinger as a pilot.** It hasn't been played on its discs in Reluva
-  yet; `clue` could stand in for it, without being a DOS game.
+- **Harbinger's set.** It hasn't been played through on its discs in Reluva
+  yet, so its achievements aren't final until it has.
 - **Whether a fair session needs the original's controls,** or any the
   player binds. This design allows any.
 
