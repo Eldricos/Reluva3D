@@ -1603,6 +1603,32 @@ static void testBmp() {
     CHECK(!image::decodeBmp(make(3, 1, 4, 0, 16, {0x12, 0x30, 0, 0}, true), bmp));
     CHECK(bmp.surface.row(0)[0] == 1 && bmp.surface.row(0)[1] == 2 && bmp.surface.row(0)[2] == 3 &&
           bmp.paletteColors == 16);
+    // RLE4: a run alternates between its two colours; single pixels are two
+    // to a byte, padded to 16 bits.
+    const Bytes rle4 = {5, 0x12, 0, 0, 0, 3, 0x34, 0x50, 2, 0x66, 0, 1};
+    CHECK(!image::decodeBmp(make(5, 2, 4, 2, 16, rle4, true), bmp));
+    CHECK(bmp.surface.row(1)[0] == 1 && bmp.surface.row(1)[1] == 2 && bmp.surface.row(1)[4] == 1);
+    CHECK(bmp.surface.row(0)[0] == 3 && bmp.surface.row(0)[1] == 4 && bmp.surface.row(0)[2] == 5 &&
+          bmp.surface.row(0)[4] == 6);
+    // Single pixels cut short: those there are drawn.
+    CHECK(!image::decodeBmp(make(5, 1, 4, 2, 16, {0, 5, 0x78}, true), bmp));
+    CHECK(bmp.surface.row(0)[0] == 7 && bmp.surface.row(0)[1] == 8 && bmp.surface.row(0)[2] == 0);
+    CHECK(image::decodeBmp(make(4, 1, 8, 2, 16, {0, 1}, true), bmp)); // RLE4 is of 4-bit pixels only
+    // The 12-byte BITMAPCOREHEADER: 16-bit sizes, and 3 bytes a colour, always all of them.
+    Bytes core;
+    le(core, 12, 4);
+    le(core, 2, 2);
+    le(core, 1, 2);
+    le(core, 1, 2);
+    le(core, 1, 2);
+    core.insert(core.end(), {1, 2, 3, 4, 5, 6});
+    core.insert(core.end(), {0x40, 0, 0, 0});
+    CHECK(!image::decodeDib(core.data(), core.size(), bmp) && bmp.paletteColors == 2);
+    CHECK(bmp.surface.row(0)[0] == 0 && bmp.surface.row(0)[1] == 1);
+    CHECK(bmp.palette.data()[0] == 3 && bmp.palette.data()[3] == 6 && bmp.palette.data()[5] == 4);
+    CHECK(image::decodeDib(core.data(), 11, bmp));
+    // A height that has no positive form.
+    CHECK(image::decodeBmp(make(1, int(0x80000000u), 8, 0, 1, {0, 0, 0, 0}, true), bmp));
     // 24-bit: B, G, R as RGBA32.
     CHECK(!image::decodeBmp(make(1, 1, 24, 0, 0, {30, 20, 10, 0}, true), bmp));
     CHECK(!bmp.indexed() && bmp.surface.row(0)[0] == 10 && bmp.surface.row(0)[2] == 30 && bmp.surface.row(0)[3] == 255);
