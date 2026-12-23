@@ -63,3 +63,9 @@ from, see [PORTING.md](PORTING.md).)
 - **Patches and expansions:** none is known
   ([README.md](README.md#releases)).
 - **Two players or driving devices:** the game is for one player.
+- **Verify Game Files on CDs kept elsewhere:** it checks the CDs' files
+  only where an import keeps them, in the game's own `disc1/` and
+  `disc2/`. CDs given by `cd1=` and `cd2=`
+  ([README.md](README.md#developer-settings)) aren't checked, as Verify
+  isn't given the entry's settings (`MetaEngine::verifyGameFiles`); the
+  game still reads them.
