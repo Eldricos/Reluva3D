@@ -5,8 +5,7 @@
 
 #include "common/text.h"
 #include "emulation/x86/com.h"
-#include "emulation/x86/glide/glide2_x86.h"
-#include "emulation/x86/glide/glide3_x86.h"
+#include "emulation/x86/glide/voodoo.h"
 #include "emulation/x86/media_libraries.h"
 
 #include <algorithm>
@@ -205,10 +204,9 @@ struct MediaScanner::State {
                              MediaLibraries::Machine every;
                              every.a3d = true;
                              every.voodooOpenGl = true;
+                             every.voodoo = glide::voodoo2Board();
                              return every;
                          }()};
-    glide::Glide2Dll glide2{cpu, process.memory()};
-    glide::Glide3Dll glide3{cpu, process.memory()};
     std::set<std::string> stubs; // Glide's, "glide2x.dll!_grSplash@20"
     struct Id {
         std::string name;
@@ -220,9 +218,7 @@ struct MediaScanner::State {
     std::unordered_multimap<uint32_t, const Id *> byFirstWord;
 
     State() {
-        for (const glide::GlideDll *g :
-             {static_cast<glide::GlideDll *>(&glide2), static_cast<glide::GlideDll *>(&glide3)}) {
-            g->provideTo(process);
+        for (const glide::GlideDll *g : media.voodoo()->libraries()) {
             for (const std::string &stub : g->stubs())
                 for (const auto &[name, address] : g->exports())
                     if (name == stub || name.rfind("_" + stub + "@", 0) == 0)

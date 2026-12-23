@@ -5,7 +5,8 @@
 Glide 2 and Glide 3, in software and on the GPU. `src/graphics/glide/` is a clean-room stand-in for 3dfx's
 Glide library: a version-neutral model of a Voodoo board, Glide 2 and
 Glide 3 front ends over it, bindings that serve them to Reluva's x86
-interpreter as `glide2x.dll` and `glide3x.dll`, a software reference
+interpreter as `glide2x.dll` and `glide3x.dll`, and as `glide.dll` for the
+Glide before them, a software reference
 rasterizer and a GPU backend that follows it. Need for Speed III's own
 `voodoo2a.dll` (1998-07-31, Glide 2) runs on it unchanged, front end and
 races (`reluva-tool nfs host -glide`, the Play page's `renderer=glide`),
@@ -26,6 +27,11 @@ edges included, are carried out too.
 - **Glide 2 and Glide 3**, as their programming guides and reference
   manuals give them, for a program's own renderer DLL run in the x86
   emulator (`glide2x.dll`, `glide3x.dll`).
+- **Glide 2.1** (`glide.dll`), as the first Voodoo games used it: Glide
+  2's functions, and those Glide 2.2 dropped (Glide 2.1, below).
+- **Any hosted program**, through `x86::MediaLibraries::Machine::voodoo`,
+  which names the board in the PC
+  ([media-libraries.md](../x86/media-libraries.md)).
 - **Five boards**: Voodoo Graphics, Voodoo Rush, Voodoo2, Banshee and
   Voodoo3, each as its specification gives it (memory, TMUs, the Rush's
   shared desktop, the Banshee's configuration).
@@ -33,7 +39,13 @@ edges included, are carried out too.
   through `gfx::Compute`, `src/graphics/gpu_compute.h`), which follows the
   software one; a comparing renderer draws both and reports the
   differences.
-- **Not supported:** the extensions and register-level features listed
+- **Not supported:** `ConvertAndDownloadRle` and `guTexCreateColorMipMap`,
+  whose names and arguments are in the headers but which no document found
+  explains, and `grSplash`, whose picture is 3dfx's: each is there, logs
+  once and does nothing. `grSstVRetraceTicks`, from before Glide 2.1, is
+  missing: the Programming Guide only says it's obsolete. `sst1init.dll`,
+  through which `glide.dll` reached the card *(inferred)*, isn't stood in
+  for, as nothing published describes it. And the extensions and register-level features listed
   under Extension points, and the choices under Open questions.
 
 ### Extension points
@@ -154,7 +166,8 @@ Settled from the documents (November 2026):
 | Glide 2 front end | `glide2.h/.cpp`: `Glide2`, each Glide 2.x function on host values, the texture manager | the core |
 | Utility library | `glide_utils.h/.cpp`: `.3df` files, RLE16, endian swaps | the texture tables |
 | Glide 3 front end | `glide3.h/.cpp`: `Glide3`, what Glide 3 changed; the rest through a `Glide2` | the Glide 2 front end |
-| x86 bindings | `glide_x86.h/.cpp` (`GlideDll`: exports, stubs, linear frame buffer copies), `glide2_x86.h/.cpp` (`Glide2Dll`), `glide3_x86.h/.cpp` (`Glide3Dll`) | the front ends, `common/x86` |
+| x86 bindings | `glide_x86.h/.cpp` (`GlideDll`: exports, stubs, linear frame buffer copies), `glide2_x86.h/.cpp` (`Glide2Dll`), `glide21_x86.h/.cpp` (`Glide21Dll`), `glide3_x86.h/.cpp` (`Glide3Dll`) | the front ends, `common/x86` |
+| A hosted program's card | `voodoo.h/.cpp` (`Voodoo`): the bindings provided to a `Win32Process`, their frames shown through its DirectX | the x86 bindings |
 | NFS III glue | `src/engines/nfs/host/thrash.cpp` (`GameHost::addGlide`), `src/engines/nfs/ui/play_page.cpp`, `src/engines/nfs/tools/host.cpp` | all of it |
 
 `gfx::Compute` (`src/graphics/gpu_compute.h`) is general GPU work: storage
@@ -456,6 +469,46 @@ Stubs (log once, return 0): `grSplash` (3dfx's animation),
 a name and a signature in the SDK's headers, no document says what they
 do.
 
+### Glide 2.1
+
+`Glide21Dll` is `glide.dll`: every export of `glide2x.dll`, on the same
+front end, and the functions 3dfx's release notes list as removed in Glide
+2.2, by which the library had been renamed. It says it's "Glide Version
+2.1".
+
+| Function | What it does |
+|---|---|
+| `grSstOpen(resolution, refresh, colour format, origin, smoothing, buffers)` | `grSstWinOpen` with no window. An auxiliary buffer is counted if the memory has room for it *(inferred)*, as there's no argument for one. Smoothing, the video output's filter, isn't drawn |
+| `grSstPassthruMode(mode)` | Which card's picture the monitor has: 0 the VGA's, 1 the Voodoo's *(inferred)*, from the constants' order. With the VGA's, swaps aren't shown |
+| `grLfbBegin()`, `grLfbEnd()` | Before and after the program reads and writes through the pointers |
+| `grLfbGetReadPtr(buffer)` | A pointer to read 5:6:5 pixels at (the auxiliary buffer's 16 bits) |
+| `grLfbGetWritePtr(buffer)` | A pointer to write pixels at, as `grLfbWriteMode` has them |
+| `grLfbWriteMode(mode)`, `grLfbOrigin(origin)` | The pixels' format, 5:6:5 at first *(inferred)*, and which way y goes, from the upper left at first. Set apart from the drawing's origin |
+| `grLfbBypassMode(mode)` | 1, and writes skip the pixel pipeline, the clip window included; 0 at first |
+| `guFbReadRegion(x, y, width, height, to, stride)`, `guFbWriteRegion(x, y, width, height, from, stride)` | A rectangle read or written, in the buffer whose pointer was asked for last, y going as `grLfbOrigin` says *(inferred)* |
+
+A row is 1,024 pixels whatever the resolution, so 2,048 bytes in a 16-bit
+format and 4,096 in a 32-bit one. A pointer is to a guest copy, as a
+lock's is. On the card its address never changes *(inferred)*, so a
+program may keep it: `grLfbBegin` fills every copy handed out again, and
+`grLfbEnd` writes back the pixels that changed.
+
+The rest is *(inferred)* to be as in Glide 2.4: the vertex, the numbers of
+the constants, and what `grSstOpen` returns. An import's name ends in its
+arguments' size, so a function whose arguments differ in size would show
+as missing, and not go wrong unseen.
+
+### Glide in a hosted program
+
+`Voodoo` provides all three libraries, each with a board of its own, as a
+program uses one of them. A frame is shown at `grBufferSwap` through
+`DirectX::showScreen`, over the whole screen as the card's own video
+output was; a Voodoo Rush opened in a window draws into the window. What's
+drawn straight to the front buffer shows at the next clear, frame buffer
+write or wait for the board, not after each triangle. It draws in
+software; a host puts it on the GPU with `Pipeline::setRenderer`, on the
+core of the library its game uses.
+
 ### The Glide 3 front end
 
 `Glide3` (`glide3.h`) holds a `Glide2` over the same pipeline (`core()`)
@@ -579,7 +632,7 @@ but the board's extension procedures.
 
 ### The x86 bindings
 
-`GlideDll` (`glide_x86.h`) is what both share: the export table, stubs,
+`GlideDll` (`glide_x86.h`) is what they share: the export table, stubs,
 the guest copies for locks, the fog utilities, and counts of the modes
 the mode-setting functions were asked for (`modes()`, which nfs host
 prints). `Glide2Dll` makes one native function per export, named as stdcall
@@ -1074,6 +1127,25 @@ against the software reference (The GPU backend, above), anti-aliased
 primitives, mirrored textures, the chroma range and (on a Voodoo3) the
 6666 palette included.
 
+`tests/common/glide_process.cpp` (`common.unit.glide_process`): programs' calls
+through `MediaLibraries`: a triangle drawn and shown through `glide.dll`,
+the switch between the cards, the pointers kept from frame to frame, their
+formats, origins and pixel pipeline, regions, the memory `grSstOpen` needs;
+frames from `glide2x.dll` and `glide3x.dll`, a Voodoo Rush's in a window;
+and exactly which functions still do nothing.
+
+- Glide 2.1's functions are from 3dfx's own pages at gamers.org: its
+  [Glide reference](https://www.gamers.org/dEngine/xf3D/glide/glideref.htm)
+  and [Programming Guide](https://www.gamers.org/dEngine/xf3D/glide/glidepgm.htm)
+  for what each takes and does, its
+  [2.3 release notes](https://www.gamers.org/dEngine/xf3D/glide/glrelno.htm)
+  and [Porting Guide](https://www.gamers.org/dEngine/xf3D/glide/gpguide.htm)
+  for what was removed and renamed. They were read as a search engine
+  quotes them, as the site didn't answer in December 2026, and are to be
+  read whole when it does. The Reference Manual 2.4 names the same frame
+  buffer functions as obsolete. 3dfx's Glide 2.1.1 development kit was not
+  used: its licence forbids that for a product competing with 3dfx's.
+- No game that uses `glide.dll` has been tried.
 - **Confidence:** published unless marked (docs/DOCUMENTATION_STANDARD.md): written from 3dfx's published Glide and board documents, as Sources above says.
 
 ## Used by

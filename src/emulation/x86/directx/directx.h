@@ -133,6 +133,13 @@ public:
     std::function<void(const Frame &)> presented;
 
     /**
+     * Shows a picture (0x00rrggbb, rows top first) over the whole screen, as
+     * a card with a video output of its own does: DirectDraw's surfaces and
+     * gamma ramp have no part in it.
+     */
+    void showScreen(const uint32_t *pixels, int width, int height);
+
+    /**
      * The texture and Z buffer formats offered: every one there is here, or
      * (kPlain) only RGB textures and Z buffers without stencil. A program
      * chooses among them by its own rules, so one checked with the plain

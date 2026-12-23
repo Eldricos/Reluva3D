@@ -4,7 +4,7 @@
 # reluva_emulation: running the original games' own code. x86/: a 32-bit
 # x86 interpreter and JIT with stand-ins for Windows, DirectX, Aureal A3D
 # and the Visual C++ runtimes (docs/common/x86/); x86/glide/: the Glide
-# stand-in served to programs as glide2x.dll and glide3x.dll.
+# stand-in served to programs as glide.dll, glide2x.dll and glide3x.dll.
 add_library(reluva_emulation STATIC
     x86/a3d.cpp
     x86/acm.cpp
@@ -94,8 +94,10 @@ add_library(reluva_emulation STATIC
     x86/opengl/polygon_regions.cpp
     x86/opengl/wgl.cpp
     x86/glide/glide2_x86.cpp
+    x86/glide/glide21_x86.cpp
     x86/glide/glide3_x86.cpp
-    x86/glide/glide_x86.cpp)
+    x86/glide/glide_x86.cpp
+    x86/glide/voodoo.cpp)
 # graphics: the Glide stand-in's pipeline (src/graphics/glide/), which x86/glide/ serves to programs;
 # video: the AVI decoder MCIWnd's movies play through.
 target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_video PRIVATE reluva_image reluva_warnings)

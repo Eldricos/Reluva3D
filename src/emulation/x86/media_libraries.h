@@ -3,12 +3,19 @@
 
 #pragma once
 
+#include "graphics/glide/pipeline.h"
+
 #include <memory>
+#include <optional>
 
 namespace reluva::audio {
 class Mixer;
 class MidiInstruments;
 } // namespace reluva::audio
+
+namespace reluva::glide {
+class Voodoo;
+} // namespace reluva::glide
 
 namespace reluva::x86 {
 
@@ -57,6 +64,9 @@ public:
         // A Voodoo's OpenGL drivers, 3dfxgl.dll and 3dfxvgl.dll, which a game
         // may look for before opengl32.dll. In their place, not on a card.
         bool voodooOpenGl = false;
+        // The Voodoo in the PC, and with it Glide; none, and a game that
+        // looks for one finds no Glide library.
+        std::optional<glide::Board> voodoo;
     };
     /**
      * Provides the libraries to `process`. They have to outlive the
@@ -81,6 +91,7 @@ public:
     ///@{
     DirectSound *directSound() { return _directSound.get(); }
     A3d *a3d() { return _a3d.get(); }
+    glide::Voodoo *voodoo() { return _voodoo.get(); }
     ///@}
 
 private:
@@ -101,6 +112,7 @@ private:
     std::unique_ptr<MixerDevice> _mixerDevice;
     std::unique_ptr<AudioCompression> _audioCompression;
     std::unique_ptr<A3d> _a3d;
+    std::unique_ptr<glide::Voodoo> _voodoo; // holds _directX
 };
 
 } // namespace reluva::x86

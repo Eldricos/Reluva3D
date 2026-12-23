@@ -128,11 +128,17 @@ void GlideDll::add(const std::string &name, int argBytes, Fn fn) {
                                          "grAlphaTestFunction", "grChromakeyMode", "grTexClampMode"};
     const bool mode = std::find(std::begin(kModes), std::end(kModes), name) != std::end(kModes);
     const int modeArg = name == "grTexFilterMode" || name == "grTexMipMapMode" || name == "grTexClampMode" ? 1 : 0;
-    Cpu::Native native = [this, name, fn = std::move(fn), pop, mode, modeArg](Cpu &c) {
+    static const char *const kEnds[] = {"grBufferClear",   "grLfbUnlock", "grLfbWriteRegion", "grLfbEnd",
+                                        "guFbWriteRegion", "grSstIdle",   "grFinish",         "grFlush",
+                                        "grSstIsBusy",     "grSstStatus", "grSstVRetraceOn",  "grSstVideoLine"};
+    const bool ends = std::find(std::begin(kEnds), std::end(kEnds), name) != std::end(kEnds);
+    Cpu::Native native = [this, name, fn = std::move(fn), pop, mode, modeArg, ends](Cpu &c) {
         ++_calls[name];
         if (mode)
             ++_modes[name][c.arg(modeArg)];
         c.reg[Cpu::EAX] = fn(c);
+        if (ends && onFrontChanged && _core->takeFrontChanged())
+            onFrontChanged();
         return pop;
     };
     _natives[decorated] = native;

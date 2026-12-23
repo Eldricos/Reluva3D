@@ -41,9 +41,9 @@ the COM host does when a method isn't stood in for
 | Direct3D 7 | Transforms, lighting, 8 texture stages, fog, blending, vertex buffers, clip planes | `GetInfo` has no figures, as outside DirectX's debugging version |
 | The rasterizer, for all of them | Software and GPU; RGB, palettized, luminance, compressed and bump textures; stencil | Anisotropic filtering, 4-bit palettized textures |
 | Direct3D Retained Mode | Frames and their motion, devices, viewports, lights, meshes, mesh builders, textures, wraps, picking, animations, `.x` files, shadows, user visuals, interpolators | Progressive meshes (their files aren't documented) |
-| Glide 2 (`glide2x.dll`) | Drawing, textures, the utility library, five boards | `ConvertAndDownloadRle`, `guTexCreateColorMipMap` and `grSplash` do nothing |
+| Glide 2 (`glide2x.dll`) | Drawing, textures, the utility library, five boards | `ConvertAndDownloadRle` and `guTexCreateColorMipMap`, which no document explains, and `grSplash` do nothing |
 | Glide 3 (`glide3x.dll`) | The same, with Glide 3's own | `grSplash` does nothing; the later extensions |
-| **Glide before `glide2x.dll`** | Nothing | `glide.dll` and `sst1init.dll` |
+| Glide before `glide2x.dll` (`glide.dll`) | Glide 2.1 | `grSstVRetraceTicks`, and `sst1init.dll`, which no document describes |
 | OpenGL | OpenGL 1.1 and its era's extensions, `wgl`, GLU, GDI's pixel formats, the MiniGLs by name | NURBS, colour-index windows |
 | **WinG, DCI** | Nothing | `wing32.dll`, `dciman32.dll` |
 | **Card makers' libraries** | Glide only | S3's S3D and MeTaL, Rendition's Speedy3D and RRedline, PowerSGL, ATI's 3D CIF, Matrox's MSI, Creative's CGL, NVIDIA's for the NV1 |
@@ -175,19 +175,21 @@ hears its notes, and gets its callbacks on time.
 Done when: a test program draws a lit, textured, blended scene with lists
 and vertex arrays, in software and on the GPU.
 
-### 7. The rest of Glide (next)
+### 7. The rest of Glide (done)
 
-- `glide.dll` with `sst1init.dll`, as the first Voodoo games used it: a
-  front end over the same board as Glide 2's.
-- The three functions that do nothing, and the extensions the scan of
-  phase 1 finds in use.
-- The Glide stand-in offered to any hosted game, not only through Need for
-  Speed's host.
+- `glide.dll`: Glide 2.1, on the same board as Glide 2's
+  ([glide.md](common/graphics/glide.md#glide-21)).
+- Glide offered to any hosted game, by the board its PC has
+  (`x86::MediaLibraries::Machine::voodoo`).
+- Left out: `sst1init.dll`, and what `ConvertAndDownloadRle` and
+  `guTexCreateColorMipMap` do, for want of a document; the later
+  extensions, until a game is found that uses one. No game has been tried
+  on `glide.dll` yet.
 
 Done when: a test draws through `glide.dll`, and Glide has no stubs but
-the splash screen.
+the splash screen and the functions no document explains.
 
-### 8. DirectMusic, A3D and films
+### 8. DirectMusic, A3D and films (next)
 
 - DirectMusic's COM objects (DirectX 6.1 and 7) over the player there is
   ([directmusic.md](common/audio/directmusic.md)): loader, performance,
@@ -248,7 +250,7 @@ MIDI is next, as games with it have no music at all now.
 |---|---|
 | DirectX, WINMM, ACM, WinG, DCI | Microsoft's SDK documentation and headers |
 | OpenGL | The OpenGL 1.1 specification, and the extensions' registry |
-| Glide | 3dfx's manuals and SDK headers ([glide.md](common/graphics/glide.md)); an SDK of the `glide.dll` years is still to be found |
+| Glide | 3dfx's manuals and SDK headers ([glide.md](common/graphics/glide.md)); for `glide.dll`, 3dfx's pages at gamers.org. The licence of the 2.1.1 SDK forbids using it here |
 | EAX | Creative's EAX 1.0 and 2.0 guides ([environments.md](common/audio/environments.md)) and 2.0's `eax.h`; 1.0's is still to be found |
 | A3D | Aureal's SDK documentation; which copy may be used is to be settled before phase 8 |
 | Card makers' libraries | Not found yet, one by one in phase 9 |

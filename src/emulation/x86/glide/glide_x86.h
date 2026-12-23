@@ -3,12 +3,13 @@
 
 #pragma once
 
-// What the stand-ins for glide2x.dll and glide3x.dll in Reluva's x86
+// What the stand-ins for glide.dll, glide2x.dll and glide3x.dll in Reluva's x86
 // interpreter share (docs/common/graphics/glide.md, The x86 bindings): the table of
 // exports, each a native function named as stdcall decorates it
 // ("_grDrawTriangle@12") that pops its arguments; stubs that log once; and
 // the guest copies of the frame buffer that linear frame buffer locks hand
-// out. Glide2Dll (glide2_x86.h) and Glide3Dll (glide3_x86.h) fill the table.
+// out. Glide2Dll (glide2_x86.h), Glide21Dll (glide21_x86.h) and Glide3Dll
+// (glide3_x86.h) fill the table.
 
 #include "graphics/glide/glide2.h"
 #include "emulation/x86/cpu.h"
@@ -54,6 +55,10 @@ public:
     // own path): the whole file into `bytes`, false if there's none. Unset,
     // they fail as for a missing file.
     std::function<bool(const std::string &path, std::vector<uint8_t> &bytes)> readFile;
+    // Called when the buffer that's shown has changed without a swap, as a
+    // program draws straight to it: not after each triangle, but once what
+    // it did ends in a clear, a frame buffer write or a wait for the board.
+    std::function<void()> onFrontChanged;
 
 protected:
     /**

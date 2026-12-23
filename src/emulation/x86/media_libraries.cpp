@@ -12,6 +12,7 @@
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/dplay.h"
+#include "emulation/x86/glide/voodoo.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/mci.h"
 #include "emulation/x86/mciwnd.h"
@@ -52,6 +53,8 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
     _audioCompression = std::make_unique<AudioCompression>(process);
     if (machine.a3d)
         _a3d = std::make_unique<A3d>(process, _lines);
+    if (machine.voodoo)
+        _voodoo = std::make_unique<glide::Voodoo>(process, *_directX, *machine.voodoo);
 }
 
 MediaLibraries::~MediaLibraries() = default;

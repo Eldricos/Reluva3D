@@ -18,8 +18,9 @@ reads which of them a program needs before it's run.
   [MIDI output](midi-out.md) where the host gives it a mixer. Aureal A3D is
   there only on a machine said to have it, as are 3dfx's
   [OpenGL drivers](opengl.md), DirectSound unless it's said not to: a program, or a sound
-  library it came with, chooses between them by which it finds. Glide has a
-  board to choose, so its host makes it ([glide.md](../graphics/glide.md)).
+  library it came with, chooses between them by which it finds. So does
+  [Glide](../graphics/glide.md): `Machine::voodoo` is the board, and with one
+  there are `glide.dll`, `glide2x.dll` and `glide3x.dll`.
 - **`x86::MediaScanner`**, and `reluva-tool media-needs <folder>` with it:
   for each program and DLL in a folder,
   - the libraries it imports, and those it only names in its data, in 8-bit

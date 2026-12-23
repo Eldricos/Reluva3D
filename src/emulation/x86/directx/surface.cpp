@@ -1167,15 +1167,26 @@ void DirectX::State::presentFrameBefore() {
     presentShown();
 }
 
-void DirectX::State::presentWindow(uint32_t window, const uint32_t *pixels, int width, int height) {
+void DirectX::State::takePicture(const uint32_t *pixels, int width, int height) {
     frame.width = width, frame.height = height;
     frame.x = frame.y = 0;
-    if (auto area = process.clientArea(window))
-        frame.x = (*area)[0], frame.y = (*area)[1];
     frame.scene.reset();
     frame.pixels.resize(size_t(width) * size_t(height));
     for (size_t i = 0; i < frame.pixels.size(); ++i)
         frame.pixels[i] = 0xff000000u | (pixels[i] & 0xffffff);
+}
+
+void DirectX::showScreen(const uint32_t *pixels, int width, int height) {
+    _s->takePicture(pixels, width, height);
+    ++_s->frame.number;
+    if (presented)
+        presented(_s->frame);
+}
+
+void DirectX::State::presentWindow(uint32_t window, const uint32_t *pixels, int width, int height) {
+    takePicture(pixels, width, height);
+    if (auto area = process.clientArea(window))
+        frame.x = (*area)[0], frame.y = (*area)[1];
     applyGamma();
     ++frame.number;
     if (owner.presented)
