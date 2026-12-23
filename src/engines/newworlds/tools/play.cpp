@@ -8,33 +8,33 @@
 #include "audio/decode.h"
 #include "audio/wav.h"
 #include "common/system.h"
-#include "engines/newworlds/ai_data.h"
-#include "engines/newworlds/briefing_data.h"
-#include "engines/newworlds/bytes.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/colony.h"
-#include "engines/newworlds/economy.h"
-#include "engines/newworlds/exe_image.h"
-#include "engines/newworlds/exe_tables.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/gmf.h"
-#include "engines/newworlds/ground.h"
-#include "engines/newworlds/ground_textures.h"
-#include "engines/newworlds/levels.h"
-#include "engines/newworlds/mdl.h"
-#include "engines/newworlds/mission_script.h"
-#include "engines/newworlds/mission_sim.h"
-#include "engines/newworlds/mission_ui.h"
-#include "engines/newworlds/model_render.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/paths.h"
-#include "engines/newworlds/savestate.h"
-#include "engines/newworlds/start_data.h"
-#include "engines/newworlds/string_table.h"
-#include "engines/newworlds/texture.h"
-#include "engines/newworlds/viewers.h"
-#include "engines/newworlds/x86_calls.h"
+#include "engines/newworlds/game/ai_data.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/formats/bytes.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/formats/exe_image.h"
+#include "engines/newworlds/formats/exe_tables.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/render/ground_textures.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/formats/paths.h"
+#include "engines/newworlds/game/savestate.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/formats/x86_calls.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -67,21 +67,21 @@ using reluva::newworlds::bytes::asFloat;
 // armed vehicles once one comes within 8 blocks of the hub. Each once the stock can pay, and only while none is
 // standing, going up or ordered (decided from the sim alone, so a
 // savestate's run does the same).
-static void traineeStep(reluva::newworlds::MissionSim& s, const reluva::newworlds::ScriptEvent& e) {
+static void traineeStep(reluva::newworlds::MissionSim &s, const reluva::newworlds::ScriptEvent &e) {
     namespace nw = reluva::newworlds;
-    nw::Economy& ec = s.economy();
-    nw::World& w = s.world();
+    nw::Economy &ec = s.economy();
+    nw::World &w = s.world();
     if (e.kind == "built" && e.args.size() == 1) {
-        const std::string& name = e.args[0];
-        if (const nw::BuildingType* bt = nw::buildingType(name)) {
-            for (const nw::ColonyStructure& st : ec.structures())
+        const std::string &name = e.args[0];
+        if (const nw::BuildingType *bt = nw::buildingType(name)) {
+            for (const nw::ColonyStructure &st : ec.structures())
                 if (st.type == name)
                     return;
             if (!ec.available(*bt) || !ec.affordable(*bt))
                 return;
             if (!bt->upgradeOf.empty()) {
-                const nw::ColonyStructure* host = ec.structure(ec.hostFor(*bt));
-                const auto& ids = s.structureIds();
+                const nw::ColonyStructure *host = ec.structure(ec.hostFor(*bt));
+                const auto &ids = s.structureIds();
                 for (size_t i = 0; host && i < ids.size() && i < s.colony().size(); ++i)
                     if (ids[i] == host->id) {
                         s.placeUpgrade(name, nw::buildingModel(name, s.side()), s.colony()[i].a, s.colony()[i].b,
@@ -90,13 +90,14 @@ static void traineeStep(reluva::newworlds::MissionSim& s, const reluva::newworld
                     }
                 return;
             }
-            const nw::Unit* hub = s.colonyObjects().empty() ? nullptr : w.unit(s.colonyObjects()[0]);
+            const nw::Unit *hub = s.colonyObjects().empty() ? nullptr : w.unit(s.colonyObjects()[0]);
             if (!hub)
                 return;
             for (int r = 1; r <= 12; ++r)
                 for (int k = 0; k < 8 * r; ++k) {
                     const float angle = float(k) * 6.2831853f / float(8 * r);
-                    int a = 0, b = 0;
+                    int a = 0;
+                    int b = 0;
                     bool fits = false;
                     if (s.placementSpot(name, hub->x + std::cos(angle) * 8192 * float(r),
                                         hub->y + std::sin(angle) * 8192 * float(r), a, b, fits) &&
@@ -107,14 +108,14 @@ static void traineeStep(reluva::newworlds::MissionSim& s, const reluva::newworld
                 }
             return;
         }
-        for (const nw::VehicleType* v : ec.vehicleMenu()) {
-            const nw::CombatType* ct = nw::combatType(v->type);
+        for (const nw::VehicleType *v : ec.vehicleMenu()) {
+            const nw::CombatType *ct = nw::combatType(v->type);
             if (!ct || name != ct->name)
                 continue;
-            for (const nw::Unit& u : w.units())
+            for (const nw::Unit &u : w.units())
                 if (u.slot == s.playerSlot() && u.name == name)
                     return;
-            for (const nw::Economy::VehicleJob& j : ec.vehicleJobs())
+            for (const nw::Economy::VehicleJob &j : ec.vehicleJobs())
                 if (j.type == v->type)
                     return;
             ec.orderVehicle(*v);
@@ -125,9 +126,9 @@ static void traineeStep(reluva::newworlds::MissionSim& s, const reluva::newworld
     if (e.kind == "count" && e.args.size() == 3 && e.args[1] == "==" && e.args[2] == "0") {
         // (Only one come to the colony, within 8 blocks of the hub: the
         // script listens for it from the start, the lines ask later.)
-        const nw::Unit* hub = s.colonyObjects().empty() ? nullptr : w.unit(s.colonyObjects()[0]);
-        const nw::Unit* prey = nullptr;
-        for (const nw::Unit& u : w.units())
+        const nw::Unit *hub = s.colonyObjects().empty() ? nullptr : w.unit(s.colonyObjects()[0]);
+        const nw::Unit *prey = nullptr;
+        for (const nw::Unit &u : w.units())
             if (hub && u.slot != s.playerSlot() && u.hp > 0 && !u.building &&
                 std::hypot(u.x - hub->x, u.y - hub->y) <= 8 * 16384 &&
                 std::string(nw::raceName(u.side)) + "-" + u.name == e.args[0]) {
@@ -137,8 +138,8 @@ static void traineeStep(reluva::newworlds::MissionSim& s, const reluva::newworld
         if (!prey)
             return;
         std::vector<int> idle;
-        for (const nw::Unit& u : w.units())
-            if (u.slot == s.playerSlot() && u.hp > 0 && !u.building && u.weapon.kind != nw::WeaponKind::None &&
+        for (const nw::Unit &u : w.units())
+            if (u.slot == s.playerSlot() && u.hp > 0 && !u.building && u.weapon.kind != nw::WeaponKind::kNone &&
                 !u.moving() && u.target == 0)
                 idle.push_back(u.id);
         if (!idle.empty())
@@ -151,10 +152,13 @@ static void traineeStep(reluva::newworlds::MissionSim& s, const reluva::newworld
 // written as a PPM, to set beside a recording's frames. index.txt lists
 // the shots: step, time from the briefing's start, view, place, model,
 // clip, page.
-int cmdBriefingShots(int argc, char** argv) {
+int cmdBriefingShots(int argc, char **argv) {
     namespace nw = reluva::newworlds;
     char side = 0;
-    int width = 1024, height = 768, at = 1500, every = 0;
+    int width = 1024;
+    int height = 768;
+    int at = 1500;
+    int every = 0;
     int i = 2;
     for (; i + 1 < argc && argv[i][0] == '-'; i += 2) {
         const std::string o = argv[i];
@@ -177,11 +181,12 @@ int cmdBriefingShots(int argc, char** argv) {
         return 2;
     }
     const std::string mission = argv[i];
-    const std::filesystem::path out = reluva::newworlds::fs::fromUtf8(argv[i + 1]), game = reluva::newworlds::fs::fromUtf8(argv[i + 2]);
+    const std::filesystem::path out = reluva::newworlds::fs::fromUtf8(argv[i + 1]);
+    const std::filesystem::path game = reluva::newworlds::fs::fromUtf8(argv[i + 2]);
     nw::Archives archives;
-    for (const auto& e : std::filesystem::directory_iterator(game)) {
+    for (const auto &e : std::filesystem::directory_iterator(game)) {
         std::string ext = e.path().extension().string();
-        for (char& c : ext)
+        for (char &c : ext)
             c = char(std::tolower(static_cast<unsigned char>(c)));
         if (ext != ".cat")
             continue;
@@ -202,10 +207,10 @@ int cmdBriefingShots(int argc, char** argv) {
     struct Headless : reluva::System {
         uint64_t now = 1000;
         reluva::Error initGraphics(int, int, reluva::PixelFormat) override { return reluva::Error::success(); }
-        void setPalette(const reluva::Color*, int, int) override {}
-        void updateScreen(const reluva::Surface&) override {}
-        void setWindowTitle(const std::string&) override {}
-        bool pollEvent(reluva::Event&) override { return false; }
+        void setPalette(const reluva::Color *, int, int) override {}
+        void updateScreen(const reluva::Surface &) override {}
+        void setWindowTitle(const std::string &) override {}
+        bool pollEvent(reluva::Event &) override { return false; }
         uint64_t getMillis() const override { return now; }
         void delayMillis(uint32_t ms) override { now += ms; }
         reluva::Error startAudio(AudioCallback) override { return reluva::Error::fail("none"); }
@@ -242,16 +247,16 @@ int cmdBriefingShots(int argc, char** argv) {
     }
     std::filesystem::create_directories(out);
     std::ofstream index(out / "index.txt");
-    auto shot = [&](const std::string& name) {
+    auto shot = [&](const std::string &name) {
         std::ofstream f(out / name, std::ios::binary);
         f << "P6\n" << screen.w << ' ' << screen.h << "\n255\n";
         for (int y = 0; y < screen.h; ++y)
             for (int x = 0; x < screen.w; ++x) {
-                const uint8_t* p = screen.row(y) + x * 4;
+                const uint8_t *p = screen.row(y) + x * 4;
                 f.put(char(p[0])).put(char(p[1])).put(char(p[2]));
             }
     };
-    static const char* const kViews[] = {"galaxy", "star-system", "ground", "relief", "model", "emblem"};
+    static const char *const kViews[] = {"galaxy", "star-system", "ground", "relief", "model", "emblem"};
     constexpr uint64_t kTick = 50;
     auto tick = [&] {
         sys.now += kTick;
@@ -266,8 +271,10 @@ int cmdBriefingShots(int argc, char** argv) {
         return 1;
     }
     const uint64_t begun = sys.now;
-    int step = -1, shots = 0;
-    uint64_t stepStart = 0, lastEvery = 0;
+    int step = -1;
+    int shots = 0;
+    uint64_t stepStart = 0;
+    uint64_t lastEvery = 0;
     bool taken = false;
     std::string pending; // the step's shot not taken yet: taken as it ends
     // (At most half an hour of briefing.)
@@ -275,13 +282,14 @@ int cmdBriefingShots(int argc, char** argv) {
         const int now = v.briefingStep();
         if (now != step) {
             step = now, stepStart = sys.now, lastEvery = sys.now, taken = false;
-            const auto& script = v.briefingSteps();
+            const auto &script = v.briefingSteps();
             if (step >= 0 && size_t(step) < script.size()) {
-                const nw::BriefingStep& st = script[size_t(step)];
+                const nw::BriefingStep &st = script[size_t(step)];
                 char line[256];
                 std::snprintf(line, sizeof line, "step %d at %.2f s: %s%s%s%s%s clip %s page %u", step + 1,
                               double(sys.now - begun) / 1000, kViews[int(st.view)],
-                              st.siteA >= 0 ? (" " + std::to_string(st.siteA) + ":" + std::to_string(st.siteB)).c_str() : "",
+                              st.siteA >= 0 ? (" " + std::to_string(st.siteA) + ":" + std::to_string(st.siteB)).c_str()
+                                            : "",
                               st.model.empty() ? "" : " ", st.model.c_str(), st.solid ? " solid" : "",
                               st.clip.empty() ? "-" : st.clip.c_str(), st.page);
                 index << line << '\n';
@@ -309,9 +317,10 @@ int cmdBriefingShots(int argc, char** argv) {
     return 0;
 }
 
-int cmdPlayCheck(int argc, char** argv) {
+int cmdPlayCheck(int argc, char **argv) {
     namespace nw = reluva::newworlds;
-    bool verbose = false, roundTrip = false;
+    bool verbose = false;
+    bool roundTrip = false;
     std::string onlySide;
     int first = 2;
     while (first < argc && argv[first][0] == '-') {
@@ -324,7 +333,8 @@ int cmdPlayCheck(int argc, char** argv) {
         ++first;
     }
     if (argc - first < 3) {
-        std::fprintf(stderr, "usage: reluva-tool play-check [-v] [-r] [-s F|K|R] <mission|all> <seconds> <file.cat>...\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool play-check [-v] [-r] [-s F|K|R] <mission|all> <seconds> <file.cat>...\n");
         return 2;
     }
     const std::string which = argv[first];
@@ -339,25 +349,28 @@ int cmdPlayCheck(int argc, char** argv) {
         archives.push_back(std::move(cat));
     }
     std::vector<std::string> missions;
-    for (const auto& a : archives)
-        for (const auto& e : a->entries()) {
-            std::string folder, stem, ext;
+    for (const auto &a : archives)
+        for (const auto &e : a->entries()) {
+            std::string folder;
+            std::string stem;
+            std::string ext;
             nw::splitName(e.name, folder, stem, ext);
-            std::transform(stem.begin(), stem.end(), stem.begin(), [](unsigned char c) { return char(std::toupper(c)); });
-            if (e.tag == nw::cattag::Gmf && (which == "all" || stem == which) &&
+            std::transform(stem.begin(), stem.end(), stem.begin(),
+                           [](unsigned char c) { return char(std::toupper(c)); });
+            if (e.tag == nw::cattag::kGmf && (which == "all" || stem == which) &&
                 std::find(missions.begin(), missions.end(), stem) == missions.end())
                 missions.push_back(stem);
         }
     // The missions that play on another's map (the tutorials, the bonus
     // missions), by their scripts.
-    auto findMap = [&](const std::string& mission) -> std::string {
-        for (const std::string& name : nw::missionMapNames(mission))
-            for (const auto& a : archives)
+    auto findMap = [&](const std::string &mission) -> std::string {
+        for (const std::string &name : nw::missionMapNames(mission))
+            for (const auto &a : archives)
                 if (a->find(name))
                     return name;
         return {};
     };
-    for (const nw::MissionScript& script : nw::missionScripts()) {
+    for (const nw::MissionScript &script : nw::missionScripts()) {
         std::string name = script.mission;
         std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::toupper(c)); });
         if (name != "GENERIC" && (which == "all" || name == which) && !findMap(name).empty() &&
@@ -370,10 +383,11 @@ int cmdPlayCheck(int argc, char** argv) {
         return 1;
     }
     int troubled = 0;
-    for (const std::string& m : missions) {
+    for (const std::string &m : missions) {
         nw::Ground ground;
         std::string lower = m;
-        std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        std::transform(lower.begin(), lower.end(), lower.begin(),
+                       [](unsigned char c) { return char(std::tolower(c)); });
         const std::string map = findMap(m);
         if (reluva::Error err = ground.load(archives, map.empty() ? "map/" + lower + ".gmf" : map)) {
             std::printf("%s: %s\n", m.c_str(), err.message.c_str());
@@ -387,7 +401,7 @@ int cmdPlayCheck(int argc, char** argv) {
             // -r: halfway, a savestate loaded into a second run, which
             // must carry on exactly as the first (docs/savestates.md).
             std::unique_ptr<nw::MissionSim> copy;
-            auto state = [](nw::MissionSim& s) {
+            auto state = [](nw::MissionSim &s) {
                 reluva::newworlds::save::Serializer out = reluva::newworlds::save::Serializer::saver();
                 s.syncState(out);
                 return out.take();
@@ -401,10 +415,10 @@ int cmdPlayCheck(int argc, char** argv) {
             // traineeStep says (in the tutorial only: elsewhere the check
             // watches the mission left to itself).
             const bool tutorial = m == "C1";
-            auto second = [&](nw::MissionSim& s, double dt) {
+            auto second = [&](nw::MissionSim &s, double dt) {
                 s.advance(dt);
-                if (nw::MissionRun* run = s.run())
-                    for (const nw::ScriptEvent& e : run->awaited()) {
+                if (nw::MissionRun *run = s.run())
+                    for (const nw::ScriptEvent &e : run->awaited()) {
                         if (run->finished())
                             break;
                         if (e.kind == "key")
@@ -413,11 +427,12 @@ int cmdPlayCheck(int argc, char** argv) {
                             traineeStep(s, e);
                         else if (e.kind == "inside" && e.args.size() == 2) {
                             const auto r = s.effects().zoneRect(e.args[1]);
-                            const float cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
-                            const nw::Unit* best = nullptr;
+                            const float cx = (r[0] + r[2]) / 2;
+                            const float cy = (r[1] + r[3]) / 2;
+                            const nw::Unit *best = nullptr;
                             float bestD = 0;
                             bool there = false;
-                            for (const nw::Unit& u : s.world().units()) {
+                            for (const nw::Unit &u : s.world().units()) {
                                 if (u.building || u.slot != s.playerSlot() || u.name != e.args[0])
                                     continue;
                                 there |= u.x >= r[0] && u.x <= r[2] && u.y >= r[1] && u.y <= r[3];
@@ -437,40 +452,46 @@ int cmdPlayCheck(int argc, char** argv) {
                     reluva::newworlds::save::Serializer in = reluva::newworlds::save::Serializer::loader(state(sim));
                     copy->syncState(in);
                     if (!in.ok() || !in.atEnd())
-                        roundTripResult = "savestate: didn't load (" + (in.ok() ? std::string("bytes left") : in.error()) + ")";
+                        roundTripResult =
+                            "savestate: didn't load (" + (in.ok() ? std::string("bytes left") : in.error()) + ")";
                 }
                 second(sim, std::min(1.0, seconds - t));
                 if (copy && roundTripResult.empty())
                     second(*copy, std::min(1.0, seconds - t));
             }
             if (copy && roundTripResult.empty()) {
-                const std::vector<uint8_t> a = state(sim), b = state(*copy);
+                const std::vector<uint8_t> a = state(sim);
+                const std::vector<uint8_t> b = state(*copy);
                 size_t at = 0;
                 while (at < a.size() && at < b.size() && a[at] == b[at])
                     ++at;
-                roundTripResult = a == b ? "savestate: loaded halfway, the same at the end"
-                                         : "savestate: loaded halfway, DIFFERS at the end (byte " + std::to_string(at) + ")";
+                roundTripResult =
+                    a == b ? "savestate: loaded halfway, the same at the end"
+                           : "savestate: loaded halfway, DIFFERS at the end (byte " + std::to_string(at) + ")";
             }
             troubled += roundTripResult.find("same") == std::string::npos && !roundTripResult.empty();
             const auto problems = sim.problems();
             const auto stuck = size_t(std::count_if(problems.begin(), problems.end(),
-                                                    [](const std::string& p) { return p.rfind("stuck", 0) == 0; }));
+                                                    [](const std::string &p) { return p.rfind("stuck", 0) == 0; }));
             troubled += stuck > 0;
             std::printf("== %s (%c): %s; %zu stuck, %zu waiting\n", m.c_str(), side,
-                        sim.won() ? "won" : sim.lost() ? "lost" : "running", stuck, problems.size() - stuck);
+                        sim.won()    ? "won"
+                        : sim.lost() ? "lost"
+                                     : "running",
+                        stuck, problems.size() - stuck);
             if (!roundTripResult.empty())
                 std::printf("   %s\n", roundTripResult.c_str());
             if (verbose)
-                for (const std::string& l : sim.log())
+                for (const std::string &l : sim.log())
                     std::printf("   %s\n", l.c_str());
-            for (const std::string& p : problems)
+            for (const std::string &p : problems)
                 std::printf("   %s\n", p.c_str());
             // What the script still waits for from the player.
-            if (nw::MissionRun* run = sim.run(); run && !run->finished()) {
+            if (nw::MissionRun *run = sim.run(); run && !run->finished()) {
                 std::string waits;
-                for (const nw::ScriptEvent& e : run->awaited()) {
+                for (const nw::ScriptEvent &e : run->awaited()) {
                     std::string what = e.kind;
-                    for (const std::string& a : e.args)
+                    for (const std::string &a : e.args)
                         what += " " + a;
                     if (waits.find(what) == std::string::npos)
                         waits += (waits.empty() ? "" : "; ") + what;
@@ -486,7 +507,7 @@ int cmdPlayCheck(int argc, char** argv) {
 // Reads a mission script file (Reluva's format, mission_script.h), plays
 // each mission in it through its walkthrough with the generic rules, and
 // prints what it says and how it ends.
-int cmdScriptCheck(int argc, char** argv) {
+int cmdScriptCheck(int argc, char **argv) {
     if (argc != 3) {
         std::fprintf(stderr, "usage: reluva-tool script-check <script file>\n");
         return 2;
@@ -503,27 +524,39 @@ int cmdScriptCheck(int argc, char** argv) {
         std::printf("doesn't read: %s\n", err.message.c_str());
         return 1;
     }
-    const nw::MissionScript* generic = nw::findMissionScript("generic", 'F');
+    const nw::MissionScript *generic = nw::findMissionScript("generic", 'F');
     int bad = 0;
-    for (const nw::MissionScript& m : scripts) {
+    for (const nw::MissionScript &m : scripts) {
         nw::MissionRun run(m, generic);
-        auto show = [](const std::vector<nw::MissionRun::Output>& out) {
-            for (const auto& o : out) {
+        auto show = [](const std::vector<nw::MissionRun::Output> &out) {
+            for (const auto &o : out) {
                 switch (o.kind) {
-                case nw::MissionRun::Output::Message: std::printf("    %s: %s\n", o.sender.c_str(), o.text.c_str()); break;
-                case nw::MissionRun::Output::Completed: std::printf("    [objective %u complete]\n", o.objective); break;
-                case nw::MissionRun::Output::Revealed: std::printf("    [objective %u revealed]\n", o.objective); break;
-                case nw::MissionRun::Output::Won: std::printf("    [won]\n"); break;
-                case nw::MissionRun::Output::Lost: std::printf("    [lost: %u]\n", o.objective); break;
-                default: std::printf("    [%s %s]\n", o.sender.c_str(), o.text.c_str()); break;
+                case nw::MissionRun::Output::kMessage:
+                    std::printf("    %s: %s\n", o.sender.c_str(), o.text.c_str());
+                    break;
+                case nw::MissionRun::Output::kCompleted:
+                    std::printf("    [objective %u complete]\n", o.objective);
+                    break;
+                case nw::MissionRun::Output::kRevealed:
+                    std::printf("    [objective %u revealed]\n", o.objective);
+                    break;
+                case nw::MissionRun::Output::kWon:
+                    std::printf("    [won]\n");
+                    break;
+                case nw::MissionRun::Output::kLost:
+                    std::printf("    [lost: %u]\n", o.objective);
+                    break;
+                default:
+                    std::printf("    [%s %s]\n", o.sender.c_str(), o.text.c_str());
+                    break;
                 }
             }
         };
         std::printf("mission %s (%c): %zu objectives, %zu handlers\n", m.mission.c_str(), m.side, m.objectives.size(),
                     m.handlers.size());
-        for (const nw::ScriptEvent& e : run.walkthrough()) {
+        for (const nw::ScriptEvent &e : run.walkthrough()) {
             std::string what = e.kind;
-            for (const std::string& a : e.args)
+            for (const std::string &a : e.args)
                 what += " " + a;
             double waited = 0;
             const auto out = run.walk(e, waited);
@@ -546,10 +579,16 @@ int cmdScriptCheck(int argc, char** argv) {
     return bad ? 1 : 0;
 }
 
-const Commands kCommands("newworlds", {
-    {"briefing-shots", "[-s F|K|R] [-w W] [-h H] [-t ms] [-e ms] <mission> <out folder> <game folder>", "play a mission's briefing headless and write each step's screen as a PPM", cmdBriefingShots},
-    {"play-check", "[-v] [-s F|K|R] <mission|all> <seconds> <file.cat>...", "play missions without a screen and report what gets stuck (game.md#headless-runs)", cmdPlayCheck},
-    {"script-check", "<script file>", "read a mission script file, play each mission in it through its walkthrough with the generic rules, and print what it says and how it ends", cmdScriptCheck},
-});
+const Commands kCommands(
+    "newworlds",
+    {
+        {"briefing-shots", "[-s F|K|R] [-w W] [-h H] [-t ms] [-e ms] <mission> <out folder> <game folder>",
+         "play a mission's briefing headless and write each step's screen as a PPM", cmdBriefingShots},
+        {"play-check", "[-v] [-s F|K|R] <mission|all> <seconds> <file.cat>...",
+         "play missions without a screen and report what gets stuck (game.md#headless-runs)", cmdPlayCheck},
+        {"script-check", "<script file>",
+         "read a mission script file, play each mission in it through its walkthrough with the generic rules, and print what it says and how it ends",
+         cmdScriptCheck},
+    });
 
 } // namespace

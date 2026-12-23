@@ -8,33 +8,33 @@
 #include "audio/decode.h"
 #include "audio/wav.h"
 #include "common/system.h"
-#include "engines/newworlds/ai_data.h"
-#include "engines/newworlds/briefing_data.h"
-#include "engines/newworlds/bytes.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/colony.h"
-#include "engines/newworlds/economy.h"
-#include "engines/newworlds/exe_image.h"
-#include "engines/newworlds/exe_tables.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/gmf.h"
-#include "engines/newworlds/ground.h"
-#include "engines/newworlds/ground_textures.h"
-#include "engines/newworlds/levels.h"
-#include "engines/newworlds/mdl.h"
-#include "engines/newworlds/mission_script.h"
-#include "engines/newworlds/mission_sim.h"
-#include "engines/newworlds/mission_ui.h"
-#include "engines/newworlds/model_render.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/paths.h"
-#include "engines/newworlds/savestate.h"
-#include "engines/newworlds/start_data.h"
-#include "engines/newworlds/string_table.h"
-#include "engines/newworlds/texture.h"
-#include "engines/newworlds/viewers.h"
-#include "engines/newworlds/x86_calls.h"
+#include "engines/newworlds/game/ai_data.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/formats/bytes.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/formats/exe_image.h"
+#include "engines/newworlds/formats/exe_tables.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/render/ground_textures.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/formats/paths.h"
+#include "engines/newworlds/game/savestate.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/formats/x86_calls.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -56,23 +56,23 @@ namespace {
 using namespace reluva::tool;
 using reluva::newworlds::bytes::asFloat;
 
-bool writeObj(const reluva::newworlds::GeoModel& m, const std::string& path) {
+bool writeObj(const reluva::newworlds::GeoModel &m, const std::string &path) {
     std::ofstream f(reluva::newworlds::fs::fromUtf8(path));
     f << "# exported by reluva-tool geo-info\n";
     // OBJ numbers vertices across the whole file, so offset each part's.
     std::vector<size_t> base;
     size_t next = 1;
-    for (const auto& part : m.parts) {
+    for (const auto &part : m.parts) {
         base.push_back(next);
         next += part.vertices.size();
-        for (const auto& v : part.vertices)
+        for (const auto &v : part.vertices)
             f << "v " << v.x << ' ' << v.y << ' ' << v.z << '\n';
     }
     size_t vt = 1;
     for (size_t pi = 0; pi < m.parts.size(); ++pi) {
         f << "g part" << pi << '\n';
         uint32_t slot = ~0u;
-        for (const auto& face : m.faces) {
+        for (const auto &face : m.faces) {
             if (face.part != pi)
                 continue;
             // The face's texture number, as a material name.
@@ -80,10 +80,10 @@ bool writeObj(const reluva::newworlds::GeoModel& m, const std::string& path) {
                 slot = face.corners.back().extra[4];
                 f << "usemtl slot" << slot << '\n';
             }
-            for (const auto& c : face.corners)
+            for (const auto &c : face.corners)
                 f << "vt " << c.u << ' ' << 1.0f - c.v << '\n';
             f << 'f';
-            for (const auto& c : face.corners)
+            for (const auto &c : face.corners)
                 f << ' ' << base[pi] + c.vertex << '/' << vt++;
             f << '\n';
         }
@@ -91,7 +91,7 @@ bool writeObj(const reluva::newworlds::GeoModel& m, const std::string& path) {
     return bool(f);
 }
 
-int cmdGeoInfo(int argc, char** argv) {
+int cmdGeoInfo(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool geo-info <file.geo> [out.obj]\n");
         return 2;
@@ -105,13 +105,14 @@ int cmdGeoInfo(int argc, char** argv) {
         return 1;
     }
     size_t corners = 0;
-    for (const auto& face : m.faces)
+    for (const auto &face : m.faces)
         corners += face.corners.size();
     std::printf("%zu faces (%zu corners), %zu part(s)\n", m.faces.size(), corners, m.parts.size());
     for (size_t pi = 0; pi < m.parts.size(); ++pi) {
-        const auto& part = m.parts[pi];
-        float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
-        for (const auto& v : part.vertices) {
+        const auto &part = m.parts[pi];
+        float lo[3] = {1e30f, 1e30f, 1e30f};
+        float hi[3] = {-1e30f, -1e30f, -1e30f};
+        for (const auto &v : part.vertices) {
             const float c[3] = {v.x, v.y, v.z};
             for (int i = 0; i < 3; ++i) {
                 lo[i] = std::min(lo[i], c[i]);
@@ -119,20 +120,20 @@ int cmdGeoInfo(int argc, char** argv) {
             }
         }
         size_t faces = 0;
-        for (const auto& face : m.faces)
+        for (const auto &face : m.faces)
             faces += face.part == pi;
         std::string lists;
-        for (const auto& list : part.normalLists)
+        for (const auto &list : part.normalLists)
             lists += (lists.empty() ? "" : "+") + std::to_string(list.size());
         std::printf("  part %zu (%u): %zu faces, %zu vertices, %zu edges, normal lists of %s; x %g..%g, y %g..%g, "
                     "z %g..%g\n",
                     pi, part.node, faces, part.vertices.size(), part.edges.size(),
-                    lists.empty() ? "none" : lists.c_str(), double(lo[0]),
-                    double(hi[0]), double(lo[1]), double(hi[1]), double(lo[2]), double(hi[2]));
+                    lists.empty() ? "none" : lists.c_str(), double(lo[0]), double(hi[0]), double(lo[1]), double(hi[1]),
+                    double(lo[2]), double(hi[2]));
     }
     std::printf("z %g to %g; radius %g\n", double(m.zMin), double(m.zMax), double(m.radius));
     for (size_t i = 0; i < m.attachments.size(); ++i) {
-        const auto& a = m.attachments[i];
+        const auto &a = m.attachments[i];
         std::printf("  attachment %zu at (%g, %g, %g); frame", i, double(a.position.x), double(a.position.y),
                     double(a.position.z));
         for (float f : a.frame)
@@ -145,39 +146,42 @@ int cmdGeoInfo(int argc, char** argv) {
     for (size_t i = 1; i < m.faces.size(); ++i)
         ++seconds[m.faces[i].groupB];
     std::printf("faces' second header value (value x count):");
-    for (const auto& [value, n] : seconds)
+    for (const auto &[value, n] : seconds)
         std::printf(" %u x%u", value, n);
     std::printf("\n");
     // The last value of each face's last corner: a texture number?
     std::map<uint32_t, unsigned> tails;
-    for (const auto& face : m.faces)
+    for (const auto &face : m.faces)
         ++tails[face.corners.back().extra[4]];
     std::printf("last value of each face's last corner (value x count):");
-    for (const auto& [value, n] : tails)
+    for (const auto &[value, n] : tails)
         std::printf(" %u x%u", value, n);
     std::printf("\n");
 
     // Test: is the second value an index into the face's part's first normal
     // list, giving the face's normal? Compare with the normal worked out from
     // the corners (Newell's method), either way round.
-    unsigned same = 0, opposite = 0, other = 0, outOfRange = 0;
+    unsigned same = 0;
+    unsigned opposite = 0;
+    unsigned other = 0;
+    unsigned outOfRange = 0;
     for (size_t i = 1; i < m.faces.size(); ++i) {
-        const auto& face = m.faces[i];
-        const auto& part = m.parts[face.part];
+        const auto &face = m.faces[i];
+        const auto &part = m.parts[face.part];
         if (part.normalLists.empty() || face.groupB >= part.normalLists[0].size()) {
             ++outOfRange;
             continue;
         }
         double n[3] = {0, 0, 0};
         for (size_t k = 0; k < face.corners.size(); ++k) {
-            const auto& a = part.vertices[face.corners[k].vertex];
-            const auto& b = part.vertices[face.corners[(k + 1) % face.corners.size()].vertex];
+            const auto &a = part.vertices[face.corners[k].vertex];
+            const auto &b = part.vertices[face.corners[(k + 1) % face.corners.size()].vertex];
             n[0] += double(a.y - b.y) * double(a.z + b.z);
             n[1] += double(a.z - b.z) * double(a.x + b.x);
             n[2] += double(a.x - b.x) * double(a.y + b.y);
         }
         const double len = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-        const auto& s = part.normalLists[0][face.groupB];
+        const auto &s = part.normalLists[0][face.groupB];
         const double cosine = len > 0 ? (n[0] * s.x + n[1] * s.y + n[2] * s.z) / len : 0;
         if (cosine > 0.99)
             ++same;
@@ -199,7 +203,7 @@ int cmdGeoInfo(int argc, char** argv) {
     return 0;
 }
 
-int cmdGeoFaces(int argc, char** argv) {
+int cmdGeoFaces(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool geo-faces <file.geo>\n");
         return 2;
@@ -222,7 +226,8 @@ int cmdGeoFaces(int argc, char** argv) {
         std::printf("face %u at 0x%zx: (%u, %u, %u, %u)\n", i, p, rd32(d, p), rd32(d, p + 4), n, rd32(d, p + 12));
         p += 16;
         for (uint32_t k = 0; k < n; ++k, p += 32) {
-            const float u = asFloat(rd32(d, p + 4)), v = asFloat(rd32(d, p + 8));
+            const float u = asFloat(rd32(d, p + 4));
+            const float v = asFloat(rd32(d, p + 8));
             std::printf("    v %-4u uv %9.4f %9.4f  rest %u %u %u %u %u\n", rd32(d, p), double(u / 65536),
                         double(v / 65536), rd32(d, p + 12), rd32(d, p + 16), rd32(d, p + 20), rd32(d, p + 24),
                         rd32(d, p + 28));
@@ -233,17 +238,17 @@ int cmdGeoFaces(int argc, char** argv) {
     return 0;
 }
 
-int cmdMdlInfo(int argc, char** argv) {
+int cmdMdlInfo(int argc, char **argv) {
     if (argc != 3) {
         std::fprintf(stderr, "usage: reluva-tool mdl-info <file.mdl | file.cat>\n");
         return 2;
     }
     namespace nw = reluva::newworlds;
-    auto list = [](const char* what, const std::vector<nw::MdlModel::Name>& names) {
+    auto list = [](const char *what, const std::vector<nw::MdlModel::Name> &names) {
         if (names.empty())
             return;
         std::printf("  %s:", what);
-        for (const auto& n : names)
+        for (const auto &n : names)
             std::printf(" %s=%d", n.name.c_str(), n.value);
         std::printf("\n");
     };
@@ -255,10 +260,11 @@ int cmdMdlInfo(int argc, char** argv) {
             return 1;
         }
         std::map<std::string, unsigned> states;
-        unsigned count = 0, failed = 0;
+        unsigned count = 0;
+        unsigned failed = 0;
         std::vector<uint8_t> data;
-        for (const auto& e : cat.entries()) {
-            if (e.tag != nw::cattag::Mdl)
+        for (const auto &e : cat.entries()) {
+            if (e.tag != nw::cattag::kMdl)
                 continue;
             ++count;
             nw::MdlModel m;
@@ -271,12 +277,12 @@ int cmdMdlInfo(int argc, char** argv) {
                 continue;
             }
             std::string key;
-            for (const auto& s : m.states)
+            for (const auto &s : m.states)
                 key += (key.empty() ? "" : ", ") + (s.empty() ? std::string("(unnamed)") : s);
             ++states[key.empty() ? "(none listed)" : key];
         }
         std::printf("%u metamodels, %u decode\nstates:\n", count, count - failed);
-        for (const auto& [k, n] : states)
+        for (const auto &[k, n] : states)
             std::printf("  %4u  %s\n", n, k.c_str());
         return failed ? 1 : 0;
     }
@@ -296,13 +302,13 @@ int cmdMdlInfo(int argc, char** argv) {
     list("places", m.places);
     list("animated", m.animated);
     std::printf("  states:");
-    for (const auto& s : m.states)
+    for (const auto &s : m.states)
         std::printf(" \"%s\"", s.c_str());
     std::printf("\n");
     for (size_t i = 0; i < m.reference.size(); ++i) {
-        const auto& t = m.reference[i];
+        const auto &t = m.reference[i];
         std::string name = "#" + std::to_string(i);
-        for (const auto& a : m.animated)
+        for (const auto &a : m.animated)
             if (a.value == int32_t(i))
                 name = a.name;
         std::printf("  reference pose %zu %-16s at (%g, %g, %g)\n", i, name.c_str(), double(t.position.x),
@@ -314,7 +320,7 @@ int cmdMdlInfo(int argc, char** argv) {
 // Per texture number of each model: how many faces use it, their area, how
 // they face (share of area facing up, down or sideways) and the range of
 // their texture coordinates, to tell what kind of texture each must be.
-int cmdGeoSlots(int argc, char** argv) {
+int cmdGeoSlots(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool geo-slots <file.geo>...\n");
         return 2;
@@ -327,16 +333,22 @@ int cmdGeoSlots(int argc, char** argv) {
             std::printf("%s: doesn't read\n", argv[a]);
             continue;
         }
-        struct Slot { unsigned faces = 0; double area = 0, up = 0, down = 0, tilt = 0; float u0 = 1e9f, u1 = -1e9f, v0 = 1e9f, v1 = -1e9f; };
+        struct Slot {
+            unsigned faces = 0;
+            double area = 0, up = 0, down = 0, tilt = 0;
+            float u0 = 1e9f, u1 = -1e9f, v0 = 1e9f, v1 = -1e9f;
+        };
         std::map<uint32_t, Slot> slots;
-        for (const auto& f : geo.faces) {
-            Slot& sl = slots[f.corners.back().extra[4]];
+        for (const auto &f : geo.faces) {
+            Slot &sl = slots[f.corners.back().extra[4]];
             ++sl.faces;
-            const auto& vs = geo.parts[f.part].vertices;
-            double nx = 0, ny = 0, nz = 0;
+            const auto &vs = geo.parts[f.part].vertices;
+            double nx = 0;
+            double ny = 0;
+            double nz = 0;
             for (size_t i = 0; i < f.corners.size(); ++i) {
-                const auto& p = vs[f.corners[i].vertex];
-                const auto& q = vs[f.corners[(i + 1) % f.corners.size()].vertex];
+                const auto &p = vs[f.corners[i].vertex];
+                const auto &q = vs[f.corners[(i + 1) % f.corners.size()].vertex];
                 nx += (p.y - q.y) * (p.z + q.z);
                 ny += (p.z - q.z) * (p.x + q.x);
                 nz += (p.x - q.x) * (p.y + q.y);
@@ -347,7 +359,7 @@ int cmdGeoSlots(int argc, char** argv) {
             sl.area += area;
             if (area > 0) {
                 const double c = nz / (2 * area); // faces are clockwise from the front, so -c is up
-                sl.tilt += std::fabs(c) * area;  // |cos| of the angle from vertical axis, area-weighted
+                sl.tilt += std::fabs(c) * area;   // |cos| of the angle from vertical axis, area-weighted
                 if (-c > 0.7)
                     sl.up += area;
                 else if (c > 0.7)
@@ -355,10 +367,11 @@ int cmdGeoSlots(int argc, char** argv) {
             }
         }
         std::printf("%s:\n", argv[a]);
-        for (const auto& [n, sl] : slots)
-            std::printf("  %u: %3u faces, area %9.0f, up %3.0f%% down %3.0f%%, u %5.2f..%5.2f v %5.2f..%5.2f, tilt %.2f\n", n,
-                        sl.faces, sl.area, sl.area ? 100 * sl.up / sl.area : 0, sl.area ? 100 * sl.down / sl.area : 0,
-                        sl.u0, sl.u1, sl.v0, sl.v1, sl.area ? sl.tilt / sl.area : 0);
+        for (const auto &[n, sl] : slots)
+            std::printf(
+                "  %u: %3u faces, area %9.0f, up %3.0f%% down %3.0f%%, u %5.2f..%5.2f v %5.2f..%5.2f, tilt %.2f\n", n,
+                sl.faces, sl.area, sl.area ? 100 * sl.up / sl.area : 0, sl.area ? 100 * sl.down / sl.area : 0, sl.u0,
+                sl.u1, sl.v0, sl.v1, sl.area ? sl.tilt / sl.area : 0);
     }
     return 0;
 }
@@ -367,7 +380,7 @@ int cmdGeoSlots(int argc, char** argv) {
 // viewer shows them, two views each with its name: every main model (not
 // lod/ or a variant) whose name holds the filter, from the
 // archives given. Textures are found across all of them.
-int cmdGeoSheet(int argc, char** argv) {
+int cmdGeoSheet(int argc, char **argv) {
     // -l: larger cells, four views each, a model a row; -t: eight views
     // round it at the briefings' height.
     const bool turntable = argc >= 3 && std::strcmp(argv[2], "-t") == 0;
@@ -391,16 +404,18 @@ int cmdGeoSheet(int argc, char** argv) {
     const std::vector<nw::TextureFile> textures = nw::listTextureFiles(archives);
     const std::string filter = argv[3];
     std::vector<std::string> names;
-    for (const auto& a : archives)
-        for (const auto& e : a->entries()) {
-            std::string folder, stem, ext;
+    for (const auto &a : archives)
+        for (const auto &e : a->entries()) {
+            std::string folder;
+            std::string stem;
+            std::string ext;
             nw::splitName(e.name, folder, stem, ext);
             // Variants: damaged (_d, _ad), low detail (_l), shadow (_s) and
             // placement outline (_p).
-            const bool variant = stem.size() > 2 && (stem.ends_with("_d") || stem.ends_with("_l") || stem.ends_with("_s") ||
-                                                     stem.ends_with("_p") ||
-                                                     (stem.ends_with("d") && stem[stem.size() - 3] == '_'));
-            if (e.tag == nw::cattag::Geometry && e.name.find("/lod/") == std::string::npos && !variant &&
+            const bool variant =
+                stem.size() > 2 && (stem.ends_with("_d") || stem.ends_with("_l") || stem.ends_with("_s") ||
+                                    stem.ends_with("_p") || (stem.ends_with("d") && stem[stem.size() - 3] == '_'));
+            if (e.tag == nw::cattag::kGeometry && e.name.find("/lod/") == std::string::npos && !variant &&
                 e.name.find(filter) != std::string::npos)
                 names.push_back(e.name);
         }
@@ -408,7 +423,10 @@ int cmdGeoSheet(int argc, char** argv) {
         std::fprintf(stderr, "no models match %s\n", filter.c_str());
         return 1;
     }
-    const int kCellW = large ? 320 : 200, kCellH = large ? 240 : 150, kPerRow = large ? 1 : 4, kViews = turntable ? 8 : large ? 4 : 2;
+    const int kCellW = large ? 320 : 200;
+    const int kCellH = large ? 240 : 150;
+    const int kPerRow = large ? 1 : 4;
+    const int kViews = turntable ? 8 : large ? 4 : 2;
     const int rows = int((names.size() + size_t(kPerRow) - 1) / size_t(kPerRow));
     reluva::Surface sheet;
     sheet.create(kPerRow * kViews * kCellW, rows * kCellH, reluva::PixelFormat::kRGBA32);
@@ -421,16 +439,20 @@ int cmdGeoSheet(int argc, char** argv) {
         for (int view = 0; view < kViews; ++view) {
             for (size_t p = 0; p < cell.pixels.size(); p += 4)
                 cell.pixels[p] = 0, cell.pixels[p + 1] = 0, cell.pixels[p + 2] = 24, cell.pixels[p + 3] = 255;
-            static constexpr float kYaw[4] = {0.6f, 2.7f, 1.6f, 4.2f}, kPitch[4] = {0.35f, 0.9f, 0.15f, 0.35f};
+            static constexpr float kYaw[4] = {0.6f, 2.7f, 1.6f, 4.2f};
+            static constexpr float kPitch[4] = {0.35f, 0.9f, 0.15f, 0.35f};
             if (ok)
                 nw::drawModelView(cell, raster, m, turntable ? float(view) * 0.7854f : kYaw[view],
                                   turntable ? 0.35f : kPitch[view]);
             if (view == 0) {
-                std::string folder, stem, ext;
+                std::string folder;
+                std::string stem;
+                std::string ext;
                 nw::splitName(names[i], folder, stem, ext);
                 reluva::font::drawText(cell, 3, 3, ok ? stem : stem + " ?", {255, 230, 80});
             }
-            const int x0 = int(i % size_t(kPerRow)) * kViews * kCellW + view * kCellW, y0 = int(i / size_t(kPerRow)) * kCellH;
+            const int x0 = int(i % size_t(kPerRow)) * kViews * kCellW + view * kCellW;
+            const int y0 = int(i / size_t(kPerRow)) * kCellH;
             for (int y = 0; y < kCellH; ++y)
                 std::memcpy(sheet.row(y0 + y) + x0 * 4, cell.row(y), size_t(kCellW) * 4);
         }
@@ -439,12 +461,12 @@ int cmdGeoSheet(int argc, char** argv) {
     out << "P6\n" << sheet.w << ' ' << sheet.h << "\n255\n";
     for (int y = 0; y < sheet.h; ++y)
         for (int x = 0; x < sheet.w; ++x)
-            out.write(reinterpret_cast<const char*>(sheet.row(y) + x * 4), 3);
+            out.write(reinterpret_cast<const char *>(sheet.row(y) + x * 4), 3);
     std::printf("%zu models drawn to %s\n", names.size(), argv[2]);
     return out ? 0 : 1;
 }
 
-int cmdGeoTextures(int argc, char** argv) {
+int cmdGeoTextures(int argc, char **argv) {
     int first = 2;
     const bool all = argc > 2 && std::strcmp(argv[2], "-a") == 0;
     if (all)
@@ -464,43 +486,47 @@ int cmdGeoTextures(int argc, char** argv) {
         archives.push_back(std::move(cat));
     }
     const std::vector<nw::TextureFile> textures = nw::listTextureFiles(archives);
-    unsigned models = 0, without = 0, short_ = 0;
+    unsigned models = 0;
+    unsigned without = 0;
+    unsigned shortOf = 0;
     std::vector<uint8_t> data;
-    for (const auto& cat : archives)
-        for (const auto& e : cat->entries()) {
-            if (e.tag != nw::cattag::Geometry)
+    for (const auto &cat : archives)
+        for (const auto &e : cat->entries()) {
+            if (e.tag != nw::cattag::kGeometry)
                 continue;
             ++models;
             // How many textures the faces number: the highest number + 1.
             uint32_t needed = 0;
             nw::GeoModel m;
             if (!cat->read(e, data) && !nw::parseGeo(data, m))
-                for (const auto& face : m.faces)
+                for (const auto &face : m.faces)
                     needed = std::max(needed, face.corners.back().extra[4] + 1);
             auto slots = nw::findModelTextures(e.name, textures, needed);
             nw::addDoorTextures(m, e.name, textures, slots);
             nw::addPadTextures(m, e.name, textures, slots);
-            const size_t found = size_t(std::count_if(slots.begin(), slots.end(), [](auto* t) { return t; }));
+            const size_t found = size_t(std::count_if(slots.begin(), slots.end(), [](auto *t) { return t; }));
             const bool tooFew = found < needed;
             if (found == 0)
                 ++without;
             else if (tooFew)
-                ++short_;
+                ++shortOf;
             if (!all && !tooFew)
                 continue;
             std::printf("%s: needs %u, found", e.name.c_str(), needed);
-            for (const auto* t : slots)
+            for (const auto *t : slots)
                 std::printf(" %s", t ? t->stem.c_str() : "?");
             if (slots.empty())
                 std::printf(" none");
             if (tooFew) {
                 // Textures in the same folder whose names start like the model's.
-                std::string folder, stem, ext;
+                std::string folder;
+                std::string stem;
+                std::string ext;
                 nw::splitName(e.name, folder, stem, ext);
                 const size_t prefix = std::min<size_t>(3, stem.size());
                 std::printf("; similar:");
                 unsigned shown = 0;
-                for (const auto& t : textures)
+                for (const auto &t : textures)
                     if (t.folder == folder && t.stem.compare(0, prefix, stem, 0, prefix) == 0 && shown++ < 10)
                         std::printf(" %s", t.stem.c_str());
                 if (!shown)
@@ -508,18 +534,18 @@ int cmdGeoTextures(int argc, char** argv) {
             }
             std::printf("\n");
         }
-    std::printf("%u models: %u without textures, %u with fewer than their faces number\n", models, without,
-                short_);
+    std::printf("%u models: %u without textures, %u with fewer than their faces number\n", models, without, shortOf);
     return 0;
 }
 
-int cmdGeoSurvey(int argc, char** argv) {
+int cmdGeoSurvey(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool geo-survey <file.cat>...\n");
         return 2;
     }
     std::map<std::string, std::vector<std::string>> failures;
-    unsigned total = 0, ok = 0;
+    unsigned total = 0;
+    unsigned ok = 0;
     std::vector<uint8_t> d;
     for (int a = 2; a < argc; ++a) {
         reluva::newworlds::CatArchive cat;
@@ -527,8 +553,8 @@ int cmdGeoSurvey(int argc, char** argv) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }
-        for (const auto& e : cat.entries()) {
-            if (e.tag != reluva::newworlds::cattag::Geometry || cat.read(e, d))
+        for (const auto &e : cat.entries()) {
+            if (e.tag != reluva::newworlds::cattag::kGeometry || cat.read(e, d))
                 continue;
             ++total;
             reluva::newworlds::GeoModel m;
@@ -539,7 +565,7 @@ int cmdGeoSurvey(int argc, char** argv) {
             }
             // Group by message with numbers (decimal or 0x hex) removed.
             std::string key;
-            const std::string& msg = err.message;
+            const std::string &msg = err.message;
             for (size_t i = 0; i < msg.size();) {
                 if (msg[i] >= '0' && msg[i] <= '9') {
                     if (msg.compare(i, 2, "0x") == 0)
@@ -556,7 +582,7 @@ int cmdGeoSurvey(int argc, char** argv) {
         }
     }
     std::printf("%u models, %u decode\n\n", total, ok);
-    for (const auto& [key, list] : failures) {
+    for (const auto &[key, list] : failures) {
         std::printf("%5zu  %s\n", list.size(), key.c_str());
         for (size_t i = 0; i < list.size() && i < 3; ++i)
             std::printf("       e.g. %s\n", list[i].c_str());
@@ -564,14 +590,21 @@ int cmdGeoSurvey(int argc, char** argv) {
     return 0;
 }
 
-const Commands kCommands("newworlds", {
-    {"geo-info", "<file.geo> [out.obj]", "decode a model; optionally export it as OBJ", cmdGeoInfo},
-    {"geo-faces", "<file.geo>", "walk a model's faces, showing each header and corner, and dump the bytes where the walk stops", cmdGeoFaces},
-    {"geo-slots", "<file.geo>...", "per texture number: faces, area, facing, texture coordinates", cmdGeoSlots},
-    {"geo-sheet", "[-l|-t] <out.ppm> <name filter> <file.cat>...", "draw models to a contact sheet, two views each (-l: larger, four; -t: eight round it)", cmdGeoSheet},
-    {"geo-textures", "[-a] <file.cat>...", "show which textures each model gets (by default only models with too few, with similar names)", cmdGeoTextures},
-    {"geo-survey", "<file.cat>...", "decode every model, group failures by reason", cmdGeoSurvey},
-    {"mdl-info", "<file.mdl | file.cat>", "show a metamodel's names and states, or survey every one in an archive", cmdMdlInfo},
-});
+const Commands kCommands(
+    "newworlds",
+    {
+        {"geo-info", "<file.geo> [out.obj]", "decode a model; optionally export it as OBJ", cmdGeoInfo},
+        {"geo-faces", "<file.geo>",
+         "walk a model's faces, showing each header and corner, and dump the bytes where the walk stops", cmdGeoFaces},
+        {"geo-slots", "<file.geo>...", "per texture number: faces, area, facing, texture coordinates", cmdGeoSlots},
+        {"geo-sheet", "[-l|-t] <out.ppm> <name filter> <file.cat>...",
+         "draw models to a contact sheet, two views each (-l: larger, four; -t: eight round it)", cmdGeoSheet},
+        {"geo-textures", "[-a] <file.cat>...",
+         "show which textures each model gets (by default only models with too few, with similar names)",
+         cmdGeoTextures},
+        {"geo-survey", "<file.cat>...", "decode every model, group failures by reason", cmdGeoSurvey},
+        {"mdl-info", "<file.mdl | file.cat>", "show a metamodel's names and states, or survey every one in an archive",
+         cmdMdlInfo},
+    });
 
 } // namespace

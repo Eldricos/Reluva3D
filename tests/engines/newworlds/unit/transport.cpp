@@ -5,39 +5,39 @@
 //
 //   reluva-tests newworlds.unit.transport
 
-#include "engines/newworlds/ai_sides.h"
-#include "engines/newworlds/arf.h"
-#include "engines/newworlds/briefing.h"
-#include "engines/newworlds/briefing_data.h"
-#include "engines/newworlds/model_render.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/colony.h"
-#include "engines/newworlds/economy.h"
-#include "engines/newworlds/field_work.h"
-#include "engines/newworlds/fog.h"
-#include "engines/newworlds/repairs.h"
-#include "engines/newworlds/research.h"
-#include "engines/newworlds/script_effects.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/front_end.h"
-#include "engines/newworlds/string_table.h"
-#include "engines/newworlds/texture.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/gmf.h"
-#include "engines/newworlds/ground.h"
-#include "engines/newworlds/levels.h"
-#include "engines/newworlds/campaign.h"
-#include "engines/newworlds/mdl.h"
-#include "engines/newworlds/mission_script.h"
-#include "engines/newworlds/mission_sim.h"
-#include "engines/newworlds/mission_ui.h"
-#include "engines/newworlds/placement.h"
-#include "engines/newworlds/model_pose.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/rasterizer.h"
-#include "engines/newworlds/star_system.h"
-#include "engines/newworlds/start_data.h"
-#include "engines/newworlds/world.h"
+#include "engines/newworlds/game/ai_sides.h"
+#include "engines/newworlds/formats/arf.h"
+#include "engines/newworlds/game/briefing.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/game/field_work.h"
+#include "engines/newworlds/game/fog.h"
+#include "engines/newworlds/game/repairs.h"
+#include "engines/newworlds/game/research.h"
+#include "engines/newworlds/game/script_effects.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/ui/front_end.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/campaign.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/game/placement.h"
+#include "engines/newworlds/game/model_pose.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/render/rasterizer.h"
+#include "engines/newworlds/render/star_system.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/game/world.h"
 
 #include "tests/engines/newworlds/fixtures.h"
 #include "tests/support/test.h"
@@ -65,10 +65,10 @@ namespace {
 // the next site waits for them; done, they fly home. A mine sends ore
 // only while a cargo bee serves it.
 void testBees() {
-    auto built = [](Economy& e, double seconds) {
+    auto built = [](Economy &e, double seconds) {
         int n = 0;
         for (double t = 0; t < seconds; t += 0.05)
-            for (const ScriptEvent& x : e.advance(0.05))
+            for (const ScriptEvent &x : e.advance(0.05))
                 n += x.kind == "built";
         return n;
     };
@@ -87,9 +87,11 @@ void testBees() {
     const int second = e.order("construction-yard", -15000, 0, 0, 0);
     CHECK(yard && second);
     {
-        double t = 0, four = -1, done = -1;
+        double t = 0;
+        double four = -1;
+        double done = -1;
         for (; t < 120 && done < 0; t += 0.05) {
-            for (const ScriptEvent& x : e.advance(0.05))
+            for (const ScriptEvent &x : e.advance(0.05))
                 if (x.kind == "built")
                     done = t;
             if (four < 0 && e.beesAt(yard) == 4)
@@ -99,9 +101,11 @@ void testBees() {
     }
     // On to the second (30000 away: 30 ticks), all four, its 45 s.
     {
-        double t = 0, four = -1, done = -1;
+        double t = 0;
+        double four = -1;
+        double done = -1;
         for (; t < 120 && done < 0; t += 0.05) {
-            for (const ScriptEvent& x : e.advance(0.05))
+            for (const ScriptEvent &x : e.advance(0.05))
                 if (x.kind == "built")
                     done = t;
             if (four < 0 && e.beesAt(second) == 4)
@@ -116,17 +120,19 @@ void testBees() {
     // side, at rest, where it waits for the dock (STNW.exe 0x5ef710; a
     // recording of the game, 2026-11-21).
     built(e, 0.1);
-    CHECK(std::any_of(e.bees().begin(), e.bees().end(), [&](const Economy::Bee& b) {
+    CHECK(std::any_of(e.bees().begin(), e.bees().end(), [&](const Economy::Bee &b) {
         if (b.flight == 0 || b.way.size() != 2 || !e.hub())
             return false;
-        const Economy::BeeLeg &up = b.way[0], &level = b.way[1];
+        const Economy::BeeLeg &up = b.way[0];
+        const Economy::BeeLeg &level = b.way[1];
         const float out = std::hypot(level.p1[0] - e.hub()->x, level.p1[1] - e.hub()->y);
-        const float ahead = (up.p1[0] - up.p0[0]) * (level.p1[0] - up.p0[0]) + (up.p1[1] - up.p0[1]) * (level.p1[1] - up.p0[1]);
+        const float ahead =
+            (up.p1[0] - up.p0[0]) * (level.p1[0] - up.p0[0]) + (up.p1[1] - up.p0[1]) * (level.p1[1] - up.p0[1]);
         return up.p1[2] >= 9000 && up.v1[2] == 0 && std::hypot(up.v1[0], up.v1[1]) > 1 && level.v0 == up.v1 &&
                ahead > 0 && level.p1[2] == up.p1[2] && level.v1 == std::array<float, 3>{} && out > 2000;
     }));
     built(e, 14); // home, in through the hub's dock one at a time
-    CHECK(std::all_of(e.bees().begin(), e.bees().end(), [](const Economy::Bee& b) { return b.home; }));
+    CHECK(std::all_of(e.bees().begin(), e.bees().end(), [](const Economy::Bee &b) { return b.home; }));
     // With the hub's dock points (the Federation's, turned as it stands)
     // and the ground 400 up: each bee waits its turn out of sight, comes
     // out of the level dock (LOCK to RELEASE at 194 over the ground, up to
@@ -138,7 +144,7 @@ void testBees() {
     {
         Economy d('F', {5000, 5000, 5000, 5000, 5000, 5000}, 50, map);
         d.setGround([](float, float) { return 400.0f; });
-        d.setDocks([](const std::string& type) {
+        d.setDocks([](const std::string &type) {
             Economy::DockPoints p;
             if (type == "colony-hub") {
                 p.known = true;
@@ -150,19 +156,26 @@ void testBees() {
         d.addBuilt("colony-hub", 0, 0);
         d.setBees(2, 0);
         const int site = d.order("construction-yard", 30000, 0, 0, 0);
-        bool low = false, lane = false, hovered = false;
+        bool low = false;
+        bool lane = false;
+        bool hovered = false;
         int working = 0;
-        for (double t = 0; t < 120 && d.pendingBuilds() + int(std::count_if(d.bees().begin(), d.bees().end(), [](const Economy::Bee& b) { return !b.home; })) > 0; t += 0.05) {
+        for (double t = 0;
+             t < 120 && d.pendingBuilds() + int(std::count_if(d.bees().begin(), d.bees().end(),
+                                                              [](const Economy::Bee &b) { return !b.home; })) >
+                            0;
+             t += 0.05) {
             d.advance(0.05);
-            for (const Economy::Bee& b : d.bees()) {
+            for (const Economy::Bee &b : d.bees()) {
                 if (b.home || b.hidden)
                     continue;
                 low = low || b.z < 400 + 194 - 1 || (std::hypot(b.x, b.y) < 100 && b.z < 400 + 100);
                 lane = lane || b.z >= 9000;
-                hovered = hovered || (b.docking && b.dock > 20 && std::hypot(b.x + 52, b.y - 6514) < 1 && std::abs(b.z - 5712) < 1);
+                hovered = hovered || (b.docking && b.dock > 20 && std::hypot(b.x + 52, b.y - 6514) < 1 &&
+                                      std::abs(b.z - 5712) < 1);
                 if (b.working && b.site == site) {
                     int ticks = 0;
-                    for (const Economy::BeeLeg& l : b.way)
+                    for (const Economy::BeeLeg &l : b.way)
                         ticks += l.ticks;
                     working += ticks == b.wayT && std::abs(b.z - 900) < 1;
                 }
@@ -172,7 +185,7 @@ void testBees() {
         CHECK(lane);
         CHECK(hovered);
         CHECK(working > 0);
-        CHECK(std::all_of(d.bees().begin(), d.bees().end(), [](const Economy::Bee& b) { return b.home; }));
+        CHECK(std::all_of(d.bees().begin(), d.bees().end(), [](const Economy::Bee &b) { return b.home; }));
     }
     // One bee: four times as long, and a second for each of its three
     // flights over to its next section ("BeeHight": 20 ticks, building
@@ -189,15 +202,16 @@ void testBees() {
     // 56 s).
     for (int bees : {1, 2}) {
         Economy s('F', {5000, 5000, 5000, 5000, 5000, 5000}, 50, map);
-        s.setSections([](const std::string& type) {
+        s.setSections([](const std::string &type) {
             return type == "construction-yard" ? std::array<int, 4>{6, 9, 13, 7} : std::array<int, 4>{};
         });
         s.addBuilt("colony-hub", 0, 0);
         s.setBees(bees, 0);
         CHECK(s.order("construction-yard", 3000, 0, 0, 0));
-        double t = 0, done = -1;
+        double t = 0;
+        double done = -1;
         for (; t < 200 && done < 0; t += 0.05)
-            for (const ScriptEvent& x : s.advance(0.05))
+            for (const ScriptEvent &x : s.advance(0.05))
                 if (x.kind == "built")
                     done = t;
         CHECK(bees == 1 ? done > 105 && done < 110 : done > 55 && done < 60);
@@ -209,13 +223,14 @@ void testBees() {
     // on one by one).
     {
         Economy s('F', {5000, 5000, 5000, 5000, 5000, 5000}, 50, map);
-        s.setSections([](const std::string& type) {
+        s.setSections([](const std::string &type) {
             return type == "power-generator" ? std::array<int, 4>{23, 13, 28, 19} : std::array<int, 4>{};
         });
         s.addBuilt("colony-hub", 0, 0);
         s.addBuilt("construction-yard", -20000, 0);
         s.setBees(4, 0);
-        const int g1 = s.order("power-generator", 3000, 0, 0, 0), g2 = s.order("power-generator", 3000, 20000, 0, 0);
+        const int g1 = s.order("power-generator", 3000, 0, 0, 0);
+        const int g2 = s.order("power-generator", 3000, 20000, 0, 0);
         CHECK(g1 && g2);
         if (!g1 || !g2)
             return;
@@ -241,12 +256,12 @@ void testBees() {
         m.addBuilt("resource-processor", 20000, 20000);
         m.addBuilt("storage-facility", -20000, 0);
         m.setBees(4, cargo, 1); // the yard, processor and storage get a worker bee free; one spare
-        CHECK(std::count_if(m.bees().begin(), m.bees().end(), [](const Economy::Bee& b) { return b.worker; }) == 4);
+        CHECK(std::count_if(m.bees().begin(), m.bees().end(), [](const Economy::Bee &b) { return b.worker; }) == 4);
         CHECK(m.order("mining-station", 2.5f * 16384, 3.5f * 16384, 5, 7));
         CHECK(built(m, 100) == 1); // 22 s out, 60 s building
         built(m, 45);              // (its crew from the hub's pool at once)
-        const bool parked = std::any_of(m.pods().begin(), m.pods().end(), [](const Economy::Pod& p) {
-            return p.state == Economy::Pod::Parked && !p.refined;
+        const bool parked = std::any_of(m.pods().begin(), m.pods().end(), [](const Economy::Pod &p) {
+            return p.state == Economy::Pod::kParked && !p.refined;
         });
         const auto stock = m.oreStock();
         const float arrived = std::accumulate(stock.begin(), stock.end(), 0.0f);
@@ -257,12 +272,12 @@ void testBees() {
             // The processor's goods, packed once there's a pod's worth,
             // reach the storage facility's own store by the same bees.
             int storage = 0;
-            for (const ColonyStructure& c : m.structures())
+            for (const ColonyStructure &c : m.structures())
                 if (c.type == "storage-facility")
                     storage = c.id;
             const Stock before = m.storeOf(storage);
             built(m, 400);
-            CHECK(m.storeOf(storage)[Nitrium] > before[Nitrium]);
+            CHECK(m.storeOf(storage)[kNitrium] > before[kNitrium]);
         } else {
             CHECK(parked && arrived == 0);
             built(m, 60);
@@ -271,9 +286,9 @@ void testBees() {
             // The mine stops with four waiting inside it (those on its yard
             // aside).
             CHECK(std::count_if(m.pods().begin(), m.pods().end(),
-                                [](const Economy::Pod& p) { return p.state == Economy::Pod::Queued; }) <= 5);
+                                [](const Economy::Pod &p) { return p.state == Economy::Pod::kQueued; }) <= 5);
         }
-        for (const Economy::Pod& p : m.pods())
+        for (const Economy::Pod &p : m.pods())
             CHECK(p.load[size_t(4)] > 0 || p.refined); // magnesite (kind 5) in every ore pod
     }
     // A yard: an L round the outer corner of the quarter block its dock
@@ -282,10 +297,11 @@ void testBees() {
     {
         Economy y('F', {5000, 5000, 5000, 5000, 5000, 5000}, 50, ore);
         const int st = y.addBuilt("storage-facility", 2.5f * 16384, 3.5f * 16384);
-        const ColonyStructure* c = y.structure(st);
+        const ColonyStructure *c = y.structure(st);
         CHECK(c != nullptr);
         if (c) {
-            const float ox = 2.5f * 16384, oy = 3.5f * 16384;
+            const float ox = 2.5f * 16384;
+            const float oy = 3.5f * 16384;
             CHECK(y.padPlace(*c, 0) == std::make_pair(ox + 7936, oy + 0.0f));
             CHECK(y.padPlace(*c, 8) == std::make_pair(ox + 7936, oy + 7936));
             CHECK(y.padPlace(*c, 15) == std::make_pair(ox + 992, oy + 7936));
@@ -317,14 +333,15 @@ void testTransports() {
     colony.push_back({"accommodation", "", 446, 210}); // its 8 crew leave the hub room for a ride
     MissionSim sim("F1", 'F', t, map, 64, 64, colony);
     CHECK(sim.transports() == 2 && sim.transportsHoused() == 2);
-    for (const Unit& u : sim.world().units())
+    for (const Unit &u : sim.world().units())
         CHECK(!(u.slot == sim.playerSlot() && u.name == "unarmed-apc"));
-    const ColonyStructure* hub = sim.economy().hub();
+    const ColonyStructure *hub = sim.economy().hub();
     CHECK(hub != nullptr);
     if (!hub)
         return;
-    int store = 0, crew = 0;
-    for (const ColonyStructure& c : sim.economy().structures())
+    int store = 0;
+    int crew = 0;
+    for (const ColonyStructure &c : sim.economy().structures())
         if (c.type == "sickbay")
             store = c.id, crew = c.crew;
     CHECK(store > 0 && crew > 0);
@@ -334,7 +351,7 @@ void testTransports() {
     sim.advance(1);
     CHECK(sim.transportsHoused() == 1 && sim.transports() == 2);
     int out = 0;
-    for (const Unit& u : sim.world().units())
+    for (const Unit &u : sim.world().units())
         out += u.slot == sim.playerSlot() && u.name == "unarmed-apc";
     CHECK(out == 1);
     for (int i = 0; i < 300 && !sim.economy().rides().empty(); ++i)
@@ -345,10 +362,10 @@ void testTransports() {
     CHECK(sim.economy().rides().empty() && sim.transportsHoused() == 1 && sim.transports() == 2 &&
           sim.economy().people() == everyone);
     out = 0;
-    for (const Unit& u : sim.world().units())
+    for (const Unit &u : sim.world().units())
         out += u.slot == sim.playerSlot() && u.name == "unarmed-apc";
     CHECK(out == 1);
-    for (const ColonyStructure& c : sim.economy().structures())
+    for (const ColonyStructure &c : sim.economy().structures())
         if (c.id == store)
             CHECK(c.crew == crew);
 }
@@ -368,7 +385,7 @@ void testTransportsWithoutHub() {
     colony.push_back({"accommodation", "", 446, 210}); // room in the hub for a ride
     MissionSim sim("F1", 'F', t, map, 64, 64, colony);
     int store = 0;
-    for (const ColonyStructure& c : sim.economy().structures())
+    for (const ColonyStructure &c : sim.economy().structures())
         if (c.type == "sickbay")
             store = c.id;
     sim.economy().setCrewTarget(store, 0);
@@ -376,15 +393,15 @@ void testTransportsWithoutHub() {
     sim.advance(1);
     CHECK(sim.transportsHoused() < 2);
     auto apcs = [&] {
-        std::vector<const Unit*> out;
-        for (const Unit& u : sim.world().units())
+        std::vector<const Unit *> out;
+        for (const Unit &u : sim.world().units())
             if (u.slot == sim.playerSlot() && u.name == "unarmed-apc")
                 out.push_back(&u);
         return out;
     };
     bool driving = false; // (its people walk out to it first, at a level stop)
     for (int i = 0; i < 1200 && !driving; ++i) {
-        for (const Unit* u : apcs())
+        for (const Unit *u : apcs())
             driving = driving || u->moving();
         if (!driving)
             sim.advance(0.1);
@@ -396,7 +413,7 @@ void testTransportsWithoutHub() {
     // (Its ride done, it has nowhere to go.)
     for (int i = 0; i < 600; ++i) {
         bool moving = false;
-        for (const Unit* u : apcs())
+        for (const Unit *u : apcs())
             moving = moving || u->moving();
         if (!moving)
             break;
@@ -405,7 +422,7 @@ void testTransportsWithoutHub() {
     const auto out = apcs();
     CHECK(!out.empty() && int(out.size()) == sim.transports() && sim.transportsHoused() == 0);
     std::vector<std::pair<float, float>> at;
-    for (const Unit* u : out) {
+    for (const Unit *u : out) {
         CHECK(!u->moving());
         at.push_back({u->x, u->y});
     }
@@ -420,7 +437,7 @@ void testTransportsWithoutHub() {
 // with its building; a cargo bee's are set down where it is, off any
 // yard, for the next taker; neither bee keeps any.
 void testPodsOfLostBuildings() {
-    auto run = [](Economy& e, double seconds, const std::function<bool()>& until) {
+    auto run = [](Economy &e, double seconds, const std::function<bool()> &until) {
         for (double s = 0; s < seconds && !until(); s += 0.05)
             e.advance(0.05);
         return until();
@@ -428,7 +445,7 @@ void testPodsOfLostBuildings() {
     ColonyMap ore;
     ore.depositKind = [](int bx, int by) { return bx == 2 && by == 3 ? 5 : 0; };
     ore.depositAmount = [](int bx, int by) { return bx == 2 && by == 3 ? 300 : 0; };
-    auto colony = [&](Economy& m) {
+    auto colony = [&](Economy &m) {
         m.addBuilt("colony-hub", 0, 0);
         m.addBuilt("construction-yard", 20000, 0);
         const int proc = m.addBuilt("resource-processor", 20000, 20000);
@@ -437,8 +454,8 @@ void testPodsOfLostBuildings() {
         CHECK(m.order("mining-station", 2.5f * 16384, 3.5f * 16384, 5, 7));
         return proc;
     };
-    auto carrying = [](const Economy& m, bool cargo) -> const Economy::Bee* {
-        for (const Economy::Bee& b : m.bees())
+    auto carrying = [](const Economy &m, bool cargo) -> const Economy::Bee * {
+        for (const Economy::Bee &b : m.bees())
             if (b.cargo == cargo && b.worker == !cargo && b.site && !b.pods.empty())
                 return &b;
         return nullptr;
@@ -449,22 +466,23 @@ void testPodsOfLostBuildings() {
         colony(m);
         int mine = 0;
         CHECK(run(m, 600, [&] {
-            const Economy::Bee* b = carrying(m, false);
-            const Economy::Pod* p = nullptr;
-            for (const Economy::Pod& q : m.pods())
+            const Economy::Bee *b = carrying(m, false);
+            const Economy::Pod *p = nullptr;
+            for (const Economy::Pod &q : m.pods())
                 if (b && q.id == b->pods[0] && !q.inbound)
                     p = &q;
             return p && (mine = p->origin) > 0;
         }));
-        const int bee = carrying(m, false)->id, pod = carrying(m, false)->pods[0];
+        const int bee = carrying(m, false)->id;
+        const int pod = carrying(m, false)->pods[0];
         CHECK(m.raze(mine));
-        for (const Economy::Bee& b : m.bees())
+        for (const Economy::Bee &b : m.bees())
             if (b.id == bee)
                 CHECK(b.pods.empty() && !b.site);
-        CHECK(std::none_of(m.pods().begin(), m.pods().end(), [&](const Economy::Pod& p) { return p.id == pod; }));
+        CHECK(std::none_of(m.pods().begin(), m.pods().end(), [&](const Economy::Pod &p) { return p.id == pod; }));
         m.advance(5);
         CHECK(std::none_of(m.pods().begin(), m.pods().end(),
-                           [&](const Economy::Pod& p) { return p.state == Economy::Pod::Aboard && p.pad == mine; }));
+                           [&](const Economy::Pod &p) { return p.state == Economy::Pod::kAboard && p.pad == mine; }));
     }
     // The processor's cargo bee on its way with pods: the processor lost,
     // they're set down under it.
@@ -472,18 +490,19 @@ void testPodsOfLostBuildings() {
         Economy m('F', {5000, 5000, 5000, 5000, 5000, 5000}, 50, ore);
         const int proc = colony(m);
         CHECK(run(m, 900, [&] { return carrying(m, true) != nullptr; }));
-        const Economy::Bee* c = carrying(m, true);
+        const Economy::Bee *c = carrying(m, true);
         const int bee = c->id;
         const std::vector<int> pods = c->pods;
-        const float x = c->x, y = c->y;
+        const float x = c->x;
+        const float y = c->y;
         m.remove(proc);
-        for (const Economy::Bee& b : m.bees())
+        for (const Economy::Bee &b : m.bees())
             if (b.id == bee)
                 CHECK(b.pods.empty() && !b.site);
-        for (const Economy::Pod& p : m.pods())
+        for (const Economy::Pod &p : m.pods())
             if (std::find(pods.begin(), pods.end(), p.id) != pods.end())
-                CHECK(p.state == Economy::Pod::Parked && p.pad == 0 && p.dest == 0 && p.x == x && p.y == y);
-        CHECK(int(std::count_if(m.pods().begin(), m.pods().end(), [&](const Economy::Pod& p) {
+                CHECK(p.state == Economy::Pod::kParked && p.pad == 0 && p.dest == 0 && p.x == x && p.y == y);
+        CHECK(int(std::count_if(m.pods().begin(), m.pods().end(), [&](const Economy::Pod &p) {
                   return std::find(pods.begin(), pods.end(), p.id) != pods.end();
               })) == int(pods.size()));
     }
@@ -510,11 +529,11 @@ void testKlingonPods() {
     int most = 0;
     for (double s = 0; s < 2400; s += 0.05) {
         m.advance(0.05);
-        for (const Economy::Bee& b : m.bees())
+        for (const Economy::Bee &b : m.bees())
             if (b.cargo)
                 carried = std::max(carried, b.pods.size());
-        most = std::max(most, int(std::count_if(m.pods().begin(), m.pods().end(), [&](const Economy::Pod& p) {
-                            return p.pad == proc && p.refined && p.state == Economy::Pod::Parked;
+        most = std::max(most, int(std::count_if(m.pods().begin(), m.pods().end(), [&](const Economy::Pod &p) {
+                            return p.pad == proc && p.refined && p.state == Economy::Pod::kParked;
                         })));
     }
     CHECK(carried == 1 && most >= 13 && most <= 15); // of its 16
@@ -539,11 +558,13 @@ void testCargoTrip() {
     m.setGround([](float, float) { return 1000.0f; });
     CHECK(m.order("mining-station", 2.5f * 16384, 3.5f * 16384, 5, 7));
     size_t most = 0;
-    bool low = false, east = true, high = false;
+    bool low = false;
+    bool east = true;
+    bool high = false;
     int setDown = 0;
     for (double t = 0; t < 400; t += 0.05) {
         m.advance(0.05);
-        for (const Economy::Bee& b : m.bees()) {
+        for (const Economy::Bee &b : m.bees()) {
             if (!b.cargo || b.home || b.hidden)
                 continue;
             most = std::max(most, b.pods.size());
@@ -551,8 +572,8 @@ void testCargoTrip() {
                 low = true, east = east && std::abs(std::sin(b.heading)) < 0.01f;
             high = high || b.z >= 9000 - 1;
         }
-        setDown = int(std::count_if(m.pods().begin(), m.pods().end(), [&](const Economy::Pod& p) {
-            return p.pad == proc && p.state == Economy::Pod::Parked;
+        setDown = int(std::count_if(m.pods().begin(), m.pods().end(), [&](const Economy::Pod &p) {
+            return p.pad == proc && p.state == Economy::Pod::kParked;
         }));
         if (setDown)
             break;
@@ -586,12 +607,12 @@ void testCargoAsk() {
         int served = 0;
         for (int tick = 1; tick <= 20 * 600; ++tick) {
             m.advance(0.05);
-            for (const Economy::Pod& p : m.pods())
-                if (p.pad == mine && p.state == Economy::Pod::Parked && parkedAt.try_emplace(p.id, tick).second)
+            for (const Economy::Pod &p : m.pods())
+                if (p.pad == mine && p.state == Economy::Pod::kParked && parkedAt.try_emplace(p.id, tick).second)
                     lags.insert(p.queuedAt - tick);
-            for (const Economy::VehicleJob& j : m.vehicleJobs())
+            for (const Economy::VehicleJob &j : m.vehicleJobs())
                 cargoJob = cargoJob || (j.type == 13 && j.asker == proc && j.priority == 2);
-            for (const Economy::Bee& b : m.bees())
+            for (const Economy::Bee &b : m.bees())
                 served += b.cargo && b.site == proc;
         }
         // (Each pod's hand-over the same 31 ticks after its set-down.)
@@ -600,7 +621,8 @@ void testCargoAsk() {
         if (!computer) {
             m.setBees(4, 1, 1); // one of its own comes free: it takes it
             m.advance(0.1);
-            CHECK(std::any_of(m.bees().begin(), m.bees().end(), [&](const Economy::Bee& b) { return b.cargo && b.site == proc; }));
+            CHECK(std::any_of(m.bees().begin(), m.bees().end(),
+                              [&](const Economy::Bee &b) { return b.cargo && b.site == proc; }));
         }
     }
 }
@@ -620,13 +642,15 @@ void testMineStopsOnQueuedPods() {
     m.addBuilt("storage-facility", -20000, 0);
     const int mine = m.addBuilt("mining-station", 2.5f * 16384, 3.5f * 16384);
     m.setBees(0, 0, 0);
-    int queued = 0, parked = 0;
+    int queued = 0;
+    int parked = 0;
     for (double s = 0; s < 1500; s += 0.05) {
         m.advance(0.05);
-        int q = 0, p = 0;
-        for (const Economy::Pod& x : m.pods())
+        int q = 0;
+        int p = 0;
+        for (const Economy::Pod &x : m.pods())
             if (x.origin == mine)
-                q += x.state == Economy::Pod::Queued, p += x.state == Economy::Pod::Parked;
+                q += x.state == Economy::Pod::kQueued, p += x.state == Economy::Pod::kParked;
         queued = std::max(queued, q), parked = std::max(parked, p);
     }
     // Two pods a packing (80 t into two of 40), so four or five inside.
@@ -647,9 +671,9 @@ void testBeesLostWithBuildings() {
     ColonyMap none;
     none.depositKind = [](int, int) { return 0; };
     none.depositAmount = [](int, int) { return 0; };
-    auto kinds = [](const Economy& e) {
+    auto kinds = [](const Economy &e) {
         std::array<int, 3> n{};
-        for (const Economy::Bee& b : e.bees())
+        for (const Economy::Bee &b : e.bees())
             ++n[b.worker ? 2 : b.cargo ? 1 : 0];
         return n;
     };
@@ -662,12 +686,13 @@ void testBeesLostWithBuildings() {
         e.setBees(6, 2, 3);
         CHECK(e.order("construction-yard", 30000, 0, 0, 0));
         e.advance(2);
-        CHECK(std::count_if(e.bees().begin(), e.bees().end(), [](const Economy::Bee& b) { return !b.home; }) == 4);
+        CHECK(std::count_if(e.bees().begin(), e.bees().end(), [](const Economy::Bee &b) { return !b.home; }) == 4);
         const int size = e.colonySize();
         e.remove(hub);
         CHECK((kinds(e) == std::array<int, 3>{4, 0, 0}));
         CHECK(e.colonySize() == size - 1 + 7); // (the hub gone; its 7 bees deleted, not killed)
-        CHECK(std::none_of(e.bees().begin(), e.bees().end(), [](const Economy::Bee& b) { return b.home || b.docking; }));
+        CHECK(
+            std::none_of(e.bees().begin(), e.bees().end(), [](const Economy::Bee &b) { return b.home || b.docking; }));
         e.setBees(6, 2, 3);
         CHECK((kinds(e) == std::array<int, 3>{4, 0, 0}));
         CHECK((e.takeLostBees() == std::array<int, 3>{2, 2, 0}));
@@ -685,9 +710,10 @@ void testBeesLostWithBuildings() {
         CHECK(kinds(e)[2] == 2);
         const int second = e.addBuilt("storage-facility", 20000, 0);
         auto docked = [&](int at) {
-            const ColonyStructure* s = e.structure(at);
-            return std::any_of(e.bees().begin(), e.bees().end(), [&](const Economy::Bee& b) {
-                return s && b.worker && b.site == at && b.inside && b.flight == 0 && b.dock == 0 && b.x == s->x && b.y == s->y;
+            const ColonyStructure *s = e.structure(at);
+            return std::any_of(e.bees().begin(), e.bees().end(), [&](const Economy::Bee &b) {
+                return s && b.worker && b.site == at && b.inside && b.flight == 0 && b.dock == 0 && b.x == s->x &&
+                       b.y == s->y;
             });
         };
         for (double s = 0; s < 60 && !(docked(first) && docked(second)); s += 0.05)
@@ -712,7 +738,7 @@ void testBeesLostWithBuildings() {
         ore.depositKind = [](int bx, int by) { return bx == 2 && by == 3 ? 5 : 0; };
         ore.depositAmount = [](int bx, int by) { return bx == 2 && by == 3 ? 300 : 0; };
         Economy e('F', {5000, 5000, 5000, 5000, 5000, 5000}, 50, ore);
-        e.setDocks([radius](const std::string&) {
+        e.setDocks([radius](const std::string &) {
             Economy::DockPoints d;
             d.radius = radius;
             return d;
@@ -724,14 +750,15 @@ void testBeesLostWithBuildings() {
         int bee = 0;
         for (double s = 0; s < 900 && !bee; s += 0.05) {
             e.advance(0.05);
-            for (const Economy::Bee& b : e.bees())
+            for (const Economy::Bee &b : e.bees())
                 if (b.worker && b.site == mine && !b.pods.empty() && b.flight > 0 && b.flown > 2)
                     bee = b.id;
         }
         CHECK(bee != 0);
         const int size = e.colonySize();
         e.remove(mine);
-        const bool kept = std::any_of(e.bees().begin(), e.bees().end(), [&](const Economy::Bee& b) { return b.id == bee && !b.site; });
+        const bool kept = std::any_of(e.bees().begin(), e.bees().end(),
+                                      [&](const Economy::Bee &b) { return b.id == bee && !b.site; });
         CHECK(kept == (radius > 0) && kinds(e)[2] == (radius > 0 ? 2 : 1));
         CHECK(e.colonySize() == size - 1 && (e.takeLostBees() == std::array<int, 3>{}));
     }
@@ -739,14 +766,16 @@ void testBeesLostWithBuildings() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("newworlds.unit.transport", {
-        {"bees", [](const std::filesystem::path&) { testBees(); }},
-        {"transports", [](const std::filesystem::path&) { testTransports(); }},
-        {"transports without hub", [](const std::filesystem::path&) { testTransportsWithoutHub(); }},
-        {"pods of lost buildings", [](const std::filesystem::path&) { testPodsOfLostBuildings(); }},
-        {"klingon pods", [](const std::filesystem::path&) { testKlingonPods(); }},
-        {"cargo trip", [](const std::filesystem::path&) { testCargoTrip(); }},
-        {"cargo ask", [](const std::filesystem::path&) { testCargoAsk(); }},
-        {"mine stops on queued pods", [](const std::filesystem::path&) { testMineStopsOnQueuedPods(); }},
-        {"bees lost with buildings", [](const std::filesystem::path&) { testBeesLostWithBuildings(); }},
-});
+static const reluva::test::Suite
+    kSuite("newworlds.unit.transport",
+           {
+               {"bees", [](const std::filesystem::path &) { testBees(); }},
+               {"transports", [](const std::filesystem::path &) { testTransports(); }},
+               {"transports without hub", [](const std::filesystem::path &) { testTransportsWithoutHub(); }},
+               {"pods of lost buildings", [](const std::filesystem::path &) { testPodsOfLostBuildings(); }},
+               {"klingon pods", [](const std::filesystem::path &) { testKlingonPods(); }},
+               {"cargo trip", [](const std::filesystem::path &) { testCargoTrip(); }},
+               {"cargo ask", [](const std::filesystem::path &) { testCargoAsk(); }},
+               {"mine stops on queued pods", [](const std::filesystem::path &) { testMineStopsOnQueuedPods(); }},
+               {"bees lost with buildings", [](const std::filesystem::path &) { testBeesLostWithBuildings(); }},
+           });

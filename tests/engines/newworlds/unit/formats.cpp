@@ -5,39 +5,39 @@
 //
 //   reluva-tests newworlds.unit.formats
 
-#include "engines/newworlds/ai_sides.h"
-#include "engines/newworlds/arf.h"
-#include "engines/newworlds/briefing.h"
-#include "engines/newworlds/briefing_data.h"
-#include "engines/newworlds/model_render.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/colony.h"
-#include "engines/newworlds/economy.h"
-#include "engines/newworlds/field_work.h"
-#include "engines/newworlds/fog.h"
-#include "engines/newworlds/repairs.h"
-#include "engines/newworlds/research.h"
-#include "engines/newworlds/script_effects.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/front_end.h"
-#include "engines/newworlds/string_table.h"
-#include "engines/newworlds/texture.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/gmf.h"
-#include "engines/newworlds/ground.h"
-#include "engines/newworlds/levels.h"
-#include "engines/newworlds/campaign.h"
-#include "engines/newworlds/mdl.h"
-#include "engines/newworlds/mission_script.h"
-#include "engines/newworlds/mission_sim.h"
-#include "engines/newworlds/mission_ui.h"
-#include "engines/newworlds/placement.h"
-#include "engines/newworlds/model_pose.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/rasterizer.h"
-#include "engines/newworlds/star_system.h"
-#include "engines/newworlds/start_data.h"
-#include "engines/newworlds/world.h"
+#include "engines/newworlds/game/ai_sides.h"
+#include "engines/newworlds/formats/arf.h"
+#include "engines/newworlds/game/briefing.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/game/field_work.h"
+#include "engines/newworlds/game/fog.h"
+#include "engines/newworlds/game/repairs.h"
+#include "engines/newworlds/game/research.h"
+#include "engines/newworlds/game/script_effects.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/ui/front_end.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/campaign.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/game/placement.h"
+#include "engines/newworlds/game/model_pose.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/render/rasterizer.h"
+#include "engines/newworlds/render/star_system.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/game/world.h"
 
 #include "tests/engines/newworlds/fixtures.h"
 #include "tests/support/test.h"
@@ -66,7 +66,7 @@ void testTexture() {
     CHECK(t.width == 4 && t.height == 2 && t.rgba.size() == 32);
     CHECK(t.rgba[0] == 0xf0 && t.rgba[1] == 0x20 && t.rgba[2] == 0x10 && t.rgba[3] == 255); // pixel 0
     CHECK(t.rgba[4] == 0x00 && t.rgba[5] == 0x00 && t.rgba[6] == 0xff && t.rgba[7] == 255); // pixel 1
-    CHECK(t.alpha.size() == 8 && t.alpha[0] == 0 && t.alpha[1] == 10 && t.alpha[7] == 70); // separate layer
+    CHECK(t.alpha.size() == 8 && t.alpha[0] == 0 && t.alpha[1] == 10 && t.alpha[7] == 70);  // separate layer
 
     // Format 1: one layer, opaque.
     CHECK(!decodeTexture(textureBytes(4, 2, 1), t));
@@ -76,15 +76,15 @@ void testTexture() {
     // Colour key: pixels using the key index become transparent.
     CHECK(!decodeTexture(textureBytes(5, 3, 1, 1), t));
     CHECK(t.colourKeyed && t.keyIndex == 1 && t.width == 5 && t.height == 3);
-    CHECK(t.rgba[3] == 255 && t.rgba[7] == 0);            // index 0 opaque, index 1 keyed out
+    CHECK(t.rgba[3] == 255 && t.rgba[7] == 0); // index 0 opaque, index 1 keyed out
     CHECK(!decodeTexture(textureBytes(4, 2, 6, 0), t));
     CHECK(t.rgba[3] == 0 && t.rgba[7] == 255 && t.alpha[1] == 10); // key is separate from the alpha layer
 
     CHECK(decodeTexture(textureBytes(4, 2, 7), t)); // unknown format
     auto bad = textureBytes(4, 2);
     bad.pop_back();
-    CHECK(decodeTexture(bad, t));                  // wrong size
-    CHECK(decodeTexture(textureBytes(0, 2), t));   // zero width
+    CHECK(decodeTexture(bad, t));                // wrong size
+    CHECK(decodeTexture(textureBytes(0, 2), t)); // zero width
 }
 
 void testGeo() {
@@ -98,7 +98,7 @@ void testGeo() {
     CHECK(m.parts.size() == 1 && m.parts[0].vertices.size() == 3 && m.parts[0].vertices[2].y == 200.0f);
     CHECK(m.faces.size() == 2 && m.faces[0].corners.size() == 3 && m.faces[1].corners[0].vertex == 2);
     CHECK(m.faces[0].corners[1].vertex == 1 && m.faces[0].corners[1].u == 1.0f);
-    const auto& part = m.parts[0];
+    const auto &part = m.parts[0];
     CHECK(part.edges.size() == 3 && part.edges[1].v1 == 2 && part.edges[1].faceB == 1);
     CHECK(part.normalLists.size() == 1 && part.normalLists[0].size() == 2 && m.radius == 224.0f);
 
@@ -136,7 +136,7 @@ void testGmf() {
     CHECK(m.scenery[0].type == 1 && m.scenery[0].size == 4 && m.scenery[0].variant == 2 && m.scenery[0].extra == 2);
     CHECK(m.palette.size() == 2 && m.palette[1][0] == 0x42 && m.palette[1][1] == 0xc6 && m.palette[1][2] == 0xf9);
     // Model numbers: the planet's fixed tile list first, then the rest, lod last.
-    const std::vector<std::string> geos = {"geo/map/d/brid_01.geo", "geo/map/d/d_01.geo", "geo/map/d/lod/d_01.geo",
+    const std::vector<std::string> geos = {"geo/map/d/brid_01.geo",  "geo/map/d/d_01.geo", "geo/map/d/lod/d_01.geo",
                                            "geo/map/d/needle_0.geo", "geo/map/d/d_26.geo", "geo/map/d/ramp.geo"};
     const std::vector<size_t> order = tileModelOrder(geos);
     // brid_01 at 27, ramp 29, d_26 40 (STNW.exe's tile tables), needle_0 51, then the lod
@@ -152,7 +152,7 @@ void testGmf() {
 // as when its count is larger than its entries), then u32 0 and the states.
 void testMdl() {
     std::vector<uint8_t> b;
-    auto name = [&](const char* n, uint32_t v) {
+    auto name = [&](const char *n, uint32_t v) {
         char buf[32] = {};
         std::snprintf(buf, sizeof buf, "%s", n);
         b.insert(b.end(), buf, buf + 32);
@@ -160,12 +160,24 @@ void testMdl() {
     };
     char title[32] = "testmetamodel";
     b.insert(b.end(), title, title + 32);
-    put32(b, 3); name("main", 0); name("turret_1", 1); name("terminate", 0xffffffffu);
-    put32(b, 0x150); put32(b, 0x009a0300); // leftovers
-    put32(b, 1); name("gun_muzzle_1", 0); name("terminate", 0xffffffffu);
-    put32(b, 0); name("terminate", 0xffffffffu);
-    put32(b, 0); name("terminate", 0xffffffffu);
-    put32(b, 0); put32(b, 2); name("normal", 0); name("low detail", 1); name("terminate", 0xffffffffu);
+    put32(b, 3);
+    name("main", 0);
+    name("turret_1", 1);
+    name("terminate", 0xffffffffu);
+    put32(b, 0x150);
+    put32(b, 0x009a0300); // leftovers
+    put32(b, 1);
+    name("gun_muzzle_1", 0);
+    name("terminate", 0xffffffffu);
+    put32(b, 0);
+    name("terminate", 0xffffffffu);
+    put32(b, 0);
+    name("terminate", 0xffffffffu);
+    put32(b, 0);
+    put32(b, 2);
+    name("normal", 0);
+    name("low detail", 1);
+    name("terminate", 0xffffffffu);
     MdlModel m;
     Error err = parseMdl(b, m);
     CHECK(!err);
@@ -185,10 +197,11 @@ void testFaceLayers() {
     GeoModel g;
     GeoModel::Part part;
     // A riverbed at 0 (slot 0, layer 0) under a deck at 500 (slot 1, layer 1).
-    part.vertices = {{-100, -100, 0}, {100, -100, 0}, {100, 100, 0}, {-100, 100, 0},
+    part.vertices = {{-100, -100, 0},   {100, -100, 0},   {100, 100, 0},   {-100, 100, 0},
                      {-100, -100, 500}, {100, -100, 500}, {100, 100, 500}, {-100, 100, 500}};
     g.parts.push_back(part);
-    GeoModel::Face bed, deck;
+    GeoModel::Face bed;
+    GeoModel::Face deck;
     for (uint32_t v : {0u, 1u, 2u, 3u})
         bed.corners.push_back({v, 0, 0, {0, 0, 0, 0, 0}});
     for (uint32_t v : {4u, 5u, 6u, 7u})
@@ -208,10 +221,11 @@ void testGroundNormal() {
     GeoModel g;
     GeoModel::Part part;
     // A ramp rising 1 in x (45 degrees), and a flat face 100 below it.
-    part.vertices = {{-100, -100, -100}, {100, -100, 100}, {100, 100, 100}, {-100, 100, -100},
+    part.vertices = {{-100, -100, -100}, {100, -100, 100},  {100, 100, 100}, {-100, 100, -100},
                      {-100, -100, -200}, {100, -100, -200}, {100, 100, -200}};
     g.parts.push_back(part);
-    GeoModel::Face ramp, flat;
+    GeoModel::Face ramp;
+    GeoModel::Face flat;
     for (uint32_t v : {0u, 1u, 2u, 3u})
         ramp.corners.push_back({v, 0, 0, {}});
     for (uint32_t v : {4u, 6u, 5u}) // (wound the other way: still up)
@@ -277,7 +291,8 @@ void testMdlMaterials() {
     CHECK(water.size() == 2);
     if (water.size() == 2) {
         CHECK(water[0].kind == kMdlFixedEnvironmentMap && water[0].env && water[0].envSet == 0x0a000122);
-        CHECK(water[1].kind == 0x0e && water[1].textureSet == 0x0a000102 && water[1].env && water[1].envSet == 0x0a000122);
+        CHECK(water[1].kind == 0x0e && water[1].textureSet == 0x0a000102 && water[1].env &&
+              water[1].envSet == 0x0a000122);
     }
     CHECK(m.size() == 4 && m[2].envSet == 0); // the planet's pair
 }
@@ -286,14 +301,21 @@ void testMdlMaterials() {
 // a position chunk (u16 0x1c, u32 12, 3 f32).
 void testArf() {
     std::vector<uint8_t> b;
-    auto putf = [&](float f) { uint32_t v; std::memcpy(&v, &f, 4); put32(b, v); };
+    auto putf = [&](float f) {
+        uint32_t v;
+        std::memcpy(&v, &f, 4);
+        put32(b, v);
+    };
     put32(b, 2);
     for (int part = 0; part < 2; ++part) {
         for (float f : {0.f, 0.f, -1.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.f, 1.f})
             putf(f);
-        b.push_back(0x1c); b.push_back(0);
+        b.push_back(0x1c);
+        b.push_back(0);
         put32(b, 12);
-        putf(float(part)); putf(2); putf(52);
+        putf(float(part));
+        putf(2);
+        putf(52);
     }
     std::vector<PartTransform> t;
     CHECK(!parseArf(b, t));
@@ -305,8 +327,13 @@ void testArf() {
 void testFif() {
     // Three glyphs from 32: space (2 wide), '!' (1 wide), '"' (none).
     std::vector<uint8_t> b(std::begin("FONTPROP"), std::end("FONTPROP") - 1);
-    b.push_back(32); b.push_back(0); b.push_back(3); b.push_back(0);
-    put32(b, 2); put32(b, 4); put32(b, 0);
+    b.push_back(32);
+    b.push_back(0);
+    b.push_back(3);
+    b.push_back(0);
+    put32(b, 2);
+    put32(b, 4);
+    put32(b, 0);
     for (uint32_t v : {0u, 0u, 2u, 4u, 2u, 0u, 1u, 4u, 0u, 0u, 0u, 0u})
         put32(b, v);
     GameFont f;
@@ -361,27 +388,27 @@ void testLevels() {
 
 void testModelTextures() {
     std::vector<TextureFile> tex;
-    for (const char* name : {"k_bop_a", "k_bop_b", "k_bop_g", "kcs", "kcs_g", "kcs_l", "k_bop2_a", "kwb"})
+    for (const char *name : {"k_bop_a", "k_bop_b", "k_bop_g", "kcs", "kcs_g", "kcs_l", "k_bop2_a", "kwb"})
         tex.push_back({name, "kln", {0, 0}});
     tex.push_back({"kwb", "fed", {0, 0}}); // same name elsewhere: the model's own folder wins
-    for (const char* name : {"fapc", "fapc_g", "fapc_l", "fconb", "fconb_a", "fhf_g", "fpdt", "fpdt_s", "fvpy", "fvpy",
-                             "landpad"})
+    for (const char *name :
+         {"fapc", "fapc_g", "fapc_l", "fconb", "fconb_a", "fhf_g", "fpdt", "fpdt_s", "fvpy", "fvpy", "landpad"})
         tex.push_back({name, "fed", {0, 0}});
-    auto names = [&](const char* model, size_t needed) {
+    auto names = [&](const char *model, size_t needed) {
         std::string out;
-        for (const TextureFile* t : findModelTextures(model, tex, needed))
+        for (const TextureFile *t : findModelTextures(model, tex, needed))
             out += (out.empty() ? "" : " ") + (t ? t->stem + (t->folder == "kln" ? "" : "@" + t->folder) : "?");
         return out;
     };
-    CHECK(names("geo/kln/k_bop.geo", 3) == "k_bop_a k_bop_b k_bop_g"); // not k_bop2_a
+    CHECK(names("geo/kln/k_bop.geo", 3) == "k_bop_a k_bop_b k_bop_g");   // not k_bop2_a
     CHECK(names("geo/kln/k_bop_l.geo", 3) == "k_bop_a k_bop_b k_bop_g"); // falls back without _l
     CHECK(names("geo/kln/kcs_l.geo", 1) == "kcs_l");                     // its own texture first
-    CHECK(names("geo/kln/kcs_s.geo", 1) == "?");                          // outlines don't fall back
+    CHECK(names("geo/kln/kcs_s.geo", 1) == "?");                         // outlines don't fall back
     CHECK(names("geo/fed/kwb.geo", 1) == "kwb@fed");
-    CHECK(names("geo/fed/fhf.geo", 3) == "fhf_g@fed ? ?");       // own textures from 0, _g included
-    CHECK(names("geo/fed/fpdt.geo", 2) == "fpdt@fed ?");          // fpdt_s is the outline's
-    CHECK(names("geo/fed/fvpy_a.geo", 1) == "fvpy@fed");          // duplicates count once
-    CHECK(names("geo/fed/landpd_d.geo", 2) == "landpad@fed ?");   // a shortened name
+    CHECK(names("geo/fed/fhf.geo", 3) == "fhf_g@fed ? ?");                    // own textures from 0, _g included
+    CHECK(names("geo/fed/fpdt.geo", 2) == "fpdt@fed ?");                      // fpdt_s is the outline's
+    CHECK(names("geo/fed/fvpy_a.geo", 1) == "fvpy@fed");                      // duplicates count once
+    CHECK(names("geo/fed/landpd_d.geo", 2) == "landpad@fed ?");               // a shortened name
     CHECK(names("geo/fed/fapc2.geo", 3) == "fapc@fed fapc_g@fed fapc_l@fed"); // a number apart
     CHECK(names("geo/fed/fapc2_l.geo", 1) == "fapc_l@fed");                   // its low-detail texture
     CHECK(names("geo/fed/fconbee.geo", 2) == "fconb@fed fconb_a@fed");        // the texture's name shortened
@@ -389,7 +416,7 @@ void testModelTextures() {
     // a roof face (number 2) isn't.
     GeoModel g;
     g.parts.resize(1);
-    g.parts[0].vertices = {{0, 0, 0}, {1000, 0, 0}, {1000, 0, 1000}, {0, 0, 1000},
+    g.parts[0].vertices = {{0, 0, 0},    {1000, 0, 0},    {1000, 0, 1000},    {0, 0, 1000},
                            {0, 0, 1000}, {1000, 0, 1000}, {1000, 1000, 1000}, {0, 1000, 1000}};
     auto face = [&](uint32_t first, uint32_t slot) {
         GeoModel::Face f;
@@ -402,7 +429,7 @@ void testModelTextures() {
     face(4, 2);
     CHECK(isDoorSlot(g, 1) && !isDoorSlot(g, 2) && !isDoorSlot(g, 3));
     std::vector<TextureFile> doors = {{"door3", "fed", {0, 0}}, {"kcdoor", "kln", {0, 0}}};
-    std::vector<const TextureFile*> slots(3, nullptr);
+    std::vector<const TextureFile *> slots(3, nullptr);
     addDoorTextures(g, "geo/fed/fch.geo", doors, slots);
     CHECK(!slots[0] && slots[1] == &doors[0] && !slots[2]);
     doors.push_back({"fch_door", "fed", {0, 0}}); // a model's own door wins
@@ -435,8 +462,13 @@ void testCorruptReaders() {
 
     // A glyph whose right edge overflows an int lies outside the image.
     std::vector<uint8_t> b(std::begin("FONTPROP"), std::end("FONTPROP") - 1);
-    b.push_back(32); b.push_back(0); b.push_back(1); b.push_back(0);
-    put32(b, 2); put32(b, 4); put32(b, 0);
+    b.push_back(32);
+    b.push_back(0);
+    b.push_back(1);
+    b.push_back(0);
+    put32(b, 2);
+    put32(b, 4);
+    put32(b, 0);
     for (uint32_t v : {0x7ffffff0u, 0u, 0x20u, 1u})
         put32(b, v);
     GameFont f;
@@ -461,23 +493,26 @@ void testCorruptReaders() {
     face.corners.back().extra[4] = 0xfffffff0u;
     sys.faces.push_back(face);
     const StarSystemLayout layout = readStarSystem(sys);
-    CHECK(layout.bodies.empty() && layout.faceSlot == std::vector<int>{-1} && starSystemTextures(layout, "ice").empty());
+    CHECK(layout.bodies.empty() && layout.faceSlot == std::vector<int>{-1} &&
+          starSystemTextures(layout, "ice").empty());
 }
 
 } // namespace
 
-static const reluva::test::Suite kSuite("newworlds.unit.formats", {
-        {"texture", [](const std::filesystem::path&) { testTexture(); }},
-        {"geo", [](const std::filesystem::path&) { testGeo(); }},
-        {"gmf", [](const std::filesystem::path&) { testGmf(); }},
-        {"mdl", [](const std::filesystem::path&) { testMdl(); }},
-        {"face layers", [](const std::filesystem::path&) { testFaceLayers(); }},
-        {"ground normal", [](const std::filesystem::path&) { testGroundNormal(); }},
-        {"decor tables", [](const std::filesystem::path&) { testDecorTables(); }},
-        {"mdl materials", [](const std::filesystem::path&) { testMdlMaterials(); }},
-        {"arf", [](const std::filesystem::path&) { testArf(); }},
-        {"fif", [](const std::filesystem::path&) { testFif(); }},
-        {"levels", [](const std::filesystem::path&) { testLevels(); }},
-        {"model textures", [](const std::filesystem::path&) { testModelTextures(); }},
-        {"corrupt readers", [](const std::filesystem::path&) { testCorruptReaders(); }},
-});
+static const reluva::test::Suite
+    kSuite("newworlds.unit.formats",
+           {
+               {"texture", [](const std::filesystem::path &) { testTexture(); }},
+               {"geo", [](const std::filesystem::path &) { testGeo(); }},
+               {"gmf", [](const std::filesystem::path &) { testGmf(); }},
+               {"mdl", [](const std::filesystem::path &) { testMdl(); }},
+               {"face layers", [](const std::filesystem::path &) { testFaceLayers(); }},
+               {"ground normal", [](const std::filesystem::path &) { testGroundNormal(); }},
+               {"decor tables", [](const std::filesystem::path &) { testDecorTables(); }},
+               {"mdl materials", [](const std::filesystem::path &) { testMdlMaterials(); }},
+               {"arf", [](const std::filesystem::path &) { testArf(); }},
+               {"fif", [](const std::filesystem::path &) { testFif(); }},
+               {"levels", [](const std::filesystem::path &) { testLevels(); }},
+               {"model textures", [](const std::filesystem::path &) { testModelTextures(); }},
+               {"corrupt readers", [](const std::filesystem::path &) { testCorruptReaders(); }},
+           });

@@ -9,11 +9,11 @@
 
 #include "common/settings.h"
 #include "engines/viewer.h"
-#include "engines/newworlds/cursors.h"
-#include "engines/newworlds/game_folder.h"
-#include "engines/newworlds/movie_player.h"
-#include "engines/newworlds/paths.h"
-#include "engines/newworlds/viewers.h"
+#include "engines/newworlds/ui/cursors.h"
+#include "engines/newworlds/ui/game_folder.h"
+#include "engines/newworlds/render/movie_player.h"
+#include "engines/newworlds/formats/paths.h"
+#include "engines/newworlds/pages/viewers.h"
 
 #include <memory>
 
@@ -34,38 +34,38 @@ constexpr int kScreenH = 480;
 
 class NewWorldsViewer : public Engine {
 public:
-    NewWorldsViewer(System& system, GameTarget target) : sys_(system), target_(std::move(target)) {}
+    NewWorldsViewer(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
 
     Error run() override {
-        if (Error err = newworlds::openArchives(target_.path, archives_))
+        if (Error err = newworlds::openArchives(_target.path, _archives))
             return err;
-        if (Error err = sys_.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
+        if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
-        screen_.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
-        ModelViewer models(sys_, screen_, archives_);
-        TextureViewer textures(sys_, screen_, archives_);
-        MapViewer maps(sys_, screen_, archives_);
-        const std::vector<newworlds::Level> levels = newworlds::readLevels(target_.path);
+        _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
+        ModelViewer models(_sys, _screen, _archives);
+        TextureViewer textures(_sys, _screen, _archives);
+        MapViewer maps(_sys, _screen, _archives);
+        const std::vector<newworlds::Level> levels = newworlds::readLevels(_target.path);
         maps.setLevels(levels);
         // One mixer for every page, playing for as long as the viewer runs;
         // without an audio device the pages show and don't play.
-        audio::Mixer mixer(sys_.audioRate());
-        mixer.setMasterVolume(settings::volume(target_.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(sys_, mixer);
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
         struct AudioStop {
-            System& sys;
+            System &sys;
             bool on;
             ~AudioStop() {
                 if (on)
                     sys.stopAudio();
             }
-        } audioStop{sys_, audioOut};
-        audio::Mixer* const output = audioOut ? &mixer : nullptr;
-        SoundViewer sounds(sys_, screen_, archives_, output, target_.path);
-        StringViewer strings(sys_, screen_, archives_);
-        FontViewer fonts(sys_, screen_, archives_);
-        MissionViewer missions(sys_, screen_, archives_, levels, output, target_.path);
-        newworlds::useGameIni(target_.path, missions);
+        } audioStop{_sys, audioOut};
+        audio::Mixer *const output = audioOut ? &mixer : nullptr;
+        SoundViewer sounds(_sys, _screen, _archives, output, _target.path);
+        StringViewer strings(_sys, _screen, _archives);
+        FontViewer fonts(_sys, _screen, _archives);
+        MissionViewer missions(_sys, _screen, _archives, levels, output, _target.path);
+        newworlds::useGameIni(_target.path, missions);
         constexpr int kViewers = 7;
         const size_t counts[kViewers] = {missions.count(), models.count(),  textures.count(), maps.count(),
                                          sounds.count(),   strings.count(), fonts.count()};
@@ -74,7 +74,7 @@ public:
             total += c;
         if (total == 0)
             return Error::fail("No missions, models, textures, maps, sounds, strings or fonts found in " +
-                               newworlds::fs::toUtf8(target_.path));
+                               newworlds::fs::toUtf8(_target.path));
         // Viewer 0 shows missions, 1 models, 2 textures, 3 maps, 4 sounds, 5 strings, 6 fonts;
         // Tab moves to the next one that has something to show. They draw
         // into the screen, so it must exist before the first activate().
@@ -100,7 +100,7 @@ public:
         // The game's movies (install.md#movies): F5 (the intro) and F6 (the
         // side's movie) on the missions page; a race's movie when its
         // campaign is won there.
-        newworlds::MoviePlayer movies(sys_, screen_, output, target_.path);
+        newworlds::MoviePlayer movies(_sys, _screen, output, _target.path);
         activate();
         auto raceMovie = [](char side) {
             return side == 'K' ? "KLIWIN.BIK" : side == 'R' ? "ROMWIN.BIK" : "FEDWIN.BIK";
@@ -110,49 +110,51 @@ public:
         // A frame every kFrameMs at most: the loop sleeps for what's left
         // of it after the work, not a fixed time on top.
         constexpr uint64_t kFrameMs = 16;
-        uint64_t frameStart = sys_.getMillis();
-        int shownW = screen_.w, shownH = screen_.h;
+        uint64_t frameStart = _sys.getMillis();
+        int shownW = _screen.w;
+        int shownH = _screen.h;
         // The game's own cursors (cursors.h), drawn over each frame where
         // the pointer is, the system's hidden; none over the movies.
         newworlds::GameCursors cursors;
-        if (cursors.load(archives_))
-            sys_.setMouseCursorVisible(false);
+        if (cursors.load(_archives))
+            _sys.setMouseCursorVisible(false);
         struct CursorShow {
-            System& sys;
+            System &sys;
             ~CursorShow() { sys.setMouseCursorVisible(true); }
-        } cursorShow{sys_};
-        sys_.setMouseConfinementAllowed(false);
-        int pointerX = -1, pointerY = -1;
+        } cursorShow{_sys};
+        _sys.setMouseConfinementAllowed(false);
+        int pointerX = -1;
+        int pointerY = -1;
         // The screen shown; the display resized to it first if it changed
         // (a mission played at the game's size, the pages at 640 x 480).
         auto present = [&]() -> Error {
-            if (screen_.w != shownW || screen_.h != shownH) {
-                if (Error err = sys_.initGraphics(screen_.w, screen_.h, PixelFormat::kRGBA32))
+            if (_screen.w != shownW || _screen.h != shownH) {
+                if (Error err = _sys.initGraphics(_screen.w, _screen.h, PixelFormat::kRGBA32))
                     return err;
-                shownW = screen_.w, shownH = screen_.h;
+                shownW = _screen.w, shownH = _screen.h;
             }
             const bool cursorOn = cursors.loaded() && pointerX >= 0 && !movies.playing();
             if (cursorOn)
-                cursors.draw(screen_, pointerX, pointerY,
-                             viewer == 0 ? missions.cursorKind() : newworlds::CursorKind::Point);
-            sys_.updateScreen(screen_);
+                cursors.draw(_screen, pointerX, pointerY,
+                             viewer == 0 ? missions.cursorKind() : newworlds::CursorKind::kPoint);
+            _sys.updateScreen(_screen);
             if (cursorOn)
-                cursors.restore(screen_);
+                cursors.restore(_screen);
             return Error::success();
         };
         while (true) {
             Event ev;
-            while (sys_.pollEvent(ev)) {
+            while (_sys.pollEvent(ev)) {
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
                     return Error::success();
                 if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown ||
                     ev.type == EventType::kMouseUp) {
-                    const bool outside = newworlds::clampPointer(ev, screen_);
+                    const bool outside = newworlds::clampPointer(ev, _screen);
                     pointerX = outside ? -1 : ev.mouseX, pointerY = ev.mouseY;
                     if (outside)
-                        sys_.setMouseCursorVisible(true); // (over the bars round the frame)
+                        _sys.setMouseCursorVisible(true); // (over the bars round the frame)
                     else if (cursors.loaded())
-                        sys_.setMouseCursorVisible(false);
+                        _sys.setMouseCursorVisible(false);
                 }
 
                 if (movies.playing()) {
@@ -201,18 +203,18 @@ public:
                 else if (viewer == 6 && ev.type == EventType::kKeyDown)
                     fonts.handleKey(ev.key);
             }
-            movies.update(sys_.getMillis());
+            movies.update(_sys.getMillis());
             if (moviesOn && !movies.playing())
                 activate(); // the page back (the movies ended or were skipped)
             moviesOn = movies.playing();
             if (moviesOn) {
                 if (Error err = present())
                     return err;
-                sys_.delayMillis(5);
+                _sys.delayMillis(5);
                 continue;
             }
             if (viewer == 0) {
-                missions.update(sys_.getMillis());
+                missions.update(_sys.getMillis());
                 if (const char won = missions.takeCampaignWon()) {
                     // The race's movie, the page quiet under it (as F5/F6).
                     missions.deactivate();
@@ -221,38 +223,38 @@ public:
                         activate();
                 }
             } else if (viewer == 1)
-                models.update(sys_.getMillis());
+                models.update(_sys.getMillis());
             else if (viewer == 3)
-                maps.update(sys_.getMillis());
+                maps.update(_sys.getMillis());
             else if (viewer == 4)
-                sounds.update(sys_.getMillis());
+                sounds.update(_sys.getMillis());
             if (Error err = present())
                 return err;
-            const uint64_t spent = sys_.getMillis() - frameStart;
-            sys_.delayMillis(uint32_t(spent < kFrameMs ? kFrameMs - spent : 1));
-            frameStart = sys_.getMillis();
+            const uint64_t spent = _sys.getMillis() - frameStart;
+            _sys.delayMillis(uint32_t(spent < kFrameMs ? kFrameMs - spent : 1));
+            frameStart = _sys.getMillis();
         }
     }
 
 private:
-    System& sys_;
-    GameTarget target_;
-    Surface screen_;
-    newworlds::Archives archives_;
+    System &_sys;
+    GameTarget _target;
+    Surface _screen;
+    newworlds::Archives _archives;
 };
 
 class NewWorldsMetaViewer : public MetaViewer {
 public:
-    const char* engineId() const override { return "newworlds"; }
+    const char *engineId() const override { return "newworlds"; }
 
-    std::unique_ptr<Engine> create(System& system, const GameTarget& target) const override {
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<NewWorldsViewer>(system, target);
     }
 };
 
 } // namespace
 
-const MetaViewer& newWorldsMetaViewer() {
+const MetaViewer &newWorldsMetaViewer() {
     static const NewWorldsMetaViewer kInstance;
     return kInstance;
 }

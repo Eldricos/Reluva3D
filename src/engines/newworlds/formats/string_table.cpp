@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/bytes.h"
+#include "common/text.h"
+
+namespace reluva::newworlds {
+
+using bytes::u16;
+using bytes::u32;
+
+Error StringTable::parse(const std::vector<uint8_t> &data) {
+    _strings.clear();
+    if (data.size() < 4)
+        return Error::fail("string table too small");
+    const uint32_t count = u32(data, 0);
+    size_t pos = 4;
+    std::vector<uint16_t> units;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (pos + 4 > data.size())
+            return Error::fail("string table ends before string " + std::to_string(i) + " of " + std::to_string(count));
+        const uint32_t id = u32(data, pos);
+        pos += 4;
+        units.clear();
+        bool terminated = false;
+        while (pos + 2 <= data.size()) {
+            const uint16_t u = u16(data, pos);
+            pos += 2;
+            if (u == 0) {
+                terminated = true;
+                break;
+            }
+            units.push_back(u);
+        }
+        if (!terminated)
+            return Error::fail("string " + std::to_string(i) + " (id " + std::to_string(id) + ") is not terminated");
+        _strings.push_back({id, text::utf16leToUtf8(units.data(), units.size())});
+    }
+    if (pos != data.size())
+        return Error::fail("string table has " + std::to_string(data.size() - pos) + " bytes after its last string");
+    return Error::success();
+}
+
+const std::string *StringTable::find(uint32_t id) const {
+    for (const String &s : _strings)
+        if (s.id == id)
+            return &s.text;
+    return nullptr;
+}
+
+} // namespace reluva::newworlds

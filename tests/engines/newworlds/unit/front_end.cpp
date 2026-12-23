@@ -5,39 +5,39 @@
 //
 //   reluva-tests newworlds.unit.front_end
 
-#include "engines/newworlds/ai_sides.h"
-#include "engines/newworlds/arf.h"
-#include "engines/newworlds/briefing.h"
-#include "engines/newworlds/briefing_data.h"
-#include "engines/newworlds/model_render.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/colony.h"
-#include "engines/newworlds/economy.h"
-#include "engines/newworlds/field_work.h"
-#include "engines/newworlds/fog.h"
-#include "engines/newworlds/repairs.h"
-#include "engines/newworlds/research.h"
-#include "engines/newworlds/script_effects.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/front_end.h"
-#include "engines/newworlds/string_table.h"
-#include "engines/newworlds/texture.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/gmf.h"
-#include "engines/newworlds/ground.h"
-#include "engines/newworlds/levels.h"
-#include "engines/newworlds/campaign.h"
-#include "engines/newworlds/mdl.h"
-#include "engines/newworlds/mission_script.h"
-#include "engines/newworlds/mission_sim.h"
-#include "engines/newworlds/mission_ui.h"
-#include "engines/newworlds/placement.h"
-#include "engines/newworlds/model_pose.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/rasterizer.h"
-#include "engines/newworlds/star_system.h"
-#include "engines/newworlds/start_data.h"
-#include "engines/newworlds/world.h"
+#include "engines/newworlds/game/ai_sides.h"
+#include "engines/newworlds/formats/arf.h"
+#include "engines/newworlds/game/briefing.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/game/field_work.h"
+#include "engines/newworlds/game/fog.h"
+#include "engines/newworlds/game/repairs.h"
+#include "engines/newworlds/game/research.h"
+#include "engines/newworlds/game/script_effects.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/ui/front_end.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/campaign.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/game/placement.h"
+#include "engines/newworlds/game/model_pose.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/render/rasterizer.h"
+#include "engines/newworlds/render/star_system.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/game/world.h"
 
 #include "tests/engines/newworlds/fixtures.h"
 #include "tests/support/test.h"
@@ -70,7 +70,8 @@ void testCampaign() {
     const std::string ini = "[STNW]\r\nGAMEXRES=1024\r\nFedLevel=1\r\nKliLevel=2\r\nRomLevel=3\r\n\r\n";
     CampaignProgress p = parseProgress(ini);
     CHECK(p.read && p.reached[0] == 1 && p.reached[1] == 2 && p.reached[2] == 3 && p.reached[3] == 0);
-    CHECK(levelReached(p, levels, "F1", 'F') && !levelReached(p, levels, "F2", 'F') && !levelReached(p, levels, "J1", 'K'));
+    CHECK(levelReached(p, levels, "F1", 'F') && !levelReached(p, levels, "F2", 'F') &&
+          !levelReached(p, levels, "J1", 'K'));
     CHECK(levelReached(p, levels, "C4", 'F')); // the tutorials are always offered
     // F1 won: F2 (4) reached; a lower number leaves the line as it is.
     const std::string after = recordProgress(ini, 0, 4);
@@ -91,9 +92,9 @@ void testCampaign() {
 // The front end's pieces: a bitmap resource, a dialog template and
 // game.ini's screen size written.
 void testFrontEnd() {
-    auto put16 = [](std::vector<uint8_t>& d, uint32_t v) { d.push_back(uint8_t(v)), d.push_back(uint8_t(v >> 8)); };
-    auto put32 = [&](std::vector<uint8_t>& d, uint32_t v) { put16(d, v & 0xffff), put16(d, v >> 16); };
-    auto header = [&](std::vector<uint8_t>& d, int w, int h, int bits, int colours) {
+    auto put16 = [](std::vector<uint8_t> &d, uint32_t v) { d.push_back(uint8_t(v)), d.push_back(uint8_t(v >> 8)); };
+    auto put32 = [&](std::vector<uint8_t> &d, uint32_t v) { put16(d, v & 0xffff), put16(d, v >> 16); };
+    auto header = [&](std::vector<uint8_t> &d, int w, int h, int bits, int colours) {
         put32(d, 40), put32(d, uint32_t(w)), put32(d, uint32_t(h)), put16(d, 1), put16(d, uint32_t(bits));
         put32(d, 0), put32(d, 0), put32(d, 0), put32(d, 0), put32(d, uint32_t(colours)), put32(d, 0);
     };
@@ -120,7 +121,7 @@ void testFrontEnd() {
     // DLGTEMPLATEEX: font MS Sans Serif 8, a bitmap button and a bitmap
     // static with an ordinal title.
     std::vector<uint8_t> dlg;
-    auto wide = [&](const char* t) {
+    auto wide = [&](const char *t) {
         for (; *t; ++t)
             put16(dlg, uint8_t(*t));
         put16(dlg, 0);
@@ -175,10 +176,10 @@ void testBriefing() {
     // A mission the executable has no table for: the general rule.
     auto steps = briefingScript("Z1", 'F', table, {"Z1007", "Z1005", "Z1006", "Z1008"});
     CHECK(steps.size() == 4 && steps[0].clip == "Z1005" && steps[0].page == 3 &&
-          steps[0].view == BriefingView::Galaxy);
-    CHECK(steps[1].page == 4 && steps[1].view == BriefingView::StarSystem);
-    CHECK(steps[2].clip == "Z1007" && steps[2].page == 6 && steps[2].view == BriefingView::Ground);
-    CHECK(steps[3].clip == "Z1008" && steps[3].page == 0 && steps[3].view == BriefingView::Emblem);
+          steps[0].view == BriefingView::kGalaxy);
+    CHECK(steps[1].page == 4 && steps[1].view == BriefingView::kStarSystem);
+    CHECK(steps[2].clip == "Z1007" && steps[2].page == 6 && steps[2].view == BriefingView::kGround);
+    CHECK(steps[3].clip == "Z1008" && steps[3].page == 0 && steps[3].view == BriefingView::kEmblem);
     CHECK(!hasRecordedBriefing("Z1", 'F') && hasRecordedBriefing("R8", 'R') && hasRecordedBriefing("k12", 'K'));
     // The executable's tables: K12's lettered clip as its own step; a
     // joint mission's clips carry the side's letter; each opens with the
@@ -188,25 +189,25 @@ void testBriefing() {
     steps = briefingScript("J8", 'K', table, {});
     CHECK(steps[1].clip.empty() && steps[1].page == 7 && steps[3].clip == "J8K005");
     steps = briefingScript("F1", 'F', table, {});
-    CHECK(steps[0].clip.empty() && steps[0].page == 3 && steps[4].view == BriefingView::Galaxy &&
+    CHECK(steps[0].clip.empty() && steps[0].page == 3 && steps[4].view == BriefingView::kGalaxy &&
           std::abs(steps[4].minimum - 8) < 1e-9);
-    CHECK(steps[8].clip == "F1009" && steps[8].siteA == 438 && steps[8].siteB == 218); // the colony hub
-    CHECK(steps[10].view == BriefingView::Model && steps[10].model == "geo/bad/tt.geo"); // the temple
+    CHECK(steps[8].clip == "F1009" && steps[8].siteA == 438 && steps[8].siteB == 218);    // the colony hub
+    CHECK(steps[10].view == BriefingView::kModel && steps[10].model == "geo/bad/tt.geo"); // the temple
     // F1012's relief view draws its ground in grid lines (scheme 2); the rest the ring.
     CHECK(steps[11].clip == "F1012" && steps[11].scheme == 2 && steps[10].scheme == 0);
     // Each step sets the Tricorders' zoom and view too: F1012's relief in
     // Relief orbit, the rest Relief at X2; F2009 zooms to X4; J1F's last two
     // relief steps take the Starship view.
     CHECK(steps[11].tricorderView == 2 && steps[11].zoom == 1 && steps[10].tricorderView == 1 && steps[10].zoom == 1);
-    auto byClip = [&](const std::vector<BriefingStep>& v, const char* clip) -> const BriefingStep* {
-        const auto it = std::find_if(v.begin(), v.end(), [&](const BriefingStep& x) { return x.clip == clip; });
+    auto byClip = [&](const std::vector<BriefingStep> &v, const char *clip) -> const BriefingStep * {
+        const auto it = std::find_if(v.begin(), v.end(), [&](const BriefingStep &x) { return x.clip == clip; });
         return it == v.end() ? nullptr : &*it;
     };
     const auto f2 = briefingScript("F2", 'F', table, {});
-    const BriefingStep* f2009 = byClip(f2, "F2009");
-    CHECK(f2009 && f2009->zoom == 0 && f2009->tricorderView == 2 && f2009->view == BriefingView::Relief);
+    const BriefingStep *f2009 = byClip(f2, "F2009");
+    CHECK(f2009 && f2009->zoom == 0 && f2009->tricorderView == 2 && f2009->view == BriefingView::kRelief);
     const auto j1 = briefingScript("J1", 'F', table, {});
-    const BriefingStep* j1f019 = byClip(j1, "J1F019");
+    const BriefingStep *j1f019 = byClip(j1, "J1F019");
     CHECK(j1f019 && j1f019->tricorderView == 0 && j1f019->scheme == 0);
     // F1's shuttle scene: the ground steps after the held star system
     // follow the briefing shuttle along its path.
@@ -226,7 +227,8 @@ void testStarSystem() {
                                   {2, "~PLANETARY DATA~F'thorc III, past ALPHA's belt; fthorc"}})));
     CHECK(starSystemName(table, {"alpha", "fthorc", "taal"}) == "fthorc");
     CHECK(starSystemName(table, {"taal"}).empty());
-    CHECK(planetPicture("icewrld.cat") == "ice" && planetPicture("ALNWRLD.CAT") == "alien4" && planetPicture("x").empty());
+    CHECK(planetPicture("icewrld.cat") == "ice" && planetPicture("ALNWRLD.CAT") == "alien4" &&
+          planetPicture("x").empty());
 
     // A model: a starfield wall (texture 2), a star at the middle (two
     // slices numbered 0), a planet (two slices in 1, their backs in 0) and
@@ -234,9 +236,9 @@ void testStarSystem() {
     GeoModel m;
     m.parts.resize(1);
     auto quad = [&](float cx, float cy, float z, float r, uint32_t slot, bool back) {
-        auto& v = m.parts[0].vertices;
+        auto &v = m.parts[0].vertices;
         const uint32_t base = uint32_t(v.size());
-        for (const auto& [dx, dy] : {std::pair{-r, -r}, std::pair{r, -r}, std::pair{r, r}, std::pair{-r, r}})
+        for (const auto &[dx, dy] : {std::pair{-r, -r}, std::pair{r, -r}, std::pair{r, r}, std::pair{-r, r}})
             v.push_back({cx + dx, cy + dy, z});
         auto face = [&](std::initializer_list<uint32_t> corners, uint32_t number) {
             GeoModel::Face f;
@@ -249,15 +251,16 @@ void testStarSystem() {
             face({1, 0, 2}, 0), face({2, 0, 3}, 0);
         face({0, 1, 2, 3}, slot);
     };
-    quad(0, 0, 0, 4000, 2, false);              // the wall
+    quad(0, 0, 0, 4000, 2, false);                               // the wall
     quad(0, 0, 30, 70, 0, false), quad(0, 0, -30, 70, 0, false); // the star
     quad(2000, 0, 50, 80, 1, true), quad(2000, 0, -50, 80, 1, true);
     quad(-2000, 0, 0, 140, 4, true), quad(-2000, 0, 40, 90, 3, true), quad(-2000, 0, -40, 90, 3, true);
     const StarSystemLayout layout = readStarSystem(m);
     CHECK(layout.backdropSlots == std::vector<int>{2});
     CHECK(layout.bodies.size() == 3);
-    int stars = 0, ringed = 0;
-    for (const auto& b : layout.bodies) {
+    int stars = 0;
+    int ringed = 0;
+    for (const auto &b : layout.bodies) {
         stars += b.star;
         if (b.ringSlot >= 0) {
             CHECK(b.ringSlot == 4 && b.slot == 3 && std::fabs(b.centre.x + 2000) < 1);
@@ -279,9 +282,10 @@ void testStarSystem() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("newworlds.unit.front_end", {
-        {"campaign", [](const std::filesystem::path&) { testCampaign(); }},
-        {"front end", [](const std::filesystem::path&) { testFrontEnd(); }},
-        {"briefing", [](const std::filesystem::path&) { testBriefing(); }},
-        {"star system", [](const std::filesystem::path&) { testStarSystem(); }},
-});
+static const reluva::test::Suite kSuite("newworlds.unit.front_end",
+                                        {
+                                            {"campaign", [](const std::filesystem::path &) { testCampaign(); }},
+                                            {"front end", [](const std::filesystem::path &) { testFrontEnd(); }},
+                                            {"briefing", [](const std::filesystem::path &) { testBriefing(); }},
+                                            {"star system", [](const std::filesystem::path &) { testStarSystem(); }},
+                                        });

@@ -5,39 +5,39 @@
 //
 //   reluva-tests newworlds.unit.world
 
-#include "engines/newworlds/ai_sides.h"
-#include "engines/newworlds/arf.h"
-#include "engines/newworlds/briefing.h"
-#include "engines/newworlds/briefing_data.h"
-#include "engines/newworlds/model_render.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/colony.h"
-#include "engines/newworlds/economy.h"
-#include "engines/newworlds/field_work.h"
-#include "engines/newworlds/fog.h"
-#include "engines/newworlds/repairs.h"
-#include "engines/newworlds/research.h"
-#include "engines/newworlds/script_effects.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/front_end.h"
-#include "engines/newworlds/string_table.h"
-#include "engines/newworlds/texture.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/gmf.h"
-#include "engines/newworlds/ground.h"
-#include "engines/newworlds/levels.h"
-#include "engines/newworlds/campaign.h"
-#include "engines/newworlds/mdl.h"
-#include "engines/newworlds/mission_script.h"
-#include "engines/newworlds/mission_sim.h"
-#include "engines/newworlds/mission_ui.h"
-#include "engines/newworlds/placement.h"
-#include "engines/newworlds/model_pose.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/rasterizer.h"
-#include "engines/newworlds/star_system.h"
-#include "engines/newworlds/start_data.h"
-#include "engines/newworlds/world.h"
+#include "engines/newworlds/game/ai_sides.h"
+#include "engines/newworlds/formats/arf.h"
+#include "engines/newworlds/game/briefing.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/game/field_work.h"
+#include "engines/newworlds/game/fog.h"
+#include "engines/newworlds/game/repairs.h"
+#include "engines/newworlds/game/research.h"
+#include "engines/newworlds/game/script_effects.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/ui/front_end.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/campaign.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/game/placement.h"
+#include "engines/newworlds/game/model_pose.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/render/rasterizer.h"
+#include "engines/newworlds/render/star_system.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/game/world.h"
 
 #include "tests/engines/newworlds/fixtures.h"
 #include "tests/support/test.h"
@@ -75,13 +75,14 @@ void testWorld() {
     CHECK(!w.passable(5 * 8, 0) && w.passable(5 * 8 + 3, 9 * 8) && !w.passable(-1, 0) && !w.passable(80, 0));
     CHECK(!w.passableAt(5.5f * kTile, 0.5f * kTile) && w.passableAt(5.5f * kTile, 9.5f * kTile));
     CHECK(!w.canStep(1 * 8 + 7, 0, 1, 0) && w.canStep(1 * 8 + 7, 5 * 8, 1, 0) && !w.canStep(4 * 8 + 7, 0, 1, 0));
-    CHECK(w.canStep(1 * 8 + 3, 0, 1, 0)); // across the open tile itself
+    CHECK(w.canStep(1 * 8 + 3, 0, 1, 0));       // across the open tile itself
     CHECK(!w.canStep(4 * 8 + 7, 9 * 8, 1, -1)); // a diagonal past the wall's end
     // Round the wall, through its gap at the top.
     const auto path = w.findPath(3.5f * kTile, 4.5f * kTile, 7.5f * kTile, 4.5f * kTile);
-    CHECK(!path.empty() && std::fabs(path.back().first - 7.5f * kTile) < 1 && std::fabs(path.back().second - 4.5f * kTile) < 1);
+    CHECK(!path.empty() && std::fabs(path.back().first - 7.5f * kTile) < 1 &&
+          std::fabs(path.back().second - 4.5f * kTile) < 1);
     bool viaGap = false;
-    for (const auto& [x, y] : path)
+    for (const auto &[x, y] : path)
         viaGap = viaGap || int(y / kTile) == 9;
     CHECK(viaGap);
     // A closed goal moves to an open tile beside it.
@@ -100,13 +101,13 @@ void testWorld() {
     CHECK(w.selection().empty() && w.selectGroup(1) && w.selection().size() == 2 && !w.selectGroup(2));
     w.moveSelected(3.5f * kTile, 5.5f * kTile);
     CHECK(w.unit(a)->moving() && w.unit(b)->moving() && !w.unit(c)->moving());
-    for (int i = 0; i < 200 && w.advance(0.1); ++i) {
-    }
-    const Unit& ua = *w.unit(a);
-    const Unit& ub = *w.unit(b);
+    for (int i = 0; i < 200 && w.advance(0.1); ++i) {}
+    const Unit &ua = *w.unit(a);
+    const Unit &ub = *w.unit(b);
     CHECK(!ua.moving() && !ub.moving());
     CHECK(std::hypot(ua.x - 3.5f * kTile, ua.y - 5.5f * kTile) < 2000 && std::hypot(ua.x - ub.x, ua.y - ub.y) > 500);
-    float gx = 0, gy = 0;
+    float gx = 0;
+    float gy = 0;
     CHECK(w.groupCentre(1, gx, gy) && std::fabs(gx - 3.5f * kTile) < 1500 && !w.groupCentre(3, gx, gy));
 }
 
@@ -129,12 +130,15 @@ void testBuildingPaths() {
     w.unit(hub)->hp = w.unit(hub)->maxHp = 100;
     const int car = w.addUnit('F', UnitKind{"tank", "", 1000}, 2.2f * block, 3.5f * block);
     w.unit(car)->slot = 0;
-    auto through = [&](const std::vector<std::pair<float, float>>& path, bool ringOnly) {
-        float x = w.unit(car)->x, y = w.unit(car)->y;
-        for (const auto& [px, py] : path) {
+    auto through = [&](const std::vector<std::pair<float, float>> &path, bool ringOnly) {
+        float x = w.unit(car)->x;
+        float y = w.unit(car)->y;
+        for (const auto &[px, py] : path) {
             for (int k = 1; k <= 64; ++k) {
-                const float qx = x + (px - x) * float(k) / 64, qy = y + (py - y) * float(k) / 64;
-                const int ix = int(qx / kCell) - 3 * 16, iy = int(qy / kCell) - 3 * 16;
+                const float qx = x + (px - x) * float(k) / 64;
+                const float qy = y + (py - y) * float(k) / 64;
+                const int ix = int(qx / kCell) - 3 * 16;
+                const int iy = int(qy / kCell) - 3 * 16;
                 if (ix >= 0 && iy >= 0 && ix < 16 && iy < 16 && (!ringOnly || (ix > 0 && iy > 0 && ix < 15 && iy < 15)))
                     return true;
             }
@@ -195,11 +199,13 @@ void testReservations() {
     w.moveSelected(60.5f * kCell, 80.5f * kCell);
     for (int i = 0; i < 4000; ++i)
         w.advance(0.05);
-    bool apart = true, stopped = true;
+    bool apart = true;
+    bool stopped = true;
     for (size_t a = 0; a < group.size(); ++a) {
         stopped = stopped && !w.unit(group[a])->moving();
         for (size_t b = a + 1; b < group.size(); ++b) {
-            const Unit &p = *w.unit(group[a]), &q = *w.unit(group[b]);
+            const Unit &p = *w.unit(group[a]);
+            const Unit &q = *w.unit(group[b]);
             apart = apart && std::max(std::abs(node(p.x) - node(q.x)), std::abs(node(p.y) - node(q.y))) >= 2;
         }
     }
@@ -220,7 +226,7 @@ void testBraking() {
     World w(t);
     const UnitKind tank{"tank", "", kPaceSpeed / 6};
     const double pace = double(tank.speed / kPaceSpeed);
-    auto atSpanEnd = [&](const Unit& u) { return double(u.spanTicks + 1) * pace >= double(u.spans) + 1; };
+    auto atSpanEnd = [&](const Unit &u) { return double(u.spanTicks + 1) * pace >= double(u.spans) + 1; };
     const int car = w.addUnit('F', tank, 10.5f * kCell, 20.5f * kCell);
     w.moveTo(car, 100.5f * kCell, 20.5f * kCell);
     // (Its first tick it stands: the first span's s = 0 that tick.)
@@ -231,7 +237,7 @@ void testBraking() {
     const size_t held = w.unit(car)->holds.size();
     w.setPath(car, {});
     w.advance(0.05);
-    const Unit* u = w.unit(car);
+    const Unit *u = w.unit(car);
     CHECK(u->brake == 3 && u->spline && u->holds.size() == held && u->x > u->lastX);
     // (Its span's last step, then the run-out from the next tick.)
     int ticks = 1;
@@ -268,9 +274,10 @@ void testBraking() {
         w.advance(0.05);
     w.setPath(van, {});
     w.advance(0.05);
-    const Unit* v = w.unit(van);
+    const Unit *v = w.unit(van);
     CHECK(v->brake == 2);
-    const float endX = v->ctrl[6], endY = v->ctrl[7];
+    const float endX = v->ctrl[6];
+    const float endY = v->ctrl[7];
     int spans = 1;
     for (; spans < 100 && w.unit(van)->brake; ++spans)
         w.advance(0.05);
@@ -312,13 +319,13 @@ void testCombat() {
     t.width = t.height = 20;
     t.moveClass.assign(400, 1);
     World w(t);
-    const CombatType* disruptor = combatType(10);
-    const CombatType* phaser = combatType(8);
-    const CombatType* house = combatType(114);
+    const CombatType *disruptor = combatType(10);
+    const CombatType *phaser = combatType(8);
+    const CombatType *house = combatType(114);
     CHECK(disruptor && phaser && house);
     // The figures the game plays with (rewritten at its start-up).
-    CHECK(disruptor->weapon.kind == WeaponKind::Single && disruptor->weapon.damage == 30 && disruptor->hp == 70);
-    CHECK(phaser->weapon.kind == WeaponKind::Burst && phaser->weapon.damage == 10 && phaser->weapon.magazine == 4 &&
+    CHECK(disruptor->weapon.kind == WeaponKind::kSingle && disruptor->weapon.damage == 30 && disruptor->hp == 70);
+    CHECK(phaser->weapon.kind == WeaponKind::kBurst && phaser->weapon.damage == 10 && phaser->weapon.magazine == 4 &&
           phaser->weapon.reload == 40 && phaser->weapon.range == 20000 && phaser->hp == 70);
     CHECK(house->building && house->hp == 600 && std::string(house->name) == "taubat-house");
     // A Klingon tank hostile to the Federation finds the tank in range and
@@ -335,8 +342,8 @@ void testCombat() {
         w.advance(0.1);
     CHECK(w.unit(fed) && w.unit(fed)->hp == 40 && w.unit(kli) && w.unit(kli)->hp == 70);
     bool shot = false;
-    for (const WorldEvent& e : w.takeEvents())
-        shot = shot || (e.kind == WorldEvent::Shot && e.from == kli && e.weapon == WeaponKind::Single);
+    for (const WorldEvent &e : w.takeEvents())
+        shot = shot || (e.kind == WorldEvent::kShot && e.from == kli && e.weapon == WeaponKind::kSingle);
     CHECK(shot);
     for (int i = 0; i < 60 && w.unit(fed); ++i)
         w.advance(0.1);
@@ -365,12 +372,13 @@ void testCombat() {
     const int kli2 = spawnObject(w, 1, 'K', *disruptor, w.unit(mine)->x, w.unit(mine)->y + 12000, {});
     CHECK(scriptNames(*w.unit(kli2), 0) == std::vector<std::string>{"klingon-disruptor-tank"});
     w.takeEvents();
-    bool fired = false, answered = false;
+    bool fired = false;
+    bool answered = false;
     for (int i = 0; i < 100 && !(fired && answered); ++i) {
         w.advance(0.1);
-        for (const WorldEvent& e : w.takeEvents()) {
-            fired = fired || (e.kind == WorldEvent::Shot && e.from == kli2 && e.to == mine);
-            answered = answered || (e.kind == WorldEvent::Shot && e.from == mine && e.to == kli2);
+        for (const WorldEvent &e : w.takeEvents()) {
+            fired = fired || (e.kind == WorldEvent::kShot && e.from == kli2 && e.to == mine);
+            answered = answered || (e.kind == WorldEvent::kShot && e.from == mine && e.to == kli2);
         }
     }
     CHECK(fired && answered);
@@ -393,24 +401,25 @@ void testFog() {
     // A scout (class 5): a disc of 37 blocks seen and surveyed, nothing scanned.
     const int scout = spawnObject(w, 0, 'F', *combatType(97), 10.5f * block, 10.5f * block, {}, {}, true);
     fog.refresh(w);
-    CHECK(count(Fog::Seen, 0) == 37 && count(Fog::Surveyed, 0) == 37 && count(Fog::Scanned, 0) == 0);
-    CHECK(fog.has(10, 13, Fog::Seen, 0) && !fog.has(10, 14, Fog::Seen, 0) && fog.has(13, 10, Fog::Seen, 0) &&
-          !fog.has(13, 13, Fog::Seen, 0) && !fog.has(10, 10, Fog::Seen, 1));
+    CHECK(count(Fog::kSeen, 0) == 37 && count(Fog::kSurveyed, 0) == 37 && count(Fog::kScanned, 0) == 0);
+    CHECK(fog.has(10, 13, Fog::kSeen, 0) && !fog.has(10, 14, Fog::kSeen, 0) && fog.has(13, 10, Fog::kSeen, 0) &&
+          !fog.has(13, 13, Fog::kSeen, 0) && !fog.has(10, 10, Fog::kSeen, 1));
     // A Klingon tank (class 3): 21 blocks, for its own side.
     spawnObject(w, 1, 'K', *combatType(10), 20.5f * block, 20.5f * block, {});
     // A science vehicle (class 4): the 3 x 3 round it scanned too.
     spawnObject(w, 0, 'F', *combatType(62), 25.5f * block, 5.5f * block, {}, {}, true);
     fog.refresh(w);
-    CHECK(count(Fog::Seen, 1) == 21 && count(Fog::Scanned, 0) == 9 && fog.has(25, 5, Fog::Deep, 0));
+    CHECK(count(Fog::kSeen, 1) == 21 && count(Fog::kScanned, 0) == 9 && fog.has(25, 5, Fog::kDeep, 0));
     // The marks are of now: moved away, the old blocks clear within the
     // 64 ticks it takes to go round, a residue a tick.
     w.unit(scout)->x = 2.5f * block, w.unit(scout)->y = 25.5f * block;
     fog.tick(w);
-    CHECK(fog.has(10, 10, Fog::Seen, 0) || fog.has(10, 11, Fog::Seen, 0));
+    CHECK(fog.has(10, 10, Fog::kSeen, 0) || fog.has(10, 11, Fog::kSeen, 0));
     for (int i = 0; i < 64; ++i)
         fog.tick(w);
-    CHECK(!fog.has(10, 10, Fog::Seen, 0) && fog.has(2, 25, Fog::Seen, 0) && fog.seenAt(2.5f * block, 25.5f * block, 0));
-    CHECK(count(Fog::Seen, 0) == 37 + 34); // three of the scout's blocks off the map's edge
+    CHECK(!fog.has(10, 10, Fog::kSeen, 0) && fog.has(2, 25, Fog::kSeen, 0) &&
+          fog.seenAt(2.5f * block, 25.5f * block, 0));
+    CHECK(count(Fog::kSeen, 0) == 37 + 34); // three of the scout's blocks off the map's edge
 }
 
 void testRepairsShieldsCloaking() {
@@ -457,7 +466,8 @@ void testRepairsShieldsCloaking() {
     // it covers; a security officer's skill divides what's left.
     {
         World w(t);
-        const float bx = 10.5f * 16384, by = 10.5f * 16384;
+        const float bx = 10.5f * 16384;
+        const float by = 10.5f * 16384;
         spawnObject(w, 1, 'K', *combatType(29), bx, by, {});
         const int tank = spawnObject(w, 1, 'K', *combatType(10), bx, by + 16384, {});
         const int bee = spawnObject(w, 1, 'K', *combatType(46), bx, by + 16384, {});
@@ -471,21 +481,21 @@ void testRepairsShieldsCloaking() {
         CHECK(shieldedDamage(*w.unit(fed), 40, &fog, 0) == 40);
         CHECK(shieldedDamage(*w.unit(far), 40, &fog, 0) == 40);
         // A weak generator's field shrinks to a plus: the corner blocks are out.
-        for (const Unit& u : w.units())
+        for (const Unit &u : w.units())
             if (u.name == "shield-generator")
                 w.unit(u.id)->efficiency = 0.5f;
         fog.refresh(w);
-        CHECK(fog.has(10, 11, Fog::Shielded, 1) && !fog.has(11, 11, Fog::Shielded, 1));
+        CHECK(fog.has(10, 11, Fog::kShielded, 1) && !fog.has(11, 11, Fog::kShielded, 1));
     }
     // The economy offers the defences once what they need stands.
     {
         Economy e('F', {500, 1000, 2300, 500, 4000, 5000}, 50, ColonyMap{});
         e.addBuilt("colony-hub", 0, 0);
         e.addBuilt("construction-yard", 20000, 0);
-        const BuildingType& shield = *buildingType("shield-generator");
-        const BuildingType& turret = *buildingType("defensive-weapon");
+        const BuildingType &shield = *buildingType("shield-generator");
+        const BuildingType &turret = *buildingType("defensive-weapon");
         CHECK(!e.available(shield) && !e.available(turret));
-        for (const char* b : {"construction-yard-upgrade", "security-center", "science-station", "shield-buffer-lab",
+        for (const char *b : {"construction-yard-upgrade", "security-center", "science-station", "shield-buffer-lab",
                               "colony-hub-upgrade"})
             e.addBuilt(b, 0, 0);
         CHECK(e.available(shield) && !e.available(turret));
@@ -517,21 +527,22 @@ void testRepairsShieldsCloaking() {
         for (int i = 0; i < 100 && w.unit(rom)->cloaked; ++i)
             ticks(1);
         CHECK(!w.unit(rom)->cloaked && w.unit(rom)->fading > 0);
-        bool romFired = false, fedFired = false;
-        for (const WorldEvent& e : w.takeEvents()) {
-            romFired = romFired || (e.kind == WorldEvent::Shot && e.from == rom);
-            fedFired = fedFired || (e.kind == WorldEvent::Shot && e.from == fed);
+        bool romFired = false;
+        bool fedFired = false;
+        for (const WorldEvent &e : w.takeEvents()) {
+            romFired = romFired || (e.kind == WorldEvent::kShot && e.from == rom);
+            fedFired = fedFired || (e.kind == WorldEvent::kShot && e.from == fed);
         }
         CHECK(!romFired && !fedFired);
         ticks(45);
-        for (const WorldEvent& e : w.takeEvents()) {
-            romFired = romFired || (e.kind == WorldEvent::Shot && e.from == rom);
-            fedFired = fedFired || (e.kind == WorldEvent::Shot && e.from == fed);
+        for (const WorldEvent &e : w.takeEvents()) {
+            romFired = romFired || (e.kind == WorldEvent::kShot && e.from == rom);
+            fedFired = fedFired || (e.kind == WorldEvent::kShot && e.from == fed);
         }
         CHECK(!romFired && fedFired); // (the Federation tank first)
         ticks(40);
-        for (const WorldEvent& e : w.takeEvents())
-            romFired = romFired || (e.kind == WorldEvent::Shot && e.from == rom);
+        for (const WorldEvent &e : w.takeEvents())
+            romFired = romFired || (e.kind == WorldEvent::kShot && e.from == rom);
         CHECK(romFired);
     }
 }
@@ -540,10 +551,10 @@ void testOrders() {
     Terrain t;
     t.width = t.height = 128;
     t.moveClass.assign(128 * 128, 1);
-    auto shotsFrom = [](World& w, int id, bool& whileMoving) {
+    auto shotsFrom = [](World &w, int id, bool &whileMoving) {
         int n = 0;
-        for (const WorldEvent& e : w.takeEvents())
-            if (e.kind == WorldEvent::Shot && e.from == id) {
+        for (const WorldEvent &e : w.takeEvents())
+            if (e.kind == WorldEvent::kShot && e.from == id) {
                 ++n;
                 whileMoving = whileMoving || w.unit(id)->moving();
             }
@@ -581,7 +592,7 @@ void testOrders() {
         }
         return shots;
     };
-    CHECK(cloakedShots(UnitOrder::Move) == 0 && cloakedShots(UnitOrder::EnRoute) > 0);
+    CHECK(cloakedShots(UnitOrder::kMove) == 0 && cloakedShots(UnitOrder::kEnRoute) > 0);
     // An assault fires from where the unit stands: out of range, it waits.
     {
         World w(t);
@@ -601,7 +612,7 @@ void testOrders() {
         const int hub = spawnObject(w, 0, 'F', *combatType(23), 300000, 100000, {}, {}, true);
         w.protect({guard});
         const int raider = spawnObject(w, 1, 'K', *combatType(37), 300000, 115000, {}); // a scout
-        w.unit(raider)->weapon = combatType(8)->weapon; // armed (weakly), to provoke
+        w.unit(raider)->weapon = combatType(8)->weapon;                                 // armed (weakly), to provoke
         w.unit(raider)->weapon.damage = 1;
         w.unit(raider)->hp = w.unit(raider)->maxHp = 6;
         bool left = false;
@@ -629,15 +640,15 @@ void testOrders() {
         World open(g);
         std::vector<LaagerPlace> at;
         for (int i = 0; i < 17; ++i)
-            at.push_back(joinLaager(open, 0, -1, 20000, 40000)); // the hub in block (1, 2)
-        CHECK(at[0].x == 16384 + 2560 && at[0].y == 16384 + 2560);   // block (1, 1)
+            at.push_back(joinLaager(open, 0, -1, 20000, 40000));   // the hub in block (1, 2)
+        CHECK(at[0].x == 16384 + 2560 && at[0].y == 16384 + 2560); // block (1, 1)
         CHECK(at[5].x == at[0].x + 4096 && at[5].y == at[0].y + 4096);
         CHECK(at[16].laager == 1 && at[16].x == 16384 + 2560 && at[16].y == 32768 + 2560); // then (1, 2)
         CHECK(open.laagers().size() == 2 && open.laagers()[0].bx == 1 && open.laagers()[0].by == 1);
         // Building ground everywhere but two blocks of open ground: (5, 2)
         // and (1, 4), the nearer in the walk (two rings out) taken.
         g.ground.assign(32 * 32, kBuildGround);
-        for (const auto& [bx, by] : {std::pair{5, 2}, std::pair{1, 4}})
+        for (const auto &[bx, by] : {std::pair{5, 2}, std::pair{1, 4}})
             for (int i = 0; i < 4; ++i)
                 g.ground[size_t(2 * by + (i >> 1)) * 32 + size_t(2 * bx + (i & 1))] = kOpenGround;
         World ground(g);
@@ -657,12 +668,12 @@ void testSaveState() {
     ColonyMap map;
     map.depositKind = [](int bx, int by) { return (bx + by) % 9 == 0 ? 1 : 0; };
     map.depositAmount = [](int, int) { return 500; };
-    auto state = [](MissionSim& sim) {
+    auto state = [](MissionSim &sim) {
         save::Serializer s = save::Serializer::saver();
         sim.syncState(s);
         return s.take();
     };
-    for (const auto& [mission, side] : {std::pair{"F1", 'F'}, std::pair{"K1", 'K'}, std::pair{"R1", 'R'}}) {
+    for (const auto &[mission, side] : {std::pair{"F1", 'F'}, std::pair{"K1", 'K'}, std::pair{"R1", 'R'}}) {
         const std::vector<ColonyBuilding> colony = MissionSim::placedColony(mission, side);
         MissionSim a(mission, side, t, map, 64, 64, colony);
         a.advance(120);
@@ -703,27 +714,27 @@ void testPlacement() {
     auto test = [&](int type, std::pair<float, float> p, int slot = 0) {
         return placementTest(w, type, p.first, p.second, slot, [](int, int) { return true; });
     };
-    CHECK(footprintOf(23) == Footprint::Block && footprintOf(53) == Footprint::Tile &&
-          footprintOf(80) == Footprint::Quarter && footprintOf(45) == Footprint::Mine);
-    CHECK(snapped(Footprint::Block, 3.2f * B, 3.9f * B) == std::make_pair(3.5f * B, 3.5f * B));
-    CHECK(snapped(Footprint::Tile, 3.2f * B, 3.9f * B) == std::make_pair(3.25f * B, 3.75f * B));
-    CHECK(test(23, at(0.5f, 3.5f)) == PlaceFail::Edge && test(23, at(9.5f, 3.5f)) == PlaceFail::Edge);
-    CHECK(test(23, at(3.5f, 3.5f)) == PlaceFail::None);
-    CHECK(test(23, at(6.5f, 3.5f)) == PlaceFail::Ground && test(45, at(6.5f, 3.5f)) == PlaceFail::None &&
-          test(45, at(3.5f, 3.5f)) == PlaceFail::Ground && test(80, at(6.2f, 3.2f)) == PlaceFail::None);
-    CHECK(placementTest(w, 23, 3.5f * B, 3.5f * B, 0, [](int, int) { return false; }) == PlaceFail::Unseen);
+    CHECK(footprintOf(23) == Footprint::kBlock && footprintOf(53) == Footprint::kTile &&
+          footprintOf(80) == Footprint::kQuarter && footprintOf(45) == Footprint::kMine);
+    CHECK(snapped(Footprint::kBlock, 3.2f * B, 3.9f * B) == std::make_pair(3.5f * B, 3.5f * B));
+    CHECK(snapped(Footprint::kTile, 3.2f * B, 3.9f * B) == std::make_pair(3.25f * B, 3.75f * B));
+    CHECK(test(23, at(0.5f, 3.5f)) == PlaceFail::kEdge && test(23, at(9.5f, 3.5f)) == PlaceFail::kEdge);
+    CHECK(test(23, at(3.5f, 3.5f)) == PlaceFail::kNone);
+    CHECK(test(23, at(6.5f, 3.5f)) == PlaceFail::kGround && test(45, at(6.5f, 3.5f)) == PlaceFail::kNone &&
+          test(45, at(3.5f, 3.5f)) == PlaceFail::kGround && test(80, at(6.2f, 3.2f)) == PlaceFail::kNone);
+    CHECK(placementTest(w, 23, 3.5f * B, 3.5f * B, 0, [](int, int) { return false; }) == PlaceFail::kUnseen);
     // A hub in block 3,3 fills it; a yard tile beside it in block 3,4 fits,
     // and a gun's quarter next to the yard; another side's tile there doesn't.
     spawnObject(w, 0, 'F', *combatType(23), 3.5f * B, 3.5f * B, {});
-    CHECK(test(53, at(3.25f, 3.25f)) == PlaceFail::Taken && test(80, at(3.1f, 3.1f)) == PlaceFail::Taken);
+    CHECK(test(53, at(3.25f, 3.25f)) == PlaceFail::kTaken && test(80, at(3.1f, 3.1f)) == PlaceFail::kTaken);
     spawnObject(w, 0, 'K', *combatType(53), 3.25f * B, 4.25f * B, {});
-    CHECK(test(53, at(3.25f, 4.25f)) == PlaceFail::Taken && test(80, at(3.6f, 4.1f)) == PlaceFail::None);
-    CHECK(test(53, at(3.75f, 4.75f), 1) == PlaceFail::Taken && test(53, at(3.75f, 4.75f), 0) == PlaceFail::None);
-    CHECK(test(23, at(3.5f, 4.5f)) == PlaceFail::Taken);
+    CHECK(test(53, at(3.25f, 4.25f)) == PlaceFail::kTaken && test(80, at(3.6f, 4.1f)) == PlaceFail::kNone);
+    CHECK(test(53, at(3.75f, 4.75f), 1) == PlaceFail::kTaken && test(53, at(3.75f, 4.75f), 0) == PlaceFail::kNone);
+    CHECK(test(23, at(3.5f, 4.5f)) == PlaceFail::kTaken);
     CHECK(placementBlocker(w, 82, 3.25f * B, 4.25f * B) != 0 && placementBlocker(w, 82, 4.25f * B, 4.25f * B) == 0);
     // A unit standing on the spot.
     spawnObject(w, 0, 'F', *combatType(8), 5.5f * B, 5.5f * B, {});
-    CHECK(test(23, at(5.5f, 5.5f)) == PlaceFail::Units && test(23, at(4.5f, 7.5f)) == PlaceFail::None);
+    CHECK(test(23, at(5.5f, 5.5f)) == PlaceFail::kUnits && test(23, at(4.5f, 7.5f)) == PlaceFail::kNone);
 }
 
 // Projectiles (exe.md#sides-and-combat): a disruptor bolt flies 5400
@@ -747,8 +758,8 @@ void testProjectiles() {
         bool shot = false;
         for (int i = 0; i < 100; ++i) {
             c.advance(0.05);
-            for (const WorldEvent& e : c.takeEvents())
-                shot = shot || (e.kind == WorldEvent::Shot && e.from == tank);
+            for (const WorldEvent &e : c.takeEvents())
+                shot = shot || (e.kind == WorldEvent::kShot && e.from == tank);
         }
         CHECK(shot == (rise == 0)); // (on level ground it fires)
     }
@@ -763,15 +774,15 @@ void testProjectiles() {
     bool fired = false;
     for (int ticks = 0; ticks < 200 && !fired; ++ticks) {
         w.advance(0.05);
-        for (const WorldEvent& e : w.takeEvents())
-            fired = fired || (e.kind == WorldEvent::Shot && e.from == back);
+        for (const WorldEvent &e : w.takeEvents())
+            fired = fired || (e.kind == WorldEvent::kShot && e.from == back);
     }
     CHECK(!fired); // its own tank is in the way
     w.unit(front)->y = w.unit(front)->lastY = y + 8000;
     for (int ticks = 0; ticks < 200 && !fired; ++ticks) {
         w.advance(0.05);
-        for (const WorldEvent& e : w.takeEvents())
-            fired = fired || (e.kind == WorldEvent::Shot && e.from == back);
+        for (const WorldEvent &e : w.takeEvents())
+            fired = fired || (e.kind == WorldEvent::kShot && e.from == back);
     }
     CHECK(fired && !w.projectiles().empty());
     w.unit(front)->y = w.unit(front)->lastY = y; // back into the line, after the shot
@@ -780,8 +791,8 @@ void testProjectiles() {
     bool hit = false;
     for (int i = 0; i < 8; ++i) {
         w.advance(0.05);
-        for (const WorldEvent& e : w.takeEvents())
-            hit = hit || (e.kind == WorldEvent::Hit && e.to == fed);
+        for (const WorldEvent &e : w.takeEvents())
+            hit = hit || (e.kind == WorldEvent::kHit && e.to == fed);
     }
     CHECK(hit && (!w.unit(fed) || w.unit(fed)->hp < hp));
     CHECK(w.unit(front)->hp == w.unit(front)->maxHp);
@@ -792,17 +803,18 @@ void testProjectiles() {
         p.setStance(0, 1, 3);
         p.setStance(1, 0, 3);
         int asked = 0;
-        p.setShotPower([&](const Unit&, float power) {
+        p.setShotPower([&](const Unit &, float power) {
             asked += int(power);
             return false;
         });
         const int turret = spawnObject(p, 0, 'F', *combatType(80), 100000, y, {}, {}, true);
         const int tank = spawnObject(p, 1, 'K', *combatType(10), 112000, y, {});
-        bool turretFired = false, tankFired = false;
+        bool turretFired = false;
+        bool tankFired = false;
         for (int i = 0; i < 100; ++i) {
             p.advance(0.05);
-            for (const WorldEvent& e : p.takeEvents())
-                if (e.kind == WorldEvent::Shot)
+            for (const WorldEvent &e : p.takeEvents())
+                if (e.kind == WorldEvent::kShot)
                     turretFired = turretFired || e.from == turret, tankFired = tankFired || e.from == tank;
         }
         CHECK(!turretFired && tankFired && asked >= 300);
@@ -822,8 +834,8 @@ void testProjectiles() {
             bool any = false;
             for (int i = 0; i < ticks; ++i) {
                 r.advance(0.05);
-                for (const WorldEvent& e : r.takeEvents())
-                    any = any || (e.kind == WorldEvent::Shot && e.from == apc);
+                for (const WorldEvent &e : r.takeEvents())
+                    any = any || (e.kind == WorldEvent::kShot && e.from == apc);
             }
             return any;
         };
@@ -841,10 +853,10 @@ void testProjectiles() {
     bool landed = false;
     for (int i = 0; i < 400 && !landed; ++i) {
         a.advance(0.05);
-        for (const Projectile& p : a.projectiles())
+        for (const Projectile &p : a.projectiles())
             highest = std::max(highest, p.z);
-        for (const WorldEvent& e : a.takeEvents())
-            landed = landed || (e.kind == WorldEvent::Hit && e.to == hut);
+        for (const WorldEvent &e : a.takeEvents())
+            landed = landed || (e.kind == WorldEvent::kHit && e.to == hut);
     }
     // (The low arc: about 13 degrees up at that range, topping out near 1000.)
     CHECK(gun && landed && highest > 800 && highest < 1300);
@@ -859,11 +871,12 @@ void testProjectiles() {
         for (int i = 0; i < 20; ++i)
             l.advance(0.05);
         l.setStance(1, 0, 3);
-        float aimX = 0, atX = 0;
+        float aimX = 0;
+        float atX = 0;
         for (int i = 0; i < 200 && aimX == 0; ++i) {
             l.advance(0.05);
-            for (const WorldEvent& e : l.takeEvents())
-                if (e.kind == WorldEvent::Shot && e.from == leadGun && l.unit(scout))
+            for (const WorldEvent &e : l.takeEvents())
+                if (e.kind == WorldEvent::kShot && e.from == leadGun && l.unit(scout))
                     aimX = e.x1, atX = l.unit(scout)->x;
         }
         CHECK(aimX > atX + 100);
@@ -880,14 +893,15 @@ void testFixedTicks() {
     ColonyMap map;
     map.depositKind = [](int bx, int by) { return (bx + by) % 9 == 0 ? 1 : 0; };
     map.depositAmount = [](int, int) { return 500; };
-    auto state = [](MissionSim& sim) {
+    auto state = [](MissionSim &sim) {
         save::Serializer s = save::Serializer::saver();
         sim.syncState(s);
         return s.take();
     };
-    for (const auto& [mission, side] : {std::pair{"F1", 'F'}, std::pair{"K1", 'K'}}) {
+    for (const auto &[mission, side] : {std::pair{"F1", 'F'}, std::pair{"K1", 'K'}}) {
         const std::vector<ColonyBuilding> colony = MissionSim::placedColony(mission, side);
-        MissionSim tenths(mission, side, t, map, 64, 64, colony), frames(mission, side, t, map, 64, 64, colony);
+        MissionSim tenths(mission, side, t, map, 64, 64, colony);
+        MissionSim frames(mission, side, t, map, 64, 64, colony);
         constexpr int kSeconds = 150;
         for (int i = 0; i < kSeconds * 10; ++i)
             tenths.advance(0.1);
@@ -906,7 +920,7 @@ void testWorldPathCaches() {
     t.moveClass.assign(size_t(t.width * t.height), 1);
     uint32_t seed = 12345;
     auto rnd = [&] { return (seed = seed * 1664525u + 1013904223u) >> 8; };
-    for (int& c : t.moveClass)
+    for (int &c : t.moveClass)
         if (rnd() % 7 == 0)
             c = 0;
     // A pit walled round (columns and rows 2-7), open inside.
@@ -929,8 +943,10 @@ void testWorldPathCaches() {
     // (a unit stuck short of a goal it can't reach asks again).
     int stuck = 0;
     for (int q = 0; q < 300; ++q) {
-        float x0 = float(rnd() % uint32_t(t.width * 8192)), y0 = float(rnd() % uint32_t(t.height * 8192));
-        const float x1 = float(rnd() % uint32_t(t.width * 8192)), y1 = float(rnd() % uint32_t(t.height * 8192));
+        float x0 = float(rnd() % uint32_t(t.width * 8192));
+        float y0 = float(rnd() % uint32_t(t.height * 8192));
+        const float x1 = float(rnd() % uint32_t(t.width * 8192));
+        const float y1 = float(rnd() % uint32_t(t.height * 8192));
         if (q % 4 == 0) // from inside the pit
             x0 = (3.5f + float(q % 3)) * kTile, y0 = (3.5f + float(q % 4)) * kTile;
         const auto path = World(t).findPath(x0, y0, x1, y1);
@@ -948,7 +964,10 @@ void testWorldPathCaches() {
     // region known), then the pit opened (a new pathGeneration) finds one,
     // as a world that only ever had the opened terrain does.
     World changing(t);
-    const float px = 4.5f * kTile, py = 4.5f * kTile, gx = 20.5f * kTile, gy = 4.5f * kTile;
+    const float px = 4.5f * kTile;
+    const float py = 4.5f * kTile;
+    const float gx = 20.5f * kTile;
+    const float gy = 4.5f * kTile;
     const auto inPit = changing.findPath(px, py, gx, gy);
     CHECK(!inPit.empty() && inPit.back().first < 7 * kTile);
     const auto [sx, sy] = inPit.back();
@@ -970,9 +989,9 @@ void testWorldPathCaches() {
         ids.push_back(warm.addUnit('F', groundScout('F'), (1.5f + float(i)) * kTile, 0.5f * kTile));
     warm.remove(ids[2]);
     warm.remove(ids[5]);
-    auto indexed = [](const World& w, int id) {
-        const Unit* found = nullptr;
-        for (const Unit& u : w.units())
+    auto indexed = [](const World &w, int id) {
+        const Unit *found = nullptr;
+        for (const Unit &u : w.units())
             if (u.id == id)
                 found = &u;
         return w.unit(id) == found;
@@ -1002,7 +1021,8 @@ void testMovementNodes() {
     // north), the east one open on one layer.
     GmfMap map;
     map.width = 1, map.height = 1;
-    GmfMap::Tile cliff, open;
+    GmfMap::Tile cliff;
+    GmfMap::Tile open;
     cliff.walkLayers = 2, open.walkLayers = 1;
     for (int row = 0; row < 8; ++row) {
         cliff.walk[size_t(row < 4 ? 0 : 1)][size_t(row)] = 0xff;
@@ -1013,7 +1033,8 @@ void testMovementNodes() {
     map.cells = {GmfMap::Cell{}};
     // A tree (slot 16: group 4) on layer 0 at the east tile's node (2, 1);
     // a bush (slot 0) at (4, 1) doesn't close its node.
-    GmfMap::Scenery tree, bush;
+    GmfMap::Scenery tree;
+    GmfMap::Scenery bush;
     tree.x = 8 + 2, tree.y = 1, tree.slot = 16, tree.type = 1;
     bush.x = 8 + 4, bush.y = 1, bush.slot = 0;
     map.scenery = {tree, bush};
@@ -1022,12 +1043,12 @@ void testMovementNodes() {
     const World w(t);
     CHECK(w.passable(3, 3) && w.passable(3, 4) && !w.passable(10, 1) && w.passable(12, 1));
     CHECK(!w.canStep(3, 3, 0, 1) && !w.canStep(3, 4, 0, -1)); // up or down the cliff
-    CHECK(w.canStep(7, 2, 1, 0) && w.canStep(7, 5, 1, 0));     // into the open tile from either layer
+    CHECK(w.canStep(7, 2, 1, 0) && w.canStep(7, 5, 1, 0));    // into the open tile from either layer
     CHECK(w.canStep(8, 5, -1, 0) && w.canStep(8, 2, -1, 0));
     // Round the cliff through the open tile.
     const auto path = w.findPath(3.5f * kCell, 2.5f * kCell, 3.5f * kCell, 5.5f * kCell);
     bool east = false;
-    for (const auto& [x, y] : path)
+    for (const auto &[x, y] : path)
         east = east || x >= kTile;
     CHECK(!path.empty() && east && std::fabs(path.back().second - 5.5f * kCell) < 1);
     // A tile joining its two layers: straight up.
@@ -1061,10 +1082,10 @@ void testMovementNodes() {
     b.width = 16, b.height = 16;
     b.moveClass.assign(256, 1);
     b.nodes.resize(256);
-    for (TileNodes& n : b.nodes) {
+    for (TileNodes &n : b.nodes) {
         n.layers = 1;
         n.rows[0].fill(0xff);
-        for (auto& e : n.edgeLayer)
+        for (auto &e : n.edgeLayer)
             e = {0, -1};
     }
     b.nodes[1].layers = 2;
@@ -1073,10 +1094,11 @@ void testMovementNodes() {
     World bridge(b);
     const int car = bridge.addUnit('F', groundScout('F'), 2.5f * kCell, 3.5f * kCell);
     bridge.moveTo(car, 20.5f * kCell, 3.5f * kCell);
-    int onDeck = 0, offDeck = 0;
+    int onDeck = 0;
+    int offDeck = 0;
     for (int i = 0; i < 200 && bridge.unit(car)->moving(); ++i) {
         bridge.advance(0.05);
-        const Unit& c = *bridge.unit(car);
+        const Unit &c = *bridge.unit(car);
         if (int(c.x / kTile) == 1)
             ++(c.layer == 1 ? onDeck : offDeck);
     }
@@ -1090,7 +1112,7 @@ void testMovementNodes() {
     c.moveClass.assign(9, 1);
     c.nodes.resize(9);
     for (size_t i = 0; i < 9; ++i) {
-        TileNodes& n = c.nodes[i];
+        TileNodes &n = c.nodes[i];
         n.layers = 1;
         n.rows[0].fill(0xff);
         const uint16_t cost = i == 4 ? 0x200 : 0x80;
@@ -1098,11 +1120,12 @@ void testMovementNodes() {
             n.edgeLayer[e] = {0, -1}, n.edgeCost[0][e][0] = cost, n.segmentCost[e][0] = cost;
     }
     // (Along the straight lines between its waypoints too.)
-    auto through = [](const std::vector<std::pair<float, float>>& p) {
+    auto through = [](const std::vector<std::pair<float, float>> &p) {
         std::pair<float, float> at{4.5f * kCell, 12.5f * kCell};
-        for (const auto& [x, y] : p) {
+        for (const auto &[x, y] : p) {
             for (int q = 0; q <= 64; ++q) {
-                const float sx = at.first + (x - at.first) * float(q) / 64, sy = at.second + (y - at.second) * float(q) / 64;
+                const float sx = at.first + (x - at.first) * float(q) / 64;
+                const float sy = at.second + (y - at.second) * float(q) / 64;
                 if (sx > kTile && sx < 2 * kTile && sy > kTile && sy < 2 * kTile)
                     return true;
             }
@@ -1112,9 +1135,9 @@ void testMovementNodes() {
     };
     const auto round = World(c).findPath(4.5f * kCell, 12.5f * kCell, 19.5f * kCell, 12.5f * kCell);
     CHECK(!round.empty() && !through(round));
-    for (auto& e : c.nodes[4].edgeCost[0])
+    for (auto &e : c.nodes[4].edgeCost[0])
         e[0] = 0x80;
-    for (auto& e : c.nodes[4].segmentCost)
+    for (auto &e : c.nodes[4].segmentCost)
         e[0] = 0x80;
     const auto straight = World(c).findPath(4.5f * kCell, 12.5f * kCell, 19.5f * kCell, 12.5f * kCell);
     CHECK(straight.size() == 1);
@@ -1122,20 +1145,22 @@ void testMovementNodes() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("newworlds.unit.world", {
-        {"world", [](const std::filesystem::path&) { testWorld(); }},
-        {"building paths", [](const std::filesystem::path&) { testBuildingPaths(); }},
-        {"reservations", [](const std::filesystem::path&) { testReservations(); }},
-        {"braking", [](const std::filesystem::path&) { testBraking(); }},
-        {"back to places", [](const std::filesystem::path&) { testBackToPlaces(); }},
-        {"combat", [](const std::filesystem::path&) { testCombat(); }},
-        {"fog", [](const std::filesystem::path&) { testFog(); }},
-        {"repairs shields cloaking", [](const std::filesystem::path&) { testRepairsShieldsCloaking(); }},
-        {"orders", [](const std::filesystem::path&) { testOrders(); }},
-        {"save state", [](const std::filesystem::path&) { testSaveState(); }},
-        {"placement", [](const std::filesystem::path&) { testPlacement(); }},
-        {"projectiles", [](const std::filesystem::path&) { testProjectiles(); }},
-        {"fixed ticks", [](const std::filesystem::path&) { testFixedTicks(); }},
-        {"world path caches", [](const std::filesystem::path&) { testWorldPathCaches(); }},
-        {"movement nodes", [](const std::filesystem::path&) { testMovementNodes(); }},
-});
+static const reluva::test::Suite
+    kSuite("newworlds.unit.world",
+           {
+               {"world", [](const std::filesystem::path &) { testWorld(); }},
+               {"building paths", [](const std::filesystem::path &) { testBuildingPaths(); }},
+               {"reservations", [](const std::filesystem::path &) { testReservations(); }},
+               {"braking", [](const std::filesystem::path &) { testBraking(); }},
+               {"back to places", [](const std::filesystem::path &) { testBackToPlaces(); }},
+               {"combat", [](const std::filesystem::path &) { testCombat(); }},
+               {"fog", [](const std::filesystem::path &) { testFog(); }},
+               {"repairs shields cloaking", [](const std::filesystem::path &) { testRepairsShieldsCloaking(); }},
+               {"orders", [](const std::filesystem::path &) { testOrders(); }},
+               {"save state", [](const std::filesystem::path &) { testSaveState(); }},
+               {"placement", [](const std::filesystem::path &) { testPlacement(); }},
+               {"projectiles", [](const std::filesystem::path &) { testProjectiles(); }},
+               {"fixed ticks", [](const std::filesystem::path &) { testFixedTicks(); }},
+               {"world path caches", [](const std::filesystem::path &) { testWorldPathCaches(); }},
+               {"movement nodes", [](const std::filesystem::path &) { testMovementNodes(); }},
+           });

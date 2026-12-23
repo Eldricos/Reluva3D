@@ -5,39 +5,39 @@
 //
 //   reluva-tests newworlds.unit.starts
 
-#include "engines/newworlds/ai_sides.h"
-#include "engines/newworlds/arf.h"
-#include "engines/newworlds/briefing.h"
-#include "engines/newworlds/briefing_data.h"
-#include "engines/newworlds/model_render.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/colony.h"
-#include "engines/newworlds/economy.h"
-#include "engines/newworlds/field_work.h"
-#include "engines/newworlds/fog.h"
-#include "engines/newworlds/repairs.h"
-#include "engines/newworlds/research.h"
-#include "engines/newworlds/script_effects.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/front_end.h"
-#include "engines/newworlds/string_table.h"
-#include "engines/newworlds/texture.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/gmf.h"
-#include "engines/newworlds/ground.h"
-#include "engines/newworlds/levels.h"
-#include "engines/newworlds/campaign.h"
-#include "engines/newworlds/mdl.h"
-#include "engines/newworlds/mission_script.h"
-#include "engines/newworlds/mission_sim.h"
-#include "engines/newworlds/mission_ui.h"
-#include "engines/newworlds/placement.h"
-#include "engines/newworlds/model_pose.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/rasterizer.h"
-#include "engines/newworlds/star_system.h"
-#include "engines/newworlds/start_data.h"
-#include "engines/newworlds/world.h"
+#include "engines/newworlds/game/ai_sides.h"
+#include "engines/newworlds/formats/arf.h"
+#include "engines/newworlds/game/briefing.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/game/field_work.h"
+#include "engines/newworlds/game/fog.h"
+#include "engines/newworlds/game/repairs.h"
+#include "engines/newworlds/game/research.h"
+#include "engines/newworlds/game/script_effects.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/ui/front_end.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/campaign.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/game/placement.h"
+#include "engines/newworlds/game/model_pose.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/render/rasterizer.h"
+#include "engines/newworlds/render/star_system.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/game/world.h"
 
 #include "tests/engines/newworlds/fixtures.h"
 #include "tests/support/test.h"
@@ -63,14 +63,16 @@ namespace {
 void testStartPods() {
     const std::vector<StartPod> pods = startPods("J4");
     CHECK(pods.size() == 16);
-    int fed = 0, kli = 0, rom = 0;
-    for (const StartPod& p : pods)
+    int fed = 0;
+    int kli = 0;
+    int rom = 0;
+    for (const StartPod &p : pods)
         (p.side == 'F' ? fed : p.side == 'K' ? kli : rom) += 1;
     CHECK(fed == 6 && kli == 5 && rom == 5);
     CHECK(startPods("J3").empty() && startPods("F1").empty());
     // The rule, a = 4y + sy/2 and b = 512 - 4x - sx/2, on the hubs.
     auto at = [](std::string_view mission, char side, int type, int a, int b) {
-        for (const StartPlacement& p : startPlacements(mission, side))
+        for (const StartPlacement &p : startPlacements(mission, side))
             if (p.type == type)
                 return p.a == a && p.b == b;
         return false;
@@ -118,20 +120,21 @@ void testStartingColonySize() {
     map.depositKind = [](int, int) { return 0; };
     map.depositAmount = [](int, int) { return 0; };
     struct Start {
-        const char* mission;
+        const char *mission;
         char side;
-        int size, capacity;
+        int size;
+        int capacity;
     };
-    for (const Start& w : {Start{"F1", 'F', 20, 50}, Start{"J1", 'F', 26, 50}, Start{"J3", 'F', 26, 50},
-                           Start{"J2", 'F', 35, 50}, Start{"J7", 'F', 39, 50}, Start{"J8", 'F', 41, 60},
-                           Start{"F12", 'F', 47, 50}, Start{"K1", 'K', 22, 50}, Start{"J2", 'K', 25, 50},
-                           Start{"J3", 'K', 24, 50}, Start{"J4", 'K', 47, 50}, Start{"K8", 'K', 28, 50},
-                           Start{"J6", 'K', 47, 90}, Start{"J8", 'K', 41, 50}, Start{"K14", 'K', 55, 70},
-                           Start{"J9", 'K', 35, 50}, Start{"C10", 'K', 47, 50}, Start{"R1", 'R', 17, 50},
-                           Start{"R2", 'R', 22, 50}, Start{"R8", 'R', 53, 50}, Start{"R9", 'R', 19, 50},
-                           // (first misread with a 3 taken for a 2: play-kli-lp.md#starting-colonies)
-                           Start{"J1", 'K', 35, 50}, Start{"K7", 'K', 30, 50}, Start{"J7", 'K', 35, 50},
-                           Start{"K2", 'K', 23, 50}, Start{"J9", 'R', 38, 50}}) {
+    for (const Start &w :
+         {Start{"F1", 'F', 20, 50}, Start{"J1", 'F', 26, 50}, Start{"J3", 'F', 26, 50}, Start{"J2", 'F', 35, 50},
+          Start{"J7", 'F', 39, 50}, Start{"J8", 'F', 41, 60}, Start{"F12", 'F', 47, 50}, Start{"K1", 'K', 22, 50},
+          Start{"J2", 'K', 25, 50}, Start{"J3", 'K', 24, 50}, Start{"J4", 'K', 47, 50}, Start{"K8", 'K', 28, 50},
+          Start{"J6", 'K', 47, 90}, Start{"J8", 'K', 41, 50}, Start{"K14", 'K', 55, 70}, Start{"J9", 'K', 35, 50},
+          Start{"C10", 'K', 47, 50}, Start{"R1", 'R', 17, 50}, Start{"R2", 'R', 22, 50}, Start{"R8", 'R', 53, 50},
+          Start{"R9", 'R', 19, 50},
+          // (first misread with a 3 taken for a 2: play-kli-lp.md#starting-colonies)
+          Start{"J1", 'K', 35, 50}, Start{"K7", 'K', 30, 50}, Start{"J7", 'K', 35, 50}, Start{"K2", 'K', 23, 50},
+          Start{"J9", 'R', 38, 50}}) {
         MissionSim sim(w.mission, w.side, t, map, 64, 64, MissionSim::placedColony(w.mission, w.side));
         sim.advance(0.1);
         CHECK(sim.economy().colonySize() == w.size);
@@ -197,7 +200,7 @@ void testStartingMineAndBees() {
     e.addBuilt("vehicle-yard", 0, 20000);
     e.addBuilt("mining-station", 3.5f * 16384, 3.5f * 16384);
     auto workers = [&] {
-        return int(std::count_if(e.bees().begin(), e.bees().end(), [](const Economy::Bee& b) { return b.worker; }));
+        return int(std::count_if(e.bees().begin(), e.bees().end(), [](const Economy::Bee &b) { return b.worker; }));
     };
     e.setBees(4, 2, 2);
     CHECK(workers() == 6); // 2 placed, 4 free (storage, processor, yard, mine)
@@ -205,7 +208,7 @@ void testStartingMineAndBees() {
     CHECK(workers() == 6);
     for (int i = 0; i < 200; ++i)
         e.advance(0.05);
-    for (const ColonyStructure& s : e.structures())
+    for (const ColonyStructure &s : e.structures())
         if (s.type == "mining-station")
             CHECK(s.blockX == 3 && s.blockY == 3 && !s.exhausted);
 }
@@ -225,29 +228,54 @@ void testWhereOfficersStart() {
     map.depositKind = [](int, int) { return 0; };
     map.depositAmount = [](int, int) { return 0; };
     struct Case {
-        const char* mission;
+        const char *mission;
         char race;
-        std::vector<std::pair<const char*, const char*>> seats; // officer, building
+        std::vector<std::pair<const char *, const char *>> seats; // officer, building
     };
     const Case cases[] = {
-        {"F1", 'F', {{"Bellah", "colony-hub"}, {"Gage", "colony-hub"}, {"Dante", "colony-hub"},
-                     {"Kowalski", "sickbay"}, {"Tayback", "colony-hub"}}},
-        {"J4", 'F', {{"Kellerman", "colony-hub"}, {"Gage", "colony-hub"}, {"Ruskin", "vehicle-yard"},
-                     {"Morton", "vehicle-yard"}, {"Caruso", "vehicle-yard"}}},
+        {"F1",
+         'F',
+         {{"Bellah", "colony-hub"},
+          {"Gage", "colony-hub"},
+          {"Dante", "colony-hub"},
+          {"Kowalski", "sickbay"},
+          {"Tayback", "colony-hub"}}},
+        {"J4",
+         'F',
+         {{"Kellerman", "colony-hub"},
+          {"Gage", "colony-hub"},
+          {"Ruskin", "vehicle-yard"},
+          {"Morton", "vehicle-yard"},
+          {"Caruso", "vehicle-yard"}}},
         // J3's yard is for an AI side only: a player's engineer starts in the hub, and so the rest.
-        {"J3", 'F', {{"Bellah", "colony-hub"}, {"Gage", "colony-hub"}, {"Ruskin", "colony-hub"},
-                     {"Morton", "colony-hub"}, {"Caruso", "colony-hub"}}},
-        {"K7", 'K', {{"Murg", "colony-hub"}, {"Tokag", "colony-hub"}, {"Geruge", "vehicle-yard"},
-                     {"Garkan", "vehicle-yard"}, {"Kr'ann", "vehicle-yard"}}},
-        {"R14", 'R', {{"Borak", "colony-hub"}, {"M'Kel", "colony-hub"}, {"Evun", "vehicle-yard"},
-                      {"Jetel", "vehicle-yard"}, {"Telok", "vehicle-yard"}}},
+        {"J3",
+         'F',
+         {{"Bellah", "colony-hub"},
+          {"Gage", "colony-hub"},
+          {"Ruskin", "colony-hub"},
+          {"Morton", "colony-hub"},
+          {"Caruso", "colony-hub"}}},
+        {"K7",
+         'K',
+         {{"Murg", "colony-hub"},
+          {"Tokag", "colony-hub"},
+          {"Geruge", "vehicle-yard"},
+          {"Garkan", "vehicle-yard"},
+          {"Kr'ann", "vehicle-yard"}}},
+        {"R14",
+         'R',
+         {{"Borak", "colony-hub"},
+          {"M'Kel", "colony-hub"},
+          {"Evun", "vehicle-yard"},
+          {"Jetel", "vehicle-yard"},
+          {"Telok", "vehicle-yard"}}},
     };
-    for (const Case& c : cases) {
+    for (const Case &c : cases) {
         MissionSim sim(c.mission, c.race, t, map, 64, 64, MissionSim::placedColony(c.mission, c.race));
-        const auto& offs = sim.fieldWork().officers();
+        const auto &offs = sim.fieldWork().officers();
         CHECK(offs.size() == c.seats.size());
         for (size_t i = 0; i < offs.size() && i < c.seats.size(); ++i) {
-            const Unit* in = sim.world().unit(offs[i].in);
+            const Unit *in = sim.world().unit(offs[i].in);
             CHECK(std::string(offs[i].officer->name) == c.seats[i].first);
             CHECK(in && in->name == c.seats[i].second);
             if (!in || in->name != c.seats[i].second)
@@ -276,7 +304,7 @@ void testOfficersAndUpgrades() {
     const int upgrade = sim.structureIds().back();
     // The best command officer (7) in the hub counts for the upgrade too.
     float best = 0;
-    for (const FieldWork::OfficerAt& o : sim.fieldWork().officers())
+    for (const FieldWork::OfficerAt &o : sim.fieldWork().officers())
         if (o.officer->speciality == 7 && o.in == hub)
             best = std::max(best, o.skill);
     size_t command = 0;
@@ -287,7 +315,7 @@ void testOfficersAndUpgrades() {
         }
     CHECK(best > 0);
     sim.advance(0.1);
-    const ColonyStructure* up = sim.economy().structure(upgrade);
+    const ColonyStructure *up = sim.economy().structure(upgrade);
     CHECK(up && std::abs(sim.economy().efficiency(*up) - 0.4f * (2 + best)) < 1e-4f);
     // Officers in the sickbay die with it.
     int bay = 0;
@@ -309,11 +337,13 @@ void testOfficersAndUpgrades() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("newworlds.unit.starts", {
-        {"start pods", [](const std::filesystem::path&) { testStartPods(); }},
-        {"starting yard stock", [](const std::filesystem::path&) { testStartingYardStock(); }},
-        {"starting colony size", [](const std::filesystem::path&) { testStartingColonySize(); }},
-        {"starting mine and bees", [](const std::filesystem::path&) { testStartingMineAndBees(); }},
-        {"where officers start", [](const std::filesystem::path&) { testWhereOfficersStart(); }},
-        {"officers and upgrades", [](const std::filesystem::path&) { testOfficersAndUpgrades(); }},
-});
+static const reluva::test::Suite
+    kSuite("newworlds.unit.starts",
+           {
+               {"start pods", [](const std::filesystem::path &) { testStartPods(); }},
+               {"starting yard stock", [](const std::filesystem::path &) { testStartingYardStock(); }},
+               {"starting colony size", [](const std::filesystem::path &) { testStartingColonySize(); }},
+               {"starting mine and bees", [](const std::filesystem::path &) { testStartingMineAndBees(); }},
+               {"where officers start", [](const std::filesystem::path &) { testWhereOfficersStart(); }},
+               {"officers and upgrades", [](const std::filesystem::path &) { testOfficersAndUpgrades(); }},
+           });

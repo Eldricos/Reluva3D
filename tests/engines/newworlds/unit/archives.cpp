@@ -5,39 +5,39 @@
 //
 //   reluva-tests newworlds.unit.archives
 
-#include "engines/newworlds/ai_sides.h"
-#include "engines/newworlds/arf.h"
-#include "engines/newworlds/briefing.h"
-#include "engines/newworlds/briefing_data.h"
-#include "engines/newworlds/model_render.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/colony.h"
-#include "engines/newworlds/economy.h"
-#include "engines/newworlds/field_work.h"
-#include "engines/newworlds/fog.h"
-#include "engines/newworlds/repairs.h"
-#include "engines/newworlds/research.h"
-#include "engines/newworlds/script_effects.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/front_end.h"
-#include "engines/newworlds/string_table.h"
-#include "engines/newworlds/texture.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/gmf.h"
-#include "engines/newworlds/ground.h"
-#include "engines/newworlds/levels.h"
-#include "engines/newworlds/campaign.h"
-#include "engines/newworlds/mdl.h"
-#include "engines/newworlds/mission_script.h"
-#include "engines/newworlds/mission_sim.h"
-#include "engines/newworlds/mission_ui.h"
-#include "engines/newworlds/placement.h"
-#include "engines/newworlds/model_pose.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/rasterizer.h"
-#include "engines/newworlds/star_system.h"
-#include "engines/newworlds/start_data.h"
-#include "engines/newworlds/world.h"
+#include "engines/newworlds/game/ai_sides.h"
+#include "engines/newworlds/formats/arf.h"
+#include "engines/newworlds/game/briefing.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/game/field_work.h"
+#include "engines/newworlds/game/fog.h"
+#include "engines/newworlds/game/repairs.h"
+#include "engines/newworlds/game/research.h"
+#include "engines/newworlds/game/script_effects.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/ui/front_end.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/campaign.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/game/placement.h"
+#include "engines/newworlds/game/model_pose.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/render/rasterizer.h"
+#include "engines/newworlds/render/star_system.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/game/world.h"
 #include "engines/registry.h"
 
 #include "tests/engines/newworlds/fixtures.h"
@@ -68,7 +68,7 @@ void testNormalizeName() {
     CHECK(CatArchive::normalizeName("") == "");
 }
 
-void testRead(const std::filesystem::path& tmp) {
+void testRead(const std::filesystem::path &tmp) {
     Builder b;
     b.add(sampleItems());
     CatArchive cat;
@@ -79,9 +79,9 @@ void testRead(const std::filesystem::path& tmp) {
         return;
     }
 
-    const auto& e = cat.entries();
+    const auto &e = cat.entries();
     CHECK(e.size() == 8);
-    CHECK(e[0].name == "str/eng/miss/rom01.stb" && e[0].tag == cattag::Strings && e[0].parent == -1);
+    CHECK(e[0].name == "str/eng/miss/rom01.stb" && e[0].tag == cattag::kStrings && e[0].parent == -1);
     CHECK(e[0].modified == 966294866);
     CHECK(e[1].container && e[1].parent == -1);
     CHECK(e[2].name == "lbp/txr/rom/rb_muzzl.mmb" && e[2].parent == 1);
@@ -90,17 +90,17 @@ void testRead(const std::filesystem::path& tmp) {
     CHECK(e[6].name == "gui/font.fif" && e[6].parent == 5);
     CHECK(e[7].name == "stnwsfx/alert003.wav" && e[7].parent == -1);
 
-    const CatEntry* wav = cat.find("STNWSFX\\Alert003.WAV");
+    const CatEntry *wav = cat.find("STNWSFX\\Alert003.WAV");
     CHECK(wav == &e[7]);
     std::vector<uint8_t> data;
     CHECK(wav && !cat.read(*wav, data));
     CHECK(std::string(data.begin(), data.end()) == "RIFF....");
-    const CatEntry* mp0 = cat.find("lbp/txr/rom/rb_muzzl.mp0");
+    const CatEntry *mp0 = cat.find("lbp/txr/rom/rb_muzzl.mp0");
     CHECK(mp0 && !cat.read(*mp0, data) && std::string(data.begin(), data.end()) == "pixels");
     CHECK(cat.find("missing.stb") == nullptr);
 }
 
-void testRejectsCorruption(const std::filesystem::path& tmp) {
+void testRejectsCorruption(const std::filesystem::path &tmp) {
     Builder b;
     b.add(sampleItems());
     const std::vector<uint8_t> good = b.build();
@@ -136,18 +136,18 @@ void testStringTable() {
     CHECK(t.find(5) && t.find(5)->empty());
     CHECK(t.find(99) == nullptr);
 
-    CHECK(t.parse(stringTableBytes(strings, 5)));    // count too high
-    CHECK(t.parse(stringTableBytes(strings, 3)));    // bytes left over
+    CHECK(t.parse(stringTableBytes(strings, 5))); // count too high
+    CHECK(t.parse(stringTableBytes(strings, 3))); // bytes left over
     auto cut = stringTableBytes(strings, 4);
     cut.pop_back();
-    CHECK(t.parse(cut));                             // last string unterminated
+    CHECK(t.parse(cut)); // last string unterminated
 }
 
 // Verify Game Files checks the release's files and every .cat. The release
 // is known by glblgame.cat's hash alone, so a made-up install can't pass:
 // what's tested is that each problem is named, and a whole .cat isn't.
-void testVerify(const std::filesystem::path& tmp) {
-    const MetaEngine* engine = findEngine("newworlds");
+void testVerify(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("newworlds");
     if (!engine)
         return test::fail("newworlds isn't registered");
     Builder b;
@@ -167,10 +167,12 @@ void testVerify(const std::filesystem::path& tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("newworlds.unit.archives", {
-        {"normalize name", [](const std::filesystem::path&) { testNormalizeName(); }},
-        {"read", [](const std::filesystem::path& tmp) { testRead(tmp); }},
-        {"rejects corruption", [](const std::filesystem::path& tmp) { testRejectsCorruption(tmp); }},
-        {"string table", [](const std::filesystem::path&) { testStringTable(); }},
-        {"verify game files", testVerify},
-});
+static const reluva::test::Suite
+    kSuite("newworlds.unit.archives",
+           {
+               {"normalize name", [](const std::filesystem::path &) { testNormalizeName(); }},
+               {"read", [](const std::filesystem::path &tmp) { testRead(tmp); }},
+               {"rejects corruption", [](const std::filesystem::path &tmp) { testRejectsCorruption(tmp); }},
+               {"string table", [](const std::filesystem::path &) { testStringTable(); }},
+               {"verify game files", testVerify},
+           });

@@ -15,11 +15,11 @@
 #include "common/settings.h"
 #include "common/verify.h"
 #include "engines/engine.h"
-#include "engines/newworlds/cursors.h"
-#include "engines/newworlds/front_end.h"
-#include "engines/newworlds/game_folder.h"
-#include "engines/newworlds/movie_player.h"
-#include "engines/newworlds/viewers.h"
+#include "engines/newworlds/ui/cursors.h"
+#include "engines/newworlds/ui/front_end.h"
+#include "engines/newworlds/ui/game_folder.h"
+#include "engines/newworlds/render/movie_player.h"
+#include "engines/newworlds/pages/viewers.h"
 
 #include <algorithm>
 #include <memory>
@@ -49,42 +49,42 @@ constexpr int kScreenH = 480;
 
 class NewWorldsEngine : public Engine {
 public:
-    NewWorldsEngine(System& system, GameTarget target) : sys_(system), target_(std::move(target)) {}
+    NewWorldsEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
 
     Error run() override {
-        if (Error err = newworlds::openArchives(target_.path, archives_))
+        if (Error err = newworlds::openArchives(_target.path, _archives))
             return err;
-        const std::vector<newworlds::Level> levels = newworlds::readLevels(target_.path);
+        const std::vector<newworlds::Level> levels = newworlds::readLevels(_target.path);
         // One mixer for the whole game, playing for as long as the engine
         // runs; without an audio device the game shows and doesn't play.
-        audio::Mixer mixer(sys_.audioRate());
-        mixer.setMasterVolume(settings::volume(target_.settings, settings::kMasterVolume));
-        const bool audioOut = !audio::startMixerOutput(sys_, mixer);
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
         struct AudioStop {
-            System& sys;
+            System &sys;
             bool on;
             ~AudioStop() {
                 if (on)
                     sys.stopAudio();
             }
-        } audioStop{sys_, audioOut};
-        audio::Mixer* const output = audioOut ? &mixer : nullptr;
+        } audioStop{_sys, audioOut};
+        audio::Mixer *const output = audioOut ? &mixer : nullptr;
         // The front end, from the exe's own art: the game can't start
         // without it.
-        newworlds::FrontEnd front(screen_, archives_, target_.path, output);
+        newworlds::FrontEnd front(_screen, _archives, _target.path, output);
         if (!front.ready())
             return Error::fail("Star Trek: New Worlds can't start: " + front.why() + ".");
-        if (Error err = sys_.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
+        if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
-        screen_.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
-        MissionViewer missions(sys_, screen_, archives_, levels, output, target_.path);
-        newworlds::useGameIni(target_.path, missions);
+        _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
+        MissionViewer missions(_sys, _screen, _archives, levels, output, _target.path);
+        newworlds::useGameIni(_target.path, missions);
         // What is up: the front end, or a mission run it started.
-        enum class Mode { Front, Run };
-        Mode mode = Mode::Front;
+        enum class Mode { kFront, kRun };
+        Mode mode = Mode::kFront;
         // The game's movies (install.md#movies): the logos and the intro at
         // launch; a race's movie when its campaign is won.
-        newworlds::MoviePlayer movies(sys_, screen_, output, target_.path);
+        newworlds::MoviePlayer movies(_sys, _screen, output, _target.path);
         // The options' volumes, for the session (the music's is the
         // missions' own, under the movies' sound).
         auto applyVolumes = [&] {
@@ -98,7 +98,7 @@ public:
         // up again.
         bool fanfare = true;
         auto showAgain = [&] {
-            if (mode == Mode::Front) {
+            if (mode == Mode::kFront) {
                 front.activate(fanfare);
                 fanfare = false;
             }
@@ -114,158 +114,165 @@ public:
         // A frame every kFrameMs at most: the loop sleeps for what's left
         // of it after the work, not a fixed time on top.
         constexpr uint64_t kFrameMs = 16;
-        uint64_t frameStart = sys_.getMillis();
-        int shownW = screen_.w, shownH = screen_.h;
+        uint64_t frameStart = _sys.getMillis();
+        int shownW = _screen.w;
+        int shownH = _screen.h;
         // The game's own cursors (cursors.h), drawn over each frame where
         // the pointer is, the system's hidden; none over the movies.
         newworlds::GameCursors cursors;
-        if (cursors.load(archives_))
-            sys_.setMouseCursorVisible(false);
+        if (cursors.load(_archives))
+            _sys.setMouseCursorVisible(false);
         struct CursorShow {
-            System& sys;
+            System &sys;
             ~CursorShow() {
                 sys.setMouseCursorVisible(true);
                 sys.setMouseConfinementAllowed(true);
             }
-        } cursorShow{sys_};
-        int pointerX = -1, pointerY = -1;
+        } cursorShow{_sys};
+        int pointerX = -1;
+        int pointerY = -1;
         // The screen shown; the display resized to it first if it changed
         // (a mission played at the game's size, the menu at 640 x 480).
         auto present = [&]() -> Error {
-            if (screen_.w != shownW || screen_.h != shownH) {
-                if (Error err = sys_.initGraphics(screen_.w, screen_.h, PixelFormat::kRGBA32))
+            if (_screen.w != shownW || _screen.h != shownH) {
+                if (Error err = _sys.initGraphics(_screen.w, _screen.h, PixelFormat::kRGBA32))
                     return err;
-                shownW = screen_.w, shownH = screen_.h;
+                shownW = _screen.w, shownH = _screen.h;
             }
             const bool cursorOn = cursors.loaded() && pointerX >= 0 && !movies.playing();
             if (cursorOn)
-                cursors.draw(screen_, pointerX, pointerY,
-                             mode == Mode::Run ? missions.cursorKind() : newworlds::CursorKind::Point);
-            sys_.updateScreen(screen_);
+                cursors.draw(_screen, pointerX, pointerY,
+                             mode == Mode::kRun ? missions.cursorKind() : newworlds::CursorKind::kPoint);
+            _sys.updateScreen(_screen);
             // (In a mission the pointer kept to the game's screen, as the
             // game's ClipCursor while it's active, 0x56086a, as far as the
             // player's display settings confine it; free over the movies
             // and the menu.)
-            sys_.setMouseConfinementAllowed(mode == Mode::Run && !movies.playing());
+            _sys.setMouseConfinementAllowed(mode == Mode::kRun && !movies.playing());
             if (cursorOn)
-                cursors.restore(screen_);
+                cursors.restore(_screen);
             return Error::success();
         };
         while (true) {
             Event ev;
-            while (sys_.pollEvent(ev)) {
+            while (_sys.pollEvent(ev)) {
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
                     return Error::success();
                 if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown ||
                     ev.type == EventType::kMouseUp) {
-                    const bool outside = newworlds::clampPointer(ev, screen_);
+                    const bool outside = newworlds::clampPointer(ev, _screen);
                     pointerX = outside ? -1 : ev.mouseX, pointerY = ev.mouseY;
                     if (outside)
-                        sys_.setMouseCursorVisible(true); // (over the bars round the frame)
+                        _sys.setMouseCursorVisible(true); // (over the bars round the frame)
                     else if (cursors.loaded())
-                        sys_.setMouseCursorVisible(false);
+                        _sys.setMouseCursorVisible(false);
                 }
 
                 if (movies.playing()) {
                     movies.handleEvent(ev);
                     continue;
                 }
-                if (mode == Mode::Front) {
+                if (mode == Mode::kFront) {
                     front.handleEvent(ev);
                     continue;
                 }
                 missions.handleEvent(ev);
             }
-            movies.update(sys_.getMillis());
+            movies.update(_sys.getMillis());
             if (moviesOn && !movies.playing())
                 showAgain(); // the front end back (the movies ended or were skipped)
             moviesOn = movies.playing();
             if (moviesOn) {
                 if (Error err = present())
                     return err;
-                sys_.delayMillis(5);
+                _sys.delayMillis(5);
                 continue;
             }
-            if (mode == Mode::Front) {
-                front.update(sys_.getMillis());
-                int w = 0, h = 0;
+            if (mode == Mode::kFront) {
+                front.update(_sys.getMillis());
+                int w = 0;
+                int h = 0;
                 if (front.takeResolution(w, h))
                     missions.setPlayResolution(w, h);
                 applyVolumes();
                 switch (front.take()) {
-                case newworlds::FrontEnd::Action::Play:
+                case newworlds::FrontEnd::Action::kPlay:
                     if (missions.startRun(front.level(), front.side(), front.cadet()))
-                        mode = Mode::Run;
+                        mode = Mode::kRun;
                     else
                         front.activate(false);
                     break;
-                case newworlds::FrontEnd::Action::Movie: moviesOn = movies.play({"STNW.BIK"}) > 0; break;
-                case newworlds::FrontEnd::Action::Quit: return Error::success();
-                case newworlds::FrontEnd::Action::None: break;
+                case newworlds::FrontEnd::Action::kMovie:
+                    moviesOn = movies.play({"STNW.BIK"}) > 0;
+                    break;
+                case newworlds::FrontEnd::Action::kQuit:
+                    return Error::success();
+                case newworlds::FrontEnd::Action::kNone:
+                    break;
                 }
             } else {
-                missions.update(sys_.getMillis());
+                missions.update(_sys.getMillis());
                 if (const char won = missions.takeCampaignWon()) {
                     // The race's movie, the mission quiet under it; the
                     // front end then.
                     missions.deactivate();
-                    mode = Mode::Front, fanfare = true;
+                    mode = Mode::kFront, fanfare = true;
                     moviesOn = movies.play({raceMovie(won)}) > 0;
                     if (!moviesOn)
                         showAgain();
                 } else if (!missions.inRun()) { // back to the main menu
                     missions.deactivate();
-                    mode = Mode::Front;
+                    mode = Mode::kFront;
                     front.activate(true);
                 }
             }
             if (Error err = present())
                 return err;
-            const uint64_t spent = sys_.getMillis() - frameStart;
-            sys_.delayMillis(uint32_t(spent < kFrameMs ? kFrameMs - spent : 1));
-            frameStart = sys_.getMillis();
+            const uint64_t spent = _sys.getMillis() - frameStart;
+            _sys.delayMillis(uint32_t(spent < kFrameMs ? kFrameMs - spent : 1));
+            frameStart = _sys.getMillis();
         }
     }
 
 private:
-    System& sys_;
-    GameTarget target_;
-    Surface screen_;
-    newworlds::Archives archives_;
+    System &_sys;
+    GameTarget _target;
+    Surface _screen;
+    newworlds::Archives _archives;
 };
 
 class NewWorldsMetaEngine : public MetaEngine {
 public:
-    const char* id() const override { return "newworlds"; }
-    const char* name() const override { return "New Worlds"; }
+    const char *id() const override { return "newworlds"; }
+    const char *name() const override { return "New Worlds"; }
 
-    GameTitleInfo titleInfo(const std::string& gameId, const std::filesystem::path& /*dir*/) const override {
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
         return gameId == "newworlds" ? GameTitleInfo{"Star Trek: New Worlds", "", "", ""} : GameTitleInfo{};
     }
 
-    std::vector<std::string> iconCandidates(const std::string& gameId) const override {
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
         return gameId == "newworlds" ? std::vector<std::string>{"STNW.exe"} : std::vector<std::string>{};
     }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path& dir) const override {
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return detectFromTable(id(), kVariants, dir);
     }
 
     // docs/engines/newworlds/install.md
-    std::vector<GameDocument> documents(const std::string& /*gameId*/) const override {
+    std::vector<GameDocument> documents(const std::string & /*gameId*/) const override {
         return {{"Readme.txt", "Readme", ""}};
     }
 
     // The release's files, and each .cat archive the game opens
     // (docs/engines/newworlds/install.md), as far as its directory.
-    Error verifyGameFiles(const std::string& gameId, const std::filesystem::path& dir) const override {
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         auto checks = releaseChecks(kVariants, gameId, dir);
-        for (auto& check : filesIn(dir, "", {".cat"}, opensTest<CatArchive>()))
+        for (auto &check : filesIn(dir, "", {".cat"}, opensTest<CatArchive>()))
             checks.push_back(std::move(check));
         return verifyFiles(dir, checks);
     }
 
-    GameplayCapabilities gameplayCapabilities(const std::string& /*gameId*/) const override {
+    GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
         GameplayCapabilities caps;
         caps.resumeRestriction = "Star Trek: New Worlds can't be played yet; reluva-viewer shows its data.";
         caps.pauseRestriction = caps.resumeRestriction;
@@ -273,14 +280,14 @@ public:
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System& system, const GameTarget& target) const override {
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<NewWorldsEngine>(system, target);
     }
 };
 
 } // namespace
 
-const MetaEngine& newWorldsMetaEngine() {
+const MetaEngine &newWorldsMetaEngine() {
     static const NewWorldsMetaEngine kInstance;
     return kInstance;
 }

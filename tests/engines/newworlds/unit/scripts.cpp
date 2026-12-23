@@ -5,39 +5,39 @@
 //
 //   reluva-tests newworlds.unit.scripts
 
-#include "engines/newworlds/ai_sides.h"
-#include "engines/newworlds/arf.h"
-#include "engines/newworlds/briefing.h"
-#include "engines/newworlds/briefing_data.h"
-#include "engines/newworlds/model_render.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/colony.h"
-#include "engines/newworlds/economy.h"
-#include "engines/newworlds/field_work.h"
-#include "engines/newworlds/fog.h"
-#include "engines/newworlds/repairs.h"
-#include "engines/newworlds/research.h"
-#include "engines/newworlds/script_effects.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/front_end.h"
-#include "engines/newworlds/string_table.h"
-#include "engines/newworlds/texture.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/gmf.h"
-#include "engines/newworlds/ground.h"
-#include "engines/newworlds/levels.h"
-#include "engines/newworlds/campaign.h"
-#include "engines/newworlds/mdl.h"
-#include "engines/newworlds/mission_script.h"
-#include "engines/newworlds/mission_sim.h"
-#include "engines/newworlds/mission_ui.h"
-#include "engines/newworlds/placement.h"
-#include "engines/newworlds/model_pose.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/rasterizer.h"
-#include "engines/newworlds/star_system.h"
-#include "engines/newworlds/start_data.h"
-#include "engines/newworlds/world.h"
+#include "engines/newworlds/game/ai_sides.h"
+#include "engines/newworlds/formats/arf.h"
+#include "engines/newworlds/game/briefing.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/game/field_work.h"
+#include "engines/newworlds/game/fog.h"
+#include "engines/newworlds/game/repairs.h"
+#include "engines/newworlds/game/research.h"
+#include "engines/newworlds/game/script_effects.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/ui/front_end.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/campaign.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/game/placement.h"
+#include "engines/newworlds/game/model_pose.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/render/rasterizer.h"
+#include "engines/newworlds/render/star_system.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/game/world.h"
 
 #include "tests/engines/newworlds/fixtures.h"
 #include "tests/support/test.h"
@@ -68,17 +68,17 @@ void testMissionScripts() {
                                s));
     CHECK(s.size() == 1 && s[0].sites.at("base") == std::make_pair(8, 16) && s[0].objectives.size() == 2);
     MissionRun run(s[0], nullptr);
-    CHECK(run.objectiveState(6) == MissionRun::State::Hidden);
+    CHECK(run.objectiveState(6) == MissionRun::State::kHidden);
     CHECK(run.fire({"built", {"yard"}}).empty() && run.fire({"built", {"adv"}}).empty());
     auto out = run.fire({"built", {"yard"}}); // the second yard: all built
     CHECK(out.size() == 3 && out[0].text == "Built at <008:016>." && out[0].sender == "Command");
-    CHECK(out[1].kind == MissionRun::Output::Completed && out[2].kind == MissionRun::Output::Revealed);
+    CHECK(out[1].kind == MissionRun::Output::kCompleted && out[2].kind == MissionRun::Output::kRevealed);
     // (Script seconds: 0.8 s each.)
     CHECK(!run.finished() && run.nextTimer() == 8);
     out = run.advance(8);
-    CHECK(run.won() && out.back().kind == MissionRun::Output::Won);
+    CHECK(run.won() && out.back().kind == MissionRun::Output::kWon);
     MissionRun lost(s[0], nullptr);
-    CHECK(lost.fire({"destroyed", {"hub"}}).back().kind == MissionRun::Output::Lost && lost.finished());
+    CHECK(lost.fire({"destroyed", {"hub"}}).back().kind == MissionRun::Output::kLost && lost.finished());
     CHECK(bool(parseMissionScripts("mission T F\non start\n  frobnicate\n", s)));
     // A move needs its group and points; events are the known kinds, with
     // their arguments (a misspelt one would wait for ever).
@@ -92,9 +92,10 @@ void testMissionScripts() {
     // Signals, counted; a random choice; actions for the game to carry out.
     // Handlers switched on and off by label; a fail that ends the mission
     // after its delay.
-    CHECK(!parseMissionScripts("mission T F\nobjective 1\non start\n  arm watch\non scanned science temple as watch dormant\n"
-                               "  complete 1\n  disarm guard\nfail 9 destroyed temple as guard\non all-completed\n  win\n",
-                               s));
+    CHECK(!parseMissionScripts(
+        "mission T F\nobjective 1\non start\n  arm watch\non scanned science temple as watch dormant\n"
+        "  complete 1\n  disarm guard\nfail 9 destroyed temple as guard\non all-completed\n  win\n",
+        s));
     MissionRun sw(s[0], nullptr);
     CHECK(sw.fire({"scanned", {"science", "temple"}}).empty()); // still dormant
     sw.fire({"start", {}});
@@ -105,31 +106,36 @@ void testMissionScripts() {
                                s));
     MissionRun fl(s[0], nullptr);
     out = fl.fire({"destroyed", {"temple"}});
-    CHECK(fl.failing() && !fl.finished() && out.size() == 2 && out[0].kind == MissionRun::Output::Failing &&
+    CHECK(fl.failing() && !fl.finished() && out.size() == 2 && out[0].kind == MissionRun::Output::kFailing &&
           out[0].objective == 9 && out[1].text == "Gone.");
-    CHECK(fl.advance(15).empty() && fl.advance(1).back().kind == MissionRun::Output::Lost && fl.finished() && !fl.won());
+    CHECK(fl.advance(15).empty() && fl.advance(1).back().kind == MissionRun::Output::kLost && fl.finished() &&
+          !fl.won());
     // A monitor armed late sees the state as it is.
     CHECK(!parseMissionScripts("mission T F\nobjective 1\nobjective 2\non start\n  arm rich\n  arm yard\n"
                                "on stock nitrium 800 as rich dormant\n  complete 1\n"
-                               "on built construction-yard as yard dormant\n  complete 2\n", s));
+                               "on built construction-yard as yard dormant\n  complete 2\n",
+                               s));
     MissionRun late(s[0], nullptr);
     late.fire({"stock", {"nitrium", "900"}});
     late.fire({"built", {"construction-yard"}});
-    CHECK(late.objectiveState(1) == MissionRun::State::Incomplete);
+    CHECK(late.objectiveState(1) == MissionRun::State::kIncomplete);
     late.fire({"start", {}});
-    CHECK(late.objectiveState(1) == MissionRun::State::Complete && late.objectiveState(2) == MissionRun::State::Complete);
+    CHECK(late.objectiveState(1) == MissionRun::State::kComplete &&
+          late.objectiveState(2) == MissionRun::State::kComplete);
     // A walkthrough step waits on the timers that arm its handler, and no
     // longer: nothing waits for an event no off handler wants.
     CHECK(!parseMissionScripts("mission T F\nobjective 1\non start\n  timer wake 20\n  timer later 100\n"
-                               "on timer wake\n  arm scan\non scanned science site as scan dormant\n  complete 1\n", s));
+                               "on timer wake\n  arm scan\non scanned science site as scan dormant\n  complete 1\n",
+                               s));
     MissionRun walker(s[0], nullptr);
     double waited = -1;
     walker.walk({"start", {}}, waited);
-    CHECK(waited == 0 && walker.waitsOnTimers({"scanned", {"science", "site"}}) && !walker.waitsOnTimers({"built", {"x"}}));
+    CHECK(waited == 0 && walker.waitsOnTimers({"scanned", {"science", "site"}}) &&
+          !walker.waitsOnTimers({"built", {"x"}}));
     walker.walk({"scanned", {"science", "site"}}, waited);
-    CHECK(waited == 16 && walker.objectiveState(1) == MissionRun::State::Complete && walker.nextTimer() == 64);
+    CHECK(waited == 16 && walker.objectiveState(1) == MissionRun::State::kComplete && walker.nextTimer() == 64);
     CHECK(bool(parseMissionScripts("mission T F\non start\n  arm nothing\n", s))); // no such label
-    CHECK(bool(parseMissionScripts("mission T F\non start dormant\n  win\n", s)));  // dormant needs a label
+    CHECK(bool(parseMissionScripts("mission T F\non start dormant\n  win\n", s))); // dormant needs a label
     CHECK(!parseMissionScripts("mission T F\nobjective 5\non start\n  signal hit\n  signal hit\n  timer t 5\n  stop t\n"
                                "  ai K assault-1\n  hostile taubat\n  give dilithium 100\n  random a b\n"
                                "on signal hit*2\n  complete 5\non all-completed\n  win\n",
@@ -137,8 +143,10 @@ void testMissionScripts() {
     MissionRun sig(s[0], nullptr);
     out = sig.fire({"start", {}});
     CHECK(sig.won() && sig.nextTimer() < 0);
-    CHECK(std::count_if(out.begin(), out.end(), [](const auto& o) { return o.kind == MissionRun::Output::Ai && o.sender == "K"; }) == 1);
-    CHECK(std::count_if(out.begin(), out.end(), [](const auto& o) { return o.kind == MissionRun::Output::Stance; }) == 1);
+    CHECK(std::count_if(out.begin(), out.end(),
+                        [](const auto &o) { return o.kind == MissionRun::Output::kAi && o.sender == "K"; }) == 1);
+    CHECK(std::count_if(out.begin(), out.end(), [](const auto &o) { return o.kind == MissionRun::Output::kStance; }) ==
+          1);
     CHECK(bool(parseMissionScripts("  say command \"x\"\n", s)));
     // A sender's face, as the game's mail names it (sender:N).
     {
@@ -162,23 +170,23 @@ void testMissionScripts() {
     // plays through without losing; those whose recordings reached the end
     // win.
     CHECK(missionScripts().size() >= 31);
-    const MissionScript* generic = findMissionScript("generic", 'F');
+    const MissionScript *generic = findMissionScript("generic", 'F');
     CHECK(generic != nullptr);
     CHECK(generic->file == "scripts/generic.nws" && findMissionScript("C4", 'F')->file == "scripts/c4.nws" &&
           findMissionScript("J1", 'K')->file == "scripts/j1-k.nws");
-    for (const MissionScript& m : missionScripts()) {
+    for (const MissionScript &m : missionScripts()) {
         if (&m == generic)
             continue;
         MissionRun r(m, generic);
-        for (const ScriptEvent& e : r.walkthrough()) {
+        for (const ScriptEvent &e : r.walkthrough()) {
             double stepWaited = 0;
             r.walk(e, stepWaited); // timers first while a timer has yet to arm its handler
         }
         // Time passes (two hours at most: some timers repeat for ever).
         for (double t = 0; !r.finished() && r.nextTimer() >= 0 && t < 7200; t += r.nextTimer())
             r.advance(r.nextTimer());
-        const bool endsInWin = std::any_of(m.handlers.begin(), m.handlers.end(), [](const auto& h) {
-            return std::any_of(h.actions.begin(), h.actions.end(), [](const auto& a) { return a.verb == "win"; });
+        const bool endsInWin = std::any_of(m.handlers.begin(), m.handlers.end(), [](const auto &h) {
+            return std::any_of(h.actions.begin(), h.actions.end(), [](const auto &a) { return a.verb == "win"; });
         });
         if (r.finished() && !r.won())
             std::fprintf(stderr, "%s (%c) lost in its walkthrough\n", m.mission.c_str(), m.side);
@@ -189,19 +197,20 @@ void testMissionScripts() {
     }
     // And each armed fail lost: in a fresh run, its event (as the
     // walkthrough would give it) loses the mission within a minute.
-    for (const MissionScript& m : missionScripts()) {
+    for (const MissionScript &m : missionScripts()) {
         if (&m == generic)
             continue;
-        for (const MissionScript::Handler& h : m.handlers) {
+        for (const MissionScript::Handler &h : m.handlers) {
             const bool fails = std::any_of(h.actions.begin(), h.actions.end(),
-                                           [](const auto& a) { return a.verb == "lose" || a.verb == "fail"; });
-            if (!fails || h.dormant || h.event.kind == "timer" || h.event.kind == "signal" || h.event.kind == "built-all")
+                                           [](const auto &a) { return a.verb == "lose" || a.verb == "fail"; });
+            if (!fails || h.dormant || h.event.kind == "timer" || h.event.kind == "signal" ||
+                h.event.kind == "built-all")
                 continue;
             MissionRun r(m, generic);
             ScriptEvent ev = h.event;
             if (ev.kind == "count" && ev.args.size() == 3)
                 ev.args = {ev.args[0], ev.args[2]};
-            for (std::string& a : ev.args)
+            for (std::string &a : ev.args)
                 if (a == "*")
                     a = "somewhere";
             r.fire(ev);
@@ -245,7 +254,8 @@ void testMissionScripts() {
     CHECK(announcementFor({"short-crew", {}}, {}, 'F').empty()); // the officers say it (MissionSim::takeVoices)
     // The vehicles' voices: selected, ordered, refusing.
     CHECK(unitLine(8, 0, 0, 0) == "fpv004d" && unitLine(8, 1, 1, 1) == "fpv008b" && unitLine(8, 2, 0, 0) == "fneg1");
-    CHECK(unitLine(228, 0, 1, 1) == "kmdb002b" && unitLine(63, 1, 0, 0) == "rsv010e" && unitLine(97, 0, 0, 1) == "ffgs003d");
+    CHECK(unitLine(228, 0, 1, 1) == "kmdb002b" && unitLine(63, 1, 0, 0) == "rsv010e" &&
+          unitLine(97, 0, 0, 1) == "ffgs003d");
     CHECK(unitLine(56, 0, 0, 0) == "fapc003a" && unitLine(54, 0, 0, 0).empty() && unitLine(55, 0, 0, 0).empty());
     // Their start-up sounds (the unarmed APCs have one, though no voice).
     CHECK(driveSound(37) == std::make_pair(std::string("fedactor.cat"), std::string("fscostar")));
@@ -254,8 +264,10 @@ void testMissionScripts() {
     CHECK(buildingSound(23) == std::make_pair(std::string("fedbuild.cat"), std::string("fcomstn")));
     CHECK(buildingSound(69) == std::make_pair(std::string("rombuild.cat"), std::string("fshield")));
     CHECK(buildingSound(75).second == "karsenal" && buildingSound(8).first.empty() && buildingSound(97).first.empty());
-    CHECK(announcementFor({"built", {"vehicle-yard"}}, {{MissionRun::Output::Completed, {}, {}, 16, {}}}, 'R') == "robjmet");
-    CHECK(announcementFor({"x", {}}, {{MissionRun::Output::Completed, {}, {}, 16, {}}, {MissionRun::Output::Won, {}, {}, 0, {}}},
+    CHECK(announcementFor({"built", {"vehicle-yard"}}, {{MissionRun::Output::kCompleted, {}, {}, 16, {}}}, 'R') ==
+          "robjmet");
+    CHECK(announcementFor({"x", {}},
+                          {{MissionRun::Output::kCompleted, {}, {}, 16, {}}, {MissionRun::Output::kWon, {}, {}, 0, {}}},
                           'F') == "fmiswin");
 }
 
@@ -276,20 +288,26 @@ void testScriptNames() {
     // (The C4 processor plants are upgrades the economy doesn't offer yet:
     // known, and the only ones.)
     const std::set<std::string> notYet = {};
-    for (const MissionScript& m : missionScripts()) {
+    for (const MissionScript &m : missionScripts()) {
         if (m.mission == "generic")
             continue;
         const int player = m.side == 'K' ? 1 : m.side == 'R' ? 2 : 0;
         AiSides ai(m.mission, player, world);
-        std::set<std::string> objects, counted, built, standing, who = {"any", "ours"}, labels, races;
-        auto add = [&](int slot, const CombatType& t, const std::string& label) {
+        std::set<std::string> objects;
+        std::set<std::string> counted;
+        std::set<std::string> built;
+        std::set<std::string> standing;
+        std::set<std::string> who = {"any", "ours"};
+        std::set<std::string> labels;
+        std::set<std::string> races;
+        auto add = [&](int slot, const CombatType &t, const std::string &label) {
             Unit u;
             u.slot = slot;
             u.side = slot == player ? m.side : ai.raceOf(slot) == '?' ? t.race : ai.raceOf(slot);
             u.name = t.name;
             u.label = label;
             u.building = t.building;
-            for (const std::string& n : scriptNames(u, player)) {
+            for (const std::string &n : scriptNames(u, player)) {
                 objects.insert(n);
                 // (AiSides counts all but the player's buildings: those the
                 // colony counts, by the economy's ids.)
@@ -309,91 +327,94 @@ void testScriptNames() {
                     who.insert(label);
             }
         };
-        for (const SideInfo* s : slotsOf(m.mission)) {
+        for (const SideInfo *s : slotsOf(m.mission)) {
             if (s->slot != player)
                 races.insert(raceName(s->race));
             // A rival colony's vehicles, as its yards would make them (for a
             // human rival, if not the computer's).
-            for (const VehicleType& v : vehicleTypes())
+            for (const VehicleType &v : vehicleTypes())
                 if (s->slot != player && s->slot <= 2 && v.side == s->race)
-                    if (const CombatType* t = combatType(v.type))
+                    if (const CombatType *t = combatType(v.type))
                         add(s->slot, *t, {});
-            for (const SidePlacement* p : sidePlacements(m.mission, s->slot))
-                if (const CombatType* t = combatType(p->type))
+            for (const SidePlacement *p : sidePlacements(m.mission, s->slot))
+                if (const CombatType *t = combatType(p->type))
                     add(s->slot, *t, p->label);
         }
-        for (const StartPlacement& p : startPlacements(m.mission, m.side))
-            if (const CombatType* t = combatType(p.type))
+        for (const StartPlacement &p : startPlacements(m.mission, m.side))
+            if (const CombatType *t = combatType(p.type))
                 add(player, *t, {});
-        for (const NpcOrder* o : npcOrders(m.mission))
-            if (const CombatType* t = combatType(o->type)) {
+        for (const NpcOrder *o : npcOrders(m.mission))
+            if (const CombatType *t = combatType(o->type)) {
                 add(o->slot, *t, o->spawn[0] >= 0 ? o->name : "");
                 if (o->slot == player && orderOnlyVehicle(o->type))
                     built.insert(t->name);
             }
-        for (const BuildingType& b : buildingTypes())
+        for (const BuildingType &b : buildingTypes())
             if (b.sides[size_t(player)])
                 built.insert(b.id), counted.insert(b.id), objects.insert(b.id), standing.insert(b.id);
-        for (const VehicleType& v : vehicleTypes())
+        for (const VehicleType &v : vehicleTypes())
             if (v.side == m.side)
-                if (const CombatType* t = combatType(v.type)) {
+                if (const CombatType *t = combatType(v.type)) {
                     built.insert(t->name);
                     add(player, *t, {});
                 }
-        for (const char* g : {"small-buildings", "large-buildings", "fighting-units"}) {
+        for (const char *g : {"small-buildings", "large-buildings", "fighting-units"}) {
             counted.insert(g);
-            for (const std::string& r : races)
+            for (const std::string &r : races)
                 counted.insert(r + "-" + g);
         }
         std::set<std::string> topics;
         const Research research(m.mission, player);
-        for (const Research::Topic& t : research.topics()) {
+        for (const Research::Topic &t : research.topics()) {
             topics.insert(t.name);
             topics.insert(t.aliases.begin(), t.aliases.end());
         }
-        for (const MissionScript::Handler& h : m.handlers)
-            for (const MissionScript::Action& a : h.actions) {
+        for (const MissionScript::Handler &h : m.handlers)
+            for (const MissionScript::Action &a : h.actions) {
                 if (a.verb == "research")
                     topics.insert(a.args[0]);
                 if (a.verb != "spawn")
                     continue;
-                const std::vector<int> slots =
-                    a.args[0] == "us" || a.args[0] == raceName(m.side) ? std::vector<int>{player} : ai.slotsNamed(a.args[0]);
+                const std::vector<int> slots = a.args[0] == "us" || a.args[0] == raceName(m.side)
+                                                   ? std::vector<int>{player}
+                                                   : ai.slotsNamed(a.args[0]);
                 for (int id = 1; id < 330 && !slots.empty(); ++id)
-                    if (const CombatType* t = combatType(id); t && a.args[1] == t->name)
+                    if (const CombatType *t = combatType(id); t && a.args[1] == t->name)
                         add(slots[0], *t, a.args.size() > 5 ? a.args[5] : "");
             }
         std::set<std::string> targets = objects; // scans and captures: also by site, and the raids' labels
-        for (const auto& [site, at] : m.sites)
+        for (const auto &[site, at] : m.sites)
             targets.insert(site);
-        for (const Raid* r : raids(m.mission))
+        for (const Raid *r : raids(m.mission))
             targets.insert(r->label);
-        auto check = [&](const MissionScript::Handler& h, const std::string& name, const std::set<std::string>& known) {
+        auto check = [&](const MissionScript::Handler &h, const std::string &name, const std::set<std::string> &known) {
             if (name == "*" || known.count(name) || notYet.count(name))
                 return;
             std::fprintf(stderr, "%s:%d: %s (%c): %s waits for %s, which nothing gives\n", m.file.c_str(), h.line,
                          m.mission.c_str(), m.side, h.event.kind.c_str(), name.c_str());
             ++test::failures();
         };
-        const std::set<std::string> scans = {"science", "medical", "engineering", "strong-science",
-                                             "strong-medical", "strong-engineering", "cell"};
-        std::set<std::string> sites, zones, materials;
-        for (const auto& [site, at] : m.sites)
+        const std::set<std::string> scans = {
+            "science", "medical", "engineering", "strong-science", "strong-medical", "strong-engineering", "cell"};
+        std::set<std::string> sites;
+        std::set<std::string> zones;
+        std::set<std::string> materials;
+        for (const auto &[site, at] : m.sites)
             sites.insert(site);
-        for (const auto& [zone, at] : m.zones)
+        for (const auto &[zone, at] : m.zones)
             zones.insert(zone);
         for (int i = 0; i < kMaterials; ++i) {
             std::string n = materialName(i);
             std::transform(n.begin(), n.end(), n.begin(), [](unsigned char c) { return char(std::tolower(c)); });
             materials.insert(n);
         }
-        for (const MissionScript::Handler& h : m.handlers) {
-            const std::string& k = h.event.kind;
-            const std::vector<std::string>& a = h.event.args;
+        for (const MissionScript::Handler &h : m.handlers) {
+            const std::string &k = h.event.kind;
+            const std::vector<std::string> &a = h.event.args;
             if (k == "built")
                 check(h, a[0], built);
             else if (k == "built-all")
-                for (const std::string& req : a)
+                for (const std::string &req : a)
                     for (size_t from = 0; from <= req.size();) {
                         const size_t bar = std::min(req.find('|', from), req.size());
                         const std::string alt = req.substr(from, bar - from);
@@ -424,7 +445,8 @@ void testScriptNames() {
                 check(h, a[1], zones);
             } else if (k == "researched")
                 check(h, a[0], topics);
-            else if (k == "hub-destroyed" || k == "side-failed" || ((k == "colony-size" || k == "colony-total") && a.size() == 2))
+            else if (k == "hub-destroyed" || k == "side-failed" ||
+                     ((k == "colony-size" || k == "colony-total") && a.size() == 2))
                 check(h, a[0], races);
             else if (k == "beamed-up")
                 check(h, a[0], labels);
@@ -456,34 +478,32 @@ void testScriptVehicles() {
     std::set<std::string> built;
     for (int i = 0; i < 240 && !built.count("anomaly-device"); ++i) {
         j8.advance(1);
-        for (const MissionSim::Said& said : j8.takeSaid())
+        for (const MissionSim::Said &said : j8.takeSaid())
             if (said.fired.kind == "built" && !said.fired.args.empty())
                 built.insert(said.fired.args[0]);
     }
     CHECK(built.count("ground-scout") && built.count("anomaly-device"));
-    CHECK(j8.run() && j8.run()->objectiveState(13) == MissionRun::State::Complete);
+    CHECK(j8.run() && j8.run()->objectiveState(13) == MissionRun::State::kComplete);
     CHECK(std::any_of(j8.world().units().begin(), j8.world().units().end(),
-                      [](const Unit& u) { return u.slot == 0 && u.name == "anomaly-device"; }));
+                      [](const Unit &u) { return u.slot == 0 && u.name == "anomaly-device"; }));
 
     World w(t);
     AiSides j1("J1", 0, w);
     j1.start();
     j1.observe({});
     std::vector<WorldEvent> lost;
-    for (const Unit& u : w.units())
-        if (u.slot == 1 && u.name == "colony-hub")
-            {
-                WorldEvent e;
-                e.kind = WorldEvent::Destroyed;
-                e.what = u;
-                lost.push_back(e);
-            }
+    for (const Unit &u : w.units())
+        if (u.slot == 1 && u.name == "colony-hub") {
+            WorldEvent e;
+            e.kind = WorldEvent::kDestroyed;
+            e.what = u;
+            lost.push_back(e);
+        }
     CHECK(lost.size() == 1);
     const auto ev = j1.observe(lost);
-    auto has = [&](const std::string& kind, const std::string& arg) {
-        return std::any_of(ev.begin(), ev.end(), [&](const ScriptEvent& e) {
-            return e.kind == kind && !e.args.empty() && e.args[0] == arg;
-        });
+    auto has = [&](const std::string &kind, const std::string &arg) {
+        return std::any_of(ev.begin(), ev.end(),
+                           [&](const ScriptEvent &e) { return e.kind == kind && !e.args.empty() && e.args[0] == arg; });
     };
     CHECK(has("hub-destroyed", "klingon") && has("side-failed", "klingon"));
     World cw(t);
@@ -491,7 +511,8 @@ void testScriptVehicles() {
     c9.start();
     spawnObject(cw, 0, 'F', *combatType(23), 8 * 16384, 8 * 16384, {}, {}, true); // (an assault wants a target)
     CHECK(c9.order("orion", "orion-attack2j"));
-    CHECK(std::count_if(cw.units().begin(), cw.units().end(), [](const Unit& u) { return u.label == "orion-attack2j"; }) == 8);
+    CHECK(std::count_if(cw.units().begin(), cw.units().end(),
+                        [](const Unit &u) { return u.label == "orion-attack2j"; }) == 8);
 }
 
 // A labelled building of the player's starting colony, whatever owns it
@@ -508,8 +529,9 @@ void testColonyLabels() {
     map.depositKind = [](int, int) { return 0; };
     map.depositAmount = [](int, int) { return 0; };
     MissionSim c5("C5", 'F', t, map, 64, 64, MissionSim::placedColony("C5", 'F'));
-    const std::vector<std::pair<std::string, std::string>> labelled{
-        {"material-storage", "storage-facility"}, {"resource-proc", "resource-processor"}, {"con-yard", "construction-yard"}};
+    const std::vector<std::pair<std::string, std::string>> labelled{{"material-storage", "storage-facility"},
+                                                                    {"resource-proc", "resource-processor"},
+                                                                    {"con-yard", "construction-yard"}};
     std::vector<MissionScript> scripts;
     CHECK(!parseMissionScripts("mission T F\n"
                                "on destroyed material-storage\n  say operations \"store gone\"\n"
@@ -521,25 +543,25 @@ void testColonyLabels() {
         return;
     MissionRun run(scripts[0], nullptr);
     std::set<std::string> heard;
-    for (const auto& [label, type] : labelled) {
+    for (const auto &[label, type] : labelled) {
         int id = 0;
-        for (const Unit& u : c5.world().units())
+        for (const Unit &u : c5.world().units())
             if (u.label == label && u.slot == c5.playerSlot())
                 id = u.id;
         CHECK(id > 0);
         // One of the colony's own, in the economy.
-        const auto& objects = c5.colonyObjects();
+        const auto &objects = c5.colonyObjects();
         const auto it = std::find(objects.begin(), objects.end(), id);
         CHECK(it != objects.end() && c5.colony()[size_t(it - objects.begin())].name == type);
-        if (Unit* u = id ? c5.world().unit(id) : nullptr)
+        if (Unit *u = id ? c5.world().unit(id) : nullptr)
             u->hp = 0;
         c5.advance(0.05);
-        for (const WorldEvent& e : c5.takeEvents())
-            if (e.kind == WorldEvent::Destroyed && e.what.id == id) {
+        for (const WorldEvent &e : c5.takeEvents())
+            if (e.kind == WorldEvent::kDestroyed && e.what.id == id) {
                 const auto names = scriptNames(e.what, c5.playerSlot());
                 CHECK(std::find(names.begin(), names.end(), type) != names.end());
-                for (const std::string& n : names) // one event per name, as AiSides::observe() reports it
-                    for (const MissionRun::Output& o : run.fire({"destroyed", {n}}))
+                for (const std::string &n : names) // one event per name, as AiSides::observe() reports it
+                    for (const MissionRun::Output &o : run.fire({"destroyed", {n}}))
                         heard.insert(o.text);
             }
     }
@@ -547,21 +569,21 @@ void testColonyLabels() {
 
     MissionSim c9("C9", 'F', t, map, 64, 64, MissionSim::placedColony("C9", 'F'));
     std::map<std::string, int> mines;
-    for (const Unit& u : c9.world().units())
+    for (const Unit &u : c9.world().units())
         if (u.slot == c9.playerSlot() && u.name == "mining-station" && !u.label.empty())
             mines[u.label] = u.id;
     CHECK(mines.size() == 3 && mines.count("mine1") && mines.count("mine2"));
     const float full = mines.count("mine1") ? c9.world().unit(mines["mine1"])->hp : 0;
     c9.fireScript({"timer", {"mine1-hit"}});
-    const Unit* hit = mines.count("mine1") ? c9.world().unit(mines["mine1"]) : nullptr;
-    const Unit* spared = mines.count("mine2") ? c9.world().unit(mines["mine2"]) : nullptr;
+    const Unit *hit = mines.count("mine1") ? c9.world().unit(mines["mine1"]) : nullptr;
+    const Unit *spared = mines.count("mine2") ? c9.world().unit(mines["mine2"]) : nullptr;
     CHECK(hit && spared && hit->hp < full && spared->hp == full);
 }
 
 void testScriptEffects() {
     // A script using the effects, on F1's sides over an open plain.
     std::vector<MissionScript> parsed;
-    const char* text = "mission F1 F\n"
+    const char *text = "mission F1 F\n"
                        "zone pad 400 200 420 240\n"
                        "on start\n"
                        "  give dilithium 100\n"
@@ -584,12 +606,12 @@ void testScriptEffects() {
     Economy e('F', {500, 1000, 2300, 500, 4000, 5000}, 50, ColonyMap{});
     ScriptEffects fx(0, w, &ai, &e, &parsed[0]);
     MissionRun run(parsed[0], nullptr);
-    for (const MissionRun::Output& o : run.fire({"start", {}}))
-        if (o.kind == MissionRun::Output::Effect || o.kind == MissionRun::Output::Stock)
+    for (const MissionRun::Output &o : run.fire({"start", {}}))
+        if (o.kind == MissionRun::Output::kEffect || o.kind == MissionRun::Output::kStock)
             fx.apply(o.sender, o.text);
-    CHECK(e.stock()[Dilithium] == 600 && e.stock()[Duranium] == 4950);
+    CHECK(e.stock()[kDilithium] == 600 && e.stock()[kDuranium] == 4950);
     int raiders = 0;
-    for (const Unit& u : w.units())
+    for (const Unit &u : w.units())
         if (u.label == "raiders") {
             ++raiders;
             CHECK(u.slot == 1 && u.name == "disruptor-tank" && u.hp == 35); // at half
@@ -599,22 +621,22 @@ void testScriptEffects() {
     std::vector<std::string> heard;
     auto step = [&](double seconds) {
         for (int i = 0; i < int(seconds * 10); ++i)
-            for (const ScriptEvent& ev : fx.advance(0.1)) {
+            for (const ScriptEvent &ev : fx.advance(0.1)) {
                 std::string line = ev.kind;
-                for (const auto& a : ev.args)
+                for (const auto &a : ev.args)
                     line += " " + a;
                 heard.push_back(line);
             }
     };
     step(2.2);
-    auto has = [&](const std::string& line) { return std::find(heard.begin(), heard.end(), line) != heard.end(); };
+    auto has = [&](const std::string &line) { return std::find(heard.begin(), heard.end(), line) != heard.end(); };
     CHECK(has("inside klingon pad") && has("inside raiders pad") && has("inside any pad") && has("outside taubat pad"));
     CHECK(!fx.sparks().empty());
     // Beamed up: gone, and the group reported.
     fx.apply("beam-up", "raiders");
     step(0.2);
     CHECK(has("beamed-up raiders"));
-    for (const Unit& u : w.units())
+    for (const Unit &u : w.units())
         CHECK(u.label != "raiders");
     step(1.1);
     CHECK(has("outside klingon pad"));
@@ -661,7 +683,7 @@ void testScriptOrder() {
                                s));
     MissionRun t(s[0], nullptr);
     t.fire({"start", {}});
-    auto out = t.advance(2 * kScriptSecond); // all three due
+    auto out = t.advance(2 * kScriptSecond);      // all three due
     CHECK(out.size() == 1 && out[0].text == "a"); // b stopped, c started again
     CHECK(std::abs(t.nextTimer() - 5 * kScriptSecond) < 1e-9);
     out = t.advance(5 * kScriptSecond);
@@ -674,31 +696,35 @@ void testScriptOrder() {
     zero.fire({"start", {}});
     CHECK(zero.advance(0.05).size() == 1 && zero.advance(0.05).size() == 1);
     // Armed during the event: the next such event, in either order.
-    for (const char* text : {"mission T F\nobjective 1\nevery key a\n  arm late\non key a as late dormant\n"
+    for (const char *text : {"mission T F\nobjective 1\nevery key a\n  arm late\non key a as late dormant\n"
                              "  complete 1\n",
                              "mission T F\nobjective 1\non key a as late dormant\n  complete 1\nevery key a\n"
                              "  arm late\n"}) {
         CHECK(!parseMissionScripts(text, s));
         MissionRun r(s[0], nullptr);
         r.fire({"key", {"a"}});
-        CHECK(r.objectiveState(1) == MissionRun::State::Incomplete);
+        CHECK(r.objectiveState(1) == MissionRun::State::kIncomplete);
         r.fire({"key", {"a"}});
-        CHECK(r.objectiveState(1) == MissionRun::State::Complete);
+        CHECK(r.objectiveState(1) == MissionRun::State::kComplete);
     }
     // One switched off by an earlier handler of the same event doesn't run.
     CHECK(!parseMissionScripts("mission T F\nobjective 1\non key a\n  disarm b\non key a as b\n  complete 1\n", s));
     MissionRun off(s[0], nullptr);
     off.fire({"key", {"a"}});
-    CHECK(off.objectiveState(1) == MissionRun::State::Incomplete);
+    CHECK(off.objectiveState(1) == MissionRun::State::kIncomplete);
     // The same number of rules, another action: the save isn't taken.
-    std::vector<MissionScript> s1, s2;
+    std::vector<MissionScript> s1;
+    std::vector<MissionScript> s2;
     CHECK(!parseMissionScripts("mission T F\nobjective 1\non key a\n  complete 1\n", s1));
     CHECK(!parseMissionScripts("mission T F\nobjective 1\non key b\n  complete 1\n", s2));
-    MissionRun saved(s1[0], nullptr), same(s1[0], nullptr), edited(s2[0], nullptr);
+    MissionRun saved(s1[0], nullptr);
+    MissionRun same(s1[0], nullptr);
+    MissionRun edited(s2[0], nullptr);
     save::Serializer out1 = save::Serializer::saver();
     saved.syncState(out1);
     const std::vector<uint8_t> bytes = out1.take();
-    save::Serializer in1 = save::Serializer::loader(bytes), in2 = save::Serializer::loader(bytes);
+    save::Serializer in1 = save::Serializer::loader(bytes);
+    save::Serializer in2 = save::Serializer::loader(bytes);
     same.syncState(in1);
     edited.syncState(in2);
     CHECK(in1.ok() && in1.atEnd() && !in2.ok() && in2.error().find("changed") != std::string::npos);
@@ -728,11 +754,12 @@ void testFinishedClips() {
     CHECK(!sim.run());
     sim.advance(0.1);
     CHECK(sim.takeVoices().empty()); // (the starting colony stands already)
-    const ColonyStructure* hub = sim.economy().hub();
+    const ColonyStructure *hub = sim.economy().hub();
     CHECK(hub != nullptr);
     if (!hub)
         return;
-    const float hx = hub->x, hy = hub->y;
+    const float hx = hub->x;
+    const float hy = hub->y;
     sim.economy().setFree(true);
     sim.economy().setBees(8, 0); // (the mission's own start with none)
     CHECK(sim.placeUpgrade("colony-hub-upgrade", "", colony[0].a, colony[0].b, hx, hy) >= 0);
@@ -740,7 +767,7 @@ void testFinishedClips() {
     std::vector<std::string> heard;
     for (int i = 0; i < 1200 && heard.size() < 2; ++i) {
         sim.advance(0.5);
-        for (std::string& v : sim.takeVoices())
+        for (std::string &v : sim.takeVoices())
             if (v.size() > 3 && v != "attack") // (not the officers' numbered reports)
                 heard.push_back(std::move(v));
     }
@@ -754,7 +781,8 @@ void testFinishedClips() {
         c->rate = 22050, c->channels = 1, c->samples.assign(frames, 1000);
         return std::shared_ptr<const audio::Sound>(c);
     };
-    audio::SoundHandle buildings = audio::kNoSound, officers = audio::kNoSound;
+    audio::SoundHandle buildings = audio::kNoSound;
+    audio::SoundHandle officers = audio::kNoSound;
     CHECK(playOnChannel(mixer, buildings, clip(100)));
     const audio::SoundHandle first = buildings;
     CHECK(!playOnChannel(mixer, buildings, clip(100)) && buildings == first && mixer.isPlaying(first));
@@ -767,12 +795,14 @@ void testFinishedClips() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("newworlds.unit.scripts", {
-        {"mission scripts", [](const std::filesystem::path&) { testMissionScripts(); }},
-        {"script names", [](const std::filesystem::path&) { testScriptNames(); }},
-        {"script vehicles", [](const std::filesystem::path&) { testScriptVehicles(); }},
-        {"colony labels", [](const std::filesystem::path&) { testColonyLabels(); }},
-        {"script effects", [](const std::filesystem::path&) { testScriptEffects(); }},
-        {"script order", [](const std::filesystem::path&) { testScriptOrder(); }},
-        {"finished clips", [](const std::filesystem::path&) { testFinishedClips(); }},
-});
+static const reluva::test::Suite
+    kSuite("newworlds.unit.scripts",
+           {
+               {"mission scripts", [](const std::filesystem::path &) { testMissionScripts(); }},
+               {"script names", [](const std::filesystem::path &) { testScriptNames(); }},
+               {"script vehicles", [](const std::filesystem::path &) { testScriptVehicles(); }},
+               {"colony labels", [](const std::filesystem::path &) { testColonyLabels(); }},
+               {"script effects", [](const std::filesystem::path &) { testScriptEffects(); }},
+               {"script order", [](const std::filesystem::path &) { testScriptOrder(); }},
+               {"finished clips", [](const std::filesystem::path &) { testFinishedClips(); }},
+           });
