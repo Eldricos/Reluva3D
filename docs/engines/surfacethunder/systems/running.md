@@ -1348,6 +1348,116 @@ runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
 - The game-files test's `arcade15` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's sixteenth mission
+
+"Hide and Seek" (`msn15-00`, objective "Destroy the enemy secret base
+and exit. Hint: Base is rumored to have a 'cloaking' device.") was
+played to its exit on the run command, from the main menu with the
+save the fifteenth left. What follows was seen in those runs
+([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- The ship (object 0) starts at (3.4, -76.6) heading 139.1, with 30000
+  health and three lives, in a pocket shut by two gates: `Gate1` at
+  (-14, -74) (object 48, group 143) to the west and `Gate2` at (10,
+  -66) (object 17, group 68) to the east. A third, `Gate1` at (-6,
+  -58) (object 26, group 100), shuts the channel north to the base.
+- The base is `EnemyBase`, in the second table (object 6, 30000
+  health, group 4), at (-4.4, 8.6) on the north shore of a bay; its
+  byte +0xd4 holds `ANYMSN`'s 0x4 (0x5), and no object in the first
+  table's does. Two `Dalthazar` gates (objects 11 and 14, `GateObject`)
+  at (-22, 6) and (14, 6) lead from the bay to whirlpools at (-22,
+  11) and (14.1, 11.1).
+- The way to the base, opened step by step:
+  - Three rafts (group 125) lie in the pocket. With them delivered at
+    the port at (-2, -82), by frame 1250, the trigger at (-3.8, -71.7)
+    (`Gateopen143`: `MAX RESCUE 2`, then `GATE OPEN`) opened the gate
+    west.
+  - West, past turrets and a destroyer, two minefields: 18 mines at x
+    -85.3 to -70.9 and z -40.8 to -22.8, and 8 at x -53.7 to -45.3 and
+    z -31 to -26.5. The course passed between the first's two
+    clusters, about 3.4 from the nearest mine. The warp at (-95.8, -43.9)
+    (`sdrTeleG1`, radius 2) took the ship, at about frame 3430, to
+    (76.2, 5.2) (`TeleG1move`), by two ports.
+  - The trigger at (31, -65.5) (object 21, `ModifyGateOpen`: `SEARCH`,
+    `GL SET 4`, `GATE OPEN`) opened the gate east, home to the pocket.
+    The one at (3.5, -66.1) (object 29, `ConditionalGateOpen`: `GL IF
+    4`, then `SEARCH` and `GATE OPEN`) opened the gate north as the
+    ship passed it, and the one beside it (object 20,
+    `ConditionalGateClose`) shut the gate east behind it. Past the gate
+    north, `Gateclose67` at (-5.8, -53.2) shut that gate too.
+- The rafts' rewards, by the trigger at (-5.6, -93.2) (`LRreward`),
+  each group's flags going from 0x5003 to 0x5001:
+  - More than 2 delivered shows group 127: a `CrateSpeed`, which took
+    the full throttle from 10000 to 12500, and two `CrateHalfHealth`s,
+    3000 each, by the start.
+  - More than 8 shows group 27 by the landing: armour, turret, health
+    and speed crates. Six rafts from the west and two by the landing
+    made eleven; the armour and health crates took the ship to 40000.
+  - More than 12 shows group 22 in the pocket: turret, armour and
+    health crates in a line at x -8.2, from z -77.8 to -82.4. With two
+    rafts more from the east the ship had 13, delivered by frame 5340
+    passing within about 5.4 of the port; sailed straight down that
+    line, the crates took it to 50000. Sailed close by, but not over
+    them, it took none.
+- The channel north to the bay holds four `ComboTurret`s (15000 health
+  each) at (-4.2, -24), (-4, -32.2), (-12.1, -20) and (4.1, -20.2),
+  each throwing four jets of flame. Their floats from +0xe0 hold 8, 20
+  and 16; each began firing with the ship about 20 off *(inferred)*.
+  A `CrateHealth` at (-4.2, -18.5) lies at the channel's head.
+- The game stopped four times in the channel, at frames 5292, 6369,
+  5916 and 6470 of their runs, reading 0x8 at 0x45e80e, with two
+  turrets' flames in sight *(inferred)*. The
+  Direct3D path keeps four lists of things to draw, at 0x6e28f0 and
+  every 0x103c70 on, each with a count at +0x103c54 and its last
+  entry's address at +0x103c5c; the entries, 0x2c each, start at
+  +0xf9060, with room for 1000. A new entry is added whenever the
+  texture or kind changes (0x45e700), with no check on the count
+  (0x45e880 to 0x45e8b3), while the code that adds the triangles
+  adds none once there are 1000 (0x45e986). The 1001st entry is
+  written over the list's own words at +0x103c40: in frame 6369 the
+  fourth list's count became 0xa7361, and its last entry's address
+  one held in that entry, by the fault 0, which the next entry's
+  check read. In the frame before,
+  that list reached 995 entries, 915 of them two triangles each, one
+  flame each *(inferred)*. With one turret's flames in sight it held
+  about 550 to 600 entries; with the camera turned from them, under
+  100.
+- The camera stays behind the bow, so the turrets were passed astern
+  (`-sail-back`, below): the ship ran Down to full astern, -7143, at
+  (-6, -52) and backed up the channel at about 0.064 a frame, then,
+  between the first two turrets, turned round by the west at about z
+  -27 and went on ahead. Astern, Left and Right turn the bow the other
+  way. It lost
+  about 12000 on the way, and the health crate filled it again.
+- The base hides, by the trigger at (-9.6, 9.9) (`Peekaboo1`), whose
+  `DAMAGE` steps hold 75, 50 and 15: shares of the base's health left
+  *(inferred)*, by where it hid:
+  - At 22000 its flags went from 0x1001 to 0x1023, and `Recharger`
+    (object 27, group 70, 15000 health) at (-10.7, 5.4) was shown; the
+    base took no hits while it was hidden.
+  - With that sunk the base was shown, and at 14000 hidden again,
+    with the second `Recharger` (object 28, group 71) at (2.6, 5.9).
+  - With that sunk, by frame 9100, the base was shown with its two
+    `MimicTurret`s (group 3) and an `EnemyDock` and `EnemyShipyard`
+    (group 900), at (-30, -6) and (22, -6); the two `Battleship1`s
+    (group 112) were shown by 9650, the base then at 2500.
+- The ship fought from the bay's north shore, to and fro along z 1.5
+  between x -11 and 2, the base about 7 off the beam. The bay's three
+  `Destroyer1`s and three PT boats came at it; within 3 of the
+  destroyers it lost up to about 3000 every 10 frames. It was sunk
+  three times, at about frames 7100, 8590 and 9390, coming back each
+  time where it sank with 30000; a fourth time, at about 10090 with no
+  lives left, no frame came after 10181 in 20 minutes of running, the
+  steering still held, a lost game *(guessed)*.
+- The base fell by frame 9690, and both `Dalthazar` gates' open flags
+  were set that frame. The ship sailed through the east gate and
+  stopped in its whirlpool at (13.6, 8.3) by frame 9850.
+- The steering was let go at 9830, and the results were up by 10101:
+  "SUCCESSFUL MISSION", time 5:07, ships 21, air units 0, turrets 2,
+  structures 0, life rafts "13 out of 19".
+- The game-files test's `arcade16` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1392,6 +1502,11 @@ each of its threads was doing.
   ship that stops short of its last place, as in the mission's exit,
   keeps a key held, and the game, which waits after a mission until
   every key is let go, never goes on.
+- `-sail-back <frame>@<x>,<z>/<x>,<z>...`: a leg as `-sail`'s, sailed
+  astern, with Down held to back the ship: its stern steered through
+  the places, Left and Right swapped as the game turns the bow under
+  way astern. The camera, behind the bow, then looks away from where
+  the ship goes.
 - `-limit-from <frame>@<instructions>`: the run stopped so many
   instructions after a frame, saying where the program was: for one
   that has stopped showing frames.
@@ -1519,3 +1634,8 @@ sound hasn't been listened to.
 - What fires the fifteenth mission's hits of 5000 and 10000 from 27
   away, and sets its napalm off; and why its results count nine ships,
   one turret and two of nineteen life rafts.
+- Whether the original game, on a PC of its day, also runs over its
+  draw list with two of the sixteenth mission's flame turrets in
+  sight, or draws fewer flames a frame; and why that mission's results
+  count 21 ships, two turrets and no structures, with the base, dock
+  and shipyard among what was shown.

@@ -92,6 +92,17 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's sixteenth mission
+  ([running.md](systems/running.md#arcades-sixteenth-mission)): the
+  `ComboTurret`s firing from 20 off, by when each one's flames came;
+  the stop being the draw list run over, by the list's count and
+  entry address overwritten in the frame before the fault, and two
+  turrets' flames as what fills it, by the counts with the camera
+  turned to and from them; `Peekaboo1`'s `DAMAGE` steps as shares of
+  the base's health, by where it hid; the run that stopped after its
+  fourth sinking as a lost game, by its lives at 0. The code that
+  runs a turret's flames, the `DAMAGE` command and a lost mission
+  would settle them.
 - Arcade's fifteenth mission
   ([running.md](systems/running.md#arcades-fifteenth-mission)): the
   lives starting again with each mission, by the fifteenth's three

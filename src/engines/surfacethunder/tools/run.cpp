@@ -67,7 +67,7 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-log-from frame] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-shots-from frame] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail frame@x,z/x,z...] [-fixed-clock instructions-per-ms] "
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail|-sail-back frame@x,z/x,z...] [-fixed-clock instructions-per-ms] "
             "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-args \"...\"]\n");
         return 2;
     }
@@ -153,9 +153,12 @@ int cmdRun(int argc, char **argv) {
         float z;
     };
     // Each -sail is a leg; a leg starts at its frame once those before it are done.
+    // A -sail-back leg backs the ship through its points, steering the
+    // stern: the camera, behind the bow, then faces away from them.
     struct Leg {
         uint64_t frame;
         std::vector<Point> points;
+        bool back = false;
     };
     std::vector<Leg> legs;
     size_t legAt = 0;
@@ -229,13 +232,13 @@ int cmdRun(int argc, char **argv) {
             char file[512] = {};
             if (std::sscanf(argv[++a], "%llu@%x,%x,%511s", &frame, &address, &size, file) == 4)
                 dumps.push_back({frame, address, size, file});
-        } else if (arg == "-sail" && a + 1 < argc) {
+        } else if ((arg == "-sail" || arg == "-sail-back") && a + 1 < argc) {
             // frame@x,z/x,z/...
             const char *p = argv[++a];
             unsigned long long frame = 0;
             int used = 0;
             if (std::sscanf(p, "%llu@%n", &frame, &used) == 1) {
-                Leg &leg = legs.emplace_back(Leg{frame, {}});
+                Leg &leg = legs.emplace_back(Leg{frame, {}, arg == "-sail-back"});
                 p += used;
                 Point pt{};
                 while (std::sscanf(p, "%f,%f%n", &pt.x, &pt.z, &used) == 2) {
@@ -349,8 +352,12 @@ int cmdRun(int argc, char **argv) {
         int turn = 0;
         if (sailNext < course.size()) {
             const float want = std::atan2(course[sailNext].z - z, course[sailNext].x - x) * 57.29578f;
-            const float off = std::remainder(want - heading, 360.0f);
+            // Under way astern the game turns the bow the other way.
+            const bool back = legs[legAt].back;
+            const float off = std::remainder(want - heading + (back ? 180.0f : 0.0f), 360.0f);
             turn = off > 4 ? -1 : off < -4 ? 1 : 0;
+            if (back)
+                turn = -turn;
         }
         if (turn != sailTurn) {
             uint32_t vk = 0;
