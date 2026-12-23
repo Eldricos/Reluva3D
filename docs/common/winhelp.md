@@ -2,13 +2,14 @@
 
 ## What it is
 
-The help files of Windows 3.1 to 98, compiled by Microsoft's help compilers. Read by `src/common/winhelp.cpp` (`winhelp::readHelp`, `readPicture`).
+The help files of Windows 3.0 to 98, compiled by Microsoft's help compilers. Read by `src/common/winhelp.cpp` (`winhelp::readHelp`, `readPicture`).
 
 ## What Reluva supports
 
-Help files of Windows 3.1 and later (minor version above 16): topic
-titles, text, links, numbered pictures (`|bm<n>`), local contents from
-a companion CNT, and keyword targets from `|KWBTREE` and `|KWDATA`.
+Help files of Windows 3.0 and later: topic titles, text, links, numbered
+pictures (`|bm<n>`), local contents from a companion CNT, keyword targets
+from `|KWBTREE` and `|KWDATA`, and the numbers a program asks for topics
+by (`|CTXOMAP`). [Windows 3.0's](#windows-30) differ in several ways.
 The viewer uses its own fonts and searches decoded topic text.
 Windows metafiles that are one whole bitmap give that bitmap; others are
 [played](graphics/metafile.md) at the size they ask for. Picture hot spots, font
@@ -48,8 +49,8 @@ leaf, then along the leaves.
 
 **`|SYSTEM`**: magic `0x036C`, the minor version (33 here: help
 compiler 4), major (1), the date compiled and flags. Flags 4 or 8:
-the topics are compressed, in 4 KB or 2 KB blocks. Files of minor 16
-and before (Windows 3.0's) aren't read.
+the topics are compressed, in 4 KB or 2 KB blocks. Minor 16 and before
+is [Windows 3.0's](#windows-30).
 
 **`|TOPIC`**: blocks, each a 12-byte header (the last topic link, the
 first, the last topic header) and then the records. Compressed blocks
@@ -98,7 +99,7 @@ unpacked size it's phrase-compressed.
 | `0x89` | a hot spot's end | |
 | `0x8B`, `0x8C` | a space, a hyphen, that don't break | |
 | `0xC8`, `0xCC` | a macro | a 16-bit size, then it |
-| `0xE0`, `0xE1` | Windows 3.0's jump and pop-up | 4 |
+| `0xE0`, `0xE1` | Windows 3.0's pop-up and jump: the topic's number | 4 |
 | `0xE2`, `0xE3`, `0xE6`, `0xE7` | a pop-up and a jump (the last two without the link's font): the hash of the topic's context name; the link's words run to the next `0x89` | 4 |
 | `0xEA`-`0xEF` | to another file | a 16-bit size, then it |
 | `0x20`, `0x21` | a field | 4, 2 |
@@ -125,7 +126,8 @@ LinkData2:
 | low bits `0111` | byte / 16 + 1 spaces |
 | low bits `1111` | byte / 16 + 1 zeros |
 
-The older phrase form (`|Phrases`) isn't read: this file doesn't have it.
+Windows 3.1's own compiler packed its `|Phrases` in another form, which
+isn't read: neither file has it.
 
 **Text.** Reluva decodes the Western Windows-1252 character set into UTF-8
 and keeps the accented letters in titles, body text, contents and keywords.
@@ -163,6 +165,36 @@ English Yahtzee file has 13 keywords and one target per keyword.
 The reader accepts multiple topic targets and skips macro references.
 The fields and context name hashes were checked against the English
 `YAHTZEE.HLP` and `YAHTZEE.CNT` supplied on the disc.
+
+### Numbers for programs
+
+A program asks `WinHelp` for a topic by a number (`HELP_CONTEXT`).
+`|CTXOMAP` is how many there are (16-bit), then for each the number and the
+topic's offset (32-bit each).
+
+### Windows 3.0
+
+`|SYSTEM`'s minor version is 15. What differs:
+
+- **`|TOPIC`** is in 2 KB blocks and never compressed, whatever the flags
+  say. A record's place is simply where it is in the file, and its
+  "previous" and "next" are how far back and on those are, any block header
+  between them counted.
+- **A topic's header** has 12 bytes in LinkData1, with no regions; the
+  topics before and after it in a browse sequence are among them, unused
+  here.
+- **Text** is type 1. Its layout is without the size of its own text.
+- **`|Phrases`**, unpacked: how many (16-bit), `0x0100`, where each phrase
+  starts and where the last ends (16-bit, counted from the first of these),
+  then the phrases. In LinkData2 a byte `b` from 1 to 15, with the one
+  after it, gives a number: `(b - 1) * 256` plus the second. Half of it is
+  the phrase; if it's odd, a space follows. Every other byte is itself.
+- **Links** (`0xE0`, `0xE1`) give a topic's number. `|TOMAP` holds each
+  number's topic offset (32-bit): 0 is the contents, 16 the first topic,
+  and 1 to 15 hold nothing.
+- **Pictures** are named `bm<n>`, without the bar.
+- **`|TTLBTREE`** leaves out the topics that have no title, so Reluva
+  counts topics by their records.
 
 ### Pictures
 
@@ -218,6 +250,14 @@ be the record before it (they all are). Those things are:
 - A table cell is its column (-1 ends the row), then three bytes,
   then a paragraph as anywhere else. That was measured on the file's six
   tables.
+
+- **Windows 3.0's** are in the same description. Each was checked on SimAnt's
+  `SIMANT.HLP` with a throwaway script. Its 694 records make one unbroken
+  chain, each "previous" right; every text unpacks to exactly the length
+  its record gives, with no command left unknown; all 380 links are numbers
+  within `|TOMAP`; and all 337 numbers in `|CTXOMAP` lead to the topic whose
+  title has that number in it. `|TTLBTREE` has 339 of its 344 topics. All 66
+  pictures are read, and the 28 pages with any were looked at.
 
 - **Confidence:** published unless marked (docs/DOCUMENTATION_STANDARD.md).
 - **Yahtzee pictures.** Checked the type 8 wrapper and record bounds

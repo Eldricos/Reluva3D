@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -35,7 +36,7 @@ struct Topic {
 /** A topic's text without the picture and link marks: the pictures dropped, the links' words kept. */
 std::string plainText(const std::string &text);
 
-/** Optional contents from the companion CNT and keyword targets from the HLP. */
+/** Ways into the help: contents from the companion CNT, the rest from the HLP. */
 struct Navigation {
     /** A contents heading (topic -1) or a link to a topic. Depth starts at 1. */
     struct Entry {
@@ -50,9 +51,11 @@ struct Navigation {
     };
     std::vector<Entry> contents;
     std::vector<Keyword> keywords;
+    std::map<uint32_t, int> contexts; ///< Topics by the numbers a program asks for them by (HELP_CONTEXT).
+    int contentsTopic = -1;           ///< The topic that's the contents, if the file says.
 };
 
-/** Topics in file order. Optionally resolve the local contents and keyword index. */
+/** Topics in file order. Optionally the ways into them. */
 Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Navigation *navigation = nullptr,
                std::string_view contents = {});
 
