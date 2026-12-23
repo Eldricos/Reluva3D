@@ -698,6 +698,16 @@ Game/Background`:
   it, with its folders made (`0x5c7cae`, flags `0x123`; `0x4afb30`); so
   it isn't listed. A save made from the save screen then takes
   `SaveGame01`.
+- **Continue Game** (Reluva's, not the game's): the launcher lists
+  Reluva's own saves in `Save Games`, the start saves too, newest first,
+  each by its file name and named as the load screen names it; one that
+  doesn't read or isn't of one of the 18 missions isn't listed. The
+  original's are left to the load screen, as Reluva reads them only in
+  part. Chosen, the save is read again as the game starts, and loaded as
+  the load screen would, without the opening movies or the main menu's
+  song; one that's gone, or won't read, stops the game with an error
+  rather than start it anew. A save whose maps won't read begins its
+  mission again, as from the load screen.
 
 ### The original's saves
 

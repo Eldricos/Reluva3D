@@ -206,7 +206,13 @@ bool MainMenu::run() {
     Mission first;
     if (!loadMission(_data, 1, first))
         _music.setRandomSongs(first.randomSongs);
-    _music.play(readText(&_rules, "Startup Song"));
+    // Continue Game's save in place of the startup song: its map's own.
+    if (_continue) {
+        loadGame(*_continue);
+        _continue.reset();
+    } else {
+        _music.play(readText(&_rules, "Startup Song"));
+    }
     const auto stopSong = [&] { _music.stop(); };
     _sys.setMouseCursorVisible(true);
     // The joystick's stick and hat as its buttons past its 24 own, after

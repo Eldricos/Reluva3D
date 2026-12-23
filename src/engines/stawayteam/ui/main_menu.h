@@ -139,6 +139,12 @@ public:
         _launcherBindings.configure(settings, _options.controls);
     }
 
+    /**
+     * A save (with its state) to go straight into as run() starts, as if
+     * loaded from the load screen: Continue Game.
+     */
+    void continueGame(SaveGame save) { _continue = std::move(save); }
+
     /** Shown until the player quits (then true), or the window is closed (then false). */
     bool run();
 
@@ -240,6 +246,7 @@ private:
     Campaign _missionStart;
     std::filesystem::path _saves;
     std::filesystem::path _originalSaves; // where each save is written again for the original; empty for none
+    std::optional<SaveGame> _continue;    // Continue Game's, till run() starts
     std::unique_ptr<SaveGameScreen> _saveScreen;
     std::unique_ptr<ChooseNetGameScreen> _chooseNetGame;
     std::unique_ptr<NetLobbyScreen> _netLobby;

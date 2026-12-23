@@ -11,6 +11,7 @@
 
 #include "common/headless_system.h"
 #include "engines/registry.h"
+#include "engines/stawayteam/game/campaign.h"
 #include "engines/viewer_registry.h"
 
 #include "tests/common/data/tone440_ogg.h"
@@ -354,6 +355,40 @@ void engineTest(const std::filesystem::path &tmp) {
     CHECK(movie && movie.message.find("DATA/Movies/Intro.bik") != std::string::npos);
     std::filesystem::remove(verify / "DATA" / "Movies" / "Intro.bik");
     test::checkVerifyGameFiles("stawayteam", "stawayteam", verify, "Star Trek.exe", "DATA.dat");
+
+    // Continue Game: Reluva's own saves, newest first, by their file names;
+    // one that isn't a save, or of no mission, isn't listed. A save asked
+    // for that isn't listed, by name or by a path out of the folder,
+    // stops the game before it starts, saying so.
+    const std::filesystem::path saves = tmp / "saves";
+    stawayteam::SaveGame older;
+    older.name = "Before the bridge";
+    older.savedAt = 100;
+    older.campaign.mission = 2;
+    stawayteam::SaveGame newer = older;
+    newer.name = "";
+    newer.missionName = "Mission 03";
+    newer.savedAt = 200;
+    newer.campaign.mission = 3;
+    stawayteam::SaveGame none = older;
+    none.savedAt = 300;
+    none.campaign.mission = 0;
+    CHECK(!stawayteam::writeSaveGame(saves / "Save Games" / "save001.sav", older));
+    CHECK(!stawayteam::writeSaveGame(saves / "Save Games" / "save002.sav", newer));
+    CHECK(!stawayteam::writeSaveGame(saves / "Save Games" / "save003.sav", none));
+    test::writeFile(saves / "Save Games" / "save004.sav", test::toBytes("not a save"));
+    GameTarget withSaves = targetFor(dir);
+    withSaves.savePath = saves;
+    const auto listed = engine->savedGames(withSaves);
+    CHECK(listed.size() == 2 && listed[0].id == "save002.sav" && listed[0].label == "Mission 03" &&
+          listed[0].modified == 200 && listed[1].id == "save001.sav" && listed[1].label == "Before the bridge");
+    CHECK(engine->gameplayCapabilities("stawayteam").resume);
+    for (const char *id : {"save003.sav", "save004.sav", "save009.sav", "../saves/Save Games/save001.sav"}) {
+        ScriptedSystem sys;
+        withSaves.resumeSave = id;
+        const Error err = engine->create(sys, withSaves)->run();
+        CHECK(err && err.message.find("gone or won't read") != std::string::npos && sys.frames() == 0);
+    }
 
     // Rules that aren't an object, then none: it says what's wrong.
     writeData(dir / "DATA.dat", {{"Rules.txt", test::toBytes("CStarTrekRules\r\n{\r\n"), {}}});

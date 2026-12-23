@@ -1578,6 +1578,12 @@ story/combat starts and unsafe identifiers are excluded. Resume initializes
 the existing campaign and bridge before calling the native state loader,
 without the intro or main menu. Header discovery is not complete validation.
 
+Star Trek: Away Team lists Reluva's own saves (its `.sav` files in Save
+Games, start saves included), by file name, newest first; the original
+program's, read only in part, are left to its load screen. Resume reads
+the chosen save again at startup and loads it through the load screen's
+path, without the opening movies; a save no longer listed is an error.
+
 Remaining engine applicability review: AGE has persistent driver records
 and replays rather than a resumable live race; NetImmerse persists Game.txt
 progress through the retail program; NFS persists retail game settings and
@@ -1765,7 +1771,7 @@ remains open.
 | id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
 | New Worlds | No | No | No |
-| Away Team | No | No | No |
+| Away Team | Yes | No | No |
 | NFS II SE / III | No | Explicit offline mode | Native timing |
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
 | Generations | Yes | Local gameplay | Native cadence |

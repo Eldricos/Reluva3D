@@ -17,6 +17,7 @@
 #include "common/zip.h"
 #include "engines/stawayteam/formats/text_object.h"
 #include "engines/stawayteam/game/bindings.h"
+#include "engines/stawayteam/game/campaign.h"
 #include "engines/stawayteam/game/options.h"
 #include "engines/stawayteam/ui/movies.h"
 #include "engines/stawayteam/ui/main_menu.h"
@@ -26,6 +27,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <set>
 #include <system_error>
 
@@ -85,6 +87,29 @@ constexpr const char *kOpeningMovies = "opening_movies";
 constexpr const char *kFirstMission = "first_mission";
 constexpr int kMissions = 18;
 
+// Where Reluva keeps the game's saves, under where it keeps its files.
+constexpr const char *kSaveFolder = "Save Games";
+
+/**
+ * Reluva's own saves, for Continue Game, the newest first: each by its file
+ * name in Save Games, read far enough to know it's whole and of one of the
+ * game's missions. The original program's are left to the load screen, as
+ * Reluva reads them only in part.
+ */
+std::vector<SavedGameInfo> resumableSaves(const std::filesystem::path &savePath) {
+    std::vector<SavedGameInfo> out;
+    if (savePath.empty())
+        return out;
+    for (const auto &[file, save] : listSaveGames(savePath / kSaveFolder)) {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec ||
+            save.campaign.mission < 1 || save.campaign.mission > kMissions)
+            continue;
+        out.push_back({file.filename().string(), save.name.empty() ? save.missionName : save.name, save.savedAt});
+    }
+    return out;
+}
+
 /**
  * The game running: for now its archive opened and its rules read, its
  * opening movies, then the main menu until the player quits.
@@ -94,6 +119,18 @@ public:
     StawayteamEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
+        // Continue Game's save, made sure of again: it may have gone since
+        // it was listed.
+        std::optional<SaveGame> resume;
+        if (!_target.resumeSave.empty()) {
+            const auto saves = resumableSaves(_target.savePath);
+            if (std::none_of(saves.begin(), saves.end(), [&](const auto &s) { return s.id == _target.resumeSave; }))
+                return Error::fail("The saved game to continue is gone or won't read: " + _target.resumeSave);
+            SaveGame save;
+            if (Error err = readSaveGame(_target.savePath / kSaveFolder / _target.resumeSave, save, true))
+                return err;
+            resume = std::move(save);
+        }
         const auto data = fs::findFile(_target.path, "DATA.dat");
         if (!data)
             return Error::fail("No DATA.dat in " + _target.path.string());
@@ -158,8 +195,9 @@ public:
         // No pointer over the opening movies: the game's starts hidden
         // (SetCursor with none, 0x510a44) until the main menu shows its own.
         _sys.setMouseCursorVisible(false);
+        // Not before a game continued: straight to it.
         const auto opening = _target.settings.find(kOpeningMovies);
-        if (opening == _target.settings.end() || opening->second != "0") {
+        if (!resume && (opening == _target.settings.end() || opening->second != "0")) {
             for (const char *name : kOpeningMovieNames) {
                 // A movie that isn't there is passed over, as the game does.
                 const auto file = movieFile(_target.path, name);
@@ -177,9 +215,11 @@ public:
         // so Backup takes them and the game's folder is left as it was.
         const bool saves = !_target.savePath.empty();
         MainMenu menu(_sys, screen, _data, _target.path, _rules, options, sound, firstMission,
-                      saves ? _target.savePath / "Save Games" : std::filesystem::path(),
+                      saves ? _target.savePath / kSaveFolder : std::filesystem::path(),
                       saves ? _target.savePath / "Save Game" : std::filesystem::path());
         menu.setLauncherBindings(settings);
+        if (resume)
+            menu.continueGame(std::move(*resume));
         menu.run();
         synchronize(false);
         return Error::success();
@@ -319,13 +359,16 @@ public:
         caps.actionBindings = true;
         caps.nativeControls = NativeControls::kSynced;
         caps.joystickEventMode = JoystickEventMode::kRaw;
-        caps.resumeRestriction = "Load saved games from the game's own Load Save Game screen; Continue Game "
-                                 "doesn't list them yet.";
+        caps.resume = true;
         caps.pauseRestriction = "The game stops time itself with Pause Time on a map; Pause/Break hasn't been "
                                 "checked with it yet.";
         caps.fpsRestriction = "The game steps its camera and zoom 30 times a second; a shared frame cap hasn't "
                               "been checked with it yet.";
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return target.gameId == "stawayteam" ? resumableSaves(target.savePath) : std::vector<SavedGameInfo>{};
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

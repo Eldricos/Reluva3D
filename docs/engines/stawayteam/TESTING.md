@@ -40,7 +40,10 @@ status line, then each page in turn (the sequence stepped, the model
 turned, the font, the sound played, the objects), a checksum of each
 screen; Verify Game Files on a copy of it: passing whole, naming a
 movie that isn't Bink, and naming the program missing and `DATA.dat`
-damaged; then the game with rules that
+damaged; Continue Game's saves, Reluva's own newest first, one that
+isn't a save or of no mission not listed, and the game refusing to start
+with a save that isn't listed, by name or by a path out of its folder;
+then the game with rules that
 aren't an object, and with none, each saying what's wrong. Against its record
 (`data/engine-record.txt`).
 
