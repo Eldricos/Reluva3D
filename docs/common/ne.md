@@ -56,8 +56,9 @@ numbered from `(n - 1) x 16`.
   in its [Knowledge Base](https://jeffpar.github.io/kbarchive/kb/065/Q65260/)
   and the Windows 3.1 SDK.
 - **Checked** by `common.unit.windows_formats` on a file built in the test,
-  whole and cut at every length.
+  whole and cut at every length, and on Wine's font files.
 
 ## Used by
 
+- [Windows' fonts](graphics/windows-fonts.md) in `.fon` files.
 - The launcher, for a 16-bit program's [icon](graphics/icons.md).

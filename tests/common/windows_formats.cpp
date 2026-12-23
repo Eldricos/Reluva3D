@@ -2,11 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The file formats of Windows 3.1: 16-bit executables (NE) and their
-// resources, and icons and cursors.
+// resources, icons and cursors, bitmap and vector fonts, and GDI's shapes.
 //
 //   reluva-tests common.unit.windows_formats
 
 #include "common/ne.h"
+#include "graphics/shapes.h"
+#include "graphics/windows_font.h"
 #include "gui/game_icon.h"
 #include "image/icon.h"
 #include "tests/support/test.h"
@@ -204,10 +206,165 @@ void testIcons(const std::filesystem::path &tmp) {
     CHECK(decodeGameIcon(path, found) && found.w == 2 && found.pixel(0, 0)[0] == 255);
 }
 
+// A font of 'A' and 'B' 8 pixels high: a header, then the table and glyphs.
+Builder fontHeader(uint16_t version, uint16_t type, int height, int maxWidth, bool proportional) {
+    Builder f;
+    f.u16(version).u32(0).padTo(66);
+    f.u16(type).u16(10).u16(96).u16(96).u16(6).u16(1).u16(0);
+    f.u8(0).u8(0).u8(0).u16(700).u8(0).u16(proportional ? 0 : 9).u16(uint32_t(height)).u8(proportional ? 1 : 0);
+    f.u16(9).u16(uint32_t(maxWidth)).u8('A').u8('B').u8(1).u8(0).u16(2);
+    f.u32(0).u32(0).u32(0).u32(0);
+    if (version != 0x100)
+        f.u8(0);
+    if (version == 0x300)
+        f.padTo(148);
+    return f;
+}
+
+void finishFont(Builder &f, size_t bits) {
+    f.put32(113, uint32_t(bits));
+    f.put32(105, uint32_t(f.bytes.size()));
+    f.text("Tester").u8(0);
+    f.put32(2, uint32_t(f.bytes.size()));
+}
+
+std::vector<uint8_t> rasterFont(uint16_t version) {
+    Builder f = fontHeader(version, 0, 8, 9, true);
+    const bool wide = version == 0x300;
+    const size_t bits = f.bytes.size() + 2 * (wide ? 6 : 4);
+    f.u16(9);
+    wide ? f.u32(uint32_t(bits)) : f.u16(uint32_t(bits));
+    f.u16(3);
+    wide ? f.u32(uint32_t(bits + 16)) : f.u16(uint32_t(bits + 16));
+    f.u8(0x80).padTo(bits + 8).u8(0x80).padTo(bits + 16); // 'A': its first row's first and ninth pixels
+    f.u8(0xe0).padTo(bits + 24);                          // 'B': its first row
+    finishFont(f, bits);
+    return f.bytes;
+}
+
+std::vector<uint8_t> vectorFont() {
+    Builder f = fontHeader(0x100, 1, 8, 9, true);
+    const size_t bits = f.bytes.size() + 3 * 4;
+    f.u16(0).u16(5).u16(5).u16(8).u16(7).u16(0); // each one's start and width, then the end
+    f.u8(0x80).u8(1).u8(1).u8(0).u8(4);          // 'A': up to (1, 1), down 4
+    f.u8(3).u8(0);                               // 'B': 3 right along the top
+    finishFont(f, bits);
+    return f.bytes;
+}
+
+void testFonts() {
+    for (const uint16_t version : {0x200, 0x300}) {
+        const auto data = rasterFont(version);
+        WindowsFont font;
+        CHECK(!font.load(data) && !font.isVector());
+        const auto &m = font.metrics();
+        CHECK(m.face == "Tester" && m.height == 8 && m.ascent == 6 && m.weight == 700 && m.points == 10);
+        CHECK(font.width("AB") == 12 && font.width("z") == 3); // the default, 'B', for others
+        CHECK(font.pixel('A', 0, 0) && font.pixel('A', 8, 0) && !font.pixel('A', 1, 0) && !font.pixel('A', 9, 0));
+        Surface s;
+        s.create(14, 4, PixelFormat::kCLUT8);
+        CHECK(font.draw(s, 1, 1, "AB", uint8_t(5)) == 13);
+        CHECK(s.row(1)[1] == 5 && s.row(1)[9] == 5 && s.row(1)[10] == 5 && s.row(1)[12] == 5 && s.row(1)[13] == 0);
+        CHECK(font.draw(s, -4, -2, "AB", uint8_t(6)) == 8); // clipped
+        s.create(3, 1, PixelFormat::kRGBA32);
+        font.draw(s, 0, 0, "B", Color{1, 2, 3});
+        CHECK(s.row(0)[4] == 1 && s.row(0)[6] == 3 && s.row(0)[7] == 255);
+        for (size_t size = 0; size < data.size(); ++size)
+            CHECK(WindowsFont().load(std::span(data).first(size)));
+    }
+
+    WindowsFont font;
+    CHECK(!font.load(vectorFont()) && font.isVector());
+    CHECK(font.width('A') == 5 && font.width('B') == 8);
+    CHECK((font.strokes('A') == std::vector<std::vector<Point>>{{{1, 1}, {1, 5}}}));
+    CHECK((font.strokes('B') == std::vector<std::vector<Point>>{{{0, 0}, {3, 0}}}));
+    Surface s;
+    s.create(12, 4, PixelFormat::kCLUT8);
+    CHECK(font.draw(s, 0, 1, "B", uint8_t(9), 16) == 16); // at twice its size
+    CHECK(s.row(1)[0] == 9 && s.row(1)[6] == 9 && s.row(1)[7] == 0);
+
+    std::vector<WindowsFont> fonts;
+    CHECK(!readWindowsFonts(neFile({{kResourceFont, 1, rasterFont(0x200)}, {kResourceFont, 2, vectorFont()}}), fonts));
+    CHECK(fonts.size() == 2 && fonts[1].isVector());
+    CHECK(!readWindowsFonts(rasterFont(0x300), fonts) && fonts.size() == 1);
+    CHECK(readWindowsFonts(neFile({{kResourceBitmap, 1, {1}}}), fonts) && fonts.empty());
+}
+
+// The region's pixels, a row to a line.
+std::string drawn(const shapes::Region &region, const shapes::Region *except = nullptr) {
+    const Rect &c = region.clip();
+    std::vector<std::string> rows(size_t(c.height()), std::string(size_t(c.width()), '.'));
+    region.emit(
+        [&](int y, int x0, int x1) {
+            for (int x = x0; x < x1; ++x)
+                rows[size_t(y)][size_t(x)] = rows[size_t(y)][size_t(x)] == '.' ? '#' : '!';
+        },
+        except);
+    std::string all;
+    for (const auto &row : rows)
+        all += row + "\n";
+    return all;
+}
+
+void testShapes() {
+    const Rect clip{0, 0, 6, 5};
+    const std::vector<Point> square = {{1, 1}, {4, 1}, {4, 4}, {1, 4}};
+    const int four[] = {4};
+    shapes::Region inside(clip);
+    shapes::fill(square, four, false, inside);
+    CHECK(drawn(inside) == "......\n.###..\n.###..\n.###..\n......\n");
+    shapes::Region border(clip);
+    shapes::stroke(square, true, 1, shapes::PenStyle::kSolid, border);
+    CHECK(drawn(border) == "......\n.####.\n.#..#.\n.#..#.\n.####.\n");
+    CHECK(drawn(inside, &border) == "......\n......\n..##..\n..##..\n......\n");
+
+    // An open line leaves out its last point; one clipped draws what's left.
+    shapes::Region line(clip);
+    const std::vector<Point> across = {{-3, 0}, {3, 0}};
+    shapes::stroke(across, false, 1, shapes::PenStyle::kSolid, line);
+    CHECK(drawn(line).starts_with("###...\n"));
+    shapes::Region dotted(clip);
+    const std::vector<Point> dots = {{0, 0}, {6, 0}};
+    shapes::stroke(dots, false, 1, shapes::PenStyle::kDot, dotted);
+    CHECK(drawn(dotted).starts_with("###...\n"));
+    shapes::Region wide(clip);
+    const std::vector<Point> middle = {{2, 2}, {2, 2}};
+    shapes::stroke(middle, false, 3, shapes::PenStyle::kSolid, wide);
+    CHECK(drawn(wide) == "......\n.###..\n.###..\n.###..\n......\n");
+
+    // Two squares, one in the other: a hole, unless wound around twice.
+    const Rect large{0, 0, 7, 7};
+    const std::vector<Point> nested = {{0, 0}, {7, 0}, {7, 7}, {0, 7}, {2, 2}, {5, 2}, {5, 5}, {2, 5}};
+    const int both[] = {4, 4};
+    shapes::Region hole(large);
+    shapes::fill(nested, both, false, hole);
+    CHECK(drawn(hole).substr(3 * 8, 7) == "##...##");
+    shapes::Region filled(large);
+    shapes::fill(nested, both, true, filled);
+    CHECK(drawn(filled).substr(3 * 8, 7) == "#######");
+
+    shapes::Region round(large);
+    const auto points = shapes::ellipse({0, 0, 7, 7});
+    shapes::stroke(points, true, 1, shapes::PenStyle::kSolid, round);
+    const std::string ring = drawn(round);
+    CHECK(ring[3] == '#' && ring[0] == '.' && ring[3 * 8] == '#' && ring[3 * 8 + 6] == '#' && ring[3 * 8 + 3] == '.');
+    const auto quarter = shapes::arc({0, 0, 7, 7}, {10, 3}, {3, -10});
+    CHECK(quarter.front() == Point(6, 3) && quarter.back() == Point(3, 0));
+
+    CHECK(shapes::rasterOp3(0xcc, 1, 2, 4) == 2 && shapes::rasterOp3(0xf0, 1, 2, 4) == 1);
+    CHECK(shapes::rasterOp3(0x5a, 0xff, 0, 0x0f) == 0xf0);
+    CHECK(shapes::rasterOpOf(13) == 0xf0 && shapes::rasterOpOf(7) == 0x5a && shapes::rasterOpOf(11) == 0xaa &&
+          shapes::rasterOpOf(1) == 0 && shapes::rasterOpOf(16) == 0xff);
+    CHECK(shapes::usesSource(0xcc) && !shapes::usesSource(0xf0) && shapes::usesPattern(0xf0) &&
+          !shapes::usesPattern(0x66));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.windows_formats",
                                         {
                                             {"16-bit executables", [](const std::filesystem::path &) { testNe(); }},
                                             {"icons and cursors", testIcons},
+                                            {"fonts", [](const std::filesystem::path &) { testFonts(); }},
+                                            {"shapes", [](const std::filesystem::path &) { testShapes(); }},
                                         });
