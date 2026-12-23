@@ -168,6 +168,11 @@ private:
         Point at;
         uint32_t time = 0;
     };
+    // A message made from input, not taken yet, and the keys as they were at it.
+    struct Ready {
+        Message message;
+        std::array<uint8_t, 256> keys{};
+    };
     struct Timer {
         uint16_t window = 0;
         uint16_t id = 0;
@@ -279,6 +284,7 @@ private:
     bool translateMouse(const Input &i, Message &m);
     void translateKey(const Message &m);
     bool nextInput(Input &i, bool whileHeld = false);
+    void makeKeyState(const Input &i);
     void takeKeyState(const Input &i);
     uint16_t mouseKeys() const;
     int untilTimer();
@@ -386,7 +392,7 @@ private:
 
     std::deque<Message> _posted;
     std::deque<Input> _input;
-    std::deque<Message> _ready; // made from input, not taken yet
+    std::deque<Ready> _ready;
     std::vector<Timer> _timers;
     std::optional<uint16_t> _quit;
     bool _ending = false; // the program is; nothing more is waited for
@@ -395,9 +401,10 @@ private:
     uint16_t _capture = 0;
     uint16_t _cursor = 0;
     Point _pointer;
-    std::array<uint8_t, 256> _keys{};    // as of the last message: 0x80 down, 1 toggled
-    std::array<uint8_t, 256> _keysNow{}; // as they are
-    Input _lastDown;                     // the last button's, for double clicks
+    std::array<uint8_t, 256> _keys{};     // as of the last message taken: 0x80 down, 1 toggled
+    std::array<uint8_t, 256> _keysMade{}; // as of the last made from input
+    std::array<uint8_t, 256> _keysNow{};  // as they are
+    Input _lastDown;                      // the last button's, for double clicks
     uint16_t _lastDownWindow = 0;
     bool _altAlone = false; // Alt went down, and nothing since
     bool _swapped = false;  // the mouse's buttons

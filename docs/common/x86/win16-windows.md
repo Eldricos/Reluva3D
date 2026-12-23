@@ -82,7 +82,10 @@ those messages may take the button's release: SimAnt does. So the loops for
 a held button also end once it isn't held.
 
 **The order of messages** is: posted ones, input, `WM_QUIT`, `WM_PAINT`,
-timers.
+timers. A program may look past some, for the mouse's only, say. The input
+it passes over waits, and `GetKeyState` answers as of the message last
+given out: SimAnt looks for Shift as F1 arrives, by when a quick player has
+let go of both.
 
 **A child's caption.** Clicking one brings the child to the front with
 `WM_CHILDACTIVATE`. Windows never draws it as active: SimAnt does that

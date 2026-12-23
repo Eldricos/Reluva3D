@@ -297,6 +297,21 @@ void testKeys() {
     d.settle();
     CHECK(typed() == "A" && d.userCall("GetKeyState", int(kKeyCapsLock)) == 1);
 
+    // A quick chord, looked past for the mouse's messages: each key's comes
+    // with the others as they were at it.
+    d.seen.clear();
+    const FarPointer m = d.room(18);
+    d.user.key(kKeyShift, 0, true);
+    d.press('A');
+    d.user.key(kKeyShift, 0, false);
+    CHECK(!d.userCall("PeekMessage", Long{m}, 0, kMouseMove, kLeftUp, 1));
+    const auto isShiftDown = [&] { return d.userCall("GetKeyState", int(kKeyShift)) & 0x8000; };
+    CHECK(d.userCall("PeekMessage", Long{m}, 0, 0, 0, 1) && d.cpu.read16(m + 4) == kKeyShift && isShiftDown());
+    CHECK(d.userCall("PeekMessage", Long{m}, 0, 0, 0, 1) && d.cpu.read16(m + 4) == 'A' && isShiftDown());
+    d.settle();
+    CHECK(!isShiftDown());
+    d.seen.clear();
+
     // With Alt they're the system's.
     d.user.key(kKeyAlt, 0, true);
     d.press('X');
@@ -306,7 +321,6 @@ void testKeys() {
     d.settle();
 
     const uint16_t table = d.userCall("LoadAccelerators", int(d.instance()), Long{1});
-    const FarPointer m = d.room(18);
     const auto translated = [&](uint16_t message, uint16_t word) {
         d.cpu.write16(m, w);
         d.cpu.write16(m + 2, message);

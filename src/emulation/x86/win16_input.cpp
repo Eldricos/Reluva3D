@@ -163,8 +163,20 @@ bool Win16User::nextMessage(Message &m, uint16_t window, uint16_t first, uint16_
     };
     if (take(_posted))
         return true;
+    // Input the program doesn't want yet waits, with the keys as they were at it.
+    const auto takeReady = [&] {
+        const auto found =
+            std::ranges::find_if(_ready, [&](const Ready &r) { return wanted(r.message.window, r.message.message); });
+        if (found == _ready.end())
+            return false;
+        m = found->message;
+        _keys = found->keys;
+        if (remove)
+            _ready.erase(found);
+        return true;
+    };
     // One at a time: what it does to the first may decide who gets the next.
-    while (!take(_ready)) {
+    while (!takeReady()) {
         if (_input.empty() || _ending) {
             if (_quit && !_ending) {
                 m = {0, kQuit, *_quit, 0, now(), _pointer};
@@ -190,10 +202,10 @@ bool Win16User::nextMessage(Message &m, uint16_t window, uint16_t first, uint16_
         _input.pop_front();
         Message made;
         if (translateInput(i, made))
-            _ready.push_back(made);
+            _ready.push_back({made, _keysMade});
+        else if (_ready.empty())
+            _keys = _keysMade;
     }
-    if (remove && m.message == kKeyDown && m.word == kKeyCapsLock)
-        _keys[kKeyCapsLock] = _keysNow[kKeyCapsLock];
     return true;
 }
 
@@ -296,10 +308,16 @@ void Win16User::close() {
         }
 }
 
+// For Windows' own loops, which take input as it is.
 void Win16User::takeKeyState(const Input &i) {
+    makeKeyState(i);
+    _keys = _keysMade;
+}
+
+void Win16User::makeKeyState(const Input &i) {
     if (!i.key)
         return;
-    uint8_t &state = _keys[i.key];
+    uint8_t &state = _keysMade[i.key];
     const bool down = isMouse(i.message) ? isButtonDown(i.message) : i.message == kKeyDown;
     if (down && !(state & kDown))
         state ^= kToggled;
@@ -312,22 +330,22 @@ uint16_t Win16User::mouseKeys() const {
     constexpr std::pair<uint8_t, uint16_t> kBits[] = {
         {kKeyLeftButton, 1}, {kKeyRightButton, 2}, {kKeyShift, 4}, {kKeyControl, 8}, {kKeyMiddleButton, 0x10}};
     for (const auto &[key, bit] : kBits)
-        if (_keys[key] & kDown)
+        if (_keysMade[key] & kDown)
             keys |= bit;
     return keys;
 }
 
 // False if no window is to hear of it.
 bool Win16User::translateInput(const Input &i, Message &m) {
-    const bool wasDown = _keys[i.key] & kDown;
-    takeKeyState(i);
+    const bool wasDown = _keysMade[i.key] & kDown;
+    makeKeyState(i);
     _pointer = i.at;
     if (isMouse(i.message))
         return translateMouse(i, m);
 
     m = {_focus, i.message, i.key, 1u | uint32_t(i.scan) << 16, i.time, i.at};
     const bool down = i.message == kKeyDown;
-    const bool alt = _keys[kKeyAlt] & kDown;
+    const bool alt = _keysMade[kKeyAlt] & kDown;
     if (down && wasDown)
         m.data |= kWasDown;
     if (!down)
@@ -336,7 +354,7 @@ bool Win16User::translateInput(const Input &i, Message &m) {
         m.data |= kAltHeld;
     // With Alt, or nothing that has the focus, they're the system's.
     const bool altItself = i.key == kKeyAlt;
-    if ((alt && !(_keys[kKeyControl] & kDown)) || altItself || i.key == kKeyF10 || !_focus) {
+    if ((alt && !(_keysMade[kKeyControl] & kDown)) || altItself || i.key == kKeyF10 || !_focus) {
         if (altItself && !down && !_altAlone)
             m.message = kKeyUp; // it was held for something else
         else

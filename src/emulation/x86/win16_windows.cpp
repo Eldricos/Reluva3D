@@ -281,7 +281,7 @@ bool Win16User::destroyWindow(uint16_t handle) {
         destroyMenu(gone.systemMenu);
         std::erase_if(_timers, [&](const Timer &t) { return t.window == which; });
         std::erase_if(_posted, [&](const Message &m) { return m.window == which; });
-        std::erase_if(_ready, [&](const Message &m) { return m.window == which; });
+        std::erase_if(_ready, [&](const Ready &r) { return r.message.window == which; });
         for (uint16_t *holder : {&_focus, &_capture, &_active})
             if (*holder == which)
                 *holder = 0;
