@@ -337,12 +337,21 @@ void engineTest(const stdfs::path &tmp) {
     // The game, as reluva runs it: the Play page alone, Tab going to the
     // game rather than to a viewer's page. The stand-in executable can't
     // start, which ends the run with why.
+    // A copy of a race's music the game left (GameData/temp.mus) goes as
+    // the page does; what else it wrote stays.
+    const stdfs::path written = tmp / "saves" / "game";
+    touch(written / "GameData" / "temp.mus");
+    touch(written / "FeData" / "config" / "config.dat");
     PlayingSystem player;
     player.inputs.push_back({200, keyDown(key::kTab)});
     player.inputs.push_back({400, Event{EventType::kReturnToLauncher}});
     const Error gameErr = engine->create(player, target)->run();
     if (!gameErr || gameErr.message.find("Couldn't start the game") == std::string::npos)
         test::fail("the game's run: " + (gameErr ? gameErr.message : std::string("ok")));
+    if (stdfs::exists(written / "GameData" / "temp.mus"))
+        test::fail("the game's copy of a race's music is left in its save folder");
+    if (!stdfs::exists(written / "FeData" / "config" / "config.dat"))
+        test::fail("the game's settings went from its save folder");
     if (player.titles != std::vector<std::string>{"Reluva - Need for Speed III: Hot Pursuit"}) {
         std::string titles;
         for (const std::string &t : player.titles)
