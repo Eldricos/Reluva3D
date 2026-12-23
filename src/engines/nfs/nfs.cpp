@@ -195,7 +195,8 @@ bool addVoodoo3Patch(ImportPlan &plan, const std::filesystem::path &folder) {
 }
 
 // The CD's files where the game finds them in its own folder
-// (nfs::findFolders): without them it can't race.
+// (nfs::findFolders): without them NFS III won't start (missingParts) and
+// NFS II SE can't race.
 void noteNfsImport(ImportPlan &plan) {
     const bool cd = std::any_of(plan.files.begin(), plan.files.end(), [](const ImportPlan::File &f) {
         const std::string to = fs::toLower(f.to);
@@ -213,7 +214,9 @@ void noteNfsImport(ImportPlan &plan) {
     }
     plan.notes.insert(plan.notes.begin(), "Add the game's CD too (Add CD or Installed Game...): the game reads its "
                                           "music, movies and, for NFS II SE, its tracks from it.");
-    plan.incomplete = "Add the game's CD (or a copy of it) to import it: the game can't race without it.";
+    plan.incomplete = plan.game.gameId == "nfs3"
+                          ? "Add the game's CD (or a copy of it) to import it: the game won't start without it."
+                          : "Add the game's CD (or a copy of it) to import it: the game can't race without it.";
 }
 
 class NfsMetaEngine : public MetaEngine {
@@ -255,6 +258,26 @@ public:
                 parts.game = found;
         }
         return parts;
+    }
+
+    // NFS III won't start without its CD: it looks for NFS3.EXE on each CD
+    // drive and quits if none has it (0x4b6320). The host's drive D: is the
+    // CD's files, where findFolders finds them, as the Play page starts it.
+    // NFS II SE's install leaves its tracks on the CD (install.win), and the
+    // game won't start a race without them; found as the game finds the CD.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> &settings) const override {
+        if (gameId == "nfs3")
+            return nfs::findFolders(dir, settings, "nfs3.exe").cd.empty()
+                       ? "Need for Speed III won't start without its CD, and the CD's files aren't in this folder or "
+                         "in one beside it."
+                       : "";
+        const GameInfo *game = nfs::findGame(gameId);
+        if (!game || game->game != nfs::Game::kNfs2Se ||
+            !nfs::nfs2se::tracks(nfs::findFolders(dir, settings, game->executable)).empty())
+            return {};
+        return "Need for Speed II SE reads its tracks from its CD as it runs, and no copy of the CD's files was found "
+               "in this folder or beside it.";
     }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
@@ -354,18 +377,6 @@ public:
         return {isVoodoo3Dll(*dll) ? AddonStatus::kInstalled : AddonStatus::kAvailable, AddonStatus::kUnsupported};
     }
 
-    // NFS II SE's install leaves its tracks on the CD (install.win), and the
-    // game won't start a race without them; found as the game finds the CD.
-    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
-                             const std::map<std::string, std::string> &settings) const override {
-        const GameInfo *game = nfs::findGame(gameId);
-        if (!game || game->game != nfs::Game::kNfs2Se ||
-            !nfs::nfs2se::tracks(nfs::findFolders(dir, settings, game->executable)).empty())
-            return {};
-        return "Need for Speed II SE reads its tracks from its CD as it runs, and no copy of the CD's files was found "
-               "in this folder or beside it.";
-    }
-
     // NFS III's one known release is the Classics re-release: that is its version.
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId == "nfs2se")
@@ -444,7 +455,7 @@ public:
             choice("forcefeedback", "Force Feedback", "The game's forces to a wheel's motor or a pad's rumble.",
                    {{"on", "On"}, {"off", "Off"}}),
             choice("network", "Network Play",
-                   "The game's network play over the machine's network. Turn off for local pause.",
+                   "The game's network play over the machine's network. A race over a link can't be paused.",
                    {{"on", "On"}, {"off", "Off"}}),
             choice("movielines", "Movies' Black Lines", "The lines the game leaves black between a movie's.",
                    {{"fill", "Filled In"}, {"keep", "Kept"}}),
@@ -463,6 +474,9 @@ public:
             // whose other records aren't known well enough to write.
             if (gameId == "nfs3") {
                 caps.nativeControls = NativeControls::kSynced;
+                // Split screen: player 2's bindings name a joystick of
+                // their own (0x43c040), its controller the second.
+                caps.localPlayers = 2;
             } else {
                 caps.nativeControls = NativeControls::kLimited;
                 caps.nativeControlsNotice =
@@ -471,9 +485,16 @@ public:
                     "game has been left.";
             }
         }
-        caps.resumeRestriction = gameId == "nfs2se" ? "Its tournaments are saved and loaded in its own Load/Save "
-                                                      "menu; Reluva can't start it in one."
-                                                    : "The game has no saved games to load.";
+        // NFS III's readme: it saves replays, ghosts, knockouts and
+        // tournaments (.kot and .trn, by name: nfs3.exe's strings).
+        if (gameId == "nfs3")
+            caps.resumeRestriction = "The game keeps its own saved tournaments and knockouts, and loads them from "
+                                     "its own menus.";
+        else if (gameId == "nfs2se")
+            caps.resumeRestriction = "Its tournaments are saved and loaded in its own Load/Save menu; Reluva can't "
+                                     "start it in one.";
+        else
+            caps.resumeRestriction = "The game has no saved games to load.";
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
         return caps;
     }

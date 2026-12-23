@@ -934,6 +934,14 @@ Started. Done so far:
   showed Backward. Settings changed in the menus and not yet saved, by a
   race or by Exit Game, are lost if the page is left with Ctrl+F5, as
   they would be if the real game were killed.
+  The copy of the music is made again as each race loads (7 MB in a
+  race from a fresh save folder, December 2026), so the Play page
+  deletes it once the game ends, to keep it out of backups. The game
+  also saves tournaments (`.trn`), knockouts (`.kot`), a replay
+  (`replay.rp3`) and a ghost (`ghost.gst`), as its readme says ("you
+  can save replays, ghosts, knockouts and tournaments") and its
+  strings name them; they go to the save folder the same way, and are
+  loaded from its own menus, so the launcher offers no Continue Game.
 - **The null device.** The Location screen opens `nul`, which now opens
   as an empty file (`win32_files.cpp`). Before, it ended the game.
 
@@ -1119,6 +1127,40 @@ Started. Done so far:
 
   `reluva-tool nfs host -joystick name` offers one, and its key scripts set its
   state (`ms:joy:1=-1` for an axis, `ms:joy:b0=1` for a button).
+- **Player 2's joystick** (December 2026, read in `nfs3.exe` with a
+  disassembler, then run). The `EnumDevices` callback keeps every
+  joystick it's given, not one: up to 16, their count at `0x554ef8`,
+  their interfaces at `0x5f1fb8` and a 0x88-byte record each from
+  `0x5f1ff8` (the kind above at +0); it returns 1, to go on. A binding
+  is a u32 whose low byte is its kind (1 a joystick) and whose top four
+  bits are the joystick's number (`0x43c019`, the records' copy at
+  `0x6fc970`). `0x4904d0` picks the control set by the kind of play
+  (`0x6fd3b0`): `0x6fd240` in split screen (1), else `0x6fd20c`; a set
+  is 13 bindings a player, player 2's from +0x34 (`0x43c040` reads
+  their steering, gas and brake at +0x38 to +0x40). In a split-screen
+  race with two joysticks offered (`-joystick2`, and `0x6fd3b0` poked
+  to 1 at `0x474ca0`) the game made both devices and read both each
+  frame; its set had player 1's joystick bindings on joystick 0
+  (`0080ff01`...) and player 2's on joystick 1 (`1080ff01`...), the
+  same but for the number. With the second joystick alone held right
+  (`joy2:0=1`), player 2's car (record `0x5e1acc`) steered 127 and
+  player 1's 0. So the Play page offers Player 2's controller, when the
+  launcher has one, as the second joystick, with Game Controls'
+  bindings for player 2 (`pad2:`, `axis2:`...) on it. It has no forces:
+  the game is told only the first can give them.
+- **Pausing** (December 2026). Pause/Break, and pausing when the window
+  loses focus, suspend the game but in a race over a link: while the
+  kind of play (`0x6fd3b0`) is 2 to 4, a modem, a serial link or a
+  network, the pause is refused, as the other players would wait on
+  this copy and drop it (the readme's "Multiplayer Drop-Out"). The game
+  sets it to 0 at `0x440761` before setting the link the player picked,
+  so it is 0 again once they go back to one player; it read 0 in the
+  menus and a single race. The host reads it only where those bytes are
+  the retail code's (`GameHost::linkedPlay`); a program it doesn't know
+  is taken to be linked, as before, with Network Play on. Checked in
+  `reluva` on a virtual display with Network Play on: Pause/Break in the
+  menus showed "Paused" in the title, no frames were reported for ten
+  seconds, and a second press went on.
 - **Wheels.** A wheel is offered as one (`DIDEVTYPEJOYSTICK_WHEEL`). Its
   pedals go together on Y, as wheels gave them then and as the game's
   wheel bindings expect: the accelerator pushes Y up (forward), the brake

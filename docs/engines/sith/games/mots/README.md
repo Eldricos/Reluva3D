@@ -11,6 +11,10 @@ expansion; its code is in `src/engines/sith/`, with
 | US retail, one CD (English, Windows); `JKM.EXE` linked 16 January 1998 | `JKM.EXE`, `Resource/JKMRES.GOO` and `Episode/JKM.GOO` (`detectionTable`, `src/engines/sith/games.cpp`) | Recognised, imported from its CD or its image with Jedi Knight's CD 2; plays from the import ([Where it stands](#where-it-stands)) |
 | Other releases | The same three files present (`fallbackTable`): "unknown release" | Not checked |
 
+No patch is offered in the launcher, for the same reason as Jedi Knight's
+([../jk/README.md](../jk/README.md#releases)): an updated `JKM.EXE` would
+run without the host's steps into it.
+
 Signatures, for detection (MD5 of the first 5000 bytes, size):
 
 | File | MD5 (first 5000 bytes) | Size |
@@ -217,15 +221,21 @@ importing: the CD, a copy of its files, or its image. Mysteries of the
 Sith is an expansion, and asks once, on its first start, for *your
 original Jedi Knight CD number 2* ([Proof of owning Jedi
 Knight](#proof-of-owning-jedi-knight)). Only that CD's marker
-(`GAMEDATA/RESOURCE/JK_.CD`) is copied, to `cd2`; the import's note
-says when it's missing. Without it the game asks for the CD and can
-only be cancelled. `reluva-tool import <the CD's folder> <folder> -patch
+(`GAMEDATA/RESOURCE/JK_.CD`) is copied, to `cd2`; the import waits for
+it (`ImportPlan::incomplete`), since without it the game asks for the CD
+and can only be cancelled. `reluva-tool import <the CD's folder> <folder> -patch
 <Jedi Knight's CD 2>` does the same.
 
 As for Jedi Knight, the CDs are found in the install or beside it, or
 where the `cd1path` and `cd2path` settings say
 ([../jk/README.md](../jk/README.md#using-it)); here `cd2path` names Jedi
 Knight's CD 2. `reluva-tool sith folders <install>` shows what's found.
+An install without a copy of its own CD, or of Jedi Knight's CD 2, isn't
+added as it is: *Discs Needed* asks for them and imports the game with
+them (`MetaEngine::missingParts`). Its music is its own CD's audio
+tracks, as Jedi Knight's are; without them the game's details say so,
+as *Missing Content*. *Network Play* and pausing are as for Jedi Knight
+([../jk/README.md](../jk/README.md#using-it)).
 
 *Level Select*, as for Jedi Knight, shows the game's debug menus:
 "(Debug)" on *Single Player*, to start any level of any episode, *Setup*'s

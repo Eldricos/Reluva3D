@@ -177,6 +177,56 @@ void testTranslation() {
     CHECK(keyScan('q') == 0x10 && keyScan(key::kEscape) == -1 && keyScan(key::kUp) == 0x48);
 }
 
+// Keyboard actions bound to a mouse button or a controller press the
+// game's key for the action while held; their keys are left to the
+// translation.
+void testKeyActions() {
+    std::map<std::string, int> native;
+    CHECK(readKeys(defaultConfig(), native));
+    KeyActions actions;
+    const auto reserved = actions.configure({{"binding.keyboard.horn", "key:Comma;mouse:right"},
+                                             {"binding.keyboard.handbrake", "pad:GamepadFaceDown"},
+                                             {"binding.keyboard.look_back", "pad2:GamepadFaceUp"},
+                                             {"binding.keyboard.gas", "key:W"}});
+    CHECK((reserved == std::vector<std::string>{"pad:GamepadFaceDown", "mouse:right", "pad2:GamepadFaceUp"}));
+    CHECK(!actions.empty());
+    using Sent = std::vector<std::pair<uint8_t, bool>>;
+    CHECK(actions.update(native, true).empty());
+
+    Event click;
+    click.type = EventType::kMouseDown;
+    click.button = MouseButton::kRight;
+    actions.input().event(click);
+    CHECK((actions.update(native, true) == Sent{{uint8_t(native.at("horn")), true}}));
+    CHECK(actions.update(native, true).empty()); // held: sent once
+    click.type = EventType::kMouseUp;
+    actions.input().event(click);
+    CHECK((actions.update(native, true) == Sent{{uint8_t(native.at("horn")), false}}));
+
+    // Player 1's button, then player 2's.
+    GamepadState pad;
+    pad.buttons = 1u << 0;
+    actions.input().controller(0, &pad);
+    CHECK((actions.update(native, true) == Sent{{uint8_t(native.at("handbrake")), true}}));
+    GamepadState second;
+    second.buttons = 1u << 3;
+    actions.input().controller(1, &second);
+    CHECK((actions.update(native, true) == Sent{{uint8_t(native.at("look_back")), true}}));
+    // Out of focus, or let go of all at once, every key held is released.
+    CHECK((actions.update(native, false) ==
+           Sent{{uint8_t(native.at("handbrake")), false}, {uint8_t(native.at("look_back")), false}}));
+    // Back in focus, both still held are pressed again.
+    CHECK(actions.update(native, true).size() == 2);
+    actions.input().controller(1, nullptr);
+    CHECK((actions.update(native, true) == Sent{{uint8_t(native.at("look_back")), false}}));
+    CHECK((actions.releaseAll() == std::vector<uint8_t>{uint8_t(native.at("handbrake"))}));
+    CHECK(actions.releaseAll().empty());
+
+    // Keys alone leave nothing to do.
+    KeyActions keys;
+    CHECK(keys.configure({{"binding.keyboard.gas", "key:W"}}).empty() && keys.empty());
+}
+
 void testContract(const std::filesystem::path &tmp) {
     const auto install = tmp / "nfs3-contract-install";
     const auto overlay = tmp / "nfs3-contract-save";
@@ -243,6 +293,8 @@ static const reluva::test::Suite
     kSuite("nfs.unit.controls", {
                                     {"config.dat key records", testRecords},
                                     {"launcher keys in play", [](const std::filesystem::path &) { testTranslation(); }},
+                                    {"keyboard actions on the mouse and controllers",
+                                     [](const std::filesystem::path &) { testKeyActions(); }},
                                     {"native binding contract", testContract},
                                     {"export as the launcher captures", testExport},
                                     {"nfs2se's config.dat", testNfs2seKeys},

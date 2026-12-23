@@ -38,7 +38,9 @@ Need for Speed III is found from its install folder or a copy of its CD. It read
 the music and movies from the CD's files: in the install if they were copied there,
 in a copy of the CD beside the install (a folder with `nfs3.exe` and
 `GameData/Audio/pc`), or wherever `cdpath=` in the game's section of `reluva.ini`
-says. *Import Game...* copies the install and the CD (but for its setup)
+says. The game won't start without its CD, so Add Game won't take an install
+whose CD's files aren't found: *Discs Needed* offers to import it with them.
+*Import Game...* copies the install and the CD (but for its setup)
 into one folder, or the CD alone; not the install alone. *Manual and Documents* offers its `readme.txt`, and, in an import, the CD's `Patch/README.txt`. It starts straight into the game: the retail `nfs3.exe` in the x86
 interpreter. The keyboard and mouse go to the game, **Esc** included; **Ctrl+F5**
 goes back to the launcher. If the game can't start, or stops, the launcher says why.
@@ -47,7 +49,8 @@ The data viewer is `reluva-viewer` (`reluva-viewer <its name in the launcher>`, 
 and cars), the game itself (the **Play** page, started when first shown), the
 tracks and cars in 3D, textures, strings, fonts, sounds, music and movies; **Esc**
 leaves it, but for the Play page's (Ctrl+F5 there). It writes its saves and
-settings to Reluva's save folder for the game, never to the install. It plays its
+settings, tournaments and knockouts to Reluva's save folder for the game, never
+to the install; it loads them from its own menus. It plays its
 own movies (Esc skips the intro), and races run at about real time. With a GPU
 the game is drawn with it, at twice its 640x480 unless `renderscale=` (1 to 4) in
 the game's section of `reluva.ini` says otherwise. Its textures are filtered, as
@@ -58,7 +61,11 @@ its own Voodoo 2 renderer on Reluva's Glide stand-in (or, with the Classic CD's
 Voodoo3 patch applied, by *Apply Patch...* or *Add Voodoo3 Patch...* in an import, the
 patch's renderer on a Voodoo3). A game controller connected when the game starts is offered to it as a
 joystick (a racing wheel as a wheel), and the game's own Controllers screen binds it
-(`joystick=off` leaves it out). The window holds the mouse while the game is shown,
+(`joystick=off` leaves it out). Player 2's controller, set in Game Settings, is
+offered as a second joystick, which the game gives player 2 in split screen; Game
+Controls' *Bindings For* Player 2 sets what it does. **Pause/Break** pauses the game
+(with *Manual Pause* on), and so does leaving the window, but not in a race over a
+modem, a serial link or the network. The window holds the mouse while the game is shown,
 the game drawing its own pointer. The black lines the game leaves between a movie's
 are filled in (`movielines=keep` keeps them). Exit Game goes back to the launcher. The game's force feedback goes to a wheel's motor or a
 pad's rumble (`forcefeedback=off` leaves it out); `wheelpedals=2,3` names a wheel's

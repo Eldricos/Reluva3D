@@ -323,4 +323,58 @@ bool KeyBindingAdapter::applyBindings(const input::BindingSnapshot &expected, co
     return true;
 }
 
+std::vector<std::string> KeyActions::configure(const std::map<std::string, std::string> &settings,
+                                               std::vector<input::Action> actions) {
+    std::map<std::string, std::string> overrides;
+    std::vector<std::string> other;
+    _held.clear();
+    for (auto &action : actions) {
+        action.defaultBindings.clear();
+        const auto it = settings.find(input::bindingKey(action));
+        if (it == settings.end())
+            continue;
+        std::vector<std::string> own;
+        for (const auto &token : input::bindings(it->second))
+            if (!token.starts_with("key:"))
+                own.push_back(token);
+        if (own.empty())
+            continue;
+        overrides[input::bindingKey(action)] = input::encodeBindings(own);
+        other.insert(other.end(), own.begin(), own.end());
+        _held[action.id] = -1;
+    }
+    _input.configure(actions, overrides);
+    _input.setContext("keyboard");
+    return other;
+}
+
+std::vector<std::pair<uint8_t, bool>> KeyActions::update(const std::map<std::string, int> &native, bool focused) {
+    std::vector<std::pair<uint8_t, bool>> send;
+    for (auto &[id, held] : _held) {
+        const bool down = focused && _input.value(id) > .5f;
+        if (down == (held >= 0))
+            continue;
+        if (!down) {
+            send.emplace_back(uint8_t(held), false);
+            held = -1;
+        } else if (const auto key = native.find(id); key != native.end() && key->second >= 0) {
+            held = key->second;
+            send.emplace_back(uint8_t(held), true);
+        }
+    }
+    _input.beginFrame();
+    return send;
+}
+
+std::vector<uint8_t> KeyActions::releaseAll() {
+    std::vector<uint8_t> send;
+    for (auto &[id, held] : _held) {
+        if (held >= 0)
+            send.push_back(uint8_t(held));
+        held = -1;
+    }
+    _input.clear();
+    return send;
+}
+
 } // namespace reluva::nfs::nfs3

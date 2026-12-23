@@ -10,7 +10,7 @@ Engine id `legoisland`, in `src/engines/legoisland/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| LEGO Island | `legoisland` | Mindscape / LEGO Media, 1997 | Windows | English 1.0 (`LEGO1.DLL`, `WORLD.WDB`); any other by its files' names, as an unknown release | Recognised and imported; nothing runs yet |
+| LEGO Island | `legoisland` | Mindscape / LEGO Media, 1997 | Windows | English 1.0 (`LEGO1.DLL`, `WORLD.WDB`); any other by its files' names, as an unknown release | Playable: its intro through Acts 1, 2 and 3, its builds and saving ([TESTING.md](TESTING.md)) |
 
 ## Where it stands
 
@@ -33,20 +33,27 @@ intro (a click skips it) with its sound, and opens the Information
 Center, its 3D drawn: the Infomaniac walks and talks, and its rooms
 answer clicks, on their 2D controls and on 3D objects. A player
 registered and a character dragged to a place on the map, it goes out
-to the island, drawn in 3D: the arrow keys walk around it, the
-skateboard is ridden, and the jet-ski is built and ridden. The plan is in
-[PLAN.md](PLAN.md).
+to the island, drawn in 3D, on the GPU or the processor: the arrow keys
+walk around it, every vehicle is driven, and the four builds are built,
+painted and ridden. Acts 2 and 3 play to their end, and the game saves
+and loads as the original. How far each part has been played, and what
+is still to try (the races to their end), is in [TESTING.md](TESTING.md);
+what isn't supported is in [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-supported).
+The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
 *Import Game...* in the launcher, with the CD (or a copy of it), copies
 everything the game needs, 520 MB, into a folder of its own; started from
 an install folder, *Add CD or Installed Game...* adds the CD. *Add
-Game...* recognises an install folder as it is, but without the CD's
-scripts the game won't be able to run from it.
+Game...* takes a folder with the CD's scripts (the CD, or an import); an
+install alone it doesn't add, as the game plays its worlds from the CD,
+and asks for the CD instead (*Discs Needed*), which it then imports with
+the install.
 
 **Playing:** start it from the launcher. The mouse and keyboard are the
-game's; a click skips the intro. Closing the window asks first, as what
+game's, and a joystick too with *Use a Joystick*; a click skips the
+intro. The window losing focus pauses it, its sound and clock with it. Closing the window asks first, as what
 the game hasn't saved would be lost. Its saved games (`History.gsi`,
 `Players.gsi`) go to the game's own folder in Reluva's
 (`games/<name>/`).
@@ -75,9 +82,11 @@ page.
   world, Up/Down the animation (PageUp/PageDown, Home/End); its fields
   and models, and a map from above of where each animation plays.
 
-**In the launcher:** its details, icon (from `ISLE.EXE`), window title
-and Verify Game Files, which for 1.0 asks for the CD's scripts too.
-Continue Game, manual pause and the shared frame cap aren't offered yet,
+**In the launcher:** its details, icon (from `ISLE.EXE`), window title,
+its readme (`README.HLP`) under *Manual and Documents*, and Verify Game
+Files, which reads the world database and the CD's scripts, and for 1.0
+asks for all 26 of them. Continue Game, manual pause and the shared
+frame cap aren't offered yet,
 each with its reason in the details panel
 ([gameplay-integration.md](../../gameplay-integration.md#lego-island-and-ultimate-yahtzee-in-the-launcher)).
 

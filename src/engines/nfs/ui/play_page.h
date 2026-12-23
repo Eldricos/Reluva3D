@@ -154,6 +154,9 @@ private:
     std::set<std::string> _heldKeys;
     input::NativeKeyTranslation _keyTranslation;
     uint64_t _nativeKeysReadMs = 0;
+    nfs3::KeyActions _keyActions;
+    std::map<std::string, int> _nativeKeys; // the game's scan code by action, from config.dat
+    void pollKeyActions();
     bool _inputFocused = true;
     bool _inputArmed = false;
     settings::TransmissionProfile _transmission;
@@ -168,6 +171,18 @@ private:
     // The game's keys from its config.dat, for the launcher's keys moved onto them.
     void readNativeKeys();
     GamepadState mappedController(const GamepadState &primary, bool connected);
+    // Player 2's controller, the game's second joystick (for split screen):
+    // its own bindings (pad2:, axis2:...), without a transmission or forces.
+    struct SecondPlayer {
+        GamepadState pad; // as last passed on
+        input::Resolver input;
+        std::set<std::string> overrides;
+        std::vector<std::string> reserved;
+        bool offered = false;
+        bool armed = false;
+    };
+    SecondPlayer _second;
+    GamepadState mappedSecond(const GamepadState &state, bool connected);
     bool _offerJoystick = true;
     bool _forceFeedback = true;
     bool _smoothTextures = true;
