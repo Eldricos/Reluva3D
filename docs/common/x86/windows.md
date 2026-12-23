@@ -145,7 +145,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     areas and the screen;
   - `ChangeDisplaySettingsA` sets the desktop's size and depth to what
     it's asked (unless `CDS_TEST`), from 320 by 200 up, at 8, 16, 24 or
-    32 bits;
+    32 bits; `EnumDisplaySettingsA` lists 640 by 480, 800 by 600 and 1024
+    by 768, at 8, 16 and 32 bits and 60 Hz, and gives the mode it's in;
   - `DispatchMessageA` and `TranslateMessage` (a key that types makes
     `WM_CHAR`: letters, digits, the marks and the keypad's, unshifted, as
     on a US keyboard);

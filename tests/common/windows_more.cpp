@@ -184,6 +184,15 @@ void testUser() {
           process.screenBits == 32);
     cpu.write32(mode + 104, 12);
     CHECK(h.call(u, "ChangeDisplaySettingsA", {mode, 0}) == uint32_t(-2));
+    // The mode it's in, and the list of those there are.
+    CHECK(h.call(u, "EnumDisplaySettingsA", {0, uint32_t(-1), mode}) == 1 && cpu.read32(mode + 108) == 640 &&
+          cpu.read32(mode + 104) == 32);
+    uint32_t modes = 0;
+    while (h.call(u, "EnumDisplaySettingsA", {0, modes, mode}) == 1) {
+        CHECK(h.call(u, "ChangeDisplaySettingsA", {mode, 2}) == 0);
+        ++modes;
+    }
+    CHECK(modes == 9);
 }
 
 // Brushes, FillRect and PatBlt in a clipping rectangle and a window
