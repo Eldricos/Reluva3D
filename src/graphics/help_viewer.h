@@ -39,6 +39,8 @@ public:
     void setPrintPage(PrintPage action) { _printPage = std::move(action); }
     /** Sets what draws the help's metafiles (image::drawHelpMetafile); without it, only their whole bitmaps show. */
     void setDrawMetafile(winhelp::DrawMetafile draw) { _drawMetafile = std::move(draw); }
+    /** Sets what gives a title as it's to be shown, for a file whose own have more in them. Before loading. */
+    void setEditTitle(std::function<std::string(const std::string &)> edit) { _editTitle = std::move(edit); }
     /** Whether the desktop should send text input to the search field. */
     bool wantsTextInput() const;
     /** Whether load() found topics to list. */
@@ -48,6 +50,15 @@ public:
     ///@{
     void open();
     bool isOpen() const { return _open; }
+    ///@}
+    /**
+     * Opens it at a topic, which Esc then closes: the file's own contents, or
+     * the one a program gives a number for (HELP_CONTEXT); the contents if
+     * there's none, and the list if there's neither. Only after loadBrowser().
+     */
+    ///@{
+    void openContents();
+    void openContext(uint32_t number);
     ///@}
     /** Takes the keys and clicks while open. */
     void handle(const Event &ev);
@@ -70,7 +81,8 @@ private:
     struct Line {
         std::string text;
         std::vector<int> link;
-        int picture = -1; // the picture starting on this line
+        int picture = -1;     // the picture starting on this line
+        int pictureLink = -1; // and its link
     };
     enum class Tab { kContents, kIndex, kFind };
     struct BrowserRow {
@@ -89,12 +101,14 @@ private:
     void printPage();
     void drawPrintResult(Surface &overlay) const;
     void openTopic(int index, bool remember = true);
+    void showList();
     void layOut();
     void scroll(int lines);
     int scrollRange() const;
     void setScrollOffset(int offset);
     Rect scrollThumb() const;
     bool handleScrollbar(const Event &ev);
+    int pictureLinkAt(int x, int y) const;
     void follow(int link);
     void showLink(int link); // scrolled into view
     int visibleRows() const;
@@ -108,6 +122,7 @@ private:
     std::vector<int> _list;                            // those listed: with a title and text
     mutable std::map<int, winhelp::Picture> _pictures; // read when first shown
     bool _open = false;
+    bool _openedAtTopic = false; // and the list not seen since
     bool _browser = false;
     Tab _tab = Tab::kContents;
     winhelp::Navigation _navigation;
@@ -119,6 +134,7 @@ private:
     int _scrollDrag = -1;
     PrintPage _printPage;
     winhelp::DrawMetafile _drawMetafile;
+    std::function<std::string(const std::string &)> _editTitle;
     std::optional<PrintResult> _printResult;
     // the list's chosen topic, and its first shown
     int _row = 0;

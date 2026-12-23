@@ -206,6 +206,8 @@ Error HelpViewer::loadFile(std::vector<uint8_t> file, std::string title, bool us
         return err;
     for (size_t i = 0; i < _topics.size(); ++i) {
         auto &topic = _topics[i];
+        if (_editTitle)
+            topic.title = _editTitle(topic.title);
         const std::string body = winhelp::plainText(topic.text);
         if (useTextTitles && topic.title.empty())
             topic.title = text::trim(body.substr(0, body.find('\n')));
@@ -222,8 +224,32 @@ Error HelpViewer::loadFile(std::vector<uint8_t> file, std::string title, bool us
     return loaded() ? Error::success() : Error::fail("no readable help topics");
 }
 
+void HelpViewer::openContents() {
+    open();
+    if (_open && _navigation.contentsTopic >= 0) {
+        openTopic(_navigation.contentsTopic, false);
+        _openedAtTopic = _reading >= 0;
+    }
+}
+
+void HelpViewer::openContext(uint32_t number) {
+    openContents();
+    const auto topic = _navigation.contexts.find(number);
+    if (_open && topic != _navigation.contexts.end()) {
+        openTopic(topic->second, false);
+        _openedAtTopic = _reading >= 0;
+    }
+}
+
+void HelpViewer::showList() {
+    _reading = -1;
+    _openedAtTopic = false;
+    _back.clear();
+}
+
 void HelpViewer::open() {
     _open = loaded();
+    _openedAtTopic = false;
     _reading = -1;
     _back.clear();
     _printResult.reset();
@@ -250,10 +276,9 @@ int HelpViewer::listSize() const {
 
 void HelpViewer::setTab(Tab tab) {
     _tab = tab;
-    _reading = -1;
+    showList();
     _query.clear();
     _querySelected = false;
-    _back.clear();
     _row = _top = 0;
     rebuildBrowser();
 }
@@ -421,12 +446,13 @@ void HelpViewer::layOut() {
     const size_t columns = _browser ? (kBrowserRight - kLeft) / font::kAdvance : kColumns;
     const std::string &text = _topics[size_t(_reading)].text;
     size_t at = 0;
+    int link = -1; // a link's picture is on a line after its mark
     while (at <= text.size()) {
         size_t end = text.find('\n', at);
         if (end == std::string::npos)
             end = text.size();
         Line para;
-        int link = -1;
+        bool onlyMarks = false;
         size_t firstStop = 0;
         for (size_t i = at; i < end; ++i) {
             const char c = text[i];
@@ -437,6 +463,7 @@ void HelpViewer::layOut() {
                 if (const winhelp::Picture *p = picture(number)) {
                     Line l;
                     l.picture = number;
+                    l.pictureLink = link;
                     _lines.push_back(l);
                     for (int k = 1; k < pictureLines(*p); ++k)
                         _lines.emplace_back();
@@ -445,9 +472,11 @@ void HelpViewer::layOut() {
                 const size_t close = text.find(c, i + 1);
                 _links.push_back(std::atoi(text.c_str() + i + 1));
                 link = int(_links.size()) - 1;
+                onlyMarks = true;
                 i = close == std::string::npos ? end : close;
             } else if (c == winhelp::kLinkEnd) {
                 link = -1;
+                onlyMarks = true;
             } else if (c == '\t') {
                 // After a list's bullet, a little way on; else to the
                 // second column.
@@ -464,7 +493,7 @@ void HelpViewer::layOut() {
             }
         }
         const size_t indent = std::min(firstStop, size_t(kTab));
-        if (para.text.empty() && (_lines.empty() || _lines.back().picture < 0))
+        if (para.text.empty() && !onlyMarks && (_lines.empty() || _lines.back().picture < 0))
             _lines.emplace_back();
         while (!para.text.empty()) {
             const size_t limit = text::utf8PrefixBytes(para.text, columns);
@@ -557,12 +586,28 @@ bool HelpViewer::handleScrollbar(const Event &ev) {
 
 void HelpViewer::showLink(int link) {
     for (int i = 0; i < int(_lines.size()); ++i)
-        if (std::find(_lines[size_t(i)].link.begin(), _lines[size_t(i)].link.end(), link) !=
-            _lines[size_t(i)].link.end()) {
+        if (_lines[size_t(i)].pictureLink == link ||
+            std::find(_lines[size_t(i)].link.begin(), _lines[size_t(i)].link.end(), link) !=
+                _lines[size_t(i)].link.end()) {
             if (i < _line || i >= _line + visibleRows())
                 _line = std::clamp(i - visibleRows() / 3, 0, std::max(0, int(_lines.size()) - visibleRows()));
             return;
         }
+}
+
+int HelpViewer::pictureLinkAt(int x, int y) const {
+    const int row = _line + (y - kTop) / kRow;
+    for (int i = std::min(row, int(_lines.size()) - 1); i >= 0 && _lines[size_t(i)].text.empty(); --i) {
+        const Line &l = _lines[size_t(i)];
+        const winhelp::Picture *p = l.picture >= 0 ? picture(l.picture) : nullptr;
+        if (!p)
+            continue;
+        int w = 0;
+        int h = 0;
+        shownSize(*p, _browser ? kBrowserRight - kLeft : kPictureWidth, w, h);
+        return x < kLeft + w && y < kTop + (i - _line) * kRow + h ? l.pictureLink : -1;
+    }
+    return -1;
 }
 
 void HelpViewer::follow(int link) {
@@ -592,7 +637,7 @@ void HelpViewer::handle(const Event &ev) {
             _line = page.line;
             _link = page.link;
         } else {
-            _reading = -1;
+            showList();
         }
     };
     if (_browser && ev.type == EventType::kKeyDown && (ev.mods & keymod::kCtrl)) {
@@ -648,8 +693,7 @@ void HelpViewer::handle(const Event &ev) {
         else if (_reading >= 0 && kPrintButton.contains(ev.mouseX, ev.mouseY))
             printPage();
         else if (_reading >= 0 && kTopicsButton.contains(ev.mouseX, ev.mouseY)) {
-            _reading = -1;
-            _back.clear();
+            showList();
         } else if (_reading >= 0 && kBackButton.contains(ev.mouseX, ev.mouseY)) {
             back();
         } else if (_browser && _reading < 0) {
@@ -676,7 +720,11 @@ void HelpViewer::handle(const Event &ev) {
                     activateRow();
                 }
             } else if (_line + row < int(_lines.size())) {
-                // A link's words clicked.
+                // A link's picture clicked, or its words.
+                if (const int link = pictureLinkAt(ev.mouseX, ev.mouseY); link >= 0) {
+                    follow(link);
+                    return;
+                }
                 const Line &l = _lines[size_t(_line + row)];
                 const size_t column = size_t((ev.mouseX - kLeft) / font::kAdvance);
                 const size_t offset = text::utf8PrefixBytes(l.text, column);
@@ -735,12 +783,10 @@ void HelpViewer::handle(const Event &ev) {
         }
         break;
     case key::kEscape:
-        if (_reading >= 0) {
-            _reading = -1;
-            _back.clear();
-        } else {
+        if (_reading >= 0 && !_openedAtTopic)
+            showList();
+        else
             _open = false;
-        }
         break;
     case key::kBackspace:
     case key::kLeft:
@@ -840,6 +886,15 @@ void HelpViewer::draw(Surface &o) const {
                 const uint8_t *from = p->rgba.data() + (size_t(sy) * size_t(p->width) + size_t(x * p->width / w)) * 4;
                 to[0] = from[0], to[1] = from[1], to[2] = from[2], to[3] = 255;
             }
+        }
+        if (l.pictureLink >= 0) { // framed, where words would be underlined
+            const Color c = l.pictureLink == _link ? kChosen : kLink;
+            const int top = std::max(kTop, y0 - 1);
+            const int bottom = std::min(kBottom, y0 + h + 1);
+            fill(o, x0 - 1, y0 - 1, w + 2, y0 - 1 == top ? 1 : 0, c, 255);
+            fill(o, x0 - 1, bottom - 1, w + 2, bottom == y0 + h + 1 ? 1 : 0, c, 255);
+            fill(o, x0 - 1, top, 1, bottom - top, c, 255);
+            fill(o, x0 + w, top, 1, bottom - top, c, 255);
         }
     }
     for (int i = 0; i < rows && _line + i < int(_lines.size()); ++i) {
