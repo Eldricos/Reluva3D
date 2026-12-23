@@ -137,7 +137,9 @@ In order (the frames with no input):
   exactly, with no sample slipped or repeated as the stream refills its
   ring. The loudest moments, in the Guest Book, clip at most 9 samples
   in a second. The films' sound, from Bink's library, isn't in the
-  `.dat` files and wasn't checked against anything.
+  `.dat` files and wasn't checked against anything. 25 s of the
+  recording from the Guest Book, its music and voices, was listened to,
+  and sounded right *(confirmed)*.
 
 ## In Reluva
 
@@ -261,7 +263,7 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room
   takes no clicks while a line is said.
-- What the gang say at each step: the sound has been measured, not
-  listened to.
+- What the gang say at each step past the Guest Book: the sound there
+  has been measured, not listened to.
 - Whether the clipping at the loudest moments is the game's own, or
   Reluva's mixer adding the streams more loudly than a card would.
