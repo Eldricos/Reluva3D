@@ -46,7 +46,7 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 | AVI (`src/video/avi.cpp`) | Cinepak, Microsoft Video 1, Microsoft RLE and uncompressed pictures, palette changes, and sound in every format of a WAV's ([page](common/video/avi.md)) | Indeo 2 and 3 |
 | QuickTime for Windows (`src/video/mov.cpp`) | MOV files with Cinepak or uncompressed pictures, and PCM, IMA ADPCM, A-law or mu-law sound ([page](common/video/mov.md)) | The Animation (`rle `), Video (`rpza`) and Graphics (`smc `) codecs, whose published descriptions couldn't be reached |
 | FLIC, Smacker | Both decode | Nothing known |
-| Video for Windows' calls | `MCIWnd` in part; MCI's `avivideo` ([page](common/x86/mci.md)); `DrawDib` for uncompressed pictures | `ICOpen` and the `ICDecompress` calls, `AVIFile`; `DrawDib` with a codec |
+| Video for Windows' calls | `MCIWnd` in part; MCI's `avivideo` ([page](common/x86/mci.md)); `ICOpen`, the `ICDecompress` calls and `DrawDib` with codecs ([page](common/x86/video-codecs.md)) | `AVIFile` |
 
 ### Audio
 
@@ -130,7 +130,7 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - the missing drawing, brushes, 1- and 4-bit bitmaps and clipping;
    - the system palette as its own class: static colours, realizing,
      its messages, and animation.
-5. **MCI, wave and MIDI output** (next):
+5. **MCI, wave and MIDI output** (done):
    - MCI's core taken out of the CD audio stand-in: devices, aliases,
      the string parser, errors, notification;
    - `waveaudio`, `sequencer` and `avivideo` on phases 2 and 3;
@@ -138,7 +138,7 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - `sndPlaySound`, `PlaySound`, and the rest of `waveOut`;
    - `ICOpen` and the `ICDecompress` calls, and `DrawDib` with a codec.
      `AVIFile` waits for a game that needs it.
-6. **WinG:** `WING32.DLL` for Win32s programs, on phase 4's bitmaps and
+6. **WinG** (next): `WING32.DLL` for Win32s programs, on phase 4's bitmaps and
    palette, its halftone palette and brush included. DISPDIB is 16-bit
    only, so just its host-neutral part (a full screen of 320x200 or
    320x240) can be done here.

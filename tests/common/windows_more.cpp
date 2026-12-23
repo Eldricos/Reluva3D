@@ -17,8 +17,10 @@
 #include "emulation/x86/mci.h"
 #include "emulation/x86/mciwnd.h"
 #include "emulation/x86/play_sound.h"
+#include "emulation/x86/video_codecs.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
+#include "video/avi.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -860,6 +862,98 @@ void testPlaySoundWaits(const std::filesystem::path &tmp) {
     CHECK(!h.process.run(exe, exitCode));
 }
 
+// A movie's frames decompressed by the program, and drawn by DrawDib.
+void testVideoCodecs(const std::filesystem::path &tmp) {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const x86::VideoCodecs codecs(h.process);
+    const char *v = "MSVFW32.dll";
+    const uint32_t cram = avi::fourcc("CRAM");
+    CHECK(h.call(v, "ICOpen", {avi::fourcc("VIDC"), avi::fourcc("IV32"), 2}) == 0 &&
+          h.call(v, "ICOpen", {avi::fourcc("vidc"), cram, 1}) == 0);
+    const uint32_t codec = h.call(v, "ICOpen", {avi::fourcc("vidc"), avi::fourcc("msvc"), 2});
+    const uint32_t info = h.process.memory().alloc(568);
+    CHECK(codec != 0 && h.call(v, "ICGetInfo", {codec, info, 568}) == 568 && cpu.read16(info + 24) == 'R');
+
+    // The second frame of the movie, green, in 16 bits; as 24 bits, and as
+    // 32 bits top down.
+    std::filesystem::create_directories(tmp);
+    CHECK(writeFile(tmp / "movie.avi", threeColourMovie()));
+    std::vector<uint8_t> file;
+    CHECK(readFile(tmp / "movie.avi", file));
+    avi::Decoder movie;
+    CHECK(movie.load(std::make_unique<MemoryReadStream>(file)));
+    std::vector<uint8_t> frame;
+    CHECK(movie.readFrame(1, frame));
+    const auto header = [&](int width, int height, int bits, uint32_t compression, uint32_t size) {
+        const uint32_t at = h.process.memory().alloc(40 + 1024);
+        cpu.write32(at, 40);
+        cpu.write32(at + 4, uint32_t(width));
+        cpu.write32(at + 8, uint32_t(height));
+        cpu.write16(at + 12, 1);
+        cpu.write16(at + 14, uint16_t(bits));
+        cpu.write32(at + 16, compression);
+        cpu.write32(at + 20, size);
+        return at;
+    };
+    const uint32_t data = h.process.memory().alloc(uint32_t(frame.size()));
+    for (uint32_t i = 0; i < frame.size(); ++i)
+        cpu.write8(data + i, frame[i]);
+    const uint32_t in = header(8, 4, 16, cram, uint32_t(frame.size()));
+    const uint32_t best = h.process.memory().alloc(1064);
+    CHECK(h.call(v, "ICSendMessage", {codec, 0x400a, in, 0}) == 40 &&
+          h.call(v, "ICSendMessage", {codec, 0x400a, in, best}) == 0 && cpu.read16(best + 14) == 24);
+    const uint32_t pixels = h.process.memory().alloc(1024);
+    CHECK(h.call(v, "ICSendMessage", {codec, 0x400c, in, best}) == 0);
+    CHECK(h.call(v, "ICDecompress", {codec, 0, in, data, best, pixels}) == 0 && cpu.read32(pixels) == 0x0000ff00);
+    const uint32_t deep = header(8, -4, 32, 0, 0);
+    CHECK(h.call(v, "ICDecompress", {codec, 0x10000000, in, 0, deep, pixels}) == 0 &&
+          cpu.read32(pixels + 3 * 32 + 28) == 0x00ff00);
+    CHECK(h.call(v, "ICSendMessage", {codec, 0x400b, in, header(8, 4, 8, 0, 0)}) == uint32_t(-2));
+    CHECK(h.call(v, "ICDecompress", {codec, 0, in, 0xfffffff0, best, pixels}) == uint32_t(-100) &&
+          h.call(v, "ICDecompress", {codec, 0, in, data, best, 0xfffffff0}) == uint32_t(-2));
+
+    // RLE keeps its 8 bits: a row of index 5, then one of 6 turned to its
+    // colour. 8 bytes would be taken for a picture that isn't compressed.
+    const uint32_t rle = header(4, 2, 8, 1, 10);
+    cpu.write32(rle + 40 + 6 * 4, 0x112233);
+    cpu.write32(data, 0x00000504);
+    cpu.write32(data + 4, 0x00000604);
+    cpu.write16(data + 8, 0x0100);
+    const uint32_t indexed = h.call(v, "ICLocate", {avi::fourcc("vidc"), avi::fourcc("MRLE"), rle, 0, 2});
+    CHECK(indexed != 0 && h.call(v, "ICSendMessage", {indexed, 0x400a, rle, 0}) == 1064);
+    CHECK(h.call(v, "ICDecompress", {indexed, 0, rle, data, header(4, 2, 8, 0, 0), pixels}) == 0 &&
+          cpu.read32(pixels) == 0x05050505 && cpu.read32(pixels + 4) == 0x06060606);
+    // The second row's part alone, stretched to a place in a bigger picture.
+    const uint32_t part = h.process.memory().alloc(52);
+    const uint32_t big = header(8, -8, 32, 0, 0);
+    cpu.write32(pixels + 9 * 4, 0);
+    const uint32_t fields[] = {0, rle, data, big, pixels, 2, 2, 4, 4, 0, 0, 2, 1};
+    for (uint32_t i = 0; i < std::size(fields); ++i)
+        cpu.write32(part + i * 4, fields[i]);
+    CHECK(h.call(v, "ICSendMessage", {indexed, 0x403e, part, 0}) == 0 &&
+          cpu.read32(pixels + (2 * 8 + 2) * 4) == 0x112233 && cpu.read32(pixels + (5 * 8 + 5) * 4) == 0x112233 &&
+          cpu.read32(pixels + 9 * 4) == 0);
+    CHECK(h.call(v, "ICClose", {codec}) == 0 && h.call(v, "ICClose", {codec}) == uint32_t(-8) &&
+          h.call(v, "ICDecompress", {codec, 0, in, data, best, pixels}) == uint32_t(-8));
+
+    // DrawDib, onto a DIB section: RLE's two rows, then the last picture again.
+    const char *g = "GDI32.dll";
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    const uint32_t out = h.process.memory().alloc(4);
+    h.call(g, "SelectObject", {dc, h.call(g, "CreateDIBSection", {dc, header(4, -2, 32, 0, 0), 0, out, 0, 0})});
+    const uint32_t drawn = cpu.read32(out);
+    const uint32_t hdd = h.call(v, "DrawDibOpen", {});
+    const auto draw = [&](uint32_t bits, uint32_t flags) {
+        return h.call(v, "DrawDibDraw", {hdd, dc, 0, 0, uint32_t(-1), uint32_t(-1), rle, bits, 0, 0, 4, 2, flags});
+    };
+    CHECK(draw(data, 0) == 1 && cpu.read32(drawn) == 0x112233 && cpu.read32(drawn + 16) == 0);
+    cpu.write32(drawn, 0);
+    CHECK(draw(0, 2) == 1 && cpu.read32(drawn) == 0x112233);
+    cpu.write32(rle + 16, avi::fourcc("IV32"));
+    CHECK(draw(data, 0) == 0 && h.call(v, "DrawDibClose", {hdd}) == 1 && draw(data, 0) == 0);
+}
+
 const test::Suite
     kSuite("common.unit.windows_more",
            {
@@ -872,6 +966,7 @@ const test::Suite
                {"mci", [](const std::filesystem::path &tmp) { testMci(tmp / "mci"); }},
                {"play sound", [](const std::filesystem::path &tmp) { testPlaySound(tmp / "sounds"); }},
                {"play sound waits", [](const std::filesystem::path &tmp) { testPlaySoundWaits(tmp / "waits"); }},
+               {"video codecs", [](const std::filesystem::path &tmp) { testVideoCodecs(tmp / "codecs"); }},
                {"mci with threads", [](const std::filesystem::path &tmp) { testMciThreads(tmp / "mci-threads"); }},
            });
 

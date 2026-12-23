@@ -27,6 +27,7 @@ add_library(reluva_emulation STATIC
     x86/msvcrt.cpp
     x86/play_sound.cpp
     x86/pokes.cpp
+    x86/video_codecs.cpp
     x86/win32.cpp
     x86/win32_resources.cpp
     x86/win32_dialog.cpp

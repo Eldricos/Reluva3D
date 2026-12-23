@@ -285,7 +285,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     until it draws again. DirectDraw's palettes stay apart.
 - **MSVFW32's `DrawDib`** (`win32_gdi.cpp`): `DrawDibDraw` draws an
   uncompressed DIB as `StretchDIBits` does, a width or height of -1 being
-  the bitmap's. A compressed one fails, there being no codecs here. The
+  the bitmap's. A compressed one fails, unless an engine makes a
+  [`VideoCodecs`](video-codecs.md). The
   palette `DrawDibSetPalette` gives is kept, not used: a DIB's colours are
   its own table's.
 - **For other stand-ins** (`win32.h`): `registerWindowClass` registers a
