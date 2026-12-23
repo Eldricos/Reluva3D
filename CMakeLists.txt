@@ -167,6 +167,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/windows_more.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/directdraw.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/retained_mode.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/x_file.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/directx6.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/media_libraries.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/indeo.cpp
@@ -193,7 +194,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/meeting.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/truetype.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
-        unit.jit unit.windows unit.windows_more unit.media_libraries unit.directx6 unit.directdraw unit.retained_mode unit.indeo unit.mdec unit.fourxm unit.x86_more unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
+        unit.jit unit.windows unit.windows_more unit.media_libraries unit.directx6 unit.directdraw unit.retained_mode unit.x_file unit.indeo unit.mdec unit.fourxm unit.x86_more unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller unit.input_actions
         unit.tracker unit.windows_resources unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).
