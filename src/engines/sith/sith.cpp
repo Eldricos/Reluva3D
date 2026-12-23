@@ -123,10 +123,14 @@ private:
     Error play() {
         // The retail executable runs independently of the frontend event pump.
         // Do not suspend only the frontend while its virtual machine continues.
-        struct PausePolicy {
+        // Both are given back as they were for the launcher when play ends.
+        struct WindowPolicy {
             System &sys;
-            ~PausePolicy() { sys.setFocusPauseAllowed(true); }
-        } pausePolicy{_sys};
+            ~WindowPolicy() {
+                sys.setFocusPauseAllowed(true);
+                sys.setMouseConfinementAllowed(true);
+            }
+        } windowPolicy{_sys};
         _sys.setFocusPauseAllowed(false);
         // Without an audio device the game still has its sound card, unheard.
         audio::Mixer mixer(_sys.audioRate());
@@ -262,6 +266,8 @@ private:
         // play the mouse turns the view, so the window holds it.
         bool pointer = true;
         _sys.setMouseCursorVisible(true);
+        // The menus' pointer is free to leave the window; play holds it.
+        _sys.setMouseConfinementAllowed(false);
         std::vector<uint32_t> pixels;
         std::shared_ptr<const x86::DirectX::Scene> scene;
         while (true) {
@@ -271,6 +277,7 @@ private:
                 _actionKeys.setGameplay(!pointer, press);
                 _sys.setRelativeMouse(!pointer);
                 _sys.setMouseCursorVisible(pointer);
+                _sys.setMouseConfinementAllowed(!pointer);
             }
             Event ev;
             while (_sys.pollEvent(ev)) {

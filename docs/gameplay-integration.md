@@ -286,6 +286,9 @@ The backend owns pointer confinement. Engines may call
 System::setMouseConfinementAllowed(false) while menus or dialogs require a free
 cursor, and restore true for play. Relative mouse mode remains authoritative.
 Test focus loss, Alt+Tab, native dialogs and return to launcher.
+Jedi Knight and Mysteries of the Sith release it while the game's menus
+show its pointer, and allow it again in play, where the window holds the
+mouse; untried by hand.
 
 Keep the game's internal rendering resolution independent of its desktop window.
 Test fullscreen toggling, exclusive-mode fallback, window resizes and return to
