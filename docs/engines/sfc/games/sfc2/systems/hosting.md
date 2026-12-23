@@ -4386,6 +4386,37 @@ seen only on MISSIONS, which stays unlit when there is none:
     base station was destroyed or counted lost another way wasn't
     traced.
 
+The bonus Conquest campaigns *(confirmed)*. The install has eight more
+campaign lists, `Assets/Scripts/Campaigns/ConquestBonus/Conquest <empire>
+.mct` (the space before `.mct` is in the names), one an empire, each "the
+full campaign. The winner is the last Empire left standing on the map".
+They name the 20 generic missions and no story, and `conquest.mvm` as
+the map in every era. They aren't on the New Campaign list as
+installed: the folder's `PlayBonus.bat` moves the normal lists aside
+(into `ConquestBonus/HoldNormal`), moves the Conquest ones into
+`Campaigns`, and swaps `MetaAssets/ServerProfiles/Singleplayer/MetaMap.gf`
+for `MetaMap.war`, whose starting tensions put every empire at war with
+the others (750 each way, against the normal file's table of
+alliances). `PlayNormal.bat` undoes it, and the batch file warns
+against loading one mode's saves in the other.
+
+- The same moves made in a hard-linked copy of the install (`cp -al`,
+  so the original's directory entries stay as they were), the New
+  Campaign list showed the eight, Conquest Fed to Conquest Romulan.
+- Conquest Fed begun at CAPTAIN in the middle era: the frigate USS
+  Lexington, 50 prestige, stardate 2273.3, Klingon space to the west.
+- A move west, to (290, 330), offered a Patrol, with ACCEPT but no
+  FORFEIT. Its battle: Lexington, an allied USS Hampton, and the
+  hostile Free Spirit. The pilot sent at it won at 4:35, "Astounding
+  Victory", 300 prestige, nothing lost.
+- After it the NEWS page showed the war going on without the player:
+  "The Lyran Star Empire has lost control of sector (0,3) due to the
+  successful attack by the Orion Pirate Cartels", sectors attacked by
+  the Gorn, the Mirak and the Orions, and the empires ranked by
+  economic points, the Federation first with 275.
+- Not yet seen: how the war goes over a long campaign, and what the
+  game does when an empire is gone from the map.
+
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
 time it finds no DirectPlay object, and goes on. As it starts it calls
