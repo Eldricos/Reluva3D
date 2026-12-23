@@ -44,6 +44,25 @@ void testSoundQueue() {
         CHECK(out[2 * i] == expected[i] && out[2 * i + 1] == expected[i]);
     CHECK(q.playing() == -1 && q.queued() == 0);
 
+    // Two sounds played three times over between two others, all queued till
+    // they're done; then a loop without end, broken as its second time round ends.
+    SoundQueue looped;
+    looped.push(mono(22050, {1}), 1);
+    looped.push(mono(22050, {2, 3}), 2, {true, false, 3});
+    looped.push(mono(22050, {4}), 3, {false, true, 0});
+    looped.push(mono(22050, {5}), 4, {true, true, 0xffffffff});
+    looped.push(mono(22050, {6}), 5);
+    int16_t round[2 * 16];
+    looped.read(round, 9, 22050);
+    CHECK(looped.queued() == 4 && looped.playing() == 2 && looped.played() == 9);
+    looped.read(round + 18, 3, 22050);
+    looped.breakLoop();
+    looped.read(round + 24, 4, 22050);
+    const int16_t rounds[] = {1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 5, 5, 6, 0, 0, 0};
+    for (int i = 0; i < 16; ++i)
+        CHECK(round[2 * i] == rounds[i]);
+    CHECK(looped.queued() == 0 && looped.played() == 13);
+
     // At half the output rate: each frame twice, halfway between them.
     SoundQueue half;
     half.push(mono(11025, {0, 100}), 1);

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// WINMM's MCI devices, by message and by text, and PlaySound, as a program
-// uses them.
+// WINMM's MCI devices, by message and by text, PlaySound, waveOut's
+// buffers and the mixer functions, as a program uses them.
 //
 //   reluva-tests common.unit.mci
 
@@ -311,11 +311,167 @@ void testPlaySound(const std::filesystem::path &tmp) {
     });
 }
 
+// Wave buffers paused, looped and followed.
+void testWaveOut(const std::filesystem::path &tmp) {
+    Program p(tmp);
+    p.run([&p] {
+        const auto wave = [&p](const char *name, const std::vector<uint32_t> &args) {
+            return p.call("WINMM.dll", name, args);
+        };
+        const uint32_t format = p.memory(18);
+        p.cpu.write32(format, 1u << 16 | 1);
+        p.cpu.write32(format + 4, 1000); // a sample a millisecond
+        p.cpu.write32(format + 12, 16u << 16 | 2);
+        const uint32_t out = p.memory(12);
+        CHECK(wave("waveOutOpen", {out, 0, format, 0, 0, 0}) == 0);
+        const uint32_t device = p.cpu.read32(out);
+        std::vector<uint32_t> headers;
+        const auto queue = [&](int16_t level, uint32_t flags, uint32_t loops) {
+            const uint32_t header = p.memory(32);
+            const uint32_t samples = p.memory(100);
+            for (uint32_t i = 0; i < 50; ++i)
+                p.cpu.write16(samples + 2 * i, uint16_t(level));
+            p.cpu.write32(header, samples);
+            p.cpu.write32(header + 4, 100);
+            CHECK(wave("waveOutPrepareHeader", {device, header, 32}) == 0);
+            p.cpu.write32(header + 16, p.cpu.read32(header + 16) | flags);
+            p.cpu.write32(header + 20, loops);
+            CHECK(wave("waveOutWrite", {device, header, 32}) == 0);
+            headers.push_back(header);
+        };
+        const auto done = [&](size_t i) { return (p.cpu.read32(headers[i] + 16) & 1) != 0; };
+        const auto position = [&](uint32_t kind) {
+            p.cpu.write32(out, kind);
+            CHECK(wave("waveOutGetPosition", {device, out, 12}) == 0);
+            return p.cpu.read32(out + 4);
+        };
+        CHECK(wave("waveOutPause", {device}) == 0);
+        queue(1000, 0, 0);
+        queue(2000, 4, 0xffffffff); // WHDR_BEGINLOOP
+        queue(3000, 8, 0);          // WHDR_ENDLOOP
+        queue(4000, 0, 0);
+        p.sleep(20);
+        CHECK(p.heard == 0 && position(1) == 0);
+        CHECK(wave("waveOutRestart", {device}) == 0);
+        p.sleep(20);
+        CHECK(p.heard > 950 && p.heard < 1050 && position(2) >= 18 && position(2) <= 21);
+        CHECK(position(4) == 2 * position(1) && position(8) == position(4) && p.cpu.read32(out) == 4);
+        p.sleep(250); // the loop's third time round
+        CHECK(p.heard > 1900 && p.heard < 2100 && done(0) && !done(1) && !done(2));
+        CHECK(wave("waveOutBreakLoop", {device}) == 0);
+        p.sleep(105);
+        CHECK(p.heard > 3800 && p.heard < 4200 && done(1) && done(2) && !done(3));
+        p.sleep(50);
+        CHECK(done(3) && position(2) == 400 && wave("waveOutReset", {device}) == 0 && position(2) == 0);
+        CHECK(wave("waveOutClose", {device}) == 0);
+        CHECK(wave("waveInGetNumDevs", {}) == 0 && wave("waveInOpen", {out, 0, format, 0, 0, 0}) == 2);
+    });
+}
+
+// The mixer functions: the lines found, their controls, and a volume set
+// by one path heard and read by the others.
+void testMixer(const std::filesystem::path &tmp) {
+    Program p(tmp);
+    p.run([&p] {
+        const auto call = [&p](const char *name, const std::vector<uint32_t> &args) {
+            return p.call("WINMM.dll", name, args);
+        };
+        const uint32_t out = p.memory(48);
+        CHECK(call("mixerGetNumDevs", {}) == 1 && call("mixerGetDevCapsA", {0, out, 48}) == 0);
+        CHECK(p.cpu.read32(out + 44) == 1 && call("mixerGetDevCapsA", {1, out, 48}) == 2);
+        CHECK(call("mixerOpen", {out, 0, p.window, 0, 0x10000}) == 0);
+        const uint32_t mixer = p.cpu.read32(out);
+        CHECK(call("mixerGetID", {mixer, out, 0x80000000}) == 0 && p.cpu.read32(out) == 0);
+        const uint32_t line = p.memory(168);
+        p.cpu.write32(line, 168);
+        CHECK(call("mixerGetLineInfoA", {mixer, line, 0}) == 0);
+        CHECK(p.cpu.read32(line + 24) == 4 && p.cpu.read32(line + 32) == 3); // speakers, 3 sources
+        std::string names;
+        for (uint32_t source = 0; source < 3; ++source) {
+            p.cpu.write32(line + 4, 0);
+            p.cpu.write32(line + 8, source);
+            CHECK(call("mixerGetLineInfoA", {0, line, 1}) == 0 && p.cpu.read32(line + 16) == 0x80000001);
+            names += p.cpu.string(line + 40) + ",";
+        }
+        CHECK(names == "Wave,Synth,CD,");
+        p.cpu.write32(line + 8, 3);
+        CHECK(call("mixerGetLineInfoA", {0, line, 1}) == 11);
+
+        // The volume control of a kind of line, as games look for it.
+        const uint32_t controls = p.memory(24);
+        const uint32_t control = p.memory(2 * 148);
+        const uint32_t details = p.memory(24);
+        const uint32_t values = p.memory(8);
+        const auto find = [&](uint32_t component, uint32_t kind) {
+            p.cpu.write32(line + 24, component);
+            CHECK(call("mixerGetLineInfoA", {mixer, line, 0x80000003}) == 0);
+            p.cpu.write32(controls, 24);
+            p.cpu.write32(controls + 4, p.cpu.read32(line + 12));
+            p.cpu.write32(controls + 8, kind);
+            p.cpu.write32(controls + 12, 1);
+            p.cpu.write32(controls + 16, 148);
+            p.cpu.write32(controls + 20, control);
+            CHECK(call("mixerGetLineControlsA", {mixer, controls, 0x80000002}) == 0);
+            CHECK(p.cpu.read32(control + 8) == kind);
+            return p.cpu.read32(control + 4);
+        };
+        const auto set = [&](uint32_t id, const std::vector<uint32_t> &to) {
+            p.cpu.write32(details, 24);
+            p.cpu.write32(details + 4, id);
+            p.cpu.write32(details + 8, uint32_t(to.size()));
+            p.cpu.write32(details + 12, 0);
+            p.cpu.write32(details + 16, 4);
+            p.cpu.write32(details + 20, values);
+            for (size_t i = 0; i < to.size(); ++i)
+                p.cpu.write32(values + uint32_t(4 * i), to[i]);
+            CHECK(call("mixerSetControlDetails", {mixer, details, 0x80000000}) == 0);
+        };
+        constexpr uint32_t kVolume = 0x50030001;
+        constexpr uint32_t kMute = 0x20010002;
+        const uint32_t waveVolume = find(0x1008, kVolume);
+        CHECK(p.cpu.read32(control + 104) == 0xffff && p.cpu.string(control + 36) == "Volume");
+        CHECK(p.error("open tone.wav alias beep") == 0 && p.error("play beep from 250") == 0);
+        p.sleep(5);
+        CHECK(p.heard > 2850);
+        set(waveVolume, {0x8000});
+        p.sleep(2);
+        CHECK(p.heard > 1400 && p.heard < 1600);
+        CHECK(call("waveOutGetVolume", {0, out}) == 0 && p.cpu.read32(out) == 0x80008000);
+        CHECK(call("waveOutSetVolume", {0, 0xffff0000}) == 0);
+        CHECK(call("mixerGetControlDetailsA", {mixer, details, 0x80000000}) == 0 && p.cpu.read32(values) == 0xffff);
+        p.cpu.write32(details + 8, 2);
+        CHECK(call("mixerGetControlDetailsA", {mixer, details, 0x80000000}) == 0);
+        CHECK(p.cpu.read32(values) == 0 && p.cpu.read32(values + 4) == 0xffff);
+        // The program's window is told, whoever changed it.
+        const uint32_t msg = p.memory(28);
+        for (int i = 0; i < 2; ++i)
+            CHECK(p.call("USER32.dll", "PeekMessageA", {msg, p.window, 0x3d0, 0x3d1, 1}) == 1 &&
+                  p.cpu.read32(msg + 4) == 0x3d1 && p.cpu.read32(msg + 8) == mixer &&
+                  p.cpu.read32(msg + 12) == waveVolume);
+        // The speakers' silences all, and keeps their volume.
+        const uint32_t mute = find(4, kMute);
+        set(mute, {1});
+        p.sleep(2);
+        CHECK(p.heard == 0);
+        set(mute, {0});
+        p.sleep(2);
+        CHECK(p.heard > 2850);
+        // The CD's is the auxiliary device's.
+        set(find(0x1005, kVolume), {0x1234, 0x5678});
+        CHECK(call("auxGetVolume", {0, out}) == 0 && p.cpu.read32(out) == 0x56781234);
+        p.cpu.write32(details + 4, 99);
+        CHECK(call("mixerSetControlDetails", {mixer, details, 0x80000000}) == 1025);
+        CHECK(call("mixerClose", {mixer}) == 0 && call("mixerClose", {mixer}) == 5);
+    });
+}
+
 const test::Suite kSuite("common.unit.mci",
                          {{"wave", [](const std::filesystem::path &tmp) { testWave(tmp / "mci_wave"); }},
                           {"sequencer", [](const std::filesystem::path &tmp) { testSequencer(tmp / "mci_song"); }},
                           {"movie", [](const std::filesystem::path &tmp) { testMovie(tmp / "mci_movie"); }},
                           {"cd", [](const std::filesystem::path &tmp) { testCd(tmp / "mci_cd"); }},
-                          {"play sound", [](const std::filesystem::path &tmp) { testPlaySound(tmp / "mci_play"); }}});
+                          {"play sound", [](const std::filesystem::path &tmp) { testPlaySound(tmp / "mci_play"); }},
+                          {"wave out", [](const std::filesystem::path &tmp) { testWaveOut(tmp / "mci_out"); }},
+                          {"mixer", [](const std::filesystem::path &tmp) { testMixer(tmp / "mci_mixer"); }}});
 
 } // namespace

@@ -17,6 +17,8 @@ class OutputStream;
 
 namespace reluva::x86 {
 
+class SoundLines;
+
 /**
  * DirectSound (DSOUND.dll's DirectSoundCreate and DirectSoundEnumerateA,
  * up to DirectX 5's interfaces) for the programs that use it, written from
@@ -35,9 +37,10 @@ public:
     /**
      * Provides DSOUND.dll's functions to `process`. Their stand-ins point
      * into this object, so it has to outlive the program's use of them;
-     * output() goes silent once it's gone.
+     * output() goes silent once it's gone. The card's wave volume is
+     * `lines`'s, or its own without.
      */
-    explicit DirectSound(Win32Process &process);
+    explicit DirectSound(Win32Process &process, std::shared_ptr<SoundLines> lines = nullptr);
     ~DirectSound();
 
     /**

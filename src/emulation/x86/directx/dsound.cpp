@@ -10,6 +10,7 @@
 
 #include "audio/environment.h"
 #include "audio/mixer.h"
+#include "emulation/x86/sound_lines.h"
 #include "common/log.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/eax.h"
@@ -208,6 +209,7 @@ struct DirectSound::State {
     Win32Process &process;
     Cpu &cpu;
     std::unique_ptr<ComHost> com;
+    std::shared_ptr<SoundLines> lines;
     ComInterface directSound{"IDirectSound", kIidDirectSound, kDirectSoundMethods};
     ComInterface buffer{"IDirectSoundBuffer", kIidBuffer, kBufferMethods};
     ComInterface notify{"IDirectSoundNotify", kIidNotify, kNotifyMethods};
@@ -247,7 +249,8 @@ struct DirectSound::State {
     std::vector<double> reflected;
     bool silencesStale = false;
     DirectSound::Freshness freshness;
-    explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(std::make_unique<ComHost>(p)) {}
+    State(Win32Process &p, std::shared_ptr<SoundLines> l)
+        : process(p), cpu(p.cpu()), com(std::make_unique<ComHost>(p)), lines(std::move(l)) {}
     uint64_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
     void read(int16_t *out, int frames, int rate);
     // Sets the events of the notifications play has passed.
@@ -1192,8 +1195,9 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         for (size_t i = 0; i < mix.size(); ++i)
             mix[i] += int32_t(reflected[i]);
     }
+    const auto [left, right] = lines->gains(SoundLines::kWave);
     for (size_t i = 0; i < mix.size(); ++i)
-        out[i] = int16_t(std::clamp(mix[i], -32768, 32767));
+        out[i] = int16_t(std::clamp(mix[i], -32768, 32767) * (i % 2 ? right : left));
 }
 
 void DirectSound::State::setDueEvents() {
@@ -1212,7 +1216,8 @@ void DirectSound::State::setDueEvents() {
         process.setEvent(event);
 }
 
-DirectSound::DirectSound(Win32Process &process) : _s(std::make_shared<State>(process)) {
+DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> lines)
+    : _s(std::make_shared<State>(process, orOwnLines(std::move(lines)))) {
     State *s = _s.get();
     for (ComInterface *f : {&s->directSound, &s->buffer, &s->notify, &s->buffer3d, &s->listener, &s->dsProperties,
                             &s->ksProperties, &s->capture})

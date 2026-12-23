@@ -584,14 +584,42 @@ Error startMixerOutput(System &sys, Mixer &mixer, Surround surround, int *channe
     return Error::success();
 }
 
-void SoundQueue::push(std::shared_ptr<const Sound> sound, int tag) {
+void SoundQueue::push(std::shared_ptr<const Sound> sound, int tag, const Loop &loop) {
     std::lock_guard<std::mutex> lock(_mutex);
-    _queue.push_back({std::move(sound), tag});
+    // One with nothing in it would go round for ever.
+    const bool loops = sound->frames() > 0;
+    _queue.push_back({std::move(sound), tag, loops ? loop : Loop()});
 }
-
+void SoundQueue::breakLoop() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _timesLeft = std::min(_timesLeft, 1u);
+}
+uint64_t SoundQueue::played() const {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _finished + (_at < _queue.size() ? uint64_t(_position) : 0);
+}
+// Which entry follows the one playing.
+size_t SoundQueue::next() const {
+    return _timesLeft > 1 && _queue[_at].loop.ends ? 0 : _at + 1;
+}
+// The one playing has ended: on to the next, those that are done dropped.
+void SoundQueue::advance() {
+    const size_t frames = _queue[_at].sound->frames();
+    _position -= double(frames);
+    _finished += frames;
+    const bool ends = _queue[_at].loop.ends;
+    if (_timesLeft && !(ends && _timesLeft == 1)) {
+        _at = next();
+        _timesLeft -= ends;
+        return;
+    }
+    _queue.erase(_queue.begin(), _queue.begin() + std::ptrdiff_t(_at) + 1);
+    _at = 0;
+    _timesLeft = 0;
+}
 int SoundQueue::playing() const {
     std::lock_guard<std::mutex> lock(_mutex);
-    return _queue.empty() ? -1 : _queue.front().tag;
+    return _at < _queue.size() ? _queue[_at].tag : -1;
 }
 
 size_t SoundQueue::queued() const {
@@ -602,15 +630,19 @@ size_t SoundQueue::queued() const {
 void SoundQueue::read(int16_t *out, int frames, int rate) {
     std::lock_guard<std::mutex> lock(_mutex);
     for (int i = 0; i < frames; ++i) {
-        while (!_queue.empty() && _position >= double(_queue.front().sound->frames())) {
-            _position -= double(_queue.front().sound->frames());
-            _queue.pop_front();
+        while (_at < _queue.size()) {
+            const Entry &entry = _queue[_at];
+            if (!_timesLeft && entry.loop.begins)
+                _timesLeft = std::max(entry.loop.times, 1u);
+            if (_position < double(entry.sound->frames()))
+                break;
+            advance();
         }
-        if (_queue.empty()) {
+        if (_at >= _queue.size()) {
             out[2 * i] = out[2 * i + 1] = 0;
             continue;
         }
-        const Sound &s = *_queue.front().sound;
+        const Sound &s = *_queue[_at].sound;
         const size_t n = s.frames();
         const size_t ch = size_t(s.channels);
         const size_t f = size_t(_position);
@@ -620,8 +652,9 @@ void SoundQueue::read(int16_t *out, int frames, int rate) {
         const Sound *after = &s;
         size_t g = f + 1;
         if (g >= n) {
-            if (_queue.size() > 1 && _queue[1].sound->frames() && _queue[1].sound->channels == s.channels) {
-                after = _queue[1].sound.get();
+            const size_t to = next();
+            if (to < _queue.size() && _queue[to].sound->frames() && _queue[to].sound->channels == s.channels) {
+                after = _queue[to].sound.get();
                 g = 0;
             } else {
                 g = f;

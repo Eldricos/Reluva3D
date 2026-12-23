@@ -12,6 +12,7 @@ class MidiInstruments;
 
 namespace reluva::x86 {
 
+class SoundLines;
 class Win32Process;
 
 /**
@@ -23,9 +24,11 @@ class MidiOut {
 public:
     /**
      * Provides the functions to `process`. The mixer outlives this, and
-     * the program's use of it ends before this does.
+     * the program's use of it ends before this does. The volume is
+     * `lines`'s MIDI line, or its own without.
      */
-    MidiOut(Win32Process &process, audio::Mixer &mixer, std::shared_ptr<const audio::MidiInstruments> instruments);
+    MidiOut(Win32Process &process, audio::Mixer &mixer, std::shared_ptr<const audio::MidiInstruments> instruments,
+            std::shared_ptr<SoundLines> lines = nullptr);
     ~MidiOut();
 
 private:

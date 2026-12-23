@@ -15,29 +15,37 @@
 #include "emulation/x86/mci.h"
 #include "emulation/x86/mciwnd.h"
 #include "emulation/x86/midi_out.h"
+#include "emulation/x86/mixer_device.h"
 #include "emulation/x86/play_sound.h"
+#include "emulation/x86/sound_lines.h"
 #include "emulation/x86/wave_out.h"
 
 namespace reluva::x86 {
 
 MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
-    : _directX(std::make_unique<DirectX>(process)), _retainedMode(std::make_unique<Direct3DRM>(process, *_directX)),
+    : _lines(std::make_shared<SoundLines>()), _directX(std::make_unique<DirectX>(process)),
+      _retainedMode(std::make_unique<Direct3DRM>(process, *_directX)),
       _directInput(std::make_unique<DirectInput>(process)), _directPlay(std::make_unique<DirectPlay>(process)),
-      _joysticks(std::make_unique<Joysticks>(process)), _cdAudio(std::make_unique<CdAudio>(process)),
-      _movies(std::make_unique<MciWnd>(process)), _waveOut(std::make_unique<WaveOut>(process, machine.waveMixer)) {
+      _joysticks(std::make_unique<Joysticks>(process)), _cdAudio(std::make_unique<CdAudio>(process, _lines)),
+      _movies(std::make_unique<MciWnd>(process, _lines)),
+      _waveOut(std::make_unique<WaveOut>(process, machine.waveMixer, _lines)) {
     if (machine.directSound)
-        _directSound = std::make_unique<DirectSound>(process);
+        _directSound = std::make_unique<DirectSound>(process, _lines);
     std::shared_ptr<const audio::MidiInstruments> instruments = machine.midiInstruments;
     if (machine.midiMixer) {
         if (!instruments)
             instruments = audio::generalMidi();
-        _midiOut = std::make_unique<MidiOut>(process, *machine.midiMixer, instruments);
+        _midiOut = std::make_unique<MidiOut>(process, *machine.midiMixer, instruments, _lines);
     }
-    _mci =
-        std::make_unique<Mci>(process, Mci::Machine{_cdAudio.get(), machine.waveMixer, machine.midiMixer, instruments});
-    _playSound = std::make_unique<PlaySound>(process, machine.waveMixer);
+    _mci = std::make_unique<Mci>(
+        process, Mci::Machine{_cdAudio.get(), machine.waveMixer, machine.midiMixer, instruments}, _lines);
+    _playSound = std::make_unique<PlaySound>(process, machine.waveMixer, _lines);
+    // DirectSound's card has its volumes too.
+    const bool wave = machine.waveMixer || machine.directSound || machine.a3d;
+    _mixerDevice = std::make_unique<MixerDevice>(
+        process, _lines, MixerDevice::Card{wave || machine.midiMixer, wave, machine.midiMixer != nullptr});
     if (machine.a3d)
-        _a3d = std::make_unique<A3d>(process);
+        _a3d = std::make_unique<A3d>(process, _lines);
 }
 
 MediaLibraries::~MediaLibraries() = default;

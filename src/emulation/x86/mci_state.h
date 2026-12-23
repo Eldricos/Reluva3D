@@ -11,6 +11,7 @@
 #include "emulation/x86/avi_movie.h"
 #include "emulation/x86/mci.h"
 #include "emulation/x86/multimedia_device.h"
+#include "emulation/x86/sound_lines.h"
 #include "emulation/x86/win32.h"
 
 #include <array>
@@ -215,10 +216,11 @@ struct Mci::State {
 
     Win32Process &process;
     Machine machine;
+    std::shared_ptr<SoundLines> lines;
     std::map<uint32_t, DevicePtr> devices;
     DeviceMessages thread; // draws movies and ends plays as time passes
 
-    State(Win32Process &p, Machine m);
+    State(Win32Process &p, Machine m, std::shared_ptr<SoundLines> l);
 
     /** Does an mciSendCommandA: its result. */
     uint32_t command(Cpu &c, uint32_t id, uint32_t message, uint32_t flags, uint32_t parms);
@@ -256,7 +258,7 @@ private:
     void start(Cpu &c, Device &d, double from, double to);
     void stop(Device &d);
     static void silence(Device &d);
-    static void applyVolume(const Device &d);
+    void applyVolume(const Device &d) const;
     void showMovie(Device &d, bool always) const;
     uint32_t commandMedia(Cpu &c, const DevicePtr &d, uint32_t message, uint32_t flags, uint32_t parms);
     uint32_t commandMovie(Cpu &c, Device &d, uint32_t message, uint32_t flags, uint32_t parms) const;

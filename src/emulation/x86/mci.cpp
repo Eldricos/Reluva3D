@@ -78,7 +78,12 @@ uint32_t Mci::State::kindOfFile(const std::string &file) {
     return extension == "avi" ? uint32_t(kDigitalVideo) : 0;
 }
 
-Mci::State::State(Win32Process &p, Machine m) : process(p), machine(std::move(m)), thread(p, "MCI") {
+Mci::State::State(Win32Process &p, Machine m, std::shared_ptr<SoundLines> l)
+    : process(p), machine(std::move(m)), lines(std::move(l)), thread(p, "MCI") {
+    lines->onChange([this](SoundLines::Line, bool) {
+        for (const auto &[id, d] : devices)
+            applyVolume(*d);
+    });
     thread.due = [this] {
         return std::any_of(devices.begin(), devices.end(), [this](const auto &d) { return due(*d.second); });
     };
@@ -287,9 +292,10 @@ void Mci::State::silence(Device &d) {
     d.output = audio::kNoSound;
 }
 
-void Mci::State::applyVolume(const Device &d) {
+void Mci::State::applyVolume(const Device &d) const {
     if (d.output != audio::kNoSound)
-        d.mixer->setVolume(d.output, d.audible ? d.volume * audio::kMaxVolume / 1000 : 0);
+        lines->apply(*d.mixer, d.output, d.sequence ? SoundLines::kMidi : SoundLines::kWave,
+                     d.audible ? d.volume / 1000.0 : 0);
 }
 
 void Mci::State::start(Cpu &c, Device &d, double from, double to) {
@@ -842,7 +848,8 @@ uint32_t Mci::State::command(Cpu &c, uint32_t id, uint32_t message, uint32_t fla
     return error;
 }
 
-Mci::Mci(Win32Process &process, Machine machine) : _s(std::make_unique<State>(process, std::move(machine))) {
+Mci::Mci(Win32Process &process, Machine machine, std::shared_ptr<SoundLines> lines)
+    : _s(std::make_unique<State>(process, std::move(machine), orOwnLines(std::move(lines)))) {
     State *s = _s.get();
     const auto add = [&process](const char *name, int arguments, std::function<uint32_t(Cpu &)> function) {
         process.provideStdcall("WINMM.dll", name, arguments, std::move(function));

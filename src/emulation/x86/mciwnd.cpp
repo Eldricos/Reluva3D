@@ -6,6 +6,7 @@
 #include "audio/mixer.h"
 #include "audio/sound.h"
 #include "emulation/x86/avi_movie.h"
+#include "emulation/x86/sound_lines.h"
 
 #include <algorithm>
 #include <map>
@@ -54,7 +55,12 @@ constexpr uint32_t kSeekEnd = 0xfffffffe;
 } // namespace
 
 struct MciWnd::State {
-    State(MciWnd &o, Win32Process &p) : owner(o), process(p) {}
+    State(MciWnd &o, Win32Process &p, std::shared_ptr<SoundLines> l) : owner(o), process(p), lines(std::move(l)) {
+        lines->onChange([this](SoundLines::Line, bool) {
+            for (const auto &[window, movie] : movies)
+                applyVolume(movie);
+        });
+    }
 
     struct Movie {
         AviMovie movie;
@@ -67,6 +73,7 @@ struct MciWnd::State {
 
     MciWnd &owner;
     Win32Process &process;
+    std::shared_ptr<SoundLines> lines;
     std::map<uint32_t, Movie> movies; // by window
 
     double frameMs(const Movie &m) const { return m.movie.frameMs(); }
@@ -90,6 +97,11 @@ struct MciWnd::State {
             m.movie.draw(process, window);
     }
 
+    void applyVolume(const Movie &m) const {
+        if (m.playing != audio::kNoSound && owner.mixer)
+            lines->apply(*owner.mixer, m.playing, SoundLines::kWave);
+    }
+
     void stopSound(Movie &m) const {
         if (m.playing != audio::kNoSound && owner.mixer)
             owner.mixer->stop(m.playing);
@@ -108,6 +120,7 @@ struct MciWnd::State {
         auto rest = std::make_shared<audio::Sound>(*sound);
         rest->samples.erase(rest->samples.begin(), rest->samples.begin() + std::ptrdiff_t(skip));
         m.playing = owner.mixer->play(std::move(rest), audio::SoundType::kEffects);
+        applyVolume(m);
     }
 
     void stop(Movie &m) const {
@@ -234,7 +247,8 @@ struct MciWnd::State {
     }
 };
 
-MciWnd::MciWnd(Win32Process &process) : _s(std::make_unique<State>(*this, process)) {
+MciWnd::MciWnd(Win32Process &process, std::shared_ptr<SoundLines> lines)
+    : _s(std::make_unique<State>(*this, process, orOwnLines(std::move(lines)))) {
     State *s = _s.get();
     process.provideStdcall("MSVFW32.dll", "MCIWndProc", 4, [s](Cpu &c) { return s->proc(c); });
     const uint32_t proc = process.standIn("MSVFW32.dll", "MCIWndProc");

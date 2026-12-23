@@ -13,6 +13,8 @@ class Mixer;
 
 namespace reluva::x86 {
 
+class SoundLines;
+
 /**
  * Aureal's A3D 3 (the A3dApi COM class, through CoCreateInstance) for the
  * programs of 1998 to 2000 that use it, written from Aureal's public SDK
@@ -30,9 +32,10 @@ class A3d {
 public:
     /**
      * Stands in for the class in `process`, wrapping its createComObject:
-     * other classes still go to the one set before.
+     * other classes still go to the one set before. The volume is
+     * `lines`'s wave line, or its own without.
      */
-    explicit A3d(Win32Process &process);
+    explicit A3d(Win32Process &process, std::shared_ptr<SoundLines> lines = nullptr);
     ~A3d();
 
     // Where sound goes; none, and sources play in silence (their positions

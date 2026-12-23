@@ -51,9 +51,9 @@ the COM host does when a method isn't stood in for
 | **EAX** | EAX 2; EAX 1's environments | EAX 1's property sets |
 | **DirectMusic** | A player of its files for `age`, and a DLS synthesizer | The COM objects a hosted program asks for |
 | A3D | The version 4 object (A3D 3) | A3D 1 and 2's objects and `a3d.dll`; reflections, occlusion, Doppler and cones are accepted and not heard |
-| WINMM wave out | Open, write, reset, volume, callbacks | `waveOutPause`, `waveOutRestart`, `waveOutGetPosition`, `waveOutGetVolume`, `waveOutBreakLoop`; wave in |
+| WINMM wave out | All of it for 8 and 16-bit PCM | Wave in, which has no device |
 | WINMM MIDI | `midiOut` and `midiStream`, on a synthesizer with instruments of Reluva's own | MIDI in, which has no device |
-| WINMM, the rest | MCI's CD, wave, MIDI and movie devices, by message and in words, `PlaySound`, joysticks, `mmio` | The mixer functions |
+| WINMM, the rest | MCI's CD, wave, MIDI and movie devices, by message and in words, `PlaySound`, the mixer functions, joysticks, `mmio` | Nothing known |
 | **Audio Compression Manager** | Nothing | `msacm32.dll`, for ADPCM and other compressed waves |
 | DirectShow (ActiveMovie) | Nothing | A program's films and MP3 music through `quartz.dll` |
 

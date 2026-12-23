@@ -9,6 +9,7 @@
 #include "audio/midi.h"
 #include "audio/mixer.h"
 #include "emulation/x86/multimedia_device.h"
+#include "emulation/x86/sound_lines.h"
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
@@ -107,10 +108,15 @@ struct MidiOut::State {
     std::shared_ptr<const audio::MidiInstruments> instruments;
     DeviceMessages messages;
     std::map<uint32_t, Device> devices;
-    uint32_t volume = 0xffffffff; // the left's in the low word
+    std::shared_ptr<SoundLines> lines;
 
-    State(Win32Process &p, audio::Mixer &m, std::shared_ptr<const audio::MidiInstruments> i)
-        : process(p), mixer(m), instruments(std::move(i)), messages(p, "midiOut callbacks") {
+    State(Win32Process &p, audio::Mixer &m, std::shared_ptr<const audio::MidiInstruments> i,
+          std::shared_ptr<SoundLines> l)
+        : process(p), mixer(m), instruments(std::move(i)), messages(p, "midiOut callbacks"), lines(std::move(l)) {
+        lines->onChange([this](SoundLines::Line, bool) {
+            for (const auto &[handle, d] : devices)
+                applyVolume(*d);
+        });
         messages.due = [this] {
             return std::any_of(devices.begin(), devices.end(), [this](const auto &d) { return eventDue(*d.second); });
         };
@@ -130,7 +136,10 @@ struct MidiOut::State {
     bool isDevice(uint32_t handleOrId) const {
         return handleOrId == 0 || handleOrId == kMapper || devices.count(handleOrId);
     }
-    void applyVolume(MidiDevice &d) const { d.synth->setVolume((volume & 0xffff) / 65535.0, (volume >> 16) / 65535.0); }
+    void applyVolume(MidiDevice &d) const {
+        const auto [left, right] = lines->gains(SoundLines::kMidi);
+        d.synth->setVolume(left, right);
+    }
 
     uint32_t open(Cpu &cpu, uint32_t out, uint32_t callback, uint32_t instance, uint32_t flags, bool stream) {
         auto d = std::make_shared<MidiDevice>();
@@ -355,9 +364,7 @@ void MidiOut::State::provide(Win32Process &p) {
     add("midiOutSetVolume", 2, [this](Cpu &c) {
         if (!isDevice(c.arg(0)))
             return kInvalidHandle;
-        volume = c.arg(1);
-        for (const auto &[handle, d] : devices)
-            applyVolume(*d);
+        lines->setVolume(SoundLines::kMidi, c.arg(1));
         return kOk;
     });
     add("midiOutGetVolume", 2, [this](Cpu &c) {
@@ -365,7 +372,7 @@ void MidiOut::State::provide(Win32Process &p) {
             return kInvalidHandle;
         if (!c.arg(1) || !c.valid(c.arg(1), 4))
             return kInvalidParameter;
-        c.write32(c.arg(1), volume);
+        c.write32(c.arg(1), lines->volume(SoundLines::kMidi));
         return kOk;
     });
     addFor("midiOutGetID", 2, [](Cpu &c, const Device &) {
@@ -473,8 +480,9 @@ void MidiOut::State::provideStreams(Win32Process &p) {
     });
 }
 
-MidiOut::MidiOut(Win32Process &process, audio::Mixer &mixer, std::shared_ptr<const audio::MidiInstruments> instruments)
-    : _s(std::make_unique<State>(process, mixer, std::move(instruments))) {
+MidiOut::MidiOut(Win32Process &process, audio::Mixer &mixer, std::shared_ptr<const audio::MidiInstruments> instruments,
+                 std::shared_ptr<SoundLines> lines)
+    : _s(std::make_unique<State>(process, mixer, std::move(instruments), orOwnLines(std::move(lines)))) {
     _s->provide(process);
     _s->provideStreams(process);
 }

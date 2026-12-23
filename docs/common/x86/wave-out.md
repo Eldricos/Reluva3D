@@ -8,9 +8,15 @@ an [x86 emulator](README.md) process that uses host threads.
 ## What Reluva supports
 
 The device accepts mono and stereo PCM at 8 or 16 bits. It supports
-format queries, buffer preparation and submission, reset, close, volume,
-and completion notifications by function, window message, or event. A
-process with no audio output reports that no wave driver is available.
+format queries, buffer preparation and submission, pause and restart,
+buffers played in a loop, the position (in milliseconds, samples or bytes),
+reset, close, volume (of the [wave line](mixer-device.md)), and completion
+notifications by function, window message, or event. A process with no
+audio output reports that no wave driver is available. Changing the pitch
+or the playback rate isn't supported, as `waveOutGetDevCaps` says.
+
+There is no device to record with: `waveInGetNumDevs` finds none.
+A device paused when it's reset plays on *(inferred)*.
 
 ## How it works
 
@@ -30,6 +36,8 @@ resume. The audio thread never calls into the emulated process.
   retail libraries. [Ultimate Yahtzee audio](../../engines/yahtzee/systems/audio.md)
 - `common.unit.windows` checks 8-bit PCM samples, the buffer flags,
   playback and reset completion, and the separate guest callback thread.
+- `common.unit.mci`'s "wave out" case pauses, loops, breaks the loop and
+  follows the position; `common.unit.mixer` checks the queue's loops.
 - **Confidence:** published WinMM interface and confirmed with the English
   Ultimate Yahtzee release.
 

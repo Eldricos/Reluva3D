@@ -6,6 +6,7 @@
 #include "audio/decode.h"
 #include "audio/mixer.h"
 #include "emulation/x86/avi_movie.h"
+#include "emulation/x86/sound_lines.h"
 #include "emulation/x86/win32.h"
 
 #include <string>
@@ -30,12 +31,18 @@ constexpr uint32_t kResource = 0x40004; // kMemory with it
 struct PlaySound::State {
     Win32Process &process;
     audio::Mixer *mixer;
+    std::shared_ptr<SoundLines> lines;
     audio::SoundHandle sound = audio::kNoSound;
     bool loops = false;
     uint32_t endsAt = 0; // on the process's clock
 
     uint32_t now() const { return process.milliseconds ? uint32_t(process.milliseconds()) : 0; }
     bool playing() const { return sound != audio::kNoSound && (loops || int32_t(endsAt - now()) > 0); }
+
+    void applyVolume() const {
+        if (sound != audio::kNoSound)
+            lines->apply(*mixer, sound, SoundLines::kWave);
+    }
 
     void stop() {
         if (sound != audio::kNoSound)
@@ -99,6 +106,7 @@ struct PlaySound::State {
         loops = (flags & kLoop) && (flags & kAsync);
         endsAt = now() + uint32_t(wave->frames() * 1000 / size_t(wave->rate));
         sound = mixer->play(std::move(wave), audio::SoundType::kEffects, audio::kMaxVolume, 0, loops);
+        applyVolume();
         if (!(flags & kAsync) && process.currentThread()) {
             const audio::SoundHandle mine = sound;
             if (!process.wait([this, mine] { return sound != mine || !playing(); }, 0xffffffff))
@@ -108,8 +116,10 @@ struct PlaySound::State {
     }
 };
 
-PlaySound::PlaySound(Win32Process &process, audio::Mixer *mixer) : _s(std::make_unique<State>(State{process, mixer})) {
+PlaySound::PlaySound(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> lines)
+    : _s(std::make_unique<State>(State{process, mixer, orOwnLines(std::move(lines))})) {
     State *s = _s.get();
+    s->lines->onChange([s](SoundLines::Line, bool) { s->applyVolume(); });
     for (const char *name : {"PlaySoundA", "PlaySound"})
         process.provideStdcall("WINMM.dll", name, 3,
                                [s](Cpu &c) { return uint32_t(s->play(c, c.arg(0), c.arg(1), c.arg(2))); });

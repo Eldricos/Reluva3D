@@ -56,7 +56,8 @@ void Win32Process::addMidiStandIns() {
     });
     for (const auto &[name, arguments] : kOfHandle)
         stdcall(w, name, arguments, [](Cpu &) { return kInvalidHandle; });
-    for (const char *name : {"midiOutGetErrorTextA", "midiInGetErrorTextA", "waveOutGetErrorTextA"})
+    for (const char *name :
+         {"midiOutGetErrorTextA", "midiInGetErrorTextA", "waveInGetErrorTextA", "waveOutGetErrorTextA"})
         stdcall(w, name, 3, [](Cpu &c) {
             if (!c.arg(1) || !c.arg(2) || !c.valid(c.arg(1), c.arg(2)))
                 return kInvalidParameter;

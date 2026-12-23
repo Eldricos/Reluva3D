@@ -11,7 +11,8 @@ reads which of them a program needs before it's run.
 
 - **`x86::MediaLibraries`**: DirectDraw and Direct3D, Retained Mode,
   DirectSound, DirectInput, DirectPlay, WINMM's joysticks, CD audio and
-  `waveOut`, [MCI](mci.md), [PlaySound](play-sound.md) and MCIWnd;
+  `waveOut`, [MCI](mci.md), [PlaySound](play-sound.md), the
+  [mixer functions](mixer-device.md) and MCIWnd;
   [MIDI output](midi-out.md) where the host gives it a mixer. Aureal A3D is there only on a machine said to
   have it, DirectSound unless it's said not to: a program, or a sound
   library it came with, chooses between them by which it finds. Glide has a

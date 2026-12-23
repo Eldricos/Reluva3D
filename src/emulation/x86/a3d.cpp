@@ -9,6 +9,7 @@
 #include "emulation/x86/a3d.h"
 
 #include "audio/mixer.h"
+#include "emulation/x86/sound_lines.h"
 #include "common/log.h"
 #include "common/riff.h"
 #include "emulation/x86/com.h"
@@ -285,7 +286,10 @@ struct A3d::State {
     bool leftHanded = false; // SetCoordinateSystem: A3D_RIGHT_HANDED_CS 0, A3D_LEFT_HANDED_CS 1
     size_t made = 0;
     std::vector<std::weak_ptr<ComObject>> sources;
-    explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(p) {}
+    std::shared_ptr<SoundLines> lines;
+    State(Win32Process &p, std::shared_ptr<SoundLines> l) : process(p), cpu(p.cpu()), com(p), lines(std::move(l)) {}
+    // Every source's volume and pan set again.
+    void heard() const;
     uint32_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
     void update();
 };
@@ -483,7 +487,8 @@ public:
             if (d > minDistance && minDistance > 0)
                 g *= double(minDistance) / (double(minDistance) + scale * (d - double(minDistance)));
         }
-        return int(std::clamp(g, 0.0, 1.0) * audio::kMaxVolume);
+        const auto [left, right] = s->lines->gains(SoundLines::kWave);
+        return int(std::clamp(g, 0.0, 1.0) * std::max(left, right) * audio::kMaxVolume);
     }
     // Left -127 .. right 127, from where it is across the listener.
     int pan() const {
@@ -904,10 +909,18 @@ void A3d::State::update() {
             static_cast<Source *>(source.get())->advance();
 }
 
+void A3d::State::heard() const {
+    for (const auto &w : sources)
+        if (auto source = w.lock())
+            static_cast<Source *>(source.get())->heard();
+}
+
 A3d::~A3d() = default;
 
-A3d::A3d(Win32Process &process) : _s(std::make_unique<State>(process)) {
+A3d::A3d(Win32Process &process, std::shared_ptr<SoundLines> lines)
+    : _s(std::make_unique<State>(process, orOwnLines(std::move(lines)))) {
     State *s = _s.get();
+    s->lines->onChange([s](SoundLines::Line, bool) { s->heard(); });
     for (ComInterface *f : {&s->a3d, &s->listener, &s->geom, &s->material, &s->source})
         s->com.define(*f);
     // Called for each sound every frame, and writing no memory: the

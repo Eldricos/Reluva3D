@@ -13,6 +13,7 @@ class MidiInstruments;
 namespace reluva::x86 {
 
 class CdAudio;
+class SoundLines;
 class Win32Process;
 
 /**
@@ -34,8 +35,11 @@ public:
         audio::Mixer *midiMixer = nullptr;
         std::shared_ptr<const audio::MidiInstruments> instruments;
     };
-    /** Provides the functions to `process`. What `machine` points to outlives this. */
-    Mci(Win32Process &process, Machine machine);
+    /**
+     * Provides the functions to `process`. What `machine` points to
+     * outlives this. Volumes are `lines`'s, or its own without.
+     */
+    Mci(Win32Process &process, Machine machine, std::shared_ptr<SoundLines> lines = nullptr);
     ~Mci();
 
     struct State;

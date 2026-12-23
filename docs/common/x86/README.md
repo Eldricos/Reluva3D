@@ -26,6 +26,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [joystick.md](joystick.md) | WINMM's joysticks, from the player's game controller |
 | [mci.md](mci.md) | WINMM's MCI: CD audio, waves, MIDI files and movies, by message or in words |
 | [midi-out.md](midi-out.md) | WINMM's MIDI output and streams, on a synthesizer |
+| [mixer-device.md](mixer-device.md) | WINMM's mixer functions, and the volumes the sound devices share |
 | [play-sound.md](play-sound.md) | WINMM's PlaySound |
 | [wave-out.md](wave-out.md) | Windows PCM buffers and completion callbacks |
 | [msvcp60.md](msvcp60.md) | Visual C++ 6's C++ library, rebuilt with its layouts |

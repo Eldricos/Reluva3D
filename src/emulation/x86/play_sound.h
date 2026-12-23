@@ -11,6 +11,7 @@ class Mixer;
 
 namespace reluva::x86 {
 
+class SoundLines;
 class Win32Process;
 
 /**
@@ -19,8 +20,9 @@ class Win32Process;
  */
 class PlaySound {
 public:
-    /** Provides the functions to `process`; without a mixer, no sound plays. The mixer outlives this. */
-    PlaySound(Win32Process &process, audio::Mixer *mixer);
+    /** Provides the functions to `process`; without a mixer, no sound plays. The mixer outlives this. The
+     * volume is `lines`'s wave line, or its own without. */
+    PlaySound(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> lines = nullptr);
     ~PlaySound();
 
 private:

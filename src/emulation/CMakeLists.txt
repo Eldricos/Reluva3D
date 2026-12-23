@@ -40,6 +40,7 @@ add_library(reluva_emulation STATIC
     x86/win32_user.cpp
     x86/win32_midi.cpp
     x86/win32_mmio.cpp
+    x86/mixer_device.cpp
     x86/play_sound.cpp
     x86/wave_out.cpp
     x86/directx/d3d5.cpp

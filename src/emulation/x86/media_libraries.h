@@ -23,7 +23,9 @@ class Joysticks;
 class Mci;
 class MciWnd;
 class MidiOut;
+class MixerDevice;
 class PlaySound;
+class SoundLines;
 class WaveOut;
 class Win32Process;
 
@@ -77,6 +79,7 @@ public:
     ///@}
 
 private:
+    std::shared_ptr<SoundLines> _lines; // the volumes the devices share
     std::unique_ptr<DirectX> _directX;
     std::unique_ptr<Direct3DRM> _retainedMode; // holds _directX
     std::unique_ptr<DirectSound> _directSound;
@@ -89,6 +92,7 @@ private:
     std::unique_ptr<MidiOut> _midiOut;
     std::unique_ptr<Mci> _mci; // holds _cdAudio
     std::unique_ptr<PlaySound> _playSound;
+    std::unique_ptr<MixerDevice> _mixerDevice;
     std::unique_ptr<A3d> _a3d;
 };
 

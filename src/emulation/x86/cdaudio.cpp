@@ -13,6 +13,7 @@
 #include "audio/stream.h"
 #include "common/cue.h"
 #include "common/stream.h"
+#include "emulation/x86/sound_lines.h"
 
 #include <algorithm>
 #include <cctype>
@@ -245,11 +246,17 @@ struct CdAudio::State {
     uint32_t fromMs = 0;
     uint32_t toMs = 0;
     uint64_t startMs = 0;
-    uint32_t stoppedMs = 0;        // where it is when not playing
-    uint32_t volume = 0xffffffffu; // the aux device's: left low word, right high
+    uint32_t stoppedMs = 0; // where it is when not playing
+    std::shared_ptr<SoundLines> lines;
     audio::SoundHandle sound = audio::kNoSound;
 
-    State(CdAudio &o, Win32Process &p) : owner(o), process(p) {}
+    State(CdAudio &o, Win32Process &p, std::shared_ptr<SoundLines> l) : owner(o), process(p), lines(std::move(l)) {
+        lines->onChange([this](SoundLines::Line, bool) { applyVolume(); });
+    }
+    void applyVolume() const {
+        if (sound != audio::kNoSound && owner.mixer)
+            lines->apply(*owner.mixer, sound, SoundLines::kCd);
+    }
     uint64_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
 
     uint32_t trackLength(int n) const { return disc.lengthMs && n >= 1 && n <= disc.tracks ? disc.lengthMs(n) : 0; }
@@ -314,11 +321,6 @@ struct CdAudio::State {
             owner.mixer->stop(sound);
         sound = audio::kNoSound;
     }
-    int mixerVolume() const {
-        const uint32_t left = volume & 0xffff;
-        const uint32_t right = volume >> 16;
-        return int((left + right) / 2 * uint32_t(audio::kMaxVolume) / 0xffff);
-    }
     // Plays from `from` to `to` on the disc: the tracks between, loaded now.
     void play(uint32_t from, uint32_t to) {
         silence();
@@ -339,8 +341,8 @@ struct CdAudio::State {
             return;
         const size_t skip = size_t(from - trackStart(first)) * kRate / 1000;
         const size_t count = size_t(toMs - fromMs) * kRate / 1000;
-        sound = owner.mixer->play(std::make_shared<Span>(std::move(sounds), skip, count), audio::SoundType::kMusic,
-                                  mixerVolume());
+        sound = owner.mixer->play(std::make_shared<Span>(std::move(sounds), skip, count), audio::SoundType::kMusic);
+        applyVolume();
     }
     void stop() {
         stoppedMs = position();
@@ -446,7 +448,8 @@ uint32_t CdAudio::State::command(Cpu &c, uint32_t message, uint32_t flags, uint3
     }
 }
 
-CdAudio::CdAudio(Win32Process &process) : _s(std::make_unique<State>(*this, process)) {
+CdAudio::CdAudio(Win32Process &process, std::shared_ptr<SoundLines> lines)
+    : _s(std::make_unique<State>(*this, process, orOwnLines(std::move(lines)))) {
     State *s = _s.get();
     const char *dll = "WINMM.dll";
     // The CD's volume, as an auxiliary device: AUXCAPSA is a manufacturer,
@@ -471,15 +474,13 @@ CdAudio::CdAudio(Win32Process &process) : _s(std::make_unique<State>(*this, proc
         if (c.arg(0) != 0)
             return kErrBadDeviceId;
         if (c.valid(c.arg(1), 4))
-            c.write32(c.arg(1), s->volume);
+            c.write32(c.arg(1), s->lines->volume(SoundLines::kCd));
         return 0u;
     });
-    process.provideStdcall(dll, "auxSetVolume", 2, [this, s](Cpu &c) {
+    process.provideStdcall(dll, "auxSetVolume", 2, [s](Cpu &c) {
         if (c.arg(0) != 0)
             return kErrBadDeviceId;
-        s->volume = c.arg(1);
-        if (s->sound != audio::kNoSound && mixer)
-            mixer->setVolume(s->sound, s->mixerVolume());
+        s->lines->setVolume(SoundLines::kCd, c.arg(1));
         return 0u;
     });
 }
