@@ -44,7 +44,7 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 | System | Now | Missing for the era |
 |---|---|---|
 | AVI (`src/video/avi.cpp`) | Cinepak, Microsoft Video 1, Microsoft RLE and uncompressed pictures, palette changes, and sound in every format of a WAV's ([page](common/video/avi.md)) | Indeo 2 and 3 |
-| QuickTime for Windows | Nothing | The MOV container, then its Animation (`rle `), Video (`rpza`) and Graphics (`smc `) codecs; Cinepak is there |
+| QuickTime for Windows (`src/video/mov.cpp`) | MOV files with Cinepak or uncompressed pictures, and PCM, IMA ADPCM, A-law or mu-law sound ([page](common/video/mov.md)) | The Animation (`rle `), Video (`rpza`) and Graphics (`smc `) codecs, whose published descriptions couldn't be reached |
 | FLIC, Smacker | Both decode | Nothing known |
 | Video for Windows' calls | `MCIWnd` in part; `DrawDib` for uncompressed pictures | MCI's `avivideo` device, `ICOpen` and the `ICDecompress` calls, `AVIFile`; `DrawDib` with a codec |
 
@@ -114,14 +114,16 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - Windows 3.1's two-part MIDI files, which carry the music twice, for
      base-level devices (channels 13 to 16) and extended ones (1 to 10):
      one part is played, never both.
-3. **Movies** (next):
+3. **Movies** (done, but for Indeo 2 and 3 and QuickTime's own three
+   codecs, which wait for their published descriptions, as the pages listed
+   below couldn't be reached):
    - in AVI: uncompressed frames, Microsoft RLE, ADPCM sound, palette
      changes, and Cinepak named only in `strf`;
    - Indeo 3, then Indeo 2;
    - the MOV container and its three codecs, resource forks flattened as
      Windows' files have them;
    - the shared movie player takes whatever the AVI reader decodes.
-4. **GDI and the palette:**
+4. **GDI and the palette** (next):
    - the general part of Yahtzee's GDI moves to the shared one, in a commit
      that changes no behaviour, Yahtzee's tests passing before and after;
    - the missing drawing, brushes, 1- and 4-bit bitmaps and clipping;

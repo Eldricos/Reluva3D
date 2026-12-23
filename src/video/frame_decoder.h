@@ -95,5 +95,13 @@ constexpr uint32_t kRle4 = 2;         // BI_RLE4
  * @param topDown Whether uncompressed frames start at the top row.
  */
 std::unique_ptr<FrameDecoder> makeWindowsDecoder(uint32_t codec, int width, int height, int bits, bool topDown = false);
+/** The same for a QuickTime movie's codec, always a four-character code. */
+std::unique_ptr<FrameDecoder> makeQuickTimeDecoder(uint32_t codec, int width, int height, int bits);
+
+/**
+ * The colours a QuickTime movie with none of its own is in: a Macintosh's
+ * for 8 bits; for fewer, or `grey`, evenly spaced greys, from white to black.
+ */
+MoviePalette macPalette(int bits, bool grey);
 
 } // namespace reluva::video

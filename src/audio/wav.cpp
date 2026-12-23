@@ -4,6 +4,7 @@
 #include "audio/wav.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -253,6 +254,29 @@ Error decodeWav(const std::vector<uint8_t> &d, Sound &out) {
     if (out.loopEnd > out.frames() || out.loopStart >= out.loopEnd)
         out.loopStart = out.loopEnd = 0;
     return Error::success();
+}
+
+std::vector<int16_t> decodeAppleIma(std::span<const uint8_t> data, int channels) {
+    const size_t width = size_t(std::max(1, channels));
+    const size_t packets = data.size() / kAppleImaBytes / width * width;
+    std::vector<int16_t> out(packets * kAppleImaFrames);
+    std::vector<ImaChannel> state(width);
+    for (size_t packet = 0; packet < packets; ++packet) {
+        const uint8_t *p = &data[packet * kAppleImaBytes];
+        // The top 9 bits of the sample before, and the step's index. A
+        // channel that got there already has the sample whole, and keeps it.
+        ImaChannel &ch = state[packet % width];
+        const int start = int16_t(p[0] << 8 | (p[1] & 0x80));
+        const int index = std::min(p[1] & 0x7f, 88);
+        if (index != ch.index || std::abs(start - ch.sample) > 0x7f)
+            ch = {start, index};
+        int16_t *to = &out[packet / width * width * kAppleImaFrames + packet % width];
+        for (size_t i = 0; i < kAppleImaFrames; ++i, to += width) {
+            const uint8_t codes = p[2 + i / 2];
+            *to = ch.decode(i % 2 ? codes >> 4 : codes & 15);
+        }
+    }
+    return out;
 }
 
 Error decodeImaAdpcm(const uint8_t *data, size_t size, int channels, int rate, size_t blockAlign, size_t frameLimit,

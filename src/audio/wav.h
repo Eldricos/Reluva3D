@@ -6,6 +6,7 @@
 #include "audio/sound.h"
 #include "common/types.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -60,6 +61,13 @@ Error decodeWav(const std::vector<uint8_t> &data, Sound &out);
  */
 Error decodeImaAdpcm(const uint8_t *data, size_t size, int channels, int rate, size_t blockAlign, size_t frameLimit,
                      Sound &out);
+
+/** Apple's IMA ADPCM ("ima4"): packets for each channel in turn, each its own start. */
+///@{
+constexpr size_t kAppleImaFrames = 64; // to a packet
+constexpr size_t kAppleImaBytes = 34;
+std::vector<int16_t> decodeAppleIma(std::span<const uint8_t> data, int channels);
+///@}
 
 /** A 16-bit PCM WAV file of the sound, for checking it elsewhere. */
 std::vector<uint8_t> encodePcmWav(const Sound &sound);

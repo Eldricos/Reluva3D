@@ -2,8 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's shared commands for games' media: a CD image's audio
-// tracks, AVI movies, FLIC animations and MIDI files (common/cue.h,
-// video/avi.h, video/flic.h, audio/midi_player.h).
+// tracks, AVI and QuickTime movies, FLIC animations and MIDI files
+// (common/cue.h, video/avi.h, video/mov.h, video/flic.h,
+// audio/midi_player.h).
 
 #include "audio/decode.h"
 #include "audio/fm_synth.h"
@@ -17,6 +18,7 @@
 #include "common/stream.h"
 #include "video/avi.h"
 #include "video/flic.h"
+#include "video/mov.h"
 #include "devtools/tool.h"
 
 #include <algorithm>
@@ -37,6 +39,36 @@
 namespace {
 
 using namespace reluva::tool;
+
+// The frames asked for, by number or as "all", from one argument on.
+struct FrameChoice {
+    std::set<int> numbers;
+    bool all = false;
+
+    FrameChoice(int argc, char **argv, int from) {
+        for (int i = from; i < argc; ++i) {
+            if (std::strcmp(argv[i], "all") == 0)
+                all = true;
+            else
+                numbers.insert(std::atoi(argv[i]));
+        }
+    }
+    bool has(int frame) const { return all || numbers.count(frame) > 0; }
+};
+
+void writeFrame(const std::filesystem::path &dir, int number, const reluva::Surface &s) {
+    reluva::image::Image picture;
+    picture.w = s.w;
+    picture.h = s.h;
+    picture.rgba.resize(size_t(s.w) * size_t(s.h) * 4);
+    for (int y = 0; y < s.h; y++)
+        std::memcpy(&picture.rgba[size_t(y) * size_t(s.w) * 4], s.row(y), size_t(s.w) * 4);
+    char name[32];
+    std::snprintf(name, sizeof name, "frame_%04d.tga", number);
+    const std::vector<uint8_t> tga = reluva::image::encodeTga(picture);
+    std::ofstream(dir / name, std::ios::binary)
+        .write(reinterpret_cast<const char *>(tga.data()), std::streamsize(tga.size()));
+}
 
 // An AVI's streams, and its video decoded from start to end, timed; the
 // frames asked for written as frame_NNNN.tga.
@@ -68,14 +100,7 @@ int cmdAviFrames(int argc, char **argv) {
                     double(movie.audio().size()) / (movie.audioRate() * movie.audioChannels() * movie.audioBits() / 8));
     if (!movie.canDecode())
         return 0;
-    std::set<int> wanted;
-    bool all = false;
-    for (int i = 4; i < argc; ++i) {
-        if (std::strcmp(argv[i], "all") == 0)
-            all = true;
-        else
-            wanted.insert(std::atoi(argv[i]));
-    }
+    const FrameChoice wanted(argc, argv, 4);
     const std::filesystem::path dir = argc > 3 ? argv[3] : "";
     if (!dir.empty()) {
         std::error_code ec;
@@ -85,24 +110,57 @@ int cmdAviFrames(int argc, char **argv) {
     int written = 0;
     while (movie.decodeNextFrame()) {
         const int f = movie.currentFrame();
-        if (dir.empty() || !(all || wanted.count(f)))
+        if (dir.empty() || !wanted.has(f))
             continue;
-        const reluva::Surface &s = movie.surface();
-        reluva::image::Image picture;
-        picture.w = s.w;
-        picture.h = s.h;
-        picture.rgba.resize(size_t(s.w) * size_t(s.h) * 4);
-        for (int y = 0; y < s.h; y++)
-            std::memcpy(&picture.rgba[size_t(y) * size_t(s.w) * 4], s.row(y), size_t(s.w) * 4);
-        char name[32];
-        std::snprintf(name, sizeof name, "frame_%04d.tga", f);
-        const std::vector<uint8_t> tga = reluva::image::encodeTga(picture);
-        std::ofstream(dir / name, std::ios::binary)
-            .write(reinterpret_cast<const char *>(tga.data()), std::streamsize(tga.size()));
+        writeFrame(dir, f, movie.surface());
         ++written;
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     std::printf("all %d frames decoded in %.0f ms; %d written\n", movie.frameCount(), ms, written);
+    return 0;
+}
+
+// A QuickTime movie's tracks and frames, as cmdAviFrames gives an AVI's;
+// its sound is written beside them as sound.wav.
+int cmdMovFrames(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool mov-frames <file.mov> [output dir] [frame number... | all]\n");
+        return 2;
+    }
+    Bytes data;
+    if (!readFile(argv[2], data))
+        return 1;
+    reluva::mov::Decoder movie;
+    if (!movie.load(std::make_unique<reluva::MemoryReadStream>(std::move(data)))) {
+        std::fprintf(stderr, "%s: not a QuickTime movie with a video track\n", argv[2]);
+        return 1;
+    }
+    std::string codec;
+    for (int i = 0; i < 4; i++)
+        codec += char(movie.videoCodec() >> (8 * i));
+    std::printf("video: %s %dx%d, %d frames in %.2f s%s\n", codec.c_str(), movie.width(), movie.height(),
+                movie.frameCount(), movie.frameStart(movie.frameCount()),
+                movie.canDecode() ? "" : ", in a codec not decoded here");
+    const reluva::audio::Sound &sound = movie.sound();
+    if (sound.samples.empty())
+        std::printf("no sound (or in a format not read)\n");
+    else
+        std::printf("sound: %d Hz, %d channel(s), %.2f s\n", sound.rate, sound.channels,
+                    double(sound.frames()) / sound.rate);
+    if (argc < 4)
+        return 0;
+    const std::filesystem::path dir = argv[3];
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (!sound.samples.empty()) {
+        const std::vector<uint8_t> wav = reluva::audio::encodePcmWav(sound);
+        std::ofstream(dir / "sound.wav", std::ios::binary)
+            .write(reinterpret_cast<const char *>(wav.data()), std::streamsize(wav.size()));
+    }
+    const FrameChoice wanted(argc, argv, 4);
+    while (movie.decodeNextFrame())
+        if (wanted.has(movie.currentFrame()))
+            writeFrame(dir, movie.currentFrame(), movie.surface());
     return 0;
 }
 
@@ -417,20 +475,21 @@ int cmdMidiRender(int argc, char **argv) {
 }
 
 const Commands kCommands(
-    "",
-    {
-        {"avi-frames", "<file.avi> [output dir] [frame number... | all]",
-         "an AVI's streams; decode every frame (Cinepak), timed, writing those asked for as TGA files", cmdAviFrames},
-        {"flic-frames", "<file.flc> [output dir] [frame number... | all]",
-         "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
-        {"cue-rip", "<file.cue> [output dir]",
-         "list a CD image's tracks; write each audio track as trackNN.wav (games' CD music)", cmdCueRip},
-        {"midi-render", "<file.mid> <out.wav> [instruments.sf2|.dls]",
-         "play a MIDI file into a WAV, on the FM synthesizer or on a SoundFont's or DLS file's instruments",
-         cmdMidiRender},
-        {"prologic", "<in.wav> <out prefix> [-passive] [-window ms] [-delay ms] [-csv file] [-quiet]",
-         "a stereo recording through the Pro Logic decoder model: four mono WAVs (L, C, R, S) and levels by window",
-         cmdProLogic},
-    });
+    "", {
+            {"avi-frames", "<file.avi> [output dir] [frame number... | all]",
+             "an AVI's streams; decode every frame, timed, writing those asked for as TGA files", cmdAviFrames},
+            {"mov-frames", "<file.mov> [output dir] [frame number... | all]",
+             "a QuickTime movie's tracks; write its sound, and the frames asked for as TGA files", cmdMovFrames},
+            {"flic-frames", "<file.flc> [output dir] [frame number... | all]",
+             "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
+            {"cue-rip", "<file.cue> [output dir]",
+             "list a CD image's tracks; write each audio track as trackNN.wav (games' CD music)", cmdCueRip},
+            {"midi-render", "<file.mid> <out.wav> [instruments.sf2|.dls]",
+             "play a MIDI file into a WAV, on the FM synthesizer or on a SoundFont's or DLS file's instruments",
+             cmdMidiRender},
+            {"prologic", "<in.wav> <out prefix> [-passive] [-window ms] [-delay ms] [-csv file] [-quiet]",
+             "a stereo recording through the Pro Logic decoder model: four mono WAVs (L, C, R, S) and levels by window",
+             cmdProLogic},
+        });
 
 } // namespace

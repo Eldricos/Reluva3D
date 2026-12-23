@@ -66,4 +66,33 @@ std::unique_ptr<FrameDecoder> makeWindowsDecoder(uint32_t codec, int width, int 
     return nullptr;
 }
 
+std::unique_ptr<FrameDecoder> makeQuickTimeDecoder(uint32_t codec, int width, int height, int bits) {
+    if (width <= 0 || height <= 0 || width > kLargestSide || height > kLargestSide)
+        return nullptr;
+    if (codec == avi::fourcc("cvid"))
+        return std::make_unique<cinepak::Decoder>(width, height);
+    if (codec == avi::fourcc("raw ") && (bits == 2 || DibVideoDecoder::takes(bits)))
+        return std::make_unique<QuickTimeRawDecoder>(width, height, bits);
+    return nullptr;
+}
+
+MoviePalette macPalette(int bits, bool grey) {
+    MoviePalette palette{};
+    if (grey || bits != 8) {
+        const int last = (1 << std::clamp(bits, 1, 8)) - 1;
+        for (int i = 0; i <= last; ++i)
+            palette[size_t(i)] = uint32_t(255 - 255 * i / last) * 0x010101;
+        return palette;
+    }
+    // A cube of 6 steps to each colour, but for its black; ten more steps of
+    // red, green, blue and grey, those not in the cube; and black.
+    size_t at = 0;
+    for (uint32_t i = 0; i < 215; ++i)
+        palette[at++] = (5 - i / 36) * 0x330000 | (5 - i / 6 % 6) * 0x3300 | (5 - i % 6) * 0x33;
+    for (const uint32_t color : {0x010000u, 0x000100u, 0x000001u, 0x010101u})
+        for (const uint32_t level : {0xeeu, 0xddu, 0xbbu, 0xaau, 0x88u, 0x77u, 0x55u, 0x44u, 0x22u, 0x11u})
+            palette[at++] = color * level;
+    return palette;
+}
+
 } // namespace reluva::video
