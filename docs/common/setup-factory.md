@@ -56,8 +56,8 @@ after those in the installer.
   where the installer does, and every one is byte for byte what the
   installed folder has. `common.unit.archives` unpacks an installer made in
   code, and damaged ones.
-- **Confidence:** confirmed on that one installer; the names given to
-  fields are inferred from their values.
+- **Confidence:** confirmed on that one installer; inferred for the names
+  given to fields.
 
 ## Used by
 
