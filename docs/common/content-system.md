@@ -6,8 +6,7 @@ releases, engine adapters, advanced content, more games, the
 launcher's windows tested, and main's library features under a
 profile. Every game Reluva plays but Birth of the Federation and New
 Worlds loads mods through it, passes the adapter obligation checks on
-synthetic data, and has run mod profiles with the real game, but for
-And Then There Were None, whose files haven't been to hand. A mod's
+synthetic data, and has run mod profiles with the real game. A mod's
 game code runs only after the player agrees to it at launch, and each
 profile has its own save folder. Code: `src/common/content_*`,
 `src/common/mod_*`, `src/common/sha256.*` and the managed save paths
@@ -97,7 +96,9 @@ acceptance holds them again (P8.7), and Phase 9's (P9.7).
   [Phase 4 status](#phase-4-status).
 
 Not done: what Phase 9's acceptance carries forward
-([Phase 9 status](#phase-9-status), P9.7).
+([Phase 9 status](#phase-9-status), P9.7), but And Then There Were
+None under a profile, since done
+([below](#and-then-there-were-none-under-a-profile)).
 
 ## How it works
 
@@ -4584,6 +4585,47 @@ Not done, carried forward:
 
 Phase 9 was accepted as it stands on 2026-12-23, with the items above
 carried forward.
+
+### And Then There Were None under a profile
+
+Taken up after Phase 9, on 2026-12-23, once the owner had uploaded the
+English release (two CDs and an install). P7.8c gave the game its
+layers over the archive, choices, layout and scripts, tested with
+synthetic data; what it lacked was the real game.
+
+- **The release.** The `release`, `scripts` and `import` steps gave
+  their committed records. The install is the CDs' import byte for
+  byte, all 5,865 files.
+- **Release files** (`officialFiles`): `src/engines/awe/attwn/release_files.cpp`,
+  the 5,865 files the CDs' cabinets install, signed as Orient
+  Express's are, by the first 5,000 bytes' MD5 and the size, from the
+  import. Among them are 544 `vssver.scc`, SourceSafe's records, which
+  the publisher left in its folders and the setup installs. Each
+  game's list is now behind its own `releaseFiles()`, chosen by
+  `awe::officialFiles`.
+- **The content check** (`awe content-check`) needed one change: its
+  test mod gave `text/acts.txt` a line more, which only Orient Express
+  has. This game's acts are in a table for each chapter
+  (`Text/Chapter01.act`, read as `text/chapter01.txt`, whose rows that
+  aren't an act's are skipped), so its test mod changes the first.
+  With the real install, 0 problems: 5,865 files played with no
+  profile and with an empty one, the test mod's and a rival's files as
+  the profile chose, the same 4,005 screens in 20 s under each, safe
+  mode, and the install, mods and content system unchanged after. The
+  new step `awe.attwn.gamedata.content` records it, the same on a
+  second run.
+- **The capture check** (`awe capture-check`), against a copy of the
+  release with two tables changed, a new file, the program changed and
+  two `Thumbs.db`: the three kept as a mod, the program and the
+  system's files left out, both folders unchanged, 0 problems. Against
+  a release missing a chapter's table, the copy's is named as the
+  release's, still missing, not kept: the list does that. With the
+  list taken out (a mutant), that table was kept as the player's own,
+  and `awe.unit.content` failed.
+
+Tests: `awe.unit.content` (each game's list: Orient Express's as
+before, this game's 5,865 names each once, its program in it and not
+Orient Express's); `awe.attwn.gamedata.content`.
 
 ### Later phases
 
