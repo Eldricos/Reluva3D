@@ -11,7 +11,8 @@
 
 namespace reluva::ishell {
 
-/** The pointers a title's elements name, from the pictures in its Scripts folder. */
+/** The pointers a title's elements name, from the pictures in its Scripts folder,
+ * and those over a scene (Panorama::pointer()), drawn here. */
 class Cursors {
 public:
     /** Reads both pictures; those of one that can't be read are left out. */

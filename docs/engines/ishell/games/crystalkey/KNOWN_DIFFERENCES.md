@@ -14,6 +14,14 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Saved games** go to the player's saves folder, not into the game's
   ([tables.md](formats/tables.md#in-reluva)).
 
+- **Dragging the view** turns it evenly. The original turns a step more
+  each time the mouse reports a move, which a modern mouse does hundreds of
+  times a second, so the view leaps
+  ([panorama.md](systems/panorama.md#dragging)).
+
+- **The pointers over a scene** are Reluva's own drawings; the original's
+  are QuickTime's ([panorama.md](systems/panorama.md#pointers-over-a-scene)).
+
 ## Bugs fixed
 
 None yet.

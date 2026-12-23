@@ -2,7 +2,7 @@
 # Written by `reluva-tests ishell.engine --update`; review its diff before committing.
 detect: crystalkey: The Crystal Key (unknown release)
 play.result: ok
-play.screens: 34 a126caefd2988945
+play.screens: 24 59defa4aeba87132
 play.time: 3501
 play.saves: 1
 window: 640x480 Reluva - The Crystal Key

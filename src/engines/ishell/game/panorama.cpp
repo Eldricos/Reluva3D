@@ -14,12 +14,18 @@ namespace {
 
 constexpr double kRadian = std::numbers::pi / 180;
 
-// How long a swing takes, and how fast it's turned by dragging: ours, as QuickTime VR's aren't known. A drag turns
-// it as fast as the pointer is far from where it was pressed, once it's further than a hand shakes.
-constexpr double kSwingMs = 1000;
-constexpr double kStillPixels = 4;
-constexpr double kTurnsPerPixel = 0.016; // of the field of view, a second
-constexpr double kZoomPerSecond = 0.6;   // of the field of view
+// QuickTime VR's own, measured from a recording: a swing is steps of 2 degrees, 32 a second.
+constexpr double kSwingStep = 2;
+constexpr double kStepMs = 1000 / 32.0;
+
+// A drag turns it as fast as the pointer is far from where it was pressed, slower at first; measured too.
+constexpr double kStillPixels = 2;
+constexpr double kTurnsPerPixel = 0.0086; // of the field of view, a second
+constexpr double kStartingPart = 0.42;
+constexpr double kStartingMs = 600;
+
+constexpr int kArrowPixels = 4;        // from the press, before the pointer is an arrow
+constexpr double kZoomPerSecond = 0.6; // of the field of view: ours
 
 double wrapped(double pan) {
     pan = std::fmod(pan, 360);
@@ -83,15 +89,19 @@ void Panorama::swing(double now) {
     _from = _shown;
     _swinging = true;
     _swungAt = now;
+    const double furthest =
+        std::max(std::abs(std::remainder(_view.pan - _from.pan, 360)), std::abs(_view.tilt - _from.tilt));
+    _swingMs = std::max(std::floor(furthest / kSwingStep), 1.0) * kStepMs;
 }
 
 bool Panorama::idle(double now) {
     const double seconds = std::clamp((now - _movedAt) / 1000, 0.0, 0.1);
     _movedAt = now;
     if (_node->around && _pressed) {
+        const double full = kStartingPart + (1 - kStartingPart) * std::min((now - _pressedAt) / kStartingMs, 1.0);
         const auto speed = [&](int distance) {
             const double past = std::max(std::abs(distance) - kStillPixels, 0.0);
-            return std::copysign(past * kTurnsPerPixel * _view.fov * seconds, distance);
+            return std::copysign(past * kTurnsPerPixel * full * _view.fov * seconds, distance);
         };
         _view.pan -= speed(_dragX - _pressX);
         _view.tilt -= speed(_dragY - _pressY);
@@ -102,15 +112,14 @@ bool Panorama::idle(double now) {
 
     View view = _view;
     if (_swinging) {
-        const double part = std::clamp((now - _swungAt) / kSwingMs, 0.0, 1.0);
+        const double part = std::clamp((now - _swungAt) / _swingMs, 0.0, 1.0);
         if (part >= 1) {
             _swinging = false;
         } else {
-            // Starting and ending gently, the shorter way around.
-            const double eased = part * part * (3 - 2 * part);
+            // The shorter way around.
             const double turn = std::remainder(_view.pan - _from.pan, 360);
-            view = {wrapped(_from.pan + turn * eased), _from.tilt + (_view.tilt - _from.tilt) * eased,
-                    _from.fov + (_view.fov - _from.fov) * eased};
+            view = {wrapped(_from.pan + turn * part), _from.tilt + (_view.tilt - _from.tilt) * part,
+                    _from.fov + (_view.fov - _from.fov) * part};
         }
     }
     if (view == _shown)
@@ -251,9 +260,32 @@ void Panorama::press(int x, int y, double now) {
 }
 
 void Panorama::drag(int x, int y) {
-    _moved |= std::abs(x - _pressX) > kStillPixels || std::abs(y - _pressY) > kStillPixels;
+    _moved |= std::abs(x - _pressX) > kArrowPixels || std::abs(y - _pressY) > kArrowPixels;
     _dragX = x;
     _dragY = y;
+}
+
+std::string Panorama::pointer() const {
+    const int across = _pressed ? _dragX - _pressX : 0;
+    const int down = _pressed ? _dragY - _pressY : 0;
+    std::string arrow;
+    if (down < -kArrowPixels)
+        arrow += "Up";
+    else if (down > kArrowPixels)
+        arrow += "Down";
+    if (across < -kArrowPixels)
+        arrow += "Left";
+    else if (across > kArrowPixels)
+        arrow += "Right";
+    if (!_node->around || arrow.empty())
+        return _hotSpot ? "sceneHand" : "scene";
+    if (hotSpotAt(_dragX, _dragY))
+        return "sceneOver";
+    View further = _view;
+    further.tilt += std::abs(down) <= kArrowPixels ? 0 : down < 0 ? 1 : -1;
+    limit(further);
+    const bool stopped = std::abs(down) > kArrowPixels && further.tilt == _view.tilt;
+    return "scene" + arrow + (stopped ? "Stop" : "");
 }
 
 bool Panorama::clicked(double now) const {

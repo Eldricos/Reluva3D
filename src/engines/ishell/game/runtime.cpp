@@ -564,8 +564,10 @@ void Runtime::goTo(Element &element, double time) {
 void Runtime::stepClock(const ElementPtr &element) {
     Element &e = *element;
     if (e.panorama) {
-        if (e.panorama->idle(now()))
+        if (e.panorama->idle(now())) {
+            updateCursor(); // a hot spot may have come under it
             invalidate();
+        }
         return;
     }
     if (!e.clock.running)
@@ -639,8 +641,8 @@ void Runtime::updateCursor() {
         cursor = _busyCursor;
     else if (under)
         cursor = under->cursor.empty() ? _inCursor : under->cursor;
-    if (under && under->panorama && under->panorama->hotSpot() && _status != Status::kLoading)
-        cursor = "oFingerCursor";
+    if (under && under->panorama && _status != Status::kLoading)
+        cursor = under->panorama->pointer();
     _cursor = cursor;
 }
 
@@ -698,6 +700,7 @@ void Runtime::mouseDragged(int x, int y) {
         int top = 0;
         origin(*pressed, left, top);
         pressed->panorama->drag(x - left, y - top);
+        updateCursor();
     } else if (pressed && pressed->enabled) {
         int left = 0;
         int top = 0;
@@ -730,6 +733,7 @@ void Runtime::mouseUp(int x, int y) {
     const ElementPtr pressed = _mouseElement.lock();
     if (pressed && pressed->panorama)
         pressed->panorama->release();
+    updateCursor();
     if (pressed && pressed->enabled && pressed->panorama) {
         const int node = pressed->panorama->node();
         const int spot = pressed->panorama->hotSpot();

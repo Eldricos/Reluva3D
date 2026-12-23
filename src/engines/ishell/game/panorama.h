@@ -82,6 +82,10 @@ public:
     /** Whether it was let go as it was pressed: soon, and in the same place. */
     bool clicked(double now) const;
     ///@}
+    /** The pointer QuickTime VR shows over it, by Cursors' names: a ring, with a hand
+     * over a hot spot; an arrow the way it's dragged, barred when it can't tilt further,
+     * and another over a hot spot. */
+    std::string pointer() const;
     /** Zooms in (1) or out (-1) as time passes, or stops (0). */
     void zoom(int direction) { _zoom = direction; }
 
@@ -121,6 +125,7 @@ private:
     bool _swinging = false;
     View _from;
     double _swungAt = 0;
+    double _swingMs = 0;
 
     bool _pressed = false;
     int _pressX = 0;

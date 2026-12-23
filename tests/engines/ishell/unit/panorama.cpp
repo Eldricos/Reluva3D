@@ -3,6 +3,7 @@
 
 // QuickTime VR scenes: reading a made-up one, and looking around in it.
 
+#include "engines/ishell/game/cursors.h"
 #include "engines/ishell/game/panorama.h"
 
 #include "tests/engines/ishell/scene_writer.h"
@@ -102,6 +103,15 @@ void testTurning(const std::filesystem::path &tmp) {
     }
     CHECK(!red && moved > 50 && !panorama.idle(1510) && panorama.view().pan == 320);
 
+    // 43.6 degrees take 21 steps, as in the recording: 656 ms, at an even speed.
+    panorama.setAngle(0, 0, false);
+    panorama.idle(1520);
+    panorama.setAngle(0, 43.6, false);
+    panorama.swing(1600);
+    CHECK(panorama.idle(1600 + 650) && panorama.idle(1600 + 657) && !panorama.idle(1600 + 700));
+    panorama.setAngle(0, 320, false);
+    panorama.idle(1990);
+
     // Held to the right of where it was pressed, it keeps turning that way; let go, it stops.
     panorama.press(8, 4, 2000);
     CHECK(panorama.clicked(2010));
@@ -109,10 +119,18 @@ void testTurning(const std::filesystem::path &tmp) {
     CHECK(!panorama.clicked(2010));
     for (double now = 2000; now < 2500; now += 10)
         panorama.idle(now);
-    const double turned = panorama.view().pan;
+    double turned = panorama.view().pan;
     CHECK(turned < 320 && turned > 270);
+    // Then as fast as it gets: 8 pixels, less 2, by 0.0086 of 40 degrees.
+    for (double now = 2500; now < 2700; now += 10)
+        panorama.idle(now);
+    const double before = panorama.view().pan;
+    for (double now = 2700; now < 2800; now += 10)
+        panorama.idle(now);
+    turned = panorama.view().pan;
+    CHECK(std::abs(before - turned - 0.2064) < 0.001);
     panorama.release();
-    panorama.idle(2510);
+    panorama.idle(2810);
     CHECK(panorama.view().pan == turned);
     panorama.press(8, 4, 3000);
     CHECK(!panorama.clicked(3600)); // held too long
@@ -124,7 +142,50 @@ void testTurning(const std::filesystem::path &tmp) {
     CHECK(panorama.view().fov == 10);
 }
 
+void testPointers(const std::filesystem::path &tmp) {
+    ishell::test::writeScene(tmp / "d.scene");
+    Panorama panorama;
+    CHECK(!panorama.open(tmp / "d.scene", 10));
+    panorama.setAngle(0, 180, false); // away from the hot spot
+    panorama.idle(0);
+    Cursors cursors;
+    cursors.load(tmp); // a game without pictures of its own
+    const auto at = [&](int x, int y) {
+        panorama.drag(8 + x, 4 + y);
+        const std::string name = panorama.pointer();
+        const Cursor *cursor = cursors.find(name, 0);
+        CHECK(cursor && !cursor->empty());
+        return name;
+    };
+    CHECK(panorama.pointer() == "scene");
+    panorama.press(8, 4, 0);
+    CHECK(at(4, 4) == "scene");
+    CHECK(at(5, 0) == "sceneRight" && at(-5, 0) == "sceneLeft" && at(0, -5) == "sceneUp" && at(0, 5) == "sceneDown");
+    CHECK(at(5, 5) == "sceneDownRight" && at(-5, 5) == "sceneDownLeft");
+    CHECK(at(5, -5) == "sceneUpRight" && at(-5, -5) == "sceneUpLeft");
+    panorama.setAngle(0, 45, false);
+    panorama.idle(0);
+    CHECK(at(5, 0) == "sceneOver");
+    panorama.setAngle(0, 180, false);
+    panorama.setAngle(1, 90, false); // as high as it goes
+    panorama.idle(0);
+    CHECK(at(0, -5) == "sceneUpStop" && at(5, -5) == "sceneUpRightStop" && at(-5, -5) == "sceneUpLeftStop");
+    CHECK(at(0, 5) == "sceneDown" && at(5, 0) == "sceneRight");
+    panorama.setAngle(1, -90, false);
+    panorama.idle(0);
+    CHECK(at(0, 5) == "sceneDownStop" && at(5, 5) == "sceneDownRightStop" && at(-5, 5) == "sceneDownLeftStop");
+    CHECK(at(0, -5) == "sceneUp");
+    panorama.release();
+    CHECK(panorama.pointer() == "scene");
+    panorama.setHotSpot(7);
+    CHECK(panorama.pointer() == "sceneHand" && cursors.find("sceneHand", 0));
+    // Outlined: the tip of the arrow to the left, and beyond it.
+    const Cursor *left = cursors.find("sceneLeft", 0);
+    CHECK(left && left->pixel(0, 7)[0] == 255 && left->pixel(0, 6)[0] == 0 && left->pixel(0, 6)[3] == 255);
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("ishell.unit.panorama",
-                                        {{"scene", testScene}, {"looking", testLooking}, {"turning", testTurning}});
+static const reluva::test::Suite
+    kSuite("ishell.unit.panorama",
+           {{"scene", testScene}, {"looking", testLooking}, {"turning", testTurning}, {"pointers", testPointers}});

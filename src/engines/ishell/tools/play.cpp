@@ -99,7 +99,9 @@ bool turnTo(const Element &element, int spot, int &x, int &y) {
         return false;
     panorama.setAngle(0, view.pan, false);
     panorama.setAngle(1, view.tilt, false);
-    panorama.idle(0);
+    // Long after any swing that hasn't ended.
+    constexpr double kLater = 1e12;
+    panorama.idle(kLater);
     // The nearest to the middle, as one with a hole doesn't cover its own.
     int nearest = INT_MAX;
     for (int py = 0; py < panorama.height(); py += 3)
