@@ -64,6 +64,7 @@ public:
     /** Draws the frame, the system's figures, its build queue and the tab's panel; not the strip. */
     void draw(Surface &screen) const;
     /** The time, in milliseconds, for a pulsing button; the engine's, each frame. */
+    using LayoutScreen::cancelPointerInput;
     using LayoutScreen::setTime;
 
 private:

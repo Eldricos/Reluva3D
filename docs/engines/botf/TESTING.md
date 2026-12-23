@@ -35,7 +35,9 @@ options, a setting changed and a volume dragged, then cancelled; the
 options again, tactical combat changed and accepted, and a new game's
 setup showing it; Load Game, an empty slot clicked, a save chosen and
 accepted; the Hall of Fame and its Return; Multiplayer Setup, Host,
-Network and a game's name typed, then Cancel; and Quit Game. Each screen's checksum is in its record
+Network and a game's name typed, then Cancel; and Quit Game. Each screen's checksum is in its record,
+with the `Stbof.ini` and the save the run wrote to Reluva's folder for the
+game, the install's own left as they were
 (`data/engine-record.txt`).
 
 ### The game-files test
@@ -76,6 +78,30 @@ colours, what pressed buttons and the main menu behind look like.
     comes back. Quit Game leaves.
 11. In `reluva-viewer`, every page: every picture, font, sound, table and
     layout opens.
+
+### The launcher
+
+Not checked yet; with the game's own files:
+
+1. The library: the game's icon (from `trek.exe`), the details panel, and
+   the version 1.0.2 in its column and, where chosen, in the window title.
+2. Rename the install's folder: the game shows as missing; Locate Game
+   finds it again. A minimum install without the CD's files: Missing
+   Content names the music and movies, and goes once they're copied in.
+3. Import Game... with the install, then the CD: the music, movies and
+   narration copied.
+4. Documents: the tutorial and the readme open.
+5. Switch away from the game and back: the menu music stops and goes on,
+   and the frame shown is as it should be.
+6. Game Controls: each of the game's controls with the keyboard, the mouse
+   and a controller, and the controller monitor's Live Action Preview;
+   Game Menu on the galaxy and system screens.
+7. Manual pause on the menus and the galaxy screen; the frame rate capped
+   at 60.
+8. The master volume turned down: the music and sounds quieter.
+9. Options changed and a game saved: in Reluva's folder for the game, not
+   the install, and Backup and Restore taking them.
+10. Play statistics after a session.
 
 ## Last checked
 

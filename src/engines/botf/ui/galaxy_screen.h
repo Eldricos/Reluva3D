@@ -65,6 +65,7 @@ public:
     /** The sector under a point on the screen, selected; false if the point is off the grid. */
     bool click(int x, int y);
     /** The time the strip's animations are drawn at, in milliseconds. */
+    using LayoutScreen::cancelPointerInput;
     using LayoutScreen::setTime;
     /**
      * Zooms the map in, to sectors 61 pixels square round the sector

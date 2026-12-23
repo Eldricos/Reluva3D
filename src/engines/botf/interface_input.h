@@ -19,7 +19,8 @@ inline std::vector<input::Action> interfaceActions() {
             {"select", "Select / Drag", "interface", {"pad:GamepadFaceDown"}, false},
             {"accept", "Accept Dialog", "interface", {"pad:GamepadStart"}, false},
             {"cancel", "Cancel Dialog", "interface", {"pad:GamepadFaceRight"}, false},
-            {"next_field", "Next Text Field", "interface", {"pad:GamepadR1"}, false}};
+            {"next_field", "Next Text Field", "interface", {"pad:GamepadR1"}, false},
+            {"game_menu", "Game Menu", "interface", {"pad:GamepadFaceUp"}, false}};
 }
 
 class InterfaceInput {
@@ -139,6 +140,11 @@ public:
         }
     }
 
+    /**
+     * Whether the galaxy or the system screen is shown, where Game Menu is
+     * the game's right click; the other screens take any button as a click.
+     */
+    void setGameScreen(bool shown) { _gameScreen = shown; }
     bool virtualPointer() const { return _virtualPointer; }
     bool heldSelect() const { return _heldSelect; }
     // Draw onto a presentation copy so moving the marker cannot damage the
@@ -181,6 +187,15 @@ private:
             }
             _heldKeys[i] = down;
         }
+        const bool menu = value("game_menu") != 0;
+        if (menu && !_heldKeys[3] && !nativeDown && !_heldSelect && _gameScreen)
+            for (const EventType type : {EventType::kMouseDown, EventType::kMouseUp}) {
+                Event ev = pointerEvent(type);
+                ev.button = MouseButton::kRight;
+                ev.clicks = 1;
+                events.push_back(ev);
+            }
+        _heldKeys[3] = menu;
     }
 
     Event pointerEvent(EventType type) const {
@@ -198,7 +213,8 @@ private:
     bool _armed = false;
     std::set<uint32_t> _typedKeys;
     bool _heldSelect = false;
-    bool _heldKeys[3] = {};
+    bool _gameScreen = false;
+    bool _heldKeys[4] = {}; // accept, cancel, next_field, game_menu
     uint64_t _last = 0;
 };
 

@@ -16,6 +16,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   as the game menu's main menu button does (a right click opens the game
   menu), and closes the game menu when it's open.
 
+- **Saves and `Stbof.ini` are written to Reluva's folder for the game,**
+  not the install, where the game keeps them: `gameN.sav` from Save Game,
+  and `Stbof.ini` with the options and the last game's setup, its first
+  copy the install's. So Backup and Restore takes them. Each is read
+  from there first, then from the install, so the install's saves still
+  show; the original doesn't see what Reluva saved until it's copied in.
+
 ## Bugs fixed
 
 None yet.

@@ -11,6 +11,7 @@
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/save_replace.h"
+#include "common/settings.h"
 #include "common/verify.h"
 #include "common/zip.h"
 #include "common/input_actions.h"
@@ -85,7 +86,7 @@ constexpr uint64_t kCursorFlashMillis = 300;
 constexpr int kScreenW = 800; // the game's own resolution
 constexpr int kScreenH = 600;
 
-// The install's file `name` (lower case), in any case, if it's there.
+// The file `name` (lower case) in `dir`, in any case, if it's there.
 std::optional<std::filesystem::path> saveFile(const std::filesystem::path &dir, const std::string &name) {
     std::error_code ec;
     for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
@@ -98,13 +99,39 @@ std::optional<std::filesystem::path> saveFile(const std::filesystem::path &dir, 
     return std::nullopt;
 }
 
-// Whether the install has an autosave Continue can go on from: auto.sav
-// (any case) holding a saved game, not a fresh install's empty file.
-// Without it the game's Continue is dimmed; last.sav makes no difference
-// (the user, in the game).
-bool hasAutosave(const std::filesystem::path &dir) {
+// Where the saves and Stbof.ini are: the game keeps them in its install,
+// but what Reluva writes goes in its own folder for the game
+// (GameTarget::savePath), which a backup takes. A file is read from there
+// first, then from the install, so the install's own saves still show.
+// Without a savePath, the install is both.
+struct SaveFolders {
+    std::filesystem::path own;
+    std::filesystem::path install;
+
+    std::optional<std::filesystem::path> find(const std::string &name) const {
+        if (!own.empty())
+            if (auto path = saveFile(own, name))
+                return path;
+        return saveFile(install, name);
+    }
+
+    // Where `name` is written: the file in any case, else `name` as
+    // spelled; its folder made if it isn't there yet.
+    std::filesystem::path forWriting(const std::string &name) const {
+        const std::filesystem::path &dir = own.empty() ? install : own;
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        return saveFile(dir, fs::toLower(name)).value_or(dir / name);
+    }
+};
+
+// Whether there's an autosave Continue can go on from: auto.sav (any case)
+// holding a saved game, not a fresh install's empty file. Without it the
+// game's Continue is dimmed; last.sav makes no difference (the user, in
+// the game).
+bool hasAutosave(const SaveFolders &folders) {
     SaveSummary save;
-    const auto path = saveFile(dir, "auto.sav");
+    const auto path = folders.find("auto.sav");
     return path && !readSaveSummary(*path, save);
 }
 
@@ -128,10 +155,11 @@ Error openSavedGame(const std::filesystem::path &path, GalaxyScreen &galaxy, Gam
 }
 
 // Saves the galaxy's game in Save Game's slot `slot`, with `description`
-// (UTF-8): into the slot's file, whatever its case, or a new gameN.sav.
-Error saveGame(const std::filesystem::path &dir, int slot, const std::string &description, GalaxyScreen &galaxy) {
+// (UTF-8): into the slot's file in Reluva's folder, whatever its case, or
+// a new gameN.sav.
+Error saveGame(const SaveFolders &folders, int slot, const std::string &description, GalaxyScreen &galaxy) {
     const std::string name = "game" + std::to_string(slot) + ".sav";
-    const std::filesystem::path path = saveFile(dir, name).value_or(dir / name);
+    const std::filesystem::path path = folders.forWriting(name);
     GameState &game = galaxy.state();
     const std::string was = game.data().summary.description;
     game.data().summary.description = description;
@@ -143,23 +171,16 @@ Error saveGame(const std::filesystem::path &dir, int slot, const std::string &de
     return Error::success();
 }
 
-// The saved games in the install's slots, game0.sav to game11.sav (any
-// case). Only the install's own: the CD has the tutorials' saves too, but a
-// slot emptied in the install should stay empty. A save that can't be read
-// shows as an empty slot.
-LoadSaveScreen::Slots findSaves(const std::filesystem::path &dir) {
+// The saved games in the slots, game0.sav to game11.sav (any case), each
+// Reluva's if it has saved one there, else the install's. Not the CD's:
+// it has the tutorials' saves too, but a slot emptied in the install
+// should stay empty. A save that can't be read shows as an empty slot.
+LoadSaveScreen::Slots findSaves(const SaveFolders &folders) {
     LoadSaveScreen::Slots slots;
-    std::error_code ec;
-    for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
-        std::string name = entry.path().filename().string();
-        for (char &c : name)
-            c = char(std::tolower(static_cast<unsigned char>(c)));
-        for (int i = 0; i < LoadSaveScreen::kSlots; ++i)
-            if (name == "game" + std::to_string(i) + ".sav") {
-                SaveSummary save;
-                if (!readSaveSummary(entry.path(), save))
-                    slots[size_t(i)] = save;
-            }
+    for (int i = 0; i < LoadSaveScreen::kSlots; ++i) {
+        SaveSummary save;
+        if (const auto path = folders.find("game" + std::to_string(i) + ".sav"); path && !readSaveSummary(*path, save))
+            slots[size_t(i)] = save;
     }
     return slots;
 }
@@ -169,8 +190,9 @@ LoadSaveScreen::Slots findSaves(const std::filesystem::path &dir) {
 // screen, with the install's intro.wav as its sound (the same 75 seconds);
 // a key or a click skips it. Stbof.ini's MOVIEON=OFF leaves it out
 // (docs/engines/botf/systems/movies.md). False if the window was closed.
-bool playOpening(System &sys, const GameFiles &files, audio::Mixer *mixer) {
-    if (auto it = files.ini().find("MOVIEON"); it != files.ini().end() && it->second == "OFF")
+bool playOpening(System &sys, const GameFiles &files, const std::map<std::string, std::string> &ini,
+                 audio::Mixer *mixer) {
+    if (auto it = ini.find("MOVIEON"); it != ini.end() && it->second == "OFF")
         return true;
     const auto movie = files.find("open.avi");
     if (!movie)
@@ -190,20 +212,27 @@ bool playOpening(System &sys, const GameFiles &files, audio::Mixer *mixer) {
     return !quit;
 }
 
-// Sets `values` in the install's Stbof.ini, as the game does when the
-// options or a new game's setup are accepted; without the file, nothing.
-void writeStbofIni(const GameFiles &files, const std::map<std::string, std::string> &values) {
-    if (!files.iniPath())
+// Stbof.ini's text: Reluva's copy if it has written one, else the
+// install's; empty without either.
+std::string readStbofIni(const SaveFolders &folders) {
+    const auto path = folders.find("stbof.ini");
+    if (!path)
+        return {};
+    std::ifstream in(*path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// Sets `values` in Stbof.ini, as the game does when the options or a new
+// game's setup are accepted: in Reluva's copy, the install's the first
+// time; without either file, nothing.
+void writeStbofIni(const SaveFolders &folders, const std::map<std::string, std::string> &values) {
+    const std::string text = readStbofIni(folders);
+    if (text.empty())
         return;
-    std::string text;
-    {
-        std::ifstream in(*files.iniPath(), std::ios::binary);
-        text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    }
     const std::string updated = updateStbofIni(text, values);
     if (updated != text) {
         const auto bytes = std::span(reinterpret_cast<const uint8_t *>(updated.data()), updated.size());
-        if (!replaceSaveFile(*files.iniPath(), bytes))
+        if (!replaceSaveFile(folders.forWriting("Stbof.ini"), bytes))
             log::warning("Could not update STBOF.INI");
     }
 }
@@ -225,11 +254,11 @@ void preferencesToOptions(const GameSetup &s, GameOptions &o) {
 }
 
 /**
- * The game running: the main menu, its options, Load Game and Hall of Fame
- * screens, and
- * from its New Single Player Game the game setup screen, then the empire
- * selection screen. There's no game to start or load yet, so the empire
- * screen's Accept and Load Game's come back to the main menu.
+ * The game running: the main menu, its options, Load Game, Save Game and
+ * Hall of Fame screens; from its New Single Player Game the game setup
+ * screen, then the empire selection screen; and a loaded game's galaxy and
+ * system screens. A new game can't be started yet, so the empire screen's
+ * Accept comes back to the main menu.
  */
 class BotfEngine : public Engine {
 public:
@@ -246,10 +275,14 @@ public:
         std::vector<uint8_t> data;
         if (!_stbof.read("lexicon.dic", data))
             _lexicon.load(data);
-        _options = optionsFromIni(files.ini());
+        const SaveFolders folders{_target.savePath, _target.path};
+        // The options and the last setup as Reluva last wrote them, else
+        // as the install has them; where the files are is the install's.
+        const auto ini = parseStbofIni(readStbofIni(folders));
+        _options = optionsFromIni(ini);
         // A new game's setup starts from the last one: Stbof.ini's, then the
         // last accepted.
-        GameSetup lastSetup = setupFromIni(files.ini());
+        GameSetup lastSetup = setupFromIni(ini);
         Assets assets(_stbof);
         MainMenu menu(assets, _lexicon);
         OptionsScreen options(assets, _lexicon);
@@ -265,7 +298,7 @@ public:
             return err;
         if (auto it = files.ini().find("VERSION"); it != files.ini().end())
             menu.setVersion(it->second);
-        menu.setGameInProgress(false, hasAutosave(_target.path));
+        menu.setGameInProgress(false, hasAutosave(folders));
         if (Error err = options.load())
             return err;
         if (Error err = loading.load())
@@ -282,9 +315,11 @@ public:
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
         MenuAudio audio(_sys);
+        if (audio::Mixer *mixer = audio.mixer())
+            mixer->setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         audio.open(files);
         audio.setMovieVolume(_options);
-        if (!playOpening(_sys, files, audio.mixer()))
+        if (!playOpening(_sys, files, ini, audio.mixer()))
             return Error::success();
         audio.setVolumes(_options);
         audio.startMusic();
@@ -356,6 +391,8 @@ public:
             multiplayer.cancelPointerInput();
             setup.cancelPointerInput();
             empires.cancelPointerInput();
+            galaxy.cancelPointerInput();
+            systemScreen.cancelPointerInput();
             nativeDown = false;
             redraw = true;
         };
@@ -364,6 +401,7 @@ public:
             std::deque<Event> mapped;
             bool sampled = false;
             while (true) {
+                input.setGameScreen(showing == Showing::kGalaxy || showing == Showing::kSystem);
                 if (mapped.empty() && _sys.pollEvent(ev)) {
                     if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
                         focused = ev.type == EventType::kFocusGained;
@@ -430,7 +468,7 @@ public:
                     if (c == MainMenu::Choice::kContinue && inGame) {
                         showing = gameScreen;
                     } else if (c == MainMenu::Choice::kContinue) {
-                        if (const auto path = saveFile(_target.path, "auto.sav")) {
+                        if (const auto path = folders.find("auto.sav")) {
                             if (Error err = openSavedGame(*path, galaxy, gameMenu, systemScreen)) {
                                 log::warning("%s", err.message.c_str());
                             } else {
@@ -448,7 +486,7 @@ public:
                         audio.play(MenuAudio::Move::kToSetup);
                     }
                     if (c == MainMenu::Choice::kLoadGame) {
-                        loading.open(findSaves(_target.path), LoadSaveScreen::Mode::kLoad);
+                        loading.open(findSaves(folders), LoadSaveScreen::Mode::kLoad);
                         showing = Showing::kLoad;
                         audio.play(MenuAudio::Move::kToLoad);
                     }
@@ -457,7 +495,7 @@ public:
                     if (c == MainMenu::Choice::kSaveGame && inGame) {
                         const SaveSummary &game = galaxy.state().data().summary;
                         const int size = game.galaxySize >= 0 ? game.galaxySize : galaxy.state().galaxy().size;
-                        loading.open(findSaves(_target.path), LoadSaveScreen::Mode::kSave,
+                        loading.open(findSaves(folders), LoadSaveScreen::Mode::kSave,
                                      saveDescription(_lexicon, galaxy.state().player(), game.turn, size,
                                                      std::max(game.galaxyShape, 0)),
                                      galaxy.state().player());
@@ -488,7 +526,7 @@ public:
                     const OptionsScreen::Result r = options.handle(ev);
                     if (r == OptionsScreen::Result::kAccepted) {
                         _options = options.options();
-                        writeStbofIni(files, optionsIniValues(_options));
+                        writeStbofIni(folders, optionsIniValues(_options));
                     }
                     if (r != OptionsScreen::Result::kOpen)
                         showing = Showing::kMenu;
@@ -511,7 +549,7 @@ public:
                         showing = Showing::kMenu;
                     }
                     if (r == LoadSaveScreen::Result::kAccepted && loading.mode() == LoadSaveScreen::Mode::kSave) {
-                        if (Error err = saveGame(_target.path, loading.chosen(), loading.description(), galaxy)) {
+                        if (Error err = saveGame(folders, loading.chosen(), loading.description(), galaxy)) {
                             log::warning("%s", err.message.c_str());
                         } else {
                             showing = gameScreen;
@@ -520,7 +558,7 @@ public:
                     }
                     if (r == LoadSaveScreen::Result::kAccepted && loading.mode() == LoadSaveScreen::Mode::kLoad) {
                         const std::string name = "game" + std::to_string(loading.chosen()) + ".sav";
-                        if (const auto path = saveFile(_target.path, name)) {
+                        if (const auto path = folders.find(name)) {
                             if (Error err = openSavedGame(*path, galaxy, gameMenu, systemScreen)) {
                                 log::warning("%s", err.message.c_str());
                             } else {
@@ -577,7 +615,7 @@ public:
                         // preferences it shares with the options.
                         auto values = setupIniValues(lastSetup);
                         values.merge(optionsIniValues(_options));
-                        writeStbofIni(files, values);
+                        writeStbofIni(folders, values);
                         showing = Showing::kEmpires;
                         audio.play(MenuAudio::Move::kToEmpires);
                         empires.reset();
@@ -684,7 +722,7 @@ private:
     GameTarget _target;
     ZipArchive _stbof;
     Lexicon _lexicon;
-    GameOptions _options; // from Stbof.ini; changes aren't written back yet
+    GameOptions _options; // from Stbof.ini, and written back to it when accepted
 };
 
 /**
@@ -779,8 +817,14 @@ public:
         return found;
     }
 
-    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
-        return {gameId == "botf" ? name() : "", "", "", ""};
+    // The version is Stbof.ini's, the one the main menu draws; the
+    // language is detection's.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "botf")
+            return {};
+        const GameFiles files(dir);
+        const auto version = files.ini().find("VERSION");
+        return {name(), "", version != files.ini().end() ? version->second : "", ""};
     }
 
     // What the installer copies besides the game
@@ -869,9 +913,11 @@ public:
         // Its Options screen and Stbof.ini hold no keys; strategy play's hotkeys aren't reviewed.
         if (caps.actionBindings)
             caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.manualPause = caps.actionBindings;             // currently implemented local menus only
-        caps.maximumSafeFps = caps.actionBindings ? 60 : 0; // local menus, not strategy gameplay
-        caps.resumeRestriction = "Only the menus and the start of a new game are implemented so far.";
+        // The menus and a saved game's galaxy and system screens; no turns are played.
+        caps.manualPause = caps.actionBindings;
+        caps.maximumSafeFps = caps.actionBindings ? 60 : 0;
+        caps.resumeRestriction =
+            "Load Game opens a saved game's galaxy and system screens, but turns can't be played yet.";
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

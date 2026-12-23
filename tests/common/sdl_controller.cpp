@@ -1436,6 +1436,31 @@ void testBotfInterfaceInput() {
     input.eventOutputs(removed, events, true, false, false);
     CHECK(!input.heldSelect());
     CHECK(events.size() == 1 && events.front().type == EventType::kMouseUp);
+
+    // Game Menu is a right click on the galaxy and system screens only.
+    botf::InterfaceInput menus({{"binding.interface.game_menu", "key:C"}});
+    auto press = [&](EventType type) {
+        Event ev{};
+        ev.type = type;
+        ev.key = 'c';
+        CHECK(menus.reserves(ev, false));
+        menus.event(ev, false);
+        menus.sample(sys, events, true, false, false);
+    };
+    events.clear();
+    menus.sample(sys, events, true, false, false);
+    press(EventType::kKeyDown);
+    CHECK(events.empty());
+    press(EventType::kKeyUp);
+    menus.setGameScreen(true);
+    press(EventType::kKeyDown);
+    CHECK(events.size() == 2);
+    if (events.size() == 2)
+        CHECK(events[0].type == EventType::kMouseDown && events[0].button == MouseButton::kRight &&
+              events[1].type == EventType::kMouseUp && events[1].button == MouseButton::kRight);
+    events.clear();
+    press(EventType::kKeyDown);
+    CHECK(events.empty());
 }
 
 void testNetImmerseShortInput() {

@@ -123,6 +123,9 @@ Bytes layout(uint32_t id, const std::string &background, const std::vector<Layou
     return f;
 }
 
+// Stbof.ini with only the version, which the main menu shows.
+constexpr const char *kInstalledIni = "Version=1.0.2\r\n";
+
 // The install: the main menu's buttons down the right; the options
 // screen's volumes, settings and timers' arrows down the middle; Load
 // Game's slots, and two saved games; the Hall of Fame; Multiplayer Setup
@@ -269,8 +272,7 @@ void makeInstall(const std::filesystem::path &dir) {
             add(name, std::move(data));
     writeFile(dir / "stbof.res", test::buildZip(files));
     writeFile(dir / "sfx.snd", Bytes(4, 0));
-    // Stbof.ini with only the version, which the main menu shows.
-    const std::string ini = "Version=1.0.2\r\n";
+    const std::string ini = kInstalledIni;
     writeFile(dir / "Stbof.ini", Bytes(ini.begin(), ini.end()));
     // Two saved games, in the first and fourth slots, one named in capitals
     // as some installs have them.
@@ -357,6 +359,7 @@ void engineTest(const std::filesystem::path &tmp) {
     rec.add("detect.games", static_cast<int64_t>(found.size()));
     if (found.size() == 1) {
         rec.add("detect.description", found[0].description);
+        rec.add("title.version", engine->titleInfo(found[0].gameId, dir).version);
         // The setup screen's buttons are 40 pixels apart from x 0; each
         // click is a press and a release on it.
         const auto setupButton = [](int n, bool down, uint16_t mods = 0) {
@@ -474,19 +477,25 @@ void engineTest(const std::filesystem::path &tmp) {
         target.gameId = found[0].gameId;
         target.description = found[0].description;
         target.path = dir;
+        target.savePath = tmp / "saves";
         const Error err = engine->create(sys, target)->run();
         rec.add("run", err ? "FAILED " + err.message : std::string("ok"));
         rec.add("run.screen", std::to_string(sys.width()) + "x" + std::to_string(sys.height()));
         // Stbof.ini as the run left it: the options and the last setup
-        // accepted written into it, each line ending \r\n shown as |.
-        std::ifstream ini(dir / "Stbof.ini", std::ios::binary);
+        // accepted written into Reluva's copy, each line ending \r\n
+        // shown as |. The install's is as it was.
+        std::ifstream installed(dir / "Stbof.ini", std::ios::binary);
+        rec.add("install's stbof.ini",
+                std::string(std::istreambuf_iterator<char>(installed), {}) == kInstalledIni ? "unchanged" : "changed");
+        std::ifstream ini(tmp / "saves" / "Stbof.ini", std::ios::binary);
         std::string text((std::istreambuf_iterator<char>(ini)), std::istreambuf_iterator<char>());
         for (size_t at; (at = text.find("\r\n")) != std::string::npos;)
             text.replace(at, 2, "|");
         rec.add("stbof.ini", text);
-        // The game saved in the seventh slot.
+        // The game saved in the seventh slot, in Reluva's folder.
+        rec.add("install's game6.sav", std::filesystem::exists(dir / "game6.sav") ? "written" : "none");
         botf::SaveSummary saved;
-        const Error read = botf::readSaveSummary(dir / "game6.sav", saved);
+        const Error read = botf::readSaveSummary(tmp / "saves" / "game6.sav", saved);
         rec.add("saved", read ? "FAILED " + read.message
                               : saved.name + " | " + saved.description + " | turn " + std::to_string(saved.turn));
     }

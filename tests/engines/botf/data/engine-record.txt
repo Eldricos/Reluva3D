@@ -2,6 +2,7 @@
 # Written by `reluva-tests botf.engine --update`; review its diff before committing.
 detect.games: 1
 detect.description: Star Trek: Birth of the Federation (unknown release)
+title.version: 1.0.2
 menu.shown: 3650ee45940809d6
 menu.new game pointed at: e2406750c63cfac6
 menu.continue pressed: 3650ee45940809d6
@@ -53,5 +54,7 @@ menu.after saving: e89c5674271e5086
 galaxy.continued: 5f33fdc9d41dcbbd
 run: ok
 run.screen: 800x600
+install's stbof.ini: unchanged
 stbof.ini: TACTICAL=ABSTRACT|AUTOSAVE=ON|TOOLTIPS=ON|RANDOMEVENTS=ON|TIMELIMIT=0|TACTIMELIMIT=0|SHAPE=0|SIZE=1|RACENUM=3|DIFFICULTY=4|CIVLEVEL1=1|CIVLEVEL2=1|CIVLEVEL3=1|CIVLEVEL4=1|CIVLEVEL5=1|MUSICVOLUME=100|FXVOLUME=100|VIDEOVOLUME=127|VOICEVOLUME=100|Version=1.0.2|
+install's game6.sav: none
 saved: game6.sav | Federation 3 Medium Ring Galaxy by Reluva | turn 3

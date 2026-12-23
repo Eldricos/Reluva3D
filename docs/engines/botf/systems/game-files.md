@@ -103,6 +103,10 @@ Version=1.0.2
 | `STARTINGSEED` | the random seed of the last game (the Ultimate Editor: read by `trek.exe -n`) *(published)* |
 | `Version` | "1.0.2", the version the main menu draws |
 
+The launcher shows `Version` as the game's. Whether MicroProse released
+a patch after it, and so whether 1.0.2 is a patched release, isn't known
+yet, so the launcher offers no patch for the game.
+
 The setup keys match, value for value, the `last.sav` the user's install
 had beside them: an elliptical galaxy (1), small (0), no minor races,
 simple difficulty, every empire at Beginning, random events off, tactical

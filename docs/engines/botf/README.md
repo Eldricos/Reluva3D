@@ -50,13 +50,19 @@ The plan is in [PLAN.md](PLAN.md).
   selection screen, where pointing at an empire shows its description and
   a click chooses it. Options for the options screen: a click on a volume
   bar sets it (or drag along it), a click on a setting changes it, and
-  Accept keeps the changes. Load Game lists the install's saved games; a
+  Accept keeps the changes. Load Game lists the saved games; a
   click chooses one, and Accept opens it on the galaxy screen. There, a
-  right click opens the game menu, whose bottom button (or Escape) goes
+  right click (or the controller's Game Menu) opens the game menu, whose bottom button (or Escape) goes
   back to the main menu, where Save Game saves the game in a
   slot (type to change its description) and Continue, or Esc, goes back
   to it. Cancel goes back a screen; Quit Game, or Esc on the main menu
   with no game in progress, goes back to the launcher.
+- **Saves and options** are read from Reluva's own folder for the game
+  first, then from the install, where the game keeps them. Reluva writes
+  them only to its own folder, which Backup and Restore takes: a game
+  saved there, or the options and setup in its `Stbof.ini`, have to be
+  copied into the install for the original to see them
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)).
 - **The data viewer:** `reluva-viewer` with the game. Tab moves between
   its pages:
   - **Images:** Left/Right step through `stbof.res`'s and `alt.res`'s
