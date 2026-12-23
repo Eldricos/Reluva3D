@@ -6,6 +6,7 @@
 reluva_add_engine(ishell
     ACCESSOR ishellMetaEngine
     SOURCES
+        controls.cpp
         detection.cpp
         formats/document.cpp
         formats/media_db.cpp
@@ -36,6 +37,7 @@ reluva_add_engine_tools(ishell
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/ishell)
 reluva_add_engine_tests(ishell
     SOURCES
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/documents.cpp
         ${tests}/unit/import.cpp
@@ -43,7 +45,7 @@ reluva_add_engine_tests(ishell
         ${tests}/unit/runtime.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.documents unit.import unit.panorama unit.runtime engine)
+        unit.controls unit.detection unit.documents unit.import unit.panorama unit.runtime engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

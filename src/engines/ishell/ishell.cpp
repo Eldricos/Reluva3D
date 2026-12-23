@@ -7,11 +7,15 @@
 #include "audio/mixer.h"
 #include "common/log.h"
 #include "engines/engine.h"
+#include "engines/ishell/controls.h"
 #include "engines/ishell/detection.h"
 #include "engines/ishell/game/cursors.h"
 #include "engines/ishell/game/panorama.h"
 #include "engines/ishell/game/runtime.h"
 #include "common/settings.h"
+
+#include <algorithm>
+#include <array>
 
 namespace reluva::ishell {
 
@@ -25,7 +29,9 @@ const char *const kFirstDocument = "Content/001_Main.k";
 /** The game running, until the player or the title itself quits. */
 class IshellEngine : public Engine, private Host {
 public:
-    IshellEngine(System &system, const GameTarget &target) : _sys(system), _target(target), _runtime(*this) {}
+    IshellEngine(System &system, const GameTarget &target)
+        : _sys(system), _target(target), _runtime(*this),
+          _controls(target.settings, Runtime::kWidth, Runtime::kHeight) {}
 
     Error run() override {
         if (Error err = _runtime.open(_target.path, _target.savePath))
@@ -34,6 +40,8 @@ public:
             return err;
         _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
         _cursors.load(_target.path);
+        // The pointer is drawn on the screen, as a controller moves it too.
+        _sys.setMouseCursorVisible(false);
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         // Without sound the game plays on silent.
@@ -42,12 +50,12 @@ public:
         _sys.setTextInput(true); // a saved game's name is typed
         _runtime.start(kFirstDocument);
         while (!_quit && !_runtime.ended()) {
-            handleEvents();
+            pollEvents();
+            applyControls();
             _runtime.idle();
             for (const std::string &text : _runtime.takeReports())
                 log::warning("ishell: %s", text.c_str());
-            _sys.updateScreen(_runtime.screen());
-            showCursor();
+            show(_runtime.screen());
             _sys.delayMillis(1);
         }
         _sys.setTextInput(false);
@@ -58,79 +66,86 @@ public:
     }
 
 private:
-    void present(const Surface &screen) override { _sys.updateScreen(screen); }
+    void present(const Surface &screen) override { show(screen); }
     double now() override { return double(_sys.getMillis()); }
     void wait(int milliseconds) override {
-        Event event;
-        while (_sys.pollEvent(event))
-            noticeQuit(event);
+        pollEvents();
         _sys.delayMillis(uint32_t(milliseconds));
     }
     bool leaving() override { return _quit; }
 
-    void noticeQuit(const Event &event) {
-        if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher)
-            _quit = true;
-    }
-
-    void handleEvents() {
+    // What's pressed meanwhile is kept, and reaches the title at the next turn.
+    void pollEvents() {
         Event event;
-        while (!_quit && !_runtime.ended() && _sys.pollEvent(event)) {
-            noticeQuit(event);
-            switch (event.type) {
-            case EventType::kKeyDown:
-                // Those that type a character come as text.
-                if (event.key == key::kEscape || event.key == key::kReturn || event.key == key::kBackspace)
-                    _runtime.keyDown(char(event.key));
-                break;
-            case EventType::kTextInput:
-                for (const char *c = event.text; *c; c++)
-                    if (uint8_t(*c) >= ' ' && uint8_t(*c) < 0x7f)
-                        _runtime.keyDown(*c);
-                break;
-            case EventType::kMouseMove:
-                if (_pressed)
-                    _runtime.mouseDragged(event.mouseX, event.mouseY);
-                else
-                    _runtime.mouseOver(event.mouseX, event.mouseY);
-                break;
-            case EventType::kMouseDown:
-                if (event.button == MouseButton::kLeft && !_pressed) {
-                    _pressed = true;
-                    _runtime.mouseDown(event.mouseX, event.mouseY);
-                }
-                break;
-            case EventType::kMouseUp:
-                if (event.button == MouseButton::kLeft && _pressed) {
-                    _pressed = false;
-                    _runtime.mouseUp(event.mouseX, event.mouseY);
-                    _runtime.mouseOver(event.mouseX, event.mouseY);
-                }
-                break;
-            default:
-                break;
-            }
+        while (_sys.pollEvent(event)) {
+            if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher)
+                _quit = true;
+            else
+                _controls.event(event);
         }
     }
 
-    void showCursor() {
-        const Cursor *cursor = _cursors.find(_runtime.cursor(), now());
-        if (cursor != _shownCursor) {
-            _sys.setMouseCursor(cursor);
-            _shownCursor = cursor;
+    void applyControls() {
+        std::array<GamepadState, 2> states;
+        std::array<const GamepadState *, 2> pads{};
+        for (int player = 0; player < 2; player++)
+            if (_sys.readGamepad(player, states[size_t(player)]))
+                pads[size_t(player)] = &states[size_t(player)];
+        const double time = now();
+        // A turn held up by a film or a load isn't a long push of the stick.
+        constexpr double kLongestTurn = 100;
+        _controls.step(pads, float(std::min(time - _steppedAt, kLongestTurn) / 1000));
+        _steppedAt = time;
+        _controls.setTyping(_runtime.typing());
+
+        const int x = _controls.x();
+        const int y = _controls.y();
+        if (x != _x || y != _y) {
+            _x = x;
+            _y = y;
+            if (_pressed)
+                _runtime.mouseDragged(x, y);
         }
-        if (_runtime.cursorShown() != _cursorVisible) {
-            _cursorVisible = _runtime.cursorShown();
-            _sys.setMouseCursorVisible(_cursorVisible);
+        // Held still, the pointer can still be over something else, as what's under it changes.
+        if (!_pressed)
+            _runtime.mouseOver(x, y);
+        for (const bool down : _controls.takeClicks()) {
+            if (down)
+                _runtime.mouseDown(x, y);
+            else if (_pressed)
+                _runtime.mouseUp(x, y);
+            _pressed = down;
         }
+        for (const char c : _controls.takeKeys())
+            _runtime.keyDown(c);
+        _runtime.zoom(_controls.zoom());
+    }
+
+    void show(const Surface &screen) {
+        const Cursor *cursor = _runtime.cursorShown() ? _cursors.find(_runtime.cursor(), now()) : nullptr;
+        if (!cursor || cursor->empty()) {
+            _sys.updateScreen(screen);
+            return;
+        }
+        _shown = screen;
+        const int left = _controls.x() - cursor->hotX;
+        const int top = _controls.y() - cursor->hotY;
+        for (int y = std::max(0, -top); y < cursor->h && top + y < _shown.h; y++)
+            for (int x = std::max(0, -left); x < cursor->w && left + x < _shown.w; x++)
+                if (const uint8_t *from = cursor->pixel(x, y); from[3] >= 128)
+                    std::copy_n(from, 3, _shown.row(top + y) + ptrdiff_t(left + x) * 4);
+        _sys.updateScreen(_shown);
     }
 
     System &_sys;
     GameTarget _target;
     Runtime _runtime;
     Cursors _cursors;
-    const Cursor *_shownCursor = nullptr;
-    bool _cursorVisible = true;
+    Controls _controls;
+    Surface _shown; // the screen with the pointer on it
+    double _steppedAt = 0;
+    int _x = -1;
+    int _y = -1;
     bool _pressed = false;
     bool _quit = false;
 };
@@ -193,10 +208,15 @@ public:
         if (gameId != kGameId)
             return caps;
         caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.actionBindings = true;
         caps.resumeRestriction = "The Crystal Key isn't played yet";
         caps.pauseRestriction = "The Crystal Key isn't played yet";
         caps.fpsRestriction = "The Crystal Key isn't played yet";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? playActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

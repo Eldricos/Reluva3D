@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `ishell.unit.controls` | The controls, as bound by default and by the player, and while typing |
 | `ishell.unit.detection` | Recognising the game's releases |
 | `ishell.unit.documents` | Reading the archive and the documents, whole and damaged |
 | `ishell.unit.import` | Importing from two CDs, from images, and from an install; what is asked for |
